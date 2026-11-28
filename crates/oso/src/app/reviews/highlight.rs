@@ -203,6 +203,7 @@ mod tests {
                 revision: job.revision,
                 outcome: Outcome::Highlights(oso_core::syntax::Highlights::new(job.text.len())),
                 done: true,
+                defuns: None,
             };
             syntax.take(&mut editor, report);
         }

@@ -25,6 +25,7 @@ mod read;
 
 use std::ops::Range;
 
+pub(crate) use defun::defun_heads;
 pub use defun::{beginning_of_defun, defun_bounds, end_of_defun};
 use read::{Ahead, Behind, Read, Token};
 
@@ -32,7 +33,7 @@ use crate::buffer::Mode;
 use crate::display_map::DisplaySnapshot;
 use crate::motion::{TOO_MUCH, WalkBudget};
 use crate::selection::Selection;
-use crate::syntax::Highlights;
+use crate::syntax::{Defuns, Highlights};
 
 /// How a mode's text reads as expressions: its symbol characters, its brackets, and its
 /// strings and comments where the buffer has no highlights.
@@ -119,6 +120,9 @@ pub struct Syntax<'a> {
     display: &'a DisplaySnapshot,
     highlights: Option<&'a Highlights>,
     table: Table,
+    /// The worker's defuns, which the motions by defuns go by before the lines (ADR 0190, step
+    /// 7).
+    defuns: Option<&'a Defuns>,
 }
 
 impl<'a> Syntax<'a> {
@@ -133,6 +137,16 @@ impl<'a> Syntax<'a> {
             display,
             highlights: highlights.filter(|highlights| highlights.len() == display.len()),
             table,
+            defuns: None,
+        }
+    }
+
+    /// The same text, its defuns as the worker found them, if it holds any (ADR 0190, step 7):
+    /// with none, defuns are found by their lines.
+    pub fn with_defuns(self, defuns: Option<&'a Defuns>) -> Self {
+        Self {
+            defuns: defuns.filter(|defuns| defuns.iter().next().is_some()),
+            ..self
         }
     }
 }
@@ -142,6 +156,7 @@ impl std::fmt::Debug for Syntax<'_> {
         f.debug_struct("Syntax")
             .field("table", &self.table)
             .field("highlights", &self.highlights.is_some())
+            .field("defuns", &self.defuns.is_some())
             .finish_non_exhaustive()
     }
 }

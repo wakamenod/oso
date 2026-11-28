@@ -25,16 +25,17 @@ use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
 use oso_core::sum_tree::Bias;
-use oso_core::syntax::{Highlight, Highlights, Splice};
+use oso_core::syntax::{Defun, Defuns, Highlight, Highlights, Splice};
 use tree_sitter::{
-    Node, Query, QueryCursor, QueryCursorOptions, QueryCursorState, StreamingIterator, Tree,
+    Node, Query, QueryCapture, QueryCursor, QueryCursorOptions, QueryCursorState,
+    StreamingIterator, Tree,
 };
 
 use super::nested::{Nested, widen};
 use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
-use crate::queries::{Host, Kind, Queries};
+use crate::queries::{Defined, Host, Kind, Queries};
 
 /// The most bytes one piece takes.
 pub(super) const PIECE: usize = 16 << 10;
@@ -75,8 +76,13 @@ pub enum Highlighted {
 
 /// How a piece went.
 pub(super) enum Piece {
-    /// Its runs, and the blocks of code another grammar painted in it.
-    Done(Vec<(usize, Option<Highlight>)>, Vec<Range<usize>>),
+    /// Its runs, the blocks of code another grammar painted in it, and its defuns, if a query
+    /// finds the language's (ADR 0190, step 7).
+    Done(
+        Vec<(usize, Option<Highlight>)>,
+        Vec<Range<usize>>,
+        Option<Vec<Defun>>,
+    ),
     /// A query passed its match limit: the piece stays plain.
     Limit,
     /// The slice ran out.
@@ -165,8 +171,11 @@ impl Document {
                 return Highlighted::Failed(Failure::TooSlow);
             }
             match outcome {
-                Piece::Done(runs, blocks) => {
+                Piece::Done(runs, blocks, defuns) => {
                     self.highlights.replace(piece.clone(), runs);
+                    if let Some(found) = defuns {
+                        self.defuns.replace(piece.clone(), found);
+                    }
                     self.changes += 1;
                     self.pending.remove(piece.clone());
                     self.repainted(&piece, &blocks);
@@ -205,6 +214,12 @@ impl Document {
         &self.highlights
     }
 
+    /// The defuns of the newest text, as far as it is highlighted: none where it is not yet,
+    /// and none at all in a language no query finds them in (ADR 0190, step 7).
+    pub fn defuns(&self) -> &Defuns {
+        &self.defuns
+    }
+
     /// A number that changes whenever the highlights may have, so that a report is sent only
     /// for a change.
     pub(crate) fn changes(&self) -> u64 {
@@ -238,11 +253,17 @@ impl Document {
         if self.language == Language::Markdown {
             kinds.push(Kind::Highlights(Language::MarkdownInline));
         }
+        // A definitions query that does not compile leaves defuns to the lines, and the
+        // highlights as they are.
+        if let Some(defined) = Defined::of(self.language) {
+            queries.prepare(Kind::Definitions(defined));
+        }
         kinds.into_iter().all(|kind| queries.prepare(kind))
     }
 
     fn leave_plain(&mut self, piece: Range<usize>) {
         self.highlights.replace(piece.clone(), []);
+        self.defuns.replace(piece.clone(), Vec::new());
         self.changes += 1;
         self.pending.remove(piece.clone());
         self.repainted(&piece, &[]);
@@ -361,7 +382,11 @@ impl Document {
                 return outcome;
             }
         }
-        Piece::Done(paint(&self.text, piece, captures), nested.blocks)
+        let defuns = match self.find_defuns(queries, tree, piece.clone(), deadline) {
+            Ok(defuns) => defuns,
+            Err(outcome) => return outcome,
+        };
+        Piece::Done(paint(&self.text, piece, captures), nested.blocks, defuns)
     }
 }
 
@@ -375,6 +400,22 @@ pub(super) fn run<'tree>(
     piece: Range<usize>,
     deadline: Instant,
     mut found: impl FnMut(Node<'tree>, usize, u32),
+) -> Option<Piece> {
+    run_by_match(query, tree, text, piece, deadline, |pattern, captures| {
+        for capture in captures {
+            found(capture.node, pattern, capture.index);
+        }
+    })
+}
+
+/// Runs `query` as [`run`] does, giving each match's pattern and captures to `found`.
+pub(super) fn run_by_match<'tree>(
+    query: &Query,
+    tree: &'tree Tree,
+    text: &Rope,
+    piece: Range<usize>,
+    deadline: Instant,
+    mut found: impl FnMut(usize, &[QueryCapture<'tree>]),
 ) -> Option<Piece> {
     let stopped = Cell::new(false);
     let mut progress = until::<QueryCursorState>(deadline, &stopped);
@@ -394,9 +435,7 @@ pub(super) fn run<'tree>(
     let options = QueryCursorOptions::new().progress_callback(&mut progress);
     let mut matches = cursor.matches_with_options(query, tree.root_node(), source, options);
     while let Some(found_match) = matches.next() {
-        for capture in found_match.captures() {
-            found(capture.node, found_match.pattern_index, capture.index);
-        }
+        found(found_match.pattern_index, found_match.captures());
     }
     drop(matches);
     if stopped.get() {

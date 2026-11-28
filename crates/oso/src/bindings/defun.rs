@@ -10,4 +10,5 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("C-M-<end>", "end-of-defun"),
     ("C-M-h", "mark-defun"),
     ("C-M-l", "reposition-window"),
+    ("M-g i", "imenu"),
 ];

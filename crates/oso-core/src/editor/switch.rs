@@ -272,9 +272,9 @@ impl Editor {
                 Preview::Text { entry: entry.id() }
             });
         }
-        // `C-.` previews the buffer it lists the marks of, unless it may hold secrets, as any
-        // preview.
-        if let Some((id, cursor)) = self.selected_mark() {
+        // `C-.` previews the buffer it lists the marks of, and `imenu` the one it lists the
+        // defuns of, unless it may hold secrets, as any preview.
+        if let Some((id, cursor)) = self.selected_place() {
             return self.buffer_preview_at(id, cursor);
         }
         let prompt = self.prompt()?;

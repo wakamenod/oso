@@ -191,6 +191,11 @@ pub enum ArgSpec {
     /// it, and no history (ADR 0088). The command reads the row with
     /// [`Ctx::answer`](super::Ctx::answer).
     Mark { prompt: &'static str },
+    /// A defun of the current buffer, read in a prompt that says `prompt` and completes over
+    /// its defuns as the worker found them, or as their lines tell where it found none, with
+    /// the buffer around the selected one beside it, and no history (ADR 0190, step 7). The
+    /// command reads the row with [`Ctx::answer`](super::Ctx::answer).
+    Definitions { prompt: &'static str },
     /// A diagnostic of the current buffer's project, read in a prompt that says `prompt` and
     /// the project's name, over the rows the host builds from what its servers reported, with
     /// the preview of each row's place, and no history (ADR 0138). The command takes the row

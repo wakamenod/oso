@@ -406,6 +406,7 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     | ArgSpec::Buffer { .. }
                     | ArgSpec::RecentFile { .. }
                     | ArgSpec::Mark { .. }
+                    | ArgSpec::Definitions { .. }
                     | ArgSpec::Diagnostics { .. }
                     | ArgSpec::Xref
                     | ArgSpec::CodeAction

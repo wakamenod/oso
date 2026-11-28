@@ -29,6 +29,7 @@ pub(super) fn reads_listed(spec: ArgSpec) -> bool {
     matches!(
         spec,
         ArgSpec::Mark { .. }
+            | ArgSpec::Definitions { .. }
             | ArgSpec::Diagnostics { .. }
             | ArgSpec::PastPrompt { .. }
             | ArgSpec::File { .. }
@@ -53,6 +54,7 @@ impl Dispatcher {
     ) -> (Effects, Result<(), ExecuteError>) {
         match spec {
             ArgSpec::Mark { prompt } => self.read_mark(editor, id, prefix, prompt),
+            ArgSpec::Definitions { prompt } => self.read_definition(editor, id, prefix, prompt),
             ArgSpec::Diagnostics { prompt } => self.read_diagnostic(editor, id, prefix, prompt),
             ArgSpec::PastPrompt { prompt } => self.read_past(editor, id, prefix, prompt),
             // Its list opens only once a server's answer needs it (ADR 0138, step 8b).

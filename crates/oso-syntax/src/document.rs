@@ -24,7 +24,7 @@ use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlights, Splice, compose};
+use oso_core::syntax::{Defuns, Highlights, Splice, compose};
 use tree_sitter::{ParseOptions, ParseState, Parser, Tree};
 
 pub(crate) use self::clock::Clock;
@@ -109,6 +109,9 @@ pub struct Document {
     /// What the newest text is, as far as it is highlighted: it covers the text after every
     /// edit, waiting ones too.
     highlights: Highlights,
+    /// Its defuns, as far as it is highlighted, for a language a query finds them in (ADR 0190,
+    /// step 7): they follow edits as the highlights do.
+    defuns: Defuns,
     /// What of the newest text is still to highlight.
     pending: Pending,
     /// The parsers of nested text, each made at its grammar's first text: Markdown's inline
@@ -134,6 +137,7 @@ impl Document {
             parser,
             tree: None,
             highlights: Highlights::new(text.len()),
+            defuns: Defuns::new(),
             text,
             current: false,
             waiting: None,
@@ -175,6 +179,7 @@ impl Document {
         if self.failed.is_some() {
             // Plain, but still the newest text's length.
             self.highlights = Highlights::new(after.len());
+            self.defuns = Defuns::new();
             return;
         }
         if long_line::touched(after, splices, self.max_line) {
@@ -184,6 +189,7 @@ impl Document {
             return;
         }
         self.highlights.splice(splices);
+        self.defuns.splice(splices);
         if self.highlights.len() == after.len() {
             self.pending.map(splices);
             self.code_blocks.map(splices);
@@ -191,6 +197,7 @@ impl Document {
                 .add(highlight::edited(after, splices, self.max_piece));
         } else {
             self.highlights = Highlights::new(after.len());
+            self.defuns = Defuns::new();
             self.pending.all(after.len());
             self.code_blocks.clear();
             // Splices that do not map say nothing of which lines changed.
@@ -348,6 +355,7 @@ impl Document {
         self.nested.clear();
         self.code_blocks.clear();
         self.highlights = Highlights::new(self.highlights.len());
+        self.defuns = Defuns::new();
         self.changes += 1;
         self.pending.clear();
         Parsed::Failed(failure)
@@ -390,6 +398,7 @@ pub(super) fn reader<'text>(
 }
 
 mod clock;
+mod defuns;
 mod embedded;
 mod fence;
 mod highlight;

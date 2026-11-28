@@ -1,4 +1,4 @@
-//! oso's highlight queries, compiled into the binary, each compiled at its language's first use
+//! oso's highlight and definitions queries, compiled into the binary, each compiled at its language's first use
 //! on the worker and kept for the session (ADR 0111). Nothing is loaded at run time.
 //!
 //! Must not depend on: `document`; documents borrow the queries, which own none of them.
@@ -8,7 +8,7 @@
 //! - Predicates are only those tree-sitter's crate evaluates itself, with `regex`: `#eq?`,
 //!   `#match?` and `#any-of?`. A unit test rejects any other.
 
-use oso_core::syntax::Highlight;
+use oso_core::syntax::{DefunKind, Highlight};
 use tree_sitter::Query;
 
 use crate::language::Language;
@@ -51,6 +51,16 @@ const MARKDOWN_INJECTIONS: &str =
 /// if any, their start tag says.
 const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
 
+// The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
+// typescript part before the part they share with JavaScript.
+const RUST_DEFINITIONS: &str = include_str!("../queries/rust/definitions.scm");
+const GO_DEFINITIONS: &str = include_str!("../queries/go/definitions.scm");
+const JAVASCRIPT_DEFINITIONS: &str = include_str!("../queries/ecma/definitions.scm");
+const TYPESCRIPT_DEFINITIONS: &str = concat!(
+    include_str!("../queries/typescript/definitions.scm"),
+    include_str!("../queries/ecma/definitions.scm"),
+);
+
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
 enum Compiled {
@@ -58,10 +68,13 @@ enum Compiled {
     Broken,
 }
 
-/// A compiled query and the class of each capture, by capture index.
+/// A compiled query and the class of each capture, by capture index; in a definitions query,
+/// the kind of defun each capture names, and which capture is a defun's name.
 pub(crate) struct Prepared {
     pub(crate) query: Query,
     pub(crate) classes: Vec<Option<Highlight>>,
+    pub(crate) kinds: Vec<Option<DefunKind>>,
+    pub(crate) name: Option<u32>,
 }
 
 /// The compiled highlight queries, one per language. The worker owns it and lends it to each
@@ -72,12 +85,53 @@ pub struct Queries {
     compiled: [Option<Compiled>; Kind::ALL.len()],
 }
 
-/// Which query of a language: its highlights, or the one that finds the text other grammars
-/// parse in a host's tree.
+/// Which query of a language: its highlights, the one that finds the text other grammars
+/// parse in a host's tree, or the one that finds its defuns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
     Highlights(Language),
     Injections(Host),
+    Definitions(Defined),
+}
+
+/// A language whose defuns a query finds (ADR 0190, step 7); the others' are found by their
+/// lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Defined {
+    Rust,
+    Go,
+    JavaScript,
+    TypeScript,
+    Tsx,
+}
+
+impl Defined {
+    /// Every one, once each.
+    const ALL: [Self; 5] = [
+        Self::Rust,
+        Self::Go,
+        Self::JavaScript,
+        Self::TypeScript,
+        Self::Tsx,
+    ];
+
+    /// The one `language` is, if a query finds its defuns.
+    pub(crate) fn of(language: Language) -> Option<Self> {
+        match language {
+            Language::Rust => Some(Self::Rust),
+            Language::Go => Some(Self::Go),
+            Language::JavaScript => Some(Self::JavaScript),
+            Language::TypeScript => Some(Self::TypeScript),
+            Language::Tsx => Some(Self::Tsx),
+            Language::Markdown
+            | Language::MarkdownInline
+            | Language::Toml
+            | Language::Html
+            | Language::Css
+            | Language::Json
+            | Language::Yaml => None,
+        }
+    }
 }
 
 /// A language whose tree holds text other grammars parse.
@@ -113,16 +167,24 @@ impl Host {
 }
 
 impl Kind {
-    /// Every query, once each: each language's highlights, then each host's injections.
-    pub(crate) const ALL: [Self; Language::ALL.len() + Host::ALL.len()] = {
-        let mut all = [Self::Injections(Host::Markdown); Language::ALL.len() + Host::ALL.len()];
+    /// Every query, once each: each language's highlights, then each host's injections, then
+    /// each definitions query.
+    pub(crate) const ALL: [Self; Language::ALL.len() + Host::ALL.len() + Defined::ALL.len()] = {
+        let hosts = Language::ALL.len();
+        let defined = hosts + Host::ALL.len();
+        let mut all = [Self::Injections(Host::Markdown);
+            Language::ALL.len() + Host::ALL.len() + Defined::ALL.len()];
         let mut at = 0;
-        while at < Language::ALL.len() {
+        while at < hosts {
             all[at] = Self::Highlights(Language::ALL[at]);
             at += 1;
         }
+        while at < defined {
+            all[at] = Self::Injections(Host::ALL[at - hosts]);
+            at += 1;
+        }
         while at < all.len() {
-            all[at] = Self::Injections(Host::ALL[at - Language::ALL.len()]);
+            all[at] = Self::Definitions(Defined::ALL[at - defined]);
             at += 1;
         }
         all
@@ -147,7 +209,18 @@ impl Queries {
                         .iter()
                         .map(|name| class(name))
                         .collect();
-                    Compiled::Ready(Prepared { query, classes })
+                    let kinds = query
+                        .capture_names()
+                        .iter()
+                        .map(|name| defun_kind(name))
+                        .collect();
+                    let name = query.capture_index_for_name("name");
+                    Compiled::Ready(Prepared {
+                        query,
+                        classes,
+                        kinds,
+                        name,
+                    })
                 }
                 Err(_) => Compiled::Broken,
             }
@@ -187,6 +260,11 @@ fn slot(kind: Kind) -> usize {
         Kind::Highlights(Language::Json) => 11,
         Kind::Highlights(Language::Yaml) => 12,
         Kind::Injections(Host::Html) => 13,
+        Kind::Definitions(Defined::Rust) => 14,
+        Kind::Definitions(Defined::Go) => 15,
+        Kind::Definitions(Defined::JavaScript) => 16,
+        Kind::Definitions(Defined::TypeScript) => 17,
+        Kind::Definitions(Defined::Tsx) => 18,
     }
 }
 
@@ -207,6 +285,11 @@ fn source(kind: Kind) -> (Language, &'static str) {
         Kind::Highlights(Language::Json) => (Language::Json, JSON),
         Kind::Highlights(Language::Yaml) => (Language::Yaml, YAML),
         Kind::Injections(Host::Html) => (Language::Html, HTML_INJECTIONS),
+        Kind::Definitions(Defined::Rust) => (Language::Rust, RUST_DEFINITIONS),
+        Kind::Definitions(Defined::Go) => (Language::Go, GO_DEFINITIONS),
+        Kind::Definitions(Defined::JavaScript) => (Language::JavaScript, JAVASCRIPT_DEFINITIONS),
+        Kind::Definitions(Defined::TypeScript) => (Language::TypeScript, TYPESCRIPT_DEFINITIONS),
+        Kind::Definitions(Defined::Tsx) => (Language::Tsx, TYPESCRIPT_DEFINITIONS),
     }
 }
 
@@ -224,6 +307,21 @@ pub(crate) fn class(capture: &str) -> Option<Highlight> {
         "heading" => Highlight::Heading,
         "link" => Highlight::Link,
         "markup" => Highlight::Markup,
+        _ => return None,
+    })
+}
+
+/// The kind of defun a capture names, `@definition.<kind>`, or none for one that names none.
+pub(crate) fn defun_kind(capture: &str) -> Option<DefunKind> {
+    Some(match capture.strip_prefix("definition.")? {
+        "function" => DefunKind::Function,
+        "method" => DefunKind::Method,
+        "class" | "type" => DefunKind::Type,
+        "interface" => DefunKind::Interface,
+        "module" => DefunKind::Module,
+        "implementation" => DefunKind::Implementation,
+        "macro" => DefunKind::Macro,
+        "constant" => DefunKind::Constant,
         _ => return None,
     })
 }

@@ -280,11 +280,13 @@ pub fn oso_core::buffer::Buffer::set_own_spelling(&mut self, std::path::PathBuf)
 pub fn oso_core::buffer::Buffer::take_format_of_copy(&mut self, bool, oso_core::decode::LineEnding, bool)
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::can_highlight(&self) -> bool
+pub fn oso_core::buffer::Buffer::defuns(&self) -> core::option::Option<&oso_core::syntax::Defuns>
 pub fn oso_core::buffer::Buffer::drop_highlights(&mut self)
 pub fn oso_core::buffer::Buffer::edits_since(&self, u64) -> core::option::Option<alloc::vec::Vec<oso_core::syntax::Splice>>
 pub fn oso_core::buffer::Buffer::highlights(&self) -> core::option::Option<&oso_core::syntax::Highlights>
 pub fn oso_core::buffer::Buffer::set_followed(&mut self, bool)
 pub fn oso_core::buffer::Buffer::splices_since(&self, u64) -> core::option::Option<alloc::vec::Vec<oso_core::syntax::Splice>>
+pub fn oso_core::buffer::Buffer::take_defuns(&mut self, u64, oso_core::syntax::Defuns) -> bool
 pub fn oso_core::buffer::Buffer::take_highlights(&mut self, u64, oso_core::syntax::Highlights) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::carry_open_let_go(&mut self)
@@ -423,6 +425,8 @@ pub oso_core::command::ArgSpec::Count
 pub oso_core::command::ArgSpec::CountAndChar
 pub oso_core::command::ArgSpec::CountAndChar::prompt: &'static str
 pub oso_core::command::ArgSpec::CountAndClipboard
+pub oso_core::command::ArgSpec::Definitions
+pub oso_core::command::ArgSpec::Definitions::prompt: &'static str
 pub oso_core::command::ArgSpec::Diagnostics
 pub oso_core::command::ArgSpec::Diagnostics::prompt: &'static str
 pub oso_core::command::ArgSpec::Directory
@@ -3496,6 +3500,9 @@ pub fn oso_core::editor::Editor::go_to_line_hit(&mut self) -> bool
 pub fn oso_core::editor::Editor::lines_found(&mut self, u64, alloc::vec::Vec<oso_core::editor::LineRow>, core::option::Option<oso_core::editor::WalkEnd>)
 pub fn oso_core::editor::Editor::open_line_search(&mut self, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_line_search_request(&mut self) -> core::option::Option<oso_core::editor::LineSearchRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::go_to_listed_definition(&mut self, &str) -> bool
+pub fn oso_core::editor::Editor::open_definition_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_listed_mark(&mut self, &str) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_mark_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
@@ -6626,6 +6633,7 @@ impl core::marker::StructuralPartialEq for oso_core::sexp::Table
 pub struct oso_core::sexp::Syntax<'a>
 impl<'a> oso_core::sexp::Syntax<'a>
 pub fn oso_core::sexp::Syntax<'a>::new(&'a oso_core::display_map::DisplaySnapshot, core::option::Option<&'a oso_core::syntax::Highlights>, oso_core::sexp::Table) -> Self
+pub fn oso_core::sexp::Syntax<'a>::with_defuns(self, core::option::Option<&'a oso_core::syntax::Defuns>) -> Self
 impl core::fmt::Debug for oso_core::sexp::Syntax<'_>
 pub fn oso_core::sexp::Syntax<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::clone::Clone for oso_core::sexp::Syntax<'a>
@@ -6727,6 +6735,28 @@ pub fn oso_core::display_map::tab_map::TabSummary::add_summary(&mut self, &Self)
 impl oso_core::sum_tree::Summary for oso_core::rope::TextSummary
 pub fn oso_core::rope::TextSummary::add_summary(&mut self, &Self)
 pub mod oso_core::syntax
+pub enum oso_core::syntax::DefunKind
+pub oso_core::syntax::DefunKind::Constant
+pub oso_core::syntax::DefunKind::Function
+pub oso_core::syntax::DefunKind::Implementation
+pub oso_core::syntax::DefunKind::Interface
+pub oso_core::syntax::DefunKind::Macro
+pub oso_core::syntax::DefunKind::Method
+pub oso_core::syntax::DefunKind::Module
+pub oso_core::syntax::DefunKind::Type
+impl oso_core::syntax::DefunKind
+pub fn oso_core::syntax::DefunKind::label(self) -> &'static str
+impl core::clone::Clone for oso_core::syntax::DefunKind
+pub fn oso_core::syntax::DefunKind::clone(&self) -> oso_core::syntax::DefunKind
+impl core::cmp::Eq for oso_core::syntax::DefunKind
+impl core::cmp::PartialEq for oso_core::syntax::DefunKind
+pub fn oso_core::syntax::DefunKind::eq(&self, &oso_core::syntax::DefunKind) -> bool
+impl core::fmt::Debug for oso_core::syntax::DefunKind
+pub fn oso_core::syntax::DefunKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::syntax::DefunKind
+pub fn oso_core::syntax::DefunKind::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::syntax::DefunKind
+impl core::marker::StructuralPartialEq for oso_core::syntax::DefunKind
 pub enum oso_core::syntax::Highlight
 pub oso_core::syntax::Highlight::CardKey
 pub oso_core::syntax::Highlight::CardTitle
@@ -6819,6 +6849,39 @@ impl core::hash::Hash for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::syntax::Highlight
 impl core::marker::StructuralPartialEq for oso_core::syntax::Highlight
+pub struct oso_core::syntax::Defun
+pub oso_core::syntax::Defun::kind: oso_core::syntax::DefunKind
+pub oso_core::syntax::Defun::name: core::ops::range::Range<usize>
+pub oso_core::syntax::Defun::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::syntax::Defun
+pub fn oso_core::syntax::Defun::clone(&self) -> oso_core::syntax::Defun
+impl core::cmp::Eq for oso_core::syntax::Defun
+impl core::cmp::PartialEq for oso_core::syntax::Defun
+pub fn oso_core::syntax::Defun::eq(&self, &oso_core::syntax::Defun) -> bool
+impl core::fmt::Debug for oso_core::syntax::Defun
+pub fn oso_core::syntax::Defun::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::syntax::Defun
+pub fn oso_core::syntax::Defun::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::StructuralPartialEq for oso_core::syntax::Defun
+pub struct oso_core::syntax::Defuns
+impl oso_core::syntax::Defuns
+pub fn oso_core::syntax::Defuns::after(&self, usize) -> core::option::Option<&oso_core::syntax::Defun>
+pub fn oso_core::syntax::Defuns::around(&self, usize) -> core::option::Option<&oso_core::syntax::Defun>
+pub fn oso_core::syntax::Defuns::before(&self, usize) -> core::option::Option<&oso_core::syntax::Defun>
+pub fn oso_core::syntax::Defuns::iter(&self) -> impl core::iter::traits::iterator::Iterator<Item = &oso_core::syntax::Defun> + '_
+pub fn oso_core::syntax::Defuns::new() -> Self
+pub fn oso_core::syntax::Defuns::replace(&mut self, core::ops::range::Range<usize>, alloc::vec::Vec<oso_core::syntax::Defun>)
+pub fn oso_core::syntax::Defuns::splice(&mut self, &[oso_core::syntax::Splice])
+impl core::clone::Clone for oso_core::syntax::Defuns
+pub fn oso_core::syntax::Defuns::clone(&self) -> oso_core::syntax::Defuns
+impl core::cmp::Eq for oso_core::syntax::Defuns
+impl core::cmp::PartialEq for oso_core::syntax::Defuns
+pub fn oso_core::syntax::Defuns::eq(&self, &oso_core::syntax::Defuns) -> bool
+impl core::default::Default for oso_core::syntax::Defuns
+pub fn oso_core::syntax::Defuns::default() -> oso_core::syntax::Defuns
+impl core::fmt::Debug for oso_core::syntax::Defuns
+pub fn oso_core::syntax::Defuns::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::syntax::Defuns
 pub struct oso_core::syntax::Highlights
 impl oso_core::syntax::Highlights
 pub fn oso_core::syntax::Highlights::at(&self, usize) -> core::option::Option<oso_core::syntax::Highlight>

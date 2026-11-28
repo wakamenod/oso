@@ -302,3 +302,23 @@ fn a_buffer_says_it_is_done_once_for_each_revision_highlighted_whole() {
     let reports = drain(&mut scheduler, &mut queries);
     assert_eq!(reports.iter().filter(|report| report.done).count(), 1);
 }
+
+#[test]
+fn only_a_done_report_carries_defuns_and_only_where_a_query_finds_them() {
+    let mut scheduler = Scheduler::new();
+    let mut queries = Queries::new();
+    scheduler.submit(shown(job(3, 1, "fn a() {}\nfn b() {}\n", None)));
+    let reports = drain(&mut scheduler, &mut queries);
+    for report in &reports {
+        assert_eq!(report.done, report.defuns.is_some(), "{report:?}");
+    }
+    let defuns = reports.iter().find_map(|report| report.defuns.as_ref());
+    assert_eq!(defuns.map(|defuns| defuns.iter().count()), Some(2));
+    // TOML has no definitions query: its done report has none.
+    let mut toml = job(4, 1, "a = 1\n", None);
+    toml.language = Language::Toml;
+    scheduler.submit(shown(toml));
+    let reports = drain(&mut scheduler, &mut queries);
+    assert!(reports.iter().any(|report| report.done));
+    assert!(reports.iter().all(|report| report.defuns.is_none()));
+}

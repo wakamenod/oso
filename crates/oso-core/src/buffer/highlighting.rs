@@ -10,7 +10,7 @@ use std::collections::VecDeque;
 
 use super::{Buffer, Mode};
 use crate::selection::OffsetEdit;
-use crate::syntax::{Highlights, MAX_BYTES, Splice, compose};
+use crate::syntax::{Defuns, Highlights, MAX_BYTES, Splice, compose};
 
 /// How many revisions' batches a buffer keeps. A report or a job older than that starts over.
 const LOG_REVISIONS: usize = 64;
@@ -23,6 +23,9 @@ const LOG_SPLICES: usize = 4096;
 #[derive(Clone, Debug, Default)]
 pub(super) struct Highlighting {
     highlights: Option<Highlights>,
+    /// The defuns of the worker's last done report, mapped through the edits since (ADR 0190,
+    /// step 7). They go and come with the highlights.
+    defuns: Option<Defuns>,
     /// Each recent revision with the batch that made it, oldest first.
     log: VecDeque<(u64, Vec<Splice>)>,
     /// The splices in `log`.
@@ -43,6 +46,7 @@ pub(super) struct Highlighting {
 #[derive(Debug)]
 pub(super) struct FollowedHighlighting {
     highlights: Option<Highlights>,
+    defuns: Option<Defuns>,
     /// The slices' batches composed, or `None` once they do not compose or pass
     /// [`LOG_SPLICES`] (`too_large`).
     batch: Option<Vec<Splice>>,
@@ -62,6 +66,9 @@ impl FollowedHighlighting {
         let step: Vec<Splice> = step.iter().map(splice_of).collect();
         if let Some(highlights) = &mut self.highlights {
             highlights.splice(&step);
+        }
+        if let Some(defuns) = &mut self.defuns {
+            defuns.splice(&step);
         }
         if self.too_large {
             return;
@@ -84,25 +91,32 @@ impl FollowedHighlighting {
             return StagedHighlighting {
                 batch: None,
                 highlights: None,
+                defuns: None,
             };
         }
-        let highlights = if !keep.highlights {
-            None
+        let (highlights, defuns) = if !keep.highlights {
+            (None, None)
         } else if now.changes == self.changes {
-            self.highlights
+            (self.highlights, self.defuns)
         } else {
             match (&now.highlights, &self.batch) {
-                (None, _) => None,
+                (None, _) => (None, None),
                 (Some(highlights), Some(batch)) => {
                     let mut highlights = highlights.clone();
                     highlights.splice(batch);
-                    Some(highlights)
+                    let defuns = now.defuns.clone().map(|mut defuns| {
+                        defuns.splice(batch);
+                        defuns
+                    });
+                    (Some(highlights), defuns)
                 }
-                (Some(_), None) => self.highlights,
+                (Some(_), None) => (self.highlights, self.defuns),
             }
         };
+        let kept = self.batch.is_some() || self.too_large;
         StagedHighlighting {
-            highlights: highlights.filter(|_| self.batch.is_some() || self.too_large),
+            highlights: highlights.filter(|_| kept),
+            defuns: defuns.filter(|_| kept),
             batch: self.batch,
         }
     }
@@ -124,6 +138,7 @@ pub(crate) struct StagedHighlighting {
     /// steps did not compose.
     batch: Option<Vec<Splice>>,
     highlights: Option<Highlights>,
+    defuns: Option<Defuns>,
 }
 
 impl StagedHighlighting {
@@ -151,6 +166,7 @@ impl Highlighting {
     fn follow(&self, may: Keep) -> FollowedHighlighting {
         FollowedHighlighting {
             highlights: self.highlights.clone().filter(|_| may.highlights),
+            defuns: self.defuns.clone().filter(|_| may.highlights),
             batch: may.log.then(Vec::new),
             too_large: false,
             changes: self.changes,
@@ -165,6 +181,7 @@ impl Highlighting {
         staged: StagedHighlighting,
     ) -> Option<Highlights> {
         let old = std::mem::replace(&mut self.highlights, staged.highlights);
+        self.defuns = staged.defuns;
         let Some(batch) = staged.batch else {
             self.forget_log();
             return old;
@@ -183,6 +200,7 @@ impl Highlighting {
     /// Drops the highlights and the log, as for a buffer that can no longer be highlighted.
     pub(super) fn forget(&mut self) {
         self.highlights = None;
+        self.defuns = None;
         self.changes += 1;
         self.forget_log();
     }
@@ -344,6 +362,7 @@ impl Buffer {
             self.highlighting.forget();
         } else if !keep.highlights && self.highlighting.highlights.is_some() {
             self.highlighting.highlights = None;
+            self.highlighting.defuns = None;
             self.highlighting.changes += 1;
         }
     }
@@ -409,10 +428,39 @@ impl Buffer {
         true
     }
 
+    /// The defuns of the worker's last done report, mapped through the edits since, or `None`
+    /// if there are none to read: a buffer that may hold secrets is never parsed, and shows
+    /// none it may have had (ADR 0190, step 7).
+    pub fn defuns(&self) -> Option<&Defuns> {
+        self.highlighting
+            .defuns
+            .as_ref()
+            .filter(|_| !self.is_secret() && self.highlighting.highlights.is_some())
+    }
+
+    /// Takes the defuns of the worker's done report for `revision`, mapped through the edits
+    /// since, as [`Self::take_highlights`] takes its highlights. Returns false, and keeps what
+    /// it had, if the buffer cannot be highlighted or the log no longer reaches that revision.
+    pub fn take_defuns(&mut self, revision: u64, mut defuns: Defuns) -> bool {
+        if !self.highlightable(self.text.len()) || revision < self.highlighting.syntax_floor {
+            return false;
+        }
+        let Some(batch) = self.highlighting.since(revision, self.revision) else {
+            return false;
+        };
+        defuns.splice(&batch);
+        self.highlighting.defuns = Some(defuns);
+        // An undo staged meanwhile maps these, not its own copy.
+        self.highlighting.changes += 1;
+        true
+    }
+
     /// Whether it keeps highlights or a log at all, whatever it shows.
     #[cfg(test)]
     pub(crate) fn keeps_highlighting(&self) -> bool {
-        self.highlighting.highlights.is_some() || !self.highlighting.log.is_empty()
+        self.highlighting.highlights.is_some()
+            || self.highlighting.defuns.is_some()
+            || !self.highlighting.log.is_empty()
     }
 
     /// Shows `highlights`, which a host built with the text of a buffer it generates, as a
@@ -468,6 +516,7 @@ impl Buffer {
     /// Stops showing highlights, as when highlighting is turned off.
     pub fn drop_highlights(&mut self) {
         self.highlighting.highlights = None;
+        self.highlighting.defuns = None;
         self.highlighting.changes += 1;
     }
 

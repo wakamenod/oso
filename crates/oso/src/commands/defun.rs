@@ -1,9 +1,10 @@
-//! Commands that move by defuns, mark one and show one (ADR 0190, step 3).
+//! Commands that move by defuns, mark one, show one and list them (ADR 0190, steps 3 and 7).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
 //!
-//! A defun is found by the line it starts on, in each mode's way (`oso_core::sexp`). The
+//! A defun is the worker's where the buffer has its ranges (step 7), and elsewhere found by
+//! the line it starts on, in each mode's way (`oso_core::sexp`). The
 //! motions move every cursor, select with Shift, and set the mark where the cursors were when
 //! no region shows and they do not repeat. `mark-defun` and `reposition-window` leave one
 //! cursor, as Emacs's do.
@@ -51,6 +52,16 @@ pub const COMMANDS: &[Command] = &[
         run: reposition_window,
         state: None,
     },
+    Command {
+        name: "imenu",
+        doc: "Go to a definition of the current buffer, picked from a list of them with the text around each beside it.
+
+In a language whose grammar names its definitions (Rust, Go, JavaScript, TypeScript), each row is its line, its kind and its name, as the highlighter found them; elsewhere, each row is a line that begins a defun, as `beginning-of-defun` finds them. One cursor goes there, with the region hidden, and the mark goes where it was.",
+        args: ArgSpec::Definitions { prompt: "Imenu: " },
+        reach: Reach::Person,
+        run: imenu,
+        state: None,
+    },
 ];
 
 /// The signal of a command that finds no defun.
@@ -70,7 +81,8 @@ fn move_by_defuns(ctx: &mut Ctx<'_>, n: isize, motion: Motion) -> Result<(), Com
     }
     let (window, buffer) = ctx.editor.current_mut();
     let display = buffer.display();
-    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
+    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()))
+        .with_defuns(buffer.defuns());
     let mut budget = WalkBudget::for_cursors(window.selections.len());
     // The buffer's edge stops it with no signal, as in Emacs and as paragraphs do.
     let update = window.selections.update(|selection| {
@@ -99,7 +111,8 @@ fn mark_defun(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let repeated = ctx.repeats() > 0;
     let (window, buffer) = ctx.editor.current_mut();
     let display = buffer.display();
-    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
+    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()))
+        .with_defuns(buffer.defuns());
     let selections = &mut window.selections;
     selections.keep_primary();
     let primary = *selections.primary();
@@ -146,11 +159,21 @@ fn mark_defun(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+fn imenu(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let answer = ctx.answer().unwrap_or_default();
+    if !ctx.editor.go_to_listed_definition(answer) {
+        return Err(CommandError::new(NO_DEFUN));
+    }
+    ctx.request_redraw();
+    Ok(())
+}
+
 fn reposition_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let (window, buffer) = ctx.editor.current_mut();
     window.selections.keep_primary();
     let display = buffer.display();
-    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()));
+    let syntax = Syntax::new(&display, buffer.highlights(), Table::of(buffer.mode()))
+        .with_defuns(buffer.defuns());
     let cursor = window.selections.primary().cursor;
     let mut budget = WalkBudget::new();
     // The defun point is in, or the one before it: not one below point.

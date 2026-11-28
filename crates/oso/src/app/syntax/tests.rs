@@ -179,6 +179,7 @@ fn a_report_is_taken_and_a_failure_stops_the_buffer_and_names_only_it() {
         revision: job.revision,
         outcome: Outcome::Highlights(highlights),
         done: false,
+        defuns: None,
     };
     let shown = Taken {
         redraw: true,
@@ -196,6 +197,7 @@ fn a_report_is_taken_and_a_failure_stops_the_buffer_and_names_only_it() {
         revision: job.revision,
         outcome: Outcome::Failed(Failure::TooSlow),
         done: false,
+        defuns: None,
     };
     let message = syntax.take(&mut editor, failed).message.unwrap();
     assert_eq!(message, "Highlighting stopped in main.rs: it took too long");
@@ -222,6 +224,7 @@ fn a_report_for_a_dropped_buffer_is_ignored() {
         revision: job.revision,
         outcome: Outcome::Highlights(Highlights::new(job.text.len())),
         done: false,
+        defuns: None,
     };
     assert_eq!(syntax.take(&mut editor, report), Taken::default());
     assert!(editor.buffer(id).unwrap().highlights().is_none());
@@ -259,6 +262,7 @@ fn the_threads_report_highlights_and_failures() {
         revision: 0,
         outcome: Outcome::Failed(Failure::TooSlow),
         done: false,
+        defuns: None,
     };
     let message = syntax.take(&mut editor, failed).message;
     assert_eq!(
@@ -375,6 +379,7 @@ fn a_report_asks_for_a_frame_only_if_a_shown_run_changed() {
             revision: job.revision,
             outcome: Outcome::Highlights(highlights),
             done: false,
+            defuns: None,
         };
         syntax.take(editor, report).redraw
     };
@@ -404,6 +409,7 @@ fn a_report_from_before_a_new_start_or_older_than_one_taken_is_dropped() {
             revision: job.revision,
             outcome: Outcome::Highlights(highlights),
             done: false,
+            defuns: None,
         }
     };
     let at_start = |editor: &Editor| {
@@ -461,6 +467,7 @@ fn setting_the_mode_again_gives_a_stopped_buffer_another_try() {
         revision: job.revision,
         outcome: Outcome::Failed(Failure::TooSlow),
         done: false,
+        defuns: None,
     };
     assert!(syntax.take(&mut editor, failed).message.is_some());
     assert!(syntax.orders(&editor).jobs.is_empty(), "stopped");
@@ -543,6 +550,7 @@ fn a_report_for_a_buffer_only_previewed_asks_for_a_frame() {
         revision: job.revision,
         outcome: Outcome::Highlights(highlights),
         done: false,
+        defuns: None,
     };
     assert!(syntax.take(&mut editor, report).redraw);
 }
