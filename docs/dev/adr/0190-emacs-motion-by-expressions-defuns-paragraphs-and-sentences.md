@@ -421,6 +421,44 @@ Built on 2026-11-29.
   `is_empty` and `iter`, which `get-state` reads. The author approved them through the space's
   orchestrator.
 
+## Step 5, as built
+
+Built on 2026-11-29. The author approved the public items and the short-line rule below
+through the space's orchestrator.
+
+- **New public items on `Editor`,** for windows other than the selected one:
+  - `pub fn next_window(&self) -> Option<WindowId>`: the window `C-x o` would select, or none
+    when the selected one is the only window with room. `other_window` uses it too.
+  - `pub fn scroll_lines_of(&mut self, id: WindowId, lines: isize) -> Result<bool, Edge>`, and
+    `pub fn recenter_of(&mut self, id: WindowId, target: Recenter) -> bool`: `scroll_lines` and
+    `recenter` for any tiled window. They spend what is left of the command's wrap budget, and
+    give the rest back to the selected window.
+  - `pub fn window_mut_of(&mut self, id: WindowId) -> Option<(&mut Window, &Buffer)>`: a tiled
+    window to change. After the command it follows its primary cursor, as a window an edit
+    moved does.
+- **The commands are in `commands/scroll.rs`,** and `move-to-window-line-top-bottom` is in
+  `commands/motion.rs`. It reads the window's rows from `Editor::screen_of`, so wrapped rows
+  count as rows. N past the window's rows stops at its top or bottom row, and a row past the
+  text goes to the buffer's end.
+- **`beginning-of-buffer-other-window` and `end-of-buffer-other-window` put point's line in
+  the window's middle,** as Emacs's `(recenter '(t))` after the jump does. They set the mark as
+  `M-<` and `M->` do, with "Mark set", and take no Shift.
+- **`recenter-other-window` cycles** middle, top and bottom on repeats, as `recenter-top-bottom`
+  does.
+- **`scroll-left` and `scroll-right` scroll as the sideways wheel does**
+  (`Editor::scroll_view_sideways`): going left stops once the end of the widest row in view
+  shows. Then each cursor that left the view goes to the nearest column in view. A cursor on a
+  line too short to reach the view goes to the line's end (the author's choice). For the
+  primary cursor, the view then comes back to show it, so on a short line the window scrolls
+  only as far as that line's end. Emacs's `min-hscroll`, which keeps the column and draws the
+  cursor at the window's edge, was not taken. They select with Shift, as Emacs's `^P` does.
+- **An agent's other-window commands wait while a native session's request is in sight**
+  ([ADR 0085](0085-agent-channel-and-oso-mcp.md)): the five that act on the next window are
+  among the commands that change another window, as `next-buffer` is, so the window with the
+  request cannot be scrolled.
+- **Keys:** `C-M-S-v` and `C-M-S-l` are bound as `C-M-V` and `C-M-L`, which is how `S-` on a
+  letter parses.
+
 ## Changes to accepted ADRs
 
 - [ADR 0138](0138-language-servers.md), "Keys (Q15)" and the key table: `lsp-next-diagnostic`
