@@ -92,13 +92,14 @@ impl<Key> oso_syntax::Checkout<Key>
 pub fn oso_syntax::Checkout<Key>::run(&mut self, &mut oso_syntax::Queries, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Highlighted
 pub struct oso_syntax::Document
 impl oso_syntax::Document
+pub fn oso_syntax::Document::defuns(&self) -> &oso_core::syntax::defuns::Defuns
+pub fn oso_syntax::Document::highlight(&mut self, &mut oso_syntax::Queries, &[core::ops::range::Range<usize>], core::time::Duration, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Highlighted
+pub fn oso_syntax::Document::highlights(&self) -> &oso_core::syntax::highlights::Highlights
+impl oso_syntax::Document
 pub fn oso_syntax::Document::edit(&mut self, &[oso_core::syntax::Splice], &oso_core::rope::Rope)
 pub fn oso_syntax::Document::language(&self) -> oso_syntax::Language
 pub fn oso_syntax::Document::new(oso_syntax::Language, oso_core::rope::Rope) -> Self
 pub fn oso_syntax::Document::parse(&mut self, core::time::Duration, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Parsed
-impl oso_syntax::Document
-pub fn oso_syntax::Document::highlight(&mut self, &mut oso_syntax::Queries, &[core::ops::range::Range<usize>], core::time::Duration, fn() -> core::option::Option<core::time::Duration>) -> oso_syntax::Highlighted
-pub fn oso_syntax::Document::highlights(&self) -> &oso_core::syntax::highlights::Highlights
 pub struct oso_syntax::Doomed
 impl oso_syntax::Doomed
 pub fn oso_syntax::Doomed::is_empty(&self) -> bool
@@ -121,6 +122,7 @@ impl core::default::Default for oso_syntax::Queries
 pub fn oso_syntax::Queries::default() -> oso_syntax::Queries
 pub struct oso_syntax::Report<Key>
 pub oso_syntax::Report::buffer: Key
+pub oso_syntax::Report::defuns: core::option::Option<oso_core::syntax::defuns::Defuns>
 pub oso_syntax::Report::done: bool
 pub oso_syntax::Report::epoch: u64
 pub oso_syntax::Report::outcome: oso_syntax::Outcome

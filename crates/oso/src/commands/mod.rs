@@ -714,6 +714,7 @@ mod tests {
         "github-issues",
         // Whitespace's marks, which show lookalike spaces (ADR 0097).
         "global-whitespace-mode",
+        "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",
         // A server's code actions edit buffers by the person's pick (ADR 0138, step 13, Q9).

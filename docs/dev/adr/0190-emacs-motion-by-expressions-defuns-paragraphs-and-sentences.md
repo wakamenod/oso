@@ -393,6 +393,55 @@ Built on 2026-11-29.
   goal column". The goal column wins over staying at line ends, as in Emacs. Emacs disables
   the command until it is enabled; oso does not.
 
+## Step 7, as built
+
+Built on 2026-11-29; the author approved the design and the public items through the space's
+orchestrator.
+
+- **A definitions query for each grammar with one:** Rust, Go, JavaScript, TypeScript and TSX,
+  hand-cut from upstream's tags queries (only `#eq?`, `#match?` and `#any-of?`, as the queries'
+  test demands). Each pattern captures the whole definition as `@definition.<kind>` and its name
+  as `@name`. Rust's `impl` blocks are oso's own, as Emacs's rust-ts-mode counts them; an
+  `impl`'s or a trait's functions are methods. A Go type is its whole `type` declaration and a
+  JavaScript function held in a variable its whole declaration, so that they start where their
+  line's head does. CSS, JSON, YAML, TOML, Markdown and HTML have none: their defuns stay the
+  lines'.
+- **The query runs with the highlights, piece by piece,** in the same slice and under the same
+  limits. A piece's defuns take the place of those that meet it, so an outer defun that meets
+  it comes back with its new extent; of two patterns on one node the first wins. A piece past
+  the match limit finds none; one the slice stops is done again. Edits splice the document's
+  defuns as they splice its highlights.
+- **A buffer takes defuns only from a done report,** of its text highlighted whole, mapped
+  through the edits since and then through each edit, with the highlights: dropped with them,
+  never kept for a buffer that may hold secrets, which is never parsed. With none, or with an
+  empty list, the motions and `imenu` go by the lines.
+- **Ranges answer as the lines do** (`sexp/defun/ranges.rs`): a defun starts at its range's
+  start and ends at the start of the line after its last byte, and its bounds take in the
+  comment above as the lines' do. On a text both read, both give the same answer at every
+  offset. A `Finder` picks one or the other.
+- **At most 16,384 defuns a buffer;** past them, none for good, and the lines answer. Each edit
+  maps them all on the copy it is staged on, as the highlights are: at the cap, about 0.16 ms
+  at one cursor and 1 ms at 1,000 in a release build (0.5 ms and 2.6 ms at 65,536, which is why
+  the cap is lower). 16,385 one-line functions are highlighted and dropped in well under a
+  second in a debug build, and 2,000 nested modules found once each.
+- **Reading them is charged:** a motion pays a seek and 16 bytes of its budget for each defun it
+  reads back over, found by binary search.
+- **`imenu` is built as `C-.` is** (ADR 0088): `ArgSpec::Definitions`, rows `<line>: <kind>
+  <name>` or `<line>: <text>`, at most 10,000 and 200 bytes each, escaped, in the buffer's
+  order, with no history, and the preview never of a buffer that may hold secrets; it shares
+  `C-.`'s list of places, one at a time. A name is read no further than a row shows, and rows
+  that read the same are listed once, found with a hash set. Going to a row lists the rows
+  again and goes to the first with its text, so no list outlives its prompt. `Person`, as
+  `consult-line` is: its rows are the buffer's text, and its prompt is marked as beside a
+  secret when the buffer may hold one.
+- **Public items, as approved:** `syntax::Defun { range, name, kind }`; `syntax::DefunKind
+  { Function, Method, Type, Interface, Module, Implementation, Macro, Constant }` with `label`;
+  `syntax::Defuns` with `new`, `iter`, `around`, `before` and `after` (each giving
+  `Option<&Defun>`, not a range as the list above had it), `replace` and `splice`;
+  `Syntax::with_defuns`; `Buffer::defuns` and `Buffer::take_defuns`; `ArgSpec::Definitions`;
+  `Editor::open_definition_list` and `Editor::go_to_listed_definition`; and in `oso-syntax`,
+  `Report::defuns` and `Document::defuns`.
+
 ## Step 8, as built
 
 Built on 2026-11-29.

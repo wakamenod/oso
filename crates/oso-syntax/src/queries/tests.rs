@@ -44,6 +44,25 @@ fn every_highlight_capture_names_a_class() {
 }
 
 #[test]
+fn every_definitions_capture_is_a_kind_or_the_name() {
+    let mut queries = Queries::new();
+    for kind in ALL
+        .into_iter()
+        .filter(|kind| matches!(kind, Kind::Definitions(_)))
+    {
+        assert!(queries.prepare(kind), "{kind:?}");
+        let prepared = queries.get(kind).unwrap();
+        assert!(prepared.name.is_some(), "{kind:?} captures no @name");
+        for (name, defun) in prepared.query.capture_names().iter().zip(&prepared.kinds) {
+            assert!(
+                defun.is_some() || *name == "name",
+                "{kind:?} captures @{name}"
+            );
+        }
+    }
+}
+
+#[test]
 fn queries_use_only_the_predicates_tree_sitter_evaluates() {
     let mut queries = Queries::new();
     for kind in ALL {

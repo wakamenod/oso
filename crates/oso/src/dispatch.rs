@@ -644,6 +644,8 @@ mod idle_exit_tests;
 #[cfg(test)]
 mod ime_tests;
 #[cfg(test)]
+mod imenu_tests;
+#[cfg(test)]
 mod indent_tests;
 #[cfg(test)]
 mod isearch_tests;

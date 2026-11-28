@@ -171,6 +171,7 @@ pub(super) fn report(key: u64, outcome: Outcome, done: bool) -> Report<u64> {
         revision: 0,
         outcome,
         done,
+        defuns: None,
     }
 }
 

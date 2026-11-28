@@ -332,6 +332,11 @@ impl Syntax {
             Outcome::Highlights(highlights) => {
                 // False for a report the buffer cannot take, which changes nothing.
                 taken = buffer.take_highlights(report.revision, highlights);
+                // Only a done report has them: defuns found in part of the text would mislead
+                // the motions by defuns (ADR 0190, step 7).
+                if taken && let Some(defuns) = report.defuns {
+                    buffer.take_defuns(report.revision, defuns);
+                }
                 // Whole at its revision only if no edit came since.
                 if taken && report.done && report.revision == buffer.revision() {
                     self.whole
@@ -407,6 +412,7 @@ fn rekeyed<Key, Other>(report: Report<Key>, key: Other) -> Report<Other> {
         revision,
         outcome,
         done,
+        defuns,
         buffer: _,
     } = report;
     Report {
@@ -416,6 +422,7 @@ fn rekeyed<Key, Other>(report: Report<Key>, key: Other) -> Report<Other> {
         revision,
         outcome,
         done,
+        defuns,
     }
 }
 

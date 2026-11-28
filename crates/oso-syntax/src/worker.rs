@@ -31,7 +31,7 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlights, Splice, compose};
+use oso_core::syntax::{Defuns, Highlights, Splice, compose};
 
 pub use doomed::Doomed;
 pub use unowned::Refused;
@@ -39,7 +39,7 @@ use unowned::{Kind, Stale};
 
 use crate::document::{Clock, Document, Failure, Highlighted, MAX_WAITING};
 use crate::language::Language;
-use crate::queries::Queries;
+use crate::queries::{Defined, Queries};
 
 /// How long one slice takes at most, about.
 pub(crate) const SLICE: Duration = Duration::from_millis(20);
@@ -84,6 +84,10 @@ pub struct Report<Key> {
     /// highlighted at (ADR 0122, step 9). Each comes even when nothing changed since the
     /// report before.
     pub done: bool,
+    /// The defuns of the whole text, on a done report of a language a query finds them in
+    /// (ADR 0190, step 7); none on any other report, so that a buffer never takes defuns found
+    /// in part of its text.
+    pub defuns: Option<Defuns>,
 }
 
 /// New highlights, or the end of highlighting in a buffer.
@@ -427,20 +431,21 @@ impl<Key: Copy + Eq + Hash> Scheduler<Key> {
         slot.checked_out = false;
         let document = checkout.document?;
         let (epoch, revision) = (slot.epoch, slot.revision);
-        let report = |outcome, done| Report {
+        let report = |outcome, done, defuns| Report {
             buffer: checkout.buffer,
             epoch,
             stamp,
             revision,
             outcome,
             done,
+            defuns,
         };
         if let Highlighted::Failed(failure) = outcome {
             if let Some(slot) = self.remove(&checkout.buffer) {
                 self.bury(slot);
             }
             self.doomed.push(document);
-            return Some(report(Outcome::Failed(failure), false));
+            return Some(report(Outcome::Failed(failure), false, None));
         }
         // A document's last report, and a buffer's once a revision, says it is done, even
         // with nothing new since the one before.
@@ -451,7 +456,13 @@ impl<Key: Copy + Eq + Hash> Scheduler<Key> {
             };
         let sent = (done || due(slot, &document, outcome)).then(|| {
             slot.reported = Some((document.changes(), Instant::now()));
-            report(Outcome::Highlights(document.highlights().clone()), done)
+            let defuns = (done && Defined::of(document.language()).is_some())
+                .then(|| document.defuns().clone());
+            report(
+                Outcome::Highlights(document.highlights().clone()),
+                done,
+                defuns,
+            )
         });
         if done {
             slot.done_at = Some((epoch, revision));
@@ -494,6 +505,7 @@ impl<Key: Copy + Eq + Hash> Scheduler<Key> {
             revision: slot.revision,
             outcome: Outcome::Lost,
             done: false,
+            defuns: None,
         };
         if let Some(slot) = self.remove(&checkout.buffer) {
             self.bury(slot);

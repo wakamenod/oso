@@ -83,6 +83,10 @@ pub fn map(
         (ArgSpec::Mark { .. }, _) => Err(format!(
             "{name} reads a mark, which only its prompt takes, from keys"
         )),
+        // The rows are the buffer's text, shown only in its prompt (ADR 0190, step 7).
+        (ArgSpec::Definitions { .. }, _) => Err(format!(
+            "{name} reads a definition, which only its prompt takes, from keys"
+        )),
         // The rows are shown only in its prompt, which the channel never sees (ADR 0138).
         (ArgSpec::Diagnostics { .. }, _) => Err(format!(
             "{name} reads a diagnostic, which only its prompt takes, from keys"
@@ -305,6 +309,8 @@ mod tests {
             prompt: "Go to mark: ",
         };
         assert!(refused(mark, Given::Nothing).contains("mark"));
+        let definitions = ArgSpec::Definitions { prompt: "Imenu: " };
+        assert!(refused(definitions, Given::Nothing).contains("definition"));
         let diagnostics = ArgSpec::Diagnostics {
             prompt: "Diagnostics",
         };

@@ -38,6 +38,7 @@ fn a_review_s_side_gets_a_job_while_a_window_shows_it_and_takes_its_report() {
         revision: job.revision,
         outcome: Outcome::Highlights(highlights),
         done: true,
+        defuns: None,
     };
     assert!(syntax.take(&mut editor, report).redraw);
     assert!(editor.buffer(side).unwrap().highlights().is_some());
@@ -87,6 +88,7 @@ fn a_side_whose_highlighting_failed_is_not_tried_again_by_hiding_it() {
         revision: job.revision,
         outcome: Outcome::Failed(Failure::TooSlow),
         done: true,
+        defuns: None,
     };
     assert!(syntax.take(&mut editor, report).message.is_some());
     editor.show_in(window, id);

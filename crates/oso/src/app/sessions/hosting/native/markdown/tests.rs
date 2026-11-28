@@ -163,6 +163,7 @@ impl Setup {
             revision: 0,
             outcome,
             done,
+            defuns: None,
         };
         reported(&mut self.natives, &mut self.editor, &self.freer, report)
     }

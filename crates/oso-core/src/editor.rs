@@ -43,6 +43,7 @@ mod completion;
 mod copies;
 mod crossing;
 mod cursors;
+mod definitions;
 mod diagnostics;
 mod dictation;
 mod directories;
@@ -219,7 +220,7 @@ pub struct Editor {
     /// The directory oso started in.
     start_directory: std::path::PathBuf,
     /// The marks the last `C-.` listed (ADR 0088).
-    mark_list: Option<marks::MarkList>,
+    place_list: Option<marks::PlaceList>,
     /// The ring's entries a `M-y` list shows (ADR 0091).
     kill_list: Option<yank_pop::KillList>,
     /// What the person sent native sessions, and the list of it (ADR 0165).
@@ -370,7 +371,7 @@ impl Editor {
             messages_buffer: BufferId(0),
             command_left_secret: None,
             home: None,
-            mark_list: None,
+            place_list: None,
             kill_list: None,
             past_prompts: past_prompts::PastPrompts::default(),
             file_list: files::FileList::default(),

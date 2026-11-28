@@ -283,6 +283,7 @@ fn a_judgement_that_withholds_drops_highlights_and_the_log() {
     buffer.set_mode(Mode::Toml);
     assert!(buffer.is_secret(), "unjudged");
     assert!(!buffer.take_highlights(buffer.revision(), Highlights::new(0)));
+    assert!(!buffer.take_defuns(buffer.revision(), defuns(&[])));
     buffer.judge_secret(Some(&[PathBuf::from("/p/credentials.toml")]));
     assert!(buffer.is_secret());
     assert!(buffer.highlights().is_none());
@@ -303,8 +304,10 @@ fn judged_with_highlighting() -> (Buffer, u64) {
     edit(&mut buffer, 0..0, "abc");
     let start = buffer.revision();
     assert!(buffer.take_highlights(start, string(3, 0..3)));
+    assert!(buffer.take_defuns(start, defuns(&[(0, 3)])));
     edit(&mut buffer, 0..0, "x");
     assert!(buffer.highlights().is_some());
+    assert!(buffer.defuns().is_some());
     assert!(buffer.splices_since(start).is_some());
     (buffer, start)
 }
@@ -408,4 +411,59 @@ fn a_followed_buffer_that_may_hold_secrets_keeps_no_log() {
     let now = buffer.revision();
     edit(&mut buffer, 0..0, "y");
     assert_eq!(buffer.edits_since(now), None, "nor of its edits");
+}
+
+/// Defuns of `ranges`, each a function from its start to its end, named by its first byte.
+fn defuns(ranges: &[(usize, usize)]) -> crate::syntax::Defuns {
+    let mut defuns = crate::syntax::Defuns::new();
+    let found = ranges
+        .iter()
+        .map(|&(start, end)| crate::syntax::Defun {
+            range: start..end,
+            name: start..start + 1,
+            kind: crate::syntax::DefunKind::Function,
+        })
+        .collect();
+    defuns.replace(0..usize::MAX, found);
+    defuns
+}
+
+fn defun_ranges(buffer: &Buffer) -> Option<Vec<std::ops::Range<usize>>> {
+    buffer
+        .defuns()
+        .map(|defuns| defuns.iter().map(|defun| defun.range.clone()).collect())
+}
+
+#[test]
+fn defuns_follow_the_edits_since_their_report_and_go_with_the_highlights() {
+    let mut buffer = rust("fn a() {}\nfn b() {}\n");
+    let reported = buffer.revision();
+    edit(&mut buffer, 0..0, "// x\n");
+    assert!(buffer.take_highlights(reported, Highlights::new(20)));
+    assert!(buffer.take_defuns(reported, defuns(&[(0, 9), (10, 19)])));
+    assert_eq!(defun_ranges(&buffer), Some(vec![5..14, 15..24]));
+    // An edit after maps them, and undo maps them back.
+    edit(&mut buffer, 15..15, "  ");
+    assert_eq!(defun_ranges(&buffer), Some(vec![5..14, 17..26]));
+    undo(&mut buffer);
+    assert_eq!(defun_ranges(&buffer), Some(vec![5..14, 15..24]));
+    buffer.drop_highlights();
+    assert_eq!(defun_ranges(&buffer), None);
+}
+
+#[test]
+fn a_buffer_that_may_hold_secrets_shows_and_takes_no_defuns() {
+    let mut buffer = rust("fn a() {}");
+    let start = buffer.revision();
+    assert!(buffer.take_highlights(start, Highlights::new(9)));
+    assert!(buffer.take_defuns(start, defuns(&[(0, 9)])));
+    assert!(buffer.defuns().is_some());
+    assert!(buffer.treat_as_secret());
+    assert_eq!(defun_ranges(&buffer), None);
+    assert!(
+        !buffer.keeps_highlighting(),
+        "the defuns are dropped, not only hidden"
+    );
+    assert!(!buffer.take_defuns(buffer.revision(), defuns(&[(0, 9)])));
+    assert_eq!(defun_ranges(&buffer), None);
 }

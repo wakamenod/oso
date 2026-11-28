@@ -1153,7 +1153,17 @@ step 3):
   report), a head inside a string or a block comment that spans lines is taken as one. A
   defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-  Methods with no keyword, such as a JavaScript class's, are not found yet (step 7).
+- In Rust, Go, JavaScript, TypeScript and TSX the highlighter's definitions query finds the
+  defuns once a buffer is highlighted whole (step 7): a class's methods with no keyword, an
+  `impl`'s items, functions held in variables. The keys go by those, and stop where the lines
+  would; until the first whole report, and in every other mode, by the lines.
+- `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
+  the text around the selected one beside it, as `C-.` lists the marks. In the languages above a
+  row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
+  `const`) and the name; elsewhere it is the line and the text of the line a defun starts on.
+  `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
+  hold secrets is never parsed, so it is listed by its lines, and its preview is withheld.
+  With none it says "No definitions".
 
 ## query-replace
 

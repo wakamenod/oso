@@ -15,12 +15,13 @@ use crate::minibuffer::{PromptError, PromptId};
 /// The most bytes of a mark's line a row shows.
 const LINE_BYTES: usize = 200;
 
-/// The marks a `C-.` prompt lists: the buffer they are in, and each row's text with its offset.
+/// The places a `C-.` prompt lists, its marks, or an `imenu` prompt, its defuns (ADR 0190,
+/// step 7): the buffer they are in, and each row's text with its offset.
 #[derive(Debug)]
-pub(super) struct MarkList {
-    prompt: PromptId,
-    buffer: BufferId,
-    marks: Vec<(String, usize)>,
+pub(super) struct PlaceList {
+    pub(super) prompt: PromptId,
+    pub(super) buffer: BufferId,
+    pub(super) marks: Vec<(String, usize)>,
 }
 
 impl Editor {
@@ -69,7 +70,7 @@ impl Editor {
         };
         // No history: the rows are this buffer's text.
         let prompt = self.open_completion_as(label, "", items, style)?;
-        self.mark_list = Some(MarkList {
+        self.place_list = Some(PlaceList {
             prompt,
             buffer: id,
             marks,
@@ -77,10 +78,10 @@ impl Editor {
         Ok(prompt)
     }
 
-    /// The buffer and the offset of the mark the innermost prompt's selected row names, while
-    /// that prompt is a `C-.` list of the buffer the tiled window shows.
-    pub(super) fn selected_mark(&self) -> Option<(BufferId, usize)> {
-        let list = self.mark_list.as_ref()?;
+    /// The buffer and the offset of the place the innermost prompt's selected row names, while
+    /// that prompt is a `C-.` or an `imenu` list of the buffer the tiled window shows.
+    pub(super) fn selected_place(&self) -> Option<(BufferId, usize)> {
+        let list = self.place_list.as_ref()?;
         let prompt = self.prompt().filter(|prompt| prompt.id() == list.prompt)?;
         if self.tiled().0.buffer() != list.buffer {
             return None;
@@ -134,14 +135,14 @@ impl Editor {
         self.follow_cursor();
     }
 
-    /// Forgets a `C-.` list whose prompt `closed`.
+    /// Forgets a `C-.` or an `imenu` list whose prompt `closed`.
     pub(super) fn forget_marks(&mut self, closed: PromptId) {
         if self
-            .mark_list
+            .place_list
             .as_ref()
             .is_some_and(|list| list.prompt == closed)
         {
-            self.mark_list = None;
+            self.place_list = None;
         }
     }
 }
@@ -167,7 +168,7 @@ mod tests {
                 .collect()
         };
         assert_eq!(rows, ["3:0: three", "2:0: two"]);
-        assert_eq!(editor.selected_mark().map(|(_, offset)| offset), Some(8));
+        assert_eq!(editor.selected_place().map(|(_, offset)| offset), Some(8));
         editor.quit();
         editor.go_to_listed_mark("2:0: two").unwrap();
         let selections = &editor.window().selections;

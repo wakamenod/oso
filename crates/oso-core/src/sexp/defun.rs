@@ -8,16 +8,19 @@
 //!   are found by indentation, a Markdown section's by its level.
 //! - A defun's bounds are whole lines, from the comment just above it (and in Rust its
 //!   attributes) to the start of the line after its end.
-//! - What the commands ask goes through [`Find`], so that the worker's ranges (step 7) can
-//!   answer before the lines do.
+//! - What the commands ask goes through [`Find`]: the worker's ranges answer where the buffer
+//!   has them (step 7, `ranges`), and the lines elsewhere.
 //! - Each reads within its command's budget; past it, the motion stops at the last defun it
 //!   found whole.
 
 mod ends;
+mod finder;
 mod lines;
+mod ranges;
 
 use std::ops::Range;
 
+use finder::finder;
 use lines::{LineAt, LinesAhead, LinesBehind};
 
 use super::heads::{self, Ends, Head};
@@ -86,6 +89,22 @@ pub fn defun_bounds(
     budget: &mut WalkBudget,
 ) -> Option<Range<usize>> {
     finder(syntax).bounds(offset, budget).ok().flatten()
+}
+
+/// Where the heads of `syntax`'s defuns are, found by their lines, at most `most` of them, for
+/// `imenu` in a buffer the worker found no defuns in (ADR 0190, step 7). Past `budget`, those
+/// found so far.
+pub(crate) fn defun_heads(syntax: &Syntax<'_>, most: usize, budget: &mut WalkBudget) -> Vec<usize> {
+    let mut by_lines = ByLines::new(syntax);
+    let mut lines = LinesAhead::new(syntax.display, 0);
+    let mut heads = Vec::new();
+    while heads.len() < most {
+        match by_lines.next(&mut lines, syntax.display.len(), budget) {
+            Ok(Some(found)) => heads.push(found.at),
+            Ok(None) | Err(_) => break,
+        }
+    }
+    heads
 }
 
 /// Moves `selection` to what `next` finds from where it is, `n` times. Past the last, it goes
@@ -163,14 +182,6 @@ trait Find {
     ) -> Result<Option<Range<usize>>, ScanError>;
 }
 
-/// What finds defuns in `syntax`'s text. Step 7 puts the worker's ranges first here.
-fn finder<'a>(syntax: &Syntax<'a>) -> impl Find + 'a {
-    ByLines {
-        syntax: *syntax,
-        json_indent: None,
-    }
-}
-
 /// A head found on its line.
 #[derive(Clone, Debug)]
 struct Found {
@@ -218,7 +229,14 @@ fn indent(text: &[u8]) -> usize {
         .count()
 }
 
-impl ByLines<'_> {
+impl<'a> ByLines<'a> {
+    fn new(syntax: &Syntax<'a>) -> Self {
+        Self {
+            syntax: *syntax,
+            json_indent: None,
+        }
+    }
+
     fn display(&self) -> &DisplaySnapshot {
         self.syntax.display
     }
@@ -325,8 +343,19 @@ impl ByLines<'_> {
         floor: usize,
         budget: &mut WalkBudget,
     ) -> Result<usize, ScanError> {
-        let mut start = found.line;
-        let mut lines = LinesBehind::new(self.display(), found.line);
+        self.above_line(found.line, floor, budget)
+    }
+
+    /// Where the lines that go with the line that starts at `line` start above it, but not
+    /// above `floor`: comments alone, and in Rust attributes.
+    fn above_line(
+        &self,
+        line: usize,
+        floor: usize,
+        budget: &mut WalkBudget,
+    ) -> Result<usize, ScanError> {
+        let mut start = line;
+        let mut lines = LinesBehind::new(self.display(), line);
         while start > floor {
             let Some(line) = lines.next(budget)? else {
                 break;

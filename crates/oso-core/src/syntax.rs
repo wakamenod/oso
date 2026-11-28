@@ -5,9 +5,11 @@
 //! Must not depend on: `buffer`, `editor` or `display_map`; it sees only offsets.
 
 mod compose;
+mod defuns;
 mod highlights;
 
 pub use compose::compose;
+pub use defuns::{Defun, DefunKind, Defuns};
 pub(crate) use highlights::RunsBefore;
 pub use highlights::{Highlights, Runs};
 
