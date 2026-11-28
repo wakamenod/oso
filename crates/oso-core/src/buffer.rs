@@ -49,6 +49,7 @@ mod splice;
 mod starts;
 mod terminal;
 mod trim;
+mod view;
 pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whitespace};
 
 pub use crate::secret::Verdict;
@@ -211,6 +212,8 @@ pub struct Buffer {
     revision: u64,
     /// Whether its long lines wrap in the windows that show it (ADR 0100).
     wraps: bool,
+    /// The display column `next-line` and `previous-line` go to, in cells (ADR 0190).
+    goal_column: Option<usize>,
     /// Whether the text may hold secrets (ADR 0044, ADR 0051). Withheld from the moment
     /// a file is visited until the host knows better.
     verdict: Verdict,
@@ -300,6 +303,7 @@ impl Buffer {
             loading: None,
             revision: 0,
             wraps: false,
+            goal_column: None,
             verdict: Verdict::Ordinary,
             yanked_secret: false,
             withheld_from_agents: false,
@@ -436,17 +440,6 @@ impl Buffer {
     /// it (shaped rows) know when to check it again.
     pub fn revision(&self) -> u64 {
         self.revision
-    }
-
-    /// Whether its long lines wrap in the windows that show it, each at its own width, rather
-    /// than run past the right edge (ADR 0100).
-    pub fn wraps(&self) -> bool {
-        self.wraps
-    }
-
-    /// Wraps its long lines or not. The editor brings its windows along.
-    pub(crate) fn set_wraps(&mut self, wraps: bool) {
-        self.wraps = wraps;
     }
 
     /// The state of the content now. A safe save reads this with the text it

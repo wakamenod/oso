@@ -218,7 +218,7 @@ pub(super) fn column_offset(text: &Rope, row: usize, column: VisitColumn) -> usi
     let (start, end) = (text.line_start(row), text.line_end(row));
     let offset = match column {
         VisitColumn::Chars(chars) => {
-            text.char_to_offset(text.chars_before(start).saturating_add(chars))
+            text.char_to_offset(text.offset_to_char(start).saturating_add(chars))
         }
         VisitColumn::Utf8(bytes) => {
             text.clip_offset(start.saturating_add(bytes).min(end), Bias::Left)

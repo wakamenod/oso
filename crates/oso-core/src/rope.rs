@@ -307,8 +307,9 @@ impl Rope {
         point
     }
 
-    /// The characters before `offset`, clipped to a character's start. O(log n).
-    pub(crate) fn chars_before(&self, offset: usize) -> usize {
+    /// The characters (Unicode scalar values) before `offset`, which is clipped to a
+    /// character's start. O(log n).
+    pub fn offset_to_char(&self, offset: usize) -> usize {
         let offset = self.clip_offset(offset, Bias::Left);
         let mut cursor = self.tree.cursor::<(usize, Chars)>();
         cursor.seek(&offset, Bias::Right);
@@ -319,9 +320,9 @@ impl Rope {
         chars.0 + within
     }
 
-    /// The offset of the character `chars`, counted from the start; the end past the last.
-    /// O(log n).
-    pub(crate) fn char_to_offset(&self, chars: usize) -> usize {
+    /// The offset of the character (Unicode scalar value) `chars`, counted from 0; the end
+    /// past the last. O(log n).
+    pub fn char_to_offset(&self, chars: usize) -> usize {
         let mut cursor = self.tree.cursor::<(Chars, usize)>();
         cursor.seek(&Chars(chars), Bias::Right);
         let (start, offset) = *cursor.start();
@@ -781,14 +782,14 @@ pub(crate) mod tests {
         let rope = Rope::from(text.as_str());
         for (chars, (offset, _)) in text.char_indices().enumerate() {
             assert_eq!(rope.char_to_offset(chars), offset);
-            assert_eq!(rope.chars_before(offset), chars);
+            assert_eq!(rope.offset_to_char(offset), chars);
         }
         let all = text.chars().count();
         assert_eq!(rope.char_to_offset(all), text.len());
         assert_eq!(rope.char_to_offset(all + 10), text.len());
-        assert_eq!(rope.chars_before(text.len()), all);
+        assert_eq!(rope.offset_to_char(text.len()), all);
         // Inside a character, its start.
-        assert_eq!(rope.chars_before(2), 1);
+        assert_eq!(rope.offset_to_char(2), 1);
     }
 
     /// Pieces of text that random tests are built from: ASCII, Japanese,
