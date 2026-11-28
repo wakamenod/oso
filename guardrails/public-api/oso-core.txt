@@ -3211,6 +3211,7 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::balance_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_other_windows(&mut self) -> bool
 pub fn oso_core::editor::Editor::delete_window(&mut self) -> core::result::Result<(), oso_core::editor::SoleWindow>
+pub fn oso_core::editor::Editor::next_window(&self) -> core::option::Option<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::other_window(&mut self, isize)
 pub fn oso_core::editor::Editor::resize_window(&mut self, oso_core::frame::Way, isize) -> core::result::Result<(), oso_core::editor::CannotResize>
 pub fn oso_core::editor::Editor::select_window(&mut self, oso_core::window::WindowId)
@@ -3360,17 +3361,20 @@ pub fn oso_core::editor::Editor::frame(&self) -> &oso_core::frame::FrameLayout
 pub fn oso_core::editor::Editor::other_cursor_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::prompt_region_cells(&self, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::recenter(&mut self, oso_core::window::Recenter) -> bool
+pub fn oso_core::editor::Editor::recenter_of(&mut self, oso_core::window::WindowId, oso_core::window::Recenter) -> bool
 pub fn oso_core::editor::Editor::region_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>)
 pub fn oso_core::editor::Editor::regions(&self, oso_core::window::WindowId) -> core::option::Option<&oso_core::frame::WindowRegions>
 pub fn oso_core::editor::Editor::restore_positions(&mut self, oso_core::selection::SelectionSet, oso_core::window::Scroll)
 pub fn oso_core::editor::Editor::restore_positions_in(&mut self, oso_core::window::WindowId, oso_core::selection::SelectionSet, oso_core::window::Scroll)
 pub fn oso_core::editor::Editor::scroll_lines(&mut self, isize) -> core::result::Result<bool, oso_core::motion::Edge>
+pub fn oso_core::editor::Editor::scroll_lines_of(&mut self, oso_core::window::WindowId, isize) -> core::result::Result<bool, oso_core::motion::Edge>
 pub fn oso_core::editor::Editor::scroll_view(&mut self, oso_core::window::WindowId, isize) -> bool
 pub fn oso_core::editor::Editor::scroll_view_sideways(&mut self, oso_core::window::WindowId, isize) -> bool
 pub fn oso_core::editor::Editor::set_frame_size(&mut self, oso_core::frame::FrameSize) -> bool
 pub fn oso_core::editor::Editor::set_view_size(&mut self, oso_core::window::ViewSize) -> bool
 pub fn oso_core::editor::Editor::tiled_regions(&self) -> oso_core::frame::WindowRegions
 pub fn oso_core::editor::Editor::top_row(&self) -> usize
+pub fn oso_core::editor::Editor::window_mut_of(&mut self, oso_core::window::WindowId) -> core::option::Option<(&mut oso_core::window::Window, &oso_core::buffer::Buffer)>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::default_directory(&self, oso_core::buffer::BufferId) -> std::path::PathBuf
 pub fn oso_core::editor::Editor::set_buffer_directory(&mut self, oso_core::buffer::BufferId, std::path::PathBuf)

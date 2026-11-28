@@ -52,6 +52,25 @@ in the background color, so no partly shown row or column is drawn
   modeline included. Over a divider, the echo area or the margins it scrolls the selected
   window, and over a float the window under it.
 
+### Scrolling and the window's rows
+
+Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
+
+- `M-r` goes to the start of the window's middle row, then its top row, then its bottom row on
+  repeats. With N it goes to row N from the top, or from the bottom when N is negative (`M--` is
+  the last), and a row past the text goes to the buffer's end. It leaves one cursor, grows a
+  shown region and selects with Shift. Inside isearch, `M-r` still toggles regexps.
+- `C-M-v` and `M-<next>` scroll the next window in `C-x o`'s order up a screen, and `C-M-S-v`
+  and `M-<prior>` scroll it down. With N they scroll N lines. `M-<home>` and `M-<end>` take its
+  cursors to its buffer's ends: they set the mark there first, and put the line in the window's
+  middle. `C-M-S-l` recenters it as `C-l` does. Its cursors move into view, as `C-v` moves them,
+  and the selected window stays selected. With one window they say "No other window to scroll".
+- `C-x <` scrolls the text left by the window's width less 2 columns, and `C-x >` scrolls it
+  right; with N, N columns. Going left stops once the widest row in view shows its end. Cursors
+  move into view. A cursor on a line too short to reach the view goes to the line's end, and the
+  view comes back to show the primary cursor. Nothing scrolls while the buffer wraps.
+- `scroll-up-line` and `scroll-down-line` (no keys) scroll by one line, or N.
+
 ## Minibuffer and completion
 
 - The minibuffer **hangs from the top edge** of the text area, centered, over its first rows
