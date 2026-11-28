@@ -4,8 +4,9 @@
 //! waits, with no question, and the echo area names them and says that `C-g` cancels. Once
 //! nothing has held it for the hold (`IdleClock`), with no prompt open, the restart begins as
 //! it would have. Terminals do not hold it, as they are carried. Meanwhile a session's queue
-//! waits, as for an exit that waits (`Turn::leaving`), and the person's send starts the hold
-//! again. The editor holds the wait (`Editor::restart_when_idle`), so that `C-g` and `C-x C-c`
+//! goes as at any time, as a queued message would refuse the restart once it began, and each
+//! message sent, the queue's or the person's, starts the hold again (amended 2026-11-29). The
+//! editor holds the wait (`Editor::restart_when_idle`), so that `C-g` and `C-x C-c`
 //! cancel it as they cancel an exit's. Once it begins, the restart ends the native sessions
 //! first (part 4c): the bound of that is looked at here too, before the loop waits, and its
 //! deadline is the loop's.

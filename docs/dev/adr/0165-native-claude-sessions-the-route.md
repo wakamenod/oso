@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" (2026-11-29)
 - Date: 2026-11-21
 
 ## Context
@@ -724,10 +724,10 @@ part 2a-1). The author chose (a) on Q1 and on each of Q1a to Q1e:
   nothing queued goes until the person sends again, or, while the process runs, sends with an
   empty composer, which sends the next once the session is idle. A send while the process
   starts waits, unpaused, for its first turn's end; one after it ended is queued, and the queue
-  stays paused, its heading saying the session stopped. Nothing queued goes while oso waits
-  for the sessions to be idle to exit (`quit-when-idle`, ADR 0133), as it would start a turn
-  the exit waits for; what the person sends then goes, and the exit's wait starts again. A
-  refused send changes nothing. `C-u C-c C-c` (send now, interrupting) and `C-c C-k` as an
+  stays paused, its heading saying the session stopped. While oso waits for the sessions to be
+  idle to exit (`quit-when-idle`, ADR 0133), what is queued goes as at any time, and its turn
+  starts the exit's wait again, as the person's send does: held, it would be lost with the exit
+  (amended 2026-11-29, below). A refused send changes nothing. `C-u C-c C-c` (send now, interrupting) and `C-c C-k` as an
   interrupt came with part 2c.
 - **The rules are one pure state machine,** `sessions::native::queue`, told whether a turn runs,
   whether the process starts, runs or ended, and whether oso waits to exit, and tested there;
@@ -2011,10 +2011,10 @@ The author's (a) on Q4-1: the restart waits without asking, and `C-g` cancels it
   the two waits at a time. `C-x C-c`'s question does not name a native session's turn (it reads
   terminals only, `busy_terminals`), so with nothing else at risk it exits at once; that gap is
   older than this part, and its fix is its own change.
-- **Meanwhile,** a native session's queue sends nothing on its own, as for an exit that waits,
-  and neither while the restart is under way (`Turn::leaving`), since each message would start
-  a turn the restart waits for again. The person's own send goes, and starts the hold again. A
-  queued message still refuses the restart once it would begin (part 2a's rule). A session
+- **Meanwhile,** as amended 2026-11-29 (below), a native session's queue goes as at any time,
+  and each message sent, the queue's or the person's, starts the hold again; only while the
+  restart is under way does it send nothing (`Turn::leaving`). A queued message still refuses
+  the restart once it would begin (part 2a's rule). A session
   interrupted with a signal resumes as it would, and holds the restart while it starts: part
   2c's "Nothing resumes … while oso waits to quit or restart" holds for an exit that waits and
   a restart under way, not a restart that waits, so that a session that ran is still running
@@ -2045,6 +2045,17 @@ The author's (a) on Q4-1: the restart waits without asking, and `C-g` cancels it
   waiting; the person cancels); a test of the
   app's own wiring (the queue held, a refusal once due) beside the end-to-end flows, as the app
   has no harness of its own.
+- **Amended 2026-11-29: a wait holds no queue.** As first built, an exit or a restart that
+  waited for the sessions held every native session's queue, while the person's own sends
+  went. A wait that agents' sessions kept busy, which may not end, then held the person's
+  queued message as long, with no mark on its rows; the restart would have refused that
+  message once it began, and the exit lost it. The author chose (option 1, through the
+  orchestrator): only a restart under way, or an instance still taking over, holds the queue
+  (`App::turn`'s `leaving` is `restart_holds`). An exit or a restart that waits sends what is
+  queued once the session is idle, as at any time, and that turn holds the wait again, as
+  `deliver` restarts both holds. End to end (`sessions::native::restart_wait`): a message
+  queued while a restart waits goes, and the restart follows its turn; one queued while an
+  exit waits goes, and the exit follows.
 
 ### Part 4c: `oso-restart` resumes native sessions in place
 

@@ -1555,8 +1555,9 @@ a switch made with its command stands until that setting changes in the file
   resume, a mode switch's and a fork start with both; a session resumed after oso restarted
   does not. `C-u C-c C-c` interrupts and sends
   the composer's text first, ahead of the queue,
-  which then goes on; with no turn under way it is `C-c C-c`. Nothing queued goes while oso
-  waits to quit when idle. A message holding secret text a yank brought is not sent. A restart
+  which then goes on; with no turn under way it is `C-c C-c`. Nothing queued goes while a
+  restart is under way; while oso only waits to quit or restart when idle, it goes as at any
+  time, and its turn holds that wait. A message holding secret text a yank brought is not sent. A restart
   is refused while a composer holds text or a queue holds messages. Otherwise `oso-restart`
   stops each native session that runs, and the new oso resumes it in its buffer, in its
   permission mode, with its model and effort, under a row "Resumed after oso-restart."; the
