@@ -729,6 +729,10 @@ part 2a-1). The author chose (a) on Q1 and on each of Q1a to Q1e:
   starts the exit's wait again, as the person's send does: held, it would be lost with the exit
   (amended 2026-11-29, below). A refused send changes nothing. `C-u C-c C-c` (send now, interrupting) and `C-c C-k` as an
   interrupt came with part 2c.
+- **Why the queue's first waits** is `Queue::held`'s (added 2026-11-29): a turn under way, the
+  process not running, a restart under way, a pause or an edit, or nothing queued; `idle` sends
+  only when nothing holds it. `RUST_LOG=oso::native_queue=debug` logs it each time it changes,
+  with the counts and flags it reads and each turn's start and end, and never a message's text.
 - **The rules are one pure state machine,** `sessions::native::queue`, told whether a turn runs,
   whether the process starts, runs or ended, and whether oso waits to exit, and tested there;
   the app carries out what it comes to, and the queue goes from one place, after each event.
