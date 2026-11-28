@@ -5,14 +5,15 @@
 //! host-owned state and does not know its keys.
 //!
 //! Motion commands move every cursor of the selected window (ADR 0007), and keep
-//! their marks. With Shift they select, and `M-<` and `M->` set the mark where the
+//! their marks. `next-line` and `previous-line` go to the buffer's goal column while one is
+//! set (`commands::point`, ADR 0190). With Shift they select, and `M-<` and `M->` set the mark where the
 //! cursors were (ADR 0071). After each command the dispatcher scrolls the window to
 //! keep its cursor in view (`Editor::follow_cursor`).
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::display_map::DisplaySnapshot;
 use oso_core::motion::{self, Edge, WalkBudget};
-use oso_core::selection::Selection;
+use oso_core::selection::{Goal, Selection};
 use oso_core::word;
 
 use super::budget_left;
@@ -198,14 +199,23 @@ fn backward_word(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 }
 
 fn next_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    move_cursors(ctx, |display, s| {
-        motion::move_lines(display, s, args.count())
-    })
+    move_lines(ctx, args.count())
 }
 
 fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let n = args.count().saturating_neg();
-    move_cursors(ctx, |display, s| motion::move_lines(display, s, n))
+    move_lines(ctx, args.count().saturating_neg())
+}
+
+/// Moves every cursor `n` lines, to the buffer's goal column while `set-goal-column` has set
+/// one (ADR 0190), and to each cursor's own goal otherwise.
+fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    let goal_column = ctx.editor.current().1.goal_column();
+    move_cursors(ctx, |display, s| {
+        if let Some(column) = goal_column {
+            s.goal = Some(Goal::Column(column));
+        }
+        motion::move_lines(display, s, n)
+    })
 }
 
 fn move_beginning_of_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
