@@ -108,6 +108,23 @@ pub enum Refusal {
     Editing,
 }
 
+/// Why the queue's first does not go now, for the log (no message's text is in it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// Nothing waits.
+    Empty,
+    /// A turn is under way.
+    Busy,
+    /// The process does not run: it starts, or it ended.
+    NotRunning(Run),
+    /// A restart is under way.
+    Leaving,
+    /// The queue waits for the person.
+    Paused(Pause),
+    /// The person edits the first in its place.
+    Editing,
+}
+
 /// Which way a message moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Move {
@@ -238,14 +255,31 @@ impl Queue {
     /// The message to write now that `turn` has the session idle: the first, out of the queue,
     /// unless the queue is paused or the person edits it.
     pub fn idle(&mut self, turn: Turn) -> Option<String> {
-        if turn.busy || turn.run != Run::Running || turn.leaving || self.paused.is_some() {
-            return None;
-        }
-        let first = self.waiting.front()?;
-        if self.editing == Some(first.id) {
+        if self.held(turn).is_some() {
             return None;
         }
         self.waiting.pop_front().map(|queued| queued.text)
+    }
+
+    /// Why [`Queue::idle`] gives nothing as `turn` has the session, or `None` when it gives
+    /// the first.
+    pub fn held(&self, turn: Turn) -> Option<Held> {
+        let Some(first) = self.waiting.front() else {
+            return Some(Held::Empty);
+        };
+        Some(if turn.busy {
+            Held::Busy
+        } else if turn.run != Run::Running {
+            Held::NotRunning(turn.run)
+        } else if turn.leaving {
+            Held::Leaving
+        } else if let Some(pause) = self.paused {
+            Held::Paused(pause)
+        } else if self.editing == Some(first.id) {
+            Held::Editing
+        } else {
+            return None;
+        })
     }
 
     /// What [`Queue::send`] or [`Queue::idle`] gave was not written: the queue's own goes back

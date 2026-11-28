@@ -406,6 +406,18 @@ null text system: the cursor is drawn on the grid, and no text. See
 [ADR 0005](adr/0005-text-rendering.md) and
 [ADR 0036](adr/0036-text-system-and-glyph-atlas.md).
 
+- **The log** is `env_logger`'s on standard error, at the levels `RUST_LOG` sets, nothing by
+  default. For `oso.app`, quit it and start it again with
+  `open -a oso --env RUST_LOG=… --stderr /path/to/oso.log`: an app launch keeps a name it was
+  given over the login shell's ([ADR 0187](adr/0187-oso-starts-as-a-macos-app.md)). While a buffer
+  that may hold secrets is shown, only warnings and errors are written
+  ([ADR 0078](adr/0078-load-times-and-log-lines-around-a-secret-buffer.md)). A line holds no
+  buffer text, and no message to a session. One target of its own:
+  `RUST_LOG=oso::native_queue=debug` says why a native session's queued message does not go:
+  a line each time what holds its queue changes (a turn under way, the process not running, a
+  restart under way, a pause, an edit), with the count and the flags `Queue::held` reads, and
+  each turn's start and end; `=trace` adds a line for each look, after every event
+  (`app/sessions/hosting/native/composer/queue_log.rs`, ADR 0165, part 2a).
 - **Fonts** are loaded at the window's scale factor, so sizes are physical
   pixels; a scale change loads them again. Fallback for CJK and emoji is the
   OS's cascade list. The default font is SF Mono, then Menlo, at 13 pt,

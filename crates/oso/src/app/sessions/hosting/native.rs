@@ -473,8 +473,7 @@ impl App {
                 changes.add(change);
             }
             if let Some(target) = turns::target(&event) {
-                // A turn under way, oso's or one it did not start, holds what is sent back.
-                native.composing.busy = !matches!(target, Target::Idle { .. });
+                native.composing.stream_turn(key, &target);
                 targets.push(target);
             }
             todo |= native.todo.list.apply(&event);
