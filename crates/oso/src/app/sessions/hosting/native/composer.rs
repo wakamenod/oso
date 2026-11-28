@@ -213,11 +213,10 @@ impl App {
         Some(Turn {
             busy: native.composing.busy,
             run,
-            // An exit or a restart that waits for the sessions, or a restart under way, sends
-            // nothing queued (part 4b).
-            leaving: self.editor.quit_when_idle()
-                || self.editor.restart_when_idle()
-                || self.restart_holds(),
+            // A restart under way sends nothing queued (part 4b). An exit or a restart that only
+            // waits for the sessions does: its turn holds the wait again, where the exit would
+            // lose the message and the restart refuse it (amended 2026-11-29).
+            leaving: self.restart_holds(),
         })
     }
 

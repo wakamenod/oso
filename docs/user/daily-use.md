@@ -877,8 +877,8 @@ stops, what is queued stays there: take a message back with `RET`, or drop it wi
 restart while a composer or a queue holds a message: send, clear or drop it first. While a
 native session has a turn under way, asks you something or is starting, or while git or a
 file copy, move or delete runs,
-`M-x oso-restart` waits for it: the echo area names what it waits for, nothing queued is sent
-meanwhile, and the restart begins once all of it has been idle for 2 seconds. `C-g` or
+`M-x oso-restart` waits for it: the echo area names what it waits for, what is queued is sent
+meanwhile as at any time, and the restart begins once all of it has been idle for 2 seconds. `C-g` or
 `C-x C-c` cancels the wait. The new oso shows each conversation again in the windows that showed
 it, at its end, with its composer selected if it was. `M-x session-resume` takes
 a stopped session up again in its own buffer, and `M-x session-fork` copies it into a new one;

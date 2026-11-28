@@ -12,8 +12,9 @@
 //!   an edit put back too. A refused send changes nothing.
 //! - One goes at a time, the first, once the session is idle, and never one the person edits:
 //!   the next waits until the edit is put back or given up.
-//! - Nothing queued goes while oso waits for the sessions to be idle to exit; what the person
-//!   sends then goes, as they asked.
+//! - Nothing queued goes while a restart is under way; what the person sends then goes, as they
+//!   asked. An exit or a restart that only waits for the sessions to be idle holds nothing: the
+//!   exit would lose what is queued, and the restart refuse it.
 //! - The queue pauses when the process ends, and when a delivery fails, the person's or the
 //!   queue's: nothing queued goes until the person sends again, which goes on with the queue,
 //!   or, once it runs again, sends nothing, which sends the next once the session is idle.
@@ -72,8 +73,9 @@ pub struct Turn {
     /// A turn is under way: oso's, or one it did not start.
     pub busy: bool,
     pub run: Run,
-    /// oso waits for the sessions to be idle to exit or restart, or restarts (ADR 0165, part
-    /// 4b): nothing queued goes, as it would start a turn the exit or restart waits for again.
+    /// A restart is under way, or this instance still takes over (ADR 0165, part 4b): nothing
+    /// queued goes, as the restart ends the sessions. An exit or a restart that only waits for
+    /// the sessions is not this (amended 2026-11-29).
     pub leaving: bool,
 }
 

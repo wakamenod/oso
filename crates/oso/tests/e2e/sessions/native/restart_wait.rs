@@ -1,7 +1,9 @@
 //! `oso-restart` waits for a native session's turn (ADR 0165, part 4b), with the composer's
 //! fake `claude -p`, whose turn ends only once the flow writes its release file: the restart
 //! starts no instance while the turn runs, and once the session has been idle for the hold,
-//! the new instance takes over; `C-g` cancels a restart that waits.
+//! the new instance takes over; `C-g` cancels a restart that waits. A message queued while a
+//! restart or an exit waits goes once the turn ends, and the restart or the exit follows its
+//! turn (ADR 0165, parts 2a and 4b, amended 2026-11-29).
 //!
 //! Must not depend on: the app's internals; what holds the restart, the echo and the cancel
 //! have their own tests.
@@ -82,6 +84,69 @@ fn oso_restart_waits_for_a_native_turn_then_restarts() {
     let mut new = App::started_by_a_restart(&before);
     assert!(old.wait_for_exit().success(), "the instance going exits");
     new.wait_until_ready();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_message_queued_while_a_restart_waits_goes_and_the_restart_follows() {
+    let (flow, mut old) = turn_under_way("native-restart-wait-queue");
+    let before = restart_waits(&mut old);
+    // While the turn runs, the person's message waits in the queue.
+    old.send_keys("i");
+    old.wait_for("the composer", in_composer);
+    old.send_keys(&keys("second"));
+    old.send_keys("C-c C-c");
+    assert!(
+        !flow.scratch.path().join("sent.2").exists(),
+        "not written while busy"
+    );
+    // The turn ends: the queued message goes, though the restart waits, as it would refuse a
+    // queued message once it began.
+    flow.scratch.write("release.1", b"");
+    assert_eq!(flow.wait_for_file("sent.2").trim(), "second");
+    let echo = old.state()["echo"].as_str().unwrap_or_default().to_owned();
+    assert!(!echo.contains("queued message"), "{echo}");
+    // That turn holds the restart in turn; once it ends, the restart begins.
+    no_instance_starts(&before);
+    flow.scratch.write("release.2", b"");
+    let mut new = App::started_by_a_restart(&before);
+    assert!(old.wait_for_exit().success(), "the instance going exits");
+    new.wait_until_ready();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_message_queued_while_an_exit_waits_goes_before_the_exit() {
+    let (flow, mut app) = turn_under_way("native-quit-wait-queue");
+    app.send_keys("i");
+    app.wait_for("the composer", in_composer);
+    app.send_keys(&keys("second"));
+    app.send_keys("C-c C-c");
+    assert!(
+        !flow.scratch.path().join("sent.2").exists(),
+        "not written while busy"
+    );
+    // `C-x C-c` asks, a turn being under way: `w` waits for it.
+    app.send_keys("C-x C-c");
+    app.wait_for("the exit's question", |state| {
+        state["prompts"][0]["prompt"]
+            .as_str()
+            .is_some_and(|label| label.ends_with("(y, n or w)"))
+    });
+    app.send_keys("w");
+    app.wait_for("the exit waits", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.starts_with("Quitting when idle"))
+    });
+    // The turn ends: the queued message goes rather than being lost with the exit.
+    flow.scratch.write("release.1", b"");
+    assert_eq!(flow.wait_for_file("sent.2").trim(), "second");
+    // Its turn holds the exit in turn; once it ends, oso exits.
+    std::thread::sleep(WATCHED);
+    assert!(!app.exited(), "it exited while the turn ran");
+    flow.scratch.write("release.2", b"");
+    assert!(app.wait_for_exit().success(), "it exits once idle");
 }
 
 #[test]

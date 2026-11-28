@@ -152,7 +152,7 @@ fn a_paused_queue_goes_on_with_the_persons_send_or_an_empty_one() {
 }
 
 #[test]
-fn nothing_queued_goes_while_oso_waits_to_exit_but_the_persons_send_does() {
+fn nothing_queued_goes_while_a_restart_is_under_way_but_the_persons_send_does() {
     let mut queue = Queue::default();
     queued(&mut queue, "a");
     let leaving = Turn {
