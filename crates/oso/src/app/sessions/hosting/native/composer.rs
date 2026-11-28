@@ -105,6 +105,19 @@ pub(super) fn new_docked_composer(
     id
 }
 
+/// A composer `id` that holds nothing is unmodified: what it held was sent, queued, given up or
+/// cleared, and nothing in it is at risk, so neither its modeline nor an exit counts it. One
+/// that holds text is left as it is.
+pub(super) fn settle_empty(editor: &mut Editor, id: BufferId) {
+    let Some(buffer) = editor.buffer_mut(id) else {
+        return;
+    };
+    if buffer.mode() == Mode::Composer && buffer.text().is_empty() && buffer.is_modified() {
+        let now = buffer.content_id();
+        buffer.mark_saved(now);
+    }
+}
+
 impl NativeSessions {
     /// The session whose composer `buffer` is.
     fn composer_session(&self, buffer: BufferId) -> Option<SessionKey> {
@@ -540,6 +553,17 @@ impl App {
             text,
         };
         let _ = self.editor.apply_edits(id, &[edit]);
+        // Emptied by oso, as a send does, it is no longer modified.
+        settle_empty(&mut self.editor, id);
+    }
+
+    /// After each event: each native session's composer that holds nothing, as the person
+    /// cleared it, is not modified, so that an exit counts none of them.
+    pub(super) fn settle_empty_composers(&mut self) {
+        let docked = (self.hosting.natives.map.values()).filter_map(|n| n.composing.buffer);
+        for id in docked {
+            settle_empty(&mut self.editor, id);
+        }
     }
 
     /// Whether native session `key`'s composer holds nothing, read without a copy.
