@@ -45,6 +45,7 @@ mod sexp;
 mod terminal;
 mod text_motion;
 mod theme;
+mod transpose;
 mod vcs;
 mod view;
 mod windows;
@@ -91,6 +92,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     sexp::BINDINGS,
     text_motion::BINDINGS,
     theme::BINDINGS,
+    transpose::BINDINGS,
     vcs::BINDINGS,
     view::BINDINGS,
     windows::BINDINGS,
