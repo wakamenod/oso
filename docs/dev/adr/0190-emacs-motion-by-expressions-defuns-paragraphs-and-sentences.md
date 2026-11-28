@@ -322,8 +322,8 @@ Built on 2026-11-29; the author approved the changes through the space's orchest
 ## Step 3, as built
 
 - **Go's heads are at the line's start only,** not at any indentation: gofmt puts every
-  declaration there, and a `var` inside a function body is no defun. This and the quiet edge
-  wait for the author's word.
+  declaration there, and a `var` inside a function body is no defun. The author approved this
+  and the quiet edge below on 2026-11-29, through the space's orchestrator.
 - **`beginning-of-defun` goes to the head's first non-blank character;** `defun_bounds` covers
   whole lines, from the comment just above (and in Rust the `#[…]` attributes) to the start of
   the line after the end. Past the last defun the cursor goes to the buffer's edge with no
@@ -418,7 +418,8 @@ Built on 2026-11-29.
   yanked into the prompt from a secret is refused, as query-replace refuses such a string
   (ADR 0113): where the kill ends would tell it, and the kill would hold it unmarked.
 - **New public items beyond the list above:** `Editor::pop_global_mark`, and `GlobalMarks::len`,
-  `is_empty` and `iter`, which `get-state` reads.
+  `is_empty` and `iter`, which `get-state` reads. The author approved them through the space's
+  orchestrator.
 
 ## Changes to accepted ADRs
 
