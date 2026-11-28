@@ -967,6 +967,22 @@ As Emacs's `zap-to-char` ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns
 - A zap right after a kill appends to it. A character yanked into the prompt from a secret is
   refused. The agent channel gives the character as text, as a `Change`.
 
+## Transposing
+
+As Emacs's transposes ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
+
+- `C-t` swaps the characters around the cursor and moves on; at a line's end it swaps the two
+  before it. A character is a display cluster, a letter with its combining marks.
+- `M-t` swaps the word the cursor is in, or the one before it, with the next, and `C-x C-t`
+  the cursor's line with the one above, or on the first line the first two. Point goes after
+  both. A last line with no line break gets one.
+- With N, they drag the thing before point past N more (back with a negative N); with 0, they
+  swap the thing after or around point with the one after or around the mark, and point and
+  the mark go with them. `C-M-t` drags sexps the same way.
+- At the buffer's edge `C-t` says "Beginning of buffer" or "End of buffer"; with no two things,
+  "Don't have two things to transpose". They work at every cursor, and a cursor whose swap
+  would take text another's moved swaps nothing.
+
 ## Expressions
 
 As Emacs's motion by balanced expressions

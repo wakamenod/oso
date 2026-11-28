@@ -508,6 +508,34 @@ through the space's orchestrator.
 - **Keys:** `C-M-S-v` and `C-M-S-l` are bound as `C-M-V` and `C-M-L`, which is how `S-` on a
   letter parses.
 
+## Step 9, as built
+
+Built on 2026-11-29.
+
+- **With 0, Emacs's things, not what ends at point:** `transpose-chars` swaps the character
+  after point with the one after the mark, `transpose-words` the words around or after them,
+  and `transpose-lines` their lines, as Emacs's `transpose-subr` finds them with a step on and
+  one back. This narrows the bullet on counts above, which `transpose-sexps` keeps; the author
+  approved it on 2026-11-29, through the space's orchestrator. Point and the mark each go
+  after their thing, as with `transpose-sexps`.
+- **Otherwise as `transpose-subr`:** the thing before point is a step back and one on, then N
+  on from there and back; two that overlap or an empty one are not two things. `C-t` with no
+  argument at a line's end swaps the two characters before point; at the buffer's edge it
+  says "Beginning of buffer" or "End of buffer", as `forward-char` does. `M-t` at the buffer's
+  start swaps the first two words. `C-x C-t` on the first line swaps the first two lines, and
+  adds the line breaks a last line lacks and the empty lines past the end that a count takes;
+  in an empty buffer it adds two, where Emacs's adds three.
+- **The commands are in `commands/transpose.rs` and their keys in `bindings/transpose.rs`;** no
+  new public item. The swap at every cursor moved there from `commands/sexp.rs`, and
+  `transpose-sexps` shares it: each cursor's place is found from where the edit leaves it, so a
+  cursor outside its swap's text (point before its word, with 0) goes with its thing too. The
+  added line breaks count toward `MAX_INSERT`, so a count past it says "Too much text to
+  transpose" and changes nothing.
+- **Words are as `forward-word` finds them,** so Japanese words split where word motion does,
+  and a word longer than one stop's read (ADR 0058) is taken as far as it was read. Characters
+  and words read within the motions' budget, past which "Count too large"; lines read none, as
+  a line's start is found by a seek.
+
 ## Changes to accepted ADRs
 
 - [ADR 0138](0138-language-servers.md), "Keys (Q15)" and the key table: `lsp-next-diagnostic`
