@@ -265,7 +265,6 @@ pub fn oso_core::buffer::Buffer::verdict(&self) -> oso_core::buffer::Verdict
 pub fn oso_core::buffer::Buffer::visiting(std::path::PathBuf) -> Self
 pub fn oso_core::buffer::Buffer::withheld_from_agents(&self) -> bool
 pub fn oso_core::buffer::Buffer::withhold_from_agents(&mut self)
-pub fn oso_core::buffer::Buffer::wraps(&self) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::begin_loading(&mut self)
 pub fn oso_core::buffer::Buffer::forget_recovery(&mut self)
@@ -302,6 +301,10 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::goal_column(&self) -> core::option::Option<usize>
+pub fn oso_core::buffer::Buffer::set_goal_column(&mut self, core::option::Option<usize>)
+pub fn oso_core::buffer::Buffer::wraps(&self) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::is_internal(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_native_session(&self) -> bool
@@ -6395,6 +6398,7 @@ pub fn oso_core::rope::Point::from_summary(&S) -> Self
 pub struct oso_core::rope::Rope
 impl oso_core::rope::Rope
 pub fn oso_core::rope::Rope::char_count(&self) -> usize
+pub fn oso_core::rope::Rope::char_to_offset(&self, usize) -> usize
 pub fn oso_core::rope::Rope::chunks(&self) -> oso_core::rope::Chunks<'_>
 pub fn oso_core::rope::Rope::chunks_in_range(&self, core::ops::range::Range<usize>) -> oso_core::rope::Chunks<'_>
 pub fn oso_core::rope::Rope::clip_offset(&self, usize, oso_core::sum_tree::Bias) -> usize
@@ -6410,6 +6414,7 @@ pub fn oso_core::rope::Rope::line_start(&self, usize) -> usize
 pub fn oso_core::rope::Rope::lines(&self) -> oso_core::rope::Lines<'_>
 pub fn oso_core::rope::Rope::max_point(&self) -> oso_core::rope::Point
 pub fn oso_core::rope::Rope::new() -> Self
+pub fn oso_core::rope::Rope::offset_to_char(&self, usize) -> usize
 pub fn oso_core::rope::Rope::offset_to_point(&self, usize) -> oso_core::rope::Point
 pub fn oso_core::rope::Rope::point_to_offset(&self, oso_core::rope::Point) -> usize
 pub fn oso_core::rope::Rope::push_str(&mut self, &str) -> oso_core::rope::RopeEdit

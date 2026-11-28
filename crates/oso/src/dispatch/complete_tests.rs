@@ -170,7 +170,8 @@ mod socket {
     fn get_state_shows_the_count_the_selection_and_the_rows_shown() {
         let (mut d, mut editor) = on(LINES);
         send(&mut d, &mut editor, "M-x");
-        send(&mut d, &mut editor, &typing("char"));
+        // Few enough matches that every one shows in a window 10 rows high.
+        send(&mut d, &mut editor, &typing("zap"));
         send(&mut d, &mut editor, "C-n");
         let state = crate::dev::get_state(&editor, &[], None);
         let prompt = &state["prompts"][0];
@@ -181,10 +182,7 @@ mod socket {
         assert_eq!(completion["selected"], 1);
         let rows = completion["rows"].as_array().unwrap();
         assert_eq!(rows.len() as u64, count.min(18));
-        assert!(
-            rows.iter()
-                .all(|row| row.as_str().unwrap().contains("char"))
-        );
+        assert!(rows.iter().all(|row| row.as_str().unwrap().contains("zap")));
     }
 
     #[test]

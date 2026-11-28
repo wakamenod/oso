@@ -322,8 +322,8 @@ Built on 2026-11-29; the author approved the changes through the space's orchest
 ## Step 3, as built
 
 - **Go's heads are at the line's start only,** not at any indentation: gofmt puts every
-  declaration there, and a `var` inside a function body is no defun. This and the quiet edge
-  wait for the author's word.
+  declaration there, and a `var` inside a function body is no defun. The author approved this
+  and the quiet edge below on 2026-11-29, through the space's orchestrator.
 - **`beginning-of-defun` goes to the head's first non-blank character;** `defun_bounds` covers
   whole lines, from the comment just above (and in Rust the `#[…]` attributes) to the start of
   the line after the end. Past the last defun the cursor goes to the buffer's edge with no
@@ -371,6 +371,28 @@ Built on 2026-11-29.
 - **`mark-page` is Emacs's:** with N it marks the page N pages away, and point goes to the page's
   start. Again, or while a region shows, it moves the mark N pages on, one with no N.
 
+## Step 6, as built
+
+Built on 2026-11-29.
+
+- **The commands are in `commands/point.rs` and their keys, the aliases among them, in
+  `bindings/point.rs`.** `next-line` and `previous-line` read the buffer's goal column before
+  each cursor moves; nothing else does, as Emacs's `goal-column` is read by `line-move` alone.
+- **`Rope::offset_to_char` is the crate-private `chars_before` made public under the ADR's
+  name,** and `Rope::char_to_offset` was crate-private too: no new code in `rope.rs`. They count
+  Unicode scalar values, as Emacs counts characters.
+- **`Buffer::goal_column` and `set_goal_column` are in a private module, `buffer/view.rs`, with
+  `wraps` and `set_wraps` moved beside them,** as `buffer.rs` was at the 600-line limit.
+- **`goto-char` sets no mark,** as Emacs's sets none (`goto-line` does), and a character inside
+  a display cluster (a combining mark, the `\n` of a `\r\n`) goes to the cluster's start, where
+  a cursor may be. Every cursor goes there and they merge, as with `goto-line`; a shown region
+  stays and grows.
+- **`move-to-column` goes past a tab or a wide character its column lands in,** as Emacs's
+  does without its `FORCE`; a negative column is column 0.
+- **`set-goal-column` takes any prefix argument to clear,** as Emacs's does, and then says "No
+  goal column". The goal column wins over staying at line ends, as in Emacs. Emacs disables
+  the command until it is enabled; oso does not.
+
 ## Step 8, as built
 
 Built on 2026-11-29.
@@ -396,7 +418,8 @@ Built on 2026-11-29.
   yanked into the prompt from a secret is refused, as query-replace refuses such a string
   (ADR 0113): where the kill ends would tell it, and the kill would hold it unmarked.
 - **New public items beyond the list above:** `Editor::pop_global_mark`, and `GlobalMarks::len`,
-  `is_empty` and `iter`, which `get-state` reads.
+  `is_empty` and `iter`, which `get-state` reads. The author approved them through the space's
+  orchestrator.
 
 ## Step 5, as built
 

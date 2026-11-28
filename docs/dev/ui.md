@@ -874,6 +874,25 @@ plan.txt        2 days ago  exit      420 B  not open         /home/me/notes/pla
 - After a large jump or scroll, the cursor position flashes briefly
   (beacon-style, [ADR 0097](adr/0097-visual-aids.md)).
 
+## Point by number
+
+Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)):
+
+- `M-g c` (`goto-char`) reads N in "Goto char: " and goes to character N, counting from 1, with
+  one cursor left and no mark set. Characters are Unicode scalar values, as Emacs counts them;
+  one inside a cluster (a combining mark, the `\n` of a `\r\n`) goes to the cluster's start.
+- `M-g TAB` (`move-to-column`) reads N in "Move to column: " and moves every cursor to display
+  cell N of its line, from 0. A column inside a tab or a wide character goes past it, and one past
+  the line's end stops there.
+- A numeric prefix argument stands in for either prompt. Both grow a shown region and select with
+  Shift.
+- `C-x C-n` (`set-goal-column`) makes the cursor's display column the buffer's goal column:
+  `C-n` and `C-p` then go to it on every line, even from a line's end. `C-u C-x C-n` clears it.
+  A restart does not carry it.
+- `C-<left>`, `M-<left>`, `C-<right>` and `M-<right>` move by words, as `M-b` and `M-f`;
+  `C-<home>` and `C-<end>` go to the buffer's ends, as `M-<` and `M->`. macOS may keep the `C-`
+  arrows for Mission Control and Spaces.
+
 ## Themes
 
 [ADR 0089](adr/0089-built-in-themes-switched-at-run-time.md):
