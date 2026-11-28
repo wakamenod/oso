@@ -13,16 +13,16 @@
 
 use std::ops::Range;
 
-use oso_core::buffer::{Buffer, Replacement};
+use oso_core::buffer::Buffer;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::display_map::DisplaySnapshot;
 use oso_core::motion::WalkBudget;
 use oso_core::selection::{MarkActive, Selection};
 use oso_core::sexp::{self, ScanError, Syntax, Table};
 
-use super::MAX_INSERT;
 use super::kill::{direction_of, kill};
 use super::mark::{NO_MARK, shift_select};
+use super::transpose::{Swap, apply_swaps};
 
 /// The expression commands.
 pub const COMMANDS: &[Command] = &[
@@ -115,9 +115,6 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
 ];
-
-/// The signal for a command that would copy more text than one command inserts.
-const TOO_MUCH_TEXT: &str = "Too much text to transpose";
 
 /// How `buffer`'s text reads as expressions, from its `display` snapshot. A buffer that may
 /// hold secrets, or with font-lock off, has no highlights, and each line is lexed.
@@ -267,34 +264,6 @@ fn mark_sexp(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     signal(first_error)
 }
 
-/// One cursor's swap: the text from the first expression's start to the second's end, and
-/// where its cursor and mark go after it.
-struct Swap {
-    range: Range<usize>,
-    /// The second expression's start and the first's end, in the range.
-    middle: Range<usize>,
-    cursor: usize,
-    mark: Option<usize>,
-}
-
-impl Swap {
-    /// The swap of `first` and `second`, in the text's order, with the cursor and the mark
-    /// where `place` puts them from the two ranges.
-    fn of(
-        first: Range<usize>,
-        second: Range<usize>,
-        place: impl FnOnce(&Range<usize>, &Range<usize>) -> (usize, Option<usize>),
-    ) -> Self {
-        let (cursor, mark) = place(&first, &second);
-        Self {
-            range: first.start..second.end,
-            middle: first.end..second.start,
-            cursor,
-            mark,
-        }
-    }
-}
-
 /// The expression that ends at `offset`, as `transpose-sexps` with 0 reads it: from the
 /// start of the one before it to that start's end, which must not pass `offset`.
 fn ending_at(
@@ -319,16 +288,7 @@ fn swap_at(
 ) -> Result<Swap, ScanError> {
     if n != 0 {
         let (first, second) = sexp::transpose_ranges(syntax, selection.cursor, n, budget)?;
-        // Point after the one dragged: the second's end going forward, and the end of what
-        // took the first's place going back.
-        return Ok(Swap::of(first, second, |first, second| {
-            let cursor = if n > 0 {
-                second.end
-            } else {
-                first.start + second.len()
-            };
-            (cursor, None)
-        }));
+        return Ok(Swap::dragging(first, second, n, selection.cursor));
     }
     let mark = selection.mark.ok_or(ScanError::NothingToTranspose)?;
     let at_cursor = ending_at(syntax, selection.cursor, budget)?;
@@ -342,15 +302,12 @@ fn swap_at(
     if first.end > second.start {
         return Err(ScanError::NothingToTranspose);
     }
-    // Each goes with its expression: the first's to the second's place, and back.
-    Ok(Swap::of(first, second, |first, second| {
-        let (to_second, to_first) = (second.end, first.start + second.len());
-        if cursor_first {
-            (to_second, Some(to_first))
-        } else {
-            (to_first, Some(to_second))
-        }
-    }))
+    Ok(Swap::exchanging(
+        first,
+        second,
+        cursor_first,
+        selection.cursor,
+    ))
 }
 
 fn transpose_sexps(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
@@ -377,62 +334,7 @@ fn transpose_sexps(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
             }
         }
     }
-    // A swap that overlaps one before it is left, so that each swaps text of its own.
-    swaps.sort_by_key(|swap| swap.range.start);
-    let mut end = 0;
-    swaps.retain(|swap| {
-        let apart = swap.range.start >= end;
-        if apart {
-            end = swap.range.end;
-        }
-        apart
-    });
-    if swaps.is_empty() {
-        return signal(error);
-    }
-    let copied = swaps
-        .iter()
-        .try_fold(0usize, |sum, swap| sum.checked_add(swap.range.len()));
-    if copied.is_none_or(|bytes| bytes > MAX_INSERT) {
-        return Err(CommandError::new(TOO_MUCH_TEXT));
-    }
-    let rope = buffer.text();
-    let piece = |range: Range<usize>| -> String { rope.chunks_in_range(range).collect() };
-    let texts: Vec<String> = swaps
-        .iter()
-        .map(|swap| {
-            let (range, middle) = (swap.range.clone(), swap.middle.clone());
-            let mut text = piece(middle.end..range.end);
-            text.push_str(&piece(middle.clone()));
-            text.push_str(&piece(range.start..middle.start));
-            text
-        })
-        .collect();
-    let edits: Vec<Replacement<'_>> = swaps
-        .iter()
-        .zip(&texts)
-        .map(|(swap, text)| Replacement {
-            range: swap.range.clone(),
-            text,
-        })
-        .collect();
-    let id = window.buffer();
-    ctx.editor.apply_edits(id, &edits)?;
-    ctx.request_redraw();
-    // A swap keeps the text's length, so offsets after it are what they were. Each cursor
-    // that swapped ends after its range's new text; from there it goes where its swap says.
-    let selections = &mut ctx.editor.current_mut().0.selections;
-    selections.update(|selection| {
-        let found = swaps.binary_search_by_key(&selection.cursor, |swap| swap.range.end);
-        if let Ok(index) = found {
-            let swap = &swaps[index];
-            selection.move_to(swap.cursor);
-            if swap.mark.is_some() {
-                selection.mark = swap.mark;
-            }
-        }
-        Ok::<(), ()>(())
-    });
+    apply_swaps(ctx, swaps)?;
     signal(error)
 }
 

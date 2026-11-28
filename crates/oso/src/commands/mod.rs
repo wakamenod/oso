@@ -54,6 +54,7 @@ mod sexp;
 mod terminal;
 mod text_motion;
 mod theme;
+mod transpose;
 pub(crate) mod vcs;
 mod view;
 mod whitespace;
@@ -155,6 +156,7 @@ const TABLES: &[&[Command]] = &[
     terminal::COMMANDS,
     text_motion::COMMANDS,
     theme::COMMANDS,
+    transpose::COMMANDS,
     vcs::COMMANDS,
     vcs::commit::COMMANDS,
     vcs::discard::COMMANDS,

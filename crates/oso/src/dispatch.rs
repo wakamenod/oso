@@ -710,6 +710,8 @@ mod terminal_tests;
 #[cfg(test)]
 mod text_on_prefix_tests;
 #[cfg(test)]
+mod transpose_tests;
+#[cfg(test)]
 mod undo_tests;
 #[cfg(test)]
 mod user_tests;
@@ -892,7 +894,7 @@ mod tests {
             &"C-x".parse::<KeySequence>().unwrap().0[..]
         );
         assert_eq!(
-            send(&mut dispatcher, &mut editor, "C-t"),
+            send(&mut dispatcher, &mut editor, "C-y"),
             Effects::default()
         );
         assert_eq!(cursor(&editor), 3);
