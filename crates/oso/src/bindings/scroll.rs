@@ -9,4 +9,13 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("M-v", "scroll-down-command"),
     ("<prior>", "scroll-down-command"),
     ("C-l", "recenter-top-bottom"),
+    ("C-M-v", "scroll-other-window"),
+    ("M-<next>", "scroll-other-window"),
+    ("C-M-V", "scroll-other-window-down"),
+    ("M-<prior>", "scroll-other-window-down"),
+    ("M-<home>", "beginning-of-buffer-other-window"),
+    ("M-<end>", "end-of-buffer-other-window"),
+    ("C-M-L", "recenter-other-window"),
+    ("C-x <", "scroll-left"),
+    ("C-x >", "scroll-right"),
 ];

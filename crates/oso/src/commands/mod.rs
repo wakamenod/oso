@@ -38,6 +38,7 @@ mod messages;
 mod minibuffer;
 mod modes;
 mod motion;
+mod point;
 mod popup;
 mod prefix;
 mod projects;
@@ -120,6 +121,7 @@ const TABLES: &[&[Command]] = &[
     minibuffer::COMMANDS,
     modes::COMMANDS,
     motion::COMMANDS,
+    point::COMMANDS,
     prefix::COMMANDS,
     projects::COMMANDS,
     recovery::COMMANDS,

@@ -22,4 +22,5 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("M->", "end-of-buffer"),
     ("M-g g", "goto-line"),
     ("M-g M-g", "goto-line"),
+    ("M-r", "move-to-window-line-top-bottom"),
 ];

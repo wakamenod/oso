@@ -29,6 +29,7 @@ mod menus;
 mod messages;
 mod minibuffer;
 mod motion;
+mod point;
 mod popup;
 mod prefix;
 mod projects;
@@ -79,6 +80,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     #[cfg(feature = "dev")]
     minibuffer::DEV,
     motion::BINDINGS,
+    point::BINDINGS,
     prefix::BINDINGS,
     projects::BINDINGS,
     recovery::BINDINGS,

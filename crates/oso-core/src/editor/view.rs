@@ -397,7 +397,25 @@ impl Editor {
     ///
     /// The edge it cannot scroll past, with nothing moved.
     pub fn scroll_lines(&mut self, lines: isize) -> Result<bool, Edge> {
-        let (window, buffer) = self.current_mut();
+        self.scroll_lines_at(self.selected, lines)
+    }
+
+    /// [`Editor::scroll_lines`] for the tiled window `id`, selected or not, as
+    /// `scroll-other-window` scrolls the next one (ADR 0190). Returns whether the view moved:
+    /// never for a window that is not tiled.
+    ///
+    /// # Errors
+    ///
+    /// The edge it cannot scroll past, with nothing moved.
+    pub fn scroll_lines_of(&mut self, id: WindowId, lines: isize) -> Result<bool, Edge> {
+        let Some(index) = self.tiled_window_index(id) else {
+            return Ok(false);
+        };
+        self.in_other_window(index, |editor| editor.scroll_lines_at(index, lines))
+    }
+
+    fn scroll_lines_at(&mut self, index: usize, lines: isize) -> Result<bool, Edge> {
+        let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let count = lines.unsigned_abs();
         if lines >= 0 {
@@ -419,7 +437,7 @@ impl Editor {
         let moved = window.set_top(next, &display);
         window.realize_view(&display);
         if moved && lines > 0 {
-            self.reach_native_end(self.selected);
+            self.reach_native_end(index);
         }
         Ok(moved)
     }
@@ -427,7 +445,21 @@ impl Editor {
     /// Scrolls the selected window so that its primary cursor's view row is where `target`
     /// says, as `C-l` does (ADR 0058). Returns whether the view moved.
     pub fn recenter(&mut self, target: Recenter) -> bool {
-        let (window, buffer) = self.current_mut();
+        self.recenter_at(self.selected, target)
+    }
+
+    /// [`Editor::recenter`] for the tiled window `id`, selected or not, as
+    /// `recenter-other-window` recenters the next one (ADR 0190). Returns whether the view
+    /// moved: never for a window that is not tiled.
+    pub fn recenter_of(&mut self, id: WindowId, target: Recenter) -> bool {
+        let Some(index) = self.tiled_window_index(id) else {
+            return false;
+        };
+        self.in_other_window(index, |editor| editor.recenter_at(index, target))
+    }
+
+    fn recenter_at(&mut self, index: usize, target: Recenter) -> bool {
+        let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let cursor = window.selections.primary().cursor;
         window.realize(&display, cursor, window.size().rows);
@@ -436,6 +468,32 @@ impl Editor {
         let moved = window.set_top(top, &display);
         window.realize_view(&display);
         moved
+    }
+
+    /// The tiled window `id`, selected or not, to change, and the buffer it shows, as
+    /// `end-of-buffer-other-window` moves the next one's cursors (ADR 0190). It follows its
+    /// primary cursor after the command, as a window an edit moved does ([`Editor::follow_cursor`]).
+    /// `None` for a window that is not tiled.
+    pub fn window_mut_of(&mut self, id: WindowId) -> Option<(&mut Window, &Buffer)> {
+        let index = self.tiled_window_index(id)?;
+        if index != self.selected && !self.moved_windows.contains(&id) {
+            self.moved_windows.push(id);
+        }
+        Some(self.window_mut(index))
+    }
+
+    /// Runs `scroll` on the window at `index`, which spends what is left of the command's wrap
+    /// budget, its wrap first in step with its buffer, and gives the rest back to the selected
+    /// window (ADR 0112).
+    fn in_other_window<R>(&mut self, index: usize, scroll: impl FnOnce(&mut Self) -> R) -> R {
+        if index == self.selected {
+            return scroll(self);
+        }
+        self.sync_wrap(index);
+        self.pass_wrap_budget(index);
+        let result = scroll(self);
+        self.pass_wrap_budget(self.selected);
+        result
     }
 
     /// Scrolls the view of the tiled window `id` by `columns` (toward the ends of lines if

@@ -322,8 +322,8 @@ Built on 2026-11-29; the author approved the changes through the space's orchest
 ## Step 3, as built
 
 - **Go's heads are at the line's start only,** not at any indentation: gofmt puts every
-  declaration there, and a `var` inside a function body is no defun. This and the quiet edge
-  wait for the author's word.
+  declaration there, and a `var` inside a function body is no defun. The author approved this
+  and the quiet edge below on 2026-11-29, through the space's orchestrator.
 - **`beginning-of-defun` goes to the head's first non-blank character;** `defun_bounds` covers
   whole lines, from the comment just above (and in Rust the `#[…]` attributes) to the start of
   the line after the end. Past the last defun the cursor goes to the buffer's edge with no
@@ -370,6 +370,28 @@ Built on 2026-11-29.
   counts as a heading.
 - **`mark-page` is Emacs's:** with N it marks the page N pages away, and point goes to the page's
   start. Again, or while a region shows, it moves the mark N pages on, one with no N.
+
+## Step 6, as built
+
+Built on 2026-11-29.
+
+- **The commands are in `commands/point.rs` and their keys, the aliases among them, in
+  `bindings/point.rs`.** `next-line` and `previous-line` read the buffer's goal column before
+  each cursor moves; nothing else does, as Emacs's `goal-column` is read by `line-move` alone.
+- **`Rope::offset_to_char` is the crate-private `chars_before` made public under the ADR's
+  name,** and `Rope::char_to_offset` was crate-private too: no new code in `rope.rs`. They count
+  Unicode scalar values, as Emacs counts characters.
+- **`Buffer::goal_column` and `set_goal_column` are in a private module, `buffer/view.rs`, with
+  `wraps` and `set_wraps` moved beside them,** as `buffer.rs` was at the 600-line limit.
+- **`goto-char` sets no mark,** as Emacs's sets none (`goto-line` does), and a character inside
+  a display cluster (a combining mark, the `\n` of a `\r\n`) goes to the cluster's start, where
+  a cursor may be. Every cursor goes there and they merge, as with `goto-line`; a shown region
+  stays and grows.
+- **`move-to-column` goes past a tab or a wide character its column lands in,** as Emacs's
+  does without its `FORCE`; a negative column is column 0.
+- **`set-goal-column` takes any prefix argument to clear,** as Emacs's does, and then says "No
+  goal column". The goal column wins over staying at line ends, as in Emacs. Emacs disables
+  the command until it is enabled; oso does not.
 
 ## Step 7, as built
 
@@ -445,7 +467,46 @@ Built on 2026-11-29.
   yanked into the prompt from a secret is refused, as query-replace refuses such a string
   (ADR 0113): where the kill ends would tell it, and the kill would hold it unmarked.
 - **New public items beyond the list above:** `Editor::pop_global_mark`, and `GlobalMarks::len`,
-  `is_empty` and `iter`, which `get-state` reads.
+  `is_empty` and `iter`, which `get-state` reads. The author approved them through the space's
+  orchestrator.
+
+## Step 5, as built
+
+Built on 2026-11-29. The author approved the public items and the short-line rule below
+through the space's orchestrator.
+
+- **New public items on `Editor`,** for windows other than the selected one:
+  - `pub fn next_window(&self) -> Option<WindowId>`: the window `C-x o` would select, or none
+    when the selected one is the only window with room. `other_window` uses it too.
+  - `pub fn scroll_lines_of(&mut self, id: WindowId, lines: isize) -> Result<bool, Edge>`, and
+    `pub fn recenter_of(&mut self, id: WindowId, target: Recenter) -> bool`: `scroll_lines` and
+    `recenter` for any tiled window. They spend what is left of the command's wrap budget, and
+    give the rest back to the selected window.
+  - `pub fn window_mut_of(&mut self, id: WindowId) -> Option<(&mut Window, &Buffer)>`: a tiled
+    window to change. After the command it follows its primary cursor, as a window an edit
+    moved does.
+- **The commands are in `commands/scroll.rs`,** and `move-to-window-line-top-bottom` is in
+  `commands/motion.rs`. It reads the window's rows from `Editor::screen_of`, so wrapped rows
+  count as rows. N past the window's rows stops at its top or bottom row, and a row past the
+  text goes to the buffer's end.
+- **`beginning-of-buffer-other-window` and `end-of-buffer-other-window` put point's line in
+  the window's middle,** as Emacs's `(recenter '(t))` after the jump does. They set the mark as
+  `M-<` and `M->` do, with "Mark set", and take no Shift.
+- **`recenter-other-window` cycles** middle, top and bottom on repeats, as `recenter-top-bottom`
+  does.
+- **`scroll-left` and `scroll-right` scroll as the sideways wheel does**
+  (`Editor::scroll_view_sideways`): going left stops once the end of the widest row in view
+  shows. Then each cursor that left the view goes to the nearest column in view. A cursor on a
+  line too short to reach the view goes to the line's end (the author's choice). For the
+  primary cursor, the view then comes back to show it, so on a short line the window scrolls
+  only as far as that line's end. Emacs's `min-hscroll`, which keeps the column and draws the
+  cursor at the window's edge, was not taken. They select with Shift, as Emacs's `^P` does.
+- **An agent's other-window commands wait while a native session's request is in sight**
+  ([ADR 0085](0085-agent-channel-and-oso-mcp.md)): the five that act on the next window are
+  among the commands that change another window, as `next-buffer` is, so the window with the
+  request cannot be scrolled.
+- **Keys:** `C-M-S-v` and `C-M-S-l` are bound as `C-M-V` and `C-M-L`, which is how `S-` on a
+  letter parses.
 
 ## Changes to accepted ADRs
 

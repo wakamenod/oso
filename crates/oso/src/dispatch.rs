@@ -696,6 +696,8 @@ mod review_tests;
 #[cfg(test)]
 mod save_tests;
 #[cfg(test)]
+mod screen_tests;
+#[cfg(test)]
 mod session_keys_tests;
 #[cfg(test)]
 mod sessions_send_tests;

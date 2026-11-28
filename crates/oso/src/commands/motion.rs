@@ -5,14 +5,16 @@
 //! host-owned state and does not know its keys.
 //!
 //! Motion commands move every cursor of the selected window (ADR 0007), and keep
-//! their marks. With Shift they select, and `M-<` and `M->` set the mark where the
+//! their marks. `next-line` and `previous-line` go to the buffer's goal column while one is
+//! set (`commands::point`, ADR 0190). With Shift they select, and `M-<` and `M->` set the mark where the
 //! cursors were (ADR 0071). After each command the dispatcher scrolls the window to
 //! keep its cursor in view (`Editor::follow_cursor`).
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::display_map::DisplaySnapshot;
 use oso_core::motion::{self, Edge, WalkBudget};
-use oso_core::selection::Selection;
+use oso_core::selection::{Goal, Selection};
+use oso_core::window::Screen;
 use oso_core::word;
 
 use super::budget_left;
@@ -127,6 +129,14 @@ pub const COMMANDS: &[Command] = &[
         run: end_of_buffer,
         state: None,
     },
+    Command {
+        name: "move-to-window-line-top-bottom",
+        doc: "Move point to the start of the window's middle row; repeated, to its top row, then its bottom row, then round again.\n\nWith a numeric argument N, move to row N of the window, counting from 0 at the top, or from the bottom if N is negative: -1 is the last. A row past the text goes to the end of the buffer. Every cursor goes there, and they become one.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: move_to_window_line_top_bottom,
+        state: None,
+    },
 ];
 
 /// Moves every cursor of the selected window with `motion`, selecting with Shift
@@ -198,14 +208,23 @@ fn backward_word(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 }
 
 fn next_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    move_cursors(ctx, |display, s| {
-        motion::move_lines(display, s, args.count())
-    })
+    move_lines(ctx, args.count())
 }
 
 fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let n = args.count().saturating_neg();
-    move_cursors(ctx, |display, s| motion::move_lines(display, s, n))
+    move_lines(ctx, args.count().saturating_neg())
+}
+
+/// Moves every cursor `n` lines, to the buffer's goal column while `set-goal-column` has set
+/// one (ADR 0190), and to each cursor's own goal otherwise.
+fn move_lines(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+    let goal_column = ctx.editor.current().1.goal_column();
+    move_cursors(ctx, |display, s| {
+        if let Some(column) = goal_column {
+            s.goal = Some(Goal::Column(column));
+        }
+        motion::move_lines(display, s, n)
+    })
 }
 
 fn move_beginning_of_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
@@ -244,7 +263,7 @@ fn mwim_end(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 }
 
 /// `n` tenths, clamped to 0 to 10.
-fn tenths(n: isize) -> usize {
+pub(super) fn tenths(n: isize) -> usize {
     n.clamp(0, 10) as usize
 }
 
@@ -296,6 +315,42 @@ fn end_of_buffer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     jump(ctx, args, |display, len| match args.prefix() {
         None => len,
         Some(n) => motion::line_after_fraction(display, len, 10 - tenths(n)),
+    })
+}
+
+/// The row of a window of `rows` rows that `M-r` goes to: the middle with no argument, then
+/// the top and the bottom on repeats; with N, row N, from the bottom if negative, within the
+/// window.
+fn window_line(args: Args, repeats: usize, rows: usize) -> usize {
+    let last = rows.saturating_sub(1);
+    let n = match args.raw() {
+        None => match repeats % 3 {
+            0 => return rows / 2,
+            1 => 0,
+            _ => -1,
+        },
+        Some(prefix) => prefix.value(),
+    };
+    if n >= 0 {
+        n.unsigned_abs().min(last)
+    } else {
+        rows.saturating_sub(n.unsigned_abs())
+    }
+}
+
+fn move_to_window_line_top_bottom(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let rows = ctx.editor.window().size().rows;
+    let line = window_line(args, ctx.repeats(), rows);
+    // The rows the window shows, wrapped ones too: a seek to the top and one conversion a row.
+    let mut screen = Screen::default();
+    ctx.editor.screen_of(ctx.editor.window().id(), &mut screen);
+    if screen.rows().is_empty() {
+        return Ok(());
+    }
+    let start = screen.rows().get(line).map(|row| row.start);
+    move_cursors(ctx, |display, s| {
+        s.move_to(start.unwrap_or_else(|| motion::buffer_end(display)));
+        Ok(())
     })
 }
 
