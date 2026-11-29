@@ -42,6 +42,12 @@ pub enum FloatAsk {
     /// `terminal-float-cycle-position`: top, then the center, then the bottom, then the top
     /// again, moving it at once while it shows.
     CyclePosition,
+    /// `terminal-float-toggle-cd`: as [`FloatAsk::Toggle`], and once shown, `cd` to the
+    /// directory of the buffer it was shown from.
+    ToggleCd,
+    /// `terminal-float-window-toggle`: the same terminal in a window split below the whole
+    /// frame, or that window deleted.
+    WindowToggle,
 }
 
 impl Editor {

@@ -32,6 +32,22 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "terminal-float-toggle-cd",
+        doc: "Show the floating terminal and `cd` its shell to this buffer's directory, or hide it.\n\nAs `terminal-float-toggle`, and once it shows, it types `cd` and the directory the buffer stands in, quoted, and `RET`, as you would. Nothing is typed, and the echo area says why, while a job runs there or the program reads a password, while the shell's prompt holds typed text (where the shell marks its prompt with OSC 133), or for a name with a control character or a backslash. Where the shell does not mark its prompt, oso cannot tell what was typed, and types.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_toggle_cd,
+        state: None,
+    },
+    Command {
+        name: "terminal-float-window-toggle",
+        doc: "Show the floating terminal in a window below the whole tiled area, or delete that window.\n\nThe window takes 30% of its rows and its whole width, and is selected; again, it goes and the window selected before is selected again. While the float shows the terminal, this hides it, as `terminal-float-toggle` hides the window.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_window_toggle,
+        state: None,
+    },
+    Command {
         name: "terminal-float-cycle-position",
         doc: "Move the floating terminal to the top, then the center, then the bottom, then the top again.\n\nWhile it shows, it moves at once. The place holds until oso quits, and over `oso-restart`; it is not written anywhere, and the first is the center.",
         args: ArgSpec::None,
@@ -109,6 +125,22 @@ fn float_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     ctx.editor
         .request_terminal(TerminalRequest::Float(FloatAsk::Toggle));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn float_toggle_cd(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    ctx.editor
+        .request_terminal(TerminalRequest::Float(FloatAsk::ToggleCd));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn float_window_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    ctx.editor
+        .request_terminal(TerminalRequest::Float(FloatAsk::WindowToggle));
     ctx.request_redraw();
     Ok(())
 }

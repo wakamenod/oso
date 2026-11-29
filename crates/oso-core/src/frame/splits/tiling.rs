@@ -157,6 +157,7 @@ fn build(
         built.push(Child {
             weight: *weight,
             node: build(child, depth + 1, name)?,
+            below: false,
         });
     }
     Ok(Node::Run(Run {
@@ -210,7 +211,11 @@ fn merged(way: Way, children: Vec<Child>) -> Result<Vec<Child>, BadTiling> {
                     .weight
                     .checked_mul(product)
                     .ok_or(BadTiling::TooHeavy)?;
-                flat.push(Child { weight, node });
+                flat.push(Child {
+                    weight,
+                    node,
+                    below: false,
+                });
             }
         }
     }

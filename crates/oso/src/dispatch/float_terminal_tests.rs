@@ -144,3 +144,27 @@ fn a_replay_waits_for_the_host_to_show_or_hide_the_float_before_its_next_key() {
     assert_eq!(sent(&mut dispatcher, &mut editor), keys("a"));
     assert_eq!(editor.buffer(file).unwrap().text().to_string(), before);
 }
+
+#[test]
+fn c_tilde_and_c_m_backtick_ask_for_the_floating_terminal_in_and_out_of_it() {
+    let (mut dispatcher, mut editor) = in_terminal();
+    send(&mut dispatcher, &mut editor, "C-~ C-M-`");
+    assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::ToggleCd, FloatAsk::WindowToggle]
+    );
+    let (mut dispatcher, mut editor, terminal) = in_float();
+    send(&mut dispatcher, &mut editor, "C-~");
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::ToggleCd]
+    );
+    send(&mut dispatcher, &mut editor, "C-M-`");
+    assert_eq!(
+        float_asks(&mut dispatcher, &mut editor),
+        [FloatAsk::WindowToggle]
+    );
+    assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(editor.buffer_float(), Some(terminal), "the host hides it");
+}

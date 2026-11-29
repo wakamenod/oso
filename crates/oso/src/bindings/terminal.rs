@@ -5,14 +5,21 @@
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
 /// Key sequences and the commands they run everywhere: `` C-` `` shows and hides the floating
-/// terminal (ADR 0202), and `terminal::route` keeps it from a terminal's program.
-pub const BINDINGS: &[(&str, &str)] = &[("C-`", "terminal-float-toggle")];
+/// terminal (ADR 0202), `C-~` with a `cd`, ``C-M-` `` in a window below the frame, and
+/// `terminal::route` keeps them from a terminal's program.
+pub const BINDINGS: &[(&str, &str)] = &[
+    ("C-`", "terminal-float-toggle"),
+    ("C-~", "terminal-float-toggle-cd"),
+    ("C-M-`", "terminal-float-window-toggle"),
+];
 
 /// The floating terminal's keys while it shows (ADR 0202), below its terminal's, in place of
 /// the global keymap: any other key of oso's hides it and does what it does beneath, as in any
 /// buffer float (ADR 0193). `C-M-p` reaches here only while it shows.
 pub const FLOAT: &[(&str, &str)] = &[
     ("C-`", "terminal-float-toggle"),
+    ("C-~", "terminal-float-toggle-cd"),
+    ("C-M-`", "terminal-float-window-toggle"),
     ("C-M-p", "terminal-float-cycle-position"),
 ];
 

@@ -2,15 +2,16 @@
 //! float over the windows and hides it with the program still running, the PTY takes the
 //! float's size, `C-M-p` moves it at once with no change of size, showing and hiding send its
 //! program nothing, its buffer goes once its shell exits, and it and its place go on over
-//! `oso-restart`.
+//! `oso-restart`. `C-~` types a quoted `cd` to the buffer's directory, and ``C-M-` `` shows the
+//! same terminal in a window below the frame.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: its place, its
 //! keys and its route have their own tests.
 
 use serde_json::{Value, json};
 
-use super::super::harness::{App, sockets};
-use super::{rows, shows_row, start, terminal, type_line, wait_for_row};
+use super::super::harness::{App, Scratch, sockets};
+use super::{CONFIG, rows, shows_row, start, terminal, type_line, wait_for_row};
 
 const NAME: &str = "*float-terminal*";
 
@@ -125,4 +126,60 @@ fn the_floating_terminal_and_its_place_go_on_over_oso_restart() {
     assert!(shows_row(&state, "before-restart"));
     type_line(&mut new, "echo after-restart");
     wait_for_row(&mut new, "after-restart");
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_tilde_cds_to_the_buffer_s_directory_and_c_m_backtick_shows_it_below() {
+    let scratch = Scratch::new("terminal-float-cd");
+    let config = scratch.write("config.toml", CONFIG.as_bytes());
+    // A directory whose name needs quoting: a space and a quote.
+    let file = scratch.write("with space/it's/notes.txt", b"notes\n");
+    let mut app = App::start_with_config(Some(&file), scratch.path(), &config);
+    app.wait_until_ready();
+    // The first starts the shell there, so no cd is typed.
+    app.send_keys("C-~");
+    app.wait_for("the floating terminal's prompt", |state| {
+        state["float"]["shown"] == true && terminal(state)["running"] == true
+    });
+    // The part of the directory under the scratch one, short enough for a row.
+    let said = "echo \"in:${PWD#*float-cd}\"";
+    type_line(&mut app, said);
+    wait_for_row(&mut app, "in:/with space/it's");
+    // Moved away, C-~ hides it, and the next types the quoted cd.
+    type_line(&mut app, "cd /");
+    app.send_keys("C-~");
+    assert_eq!(app.state()["float"], Value::Null);
+    app.send_keys("C-~");
+    assert_eq!(app.state()["float"]["shown"], true);
+    type_line(&mut app, "clear");
+    type_line(&mut app, said);
+    wait_for_row(&mut app, "in:/with space/it's");
+    app.send_keys("C-~");
+    assert_eq!(app.state()["float"], Value::Null);
+    // C-M-` shows the same terminal in a window below, and selects it.
+    let before = app.state()["windows"].as_array().map(Vec::len);
+    app.send_keys("C-M-`");
+    let state = app.state();
+    assert_eq!(
+        state["windows"].as_array().map(Vec::len),
+        before.map(|n| n + 1)
+    );
+    assert_eq!(state["buffer"]["name"], NAME);
+    assert_eq!(state["terminals"].as_array().map(Vec::len), Some(1));
+    // Its PTY takes the window's size, fewer rows than the float's.
+    app.wait_for("the window's size", |state| {
+        terminal(state)["size"]["rows"]
+            .as_u64()
+            .is_some_and(|rows| rows < 20)
+    });
+    // C-` hides whichever shows it: the window goes, and the file is selected again.
+    app.send_keys("C-`");
+    let state = app.state();
+    assert_eq!(state["windows"].as_array().map(Vec::len), before);
+    assert_eq!(state["buffer"]["name"], "notes.txt");
+    assert_eq!(terminal(&state)["running"], true);
+    app.send_keys("C-M-`");
+    app.send_keys("C-M-`");
+    assert_eq!(app.state()["windows"].as_array().map(Vec::len), before);
 }

@@ -38,10 +38,12 @@ impl Splits {
                     Child {
                         weight: 1,
                         node: Node::Window(at),
+                        below: false,
                     },
                     Child {
                         weight: 1,
                         node: Node::Window(new),
+                        below: false,
                     },
                 ],
                 pair: true,

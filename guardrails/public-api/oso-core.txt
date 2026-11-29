@@ -1645,6 +1645,8 @@ pub fn oso_core::editor::FilePreviewRead::fmt(&self, &mut core::fmt::Formatter<'
 pub enum oso_core::editor::FloatAsk
 pub oso_core::editor::FloatAsk::CyclePosition
 pub oso_core::editor::FloatAsk::Toggle
+pub oso_core::editor::FloatAsk::ToggleCd
+pub oso_core::editor::FloatAsk::WindowToggle
 impl core::clone::Clone for oso_core::editor::FloatAsk
 pub fn oso_core::editor::FloatAsk::clone(&self) -> oso_core::editor::FloatAsk
 impl core::cmp::Eq for oso_core::editor::FloatAsk
@@ -3396,6 +3398,7 @@ pub fn oso_core::editor::Editor::resize_window(&mut self, oso_core::frame::Way, 
 pub fn oso_core::editor::Editor::select_window(&mut self, oso_core::window::WindowId)
 pub fn oso_core::editor::Editor::selected_window(&self) -> usize
 pub fn oso_core::editor::Editor::set_tiling(&mut self, &oso_core::frame::Tiling) -> core::result::Result<alloc::vec::Vec<oso_core::window::WindowId>, oso_core::frame::BadTiling>
+pub fn oso_core::editor::Editor::split_frame_below(&mut self, oso_core::frame::Percent) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::split_window(&mut self, oso_core::frame::Way, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::tiling(&self) -> oso_core::frame::Tiling
 pub fn oso_core::editor::Editor::wheel_window(&self, core::option::Option<(usize, usize)>) -> oso_core::window::WindowId

@@ -61,7 +61,8 @@ often, so it must rebuild within 2 s.
   `app/terminals.rs` carries out what commands and keys ask, with `app/terminals/`: `input`
   (keys, text, pastes, and the wheel over the scrollback), `mouse` (clicks, drags and their
   reports), `wheel` (the wheel's reports and mode 1007's arrows), `snapshots` (what each
-  terminal's thread sent) and `float` (the floating terminal in the buffer float, ADR 0202). Terminal text never reaches a
+  terminal's thread sent) and `float` (the floating terminal, ADR 0202: in the buffer float or a
+  window below the tiled area, and `C-~`'s `cd`). Terminal text never reaches a
   log or the disk, and reaches the agent channel only as the rows of a terminal the person
   let agents read (`terminal-allow-agent-read`), never while its program reads a password.
 - `src/app/servers.rs` runs language servers (ADR 0138): one per project root and entry, each
