@@ -55,6 +55,13 @@ impl Editor {
             let noun = if total == 1 { "commit" } else { "commits" };
             let _ = write!(out, "  #{} all {total} {noun}", commits.number);
         }
+        // The hunk the person is on among those shown, as ediff counts its differences, before
+        // how far they are, as a narrow modeline cuts what comes last (ADR 0201).
+        if let Some(current) = open.current.as_ref()
+            && let Some((at, total)) = open.rows.hunk_number(&current.path, current.hunk)
+        {
+            let _ = write!(out, "  diff {at} of {total}");
+        }
         // How far the person is (ADR 0122, step 5).
         let (decided, viewed, hunks) = open.review.progress();
         if hunks > 0 {

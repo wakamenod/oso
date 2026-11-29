@@ -66,7 +66,6 @@ keys: n
 "                                        "
 
 keys: n
-│        ┆Review · uncommitted · oso      │
 │        ┆modified  src/a.rs  +2 −1       │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆@@ -2 +2 @@                     │
@@ -89,6 +88,7 @@ keys: n
 │        ┆modified  src/c.rs              │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆reading…                        │
+│        ┆                                │
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
@@ -97,7 +97,6 @@ keys: n
 "                                        "
 
 keys: N
-│        ┆Review · uncommitted · oso      │
 │        ┆modified  src/a.rs  +2 −1       │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆@@ -2 +2 @@                     │
@@ -120,6 +119,7 @@ keys: N
 │        ┆modified  src/c.rs              │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆reading…                        │
+│        ┆                                │
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
@@ -128,7 +128,6 @@ keys: N
 "                                        "
 
 keys: P
-│        ┆Review · uncommitted · oso      │
 │        ┆modified  src/a.rs  +2 −1       │
 :         ^                               :
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
@@ -151,6 +150,7 @@ keys: P
 │        ┆modified  src/c.rs              │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆reading…                        │
+│        ┆                                │
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
@@ -159,7 +159,6 @@ keys: P
 "                                        "
 
 keys: p
-│        ┆Review · uncommitted · oso      │
 │        ┆modified  src/a.rs  +2 −1       │
 :         ^                               :
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
@@ -182,6 +181,7 @@ keys: p
 │        ┆modified  src/c.rs              │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆reading…                        │
+│        ┆                                │
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │

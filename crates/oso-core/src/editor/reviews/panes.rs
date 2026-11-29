@@ -161,6 +161,7 @@ impl Editor {
         for window in paired {
             self.set_row_map(window, RowMap::same());
         }
+        self.retrack_review_hunk(id);
         left
     }
 
@@ -556,4 +557,4 @@ fn off_filler(rows: &Rows, line: usize, up: bool) -> Option<usize> {
 
 #[cfg(test)]
 #[path = "panes_tests.rs"]
-mod tests;
+pub(super) mod tests;

@@ -373,7 +373,12 @@ fn the_modeline_says_how_far_a_reading_is_apart_from_the_encoding() {
         .expect("the reading is said");
     assert!(status.state[..at].ends_with("  "), "{:?}", status.state);
     assert!(!status.state[..at - 2].ends_with(' '), "{:?}", status.state);
-    assert!(status.state.ends_with("reading 1/3"), "{:?}", status.state);
+    // The hunk the person is on comes after it (ADR 0201).
+    assert!(
+        status.state.ends_with("reading 1/3  diff 1 of 1"),
+        "{:?}",
+        status.state
+    );
 }
 
 #[test]

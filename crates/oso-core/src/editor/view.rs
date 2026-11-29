@@ -288,6 +288,8 @@ impl Editor {
             // Off a pane's filler rows first, and the panes no window shows go (ADR 0122).
             if command_end {
                 self.sync_review_panes();
+                // The hunk the cursor is on now (ADR 0201).
+                self.track_review_hunk();
             }
             // The other window of its pair goes where it is (ADR 0122).
             moved |= self.follow_pair();

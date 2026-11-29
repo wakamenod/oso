@@ -19,7 +19,7 @@ use crate::window::WindowId;
 
 const PATH: &str = "a.rs";
 
-fn lines(hunk: usize, side: Side, first: u32) -> RowKind {
+pub(in crate::editor::reviews) fn lines(hunk: usize, side: Side, first: u32) -> RowKind {
     RowKind::Lines {
         hunk,
         side,
@@ -41,7 +41,7 @@ fn card() -> RowKind {
 }
 
 /// The rows of one file's section of `runs`.
-fn rows(runs: &[(RowKind, usize)]) -> Rows {
+pub(in crate::editor::reviews) fn rows(runs: &[(RowKind, usize)]) -> Rows {
     let mut section = Section::new(PATH.as_bytes().into());
     for &(kind, lines) in runs {
         section.push(kind, lines);
@@ -66,7 +66,7 @@ fn unified() -> (&'static str, Rows) {
 }
 
 /// The same as two panes, lined up by filler rows: the card's rows across the old pane's.
-fn panes() -> ((&'static str, Rows), (&'static str, Rows)) {
+pub(in crate::editor::reviews) fn panes() -> ((&'static str, Rows), (&'static str, Rows)) {
     let old = "modified  a.rs\n@@ -2,2 +2,3 @@\n-old two\n\n\n-old three\n\n";
     let new = "modified  a.rs\n@@ -2,2 +2,3 @@\n+new two\n    You  #1\n    on two\n+new three\n+new four\n";
     let old_rows = rows(&[
@@ -92,12 +92,14 @@ fn loaded(text: &str) -> Reloaded {
     decode_all(text.as_bytes(), TabWidth::default()).compared_with(&crate::rope::Rope::new())
 }
 
-fn text_of(text: &str, rows: Rows) -> (Reloaded, Rows, Highlights) {
+pub(in crate::editor::reviews) fn text_of(text: &str, rows: Rows) -> (Reloaded, Rows, Highlights) {
     (loaded(text), rows, Highlights::new(text.len()))
 }
 
 /// An editor of `columns` showing a review's unified text.
-fn editor_with_review(columns: usize) -> (Editor, ReviewId, WindowId) {
+pub(in crate::editor::reviews) fn editor_with_review(
+    columns: usize,
+) -> (Editor, ReviewId, WindowId) {
     let mut editor = Editor::default();
     editor.set_frame_size(FrameSize { rows: 30, columns });
     let (id, buffer) = editor.add_review(ProjectId(0), "*review: uncommitted p*".into());
@@ -127,14 +129,19 @@ fn put_panes(editor: &mut Editor, id: ReviewId) {
 }
 
 /// Puts the panes in and shows them in `window` the way `way`.
-fn switch(editor: &mut Editor, id: ReviewId, window: WindowId, way: Way) -> Result<(), NoPair> {
+pub(in crate::editor::reviews) fn switch(
+    editor: &mut Editor,
+    id: ReviewId,
+    window: WindowId,
+    way: Way,
+) -> Result<(), NoPair> {
     put_panes(editor, id);
     editor.show_review_panes(window, way)
 }
 
 /// Puts the selected window's primary cursor at the start of `line`, as a command would, and
 /// ends the command.
-fn go(editor: &mut Editor, line: usize) {
+pub(in crate::editor::reviews) fn go(editor: &mut Editor, line: usize) {
     let offset = editor.current().1.text().line_start(line);
     editor.current_mut().0.selections = SelectionSet::new(offset);
     editor.follow_cursor();
