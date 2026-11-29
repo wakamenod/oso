@@ -1,6 +1,7 @@
 //! `RET` at every cursor of the selected window (ADR 0115): the line break, the spaces and tabs
 //! around the cursor that go, the new line's indentation by its mode's rules, and the line it
-//! opens between an opener and its closer.
+//! opens between an opener and its closer; and `C-o`'s `open-line`, the breaks with the cursors
+//! left before them.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -95,6 +96,68 @@ impl Editor {
             let mut backs = backs.into_iter();
             window.selections.update(|selection| {
                 selection.cursor -= backs.next().unwrap_or(0);
+                Ok::<(), ()>(())
+            });
+        }
+        Ok(true)
+    }
+
+    /// `C-o` at every cursor of the selected window: `times` line breaks `ending` after each
+    /// cursor, as one edit, the cursors staying before them, as Emacs's `open-line`. Nothing is
+    /// indented and a shown region is not deleted, but it is no longer shown, as after any
+    /// edit. A mark stays where it was in the text, before the breaks inserted where it is.
+    /// Returns false, changing nothing, if more than `limit` bytes would go in.
+    pub fn open_line(
+        &mut self,
+        ending: &str,
+        times: usize,
+        limit: usize,
+    ) -> Result<bool, EditError> {
+        let id = self.window().buffer();
+        if let Some(reason) = self.current().1.read_only() {
+            return Err(EditError::ReadOnly(reason));
+        }
+        let set = &self.window().selections;
+        let len = ending.len().checked_mul(times);
+        let most = len.and_then(|each| each.checked_mul(set.len()));
+        let (Some(len), Some(most)) = (len, most) else {
+            return Ok(false);
+        };
+        if most > limit {
+            return Ok(false);
+        }
+        if len == 0 {
+            return Ok(true);
+        }
+        let before: Vec<(usize, Option<usize>)> = set
+            .iter()
+            .map(|selection| (selection.cursor, selection.mark))
+            .collect();
+        let mut at: Vec<usize> = before.iter().map(|&(cursor, _)| cursor).collect();
+        at.sort_unstable();
+        at.dedup();
+        let breaks = ending.repeat(times);
+        let edits: Vec<_> = at
+            .iter()
+            .map(|&at| Replacement {
+                range: at..at,
+                text: &breaks,
+            })
+            .collect();
+        self.apply_edits(id, &edits)?;
+        // Where an offset of the text before went, the breaks inserted at it coming after it.
+        let moved = |offset: usize| offset + len * at.partition_point(|&cursor| cursor < offset);
+        let display = self.current().1.display();
+        let window = &mut self.windows[self.selected];
+        if window.selections.len() == before.len() {
+            let mut before = before.into_iter();
+            window.selections.update(|selection| {
+                if let Some((cursor, mark)) = before.next() {
+                    selection.cursor = crate::motion::cluster_start(&display, moved(cursor));
+                    selection.mark =
+                        mark.map(|mark| crate::motion::cluster_start(&display, moved(mark)));
+                    selection.goal = None;
+                }
                 Ok::<(), ()>(())
             });
         }

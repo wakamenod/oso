@@ -143,14 +143,24 @@ pub fn prefix_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 /// as in tests that bring their own.
 pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
     let keymap = |table: &[(&str, &str)]| Keymap::from_table(registry, table).unwrap_or_default();
+    // A prompt of one line leaves the keys that would break it undefined.
+    let one_line = |table: &[(&str, &str)]| {
+        let mut keymap = keymap(table);
+        for keys in minibuffer::UNDEFINED {
+            if let Ok(keys) = keys.parse::<KeySequence>() {
+                let _ = keymap.unbind(&keys.0);
+            }
+        }
+        keymap
+    };
     let completing = [minibuffer::MINIBUFFER, complete::COMPLETION].concat();
     let date = [minibuffer::MINIBUFFER, calendar::DATE].concat();
     [
-        keymap(minibuffer::MINIBUFFER),
+        one_line(minibuffer::MINIBUFFER),
         keymap(minibuffer::QUESTION),
-        keymap(&completing),
+        one_line(&completing),
         keymap(minibuffer::DRAFT),
-        keymap(&date),
+        one_line(&date),
     ]
 }
 
@@ -756,12 +766,23 @@ mod tests {
         // A clash would leave a keymap empty, and `RET` in `M-x` to the global keymap.
         let registry = commands::registry();
         let [minibuffer, question, completing, draft, date] = prompt_keymaps(&registry);
-        assert_eq!(minibuffer.len(), minibuffer::MINIBUFFER.len());
+        // The one-line prompts also leave their undefined keys so.
+        let undefined = minibuffer::UNDEFINED.len();
+        assert_eq!(minibuffer.len(), minibuffer::MINIBUFFER.len() + undefined);
         assert_eq!(question.len(), minibuffer::QUESTION.len());
-        let both = minibuffer::MINIBUFFER.len() + complete::COMPLETION.len();
+        let both = minibuffer::MINIBUFFER.len() + complete::COMPLETION.len() + undefined;
         assert_eq!(completing.len(), both);
-        let dated = minibuffer::MINIBUFFER.len() + calendar::DATE.len();
+        let dated = minibuffer::MINIBUFFER.len() + calendar::DATE.len() + undefined;
         assert_eq!(date.len(), dated);
+        for keymap in [&minibuffer, &completing, &date] {
+            for keys in minibuffer::UNDEFINED {
+                let keys: KeySequence = keys.parse().unwrap();
+                assert_eq!(keymap.lookup(&keys.0), Some(Binding::Undefined), "{keys}");
+            }
+        }
+        // A draft holds several lines, so `C-o` breaks one there.
+        let keys: KeySequence = "C-o".parse().unwrap();
+        assert_eq!(draft.lookup(&keys.0), None);
         for (keymap, table) in [(&draft, minibuffer::DRAFT), (&date, calendar::DATE)] {
             for (keys, name) in table {
                 let keys: KeySequence = keys.parse().unwrap();

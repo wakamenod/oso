@@ -43,10 +43,15 @@ pub(super) fn sent(dispatcher: &mut Dispatcher, editor: &mut Editor) -> Vec<KeyP
 #[test]
 fn typing_goes_to_the_program() {
     let (mut dispatcher, mut editor) = in_terminal();
-    send(&mut dispatcher, &mut editor, "l s SPC RET C-a M-b <up> C-g");
+    // `C-o` too, which is `open-line` elsewhere.
+    send(
+        &mut dispatcher,
+        &mut editor,
+        "l s SPC RET C-a M-b <up> C-o C-g",
+    );
     assert_eq!(
         sent(&mut dispatcher, &mut editor),
-        keys("l s SPC RET C-a M-b <up> C-g")
+        keys("l s SPC RET C-a M-b <up> C-o C-g")
     );
     assert!(editor.current().1.text().is_empty(), "nothing is inserted");
 }

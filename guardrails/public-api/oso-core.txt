@@ -3805,6 +3805,7 @@ pub fn oso_core::editor::Editor::set_utc_offset(&mut self, core::option::Option<
 pub fn oso_core::editor::Editor::utc_offset(&self) -> core::option::Option<i32>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::newline(&mut self, &str, usize, bool, usize) -> core::result::Result<bool, oso_core::buffer::EditError>
+pub fn oso_core::editor::Editor::open_line(&mut self, &str, usize, usize) -> core::result::Result<bool, oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::note_persons_command(&mut self)
 pub fn oso_core::editor::Editor::starts_on_open(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Starts, oso_core::buffer::Acted) -> oso_core::buffer::Starts
