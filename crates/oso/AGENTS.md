@@ -15,7 +15,7 @@ often, so it must rebuild within 2 s.
   in `src/bindings/`.
 - `src/app.rs` holds the app's state and what its concerns share, and `src/app/`
   the concerns: `shell` runs winit, or `native` oso's own layer (ADR 0070), `events` routes, `input`, `ime`, `draw`, `configuration`,
-  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je` and `.je-meta.json`, ADR 0191), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
+  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je` and `.je-meta.json`, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
   `starts` (what opening and saving start, and what waits for the person, ADR 0118) and
   `held_starts` (the starts that wait for the configuration's first look, ADR 0173, and native
   resumes, forks and adoptions for the record of trusted projects, ADR 0165 parts 4a and 4e,
@@ -76,15 +76,21 @@ often, so it must rebuild within 2 s.
   yes and a command's `workspace/applyEdit` applied from `servers/applying.rs` (step 13), and a
   rename's place checked, its name read and its edits shown in `*lsp-rename*`, built off the UI
   thread, before `y` applies them there (`servers/rename.rs`, `servers/rename/preview.rs`,
-  `commands/rename.rs`, step 14), its keys in the same transient place. The fake server the tests run against is the dev-only binary
+  `commands/rename.rs`, step 14), its keys in the same transient place. `M-x lsp-format-buffer`
+  asks the buffer's server to format it and applies the answer as one change, or says the buffer
+  changed meanwhile (`servers/format.rs`, `commands/format.rs`, ADR 0192 step 5); `C-g` stops
+  it through the same transient place. The fake server the tests run against is the dev-only binary
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
-  TypeWhisper dictation's flows run against (ADR 0175).
+  TypeWhisper dictation's flows run against (ADR 0175), and `fake-enghi` (`tests/fake_enghi/`),
+  which checks `Host` and `Content-Type` as enghi does (ADR 0191).
 - `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
   of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
   `http` only, no redirect, the limits, everything on standard input), with the path checked
-  and its segments and query percent-encoded. Dictation's TypeWhisper calls go through it; a
-  feature's thread makes the calls, never the UI thread.
+  and its segments and query percent-encoded. Dictation's TypeWhisper calls go through it, and
+  enghi's (`app/enghi/api.rs`: the calls and what an answer is taken to say;
+  `app/enghi/route.rs`: the pages oso opens, through `open_loopback_link`), which
+  `app/enghi.rs` makes on `oso-enghi`; a feature's thread makes the calls, never the UI thread.
 - `src/sessions.rs` and `src/sessions/` are agent sessions (ADR 0121): the rules that read a
   hosted session's state from its screen, the tracker, the `oso-sessions` worker, and worktree
   sessions (`sessions/worktree/`), whose git and `gh` jobs run on `oso-sessions-git`, beside the
@@ -110,8 +116,8 @@ often, so it must rebuild within 2 s.
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
   line and what of it was read, ADR 0182, its changes compared by `review::diff`; a question's
   input read whole by `wire/questions.rs`, its blocks made and its answers kept by
-  `request/questions.rs`, over `Block::question`, and its choices' text by `request/choices.rs`,
-  which nothing shows until R2b),
+  `request/questions.rs` (`Asking`, one question at a time), over `Block::question`, and its
+  choices' text by `request/choices.rs`),
   the control layer's requests and answers included (`wire/control.rs`), the slash
   commands listed (`wire/slash.rs`) and what the status line reads of the answers
   (`wire/status_line.rs`, part 3a), what the stream says of Remote Control (`wire/remote.rs`,
@@ -276,7 +282,9 @@ often, so it must rebuild within 2 s.
   `request/gate.rs`, its keys in `request/keys.rs` and the question before one not read in
   `request/ask.rs`; when point goes to its line in `request/point.rs`, with the input source in
   `app/ime/source.rs`, the composer's place in `request/place.rs`, a tall block's head in
-  `request/head.rs`, ADR 0182), questions and a plan on the
+  `request/head.rs`, ADR 0182), questions there too (their choices in the line's buffer and the
+  answer input, `Mode::Answer`, in the composer's window, in `request/answer.rs`, their keys and
+  history in `request/choose.rs`, ADR 0182, R2b), and a plan on the
   session's card (`permissions/card.rs`, over `sessions::native::card`, step 2e-2; when point goes
   to it in `card/focus.rs`, its keys typed in the session's empty composer in `card/composer.rs` and
   `dispatch/card.rs`, its pages in `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in

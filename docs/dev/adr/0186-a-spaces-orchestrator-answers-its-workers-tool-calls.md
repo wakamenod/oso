@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-11-27); steps 1 (reads) and 2 (answers) built; the deny
   list adds to the defaults and a card takes no answer at all (the author, 2026-11-27, after step 1); amended by 0195 (the
-  answer's route, `requires_user_interaction`, 2026-11-29)
+  answer's route, `requires_user_interaction`, 2026-11-29) and 0182 (questions in the conversation,
+  judged by their tool, R2b, 2026-11-29)
 - Date: 2026-11-27
 
 ## Context
@@ -61,7 +62,8 @@ orchestrator-answers-deny = ['\bmake\s+deploy\b']   # adds to the defaults
 Each request is judged in this order, and the first reason that holds stays the person's
 (`sessions::native::stand_in`):
 
-1. **A card:** questions and plans (`AskUserQuestion`, `ExitPlanMode`).
+1. **Questions and plans** (`AskUserQuestion`, `ExitPlanMode`), by their tool, whatever form they
+   show in: a card, or the conversation (ADR 0182, R2b).
 2. **Not shown:** the input did not reach oso, or is over 8 KiB as JSON.
 3. **A secret:** any string or key of the input, judged whole as a path and word by word as a
    command is, or a token of a Bash command matches ADR 0044's names; or a search's pattern of names (Glob's `pattern`, Grep's
@@ -133,7 +135,7 @@ space, for each native session of that space but itself, a `request`:
   answer to a request the orchestrator answered is refused too. The rules are
   `sessions::tools::answer`'s, judged at the call: the caller's part in its space now, and the
   request under the settings in force now.
-- A card's request (questions, a plan) is refused both ways: neither allowed nor denied, as
+- A request of questions or a plan is refused both ways: neither allowed nor denied, as
   questions and plans are the person's. For each other reason above, an allow is refused and a
   deny still works. An allow sends exactly
   `permission::allow()`, with no `updatedPermissions`, so nothing changes for later calls.

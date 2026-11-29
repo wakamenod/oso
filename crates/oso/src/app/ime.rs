@@ -148,6 +148,9 @@ pub(super) struct ImeState {
     /// The tiled window selected after the last event, or the one beneath the prompts, so
     /// that a composition ends when another is selected, as keys go only there (ADR 0112).
     selected: Option<WindowId>,
+    /// When a composition was last committed: a question's own answer waits after it (ADR
+    /// 0182, "Questions").
+    committed: Option<Instant>,
 }
 
 impl App {
@@ -373,6 +376,11 @@ impl App {
         self.ime.japanese = marked(source, self.reads());
     }
 
+    /// When a composition was last committed, if one was.
+    pub(super) fn composition_committed(&self) -> Option<Instant> {
+        self.ime.committed
+    }
+
     /// Whether the person's input source is a Japanese input mode, as far as oso was told, and
     /// since when that is settled (ADR 0182, "Point" 2).
     pub(super) fn types_japanese(&self) -> (bool, Option<Instant>) {
@@ -455,6 +463,11 @@ impl App {
     /// method's commits go. Returns whether it asked for a frame.
     fn commit(&mut self, event_loop: &Loop<'_>, text: &str) -> bool {
         log::trace!("commit");
+        self.ime.committed = Some(Instant::now());
+        // Text a question's answer input takes only once its block was there long enough.
+        if self.answer_typed_too_soon() {
+            return true;
+        }
         let effects = self.dispatcher.commit_text(&mut self.editor, text);
         self.note_logging();
         self.apply(event_loop, effects);

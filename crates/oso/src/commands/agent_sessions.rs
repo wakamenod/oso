@@ -25,7 +25,7 @@ mod search;
 mod send;
 mod spaces;
 
-pub use card::{CARD_NOTE, CARD_OWN, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
+pub use card::{CARD_NOTE, COMMANDS as CARD_COMMANDS, PLAN_CONFIRMED};
 pub use composer::{
     COMMANDS as COMPOSER_COMMANDS, EFFORT_LIST, MODEL_LIST, SLASH_LIST, composer_argument,
 };
@@ -54,8 +54,6 @@ pub const ANSWERS: &[&str] = &[
     "native-card-allow",
     "native-card-deny",
     "native-card-note",
-    "native-card-choose",
-    "native-card-other",
     "native-card-whole",
     "native-card-approve-accept-edits",
     "native-card-approve-auto",
@@ -64,12 +62,18 @@ pub const ANSWERS: &[&str] = &[
     "native-request-allow",
     "native-request-deny",
     "native-request-note",
+    // A question's: an option taken or marked, those marked or the person's words given, or the
+    // questions declined (ADR 0182).
+    "native-request-take",
+    "native-request-mark",
+    "native-request-answer",
+    "native-request-decline",
     // The yes that connects a session to claude.ai (ADR 0181).
     REMOTE_CONFIRMED,
 ];
 
 /// The commands that take what was written for such an answer in its prompt.
-pub const WRITTEN: &[&str] = &[CARD_NOTE, CARD_OWN];
+pub const WRITTEN: &[&str] = &[CARD_NOTE];
 
 /// The list `session-switch` completes over: each session's buffer name.
 pub const SESSIONS_LIST: &str = "sessions";

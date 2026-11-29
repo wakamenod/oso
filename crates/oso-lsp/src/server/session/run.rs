@@ -53,6 +53,8 @@ pub(super) struct Run {
     pub(super) actions: Actions,
     /// Whether it renames, and checks a place first, as `initialize` said (step 14).
     pub(super) renaming: protocol::Renaming,
+    /// Whether it formats a document, as `initialize` said (ADR 0192, step 5).
+    pub(super) formatting: protocol::Formatting,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

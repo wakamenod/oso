@@ -263,6 +263,7 @@ impl Editor {
             | Mode::NativeSession
             | Mode::Card
             | Mode::Request
+            | Mode::Answer
             | Mode::Todo
             | Mode::Plan
             | Mode::GitDiscarded

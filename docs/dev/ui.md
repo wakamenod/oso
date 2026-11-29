@@ -1014,8 +1014,8 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (Swift, LaTeX, C, C++,
-  Bash, Fundamental, a buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
+- Strings and comments are as the highlighting says; with none (Swift, LaTeX, Fundamental, a
+  buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
   its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
   parentheses", "Don't have two things to transpose", and "Count too large" for a scan that would
@@ -1168,12 +1168,12 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (Swift, LaTeX, C, C++, Bash, Fundamental, a buffer past 2 MiB or
-  before the first report), a head inside a string or a block comment that spans lines is taken as one. A
+- With no highlights (Swift, LaTeX, Fundamental, a buffer past 2 MiB or before the first
+  report), a head inside a string or a block comment that spans lines is taken as one. A
   defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++ and Ruby the highlighter's definitions query
-  finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby and Bash the highlighter's definitions
+  query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
   `def self.x` (ADR 0192). The keys go by those, and stop where the lines
@@ -1341,11 +1341,13 @@ which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highligh
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
 JSON when its `type` says so, and its `<style>` CSS, up to 16 KiB an element. C (`.c`) and
 C++ (`.cpp`, `.cc`, `.h` and the like) are highlighted too (ADR 0192), and so is their code in
-Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`; and Ruby (`.rb`,
+Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`; Ruby (`.rb`,
 `Gemfile`, `Rakefile` and the like), a string's `#{…}` drawn as code, in fences tagged `rb` or
-`ruby`. LaTeX and Swift have no highlighting yet: they are
-there for their language servers (ADR 0138). Bash (`.sh`, `.bashrc`, and zsh's files) has a
-mode, and its grammar comes next (ADR 0192). Setting a mode again, the same one too, gives a
+`ruby`; and Bash (`.sh`, `.bashrc`, and zsh's files), in fences tagged `sh`, `bash`, `shell`,
+`shellscript` or `zsh`: a double-quoted string's text is a string and the code in its `$(…)`
+and `${…}` is code, while a heredoc is a string throughout, with its commands and variables
+drawn. LaTeX and Swift have no highlighting yet: they are there for their language servers
+(ADR 0138). Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 2 MiB, or with a line longer than
 16 KiB (minified or generated code), stays plain (ADR 0147). The modeline names
 the mode.
@@ -1624,19 +1626,37 @@ a switch made with its command stands until that setting changes in the file
   `C-c C-k` deny, `N` with a note, `RET` shows the input as JSON in `*result: NAME*`; `SPC`, `DEL`,
   `C-v`, `M-v` and the wheel scroll the transcript, `M-<` and `M->` go to the block's ends, `i` to
   the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
-  Questions and plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
+  An `AskUserQuestion` is asked in the conversation too, a question at a time (ADR 0182, R2b): its
+  block, `⚠ Claude asks` or `⚠ Claude asks 2/3` on the band, `1 of 2` at the right, the header in the
+  quiet face, the whole question, and each option's number in column 0 and its whole label and
+  description from column 2. The line says `Claude asks   C-c C-j  answers it` above the composer;
+  point goes there by `C-c C-j`, `C-x o` or a click alone, never by itself (until R2c). There the
+  choices are written in the line's buffer: a title on the band that says the keys by what they do
+  now (`RET  takes, or type your own answer`, `TAB  marks   RET  gives those marked`,
+  `C-c C-c  answers in your words`, `C-c C-k  declines` at the right), then a row an option over
+  the float's face, `›` and the completion's colour on the marked one, as many as the window leaves
+  the block 4 rows, scrolled around the mark (`↑3 ↓3`). The answer input, `*answer: NAME*`
+  (`Mode::Answer`, withheld, no highlighting, wraps), takes the composer's place in its own window,
+  over a draft too, whose cursor, view and undo come back as it goes. `C-n`, `C-p` and the arrows
+  move the mark, and the transcript shows that option's rows if they are not in view (in a text of
+  several lines, a line, and to the options from its first); `RET` takes the marked option once the
+  question and its rows were read, `TAB` marks and `RET` gives those marked; typing puts the mark on
+  the input and dims the options, `RET` there is a line break and `C-c C-c` gives the text once the
+  question was read; `C-g` clears it into the history of own answers (`M-p`, `M-n`, 32 in memory,
+  none secret), then leaves; `C-c C-o` leaves, the question waiting; `C-v` and `M-v` scroll the
+  transcript. A point on the choices goes to the input, a click moving the mark only. Text typed
+  before a question's block is 500 ms old is refused.
+  Plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
   transcript and the composer and withheld from agents, on an amber background of its own
   (ADR 0180): oso's title on a band, the frame's top, and its keys, on chips, the bottom, around
   Claude's text, each row of it between `│ ` and ` │`. Point moves to it as it appears, while the
   person is in that session, its composer holds no draft and they are in the middle of nothing
   (else once that holds, after 500 ms with no key), and a key answers only after a quiet
-  moment since the last key and since the card came in front. `n` declines, `N`
-  with a note, `RET` shows the whole plan in the card; an `AskUserQuestion` takes a
-  digit, `RET` for several, or `o` for the person's words; an `ExitPlanMode` shows its plan.
-  In the session's empty composer, `y`, `n`, `N` and a question's `o` and digits answer it too,
-  under the same quiet wait; a key that would not is typed. A question's and a plan's card grow to
-  what they say, up to the window less 4 rows of transcript, and page past that with `SPC` and
-  `DEL`; a digit chooses only an option that has been on screen.
+  moment since the last key and since the card came in front. `n` keeps planning, `N`
+  with a note, `RET` shows the whole plan in the card. In the session's empty composer, `y`, `n`
+  and `N` answer it too, under the same quiet wait; a key that would not is typed. A plan's card
+  grows to what it says, up to the window less 4 rows of transcript, and pages past that with `SPC`
+  and `DEL`.
   On a plan's card (part 3d) `y` approves it, `a` approves it and leaves the session in accept
   edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `e` edits it
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld

@@ -23,6 +23,7 @@ mod copies;
 mod dictation;
 mod dired;
 mod draw;
+mod enghi;
 mod events;
 mod files;
 mod flash;
@@ -38,6 +39,7 @@ mod jumps;
 mod loads;
 mod log_gate;
 mod migemo;
+mod opener;
 mod projects;
 mod recent_files;
 mod reloads;
@@ -109,6 +111,8 @@ pub enum UserEvent {
     DictationLog(Option<String>, u64),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
     Jejeje(jejeje::Done),
+    /// enghi's thread carried out a command's request (ADR 0191).
+    Enghi(enghi::Done),
     /// The local time zone's offset from UTC, in seconds east, was read and changed, or none
     /// could be (ADR 0193).
     UtcOffset(Option<i32>),
@@ -278,6 +282,8 @@ pub struct App {
     dictations: dictation::Dictations,
     /// jejeje: whether `je` was found, and its thread (ADR 0191).
     jejeje: jejeje::Jejeje,
+    /// enghi's thread (ADR 0191).
+    enghi: enghi::Enghi,
     /// isearch's worker (ADR 0082).
     searcher: searches::Searcher,
     /// The thread that reads migemo's dictionary, and what became of it (ADR 0116).
@@ -436,6 +442,7 @@ impl App {
             clipboard,
             dictations: dictation::Dictations::default(),
             jejeje: jejeje::Jejeje::default(),
+            enghi: enghi::Enghi::default(),
             searcher: searches::Searcher::default(),
             migemo_reader: migemo::MigemoReader::default(),
             wrapper: wraps::Wrapper::default(),
@@ -567,8 +574,12 @@ impl App {
 /// in the start directory.
 fn starting_editor() -> Editor {
     let mut editor = Editor::default();
-    // jejeje is hidden until a look finds `je` (ADR 0191).
-    editor.set_hidden_commands(std::sync::Arc::from(crate::commands::jejeje::HIDDEN));
+    // jejeje is hidden until a look finds `je`, and enghi until `[enghi] url` is read
+    // (ADR 0191).
+    let hidden = (crate::commands::jejeje::HIDDEN.iter())
+        .chain(&crate::commands::enghi::HIDDEN)
+        .copied();
+    editor.set_hidden_commands(hidden.collect());
     editor.set_home(home());
     if let Ok(directory) = std::env::current_dir() {
         editor.set_start_directory(directory);

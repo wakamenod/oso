@@ -139,8 +139,9 @@ pub struct Dispatcher {
     /// What runs now is no input of the person's, though it is not the agent's: the dev
     /// socket's `run-command` and the window's close request. It lets no mark go (ADR 0118).
     not_input: bool,
-    /// A rename waits for its server, or for its preview: `C-g` stops it (ADR 0138, step 14).
+    /// A rename or a format waits for its server, or a rename for its preview: `C-g` stops it.
     rename_waits: bool,
+    format_waits: bool,
     /// The key being handled answers a native session's card from its composer (ADR 0180).
     key_answers_card: bool,
     key_answered_card: bool,
@@ -217,6 +218,7 @@ impl Dispatcher {
             view_jumped: None,
             not_input: false,
             rename_waits: false,
+            format_waits: false,
             key_answers_card: false,
             key_answered_card: false,
             runs_held: false,
@@ -643,6 +645,8 @@ mod editorconfig_tests;
 mod emergency_tests;
 #[cfg(test)]
 mod file_tests;
+#[cfg(test)]
+mod format_tests;
 #[cfg(test)]
 mod global_mark_tests;
 #[cfg(test)]

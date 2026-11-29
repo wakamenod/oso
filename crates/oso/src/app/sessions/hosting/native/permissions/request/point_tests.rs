@@ -305,6 +305,11 @@ fn waits(key: u64) -> Drawn {
         stale: false,
         goes: Goes::default(),
         heads: super::super::head::Heads::default(),
+        came: std::time::Instant::now(),
+        chosen: super::super::answer::Chosen::default(),
+        walk: None,
+        typed: None,
+        draft: None,
     }
 }
 

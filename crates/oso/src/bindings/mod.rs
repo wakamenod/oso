@@ -391,6 +391,12 @@ pub fn request_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, agent_sessions::REQUEST).unwrap_or_default()
 }
 
+/// The keymap of a native session's question's answer input (ADR 0182). Empty for a registry
+/// without its commands, as in tests that bring their own.
+pub fn answer_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, agent_sessions::ANSWER).unwrap_or_default()
+}
+
 /// The keymap of a native session's permission card (ADR 0165, step 2e-2). Empty for a
 /// registry without its commands, as in tests that bring their own.
 pub fn card_keymap(registry: &Registry) -> Keymap {

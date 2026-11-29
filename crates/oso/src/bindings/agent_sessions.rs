@@ -106,26 +106,35 @@ pub const REQUEST: &[(&str, &str)] = &[
     ("C-g", "native-request-leave"),
 ];
 
-/// The keys of a native session's card (ADR 0165, step 2e-2), above the global
-/// ones in it: a digit chooses a question's option.
+/// The keys of a question's answer input (ADR 0182), above the global ones in it: `C-n` and `C-p`
+/// move the mark, `RET` takes, `TAB` marks, `C-c C-c` gives the input's text, and a letter, a
+/// digit among them, is text.
+pub const ANSWER: &[(&str, &str)] = &[
+    ("C-n", "native-request-next-choice"),
+    ("<down>", "native-request-next-choice"),
+    ("C-p", "native-request-previous-choice"),
+    ("<up>", "native-request-previous-choice"),
+    ("RET", "native-request-take"),
+    ("TAB", "native-request-mark"),
+    ("C-c C-c", "native-request-answer"),
+    ("C-g", "native-request-answer-clear"),
+    ("C-c C-k", "native-request-decline"),
+    ("M-p", "native-request-previous-answer"),
+    ("M-n", "native-request-next-answer"),
+    ("C-v", "native-request-read-on"),
+    ("M-v", "native-request-read-back"),
+    ("C-c C-o", "native-request-leave"),
+];
+
+/// The keys of a native session's plan's card (ADR 0165, step 2e-2), above the global ones in it.
 pub const CARD: &[(&str, &str)] = &[
     ("y", "native-card-allow"),
     ("n", "native-card-deny"),
     ("N", "native-card-note"),
-    ("o", "native-card-other"),
-    ("1", "native-card-choose"),
-    ("2", "native-card-choose"),
-    ("3", "native-card-choose"),
-    ("4", "native-card-choose"),
-    ("5", "native-card-choose"),
-    ("6", "native-card-choose"),
-    ("7", "native-card-choose"),
-    ("8", "native-card-choose"),
-    ("9", "native-card-choose"),
-    // A question's or a plan's pages (ADR 0180).
+    // A plan's pages (ADR 0180).
     ("SPC", "native-card-page-down"),
     ("DEL", "native-card-page-up"),
-    // The whole plan, or a question's chosen options given.
+    // The whole plan.
     ("RET", "native-card-whole"),
     ("i", "native-session-compose"),
     ("C-c C-o", "native-card-leave"),

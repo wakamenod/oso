@@ -29,6 +29,7 @@ mod actions;
 mod apply;
 mod asks;
 mod edits;
+mod format;
 mod incoming;
 mod rename;
 mod run;
@@ -309,6 +310,7 @@ impl Session {
             last_items: None,
             actions: run::Actions::default(),
             renaming: crate::protocol::Renaming::default(),
+            formatting: crate::protocol::Formatting::default(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start

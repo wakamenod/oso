@@ -81,6 +81,13 @@ impl App {
                 None => self.editor.message("This buffer holds no native session"),
             };
         }
+        // From a question's answer input, the session it is of (ADR 0182).
+        if let Some(key) = self.answer_session(buffer) {
+            if !self.answer_key(key, buffer, action) && action == NativeAction::Request {
+                self.go_to_request(key);
+            }
+            return;
+        }
         // From the composer, the session it is docked under (step 2).
         if let Some(key) = self.composer_session(buffer) {
             // Or a card's answer typed there with nothing written (ADR 0180).

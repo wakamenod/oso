@@ -17,7 +17,7 @@ use super::{put_title, runs};
 use crate::app::sessions::hosting::native::composer::new_docked_composer;
 use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{NativeSessions, put_tail};
-use crate::sessions::native::request::measure_tests::{calls, times};
+use crate::sessions::native::request::measure_tests::{asks, calls, times};
 use crate::sessions::native::request::reading::View;
 use crate::sessions::native::request::{Block, COMPARE_WITHIN, Request};
 use crate::sessions::native::tail::Part;
@@ -152,6 +152,70 @@ fn what_a_block_costs_the_ui_thread() {
             eprintln!("  scrolled up and down {scroll}, {rows} rows in view");
             let (text, its) = (body.text.len(), runs(body).len());
             eprintln!("  {text} bytes and {its} runs of it kept");
+        }
+    }
+}
+
+#[test]
+#[ignore = "a timing to read, run by hand in release"]
+#[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
+fn what_a_question_costs_the_ui_thread() {
+    use oso_core::syntax::Highlights;
+
+    use crate::sessions::native::request::choices::{Says, choices};
+    use crate::sessions::native::request::questions::read;
+    for columns in [20, 62, 100, 400] {
+        let (mut editor, mut natives) = transcript(columns);
+        let window = editor.window().id();
+        let line = natives.map.get(&KEY).unwrap().line.unwrap();
+        let line_window = editor
+            .dock_window(natives.map.get(&KEY).unwrap().buffer, DockSlot::Card)
+            .unwrap();
+        for (what, input) in &asks() {
+            let (mut questions, blocks) = read(Some(input)).unwrap();
+            let block = &blocks[0];
+            let body = block.body();
+            let mut screen = Screen::default();
+            // Put as it comes, with the rows of the first frame; then taken away.
+            let mut put_took = Vec::new();
+            for _ in 0..100 {
+                let native = natives.map.get_mut(&KEY).unwrap();
+                for part in [Part::Title, Part::Body] {
+                    put_tail(&mut editor, native, part, String::new(), Vec::new());
+                }
+                let started = std::time::Instant::now();
+                editor.refill_wraps();
+                put_title(&mut editor, native, block, ((1, 1), columns - 1));
+                let its = runs(body);
+                put_tail(&mut editor, native, Part::Body, body.text.clone(), its);
+                super::head::show(&mut editor, native, window);
+                editor.screen_of(window, &mut screen);
+                put_took.push(started.elapsed());
+            }
+            put_took.sort_unstable();
+            // A key: the mark moved, the choices written in the line's buffer with their faces, and
+            // the line's rows laid out.
+            let says = Says {
+                answers: true,
+                text: false,
+            };
+            let (mut top, mut by) = (0, 1);
+            let per_key = times(|| {
+                if !questions.move_mark(by) {
+                    by = -by;
+                }
+                let shown = choices(&questions, says, top, columns, 10);
+                top = shown.top;
+                editor.set_internal_text(line, &shown.shown.text);
+                let mut highlights = Highlights::new(shown.shown.text.len());
+                highlights.replace(0..shown.shown.text.len(), runs(&shown.shown));
+                let _ = editor.set_internal_highlights(line, highlights);
+                editor.screen_of(line_window, &mut screen);
+            });
+            eprintln!(
+                "{columns} columns, {what}: put p50 {:?} p98 {:?}; a key's choices written {per_key}",
+                put_took[50], put_took[98]
+            );
         }
     }
 }

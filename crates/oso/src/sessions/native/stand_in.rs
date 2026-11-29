@@ -16,6 +16,7 @@
 //! - A secret is judged before the person's rules, so that a request naming one is listed with
 //!   no input whatever the rules say.
 
+use super::request::is_call;
 use std::path::{Component, Path, PathBuf};
 
 use oso_core::buffer::Buffer;
@@ -118,7 +119,7 @@ pub enum PersonOnly {
     Off,
     /// Its tool is not listed, or is an MCP tool's, which none answers.
     Tool,
-    /// It is a question or a plan, on a card.
+    /// It is questions or a plan, by its tool, whatever form it shows in.
     Card,
     /// Its input is not listed whole.
     NotShown,
@@ -148,7 +149,8 @@ impl PersonOnly {
 }
 
 /// Whether a space's orchestrator may allow the request of `tool` with `input`, on a card if
-/// `card`, of a worker in `directory`, under `rules`; else why only the person may.
+/// `card`, of a worker in `directory`, under `rules`; else why only the person may. Questions and
+/// plans are the person's by their tool, whatever `card` says.
 ///
 /// # Errors
 ///
@@ -162,7 +164,7 @@ pub fn eligible(
     directory: &Path,
     rules: &Rules,
 ) -> Result<(), PersonOnly> {
-    if card {
+    if card || !is_call(tool) {
         return Err(PersonOnly::Card);
     }
     let input = match listed(input, MAX_LISTED) {

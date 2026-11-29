@@ -26,7 +26,10 @@ and a command's arguments. Step 13b runs a declared command and hands the UI the
 Step 14 checks a rename's place, asked only of a server that checks one first, and asks the
 rename with its name beside the ask (`Server::rename`), its edit placed as a code action's
 (`protocol/rename.rs`, `session/rename.rs`); `Server::cancel` stops an ask and tells the
-server.
+server. ADR 0192 step 5 formats a whole document, asked only of a server that offers
+`documentFormattingProvider`, with the indentation in the ask's context, its answer read whole
+or not at all and placed in the text asked about (`protocol/formatting.rs`,
+`session/format.rs`).
 
 - May depend on `oso-core` and `oso-platform` only; only the tip crate depends on it. Module
   layers are in `guardrails/layers.txt` (`[oso-lsp]`). No new dependency: JSON is

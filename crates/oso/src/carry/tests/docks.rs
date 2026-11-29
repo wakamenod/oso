@@ -47,6 +47,28 @@ fn an_empty_composer_is_left_behind_and_one_holding_a_message_refuses_the_restar
     assert!(!refused.contains("push it"), "{refused}");
 }
 
+/// A question's answer input (ADR 0182) goes with its question, which a restart waits for: it is
+/// never carried, empty or not, and none of its text is in what is handed over.
+#[test]
+fn an_answer_input_is_never_carried() {
+    use oso_core::buffer::{Mode, Replacement};
+    let mut editor = Editor::with_buffer(Buffer::from_text(oso_core::editor::SCRATCH, ""));
+    let mut answer = Buffer::from_text("*answer: s*", "");
+    answer.set_mode(Mode::Answer);
+    answer.withhold_from_agents();
+    let id = editor.add_buffer(answer);
+    let state = crate::carry::export_value(&editor, &[], None, None).unwrap();
+    assert!(!state.to_string().contains("*answer: s*"), "{state}");
+    let edit = Replacement {
+        range: 0..0,
+        text: "my own words",
+    };
+    editor.apply_edits(id, &[edit]).unwrap();
+    let state = crate::carry::export_value(&editor, &[], None, None).unwrap();
+    assert!(!state.to_string().contains("*answer: s*"), "{state}");
+    assert!(!state.to_string().contains("my own words"), "{state}");
+}
+
 /// A native session's plan's edit (ADR 0165, part 3d) goes with its call, which a restart
 /// denies: one as Claude wrote it is left behind, and one the person changed refuses the
 /// restart, naming it and quoting none of it.

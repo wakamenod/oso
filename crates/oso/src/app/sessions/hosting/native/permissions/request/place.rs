@@ -95,8 +95,11 @@ impl App {
         }
     }
 
-    /// Session `key`'s composer has its place under the transcript again, if it gave it.
+    /// Session `key`'s composer has its place under the transcript again, if it gave it, to its line
+    /// or a question's answer input.
     pub(in crate::app::sessions::hosting::native) fn composer_back(&mut self, key: SessionKey) {
+        // The answer input gives it back where it was in its draft.
+        self.answer_back(key);
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };
@@ -128,6 +131,7 @@ impl App {
         &mut self,
         key: SessionKey,
     ) -> bool {
+        self.answer_back(key);
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };

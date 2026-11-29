@@ -25,7 +25,9 @@ pub use modes::FONT_LOCK;
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
+pub(crate) mod enghi;
 mod files;
+mod format;
 pub(crate) mod help;
 mod indent;
 mod isearch;
@@ -112,6 +114,7 @@ const TABLES: &[&[Command]] = &[
     buffer_float::COMMANDS,
     files::COMMANDS,
     help::COMMANDS,
+    enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
     jejeje::COMMANDS,
@@ -132,6 +135,7 @@ const TABLES: &[&[Command]] = &[
     prefix::COMMANDS,
     projects::COMMANDS,
     recovery::COMMANDS,
+    format::COMMANDS,
     rename::COMMANDS,
     replace::COMMANDS,
     restart::COMMANDS,
@@ -358,6 +362,9 @@ mod tests {
         "jejeje-browse-problem",
         "jejeje-template",
         "jejeje-version",
+        // curl, through which enghi is called, and the system's opener (ADR 0191).
+        "enghi-browse-gtd",
+        "enghi-status",
         // Emergency copies.
         "emergency-copies-back",
         "emergency-copies-refresh",
@@ -503,12 +510,9 @@ mod tests {
         // A native session's composer, queue and permission card: the person's message and
         // answers (ADR 0165, step 2).
         "native-card-allow",
-        "native-card-choose",
         "native-card-deny",
         "native-card-note",
         "native-card-note-text",
-        "native-card-other",
-        "native-card-own-text",
         "native-card-leave",
         "native-card-page-down",
         "native-card-page-up",
@@ -524,6 +528,16 @@ mod tests {
         "native-request-read-back",
         "native-request-read-on",
         "native-session-request",
+        // A question's answer input (ADR 0182).
+        "native-request-answer",
+        "native-request-answer-clear",
+        "native-request-decline",
+        "native-request-mark",
+        "native-request-next-answer",
+        "native-request-next-choice",
+        "native-request-previous-answer",
+        "native-request-previous-choice",
+        "native-request-take",
         // A plan's approvals with a mode, and its edit (part 3d).
         "native-card-approve-accept-edits",
         "native-card-approve-auto",
@@ -747,6 +761,8 @@ mod tests {
         "lsp-describe-scroll-down",
         "lsp-describe-scroll-up",
         "lsp-diagnostics",
+        // Answering can make the server run a program (ADR 0192, step 5).
+        "lsp-format-buffer",
         "lsp-go-to-xref",
         "lsp-rename",
         "lsp-rename-apply",

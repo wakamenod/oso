@@ -78,7 +78,7 @@ fn the_transcripts_letters_go_to_the_composer_and_act_on_a_queued_message() {
 }
 
 #[test]
-fn a_cards_keys_answer_its_call_and_a_digit_chooses() {
+fn a_plans_cards_keys_answer_it_and_a_digit_is_no_key_of_it() {
     let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
     let card = editor.add_internal_buffer("*card: s*", Mode::Card);
     editor.show(card);
@@ -90,8 +90,7 @@ fn a_cards_keys_answer_its_call_and_a_digit_chooses() {
             NativeAction::Allow,
             NativeAction::Deny,
             NativeAction::Note,
-            NativeAction::Other,
-            NativeAction::Choose(3),
+            // `o` and a digit are no card's keys since questions left it (ADR 0182).
             NativeAction::Open,
         ]
     );
@@ -267,18 +266,12 @@ fn text(editor: &Editor) -> String {
 fn a_key_the_host_said_answers_the_card_runs_the_cards_command_in_an_empty_composer() {
     let (mut d, mut editor) = (Dispatcher::new(), Editor::default());
     composer(&mut editor, "");
-    for key in ["y", "n", "N", "o", "3"] {
+    for key in ["y", "n", "N"] {
         answers(&mut d, &mut editor, key);
     }
     assert_eq!(
         actions(&mut editor),
-        [
-            NativeAction::Allow,
-            NativeAction::Deny,
-            NativeAction::Note,
-            NativeAction::Other,
-            NativeAction::Choose(3),
-        ]
+        [NativeAction::Allow, NativeAction::Deny, NativeAction::Note]
     );
     assert_eq!(text(&editor), "", "none of them is typed");
     // With no word of the host's, each is typed, as ever; and its word holds for one key.

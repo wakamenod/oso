@@ -53,6 +53,7 @@ pub fn oso_core::buffer::EditError::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::buffer::EditError
 impl core::marker::StructuralPartialEq for oso_core::buffer::EditError
 pub enum oso_core::buffer::Mode
+pub oso_core::buffer::Mode::Answer
 pub oso_core::buffer::Mode::Bash
 pub oso_core::buffer::Mode::Brief
 pub oso_core::buffer::Mode::C
@@ -1596,6 +1597,18 @@ pub fn oso_core::editor::DraftFor::eq(&self, &oso_core::editor::DraftFor) -> boo
 impl core::fmt::Debug for oso_core::editor::DraftFor
 pub fn oso_core::editor::DraftFor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::DraftFor
+pub enum oso_core::editor::EnghiRequest
+pub oso_core::editor::EnghiRequest::BrowseGtd
+pub oso_core::editor::EnghiRequest::Status
+impl core::clone::Clone for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::clone(&self) -> oso_core::editor::EnghiRequest
+impl core::cmp::Eq for oso_core::editor::EnghiRequest
+impl core::cmp::PartialEq for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::eq(&self, &oso_core::editor::EnghiRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::EnghiRequest
+impl core::marker::StructuralPartialEq for oso_core::editor::EnghiRequest
 pub enum oso_core::editor::FetchFrom
 pub oso_core::editor::FetchFrom::All
 pub oso_core::editor::FetchFrom::Upstream
@@ -2066,7 +2079,7 @@ pub enum oso_core::editor::NativeAction
 pub oso_core::editor::NativeAction::Allow
 pub oso_core::editor::NativeAction::Approve(oso_core::editor::Approval)
 pub oso_core::editor::NativeAction::Cancel
-pub oso_core::editor::NativeAction::Choose(u8)
+pub oso_core::editor::NativeAction::Choice(isize)
 pub oso_core::editor::NativeAction::Compose
 pub oso_core::editor::NativeAction::Confirmed
 pub oso_core::editor::NativeAction::CopyMarkdown
@@ -2076,10 +2089,10 @@ pub oso_core::editor::NativeAction::DropQueued
 pub oso_core::editor::NativeAction::EditPlan
 pub oso_core::editor::NativeAction::EditQueued
 pub oso_core::editor::NativeAction::History(isize)
+pub oso_core::editor::NativeAction::Mark
 pub oso_core::editor::NativeAction::MoveQueued(isize)
 pub oso_core::editor::NativeAction::Note
 pub oso_core::editor::NativeAction::Open
-pub oso_core::editor::NativeAction::Other
 pub oso_core::editor::NativeAction::Page(isize)
 pub oso_core::editor::NativeAction::PastPrompt
 pub oso_core::editor::NativeAction::Prompt(isize)
@@ -2092,6 +2105,7 @@ pub oso_core::editor::NativeAction::Request
 pub oso_core::editor::NativeAction::Send
 pub oso_core::editor::NativeAction::SendNow
 pub oso_core::editor::NativeAction::Suggestion
+pub oso_core::editor::NativeAction::Take
 pub oso_core::editor::NativeAction::Todo
 pub oso_core::editor::NativeAction::Toggle
 pub oso_core::editor::NativeAction::Tool(isize)
@@ -2501,6 +2515,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ServerFace
 pub enum oso_core::editor::ServerRequest
 pub oso_core::editor::ServerRequest::ApplyCodeAction
 pub oso_core::editor::ServerRequest::ApplyRename
+pub oso_core::editor::ServerRequest::CancelFormat
 pub oso_core::editor::ServerRequest::CancelRename
 pub oso_core::editor::ServerRequest::CodeActions
 pub oso_core::editor::ServerRequest::CodeActions::at: oso_core::editor::AskAt
@@ -2510,6 +2525,7 @@ pub oso_core::editor::ServerRequest::Complete(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::ConfirmCodeAction
 pub oso_core::editor::ServerRequest::Definition(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Describe(oso_core::editor::AskAt)
+pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::GoToXref
 pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Rename(oso_core::editor::AskAt)
@@ -3780,6 +3796,9 @@ pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::Rep
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
+pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
 pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>

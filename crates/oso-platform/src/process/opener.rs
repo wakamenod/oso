@@ -5,7 +5,9 @@
 //! first.
 //!
 //! - Only an `https` address of plain characters opens: nothing a shell or the opener could
-//!   take as an option, a quote or a second argument.
+//!   take as an option, a quote or a second argument. The one `http` address that opens is a
+//!   page on a loopback port, `http://127.0.0.1:PORT` and a plain path, written here from the
+//!   two (ADR 0191).
 //! - The opener is spawned as every child is, with the variables a desktop's opener needs on
 //!   top of the base set, its input closed and its output dropped. The caller waits for it off
 //!   the UI thread.
@@ -46,11 +48,83 @@ pub fn open_link(url: &str, project: Option<&Path>) -> io::Result<Child> {
             "only an https address of plain characters opens",
         ));
     }
+    start(url, project, LINK_LOGGED)
+}
+
+/// Starts the system's opener on `http://127.0.0.1:PORT` and `path`, a page of a service on
+/// this machine's loopback, as [`open_link`] does an `https` address (ADR 0191). The address is
+/// written here from `port` and `path`, never taken whole. The caller builds `path` from the
+/// service's routes; it must be `/`-led segments of letters, digits, `- . _ ~` and `%` with two
+/// hexadecimal digits, none empty, `.` or `..`.
+///
+/// # Errors
+///
+/// If `port` is 0, `path` is not such a path, or the opener cannot be found or started.
+pub fn open_loopback_link(port: u16, path: &str, project: Option<&Path>) -> io::Result<Child> {
+    let Some(url) = loopback_address(port, path) else {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "only a plain path on a loopback port opens",
+        ));
+    };
+    start(&url, project, LOOPBACK_LOGGED)
+}
+
+/// Whether the spawn line logs a link's address: an `https` address is the person's to see
+/// there, as before.
+const LINK_LOGGED: bool = true;
+/// Whether it logs a loopback page's: no, as its path holds a service's ids and names, which
+/// stay out of the log (ADR 0191).
+const LOOPBACK_LOGGED: bool = false;
+
+/// `http://127.0.0.1:PORT` and `path`, if `port` is not 0 and `path` is one
+/// [`open_loopback_link`] takes, all of it within [`MAX_LINK`] bytes.
+fn loopback_address(port: u16, path: &str) -> Option<String> {
+    let segments = path.strip_prefix('/')?;
+    let plain = segments.split('/').all(|segment| {
+        let bytes = segment.as_bytes();
+        let mut at = 0;
+        while let Some(&b) = bytes.get(at) {
+            if b == b'%' {
+                let Some(digits) = bytes.get(at + 1..at + 3) else {
+                    return false;
+                };
+                if !digits.iter().all(u8::is_ascii_hexdigit) || digits.eq_ignore_ascii_case(b"2e") {
+                    return false;
+                }
+                at += 3;
+            } else if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                at += 1;
+            } else {
+                return false;
+            }
+        }
+        !matches!(segment, "" | "." | "..")
+    });
+    let url = format!("http://127.0.0.1:{port}{path}");
+    (port != 0 && plain && url.len() <= MAX_LINK).then_some(url)
+}
+
+/// Starts the system's opener on `url`, an address checked to be one that opens, logging it
+/// in the spawn line only if `logged`.
+fn start(url: &str, project: Option<&Path>, logged: bool) -> io::Result<Child> {
     let (executable, inherit) = opener(project)?;
     let args = [OsString::from(url)];
-    spawn(&Spawn {
-        executable: &executable,
-        args: &args,
+    spawn(&request(&executable, inherit, &args, project, logged))
+}
+
+/// The opener's spawn with `args`, from `inherit` and `project`; `logged` says whether the log
+/// line gives the arguments or only their count.
+fn request<'a>(
+    executable: &'a Executable,
+    inherit: &'a [&'a str],
+    args: &'a [OsString],
+    project: Option<&'a Path>,
+    logged: bool,
+) -> Spawn<'a> {
+    Spawn {
+        executable,
+        args,
         cwd: None,
         project,
         inherit,
@@ -62,8 +136,8 @@ pub fn open_link(url: &str, project: Option<&Path>) -> io::Result<Child> {
         set: &[],
         terminal: None,
         pass_fd: None,
-        args_logged: true,
-    })
+        args_logged: logged,
+    }
 }
 
 /// Whether `url` may open: `https://`, a host, at most [`MAX_LINK`] bytes, and only letters,
@@ -103,7 +177,74 @@ fn opener(_: Option<&Path>) -> io::Result<(Executable, &'static [&'static str])>
 
 #[cfg(test)]
 mod tests {
-    use super::may_open;
+    use std::ffi::OsString;
+
+    use super::super::{Executable, LoggedArgs};
+    use super::{LINK_LOGGED, LOOPBACK_LOGGED, loopback_address, may_open, request};
+
+    #[test]
+    fn a_loopback_page_stays_out_of_the_spawn_line_and_a_link_does_not() {
+        let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let page = [OsString::from("http://127.0.0.1:7777/gtd/clarify/12")];
+        let loopback = request(&executable, &[], &page, None, LOOPBACK_LOGGED);
+        let shown = format!("{loopback:?} {:?}", LoggedArgs(&loopback));
+        assert!(!shown.contains("clarify"), "{shown}");
+        assert!(shown.contains("[1 arguments not logged]"), "{shown}");
+        let link = [OsString::from("https://github.com/o/r/pull/12")];
+        let link = request(&executable, &[], &link, None, LINK_LOGGED);
+        assert!(format!("{:?}", LoggedArgs(&link)).contains("pull/12"));
+    }
+
+    #[test]
+    fn a_loopback_page_is_the_port_and_a_plain_path() {
+        assert_eq!(
+            loopback_address(7777, "/gtd").as_deref(),
+            Some("http://127.0.0.1:7777/gtd")
+        );
+        assert_eq!(
+            loopback_address(1, "/gtd/clarify/12").as_deref(),
+            Some("http://127.0.0.1:1/gtd/clarify/12")
+        );
+        assert_eq!(
+            loopback_address(65535, "/wiki/a%2Fb%E6%97%A5-._~").as_deref(),
+            Some("http://127.0.0.1:65535/wiki/a%2Fb%E6%97%A5-._~")
+        );
+        assert_eq!(loopback_address(0, "/gtd"), None);
+        for path in [
+            "",
+            "/",
+            "gtd",
+            "//gtd",
+            "/gtd/",
+            "/gtd//x",
+            "/gtd/./x",
+            "/gtd/../x",
+            "/..",
+            "/%2e%2E",
+            "/%2e",
+            "/gtd?x=1",
+            "/gtd#x",
+            "/gtd x",
+            "/gtd\"x",
+            "/gtd'x",
+            "/gtd;x",
+            "/gtd&x",
+            "/gtd=x",
+            "/gtd:x",
+            "/@x",
+            "/gtd\\x",
+            "/gtd\nx",
+            "/%",
+            "/%2",
+            "/%zz",
+            "/gtd/ö",
+        ] {
+            assert_eq!(loopback_address(7777, path), None, "{path:?}");
+        }
+        let long = format!("/{}", "a".repeat(2048 - "http://127.0.0.1:65535/".len()));
+        assert!(loopback_address(65535, &long).is_some());
+        assert_eq!(loopback_address(65535, &format!("{long}a")), None);
+    }
 
     #[test]
     fn only_a_plain_https_address_may_open() {

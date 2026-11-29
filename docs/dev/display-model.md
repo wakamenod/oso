@@ -228,7 +228,10 @@ one layer:
   under its docks; neither holds text, and a short host gives them up first. A
   request's line is a row a line too, gives up none, and stands in an empty composer's place while point
   is there
-  ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)).
+  ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)). A question's choices are
+  written in the line's buffer, as many option rows as the host leaves the transcript 4, and its
+  answer input, a draft that wraps, shows in the composer's own window, which keeps where it was in
+  the composer's draft for when it comes back (R2b).
 - Each window has its own selection set, so the same buffer in two windows can
   be edited at different places.
 - Two windows can be a pair that scrolls together, as a review's two sides do: one run of two
