@@ -30,6 +30,18 @@ pub enum TerminalRequest {
     /// `oso-restart`: move this instance, its terminals and sessions with it, to the binary
     /// installed in its place (ADR 0133).
     Restart,
+    /// The floating terminal (ADR 0202).
+    Float(FloatAsk),
+}
+
+/// What a command asks of the floating terminal (ADR 0202).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloatAsk {
+    /// `terminal-float-toggle`: show it, starting its shell the first time, or hide it.
+    Toggle,
+    /// `terminal-float-cycle-position`: top, then the center, then the bottom, then the top
+    /// again, moving it at once while it shows.
+    CyclePosition,
 }
 
 impl Editor {

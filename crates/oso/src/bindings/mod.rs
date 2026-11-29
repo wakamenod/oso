@@ -95,6 +95,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     scroll::BINDINGS,
     session::BINDINGS,
     sexp::BINDINGS,
+    terminal::BINDINGS,
     text_motion::BINDINGS,
     theme::BINDINGS,
     transpose::BINDINGS,
@@ -490,6 +491,12 @@ fn bind_menus(keymap: &mut Keymap, registry: &Registry, table: &[(&str, &str)]) 
 /// for a registry without its commands, as in tests that bring their own.
 pub fn buffer_float_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, buffer_float::BUFFER_FLOAT).unwrap_or_default()
+}
+
+/// The floating terminal's keys while it shows, below its terminal's (ADR 0202). Empty for a
+/// registry without its commands, as in tests that bring their own.
+pub fn terminal_float_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, terminal::FLOAT).unwrap_or_default()
 }
 
 /// The keys of a server's description at point, while it shows (ADR 0138, Hover). Empty for a

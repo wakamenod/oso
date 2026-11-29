@@ -660,6 +660,9 @@ mod tests {
         "terminal-allow-agent-read",
         "terminal-char-mode",
         "terminal-deny-agent-read",
+        // The floating terminal starts a shell and takes the person's keys (ADR 0202).
+        "terminal-float-cycle-position",
+        "terminal-float-toggle",
         "terminal-paste-lines",
         "terminal-send-interrupt",
         "terminal-send-next-key",

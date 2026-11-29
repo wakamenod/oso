@@ -1,6 +1,7 @@
 //! Each tiled window's part of a frame (ADR 0112): its text, gutter, sign column, modeline and
 //! divider panes, the cells its text fills and its diagnostics mark (ADR 0138), and the pane ids
 //! that keep each window's shaped rows from frame to frame.
+//! A terminal's grid is drawn by `grid`, the floating terminal's in its float too (ADR 0202).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -560,7 +561,7 @@ fn text<'a>(
 /// sent it, with the cursor as the program set it, hollow in a window not selected, and the
 /// preedit at the cursor in the selected one (ADR 0120). Nothing of the buffer's own text,
 /// fills or flash.
-fn grid<'a>(
+pub(super) fn grid<'a>(
     editor: &'a Editor,
     (window, selected): (&oso_core::window::Window, bool),
     grids: &Grids<'a>,

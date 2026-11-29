@@ -165,6 +165,10 @@ impl App {
         }
         let until = Instant::now() + REPLAY_TURN;
         let mut effects = self.dispatcher.replay(&mut self.editor, until);
+        // What it asked of the terminals before the next key, as after an event (ADR 0202).
+        if self.dispatcher.host_asked() {
+            self.sync_terminals();
+        }
         // What it changed shows in the frames the pace draws, and once it ends.
         effects.redraw &= !self.editor.macro_replaying();
         self.apply(event_loop, effects);

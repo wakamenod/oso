@@ -91,6 +91,9 @@ pub struct State {
     pub native_remote_off: Result<Vec<String>, ()>,
     /// The native sessions its windows showed (ADR 0165, part 4c-2).
     pub native_windows: Vec<super::native_windows::NativeWindows>,
+    /// Where the floating terminal showed, by its name, if the state said (ADR 0202). One this
+    /// build does not know is the app's to leave.
+    pub float_at: Option<String>,
 }
 
 #[cfg(test)]
@@ -280,7 +283,18 @@ pub fn parse(state: &Value) -> Result<State, String> {
         reviews,
         native_resumes: super::natives::parse(state),
         native_remote_off: super::natives::parse_turned_off(state),
+        float_at: parse_float_at(state),
     })
+}
+
+/// The longest name of the floating terminal's place a state is read with.
+const MAX_FLOAT_AT: usize = 16;
+
+/// Where the state says the floating terminal showed (ADR 0202): a short string, else none,
+/// as it never refuses a restart.
+fn parse_float_at(state: &Map<String, Value>) -> Option<String> {
+    let at = state.get("float_at")?.as_str()?;
+    (at.len() <= MAX_FLOAT_AT).then(|| at.to_owned())
 }
 
 /// The lengths of the items, and which have been claimed, each by one thing only.

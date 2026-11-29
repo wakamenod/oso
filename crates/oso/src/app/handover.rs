@@ -68,6 +68,7 @@ impl App {
         self.save_reviews_for_export();
         let (mut state, exported) = self.export_texts(None)?;
         self.add_natives(&mut state);
+        self.add_float_at(&mut state);
         self.keep_export(exported);
         Ok(state)
     }
@@ -78,6 +79,12 @@ impl App {
         carry::natives::add(state, &self.native_resumes());
         carry::natives::add_turned_off(state, &self.remote_turned_off());
         carry::native_windows::add(state, &self.editor, &self.native_transcripts());
+    }
+
+    /// Adds to the exported `state` where the floating terminal shows (ADR 0202), which the
+    /// next instance keeps.
+    pub(super) fn add_float_at(&self, state: &mut Value) {
+        state["float_at"] = serde_json::json!(self.terminals.float_at.name());
     }
 
     /// The state and the texts it carries, numbered as the next export; `terminals` the

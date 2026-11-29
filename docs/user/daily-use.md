@@ -776,6 +776,24 @@ While oso waits, a buffer `*moving: NAME*` says so; kill it with `C-x k` to canc
 process still runs after 5 minutes, or you close the space or stop trusting the repository
 meanwhile, oso resumes nothing; use `session-adopt` once it has stopped.
 
+## The floating terminal
+
+`` C-` `` shows a terminal in a float over the windows, as Emacs's popterm does, and hides it
+again. The first time, it starts your shell where `M-x terminal` would. Hidden, the program keeps
+running, and the next `` C-` `` shows it as it was. It is 62% of the frame wide, at least 100
+columns, and 62% high.
+
+- Keys go to the program as in any terminal. `` C-` `` is oso's in every terminal, so the float
+  always hides; `C-q` `` C-` `` sends it to the program.
+- `C-M-p` in the float moves it to the top, the center or the bottom, at once. It shows there
+  until oso quits, `oso-restart` included.
+- Another key of oso's, such as `C-x b` or `M-x`, hides the float and does what it does in the
+  window beneath. A click outside it hides it too.
+- When its shell exits, its buffer goes, and the echo area says how it ended. The next `` C-` ``
+  starts another.
+- The buffer is `*float-terminal*`. `C-x b` shows it in a window; `M-x terminal` never switches
+  to it.
+
 ## Claude Code in a plain terminal
 
 `M-x terminal` opens a terminal with your shell.

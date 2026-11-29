@@ -1,7 +1,9 @@
 //! Which keys in a terminal are oso's and which go to its program (ADR 0120, Q12): semi-char
-//! mode keeps `C-x`, `M-x`, the `C-c` prefix, `C-q`, `C-y` and every Super key (ADR 0143);
-//! char mode keeps only `C-c C-k`, which leaves it, and `C-c C-c`, which sends one `C-c` there
-//! too. Anything of oso's that is open, a prompt or a key sequence, takes every key.
+//! mode keeps `C-x`, `M-x`, the `C-c` prefix, `C-q`, `C-y`, `` C-` `` and every Super key
+//! (ADR 0143, ADR 0202); char mode keeps only `C-c C-k`, which leaves it, `C-c C-c`, which sends
+//! one `C-c` there too, and `` C-` ``, so that the floating terminal always hides. While the
+//! floating terminal shows, `C-M-p` in it is oso's in either mode, which moves it (ADR 0202).
+//! Anything of oso's that is open, a prompt or a key sequence, takes every key.
 //! In a session's terminal, semi-char mode also keeps `C-z` from the program, which would
 //! suspend it with nothing to resume it (ADR 0132, Q7).
 //!
@@ -59,6 +61,8 @@ pub(crate) struct State {
     pub held_c_c: bool,
     /// The terminal hosts an agent session (ADR 0132).
     pub session: bool,
+    /// The terminal shows in the floating terminal, which is selected (ADR 0202).
+    pub float: bool,
 }
 
 /// `C-c`.
@@ -79,10 +83,21 @@ const C_Z: KeyPress = KeyPress {
     key: Key::Char('z'),
 };
 
+/// `` C-` ``, which shows and hides the floating terminal (ADR 0202).
+const C_BACKTICK: KeyPress = KeyPress {
+    modifiers: Modifiers::CONTROL,
+    key: Key::Char('`'),
+};
+
+/// Whether `key` is `C-M-p`, which moves the floating terminal while it shows (ADR 0202).
+fn is_c_m_p(key: KeyPress) -> bool {
+    key.key == Key::Char('p') && key.modifiers == Modifiers::CONTROL | Modifiers::META
+}
+
 /// The keys semi-char mode keeps for oso: `C-x` and `M-x`, the `C-c` prefix, `C-q`, which sends
-/// the next key as it is, `C-y`, which pastes, and any key with Super, which few programs read, so
-/// that a key the user binds with Super, or a keyboard's Hyper, works in a terminal too
-/// (ADR 0143).
+/// the next key as it is, `C-y`, which pastes, `` C-` ``, the floating terminal's (ADR 0202), and
+/// any key with Super, which few programs read, so that a key the user binds with Super, or a
+/// keyboard's Hyper, works in a terminal too (ADR 0143).
 fn oso_keeps(key: KeyPress) -> bool {
     let control = |c| {
         key == KeyPress {
@@ -96,7 +111,13 @@ fn oso_keeps(key: KeyPress) -> bool {
             key: Key::Char('x'),
         };
     let sup = key.modifiers.contains(Modifiers::SUPER);
-    control('x') || control('c') || control('q') || control('y') || meta_x || sup
+    control('x')
+        || control('c')
+        || control('q')
+        || control('y')
+        || key == C_BACKTICK
+        || meta_x
+        || sup
 }
 
 /// Where `key` goes. The caller clears `quoted` and `held_c_c` once a key was routed.
@@ -106,6 +127,9 @@ pub(crate) fn route(state: State, key: KeyPress) -> Route {
     }
     if state.quoted {
         return Route::Send(vec![key]);
+    }
+    if state.float && is_c_m_p(key) && !state.held_c_c {
+        return Route::Oso;
     }
     match state.input {
         Input::SemiChar if oso_keeps(key) => Route::Oso,
@@ -122,6 +146,7 @@ pub(crate) fn route(state: State, key: KeyPress) -> Route {
             }
         }
         Input::Char if key == C_C => Route::Hold,
+        Input::Char if key == C_BACKTICK => Route::Oso,
         Input::Char => Route::Send(vec![key]),
     }
 }
@@ -165,6 +190,42 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn c_backtick_is_oso_s_in_either_mode_and_c_m_p_only_in_the_floating_terminal() {
+        for state in [semi(), char_mode()] {
+            assert_eq!(route(state, key("C-`")), Route::Oso);
+            assert_eq!(
+                route(state, key("C-M-p")),
+                Route::Send(vec![key("C-M-p")]),
+                "C-M-p is the program's outside the float"
+            );
+            let float = State {
+                float: true,
+                ..state
+            };
+            assert_eq!(route(float, key("C-M-p")), Route::Oso);
+            assert_eq!(route(float, key("M-p")), route(state, key("M-p")));
+            // `C-q` sends either as it is.
+            let quoted = State {
+                quoted: true,
+                ..float
+            };
+            for name in ["C-`", "C-M-p"] {
+                assert_eq!(route(quoted, key(name)), Route::Send(vec![key(name)]));
+            }
+        }
+        // After char mode's `C-c`, `C-M-p` goes with it, as any key does.
+        let held = State {
+            float: true,
+            held_c_c: true,
+            ..char_mode()
+        };
+        assert_eq!(
+            route(held, key("C-M-p")),
+            Route::Send(vec![C_C, key("C-M-p")])
+        );
     }
 
     #[test]

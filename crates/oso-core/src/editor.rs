@@ -145,7 +145,7 @@ pub use servers::*;
 pub use sessions::*;
 pub use status::{ServerFace, Status};
 pub use switch::{KillRefused, Preview};
-pub use terminals::TerminalRequest;
+pub use terminals::{FloatAsk, TerminalRequest};
 pub use themes::NoSuchTheme;
 #[cfg(test)]
 use trim::TRIM_ON_THE_UI_THREAD;

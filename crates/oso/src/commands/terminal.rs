@@ -9,7 +9,7 @@
 //! (ADR 0120, Q15), or gives or takes back an agent's leave to read a terminal (Q16).
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::TerminalRequest;
+use oso_core::editor::{FloatAsk, TerminalRequest};
 use oso_core::key::{Key, KeyPress, Modifiers};
 use oso_core::kill::FromClipboard;
 
@@ -21,6 +21,22 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: terminal,
+        state: None,
+    },
+    Command {
+        name: "terminal-float-toggle",
+        doc: "Show the floating terminal, or hide it.\n\nThe floating terminal is one terminal, `*float-terminal*`, shown in a float over the windows: 62% of the frame wide, at least 100 columns, and 62% high, at the top, the center or the bottom. The first time, it starts a shell as `terminal` does. Hidden, its program keeps running. Its keys go to its program as in any terminal; another key of oso's hides it and does what it does in the window beneath. Once its shell ends, its buffer goes and the echo area says how it ended.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_toggle,
+        state: None,
+    },
+    Command {
+        name: "terminal-float-cycle-position",
+        doc: "Move the floating terminal to the top, then the center, then the bottom, then the top again.\n\nWhile it shows, it moves at once. The place holds until oso quits, and over `oso-restart`; it is not written anywhere, and the first is the center.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: float_cycle_position,
         state: None,
     },
     Command {
@@ -85,6 +101,21 @@ fn terminal(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let new = args.raw().is_some();
     ctx.editor.request_terminal(TerminalRequest::Open { new });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn float_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    ctx.editor
+        .request_terminal(TerminalRequest::Float(FloatAsk::Toggle));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn float_cycle_position(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor
+        .request_terminal(TerminalRequest::Float(FloatAsk::CyclePosition));
     ctx.request_redraw();
     Ok(())
 }

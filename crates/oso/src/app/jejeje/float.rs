@@ -32,10 +32,12 @@ const PLACE: FloatPlace = FloatPlace::Centred {
     columns: Bound {
         max: 100,
         share: Percent::new(75),
+        least: 0,
     },
     rows: Bound {
         max: 30,
         share: Percent::new(60),
+        least: 0,
     },
 };
 /// How long oso's exit waits for a run to have ended with its group.

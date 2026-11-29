@@ -94,10 +94,12 @@ fn dev_buffer_float(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
             columns: Bound {
                 max: 100,
                 share: Percent::new(75),
+                least: 0,
             },
             rows: Bound {
                 max: 30,
                 share: Percent::new(60),
+                least: 0,
             },
         };
         (place, false)

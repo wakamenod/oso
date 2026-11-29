@@ -16,6 +16,7 @@ use serde_json::json;
 
 use super::super::App;
 use super::super::sessions::with_transcripts_shown;
+use super::super::terminals::float::FloatAt;
 use super::ImportReply;
 use crate::carry::{self, Reply};
 
@@ -99,6 +100,10 @@ impl App {
         let carried_terminals = std::mem::take(&mut state.terminals);
         let follows = std::mem::take(&mut state.follows);
         let native_resumes = std::mem::take(&mut state.native_resumes);
+        // Where the floating terminal shows, kept as the instance before kept it (ADR 0202).
+        if let Some(at) = (state.float_at.as_deref()).and_then(FloatAt::from_name) {
+            self.terminals.float_at = at;
+        }
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
         let histories = state
             .histories

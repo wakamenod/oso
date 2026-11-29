@@ -161,7 +161,7 @@ pub(super) fn with_frame<R>(
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
         (Face::SearchMatch, &cells.preview_matches.others[..]),
     ];
-    floats_beneath_prompt(editor, &cells.beneath, menu_shown, &mut list);
+    floats_beneath_prompt(editor, &cells.beneath, &drawn, menu_shown, &mut list);
     if let (Some(parts), Some(lines)) = (&float, &lines) {
         let screens = float::Screens {
             answer: &cells.answer,
@@ -205,15 +205,17 @@ pub(super) fn with_frame<R>(
 
 /// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
 /// which a prompt closes anyway, and a buffer float, which a prompt or a menu, `menu_shown`,
-/// hides (ADR 0138, ADR 0193).
+/// hides (ADR 0138, ADR 0193), the floating terminal's with its grid from `drawn` (ADR 0202).
 fn floats_beneath_prompt<'a>(
     editor: &'a Editor,
     beneath: &'a Beneath,
+    drawn: &tiled::Drawn<'a>,
     menu_shown: bool,
     list: &mut Vec<Pane<'a>>,
 ) {
     float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
-    float::buffer_float_panes(editor, (&beneath.buffer_float, menu_shown), list);
+    let shown = (&beneath.buffer_float, &drawn.terminals, menu_shown);
+    float::buffer_float_panes(editor, shown, list);
 }
 
 /// What a frame's first footer says, for the dev socket (ADR 0170).
@@ -242,20 +244,23 @@ fn fill_float_screens(editor: &Editor, cells: &mut Cells) {
 }
 
 /// Every terminal a window shows, its rows once however many windows show it, into `rows`,
-/// and which of them each one's are into `grids`, emptied first (ADR 0120).
+/// and which of them each one's are into `grids`, emptied first (ADR 0120): the floating
+/// terminal's too, while the float shows it (ADR 0202).
 fn shown_grids<'a>(
     (editor, terminals): (&Editor, &'a Terminals),
     rows: &mut Vec<GridRow<'a>>,
     grids: &mut Vec<(oso_core::buffer::BufferId, std::ops::Range<usize>)>,
 ) {
     grids.clear();
-    for (id, _) in editor.frame().windows() {
-        let Some(buffer) = editor
+    let float = editor
+        .buffer_float_layout()
+        .and_then(|_| editor.buffer_float());
+    let tiled = editor.frame().windows().iter().filter_map(|(id, _)| {
+        editor
             .window_by_id(*id)
             .map(oso_core::window::Window::buffer)
-        else {
-            continue;
-        };
+    });
+    for buffer in tiled.chain(float) {
         if grids.iter().any(|(shown, _)| *shown == buffer) {
             continue;
         }
@@ -590,6 +595,61 @@ mod tests {
         );
     }
 
+    /// The floating terminal is the same framed panel, with its terminal's grid inside the
+    /// padding, and no text of its buffer (ADR 0202).
+    #[test]
+    fn the_floating_terminal_is_a_framed_panel_with_its_grid() {
+        use oso_core::frame::{Bound, FloatPlace, Percent};
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let id = editor.add_terminal_buffer("*float-terminal*");
+        let share = Percent::new(62);
+        let place = FloatPlace::Bottom {
+            columns: Bound {
+                max: usize::MAX,
+                share,
+                least: 100,
+            },
+            rows: Bound {
+                max: usize::MAX,
+                share,
+                least: 0,
+            },
+        };
+        editor.open_terminal_float(id, place).unwrap();
+        let regions = editor.buffer_float_layout().unwrap();
+        let panes = with_panes(
+            &editor,
+            &statuses(&editor),
+            &mut Cells::default(),
+            |panes| {
+                panes
+                    .iter()
+                    .filter(|pane| matches!(pane.layer, Layer::FLOAT | Layer::FLOAT_CONTENT))
+                    .map(|pane| {
+                        let framed = (pane.panel.as_ref())
+                            .is_some_and(|panel| panel.border && panel.cells == regions.outer);
+                        let grid = match &pane.content {
+                            PaneContent::Grid(view) => Some(view.id),
+                            _ => None,
+                        };
+                        (pane.layer, pane.region, framed, grid)
+                    })
+                    .collect::<Vec<_>>()
+            },
+        );
+        assert_eq!(
+            panes,
+            [
+                (Layer::FLOAT, editor.frame().tiled(), true, None),
+                (Layer::FLOAT_CONTENT, regions.inner, false, Some(id.get())),
+            ]
+        );
+    }
+
     /// A float that shows a buffer is a framed panel over the tiled panes, its rows inside the
     /// padding with the filled cursor, the tiled window's hollow beneath it, and nothing of it
     /// shows while a prompt is open (ADR 0193).
@@ -609,10 +669,12 @@ mod tests {
             columns: Bound {
                 max: 100,
                 share: Percent::new(75),
+                least: 0,
             },
             rows: Bound {
                 max: 30,
                 share: Percent::new(60),
+                least: 0,
             },
         };
         editor.open_buffer_float(id, place).unwrap();
