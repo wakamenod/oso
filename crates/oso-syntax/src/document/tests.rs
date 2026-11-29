@@ -128,6 +128,11 @@ fn each_language_parses_its_text() {
             "def f(a) = \"日本 #{a}\" + <<~A\n  b\nA\n",
             "program",
         ),
+        (
+            Language::Bash,
+            "f() { echo \"日本 $(date)\"; }\ncat <<E\n$x\nE\n",
+            "program",
+        ),
     ];
     for (language, text, root) in cases {
         let document = parsed(language, text);

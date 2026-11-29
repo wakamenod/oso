@@ -1,7 +1,7 @@
 //! Commands that set a buffer's major mode, which names its language, and turn highlighting on
 //! and off for every buffer (ADR 0111). Of the modes of ADR 0138, Go, TypeScript, TSX and
 //! JavaScript have a grammar (ADR 0147); LaTeX and Swift have none yet. HTML, CSS, JSON and YAML
-//! have theirs (ADR 0157), and C, C++ and Ruby (ADR 0192); Bash none yet.
+//! have theirs (ADR 0157), and C, C++, Ruby and Bash (ADR 0192).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
