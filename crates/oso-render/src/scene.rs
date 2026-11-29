@@ -34,6 +34,7 @@ use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
 use crate::text::{GlyphInstance, Layout};
 use crate::theme::Theme;
 
+mod bands;
 mod boxes;
 mod grid_pane;
 mod highlight;
@@ -45,6 +46,7 @@ mod text_pane;
 
 use boxes::{draw_divider, fill_cursor, line_width, masked_cursor, outline, outline_others};
 
+use bands::fill_bands;
 use highlight::{CellRows, RowFaces};
 use labels::{Covered, Keys, Over, draw_labels};
 use marks::{Fade, draw_signs};
@@ -562,6 +564,7 @@ fn draw_lines<G: GlyphSource>(
     let end = layout.columns().end;
     for (row, spans) in lines.iter().enumerate().take(shown) {
         let shaped = rows.line(row, spans, end, system);
+        fill_bands(draws, layout, row, shaped);
         let looks = (None, Covered::NONE, None);
         if !draws.row((layout, row), shaped, looks, system, glyphs) {
             break;
@@ -885,6 +888,29 @@ mod tests {
         build(&mut scene, &panes, &mut atlas);
         assert!(scene.quads().is_empty());
         assert!(atlas.looked_up.is_empty());
+    }
+
+    /// A review's bands go across a gutter's row: a span in a band's face fills its cells,
+    /// spaces too, and any other span draws on the pane's background (ADR 0201).
+    #[test]
+    fn a_band_spans_cells_fill_in_its_face_and_others_do_not() {
+        let spans = [
+            Span {
+                text: " 12 ",
+                face: Face::DiffChangedCurrent,
+            },
+            Span {
+                text: "7 ",
+                face: Face::LineNumber,
+            },
+        ];
+        let lines: [&[Span<'_>]; 1] = [&spans];
+        let panes = [pane(0, rect(0, 0, 1, 10), 0, PaneContent::Lines(&lines))];
+        let mut scene = Scene::new(LIMITS, theme());
+        build(&mut scene, &panes, &mut FakeAtlas::default());
+        let filled: Vec<[f32; 4]> = scene.rects().iter().map(|rect| rect.color).collect();
+        assert_eq!(filled, [theme().background(Face::DiffChangedCurrent)]);
+        assert_eq!(scene.rects()[0].size[0], 4.0 * 10.0, "four cells of 10 px");
     }
 
     #[test]

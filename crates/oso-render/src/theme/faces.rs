@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 154] = [
+pub(super) const FACES: [Face; 158] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -162,6 +162,10 @@ pub(super) const FACES: [Face; 154] = [
     Face::JejejeSkip,
     Face::JejejeDetail,
     Face::DiffChanged,
+    Face::DiffAddedCurrent,
+    Face::DiffRemovedCurrent,
+    Face::DiffChangedCurrent,
+    Face::DiffCurrentMark,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -326,6 +330,10 @@ pub(super) const fn index(face: Face) -> usize {
         Face::JejejeSkip => 151,
         Face::JejejeDetail => 152,
         Face::DiffChanged => 153,
+        Face::DiffAddedCurrent => 154,
+        Face::DiffRemovedCurrent => 155,
+        Face::DiffChangedCurrent => 156,
+        Face::DiffCurrentMark => 157,
     }
 }
 
@@ -410,6 +418,11 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiffFiller => (FgFiller, BgFiller),
         // A changed line paired across the sides (ADR 0199): a band only, in a hue of its own.
         Face::DiffChanged => (FgMain, BgChanged),
+        // The current hunk's, stronger, in a review's two panes (ADR 0201).
+        Face::DiffAddedCurrent => (FgMain, BgAddedCurrent),
+        Face::DiffRemovedCurrent => (FgMain, BgRemovedCurrent),
+        Face::DiffChangedCurrent => (FgMain, BgChangedCurrent),
+        Face::DiffCurrentMark => (FgCurrentMark, BgMain),
         // One colour each, on the text's background (ADR 0120).
         Face::TerminalColor0 => (Terminal(0), BgMain),
         Face::TerminalColor1 => (Terminal(1), BgMain),

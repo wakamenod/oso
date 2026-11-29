@@ -29,6 +29,12 @@ pub struct ReviewCells {
     pub removed: Vec<CellRect>,
     /// Changed lines paired with a line of the other side, of either side (ADR 0199).
     pub changed: Vec<CellRect>,
+    /// In a review's two panes, the current hunk's added, removed and changed lines, in
+    /// stronger bands; its rows are in these and not in `added`, `removed` and `changed`, and
+    /// only its words are marked (ADR 0201). Empty in the unified stream.
+    pub current_added: Vec<CellRect>,
+    pub current_removed: Vec<CellRect>,
+    pub current_changed: Vec<CellRect>,
     pub refine_added: Vec<CellRect>,
     pub refine_removed: Vec<CellRect>,
     pub headers: Vec<CellRect>,
@@ -45,6 +51,9 @@ impl ReviewCells {
         self.added.clear();
         self.removed.clear();
         self.changed.clear();
+        self.current_added.clear();
+        self.current_removed.clear();
+        self.current_changed.clear();
         self.refine_added.clear();
         self.refine_removed.clear();
         self.headers.clear();
@@ -97,6 +106,9 @@ impl Editor {
         let area = regions.text;
         let display = shown.display();
         let text = shown.text();
+        // In two panes, the current hunk in its own colours, and only its words (ADR 0201).
+        let pane = self.review_panes_hold(shown_window.buffer());
+        let current = self.review_current_in_pane(shown_window.buffer());
         let mut spans = std::mem::take(&mut out.spans);
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
             let Some(row) = rows.at(screen_row.line) else {
@@ -110,7 +122,13 @@ impl Editor {
             {
                 continue;
             }
+            let now = current
+                .as_ref()
+                .is_some_and(|lines| lines.contains(&screen_row.line));
             let list = match kind {
+                Band::Added if now => &mut out.current_added,
+                Band::Removed if now => &mut out.current_removed,
+                Band::Changed if now => &mut out.current_changed,
                 Band::Added => &mut out.added,
                 Band::Removed => &mut out.removed,
                 Band::Changed => &mut out.changed,
@@ -128,6 +146,9 @@ impl Editor {
                     rows: 1,
                     columns: area.columns,
                 }),
+            }
+            if pane && !now {
+                continue;
             }
             let refined = rows.refined(screen_row.line);
             let side = match row.kind {
