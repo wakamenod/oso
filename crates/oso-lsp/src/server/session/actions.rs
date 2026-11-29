@@ -4,8 +4,9 @@
 //!
 //! Must not depend on: the process or the pipes; the run sends, and the reporter hands over.
 //!
-//! - The diagnostics given are those of the document's last report that overlap the range, if
-//!   the report is of the text asked about, at most [`ACTION_DIAGNOSTICS_MAX`].
+//! - The diagnostics given are those of the document's last reports, published and pulled (ADR
+//!   0192, step 4), that overlap the range, if the report is of the text asked about, at most
+//!   [`ACTION_DIAGNOSTICS_MAX`].
 //! - The revisions of the texts the server has are kept as the request goes out: an edit of a
 //!   document whose text changed while the server answered is refused (Q8).
 //! - The actions are kept as the server gave them, but for the edits already read, for the
@@ -20,6 +21,7 @@ use crate::limits::ACTION_DIAGNOSTICS_MAX;
 use crate::position;
 use crate::protocol::{self, Reported};
 
+use super::super::diagnosed::Kind;
 use super::super::{ActionResolved, Answer, Answered, Ask, AskContext, CodeAction, CodeActions};
 use super::Session;
 use super::run::{LastItems, Run};
@@ -39,11 +41,15 @@ impl Session {
         }
         let start = position::from_offset(text, start, run.encoding);
         let end = position::from_offset(text, end, run.encoding).max(start);
-        let report =
-            (self.documents.path_of(ask.document)).and_then(|path| self.diagnosed.get(&path));
+        // The published report and the pulled one (ADR 0192, step 4).
+        let path = self.documents.path_of(ask.document);
+        let reports: Vec<_> = [Kind::Published, Kind::Pulled]
+            .into_iter()
+            .filter_map(|kind| self.diagnosed.get(path.as_deref()?, kind))
+            .collect();
         // Only a report of the text asked about places its ranges in it.
         let version = self.documents.sent_version(ask.document);
-        let diagnostics: Vec<&Reported> = (report.iter())
+        let diagnostics: Vec<&Reported> = (reports.iter())
             .filter(|report| report.version.is_none() || report.version == version)
             .flat_map(|report| report.diagnostics.iter())
             .filter(|reported| reported.start <= end && start <= reported.end)

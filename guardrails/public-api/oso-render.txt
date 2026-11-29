@@ -65,6 +65,9 @@ impl core::marker::Copy for oso_render::CursorStyle
 impl core::marker::StructuralPartialEq for oso_render::CursorStyle
 pub enum oso_render::Face
 pub oso_render::Face::Boxed
+pub oso_render::Face::CalendarDefault
+pub oso_render::Face::CalendarSelected
+pub oso_render::Face::CalendarToday
 pub oso_render::Face::Card
 pub oso_render::Face::CardTitle
 pub oso_render::Face::CompletionAnnotation

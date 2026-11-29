@@ -56,6 +56,7 @@ mod syntax;
 mod terminals;
 mod theme_file;
 mod trims;
+mod utc_offset;
 mod vcs;
 mod walks;
 mod wraps;
@@ -112,6 +113,9 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
+    /// The local time zone's offset from UTC, in seconds east, was read and changed, or none
+    /// could be (ADR 0193).
+    UtcOffset(Option<i32>),
     /// A whitespace scan ended (ADR 0113).
     Trim(oso_core::editor::TrimReport),
     /// isearch's worker found or counted something (ADR 0082).
@@ -394,6 +398,8 @@ impl App {
         let mut dispatcher = Dispatcher::new();
         dispatcher.set_publisher(emergency.publisher());
         let clipboard = clipboard::start(source, waker.clone());
+        // What day it is, for a date prompt (ADR 0193).
+        utc_offset::start(&waker);
         let disk = reloads::Disk::start(waker.clone());
         let (lister, projects) = (files::lister(&waker), projects::detector(&waker));
         let (home_dir, editorconfigs) = projects::editorconfig_reader(&waker);

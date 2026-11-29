@@ -34,6 +34,16 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dev-read-date",
+        doc: "Read a date in a date prompt, and say which.\n\nFor the end-to-end flows of ADR 0193, as enghi's `s` will read one: today is the default, and the echo area says `Date: YYYY-MM-DD`.",
+        args: ArgSpec::Date {
+            prompt: "Date (dev): ",
+        },
+        reach: Reach::Person,
+        run: dev_read_date,
+        state: None,
+    },
+    Command {
         name: "dev-buffer-float",
         doc: "Show `*dev-float*`, a stand-in buffer of numbered lines, in a float that shows a buffer.\n\nFor the end-to-end flows of ADR 0193. Centred, at most 100 columns and 75%, 30 rows and 60%, written once it shows and followed at its end, as jejeje's results; with a prefix argument, at the completion float's place with 28 rows, written first, as enghi's list. While it shows `*dev-float*`, it adds 40 lines at the end instead, as an owner writing it would.",
         args: ArgSpec::Count,
@@ -42,6 +52,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
 ];
+
+fn dev_read_date(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let Some(date) = ctx.answer().map(str::to_owned) else {
+        return Err(CommandError::new("No date was read"));
+    };
+    ctx.editor.message(format!("Date: {date}"));
+    Ok(())
+}
 
 /// `DEV_FLOAT_LINES` numbered lines from `start`.
 fn dev_lines(start: usize) -> String {

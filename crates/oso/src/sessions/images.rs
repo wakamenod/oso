@@ -104,7 +104,8 @@ pub fn stem(at: SystemTime, offset: i32) -> String {
     let since = at.duration_since(UNIX_EPOCH).unwrap_or_default();
     let seconds = i64::try_from(since.as_secs()).unwrap_or(i64::MAX - 86_400) + i64::from(offset);
     let (days, of_day) = (seconds.div_euclid(86_400), seconds.rem_euclid(86_400));
-    let (year, month, day) = crate::dired::civil_from_days(days);
+    let date = oso_core::date::Date::from_days(days);
+    let (year, month, day) = (date.year(), date.month(), date.day());
     format!(
         "{year:04}{month:02}{day:02}-{:02}{:02}{:02}-{:03}",
         of_day / 3600,

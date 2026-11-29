@@ -1,7 +1,7 @@
 //! The panes of an open prompt's float: its panel, what it says, the answer or a
 //! question's keys, a message, and a list's candidates and count (ADR 0072, ADR 0075,
 //! ADR 0076); the completion popup at point's (`popup`, ADR 0138); and a float that shows a
-//! buffer (`buffer`, ADR 0193).
+//! buffer (`buffer`, ADR 0193); and a date prompt's calendar (`calendar`, ADR 0193).
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -23,6 +23,7 @@ use oso_render::{
 };
 
 mod buffer;
+mod calendar;
 mod hover;
 pub(super) mod popup;
 mod preview;
@@ -31,6 +32,7 @@ mod row;
 pub(super) use buffer::buffer_float_panes;
 pub(super) use hover::hover_panes;
 
+use calendar::Calendar;
 use preview::preview_panes;
 use row::{SPACES, candidate_spans};
 
@@ -55,6 +57,8 @@ pub(super) struct Parts<'a> {
     search_rows: Option<Vec<(usize, Vec<Range<usize>>)>>,
     /// A question's key chips, ` y ` and ` n `, and ` w ` for a third answer (empty without).
     chips: [(CellRect, Face); 3],
+    /// A date prompt's calendar (ADR 0193).
+    calendar: Option<Calendar>,
 }
 
 impl<'a> Parts<'a> {
@@ -114,6 +118,7 @@ impl<'a> Parts<'a> {
                 .collect()
         });
         Some(Self {
+            calendar: Calendar::of_prompt(prompt),
             layout,
             label: prompt.label(),
             kind: prompt.kind(),
@@ -171,7 +176,7 @@ impl<'a> Parts<'a> {
         // dim beside its answer, and a completion's takes its count's accent.
         let face = if self.kind.is_question() {
             Face::Question
-        } else if self.list.is_some() {
+        } else if self.list.is_some() || self.calendar.is_some() {
             Face::CompletionPrompt
         } else {
             Face::Prompt
@@ -209,6 +214,11 @@ impl<'a> Parts<'a> {
             face: Face::CompletionAnnotation,
         }];
         Spans {
+            calendar: self
+                .calendar
+                .as_ref()
+                .map(Calendar::spans)
+                .unwrap_or_default(),
             label,
             message,
             keys: self.keys(),
@@ -303,6 +313,8 @@ pub(super) struct Spans<'a> {
     /// The cells of a region in the answer.
     region: &'a [CellRect],
     kill: Vec<[Span<'a>; 1]>,
+    /// A date prompt's calendar's rows.
+    calendar: Vec<Vec<Span<'a>>>,
 }
 
 /// The column between the candidates and a preview, one cell a row.
@@ -328,6 +340,7 @@ impl<'a> Spans<'a> {
             not_open: [&self.not_open],
             fills: [(Face::Region, self.region)],
             kill: self.kill.iter().map(|row| &row[..]).collect(),
+            calendar: self.calendar.iter().map(|row| &row[..]).collect(),
         }
     }
 }
@@ -346,6 +359,7 @@ pub(super) struct Lines<'a> {
     /// What the answer's pane fills behind its text: its region (ADR 0076).
     fills: [(Face, &'a [CellRect]); 1],
     kill: Vec<&'a [Span<'a>]>,
+    calendar: Vec<&'a [Span<'a>]>,
 }
 
 /// The rows a float's text panes show, built once a frame (ADR 0104).
@@ -401,10 +415,11 @@ pub(super) fn panes<'a>(
             field,
             field_room: layout.field_room,
             keys,
-            selected: selected_row(parts),
+            selected: selected_row(parts).or_else(|| calendar::selected_day(parts)),
             marked: None,
-            // A completion's float sits at the center, framed by a border (ADR 0076).
-            border: parts.list.is_some(),
+            // A completion's float sits at the center, framed by a border (ADR 0076), and so
+            // does a date prompt's (ADR 0193).
+            border: parts.list.is_some() || parts.calendar.is_some(),
         }),
         bands: Bands::NONE,
         rules: Rules::NONE,
@@ -442,6 +457,7 @@ pub(super) fn panes<'a>(
     }
     list_panes(parts, lines, list);
     preview_panes(editor, (parts, screens), lines, list);
+    calendar::pane(parts, lines, list);
 }
 
 /// The bands of a pane of what the float shows, at `region`. A pane's glyphs keep a band only

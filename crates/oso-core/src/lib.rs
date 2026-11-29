@@ -13,6 +13,7 @@
 pub mod buffer;
 pub mod command;
 pub mod complete;
+pub mod date;
 pub mod decode;
 pub mod diagnostic;
 pub mod display_map;

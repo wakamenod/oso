@@ -39,4 +39,8 @@ pub const QUESTION: &[(&str, &str)] = &[
 
 /// Keys only a dev build has, for the end-to-end flows.
 #[cfg(feature = "dev")]
-pub const DEV: &[(&str, &str)] = &[("<f34>", "dev-read-passphrase")];
+pub const DEV: &[(&str, &str)] = &[
+    ("<f34>", "dev-read-passphrase"),
+    // The date prompt, as enghi's `s` will open it (ADR 0193).
+    ("<f33>", "dev-read-date"),
+];

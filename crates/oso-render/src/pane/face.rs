@@ -290,6 +290,13 @@ pub enum Face {
     DiagnosticWarning,
     /// Information, as an error is drawn. A hint is drawn in none of these.
     DiagnosticInfo,
+    /// Today in a date prompt's calendar (ADR 0193).
+    CalendarToday,
+    /// The prompt's default in its calendar, the day nothing typed gives.
+    CalendarDefault,
+    /// The day the calendar selects, the one `RET` gives: its background behind the day's
+    /// number, which wins over today's and the default's colours.
+    CalendarSelected,
     /// A terminal's colour 0, black (ADR 0120): one colour, its foreground, which a cell takes
     /// for its text or its background. A theme gives the 16 colours that suit it.
     TerminalColor0,

@@ -232,6 +232,17 @@ impl Dispatcher {
                 },
             ),
             Some(ArgSpec::Passphrase { prompt }) => (prompt, Kind::Passphrase),
+            // Nothing typed gives today, the host's local day as it opens (ADR 0193).
+            Some(ArgSpec::Date { prompt }) => {
+                let today = crate::commands::calendar::today(editor, std::time::SystemTime::now());
+                (
+                    prompt,
+                    Kind::Date {
+                        default: today,
+                        today,
+                    },
+                )
+            }
             Some(ArgSpec::CountAndChar { prompt }) => {
                 return self.read_char(editor, id, args.raw(), prompt);
             }

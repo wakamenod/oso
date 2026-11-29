@@ -101,6 +101,36 @@ impl Lsp {
     }
 }
 
+/// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
+/// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
+/// compose its own bundle.
+const RUBY_ENV: [&str; 24] = [
+    "GEM_HOME",
+    "GEM_PATH",
+    "GEM_SPEC_CACHE",
+    "BUNDLE_PATH",
+    "BUNDLE_APP_CONFIG",
+    "BUNDLE_USER_HOME",
+    "BUNDLE_USER_CONFIG",
+    "BUNDLE_USER_CACHE",
+    "BUNDLE_WITH",
+    "BUNDLE_WITHOUT",
+    "RUBY_ROOT",
+    "RUBY_ENGINE",
+    "RUBY_VERSION",
+    "RBENV_ROOT",
+    "RBENV_VERSION",
+    "ASDF_DIR",
+    "ASDF_DATA_DIR",
+    "MISE_DATA_DIR",
+    "MISE_CONFIG_DIR",
+    "MISE_CACHE_DIR",
+    "MISE_STATE_DIR",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+];
+
 /// oso's own table (ADR 0138, Q2).
 fn builtin() -> Vec<Entry> {
     let entry = |name: &str, modes: &[Mode], command: &[&str]| Entry {
@@ -177,6 +207,12 @@ fn builtin() -> Vec<Entry> {
         entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"]),
         entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
         entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
+        Entry {
+            env: RUBY_ENV.map(str::to_owned).to_vec(),
+            // Its settings come with no section of `workspace/configuration`.
+            section: None,
+            ..entry("ruby-lsp", &[Mode::Ruby], &["ruby-lsp"])
+        },
     ]
 }
 

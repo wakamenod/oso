@@ -15,6 +15,7 @@ mod buffers;
 mod complete;
 mod config;
 mod cursors;
+mod date_prompt;
 mod dictation;
 mod dired;
 mod dired_ops;

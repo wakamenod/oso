@@ -89,12 +89,11 @@ impl App {
     pub(super) fn handle_user_event(&mut self, event_loop: &Loop<'_>, event: UserEvent) {
         self.begin_logging();
         match event {
-            UserEvent::Load(buffer) => {
-                self.load_updated(buffer);
-            }
+            UserEvent::Load(buffer) => self.load_updated(buffer),
             UserEvent::Save(report) => self.save_ended(event_loop, report),
             UserEvent::Watch => self.watch_reported(),
             UserEvent::Configuration => self.configuration_reported(),
+            UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
             UserEvent::NoEmergencyCopies(problem) => self.no_emergency_copies(problem),
             UserEvent::Copies(event) => self.copies_event(event),
             UserEvent::Clipboard(event) => self.clipboard_event(event_loop, event),

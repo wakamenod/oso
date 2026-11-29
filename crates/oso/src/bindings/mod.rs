@@ -9,6 +9,7 @@
 mod agent_sessions;
 mod buffer_float;
 mod buffers;
+mod calendar;
 mod complete;
 mod cursors;
 mod defun;
@@ -135,16 +136,19 @@ pub fn prefix_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 
 /// The keymaps of a prompt that reads an answer, above the global one, of a question, in
 /// place of it (ADR 0072), of a prompt that completes, with the first one's keys
-/// (ADR 0076), and of a review comment's draft, above the global one (ADR 0122). Empty for a
-/// registry without their commands, as in tests that bring their own.
-pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 4] {
+/// (ADR 0076), of a review comment's draft, above the global one (ADR 0122), and of a date
+/// prompt, with the first one's keys (ADR 0193). Empty for a registry without their commands,
+/// as in tests that bring their own.
+pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
     let keymap = |table: &[(&str, &str)]| Keymap::from_table(registry, table).unwrap_or_default();
     let completing = [minibuffer::MINIBUFFER, complete::COMPLETION].concat();
+    let date = [minibuffer::MINIBUFFER, calendar::DATE].concat();
     [
         keymap(minibuffer::MINIBUFFER),
         keymap(minibuffer::QUESTION),
         keymap(&completing),
         keymap(minibuffer::DRAFT),
+        keymap(&date),
     ]
 }
 
@@ -505,9 +509,9 @@ pub fn recovery_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 #[cfg(test)]
 mod tests {
     use super::{
-        TABLES, agent_sessions, complete, global_keymap, indent, isearch, isearch_commands,
-        isearch_keymap, jump, jump_keymap, markdown, markdown_keymap, minibuffer, prefix,
-        prefix_keymaps, prompt_keymaps, recovery, recovery_keymaps, review, review_keymap,
+        TABLES, agent_sessions, calendar, complete, global_keymap, indent, isearch,
+        isearch_commands, isearch_keymap, jump, jump_keymap, markdown, markdown_keymap, minibuffer,
+        prefix, prefix_keymaps, prompt_keymaps, recovery, recovery_keymaps, review, review_keymap,
         rigid_commands, rigid_keymap, session_keymap, terminal, terminal_keymap, worktree_keymaps,
         worktrees,
     };
@@ -725,17 +729,21 @@ mod tests {
     fn the_prompt_keymaps_bind_all_their_rows() {
         // A clash would leave a keymap empty, and `RET` in `M-x` to the global keymap.
         let registry = commands::registry();
-        let [minibuffer, question, completing, draft] = prompt_keymaps(&registry);
+        let [minibuffer, question, completing, draft, date] = prompt_keymaps(&registry);
         assert_eq!(minibuffer.len(), minibuffer::MINIBUFFER.len());
         assert_eq!(question.len(), minibuffer::QUESTION.len());
         let both = minibuffer::MINIBUFFER.len() + complete::COMPLETION.len();
         assert_eq!(completing.len(), both);
-        for (keys, name) in minibuffer::DRAFT {
-            let keys: KeySequence = keys.parse().unwrap();
-            let Some(Binding::Command(id)) = draft.lookup(&keys.0) else {
-                panic!("{keys} is not bound to a command");
-            };
-            assert_eq!(registry.get(id).unwrap().name, *name);
+        let dated = minibuffer::MINIBUFFER.len() + calendar::DATE.len();
+        assert_eq!(date.len(), dated);
+        for (keymap, table) in [(&draft, minibuffer::DRAFT), (&date, calendar::DATE)] {
+            for (keys, name) in table {
+                let keys: KeySequence = keys.parse().unwrap();
+                let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {
+                    panic!("{keys} is not bound to a command");
+                };
+                assert_eq!(registry.get(id).unwrap().name, *name);
+            }
         }
     }
 

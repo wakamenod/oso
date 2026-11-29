@@ -2115,3 +2115,349 @@ fn a_format_past_its_bounds_or_after_a_change_is_refused_and_one_cancelled_is_no
     assert!(seen.answers.is_empty(), "{:?}", seen.answers);
     seen.server.shut_down();
 }
+
+/// A script for a server that answers pulls of diagnostics (ADR 0192, step 4), with
+/// `provider` its `diagnosticProvider` and `rules` after `initialize`; it logs the pulls, the
+/// cancels, its copy of each document and the answers oso gives its requests.
+fn pulling(provider: Value, rules: Value) -> Value {
+    let mut all = vec![
+        json!({"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "diagnosticProvider": provider,
+        }}}]}),
+    ];
+    all.extend(rules.as_array().cloned().unwrap_or_default());
+    all.push(json!({"method": "shutdown", "do": [{"reply": null}]}));
+    json!({
+        "rules": all,
+        "log_documents": true,
+        "log_positions": true,
+        "log_answers": true,
+        "encoding": "utf-8",
+    })
+}
+
+/// A diagnostic on line 0 from `start` to `end`, of `severity`.
+fn on_line_0(start: u32, end: u32, severity: u32) -> Value {
+    json!({
+        "range": {"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}},
+        "severity": severity,
+        "message": "m",
+    })
+}
+
+/// A set's diagnostics, as their ranges and severities.
+type Placed = Vec<(std::ops::Range<usize>, oso_core::diagnostic::Severity)>;
+
+/// The revision and diagnostics of the last set handed for open document `id`, if one was.
+fn last_set(seen: &Seen, id: u64) -> Option<(u64, Placed)> {
+    seen.diagnosed
+        .iter()
+        .rev()
+        .find_map(|diagnosed| match diagnosed {
+            oso_lsp::server::Diagnosed::Open {
+                id: open,
+                revision,
+                diagnostics,
+            } if *open == id => Some((
+                *revision,
+                diagnostics
+                    .iter()
+                    .map(|d| (d.range(), d.severity()))
+                    .collect(),
+            )),
+            _ => None,
+        })
+}
+
+fn pulls_logged(seen: &Seen) -> Vec<&str> {
+    (seen.log.iter())
+        .filter_map(|line| line.strip_prefix("stderr: asked textDocument/diagnostic "))
+        .collect()
+}
+
+/// A server that only answers pulls is asked as a document opens, once its edits rest, giving
+/// back the last result's id, and after a save: `unchanged` keeps the report, now of the text
+/// asked about, and `full` replaces it.
+#[test]
+fn diagnostics_are_pulled_after_an_open_a_rest_and_a_save_with_the_last_result_s_id() {
+    use oso_core::diagnostic::Severity;
+    let dir = scratch("pull");
+    let uri = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    let script = pulling(
+        json!({"interFileDependencies": false, "workspaceDiagnostics": false}),
+        json!([
+            {"method": "textDocument/diagnostic", "nth": 1, "do": [{"reply":
+                {"kind": "full", "resultId": "r1", "items": [on_line_0(0, 1, 1)]}}]},
+            {"method": "textDocument/diagnostic", "nth": 2, "do": [{"reply":
+                {"kind": "unchanged", "resultId": "r2"}}]},
+            {"method": "textDocument/diagnostic", "nth": 3, "do": [{"reply":
+                {"kind": "full", "items": []}}]},
+        ]),
+    );
+    let mut seen = started("pull", &script, open());
+    opened(&mut seen, 1, &uri, "abc\n");
+    seen.until(LIMIT, |seen| last_set(seen, 1).is_some());
+    assert_eq!(last_set(&seen, 1), Some((7, vec![(0..1, Severity::Error)])));
+    assert_eq!(pulls_logged(&seen), ["a.rb id=2 previous=null"]);
+
+    // An edit: asked once it rests, with the last result's id; unchanged, the report is of
+    // the new text, at the same place, not moved by the edit.
+    seen.server.change(oso_lsp::server::Change {
+        id: 1,
+        before: oso_core::rope::Rope::from("abc\n"),
+        after: oso_core::rope::Rope::from("xabc\n"),
+        splices: Some(vec![oso_core::syntax::Splice {
+            start: 0,
+            old_len: 0,
+            new_len: 1,
+        }]),
+        revision: 8,
+    });
+    seen.until(LIMIT, |seen| {
+        last_set(seen, 1).is_some_and(|(revision, _)| revision == 8)
+    });
+    assert_eq!(last_set(&seen, 1), Some((8, vec![(0..1, Severity::Error)])));
+    assert_eq!(pulls_logged(&seen)[1..], ["a.rb id=3 previous=\"r1\""]);
+
+    // A save asks again: an empty full report empties the set.
+    seen.server.save(1);
+    seen.until(LIMIT, |seen| {
+        last_set(seen, 1).is_some_and(|(_, set)| set.is_empty())
+    });
+    assert_eq!(pulls_logged(&seen)[2..], ["a.rb id=4 previous=\"r2\""]);
+    seen.server.shut_down();
+}
+
+/// `workspace/diagnostic/refresh` is answered and asks about every document again, at most eight
+/// in flight: each one in flight is cancelled and asked again, the rest wait for room.
+#[test]
+fn a_refresh_asks_about_every_document_again_at_most_eight_at_once() {
+    let dir = scratch("pull-refresh");
+    let script = pulling(
+        json!({}),
+        json!([
+            {"method": "textDocument/diagnostic", "nth": 8, "do": [
+                {"request": {"method": "workspace/diagnostic/refresh", "params": null}}
+            ]},
+            {"method": "textDocument/diagnostic", "do": [{"hang": true}]},
+        ]),
+    );
+    let mut seen = started("pull-refresh", &script, open());
+    for id in 1..=10u64 {
+        seen.server.open(oso_lsp::server::Document {
+            id,
+            uri: oso_lsp::uri::from_path(&dir.join(format!("{id}.rb"))).unwrap(),
+            language_id: "ruby".into(),
+            text: oso_core::rope::Rope::from("a\n"),
+            revision: 1,
+        });
+    }
+    seen.until(LIMIT, |seen| {
+        seen.log
+            .iter()
+            .filter(|line| line.contains("stderr: cancel "))
+            .count()
+            >= 8
+            && pulls_logged(seen).len() >= 16
+    });
+    assert!(
+        seen.log
+            .iter()
+            .any(|line| line.starts_with("stderr: answer: ") && line.contains(r#""result":null"#)),
+        "the refresh answered: {:?}",
+        seen.log
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    if let Some(report) = seen.server.take_report() {
+        seen.take(report);
+    }
+    let pulls = pulls_logged(&seen);
+    assert_eq!(
+        pulls.len(),
+        16,
+        "eight, then the same eight again: {pulls:?}"
+    );
+    let first: std::collections::HashSet<&str> = pulls[..8]
+        .iter()
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    let again: std::collections::HashSet<&str> = pulls[8..]
+        .iter()
+        .map(|line| line.split(' ').next().unwrap())
+        .collect();
+    assert_eq!((first.len(), first), (8, again), "no ninth: no room");
+    seen.server.shut_down();
+}
+
+/// A server that publishes and answers pulls keeps the two apart: the set shows both, and an
+/// empty published report takes only the published ones away.
+#[test]
+fn a_server_that_publishes_and_answers_pulls_shows_both() {
+    use oso_core::diagnostic::Severity;
+    let dir = scratch("pull-both");
+    let uri = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    let published = |diagnostics: Value| {
+        json!({"notify": {"method": "textDocument/publishDiagnostics", "params": {
+            "uri": uri, "version": 1, "diagnostics": diagnostics,
+        }}})
+    };
+    let script = pulling(
+        json!({}),
+        json!([
+            {"method": "textDocument/didOpen", "do": [published(json!([on_line_0(0, 1, 1)]))]},
+            {"method": "textDocument/didSave", "do": [published(json!([]))]},
+            {"method": "textDocument/diagnostic", "do": [{"reply":
+                {"kind": "full", "items": [on_line_0(2, 3, 2)]}}]},
+        ]),
+    );
+    let mut seen = started("pull-both", &script, open());
+    opened(&mut seen, 1, &uri, "abc\n");
+    let both = vec![(0..1, Severity::Error), (2..3, Severity::Warning)];
+    seen.until(LIMIT, |seen| {
+        last_set(seen, 1).is_some_and(|(_, set)| set == both)
+    });
+    seen.server.save(1);
+    seen.until(LIMIT, |seen| {
+        pulls_logged(seen).len() == 2
+            && last_set(seen, 1).is_some_and(|(_, set)| set == [(2..3, Severity::Warning)])
+    });
+    seen.server.shut_down();
+}
+
+/// A pull the server cancels and asks for again is asked once the edits rest; one it cancels
+/// with no retry is not.
+#[test]
+fn a_pull_the_server_cancels_is_asked_again_only_if_it_asks() {
+    let dir = scratch("pull-cancelled");
+    let uri = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    let cancelled = |retry: bool| json!({"error": {"code": -32802, "message": "busy", "data": {"retriggerRequest": retry}}});
+    let script = pulling(
+        json!({}),
+        json!([
+            {"method": "textDocument/diagnostic", "nth": 1, "do": [cancelled(true)]},
+            {"method": "textDocument/diagnostic", "nth": 2, "do": [cancelled(false)]},
+        ]),
+    );
+    let mut seen = started("pull-cancelled", &script, open());
+    opened(&mut seen, 1, &uri, "abc\n");
+    seen.until(LIMIT, |seen| pulls_logged(seen).len() == 2);
+    assert!(seen.logged("failed with error -32802"), "{:?}", seen.log);
+    assert!(seen.logged(", asked again"), "{:?}", seen.log);
+    std::thread::sleep(Duration::from_millis(600));
+    if let Some(report) = seen.server.take_report() {
+        seen.take(report);
+    }
+    assert_eq!(pulls_logged(&seen).len(), 2, "no retry asked: none");
+    seen.server.shut_down();
+}
+
+/// A pulled report keeps to a document's bound, the most severe first; one for a file whose name
+/// may hold secrets is dropped and counted, as a published one is.
+#[test]
+fn a_pulled_report_keeps_to_the_bounds_and_the_secret_rule() {
+    let dir = scratch("pull-bounds");
+    let max = oso_lsp::limits::DIAGNOSTICS_MAX;
+    let mut items: Vec<Value> = (0..max).map(|_| on_line_0(0, 1, 3)).collect();
+    items.push(on_line_0(1, 2, 1));
+    let script = pulling(
+        json!({}),
+        json!([{"method": "textDocument/diagnostic", "do": [{"reply":
+            {"kind": "full", "items": items}}]}]),
+    );
+    let mut seen = started("pull-bounds", &script, open());
+    let uri = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    opened(&mut seen, 1, &uri, "abc\n");
+    seen.until(LIMIT, |seen| last_set(seen, 1).is_some());
+    let (_, set) = last_set(&seen, 1).unwrap();
+    assert_eq!(set.len(), max);
+    assert!(set.contains(&(1..2, oso_core::diagnostic::Severity::Error)));
+    seen.server.open(oso_lsp::server::Document {
+        id: 2,
+        uri: oso_lsp::uri::from_path(&dir.join(".env")).unwrap(),
+        language_id: "ruby".into(),
+        text: oso_core::rope::Rope::from("A=1\n"),
+        revision: 1,
+    });
+    seen.until(LIMIT, |seen| seen.logged("dropped 1 diagnostics reports"));
+    assert!(last_set(&seen, 2).is_none());
+    // A document outside the project: dropped and counted too.
+    let outside = scratch("pull-bounds-outside");
+    seen.server.open(oso_lsp::server::Document {
+        id: 3,
+        uri: oso_lsp::uri::from_path(&outside.join("b.rb")).unwrap(),
+        language_id: "ruby".into(),
+        text: oso_core::rope::Rope::from("b\n"),
+        revision: 1,
+    });
+    seen.until(LIMIT, |seen| {
+        seen.log
+            .iter()
+            .filter(|line| line.starts_with("dropped 1 diagnostics reports"))
+            .count()
+            == 2
+    });
+    assert!(last_set(&seen, 3).is_none());
+    seen.server.shut_down();
+    let _ = fs::remove_dir_all(outside);
+}
+
+/// A pulled report reaches an ask for code actions over its range while it is of the text asked
+/// about; an `unchanged` answer to a pull that gave no last result's id is not read.
+#[test]
+fn pulled_diagnostics_go_with_code_actions_and_an_unasked_unchanged_is_not_read() {
+    use oso_lsp::server::{AskContext, AskKind};
+    let dir = scratch("pull-actions");
+    let uri = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    let mut script = pulling(
+        json!({}),
+        json!([
+            {"method": "textDocument/diagnostic", "nth": 1, "do": [{"reply":
+                {"kind": "full", "items": [on_line_0(0, 1, 1)]}}]},
+            {"method": "textDocument/diagnostic", "do": [{"reply":
+                {"kind": "unchanged", "resultId": "r9"}}]},
+            {"method": "textDocument/codeAction", "do": [{"reply": []}]},
+        ]),
+    );
+    script["rules"][0]["do"][0]["reply"]["capabilities"]["codeActionProvider"] = json!(true);
+    let mut seen = started("pull-actions", &script, open());
+    opened(&mut seen, 1, &uri, "abc\n");
+    seen.until(LIMIT, |seen| last_set(seen, 1).is_some());
+    let code_actions = |seen: &Seen, serial: u64, revision: u64| {
+        seen.server.ask(oso_lsp::server::Ask {
+            serial,
+            document: 1,
+            kind: AskKind::CodeAction,
+            revision,
+            offset: 0,
+            context: AskContext::Range { start: 0, end: 1 },
+        });
+    };
+    code_actions(&seen, 1, 7);
+    seen.until(LIMIT, |seen| {
+        seen.logged("asked textDocument/codeAction 0:0-0:1 1 diagnostics=")
+    });
+    // The server gave no id, so its `unchanged` names no report: not read, the set kept as it
+    // was, and the next ask for code actions, of a newer text, gets none.
+    seen.server.change(oso_lsp::server::Change {
+        id: 1,
+        before: oso_core::rope::Rope::from("abc\n"),
+        after: oso_core::rope::Rope::from("abcd\n"),
+        splices: Some(vec![oso_core::syntax::Splice {
+            start: 3,
+            old_len: 0,
+            new_len: 1,
+        }]),
+        revision: 8,
+    });
+    seen.until(LIMIT, |seen| {
+        seen.logged("answered with diagnostics that do not read")
+    });
+    assert_eq!(pulls_logged(&seen)[1], "a.rb id=4 previous=null");
+    code_actions(&seen, 2, 8);
+    seen.until(LIMIT, |seen| {
+        seen.logged("asked textDocument/codeAction 0:0-0:1 0 diagnostics=")
+    });
+    seen.server.shut_down();
+}

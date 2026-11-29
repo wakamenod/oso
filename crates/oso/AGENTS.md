@@ -15,7 +15,7 @@ often, so it must rebuild within 2 s.
   in `src/bindings/`.
 - `src/app.rs` holds the app's state and what its concerns share, and `src/app/`
   the concerns: `shell` runs winit, or `native` oso's own layer (ADR 0070), `events` routes, `input`, `ime`, `draw`, `configuration`,
-  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148),
+  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
   `starts` (what opening and saving start, and what waits for the person, ADR 0118) and
   `held_starts` (the starts that wait for the configuration's first look, ADR 0173, and native
   resumes, forks and adoptions for the record of trusted projects, ADR 0165 parts 4a and 4e,

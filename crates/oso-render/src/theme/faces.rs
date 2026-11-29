@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 150] = [
+pub(super) const FACES: [Face; 153] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -152,6 +152,9 @@ pub(super) const FACES: [Face; 150] = [
     Face::SessionLink,
     Face::SessionThinking,
     Face::SessionShown,
+    Face::CalendarToday,
+    Face::CalendarDefault,
+    Face::CalendarSelected,
     Face::JejejeAc,
     Face::JejejeWa,
     Face::JejejeTle,
@@ -312,12 +315,15 @@ pub(super) const fn index(face: Face) -> usize {
         Face::SessionLink => 141,
         Face::SessionThinking => 142,
         Face::SessionShown => 143,
-        Face::JejejeAc => 144,
-        Face::JejejeWa => 145,
-        Face::JejejeTle => 146,
-        Face::JejejeRe => 147,
-        Face::JejejeSkip => 148,
-        Face::JejejeDetail => 149,
+        Face::CalendarToday => 144,
+        Face::CalendarDefault => 145,
+        Face::CalendarSelected => 146,
+        Face::JejejeAc => 147,
+        Face::JejejeWa => 148,
+        Face::JejejeTle => 149,
+        Face::JejejeRe => 150,
+        Face::JejejeSkip => 151,
+        Face::JejejeDetail => 152,
     }
 }
 
@@ -526,6 +532,12 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticError => (Terminal(9), BgMain),
         Face::DiagnosticWarning => (Warning, BgMain),
         Face::DiagnosticInfo => (FgInfo, BgMain),
+        // A date prompt's calendar (ADR 0193), on the completion float's background, the
+        // text's: today in the info's blue and the default in the warning's amber, which no other
+        // part of it uses, and the selected day on a candidate's bar, as a list's selected row.
+        Face::CalendarToday => (FgInfo, BgMain),
+        Face::CalendarDefault => (Warning, BgMain),
+        Face::CalendarSelected => (FgMain, BgSelected),
     }
 }
 

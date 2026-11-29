@@ -614,7 +614,12 @@ completes keeps its candidates in the editor (`oso_core::complete`): orderless m
 order fixed as it opens, matched once each command ends, on the UI thread up to 5000 candidates
 and on a worker past that, in a float at the center of the frame.
 `M-x` reads a command's name through `ArgSpec::Command`, and the dispatcher runs that command
-with `M-x`'s prefix argument ([ADR 0076](adr/0076-completion-and-m-x.md)).
+with `M-x`'s prefix argument ([ADR 0076](adr/0076-completion-and-m-x.md)). A date prompt
+(`Kind::Date`, `ArgSpec::Date`) floats at the completion float's place with a month's calendar
+under its answer; its input is read once each command ends, with the pure date arithmetic and
+parsing of `oso_core::date`, and today is the host's, from the clock and the local offset that
+`oso-utc-offset` reads off the UI thread once a minute
+([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)).
 
 ### Background work
 
@@ -631,6 +636,10 @@ The UI thread never blocks on I/O or parsing:
   `\xNN` for invalid bytes
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md),
   [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md)).
+- The local time zone's offset from UTC is read by `oso-utc-offset` at start and once a minute,
+  as reading it may read the time zone's file, and sent to the UI thread when it changes; a date
+  prompt's today is the clock plus the offset last read
+  ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)).
 - Open files are looked at once a second, and when the window gains the focus, by a
   thread that only `stat`s them (`loader::Watcher`). A file that changed under a buffer
   with no unsaved edits is read again on a loading thread, which compares the new text
