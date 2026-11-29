@@ -1993,12 +1993,13 @@ free to any process that passed the rest of the proof while the session's `claud
 What holds now, for both of a session's slots, on the channel and on the sessions' socket
 (ADR 0165, step 2):
 
-- **The slot is bound to the process that first held it** in this instance of oso, while
-  that `claude` runs: its process id and when it started, both as the system says, read off
-  the UI thread as the connection comes, and two reads of one start agree within a second
+- **The slot is bound to the process that first held it** while that `claude` runs: its
+  process id and when it started, both as the system says, read off the UI thread as the
+  connection comes, and two reads of one start agree within a second
   (`sessions::bridge::Bound`, judged in `sessions::bridge::admit`). The binding is cleared
-  when that `claude` ends or the session's next one starts, and is kept in memory only, as
-  the slot is.
+  when that `claude` ends or the session's next one starts. It is kept in memory, and a
+  restart (`oso dev`'s or `oso-restart`'s) carries a terminal session's channel binding with
+  the session (ADR 0133; amended 2026-11-29, below).
 - **The same bridge connects again.** `oso mcp` drops its connection after a cancelled or a
   broken call and connects again on the next; it is the same process, so it is let in
   unasked as before.
@@ -2036,6 +2037,20 @@ session's own bridge takes its slots before the session's first turn:
   system's word cannot tell from the one bound, is refused without it.
 - `version`'s new optional `early` is all the channel's protocol gains; its version stays 2.
   No public item changes.
+
+Amended a third time on 2026-11-29, the author's approval through the space's orchestrator:
+a restart carries the binding.
+
+- **A carried terminal session keeps its channel slot for the process the instance before
+  kept it for.** The state's entry for the session says `"bridge": {"pid": PID, "started":
+  MICROS}`, only for a binding of the `claude` the terminal runs, its process's id and start
+  both said. The new instance binds the slot to it for that `claude`, so the bridge
+  connecting again after the restart gets in unasked and another child of that `claude` is
+  told apart, as before the restart.
+- A state from before, or one with no binding to carry, carries none: the slot goes to the
+  first that claims it, as before. A native session carries none, as it is not carried
+  running. The state's version is unchanged; an older reader ignores the field.
+- No public item changes.
 
 ## Consequences
 

@@ -67,6 +67,22 @@ impl Bound {
         })
     }
 
+    /// The binding a restart carried (ADR 0133) of the session whose `claude` is `child`, to
+    /// the process `pid`, which started at `started`.
+    pub const fn carried(child: u32, pid: u32, started: SystemTime) -> Self {
+        Self {
+            child,
+            pid: Some(pid),
+            started: Some(started),
+        }
+    }
+
+    /// The process bound and when it started, if the system said both and it is bound for the
+    /// `claude` `child`: what a restart carries.
+    pub fn process_for(&self, child: u32) -> Option<(u32, SystemTime)> {
+        (self.child == child).then_some(self.pid.zip(self.started))?
+    }
+
     /// Whether `peer`, which started at `started`, may hold the slot of the session whose
     /// `claude` is `child`: any may once a later `claude` runs, and for the same one only the
     /// process that held it, its id and its start both said and the same, as two reads of one
@@ -262,6 +278,41 @@ mod tests {
                 "{case}"
             );
         }
+    }
+
+    /// A binding a restart carried keeps the slot for that process, as the instance before kept
+    /// it, and says what it binds as it was made.
+    #[test]
+    fn a_carried_binding_keeps_the_slot_for_its_process() {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let bridge = |pid| Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            ..peer(true, Some(100))
+        };
+        let of = |started| Bound::of(&bridge(900), started);
+        assert_eq!(
+            of(Some(then)).and_then(|b| b.process_for(100)),
+            Some((900, then))
+        );
+        assert_eq!(of(None).and_then(|b| b.process_for(100)), None, "no start");
+        assert_eq!(
+            of(Some(then)).and_then(|b| b.process_for(101)),
+            None,
+            "another claude's"
+        );
+        let held = [Candidate {
+            bound: Some(Bound::carried(100, 900, then)),
+            ..own(&a, Some(100), false)
+        }];
+        let starts = Starts {
+            process: Some(then),
+            parent: None,
+        };
+        let admitted = |pid| admit(&bridge(pid), Some(&a), starts, held.iter().copied());
+        assert_eq!(admitted(900), Some(0), "its process");
+        assert_eq!(admitted(901), None, "another child of its claude");
     }
 
     #[test]
