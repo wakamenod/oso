@@ -151,6 +151,10 @@ pub fn export(
     let mut stand_ins = Vec::new();
     for window in editor.windows() {
         let id = window.buffer();
+        // Nothing of a buffer float is carried (ADR 0193).
+        if editor.buffer_float() == Some(id) {
+            continue;
+        }
         let shown = editor.shown(window);
         // A carried terminal's window shows it again.
         let carried = terminals.and_then(|carried| carried.iter().position(|&t| t == id));

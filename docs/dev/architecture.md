@@ -77,11 +77,12 @@ those two depends on another workspace crate. Only `oso-render` uses wgpu, only
 `oso-platform`, and only the tip crate uses it. It alone links libghostty-vt, which Zig 0.17
 builds from the release `crates/oso-term/ghostty-vt.lock` pins, with oso's patch in
 `crates/oso-term/patches/` applied and checked: run `just ghostty-vt` once to
-fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. One grammar,
-tree-sitter-yaml, is built from oso's copy in `patches/` through `[patch.crates-io]`: the
-published crate with one line changed, each file's SHA-256 listed beside it and checked by
-`crates/oso/tests/architecture`, and the directory gated as dependencies are
-([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)). All of its `unsafe` is in
+fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. Two grammars,
+tree-sitter-yaml and tree-sitter-ruby, are built from oso's copies in `patches/` through
+`[patch.crates-io]`: each the published crate with its scanner changed, each file's SHA-256
+listed beside it and checked by `crates/oso/tests/architecture`, and the directory gated as
+dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
+[ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). All of its `unsafe` is in
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
 tip crate uses it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
@@ -261,7 +262,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   macOS uses `NSPasteboard`; Linux and Windows have none until their window layers.
 - **Dictation** (`dictation`, [ADR 0175](adr/0175-dictation-through-typewhisper.md)) asks
   TypeWhisper, on the person's Mac, for the text of their speech over its loopback API,
-  through curl on a dictation's thread (`dictation::state`), with the port and token from its
+  through curl (`loopback`, shared with enghi, [ADR 0191](adr/0191-local-tools-and-services.md))
+  on a dictation's thread (`dictation::state`), with the port and token from its
   discovery file (`dictation::discovery`). `dictation-toggle` (`s-d`) asks the host through
   the editor; `app/dictation.rs` takes the place at the start (the editor's
   `dictation_target`), shows `● REC` then `…` in the modeline, and types the text there in one
@@ -582,7 +584,11 @@ at point is no buffer: it is the editor's state of a server's items, drawn as a 
 over the cursor's row, and typing goes on into the buffer beneath
 ([ADR 0138](adr/0138-language-servers.md), step 9). A language server's description at point is
 a buffer in a float with no window, which `C-v` and `M-v` scroll and any other key closes
-(step 10). A menu (hydra/transient-style) is a float with no window or
+(step 10). A float that shows a buffer is a window of its own, after the tiled ones and before
+the prompts', selected while it shows, at a place and size its owner gives
+([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): its mode's keys come
+first, then its own, and any other key closes it and goes to the tiled window beneath, which
+`Editor::tiled` and `get-state` speak of. A menu (hydra/transient-style) is a float with no window or
 buffer, whose heads act on the window beneath ([ADR 0117](adr/0117-menus.md)). The open menus are
 the dispatcher's, a stack over the set the first came from, and their keys come first while one
 is open; the app draws the one on top over the tiled panes. A command never
@@ -815,11 +821,12 @@ The UI thread never blocks on I/O or parsing:
   reports replace it, mapped through the edits made since. Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
-  JavaScript, TypeScript, TSX, HTML, CSS, JSON and YAML, and HTML's `<script>` and `<style>`
-  as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the worker
-  highlights; a fence's or an element's grammar's query is compiled at the first one of it
+  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++ and Ruby, and HTML's `<script>` and
+  `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the
+  worker highlights; a fence's or an element's grammar's query is compiled at the first one of it
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
-  [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)). Buffers that may
+  [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
+  [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). Buffers that may
   hold secrets, files over 2 MiB ([ADR 0111](adr/0111-tree-sitter-highlighting.md)) and text
   with a line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no
   buffer owns, texts that never change such as a review's sides, opened with the verdict of
@@ -1336,9 +1343,11 @@ Full details are in [`security.md`](security.md).
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), when point goes to the line by itself (`request/point.rs`), the composer's place
     there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions and plans are asked on the session's
-    docked card (`permissions/card.rs`), whose text and questions are
-    `sessions::native::card`'s, from what `sessions::native::wire::card` reads of the call; both are
-    answered there. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
+    docked card (`permissions/card.rs`), whose text is `sessions::native::card`'s and whose questions'
+    answers are `sessions::native::request::questions`', from what `sessions::native::wire::card`
+    reads of the call; both are answered there. The parts that will set a question in the
+    conversation (ADR 0182, R2a: its input read whole by `sessions::native::wire::questions`, its
+    block, its choices in `request/choices.rs`) are made but shown nowhere until R2b. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
     in the session's empty composer may answer it: the app judges it just before the dispatcher
     (`card/composer.rs`), which runs the card's command in place of typing it (`dispatch/card.rs`)
     ([ADR 0180](adr/0180-a-permission-card-that-stands-out-and-is-read-as-it-is.md)). A plan's

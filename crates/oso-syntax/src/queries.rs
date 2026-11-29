@@ -40,6 +40,13 @@ const HTML: &str = include_str!("../queries/html/highlights.scm");
 const CSS: &str = include_str!("../queries/css/highlights.scm");
 const JSON: &str = include_str!("../queries/json/highlights.scm");
 const YAML: &str = include_str!("../queries/yaml/highlights.scm");
+// C and C++ share the c part, C++'s own part first (ADR 0192).
+const C: &str = include_str!("../queries/c/highlights.scm");
+const CPP: &str = concat!(
+    include_str!("../queries/cpp/highlights.scm"),
+    include_str!("../queries/c/highlights.scm"),
+);
+const RUBY: &str = include_str!("../queries/ruby/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -52,7 +59,8 @@ const MARKDOWN_INJECTIONS: &str =
 const HTML_INJECTIONS: &str = "[(script_element) (style_element)] @embedded";
 
 // The definitions each grammar's defuns are (ADR 0190, step 7). TypeScript's and TSX's put the
-// typescript part before the part they share with JavaScript.
+// typescript part before the part they share with JavaScript, and C++'s the cpp part before the
+// part it shares with C (ADR 0192).
 const RUST_DEFINITIONS: &str = include_str!("../queries/rust/definitions.scm");
 const GO_DEFINITIONS: &str = include_str!("../queries/go/definitions.scm");
 const JAVASCRIPT_DEFINITIONS: &str = include_str!("../queries/ecma/definitions.scm");
@@ -60,6 +68,12 @@ const TYPESCRIPT_DEFINITIONS: &str = concat!(
     include_str!("../queries/typescript/definitions.scm"),
     include_str!("../queries/ecma/definitions.scm"),
 );
+const C_DEFINITIONS: &str = include_str!("../queries/c/definitions.scm");
+const CPP_DEFINITIONS: &str = concat!(
+    include_str!("../queries/cpp/definitions.scm"),
+    include_str!("../queries/c/definitions.scm"),
+);
+const RUBY_DEFINITIONS: &str = include_str!("../queries/ruby/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -103,16 +117,22 @@ pub(crate) enum Defined {
     JavaScript,
     TypeScript,
     Tsx,
+    C,
+    Cpp,
+    Ruby,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 8] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
         Self::TypeScript,
         Self::Tsx,
+        Self::C,
+        Self::Cpp,
+        Self::Ruby,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -123,6 +143,9 @@ impl Defined {
             Language::JavaScript => Some(Self::JavaScript),
             Language::TypeScript => Some(Self::TypeScript),
             Language::Tsx => Some(Self::Tsx),
+            Language::C => Some(Self::C),
+            Language::Cpp => Some(Self::Cpp),
+            Language::Ruby => Some(Self::Ruby),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -161,7 +184,10 @@ impl Host {
             | Language::Tsx
             | Language::Css
             | Language::Json
-            | Language::Yaml => None,
+            | Language::Yaml
+            | Language::C
+            | Language::Cpp
+            | Language::Ruby => None,
         }
     }
 }
@@ -265,6 +291,12 @@ fn slot(kind: Kind) -> usize {
         Kind::Definitions(Defined::JavaScript) => 16,
         Kind::Definitions(Defined::TypeScript) => 17,
         Kind::Definitions(Defined::Tsx) => 18,
+        Kind::Highlights(Language::C) => 19,
+        Kind::Highlights(Language::Cpp) => 20,
+        Kind::Definitions(Defined::C) => 21,
+        Kind::Definitions(Defined::Cpp) => 22,
+        Kind::Highlights(Language::Ruby) => 23,
+        Kind::Definitions(Defined::Ruby) => 24,
     }
 }
 
@@ -290,6 +322,12 @@ fn source(kind: Kind) -> (Language, &'static str) {
         Kind::Definitions(Defined::JavaScript) => (Language::JavaScript, JAVASCRIPT_DEFINITIONS),
         Kind::Definitions(Defined::TypeScript) => (Language::TypeScript, TYPESCRIPT_DEFINITIONS),
         Kind::Definitions(Defined::Tsx) => (Language::Tsx, TYPESCRIPT_DEFINITIONS),
+        Kind::Highlights(Language::C) => (Language::C, C),
+        Kind::Highlights(Language::Cpp) => (Language::Cpp, CPP),
+        Kind::Definitions(Defined::C) => (Language::C, C_DEFINITIONS),
+        Kind::Definitions(Defined::Cpp) => (Language::Cpp, CPP_DEFINITIONS),
+        Kind::Highlights(Language::Ruby) => (Language::Ruby, RUBY),
+        Kind::Definitions(Defined::Ruby) => (Language::Ruby, RUBY_DEFINITIONS),
     }
 }
 

@@ -80,6 +80,11 @@ often, so it must rebuild within 2 s.
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
   TypeWhisper dictation's flows run against (ADR 0175).
+- `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
+  of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
+  `http` only, no redirect, the limits, everything on standard input), with the path checked
+  and its segments and query percent-encoded. Dictation's TypeWhisper calls go through it; a
+  feature's thread makes the calls, never the UI thread.
 - `src/sessions.rs` and `src/sessions/` are agent sessions (ADR 0121): the rules that read a
   hosted session's state from its screen, the tracker, the `oso-sessions` worker, and worktree
   sessions (`sessions/worktree/`), whose git and `gh` jobs run on `oso-sessions-git`, beside the
@@ -103,7 +108,10 @@ often, so it must rebuild within 2 s.
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
   rendered by pure functions (`native`); only `native/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
-  line and what of it was read, ADR 0182, its changes compared by `review::diff`),
+  line and what of it was read, ADR 0182, its changes compared by `review::diff`; a question's
+  input read whole by `wire/questions.rs`, its blocks made and its answers kept by
+  `request/questions.rs`, over `Block::question`, and its choices' text by `request/choices.rs`,
+  which nothing shows until R2b),
   the control layer's requests and answers included (`wire/control.rs`), the slash
   commands listed (`wire/slash.rs`) and what the status line reads of the answers
   (`wire/status_line.rs`, part 3a), what the stream says of Remote Control (`wire/remote.rs`,

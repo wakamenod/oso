@@ -30,13 +30,14 @@ impl Editor {
             out.clear();
             return;
         };
-        let selected = id == self.tiled_id() && self.prompts.is_empty();
+        // Not beneath a buffer float either, where keys go (ADR 0193).
+        let selected = id == self.windows[self.selected].id() && self.prompts.is_empty();
         let preedit = self.inline_preedit().filter(|_| selected);
         window.screen_into(&buffer.display(), preedit, out);
     }
 
-    /// What each tiled window shows of its buffer, as the bytes of its rows in view, and a
-    /// server's description at point, into `out`, which is emptied first: the syntax worker
+    /// What each tiled window shows of its buffer, as the bytes of its rows in view, a buffer
+    /// float's (ADR 0193) and a server's description at point, into `out`, which is emptied first: the syntax worker
     /// highlights these first (ADR 0111). A few seeks a window, with no row laid out.
     pub fn shown_ranges(&self, out: &mut Vec<(BufferId, Range<usize>)>) {
         out.clear();
@@ -44,6 +45,14 @@ impl Editor {
             if let Some((window, buffer, _)) = self.window_in_tree(window.id()) {
                 out.push((window.buffer(), window.shown_bytes(&buffer.display())));
             }
+        }
+        // A float that shows a buffer, its rows in view, while it shows (ADR 0193).
+        if self.buffer_float_layout().is_some() {
+            let window = &self.windows[self.selected];
+            out.push((
+                window.buffer(),
+                window.shown_bytes(&self.shown(window).display()),
+            ));
         }
         // A server's description at point, whole, as at most 64 KiB (ADR 0138).
         if let Some(shown) = self.hover()
@@ -75,11 +84,13 @@ impl Editor {
     }
 
     /// The area the selected window is drawn in: the innermost prompt's answer while one is
-    /// open, and the tiled window's text area otherwise.
+    /// open, a buffer float's text while it shows (ADR 0193), and the tiled window's text area
+    /// otherwise.
     pub(super) fn selected_region(&self) -> CellRect {
-        match self.prompt_layout() {
-            Some(layout) => layout.input,
-            None => self.tiled_regions().text,
+        match (self.prompt_layout(), self.buffer_float_layout()) {
+            (Some(layout), _) => layout.input,
+            (None, Some(regions)) => regions.inner,
+            (None, None) => self.tiled_regions().text,
         }
     }
 

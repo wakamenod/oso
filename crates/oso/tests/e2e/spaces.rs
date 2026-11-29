@@ -11,7 +11,9 @@
 //! Step 2:
 //! the pane shows a space, its two repositories, their worktrees and its session; a quiet
 //! space folds while another is in front, `RET` on its row enters it, `a` reads a repository,
-//! and a closed space goes in `Archived spaces`.
+//! and a closed space goes in `Archived spaces`. ADR 0194: `C-c t s` turns spaces off, hiding
+//! `*Spaces*` for `*scratch*` alone, and each side gets its windows back as it was left; a start
+//! with `[spaces] enabled = false` keeps the frame's windows and shows no pane.
 //!
 //! Must not depend on: the app's internals, or what the spaces' own tests cover: the join
 //! rule, the file's format and the directory checks.
@@ -1004,4 +1006,143 @@ impl Drop for PrivateRoot {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// The tree's windows the dev state lists, the side window left out: each one's name, buffer
+/// and primary cursor, and whether it is selected.
+fn tree_windows(state: &Value) -> Vec<(u64, u64, u64, bool)> {
+    let side = state["sessions"]["side"].as_u64();
+    state["windows"]
+        .as_array()
+        .map(|windows| {
+            windows
+                .iter()
+                .filter(|window| window["id"].as_u64() != side)
+                .map(|window| {
+                    (
+                        window["id"].as_u64().unwrap_or_default(),
+                        window["buffer"].as_u64().unwrap_or_default(),
+                        window["selections"][0]["cursor"]
+                            .as_u64()
+                            .unwrap_or_default(),
+                        window["selected"].as_bool().unwrap_or_default(),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// The side window's primary cursor, while the dev state lists one.
+fn pane_cursor(state: &Value) -> Option<u64> {
+    let side = state["sessions"]["side"].as_u64()?;
+    state["windows"]
+        .as_array()?
+        .iter()
+        .find(|window| window["id"].as_u64() == Some(side))?["selections"][0]["cursor"]
+        .as_u64()
+}
+
+/// A state directory whose `sessions` record remembers one session at `repo`, so that oso
+/// has a space of it and shows `*Spaces*`.
+fn remember_one_session(flow: &Flow, repo: &Path) {
+    let state = state_dir(&flow.repo);
+    fs::create_dir_all(&state).unwrap();
+    fs::set_permissions(&state, fs::Permissions::from_mode(0o700)).unwrap();
+    let record = state.join("sessions");
+    fs::write(&record, session_line(1, "repo", repo) + "\n").unwrap();
+    fs::set_permissions(&record, fs::Permissions::from_mode(0o600)).unwrap();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn spaces_off_and_on_give_each_side_its_windows_back() {
+    let flow = Flow::new("spaces-switch", "");
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    remember_one_session(&flow, &repo);
+    let (mut app, _) = flow.start();
+    app.wait_for("the space in front and *Spaces*", |state| {
+        state["sessions"]["space"] == "repo" && !state["sessions"]["side"].is_null()
+    });
+    // The space's windows: two side by side, the second selected with point moved.
+    app.send_keys("C-x 3 C-x o M->");
+    let spaced = app.wait_for("two windows in the space", |state| {
+        let windows = tree_windows(state);
+        windows.len() == 2 && windows.iter().any(|w| w.3 && w.2 > 0)
+    });
+    let pane = pane_cursor(&spaced);
+    assert!(
+        pane.is_some_and(|at| at > 0),
+        "*Spaces* point is off its title"
+    );
+    let spaced = tree_windows(&spaced);
+
+    app.send_keys("C-c t s");
+    let off = app.wait_for("spaces off", |state| {
+        state["sessions"]["spaces_on"] == false
+    });
+    assert!(off["sessions"]["side"].is_null(), "*Spaces* is hidden");
+    assert!(off["sessions"]["space"].is_null(), "no space in front");
+    assert_eq!(tree_windows(&off).len(), 1);
+    assert_eq!(off["buffer"]["name"], "*scratch*");
+    // The plain side's windows: two stacked. What needs spaces says so and reads nothing.
+    app.send_keys("C-x 2");
+    let plain = app.wait_for("two plain windows", |state| tree_windows(state).len() == 2);
+    let plain = tree_windows(&plain);
+    app.send_keys("C-c a j");
+    let refused = app.wait_for("space-switch refused", |state| {
+        state["echo"] == "Spaces are off; C-c t s turns them on"
+    });
+    assert_eq!(refused["prompts"], serde_json::json!([]));
+
+    app.send_keys("C-c t s");
+    let on = app.wait_for("spaces on", |state| {
+        state["sessions"]["spaces_on"] == true && !state["sessions"]["side"].is_null()
+    });
+    assert_eq!(tree_windows(&on), spaced, "the space's windows as left");
+    assert_eq!(pane_cursor(&on), pane, "*Spaces* point as left");
+    assert_eq!(on["sessions"]["space"], "repo");
+
+    app.send_keys("C-c t s");
+    let again = app.wait_for("spaces off again", |state| {
+        state["sessions"]["spaces_on"] == false
+    });
+    assert_eq!(
+        tree_windows(&again),
+        plain,
+        "the plain side's windows as left"
+    );
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_start_with_spaces_off_shows_no_pane_until_they_come_on() {
+    let flow = Flow::new("spaces-start-off", "\n[spaces]\nenabled = false\n");
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    remember_one_session(&flow, &repo);
+    let mut app = flow.start_again();
+    let off = app.wait_for("spaces off from the start", |state| {
+        state["sessions"]["spaces_on"] == false && spaces(state).len() == 1
+    });
+    assert!(off["sessions"]["side"].is_null(), "*Spaces* is not shown");
+    assert!(off["sessions"]["space"].is_null(), "no space in front");
+    assert_eq!(
+        off["buffer"]["name"], "README.md",
+        "the frame's windows stay"
+    );
+    app.send_keys("C-c t s");
+    app.wait_for("spaces on, with *Spaces*", |state| {
+        state["sessions"]["spaces_on"] == true
+            && !state["sessions"]["side"].is_null()
+            && state["sessions"]["space"] == "repo"
+    });
+    app.send_keys("C-c t s");
+    let back = app.wait_for("off again", |state| state["sessions"]["spaces_on"] == false);
+    assert_eq!(back["buffer"]["name"], "README.md");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+    flow.exit_with(0);
 }

@@ -7,6 +7,7 @@
 //! `dispatch`, which each build it (ADR 0132).
 
 mod agent_sessions;
+mod buffer_float;
 mod buffers;
 mod complete;
 mod cursors;
@@ -448,6 +449,12 @@ fn bind_menus(keymap: &mut Keymap, registry: &Registry, table: &[(&str, &str)]) 
             .bind_menu(&sequence.0, id)
             .unwrap_or_else(|e| panic!("{keys}: {e}"));
     }
+}
+
+/// The keys of a float that shows a buffer, below its mode's, while it shows (ADR 0193). Empty
+/// for a registry without its commands, as in tests that bring their own.
+pub fn buffer_float_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, buffer_float::BUFFER_FLOAT).unwrap_or_default()
 }
 
 /// The keys of a server's description at point, while it shows (ADR 0138, Hover). Empty for a

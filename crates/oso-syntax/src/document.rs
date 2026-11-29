@@ -341,7 +341,10 @@ impl Document {
             | Language::Html
             | Language::Css
             | Language::Json
-            | Language::Yaml => MAX_BYTES,
+            | Language::Yaml
+            | Language::C
+            | Language::Cpp
+            | Language::Ruby => MAX_BYTES,
         }
     }
 
@@ -408,6 +411,8 @@ mod nested;
 
 pub use highlight::Highlighted;
 #[cfg(test)]
+mod c_tests;
+#[cfg(test)]
 mod clock_tests;
 #[cfg(test)]
 mod crafted;
@@ -419,6 +424,8 @@ mod highlight_properties;
 mod highlight_tests;
 #[cfg(test)]
 mod properties;
+#[cfg(test)]
+mod ruby_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -27,7 +27,7 @@ use oso_core::editor::{DictationMark, DictationSpan};
 
 use super::{App, learning};
 use crate::app::UserEvent;
-use crate::dictation::api::{Call, Curl, Transport};
+use crate::dictation::api::{self, Call, TypeWhisper};
 use crate::dictation::discovery;
 use crate::dictation::fix::{self, Applied, Ask, Confidence, Dictionary};
 use crate::dictation::learning::History;
@@ -359,7 +359,7 @@ fn read_dictionary(path: &std::path::Path, curl: &std::path::Path) -> Dictionary
     let Ok(discovery) = discovery::read(path) else {
         return Dictionary::default();
     };
-    let Ok(mut curl) = Curl::at(curl) else {
+    let Ok(mut curl) = api::curl_at(curl) else {
         return Dictionary::default();
     };
     let mut read = |call: &Call| match curl.call(&discovery, call) {

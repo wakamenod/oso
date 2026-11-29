@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29)
 - Date: 2026-11-24
 
 ## Context
@@ -582,6 +582,69 @@ rules.
   and its first rows wrapped, 60 to 150 µs at 8 lines, 120 to 440 at 200, 220 at 2000 and under 2.2 ms at
   the limits; taken out, the end shown, under 0.3 ms; the composer's place given and taken back, each
   with the frame's rows, under 100 µs.
+
+## R2a, as built (2026-11-29)
+
+R2 is four PRs: R2a (a question's pure parts, `sessions::native::request::{questions, choices}` and
+`wire/questions.rs`, which nothing shows yet), R2b (the switch for questions), R2c (point) and R2d (the
+answered row). The author answered R2's questions as recommended (2026-11-29): the choices are
+written in the line's own buffer, the app deciding how many of their rows show; point on the choices
+goes to the answer input, and a click there moves the mark and answers nothing; dictation writes in
+the answer input as text alone; what `C-g` clears goes into the history of own answers; the answered
+row joins `header → answer` with ` · `; the cards' code for questions goes in R2b; the marked
+choice's colour is the app's.
+
+- **Denied unasked,** besides "The block"'s bounds (the author, 2026-11-29): questions two of which
+  have the same text, as the CLI looks an answer up by it; a question two of whose options have the
+  same label, as the answer is the label, a label alike but for its spaces being another; and a
+  question that takes several with a label that holds `, `, by which the CLI joins those taken, so
+  that `A, B` taken alone would read as `A` and `B`. So are a request with no input, a question, a
+  header, a label or a description that is not text, a `multiSelect` that is not true or false, a
+  question or a label of white space alone, and a question with no option. Nothing is cut. Each
+  reason has oso's words, for the row and the echo area (`it asks 5 questions, more than 4`,
+  `two of its questions, or of a question's options, are the same`). The input is read in
+  `wire/questions.rs`, as every field of the stream is in `wire`.
+- **The block:** the header in the quiet face, then the question, each line on `  `; an option's
+  number in column 0, its label from column 2 and its description under it, on `  `, in the quiet
+  face. A label that starts with a line break has its number alone on its first line. White space at
+  a line's end is said as a call's is. The question's bytes are its header's and its text's, an
+  option's its label's and its description's: `Reading::read(range)` says whether all of them were
+  read, and an empty range never is.
+- **The title:** `⚠ Claude asks`, `⚠ Claude asks 2/3` of one call's questions, `1 of 2` at the right.
+  The line says `Claude asks 2/3   C-c C-j  answers it` with point on it too, as the choices stand in
+  its place then.
+- **The choices:** the title's keys by what they do now: `RET  takes, or type your own answer`;
+  `TAB  marks   RET  gives those marked, or type your own answer`; with text in the input,
+  `RET  takes it, not your words` or `RET  gives those marked, not your words`; on the input,
+  `C-c C-c  answers in your words`, and `, not those marked` where some are; `C-c C-k  declines` at
+  the right. Where they do not fit, fewer words, then more rows. A row an option: `›` where the mark
+  is, its number, `[x]` or `[ ]` of a question that takes several, then the label's first line and
+  the description's, `…` after either that has more, cut to the row at a whole cluster or escape;
+  the description shows where the label's first line fits. A tab, a carriage return, a control
+  character, a line or paragraph separator and a mark that turns the text's direction are escaped
+  there. A mark that would join oso's goes on `◌`, after an escape too, and so does a label or a
+  description that starts as oso's mark or box does, `›`, `[x]`, `[X]` or `[ ]` (the author,
+  2026-11-29), as a single choice's label stands where a multiple choice's box does. A row's text
+  is measured in one pass that stops where the row is full, on no more than 16 bytes a cell. In a short window the list
+  keeps its top while the mark shows, the caller holding it, and `↑3 ↓3` before `C-c C-k` says how
+  many are out of view: the keys take fewer words for it. One option shows at least. Under 20 cells
+  the title is `Claude asks` or `Claude asks 2/3` alone and nothing is taken.
+- **Answers,** `Questions` moved from the card, which uses it until R2b: the mark is on an option or
+  on the input; `C-n` past the last option goes to the input, `C-p` from it to the last. `RET` on
+  the input takes nothing, `TAB` on a question that takes one marks nothing, and `RET` with none
+  marked says so. `C-c C-c` gives the text from the input alone, trimmed as the card's was, and none
+  of it says so. The next question starts at its first option, nothing marked.
+- **The history of own answers:** 32 at most, each of 8 KiB at most, the newest first; one the same
+  as the newest, a blank one and one that holds a secret are not kept.
+- **No public item.** A question's fuzz target joins the calls': its block's columns and faces, its
+  question and options read back where it says they are, wrapped too, through the tail, and the
+  choices' rows, widths and faces whatever the keys did.
+- **Measured** (release, one Mac under load, p98): an input read and its blocks made in under
+  40 µs for 4 questions of 9 options, under 90 µs at 2000 lines and under 45 µs at 64 KiB; a key
+  and the choices after it, of 6 and of 14 rows, under 110 µs at 20 to 100 cells whatever the
+  text, and under 0.5 ms at 400 cells, the most for emoji joined, whose rows are 14 KB of text
+  (combining marks, DEL, tabs, wide letters, a label of 60 KiB). Not measured: the line's buffer
+  written and laid out with that text (R2b).
 
 ## R2d, as built (2026-11-29)
 

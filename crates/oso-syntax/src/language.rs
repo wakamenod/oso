@@ -33,11 +33,17 @@ pub enum Language {
     Json,
     /// YAML (`tree-sitter-yaml`, built from oso's copy).
     Yaml,
+    /// C (`tree-sitter-c`).
+    C,
+    /// C++ (`tree-sitter-cpp`).
+    Cpp,
+    /// Ruby (`tree-sitter-ruby`, built from oso's copy).
+    Ruby,
 }
 
 impl Language {
     /// Every grammar, once each.
-    pub(crate) const ALL: [Self; 12] = [
+    pub(crate) const ALL: [Self; 15] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -50,6 +56,9 @@ impl Language {
         Self::Css,
         Self::Json,
         Self::Yaml,
+        Self::C,
+        Self::Cpp,
+        Self::Ruby,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -68,13 +77,13 @@ impl Language {
             Mode::Css => Some(Self::Css),
             Mode::Json => Some(Self::Json),
             Mode::Yaml => Some(Self::Yaml),
+            Mode::C => Some(Self::C),
+            Mode::Cpp => Some(Self::Cpp),
+            Mode::Ruby => Some(Self::Ruby),
             // These modes of ADR 0138 have no grammar yet, nor ADR 0192's until theirs come.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
-            | Mode::C
-            | Mode::Cpp
-            | Mode::Ruby
             | Mode::Bash
             | Mode::CopyList
             | Mode::CopyView
@@ -123,6 +132,9 @@ impl Language {
             Self::Css => "css",
             Self::Json => "json",
             Self::Yaml => "yaml",
+            Self::C => "c",
+            Self::Cpp => "cpp",
+            Self::Ruby => "ruby",
         }
     }
 
@@ -141,6 +153,9 @@ impl Language {
             Self::Css => tree_sitter_css::LANGUAGE.into(),
             Self::Json => tree_sitter_json::LANGUAGE.into(),
             Self::Yaml => tree_sitter_yaml::LANGUAGE.into(),
+            Self::C => tree_sitter_c::LANGUAGE.into(),
+            Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
+            Self::Ruby => tree_sitter_ruby::LANGUAGE.into(),
         }
     }
 }
@@ -176,12 +191,13 @@ mod tests {
         assert_eq!(Language::of(Mode::Css), Some(Language::Css));
         assert_eq!(Language::of(Mode::Json), Some(Language::Json));
         assert_eq!(Language::of(Mode::Yaml), Some(Language::Yaml));
+        assert_eq!(Language::of(Mode::C), Some(Language::C));
+        assert_eq!(Language::of(Mode::Cpp), Some(Language::Cpp));
+        assert_eq!(Language::of(Mode::Ruby), Some(Language::Ruby));
         assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), None);
-        // Until their grammars come (ADR 0192).
-        for mode in [Mode::C, Mode::Cpp, Mode::Ruby, Mode::Bash] {
-            assert_eq!(Language::of(mode), None, "{mode:?}");
-        }
+        // Until its grammar comes (ADR 0192).
+        assert_eq!(Language::of(Mode::Bash), None);
         assert_eq!(Language::of(Mode::Fundamental), None);
         assert_eq!(Language::of(Mode::CopyList), None);
         assert_eq!(Language::of(Mode::CopyView), None);

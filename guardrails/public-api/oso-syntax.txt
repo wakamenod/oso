@@ -27,6 +27,8 @@ pub fn oso_syntax::Highlighted::fmt(&self, &mut core::fmt::Formatter<'_>) -> cor
 impl core::marker::Copy for oso_syntax::Highlighted
 impl core::marker::StructuralPartialEq for oso_syntax::Highlighted
 pub enum oso_syntax::Language
+pub oso_syntax::Language::C
+pub oso_syntax::Language::Cpp
 pub oso_syntax::Language::Css
 pub oso_syntax::Language::Go
 pub oso_syntax::Language::Html
@@ -34,6 +36,7 @@ pub oso_syntax::Language::JavaScript
 pub oso_syntax::Language::Json
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
+pub oso_syntax::Language::Ruby
 pub oso_syntax::Language::Rust
 pub oso_syntax::Language::Toml
 pub oso_syntax::Language::Tsx

@@ -35,6 +35,9 @@ pub(super) struct Sessions {
     /// What the space in front is called, as the person sees it, for the selected window's
     /// modeline (ADR 0159); empty with none.
     space: String,
+    /// Spaces are off (ADR 0194), as the host says: kept here for the toggles menu's `[x]` and
+    /// for the commands that need spaces.
+    spaces_off: bool,
     /// What the host gave for each list an [`ArgSpec::Listed`](crate::command::ArgSpec)
     /// completes over.
     listed: Vec<(&'static str, Arc<[Candidate]>)>,
@@ -150,6 +153,9 @@ pub enum SessionRequest {
     Space(String),
     /// The selected window alone, and back (`space-zoom`).
     Zoom,
+    /// Turn spaces on (`Some(true)`), off (`Some(false)`), or the other way (`None`)
+    /// (`spaces-mode`, ADR 0194).
+    SpacesMode(Option<bool>),
     /// Explain the last look at the screen of the session whose terminal is this buffer
     /// (`session-explain`).
     Explain(BufferId),
@@ -444,6 +450,17 @@ impl Editor {
     /// What the selected window's modeline calls the space in front.
     pub(crate) fn front_space_label(&self) -> &str {
         &self.sessions.space
+    }
+
+    /// Sets whether spaces are on (ADR 0194), as the host switched them. The host asks for a
+    /// frame itself.
+    pub fn set_spaces_on(&mut self, on: bool) {
+        self.sessions.spaces_off = !on;
+    }
+
+    /// Whether spaces are on (ADR 0194): on unless the host turned them off.
+    pub fn spaces_on(&self) -> bool {
+        !self.sessions.spaces_off
     }
 
     /// Sets the candidates of `list`, which an

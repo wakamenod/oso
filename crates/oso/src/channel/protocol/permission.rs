@@ -15,6 +15,8 @@
 //!   (step 2e-2). An `ExitPlanMode`'s may carry `"plan"`, the person's edit, which the bridge
 //!   puts in the input in place of Claude's, and `"mode"`, one of [`AFTER_PLAN`], which it
 //!   gives the CLI as the session's mode after the plan (part 3d).
+//! - [`result`] turns a reply into what the CLI is given, the bridge's tool result and the
+//!   stdio route's answer alike (ADR 0195).
 
 use serde_json::{Map, Value};
 
@@ -165,6 +167,49 @@ pub fn plan_answer(reply: &Value) -> Result<(Option<String>, Option<PermissionMo
     Ok((plan, mode))
 }
 
+/// What the CLI is given for oso's `reply` about a call of `tool_name` with `input`, its
+/// permission result, on either route (ADR 0165, step 2; ADR 0195): an `allow` gives the
+/// call's own input back as `updatedInput`, an `AskUserQuestion`'s with the person's answers
+/// only (step 2e-2), an `ExitPlanMode`'s with the person's edit of the plan, and the session's
+/// mode after it as a `setMode` (part 3d); a `deny` gives its message. Nothing else ever sets
+/// a mode, and no result names a call (`toolUseID`). `Err` for a reply that is neither, or a
+/// plan's that carries an edit or a mode oso does not send: the caller denies.
+pub fn result(mut input: Value, tool_name: &str, reply: &Value) -> Result<Value, ()> {
+    match reply.get("behavior").and_then(Value::as_str) {
+        Some("allow") if tool_name == "ExitPlanMode" => {
+            let (plan, mode) = plan_answer(reply)?;
+            if let (Some(plan), Some(object)) = (plan, input.as_object_mut()) {
+                object.insert("plan".to_owned(), Value::String(plan));
+            }
+            let mut allowed = serde_json::json!({ "behavior": "allow", "updatedInput": input });
+            if let Some(mode) = mode {
+                allowed["updatedPermissions"] = serde_json::json!([{
+                    "type": "setMode",
+                    "mode": mode.name(),
+                    "destination": "session",
+                }]);
+            }
+            Ok(allowed)
+        }
+        Some("allow") => {
+            if tool_name == "AskUserQuestion"
+                && let Some(object) = input.as_object_mut()
+            {
+                // Only the person's: answers the model put in its own input never pass.
+                match answers(reply) {
+                    Some(answers) => object.insert("answers".to_owned(), Value::Object(answers)),
+                    None => object.remove("answers"),
+                };
+            }
+            Ok(serde_json::json!({ "behavior": "allow", "updatedInput": input }))
+        }
+        Some("deny") => Ok(deny(
+            reply.get("message").and_then(Value::as_str).unwrap_or(""),
+        )),
+        _ => Err(()),
+    }
+}
+
 /// The reply that refuses the call, telling the CLI `message`, cut to [`MAX_MESSAGE`] bytes.
 pub fn deny(message: &str) -> Value {
     let end = message.floor_char_boundary(MAX_MESSAGE);
@@ -261,6 +306,86 @@ mod tests {
         ] {
             assert_eq!(plan_answer(&bad), Err(()), "{bad}");
         }
+    }
+
+    #[test]
+    fn an_allow_gives_the_cli_its_own_input_back() {
+        let input = json!({"command": "ls"});
+        assert_eq!(
+            result(input.clone(), "Bash", &allow()),
+            Ok(json!({"behavior": "allow", "updatedInput": input}))
+        );
+        // Answers and a plan's parts change no other tool's input.
+        let reply =
+            json!({"behavior": "allow", "answers": {"Q?": "A"}, "plan": "x", "mode": "auto"});
+        assert_eq!(
+            result(input.clone(), "Bash", &reply),
+            Ok(json!({"behavior": "allow", "updatedInput": input}))
+        );
+    }
+
+    #[test]
+    fn a_questions_allow_carries_the_persons_answers_only() {
+        let input = json!({"questions": [{"question": "Q?"}], "answers": {"Q?": "the model's"}});
+        let asked = json!({"questions": [{"question": "Q?"}]});
+        assert_eq!(
+            result(
+                input.clone(),
+                "AskUserQuestion",
+                &allow_answering(&[("Q?".into(), "A".into())])
+            ),
+            Ok(json!({"behavior": "allow", "updatedInput": {
+                "questions": [{"question": "Q?"}], "answers": {"Q?": "A"},
+            }}))
+        );
+        for reply in [allow(), json!({"behavior": "allow", "answers": {"Q?": 1}})] {
+            assert_eq!(
+                result(input.clone(), "AskUserQuestion", &reply),
+                Ok(json!({"behavior": "allow", "updatedInput": asked})),
+                "{reply}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_plans_allow_takes_the_persons_edit_and_mode() {
+        let input = json!({"plan": "Write hello.txt", "planFilePath": "/p/plan.md"});
+        assert_eq!(
+            result(input.clone(), "ExitPlanMode", &allow()),
+            Ok(json!({"behavior": "allow", "updatedInput": input}))
+        );
+        let reply = allow_plan(Some("Write pelican.txt"), Some(PermissionMode::AcceptEdits));
+        assert_eq!(
+            result(input.clone(), "ExitPlanMode", &reply.unwrap()),
+            Ok(json!({
+                "behavior": "allow",
+                "updatedInput": {"plan": "Write pelican.txt", "planFilePath": "/p/plan.md"},
+                "updatedPermissions": [
+                    {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+                ],
+            }))
+        );
+        let unread = json!({"behavior": "allow", "mode": "bypassPermissions"});
+        assert_eq!(result(input, "ExitPlanMode", &unread), Err(()));
+    }
+
+    #[test]
+    fn a_deny_gives_its_message_and_anything_else_is_unread() {
+        assert_eq!(
+            result(json!({}), "Bash", &deny("no")),
+            Ok(json!({"behavior": "deny", "message": "no"}))
+        );
+        assert_eq!(
+            result(json!({}), "Bash", &json!({"behavior": "deny"})),
+            Ok(json!({"behavior": "deny", "message": ""}))
+        );
+        for reply in [json!({"behavior": "maybe"}), json!({}), json!("allow")] {
+            assert_eq!(result(json!({}), "Bash", &reply), Err(()), "{reply}");
+        }
+        // No result names a call.
+        let named = json!({"behavior": "allow", "toolUseID": "toolu_1"});
+        let given = result(json!({}), "Bash", &named).unwrap();
+        assert!(given.get("toolUseID").is_none(), "{given}");
     }
 
     #[test]

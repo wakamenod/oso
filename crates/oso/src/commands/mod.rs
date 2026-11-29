@@ -23,6 +23,7 @@ pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
+mod buffer_float;
 mod files;
 pub(crate) mod help;
 mod indent;
@@ -106,6 +107,7 @@ const TABLES: &[&[Command]] = &[
     dired::MARK_COMMANDS,
     dired::OPERATION_COMMANDS,
     edit::COMMANDS,
+    buffer_float::COMMANDS,
     files::COMMANDS,
     help::COMMANDS,
     indent::COMMANDS,
@@ -565,6 +567,8 @@ mod tests {
         "sessions-show",
         "space-switch",
         "space-zoom",
+        // What is in front of the person's keys, all of it (ADR 0194).
+        "spaces-mode",
         // Issue spaces, whose repositories agents reach and whose sessions closing stops (ADR
         // 0136).
         "space-add-repo",
@@ -718,6 +722,8 @@ mod tests {
         "github-issue-visit",
         "github-issue-worktree",
         "github-issues",
+        // A buffer float's key, which the person types (ADR 0193).
+        "buffer-float-close",
         // Whitespace's marks, which show lookalike spaces (ADR 0097).
         "global-whitespace-mode",
         "imenu",
@@ -802,7 +808,7 @@ mod tests {
         let mut expected = PERSON.to_vec();
         expected.extend(QUERY_REPLACE);
         #[cfg(feature = "dev")]
-        expected.extend(["dev-panic", "dev-read-passphrase"]);
+        expected.extend(["dev-buffer-float", "dev-panic", "dev-read-passphrase"]);
         expected.sort_unstable();
         assert_eq!(person, expected);
     }

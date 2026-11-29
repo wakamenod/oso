@@ -3,7 +3,7 @@
 //! comes, saying each step to the host. A call never runs on the UI thread.
 //!
 //! Must not depend on: `app`, the editor or how a call is made: the thread gets a
-//! [`Transport`], which the tests fake, and the host gets [`Event`]s.
+//! [`TypeWhisper`], which the tests fake, and the host gets [`Event`]s.
 //!
 //! - While it records, the thread looks once every [`Timing::recording_poll`] whether
 //!   TypeWhisper still does, as its own hotkey or window can stop it. Past
@@ -22,8 +22,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
-use super::api::{Answer, Call, DictationId, Failure, Transport, cleaned, said};
+use super::api::{Call, DictationId, TypeWhisper, said};
 use super::discovery::{self, Discovery, Unread};
+use crate::loopback::{Answer, Failure, cleaned};
 
 /// What the person is told when nothing answers on the port, or there is no discovery file.
 pub const NOT_RUNNING: &str = "TypeWhisper isn't running, or is its API server on?";
@@ -124,9 +125,9 @@ impl Handle {
     }
 }
 
-/// What makes a dictation's [`Transport`], on its thread, as making one looks at the disk; or
+/// What makes a dictation's [`TypeWhisper`], on its thread, as making one looks at the disk; or
 /// why none can be made.
-pub type MakeTransport = Box<dyn FnOnce() -> Result<Box<dyn Transport>, String> + Send>;
+pub type MakeTransport = Box<dyn FnOnce() -> Result<Box<dyn TypeWhisper>, String> + Send>;
 
 /// Starts a dictation's thread with `settings`, calling TypeWhisper through the transport
 /// `make` makes there, with `timing`, and telling the host each [`Event`] through `report`.
@@ -168,7 +169,7 @@ pub fn start(
 
 /// The thread's state.
 struct Dictation<'r, R: Fn(Event)> {
-    transport: Box<dyn Transport>,
+    transport: Box<dyn TypeWhisper>,
     inbox: Receiver<Order>,
     timing: Timing,
     report: &'r R,

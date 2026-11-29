@@ -243,3 +243,20 @@ mod any {
         }
     }
 }
+
+/// What an option is taken by: its own rows, and the question's, read whatever else was.
+#[test]
+fn a_range_is_read_once_each_of_its_rows_was() {
+    let now = Instant::now();
+    let mut reading = reading(6);
+    assert!(!reading.read(0..4));
+    let now = read(&mut reading, &view(1..3), now);
+    assert!(reading.read(4..12) && reading.read(5..7) && reading.read(8..12));
+    assert!(!reading.read(0..8) && !reading.read(4..16) && !reading.read(0..4));
+    let now = read(&mut reading, &view(4..6), now);
+    assert!(reading.read(16..24) && !reading.read(12..20) && !reading.read(4..24));
+    read(&mut reading, &view(3..4), now);
+    assert!(reading.read(4..24) && !reading.read(0..24));
+    // Nothing is no text read.
+    assert!(!reading.read(30..30) && !reading.read(8..8));
+}

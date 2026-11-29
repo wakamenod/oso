@@ -1,6 +1,7 @@
-//! The block of a call at the end of a real transcript: whatever the stream draws above it, whatever
-//! waits in the queue and whichever call is shown, the rows end where the tail starts, the block is
-//! its call's text in its own faces, which no row has, and a place in it stays on its byte.
+//! The block of a call or a question at the end of a real transcript: whatever the stream draws
+//! above it, whatever waits in the queue and whichever request is shown, the rows end where the
+//! tail starts, the block is its request's text in its own faces, which no row has, and a place in
+//! it stays on its byte.
 //!
 //! Must not depend on: the app; the tests draw as it does.
 //!
@@ -20,8 +21,9 @@ use crate::app::sessions::hosting::native::markdown::tests::native;
 use crate::app::sessions::hosting::native::{Native, draw, put_tail};
 use crate::sessions::native::fuzz_tests::line;
 use crate::sessions::native::render::{Face, Rendered, sending_rows};
-use crate::sessions::native::request::Block;
-use crate::sessions::native::request::fuzz_tests::{call, only_oso_stands_first};
+use crate::sessions::native::request::fuzz_tests::{call, only_oso_stands_in};
+use crate::sessions::native::request::questions::fuzz_tests::asks;
+use crate::sessions::native::request::{Block, questions};
 use crate::sessions::native::tail::Part;
 use crate::sessions::native::wire::parse;
 
@@ -36,6 +38,8 @@ enum Change {
     Queue(String),
     /// A call is shown, or the one shown goes.
     Call(Option<(String, Value)>),
+    /// A question is shown, the first of those of an `AskUserQuestion`'s input that are asked.
+    Question(Value),
     /// The title is drawn again.
     Title((usize, usize), usize),
     /// The person goes to this line of the block.
@@ -48,6 +52,7 @@ fn change() -> impl Strategy<Value = Change> {
         1 => prop::option::of(prop_oneof![Just("Hi"), Just("Hi\n\n⚠ me")]).prop_map(Change::Sent),
         1 => "(Queued\\([0-9]\\)\n)?(  [a-z⚠$]{0,6}\n){0,3}".prop_map(Change::Queue),
         2 => prop::option::weighted(0.8, call()).prop_map(Change::Call),
+        1 => asks().prop_map(Change::Question),
         1 => ((1usize..4, 1usize..4), 0usize..140).prop_map(|(at, width)| Change::Title(at, width)),
         1 => (0usize..40).prop_map(Change::Point),
     ]
@@ -86,6 +91,16 @@ fn apply(editor: &mut Editor, native: &mut Native, block: &mut Option<Block>, ch
         Change::Queue(rows) => {
             let its = vec![(rows.len(), Some(Face::Dim.highlight()))];
             put_tail(editor, native, Part::Queue, rows, its);
+        }
+        Change::Question(input) => {
+            let Ok((_, mut blocks)) = questions::read(Some(&input)) else {
+                return;
+            };
+            let new = blocks.swap_remove(0);
+            put_title(editor, native, &new, ((1, 2), 60));
+            let body = new.body();
+            put_tail(editor, native, Part::Body, body.text.clone(), runs(body));
+            *block = Some(new);
         }
         Change::Call(Some((tool, input))) => {
             let within = Instant::now() + Duration::from_secs(5);
@@ -135,7 +150,7 @@ proptest! {
             let body = native.part_place(Part::Body);
             let point = editor.window().selections.primary().cursor;
             let held = body.contains(&point).then(|| point - body.start);
-            let moves = matches!(change, Change::Call(_) | Change::Point(_));
+            let moves = matches!(change, Change::Call(_) | Change::Question(_) | Change::Point(_));
             apply(&mut editor, &mut native, &mut block, change);
 
             let buffer = editor.buffer(id).unwrap();
@@ -156,7 +171,7 @@ proptest! {
                 prop_assert!(highlight.is_none_or(|highlight| !osos.contains(&highlight)));
             }
             if let Some(block) = &block {
-                prop_assert_eq!(only_oso_stands_first(block.body()), Ok(()));
+                prop_assert_eq!(only_oso_stands_in(block), Ok(()));
                 let mut now: Vec<(usize, Option<Highlight>)> = Vec::new();
                 for (range, highlight) in highlights.runs(shown.clone()) {
                     match now.last_mut() {

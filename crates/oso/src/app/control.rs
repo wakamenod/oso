@@ -189,6 +189,10 @@ impl App {
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
+        // A menu hides a buffer float (ADR 0193).
+        if self.dispatcher.menu_open() && !state["float"].is_null() {
+            state["float"]["shown"] = json!(false);
+        }
         // What the host hides until it is set up (ADR 0191).
         state["hidden_commands"] = json!(&self.editor.hidden_commands()[..]);
         // An `M-v` held while a dictation's text is due (ADR 0175).

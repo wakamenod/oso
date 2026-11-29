@@ -259,3 +259,49 @@ fn session_searchs_prompt_has_its_own_keys_over_completions() {
             .is_some_and(|prompt| prompt.label() == "M-x")
     );
 }
+
+#[test]
+fn c_c_t_s_switches_spaces_and_a_prefix_argument_sets_them() {
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    send(&mut d, &mut editor, "C-c t s C-u 1 C-c t s C-u 0 C-c t s");
+    assert_eq!(
+        editor.take_session_requests(),
+        [
+            SessionRequest::SpacesMode(None),
+            SessionRequest::SpacesMode(Some(true)),
+            SessionRequest::SpacesMode(Some(false)),
+        ]
+    );
+}
+
+#[test]
+fn while_spaces_are_off_their_commands_say_so_before_any_prompt_opens() {
+    use crate::commands::kept_messages;
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    editor.set_listed(
+        "spaces",
+        Arc::from([Candidate::new("oso/fix-1", "", "/src/oso-wt/fix-1")]),
+    );
+    editor.set_spaces_on(false);
+    for keys in ["C-c a s", "C-c a j", "C-c a O", "C-c a S c", "C-c a S a"] {
+        send(&mut d, &mut editor, keys);
+        assert!(editor.prompt().is_none(), "{keys} opens no prompt");
+        assert_eq!(
+            kept_messages(&editor).last().map(String::as_str),
+            Some("Spaces are off; C-c t s turns them on"),
+            "{keys}"
+        );
+    }
+    // What works while off still asks the host.
+    send(&mut d, &mut editor, "C-c a z C-c t s");
+    assert_eq!(
+        editor.take_session_requests(),
+        [SessionRequest::Zoom, SessionRequest::SpacesMode(None)]
+    );
+    editor.set_spaces_on(true);
+    send(&mut d, &mut editor, "C-c a j");
+    assert!(
+        editor.prompt().is_some(),
+        "on again, space-switch reads a space"
+    );
+}

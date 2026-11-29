@@ -123,22 +123,28 @@ impl Editor {
         self.wrap_pool = unspent;
     }
 
-    /// Whether the window at `index` may wrap: a tiled one, or a review comment's draft
-    /// (ADR 0122).
+    /// Whether the window at `index` may wrap: a tiled one, a buffer float's (ADR 0193), or a
+    /// review comment's draft (ADR 0122).
     fn may_wrap(&self, index: usize) -> bool {
-        index < self.tiled_count() || self.is_draft_window(index)
+        index < self.tiled_count()
+            || self.buffer_float_index() == Some(index)
+            || self.is_draft_window(index)
     }
 
     /// Gives the wraps their budget for what comes next: a command, a wheel scroll, a resize or
-    /// a report. All windows share one (ADR 0112): the selected tiled window holds it first,
-    /// and each window that wraps or follows its cursor after it takes what is left
+    /// a report. All windows share one (ADR 0112): the selected tiled window holds it first, or a
+    /// buffer float that shows (ADR 0193), and each window that wraps or follows its cursor after it takes what is left
     /// ([`Editor::pass_wrap_budget`]). Between them it waits in the editor's pool. The host
     /// calls it before each slice of an undo or a redo that goes on over turns, as the
     /// dispatcher's [`Editor::begin_undo_group`] does before a command (ADR 0119).
     pub fn refill_wraps(&mut self) {
         self.gather_wrap_budget();
         self.wrap_pool = COMMAND_BUDGET;
-        self.pass_wrap_budget(self.tiled_index());
+        // A buffer float that shows is where keys go, and holds it first (ADR 0193).
+        let first = (self.buffer_float_index())
+            .filter(|&index| index == self.selected)
+            .unwrap_or_else(|| self.tiled_index());
+        self.pass_wrap_budget(first);
     }
 
     /// Takes what is left of the command's wrap budget, from the pool and every wrap, which

@@ -160,6 +160,12 @@ impl App {
             self.request_redraw();
         }
         self.editor.close_hover();
+        // And a float that shows a buffer, as a key of no float's does, and the press then acts
+        // beneath (ADR 0193); one hidden under a prompt or a menu waits for it.
+        if self.editor.buffer_float_layout().is_some() && !self.dispatcher.menu_open() {
+            self.editor.close_buffer_float();
+            self.request_redraw();
+        }
         // One button at a time: a press during a drag ends it and begins its own, so a
         // release that never came cannot hold a drag on.
         self.end_drag();

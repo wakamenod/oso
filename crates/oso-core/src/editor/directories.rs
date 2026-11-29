@@ -88,14 +88,13 @@ impl Editor {
     }
 
     /// The directory a buffer made now takes: that of the buffer shown in the window commands
-    /// act on, beneath any prompt. `None` before the first window, or where it stands in the
-    /// directory oso started in, which it then follows too.
+    /// act on, beneath any prompt or buffer float (ADR 0193). `None` before the first window, or
+    /// where it stands in the directory oso started in, which it then follows too.
     fn inherited_directory(&self) -> Option<PathBuf> {
-        let here = match self.prompts.first() {
-            Some(prompt) => prompt.beneath,
-            None => self.windows.get(self.selected)?.id(),
-        };
-        self.own_directory(self.window_by_id(here)?.buffer())
+        if self.windows.is_empty() {
+            return None;
+        }
+        self.own_directory(self.tiled().0.buffer())
     }
 
     /// The buffers that stand in `from`, or in a directory under it, stand in the same place

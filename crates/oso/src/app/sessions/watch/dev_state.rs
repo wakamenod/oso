@@ -67,6 +67,8 @@ impl App {
             "sessions": sessions,
             "spaces": spaces,
             "side": self.editor.side_window().map(|id| id.get()),
+            // Whether spaces are on (ADR 0194).
+            "spaces_on": !self.watch.spaces.is_off(),
             "list": list,
             // The lines drawn inverse on the blink's lit beat (ADR 0140, as amended).
             "lit": self.watch.pane_bands().lit.iter().map(|(line, _)| *line).collect::<Vec<_>>(),

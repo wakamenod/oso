@@ -440,6 +440,11 @@ impl App {
             }
         }
         said.extend(changes.agent_starts_later);
+        // Only at oso's start: a reload never switches the frame under the person (ADR 0194).
+        if changes.spaces_off {
+            self.start_spaces_off();
+        }
+        said.extend(changes.spaces_later);
         said
     }
 

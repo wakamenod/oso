@@ -3,7 +3,8 @@
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window.
 //!
-//! A prompt's window goes after the tiled ones in [`Editor::windows`] and is the selected
+//! A prompt's window goes after the tiled ones and a buffer float's in [`Editor::windows`]
+//! (ADR 0193), and is the selected
 //! one while it is open, so commands act on its buffer unchanged (ADR 0008). The window
 //! it came from is the one beneath, which the modeline speaks of and the wheel scrolls.
 //! Only the innermost prompt shows. Closing one drops its window and its buffer, so no
@@ -155,7 +156,7 @@ impl Editor {
 
     /// The open prompts' windows, the outermost first, as [`Editor::prompts`] lists them.
     pub fn prompt_windows(&self) -> impl Iterator<Item = &Window> {
-        self.windows[self.tiled_count()..].iter()
+        self.windows[self.windows.len() - self.prompts.len()..].iter()
     }
 
     /// The tiled window beneath every prompt, which is the selected window with none
@@ -163,18 +164,6 @@ impl Editor {
     pub fn tiled(&self) -> (&Window, &Buffer) {
         let window = &self.windows[self.tiled_index()];
         (window, self.shown(window))
-    }
-
-    pub(super) fn tiled_index(&self) -> usize {
-        match self.prompts.first() {
-            Some(prompt) => self.window_index(prompt.beneath).unwrap_or(0),
-            None => self.selected,
-        }
-    }
-
-    /// How many windows are tiled: those before the prompts'.
-    pub(super) fn tiled_count(&self) -> usize {
-        self.windows.len() - self.prompts.len()
     }
 
     /// Gives the innermost prompt's answer to whoever reads [`Editor::take_prompt_outcome`],

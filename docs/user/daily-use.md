@@ -417,6 +417,22 @@ against the code, merges and ranks them, and tells you what holds and what it dr
 ask it about code under review, it reads the code first and cites `file:line`, and says when an
 answer is the implementer's.
 
+### Spaces off
+
+`C-c t s` (`spaces-mode`) turns spaces off, and on again, at once. Off, `*Spaces*` is hidden and
+the frame shows windows of its own, `*scratch*` alone the first time: oso is used like plain
+Emacs, with files, windows and buffers and no space in front. On again, the spaces' windows come
+back exactly as you left them, and `*Spaces*` with them unless you had hidden it; off again, the
+plain windows do. Each side keeps its own zoom and review layout, and buffers are the same on
+both.
+
+Sessions run on while spaces are off, and agents' tools work as before. `C-c a b`, `n` and `d`
+show a session in the windows you are in, and a session you start comes up there too; it joins
+a space as usual and is listed there once spaces are on. `C-c a s`, `C-c a j`, `C-c a O` and the
+space menu say that spaces are off. Set `[spaces] enabled = false` in `config.toml` to start oso
+with spaces off; a change of it applies at the next start. `oso-restart` keeps whether spaces
+are off; a quit forgets it.
+
 ### Send work to a session
 
 Select a region and press `C-c a m`, then pick the session. The region goes as its path, its

@@ -19,6 +19,8 @@ use crate::sessions::native::render::{Face, Rendered};
 
 /// The narrowest window a line takes an answer in, in cells.
 pub const NARROWEST: usize = 20;
+/// The cells a line keeps free at each end, the cursor's among them.
+pub(super) const MARGIN: usize = 1;
 /// The most cells of the tool's name at the right.
 const MAX_NAME: usize = 24;
 
@@ -93,11 +95,12 @@ const HERE: [Keys; 4] = [Keys::Allow, Keys::ToEnd, Keys::ReadOn, Keys::Unread];
 
 impl Keys {
     /// The keys shown of a request read as `reading` says.
-    fn of(says: Says, reading: &Reading, width: usize) -> Self {
+    fn of(block: &Block, says: Says, reading: &Reading, width: usize) -> Self {
         if width < NARROWEST {
             return Self::Narrow;
         }
-        if !says.here {
+        // A question's choices stand in its line's place once point goes there.
+        if !says.here || block.asked().is_some() {
             return Self::Go;
         }
         let soon = reading.shown_read() || reading.unread_in_view();
@@ -127,13 +130,10 @@ impl Keys {
     }
 }
 
-/// The cells a line keeps free at each end, the cursor's among them.
-const MARGIN: usize = 1;
-
 /// `block`'s line, `width` cells wide, of which `reading` was read. Where point is on it, it has as
 /// many rows at a width whatever it says, so that what it says never moves what it is said of.
 pub fn line(block: &Block, reading: &Reading, says: Says, width: usize) -> Line {
-    let keys = Keys::of(says, reading, width);
+    let keys = Keys::of(block, says, reading, width);
     let margin = if keys == Keys::Narrow { 0 } else { MARGIN };
     let width = width.saturating_sub(2 * margin);
     let rows = match keys {
@@ -208,9 +208,9 @@ fn chips(keys: Keys, right: usize, lit: impl Fn(Key) -> bool, width: usize) -> V
 }
 
 /// A row of a line, in pieces each in its face.
-type Pieces = Vec<(String, Face)>;
+pub(super) type Pieces = Vec<(String, Face)>;
 
-fn cells(row: &[(String, Face)]) -> usize {
+pub(super) fn cells(row: &[(String, Face)]) -> usize {
     row.iter().map(|(text, _)| cells_of(text)).sum()
 }
 
@@ -234,13 +234,24 @@ fn go(block: &Block, width: usize) -> Vec<Pieces> {
 /// `keys` as rows of chips at most `width` cells wide, in fewer words if `short`, each dim unless
 /// it is `lit`. One that takes more than a row has it to itself, its words cut.
 fn rows_of(keys: &[Key], short: bool, lit: impl Fn(Key) -> bool, width: usize) -> Vec<Pieces> {
+    let keys = keys.iter().map(|&key| (key.words(), lit(key)));
+    chip_rows(keys, short, width)
+}
+
+/// `keys`, each its key, what it does and that in fewer words, and whether it is lit, as rows of
+/// chips at most `width` cells wide, in fewer words if `short`, each dim unless lit. One that
+/// takes more than a row has it to itself, its words cut.
+pub(super) fn chip_rows<'a>(
+    keys: impl IntoIterator<Item = ((&'a str, &'a str, &'a str), bool)>,
+    short: bool,
+    width: usize,
+) -> Vec<Pieces> {
     let mut rows = vec![Pieces::new()];
-    for key in keys {
-        let (on_chip, words) = match lit(*key) {
+    for ((key, does, shortly), lit) in keys {
+        let (on_chip, words) = match lit {
             true => (Face::CardKey, Face::CardTitle),
             false => (Face::Dim, Face::Dim),
         };
-        let (key, does, shortly) = key.words();
         let key = format!(" {key} ");
         let does = format!(" {}", if short { shortly } else { does });
         let does = cut(&does, width.saturating_sub(cells_of(&key)));

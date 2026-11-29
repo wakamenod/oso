@@ -1,7 +1,8 @@
 # 0186. A space's orchestrator answers its workers' tool calls
 
 - Status: Accepted (the author, 2026-11-27); steps 1 (reads) and 2 (answers) built; the deny
-  list adds to the defaults and a card takes no answer at all (the author, 2026-11-27, after step 1)
+  list adds to the defaults and a card takes no answer at all (the author, 2026-11-27, after step 1); amended by 0195 (the
+  answer's route, `requires_user_interaction`, 2026-11-29)
 - Date: 2026-11-27
 
 ## Context
