@@ -13,15 +13,64 @@
 //!   server itself;
 //! - the id claimed is that session's;
 //! - the session's terminal has not ended;
-//! - no other connection holds that session already;
+//! - no other connection holds that session already, and none from another process did while
+//!   its `claude` runs: the slot is bound to the process that first held it, known by its id
+//!   and when it started, so the same bridge connects again after a dropped connection, and
+//!   where the system does not say when a process started, none connects again unasked;
 //! - for a session carried over a restart, `oso dev`'s or `oso-restart`'s, whose `claude` is no
 //!   longer oso's child (until one is started in this instance),
 //!   the parent also started when that `claude` did, so a process that took its id after it
 //!   ended is not believed (ADR 0120, step 11).
 
+use std::time::SystemTime;
+
 use oso_platform::control::{Peer, PeerProcess};
 
 use super::identity::SessionId;
+use super::start::gone::same_start;
+
+/// When a connecting process, and its parent, started, as the system said: read off the UI
+/// thread as the connection came. `None` where it did not say.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Starts {
+    /// The process that connected.
+    pub process: Option<SystemTime>,
+    /// Its parent.
+    pub parent: Option<SystemTime>,
+}
+
+/// The process that first held a session's bridge slot, for its `claude`'s life: only it may
+/// hold the slot again while that `claude` runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bound {
+    /// The `claude` it was proved the bridge of.
+    child: u32,
+    /// The process, and when it started; `None` if the system did not say either, and then
+    /// no process holds the slot again unasked.
+    process: Option<(u32, SystemTime)>,
+}
+
+impl Bound {
+    /// The binding of `peer`, which started at `started`, as the bridge of its parent's
+    /// session; `None` if the system named no parent.
+    pub fn of(peer: &Peer, started: Option<SystemTime>) -> Option<Self> {
+        let child = peer.parent.as_ref()?.pid();
+        let process = peer.process.as_ref().map(PeerProcess::pid).zip(started);
+        Some(Self { child, process })
+    }
+
+    /// Whether `peer`, which started at `started`, may hold the slot of the session whose
+    /// `claude` is `child`: any may once a later `claude` runs, and for the same one only the
+    /// process that held it, its id and its start both said and the same, as two reads of one
+    /// start are (`same_start`).
+    fn lets(&self, child: u32, peer: &Peer, started: Option<SystemTime>) -> bool {
+        self.child != child
+            || self.process.is_some_and(|(pid, then)| {
+                peer.process.as_ref().map(PeerProcess::pid) == Some(pid)
+                    && started.is_some_and(|now| same_start(now, then))
+            })
+    }
+}
 
 /// A hosted session as the decision sees it.
 #[derive(Debug, Clone, Copy)]
@@ -35,6 +84,8 @@ pub struct Candidate<'a> {
     pub carried: bool,
     /// When that `claude` started, if the system said.
     pub started: Option<std::time::SystemTime>,
+    /// The process that first held this slot, if one did.
+    pub bound: Option<Bound>,
 }
 
 /// The session among `sessions` that the connection of `peer`, claiming `claim`, belongs to,
@@ -42,7 +93,7 @@ pub struct Candidate<'a> {
 pub fn admit<'a>(
     peer: &Peer,
     claim: Option<&SessionId>,
-    parent_started: Option<std::time::SystemTime>,
+    starts: Starts,
     sessions: impl IntoIterator<Item = Candidate<'a>>,
 ) -> Option<usize> {
     let claim = claim?;
@@ -54,10 +105,11 @@ pub fn admit<'a>(
         session.id == claim
             && session.child == Some(parent)
             && !session.bridged
+            && (session.bound).is_none_or(|bound| bound.lets(parent, peer, starts.process))
             && (!session.carried
                 || session
                     .started
-                    .is_some_and(|started| parent_started == Some(started)))
+                    .is_some_and(|started| starts.parent == Some(started)))
     })
 }
 
@@ -65,7 +117,7 @@ pub fn admit<'a>(
 mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{Candidate, admit};
+    use super::{Bound, Candidate, Starts, admit};
     use crate::sessions::identity::SessionId;
 
     /// What a case is called, who connects, what it claims, the sessions, and the one let in.
@@ -85,6 +137,7 @@ mod tests {
             bridged,
             carried: false,
             started: None,
+            bound: None,
         }
     }
 
@@ -148,7 +201,7 @@ mod tests {
         ];
         for (case, peer, claim, sessions, expected) in cases {
             assert_eq!(
-                admit(&peer, claim, None, sessions.iter().copied()),
+                admit(&peer, claim, Starts::default(), sessions.iter().copied()),
                 expected,
                 "{case}"
             );
@@ -166,9 +219,14 @@ mod tests {
             bridged: false,
             carried: true,
             started: Some(then),
+            bound: None,
         }];
         let by = peer(true, Some(100));
-        let admitted = |started| admit(&by, Some(&a), started, carried.iter().copied());
+        let parent = |parent| Starts {
+            process: None,
+            parent,
+        };
+        let admitted = |started| admit(&by, Some(&a), parent(started), carried.iter().copied());
         assert_eq!(admitted(Some(then)), Some(0));
         assert_eq!(
             admitted(Some(then + Duration::from_secs(1))),
@@ -181,9 +239,91 @@ mod tests {
             ..carried[0]
         }];
         assert_eq!(
-            admit(&by, Some(&a), Some(then), unknown.iter().copied()),
+            admit(&by, Some(&a), parent(Some(then)), unknown.iter().copied()),
             None,
             "a carried session whose start is unknown lets no bridge in unasked"
         );
+    }
+
+    /// A peer `pid` whose parent is `parent`.
+    fn bridge(pid: u32, parent: u32) -> Peer {
+        Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(parent, Some("claude"))),
+            runs_this_program: true,
+        }
+    }
+
+    #[test]
+    fn a_slot_is_kept_for_the_process_that_first_held_it_while_its_claude_runs() {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let started = |process| Starts {
+            process,
+            parent: None,
+        };
+        let first = bridge(900, 100);
+        let bound = Bound::of(&first, Some(then));
+        let held = [Candidate {
+            bound,
+            ..own(&a, Some(100), false)
+        }];
+        let admitted =
+            |peer: &Peer, process| admit(peer, Some(&a), started(process), held.iter().copied());
+        assert_eq!(
+            admitted(&first, Some(then)),
+            Some(0),
+            "the same process again"
+        );
+        assert_eq!(
+            admitted(&bridge(901, 100), Some(then)),
+            None,
+            "another child of the same claude"
+        );
+        assert_eq!(
+            admitted(&first, Some(then + Duration::from_secs(1))),
+            None,
+            "a later process with the same id"
+        );
+        assert_eq!(
+            admitted(&first, Some(then + Duration::from_millis(400))),
+            Some(0),
+            "its start read again, a second's rounding apart"
+        );
+        assert_eq!(
+            admitted(&first, None),
+            None,
+            "a start the system did not say"
+        );
+        // A later `claude` of the session is free of the binding.
+        let later = [Candidate {
+            bound,
+            ..own(&a, Some(200), false)
+        }];
+        assert_eq!(
+            admit(
+                &bridge(901, 200),
+                Some(&a),
+                started(None),
+                later.iter().copied()
+            ),
+            Some(0)
+        );
+        // Bound with no start said: no process holds it again unasked.
+        let unknown = [Candidate {
+            bound: Bound::of(&first, None),
+            ..own(&a, Some(100), false)
+        }];
+        assert_eq!(
+            admit(
+                &first,
+                Some(&a),
+                started(Some(then)),
+                unknown.iter().copied()
+            ),
+            None
+        );
+        assert_eq!(Bound::of(&peer(true, None), Some(then)), None, "no parent");
     }
 }

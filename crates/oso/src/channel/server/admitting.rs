@@ -6,7 +6,7 @@
 use std::sync::mpsc;
 use std::time::Instant;
 
-use oso_platform::control::{ControlStream, Peer};
+use oso_platform::control::{ControlStream, Peer, PeerProcess};
 use serde_json::Value;
 
 use super::held::{self, Waited};
@@ -26,6 +26,7 @@ where
             peer: peer.clone(),
             session,
             parent_started: parent_started(peer),
+            started: started(peer),
         },
         reply: Some(reply),
     };
@@ -38,8 +39,16 @@ where
 
 /// When `peer`'s parent started, as the system says, if it does.
 fn parent_started(peer: &Peer) -> Option<std::time::SystemTime> {
-    let parent = peer.parent.as_ref()?;
-    oso_platform::process::start_time(parent.pid())
+    start_of(peer.parent.as_ref()?)
+}
+
+/// When `peer` started, as the system says, if it does.
+fn started(peer: &Peer) -> Option<std::time::SystemTime> {
+    start_of(peer.process.as_ref()?)
+}
+
+fn start_of(process: &PeerProcess) -> Option<std::time::SystemTime> {
+    oso_platform::process::start_time(process.pid())
         .ok()
         .flatten()
 }
@@ -96,5 +105,30 @@ where
             });
             Err(Asked::Gone)
         }
+    }
+}
+
+// The system says when a process started only on these.
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod tests {
+    use oso_platform::control::{Peer, PeerProcess};
+
+    /// A claim carries when the peer itself started, apart from its parent's: a session's
+    /// bridge slot is kept for the process by it.
+    #[test]
+    fn a_claim_carries_the_peers_own_start() {
+        let own = std::process::id();
+        let peer = Peer {
+            process: Some(PeerProcess::new(own, Some("oso"))),
+            parent: None,
+            runs_this_program: true,
+        };
+        let started = super::started(&peer);
+        assert!(started.is_some());
+        assert_eq!(
+            started,
+            oso_platform::process::start_time(own).ok().flatten()
+        );
+        assert_eq!(super::parent_started(&peer), None, "no parent named");
     }
 }

@@ -1,10 +1,11 @@
 //! A hosted session's bridges (ADR 0121): which connection holds a session, on the agent
 //! channel, and for a native session on the sessions' socket too, where its bridge asks the
-//! person's permission (ADR 0165, step 2). Each claim is judged as `bridge::admit` has it.
+//! person's permission (ADR 0165, step 2). Each claim is judged as `bridge::admit` has it, and
+//! each slot is bound to the process that first held it while the session's `claude` runs.
 //!
 //! Must not depend on: `app`, `dispatch` or threads; methods of the table over its sessions.
 
-use super::super::bridge::{self, Candidate};
+use super::super::bridge::{self, Bound, Candidate, Starts};
 use super::{Connection, Hosted, Run, SessionId, SessionKey, Table};
 
 impl Hosted {
@@ -22,6 +23,21 @@ impl Hosted {
             Slot::Permission => &mut self.permission_bridge,
         }
     }
+
+    /// The process that first held `slot`, if one did.
+    const fn bound(&self, slot: Slot) -> Option<Bound> {
+        match slot {
+            Slot::Channel => self.bridge_bound,
+            Slot::Permission => self.permission_bound,
+        }
+    }
+
+    fn bound_mut(&mut self, slot: Slot) -> &mut Option<Bound> {
+        match slot {
+            Slot::Channel => &mut self.bridge_bound,
+            Slot::Permission => &mut self.permission_bound,
+        }
+    }
 }
 
 /// Which of a session's bridge connections: to the agent channel, or to the sessions' socket
@@ -32,12 +48,13 @@ enum Slot {
     Permission,
 }
 
-/// What a claim on the sessions' socket came to.
+/// What a bridge's claim came to, on the agent channel or the sessions' socket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PermissionClaim {
+pub enum Claim {
     /// The session holds the connection now.
     Holds(SessionKey),
-    /// The connection would be this session's bridge, but it holds another already.
+    /// The connection would be this session's bridge, but it holds another already, or
+    /// another process held it while its `claude` runs.
     Held(SessionKey),
     No,
 }
@@ -58,9 +75,10 @@ impl Table {
         connection: Connection,
         peer: &oso_platform::control::Peer,
         claim: Option<&SessionId>,
-        parent_started: Option<std::time::SystemTime>,
+        starts: Starts,
     ) -> Option<&Hosted> {
-        let index = self.admit_in(Slot::Channel, connection, peer, (claim, parent_started))?;
+        let index = self.admit_in(Slot::Channel, connection, peer, (claim, starts))?;
+        self.bind(index, Slot::Channel, peer, starts);
         Some(&self.sessions[index])
     }
 
@@ -71,16 +89,32 @@ impl Table {
         slot: Slot,
         connection: Connection,
         peer: &oso_platform::control::Peer,
-        (claim, parent_started): (Option<&SessionId>, Option<std::time::SystemTime>),
+        (claim, starts): (Option<&SessionId>, Starts),
     ) -> Option<usize> {
-        let index = bridge::admit(peer, claim, parent_started, self.candidates(slot, true))?;
+        let index = bridge::admit(peer, claim, starts, self.candidates(slot, true))?;
         *self.sessions[index].slot_mut(slot) = Some(connection);
         Some(index)
     }
 
+    /// Binds the session `index`'s `slot` to `peer`, the process that holds it now, while its
+    /// `claude` runs: `bridge::admit` let it in, so any binding before was a former
+    /// `claude`'s, or this same process's. One with no parent named, which `bridge::admit`
+    /// never lets in, leaves the binding as it was.
+    fn bind(
+        &mut self,
+        index: usize,
+        slot: Slot,
+        peer: &oso_platform::control::Peer,
+        starts: Starts,
+    ) {
+        if let Some(bound) = Bound::of(peer, starts.process) {
+            *self.sessions[index].bound_mut(slot) = Some(bound);
+        }
+    }
+
     /// The sessions as candidates for `slot`: a running session's `claude`, for the
     /// permission slot only a native one's (ADR 0165, step 2); one that holds a connection
-    /// there is `bridged` unless not `held_counts`.
+    /// there is `bridged`, and one another process held is `bound`, unless not `held_counts`.
     fn candidates(&self, slot: Slot, held_counts: bool) -> impl Iterator<Item = Candidate<'_>> {
         self.sessions.iter().map(move |session| Candidate {
             id: &session.id,
@@ -93,31 +127,32 @@ impl Table {
             // instance, native or not, ends its being carried (`Hosted::started_here`).
             carried: session.carried,
             started: session.started,
+            bound: session.bound(slot).filter(|_| held_counts),
         })
     }
 
     /// Answers the claim of `connection`, from `peer`, to be `claim`'s bridge: [`Table::admit`],
     /// then `answer` with whether it was admitted, which says whether the answer reached the
     /// one who asked. An admission whose answer did not reach is undone: the asker took the
-    /// connection as no bridge. The session's name if it holds the connection now.
+    /// connection as no bridge. Whether the session holds it now, or held another, as
+    /// [`Table::answer_permission_claim`] says.
     pub fn answer_claim(
         &mut self,
         connection: Connection,
         peer: &oso_platform::control::Peer,
         claim: Option<&SessionId>,
-        parent_started: Option<std::time::SystemTime>,
+        starts: Starts,
         answer: impl FnOnce(bool) -> bool,
-    ) -> Option<String> {
-        let claimed = self.answer_in(
-            Slot::Channel,
-            connection,
-            peer,
-            (claim, parent_started),
-            answer,
-        );
+    ) -> Claim {
+        let claimed = self.answer_in(Slot::Channel, connection, peer, (claim, starts), answer);
+        self.claim_of(claimed)
+    }
+
+    fn claim_of(&self, claimed: Claimed) -> Claim {
         match claimed {
-            Claimed::Holds(index) => Some(self.sessions[index].name.clone()),
-            Claimed::Held(_) | Claimed::No => None,
+            Claimed::Holds(index) => Claim::Holds(self.sessions[index].key),
+            Claimed::Held(index) => Claim::Held(self.sessions[index].key),
+            Claimed::No => Claim::No,
         }
     }
 
@@ -125,27 +160,17 @@ impl Table {
     /// a running native session's bridge, which asks the person's permission for the session's
     /// calls (ADR 0165, step 2). Says whether the session holds it now, or held another, which
     /// is what a second claimant of a session that passes the claim, such as a command the
-    /// session runs, is told.
+    /// session runs, is told, and one that claims it after the first went.
     pub fn answer_permission_claim(
         &mut self,
         connection: Connection,
         peer: &oso_platform::control::Peer,
         claim: Option<&SessionId>,
-        parent_started: Option<std::time::SystemTime>,
+        starts: Starts,
         answer: impl FnOnce(bool) -> bool,
-    ) -> PermissionClaim {
-        let claimed = self.answer_in(
-            Slot::Permission,
-            connection,
-            peer,
-            (claim, parent_started),
-            answer,
-        );
-        match claimed {
-            Claimed::Holds(index) => PermissionClaim::Holds(self.sessions[index].key),
-            Claimed::Held(index) => PermissionClaim::Held(self.sessions[index].key),
-            Claimed::No => PermissionClaim::No,
-        }
+    ) -> Claim {
+        let claimed = self.answer_in(Slot::Permission, connection, peer, (claim, starts), answer);
+        self.claim_of(claimed)
     }
 
     fn answer_in(
@@ -153,13 +178,16 @@ impl Table {
         slot: Slot,
         connection: Connection,
         peer: &oso_platform::control::Peer,
-        claim: (Option<&SessionId>, Option<std::time::SystemTime>),
+        claim: (Option<&SessionId>, Starts),
         answer: impl FnOnce(bool) -> bool,
     ) -> Claimed {
         let index = self.admit_in(slot, connection, peer, claim);
         let reached = answer(index.is_some());
         match index {
-            Some(index) if reached => Claimed::Holds(index),
+            Some(index) if reached => {
+                self.bind(index, slot, peer, claim.1);
+                Claimed::Holds(index)
+            }
             Some(index) => {
                 *self.sessions[index].slot_mut(slot) = None;
                 Claimed::No

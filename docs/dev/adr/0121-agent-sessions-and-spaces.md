@@ -7,7 +7,8 @@
   incomplete registry read refuses, as amended" (2026-11-22); "Registry entries and
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
-  that a secret was yanked into, as amended" (2026-11-28)
+  that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
+  process, as amended" (2026-11-29)
 - Date: 2026-11-12
 
 ## Context
@@ -1981,6 +1982,35 @@ model the person's settings give, though a task may want a smaller or a larger o
   asking each end with ` Model: MODEL.`.
 - It reaches nothing new: which model runs is the session's only change. The tool, its
   question, its trust checks and its limits are as before.
+
+## A bridge slot is kept for its first process, as amended
+
+Amended on 2026-11-29, the author's approval through the coordinator: step 1's proof ends
+with "no other connection holds that session", so a slot whose connection had dropped was
+free to any process that passed the rest of the proof while the session's `claude` ran.
+What holds now, for both of a session's slots, on the channel and on the sessions' socket
+(ADR 0165, step 2):
+
+- **The slot is bound to the process that first held it** in this instance of oso, while
+  that `claude` runs: its process id and when it started, both as the system says, read off
+  the UI thread as the connection comes, and two reads of one start agree within a second
+  (`sessions::bridge::Bound`, judged in `sessions::bridge::admit`). The binding is cleared
+  when that `claude` ends or the session's next one starts, and is kept in memory only, as
+  the slot is.
+- **The same bridge connects again.** `oso mcp` drops its connection after a cancelled or a
+  broken call and connects again on the next; it is the same process, so it is let in
+  unasked as before.
+- **Another process is not let in unasked**, however it passes the rest of the proof. On the
+  channel it asks as any connection, and if the person lets it in it holds no session, so a
+  session tool refuses it; on the sessions' socket it is refused. Either way the echo area
+  and `*Agent*` say that a second process claimed the session's bridge.
+- **Where the system does not say when a process started** (Windows), no process holds a
+  slot again once its connection dropped: the same bridge asks, or is refused, as another
+  would be.
+- **The cost:** an MCP server that Claude Code itself starts again, as on a reconnect or
+  after it crashed, is a new process. It asks as any connection, has no session tools, and a
+  native session's permission calls are denied, until the session is resumed.
+- No public item changes.
 
 ## Consequences
 
