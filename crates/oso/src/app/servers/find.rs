@@ -3,7 +3,9 @@
 //! programs inside the project the entry names, each judged by its metadata alone; then an
 //! absolute path as it is, or a name on `PATH` without the project; then Cargo's or Go's `bin`
 //! directory, found from oso's own environment and home, never from the project. On Windows
-//! only an `.exe` starts.
+//! only an `.exe` starts. Then the programs the server runs itself, found on `PATH` the same
+//! way and named in its settings, and whether a file it takes its flags from is under the root
+//! (ADR 0192).
 //!
 //! Must not depend on: the UI thread or the editor; this looks at the file system, reading no
 //! file's contents.
@@ -15,8 +17,9 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::privacy::Writers;
 use oso_platform::process::Executable;
+use serde_json::{Map, Value};
 
-use crate::config::{AlsoIn, InProject};
+use crate::config::{AlsoIn, Helper, InProject};
 
 /// What an entry says of where its program is.
 #[derive(Debug, Clone)]
@@ -195,6 +198,98 @@ fn only_exe(found: &Executable) -> Result<(), String> {
 fn is_exe(path: &Path) -> bool {
     path.extension()
         .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+}
+
+/// `options` merged over each of `helpers`' paths the person's name none of, found by `find`,
+/// or `""` for one not installed, which turns it off; and a line for the person of each not
+/// installed. `None` for an entry with no helpers: its start's settings stand.
+pub(super) fn helpers(
+    helpers: &[Helper],
+    options: Option<&Value>,
+    find: impl Fn(&str) -> Option<PathBuf>,
+) -> (Option<Value>, Vec<String>) {
+    if helpers.is_empty() {
+        return (None, Vec::new());
+    }
+    let mut settings = Value::Object(Map::new());
+    let mut missing = Vec::new();
+    for helper in helpers {
+        if options.is_some_and(|options| named(options, helper.setting)) {
+            continue;
+        }
+        // A path JSON cannot hold is no use to the server either.
+        let path = match find(helper.program).as_deref().and_then(Path::to_str) {
+            Some(path) => path.to_owned(),
+            None => {
+                missing.push(format!(
+                    "{} is not installed: no {}",
+                    helper.program, helper.without
+                ));
+                String::new()
+            }
+        };
+        fill(&mut settings, helper.setting, path);
+    }
+    // The person's settings win, merged as ever (ADR 0138, Q3).
+    if let Some(options) = options {
+        oso_lsp::protocol::merge(&mut settings, options);
+    }
+    (Some(settings), missing)
+}
+
+/// Whether the person's settings name the value at `pointer`, or hold a value that is no table
+/// on the way to it, which is theirs too.
+fn named(settings: &Value, pointer: &str) -> bool {
+    let mut at = settings;
+    for key in pointer.split('/').skip(1) {
+        let Value::Object(fields) = at else {
+            return true;
+        };
+        match fields.get(key) {
+            Some(value) => at = value,
+            None => return false,
+        }
+    }
+    true
+}
+
+/// Sets the string at `pointer` in `settings`, a table of found paths, making the tables on
+/// the way.
+fn fill(settings: &mut Value, pointer: &str, text: String) {
+    let mut keys: Vec<&str> = pointer.split('/').skip(1).collect();
+    let Some(last) = keys.pop() else {
+        return;
+    };
+    let mut at = settings;
+    for key in keys {
+        let Value::Object(fields) = at else {
+            return;
+        };
+        at = fields
+            .entry(key)
+            .or_insert_with(|| Value::Object(Map::new()));
+    }
+    if let Value::Object(fields) = at {
+        fields.insert(last.to_owned(), Value::String(text));
+    }
+}
+
+/// A helper's absolute path on `PATH`, leaving out the project at `root`, the current directory
+/// and relative entries, as for every program; on Windows only an `.exe`.
+pub(super) fn on_path(name: &str, root: &Path) -> Option<PathBuf> {
+    let found = Executable::from_path(&exe(name), Some(root)).ok()?;
+    only_exe(&found).ok()?;
+    Some(found.path().to_owned())
+}
+
+/// What a start says when none of `files`, under `root`, is a file, as their metadata says
+/// through links: the server then guesses its compile flags (ADR 0192, Q7).
+pub(super) fn no_flags(files: &[&str], root: &Path) -> Option<String> {
+    let first = files.first()?;
+    let found = files
+        .iter()
+        .any(|file| fs::metadata(root.join(file)).is_ok_and(|metadata| metadata.is_file()));
+    (!found).then(|| format!("no {first} under {}; it guesses the flags", root.display()))
 }
 
 #[cfg(test)]

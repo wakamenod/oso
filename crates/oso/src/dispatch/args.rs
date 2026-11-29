@@ -80,6 +80,10 @@ pub fn map(
         (ArgSpec::RecentFile { .. }, _) => Err(format!(
             "{name} reads a recent file, which only its prompt takes, from keys"
         )),
+        // A date is picked on its prompt's calendar (ADR 0193).
+        (ArgSpec::Date { .. }, _) => Err(format!(
+            "{name} reads a date, which only its prompt takes, from keys"
+        )),
         (ArgSpec::Mark { .. }, _) => Err(format!(
             "{name} reads a mark, which only its prompt takes, from keys"
         )),
@@ -203,6 +207,15 @@ mod tests {
         let none = map("b", ON_PREFIX, Given::Nothing, None).unwrap();
         assert_eq!((none.args, none.answer), (Args::NONE, None));
         assert!(map("b", ON_PREFIX, Given::Count(3), None).is_err());
+    }
+
+    #[test]
+    fn a_date_is_taken_only_in_its_prompt() {
+        const DATE: ArgSpec = ArgSpec::Date { prompt: "Date: " };
+        for given in [Given::Text("2026-12-03"), Given::Nothing, Given::Count(3)] {
+            let refused = map("schedule", DATE, given, None).unwrap_err();
+            assert!(refused.contains("reads a date"), "{refused}");
+        }
     }
 
     #[test]

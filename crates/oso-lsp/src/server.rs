@@ -108,6 +108,13 @@ pub struct Found {
     pub executable: Executable,
     pub args: Vec<OsString>,
     pub notes: Vec<String>,
+    /// The settings of this run, in place of [`Start::options`] when given: those the gate
+    /// completed with what it found, such as the paths of the programs the server runs itself
+    /// (ADR 0192).
+    pub options: Option<Value>,
+    /// Lines for `*LSP*` that also reach the person, as a server's message does but never held
+    /// back by its interval, such as that a program the server runs itself is not installed.
+    pub said: Vec<String>,
 }
 
 /// Wakes the UI thread, which then calls [`Server::take_report`].

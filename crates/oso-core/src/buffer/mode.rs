@@ -174,6 +174,9 @@ pub enum Mode {
     /// A native session's plan being edited before it is approved, `*plan: NAME*`, shown in
     /// place of its transcript: Claude's plan, then the person's (ADR 0165, part 3d).
     Plan,
+    /// `*jejeje*`, what `je test` and `je info` wrote, which oso writes and a buffer float shows
+    /// (ADR 0191, ADR 0193): `t` runs the test again.
+    Jejeje,
 }
 
 impl Mode {
@@ -288,6 +291,7 @@ impl Mode {
             Self::Answer => "Answer",
             Self::Todo => "Todo",
             Self::Plan => "Plan",
+            Self::Jejeje => "je",
         }
     }
 
@@ -342,6 +346,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitCommit
             | Self::GitLog
+            | Self::Jejeje
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -412,6 +417,7 @@ impl Mode {
             | Self::GitIssueList
             | Self::GitIssue
             | Self::GitLog
+            | Self::Jejeje
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove

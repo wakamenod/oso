@@ -446,6 +446,226 @@ fn a_go_file_starts_gopls_with_its_settings_and_a_missing_server_shows_nothing()
     );
 }
 
+/// The rows of the buffer called `name`, read in the selected window, which then shows `back`.
+fn rows_of(app: &mut App, name: &str, back: &str) -> String {
+    app.send_keys(&format!("C-x b {} RET", super::typing(name)));
+    let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 2000 })));
+    app.send_keys(&format!("C-x b {} RET", super::typing(back)));
+    text["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// A configuration whose entry `name` is the fake server with `rules`, logging its answers and
+/// documents.
+fn fake_as(scratch: &Scratch, name: &str, rules: &Value) -> PathBuf {
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": rules, "log_answers": true, "log_documents": true})
+            .to_string()
+            .as_bytes(),
+    );
+    let toml = format!(
+        "[lsp.servers.{name}]\ncommand = [{:?}, {:?}]\n",
+        super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+        script.to_str().unwrap(),
+    );
+    let config = scratch.write("conf/config.toml", toml.as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    config
+}
+
+/// A trusted shell project with a zsh file and a script, the fake server as
+/// bash-language-server: the app visiting `.zshrc`, and the root.
+fn shell_project() -> (Scratch, PathBuf, App) {
+    let scratch = Scratch::new("lsp-bash");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+        }}}]},
+        {"method": "initialized", "do": [
+            {"request": {"method": "workspace/configuration", "params": {"items": [{"section": "bashIde"}]}}}
+        ]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "bash-language-server", &rules);
+    scratch.write("proj-sh/run.sh", b"echo hi\n");
+    scratch.write("proj-sh/.zshrc", b"setopt prompt_subst\n");
+    scratch.write("proj-sh/prompt.zsh", b"PS1='%~ '\n");
+    let root = project(&scratch, "proj-sh", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let app =
+        App::start_with_file_config_and_env(&root.join(".zshrc"), scratch.path(), &config, &[]);
+    (scratch, root, app)
+}
+
+/// What the app's lookup finds for the helper `name`: `PATH` is passed to no child, so the app
+/// has this process's, and finds the program as this does, the project left out. Its path, or
+/// `""` when it is not installed.
+fn helper_on_path(name: &str, root: &std::path::Path) -> String {
+    oso_platform::process::Executable::from_path(name, Some(root))
+        .map(|found| found.path().to_str().unwrap().to_owned())
+        .unwrap_or_default()
+}
+
+/// ADR 0192, step 3: a zsh file visited first starts nothing; a `.sh` of the project then
+/// starts bash-language-server, which is told ShellCheck's and shfmt's absolute paths, as found
+/// on `PATH`, or `""` for one not installed, which `*LSP*` and `*Messages*` say once; the zsh
+/// file, a buffer of the project, is never opened with it. That the project's own copy is
+/// left out is `find`'s unit test: no test may set the app's `PATH`.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_shell_script_starts_bash_language_server_with_its_helpers_and_zsh_s_files_none() {
+    let (_scratch, root, mut app) = shell_project();
+    app.wait_until_ready();
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(modeline.contains("Bash"), "{modeline}");
+    app.open_file(&root.join("prompt.zsh"));
+    std::thread::sleep(Duration::from_millis(500));
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(
+        !modeline.contains("lsp"),
+        "zsh's files start nothing: {modeline}"
+    );
+
+    app.open_file(&root.join("run.sh"));
+    modeline_has(
+        &mut app,
+        "bash-language-server follows run.sh",
+        "proj-sh  lsp  ",
+    );
+    let log = lsp_log_with(&mut app, "run.sh", "stderr: answer: ", 1);
+    let answer: Value = log
+        .lines()
+        .find_map(|line| line.split("stderr: answer: ").nth(1))
+        .map(|answer| serde_json::from_str(answer).unwrap())
+        .unwrap();
+    let (shellcheck, shfmt) = (
+        helper_on_path("shellcheck", &root),
+        helper_on_path("shfmt", &root),
+    );
+    assert_eq!(
+        answer["result"],
+        json!([{
+            "explainshellEndpoint": "",
+            "shellcheckPath": shellcheck,
+            "shfmt": {"path": shfmt},
+        }]),
+        "{log}"
+    );
+    let helpers = [
+        ("shellcheck", &shellcheck, "lint"),
+        ("shfmt", &shfmt, "formatting"),
+    ];
+    let said = |log: &str| {
+        for (name, path, without) in helpers {
+            let line = format!("{name} is not installed: no {without}");
+            let count = if path.is_empty() { 1 } else { 0 };
+            assert_eq!(log.matches(line.as_str()).count(), count, "{log}");
+        }
+    };
+    said(&log);
+    let log = lsp_log_with(&mut app, "run.sh", "/run.sh v", 1);
+    assert!(!log.contains(".zshrc"), "{log}");
+    assert!(!log.contains("prompt.zsh"), "{log}");
+    let messages = rows_of(&mut app, "*Messages*", "run.sh");
+    for (name, path, without) in helpers {
+        let line = format!("bash-language-server: {name} is not installed: no {without}");
+        assert_eq!(messages.contains(&line), path.is_empty(), "{messages}");
+    }
+
+    // Started again, it is told the same, and nothing is said again.
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-restart")));
+    said(&lsp_log_with(&mut app, "run.sh", "stderr: answer: ", 2));
+    zsh_files_stay_without_the_server(&mut app);
+}
+
+/// With bash-language-server running for `run.sh`: `.zshrc`'s buffer has no server's mark, and
+/// with its mode set by hand `lsp-start` starts nothing there; `run.sh` written to a zsh name
+/// is closed and not opened again.
+fn zsh_files_stay_without_the_server(app: &mut App) {
+    app.send_keys(&format!("C-x b {} RET", super::typing(".zshrc")));
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(!modeline.contains("lsp"), "{modeline}");
+    app.send_keys(&format!("M-x {} RET", super::typing("bash-mode")));
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-start")));
+    app.wait_for("no server for a zsh file", |state| {
+        state["echo"].as_str().is_some_and(|echo| {
+            echo.contains("No language server for this buffer's mode and project")
+        })
+    });
+
+    app.send_keys(&format!("C-x b {} RET", super::typing("run.sh")));
+    app.send_keys("C-x C-w");
+    listed(app);
+    app.send_keys(&super::typing("run2.zsh"));
+    listed(app);
+    app.send_keys("RET");
+    app.wait_for("the write", |state| {
+        state["buffer"]["name"] == "run2.zsh" && state["buffer"]["modified"] == false
+    });
+    let log = lsp_log_with(app, "run2.zsh", "stderr: closed ", 1);
+    assert!(
+        log.lines()
+            .any(|line| line.contains("stderr: closed ") && line.ends_with("/run.sh")),
+        "{log}"
+    );
+    std::thread::sleep(Duration::from_millis(500));
+    let log = lsp_log(app, "run2.zsh");
+    assert!(!log.contains("run2.zsh"), "{log}");
+}
+
+/// ADR 0192, step 3: a `.cpp` file starts clangd with no arguments, and a `.h` of the project
+/// goes to it too; with no compilation database under the root, `*LSP*` and the echo area say
+/// so once.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_cpp_file_starts_clangd_and_no_database_is_said_once() {
+    let scratch = Scratch::new("lsp-clangd");
+    set_mode(scratch.path(), 0o700);
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+        }}}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let config = fake_as(&scratch, "clangd", &rules);
+    scratch.write("proj-cpp/main.cpp", b"int main() {}\n");
+    scratch.write("proj-cpp/main.h", b"class A {};\n");
+    // A database deeper than `build/` is not one clangd finds from the root.
+    scratch.write("proj-cpp/out/build/compile_commands.json", b"[]\n");
+    let root = project(&scratch, "proj-cpp", &[]);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("main.cpp"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    modeline_has(&mut app, "clangd follows main.cpp", "proj-cpp  lsp  ");
+    let note = format!(
+        "no compile_commands.json under {}; it guesses the flags",
+        root.display()
+    );
+    app.open_file(&root.join("main.h"));
+    let log = lsp_log_with(&mut app, "main.h", "/main.h v", 1);
+    assert!(log.contains("[clangd proj-cpp]"), "{log}");
+    assert_eq!(log.matches(note.as_str()).count(), 1, "{log}");
+    let messages = rows_of(&mut app, "*Messages*", "main.h");
+    assert!(messages.contains(&format!("clangd: {note}")), "{messages}");
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(modeline.contains("C++"), "a header is C++'s: {modeline}");
+}
+
 /// Step 6 (ADR 0138, Diagnostics): a report for `main.rs`'s first version, which the fake server
 /// sends as the file opens, shows its counts in the modeline; `M-g n` and `M-g p` move to each
 /// diagnostic and wrap, and the echo area says the one at point once the cursor stays on it;
@@ -511,6 +731,81 @@ fn diagnostics_are_counted_moved_to_and_said_at_point() {
     app.wait_for("main, moved", |state| state["cursor"]["column"] == 5);
     let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
     assert!(modeline.contains("lsp E1 W1  "), "{modeline}");
+}
+
+/// ADR 0192, step 4: a Ruby file in a trusted project starts ruby-lsp, here the fake server
+/// named by `[lsp.servers.ruby-lsp] command`, which publishes nothing and answers pulls only: the
+/// pull as the file opens shows its counts, and typing asks again once it rests, giving back the
+/// last result's id, whose new report replaces the old.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_ruby_file_s_diagnostics_are_pulled_from_ruby_lsp() {
+    let scratch = Scratch::new("lsp-ruby-pull");
+    set_mode(scratch.path(), 0o700);
+    scratch.write("proj-rb/app.rb", b"def x; end\n");
+    let root = project(&scratch, "proj-rb", &[]);
+    let range = |start: u32, end: u32| json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}});
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "diagnosticProvider": {"interFileDependencies": false, "workspaceDiagnostics": false},
+        }}}]},
+        {"method": "textDocument/diagnostic", "nth": 1, "do": [{"reply": {
+            "kind": "full", "resultId": "r1",
+            "items": [{"range": range(0, 3), "severity": 1, "message": "a def"}],
+        }}]},
+        {"method": "textDocument/diagnostic", "do": [{"reply": {
+            "kind": "full", "resultId": "r2",
+            "items": [{"range": range(4, 5), "severity": 2, "message": "a name"}],
+        }}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": rules, "log_positions": true})
+            .to_string()
+            .as_bytes(),
+    );
+    let toml = format!(
+        "[lsp.servers.ruby-lsp]\ncommand = [{:?}, {:?}]\n",
+        super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+        script.to_str().unwrap(),
+    );
+    let config = scratch.write("conf/config.toml", toml.as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("app.rb"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    let state = modeline_has(&mut app, "the pulled counts", "proj-rb  lsp E1  ");
+    assert!(
+        state["modeline"].as_str().unwrap().contains("Ruby"),
+        "{}",
+        state["modeline"]
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        1,
+    );
+    assert!(log.contains("[ruby-lsp proj-rb] initialized"), "{log}");
+    assert!(log.contains("app.rb id=2 previous=null"), "{log}");
+
+    // Typing asks again once it rests, with the last result's id; the new report replaces it.
+    app.send_keys("C-e x");
+    modeline_has(&mut app, "the counts of the next pull", "proj-rb  lsp W1  ");
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        2,
+    );
+    assert!(log.contains(r#"previous="r1""#), "{log}");
 }
 
 /// `C-c C-d` shows the server's description in a float at point, `C-v` scrolls it, and the next
@@ -1481,8 +1776,13 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    // On the `a` of line 2.
-    app.send_keys("M-< C-n C-a C-f C-f C-f C-f C-f C-f");
+    // Past line 2's indentation, wherever `C-a` leaves the cursor: the format widens the
+    // indentation from two columns to four, so the cursor's character moves two to the right.
+    app.send_keys("M-< C-n C-e C-b C-b C-b C-b");
+    let before = app.state();
+    assert_eq!(before["cursor"]["row"], 1, "{before}");
+    let column = before["cursor"]["column"].as_u64().unwrap();
+    assert!(column >= 2, "past the indentation: {before}");
     app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
     let state = app.wait_for("the format applied", |state| {
         state["echo"].as_str().is_some_and(|echo| {
@@ -1492,8 +1792,8 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     assert_eq!(state["buffer"]["modified"], true, "{state}");
     assert_eq!(
         (&state["cursor"]["row"], &state["cursor"]["column"]),
-        (&json!(1), &json!(8)),
-        "on the `a` still: {state}"
+        (&json!(1), &json!(column + 2)),
+        "on its character still: {state}"
     );
     assert_eq!(
         rows(&mut app),
@@ -1519,10 +1819,9 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     app.wait_for("the late format refused", |state| {
         state["echo"] == "Buffer changed while formatting; format again"
     });
-    assert_eq!(
-        rows(&mut app),
-        "fn main() {\n  let a = 1;\n    let b=2;\n}\nx"
-    );
+    assert_eq!(rows(&mut app), "fn main() {\n  let a = 1;\n    let b=2;\n}");
+    let typed = app.call("get-text", Some(json!({ "start_row": 4, "rows": 1 })));
+    assert_eq!(typed["rows"], json!(["x"]), "{typed}");
 
     // `C-g` stops one that waits, and the server hears.
     app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));

@@ -563,6 +563,124 @@ gains `amended by 0192`.
   - Regular expressions after `=~` stay plain.
   - Each new test runs in 0.05 s or less in a debug build.
 
+### Step 3: clangd and bash-language-server
+
+- **Two built-in entries,** as the Decision's table has them: `clangd` for C and C++, run with
+  no arguments, no section and no settings, its `env` the six names above; and
+  `bash-language-server start` for Bash, section `bashIde`, settings
+  `explainshellEndpoint = ""`, no `env`.
+- **Helpers:** an entry names the programs its server runs itself (`config::Helper`: the
+  program, a JSON pointer into the settings, and what goes without it), bash-language-server
+  `shellcheck` at `/shellcheckPath` and `shfmt` at `/shfmt/path`. On the server's thread, after
+  the trust check and the server's own program (`app/servers/find.rs`), each helper whose place
+  the person's merged `options` do not name, or block with a value that is no table, is found as
+  every program is (`Executable::from_path` without the project, the current directory or a
+  relative entry; on Windows only an `.exe`), and its absolute path goes there, or `""`. A
+  change of the person's to the entry, its command too, keeps its helpers, its skip and its
+  flag files.
+- **What the gate found goes to the run:** `oso_lsp::server::Found` gains `options`, this run's
+  settings in place of `Start::options` (for `initializationOptions` and
+  `workspace/configuration`), and `said`, lines for `*LSP*` that also reach the person, shown
+  as a server's message is, after its name, but never held back by its interval:
+  `bash-language-server: shellcheck is not installed: no lint`, `… shfmt is not
+  installed: no formatting`, and `clangd: no compile_commands.json under ROOT; it guesses the
+  flags`. The gates of every server share what each project was told, so a line is said once a
+  project, not again at a crash's start or `lsp-restart`.
+- **clangd's flags:** `fs::metadata` of `compile_commands.json`, `build/compile_commands.json`
+  and `compile_flags.txt` under the root, through links (CMake's users link the build's
+  database to the root); a directory of the name is none.
+- **zsh's files** (`Skips::Zsh`, in `config/lsp.rs`): `.zsh` ignoring ASCII case, and `.zshrc`, `.zshenv`,
+  `.zprofile`, `.zlogin` and `.zlogout` exactly, as `Mode::for_path` names them. `Lsp::for_file`
+  gives a mode's server unless it skips the file, and `Entry::follows` tells whether it follows a
+  buffer; the start at a visit, a document's open (and so `open_documents_of`'s at a start) and
+  the documents a server keeps all ask it. Only the built-in entry skips: a person's entry for
+  Bash follows zsh's files. The skip goes by the name alone: step 6, whose zsh shebang has no
+  server either, makes `Entry::follows` and `Lsp::for_file` take the same rule as the mode,
+  not only the path, at every place above and in `open_documents_of`'s filter.
+- **Trust covers clangd's project files too:** a project's `.clangd` and compilation database
+  set clangd's flags, and `.clangd` can name a remote index server, which a clangd built with
+  remote index support reaches over the network, as taplo can reach a schema.
+- **What clangd does, read from its source (nothing run):** with no database, a `.h` and a
+  file with no extension get the fallback `clang -xobjective-c++-header FILE`, so a header is
+  read as C++, as its mode is; `didOpen`'s `languageId` is not read. With a database, a header
+  takes the flags of a source file near it. Every command's `-fplugin=`, `-Xclang -load` and
+  plugin arguments are cleared before parsing (`disableUnsupportedOptions`), and the action is
+  syntax only, so no plugin loads and no code is generated. A residual: on macOS, with
+  `SDKROOT` unset, clangd runs `xcrun --find clang` and `xcrun --show-sdk-path` to find the
+  toolchain: Apple's fixed tool, found on its own `PATH`, which leaves the project out, never
+  the project's compiler. Its system-include extractor runs a driver only for a
+  `--query-driver` pattern, and oso passes none.
+- **Public API:** `oso_lsp::server::Found::{options, said}` (the author's choice, through the
+  coordinator). The tip crate's `config::Helper`, `Skips`, `Entry::{helpers, skips,
+  flags_from}`, `Entry::follows` and `Lsp::for_file` are not a library's. The built-in table
+  moved to `config/lsp/builtin.rs`, and the gate with what each project was told to
+  `app/servers/gate.rs`, to keep each file within its size.
+- **Tests:** the two entries and that no other has helpers; zsh's files skipped by the built-in
+  entry only, and kept by a change of the person's; the helpers found, not found, the person's
+  path, an empty one and a value in the way; the flag files at the root, in `build/`, through a
+  link, and a directory or a deeper one not counted; a line said once a project; a helper on
+  `PATH` inside the project left out, with a directory of the test's own `PATH` taken as the
+  project; in `oso-lsp`'s flow, a gate's settings answering `workspace/configuration` and its
+  lines shown; end to end,
+  `a_shell_script_starts_bash_language_server_with_its_helpers_and_zsh_s_files_none` (a zsh
+  file visited first starts nothing and is never opened, ShellCheck's and shfmt's paths as
+  found on the `PATH` the app has, or `""` said once and not again after `lsp-restart`) and
+  `a_cpp_file_starts_clangd_and_no_database_is_said_once`. No test sets the app's `PATH`:
+  `oso-platform::process` passes it to no child, so the flow expects what the same lookup finds
+  on the runner's.
+
+### Step 4: pull diagnostics and ruby-lsp
+
+- **`initialize` claims** `textDocument.diagnostic` (no dynamic registration, no related
+  documents) and `workspace.diagnostics.refreshSupport`. A `diagnosticProvider` given as
+  options is read: `interFileDependencies`, and its `identifier`, given back with each pull
+  (one longer than 1 KiB is none). `workspace/diagnostic/refresh` is answered `null`.
+- **When a document is asked:** as its text goes to the server whole (its open, or a whole
+  text after a change that could not be placed), once its edits rest 200 ms (`PULL_REST`, the
+  wait of completion as you type), after a save (every document the server has, with
+  `interFileDependencies`), and after a refresh. One pull a document is in flight: a newer one
+  cancels the older (`$/cancelRequest`); at most 8 are in flight in all (`PULLS_MAX`), the rest
+  waiting, earliest first, for an answer. A pull waits 30 s (`PULL_WAIT`), then is cancelled,
+  and the next edit asks again. The bounds are crate-private constants in `limits`.
+- **The answer:** `full` items are read by the same reader as `publishDiagnostics`' list, with
+  its bounds; its `resultId` (at most 1 KiB, else none) goes back with the next pull while the
+  report is kept. `unchanged` keeps the kept report, now as of the text asked about: placed
+  there again, not mapped from the older text, and taken out of the store whole, with no copy;
+  one of the text it is of already changes nothing. A `ServerCancelled` error with
+  `retriggerRequest: true`, read from the message before it is told apart (an answer keeps only
+  an error's code and message), asks again after the rest, the wait doubling for each such
+  answer in a row up to 5 s (`PULL_RETRY_MAX`), and from the rest again after an edit or a
+  report. Nothing is asked of a server being stopped.
+- **Both models apart:** the session's store keeps each file's published and pulled reports
+  apart, in the same bounds (10,000 reports, 64 MiB). A set for an open document is placed from
+  the report that came, and from the other kind's kept one where that was placed, a report for
+  no version at the version it was placed against when it came; each is mapped forward, and the
+  two are one `Diagnosed::Open` set of at most 2000, the most severe kept. A versioned report
+  lets go only the texts before both. An other report that no longer places (a whole text came
+  between) is left out until its next. Code actions are given the diagnostics of both reports
+  that are of the text asked about. A pulled report is judged as a published one is: outside the
+  project, or for a name that may hold secrets, it is dropped and counted.
+- **A document closed, or kept from the server,** has its pull cancelled, none follows, and its
+  pulled report goes. A pulled report is kept by path, so one is read only for the one
+  document at its path. An `unchanged` answer to a pull that gave no last result's id names no
+  report and is not read; one whose report the store let go while it was asked asks for the
+  whole report again.
+- **Untested here:** the 30 s wait of a pull, which a test against the fake server would wait
+  for; it is the overdue path every ask takes.
+- **No public items:** the readers (`protocol/pulled.rs`) and the pulls (`session/pulls.rs`) are
+  crate-private; `Outcome` is unchanged.
+- **ruby-lsp** is the table's entry for Ruby: `["ruby-lsp"]` on `PATH`, no section and no
+  settings, and the `env` the Decision lists, `BUNDLE_GEMFILE` not among them. `ruby-mode`'s
+  documentation says its server follows it in a trusted project.
+- **Tests:** the readers at and past their bounds, with a fuzz target; the store's two kinds; the
+  two reports as one set, each placed from its own text, the texts kept for the other, the bound
+  of one document; the pulls' rest, cap and cancels; against the fake server
+  (`crates/oso/tests/lsp_server.rs`), a pull after the open, after the rest with the last
+  result's id and after a save, `unchanged` and an empty `full`, a refresh past 8 documents, a
+  server that does both, `ServerCancelled` with and without a retry, the bounds and the secret
+  rule; the entry; and end to end, a `.rb` file's counts from a pull-only `ruby-lsp`, and the
+  next pull after typing.
+
 ### Step 5: formatting
 
 - **`lsp-format-buffer`** (`commands/format.rs`), `M-x` only, reach `Person`, in the

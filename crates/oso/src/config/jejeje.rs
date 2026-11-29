@@ -60,13 +60,6 @@ pub struct RunCommand {
     pub run: Vec<String>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "jejeje-test reads the time limit and the run table (ADR 0191, step 3, J2)"
-    )
-)]
 impl Jejeje {
     /// A test's time limit.
     pub fn tle(&self) -> Duration {
@@ -266,6 +259,22 @@ fn command(
         return None;
     }
     Some(words)
+}
+
+/// A run command the person typed, as `C-u jejeje-test` reads it: its words split on
+/// whitespace, as `je` splits them, then checked as a table's `run` is.
+pub(crate) fn typed_run(typed: &str) -> Result<Vec<String>, String> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_owned).collect();
+    if words.is_empty() || words.len() > MAX_WORDS || words.iter().any(|w| w.len() > MAX_WORD) {
+        return Err(format!(
+            "The run command takes a list of words, the program first: from 1 to {MAX_WORDS} \
+             words of at most {MAX_WORD} bytes"
+        ));
+    }
+    match refusal(&words, true) {
+        Some(why) => Err(format!("The run command {why}")),
+        None => Ok(words),
+    }
 }
 
 /// What is wrong with `words`, if anything: a control character, a space where `je` splits

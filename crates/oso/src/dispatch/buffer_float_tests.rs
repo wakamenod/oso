@@ -136,3 +136,21 @@ fn text_closes_it_and_goes_beneath_as_a_key_does() {
     assert_eq!(editor.buffer_float(), None);
     assert_eq!(editor.current().1.text().to_string(), "日本abc");
 }
+
+#[test]
+fn t_in_jejeje_s_float_runs_the_test_again_and_q_still_closes_it() {
+    use oso_core::editor::JejejeRequest;
+    let (mut d, mut editor) = at("abc", &[0]);
+    editor.set_frame_size(FrameSize {
+        rows: 42,
+        columns: 200,
+    });
+    let id = editor.add_internal_buffer("*jejeje*", Mode::Jejeje);
+    editor.open_buffer_float(id, RESULTS).unwrap();
+    send(&mut d, &mut editor, "t");
+    assert_eq!(editor.take_jejeje_requests(), [JejejeRequest::TestAgain]);
+    assert_eq!(editor.buffer_float(), Some(id), "t keeps it open");
+    send(&mut d, &mut editor, "q");
+    assert_eq!(editor.buffer_float(), None);
+    assert!(editor.take_jejeje_requests().is_empty());
+}

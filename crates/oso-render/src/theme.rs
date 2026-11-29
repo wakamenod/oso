@@ -739,12 +739,22 @@ pub(crate) mod tests {
             | Face::GitLane5
             | Face::GitLane6
             | Face::GitLane7
-            | Face::GitTag => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            | Face::GitTag
+            | Face::JejejeAc
+            | Face::JejejeWa
+            | Face::JejejeTle
+            | Face::JejejeRe
+            | Face::JejejeSkip
+            | Face::JejejeDetail => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // A diagnostic's wavy line, a mark under text, on what is behind a line, its sign on
             // the gutter's background, and its count on a modeline (ADR 0138).
             Face::DiagnosticError | Face::DiagnosticWarning | Face::DiagnosticInfo => {
                 &DIAGNOSTIC_PAIRS
             }
+            // A date prompt's days are read on the completion float's background, the text's,
+            // and the selected one on its own bar (ADR 0193).
+            Face::CalendarToday | Face::CalendarDefault => &[(Face::Text, READ)],
+            Face::CalendarSelected => &[(Face::CalendarSelected, READ)],
             // A terminal's colours are read on the text's background, as highlighted text is,
             // but its blacks, greys and whites, which programs draw on one another (ADR 0120).
             Face::TerminalColor1

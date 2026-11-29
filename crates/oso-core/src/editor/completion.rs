@@ -104,10 +104,12 @@ impl Editor {
     }
 
     /// Matches the innermost prompt's answer against its candidates again, if it changed
-    /// since they were last matched. The dispatcher calls it as each command ends, so what a
-    /// command typed is matched once. Past [`WORKER_PAST`] candidates, it leaves the match for
+    /// since they were last matched, and reads a date prompt's answer again (ADR 0193). The
+    /// dispatcher calls it as each command ends, so what a command typed is matched once. Past [`WORKER_PAST`] candidates, it leaves the match for
     /// the worker (ADR 0096).
     pub fn match_completion(&mut self) {
+        // A date prompt's calendar follows what is typed (ADR 0193).
+        self.follow_date_input();
         // A path's segments decide the list before its last is matched (ADR 0087).
         self.refresh_files();
         // The files a project's walk found since go in first (ADR 0114).

@@ -1,7 +1,7 @@
 //! Every bound oso keeps on a language server, whatever it sends (ADR 0138, Q12): the
 //! framing's, the JSON's, what an answer may carry, what may wait, and how often reports
-//! wake the UI. Each is here, in one place, with the step of ADR 0138 that enforces it;
-//! the part that enforces one reads it from here.
+//! wake the UI. Each is here, in one place, with the step of ADR 0138, or a later ADR, that
+//! enforces it; the part that enforces one reads it from here.
 //!
 //! Must not depend on: anything else in the crate.
 
@@ -79,6 +79,13 @@ pub const DIAGNOSTICS_BYTES_MAX: usize = 64 << 20;
 /// The most rows the list of a project's diagnostics shows, `M-g d`; past it, the count says
 /// `+` (step 6b).
 pub const DIAGNOSTIC_ROWS_MAX: usize = 100_000;
+/// The most bytes of a pull's `resultId`, and of the `identifier` a server's
+/// `diagnosticProvider` names, kept to give back; a longer one is none, so the next pull asks
+/// for the whole report, or names no identifier (ADR 0192, step 4).
+pub(crate) const RESULT_ID_BYTES_MAX: usize = 1 << 10;
+/// The most pulls of diagnostics in flight at once, as `workspace/diagnostic/refresh` asks
+/// about every document (ADR 0192, step 4).
+pub(crate) const PULLS_MAX: usize = 8;
 /// The most locations kept of one answer (step 8).
 pub const LOCATIONS_MAX: usize = 1000;
 /// The most edits in a completion's `additionalTextEdits` (step 9).
@@ -132,6 +139,15 @@ pub const RENAME_WAIT: Duration = Duration::from_secs(30);
 pub(crate) const FORMAT_WAIT: Duration = Duration::from_secs(30);
 /// How long a completion or hover request may take (steps 9 and 10).
 pub const COMPLETION_WAIT: Duration = Duration::from_secs(3);
+/// How long a pull of a document's diagnostics may take: a server may run a linter for one
+/// (ADR 0192, step 4).
+pub(crate) const PULL_WAIT: Duration = Duration::from_secs(30);
+/// How long the edits to a document rest before its diagnostics are pulled, as completion as
+/// you type waits (ADR 0192, step 4; ADR 0138, Q20).
+pub(crate) const PULL_REST: Duration = Duration::from_millis(200);
+/// The longest wait before a pull the server cancelled and asked for again is asked again: each
+/// such answer in a row doubles the wait from [`PULL_REST`], up to this (ADR 0192, step 4).
+pub(crate) const PULL_RETRY_MAX: Duration = Duration::from_secs(5);
 /// How long `shutdown` may take (step 3).
 pub const SHUTDOWN_WAIT: Duration = Duration::from_secs(2);
 

@@ -16,6 +16,7 @@ mod diagnostics;
 mod documents;
 mod find;
 mod format;
+mod gate;
 mod hover;
 mod places;
 mod rename;
@@ -29,7 +30,9 @@ use std::path::PathBuf;
 use oso_core::buffer::{BufferId, ServerMark};
 use oso_core::editor::ServerRequest;
 use oso_core::project::ProjectId;
-use oso_lsp::server::{Found, Gate, Server, Start, State};
+use oso_lsp::server::{Server, State};
+
+use gate::{gate, start_of};
 
 use super::{App, UserEvent};
 use crate::config::{LspEntry, StartWhen};
@@ -71,6 +74,8 @@ pub(super) struct Servers {
     rename: Option<rename::Renaming>,
     format: Option<format::Formatting>,
     preview_generation: rename::Generation,
+    /// What the gates have told each project once, such as a helper not installed (ADR 0192).
+    said: gate::Said,
 }
 
 /// `path` in the form a server's URI of it reads back as, as the places and reports of servers
@@ -142,13 +147,14 @@ impl App {
     /// The root, project and entry of the server `id` would have, if any, borrowed.
     fn server_key(&self, id: BufferId) -> Option<(&std::path::Path, ProjectId, &LspEntry)> {
         let buffer = self.editor.buffer(id)?;
-        buffer.path()?;
+        let path = buffer.path()?;
         if buffer.is_internal() || buffer.is_terminal() {
             return None;
         }
         let project = buffer.project()?;
         let root = self.editor.project(project)?.root();
-        let entry = self.configuration.lsp().for_mode(buffer.mode())?;
+        // The mode's server, unless it skips the file, as bash-language-server zsh's.
+        let entry = self.configuration.lsp().for_file(buffer.mode(), path)?;
         Some((root, project, entry))
     }
 
@@ -177,7 +183,7 @@ impl App {
         let waker = self.waker.clone();
         let started = Server::start(
             start_of(&root, &entry, number),
-            gate(&trust, &entry, &root),
+            gate(&trust, &entry, &root, &self.servers.said),
             Box::new(move || {
                 waker.send(UserEvent::Servers);
             }),
@@ -312,7 +318,12 @@ impl App {
         let running = &mut self.servers.running[index];
         running.server.restart(
             start_of(&running.root, &running.entry, number),
-            gate(&running.trust, &running.entry, &running.root),
+            gate(
+                &running.trust,
+                &running.entry,
+                &running.root,
+                &self.servers.said,
+            ),
         );
         // One that never started had no documents: they go to it now, once it is ready.
         self.open_documents_of(index);
@@ -532,7 +543,12 @@ impl App {
             let running = &self.servers.running[index];
             running.server.restart(
                 start_of(&running.root, &running.entry, number),
-                gate(&running.trust, &running.entry, &running.root),
+                gate(
+                    &running.trust,
+                    &running.entry,
+                    &running.root,
+                    &self.servers.said,
+                ),
             );
             self.open_documents_of(index);
         }
@@ -557,44 +573,4 @@ fn mark(state: State) -> Option<ServerMark> {
         // it (step 5's Q2).
         State::Ended | State::NotStarted => None,
     }
-}
-
-/// What the server of `entry` for `root` starts with.
-fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) -> Start {
-    Start {
-        name: entry.name.clone(),
-        number,
-        root: root.to_owned(),
-        inherit: entry.env.clone(),
-        section: entry.section.clone(),
-        options: entry.options.clone(),
-    }
-}
-
-/// The gate the server's thread runs before each start: the trust, then the program.
-fn gate(trust: &TrustedRoot, entry: &LspEntry, root: &std::path::Path) -> Gate {
-    let trust = trust.clone();
-    let how = find::Where {
-        in_project: entry.in_project.clone(),
-        command: entry.command.clone(),
-        also_in: entry.also_in,
-    };
-    let root = root.to_owned();
-    Box::new(move || {
-        trust.check()?;
-        let mut notes = Vec::new();
-        // With no choice left, why each program inside the project was passed over goes with
-        // the reason, so that it reaches `*LSP*` too.
-        let (executable, args) = find::program(&how, &root, &mut notes).map_err(|why| {
-            std::iter::once(why)
-                .chain(notes.iter().cloned())
-                .collect::<Vec<_>>()
-                .join("; ")
-        })?;
-        Ok(Found {
-            executable,
-            args,
-            notes,
-        })
-    })
 }

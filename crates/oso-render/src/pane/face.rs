@@ -271,6 +271,18 @@ pub enum Face {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// A sample's `AC` in `*jejeje*`, and "All N tests passed!" (ADR 0191).
+    JejejeAc,
+    /// A sample's `WA`, and "N / M passed".
+    JejejeWa,
+    /// A sample's `TLE`.
+    JejejeTle,
+    /// A sample's `RE`.
+    JejejeRe,
+    /// A sample's `SKIP`.
+    JejejeSkip,
+    /// What `*jejeje*` says quietly: oso's lines, and a wrong answer's labels.
+    JejejeDetail,
     /// An error a language server reports (ADR 0138): the wavy line under its range, its
     /// line's sign in the gutter and the modeline's `E2`, each in this face's foreground.
     DiagnosticError,
@@ -278,6 +290,13 @@ pub enum Face {
     DiagnosticWarning,
     /// Information, as an error is drawn. A hint is drawn in none of these.
     DiagnosticInfo,
+    /// Today in a date prompt's calendar (ADR 0193).
+    CalendarToday,
+    /// The prompt's default in its calendar, the day nothing typed gives.
+    CalendarDefault,
+    /// The day the calendar selects, the one `RET` gives: its background behind the day's
+    /// number, which wins over today's and the default's colours.
+    CalendarSelected,
     /// A terminal's colour 0, black (ADR 0120): one colour, its foreground, which a cell takes
     /// for its text or its background. A theme gives the 16 colours that suit it.
     TerminalColor0,

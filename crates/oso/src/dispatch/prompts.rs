@@ -232,6 +232,17 @@ impl Dispatcher {
                 },
             ),
             Some(ArgSpec::Passphrase { prompt }) => (prompt, Kind::Passphrase),
+            // Nothing typed gives today, the host's local day as it opens (ADR 0193).
+            Some(ArgSpec::Date { prompt }) => {
+                let today = crate::commands::calendar::today(editor, std::time::SystemTime::now());
+                (
+                    prompt,
+                    Kind::Date {
+                        default: today,
+                        today,
+                    },
+                )
+            }
             Some(ArgSpec::CountAndChar { prompt }) => {
                 return self.read_char(editor, id, args.raw(), prompt);
             }
@@ -464,7 +475,7 @@ impl Dispatcher {
                     prompt,
                     text,
                     secret,
-                    around_secret,
+                    around_secret: around,
                 }) => {
                     let waiting = self
                         .reading
@@ -475,9 +486,7 @@ impl Dispatcher {
                     self.passphrase_next =
                         waiting.as_ref().is_some_and(|reading| reading.passphrase);
                     self.forget_closed(editor);
-                    waiting.map(|reading| {
-                        self.answered(editor, &reading, &text, (secret, around_secret))
-                    })
+                    waiting.map(|reading| self.answered(editor, &reading, &text, (secret, around)))
                 }
                 Some(Outcome::Run(name)) => {
                     // What the person's `y` to the agent's question runs is the agent's, so

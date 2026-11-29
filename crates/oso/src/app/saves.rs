@@ -232,6 +232,8 @@ impl App {
         // A dictation that records gets a stop, waiting at most 300 ms for it to have gone
         // (ADR 0175).
         self.leave_dictation();
+        // A test under way ends with its group, waiting at most 300 ms (ADR 0191).
+        self.leave_jejeje();
     }
 
     /// Whether this instance has agreed to go. Nothing that could still be lost with the

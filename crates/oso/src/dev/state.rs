@@ -214,12 +214,12 @@ fn replace_state(editor: &Editor) -> Value {
 }
 
 /// The open prompts, the outermost first: each one's depth, kind, label, answer so far, cursor
-/// and message, its candidates for one that completes, and the innermost's region, which alone
-/// shows. While a buffer that may hold secrets is shown, a passphrase's prompt among them, the
-/// label, the answer, the cursor, the message and the candidates are null, as a search string
-/// or a line number can say something of the text, and which candidates match says what was
-/// typed (ADR 0076). So they are for a prompt that was open around one, or opened then, once it
-/// is gone.
+/// and message, its candidates for one that completes, a date prompt's selected day, today and
+/// default (ADR 0193), and the innermost's region, which alone shows. While a buffer that may
+/// hold secrets is shown, a passphrase's prompt among them, the label, the answer, the cursor,
+/// the message, the candidates and the days are null, as a search string or a line number can
+/// say something of the text, and which candidates match says what was typed (ADR 0076). So
+/// they are for a prompt that was open around one, or opened then, once it is gone.
 fn prompts_state(editor: &Editor) -> Value {
     let showing = !editor.shows_secret();
     let layout = editor.prompt_layout();
@@ -253,9 +253,23 @@ fn prompts_state(editor: &Editor) -> Value {
                     .candidates()
                     .filter(|_| shown && index + 1 == count && !editor.kill_list_open())
                     .map(|candidates| completion_state(editor, candidates)),
+                // A date prompt's calendar: the day it selects, today and the default (ADR 0193).
+                "date": date_state(prompt).filter(|_| shown),
             })
         })
         .collect()
+}
+
+/// A date prompt's selected day, today and default, as `YYYY-MM-DD`; `None` for another prompt.
+fn date_state(prompt: &oso_core::minibuffer::Prompt) -> Option<Value> {
+    let oso_core::minibuffer::Kind::Date { default, today } = prompt.kind() else {
+        return None;
+    };
+    Some(json!({
+        "selected": prompt.date().map(|date| date.to_string()),
+        "today": today.to_string(),
+        "default": default.to_string(),
+    }))
 }
 
 /// How many candidates match of how many, which is selected, the names of those in the rows
@@ -1316,6 +1330,21 @@ mod tests {
     }
 
     #[test]
+    fn a_date_prompt_says_its_days() {
+        let mut editor = editor("one", 10, 40);
+        let day = |d| oso_core::date::Date::new(2026, 12, d).unwrap();
+        editor.open_date_prompt("Date: ", day(3), day(1)).unwrap();
+        editor.move_date(1, 0).unwrap();
+        let prompt = state(&editor, &[])["prompts"][0].clone();
+        assert_eq!(prompt["kind"], "date");
+        assert_eq!(prompt["text"], "2026-12-04");
+        assert_eq!(
+            prompt["date"],
+            json!({ "selected": "2026-12-04", "today": "2026-12-01", "default": "2026-12-03" })
+        );
+    }
+
+    #[test]
     fn a_prompt_open_while_a_secret_was_shown_beneath_it_stays_out() {
         let mut editor = Editor::default();
         let plain = editor.window().buffer();
@@ -1337,6 +1366,27 @@ mod tests {
         }
         assert_eq!(prompt["region"], json!(null), "its size follows the label");
         assert_eq!(prompt["kind"], "number");
+    }
+
+    #[test]
+    fn a_date_prompt_open_while_a_secret_was_shown_beneath_it_says_no_days() {
+        let mut editor = Editor::default();
+        let plain = editor.window().buffer();
+        let day = oso_core::date::Date::new(2026, 12, 3).unwrap();
+        editor.open_date_prompt("Date: ", day, day).unwrap();
+        assert_eq!(
+            state(&editor, &[])["prompts"][0]["date"]["today"],
+            "2026-12-03"
+        );
+        let path = PathBuf::from("/p/.env");
+        let mut buffer = Buffer::visiting(path.clone());
+        buffer.judge_secret(Some(&[path]));
+        let secret = editor.add_buffer(buffer);
+        show_buffer(&mut editor, secret.get()).unwrap();
+        show_buffer(&mut editor, plain.get()).unwrap();
+        let prompt = state(&editor, &[])["prompts"][0].clone();
+        assert_eq!(prompt["date"], json!(null));
+        assert_eq!(prompt["kind"], "date");
     }
 
     #[test]

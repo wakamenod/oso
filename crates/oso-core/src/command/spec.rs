@@ -65,6 +65,11 @@ pub enum ArgSpec {
     /// It enters no history, and its buffer may hold secrets. The command reads it with
     /// [`Ctx::answer`](super::Ctx::answer), and must not keep it.
     Passphrase { prompt: &'static str },
+    /// A date, read in a prompt that says `prompt`, with a month's calendar under its answer,
+    /// that gives `YYYY-MM-DD` and enters no history (ADR 0193). Nothing typed gives today,
+    /// the host's local day as the prompt opens. Only keys give it: the agent channel never
+    /// runs such a command. The command reads the date with [`Ctx::answer`](super::Ctx::answer).
+    Date { prompt: &'static str },
     /// A command's name, read in a prompt that says `prompt` and completes over the
     /// registry, kept in the history named `history` (ADR 0076). The dispatcher runs that
     /// command in its place, with its prefix argument, as `M-x` does.
