@@ -79,20 +79,6 @@ keys: n
 "                                        "
 
 keys: n
-│        ┆Review · uncommitted · oso      │
-│        ┆modified  src/a.rs  +2 −2       │
-+         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│  1   1 ┆ let v1 = 1;                    │
-│  2   2 ┆ let v2 = 2;                    │
-│  3   3 ┆ let v3 = 3;                    │
-│  4   4 ┆ let v4 = 4;                    │
-│        ┆@@ -5 +5 @@                     │
-+         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│  5     ┆-let v5 = 5;                    │
-+         mmmmmRRmmmRmmmmmmmmmmmmmmmmmmmmm+
-│      5 ┆+let x5 = 0;                    │
-+         mmmmmAAmmmAmmmmmmmmmmmmmmmmmmmmm+
-│  6   6 ┆ let v6 = 6;                    │
 │  7   7 ┆ let v7 = 7;                    │
 │  8   8 ┆ let v8 = 8;                    │
 │        ┆⋯ 13 unchanged lines            │
@@ -112,6 +98,16 @@ keys: n
 │ 28  28 ┆ let v28 = 28;                  │
 │        ┆⋯ 2 unchanged lines             │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
+│        ┆                                │
 │        ┆                                │
 =%% *review: uncommitte…  17:0  Review  U=
 "                                        "

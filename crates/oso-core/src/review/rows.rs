@@ -17,6 +17,8 @@ use std::sync::Arc;
 use super::comment::CommentId;
 use super::shape::Side;
 
+mod hunks;
+
 /// What a line of a review buffer is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RowKind {
@@ -161,6 +163,12 @@ pub struct Section {
     refined: Vec<Range<u32>>,
     /// The largest number of a file's line its rows show, of either side.
     most: u32,
+    /// Each hunk's lines, in order: its index, and its lines from the section's start, from
+    /// its header to its last line, card or filler row (ADR 0201). Kept as runs are
+    /// pushed, so that finding a row's hunk or a hunk's lines halves.
+    hunks: Vec<(u32, Range<u32>)>,
+    /// Whether the last run pushed is in the last hunk, so that a card or filler after it is.
+    in_hunk: bool,
 }
 
 impl Section {
@@ -184,6 +192,7 @@ impl Section {
             _ => 0,
         };
         self.most = self.most.max(most);
+        self.index_hunk(kind, lines);
         self.runs.push(Run {
             kind,
             start: self.lines,
@@ -767,6 +776,117 @@ mod tests {
         assert_eq!(old.number_on(Side::Old), Some(5));
         assert_eq!(old.number_on(Side::New), None);
         assert_eq!(rows.at(0).unwrap().number_on(Side::New), None);
+    }
+
+    #[test]
+    fn a_rows_hunk_takes_its_cards_and_its_lines_run_to_the_next_hunk() {
+        let rows = sample();
+        // a.rs: header 0, hunk 0 at 1, its lines 2 to 6, a card 7 to 9, hunk 1 at 10 and 11.
+        assert_eq!(rows.hunk_at(0), None);
+        assert_eq!(rows.hunk_at(1), Some((&b"a.rs"[..], 0)));
+        assert_eq!(
+            rows.hunk_at(8),
+            Some((&b"a.rs"[..], 0)),
+            "a card among its lines"
+        );
+        assert_eq!(rows.hunk_at(11), Some((&b"a.rs"[..], 1)));
+        assert_eq!(rows.hunk_at(13), None, "a note of another file");
+        assert_eq!(rows.hunk_lines(b"a.rs", 0), Some(1..10));
+        assert_eq!(rows.hunk_lines(b"a.rs", 1), Some(10..12));
+        assert_eq!(rows.hunk_lines(b"a.rs", 2), None);
+        assert_eq!(rows.hunk_lines(b"c.rs", 0), Some(15..17));
+        let context = Rows::new(vec![section(
+            "d.rs",
+            &[
+                (RowKind::Hunk { hunk: 0 }, 1),
+                (lines(0, Side::New, 3), 1),
+                (RowKind::Context { old: 4, new: 4 }, 2),
+                (RowKind::Filler, 1),
+            ],
+        )]);
+        assert_eq!(context.hunk_at(2), None, "context ends a hunk");
+        assert_eq!(
+            context.hunk_at(4),
+            None,
+            "and a filler after it is no hunk's"
+        );
+        assert_eq!(context.hunk_lines(b"d.rs", 0), Some(0..2));
+    }
+
+    /// A file of many hunks, and a hunk under many comments, find a row's hunk and a hunk's lines
+    /// by halving: a frame asks for each row in view (ADR 0201). The linear walks they
+    /// replaced took seconds here.
+    #[test]
+    fn a_rows_hunk_and_a_hunks_lines_cost_no_walk() {
+        let hunks = 100_000;
+        let mut many = Section::new(b"m".to_vec().into());
+        many.push(RowKind::File, 1);
+        for hunk in 0..hunks {
+            many.push(RowKind::Hunk { hunk }, 1);
+            many.push(lines(hunk, Side::New, 2 * hunk as u32 + 1), 1);
+        }
+        let mut cards = Section::new(b"c".to_vec().into());
+        cards.push(RowKind::Hunk { hunk: 0 }, 1);
+        cards.push(lines(0, Side::New, 1), 1);
+        for id in 0..10_000 {
+            cards.push(
+                RowKind::Label {
+                    comment: CommentId(id),
+                },
+                1,
+            );
+            cards.push(
+                RowKind::Card {
+                    comment: CommentId(id),
+                },
+                1,
+            );
+        }
+        let rows = Rows::new(vec![Arc::new(many), Arc::new(cards)]);
+        let start = std::time::Instant::now();
+        for hunk in 0..hunks {
+            let lines = rows.hunk_lines(b"m", hunk).unwrap();
+            assert_eq!(lines, 1 + 2 * hunk..3 + 2 * hunk);
+            assert_eq!(rows.hunk_at(lines.start + 1), Some((&b"m"[..], hunk)));
+        }
+        let card_rows = 1 + 2 * hunks..rows.lines();
+        for line in card_rows.clone() {
+            assert_eq!(rows.hunk_at(line), Some((&b"c"[..], 0)));
+        }
+        assert_eq!(
+            rows.hunk_lines(b"c", 0),
+            Some(card_rows.start..card_rows.end)
+        );
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+    }
+
+    /// Two panes of whole files show a hunk's lines with no header before them (ADR 0201): its
+    /// lines start it, and the next hunk's lines another.
+    #[test]
+    fn hunks_with_no_header_start_at_their_lines() {
+        let paired = |hunk, side, first| RowKind::Lines {
+            hunk,
+            side,
+            first,
+            paired: true,
+        };
+        let rows = Rows::new(vec![section(
+            "w.rs",
+            &[
+                (RowKind::Context { old: 1, new: 1 }, 2),
+                (paired(0, Side::New, 3), 1),
+                (RowKind::Filler, 1),
+                (paired(1, Side::New, 4), 1),
+                (RowKind::Context { old: 5, new: 5 }, 1),
+            ],
+        )]);
+        assert_eq!(rows.hunk_at(1), None);
+        assert_eq!(rows.hunk_lines(b"w.rs", 0), Some(2..4));
+        assert_eq!(rows.hunk_lines(b"w.rs", 1), Some(4..5));
+        assert_eq!(rows.hunk_at(3), Some((&b"w.rs"[..], 0)), "its filler row");
+        assert_eq!(rows.hunk_at(5), None);
+        assert_eq!(rows.first_hunk(), Some((&b"w.rs"[..], 0)));
+        assert_eq!(rows.hunk_number(b"w.rs", 1), Some((2, 2)));
     }
 
     #[test]

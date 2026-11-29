@@ -21,6 +21,7 @@
 
 mod cells;
 mod commits;
+mod current;
 mod draft;
 mod files;
 mod kept;
@@ -122,6 +123,9 @@ struct Open {
     walk: commits::Walk,
     /// The pull request review this one reviews a commit of, and that commit's index.
     pull: Option<(ReviewId, commits::Link)>,
+    /// The hunk the person is on (ADR 0201): the hunk the selected window's cursor was in last,
+    /// kept while it is between hunks, until it enters another; its first as it opens.
+    current: Option<current::Current>,
 }
 
 /// Which files' line numbers a review buffer's gutter shows (ADR 0199): both sides' in the
@@ -231,6 +235,7 @@ impl Editor {
             files: files::Files::default(),
             walk: commits::Walk::default(),
             pull: None,
+            current: None,
         });
         (id, buffer)
     }
@@ -338,6 +343,8 @@ impl Editor {
             self.put_places(buffer_id, kept, &new_rows, moved);
             self.follow_buffer_windows(buffer_id);
         }
+        // A hunk's index may now name another hunk: the current one is found again.
+        self.retrack_review_hunk(id);
         left
     }
 

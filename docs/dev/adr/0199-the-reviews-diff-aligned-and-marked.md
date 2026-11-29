@@ -1,6 +1,7 @@
 # 0199. The review's diff, aligned and marked
 
-- Status: Accepted (the author, 2026-11-29, through the coordinator); step 3 to build
+- Status: Accepted (the author, 2026-11-29, through the coordinator); steps 1 and 2 built, step 3
+  tried and set aside for [ADR 0201](0201-a-reviews-two-panes-show-whole-files.md)
 - Date: 2026-11-29
 
 ## Context
@@ -85,11 +86,7 @@ that a changed line is beside the line it came from (see "Step 2, as built").
 
 ### The current hunk (Q5, Q7), step 3
 
-As ediff does, the hunk the person is on is drawn in stronger bands than the others. It is the
-hunk the cursor was in last, kept while the cursor is between hunks, until it enters another.
-Step 3 also puts a narrow column between the panes, at the left of the new pane's gutter, with
-each row's mark (`~` changed, `+` added, `-` removed) and a bracket joining a hunk's rows, the
-current hunk's marked. Its public items are proposed before step 3 starts.
+Set aside: see "Step 3, tried and set aside" below and [ADR 0201](0201-a-reviews-two-panes-show-whole-files.md).
 
 ### Public items (step 1)
 
@@ -112,7 +109,7 @@ too. Nothing new is public in `oso-render` for it.
 
 1. The width, the files' line numbers, the changed band and the shaded fillers.
 2. Pairing by likeness (the tip crate only).
-3. The column between the panes and the current hunk.
+3. The column between the panes and the current hunk: tried and set aside (below).
 
 ## Changes to accepted ADRs
 
@@ -176,3 +173,21 @@ The coordinator asked for it on 2026-11-29; it adds no public item.
 - **A git status** pairs by likeness too, within 10 ms a block, as it refines with the same code.
 - **A blank unchanged line takes no sign.** Its space alone was trailing white space, which the
   window marks with a red cell, in the unified stream and in the panes.
+
+## Step 3, tried and set aside
+
+Built on a branch and shown to the author on 2026-11-29, none merged:
+
+- **A column between the panes** of each row's mark (`~`, `+`, `-`) and a bracket joining a
+  hunk's rows: the author could not tell what it meant.
+- **Stronger bands for the current hunk**, held to 7:1 for highlighted text: in the dark themes
+  there is no room above the bands for a stronger one that shows.
+- **The bands carried across the gutters**, a one-cell column marking the current hunk with `▶`
+  and `┃`, and **the other hunks in two greys by turns**, as ediff shows its differences, held to
+  7:1: the dark theme's greys could not be told from its background.
+
+What the author then asked for, after a mock of it, is ediff's view itself: the two panes show
+whole files, scrolling together, the current difference strong and the others muted. That is
+[ADR 0201](0201-a-reviews-two-panes-show-whole-files.md), which keeps from these trials the
+current hunk's tracking, the hunk index, `n` and `p` a quarter down, the modeline's count and the
+bands across the gutter.

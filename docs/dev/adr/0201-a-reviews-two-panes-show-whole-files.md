@@ -1,0 +1,129 @@
+# 0201. A review's two panes show whole files
+
+- Status: Accepted (the author, 2026-11-29, through the coordinator); step 1 built, steps 2 and 3
+  to build
+- Date: 2026-11-29
+
+## Context
+
+[ADR 0199](0199-the-reviews-diff-aligned-and-marked.md) put a review's two panes side by side from
+104 columns, numbered the files' lines, gave paired lines a band of their own and paired them by
+likeness. Its third step tried to show which lines go with which and where the person is: a column
+of marks between the panes, stronger bands for the current hunk, and ediff's greys for the other
+hunks. None made the diff clearer to the author.
+
+The author has never found ediff unclear. What ediff shows is the two files whole, side by side,
+scrolling together, its current difference in strong colours and the others muted. A mock of that
+over the same diff, with the themes' syntax colours kept, was what the author asked for. Of three
+ways to mark the words that changed in it, the author chose a bright band with the words over it
+in the text's colour (delta's way), which keeps both the band and the words readable.
+
+The author chose on 2026-11-29, through the coordinator.
+
+## Decision
+
+### The two panes show whole files (Q1 (b), Q6 (a))
+
+The two panes, which `|` shows and a wide area shows by itself, no longer show hunks with three
+lines around them: they show **every file of the review whole**, the old side's file in the left
+pane and the new side's in the right, one file after another, with a row of the file's name
+between them. No hunk header and no gap row: every unchanged line is there. Paired lines sit
+beside each other and a line only one side has across a shaded filler row, as ADR 0199 has them,
+and the two panes scroll together as before. `N` and `P` go to the next and the previous file.
+
+The unified stream, the review as a list of hunks, is as it was.
+
+The review layout's slot stays at the right while the panes show (Q7 (b)).
+
+### What the person does there (Q2 (a))
+
+The review's keys work in the panes as in the stream: `A`, `x`, `v` and `u` decide the current
+hunk, `c` comments on the line at point, and the cards show under their lines. With no hunk header
+to say it, the modeline says what was decided of the current hunk.
+
+### The current hunk (step 1)
+
+The hunk the person is on is ediff's current difference: the hunk the selected window's cursor was
+in last, a hunk's header, lines, cards and filler rows counting as in it, kept while the cursor is
+between hunks, until it enters another; as a review opens, before the cursor is in any, its first
+hunk. A review's new text may give a hunk's index to another hunk, so the current hunk is found
+again by its first changed line, as a cursor is carried, and forgotten if that line is in no hunk
+now; the selected window's cursor, in a hunk, then takes it as after a command.
+
+- The modeline says which it is among the hunks shown, `diff 3 of 8`, before how far the person
+  is, as a narrow modeline cuts what comes last.
+- `n` and `p` show the hunk gone to a quarter of the window down, as `C-l` places a line, also
+  when they stop short of the hunks asked for.
+- A section keeps each hunk's lines as its rows are built, from its header, or from its first
+  line when it has none, as the whole files have none; a row's hunk and a hunk's lines are found by
+  halving, whatever the file's hunks and comments.
+
+### Colours in the panes (Q3 (a), Q4 (b))
+
+In the two panes only:
+
+- **The current hunk is strong:** its added, removed and changed lines take `diff.added-current`,
+  `diff.removed-current` and `diff.changed-current`, and the words that changed in them a bright
+  band, the words over it drawn in the text's colour rather than their syntax colours.
+- **The other hunks are muted:** their lines keep `diff.added`, `diff.removed` and `diff.changed`,
+  which are muted already beside the current ones, with no words marked.
+- **The bands go across the gutters,** the numbers in the band's ink, so that a changed line's band
+  runs from one pane to the other.
+- **An exception to the 7:1 of highlighted text:** on the current hunk's bands the floor is 4.5:1,
+  WCAG's AA, so that they can stand out in the dark themes, where 7:1 leaves no room above the
+  muted bands. Every other band and the text keep 7:1. A theme test holds both floors.
+
+The unified stream keeps its colours.
+
+### Public items
+
+The author approved these on 2026-11-29, through the coordinator, for step 3:
+
+- `oso_core::editor::ReviewCells::{current_added, current_removed, current_changed}`: in the two
+  panes, the current hunk's rows; the other hunks' rows stay in `added`, `removed` and `changed`.
+  Empty in the unified stream.
+- `oso_render::Face::{DiffAddedCurrent, DiffRemovedCurrent, DiffChangedCurrent}`.
+- `oso_render::TextMarks::plain: &[CellRect]`: cells whose text is drawn in the text's colour,
+  not its syntax colours, as `faded` names cells to fade.
+
+Steps 1 and 2 add none.
+
+### Steps
+
+1. The current hunk: its tracking, the hunk index, `n` and `p` a quarter down, the modeline's
+   count.
+2. The two panes show whole files, the modeline says what was decided.
+3. The colours.
+
+## Changes to accepted ADRs
+
+- [ADR 0122](0122-agent-review.md), "The views" (Q7) and step 13: the two panes show whole files,
+  with no hunk header or gap row; `n` and `p` show the hunk a quarter down; the modeline counts the
+  current hunk.
+- [ADR 0199](0199-the-reviews-diff-aligned-and-marked.md): its step 3 is set aside for this one.
+- [ADR 0089](0089-built-in-themes-switched-at-run-time.md)'s contrast rules: the current hunk's
+  bands are held to 4.5:1, not 7:1 (step 3).
+
+## Consequences
+
+- Reading a change in its file is reading the file: everything around it is there, as in ediff.
+- A review of many files is long in the panes; `N` and `P` and the files pane move through it.
+  The review's text limit, 64 MiB, holds: a file past it shows its name and a note.
+- The view thread builds both whole sides of each file, which costs the files' size, off the UI
+  thread; a frame still looks only at the rows in view.
+- Highlighted text on the current hunk's bands may be read at 4.5:1, below the rest of oso.
+
+## Alternatives considered
+
+- **A view of one file, opened from the review** (Q1 (a)): the review kept as it is, the whole
+  file a key away; the author wanted the panes themselves to be it.
+- **The words over their band in their syntax colours** (mock A): unreadable on the bright bands
+  in the dark theme, down to 1.8:1; **darker word bands** (mock B): readable, but the words hardly
+  stand out.
+- **7:1 everywhere** (Q3 (b)): the current hunk could not be told apart in the dark themes;
+  **the current hunk's text in the text's colour** (Q3 (c)): readable at 7:1, but its syntax
+  colours, which the author wants, are lost.
+- **The strong and muted colours in the unified stream too** (Q4 (a)).
+- **One file at a time in the panes** (Q6 (b)), and **the slot hidden while the panes show**
+  (Q7 (a)).
+- ADR 0199's step 3: see there.

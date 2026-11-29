@@ -14,10 +14,12 @@
 
 mod menu;
 
+use motion::{review_next_file, review_next_hunk, review_previous_file, review_previous_hunk};
+pub(crate) use motion::{seek, seek_in};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{DraftFor, Editor, ReviewChoice, ReviewId, ReviewRequest, ScopeKind};
 use oso_core::project::ProjectId;
-use oso_core::review::{Author, Seek};
+use oso_core::review::Author;
 
 #[cfg(test)]
 pub(crate) use menu::menu_heads;
@@ -98,6 +100,7 @@ mod context;
 mod decide;
 mod files;
 mod keys;
+mod motion;
 mod quit;
 mod saved;
 mod send;
@@ -192,7 +195,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     Command {
         name: "review-next-hunk",
-        doc: "Move every cursor to the header of the Nth next hunk of the review.\n\nWith a negative N, move back. A file's header counts as no hunk.",
+        doc: "Move every cursor to the header of the Nth next hunk of the review, shown a quarter of the window down.\n\nWith a negative N, move back. A file's header counts as no hunk.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: review_next_hunk,
@@ -200,7 +203,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "review-previous-hunk",
-        doc: "Move every cursor to the header of the Nth hunk before it in the review.",
+        doc: "Move every cursor to the header of the Nth hunk before it in the review, shown a quarter of the window down.",
         args: ArgSpec::Count,
         reach: Reach::Look,
         run: review_previous_hunk,
@@ -388,113 +391,6 @@ fn current_review(ctx: &Ctx<'_>) -> Result<ReviewId, CommandError> {
     ctx.editor
         .review_of(ctx.editor.window().buffer())
         .ok_or_else(|| CommandError::new("Not in a review"))
-}
-
-/// Moves every cursor `count` times to the next row `to` seeks, back for a negative count, as
-/// far as each goes, failing with `edge` if one stopped short.
-fn seek(ctx: &mut Ctx<'_>, to: Seek, count: isize, edge: &str) -> Result<(), CommandError> {
-    current_review(ctx)?;
-    // A clone of the rows is O(1): they are shared. A pane has rows of its own.
-    let Some(rows) = ctx
-        .editor
-        .review_rows_of(ctx.editor.window().buffer())
-        .cloned()
-    else {
-        return Err(CommandError::new("Not in a review"));
-    };
-    seek_in(ctx, &rows, to, count, edge)
-}
-
-/// [`seek`] by `rows`, those of the selected window's buffer.
-fn seek_in(
-    ctx: &mut Ctx<'_>,
-    rows: &oso_core::review::Rows,
-    to: Seek,
-    count: isize,
-    edge: &str,
-) -> Result<(), CommandError> {
-    let forward = count >= 0;
-    let steps = count.unsigned_abs();
-    let (window, buffer) = ctx.editor.current_mut();
-    let text = buffer.text().clone();
-    let mut short = false;
-    let update = window.selections.update(|selection| {
-        let mut line = text.offset_to_point(selection.cursor).row;
-        for _ in 0..steps {
-            match rows.seek(line, to, forward) {
-                Some(next) => line = next,
-                None => {
-                    short = true;
-                    break;
-                }
-            }
-        }
-        selection.move_to(text.line_start(line));
-        Ok::<(), ()>(())
-    });
-    if update.changed {
-        ctx.request_redraw();
-    }
-    if short {
-        return Err(CommandError::new(edge.to_owned()));
-    }
-    Ok(())
-}
-
-fn review_next_hunk(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let count = args.count();
-    seek(
-        ctx,
-        Seek::Hunk,
-        count,
-        if count >= 0 {
-            "No next hunk"
-        } else {
-            "No hunk before"
-        },
-    )
-}
-
-fn review_previous_hunk(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let count = args.count().saturating_neg();
-    seek(
-        ctx,
-        Seek::Hunk,
-        count,
-        if count >= 0 {
-            "No next hunk"
-        } else {
-            "No hunk before"
-        },
-    )
-}
-
-fn review_next_file(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let count = args.count();
-    seek(
-        ctx,
-        Seek::File,
-        count,
-        if count >= 0 {
-            "No next file"
-        } else {
-            "No file before"
-        },
-    )
-}
-
-fn review_previous_file(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let count = args.count().saturating_neg();
-    seek(
-        ctx,
-        Seek::File,
-        count,
-        if count >= 0 {
-            "No next file"
-        } else {
-            "No file before"
-        },
-    )
 }
 
 fn review_refresh(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
