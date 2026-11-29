@@ -497,32 +497,6 @@ impl App {
         }
     }
 
-    /// Draws in the theme remembered from before, if its read is done and nothing has been
-    /// chosen since, and takes the configuration's default theme then as the one in force, for
-    /// the file's to be compared with (ADR 0108). A name this build has no theme of leaves the
-    /// default.
-    fn take_remembered_theme(&mut self) {
-        let Some(remembered) = self.theme_read.take().and_then(ThemeRead::take) else {
-            return;
-        };
-        if self.editor.theme() != self.remembered_theme.index {
-            return;
-        }
-        let name = &remembered.name;
-        match self.themes.iter().position(|&(theme, _)| theme == name) {
-            Some(index) => {
-                self.editor.set_themes(self.themes.clone(), index);
-                // A file of one line was written before the configuration set the theme.
-                if let Some(default) = remembered.default {
-                    self.configuration.set_default_theme(default);
-                }
-                let default = self.configuration.default_theme().to_owned();
-                self.remembered_theme = shown_theme::ShownTheme { index, default };
-            }
-            None => log::warn!("no theme named {name}, as remembered; drawing the default"),
-        }
-    }
-
     /// Answers control socket requests through `dev`.
     #[cfg(feature = "dev")]
     pub fn set_dev(&mut self, dev: Option<dev::DevState>) {
