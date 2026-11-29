@@ -1,6 +1,7 @@
 # 0189. Remote Control at start, as Claude Code's setting says
 
-- Status: Accepted (the author, 2026-11-28, through the orchestrator session); amends 0181
+- Status: Accepted (the author, 2026-11-28, through the orchestrator session); amends 0181;
+  amended by 0195 (the first row's words, 2026-11-29)
 - Date: 2026-11-28
 
 ## Context

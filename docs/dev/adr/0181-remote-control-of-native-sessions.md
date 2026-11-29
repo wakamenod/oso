@@ -1,7 +1,7 @@
 # 0181. Remote Control of native sessions
 
 - Status: Accepted, amended by 0165 ("The mark", 2026-11-24) and by 0189 (connected at start, as
-  Claude Code's `remoteControlAtStartup` says, 2026-11-28)
+  Claude Code's `remoteControlAtStartup` says, 2026-11-28) and by 0195 (requests answered on claude.ai too, 2026-11-29)
 - Date: 2026-11-24
 
 ## Context

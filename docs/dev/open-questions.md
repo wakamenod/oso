@@ -463,6 +463,11 @@ item notes when it must be settled.
   there, what it shows while a request waits in oso, whether the session stays listed after
   `enabled: false` with `keep_session_on_exit`, coming back over `oso-restart`, and what a fork's
   connection attaches to.
+- The stdio route's probes ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md)),
+  to run before its S2 merges: P1, the fields of `can_use_tool`, each answer, answers to an id
+  not given, given twice or cancelled, an interrupt, a `Bash` call's file descriptors and a
+  request left waiting across `--resume`; P2, with the author's phone, a request answered there
+  and on oso first, questions and plans there, and whether it offers "always allow".
 
 ## Later
 

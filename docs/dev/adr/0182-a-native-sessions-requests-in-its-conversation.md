@@ -1,6 +1,6 @@
 # 0182. A native session's requests in its conversation
 
-- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27)
+- Status: Accepted, amended by 0170 ("The line", 2026-11-24) and 0186 ("Ordinary text", 2026-11-27) and 0195 (a cancel closes a request, "The route", 2026-11-29)
 - Date: 2026-11-24
 
 ## Context
