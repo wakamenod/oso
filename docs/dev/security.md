@@ -518,8 +518,8 @@ network features.
   holds enghi's ids and names.
   Every other address still opens only as `https`, through `open_link`; a task's or a
   project's own address from enghi goes through `open_link_unlogged`, which takes the same
-  addresses and keeps them out of the spawn line. The task list (E3) opens a row's page only
-  through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
+  addresses and keeps them out of the spawn line; an architecture guard (`openers`) allows each
+  one caller only. The task list (E3) opens a row's page only through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
   the agent channel does not read (ADR 0193), an action's result, an opened address or why the
   lists did not come, goes to the echo area withheld from the channel, the dev socket, the log
   and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that

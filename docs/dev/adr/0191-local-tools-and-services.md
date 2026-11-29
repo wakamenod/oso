@@ -407,6 +407,9 @@ Approved on 2026-11-29, through the orchestrator, with the public items
   `Mode::Enghi`, `TaskListAct`, `Highlight::EnghiCurrent` (the chosen row, drawn as a
   completion's chosen candidate; the rest reuse `*Spaces*`' and a card's highlights) and
   `oso_platform::process::open_link_unlogged`.
+- **The openers' callers** are kept by a guard (`crates/oso/tests/architecture/openers.rs`,
+  the author's choice): `open_loopback_link` only from `app/enghi.rs`'s `open`, which takes a
+  `Route`, and `open_link_unlogged` only from `app/enghi/task_list.rs`'s `open_url`, once each.
 - **In the app:** `app/enghi/task_list.rs` carries out each key's step and takes what the
   thread brings, between `tasks` and `oso-enghi`.
 - **The float** hides behind a prompt or a question and comes back as it was: lists that come
