@@ -12,7 +12,9 @@ use oso_core::editor::Editor;
 
 use super::place;
 use crate::app::App;
+use crate::app::sessions::spaces::scratch;
 use crate::sessions::hosted::Hosted;
+use crate::sessions::spaces::first::first_session;
 use crate::sessions::worker::{Job, SessionKey, SpaceJob};
 
 /// How many ids for new spaces one ask brings.
@@ -90,6 +92,53 @@ impl App {
             })
             .collect();
         self.watch.placed = placed;
+    }
+
+    /// Space `at`, about to be entered for the first time, shows its last session and its last
+    /// file buffer side by side (ADR 0136, as amended). Each that is no longer the space's is
+    /// found again: of its sessions not archived, the one whose buffer was shown last; of the
+    /// buffers of files in its places, the one shown last. As the buffers' order is carried
+    /// over a restart, so is what each space showed last. With neither, `*scratch*` alone, so
+    /// that the space left keeps its own tree.
+    pub(super) fn fill_first_entry(&mut self, at: usize) {
+        let spaces = &self.watch.spaces;
+        let Some(space) = spaces.get(at).filter(|_| spaces.is_first_entry(at)) else {
+            return;
+        };
+        let (last_session, last_file) = (space.last_session, space.last_file);
+        let order = self.editor.buffers_by_recency();
+        let rank: HashMap<BufferId, usize> = (order.iter().enumerate())
+            .map(|(rank, buffer)| (*buffer, rank))
+            .collect();
+        let table = self.hosting.table();
+        let theirs: Vec<BufferId> = table
+            .iter()
+            .filter(|session| !session.archived && self.space_of_session(session) == Some(at))
+            .filter_map(|session| session.buffer.filter(|b| self.editor.buffer(*b).is_some()))
+            .collect();
+        let session = last_session.filter(|b| theirs.contains(b)).or_else(|| {
+            let ranked = theirs
+                .iter()
+                .map(|&b| (*rank.get(&b).unwrap_or(&usize::MAX), b));
+            first_session(ranked)
+        });
+        let is_file = |buffer: BufferId| {
+            self.editor.buffer(buffer).is_some() && table.by_buffer(buffer).is_none()
+        };
+        let file = last_file.filter(|&b| is_file(b)).or_else(|| {
+            let places = spaces.places();
+            order.iter().copied().find(|&buffer| {
+                is_file(buffer)
+                    && (self.editor.buffer(buffer))
+                        .and_then(oso_core::buffer::Buffer::path)
+                        .is_some_and(|path| places.of(path) == Some(at))
+            })
+        });
+        let file = match (session, file) {
+            (None, None) => Some(scratch(&mut self.editor)),
+            (_, file) => file,
+        };
+        self.watch.spaces.set_first_shown(at, session, file);
     }
 
     /// After a restart's windows are in: the space of the session the frame's tree shows is in

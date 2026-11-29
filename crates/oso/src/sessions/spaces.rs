@@ -15,6 +15,7 @@
 
 pub mod dir;
 pub mod edit;
+pub mod first;
 mod front;
 pub mod kept;
 pub mod migrate;

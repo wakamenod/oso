@@ -243,6 +243,7 @@ impl App {
         // The review layout leaving the frame keeps its state (ADR 0184).
         self.keep_review_layout_state();
         self.note_space_left();
+        self.fill_first_entry(at);
         if self.watch.spaces.enter(&mut self.editor, at) == Err(Refused) {
             self.editor.message(PROMPT_OPEN);
         }

@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185 and 0194; "A chosen space is closed, as amended" (2026-11-24)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185 and 0194; "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
@@ -106,7 +106,8 @@ space's orchestrator and its workers.
   oso's state directory under `space-instructions/<id>`, beside ADR 0121's project instructions,
   edited with `space-instructions`. They are never read from the space's directory.
 - **A window tree a space,** as ADR 0121's spaces: entering a space shows its own tree; entered for
-  the first time, it shows the orchestrator's session.
+  the first time, it shows the orchestrator's session. (Amended, "A first entry, as amended",
+  2026-11-30: the session of its own shown last, beside the file shown last.)
 - **Lifetime (Q9):** a space is open until `space-close`. Closing refuses while a session of the
   space works or needs input. It stops the idle ones, marks the space archived, and keeps its
   worktrees, its branches and its directory. Archived spaces fold under `Archived spaces` in the
@@ -882,6 +883,32 @@ the space in front.
   closed space's row says that `RET` opens it again. After it closes a space, point goes to the
   `Archived spaces` heading, scrolled into view, and a held `A` does nothing more, so that no
   second space closes.
+
+## A first entry, as amended
+
+Amended on 2026-11-30, with the author's choices through the coordinator. A space's last session
+and last file buffer lived in memory alone: no start, restart or session start set them, so after
+`oso-restart` a space other than the one in front had neither, and `space-switch` to it took the
+frame's tree as it was. Nothing of the space showed, and the space left lost its windows.
+
+- **A space entered for the first time shows its last session beside its last file buffer,** as
+  ADR 0121 (Q8) said, each found again where it has none, or where it is no longer the space's:
+  - the session: of the space's sessions not archived and with a buffer, the one whose buffer was
+    shown last, by the buffers' order, which a restart carries; one archived or moved to another
+    space since is let go;
+  - the file: of the buffers of files in the space's repositories and worktrees, the one shown
+    last.
+- **With neither, `*scratch*` alone,** as `space-new` shows, so that the space left keeps its own
+  tree.
+- **Not the orchestrator first:** the session shown last is the one the person was at; this
+  replaces "it shows the orchestrator's session".
+- **Built:** `App::enter_space` fills them before `Spaces::enter`, when `Spaces::is_first_entry`
+  says the entry builds the tree from them; `Spaces::set_first_shown` sets both, either none, as
+  `Spaces::showed` keeps what it is not given; `spaces::first::first_session` picks by the
+  buffers' order.
+- **Left for later:** carrying each space's tree and the trees kept behind it across a restart
+  (open questions, "Later"); a restart with spaces off that turns them on builds the space it
+  comes back to from its last buffers as before.
 
 ## Consequences
 
