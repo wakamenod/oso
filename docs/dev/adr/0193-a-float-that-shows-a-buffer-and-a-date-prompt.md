@@ -1,0 +1,128 @@
+# 0193. A float that shows a buffer, and a date prompt
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+[ADR 0191](0191-local-tools-and-services.md) ports two of the author's Emacs packages. Both show
+a float the author uses today, and one asks for dates:
+
+- **jejeje's test results** show in a posframe at the center of the frame while `je test`
+  writes them: at most 100 columns and 75% of the frame wide, at most 30 rows and 60% high.
+  `q` closes it.
+- **enghi's task list** shows the GTD lists in a posframe: a line with the last action's
+  result, a tab line with each list's count, 15 task rows, and a table of the action keys under
+  them. It keeps one size whichever list it shows. It hides while an action asks a question,
+  and comes back once the question is answered.
+- **enghi's `s`** (schedule a task) asks a date with `org-read-date`: a typed date, or one
+  picked on a calendar.
+
+oso's floats today:
+
+- a prompt's panel on the top edge ([ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md),
+  [ADR 0075](0075-a-float-as-a-panel-attached-to-the-top-edge.md));
+- a completion's float at the center, 62% of the text area wide and as tall as the answer's
+  row and 18 candidates, from the moment it opens ([ADR 0076](0076-completion-and-m-x.md));
+- a menu's float at the center, fitted to its heads, whose keys replace the global keymap
+  while it is open ([ADR 0117](0117-menus.md));
+- a server's hover text, an internal buffer in a float at point, scrolled with `C-v` and
+  `M-v`, gone once anything moves ([ADR 0138](0138-language-servers.md), step 10).
+
+None shows a buffer that is written while it is open and that takes keys of its own, and no
+prompt reads a date.
+
+## Decision
+
+### A buffer float
+
+- **A buffer float is a window of its own over the tiled ones, showing one internal buffer**,
+  as a prompt's float is a window ([ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md)).
+  While it is open it is the selected window, so its buffer's mode keys and motion work as in
+  any window; the tiled window it came from is the window beneath, which the modeline and
+  `get-state` speak of. Closing it selects that window again.
+- **One at a time.** Opening another replaces it. It never shows a file's buffer, nor one that
+  may hold secrets.
+- **Its owner gives its place and size, fixed from the moment it opens**: it neither grows nor
+  shrinks with its text. Two places:
+  - **centered on the frame's text area**, with columns and rows each given as a cap and a
+    share of the text area (jejeje's results: 100 columns and 75%, 30 rows and 60%);
+  - **the completion float's place**: its center and its width (62%, at least 40 columns), with
+    rows of the owner's (enghi's task list: its own fixed height, about 28 rows, for 15 task
+    rows, its result, tab and scroll lines and the key table).
+  Either is never closer than 2 columns or 1 row to an edge, and never taller than the text
+  area; a small frame gives up rows first.
+- **It looks like the completion float**: the text's background, the 5-point border, square
+  corners, a column of padding at each side.
+- **Its keys:** its buffer's mode keys first; then `q` and `C-g` close it; `C-v`, `M-v`, `SPC`
+  and `DEL` scroll it, if its mode leaves them free. **Any other key closes it and does what it
+  does in the window beneath**, as a key ends isearch.
+- **While a prompt, a question, isearch or a menu is open, it is hidden**, and it comes back as
+  it was, with its rows and its cursor, once they close. An owner may write the buffer again
+  before it comes back: enghi's list reloads with the same row selected. So it shares the float's layers
+  (`Layer::FLOAT` and `Layer::FLOAT_CONTENT`) with prompts, and never sits over one.
+- **Its owner writes its buffer while it is open.** Text appended at the end is followed while
+  the float's cursor is at the end, as a process buffer is.
+- **The agent channel and the dev socket do not read its buffer**, as the hover's: its text is
+  a tool's output or the person's data from a service. `state` says that a float is open and
+  what its buffer is called.
+- **An `oso-restart` closes it**; nothing of it is carried.
+
+### A date prompt
+
+- **A new kind of prompt reads a date** and gives `YYYY-MM-DD`. It opens at the completion
+  float's place: its answer's row, then a month's calendar under it. The owner gives the
+  default (a task's date, or today) and today.
+- **What may be typed**, as `org-read-date` takes it: nothing (the default), `2026-12-03`,
+  `12-3` (that day this year), `3` (the 3rd, of this month or the next if passed), `+3d`,
+  `+2w`, `+1m`, `-1d`, a weekday such as `fri` (the next one), `.` (today). Input that names no
+  date says so after the answer and keeps the calendar where it was.
+- **The calendar follows the input**: it shows the month of the date the input names, with
+  that day selected, today marked, and the default marked. Weeks start on Sunday, as Emacs's
+  calendar's do by default. It names no holidays.
+- **Keys move the date and write it into the input**, as `org-read-date`'s: `S-<left>` and
+  `S-<right>` a day, `S-<up>` and `S-<down>` a week, `M-S-<left>` and `M-S-<right>`, `<` and
+  `>` a month. `RET` gives the date; `C-g` cancels.
+- **Today is the host's**: the local date when the prompt opens, from the clock and the local
+  time zone's offset (`oso-platform`). A prompt open past midnight keeps the date it opened
+  with.
+- **Date arithmetic is a pure module of `oso-core`**, `date`: days to and from civil dates,
+  weekdays, months' lengths, the input's parsing and a month's grid. The two copies of the
+  civil date conversion, in `dired::rows` and `sessions::registry`, move there. No dependency
+  is added.
+- **No history**: a date is not text a person retypes.
+
+### Where it lives
+
+- `oso-core`: the buffer float in `editor` (open, close, scroll, hide and show around
+  prompts), its place in `frame::float`, the prompt's kind in `minibuffer`, and `date`.
+- `oso-render`: no new kind of content; the calendar is rows of text with faces.
+- `oso`: the keys and commands, and the faces of the calendar (today, the selected day, the
+  default) in the theme.
+
+## Steps
+
+1. **The buffer float**, with jejeje's results as its first user (ADR 0191, step 3).
+2. **The date prompt**, with enghi's `s` as its first user (ADR 0191, step 4).
+
+## The author's choices
+
+On 2026-11-29, through the orchestrator: a separate ADR for these; any other key closes the
+float and does what it does; a fixed size; the task list at the completion float's place, with
+its own fixed height; the list hidden while an action asks, then back; `org-read-date`'s keys;
+one month; weeks from Sunday.
+
+## Consequences
+
+- Two features share one float, and later ones (a process's output, a list) can use it.
+- A float that takes keys and hides behind prompts is new to the `C-g` chain: `C-g` in a
+  prompt opened from it closes the prompt, and the float comes back.
+- The agent channel sees that a float is open but not its text.
+
+## Alternatives considered
+
+- **A menu with live content (ADR 0117):** a describe function gives notes and one line under
+  the title, not rows that scroll or a cursor; stretching it would turn menus into buffers.
+- **The hover float:** at point, gone once anything moves, and takes no keys.
+- **A window in the tiled layout:** the author asked for floats, as in their Emacs.
+- **A text prompt for dates only:** the author asked for a calendar.
