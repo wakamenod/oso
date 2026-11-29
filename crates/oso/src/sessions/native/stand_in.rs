@@ -121,6 +121,8 @@ pub enum PersonOnly {
     Tool,
     /// It is questions or a plan, by its tool, whatever form it shows in.
     Card,
+    /// Claude Code marks it as needing the person (`requires_user_interaction`, ADR 0195).
+    Marked,
     /// Its input is not listed whole.
     NotShown,
     /// It names a file that may hold secrets.
@@ -138,6 +140,7 @@ impl PersonOnly {
             Self::Off => "the person lets no orchestrator answer: orchestrator-answers is empty",
             Self::Tool => "the person does not list this tool in orchestrator-answers",
             Self::Card => "questions and plans are the person's",
+            Self::Marked => "Claude Code marks this request as needing the person",
             Self::NotShown => "its input is not listed whole",
             Self::Secret => "it names a file that may hold secrets",
             Self::Outside => {
@@ -148,24 +151,39 @@ impl PersonOnly {
     }
 }
 
-/// Whether a space's orchestrator may allow the request of `tool` with `input`, on a card if
-/// `card`, of a worker in `directory`, under `rules`; else why only the person may. Questions and
-/// plans are the person's by their tool, whatever `card` says.
+/// Whose a request is whatever the rules say, before they are read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Held {
+    /// The rules judge it.
+    Rules,
+    /// Questions or a plan, which stay the person's.
+    Card,
+    /// A call Claude Code marks as needing the person.
+    Marked,
+}
+
+/// Whether a space's orchestrator may allow the request of `tool` with `input`, held as `held`
+/// says, of a worker in `directory`, under `rules`; else why only the person may. Questions and
+/// plans are the person's by their tool, whatever `held` says.
 ///
 /// # Errors
 ///
 /// Why only the person may allow it, the first of: [`PersonOnly::Card`],
-/// [`PersonOnly::NotShown`], [`PersonOnly::Secret`], [`PersonOnly::Off`], [`PersonOnly::Tool`],
-/// [`PersonOnly::Outside`] and [`PersonOnly::Denied`].
+/// [`PersonOnly::Marked`], [`PersonOnly::NotShown`], [`PersonOnly::Secret`],
+/// [`PersonOnly::Off`], [`PersonOnly::Tool`], [`PersonOnly::Outside`] and
+/// [`PersonOnly::Denied`].
 pub fn eligible(
     tool: &str,
     input: Option<&Value>,
-    card: bool,
+    held: Held,
     directory: &Path,
     rules: &Rules,
 ) -> Result<(), PersonOnly> {
-    if card || !is_call(tool) {
+    if held == Held::Card || !is_call(tool) {
         return Err(PersonOnly::Card);
+    }
+    if held == Held::Marked {
+        return Err(PersonOnly::Marked);
     }
     let input = match listed(input, MAX_LISTED) {
         (Some(input), _) => input,
@@ -197,21 +215,21 @@ pub fn eligible(
     Ok(())
 }
 
-/// The request `id` of `call`, on a card if `card`, shown `shown_s` seconds ago to the person, of
+/// The request `id` of `call`, held as `held` says, shown `shown_s` seconds ago to the person, of
 /// a worker in `directory`, as its space's orchestrator is listed it under `rules`: whether it
 /// may allow it, and why not, and its input but where it names a secret, is a card's, or is
 /// longer than [`MAX_LISTED`].
 pub fn listing(
     id: RequestId,
     call: &Call,
-    card: bool,
+    held: Held,
     shown_s: u64,
     directory: &Path,
     rules: &Rules,
 ) -> Value {
     let tool = call.tool_name.as_str();
     let input = call.input.as_ref();
-    let verdict = eligible(tool, input, card, directory, rules);
+    let verdict = eligible(tool, input, held, directory, rules);
     let (whole, cut) = listed(input, MAX_LISTED);
     let withheld = matches!(verdict, Err(PersonOnly::Card | PersonOnly::Secret));
     json!({

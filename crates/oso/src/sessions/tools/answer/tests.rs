@@ -7,7 +7,7 @@ use super::{
     judge, plain_reason, said,
 };
 use crate::sessions::native::asks::{Answerer, RequestId};
-use crate::sessions::native::stand_in::PersonOnly;
+use crate::sessions::native::stand_in::{Held, PersonOnly};
 
 fn r(n: &str) -> RequestId {
     RequestId::parse(n).unwrap()
@@ -28,7 +28,7 @@ fn allowed() -> Answering<'static> {
         shown: Some(Shown {
             id: r("r3"),
             tool: "Edit",
-            card: false,
+            held: Held::Rules,
             verdict: Ok(()),
         }),
         answered: None,
@@ -205,7 +205,7 @@ fn a_card_is_neither_allowed_nor_denied() {
         shown: Some(Shown {
             id: r("r3"),
             tool: "ExitPlanMode",
-            card: true,
+            held: Held::Card,
             verdict: Err(PersonOnly::Card),
         }),
         ..allowed()
@@ -216,6 +216,26 @@ fn a_card_is_neither_allowed_nor_denied() {
         ..card
     };
     refused(&deny, "questions and plans are the person's");
+}
+
+/// A call Claude Code marks as needing the person is the person's alone (ADR 0195, Q5 (a)).
+#[test]
+fn a_call_marked_as_the_persons_is_neither_allowed_nor_denied() {
+    let marked = Answering {
+        shown: Some(Shown {
+            id: r("r3"),
+            tool: "Edit",
+            held: Held::Marked,
+            verdict: Err(PersonOnly::Marked),
+        }),
+        ..allowed()
+    };
+    refused(&marked, PersonOnly::Marked.says());
+    let deny = Answering {
+        verdict: Verdict::Deny,
+        ..marked
+    };
+    refused(&deny, PersonOnly::Marked.says());
 }
 
 #[test]

@@ -164,15 +164,11 @@ fn the_requests_and_their_answers_go_through_the_wire() {
         }
     );
     assert_eq!(
-        answer(
-            r#"{"type":"control_response","response":{"subtype":"error","request_id":"req_1"}}"#
+        wire::parse(
+            br#"{"type":"control_response","response":{"subtype":"error","request_id":"req_1"}}"#
         ),
-        Answer {
-            id: None,
-            error: Some("no reason given".to_owned()),
-            ..Answer::default()
-        },
-        "another's id is no answer of oso's"
+        Event::Other("control_response".to_owned()),
+        "another's id is no answer of oso's, as the CLI's echo of one oso wrote (ADR 0195)"
     );
     assert_eq!(
         wire::parse(br#"{"type":"control_response"}"#),

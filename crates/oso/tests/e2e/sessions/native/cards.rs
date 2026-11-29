@@ -1,5 +1,5 @@
-//! A native session's plan card (ADR 0165, step 2e-2), with a fake `claude -p` that asks through
-//! `oso mcp --permission` about an `AskUserQuestion` and an `ExitPlanMode` its stream shows: the
+//! A native session's plan card (ADR 0165, step 2e-2), with a fake `claude -p` that asks on its own
+//! stream (ADR 0195) about an `AskUserQuestion` and an `ExitPlanMode` its stream shows: the
 //! questions, in the conversation (ADR 0182), are declined from their answer input, and the plan,
 //! which waited behind them on its card, is denied with a note, from the composer (ADR 0180). The
 //! questions' own flow is `questions`.
@@ -15,9 +15,10 @@ use super::super::super::worktrees::keys;
 use super::request::until;
 use super::{Flow, MESSAGE, card_saying, in_composer, sent, text, wait_for_answers};
 
-/// The fake: as the asking fake, but asks about the two calls `asks.jsonl` holds, the second
-/// once the flow writes `ask2`, and writes
-/// the bridge's answers to `answers`.
+/// The fake: as the asking fake, but asks about the requests `asks.jsonl` holds, the first once
+/// the flow writes `ask` and the rest once it writes `ask2`, and writes oso's first `wanted=2`
+/// answers to `answers`. A request id the flow writes to `cancel` is withdrawn, as the CLI does
+/// once it is answered on claude.ai.
 pub(super) const CARDS_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
@@ -26,21 +27,23 @@ while IFS= read -r first; do
   case "$first" in *'"control_request"'*) ;; *) break ;; esac
 done
 cat "$dir/stream.jsonl"
-while [ ! -f "$dir/ask" ]; do sleep 0.1; done
-oso=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
-pid=$(sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
-{
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-  head -n 1 "$dir/asks.jsonl"
-  while [ ! -f "$dir/ask2" ]; do sleep 0.1; done
-  tail -n +2 "$dir/asks.jsonl"
-  while [ ! -f "$dir/answers" ]; do sleep 0.1; done
-} | "$oso" mcp --pid "$pid" --permission | {
-  IFS= read -r init
-  : > "$dir/partial"
-  for n in 2 3; do IFS= read -r line; printf '%s\n' "$line" >> "$dir/partial"; done
-  mv "$dir/partial" "$dir/answers"
+READ_ANSWERS
+cancel() {
+  if [ -f "$dir/cancel" ]; then
+    printf '{"type":"control_cancel_request","request_id":"%s"}\n' "$(cat "$dir/cancel")"
+    rm -f "$dir/cancel"
+  fi
 }
+while [ ! -f "$dir/ask" ]; do sleep 0.1; done
+head -n 1 "$dir/asks.jsonl"
+while [ ! -f "$dir/ask2" ]; do cancel; sleep 0.1; done
+tail -n +2 "$dir/asks.jsonl"
+wanted=2
+while [ "$(answers)" -lt "$wanted" ] && [ ! -f "$dir/go" ]; do cancel; sleep 0.1; done
+if [ "$(answers)" -ge "$wanted" ]; then
+  head -n "$wanted" "$dir/answered" > "$dir/partial"
+  mv "$dir/partial" "$dir/answers"
+fi
 while [ ! -f "$dir/go" ]; do sleep 0.1; done
 exit "$(cat "$dir/go")"
 "#;
@@ -81,13 +84,9 @@ pub(super) fn stream() -> String {
     format!("{}\n", lines.join("\n"))
 }
 
-/// The bridge's `tools/call` about `name`'s call `id` with `input`.
+/// The fake's request `req-N` about `name`'s call `id` with `input`, as the CLI writes it.
 pub(super) fn ask(n: u64, name: &str, id: &str, input: &Value) -> String {
-    json!({"jsonrpc": "2.0", "id": n, "method": "tools/call", "params": {
-        "name": "permission",
-        "arguments": {"tool_name": name, "input": input, "tool_use_id": id},
-    }})
-    .to_string()
+    super::can_use_tool(n, name, id, input)
 }
 
 /// Leaves the card for the composer, where its keys answer only while it holds nothing (ADR
@@ -170,11 +169,7 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     let answers: Vec<Value> = flow
         .wait_for_file("answers")
         .lines()
-        .map(|line| {
-            let answer: Value = serde_json::from_str(line).unwrap();
-            let text = answer["result"]["content"][0]["text"].as_str().unwrap();
-            serde_json::from_str(text).unwrap()
-        })
+        .map(super::said)
         .collect();
     assert_eq!(answers[0]["behavior"], "deny", "{}", answers[0]);
     assert!(

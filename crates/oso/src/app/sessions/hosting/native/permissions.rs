@@ -1,10 +1,13 @@
-//! A native session's permission questions in the app (ADR 0165, step 2): the sessions' socket,
-//! listened on while a native session runs or starts, on which only a running native session's
-//! bridge is let in; and each `permission` it asks, put to the person once its call is found in
-//! the session's own stream. The queue itself is `sessions::native::asks`.
+//! A native session's permission questions in the app (ADR 0165, step 2; ADR 0195): each request
+//! that comes on the session's own stream, put to the person once its call is found there, and
+//! answered on the session's standard input; and the sessions' socket, listened on while a native
+//! session runs or starts, on which only a running native session's bridge is let in, for its
+//! early claim alone. The queue itself is `sessions::native::asks`.
 //!
 //! Must not depend on: the sockets' threads, which stay behind the channel's requests, or how a
 //! frame is drawn. The socket is started on a thread of its own, as it binds in the file system.
+//!
+//! - What comes on the stream, and how an answer is written, is `stdio`'s.
 //!
 //! - What the person is asked about is the call as the stream has it, by its id and tool, and
 //!   only if the request's input says the same of it: nothing a request says is drawn unless
@@ -13,13 +16,14 @@
 //!   question's text). A call and questions are asked in their session's conversation, by a block
 //!   and the line (ADR 0182, `request`), a plan on the session's card (step 2e-2, `card`); all are
 //!   withheld from agents, and answered only from the window after a quiet moment.
-//! - A call's block, and a question's blocks, are made on the socket's thread, as a change is
-//!   compared for a call and questions over their bounds are denied unasked.
+//! - A call's block, and a question's blocks, are made on the stream's reader thread, as a change
+//!   is compared for a call and questions over their bounds are denied unasked.
 //! - Each session shows one request at a time; while one waits,
 //!   its session is `needs input` with reason `permission`, `question` or `plan`.
-//! - The bridge going, the session ending or the socket stopping denies: nothing runs unless
-//!   the person said `y`, or answered the questions, or the space's orchestrator the person let
-//!   answer that tool allowed it, once, with `session_answer` (ADR 0186).
+//! - The session ending denies: nothing runs unless the person said `y`, or answered the
+//!   questions, or the space's orchestrator the person let answer that tool allowed it, once,
+//!   with `session_answer` (ADR 0186), or someone answered it on claude.ai, which oso sees as
+//!   the CLI's cancel.
 //! - The request shown is listed to its space's orchestrator, by `sessions::native::stand_in`'s
 //!   rules (ADR 0186), and to no other agent. A second process that claims a session's slot,
 //!   as a command the session runs can, is told no, and the person is told.
@@ -31,21 +35,23 @@ mod card;
 mod orchestrator;
 pub(in crate::app::sessions::hosting::native) mod request;
 mod sight;
+mod stdio;
 
 pub(in crate::app) use card::RequestWaits;
 pub(super) use card::Writing;
 use oso_platform::control::Peer;
 pub(in crate::app) use request::Typing;
 use serde_json::Value;
+use stdio::Gone;
+pub(super) use stdio::split;
 
 use crate::app::{App, UserEvent};
-use crate::channel::protocol::Op;
-use crate::channel::protocol::permission::{self, Call};
+use crate::channel::protocol::permission;
 use crate::channel::{self, Connection, Event, Reply};
 use crate::sessions::bridge::Starts;
 use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
-use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome, Refused, RequestId};
+use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome};
 use crate::sessions::native::card::question;
 
 use crate::sessions::native::rows::Tool;
@@ -69,7 +75,7 @@ pub(in crate::app) struct Permissions {
     /// Counted up each time the socket starts, so that nothing of a stopped run passes for a
     /// connection of the next.
     run: u64,
-    asks: Asks<Sender<Reply>>,
+    asks: Asks,
     /// When the loop is woken next to deny a request whose call has not shown.
     wake_at: Option<Instant>,
     /// What each session's call that waits shows, as drawn.
@@ -121,8 +127,7 @@ impl App {
             .spawn(move || {
                 let send = waker.clone();
                 let started = channel::start_sessions(run, move |request| {
-                    let made = made_of(&request);
-                    send.send(UserEvent::SessionSocket(request, made))
+                    send.send(UserEvent::SessionSocket(request))
                 });
                 waker.send(UserEvent::SessionSocketStarted(started));
             });
@@ -151,8 +156,7 @@ impl App {
         self.sync_sessions_socket();
     }
 
-    /// After each event: the sessions' socket stops once no native session runs or starts,
-    /// which denies what waits.
+    /// After each event: the sessions' socket stops once no native session runs or starts.
     pub(super) fn sync_sessions_socket(&mut self) {
         let natives = &self.hosting.natives;
         if natives.permissions.socket.is_none() {
@@ -167,15 +171,10 @@ impl App {
         // Dropping it closes every connection and removes the socket, on a thread.
         self.hosting.natives.permissions.socket = None;
         self.hosting.table.permission_bridges_gone();
-        let gone = self.hosting.natives.permissions.asks.remove_where(|_| true);
-        for ask in gone {
-            self.drop_ask(ask, false);
-        }
     }
 
-    /// A connection of the sessions' socket brought something, and the block `made` of it if it is
-    /// a call to ask about.
-    pub(in crate::app) fn handle_session_socket(&mut self, request: channel::Request, made: Made) {
+    /// A connection of the sessions' socket brought something: a bridge's claim, or its end.
+    pub(in crate::app) fn handle_session_socket(&mut self, request: channel::Request) {
         let channel::Request {
             connection,
             event,
@@ -204,12 +203,11 @@ impl App {
                 };
                 self.permission_claim(connection, &peer, (&session, starts), reply);
             }
-            (Event::Op(Op::Permission(call)), Some(reply)) => {
-                self.permission_asked(connection, (call, made), reply);
-            }
-            (Event::Gone, _) => self.permission_bridge_gone(connection),
+            (Event::Gone, _) => self.hosting.table.permission_bridge_gone(connection),
             (_, Some(reply)) => {
-                let _ = reply.send(Err("the sessions' socket answers only permission".into()));
+                let _ = reply.send(Err(
+                    "the sessions' socket takes only a bridge's claim: a native session's requests come on its own stream".into(),
+                ));
             }
             (_, None) => {}
         }
@@ -257,123 +255,12 @@ impl App {
         }
     }
 
-    /// The bridge of `connection` asks about `call`: kept until it is found, asked and
-    /// answered.
-    fn permission_asked(
-        &mut self,
-        connection: Connection,
-        (call, made): (Call, Made),
-        reply: Sender<Reply>,
-    ) {
-        let Some(key) =
-            (self.hosting.table.by_permission_bridge(connection)).map(|session| session.key)
-        else {
-            let _ = reply.send(Err("this connection is no native session's bridge".into()));
-            return;
-        };
-        let asks = &mut self.hosting.natives.permissions.asks;
-        if let Some(refused) = asks.refuses(connection, key, &call.tool_use_id) {
-            let why = match refused {
-                Refused::Twice => "Denied: this session asks one call at a time.",
-                Refused::Again => "Denied: oso was asked about this call already.",
-            };
-            let _ = reply.send(Ok(permission::deny(why)));
-            return;
-        }
-        asks.push(Ask {
-            id: RequestId::default(),
-            from: connection,
-            key,
-            call,
-            came: Instant::now(),
-            made,
-            asked: None,
-            shown: None,
-            reply,
-        });
-        self.sync_permissions();
-    }
-
-    /// The connection went, as the CLI cancelled the call or ended the bridge: what it asked is
-    /// dropped, an open question closes and its call's row says the CLI stopped waiting, and
-    /// its session holds no permission bridge.
-    fn permission_bridge_gone(&mut self, connection: Connection) {
-        self.hosting.table.permission_bridge_gone(connection);
-        let gone =
-            (self.hosting.natives.permissions.asks).remove_where(|ask| ask.from == connection);
-        for ask in gone {
-            self.drop_ask(ask, true);
-        }
-    }
-
     /// Native session `key` ended, or its buffer went: what it asked is dropped.
     pub(super) fn drop_permissions_of(&mut self, key: SessionKey) {
         let gone = (self.hosting.natives.permissions.asks).remove_where(|ask| ask.key == key);
         for ask in gone {
-            self.drop_ask(ask, false);
+            self.drop_ask(ask, Gone::Unasked);
         }
-    }
-
-    /// Denies `ask`, whose session, bridge or socket went: what it shows goes, and its
-    /// session no longer waits on it.
-    /// `ask` goes unanswered: what shows it closes, and the CLI, if it still waits, is denied.
-    /// If the CLI `stopped` waiting for it, its call's row says so, as the echo area does of a
-    /// card.
-    fn drop_ask(&mut self, ask: Ask<Sender<Reply>>, stopped: bool) {
-        match (ask.shown, ask.request()) {
-            (Some(_), Some(request)) => {
-                // oso's words, or the tool's name as the block's title says it.
-                let what = match ask.asking() {
-                    Some(_) => "Claude's question",
-                    None => request.block.tool(),
-                };
-                self.request_gone(ask.key, what);
-            }
-            (Some(_), None) => {
-                self.close_card(ask.key);
-                if stopped {
-                    self.say_card_stopped(&ask);
-                }
-            }
-            (None, _) => {}
-        }
-        if stopped && ask.asked.is_some() {
-            self.say_stopped(&ask);
-        }
-        if ask.asked.is_some() {
-            self.call_waits(ask.key, &ask.call.tool_use_id, false);
-            self.tell_tracker(ask.key, Target::Working);
-        }
-        if ask.shown.is_some() {
-            self.show_asked();
-        }
-        let why = if stopped {
-            "Denied: Claude Code stopped waiting before the person answered."
-        } else {
-            "Denied: oso could not ask the person."
-        };
-        let _ = (ask.reply).send(Ok(permission::deny(why)));
-    }
-
-    /// The row of `ask`'s call says that the CLI stopped waiting for the person's answer.
-    fn say_stopped(&mut self, ask: &Ask<Sender<Reply>>) {
-        if let Some(native) = self.hosting.natives.map.get_mut(&ask.key) {
-            let change = native.rows.denied(&ask.call.tool_use_id, STOPPED);
-            super::draw(&mut self.editor, native, change);
-            self.request_redraw();
-        }
-    }
-
-    /// The echo area says that `ask`'s card closed as the CLI stopped waiting.
-    fn say_card_stopped(&mut self, ask: &Ask<Sender<Reply>>) {
-        let name = (self.hosting.table.get(ask.key)).map_or_else(String::new, |s| s.name.clone());
-        let what = if ask.call.tool_name == "ExitPlanMode" {
-            "plan"
-        } else {
-            "question"
-        };
-        self.editor
-            .message(format!("Session {name}'s {what} closed: {STOPPED}"));
     }
 
     /// After each event, before the agent channel's questions, and after each batch of a
@@ -439,7 +326,11 @@ impl App {
                 }
                 // Shown, its call got its result: the CLI stopped waiting for the answer.
                 Outcome::Denied(ask, why, _) if ask.shown.is_some() => {
-                    self.drop_ask(*ask, why == Denied::NoLonger);
+                    let gone = match why {
+                        Denied::NoLonger => Gone::Stopped,
+                        _ => Gone::Unasked,
+                    };
+                    self.drop_ask(*ask, gone);
                 }
                 Outcome::Denied(ask, why, found) => {
                     if found {
@@ -447,7 +338,16 @@ impl App {
                         self.tell_tracker(ask.key, Target::Working);
                     }
                     self.say_unreadable(&ask, why);
-                    let _ = ask.reply.send(Ok(permission::deny(&denial(why))));
+                    // One whose call got its result is no longer waited for.
+                    if why != Denied::NoLonger {
+                        let said = denial(why);
+                        self.write_answer(
+                            ask.key,
+                            ask.from,
+                            &ask.request_id,
+                            permission::deny(&said),
+                        );
+                    }
                 }
             }
         }
@@ -455,7 +355,7 @@ impl App {
 
     /// Says that `ask` was denied unasked, as oso could not read what it asks: on its call's row and
     /// in the echo area, in oso's words.
-    fn say_unreadable(&mut self, ask: &Ask<Sender<Reply>>, why: Denied) {
+    fn say_unreadable(&mut self, ask: &Ask, why: Denied) {
         let row = match why {
             Denied::Unasked(why) => why.words(),
             Denied::Unreadable => {
@@ -515,16 +415,6 @@ impl App {
         }
         permissions.wake_at = Some(deadline);
         self.wake_after(deadline.saturating_duration_since(now));
-    }
-}
-
-/// What is shown of the request `request` makes: a call's block, a question's blocks, or why its
-/// questions are not asked; nothing of a plan. It runs on the socket's thread, as a change is
-/// compared for a call and a question's input may be 64 KiB.
-fn made_of(request: &channel::Request) -> Made {
-    match &request.event {
-        Event::Op(Op::Permission(call)) => Made::of(&call.tool_name, call.input.as_ref()),
-        _ => Made::Nothing,
     }
 }
 

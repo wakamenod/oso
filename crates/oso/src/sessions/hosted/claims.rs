@@ -234,7 +234,8 @@ impl Table {
         }
     }
 
-    /// The session whose permission bridge `connection` is, if one is.
+    /// The session whose permission bridge `connection` is, if one is: the claim the tests read.
+    #[cfg(test)]
     pub fn by_permission_bridge(&self, connection: Connection) -> Option<&Hosted> {
         self.sessions
             .iter()

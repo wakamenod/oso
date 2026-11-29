@@ -1,6 +1,7 @@
 //! A TUI session carried over `oso-restart` and switched to native (ADR 0165, part 4d-2), whose
-//! `claude -p` asks the person's permission: its bridge is the new instance's own child's, and
-//! is let in as any native session's is, not judged by when the carried TUI started.
+//! `claude -p` asks the person's permission on its own stream (ADR 0195): it is the new
+//! instance's own child, asked as any native session is, not judged by when the carried TUI
+//! started.
 //!
 //! Must not depend on: the app's internals. Driven by its control socket and the fake alone.
 
@@ -15,10 +16,8 @@ use super::switch::{IDLE, switch_back, tui_idle};
 use super::{Flow, composer_docked, request, text};
 
 /// The fake: run `N` from 1 logs its arguments to `run.N`. With `-p`, it prints `stream.jsonl`
-/// and asks its bridge, `oso mcp --pid PID --permission` as its `--mcp-config` names it, about
-/// call `t1`, writing the answer to `answer`; it holds the bridge until the flow writes
-/// `answered`, then reads its input to its end. Else it is a TUI that shows `idle.txt` until it
-/// is hung up.
+/// and asks on its standard output about call `t1`, writing oso's answer to `answer`, and reads
+/// its input to its end. Else it is a TUI that shows `idle.txt` until it is hung up.
 const CARRIED_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 n=$(ls "$dir" | grep -c '^run\.')
@@ -27,19 +26,15 @@ for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$n"
 mv "$dir/tmp.$n" "$dir/run.$n"
 if [ "$1" = -p ]; then
   cat "$dir/stream.jsonl"
-  oso=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$dir/run.$n" | head -n 1)
-  pid=$(sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p' "$dir/run.$n" | head -n 1)
-  {
-    printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-    printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"permission","arguments":{"tool_name":"Bash","input":{"command":"make"},"tool_use_id":"t1"}}}'
-    while [ ! -f "$dir/answered" ]; do sleep 0.1; done
-  } | "$oso" mcp --pid "$pid" --permission | {
-    IFS= read -r init
-    IFS= read -r line
-    printf '%s\n' "$line" > "$dir/tmp.answer"
-    mv "$dir/tmp.answer" "$dir/answer"
-  }
-  while IFS= read -r line; do :; done
+  printf '%s\n' '{"type":"control_request","request_id":"req-2","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"make"},"tool_use_id":"t1"}}'
+  while IFS= read -r line; do
+    case "$line" in
+    *'"control_response"'*)
+      printf '%s\n' "$line" > "$dir/tmp.answer"
+      mv "$dir/tmp.answer" "$dir/answer"
+      ;;
+    esac
+  done
   exit 0
 fi
 h=
@@ -103,7 +98,7 @@ fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
     });
 
     request::keyboard(&mut app, request::Keyboard::Japanese);
-    // Switched to native: `claude -p` is the new instance's own child, and its bridge asks.
+    // Switched to native: `claude -p` is the new instance's own child, and asks on its stream.
     switch_back(&mut app);
     let native = flow.wait_for_file("run.2");
     assert!(native.lines().any(|line| line == "arg -p"), "{native}");
@@ -115,15 +110,12 @@ fn a_tui_carried_over_a_restart_and_switched_to_native_asks_the_person() {
     assert!(text(&state).ends_with("\n$ make\n"), "{state}");
     request::go(&mut app);
     request::allow(&mut app);
-    let answer: Value = serde_json::from_str(&flow.wait_for_file("answer")).unwrap();
-    let told = answer["result"]["content"][0]["text"].as_str().unwrap();
-    let said: Value = serde_json::from_str(told).unwrap();
+    let answer = flow.wait_for_file("answer");
     assert_eq!(
-        said,
+        super::said(answer.trim_end()),
         json!({"behavior": "allow", "updatedInput": {"command": "make"}})
     );
     // Answered, point goes to the composer, docked under the transcript as a native start's.
     app.wait_for("the composer docked", composer_docked);
-    flow.scratch.write("answered", b"");
     let _ = app.exchange("exit", None);
 }

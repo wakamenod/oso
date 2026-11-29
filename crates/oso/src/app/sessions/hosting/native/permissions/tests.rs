@@ -1,13 +1,11 @@
 //! Whether a request says the same of a call as the session's stream (ADR 0165, step 2).
 //!
-//! Must not depend on: a window or a socket; plain values stand in for the rows.
+//! Must not depend on: a window, a socket or a process; plain values stand in for the rows.
 
 use serde_json::json;
 
-use super::{Denied, denial, made_of, says_the_same};
-use crate::channel::protocol::Op;
-use crate::channel::protocol::permission::Call;
-use crate::channel::{Connection, Event, Request};
+use super::stdio::{ELSEWHERE, Gone, row_words};
+use super::{Denied, STOPPED, denial, says_the_same};
 use crate::sessions::native::asks::Made;
 use crate::sessions::native::request::questions::Unasked;
 use crate::sessions::native::rows::{Tool, ToolState};
@@ -54,24 +52,15 @@ fn a_plans_stream_carries_none_so_its_id_and_tool_match() {
     assert!(!says_the_same(&stream, None));
 }
 
-/// What the socket's thread makes of a permission request of `tool` with `input`.
+/// What the stream's reader thread makes of a permission request of `tool` with `input`.
 fn made(tool: &str, input: serde_json::Value) -> Made {
-    let request = Request {
-        connection: Connection { run: 1, number: 1 },
-        event: Event::Op(Op::Permission(Call {
-            tool_name: tool.into(),
-            tool_use_id: "t1".into(),
-            input: Some(input),
-        })),
-        reply: None,
-    };
-    made_of(&request)
+    Made::of(tool, Some(&input))
 }
 
-/// Questions are read and made blocks of on the socket's thread, or denied unasked over a bound,
-/// whole or not at all: none is cut; a call has its block, and a plan its card.
+/// Questions are read and made blocks of on the stream's reader thread, or denied unasked over a
+/// bound, whole or not at all: none is cut; a call has its block, and a plan its card.
 #[test]
-fn questions_are_made_on_the_sockets_thread_or_denied_unasked_over_a_bound() {
+fn questions_are_made_off_the_ui_thread_or_denied_unasked_over_a_bound() {
     let question = |n: usize| json!({"question": format!("Q{n}?"), "options": [{"label": "A"}]});
     let four: Vec<_> = (0..4).map(question).collect();
     let made_four = made("AskUserQuestion", json!({ "questions": four }));
@@ -108,4 +97,17 @@ fn questions_are_made_on_the_sockets_thread_or_denied_unasked_over_a_bound() {
     // The CLI is told why, in oso's words.
     let said = denial(Denied::Unasked(Unasked::Questions(5)));
     assert!(said.contains("it asks 5 questions, more than 4"), "{said}");
+}
+
+/// What a call's row says of a request that went unanswered here (ADR 0195, Q3 (a)): a cancel
+/// while the session is marked connected was answered on claude.ai; one while oso interrupts has
+/// the interrupt's own words; otherwise the CLI stopped waiting.
+#[test]
+fn a_cancel_says_where_it_was_answered() {
+    assert_eq!(row_words(Gone::Cancelled, false, true), Some(ELSEWHERE));
+    assert_eq!(row_words(Gone::Cancelled, false, false), Some(STOPPED));
+    assert_eq!(row_words(Gone::Cancelled, true, true), None);
+    assert_eq!(row_words(Gone::Stopped, false, true), Some(STOPPED));
+    assert_eq!(row_words(Gone::Unasked, false, false), None);
+    assert!(row_words(Gone::Twice, false, false).is_some_and(|words| words.contains("twice")));
 }

@@ -202,8 +202,8 @@ fn a_draft_stays_where_it_is_until_it_is_cleared() {
     assert_eq!(slots(&state), ["card"], "{state}");
     thread::sleep(LONG);
     assert_eq!(app.state()["buffer"]["name"], "*claude: proj*");
-    // Gone while its line has the composer's place.
-    flow.scratch.write("answers", b"gone\n");
+    // Gone, withdrawn by the CLI, while its line has the composer's place.
+    flow.scratch.write("cancel", b"req-3");
     let state = app.wait_for("the request gone", |state| slots(state) == ["composer"]);
     assert_eq!(state["buffer"]["name"], "*claude: proj*", "{state}");
     end(&flow, app);

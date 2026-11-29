@@ -6,7 +6,7 @@
 use serde_json::json;
 
 use super::tests::{bash, directory, judge};
-use super::{DEFAULT_DENY, PersonOnly, Rules, eligible};
+use super::{DEFAULT_DENY, Held, PersonOnly, Rules, eligible};
 
 #[test]
 fn the_default_deny_list_catches_what_it_names() {
@@ -69,7 +69,7 @@ fn the_persons_deny_list_adds_to_the_defaults_which_stay() {
     let rules = Rules::new(&tools, &deny).unwrap();
     let judge = |command: &str| {
         let input = json!({ "command": command });
-        eligible("Bash", Some(&input), false, &directory(), &rules)
+        eligible("Bash", Some(&input), Held::Rules, &directory(), &rules)
     };
     assert_eq!(judge("make all"), Err(PersonOnly::Denied));
     assert_eq!(
@@ -85,7 +85,7 @@ fn the_persons_deny_list_adds_to_the_defaults_which_stay() {
     assert_eq!(none.deny.len(), DEFAULT_DENY.len());
     let input = json!({ "command": "git push" });
     assert_eq!(
-        eligible("Bash", Some(&input), false, &directory(), &none),
+        eligible("Bash", Some(&input), Held::Rules, &directory(), &none),
         Err(PersonOnly::Denied)
     );
 }
@@ -174,7 +174,7 @@ fn the_persons_patterns_ignore_case_and_cross_lines_as_the_defaults_do() {
     for command in ["CURL x", "a\nb"] {
         let input = json!({ "command": command });
         assert_eq!(
-            eligible("Bash", Some(&input), false, &directory(), &rules),
+            eligible("Bash", Some(&input), Held::Rules, &directory(), &rules),
             Err(PersonOnly::Denied),
             "{command:?}"
         );

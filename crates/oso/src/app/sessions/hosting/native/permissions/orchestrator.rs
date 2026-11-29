@@ -14,7 +14,7 @@ use super::card;
 use crate::app::App;
 use crate::sessions::native::asks::{Answerer, Ask, RequestId};
 use crate::sessions::native::request::is_call;
-use crate::sessions::native::stand_in;
+use crate::sessions::native::stand_in::{self, Held};
 use crate::sessions::native::wire::tools::decode;
 use crate::sessions::tools::answer::{self, Verdict};
 use crate::sessions::worker::SessionKey;
@@ -24,8 +24,9 @@ use crate::sessions::worker::SessionKey;
 pub(in crate::app) struct RequestShown {
     pub(in crate::app) id: RequestId,
     pub(in crate::app) tool: String,
-    /// Questions or a plan, which stay the person's.
-    pub(in crate::app) card: bool,
+    /// Whose it is whatever the rules say: questions, a plan or a call Claude Code marks stay
+    /// the person's.
+    pub(in crate::app) held: Held,
     /// Whether the orchestrator may allow it, or why only the person may.
     pub(in crate::app) verdict: Result<(), stand_in::PersonOnly>,
     /// What it works on, as the call's row has it; none where the listing withholds its input.
@@ -44,10 +45,14 @@ impl App {
     ) -> Option<Value> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
         let shown_s = (ask.shown).map_or(0, |shown| now.saturating_duration_since(shown).as_secs());
-        let card = the_persons(ask);
         let rules = self.configuration.stand_in();
         Some(stand_in::listing(
-            ask.id, &ask.call, card, shown_s, directory, rules,
+            ask.id,
+            &ask.call,
+            held(ask),
+            shown_s,
+            directory,
+            rules,
         ))
     }
 
@@ -59,17 +64,17 @@ impl App {
         directory: &std::path::Path,
     ) -> Option<RequestShown> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        let card = the_persons(ask);
+        let held = held(ask);
         let rules = self.configuration.stand_in();
         let tool = ask.call.tool_name.as_str();
-        let verdict = stand_in::eligible(tool, ask.call.input.as_ref(), card, directory, rules);
+        let verdict = stand_in::eligible(tool, ask.call.input.as_ref(), held, directory, rules);
         // What the listing withholds, the reply does too, and more.
         let summary =
             stand_in::shows_summary(verdict).then(|| summary(tool, ask.call.input.as_ref()));
         Some(RequestShown {
             id: ask.id,
             tool: tool.to_owned(),
-            card,
+            held,
             verdict,
             summary,
         })
@@ -122,10 +127,20 @@ impl App {
     }
 }
 
-/// Whether `ask` stays the person's whatever the rules say: questions and plans, judged by their
-/// tool and not by the form they show in (ADR 0186, "What stays with the person").
-fn the_persons<R>(ask: &Ask<R>) -> bool {
-    !is_call(&ask.call.tool_name)
+/// Whose `ask` is whatever the rules say: questions and plans are the person's, judged by their
+/// tool and not by the form they show in (ADR 0186, "What stays with the person"), and so is a
+/// call Claude Code marks as needing the person (ADR 0195, Q5 (a)).
+fn held(ask: &Ask) -> Held {
+    match (is_call(&ask.call.tool_name), ask.person_only) {
+        (false, _) => Held::Card,
+        (true, true) => Held::Marked,
+        (true, false) => Held::Rules,
+    }
+}
+
+/// Whether `ask` stays the person's whatever the rules say.
+fn the_persons(ask: &Ask) -> bool {
+    held(ask) != Held::Rules
 }
 
 /// What a call of `tool` with `value` works on, as its row says it, on one line and cut: its
@@ -147,28 +162,29 @@ mod tests {
     use serde_json::json;
 
     use super::the_persons;
-    use crate::channel::Connection;
     use crate::channel::protocol::permission::Call;
-    use crate::sessions::native::asks::{Ask, Asked, Made, RequestId};
+    use crate::sessions::native::asks::{Ask, Asked, Made, Process, RequestId};
     use crate::sessions::native::card::{Card, Question};
     use crate::sessions::native::request::questions::{self, Asking};
     use crate::sessions::native::request::{Block, Request};
 
-    fn ask(tool: &str, asked: Asked) -> Ask<()> {
+    fn ask(tool: &str, asked: Asked) -> Ask {
         Ask {
             id: RequestId::default(),
-            from: Connection { run: 1, number: 1 },
+            request_id: "q1".into(),
+            from: Process(1),
             key: 1,
             call: Call {
                 tool_name: tool.into(),
                 tool_use_id: "t1".into(),
                 input: None,
             },
+            input: json!({}),
+            person_only: false,
             came: Instant::now(),
             made: Made::Nothing,
             asked: Some(asked),
             shown: Some(Instant::now()),
-            reply: (),
         }
     }
 
@@ -187,7 +203,14 @@ mod tests {
         });
         assert!(the_persons(&ask("ExitPlanMode", Asked::Card(plan))));
         let block = Block::call("Bash", Some(&json!({"command": "ls"})), Instant::now());
-        let call = ask("Bash", Asked::Request(Box::new(Request::new(block))));
+        let call = ask(
+            "Bash",
+            Asked::Request(Box::new(Request::new(block.clone()))),
+        );
         assert!(!the_persons(&call), "a call is the rules'");
+        // One the CLI marks as needing the person is the person's (ADR 0195, Q5 (a)).
+        let mut marked = ask("Bash", Asked::Request(Box::new(Request::new(block))));
+        marked.person_only = true;
+        assert!(the_persons(&marked));
     }
 }

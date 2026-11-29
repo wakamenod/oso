@@ -136,7 +136,7 @@ impl App {
                 self.handle_agent(event_loop, request);
             }
             UserEvent::AgentStarted(started) => self.agent_started(started),
-            UserEvent::SessionSocket(request, made) => self.handle_session_socket(request, made),
+            UserEvent::SessionSocket(request) => self.handle_session_socket(request),
             UserEvent::SessionSocketStarted(started) => self.sessions_socket_started(started),
             UserEvent::Sessions(out) => self.sessions_reported(out),
             UserEvent::SessionStart(report) => self.session_start_reported(report),

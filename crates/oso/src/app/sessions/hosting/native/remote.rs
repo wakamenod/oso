@@ -137,6 +137,17 @@ pub(super) fn stop(native: &mut Native) {
     let Some(stream) = &native.stream else {
         return;
     };
+    // A turn under way, a request that waits among it, is interrupted first: closed under a
+    // request, the CLI's input would cost a model's turn more (ADR 0195's P1).
+    if native.composing.busy
+        && !native.interrupt.interrupting()
+        && let Some(control) = native.control.as_mut()
+    {
+        let id = control.ask(Request::Interrupt);
+        if stream.request(id, Request::Interrupt).is_err() {
+            control.forget(id);
+        }
+    }
     // The first end of one that may not have read it yet waits for it; a turn's tools get no
     // second more, and a second end none.
     let unread = native.remote.off().is_some_and(Off::unread);

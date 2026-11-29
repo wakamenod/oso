@@ -13,9 +13,10 @@
 //!   the session is in (part 3b), whether it says Remote Control is available, and what
 //!   `remote_control`'s gives (ADR 0181, `remote`) are read: what `initialize` answers otherwise
 //!   (the account, the agents) is not kept.
-//! - A `control_request` of the CLI's is never answered, as oso asks it for none: its hooks,
-//!   its permission questions and its SDK servers are not oso's (permissions go through the
-//!   bridge, ADR 0165, Q2).
+//! - A `control_response` with another id than oso's is no answer: the CLI writes back each answer
+//!   oso gave one of its own requests, by the CLI's id (measured in ADR 0195's P1).
+//! - A `control_request` of the CLI's is answered by `permission` (ADR 0195): a call that would
+//!   ask, and an error to any other, as oso registers no hook, SDK server or dialog.
 
 use serde_json::{Map, Value};
 
@@ -44,7 +45,7 @@ pub enum Request {
 /// What a `control_response` says of a request.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Answer {
-    /// The request's id, when it is one of oso's.
+    /// The request's id, one of oso's.
     pub id: Option<u64>,
     /// Why it failed, cut to [`super::MAX_NAME`]; `None` when it succeeded.
     pub error: Option<String>,
@@ -105,11 +106,11 @@ fn line(id: u64, body: &Value) -> String {
 }
 
 /// What a `control_response` line, read into `object`, says; `None` when it holds no
-/// response.
+/// response, or answers no request of oso's.
 pub(super) fn answer(object: &Map<String, Value>) -> Option<Answer> {
     let response = object.get("response")?.as_object()?;
     let id = string(response, "request_id");
-    let id = id.strip_prefix(PREFIX).and_then(|n| n.parse().ok());
+    let id = Some(id.strip_prefix(PREFIX)?.parse().ok()?);
     let error = match string(response, "subtype").as_str() {
         "success" => None,
         _ => Some(string(response, "error")).map(|error| match error.is_empty() {

@@ -1,6 +1,6 @@
-//! The stdio route's lines (ADR 0195): `can_use_tool` as CLI 2.1.332's code writes it (not yet
-//! recorded: probe P1), the lines nearly one, the cancel, and the answers, which never carry
-//! `toolUseID`.
+//! The stdio route's lines (ADR 0195): `can_use_tool` as CLI 2.1.332's code writes it (probe
+//! P1 measured its fields), the lines nearly one, the cancel, the answers, which never carry
+//! `toolUseID`, and the CLI's echo of one, which is no answer.
 //!
 //! Must not depend on: the app or a process.
 
@@ -9,7 +9,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Asked, MAX_REQUEST_ID, Request, answer, cancel, refuse, request};
 use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE};
-use crate::sessions::native::wire::MAX_NAME;
+use crate::sessions::native::wire::{self, Event, MAX_NAME};
 
 const ID: &str = "11111111-1111-4111-8111-111111111111";
 
@@ -379,4 +379,42 @@ proptest! {
         prop_assert_eq!(&refused["response"]["request_id"], &Value::String(id));
         prop_assert!(refused["response"].get("response").is_none());
     }
+}
+
+/// A line of the stream, as `wire::parse` reads it.
+fn parsed(value: &Value) -> Event {
+    wire::parse(value.to_string().as_bytes())
+}
+
+#[test]
+fn the_streams_requests_and_cancels_are_events_of_their_own() {
+    let line = json!({ "type": "control_request", "request_id": ID, "request": bash() });
+    match parsed(&line) {
+        Event::Request(request) => assert!(
+            matches!(*request, Request::Asked(ref asked) if asked.request_id == ID),
+            "{request:?}"
+        ),
+        other => panic!("{other:?}"),
+    }
+    // One with no id to answer by is said, not answered.
+    let line = json!({ "type": "control_request", "request": bash() });
+    assert_eq!(parsed(&line), Event::RequestUnread);
+    let line = json!({ "type": "control_cancel_request", "request_id": ID });
+    assert_eq!(parsed(&line), Event::Cancel(Some(ID.to_owned())));
+    let line = json!({ "type": "control_cancel_request", "request_id": 7 });
+    assert_eq!(parsed(&line), Event::Cancel(None));
+}
+
+#[test]
+fn the_clis_echo_of_an_answer_is_no_answer() {
+    // As measured in P1 (CLI 2.1.332): the CLI writes back each answer it took, by its id.
+    let echo = json!({
+        "type": "control_response",
+        "response": {
+            "subtype": "success",
+            "request_id": ID,
+            "response": { "behavior": "allow", "updatedInput": { "command": "make" } },
+        },
+    });
+    assert_eq!(parsed(&echo), Event::Other("control_response".to_owned()));
 }

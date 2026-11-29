@@ -1,10 +1,10 @@
 //! A space's orchestrator answers its native worker's tool call (ADR 0186), with one fake
 //! `claude` and no real one: the space's orchestrator runs natively in the space's directory,
 //! and the flow speaks to the `oso mcp` its `--mcp-config` names, as `session_tools` does; the
-//! worker it starts runs natively in a worktree, and its fake asks the person's permission
-//! through `oso mcp --permission`, as `claude` calls its `--permission-prompt-tool`. The
-//! orchestrator is listed the worker's `Edit` and allows it: the worker's bridge gets the one
-//! allow, and the call's row says who allowed it. The person answers the next one first, and
+//! worker it starts runs natively in a worktree, and its fake asks the person's permission on its
+//! own stream, as `claude` does with `--permission-prompt-tool=stdio` (ADR 0195). The
+//! orchestrator is listed the worker's `Edit` and allows it: the worker gets the one allow, on
+//! its standard input, and the call's row says who allowed it. The person answers the next one first, and
 //! the orchestrator's answer to it is refused, saying so.
 //!
 //! Must not depend on: the app's internals, or what the rules decide, which have their own
@@ -26,8 +26,9 @@ use super::text;
 /// The fake. Asked to name a space, it does as every fake does (`worktrees::NAMING`). It logs
 /// where it runs and its arguments to `run.PID`, as `session_tools::FAKE` does, and one argument
 /// a line to `args.PID`. In a worktree it is the worker: once the flow writes `edit.path`, it
-/// prints the call `t1`, an `Edit` of that file, and asks its bridge about it; once answered, it
-/// prints `t1`'s result and the call `t2`, and asks again; the answers go to `answered`. Else it
+/// prints the call `t1`, an `Edit` of that file, and asks about it on its stream, `req-2`; once
+/// answered, it prints `t1`'s result and the call `t2`, and asks again, `req-3`; oso's answers
+/// go to `answered`. Else it
 /// is the orchestrator: it runs the script the flow writes to `bridge.PID` as its child, its
 /// stdin the FIFO `in.PID`, as `session_tools::FAKE` does. Each waits for `go` to exit.
 const FAKE: &str = r#"#!/bin/sh
@@ -47,26 +48,24 @@ case "$(pwd -P)" in
     printf '{"type":"assistant","message":{"id":"m%s","content":[{"type":"tool_use","id":"%s","name":"Edit","input":{"file_path":"%s","old_string":"%s","new_string":"%s"}}]}}\n' "$1" "$1" "$file" "$2" "$3"
   }
   ask() {
-    printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"permission","arguments":{"tool_name":"Edit","input":{"file_path":"%s","old_string":"%s","new_string":"%s"},"tool_use_id":"%s"}}}\n' "$1" "$file" "$3" "$4" "$2" >&3
+    printf '{"type":"control_request","request_id":"req-%s","request":{"subtype":"can_use_tool","tool_name":"Edit","input":{"file_path":"%s","old_string":"%s","new_string":"%s"},"tool_use_id":"%s"}}\n' "$1" "$file" "$3" "$4" "$2"
   }
   lines() {
     while [ "$(wc -l < "$dir/answered.tmp" | tr -d ' ')" -lt "$1" ]; do sleep 0.1; done
   }
-  oso=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$dir/args.$$" | head -n 1)
-  pid=$(sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p' "$dir/args.$$" | head -n 1)
+  : > "$dir/answered.tmp"
+  exec 3<&0
+  while IFS= read -r line <&3; do
+    case "$line" in *'"control_response"'*) printf '%s\n' "$line" >> "$dir/answered.tmp" ;; esac
+  done &
   printf '{"type":"system","subtype":"init","cwd":"%s","session_id":"s","model":"m"}\n' "$(pwd -P)"
   call t1 e2e E2E
-  mkfifo "$dir/ask.fifo"
-  : > "$dir/answered.tmp"
-  "$oso" mcp --pid "$pid" --permission < "$dir/ask.fifo" > "$dir/answered.tmp" &
-  exec 3> "$dir/ask.fifo"
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' >&3
   ask 2 t1 e2e E2E
-  lines 2
+  lines 1
   printf '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"The file was updated."}]}}\n'
   call t2 E2E e2e
   ask 3 t2 E2E e2e
-  lines 3
+  lines 2
   cp "$dir/answered.tmp" "$dir/answered"
   ;;
 *)
@@ -88,15 +87,12 @@ exit 0
 /// The worker's name, which its request's line is named for, as `request`'s helpers have it.
 const WORKER: &str = "proj";
 
-/// What the fake's bridge was answered, the `initialize` first, once both calls were.
+/// What oso answered the worker, once both calls were.
 fn answered(flow: &Flow) -> Vec<Value> {
     let path = flow.scratch.path().join("answered");
     let deadline = Instant::now() + DEADLINE;
     while !path.exists() {
-        assert!(
-            Instant::now() < deadline,
-            "the worker's bridge got no answers"
-        );
+        assert!(Instant::now() < deadline, "the worker got no answers");
         thread::sleep(Duration::from_millis(100));
     }
     (fs::read_to_string(&path).unwrap().lines())
@@ -104,17 +100,17 @@ fn answered(flow: &Flow) -> Vec<Value> {
         .collect()
 }
 
-/// The answer the worker's bridge gave its CLI for the call it asked with id `id`, once it did.
+/// What oso answered the worker's request `req-ID`, once it did: the CLI's permission result.
 fn answer_to(flow: &Flow, id: u64) -> Value {
     let path = flow.scratch.path().join("answered.tmp");
     let deadline = Instant::now() + DEADLINE;
     loop {
         let found = (fs::read_to_string(&path).unwrap_or_default().lines())
             .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .find(|line| line["id"] == id);
+            .find(|line| line["response"]["request_id"] == format!("req-{id}"));
         if let Some(line) = found {
-            let said = line["result"]["content"][0]["text"].as_str().unwrap();
-            return serde_json::from_str(said).unwrap();
+            assert!(!line.to_string().contains("toolUseID"), "{line}");
+            return line["response"]["response"].clone();
         }
         assert!(Instant::now() < deadline, "no answer to {id}");
         thread::sleep(Duration::from_millis(100));
@@ -196,7 +192,7 @@ fn the_person_answers_first(
         error && said.to_string().contains("the person answered it first"),
         "{said}"
     );
-    assert_eq!(answered(flow).len(), 3, "the initialize and two answers");
+    assert_eq!(answered(flow).len(), 2, "two answers, one each");
 }
 
 #[test]
@@ -262,8 +258,8 @@ fn an_orchestrator_allows_its_workers_edit_and_the_person_answers_first() {
             .is_some_and(|s| s.contains("README.md")),
         "{said}"
     );
-    // The worker's bridge tells its CLI the one allow, with no updated permissions: only the
-    // call's own input back, unchanged, as the bridge gives it for every allow.
+    // The worker's CLI is told the one allow, with no updated permissions: only the call's own
+    // input back, unchanged, as every allow gives it.
     let edit = json!({
         "file_path": edited.display().to_string(), "old_string": "e2e", "new_string": "E2E",
     });

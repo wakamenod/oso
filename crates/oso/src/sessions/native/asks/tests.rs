@@ -7,32 +7,32 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::{
-    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Look, Made, Outcome, Question, Refused,
-    RequestId,
+    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Given, Look, MAX_GIVEN, MAX_PER_SESSION, Made,
+    Outcome, Process, Question, Refused, RequestId,
 };
-use crate::channel::Connection;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::native::card::Card;
 use crate::sessions::native::request::questions::{self, Unasked};
 
-fn ask(from: u64, key: u64, id: &str, came: Instant) -> Ask<()> {
+/// Process `from`'s request of session `key` about the call `id`, which the CLI names by all
+/// three.
+fn ask(from: u32, key: u64, id: &str, came: Instant) -> Ask {
     Ask {
         id: RequestId::default(),
-        from: Connection {
-            run: 1,
-            number: from,
-        },
+        request_id: format!("q{from}-{key}-{id}"),
+        from: Process(from),
         key,
         call: Call {
             tool_name: "Bash".into(),
             tool_use_id: id.into(),
             input: None,
         },
+        input: json!({}),
+        person_only: false,
         came,
         made: Made::Nothing,
         asked: None,
         shown: None,
-        reply: (),
     }
 }
 
@@ -43,7 +43,7 @@ fn question(label: &str) -> Question {
     })
 }
 
-fn denied(outcomes: &[Outcome<()>]) -> Vec<(String, Denied)> {
+fn denied(outcomes: &[Outcome]) -> Vec<(String, Denied)> {
     outcomes
         .iter()
         .filter_map(|outcome| match outcome {
@@ -53,24 +53,90 @@ fn denied(outcomes: &[Outcome<()>]) -> Vec<(String, Denied)> {
         .collect()
 }
 
-/// Pushes `ask` unless it is refused, and says why it is.
-fn push(asks: &mut Asks<()>, ask: Ask<()>) -> Option<Refused> {
-    let refused = asks.refuses(ask.from, ask.key, &ask.call.tool_use_id);
-    if refused.is_none() {
-        asks.push(ask);
+/// Takes `ask` unless it is refused, and says why it is.
+fn push(asks: &mut Asks, ask: Ask) -> Option<Refused> {
+    match asks.take(ask) {
+        Given::Taken => None,
+        Given::Refused(why, _) => Some(why),
+        other => panic!("{other:?}"),
     }
-    refused
 }
 
 #[test]
-fn a_connection_waits_for_one_answer_and_a_call_is_asked_once() {
+fn a_call_is_asked_once_and_a_session_waits_for_a_bounded_few() {
     let now = Instant::now();
     let mut asks = Asks::default();
     assert_eq!(push(&mut asks, ask(1, 7, "t1", now)), None);
-    assert_eq!(push(&mut asks, ask(1, 7, "t2", now)), Some(Refused::Twice));
+    // A turn's calls are asked together, on one stream (ADR 0195).
+    assert_eq!(push(&mut asks, ask(1, 7, "t2", now)), None);
     assert_eq!(push(&mut asks, ask(2, 7, "t1", now)), Some(Refused::Again));
     // Another session's call of the same id is its own.
     assert_eq!(push(&mut asks, ask(2, 8, "t1", now)), None);
+    for n in 2..MAX_PER_SESSION {
+        assert_eq!(push(&mut asks, ask(1, 7, &format!("u{n}"), now)), None);
+    }
+    assert_eq!(asks.count_waiting(7), MAX_PER_SESSION);
+    assert_eq!(push(&mut asks, ask(1, 7, "over", now)), Some(Refused::Many));
+}
+
+/// The CLI's id of a request is answered once: given again while it waits, oso's request
+/// closes and the id is denied once; given again after, nothing more is written (ADR 0195).
+#[test]
+fn an_id_given_twice_closes_its_request_and_is_answered_once() {
+    let now = Instant::now();
+    let mut asks = Asks::default();
+    assert!(matches!(asks.take(ask(1, 7, "t1", now)), Given::Taken));
+    let mut again = ask(1, 7, "t2", now);
+    again.request_id = "q1-7-t1".into();
+    match asks.take(again) {
+        Given::Twice(gone) => assert_eq!(gone.call.tool_use_id, "t1"),
+        other => panic!("{other:?}"),
+    }
+    assert!(asks.is_empty());
+    let mut third = ask(1, 7, "t3", now);
+    third.request_id = "q1-7-t1".into();
+    assert!(matches!(asks.take(third), Given::Seen));
+    // Another process's id of the same text is its own.
+    let mut other = ask(2, 7, "t4", now);
+    other.request_id = "q1-7-t1".into();
+    assert!(matches!(asks.take(other), Given::Taken));
+    // So is an id answered at once, unasked.
+    assert!(asks.given(Process(3), "x"));
+    assert!(!asks.given(Process(3), "x"));
+    let mut late = ask(3, 9, "t5", now);
+    late.request_id = "x".into();
+    assert!(matches!(asks.take(late), Given::Seen));
+}
+
+#[test]
+fn the_ids_given_are_kept_within_a_bound() {
+    let mut asks: Asks = Asks::default();
+    for n in 0..MAX_GIVEN + 10 {
+        assert!(asks.given(Process(1), &format!("id{n}")));
+    }
+    assert!(!asks.given(Process(1), &format!("id{}", MAX_GIVEN + 9)));
+    assert!(asks.given_count() <= MAX_GIVEN);
+}
+
+/// A cancel closes the request of that process and id, and no other; one for no request is
+/// nothing (ADR 0195, Q3 (a)).
+#[test]
+fn a_cancel_takes_its_request_out_unanswered() {
+    let now = Instant::now();
+    let mut asks = Asks::default();
+    asks.take(ask(1, 7, "t1", now));
+    asks.take(ask(1, 7, "t2", now));
+    assert!(
+        asks.cancelled(Process(2), "q1-7-t1").is_none(),
+        "another process's"
+    );
+    let gone = asks.cancelled(Process(1), "q1-7-t1").unwrap();
+    assert_eq!(gone.call.tool_use_id, "t1");
+    assert!(asks.cancelled(Process(1), "q1-7-t1").is_none(), "once");
+    assert!(asks.cancelled(Process(1), "nothing").is_none());
+    assert_eq!(asks.count_waiting(7), 1);
+    // Its call was not answered: asked again, by a later process, it is asked.
+    assert_eq!(push(&mut asks, ask(4, 7, "t1", now)), None);
 }
 
 #[test]
@@ -80,7 +146,7 @@ fn a_sessions_requests_on_two_connections_are_shown_one_at_a_time_in_turn() {
     asks.push(ask(1, 7, "t1", start));
     asks.push(ask(2, 7, "t2", start));
     assert!(asks.asked().next().is_none(), "none is found yet");
-    let found = |ask: &Ask<()>| Look::Found(question(&ask.call.tool_use_id));
+    let found = |ask: &Ask| Look::Found(question(&ask.call.tool_use_id));
     asks.look(start, found);
     let first: Vec<String> = (asks.unshown())
         .map(|a| a.call.tool_use_id.clone())
@@ -88,7 +154,7 @@ fn a_sessions_requests_on_two_connections_are_shown_one_at_a_time_in_turn() {
     assert_eq!(first, ["t1"]);
     // Both wait for the person, the one shown and the one behind it, until answered.
     let asked =
-        |asks: &Asks<()>| -> Vec<String> { asks.asked().map(|(_, id)| id.to_owned()).collect() };
+        |asks: &Asks| -> Vec<String> { asks.asked().map(|(_, id)| id.to_owned()).collect() };
     assert_eq!(asked(&asks), ["t1", "t2"]);
     asks.unshown().next().unwrap().shown = Some(start);
     // The second waits while the first card is shown, and is not shown with it.
@@ -114,7 +180,7 @@ fn a_call_that_does_not_show_in_time_is_denied_and_one_found_is_asked_in_turn() 
     asks.push(ask(1, 7, "t1", start));
     asks.push(ask(2, 8, "t2", start));
     assert_eq!(asks.deadline(), Some(start + FIND_WITHIN));
-    let found = |ask: &Ask<()>| match ask.call.tool_use_id.as_str() {
+    let found = |ask: &Ask| match ask.call.tool_use_id.as_str() {
         "t2" => Look::Found(question("run make?")),
         _ => Look::NotWaiting,
     };
@@ -266,13 +332,13 @@ fn questions_are_asked_by_their_blocks_and_unasked_ones_are_denied_saying_why() 
 }
 
 #[test]
-fn a_gone_connections_requests_leave() {
+fn a_gone_processs_requests_leave() {
     let now = Instant::now();
     let mut asks = Asks::default();
     asks.push(ask(1, 7, "t1", now));
     asks.push(ask(2, 8, "t2", now));
     assert!(asks.remove_where(|ask| ask.key == 99).is_empty());
-    let gone = asks.remove_where(|ask| ask.from.number == 1);
+    let gone = asks.remove_where(|ask| ask.from == Process(1));
     assert_eq!(gone.len(), 1);
     assert!(!asks.is_empty());
 }
@@ -295,7 +361,7 @@ fn what_the_queue_costs_a_key() {
     for waiting in [0, 1, 16, 256] {
         let mut asks = Asks::default();
         for n in 0..waiting {
-            asks.push(ask(n, n, &format!("t{n}"), now));
+            asks.push(ask(n, n.into(), &format!("t{n}"), now));
         }
         let rounds = 10_000u32;
         let started = Instant::now();
@@ -323,7 +389,7 @@ fn each_request_taken_gets_an_id_of_osos_that_reads_back() {
     let mut asks = Asks::default();
     asks.push(ask(1, 7, "t1", now));
     asks.push(ask(2, 8, "t1", now));
-    let found = |_: &Ask<()>| Look::Found(question("q"));
+    let found = |_: &Ask| Look::Found(question("q"));
     asks.look(now, found);
     for ask in asks.unshown() {
         ask.shown = Some(now);
@@ -373,7 +439,7 @@ fn ids_count_on_from_where_the_app_starts_them_so_that_a_restart_names_none_agai
     // Only the first start counts: ids never go back.
     asks.ids_after(5);
     asks.push(ask(1, 7, "t1", now));
-    asks.look(now, |_: &Ask<()>| Look::Found(question("q")));
+    asks.look(now, |_: &Ask| Look::Found(question("q")));
     for ask in asks.unshown() {
         ask.shown = Some(now);
     }

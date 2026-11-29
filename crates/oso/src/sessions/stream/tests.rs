@@ -6,8 +6,14 @@ use std::io::BufReader;
 use std::sync::Mutex;
 use std::sync::mpsc;
 
-use super::{Item, MAX_WAITING, NotSent, Out, batch, next_line, offer, write};
-use crate::sessions::native::wire::{Event, MAX_LINE};
+use serde_json::{Value, json};
+
+use super::{
+    Item, Line, MAX_ANSWERS, MAX_WAITING, NotSent, Out, Queue, batch, next_line, offer, write,
+};
+use crate::sessions::native::asks::Made;
+use crate::sessions::native::wire::permission::Request;
+use crate::sessions::native::wire::{self, Event, MAX_LINE};
 
 fn lines(bytes: &[u8], capacity: usize) -> Vec<Result<Vec<u8>, usize>> {
     let mut reader = BufReader::with_capacity(capacity, bytes);
@@ -63,7 +69,7 @@ fn events_go_on_in_batches_then_the_end() {
         .iter()
         .map(|out| match out {
             Out::Events(events) => events.len(),
-            Out::Ended { .. } | Out::Past(_) => 0,
+            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) => 0,
         })
         .sum();
     assert_eq!(events, 3);
@@ -106,7 +112,7 @@ fn a_batch_holds_at_most_its_most() {
         .iter()
         .filter_map(|out| match out {
             Out::Events(events) => Some(events.len()),
-            Out::Ended { .. } | Out::Past(_) => None,
+            Out::Ended { .. } | Out::Past(_) | Out::Asked(_) => None,
         })
         .collect();
     assert!(
@@ -134,13 +140,22 @@ impl std::io::Write for Written {
     }
 }
 
+/// The written text's lines.
+fn written_lines(written: &Written) -> Vec<String> {
+    let text = String::from_utf8(written.0.lock().unwrap().clone()).unwrap();
+    text.lines().map(str::to_owned).collect()
+}
+
 #[test]
 fn a_send_never_waits_and_a_full_or_closed_input_refuses_it() {
-    let (input, lines) = mpsc::sync_channel(MAX_WAITING);
+    let (input, lines) = Queue::new();
     for n in 0..MAX_WAITING {
-        assert_eq!(offer(&input, format!("{n}\n")), Ok(()));
+        assert_eq!(offer(&input, Line::Text(format!("{n}\n"))), Ok(()));
     }
-    assert_eq!(offer(&input, "late\n".into()), Err(NotSent::Full));
+    assert_eq!(
+        offer(&input, Line::Text("late\n".into())),
+        Err(NotSent::Full)
+    );
     // The writer writes them in order, and stops once the queue goes.
     let written = Written::default();
     let (kept, writer) = (
@@ -149,20 +164,140 @@ fn a_send_never_waits_and_a_full_or_closed_input_refuses_it() {
     );
     drop(input);
     writer.join().unwrap();
-    let text = String::from_utf8(kept.0.lock().unwrap().clone()).unwrap();
-    assert_eq!(text.lines().count(), MAX_WAITING);
-    assert!(text.starts_with("0\n1\n"));
-    let (input, lines) = mpsc::sync_channel::<String>(MAX_WAITING);
+    let lines = written_lines(&kept);
+    assert_eq!(lines.len(), MAX_WAITING);
+    assert_eq!(lines[..2], ["0", "1"]);
+    let (input, lines) = Queue::new();
     drop(lines);
-    assert_eq!(offer(&input, "x\n".into()), Err(NotSent::Closed));
+    assert_eq!(
+        offer(&input, Line::Text("x\n".into())),
+        Err(NotSent::Closed)
+    );
+}
+
+/// The answers to the CLI's requests have a place of their own: a full queue of messages never
+/// refuses one, and they go in turn with the messages, the line made by the writer (ADR 0195).
+#[test]
+fn an_answer_has_a_place_whatever_waits_and_its_line_is_made_by_the_writer() {
+    let (input, lines) = Queue::new();
+    for n in 0..MAX_WAITING {
+        offer(&input, Line::Text(format!("{n}\n"))).unwrap();
+    }
+    let allow = json!({ "behavior": "allow", "updatedInput": {}, "toolUseID": "toolu_1" });
+    for n in 0..MAX_ANSWERS - 1 {
+        let answer = Line::Answer {
+            request_id: format!("q{n}"),
+            result: allow.clone(),
+        };
+        assert_eq!(offer(&input, answer), Ok(()));
+    }
+    let refusal = Line::Refuse {
+        request_id: "r".into(),
+        why: "oso does not answer hook_callback".into(),
+    };
+    assert_eq!(offer(&input, refusal), Ok(()));
+    let over = Line::Answer {
+        request_id: "over".into(),
+        result: allow.clone(),
+    };
+    assert_eq!(offer(&input, over), Err(NotSent::Full));
+    assert_eq!(
+        offer(&input, Line::Text("late\n".into())),
+        Err(NotSent::Full)
+    );
+    let written = Written::default();
+    let kept = written.clone();
+    drop(input);
+    write(written, &lines);
+    let lines = written_lines(&kept);
+    assert_eq!(lines.len(), MAX_WAITING + MAX_ANSWERS);
+    let read = |line: &str| -> Value { serde_json::from_str(line).unwrap() };
+    let first = read(&lines[MAX_WAITING]);
+    assert_eq!(first["type"], "control_response");
+    assert_eq!(first["response"]["request_id"], "q0");
+    assert_eq!(first["response"]["response"]["behavior"], "allow");
+    assert!(!lines.iter().any(|line| line.contains("toolUseID")));
+    let last = read(lines.last().unwrap());
+    assert_eq!(last["response"]["subtype"], "error");
 }
 
 #[test]
 fn a_writer_whose_process_went_stops() {
-    let (input, lines) = mpsc::sync_channel(MAX_WAITING);
-    offer(&input, "a\n".into()).unwrap();
-    offer(&input, "b\n".into()).unwrap();
+    let (input, lines) = Queue::new();
+    offer(&input, Line::Text("a\n".into())).unwrap();
+    offer(&input, Line::Text("b\n".into())).unwrap();
     // It returns at the first failed write, with the queue still open.
     write(Written(std::sync::Arc::default(), true), &lines);
     drop(input);
+}
+
+/// A request is read with what it shows made off the UI thread, and handed on in its place:
+/// after the events before it (ADR 0195).
+#[test]
+fn a_request_goes_on_with_its_block_after_the_events_before_it() {
+    let line = json!({
+        "type": "control_request",
+        "request_id": "q1",
+        "request": {
+            "subtype": "can_use_tool",
+            "tool_name": "Bash",
+            "input": { "command": "make" },
+            "tool_use_id": "t1",
+        },
+    })
+    .to_string();
+    let item = super::item(wire::parse(line.as_bytes()), 42);
+    let Item::Asked(requested) = item else {
+        panic!("a request");
+    };
+    assert_eq!(requested.asked.request_id, "q1");
+    assert!(matches!(requested.made, Made::Call(_)));
+    assert_eq!(
+        requested.pid, 42,
+        "its answer goes to the process that asked"
+    );
+    let hook = json!({ "subtype": "hook_callback" });
+    let refused = json!({ "type": "control_request", "request_id": "q2", "request": hook });
+    let refused = refused.to_string();
+    assert!(matches!(
+        super::item(wire::parse(refused.as_bytes()), 42),
+        Item::Event(Event::Request(request)) if matches!(*request, Request::Unsupported { .. })
+    ));
+
+    let (queue, events) = mpsc::sync_channel(16);
+    queue
+        .send(Item::Event(Event::Other("before".into())))
+        .unwrap();
+    queue.send(Item::Asked(requested)).unwrap();
+    queue
+        .send(Item::Event(Event::Cancel(Some("q1".into()))))
+        .unwrap();
+    queue
+        .send(Item::Ended {
+            status: Some(0),
+            stderr: String::new(),
+        })
+        .unwrap();
+    let got = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let into = std::sync::Arc::clone(&got);
+    batch(&events, Box::new(move |out| into.lock().unwrap().push(out)));
+    let got = std::mem::take(&mut *got.lock().unwrap());
+    let order: Vec<String> = got
+        .iter()
+        .flat_map(|out| match out {
+            Out::Events(events) => events.iter().map(|event| format!("{event:?}")).collect(),
+            Out::Asked(requested) => vec![format!("asked {}", requested.asked.request_id)],
+            Out::Ended { .. } => vec!["ended".to_owned()],
+            Out::Past(_) => vec![],
+        })
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "Other(\"before\")",
+            "asked q1",
+            "Cancel(Some(\"q1\"))",
+            "ended"
+        ]
+    );
 }

@@ -2,8 +2,9 @@
 //! `[sessions] claude` names, which writes its arguments and the first message of its input
 //! to files, leaving the control layer's requests unanswered (step 2c), prints stream-json
 //! lines the flow wrote, and exits with the status the flow gives it.
-//! The asking fake also asks the person's permission through `oso mcp --permission`, as its
-//! `--mcp-config` names it, the way `claude` calls its `--permission-prompt-tool`.
+//! The asking fake also asks the person's permission on its own standard output, a `can_use_tool`
+//! request, and keeps oso's answers from its standard input, as `claude` does with
+//! `--permission-prompt-tool=stdio` (ADR 0195).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the stream's
 //! lines, rows and rendering, the command line and the tracker have their own tests.
@@ -40,6 +41,36 @@ exit "$(cat "$dir/go")"
 /// What the person writes as the first message.
 const MESSAGE: &str = "hello there";
 
+/// What a fake runs, where it says `READ_ANSWERS`, to keep each answer oso writes on its standard
+/// input, a `control_response` a line, in `answered`, as the CLI reads them (ADR 0195): from a
+/// copy of its input, as a job in the background reads `/dev/null` otherwise. `answers` says how
+/// many came.
+const READ_ANSWERS: &str = r#"exec 3<&0
+while IFS= read -r line <&3; do
+  case "$line" in *'"control_response"'*) printf '%s\n' "$line" >> "$dir/answered" ;; esac
+done &
+answers() { if [ -f "$dir/answered" ]; then echo $(( $(wc -l < "$dir/answered") )); else echo 0; fi; }"#;
+
+/// A fake's `can_use_tool` request `n` about `name`'s call `id` with `input`, as the CLI writes
+/// it on its standard output; its id is `req-N`.
+fn can_use_tool(n: u64, name: &str, id: &str, input: &Value) -> String {
+    json!({"type": "control_request", "request_id": format!("req-{n}"), "request": {
+        "subtype": "can_use_tool",
+        "tool_name": name,
+        "input": input,
+        "tool_use_id": id,
+    }})
+    .to_string()
+}
+
+/// What oso's answer `line`, a `control_response`, gives the CLI: its permission result.
+fn said(line: &str) -> Value {
+    let answer: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(answer["type"], "control_response", "{answer}");
+    assert!(!line.contains("toolUseID"), "{line}");
+    answer["response"]["response"].clone()
+}
+
 struct Flow {
     scratch: Scratch,
     project: PathBuf,
@@ -60,7 +91,8 @@ impl Flow {
         fs::write(project.join("notes.md"), "notes\n").unwrap();
         let fake = scratch.write(
             "fake-claude",
-            fake.replace("DIR", &scratch.path().display().to_string())
+            (fake.replace("READ_ANSWERS", READ_ANSWERS))
+                .replace("DIR", &scratch.path().display().to_string())
                 .as_bytes(),
         );
         fs::set_permissions(&fake, fs::Permissions::from_mode(0o700)).unwrap();
@@ -279,10 +311,10 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     app.wait_for_exit();
 }
 
-/// The asking fake: as [`FAKE`], then, once the flow writes `ask`, the bridge its
-/// `--mcp-config` names, as `oso mcp --pid PID --permission`, asked about three calls: the
-/// first two the stream has, and one it has not. The bridge's answers go to `answers`; then it
-/// prints `after.jsonl` and waits for `go`.
+/// The asking fake: as [`FAKE`], then, once the flow writes `ask`, asks on its standard output
+/// about three calls, `req-2` to `req-4`: the first two the stream has, and one it has not. Once
+/// oso answered all three, the answers go to `answers`; then it prints `after.jsonl` and waits
+/// for `go`.
 const ASKING_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
@@ -292,24 +324,17 @@ while IFS= read -r first; do
 done
 printf '%s\n' "$first" > "$dir/first.$$"
 cat "$dir/stream.jsonl"
+READ_ANSWERS
 while [ ! -f "$dir/ask" ]; do sleep 0.1; done
-oso=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
-pid=$(sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
 ask() {
-  printf '{"jsonrpc":"2.0","id":%s,"method":"tools/call","params":{"name":"permission","arguments":{"tool_name":"Bash","input":{"command":"%s"},"tool_use_id":"%s"}}}\n' "$1" "$2" "$3"
+  printf '{"type":"control_request","request_id":"req-%s","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"%s"},"tool_use_id":"%s"}}\n' "$1" "$2" "$3"
 }
-{
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-  ask 2 'rm -rf build' t1
-  ask 3 'make' t2
-  ask 4 'make' t9
-  while [ ! -f "$dir/answers" ]; do sleep 0.1; done
-} | "$oso" mcp --pid "$pid" --permission | {
-  IFS= read -r init
-  : > "$dir/partial"
-  for n in 2 3 4; do IFS= read -r line; printf '%s\n' "$line" >> "$dir/partial"; done
-  mv "$dir/partial" "$dir/answers"
-}
+ask 2 'rm -rf build' t1
+ask 3 'make' t2
+ask 4 'make' t9
+while [ "$(answers)" -lt 3 ]; do sleep 0.1; done
+head -n 3 "$dir/answered" > "$dir/partial"
+mv "$dir/partial" "$dir/answers"
 cat "$dir/after.jsonl"
 while [ ! -f "$dir/go" ]; do sleep 0.1; done
 exit "$(cat "$dir/go")"
@@ -384,14 +409,14 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
         .write("after.jsonl", format!("{}\n", after.join("\n")).as_bytes());
     let mut app = sent(&flow);
 
-    // The prompt tool and the bridge that lists it are on the session's line.
+    // The stdio route and the bridge that claims the session early are on the session's line.
     let run = flow.wait_for_file("run.");
     assert!(
         run.lines()
-            .any(|line| line == "arg --permission-prompt-tool=mcp__oso__permission"),
+            .any(|line| line == "arg --permission-prompt-tool=stdio"),
         "{run}"
     );
-    assert!(run.contains(r#""--permission"]"#), "{run}");
+    assert!(run.contains(r#""--claim"]"#), "{run}");
     app.wait_for("the calls", |state| {
         state["buffer"]["name"] == "*claude: proj*" && text(state).contains("$ Bash · make")
     });
@@ -416,7 +441,7 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
     assert!(shown.ends_with("\n$ rm -rf build\n"), "{shown}");
     request::go(&mut app);
     request::allow(&mut app);
-    // Answered, the next call the bridge asks about has its own block.
+    // Answered, the next call the CLI asks about has its own block.
     request::request(&mut app, "the second block");
     request::go(&mut app);
     request::answer(&mut app, "n");
@@ -450,21 +475,24 @@ fn a_native_sessions_calls_are_asked_of_the_person_with_the_agent_channel_off() 
     }
 }
 
-/// What the bridge told the asking fake: an allow with the call's own input, the person's
-/// denial, and a denial of the call the stream lacks.
+/// What oso told the asking fake, by each request's id: an allow with the call's own input, the
+/// person's denial, and a denial of the call the stream lacks.
 fn check_answers(flow: &Flow) {
-    let answers: Vec<Value> = flow
-        .wait_for_file("answers")
-        .lines()
-        .map(|line| serde_json::from_str(line).unwrap())
-        .collect();
-    let said: Vec<Value> = answers
-        .iter()
-        .map(|answer| {
-            let text = answer["result"]["content"][0]["text"].as_str().unwrap();
-            serde_json::from_str(text).unwrap()
+    let answers = flow.wait_for_file("answers");
+    let mut by_id: Vec<(String, Value)> = (answers.lines())
+        .map(|line| {
+            let answer: Value = serde_json::from_str(line).unwrap();
+            let id = answer["response"]["request_id"]
+                .as_str()
+                .unwrap()
+                .to_owned();
+            (id, said(line))
         })
         .collect();
+    by_id.sort_by(|a, b| a.0.cmp(&b.0));
+    let ids: Vec<&str> = by_id.iter().map(|(id, _)| id.as_str()).collect();
+    assert_eq!(ids, ["req-2", "req-3", "req-4"], "each answered once");
+    let said: Vec<Value> = by_id.into_iter().map(|(_, said)| said).collect();
     assert_eq!(
         said[0],
         json!({"behavior": "allow", "updatedInput": {"command": "rm -rf build"}})

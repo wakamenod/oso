@@ -2,7 +2,7 @@
 //! an edit taller than the window and a command: the block is the last text of the conversation,
 //! what the person types in the composer is text; `C-c C-j` goes to the line, where `y` shows what was not read and allows only once all of it was, `C-u y` asks first, and
 //! its question closes as oso's window loses the front. While it waits the session does not switch
-//! to the TUI and a restart waits; and once its bridge goes, so does the block.
+//! to the TUI and a restart waits; and once the CLI withdraws it, so does the block.
 //!
 //! Must not depend on: the app's internals; what counts as read, and when a key answers, have their
 //! own tests.
@@ -209,14 +209,10 @@ pub(super) fn asking(name: &str) -> (Flow, App) {
     (flow, app)
 }
 
-/// What the bridge told the fake of each call.
+/// What oso told the fake of each call.
 pub(super) fn answers(flow: &Flow) -> Vec<Value> {
     (flow.wait_for_file("answers").lines())
-        .map(|line| {
-            let answer: Value = serde_json::from_str(line).unwrap();
-            let said = answer["result"]["content"][0]["text"].as_str().unwrap();
-            serde_json::from_str(said).unwrap()
-        })
+        .map(super::said)
         .collect()
 }
 
@@ -357,11 +353,11 @@ fn a_call_not_read_is_allowed_after_a_question_and_one_that_goes_takes_its_block
     answer_question(&mut app, "y");
     app.wait_for("the edit answered", |state| !docked(state));
 
-    // The command's bridge goes while point is on its line.
+    // The CLI withdraws the command's request while point is on its line (ADR 0195).
     asks(&flow, &mut app, "ask2", Keyboard::Japanese);
     request(&mut app, "the command's block");
     go(&mut app);
-    flow.scratch.write("answers", b"gone\n");
+    flow.scratch.write("cancel", b"req-3");
     let state = app.wait_for("the block gone", |state| !docked(state));
     assert!(in_composer(&state), "{state}");
     app.send_keys("C-c C-o");

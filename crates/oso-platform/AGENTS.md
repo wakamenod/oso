@@ -10,7 +10,8 @@ state, configuration and cache (ADR 0142) live, the home directory, and who else
 listing a directory relative to itself, with the names of owners and groups and the local time
 zone's offset that a directory listing shows (ADR 0114, ADR 0134). The
 control sockets' transport lives in `control`, in every build, for the dev socket,
-the agent channel (ADR 0085) and the sessions' socket (ADR 0165, step 2); only the dev
+the agent channel (ADR 0085) and the sessions' socket (ADR 0165, step 2; its bridges' claims
+alone since ADR 0195); only the dev
 tooling and the agent channel listen. Passing descriptors over a connection (`control/unix/rights.rs`) and a PTY master
 from a descriptor serve the restart of terminals, `oso dev`'s (ADR 0120, step 11) and
 `oso-restart`'s, whose socket pair `ControlStream::pair` makes and whose new instance takes it

@@ -45,9 +45,9 @@ pub enum Socket {
     Dev,
     /// The agent channel, `<pid>-agent.sock` (ADR 0085).
     Agent,
-    /// The permission questions of native sessions' bridges, `<pid>-session.sock` (ADR 0165,
-    /// step 2): there while a native session of the instance runs or starts, whether or not
-    /// the agent channel is on.
+    /// Native sessions' bridges' early claims, `<pid>-session.sock` (ADR 0165, step 2; ADR
+    /// 0195): there while a native session of the instance runs or starts, whether or not the
+    /// agent channel is on.
     Session,
 }
 

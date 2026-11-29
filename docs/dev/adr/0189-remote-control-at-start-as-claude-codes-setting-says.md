@@ -60,8 +60,9 @@ other than ssh's `git`, is never connected, as before.
   time a session connects this way while oso runs, a row says: "Remote Control connects this
   session to claude.ai, as remoteControlAtStartup in your Claude Code settings says: its
   conversation and tool output, earlier ones too, its name, git remotes, branch and directory
-  are sent there and kept, and whoever holds the account can drive it. native-remote-control
-  turns it off for this session." A start that stays off for its remotes says why, as before.
+  are sent there and kept, and whoever holds the account can drive it and answer its calls,
+  questions and plans there. native-remote-control turns it off for this session." (ADR 0195
+  added the requests.) A start that stays off for its remotes says why, as before.
 - **Secret text.** A session whose transcript or composer holds secret text
   ([ADR 0044](0044-control-socket-trust-and-secret-buffers.md)) is not connected at its start,
   as its start would send what was said. This is judged as the start is ordered, again as a held
