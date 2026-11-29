@@ -9,7 +9,7 @@ use oso_core::syntax::Highlight::{self, Comment, Constant, Function, Keyword, Pr
 use super::fence::MAX_FENCE_BYTES;
 use super::highlight_tests::{highlighted, runs};
 use super::long_line::MAX_LINE_BYTES;
-use super::{Document, Failure, Highlighted, wall};
+use super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
@@ -231,8 +231,8 @@ fn a_zsh_file_highlights_with_bashs_grammar() {
     assert_eq!(document.highlights().len(), text.len());
 }
 
-/// Many heredocs opened on one line, up to the line's limit: what the scanner serializes stops
-/// at tree-sitter's buffer, and the text still parses and highlights.
+/// Many heredocs opened on one line, up to the line's limit: past what fits tree-sitter's
+/// buffer the scanner serializes nothing, and the text still parses and highlights.
 #[test]
 fn many_heredocs_on_one_line_parse() {
     let mut line = "cat".to_owned();
@@ -297,8 +297,8 @@ fn a_long_shell_fence_stays_plain() {
     assert_plain(&document, &text, "echo $x");
 }
 
-/// A first parse past its time fails as too slow, and stays plain: deep `$(` nesting, which
-/// the grammar parses, is still bounded by the limits (ADR 0111).
+/// Deep `$(` nesting parses and highlights in the worker's slices, well within the limits
+/// (ADR 0111).
 #[test]
 fn deep_command_substitutions_are_bounded() {
     let text = format!("{}x{}\n", "$(".repeat(4_000), ")".repeat(4_000));
@@ -314,12 +314,6 @@ fn deep_command_substitutions_are_bounded() {
             )
         })
         .find(|done| *done != Highlighted::Paused);
-    assert!(
-        matches!(
-            done,
-            Some(Highlighted::Done | Highlighted::Failed(Failure::TooSlow))
-        ),
-        "{done:?}"
-    );
+    assert_eq!(done, Some(Highlighted::Done));
     assert_eq!(document.highlights().len(), text.len());
 }

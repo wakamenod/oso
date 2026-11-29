@@ -504,12 +504,14 @@ gains `amended by 0192`.
 ### Step 2c: Bash
 
 - **`Language::Bash`** (public), from `tree-sitter-bash` `=0.25.1`, for `Mode::Bash`, so zsh's
-  files too; `Buffer::can_highlight` allows it. Its scanner was read before adding it: it
-  serializes its stack of heredocs only while the room lasts, and keeps nothing past it.
+  files too; `Buffer::can_highlight` allows it. Its scanner was read before adding it: when
+  its stack of heredocs does not fit tree-sitter's buffer it serializes nothing, and the
+  scanner starts again from an empty state.
 - **oso's queries,** `queries/bash/highlights.scm` from upstream's, and
   `queries/bash/definitions.scm`, oso's own: a `function_definition`, in either form, whatever
-  its body, is a function. Keywords are upstream's and the declaration commands (`declare`,
-  `local`, `readonly`, `typeset`); `$1`, `$@` and `$?` are variables as `$x` is. A
+  its body, is a function. Keywords are upstream's, the declaration commands (`declare`,
+  `local`, `readonly`, `typeset`) and `unsetenv`, which the grammar reads as `unset`; `$1`,
+  `$@` and `$?` are variables as `$x` is. A
   double-quoted string's `"` and text are `String`, so the code in its `$(…)`, `${…}` and `$x`
   is code, its words and `$` plain. A heredoc's body is a `String` throughout, with its
   commands and variables drawn over it: the grammar keeps the text before a body's first `$` in
@@ -522,8 +524,8 @@ gains `amended by 0192`.
   heredoc's word from 1 to 4,096 bytes (past what the scanner keeps), 2,000 heredocs one after
   another, deep `$(` nesting, the parse, the fences and a long fence, the definitions; a seed
   of Bash and one of Markdown with `sh` and `zsh` fences, and the pieces `$(`, `<<A`, `A` and
-  `bash` appended to the property tests; the atoms `$(`, `"$(`, `${`, `<<A`, `case a in ` and
-  `$((` appended to the crafted texts.
+  `bash` appended to the property tests; the atoms `$(`, `"$(`, `${`, `<<A`, `case a in `,
+  `$((` and `[[ a =~ x(` appended to the crafted texts.
 - **Measured** with `syntax_perf`, release, on the author's Mac under the load of other
   sessions' builds (load average 12–17, the example at `nice -n 19`), so the longest slices
   read high. Input: 2 MiB of the shell scripts of installed tools (902 files):
@@ -537,10 +539,19 @@ gains `amended by 0192`.
   16 KiB of these scripts, 0.65 ms in 64 KiB, 13 ms in 256 KiB and 92 ms in 2 MiB, as much as
   a first parse, wherever it falls, and so do 2 MiB of one `echo a b` a line. A later parse's
   1 s limit holds it, in slices; shell scripts are seldom past a few tens of KiB.
-- **Crafted texts of 2 MB,** a few characters a line repeated (`$(`, `"$(`, `${`, `$((`, a
-  backtick, `(`, `{`, `[[`, `<<A`, `case a in`, `if a; then`, `"`, heredocs of `$(`), are
+- **Crafted texts of 2,000,000 bytes,** a few characters a line repeated (`$(`, `"$(`, `${`, `$((`, a
+  backtick, `(`, `{`, `[[`, `<<A`, `case a in`, `if a; then`, `"`, heredocs of `$(`, an
+  unclosed `(` after `=~`), are
   highlighted, or reach a first parse's 5 s or the highlighting limits and stay plain, as the
   same kinds of text do in Rust's grammar. Lines of 4,000 heredocs, and heredocs whose word is
   4 KiB long, parse in under 20 ms.
 - **Compiling the queries,** release, fresh each time, 5 runs: the highlights 1.8–3.8 ms, the
   definitions 1.2–1.7 ms.
+- **Left as they are:**
+  - A key in a large script costs a whole parse, above. A document whose first parse took
+    over 1 s, crafted text only, fails at its first key under a later parse's limit and stays
+    plain. The slices after a key ran to 34–42 ms under load; how much of it is the parse,
+    `changed_ranges` and freeing the old tree is not measured. A cap of Bash's own in
+    `most_bytes`, or a look at why the grammar reuses so little, is for a later step.
+  - Regular expressions after `=~` stay plain.
+  - Each new test runs in 0.05 s or less in a debug build.

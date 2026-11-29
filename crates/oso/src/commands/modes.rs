@@ -134,7 +134,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "bash-mode",
-        doc: "Set the current buffer's major mode to Bash.\n\nIt has no highlighting yet (ADR 0192).",
+        doc: "Set the current buffer's major mode to Bash.\n\nIts text is highlighted as Bash, zsh's files too. Setting it again in a buffer whose highlighting stopped tries again.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: bash_mode,
