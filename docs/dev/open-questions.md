@@ -381,7 +381,11 @@ item notes when it must be settled.
 - Tree-sitter grammars beyond Rust, Markdown, TOML, Go, JavaScript, TypeScript and TSX
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
   YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)): LaTeX and Swift have
-  modes and no grammar, and keep the line before's indentation.
+  modes and no grammar, and keep the line before's indentation. C, C++, Ruby and Bash get theirs
+  in [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)'s steps.
+- After ADR 0192: indentation rules for C, C++, Ruby and Bash (their own ADR, C and C++
+  first); range formatting and format on save; Ruby's `def … end` as one sexp; a configured
+  table of file names to modes, for a C header.
 - After ADR 0164's indentation: rules for LaTeX and Swift; `style` attributes and Markdown's raw
   HTML as CSS and HTML; the layouts Prettier writes that the rules do not know (a long condition
   broken inside `if (`, a JSX attribute on the tag's line with the rest under it); a `/` after
@@ -464,8 +468,9 @@ item notes when it must be settled.
 
 - The review layout's toggle: another ratio, or the slot below the review so that two panes
   side by side get the frame's width; and carrying the trees kept behind a frame's (a space's
-  other trees, a zoom and the review layout's tree from before) across a restart, all together
-  ([ADR 0160](adr/0160-the-review-layout.md)).
+  other trees, a zoom, the review layout's tree from before, and the side of the spaces switch
+  not in front) across a restart, all together
+  ([ADR 0160](adr/0160-the-review-layout.md), [ADR 0194](adr/0194-spaces-on-and-off.md)).
 - Search tests that read a result before isearch's worker runs: 16 in `oso-core`'s
   `isearch_regexp_tests`, `isearch_migemo_tests` and `cursors/isearch_tests` assert right after
   `isearch_repeat` or `isearch_mark`, which search a few bytes with a pattern already built, so

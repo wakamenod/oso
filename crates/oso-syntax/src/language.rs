@@ -68,10 +68,14 @@ impl Language {
             Mode::Css => Some(Self::Css),
             Mode::Json => Some(Self::Json),
             Mode::Yaml => Some(Self::Yaml),
-            // These modes of ADR 0138 have no grammar yet.
+            // These modes of ADR 0138 have no grammar yet, nor ADR 0192's until theirs come.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
+            | Mode::C
+            | Mode::Cpp
+            | Mode::Ruby
+            | Mode::Bash
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -174,6 +178,10 @@ mod tests {
         assert_eq!(Language::of(Mode::Yaml), Some(Language::Yaml));
         assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), None);
+        // Until their grammars come (ADR 0192).
+        for mode in [Mode::C, Mode::Cpp, Mode::Ruby, Mode::Bash] {
+            assert_eq!(Language::of(mode), None, "{mode:?}");
+        }
         assert_eq!(Language::of(Mode::Fundamental), None);
         assert_eq!(Language::of(Mode::CopyList), None);
         assert_eq!(Language::of(Mode::CopyView), None);

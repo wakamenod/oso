@@ -426,7 +426,11 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Json
         | Mode::Yaml
         | Mode::Latex
-        | Mode::Swift => false,
+        | Mode::Swift
+        | Mode::C
+        | Mode::Cpp
+        | Mode::Ruby
+        | Mode::Bash => false,
     }
 }
 

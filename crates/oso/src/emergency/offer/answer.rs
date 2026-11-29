@@ -117,6 +117,10 @@ impl Offer {
             | Mode::Yaml
             | Mode::Latex
             | Mode::Swift
+            | Mode::C
+            | Mode::Cpp
+            | Mode::Ruby
+            | Mode::Bash
             | Mode::Brief
             | Mode::Composer
             | Mode::Worktrees

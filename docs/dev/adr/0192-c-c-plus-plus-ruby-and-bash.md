@@ -1,0 +1,382 @@
+# 0192. C, C++, Ruby and Bash
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+[ADR 0111](0111-tree-sitter-highlighting.md) highlights with tree-sitter on worker threads,
+within limits, never in a buffer that may hold secrets. [ADR 0147](0147-highlighting-go-typescript-and-javascript.md)
+and [ADR 0157](0157-highlighting-html-css-json-and-yaml.md) added languages the same way, with
+query parts that several grammars share and, for YAML, oso's copy of a grammar whose scanner
+needed a fix. [ADR 0138](0138-language-servers.md) gives each mode one server from a built-in
+table, started only in a trusted project. [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md)
+gives each mode a sexp table and defun heads by line, and the worker's definitions queries.
+
+The author asked on 2026-11-29 for C++, Ruby and Bash: highlighting with tree-sitter, and the
+language servers clangd, a Ruby server and bash-language-server, with ShellCheck diagnostics and
+shfmt where found. A `.c`, `.cpp`, `.rb` or `.sh` file opens in Fundamental mode today.
+
+Two things the servers need are missing from ADR 0138:
+
+- **Pull diagnostics.** oso takes the diagnostics a server publishes (`publishDiagnostics`).
+  ruby-lsp sends its diagnostics only when asked (`textDocument/diagnostic`), so with it oso
+  would show none. ADR 0138 lists pull diagnostics as a follow-up.
+- **Formatting.** shfmt (through bash-language-server) and clang-format (through clangd) answer
+  `textDocument/formatting`, which oso never sends. ADR 0138 lists format on save as a
+  follow-up.
+
+What does not change: the worker, its schedule and limits (2 MiB, 5 s for a first parse and 1 s
+for a later one, 2 s of highlighting, 256 matches in progress, 1 KiB read by a predicate, 16 KiB
+pieces, no line longer than 16 KiB), the eleven highlight classes, the secret rules, trust, and
+ADR 0118's holds on what an agent's open or save starts.
+
+### The dependencies
+
+Researched on 2026-11-29: each `.crate` downloaded and read, and its C compiled alone with
+`clang -O2 -std=c11` outside the workspace; nothing added or built in it. `cargo deny` and
+`cargo audit` in a scratch copy of the workspace are left to the `add-dependency` step.
+
+| Crate | Version | Licence | What it builds | Notes |
+|---|---|---|---|---|
+| `tree-sitter-c` | `=0.24.2` (2026-04-22) | MIT | `parser.c` 3.9 MB, no external scanner | tree-sitter org; ABI 15 |
+| `tree-sitter-cpp` | `=0.23.4` (2024-11-11) | MIT | `parser.c` 17.3 MB, `scanner.c` 5 KB | tree-sitter org; ABI 14; generated from C's grammar; its scanner keeps a raw string's delimiter, at most 16 characters |
+| `tree-sitter-ruby` | `=0.23.1` (2024-11-11) | MIT | `parser.c` 15.3 MB, `scanner.c` 37 KB | tree-sitter org; ABI 14; the scanner keeps stacks of literals and heredocs |
+| `tree-sitter-bash` | `=0.25.1` (2025-12-02) | MIT | `parser.c` 9.9 MB, `scanner.c` 46 KB | tree-sitter org; ABI 15; the scanner keeps a stack of heredocs |
+
+- **Four crates are new to `Cargo.lock`,** and nothing else is expected: each needs only `cc`
+  and `tree-sitter-language`, locked at 1.2.63 and 0.1.9. ABI 14 and 15 are within tree-sitter
+  0.27.1's range. RustSec lists nothing against them. Each is the newest release.
+  `tree-sitter-cpp`'s and `tree-sitter-ruby`'s packages hold no `LICENSE` file; their metadata
+  says MIT, and the repositories' files name the holders the queries credit.
+- **`unsafe`:** one `LanguageFn::from_raw` per grammar. **`build.rs`:** `cc` compiles the C as
+  C11, with `/utf-8` on MSVC; Ruby's and Bash's add `-Wno-unused-value`, and C's has a branch
+  for `wasm32` that oso's targets never take.
+- **Ruby's scanner needs a fix** that no release carries (Q10): it can write past what
+  tree-sitter gives it to serialize heredocs into, and read back a long heredoc's word wrongly.
+  Upstream fixed it on 2026-03-10 (commit `ad907a69`, `src/scanner.c` only) and has not
+  released since 2024-11. Bash's scanner checks the room before each write, and C++'s holds at
+  most 16 characters.
+- **Cost:** each file compiles in under 0.8 s with `clang -O2`. The objects hold about 7.5 MB
+  (C++ 3.43 MB, Ruby 2.11 MB, Bash 1.37 MB, C 0.63 MB; measured the same way, Go's is 0.23 MB,
+  Rust's 1.13 MB, TypeScript's 1.43 MB), so the release binary grows from about 27.2 MB to about
+  34.7 MB. About 46 MB more C is compiled once per clean build.
+- **C++'s grammar was generated from an older C:** of C 0.24.2's node kinds, it lacks
+  `macro_type_specifier`, `variadic_parameter` and the anonymous `auto`.
+- **Windows:** `just clippy-windows`'s stub compiler serves any crate that builds C with `cc`.
+
+### The servers
+
+- **clangd** reads a compilation database (`compile_commands.json`, or `compile_flags.txt`)
+  that it finds in each file's directories and their `build/`; without one it guesses flags, and
+  a real project's includes are reported as not found. It runs a compiler only when told which
+  with `--query-driver`. Its background index writes `.cache/clangd/index/` beside the
+  database. macOS's Command Line Tools put `/usr/bin/clangd` on `PATH`.
+- **ruby-lsp** (0.26.11, 2026-08, MIT; the server of VS Code's Ruby extension) parses with
+  Prism. In a project with a Gemfile it writes `.ruby-lsp/` under the root (with its own
+  `.gitignore`), runs `bundle install` and, at most daily, `bundle update` for its own gems
+  there, which can reach rubygems.org, then runs again under `bundle exec`: it evaluates the
+  project's Gemfile and loads the add-ons of the gems in its bundle. It needs Ruby 3.0 or later.
+  Its diagnostics, RuboCop's when RuboCop is in the bundle, are pull only.
+- **solargraph** (0.62.2, 2026-11, MIT) publishes diagnostics when told to, reads
+  `.solargraph.yml`, whose `plugins` it loads, and is weaker on code without YARD types.
+- **bash-language-server** (5.8.1, 2026-09, MIT, Node 20 or later) runs `shellcheck` and `shfmt`
+  itself, by the paths its settings (`shellcheckPath`, `shfmt.path`, section `bashIde`) give,
+  `"shellcheck"` and `"shfmt"` by default, found on its own `PATH`; an empty path turns one off.
+  ShellCheck runs on each change, with a 10 s limit. Its only network feature, explainshell, is
+  off unless an endpoint is set. ShellCheck refuses zsh.
+
+## Decision
+
+The author chose on 2026-11-29, through the coordinator, every recommendation below (Q1–Q14),
+with one ADR for the four languages, indentation in a later ADR, and formatting in this one.
+Each part names its question.
+
+### Modes and file names (Q1–Q3, Q5)
+
+- **`Mode` gains `C`, `Cpp`, `Ruby` and `Bash`,** named `C`, `C++`, `Ruby` and `Bash` in the
+  modeline, `c`, `cpp`, `ruby` and `bash` in the configuration (`c++` is no bare TOML key), set
+  by hand with `c-mode`, `cpp-mode`, `ruby-mode` and `bash-mode` (reach `Look`). By the file's
+  name, ignoring ASCII case:
+  - **C:** `.c`.
+  - **C++:** `.cpp`, `.cc`, `.cxx`, `.c++`, `.hpp`, `.hh`, `.hxx`, `.h++`, `.inl`, `.ipp`,
+    `.tpp`, `.cppm`, `.ixx`, and **`.h`** (Q2): C++'s grammar reads a C header well, while a
+    C++ header read as C goes wrong at every `class` and `template`. `c-mode` switches a C
+    header by hand.
+  - **Ruby:** `.rb`, `.rake`, `.gemspec`, `.ru`, `.podspec`, `.jbuilder`, `.builder`, and the
+    names `Gemfile`, `Rakefile`, `Guardfile`, `Podfile`, `Brewfile`, `Vagrantfile`, `Capfile`,
+    `Fastfile`, `Dangerfile`, `Steepfile`, `.irbrc` and `.pryrc`. Not `Gemfile.lock`, `.erb` or
+    `.rbs`, which are other languages.
+  - **Bash:** `.sh`, `.bash`, `.command`, and the names `.bashrc`, `.bash_profile`,
+    `.bash_login`, `.bash_logout`, `.bash_aliases`, `.profile` and `.envrc`; and zsh's
+    (Q5): `.zsh`, `.zshrc`, `.zshenv`, `.zprofile`, `.zlogin` and `.zlogout`. Not `.bats` or
+    `.fish`.
+- **C comes along** (Q1): it costs 0.63 MB, C++'s query is built on a C part anyway, and clangd
+  serves both.
+- **A zsh file is in Bash mode with no server** (Q5): the built-in bash-language-server entry
+  skips it, so its visit starts nothing and it is opened with no server. Its grammar is Bash's,
+  which reads most of zsh.
+- **Shebangs** (Q3), a later step: a file whose name gives Fundamental takes its mode from the
+  loaded text's first line, at most 128 bytes, when it is `#!` and an interpreter's path, or
+  `/usr/bin/env` (with `-S` or not) and a name: `bash`, `sh`, `dash`, `ksh` and `zsh` are Bash
+  (zsh with no server, as above), `ruby`, `jruby` and `truffleruby` Ruby, a version after the
+  name allowed (`ruby3.3`, `bash5`). It is set when the file is loaded and judged ordinary; a
+  buffer that may hold secrets keeps Fundamental, as its mode is visible to agents. Every
+  place that asks which mode a file's buffer should have, such as opening the buffers that fit a
+  server that starts, uses the same rule. A review's sides go by name only.
+- **Indentation until rules come** (Q8): a line keeps the one before's, as in ADR 0138's modes,
+  at two spaces in Ruby and Bash and four in C and C++, tabs eight wide, under EditorConfig.
+  `[modes.c]`, `[modes.cpp]`, `[modes.ruby]` and `[modes.bash]` set them.
+- **The protocol's language names:** `c`, `cpp`, `ruby` and `shellscript`.
+
+### Grammars and queries (Q6, Q10)
+
+- **The four crates, at the versions above,** each an exact version, each `build.rs` and
+  scanner diff read before a bump (T2), listed in `deny.toml` as used only by `oso-syntax`.
+- **`Language` gains `C`, `Cpp`, `Ruby` and `Bash`.**
+- **oso's copy of tree-sitter-ruby** (Q10), as ADR 0157's of YAML: `patches/tree-sitter-ruby/`,
+  the published `.crate` unpacked unchanged on its own commit, then upstream's change to
+  `src/scanner.c` on the next, wired through `[patch.crates-io]`, every file in
+  `patches/tree-sitter-ruby.sha256` under the guard test, and a section in `patches/README.md`.
+  It is dropped at a release that carries the change.
+- **oso's own queries,** written from each grammar's upstream query (MIT, credited in the
+  file's header), cut to the eleven classes, only `#eq?`, `#match?` and `#any-of?`; upstream
+  Ruby's `#is-not? local` goes. Nothing is captured inside a comment.
+  - **Parts:** `queries/c` compiles against both grammars and leaves out the three kinds C++
+    lacks; C's query is `c`, C++'s is `cpp` then `c`, the specific first.
+  - **C and C++:** keywords and `this` are `Keyword`; primitive types, type names and `auto`
+    `Type`; functions and methods, declared and called, and templates' names `Function`;
+    numbers, `true`, `false`, `nullptr`, `NULL`, enumerators and all-caps names `Constant`;
+    fields `Property`; strings, raw strings, characters and `<stdio.h>` `String`;
+    preprocessor directives, a `#define`'s name and attributes (`[[nodiscard]]`) `Macro`, as
+    Rust's attributes and macros are. Namespaces stay plain, as Go's packages do.
+  - **Ruby:** keywords, `self` and `super` `Keyword`; constants `Type`, all-caps ones
+    `Constant`; method names where defined, and calls with a receiver or arguments, `Function`;
+    a bare identifier stays plain, as no locals query tells a call from a variable; symbols
+    `Constant`, as Emacs's ruby-ts-mode draws them, and a hash's `key:` `Property`; `@x`, `@@x`
+    and `$x` `Property`; `nil`, `true`, `false`, numbers and `__FILE__` `Constant`; strings,
+    heredocs, regular expressions, `%w[]` and backtick commands `String`, the code in `#{…}`
+    drawn as code; comments and `=begin` blocks `Comment`.
+  - **Bash:** keywords `Keyword`; command names and defined functions `Function`; variable
+    names (`$x`, `${x}`, `x=`) `Property`; strings, heredoc bodies and `$'…'` `String`, the code
+    in `$(…)` and `${…}` drawn as code; numbers and file descriptors `Constant`; the `#!` line
+    `Comment`. Options (`-f`) stay plain.
+- **No injections** (Q6): a heredoc's or raw string's text stays a `String` whatever its name.
+- **Fences:** `c` and `h` are C; `cpp`, `c++`, `cc`, `cxx` and `hpp` C++; `rb` and `ruby` Ruby;
+  `sh`, `bash`, `shell`, `shellscript` and `zsh` Bash. Not `console`, which holds prompts and
+  output. clangd's hover has `cpp` fences and ruby-lsp's `ruby`.
+- **Definitions queries** (ADR 0190, step 7) for the four, from upstream's tags queries where
+  there are some (C, C++, Ruby): functions, methods, classes, structs, namespaces and modules,
+  enums; Bash's is oso's own, its functions.
+
+### Motion (ADR 0190)
+
+- **`sexp::Table` gains `C` (C and C++), `Ruby` and `Shell`:** C's `"` and `'` strings and
+  `//` and `/* */` comments where no highlights are; Ruby's names ending in `?` or `!`, `@` and
+  `$` before a name, `:` before a symbol, `#` comments; the shell's `-`, `$` and `.` within a
+  word, `#` comments. `def … end` as one sexp in Ruby is left for later.
+- **Defun heads by line:** in C and C++, a line at column 0 that starts with a name (or a
+  destructor's `~`), as a function's, a type's or a variable's declaration does, but not one
+  that starts with `namespace`, `extern`, `using`, `template`, `return`, `case`, `default` or
+  `else`, nor a label, nor one ending with `,` or `\`, which a declaration or a macro goes on
+  past; its defun ends as in the other languages of braces. A namespace's and a linkage
+  block's contents are seldom indented, so those lines would hold every defun after them; a
+  `template<…>` line goes with what it declares. In Ruby `def`, `class` and `module`, after
+  `private` and its kin, at any indentation, ending before the next of the same or a higher
+  level. In Bash `function NAME` and `NAME()`, at any indentation. The definitions' ranges win
+  where the worker sends them.
+
+### Servers (Q4, Q7, Q11)
+
+The table gains three entries; each starts only in a trusted project, as every server does.
+
+| Modes | Server | Found | Settings oso sends | `env` |
+|---|---|---|---|---|
+| C, C++ | `clangd` | `PATH` | none | `SDKROOT`, `DEVELOPER_DIR`, `CPATH`, `C_INCLUDE_PATH`, `CPLUS_INCLUDE_PATH`, `XDG_CACHE_HOME` |
+| Ruby | `ruby-lsp` | `PATH` | none | below |
+| Bash (not zsh's files) | `bash-language-server start` | `PATH` | section `bashIde`: `shellcheckPath`, `shfmt.path`, `explainshellEndpoint = ""` | none |
+
+- **clangd** (Q7) runs with no arguments: no `--query-driver`, so it runs no compiler. When it
+  starts, a look at metadata only finds whether `compile_commands.json`,
+  `build/compile_commands.json` or `compile_flags.txt` is under the root; if none is, `*LSP*`
+  and `*Messages*` say once a project `clangd: no compile_commands.json under ROOT; it guesses
+  the flags`. oso never makes one: that is a build.
+- **ruby-lsp** (Q4). Its `env`: `GEM_HOME`, `GEM_PATH`, `GEM_SPEC_CACHE`, `BUNDLE_PATH`,
+  `BUNDLE_APP_CONFIG`, `BUNDLE_USER_HOME`, `BUNDLE_USER_CONFIG`, `BUNDLE_USER_CACHE`,
+  `BUNDLE_WITH`, `BUNDLE_WITHOUT`, `RUBY_ROOT`, `RUBY_ENGINE`, `RUBY_VERSION`, `RBENV_ROOT`,
+  `RBENV_VERSION`, `ASDF_DIR`, `ASDF_DATA_DIR`, `MISE_DATA_DIR`, `MISE_CONFIG_DIR`,
+  `MISE_CACHE_DIR`, `MISE_STATE_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`.
+  Never `BUNDLE_GEMFILE`, with which ruby-lsp would not compose its own bundle; `RUBYOPT` and
+  `RUBYLIB` only as the person adds them. solargraph is a person's entry:
+  `[lsp.servers.solargraph] modes = ["ruby"]`, `command = ["solargraph", "stdio"]`.
+- **bash-language-server's helpers** (Q11): on the server's thread, before it starts, oso finds
+  `shellcheck` and `shfmt` as it finds every program (`PATH`, never the project, the current
+  directory or a relative entry) and gives their absolute paths in the settings, or `""` for
+  one not found, which `*LSP*` and `*Messages*` then say once a project (`shellcheck is not
+  installed: no lint`). A path in the person's `options` wins, merged as ever. The entry names
+  its helpers and the settings they fill; no other entry has any.
+- **Trust covers what the servers do:** ruby-lsp's bundle runs the project's Gemfile and gems
+  and can reach rubygems.org, as taplo can reach a schema (ADR 0138, step 5); clangd and
+  ruby-lsp write `.cache/clangd/` and `.ruby-lsp/` into the project, as rust-analyzer writes
+  `target/rust-analyzer`.
+
+### Pull diagnostics (Q4)
+
+- **`initialize` claims `textDocument.diagnostic`,** with no dynamic registration and no related
+  documents, and `workspace.diagnostics.refreshSupport`.
+- **A server that offers `diagnosticProvider` is asked** for a document's diagnostics after it is
+  opened, after each change once the person pauses (as completion as you type waits), and after
+  a save, one ask a document at a time: a newer ask cancels the older (`$/cancelRequest`). It
+  sends the last `resultId`; `unchanged` keeps the report, `full` replaces it.
+- **When it says `interFileDependencies`,** a save asks again for every document it follows.
+  `workspace/diagnostic/refresh` asks again for all of them, at most 8 at once. A
+  `ServerCancelled` answer that asks for a retry is asked again after the next pause.
+- **A pulled report is a published report** to the rest of oso: the same bounds (ADR 0138,
+  Bounds), mapped through the edits since the revision asked about, shown, listed, and read by
+  agents the same way. A server that both publishes and answers keeps the two apart, and shows
+  both.
+- No workspace pull (`workspace/diagnostic`): only open documents are asked about.
+
+### Formatting (Q12–Q14)
+
+- **`lsp-format-buffer`** asks the buffer's server for `textDocument/formatting`, with
+  `tabSize` and `insertSpaces` from the buffer's indentation, and applies the answer. It is
+  `M-x` only, with no key (Q13), as `lsp-rename` (ADR 0138, step 14, Q2), since `C-c` and a
+  letter are the person's. Reach `Person`: answering can make the server run a program (shfmt,
+  clang-format, RuboCop), and agents format with their own tools.
+- **Not on save** (Q14): a save never waits on a server. Format on save stays ADR 0138's
+  follow-up, its own `Program` kind under ADR 0118.
+- **The answer applies whole or not at all:** edits for that document only, against the revision
+  asked about, inside the text, not overlapping, at most 65,536 edits and 16 MiB of new text. A
+  buffer changed since the ask is not touched: `Buffer changed while formatting; format again`.
+  It is one change for undo, every cursor and mark mapped through it, and the buffer is left
+  unsaved, as Eglot leaves it.
+- **It waits 30 s,** as a rename does; `C-g` stops it and tells the server. A server that does
+  not offer `documentFormattingProvider` is said so: `clangd does not format`. With shfmt not
+  found, bash-language-server says nothing, so the echo area says `shfmt is not installed`.
+- **Only the whole buffer** (Q12). Range formatting (`lsp-format-region`) waits.
+- A buffer that may hold secrets is never sent, as ever: `No server for a buffer that may hold
+  secrets`.
+
+### Tests and measuring
+
+- For each grammar, as ADR 0147 and 0157: its captures, its query compiled with only the allowed
+  predicates, comments as one run, line breaks plain, a parse, the property tests (an incremental
+  parse is the same history fed one string; highlights in slices are highlights in one call)
+  with a seed of each and atoms (`template<`, `#{`, `$(`, `<<A`), the random and crafted texts
+  on a small stack, fences, definitions. Ruby's heredocs past 255 bytes and many open at once.
+- `just perf` does not change; `syntax_perf` takes `c`, `cpp`, `ruby` and `bash`, and its
+  numbers, real and crafted, go under As built.
+- Servers: the entries, the helpers found and not found, zsh's files skipped, the database note;
+  pull and formatting against fake servers, end to end.
+
+### Steps
+
+1. This ADR, and the modes: names, commands, `[modes.*]`, language names, sexp tables and defun
+   heads by line, with no grammar yet.
+2. Grammars, after step 1, each its own pull request, developed side by side and merged one at a
+   time: (a) C and C++, (b) Ruby with oso's copy, (c) Bash.
+3. clangd and bash-language-server, after step 1.
+4. Pull diagnostics and ruby-lsp, after step 1.
+5. Formatting, after step 1.
+6. Shebangs, after step 3.
+
+Steps 2, 3, 4 and 5 can run side by side.
+
+### Public items
+
+- `oso_core::buffer::Mode::{C, Cpp, Ruby, Bash}`.
+- `Editor::set_mode_indents(&mut self, indents: [(Mode, Settings, Origins); 18])`, from 14.
+- `oso_core::sexp::Table::{C, Ruby, Shell}`.
+- `oso_core::editor::ServerRequest::Format(BufferId)` and `ServerRequest::CancelFormat`.
+- `oso_syntax::Language::{C, Cpp, Ruby, Bash}`.
+- `oso_lsp::server::AskKind::Format`; `oso_lsp::server::AskContext::Format { tab_size: u32,
+  spaces: bool }`; `oso_lsp::server::Answered::Formatted(OpenEdit)`; and
+  `oso_lsp::protocol::Formatting { offers: bool }` with
+  `pub fn formatting(capabilities: &serde_json::Value) -> Formatting`, as `Renaming` and
+  `renaming` are.
+- Step 6: `Mode::for_interpreter(first_line: &[u8]) -> Option<Mode>`.
+- Pull diagnostics: none expected; the session pulls on its own thread and reports
+  `Diagnosed::Open` as before. Any the step finds go to the author first.
+
+## Changes to accepted ADRs
+
+Each passage stays in its ADR as written; what holds now follows it. The status of each ADR named
+gains `amended by 0192`.
+
+- [ADR 0111](0111-tree-sitter-highlighting.md), Q7, "The mode comes from the file's name only
+  … no shebang": a file whose name gives Fundamental takes its mode from a shebang (step 6).
+  Its fences' info strings: C, C++, Ruby and Bash too.
+- [ADR 0147](0147-highlighting-go-typescript-and-javascript.md), Q3's shared parts: `c` too.
+- [ADR 0157](0157-highlighting-html-css-json-and-yaml.md), Q10: oso keeps a second copy,
+  tree-sitter-ruby's.
+- [ADR 0138](0138-language-servers.md): its table gains clangd, ruby-lsp and
+  bash-language-server; an entry may name helpers; "pull diagnostics" and the formatting part of
+  "format on save" are no longer follow-ups; `Editor::set_mode_indents` takes 18 modes; its
+  document language names gain `c`, `cpp`, `ruby` and `shellscript`; a mode's server may skip
+  some of its files (zsh's).
+- [ADR 0115](0115-indentation.md) and [ADR 0164](0164-indenting-the-web-languages-and-go.md):
+  `[modes.c]`, `[modes.cpp]`, `[modes.ruby]` and `[modes.bash]`, at the defaults above.
+- [ADR 0190](0190-emacs-motion-by-expressions-defuns-paragraphs-and-sentences.md): `Table`'s
+  variants and the defun heads above, and four more definitions queries.
+
+## Consequences
+
+- C, C++, Ruby and Bash files are in colour, with their servers in trusted projects; so is their
+  code in Markdown and in a server's hover.
+- Every server that answers `textDocument/diagnostic` or `textDocument/formatting` gains by it,
+  not only these three (gopls with gofumpt, rust-analyzer with rustfmt).
+- The release binary grows by about 7.5 MB, a quarter, twice ADR 0147's; about 46 MB more C is
+  compiled once per clean build.
+- Four more grammars' C runs on untrusted files (ADR 0111 Q11). oso keeps a second third-party
+  copy, until upstream releases Ruby's fix. tree-sitter-cpp and tree-sitter-ruby have had no
+  release since 2024-11.
+- clangd and ruby-lsp write into the project, and ruby-lsp's bundle can reach the network.
+- Follow-ups: indentation for the four modes (its own ADR, C and C++ first); range formatting
+  and format on save; Ruby's `def … end` as a sexp; a configured table of names to modes, for a
+  C header.
+
+## Alternatives considered
+
+- **C++ only, `.c` Fundamental** (Q1): the C part is written anyway, and costs 0.63 MB.
+- **`.h` as C,** as Emacs has it (Q2): C++ headers go wrong everywhere. **From the file's text,**
+  as Emacs's `c-or-c++-mode`: against ADR 0111's rule, and a guess.
+- **No shebangs** (Q3): `bin/setup` and git hooks would stay plain. **For every file:** a
+  `.txt` with a `#!` line would change mode.
+- **solargraph** (Q4): publishes diagnostics, so no pull is needed, but it is weaker on untyped
+  code, and its `.solargraph.yml` loads plugins. **ruby-lsp without diagnostics for now:** Ruby
+  would show none.
+- **zsh as Fundamental, or with bash-language-server** (Q5): no colour, or ShellCheck's refusal
+  for every zsh file with a shebang.
+- **Heredocs named after a language as that language** (Q6): SQL, the common name, has no
+  grammar here.
+- **Saying nothing without a compilation database** (Q7): clangd's wrong includes would read as
+  oso's fault.
+- **Four spaces everywhere** (Q8): against Ruby's and the shell's usual style.
+- **Waiting for upstream's release** (Q10): no Ruby until an unknown date.
+- **Letting bash-language-server find ShellCheck and shfmt** (Q11): silent when they are
+  missing, and found by the server's own rules, not oso's.
+- **A key for formatting, or format on save** (Q13, Q14): `C-c` and a letter are the person's;
+  a save would wait on a server, and an agent's save would start a program.
+- **One ADR per language:** three times the same dependency review, modes and server table.
+
+## As built
+
+### Step 1: the modes
+
+- **`Mode::C`, `Mode::Cpp`, `Mode::Ruby` and `Mode::Bash`** (public), by the names and
+  extensions above: the exact names in `RUBY_NAMES` and `SHELL_NAMES`, the extensions ignoring
+  ASCII case, so `.C` is C. The command is `cpp-mode`, not Emacs's `c++-mode`: the registry
+  takes only lower-case kebab-case names, and `cpp` is the configuration's name too. Each keeps the line before's indentation (`indent::fundamental`),
+  at the defaults of Q8, and has its `[modes.<name>]` table, so `Editor::set_mode_indents`
+  takes 18 modes. Each has its command, reach `Look`, and its protocol language name. No
+  grammar yet: `Buffer::can_highlight` and `Language::of` leave them out, and the tip crate's
+  test that the two agree covers them. No server entry yet.
+- **`sexp::Table::C`, `Table::Ruby` and `Table::Shell`** (public), from `Table::of`. With no
+  highlights, a line is lexed as: C's `"` and `'` strings with escapes, `//` and `/* */`;
+  Ruby's `"`, `'` and `` ` `` strings with escapes and `#` comments; the shell's `"` and `` ` ``
+  with escapes, `'` without, and `#` only where a word starts (at the line's start, or after a
+  blank, `;`, `&`, `|`, `(` or `)`), so `$#` and `a#b` are code. Symbol characters: Ruby's
+  `@`, `$`, `?` and `!`; the shell's `-`, `$` and `.`.
+- **Defun heads by line,** as the Decision has them (`sexp/heads.rs`): C's rule needs the
+  line's start at column 0, Ruby's ends by level (`Ends::Level`), and the shell's by braces.

@@ -1257,8 +1257,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
     session, and keeps every rate limit. A claim that fails this asks as any connection does.
   - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
-    the process that first held it in this instance of oso, by its id and when it started,
-    until that session's `claude` ends or another starts ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
+    the process that first held it, by its id and when it started, until that session's
+    `claude` ends or another starts, and a restart carries a terminal session's channel
+    binding with it ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
     bridge slot is kept for its first process, as amended"). The same bridge connects again
     after a dropped connection; another process is not let in unasked, and the person is
     told. Where the system does not say when a process started, as on Windows, no process

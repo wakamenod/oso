@@ -29,7 +29,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "indent-for-tab-command",
-        doc: "Indent the line of every cursor as the buffer's mode says.\n\nIn Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript and Go the line goes to its rules' column, wherever the cursor is on it: a cursor in the indentation goes to its end, one in the text keeps its place. A line already right does not change. With a region shown, it runs `indent-region`. In Markdown the line cycles through the columns of the list items it could belong to, innermost first, then the margin, and in YAML through the levels the line before allows, deepest first; in a fenced code block, and in Fundamental mode, LaTeX, Swift and internal buffers, it runs `tab-to-tab-stop`.",
+        doc: "Indent the line of every cursor as the buffer's mode says.\n\nIn Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript and Go the line goes to its rules' column, wherever the cursor is on it: a cursor in the indentation goes to its end, one in the text keeps its place. A line already right does not change. With a region shown, it runs `indent-region`. In Markdown the line cycles through the columns of the list items it could belong to, innermost first, then the margin, and in YAML through the levels the line before allows, deepest first; in a fenced code block, and in Fundamental mode, LaTeX, Swift, C, C++, Ruby, Bash and internal buffers, it runs `tab-to-tab-stop`.",
         args: ArgSpec::None,
         reach: Reach::Change,
         run: indent_for_tab_command,
