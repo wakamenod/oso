@@ -56,8 +56,12 @@ impl Editor {
     }
 
     /// Brings the windows showing `id` along with text that a load put in, which no splice
-    /// led to: a wrap starts over, its top in the text as before.
+    /// led to: a wrap starts over, its top in the text as before. Once the text is all in, a
+    /// file whose name gives no mode takes the one its shebang gives (ADR 0192).
     pub fn loaded(&mut self, id: BufferId) {
+        // All in and judged ordinary, a file whose name gives no mode takes its shebang's
+        // (ADR 0192).
+        self.take_file_mode(id);
         // A search's row asked to go to its line once it has come (ADR 0114).
         self.go_to_visit_place(id);
         self.refill_wraps();

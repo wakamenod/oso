@@ -132,7 +132,7 @@ fn belongs(id: BufferId, buffer: &Buffer, running: &Running) -> bool {
 fn follows(buffer: &Buffer, entry: &crate::config::LspEntry) -> bool {
     buffer
         .path()
-        .is_some_and(|path| entry.follows(buffer.mode(), path))
+        .is_some_and(|path| entry.follows(buffer.mode(), path, || buffer.interpreter()))
 }
 
 /// Whether the agent opened `buffer`, and the person has not let its open go (ADR 0118): only
@@ -186,8 +186,8 @@ impl App {
     }
 
     /// Opens with server `index` every buffer that fits, is not the agent's, and has the mode
-    /// its file's name gives it, as when it starts: a mode set since, which the agent can do,
-    /// opens nothing the person did not visit as such.
+    /// its file gives it, by its name or its shebang (ADR 0192), as when it starts: a mode set
+    /// since, which the agent can do, opens nothing the person did not visit as such.
     pub(super) fn open_documents_of(&mut self, index: usize) {
         let ids: Vec<BufferId> = self
             .editor
@@ -195,9 +195,8 @@ impl App {
             .filter(|(_, buffer)| {
                 !the_agents(buffer)
                     && buffer.open_waits().is_empty()
-                    && buffer
-                        .path()
-                        .is_some_and(|path| Mode::for_path(path) == buffer.mode())
+                    && buffer.path().is_some()
+                    && buffer.file_mode() == buffer.mode()
             })
             .map(|(id, _)| id)
             .collect();

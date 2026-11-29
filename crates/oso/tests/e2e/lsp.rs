@@ -624,6 +624,60 @@ fn zsh_files_stay_without_the_server(app: &mut App) {
     assert!(!log.contains("run2.zsh"), "{log}");
 }
 
+/// ADR 0192, step 6: scripts whose names give no mode take their shebang's once loaded. `bin/prompt`
+/// (zsh) is Bash, highlighted, and starts nothing; `bin/up` (`env -S bash`) is Bash and starts
+/// bash-language-server, which opens it again after `lsp-restart`, as the buffers whose file
+/// gives their mode are; `bin/console` (`ruby3.3`) is Ruby. The zsh script is never opened. That
+/// a buffer that may hold secrets keeps Fundamental is the glue's unit test: the state leaves its
+/// modeline out.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_script_s_shebang_gives_its_mode_and_the_server_that_follows_it() {
+    let (scratch, root, mut app) = shell_project();
+    scratch.write(
+        "proj-sh/bin/prompt",
+        b"#!/usr/bin/env zsh\nsetopt prompt_subst\n",
+    );
+    scratch.write("proj-sh/bin/up", b"#!/usr/bin/env -S bash -eu\necho up\n");
+    scratch.write("proj-sh/bin/console", b"#!/usr/bin/env ruby3.3\nputs 1\n");
+    app.wait_until_ready();
+
+    app.open_file(&root.join("bin/prompt"));
+    app.wait_for("the zsh script in Bash mode, highlighted", |state| {
+        state["buffer"]["name"] == "prompt"
+            && state["buffer"]["highlighted"] == true
+            && state["modeline"]
+                .as_str()
+                .is_some_and(|modeline| modeline.contains("Bash"))
+    });
+    std::thread::sleep(Duration::from_millis(500));
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(
+        !modeline.contains("lsp"),
+        "a zsh shebang starts nothing: {modeline}"
+    );
+
+    app.open_file(&root.join("bin/up"));
+    modeline_has(
+        &mut app,
+        "bash-language-server follows bin/up",
+        "proj-sh  lsp  ",
+    );
+    let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
+    assert!(modeline.contains("Bash"), "{modeline}");
+    lsp_log_with(&mut app, "up", "/bin/up v", 1);
+
+    app.open_file(&root.join("bin/console"));
+    modeline_has(&mut app, "the Ruby script", "Ruby");
+
+    app.send_keys(&format!("C-x b {} RET", super::typing("up")));
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-restart")));
+    let log = lsp_log_with(&mut app, "up", "/bin/up v", 2);
+    assert!(!log.contains("/bin/prompt"), "{log}");
+    assert!(!log.contains("/bin/console"), "{log}");
+}
+
 /// ADR 0192, step 3: a `.cpp` file starts clangd with no arguments, and a `.h` of the project
 /// goes to it too; with no compilation database under the root, `*LSP*` and the echo area say
 /// so once.

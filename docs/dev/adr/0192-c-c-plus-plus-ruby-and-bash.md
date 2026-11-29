@@ -116,14 +116,16 @@ Each part names its question.
 - **A zsh file is in Bash mode with no server** (Q5): the built-in bash-language-server entry
   skips it, so its visit starts nothing and it is opened with no server. Its grammar is Bash's,
   which reads most of zsh.
-- **Shebangs** (Q3), a later step: a file whose name gives Fundamental takes its mode from the
-  loaded text's first line, at most 128 bytes, when it is `#!` and an interpreter's path, or
-  `/usr/bin/env` (with `-S` or not) and a name: `bash`, `sh`, `dash`, `ksh` and `zsh` are Bash
-  (zsh with no server, as above), `ruby`, `jruby` and `truffleruby` Ruby, a version after the
-  name allowed (`ruby3.3`, `bash5`). It is set when the file is loaded and judged ordinary; a
-  buffer that may hold secrets keeps Fundamental, as its mode is visible to agents. Every
-  place that asks which mode a file's buffer should have, such as opening the buffers that fit a
-  server that starts, uses the same rule. A review's sides go by name only.
+- **Shebangs** (Q3), a later step: a file whose name has no extension and gives Fundamental
+  (`bin/setup`, a git hook; the author's choice at step 6, so `notes.txt` and `x.py` keep
+  Fundamental) takes its mode from the loaded text's first line, at most 128 bytes, when it is
+  `#!` and an interpreter's path, or `/usr/bin/env` (with `-S` or not) and a name: `bash`,
+  `sh`, `dash`, `ksh` and `zsh` are Bash (zsh with no server, as above), `ruby`, `jruby` and
+  `truffleruby` Ruby, a version after the name allowed (`ruby3.3`, `bash5`). It is set when
+  the file is loaded and judged ordinary; a buffer that may hold secrets keeps Fundamental, as
+  its mode is visible to agents. Every place that asks which mode a file's buffer should have,
+  such as opening the buffers that fit a server that starts, uses the same rule. A review's
+  sides go by name only.
 - **Indentation until rules come** (Q8): a line keeps the one before's, as in ADR 0138's modes,
   at two spaces in Ruby and Bash and four in C and C++, tabs eight wide, under EditorConfig.
   `[modes.c]`, `[modes.cpp]`, `[modes.ruby]` and `[modes.bash]` set them.
@@ -295,7 +297,9 @@ Steps 2, 3, 4 and 5 can run side by side.
   `oso_lsp::protocol::Formatting { offers: bool }` with
   `pub fn formatting(capabilities: &serde_json::Value) -> Formatting`, as `Renaming` and
   `renaming` are.
-- Step 6: `Mode::for_interpreter(first_line: &[u8]) -> Option<Mode>`.
+- Step 6: `Mode::for_interpreter(first_line: &[u8]) -> Option<Mode>`, and (the author's
+  choice at step 6) `Buffer::file_mode(&self) -> Mode` and
+  `Buffer::interpreter(&self) -> Option<&'static str>`.
 - Pull diagnostics: none expected; the session pulls on its own thread and reports
   `Diagnosed::Open` as before. Any the step finds go to the author first.
 
@@ -305,7 +309,8 @@ Each passage stays in its ADR as written; what holds now follows it. The status 
 gains `amended by 0192`.
 
 - [ADR 0111](0111-tree-sitter-highlighting.md), Q7, "The mode comes from the file's name only
-  … no shebang": a file whose name gives Fundamental takes its mode from a shebang (step 6).
+  … no shebang": a file whose name has no extension and gives Fundamental takes its mode from a
+  shebang (step 6).
   Its fences' info strings: C, C++, Ruby and Bash too.
 - [ADR 0147](0147-highlighting-go-typescript-and-javascript.md), Q3's shared parts: `c` too.
 - [ADR 0157](0157-highlighting-html-css-json-and-yaml.md), Q10: oso keeps a second copy,
@@ -342,7 +347,8 @@ gains `amended by 0192`.
 - **`.h` as C,** as Emacs has it (Q2): C++ headers go wrong everywhere. **From the file's text,**
   as Emacs's `c-or-c++-mode`: against ADR 0111's rule, and a guess.
 - **No shebangs** (Q3): `bin/setup` and git hooks would stay plain. **For every file:** a
-  `.txt` with a `#!` line would change mode.
+  `.txt` with a `#!` line would change mode. **For every name that gives Fundamental** (step 6):
+  the same for `.txt`, `.py` and any extension oso does not know.
 - **solargraph** (Q4): publishes diagnostics, so no pull is needed, but it is weaker on untyped
   code, and its `.solargraph.yml` loads plugins. **ruby-lsp without diagnostics for now:** Ruby
   would show none.
@@ -729,3 +735,61 @@ gains `amended by 0192`.
   dispatcher (`dispatch/format_tests.rs`); and end to end, the format applied as one undo
   with the cursor on its character, the buffer typed into while the server answers, and `C-g`
   (`tests/e2e/lsp.rs`).
+
+### Step 6: shebangs
+
+- **The rule** (`buffer/mode/interpreter.rs`): `Mode::for_interpreter(first_line)` reads a
+  line of at most 128 bytes that starts with `#!`, then blanks, then a word whose part after
+  its last `/` is the interpreter. If that part is `env` (from any directory, `/usr/bin/env` or
+  `/bin/env`), the next word names the interpreter, after a `-S` alone or glued to it
+  (`-Sruby`); any other option of `env`'s, or a path there, gives nothing. A version after the
+  name (`[0-9][0-9.]*`: `ruby3.3`, `bash5`, `zsh5.9`) is cut, names are compared exactly
+  (`BASH` is none), and a carriage return at the end is left out. `bash`, `sh`, `dash`, `ksh`
+  and `zsh` give Bash, `ruby`, `jruby` and `truffleruby` Ruby. The line is only read, never
+  run.
+- **Only for names with no extension** (the author's choice, through the coordinator): the
+  file's name must have no extension (`Path::extension` is none, so `.hooks` counts) and give
+  Fundamental.
+- **Read once, when the text is all in:** `Buffer::apply_load` with a load's last snapshot
+  reads the first line (at most 129 bytes, through the rope's chunks, so its cost is the same
+  for any text), if the buffer visits such a file and is judged `Ordinary` by then, and keeps
+  the interpreter it names. `Buffer::interpreter` gives it while that holds of the name and the
+  buffer is still `Ordinary` (unjudged, unresolved, a secret name and a secret yanked in all
+  give none); `Buffer::file_mode` is the name's mode, or the kept interpreter's. An edit of the
+  first line since, which an agent can make, changes neither: only a write under a new name
+  reads it again.
+- **Where it is asked:**
+  - `Editor::loaded`, which the host calls with every snapshot of a load, gives a buffer that
+    is still Fundamental its `file_mode` with the mode's indentation
+    (`Editor::take_file_mode`). The tab width stays the one the file is shown with, as when a
+    mode is set by hand. A reload, after a revert or a change on disk, keeps the mode.
+  - A buffer carried over a restart arrives unjudged, so nothing is read: it comes back by its
+    name, as a mode set by hand does, since its text is unsaved and an agent may have written
+    its first line.
+  - `C-x C-w` (`Editor::written_elsewhere`) reads the line again after judging the new name,
+    so a script written to a name with no mode keeps its shebang's mode unless the new name may
+    hold secrets.
+  - `open_documents_of` opens the buffers whose mode is `file_mode`.
+  - `Skips::Zsh` also covers a buffer whose `interpreter` is `zsh`. `Entry::follows` and
+    `Lsp::for_file` take it beside the mode and the path, as a function called only by a skip
+    the name has not decided, so a server that skips nothing never asks. They are asked at the
+    start at a visit, at a document's open, and for the documents a server keeps (after every
+    event).
+  - A review's sides still go by name only.
+- **A residual:** `fundamental-mode` run by hand while a file loads is Fundamental all the
+  same, so the shebang's mode is taken over it at the load's end.
+- **Public API:** `Mode::for_interpreter(first_line: &[u8]) -> Option<Mode>`,
+  `Buffer::file_mode(&self) -> Mode` and `Buffer::interpreter(&self) -> Option<&'static str>`
+  (the last two the author's choice, through the coordinator).
+- **Tests:** the rule's table, with versions, `env -S`, blanks, a carriage return, names oso
+  does not know, and the 128-byte bound; reading the first line, a character across the
+  129th byte too; `file_mode` and `interpreter` by name, with an extension, unjudged, unresolved, by secret name
+  and with a secret yanked in; a load's end setting the mode with its indentation, but not
+  while loading, unjudged, secret or with a mode set meanwhile, and an edit of the line after
+  the load changing nothing (`editor/indent/settings/tests.rs`); `C-x C-w` to a name with no
+  mode, a named mode and a secret name; the zsh skip by a loaded buffer's shebang for the
+  built-in entry only, its first line not read where the name decides or nothing is skipped;
+  and end to end, `a_script_s_shebang_gives_its_mode_and_the_server_that_follows_it` (a zsh
+  script is Bash, highlighted and starts nothing; an `env -S bash` script starts
+  bash-language-server and is opened again after `lsp-restart`; a `ruby3.3` script is Ruby;
+  the zsh script is never opened).

@@ -263,6 +263,8 @@ pub struct Buffer {
     highlighting: highlighting::Highlighting,
     /// What the server that follows it last reported, mapped through the edits since (ADR 0138).
     diagnosed: Option<crate::diagnostic::Diagnostics>,
+    /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
+    shebang: Option<&'static str>,
 }
 
 impl Buffer {
@@ -330,6 +332,7 @@ impl Buffer {
             edited: EditedLines::default(),
             highlighting: highlighting::Highlighting::default(),
             diagnosed: None,
+            shebang: None,
         }
     }
 
@@ -341,12 +344,11 @@ impl Buffer {
         buffer
     }
 
-    /// An empty, read-only buffer for `path`, which a loading thread is
-    /// about to fill.
+    /// An empty, read-only buffer for `path`, which a loading thread is about to fill.
     ///
-    /// It is named after the file. Telling apart buffers of files with the
-    /// same name (Emacs's uniquify) is left to the editor, which knows the
-    /// other buffers. Its mode comes from the file's name only (ADR 0111).
+    /// It is named after the file. Telling apart buffers of files with the same name (Emacs's
+    /// uniquify) is left to the editor, which knows the other buffers. Its mode comes from the
+    /// file's name (ADR 0111), and a shebang may give one once loaded (ADR 0192).
     pub fn visiting(path: PathBuf) -> Self {
         let name = path.file_name().map_or_else(
             || path.to_string_lossy().into_owned(),
@@ -375,6 +377,7 @@ impl Buffer {
         self.saved = self.content;
         self.clear_edited();
         self.history.clear();
+        self.read_shebang();
     }
 
     /// Ends loading with no content, for a file that does not exist yet.

@@ -50,6 +50,48 @@ impl Buffer {
         }
     }
 
+    /// The mode its file gives it: its name's, as [`Mode::for_path`] gives it, and for a name
+    /// with no extension that gives Fundamental, the one its first line named an interpreter of
+    /// ([`Mode::for_interpreter`]) when its text was all in and judged ordinary (ADR 0192). A
+    /// buffer that may hold secrets shows no hint of its text in its mode, which agents see; and
+    /// an edit of the line, which an agent can make, changes nothing until a write under a new
+    /// name. Fundamental with no file.
+    pub fn file_mode(&self) -> Mode {
+        let Some(path) = self.path.as_deref() else {
+            return Mode::Fundamental;
+        };
+        self.interpreter()
+            .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter)
+    }
+
+    /// The interpreter its first line named, of those that give a mode (`bash`, `sh`, `dash`,
+    /// `ksh`, `zsh`, `ruby`, `jruby` and `truffleruby`), where that line gives
+    /// [`Self::file_mode`]: read when its text was all in, for a file whose name has no extension
+    /// and gives Fundamental, judged ordinary then and now. A server may skip some, as
+    /// bash-language-server zsh's (ADR 0192, Q5).
+    pub fn interpreter(&self) -> Option<&'static str> {
+        self.shebang.filter(|_| self.may_take_shebang())
+    }
+
+    /// Reads which interpreter its first line names, once its text is all in, where a shebang
+    /// may give its mode; otherwise forgets it. At most 129 bytes of the text are read.
+    pub(crate) fn read_shebang(&mut self) {
+        let mut line = [0; super::mode::FIRST_LINE_MAX + 1];
+        self.shebang = (self.loading.is_none() && self.may_take_shebang())
+            .then(|| super::mode::first_line(&self.text, &mut line))
+            .flatten()
+            .and_then(super::mode::interpreter);
+    }
+
+    /// Whether a shebang may give its mode (ADR 0192): it visits a file whose name has no
+    /// extension and gives Fundamental (`bin/setup`, a git hook; not `notes.txt`, the author's
+    /// choice), and it is judged ordinary.
+    fn may_take_shebang(&self) -> bool {
+        self.path.as_deref().is_some_and(|path| {
+            path.extension().is_none() && Mode::for_path(path) == Mode::Fundamental
+        }) && self.verdict() == crate::secret::Verdict::Ordinary
+    }
+
     /// Changes whenever the name or the path does.
     pub fn naming(&self) -> u32 {
         self.naming
@@ -83,5 +125,128 @@ impl Buffer {
 
     pub(crate) fn set_reported_directory(&mut self, directory: PathBuf) {
         self.reported_directory = Some(directory);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use crate::buffer::{Buffer, Mode};
+    use crate::display_map::TabWidth;
+    use crate::load::decode_all;
+
+    /// A buffer visiting `path` that loaded `text`, judged by its path if `judged`.
+    fn loaded(path: &str, text: &str, judged: bool) -> Buffer {
+        let path = PathBuf::from(path);
+        let mut buffer = Buffer::visiting(path.clone());
+        if judged {
+            buffer.judge_secret(Some(&[path]));
+        }
+        buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
+        buffer
+    }
+
+    #[test]
+    fn a_file_named_for_no_mode_takes_its_shebang_once_judged_ordinary() {
+        let script = "#!/usr/bin/env bash\necho hi\n";
+        assert_eq!(loaded("/p/bin/setup", script, true).file_mode(), Mode::Bash);
+        assert_eq!(
+            loaded("/p/bin/console", "#!/usr/bin/env ruby\r\n", true).file_mode(),
+            Mode::Ruby
+        );
+        assert_eq!(
+            loaded("/p/bin/setup", script, false).file_mode(),
+            Mode::Fundamental,
+            "unjudged"
+        );
+        assert_eq!(
+            loaded("/p/notes.md", script, true).file_mode(),
+            Mode::Markdown,
+            "by name"
+        );
+        assert_eq!(
+            loaded("/p/a.rs", "#!/bin/sh\n", true).file_mode(),
+            Mode::Rust
+        );
+        assert_eq!(
+            loaded("/p/bin/run", "#!/usr/bin/env python3\n", true).file_mode(),
+            Mode::Fundamental
+        );
+        assert_eq!(
+            loaded("/p/bin/run", "echo\n#!/bin/sh\n", true).file_mode(),
+            Mode::Fundamental
+        );
+        assert_eq!(
+            Buffer::from_text("a", script).file_mode(),
+            Mode::Fundamental,
+            "no file"
+        );
+    }
+
+    #[test]
+    fn the_interpreter_is_named_where_the_shebang_gives_the_mode() {
+        let zsh = "#!/usr/bin/env zsh\n";
+        assert_eq!(
+            loaded("/p/bin/prompt", zsh, true).interpreter(),
+            Some("zsh")
+        );
+        assert_eq!(loaded("/p/bin/prompt", zsh, true).file_mode(), Mode::Bash);
+        assert_eq!(
+            loaded("/p/bin/up", "#!/bin/bash5\n", true).interpreter(),
+            Some("bash")
+        );
+        assert_eq!(
+            loaded("/p/run.sh", zsh, true).interpreter(),
+            None,
+            "by name"
+        );
+        assert_eq!(
+            loaded("/p/bin/prompt", zsh, false).interpreter(),
+            None,
+            "unjudged"
+        );
+        assert_eq!(
+            loaded("/p/credentials", zsh, true).interpreter(),
+            None,
+            "secret"
+        );
+        assert_eq!(
+            loaded("/p/bin/run", "#!/usr/bin/perl\n", true).interpreter(),
+            None
+        );
+        // A name with an extension goes by its name alone, one oso knows or not (the author's
+        // choice).
+        for name in ["/p/notes.txt", "/p/x.py", "/p/a.conf", "/p/run.sh-old"] {
+            let script = loaded(name, zsh, true);
+            assert_eq!(script.interpreter(), None, "{name}");
+            assert_eq!(script.file_mode(), Mode::Fundamental, "{name}");
+        }
+        let dotted = loaded("/p/.hooks", "#!/bin/sh\n", true);
+        assert_eq!(
+            dotted.file_mode(),
+            Mode::Bash,
+            "a dot name has no extension"
+        );
+    }
+
+    #[test]
+    fn a_buffer_that_may_hold_secrets_keeps_fundamental() {
+        let script = "#!/bin/sh\nexport TOKEN=x\n";
+        assert_eq!(
+            loaded("/p/credentials", script, true).file_mode(),
+            Mode::Fundamental
+        );
+        assert_eq!(
+            loaded("/p/.ssh/rc", script, true).file_mode(),
+            Mode::Fundamental
+        );
+        let mut unresolved = Buffer::visiting(PathBuf::from("/p/run"));
+        unresolved.judge_unresolved(&[]);
+        unresolved.apply_load(decode_all(script.as_bytes(), TabWidth::default()));
+        assert_eq!(unresolved.file_mode(), Mode::Fundamental, "unresolved");
+        let mut yanked = loaded("/p/run", script, true);
+        yanked.treat_as_secret();
+        assert_eq!(yanked.file_mode(), Mode::Fundamental, "a secret yanked in");
     }
 }

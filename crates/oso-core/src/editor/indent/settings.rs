@@ -124,6 +124,20 @@ impl Editor {
         set
     }
 
+    /// Gives `id`, if it is still Fundamental, the mode its file gives it by its shebang
+    /// ([`Buffer::file_mode`]), with that mode's indentation, as a load's end and a write under
+    /// a new name do (ADR 0192). The tab width stays the one it is shown with, as when a mode is
+    /// set by hand. Returns whether the mode changed.
+    pub(crate) fn take_file_mode(&mut self, id: BufferId) -> bool {
+        let Some(buffer) = self.buffer(id) else {
+            return false;
+        };
+        let mode = buffer.file_mode();
+        buffer.mode() == Mode::Fundamental
+            && mode != Mode::Fundamental
+            && self.set_buffer_mode(id, mode)
+    }
+
     /// Asks the host to read the EditorConfig of `id`'s file again, as `C-x C-w` named it, or
     /// as a buffer carried over a dev restart needs, once where its path leads is known.
     pub fn request_editorconfig(&mut self, id: BufferId) {

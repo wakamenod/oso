@@ -9,6 +9,9 @@ use std::path::Path;
 use crate::indent::{self, Answer, Budget, Line, Settings, Style};
 use crate::rope::Rope;
 
+mod interpreter;
+pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
+
 /// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
 /// them (ADR 0192). Compared exactly.
 const RUBY_NAMES: [&str; 12] = [
@@ -184,7 +187,9 @@ pub enum Mode {
 
 impl Mode {
     /// The mode a file's name gives it, as Emacs's `auto-mode-alist` does: only the name decides,
-    /// never what the file holds (ADR 0111). Extensions are compared ignoring ASCII case.
+    /// never what the file holds (ADR 0111). Extensions are compared ignoring ASCII case. Which
+    /// mode a file's buffer should have is [`crate::buffer::Buffer::file_mode`], which also reads
+    /// a shebang where the name gives Fundamental (ADR 0192).
     pub fn for_path(path: &Path) -> Self {
         let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
             return Self::Fundamental;

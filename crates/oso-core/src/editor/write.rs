@@ -197,12 +197,15 @@ impl Editor {
         if withheld {
             buffer.treat_as_secret();
         }
-        let mode = buffer.mode();
-        if buffer.is_modified() {
+        // A name that gives Fundamental leaves the mode to a shebang, read again now that the
+        // new name is judged (ADR 0192).
+        buffer.read_shebang();
+        let modified = buffer.is_modified();
+        if modified {
             self.reset_exit_guard();
         }
         // A new name can change the mode: the buffer takes its indentation too (ADR 0115).
-        if mode != mode_before {
+        if !self.take_file_mode(id) && self.buffer(id).is_some_and(|b| b.mode() != mode_before) {
             self.give_mode_indent(id);
         }
         // The buffers named like the old file may take a shorter name, and those like the new

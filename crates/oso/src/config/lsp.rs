@@ -62,7 +62,7 @@ pub struct Entry {
     /// The programs it runs itself, which oso finds and names in its settings (ADR 0192): only
     /// a built-in entry has them.
     pub helpers: &'static [Helper],
-    /// The files of its modes it does not follow, by name (ADR 0192, Q5).
+    /// The files of its modes it does not follow, by name or shebang (ADR 0192, Q5).
     pub skips: Skips,
     /// The files under the root it takes its compile flags from: with none there, its start
     /// says so once a project (ADR 0192, Q7).
@@ -70,9 +70,16 @@ pub struct Entry {
 }
 
 impl Entry {
-    /// Whether it follows a buffer of `mode` visiting `path`.
-    pub fn follows(&self, mode: Mode, path: &std::path::Path) -> bool {
-        self.modes.contains(&mode) && !self.skips.covers(path)
+    /// Whether it follows a buffer of `mode` visiting `path`, whose first line names the
+    /// interpreter `interpreter` gives ([`oso_core::buffer::Buffer::interpreter`]), read only
+    /// for a skip that needs it.
+    pub fn follows(
+        &self,
+        mode: Mode,
+        path: &std::path::Path,
+        interpreter: impl FnOnce() -> Option<&'static str>,
+    ) -> bool {
+        self.modes.contains(&mode) && !self.skips.covers(path, interpreter)
     }
 }
 
@@ -92,8 +99,8 @@ pub struct Helper {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Skips {
     Nothing,
-    /// zsh's: `.zsh` files, ignoring ASCII case, and zsh's own start-up files, which Bash's
-    /// mode holds but ShellCheck refuses.
+    /// zsh's: `.zsh` files, ignoring ASCII case, zsh's own start-up files, and a file whose
+    /// shebang runs zsh, which Bash's mode holds but ShellCheck refuses.
     Zsh,
 }
 
@@ -101,18 +108,26 @@ pub enum Skips {
 pub(super) const ZSH_NAMES: [&str; 5] = [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"];
 
 impl Skips {
-    /// Whether a file at `path` is one of those skipped, by its name alone.
-    pub fn covers(self, path: &std::path::Path) -> bool {
+    /// Whether a file at `path`, whose first line names the interpreter `interpreter` gives,
+    /// is one of those skipped. The first line is read only once the name has not decided.
+    pub fn covers(
+        self,
+        path: &std::path::Path,
+        interpreter: impl FnOnce() -> Option<&'static str>,
+    ) -> bool {
         match self {
             Self::Nothing => false,
             Self::Zsh => {
-                let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-                    return false;
-                };
-                ZSH_NAMES.contains(&name)
-                    || std::path::Path::new(name)
-                        .extension()
-                        .is_some_and(|extension| extension.eq_ignore_ascii_case("zsh"))
+                let named = path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| {
+                        ZSH_NAMES.contains(&name)
+                            || std::path::Path::new(name)
+                                .extension()
+                                .is_some_and(|extension| extension.eq_ignore_ascii_case("zsh"))
+                    });
+                named || interpreter() == Some("zsh")
             }
         }
     }
@@ -161,11 +176,17 @@ impl Lsp {
             .find(|entry| entry.modes.contains(&mode))
     }
 
-    /// The server of a buffer of `mode` visiting `path`, if one is on and follows that file:
-    /// the mode's one server, which may skip some of its files (ADR 0192, Q5).
-    pub fn for_file(&self, mode: Mode, path: &std::path::Path) -> Option<&Entry> {
+    /// The server of a buffer of `mode` visiting `path`, whose first line names the interpreter
+    /// `interpreter` gives, if one is on and follows that file: the mode's one server, which
+    /// may skip some of its files (ADR 0192, Q5).
+    pub fn for_file(
+        &self,
+        mode: Mode,
+        path: &std::path::Path,
+        interpreter: impl FnOnce() -> Option<&'static str>,
+    ) -> Option<&Entry> {
         self.for_mode(mode)
-            .filter(|entry| entry.follows(mode, path))
+            .filter(|entry| entry.follows(mode, path, interpreter))
     }
 }
 

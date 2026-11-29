@@ -154,7 +154,8 @@ impl App {
         let project = buffer.project()?;
         let root = self.editor.project(project)?.root();
         // The mode's server, unless it skips the file, as bash-language-server zsh's.
-        let entry = self.configuration.lsp().for_file(buffer.mode(), path)?;
+        let lsp = self.configuration.lsp();
+        let entry = lsp.for_file(buffer.mode(), path, || buffer.interpreter())?;
         Some((root, project, entry))
     }
 
