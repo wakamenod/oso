@@ -561,6 +561,8 @@ mod tests {
         "sessions-show",
         "space-switch",
         "space-zoom",
+        // What is in front of the person's keys, all of it (ADR 0194).
+        "spaces-mode",
         // Issue spaces, whose repositories agents reach and whose sessions closing stops (ADR
         // 0136).
         "space-add-repo",

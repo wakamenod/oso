@@ -1,6 +1,7 @@
 //! What answers a native session's request only as the person's key is pressed (ADR 0180, ADR 0182):
 //! not from a keyboard macro, nor from input held while something else went on, nor by the repeat of
-//! a key held down, as none of them is a key pressed now.
+//! a key held down, as none of them is a key pressed now; and what needs spaces while they are off
+//! (ADR 0194).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
@@ -8,7 +9,7 @@ use oso_core::command::{CommandError, CommandId, ExecuteError};
 use oso_core::editor::Editor;
 
 use super::{Dispatcher, Effects};
-use crate::commands::agent_sessions::{ANSWERS, WRITTEN};
+use crate::commands::agent_sessions::{ANSWERS, SPACES_OFF, WRITTEN, needs_spaces};
 
 const MACRO: &str = "A macro answers no request";
 const HELD: &str = "Typed before oso was ready: press it again to answer";
@@ -31,6 +32,24 @@ impl Dispatcher {
         Some(ExecuteError::Failed {
             command: name,
             error: CommandError::new(why),
+        })
+    }
+
+    /// Why command `id` does not run, or read what it asks, while spaces are off (ADR 0194):
+    /// said in the echo area at once, before any prompt opens.
+    pub(super) fn spaces_refused(
+        &self,
+        editor: &mut Editor,
+        id: CommandId,
+    ) -> Option<ExecuteError> {
+        let name = self.registry.get(id)?.name;
+        if editor.spaces_on() || !needs_spaces(name) {
+            return None;
+        }
+        editor.message(SPACES_OFF);
+        Some(ExecuteError::Failed {
+            command: name,
+            error: CommandError::new(SPACES_OFF),
         })
     }
 

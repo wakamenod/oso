@@ -48,6 +48,10 @@ pub struct Changes {
     /// What to say of `[sessions] agents_start_without_asking`: not applied, or applying from
     /// the next start.
     pub agent_starts_later: Option<String>,
+    /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
+    pub spaces_off: bool,
+    /// What to say of a changed `[spaces] enabled`, which applies from the next start.
+    pub spaces_later: Option<String>,
 }
 
 /// Whether sessions oso hosts may start sessions without asking, and how many each, as
@@ -245,6 +249,16 @@ impl InForce {
             })
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
+        // The state at oso's start; a later change never switches the frame under the person
+        // (ADR 0194).
+        let enabled = self.spaces.enabled();
+        let spaces_off = look.launch && !enabled;
+        let spaces_later = (!look.launch && enabled != before.spaces.enabled()).then(|| {
+            format!(
+                "{name}: [spaces] enabled = {enabled} applies from the next start; \
+                 C-c t s switches spaces now"
+            )
+        });
         Changes {
             aids,
             electric_indent,
@@ -254,6 +268,8 @@ impl InForce {
             later,
             agent_starts,
             agent_starts_later,
+            spaces_off,
+            spaces_later,
         }
     }
 
@@ -444,6 +460,8 @@ mod tests {
             later: None,
             agent_starts: None,
             agent_starts_later: None,
+            spaces_off: false,
+            spaces_later: None,
         };
         assert_eq!(changes(&compiled, &compiled, LATER), none);
         let off = Some(AgentStarts {
@@ -627,6 +645,27 @@ mod tests {
             None,
             "the handoff's wins"
         );
+    }
+
+    #[test]
+    fn spaces_start_off_only_from_the_launch_and_a_later_change_waits_for_the_next_start() {
+        let on = InForce::compiled(THEMES);
+        let mut off = on.clone();
+        off.spaces.enabled = Some(false);
+        let launch = changes(&off, &on, LAUNCH);
+        assert!(launch.spaces_off);
+        assert_eq!(launch.spaces_later, None);
+        assert!(!changes(&on, &on, LAUNCH).spaces_off, "on by default");
+        let later = changes(&off, &on, LATER);
+        assert!(!later.spaces_off, "never switched by a reload");
+        assert_eq!(
+            later.spaces_later.as_deref(),
+            Some(
+                "config.toml: [spaces] enabled = false applies from the next start; C-c t s \
+                 switches spaces now"
+            )
+        );
+        assert_eq!(changes(&off, &off, LATER).spaces_later, None);
     }
 
     #[test]

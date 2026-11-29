@@ -1,6 +1,6 @@
 //! The issue space commands (ADR 0136, step 1b): making a space for an issue, adding and
 //! taking out its repositories, closing and reopening it, renaming it, and its instructions
-//! and directory. Each but `space-new`, `space-close` and `space-reopen` acts on the space in
+//! and directory; and `spaces-mode`, which turns spaces off and on (ADR 0194). Each but `space-new`, `space-close` and `space-reopen` acts on the space in
 //! front; the host does the work, its disk work on the sessions worker.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
@@ -12,7 +12,7 @@
 //! person's keys after the command, where the agent channel's guards no longer see it.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{SessionRequest, SpaceRequest};
+use oso_core::editor::{Editor, SessionRequest, SpaceRequest};
 
 /// The list `space-add-repo` completes over: the repositories oso knows, by path.
 pub const REPOSITORIES_LIST: &str = "space-repositories";
@@ -36,8 +36,47 @@ pub fn listed_takes_input(list: &str) -> bool {
     list == REPOSITORIES_LIST
 }
 
+/// What a command that needs spaces says while they are off (ADR 0194).
+pub const SPACES_OFF: &str = "Spaces are off; C-c t s turns them on";
+
+/// The commands refused while spaces are off, before any prompt they read opens (ADR 0194):
+/// `*Spaces*`, a space switch, and the space commands but `space-confirm`, which answers a
+/// question oso already asked.
+const NEED_SPACES: &[&str] = &[
+    "sessions",
+    "space-switch",
+    "space-new",
+    "space-add-repo",
+    "space-remove-repo",
+    "space-use-repo",
+    "space-close",
+    "space-reopen",
+    "space-rename",
+    SPACE_RENAME_TO,
+    "space-instructions",
+    "space-orchestrator-start",
+    "space-orchestrator-replace",
+    "space-directory",
+];
+
+/// Whether the command called `name` is refused while spaces are off, as [`SPACES_OFF`]
+/// says.
+pub fn needs_spaces(name: &str) -> bool {
+    NEED_SPACES.contains(&name)
+}
+
 /// The space commands.
 pub const COMMANDS: &[Command] = &[
+    Command {
+        name: "spaces-mode",
+        doc: "Turn spaces off, or on again, at once.
+
+Off, `*Spaces*` is hidden and the frame shows the plain side's windows, `*scratch*` alone the first time: files, windows and buffers, with no space in front. On again, the spaces' windows come back as they were left, and `*Spaces*` with them unless you hid it; off again, the plain side's do. Sessions run on either way. A positive prefix argument turns spaces on, zero or a negative one off. `[spaces] enabled` sets them at oso's start.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: spaces_mode,
+        state: Some(spaces_on),
+    },
     Command {
         name: "space-new",
         doc: "Make a space for what you describe, enter it, and start its orchestrator.
@@ -187,6 +226,20 @@ It is refused while the orchestrator works or needs input. The old one is stoppe
         state: None,
     },
 ];
+
+/// `spaces-mode`: none toggles, a positive prefix argument turns spaces on, and zero or a
+/// negative one off, as Emacs's minor modes read it.
+fn spaces_mode(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    let on = args.raw().map(|_| args.count() > 0);
+    ctx.editor.request_session(SessionRequest::SpacesMode(on));
+    Ok(())
+}
+
+/// Whether spaces are on, for the toggles menu's `[x]`.
+fn spaces_on(editor: &Editor) -> bool {
+    editor.spaces_on()
+}
 
 /// Asks the host for `request`.
 fn ask(ctx: &mut Ctx<'_>, request: SpaceRequest) -> Result<(), CommandError> {
