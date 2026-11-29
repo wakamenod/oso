@@ -36,9 +36,9 @@ impl Dispatcher {
         name: &str,
         arg: Option<isize>,
     ) -> (Effects, Result<(), String>) {
-        let found = self
-            .registry
-            .lookup(name)
+        // One the host hides is not there (ADR 0191).
+        let found = (self.registry.lookup(name))
+            .filter(|&id| !self.hides(editor, id))
             .and_then(|id| Some((id, self.registry.get(id)?)));
         let Some((id, command)) = found else {
             return (

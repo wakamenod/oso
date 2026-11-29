@@ -81,3 +81,51 @@ fn a_command_m_x_runs_that_reads_opens_its_prompt_after() {
     app.send_keys("C-g");
     assert_eq!(app.state()["prompts"], json!([]));
 }
+
+/// What the host hides until its feature is set up is not in `M-x`, and its default keys are
+/// unbound, a prefix that binds nothing else too (ADR 0191). No feature hides anything yet, so a
+/// dev build hides the stand-ins that `OSO_DEV_HIDDEN_COMMANDS` names.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn m_x_and_the_keys_leave_out_a_hidden_command() {
+    let scratch = Scratch::new("complete-hidden");
+    let file = scratch.write("lines.txt", &numbered_lines(60));
+    let config = scratch.write("config.toml", b"");
+    const HIDDEN: [&str; 3] = [
+        "mark-whole-buffer",
+        "revert-buffer",
+        "toggle-truncate-lines",
+    ];
+    let hidden = HIDDEN.join(",");
+    let hidden = std::ffi::OsStr::new(&hidden);
+    let set = [("OSO_DEV_HIDDEN_COMMANDS", hidden)];
+    let mut app = App::start_with_file_config_and_env(&file, scratch.path(), &config, &set);
+    app.wait_until_ready();
+    app.wait_for("the stand-ins hidden", |state| {
+        let names = state["hidden_commands"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        names.len() == HIDDEN.len() && HIDDEN.iter().all(|name| names.contains(&json!(name)))
+    });
+
+    app.send_keys("M-x");
+    app.send_keys(&typing("mark-whole-buffer"));
+    let completion = app.state()["prompts"][0]["completion"].clone();
+    assert_eq!(completion["count"], 0, "{completion}");
+    app.send_keys("C-g");
+    app.send_keys("M-x");
+    app.send_keys(&typing("mark-word"));
+    let completion = app.state()["prompts"][0]["completion"].clone();
+    assert_eq!(completion["rows"][0], "mark-word", "others stay");
+    app.send_keys("C-g");
+
+    app.send_keys("C-x h");
+    let state = app.state();
+    assert_eq!(state["echo"], "C-x h is undefined");
+    // `C-x x g` and `C-x x t` were all `C-x x` bound.
+    app.send_keys("C-x x");
+    assert_eq!(app.state()["echo"], "C-x x is undefined");
+    let refused = app.run_command("mark-whole-buffer", None);
+    assert!(refused.is_err(), "{refused:?}");
+}

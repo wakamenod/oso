@@ -379,7 +379,9 @@ impl App {
             Op::State { buffer_offset } => self.agent_state(buffer_offset),
             Op::Commands => {
                 self.agent_log_often("commands");
-                Ok(channel::state::commands(self.dispatcher.commands()))
+                Ok(channel::state::commands(
+                    self.dispatcher.commands(&self.editor),
+                ))
             }
             Op::Cancel => {
                 let innermost = self.editor.prompt().map(|prompt| prompt.id());
@@ -417,7 +419,7 @@ impl App {
         reach: Reach,
     ) -> (Reply, Vec<BufferId>) {
         // What the channel may never run is said at once, before anything waits.
-        if let Err(refused) = self.dispatcher.by_reach(name, reach) {
+        if let Err(refused) = self.dispatcher.by_reach(&self.editor, name, reach) {
             self.agent_log(&format!("run: refused: {}", refused.0));
             return (Err(refused.0), Vec::new());
         }

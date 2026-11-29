@@ -163,6 +163,28 @@ Each step is a pull request or a few, and fills in its "as built" here.
    opening; the work log, with code links to the remote's GitHub page, else the path and line;
    editing projects. No uploads, no capture of a region.
 
+## The visibility gate, as built
+
+Built before steps 3 and 4, with stand-in names, as neither feature has a command yet:
+
+- **`Editor::set_hidden_commands(Arc<[&'static str]>)`** keeps the names of the commands and
+  menus to leave out, and `Editor::hidden_commands()` gives them back; the author approved both.
+  The host sets them through one call that also forgets the keys drawn hints name. A dev build's
+  end-to-end flow names stand-ins in `OSO_DEV_HIDDEN_COMMANDS`, read at the first look at
+  `config.toml`, and `get-state` reports them as `hidden_commands`.
+- **A default key is bound only while its command or menu is not hidden.** At the next input
+  after the names change, the dispatcher builds the global keymap again from the default keys
+  without those of hidden names, so a prefix that binds nothing else, as `C-c n` will, is
+  undefined. Each feature's table goes in with the others, and its keys follow the names.
+- **`M-x` and `open-menu` do not list them; `where-is` names no key of a hidden command, nor
+  one through a hidden menu.** The key list ([ADR 0117](0117-menus.md), step 6) is not built
+  yet: it reads the global keymap, which binds no key of a hidden name.
+- **A key that still comes to one is undefined:** one the user binds to it in `config.toml`, or
+  one pending as it was hidden, says "That key is undefined", as a key to a menu no longer
+  defined does, and `describe-key` says the keys are undefined. Nothing else runs one either: a
+  menu's head or a macro is refused with "not set up", and the dev socket's `run-command` and
+  the agent channel refuse it as no command of that name, and `commands` leaves it out.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;

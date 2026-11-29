@@ -1013,6 +1013,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     whitespace cleanup, runs at once. Each kind of thing opening or saving starts declares
     whether it runs a program, with no default, and the modeline and the agent's reply say what
     waits ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)).
+  - A command or a menu the host hides until its feature is set up
+    ([ADR 0191](adr/0191-local-tools-and-services.md)) is not there for it: `commands` leaves
+    it out, and a run of it is refused as one of no command by that name, whatever its reach,
+    so the channel learns nothing of what the person has set up. The dev socket's
+    `run-command` refuses it the same way.
   - It runs nothing while a buffer that may hold secrets is shown, while the person is in a
     prompt, a key sequence, a composition or an isearch (ADR 0082), while a mouse button is
     held, within 1 s of the person's last key or mouse press or release, or while a

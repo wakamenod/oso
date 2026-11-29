@@ -3520,6 +3520,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_listed_mark(&mut self, &str) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_mark_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
+pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hide_review_commits(&mut self, oso_core::editor::ReviewId) -> bool
 pub fn oso_core::editor::Editor::review_commits(&self, oso_core::editor::ReviewId) -> core::option::Option<&oso_core::editor::Commits>
 pub fn oso_core::editor::Editor::review_commits_pane(&self, oso_core::editor::ReviewId) -> core::option::Option<oso_core::buffer::BufferId>

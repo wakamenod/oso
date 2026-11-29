@@ -13,6 +13,9 @@
 //!
 //! [`Dispatcher::where_is`] names the key a message tells the person to press, the same way, and
 //! through the menus those layers open too (ADR 0143), which `M-x` lists as well.
+//!
+//! A command or a menu the host hides until its feature is set up is left out of each list, and
+//! `where-is` names no key of a hidden command, through no hidden menu (ADR 0191).
 
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
@@ -41,8 +44,9 @@ impl Dispatcher {
                 }
             });
         }
+        let hidden = editor.hidden_commands();
         // A command a menu's head runs is listed with that key, as one a key binds (ADR 0143).
-        for (keys, id) in self.menu_heads(&layers) {
+        for (keys, id) in self.menu_heads(&layers, hidden) {
             keep_shortest(&mut shortest, id, &keys);
         }
         let mut bound = HashSet::new();
@@ -63,7 +67,7 @@ impl Dispatcher {
             .filter(|(id, command)| {
                 command.args != ArgSpec::Key && (shortest.contains_key(id) || !bound.contains(id))
             })
-            .filter(|(_, command)| self.lists(command.name))
+            .filter(|(_, command)| self.lists(command.name) && !hidden.contains(&command.name))
             .map(|(id, command)| {
                 let key = shortest.get(&id).map_or("", |(_, text)| text.as_str());
                 Candidate::new(command.name, key, command.summary())
@@ -84,8 +88,10 @@ impl Dispatcher {
                 }
             });
         }
+        let hidden = editor.hidden_commands();
         self.menus_in_force()
             .iter()
+            .filter(|(_, definition)| !hidden.contains(&definition.name()))
             .map(|(id, definition)| {
                 let key = shortest.get(&id).map_or("", |(_, text)| text.as_str());
                 Candidate::new(definition.name(), key, definition.title())
@@ -101,7 +107,8 @@ impl Dispatcher {
     /// their reason goes.
     pub fn where_is(&self, editor: &Editor, name: &str) -> String {
         let reading = self.keymaps.reading(editor);
-        self.where_is_in(&self.keymaps.active(&reading, None, editor), name)
+        let layers = self.keymaps.active(&reading, None, editor);
+        self.where_is_in(&layers, name, editor.hidden_commands())
     }
 
     /// [`Dispatcher::where_is`] in the layers every buffer has, the user's keys over the global
@@ -111,7 +118,7 @@ impl Dispatcher {
             user: self.keymaps.user(),
             ..Layers::global(&self.keymaps.global)
         };
-        self.where_is_in(&layers, name)
+        self.where_is_in(&layers, name, self.hidden_now())
     }
 
     /// [`Dispatcher::where_is`] in the layers a native session's composer has, for the
@@ -122,14 +129,18 @@ impl Dispatcher {
             user: self.keymaps.user(),
             ..Layers::global(&self.keymaps.global)
         };
-        self.where_is_in(&layers, name)
+        self.where_is_in(&layers, name, self.hidden_now())
     }
 
-    /// The shortest keys of the command named `name` in `layers`, through the menus they open,
-    /// else `M-x` and the name.
-    fn where_is_in(&self, layers: &Layers<'_>, name: &str) -> String {
+    /// The shortest keys of the command named `name` in `layers`, through the menus they open
+    /// but the `hidden` ones, else `M-x` and the name; that alone for a `hidden` command.
+    fn where_is_in(&self, layers: &Layers<'_>, name: &str, hidden: &[&str]) -> String {
         let fallback = || format!("M-x {name}");
-        let Some(target) = self.registry.lookup(name) else {
+        let Some(target) = self
+            .registry
+            .lookup(name)
+            .filter(|_| !hidden.contains(&name))
+        else {
             return fallback();
         };
         let mut shortest = HashMap::new();
@@ -140,7 +151,7 @@ impl Dispatcher {
                 }
             });
         }
-        for (keys, id) in self.menu_heads(layers) {
+        for (keys, id) in self.menu_heads(layers, hidden) {
             if id == target {
                 keep_shortest(&mut shortest, (), &keys);
             }
@@ -151,7 +162,8 @@ impl Dispatcher {
     /// The keys of each command a menu's head runs, from the menus a key in `layers` opens and
     /// those their heads open, through up to [`MAX_MENU_DEPTH`] menus: the menu's key, then the
     /// head's. Heads a menu leaves out or dims count too, as they do once their reason goes.
-    fn menu_heads(&self, layers: &Layers<'_>) -> Vec<(Vec<KeyPress>, CommandId)> {
+    /// A `hidden` menu opens none (ADR 0191).
+    fn menu_heads(&self, layers: &Layers<'_>, hidden: &[&str]) -> Vec<(Vec<KeyPress>, CommandId)> {
         let mut menus: Vec<(Vec<KeyPress>, MenuId)> = Vec::new();
         for keymap in layers.iter() {
             keymap.menu_bindings(|keys, id| {
@@ -171,7 +183,11 @@ impl Dispatcher {
             });
             let mut next = Vec::new();
             for (keys, id) in menus {
-                let Some(definition) = in_force.get(id).filter(|_| seen.insert(id)) else {
+                let shown = |definition: &&Arc<oso_core::menu::Definition>| {
+                    !hidden.contains(&definition.name())
+                };
+                let Some(definition) = (in_force.get(id)).filter(shown).filter(|_| seen.insert(id))
+                else {
                     continue;
                 };
                 for head in definition.heads() {
@@ -348,7 +364,12 @@ mod tests {
         }
         // A command a global menu key's menu runs counts as bound globally (ADR 0143).
         let layers = Layers::global(&dispatcher.keymaps.global);
-        global.extend(dispatcher.menu_heads(&layers).into_iter().map(|(_, id)| id));
+        global.extend(
+            dispatcher
+                .menu_heads(&layers, &[])
+                .into_iter()
+                .map(|(_, id)| id),
+        );
         for (id, command) in dispatcher.registry.iter() {
             let runs =
                 command.args != ArgSpec::Key && (global.contains(&id) || !elsewhere.contains(&id));
