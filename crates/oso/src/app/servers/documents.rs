@@ -52,6 +52,10 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         Mode::Tsx => "typescriptreact",
         Mode::Latex => "latex",
         Mode::Swift => "swift",
+        Mode::C => "c",
+        Mode::Cpp => "cpp",
+        Mode::Ruby => "ruby",
+        Mode::Bash => "shellscript",
         Mode::Fundamental
         | Mode::CopyList
         | Mode::CopyView

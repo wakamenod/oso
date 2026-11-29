@@ -5,7 +5,8 @@
 //!
 //! - A sexp, read from point: space, punctuation and comments are passed; then it is a string,
 //!   a bracket group with what it holds, or a run of symbol characters. A symbol character is a
-//!   letter or a digit of any script, or `_`, and in a mode's own way `$` or `-`. A mark goes
+//!   letter or a digit of any script, or `_`, and in a mode's own way `$`, `-`, `.`, `@`, `?`
+//!   or `!`. A mark goes
 //!   with what it follows, so every stop is a display cluster's start.
 //! - Brackets are `()`, `[]` and `{}`, and in HTML a tag's `<` and `>`. Any closer closes any
 //!   opener, as Emacs counts only the depth.
@@ -53,6 +54,12 @@ pub enum Table {
     Yaml,
     Latex,
     Swift,
+    /// C and C++ (ADR 0192).
+    C,
+    /// Ruby (ADR 0192).
+    Ruby,
+    /// Shell scripts, Bash's and zsh's (ADR 0192).
+    Shell,
 }
 
 impl Table {
@@ -71,6 +78,9 @@ impl Table {
             Mode::Yaml => Self::Yaml,
             Mode::Latex => Self::Latex,
             Mode::Swift => Self::Swift,
+            Mode::C | Mode::Cpp => Self::C,
+            Mode::Ruby => Self::Ruby,
+            Mode::Bash => Self::Shell,
             Mode::Fundamental
             | Mode::CopyList
             | Mode::CopyView

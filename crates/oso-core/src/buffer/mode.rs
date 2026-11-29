@@ -9,6 +9,53 @@ use std::path::Path;
 use crate::indent::{self, Answer, Budget, Line, Settings, Style};
 use crate::rope::Rope;
 
+/// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
+/// them (ADR 0192). Compared exactly.
+const RUBY_NAMES: [&str; 12] = [
+    "Gemfile",
+    "Rakefile",
+    "Guardfile",
+    "Podfile",
+    "Brewfile",
+    "Vagrantfile",
+    "Capfile",
+    "Fastfile",
+    "Dangerfile",
+    "Steepfile",
+    ".irbrc",
+    ".pryrc",
+];
+
+/// The names of the shells' own files, Bash's and zsh's (ADR 0192). Compared exactly.
+const SHELL_NAMES: [&str; 12] = [
+    ".bashrc",
+    ".bash_profile",
+    ".bash_login",
+    ".bash_logout",
+    ".bash_aliases",
+    ".profile",
+    ".envrc",
+    ".zshrc",
+    ".zshenv",
+    ".zprofile",
+    ".zlogin",
+    ".zlogout",
+];
+
+/// The extensions of C++ files, `.h` among them (ADR 0192): C++'s grammar reads a C header
+/// well, and C's would read a C++ header wrongly.
+const CPP_EXTENSIONS: [&str; 14] = [
+    "cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "h", "inl", "ipp", "tpp", "cppm", "ixx",
+];
+
+/// The extensions of Ruby files (ADR 0192).
+const RUBY_EXTENSIONS: [&str; 7] = [
+    "rb", "rake", "gemspec", "ru", "podspec", "jbuilder", "builder",
+];
+
+/// The extensions of shell scripts, zsh's among them (ADR 0192).
+const SHELL_EXTENSIONS: [&str; 4] = ["sh", "bash", "command", "zsh"];
+
 /// Which keys a buffer takes, what its modeline calls it, and which language it holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Mode {
@@ -43,6 +90,14 @@ pub enum Mode {
     Json,
     /// YAML (ADR 0157).
     Yaml,
+    /// C source (ADR 0192).
+    C,
+    /// C++ source, C headers (`.h`) among it (ADR 0192).
+    Cpp,
+    /// Ruby source (ADR 0192).
+    Ruby,
+    /// Shell scripts: Bash, and zsh's files, which no server follows (ADR 0192).
+    Bash,
     /// LaTeX.
     Latex,
     /// Swift.
@@ -128,10 +183,17 @@ impl Mode {
         if name == "Cargo.lock" {
             return Self::Toml;
         }
+        if RUBY_NAMES.contains(&name) {
+            return Self::Ruby;
+        }
+        if SHELL_NAMES.contains(&name) {
+            return Self::Bash;
+        }
         let Some(extension) = Path::new(name).extension().and_then(|e| e.to_str()) else {
             return Self::Fundamental;
         };
         let is = |known: &str| extension.eq_ignore_ascii_case(known);
+        let any = |known: &[&str]| known.iter().any(|known| is(known));
         if is("rs") {
             Self::Rust
         } else if is("md") || is("markdown") {
@@ -158,6 +220,14 @@ impl Mode {
             Self::Latex
         } else if is("swift") {
             Self::Swift
+        } else if is("c") {
+            Self::C
+        } else if any(&CPP_EXTENSIONS) {
+            Self::Cpp
+        } else if any(&RUBY_EXTENSIONS) {
+            Self::Ruby
+        } else if any(&SHELL_EXTENSIONS) {
+            Self::Bash
         } else {
             Self::Fundamental
         }
@@ -183,6 +253,10 @@ impl Mode {
             Self::Yaml => "YAML",
             Self::Latex => "LaTeX",
             Self::Swift => "Swift",
+            Self::C => "C",
+            Self::Cpp => "C++",
+            Self::Ruby => "Ruby",
+            Self::Bash => "Bash",
             Self::Brief => "Brief",
             Self::Composer => "Compose",
             Self::Worktrees => "Worktrees",
@@ -220,8 +294,9 @@ impl Mode {
 
     /// The indentation a buffer in this mode takes when neither the configuration nor
     /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
-    /// JavaScript and TypeScript, as Prettier writes them; a tab a level in Go, as gofmt does;
-    /// four spaces elsewhere. Tabs are eight columns wide.
+    /// JavaScript and TypeScript, as Prettier writes them, and in Ruby and Bash (ADR 0192); a
+    /// tab a level in Go, as gofmt does; four spaces elsewhere, C and C++ among them. Tabs are
+    /// eight columns wide.
     pub fn default_indent(self) -> Settings {
         let given = match self {
             Self::Html
@@ -231,6 +306,8 @@ impl Mode {
             | Self::JavaScript
             | Self::TypeScript
             | Self::Tsx => Settings::new(2, Style::Spaces, 8),
+            // Ruby's and the shell's usual style (ADR 0192).
+            Self::Ruby | Self::Bash => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
             Self::Fundamental
             | Self::CopyList
@@ -241,6 +318,8 @@ impl Mode {
             | Self::Toml
             | Self::Latex
             | Self::Swift
+            | Self::C
+            | Self::Cpp
             | Self::Brief
             | Self::Composer
             | Self::Worktrees
@@ -299,7 +378,8 @@ impl Mode {
             Self::TypeScript => Some(indent::typescript),
             Self::Go => Some(indent::go),
             Self::Yaml => Some(indent::yaml),
-            // LaTeX and Swift have no rules of their own yet: lines keep the one before's.
+            // LaTeX, Swift, C, C++, Ruby and Bash have no rules of their own yet: lines keep the
+            // one before's.
             Self::Fundamental
             | Self::Brief
             | Self::Composer
@@ -307,7 +387,11 @@ impl Mode {
             | Self::GitPrMessage
             | Self::ReviewMessage
             | Self::Latex
-            | Self::Swift => Some(indent::fundamental),
+            | Self::Swift
+            | Self::C
+            | Self::Cpp
+            | Self::Ruby
+            | Self::Bash => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees
@@ -377,6 +461,89 @@ mod tests {
         assert_eq!(Mode::Tsx.name(), "TSX");
         assert_eq!(Mode::Html.name(), "HTML");
         assert_eq!(Mode::Yaml.name(), "YAML");
+    }
+
+    #[test]
+    fn c_cpp_ruby_and_shell_files_have_their_modes() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/p/main.c", Mode::C),
+            ("/p/MAIN.C", Mode::C),
+            ("/p/a.cpp", Mode::Cpp),
+            ("/p/a.cc", Mode::Cpp),
+            ("/p/a.cxx", Mode::Cpp),
+            ("/p/a.c++", Mode::Cpp),
+            ("/p/a.hpp", Mode::Cpp),
+            ("/p/a.hh", Mode::Cpp),
+            ("/p/a.hxx", Mode::Cpp),
+            ("/p/a.h++", Mode::Cpp),
+            ("/p/stdio.h", Mode::Cpp),
+            ("/p/a.inl", Mode::Cpp),
+            ("/p/a.ipp", Mode::Cpp),
+            ("/p/a.tpp", Mode::Cpp),
+            ("/p/a.cppm", Mode::Cpp),
+            ("/p/a.ixx", Mode::Cpp),
+            ("/p/app.rb", Mode::Ruby),
+            ("/p/tasks.rake", Mode::Ruby),
+            ("/p/oso.gemspec", Mode::Ruby),
+            ("/p/config.ru", Mode::Ruby),
+            ("/p/A.podspec", Mode::Ruby),
+            ("/p/show.json.jbuilder", Mode::Ruby),
+            ("/p/feed.builder", Mode::Ruby),
+            ("/p/Gemfile", Mode::Ruby),
+            ("/p/Rakefile", Mode::Ruby),
+            ("/p/Podfile", Mode::Ruby),
+            ("/p/Brewfile", Mode::Ruby),
+            ("/home/me/.irbrc", Mode::Ruby),
+            ("/p/run.sh", Mode::Bash),
+            ("/p/run.bash", Mode::Bash),
+            ("/p/Open.command", Mode::Bash),
+            ("/p/prompt.zsh", Mode::Bash),
+            ("/home/me/.bashrc", Mode::Bash),
+            ("/home/me/.bash_profile", Mode::Bash),
+            ("/home/me/.profile", Mode::Bash),
+            ("/p/.envrc", Mode::Bash),
+            ("/home/me/.zshrc", Mode::Bash),
+            ("/home/me/.zprofile", Mode::Bash),
+            // Other languages, and names compared exactly.
+            ("/p/Gemfile.lock", Mode::Fundamental),
+            ("/p/view.html.erb", Mode::Fundamental),
+            ("/p/sig.rbs", Mode::Fundamental),
+            ("/p/gemfile", Mode::Fundamental),
+            ("/p/test.bats", Mode::Fundamental),
+            ("/p/config.fish", Mode::Fundamental),
+            ("/p/bashrc", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::C.name(), "C");
+        assert_eq!(Mode::Cpp.name(), "C++");
+        assert_eq!(Mode::Ruby.name(), "Ruby");
+        assert_eq!(Mode::Bash.name(), "Bash");
+    }
+
+    #[test]
+    fn ruby_and_shell_indent_by_two_spaces_and_c_by_four() {
+        use crate::indent::{Settings, Style};
+        assert_eq!(
+            Mode::Ruby.default_indent(),
+            Settings::new(2, Style::Spaces, 8).unwrap()
+        );
+        assert_eq!(
+            Mode::Bash.default_indent(),
+            Settings::new(2, Style::Spaces, 8).unwrap()
+        );
+        assert_eq!(
+            Mode::C.default_indent(),
+            Settings::new(4, Style::Spaces, 8).unwrap()
+        );
+        assert_eq!(
+            Mode::Cpp.default_indent(),
+            Settings::new(4, Style::Spaces, 8).unwrap()
+        );
+        for mode in [Mode::C, Mode::Cpp, Mode::Ruby, Mode::Bash] {
+            assert!(mode.indent_rules().is_some(), "{mode:?}");
+        }
     }
 
     #[test]

@@ -180,6 +180,10 @@ impl Modes {
             | Mode::Yaml
             | Mode::Latex
             | Mode::Swift
+            | Mode::C
+            | Mode::Cpp
+            | Mode::Ruby
+            | Mode::Bash
             | Mode::SessionMove
             | Mode::Todo => None,
             Mode::NativeSession => Some(&self.native),

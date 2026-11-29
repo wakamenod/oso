@@ -51,6 +51,10 @@ fn rules(table: Table) -> Rules {
         Table::Toml => (&[(b'"', true), (b'\'', false)], HASH, None),
         Table::Yaml => (&[(b'"', true)], HASH, None),
         Table::Latex => (&[], PERCENT, None),
+        Table::C => (&[(b'"', true), (b'\'', true)], SLASHES, C_BLOCK),
+        Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
+        // A single-quoted string takes no escape in the shell.
+        Table::Shell => (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None),
     };
     Rules {
         quotes,
@@ -65,10 +69,18 @@ pub(super) fn lexes(table: Table) -> bool {
 }
 
 /// Whether a line comment's marker at `at` starts one: YAML's `#` only at the line's start or
-/// after a blank, and LaTeX's `%` unless an odd run of backslashes escapes it.
+/// after a blank, the shell's only where a word starts (not in `$#` or `a#b`), and LaTeX's `%`
+/// unless an odd run of backslashes escapes it.
 fn comment_starts(table: Table, line: &[u8], at: usize) -> bool {
     match table {
         Table::Yaml => at == 0 || matches!(line[at - 1], b' ' | b'\t'),
+        Table::Shell => {
+            at == 0
+                || matches!(
+                    line[at - 1],
+                    b' ' | b'\t' | b';' | b'&' | b'|' | b'(' | b')'
+                )
+        }
         Table::Latex => line[..at].iter().rev().take_while(|&&b| b == b'\\').count() % 2 == 0,
         _ => true,
     }
@@ -196,6 +208,39 @@ mod tests {
         assert_eq!(
             runs(Table::Yaml, "a#b # c"),
             [("a#b ", Code), ("# c", Comment)]
+        );
+        assert_eq!(
+            runs(Table::Shell, "echo $# a#b 'c\\' # d"),
+            [
+                ("echo $# a#b ", Code),
+                ("'c\\'", Kind::Str),
+                (" ", Code),
+                ("# d", Comment)
+            ]
+        );
+        assert_eq!(
+            runs(Table::Shell, "f;# d"),
+            [("f;", Code), ("# d", Comment)]
+        );
+        assert_eq!(
+            runs(Table::Ruby, "x = \"#{a}\" # c"),
+            [
+                ("x = ", Code),
+                ("\"#{a}\"", Kind::Str),
+                (" ", Code),
+                ("# c", Comment)
+            ]
+        );
+        assert_eq!(
+            runs(Table::C, "c = '\"'; /* ( */ // d"),
+            [
+                ("c = ", Code),
+                ("'\"'", Kind::Str),
+                ("; ", Code),
+                ("/* ( */", Comment),
+                (" ", Code),
+                ("// d", Comment)
+            ]
         );
         assert_eq!(
             runs(Table::Toml, "a = 'b\\' # c"),
