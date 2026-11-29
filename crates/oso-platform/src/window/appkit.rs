@@ -24,6 +24,7 @@ mod quit;
 mod runloop;
 mod secure;
 mod size;
+mod title_bar;
 mod view;
 
 use std::any::Any;

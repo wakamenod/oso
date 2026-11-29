@@ -1,6 +1,6 @@
 # 0070. Windowing and input without winit
 
-- Status: Accepted, amended by 0077, 0084, 0086, 0149 and 0152
+- Status: Accepted, amended by 0077, 0084, 0086, 0149, 0152 and 0196
 - Date: 2026-11-08
 
 ## Context

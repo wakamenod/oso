@@ -37,6 +37,11 @@ the echo area next. The pixels left over go below the echo area and at the right
 in the background color, so no partly shown row or column is drawn
 ([ADR 0061](adr/0061-panes-clipping-and-layers.md)).
 
+On macOS the OS window has no title bar to see: no title and no close, minimize or zoom
+buttons, and the text area starts at the top edge. Command-drag anywhere in it moves it, and the
+top rows take clicks as any other row does
+([ADR 0196](adr/0196-a-macos-window-without-a-title-bar.md)).
+
 ## Windows
 
 - A frame splits into windows stacked (`C-x 2`) or side by side (`C-x 3`), and the new window

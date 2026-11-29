@@ -37,7 +37,7 @@ use super::keys::{self, Route};
 use super::{Delivery, State};
 use super::{diverted, input_client, key_text};
 use crate::window::MouseAction::{Moved, Press, Release};
-use crate::window::MouseButton::{Left, Middle, Right};
+use crate::window::MouseButton::{Middle, Right};
 use crate::window::utf16;
 use crate::window::{Event, Held, ImeEvent, KeyInput, SystemKey};
 
@@ -65,6 +65,8 @@ pub(super) struct Ivars {
     /// The key-down last routed, which a `cancelOperation:` or `performKeyEquivalent:` never
     /// routes again.
     routed: Cell<Option<diverted::Stamp>>,
+    /// A Command-drag is moving the window (ADR 0196).
+    pub(super) moving: Cell<bool>,
 }
 
 define_class!(
@@ -198,15 +200,15 @@ define_class!(
 
         #[unsafe(method(mouseDown:))]
         fn mouse_down(&self, event: &NSEvent) {
-            self.ivars().state.during_event(|| self.mouse(event, Press(Left)));
+            self.left_down(event);
         }
         #[unsafe(method(mouseUp:))]
         fn mouse_up(&self, event: &NSEvent) {
-            self.ivars().state.during_event(|| self.mouse(event, Release(Left)));
+            self.left_up(event);
         }
         #[unsafe(method(mouseDragged:))]
         fn mouse_dragged(&self, event: &NSEvent) {
-            self.ivars().state.during_event(|| self.mouse(event, Moved));
+            self.left_dragged(event);
         }
         #[unsafe(method(rightMouseDown:))]
         fn right_mouse_down(&self, event: &NSEvent) {
@@ -423,6 +425,7 @@ impl OsoView {
             held: Cell::new(Held::NONE),
             muted: Cell::new(false),
             routed: Cell::new(None),
+            moving: Cell::new(false),
         });
         // SAFETY: `initWithFrame:` is NSView's initializer, with this signature.
         let view: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
