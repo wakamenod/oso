@@ -142,8 +142,7 @@ impl Editor {
         yes: &'static str,
         verbs: [&'static str; 2],
     ) -> Result<PromptId, PromptError> {
-        let third = None;
-        self.open_prompt(question, Kind::Question { yes, verbs, third })
+        self.ask_question(question, (yes, verbs), None, None)
     }
 
     /// The open prompts, the outermost first.
@@ -344,18 +343,18 @@ impl Editor {
     }
 
     /// Answers the innermost prompt's question and closes it. `y` leaves its command for
-    /// [`Editor::take_prompt_outcome`]; `n` leaves nothing, and forgets a refused exit.
+    /// [`Editor::take_prompt_outcome`]; `n` its `no`, else nothing, forgetting a refused exit.
     ///
     /// # Errors
     ///
     /// [`PromptError::NoPrompt`] unless the innermost prompt is a question.
     pub fn answer_question(&mut self, yes: bool) -> Result<(), PromptError> {
-        let Some(Kind::Question { yes: command, .. }) = self.prompt().map(Prompt::kind) else {
+        let Some(Kind::Question { yes: run, no, .. }) = self.prompt().map(Prompt::kind) else {
             return Err(PromptError::NoPrompt);
         };
         let agents = self.prompt().is_some_and(Prompt::from_agent);
         self.close_innermost();
-        if yes {
+        if let Some(command) = yes.then_some(run).or(no) {
             self.note_agents_answer(agents);
             self.outcome = Some(Outcome::Run(command));
         } else {

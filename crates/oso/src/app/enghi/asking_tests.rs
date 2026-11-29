@@ -73,10 +73,13 @@ fn items(next: &Next) -> Vec<&str> {
 
 #[test]
 fn only_the_actions_that_ask_ask() {
-    assert!(asks(TaskListAct::ToNext));
-    assert!(asks(TaskListAct::Start));
-    assert!(!asks(TaskListAct::Someday));
-    assert!(!asks(TaskListAct::Confirmed));
+    let (task, project) = (call(), project(8));
+    let on_task = |act| asks(act, Chosen::Task(&task));
+    assert!(on_task(TaskListAct::ToNext));
+    assert!(on_task(TaskListAct::Start));
+    assert!(!on_task(TaskListAct::Someday));
+    assert!(!on_task(TaskListAct::Confirmed));
+    assert!(!asks(TaskListAct::Done, Chosen::Project(&project)));
 }
 
 #[test]

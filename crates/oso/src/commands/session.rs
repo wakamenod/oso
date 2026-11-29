@@ -337,6 +337,7 @@ mod tests {
                 yes: "save-buffers-kill-terminal",
                 verbs: ["exit", "stay"],
                 third: None,
+                no: None,
             }
         );
     }

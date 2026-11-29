@@ -317,3 +317,70 @@ fn a_project_is_renamed_and_dropped_at_its_version() {
     let body = json!({"status": "dropped", "version": 2});
     assert_eq!(calls, [call("PATCH", "/api/projects/8", body)]);
 }
+
+#[test]
+fn schedule_patches_the_date_the_rule_and_its_end_at_the_version_read() {
+    let change = Change::Schedule {
+        task: read(4, 6, "Call"),
+        on: "2026-12-04".into(),
+        rule: "weekly:fri".into(),
+        ends: "2027-03-26".into(),
+    };
+    let (said, calls, _) = made(&change, &[(200, json!({}))]);
+    assert_eq!(
+        said,
+        "→ Scheduled: Call (2026-12-04, weekly:fri until 2027-03-26)"
+    );
+    let body = json!({
+        "state": "scheduled",
+        "scheduled_on": "2026-12-04",
+        "recurrence": "weekly:fri",
+        "recurrence_ends_on": "2027-03-26",
+        "version": 6,
+    });
+    assert_eq!(calls, [call("PATCH", "/api/tasks/4", body)]);
+    // Empty texts clear the rule and its end, as enghi.el's do.
+    let change = Change::Schedule {
+        task: read(4, 6, "Call"),
+        on: "2026-12-04".into(),
+        rule: String::new(),
+        ends: String::new(),
+    };
+    let (said, calls, _) = made(&change, &[(200, json!({}))]);
+    assert_eq!(said, "→ Scheduled: Call (2026-12-04)");
+    let body = json!({
+        "state": "scheduled",
+        "scheduled_on": "2026-12-04",
+        "recurrence": "",
+        "recurrence_ends_on": "",
+        "version": 6,
+    });
+    assert_eq!(calls, [call("PATCH", "/api/tasks/4", body)]);
+    // A task changed meanwhile is left alone.
+    let (said, _, _) = made(&change, &[(409, json!({"error": "version_conflict"}))]);
+    assert_eq!(
+        said,
+        "It was changed elsewhere meanwhile, so it was left alone"
+    );
+}
+
+#[test]
+fn a_project_goes_to_someday_with_its_review_date_if_one_was_given() {
+    let change = Change::ProjectSomeday {
+        project: read(8, 2, "House"),
+        review: Some("2027-01-04".into()),
+    };
+    let (said, calls, _) = made(&change, &[(200, json!({}))]);
+    assert_eq!(said, "→ Someday: House (review: 2027-01-04)");
+    let body = json!({"status": "someday", "review_on": "2027-01-04", "version": 2});
+    assert_eq!(calls, [call("PATCH", "/api/projects/8", body)]);
+    // With none, the date it had stays, as enghi.el sends none.
+    let change = Change::ProjectSomeday {
+        project: read(8, 2, "House"),
+        review: None,
+    };
+    let (said, calls, _) = made(&change, &[(200, json!({}))]);
+    assert_eq!(said, "→ Someday: House");
+    let body = json!({"status": "someday", "version": 2});
+    assert_eq!(calls, [call("PATCH", "/api/projects/8", body)]);
+}

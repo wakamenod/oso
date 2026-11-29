@@ -9,8 +9,9 @@
 //! - What the list says outside its float goes to the echo area withheld from the agent
 //!   channel, the dev socket, the log and `*Messages*`, as the float's text is (ADR 0193).
 //! - An action that asks (E4) opens each of its prompts here, through the dispatcher, so that
-//!   the answer runs `enghi-list-answer`, and a question's `y` runs `enghi-list-confirmed`;
-//!   both come back as requests, taken only once that prompt closed.
+//!   the answer runs `enghi-list-answer`, a question's `y` runs `enghi-list-confirmed` and its
+//!   `n` `enghi-list-declined` (E5); each comes back as a request, taken only once that prompt
+//!   closed.
 
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -20,13 +21,13 @@ use oso_core::editor::{CompletionStyle, TaskListAct};
 use oso_core::minibuffer::Kind as PromptKind;
 
 use super::api;
-use super::asking::{self, Ask, Contexts};
+use super::asking::{Ask, Contexts};
 use super::fetch::{self, Act};
 use super::list::Lists;
 use super::tasks::{Step, TaskList, Took};
 use super::{At, Found, Kind, Work};
 use crate::app::{App, UserEvent, Waker};
-use crate::commands::enghi::{LIST_ANSWER, LIST_CONFIRMED};
+use crate::commands::enghi::{LIST_ANSWER, LIST_CONFIRMED, LIST_DECLINED};
 use crate::loopback::Transport;
 
 /// The most characters of a question shown: a title is at most 500.
@@ -47,8 +48,17 @@ impl App {
         if act == TaskListAct::Confirmed {
             return self.task_list_answer(None);
         }
+        if act == TaskListAct::Declined {
+            let step = (self.enghi.list.as_mut()).and_then(|list| list.declined(&self.editor));
+            let Some(step) = step else {
+                self.editor
+                    .message("No question of enghi's task list is open: its keys ask");
+                return None;
+            };
+            return self.list_step(step);
+        }
         let list = self.enghi.list.as_mut()?;
-        let step = if asking::asks(act) {
+        let step = if list.asks(act) {
             let today = crate::commands::calendar::today(&self.editor, SystemTime::now());
             list.ask(act, &today.to_string())
         } else {
@@ -144,13 +154,15 @@ impl App {
             Ask::Pick {
                 label,
                 items,
+                notes,
                 takes_input,
                 history,
             } => self
                 .dispatcher
                 .read_for_host(editor, LIST_ANSWER, |editor| {
-                    let items: Arc<[Candidate]> = (items.into_iter())
-                        .map(|item| Candidate::new(item, "", ""))
+                    let notes = notes.into_iter().chain(std::iter::repeat(String::new()));
+                    let items: Arc<[Candidate]> = (items.into_iter().zip(notes))
+                        .map(|(item, note)| Candidate::new(item, "", note))
                         .collect();
                     let style = CompletionStyle {
                         given_order: true,
@@ -159,12 +171,23 @@ impl App {
                     };
                     editor.open_completion_as(label, history, items, style)
                 }),
+            // The calendar opens on the row's day, else today (ADR 0193).
+            Ask::Date { label, default } => {
+                self.dispatcher
+                    .read_for_host(editor, LIST_ANSWER, |editor| {
+                        let today = crate::commands::calendar::today(editor, SystemTime::now());
+                        editor.open_date_prompt(label, default.unwrap_or(today), today)
+                    })
+            }
             Ask::YesNo(question) => {
                 if editor.prompt().is_some() {
                     return None;
                 }
                 let question = crate::commands::review::one_line(&question, MAX_QUESTION);
-                editor.ask(question, LIST_CONFIRMED).ok()
+                // `n` runs its own command, an answer to some of the list's questions (E5).
+                editor
+                    .ask_with_no(question, LIST_CONFIRMED, LIST_DECLINED)
+                    .ok()
             }
         }
     }

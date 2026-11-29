@@ -55,7 +55,8 @@ pub enum TaskListAct {
     PreviousList,
     /// Ask enghi for the lists again.
     Reload,
-    /// Move the chosen task to Someday.
+    /// Move the chosen task to Someday; the chosen project too, asking whether to set a
+    /// review date, and the date (E5).
     Someday,
     /// Complete the chosen task, or the chosen project.
     Done,
@@ -84,8 +85,13 @@ pub enum TaskListAct {
     Start,
     /// Add a next action to the chosen project, asking its words.
     AddNext,
+    /// Schedule the chosen task, asking its day on a calendar and how it repeats (E5).
+    Schedule,
     /// Go on with the action whose question the person said yes to.
     Confirmed,
+    /// Go on with the action whose question the person said no to, where no is an answer:
+    /// no end to a repeat, or no review date (E5).
+    Declined,
 }
 
 impl Editor {

@@ -42,6 +42,7 @@ fn open(editor: &mut Editor, title: &str) -> f64 {
         items,
         takes_input,
         history,
+        ..
     }) = next
     else {
         panic!("the project's prompt");

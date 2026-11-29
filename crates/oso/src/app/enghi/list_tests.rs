@@ -21,6 +21,7 @@ pub(crate) fn task(n: u64) -> Task {
         scheduled_on: String::new(),
         created_at: String::new(),
         recurrence: String::new(),
+        recurrence_ends_on: String::new(),
         area: String::new(),
         version: 1,
         working: false,
@@ -36,6 +37,7 @@ pub(crate) fn project(n: u64) -> Project {
         area: String::new(),
         version: 1,
         next_count: 1,
+        review_on: String::new(),
     }
 }
 

@@ -154,6 +154,7 @@ mod tests {
             yes: "exit",
             verbs: ["exit", "stay"],
             third: None,
+            no: None,
         };
         editor.open_prompt("Exit? ", question).unwrap();
         none(&editor, "a question over an ordinary buffer");

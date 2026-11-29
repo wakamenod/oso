@@ -309,6 +309,8 @@ pub struct Task {
     pub created_at: String,
     /// How it repeats, as enghi's rule says it (empty if it does not), and its area's name.
     pub recurrence: String,
+    /// The last day it repeats on, `YYYY-MM-DD` as enghi gave it, empty if none.
+    pub recurrence_ends_on: String,
     pub area: String,
     /// The version it was read at, which a change carries.
     pub version: u64,
@@ -327,6 +329,9 @@ pub struct Project {
     pub version: u64,
     /// How many next actions it has.
     pub next_count: u64,
+    /// The day a project in Someday comes back to the weekly review, as enghi gave it, empty
+    /// if none.
+    pub review_on: String,
 }
 
 /// A context.
@@ -412,6 +417,7 @@ fn task_with(value: &Value, note: bool) -> Result<Task, Problem> {
         scheduled_on: text(object, "scheduled_on", MAX_FIELD),
         created_at: text(object, "created_at", MAX_FIELD),
         recurrence: text(object, "recurrence", MAX_FIELD),
+        recurrence_ends_on: text(object, "recurrence_ends_on", MAX_FIELD),
         area: text(object, "area_name", MAX_FIELD),
         version: whole(object, "version"),
         working: object.get("working").and_then(Value::as_bool) == Some(true),
@@ -446,6 +452,7 @@ pub fn project(value: &Value) -> Result<Project, Problem> {
         area: text(object, "area_name", MAX_FIELD),
         version: whole(object, "version"),
         next_count: whole(object, "next_count"),
+        review_on: text(object, "review_on", MAX_FIELD),
     })
 }
 

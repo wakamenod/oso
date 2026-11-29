@@ -488,7 +488,7 @@ Approved on 2026-11-29, through the orchestrator, with the public items
   host opens each prompt through `Dispatcher::read_for_host`, which labels it and runs
   `enghi-list-answer` with its answer, and asks a question whose `y` runs
   `enghi-list-confirmed`. An answer is taken only once the prompt the list opened has closed;
-  one that closes with none (`C-g`, `n`) ends the action, and the result line says
+  one that closes with none (`C-g`, `n`; `n` since E5 by `enghi-list-declined`) ends the action, and the result line says
   "Cancelled". While one asks, the keys that act on a row or reload wait; moving does not.
 - **The prompts:** a project from the active ones in a completion that keeps the list's order,
   the task's own first (added if it is no longer active), else `(none)` where it may be none; a
@@ -525,6 +525,43 @@ Approved on 2026-11-29, through the orchestrator, with the public items
 - **In the app:** the thread's loop moved to `app/enghi/jobs.rs`, and the prompts' candidates to
   `app/enghi/asking/offers.rs`.
 
+## The task list's dates (step 4, E5), as built
+
+Approved on 2026-11-29, through the orchestrator, with the public items
+`TaskListAct::Schedule` and `TaskListAct::Declined` (`enghi-list-declined`), and, in
+`oso-core`, `Kind::Question`'s `no` and `Editor::ask_with_no`; a project's `m` is
+`TaskListAct::Someday`, which a task's `m` already was:
+
+- **`s`** on a task, as enghi.el's `enghi--task-schedule` (`app/enghi/asking/dates.rs`): the
+  date prompt ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)), `Date: `,
+  opened on the task's own day, else today; then `Repeat: `, a pick that takes any rule,
+  enghi checking it, whose first candidate, the default, is the task's own rule, then `Does not
+  repeat`, then the presets that fit the day with enghi.el's notes (`+1d` every day, `+1w`,
+  `weekly:fri` every Fri, `+1m`, `monthly:4`, `+1y`, `yearly:12-04` on this date every year); a
+  rule that is none of them is noted `current rule`. With a rule, `Stop repeating on a date?`,
+  and on `y` `Last date: ` on the task's last day, else today. One `PATCH` then carries `state`
+  `scheduled`, the day, the rule and its end, empty texts clearing them as enghi.el's do, at
+  the version read: "→ Scheduled: T (DAY, RULE until END)".
+- **A project's `m`**, as `enghi--triage-project-someday`: `Set a review date?`, and on `y`
+  `Review on: ` on the project's own review date, else today. Its `PATCH` carries `status`
+  `someday`, and `review_on` if one was given: with none, the date it had stays, as enghi.el
+  sends none. "→ Someday: P (review: DAY)". A task's `m` changes it at once, as before.
+- **`n` is an answer** to these two questions, as `y-or-n-p`'s: no end, or no review date. The
+  task list asks each of its questions with `Editor::ask_with_no`, whose `n` runs
+  `enghi-list-declined` as `y` runs `enghi-list-confirmed`; to its other questions (`x`, a
+  project to make) `n` still ends the action, "Cancelled". `C-g` cancels any of them. Every
+  other question of oso keeps `n` running nothing.
+- **A date answered** is taken only as `YYYY-MM-DD` in the years 0001 to 9999, which the prompt
+  gives; anything else stops the action, "Not a date". A day enghi gave that is none, a year
+  0000 among them, opens the calendar on today, and the date prompt gives no year past those
+  even for nothing typed on its default (ADR 0193). The repeat's pick offers the task's own
+  rule only as enghi gave it: one cut or written out (not plain ASCII) is left out, so `RET`
+  never sends back what enghi did not hold.
+- **The key table** has `s Scheduled` in `Move to` and `m Someday` in `Status`, as enghi.el's
+  columns; its six rows make the float 29 rows high, so it keeps its 15 task rows.
+- A task reads `recurrence_ends_on` and a project `review_on`, cut as any field; nothing of them
+  is logged. The end-to-end flow (`e2e/enghi_dates.rs`) runs both against `fake-enghi`.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;
@@ -541,12 +578,20 @@ enghi as an action starts, not with every reload; the dev socket shows the promp
 any; a filing and a start carry no version, as enghi's API takes none; a project's `m` with the
 calendar (E5); an action's first prompt opens only while the list still shows.
 
+For E5, on 2026-11-29, through the orchestrator: `n` to a question an answer where enghi.el's
+`y-or-n-p` takes it as one, through a question that names a command for `n`; `C-g` still
+cancels; a project's `m` on `TaskListAct::Someday`; the repeat's candidates as enghi.el's.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0127](0127-source-control-and-github.md), "Opening (Q5)":** "`oso_platform::process::open_link`,
   the system's opener …, takes only an `https` address". `open_link` stays as it is. A second
   entry beside it opens `http://127.0.0.1:PORT` with the port of `[enghi] url` and a path of
   enghi's routes that oso builds, and nothing else (above).
+
+- **[ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md), "`n` runs nothing":** a
+  question may name a command that `n` runs, confirmed, as `y` runs its own
+  (`Editor::ask_with_no`, E5); a question that names none runs nothing on `n`, as before.
 
 ## Consequences
 

@@ -312,6 +312,7 @@ fn task_json(n: u64) -> Value {
         "scheduled_on": "2026-12-01",
         "created_at": "2026-11-29 01:02:03",
         "recurrence": "FREQ=WEEKLY",
+        "recurrence_ends_on": "2027-03-31",
         "area_name": "Home",
         "version": 4,
         "working": true,
@@ -334,6 +335,7 @@ fn a_task_is_read_and_written_out() {
     assert_eq!(task.scheduled_on, "2026-12-01");
     assert_eq!(task.created_at, "2026-11-29 01:02:03");
     assert_eq!(task.recurrence, "FREQ=WEEKLY");
+    assert_eq!(task.recurrence_ends_on, "2027-03-31");
     assert_eq!(task.area, "Home");
     assert_eq!(task.version, 4);
     assert!(task.working);
@@ -383,6 +385,7 @@ fn projects_contexts_tags_and_settings_are_read() {
     first["next_count"] = json!(0);
     first["url"] = json!("u");
     first["area_name"] = json!("Work\u{7}");
+    first["review_on"] = json!("2027-01-04");
     let projects = projects(&json!({"projects": [
         first,
         {"id": "x"},
@@ -396,6 +399,7 @@ fn projects_contexts_tags_and_settings_are_read() {
     assert_eq!(projects[0].next_count, 0);
     assert_eq!(projects[0].url, "u");
     assert_eq!(projects[0].area, "Work\\u{7}");
+    assert_eq!(projects[0].review_on, "2027-01-04");
     let created = project(&json!({"id": 8, "title": "New"})).unwrap();
     assert_eq!(created.id, id(8));
     assert_eq!(

@@ -11,9 +11,11 @@ use oso_core::editor::{EnghiRequest, TaskListAct};
 pub const LIST_ANSWER: &str = "enghi-list-answer";
 /// The command `y` to the task list's question runs.
 pub const LIST_CONFIRMED: &str = "enghi-list-confirmed";
+/// The command `n` to the task list's question runs (E5).
+pub const LIST_DECLINED: &str = "enghi-list-declined";
 
 /// The names the host hides while `[enghi] url` is not set. enghi has no menu.
-pub const HIDDEN: [&str; 25] = [
+pub const HIDDEN: [&str; 27] = [
     "enghi-browse-gtd",
     "enghi-capture",
     "enghi-status",
@@ -31,6 +33,7 @@ pub const HIDDEN: [&str; 25] = [
     "enghi-list-to-next",
     "enghi-list-later",
     "enghi-list-waiting",
+    "enghi-list-schedule",
     "enghi-list-rename",
     "enghi-list-drop",
     "enghi-list-file",
@@ -39,6 +42,7 @@ pub const HIDDEN: [&str; 25] = [
     "enghi-list-add-next",
     LIST_ANSWER,
     LIST_CONFIRMED,
+    LIST_DECLINED,
 ];
 
 /// A task list's command: it asks the host for `act`, as each of the list's keys does.
@@ -90,7 +94,7 @@ pub const COMMANDS: &[Command] = &[
     },
     list_command(
         "enghi-task-list",
-        "Show enghi's GTD lists in a float, and act on their tasks with one key.\n\nOpens on the Inbox, or on Next when the Inbox is empty. `j` and `k` choose a row, `TAB` and `S-TAB` go through the lists, `g` asks for them again and `q` closes it. On a task: `n` Next, `p` a project of its own with the task as its next action, `l` Later, `w` Waiting, `m` Someday, `d` Done, `S` skip this time of one that repeats, `x` Drop, `.` start working on it, `t` rename it, `f` file it as a wiki page. On a project: `a` add a next action, `t` rename it, `d` Done, `x` Drop. `o` opens its own `https` address, `RET` its page of enghi's. The keys that ask hide the list while they ask, and `C-g` cancels; nothing changes until the last answer.",
+        "Show enghi's GTD lists in a float, and act on their tasks with one key.\n\nOpens on the Inbox, or on Next when the Inbox is empty. `j` and `k` choose a row, `TAB` and `S-TAB` go through the lists, `g` asks for them again and `q` closes it. On a task: `n` Next, `p` a project of its own with the task as its next action, `l` Later, `w` Waiting, `s` schedule it on a calendar, `m` Someday, `d` Done, `S` skip this time of one that repeats, `x` Drop, `.` start working on it, `t` rename it, `f` file it as a wiki page. On a project: `a` add a next action, `t` rename it, `d` Done, `m` Someday, asking for a review date, `x` Drop. `o` opens its own `https` address, `RET` its page of enghi's. The keys that ask hide the list while they ask, and `C-g` cancels; nothing changes until the last answer.",
         open,
     ),
     list_command(
@@ -120,7 +124,7 @@ pub const COMMANDS: &[Command] = &[
     ),
     list_command(
         "enghi-list-someday",
-        "Move the chosen task of enghi's task list to Someday.\n\nThe change carries the version the task was read at, so one changed meanwhile is left alone.",
+        "Move the chosen task or project of enghi's task list to Someday.\n\nA project asks whether to set a review date, then the date on a calendar. The change carries the version it was read at, so one changed meanwhile is left alone.",
         someday,
     ),
     list_command(
@@ -157,6 +161,11 @@ pub const COMMANDS: &[Command] = &[
         "enghi-list-waiting",
         "Move the chosen task of enghi's task list to Waiting, asking whom or what it waits for.",
         waiting,
+    ),
+    list_command(
+        "enghi-list-schedule",
+        "Schedule the chosen task of enghi's task list, asking its day on a calendar, how it repeats and, if it does, whether and when it stops.\n\nThe calendar opens on the task's day, else today. The change carries the version the task was read at, so one changed meanwhile is left alone.",
+        schedule,
     ),
     list_command(
         "enghi-list-rename",
@@ -203,6 +212,11 @@ pub const COMMANDS: &[Command] = &[
         LIST_CONFIRMED,
         "Go on with the action of enghi's task list whose question was answered `y`.",
         confirmed,
+    ),
+    list_command(
+        LIST_DECLINED,
+        "Go on with the action of enghi's task list whose question was answered `n`.\n\n`n` is an answer to its questions of a repeat's end and a project's review date; to the others it cancels, as `C-g` does.",
+        declined,
     ),
 ];
 
@@ -311,6 +325,10 @@ fn waiting(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, TaskListAct::Waiting)
 }
 
+fn schedule(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, TaskListAct::Schedule)
+}
+
 fn rename(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, TaskListAct::Rename)
 }
@@ -363,6 +381,15 @@ fn confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         ));
     }
     ask(ctx, TaskListAct::Confirmed)
+}
+
+fn declined(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if !ctx.confirmed() {
+        return Err(CommandError::new(
+            "No question of enghi's task list was answered: its keys ask",
+        ));
+    }
+    ask(ctx, TaskListAct::Declined)
 }
 
 #[cfg(test)]
@@ -489,6 +516,11 @@ mod tests {
         };
         let asked = EnghiRequest::TaskList(TaskListAct::Confirmed);
         assert_eq!(invoked(super::LIST_CONFIRMED, yes), (Ok(()), vec![asked]));
+        // `n`'s goes on only once answered too.
+        let (said, asked) = invoked(super::LIST_DECLINED, Invocation::default());
+        assert!(said.is_err() && asked.is_empty(), "{said:?}");
+        let asked = EnghiRequest::TaskList(TaskListAct::Declined);
+        assert_eq!(invoked(super::LIST_DECLINED, yes), (Ok(()), vec![asked]));
     }
 
     #[test]
@@ -510,6 +542,7 @@ mod tests {
             ("enghi-list-to-next", TaskListAct::ToNext),
             ("enghi-list-later", TaskListAct::Later),
             ("enghi-list-waiting", TaskListAct::Waiting),
+            ("enghi-list-schedule", TaskListAct::Schedule),
             ("enghi-list-rename", TaskListAct::Rename),
             ("enghi-list-drop", TaskListAct::Drop),
             ("enghi-list-file", TaskListAct::File),

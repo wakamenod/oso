@@ -12,6 +12,8 @@
 
 use std::collections::HashSet;
 
+use oso_core::date::Date;
+
 use super::api::{Id, List, Project, Task};
 
 /// The lists in the order Tab goes through them.
@@ -156,6 +158,27 @@ impl View {
             None => lists.projects.get(index).map(Chosen::Project),
         }
     }
+}
+
+/// The day `text` names as `YYYY-MM-DD` exactly, in the years 0001 to 9999 the date prompt
+/// reads (ADR 0193), as enghi keeps a day and the date prompt gives one.
+pub fn day_of(text: &str) -> Option<Date> {
+    let mut parts = text.split('-');
+    let (year, month, day) = (parts.next()?, parts.next()?, parts.next()?);
+    let digits = |part: &str, len: usize| {
+        (part.len() == len && part.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| part.parse::<u16>().ok())
+            .flatten()
+    };
+    let (year, month, day) = (digits(year, 4)?, digits(month, 2)?, digits(day, 2)?);
+    if parts.next().is_some() || year == 0 {
+        return None;
+    }
+    Date::new(
+        i64::from(year),
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )
 }
 
 #[cfg(test)]
