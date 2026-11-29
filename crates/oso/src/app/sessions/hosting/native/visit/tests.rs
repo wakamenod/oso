@@ -6,7 +6,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Entry, How, Look, Place, called, clean, device_name, elsewhere, find, shown_address};
+use super::{
+    Entry, How, Look, Place, called, clean, device_name, elsewhere, far_start, find, shown_address,
+};
 
 /// An empty directory of this test's own.
 fn scratch(name: &str) -> PathBuf {
@@ -173,6 +175,55 @@ fn a_path_on_another_computer_is_never_looked_at() {
     assert!(find(&look("/net/host.example/a.md", &session, vec![])).is_err());
     let _ = fs::remove_dir_all(&session);
     assert_eq!(clean(Path::new("/a/./b/../c")), PathBuf::from("/a/c"));
+}
+
+#[test]
+fn a_drive_s_verbatim_prefix_is_this_computer_s() {
+    use std::ffi::OsStr;
+    use std::path::Prefix;
+    // As Windows parses them, on any computer.
+    assert!(!far_start(
+        r"\\?\C:\Users\a.rs",
+        Some(Prefix::VerbatimDisk(b'C'))
+    ));
+    assert!(!far_start(r"C:\Users\a.rs", Some(Prefix::Disk(b'C'))));
+    let (host, share) = (OsStr::new("host"), OsStr::new("share"));
+    assert!(far_start(r"\\host\share", Some(Prefix::UNC(host, share))));
+    assert!(far_start(
+        r"\\?\UNC\host\share",
+        Some(Prefix::VerbatimUNC(host, share))
+    ));
+    assert!(far_start(
+        r"\\.\COM1",
+        Some(Prefix::DeviceNS(OsStr::new("COM1")))
+    ));
+    assert!(far_start(
+        r"\\?\Volume{0}\",
+        Some(Prefix::Verbatim(OsStr::new("Volume{0}")))
+    ));
+    assert!(far_start("//host/share", None));
+    assert!(far_start(r"\\host\share", None));
+    assert!(!far_start("/srv/a.rs", None));
+}
+
+#[cfg(windows)]
+#[test]
+fn a_windows_path_is_judged_by_its_prefix() {
+    assert!(!elsewhere(Path::new(r"\\?\C:\Users\a.rs")));
+    assert!(!elsewhere(Path::new(r"C:\Users\a.rs")));
+    assert!(!elsewhere(Path::new(r"C:/Users/a.rs")));
+    for far in [
+        r"\\host\share\a.rs",
+        "//host/share/a.rs",
+        r"\\?\UNC\host\share\a.rs",
+        r"\\.\COM1",
+        r"\\.\C:\a.rs",
+        r"\\?\Volume{0}\a.rs",
+        r"\\?\C:\Users\NUL",
+        r"C:\Users\con.txt",
+    ] {
+        assert!(elsewhere(Path::new(far)), "{far}");
+    }
 }
 
 #[test]

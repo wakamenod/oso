@@ -454,12 +454,9 @@ fn there(path: &Path) -> Option<Entry> {
 /// than a drive's, an automounter's `/net` or macOS's `/Network`, on Windows a device's name.
 fn elsewhere(path: &Path) -> bool {
     let text = path.as_os_str().to_string_lossy();
-    let mut parts = path.components();
-    let prefix = match parts.next() {
-        Some(Component::Prefix(prefix)) => {
-            !matches!(prefix.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
-        }
-        _ => false,
+    let prefix = match path.components().next() {
+        Some(Component::Prefix(prefix)) => Some(prefix.kind()),
+        _ => None,
     };
     let mut normal = path.components().filter_map(|part| match part {
         Component::Normal(name) => Some(name.to_string_lossy()),
@@ -471,7 +468,18 @@ fn elsewhere(path: &Path) -> bool {
             Component::Normal(name) => device_name(&name.to_string_lossy()),
             _ => false,
         });
-    text.starts_with("//") || text.starts_with("\\\\") || prefix || mounted || device
+    far_start(&text, prefix) || mounted || device
+}
+
+/// Whether a path that starts with `text`, its prefix `prefix` as Windows parses it, names
+/// another computer or a device: any prefix but a drive's, and else `//` or `\\`. A drive's
+/// verbatim one, `\\?\C:\`, as `canonicalize` gives on Windows, is this computer's.
+fn far_start(text: &str, prefix: Option<Prefix<'_>>) -> bool {
+    match prefix {
+        Some(Prefix::Disk(_) | Prefix::VerbatimDisk(_)) => false,
+        Some(_) => true,
+        None => text.starts_with("//") || text.starts_with("\\\\"),
+    }
 }
 
 /// Whether a root directory named `first` is an automounter's, which looks up whatever host
