@@ -270,3 +270,40 @@ fn past_the_limit_both_panes_show_the_same_files_header_alone() {
     };
     assert_eq!(notes(&old.1), notes(&new.1), "cut at the same file");
 }
+
+#[test]
+fn pairs_sit_beside_each_other_and_the_lines_between_them_side_by_side() {
+    let lines = |count: usize| vec![b"x\n".to_vec().into_boxed_slice(); count];
+    let hunk = oso_core::review::Hunk {
+        old_start: 1,
+        new_start: 1,
+        removed: lines(4),
+        added: lines(3),
+    };
+    // Old 1 pairs with new 2: before it, old 0 and new 0 sit beside each other, then new 1
+    // across a filler; after it, old 2 and 3 have nothing beside them.
+    let rows = rows_of(&hunk, [(1, 2)].into_iter());
+    assert_eq!(
+        rows,
+        [
+            (Some(0), Some(0), false),
+            (None, Some(1), false),
+            (Some(1), Some(2), true),
+            (Some(2), None, false),
+            (Some(3), None, false),
+        ]
+    );
+    // No pairs: both sides in order, beside each other, as git's block.
+    let rows = rows_of(&hunk, std::iter::empty());
+    let beside: Vec<_> = rows.iter().map(|&(old, new, _)| (old, new)).collect();
+    assert_eq!(
+        beside,
+        [
+            (Some(0), Some(0)),
+            (Some(1), Some(1)),
+            (Some(2), Some(2)),
+            (Some(3), None),
+        ]
+    );
+    assert!(rows.iter().all(|&(_, _, paired)| !paired));
+}

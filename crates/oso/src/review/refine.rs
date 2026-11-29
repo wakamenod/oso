@@ -1,6 +1,6 @@
 //! Intra-line refinement (ADR 0122, "Intra-line refinement"; ADR 0127, step 1c): within a
-//! change block, removed and added lines are paired in order and diffed by words with
-//! `similar`, and the bytes that differ are what refinement marks. A git status uses it, and a
+//! change block, removed and added lines are paired by likeness ([`likeness`], ADR 0199) and
+//! diffed by words with `similar`, and the bytes that differ are what refinement marks. A git status uses it, and a
 //! review's thread refines each file's hunks as it reads them ([`Refined`], step 3), within
 //! [`FILE_BUDGET`] a file, so that laying a section out again refines nothing.
 //!
@@ -18,6 +18,8 @@ use std::time::{Duration, Instant};
 
 use oso_core::review::{Hunk, Side};
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
+
+mod likeness;
 
 /// The spans of bytes of one line that refinement marks, in order.
 pub(crate) type Spans = Vec<Range<usize>>;
@@ -40,43 +42,41 @@ pub(crate) const MAX_SPANS: usize = 64;
 /// How long refining one file's hunks may take in a review: hunks past it stay plain.
 pub(crate) const FILE_BUDGET: Duration = Duration::from_millis(50);
 
-/// How many of a hunk's `removed` and `added` lines are paired, each the first left of its side
-/// with the first left of the other, in order: refinement diffs these pairs, and the views give
-/// them the changed band (ADR 0199). The one place pairing is decided, so that a changed band
-/// and refined words are always on the same lines.
-pub(crate) fn pairs(removed: usize, added: usize) -> usize {
-    removed.min(added)
-}
+/// How long pairing a git status's block may take, which has no deadline of its own.
+const PAIRING: Duration = Duration::from_millis(10);
 
 /// The spans of each removed and each added line that refinement marks, by byte from the line's
 /// start, a line's line break left out; an empty list for a line left plain.
 pub(crate) fn refine(removed: &[&[u8]], added: &[&[u8]]) -> (Vec<Spans>, Vec<Spans>) {
-    refine_until(removed, added, None)
+    let (old, new, _) = refine_until(removed, added, None);
+    (old, new)
 }
 
-/// As [`refine`], the pairs met once `deadline` has passed left plain.
+/// As [`refine`], with the pairs it refined, each `(removed, added)` by index: the pairs met
+/// once `deadline` has passed are left plain, and a block whose pairing it passes pairs
+/// nothing.
 fn refine_until(
     removed: &[&[u8]],
     added: &[&[u8]],
     deadline: Option<Instant>,
-) -> (Vec<Spans>, Vec<Spans>) {
+) -> (Vec<Spans>, Vec<Spans>, Vec<(usize, usize)>) {
     let mut old = vec![Vec::new(); removed.len()];
     let mut new = vec![Vec::new(); added.len()];
-    if removed.len() > MAX_SIDE || added.len() > MAX_SIDE {
-        return (old, new);
-    }
-    for at in 0..pairs(removed.len(), added.len()) {
-        let (from, to) = (removed[at], added[at]);
+    let removed: Vec<&[u8]> = removed.iter().map(|line| trim(line)).collect();
+    let added: Vec<&[u8]> = added.iter().map(|line| trim(line)).collect();
+    let pairing = deadline.unwrap_or_else(|| Instant::now() + PAIRING);
+    let pairs = likeness::pairs(&removed, &added, pairing);
+    for &(from, to) in &pairs {
         let now = Instant::now();
         if deadline.is_some_and(|deadline| now >= deadline) {
             break;
         }
         let until = deadline.map_or(now + DEADLINE, |deadline| deadline.min(now + DEADLINE));
-        if let Some((a, b)) = pair(trim(from), trim(to), until) {
-            (old[at], new[at]) = (a, b);
+        if let Some((a, b)) = pair(removed[from], added[to], until) {
+            (old[from], new[to]) = (a, b);
         }
     }
-    (old, new)
+    (old, new, pairs)
 }
 
 /// What refinement marks in a reading's hunks, each hunk one change block, as a hunk with no
@@ -88,6 +88,9 @@ pub(crate) struct Refined {
     /// start in `spans`; they end where the next line's start.
     lines: Vec<(u32, bool, u32, u32)>,
     spans: Vec<Range<u32>>,
+    /// Each hunk's paired lines, `(hunk, removed, added)`, in order of hunk, then of lines
+    /// (ADR 0199): the lines the views give the changed band, beside each other in two panes.
+    pairs: Vec<(u32, u32, u32)>,
 }
 
 impl Refined {
@@ -106,9 +109,11 @@ impl Refined {
             }
             let removed: Vec<&[u8]> = hunk.removed.iter().map(|line| &**line).collect();
             let added: Vec<&[u8]> = hunk.added.iter().map(|line| &**line).collect();
-            let (old, new) = refine_until(&removed, &added, Some(deadline));
+            let (old, new, pairs) = refine_until(&removed, &added, Some(deadline));
             out.add(at, false, &old);
             out.add(at, true, &new);
+            // A block is at most `MAX_SIDE` lines a side, so each index fits.
+            (out.pairs).extend(pairs.iter().map(|&(i, j)| (at, i as u32, j as u32)));
         }
         out
     }
@@ -152,10 +157,23 @@ impl Refined {
         self.spans.get(start..end).unwrap_or_default()
     }
 
+    /// The paired lines of hunk `hunk`, each `(removed, added)` counted from 0 in the hunk's
+    /// lines of each side, in order on both sides; none for a hunk refinement left plain.
+    /// O(log pairs).
+    pub(crate) fn pairs(&self, hunk: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
+        let hunk = u32::try_from(hunk).unwrap_or(u32::MAX);
+        let from = self.pairs.partition_point(|&(at, _, _)| at < hunk);
+        let to = self.pairs.partition_point(|&(at, _, _)| at <= hunk);
+        self.pairs[from..to]
+            .iter()
+            .map(|&(_, old, new)| (old as usize, new as usize))
+    }
+
     /// The bytes it holds, as a review counts what it keeps.
     pub(crate) fn bytes(&self) -> usize {
         self.lines.len() * std::mem::size_of::<(u32, bool, u32, u32)>()
             + self.spans.len() * std::mem::size_of::<Range<u32>>()
+            + self.pairs.len() * std::mem::size_of::<(u32, u32, u32)>()
     }
 }
 

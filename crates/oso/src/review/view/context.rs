@@ -241,7 +241,7 @@ fn end(start: u32, lines: &[Box<[u8]>]) -> u32 {
 }
 
 /// Writes the unchanged lines before hunk `index`, or after the last, into `writer`: each
-/// shown line plain with a space for its sign, its text taking `side`'s highlights, and a
+/// shown line plain with a space for its sign, none for a blank one, its text taking `side`'s highlights, and a
 /// gap's row for each stretch hidden.
 pub(super) fn write(
     writer: &mut Writer,
@@ -260,7 +260,10 @@ pub(super) fn write(
                 let texts = around.lines.from(around.new, new).take(lines as usize);
                 for (number, line) in (first..).zip(texts) {
                     let (text, _) = without_ending(line);
-                    writer.side_line(kind, (side, number), (b" ", text), None, &[]);
+                    // A blank line takes no sign: a space alone would be trailing white
+                    // space, which the window marks (ADR 0199).
+                    let sign: &[u8] = if text.is_empty() { b"" } else { b" " };
+                    writer.side_line(kind, (side, number), (sign, text), None, &[]);
                 }
             }
             Piece::Hidden { old, new, lines } => {
