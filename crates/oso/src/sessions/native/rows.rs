@@ -51,14 +51,12 @@ mod changes;
 mod past;
 mod sent;
 
+pub use calls::Answered;
 use calls::new_call;
 pub use changes::{Changes, RowChange};
 pub use sent::Sending;
 use sent::Sent;
 
-/// The tools whose calls one after another share a row: they read or search, and change
-/// nothing.
-const GROUPED: [&str; 3] = ["Read", "Grep", "Glob"];
 /// The tools whose results carry a file's change to show as a diff.
 const EDITS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
 
@@ -100,7 +98,7 @@ pub enum Kind {
         millis: Option<u64>,
         streaming: bool,
     },
-    /// Tool calls: one, or several of one tool that [`GROUPED`] names.
+    /// Tool calls: one, or several of one tool that `calls::GROUPED` names.
     Tools(Vec<Tool>),
     /// A line from the CLI that is not the person's: a command's output, a message from afar.
     Note(String),
@@ -136,6 +134,8 @@ pub struct Tool {
     pub allowed: Option<String>,
     /// The person is asked about it, and has not answered.
     pub waiting: bool,
+    /// The questions the person answered, if it is an `AskUserQuestion` they did (ADR 0182).
+    pub answered: Option<Vec<Answered>>,
 }
 
 /// Where a tool call is.

@@ -816,7 +816,10 @@ each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `�
 asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
-12 lines; each turn's time and cost is at the right. In the session's buffer, `TAB` folds
+12 lines; each turn's time and cost is at the right. Questions you answered are one row, each
+question's header and your answer (`Scope → The whole workspace · Lang → Rust`), cut at the
+window's edge; `TAB` opens it on the whole questions, their options and your answers. In the
+session's buffer, `TAB` folds
 or unfolds the row at point, `RET` shows a tool call's whole result in `*result: NAME*`, which
 agents cannot read, `w` copies a reply as the Markdown Claude wrote, `n` and `p` move between
 your messages, and `]` and `[` between tool rows. Replies show without their Markdown's marks,

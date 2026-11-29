@@ -1,7 +1,7 @@
 //! What a native session's rows draw for their window's width (ADR 0165, "The rows' look" and
-//! "The look: tables"): its turns' results at the right edge, spaces before each, and the box of
-//! each reply's table, for the narrowest window that shows the session, so that neither wraps in
-//! any.
+//! "The look: tables"): its turns' results at the right edge, spaces before each, the box of
+//! each reply's table, and an answered question's line, cut (ADR 0182), for the narrowest window
+//! that shows the session, so that none wraps in any.
 //!
 //! Must not depend on: key presses or how a frame is drawn; `render` lays a row out for a
 //! width, which this keeps.
@@ -69,7 +69,7 @@ impl Widths {
         grew: bool,
         width: usize,
     ) {
-        if drawn.tables.is_empty() && !matches!(row.kind, Kind::Result(_)) {
+        if drawn.tables.is_empty() && !drawn.fitted && !matches!(row.kind, Kind::Result(_)) {
             if !grew {
                 self.rows.remove(&at);
             }
