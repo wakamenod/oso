@@ -249,10 +249,10 @@ impl InForce {
             })
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
-        // The state at oso's start; a later change never switches the frame under the person
-        // (ADR 0194).
+        // The state at oso's start; a later change never switches the frame under the person,
+        // and a restart's state carries its own (ADR 0194).
         let enabled = self.spaces.enabled();
-        let spaces_off = look.launch && !enabled;
+        let spaces_off = look.launch && !look.handed_over && !enabled;
         let spaces_later = (!look.launch && enabled != before.spaces.enabled()).then(|| {
             format!(
                 "{name}: [spaces] enabled = {enabled} applies from the next start; \
@@ -666,6 +666,20 @@ mod tests {
             )
         );
         assert_eq!(changes(&off, &off, LATER).spaces_later, None);
+    }
+
+    #[test]
+    fn a_restarts_handoff_before_the_launchs_look_keeps_the_spaces_it_carried() {
+        let on = InForce::compiled(THEMES);
+        let mut off = on.clone();
+        off.spaces.enabled = Some(false);
+        let handed = Look {
+            handed_over: true,
+            ..LAUNCH
+        };
+        let look = changes(&off, &on, handed);
+        assert!(!look.spaces_off, "the state's spaces stand");
+        assert_eq!(look.spaces_later, None);
     }
 
     #[test]

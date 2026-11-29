@@ -74,6 +74,8 @@ pub struct State {
     pub font_lock: Option<bool>,
     /// Whether `RET` indented, if the previous instance said (ADR 0115).
     pub electric_indent: Option<bool>,
+    /// Spaces were off (ADR 0194).
+    pub spaces_off: bool,
     /// The kill ring's entries, the newest first.
     pub kills: Vec<KillState>,
     pub histories: Vec<HistoryState>,
@@ -270,6 +272,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
         visual_aids: super::look::parse_aids(state)?,
         font_lock: super::look::parse_font_lock(state)?,
         electric_indent: super::look::parse_switch(state, "electric_indent")?,
+        spaces_off: super::look::parse_spaces_off(state)?,
         kills,
         histories,
         terminals,
