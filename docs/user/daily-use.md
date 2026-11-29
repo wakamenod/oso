@@ -1079,10 +1079,16 @@ oso is a client of enghi, the local wiki and GTD server, as enghi.el is in Emacs
 once `[enghi] url` says where enghi runs; until then the commands below are not in `M-x`, and
 oso calls nothing. oso calls enghi through curl, and only on `127.0.0.1`.
 
+- `C-c n c` (`enghi-capture`) asks for a line and puts it in the Inbox at once. Then, in the
+  background, your `claude -p` turns it into a short title and a note, and the item is
+  changed to them; the line as you typed it stays at the note's end. Capturing never waits
+  for Claude, and an item you changed meanwhile is left alone. A URL is kept only if you typed
+  it. A line typed while a buffer that may hold secrets is shown is captured but not tidied,
+  and one holding what you yanked from such a buffer is not sent.
 - `enghi-status` says whether enghi runs, and its version.
 - `enghi-browse-gtd` opens enghi's GTD top in the browser.
 
-Capturing to the Inbox (`C-c n c`) and the task list (`C-c n p`) come later.
+The task list (`C-c n p`) comes later.
 
 ```toml
 [enghi]
@@ -1093,7 +1099,7 @@ url = "http://127.0.0.1:7777"
 curl = "/usr/bin/curl"
 # How long a call may take, in seconds: 1 to 60, 10 unless set.
 timeout = 10
-# Whether claude -p tidies a capture, and with which model (with the capture, later).
+# Whether claude -p tidies a capture, and with which model.
 tidy = true
 tidy_model = "haiku"
 ```

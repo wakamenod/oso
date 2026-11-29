@@ -1,7 +1,8 @@
 //! A one-shot `claude -p`: the person's own `claude`, run once through their shell with no
 //! tool, no project setting and no session kept, in a new, empty, private directory, given its
 //! input on standard input and killed with its whole session past a limit. A new space's names
-//! (ADR 0159) and a dictation's fix (ADR 0175, step 2) are asked this way.
+//! (ADR 0159), a dictation's fix (ADR 0175, step 2) and an enghi capture's tidy (ADR 0191) are
+//! asked this way.
 //!
 //! Must not depend on: `app`; the caller gives the arguments, the input and the limits, and
 //! runs [`run`] on a thread of its own.
@@ -143,11 +144,16 @@ pub struct Oneshot<'a> {
     pub running: &'a Running,
 }
 
+/// The directory in oso's state directory that each tidy of an enghi capture runs in a new
+/// directory of (ADR 0191, step 4, E2). Named here, as the tidy is the app's, above this.
+pub const ENGHI_TIDY: &str = "enghi-tidy";
+
 /// The directories in oso's state directory that runs start in: a space's naming's
-/// (ADR 0159) and a dictation's fix's (ADR 0175).
-const DIRECTORIES: [&str; 2] = [
+/// (ADR 0159), a dictation's fix's (ADR 0175) and an enghi capture's tidy's (ADR 0191).
+const DIRECTORIES: [&str; 3] = [
     crate::sessions::spaces::summary::DIRECTORY,
     crate::dictation::fix::DIRECTORY,
+    ENGHI_TIDY,
 ];
 
 /// Leaves out of `live`, the sessions Claude Code's registry lists, the runs in the
@@ -373,6 +379,31 @@ mod tests {
         ] {
             assert!(args.iter().any(|arg| arg == flag), "{flag}");
         }
+    }
+
+    #[test]
+    fn the_sessions_list_leaves_out_every_kind_of_run() {
+        use crate::sessions::worker::externals::External;
+        let state = std::path::PathBuf::from("/state");
+        let at = |dir: &str| External {
+            pid: 1,
+            session_id: None,
+            name: None,
+            directory: Some(state.join(dir).join("1-1")),
+            working: false,
+            status_changed: None,
+            place: None,
+            repo: None,
+        };
+        let mut live = vec![
+            at("space-naming"),
+            at("dictation-fix"),
+            at("enghi-tidy"),
+            at("projects"),
+        ];
+        super::leave_out_runs(Some(state.clone()), &mut live);
+        let left: Vec<_> = live.iter().map(|e| e.directory.clone().unwrap()).collect();
+        assert_eq!(left, [state.join("projects").join("1-1")]);
     }
 
     #[test]

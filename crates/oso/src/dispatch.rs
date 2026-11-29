@@ -644,6 +644,8 @@ mod editorconfig_tests;
 #[cfg(test)]
 mod emergency_tests;
 #[cfg(test)]
+mod enghi_tests;
+#[cfg(test)]
 mod file_tests;
 #[cfg(test)]
 mod format_tests;

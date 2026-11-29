@@ -298,7 +298,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   commands (`commands/enghi.rs`) ask the host through the editor's `EnghiRequest`; its thread,
   `oso-enghi`, makes one call at a time through `loopback` and opens a page through
   `open_loopback_link`. Until `[enghi] url` (`config/enghi.rs`) is read, the host hides
-  `enghi-*`.
+  `enghi-*`, and `C-c n c` is unbound. A capture's tidy (`app/enghi/tidy.rs`) runs the
+  person's `claude -p` through `sessions::oneshot` on an `oso-enghi-tidy` thread, in the state
+  directory's `enghi-tidy`; its change goes back through `oso-enghi`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

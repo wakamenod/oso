@@ -304,11 +304,14 @@ impl fmt::Debug for Prompt {
 /// How a prompt ended, for the dispatcher.
 pub enum Outcome {
     /// The prompt `prompt` was answered with `text`; `secret` when the prompt's buffer may
-    /// hold secrets, as a yank of a secret kill turns it (ADR 0044).
+    /// hold secrets, as a yank of a secret kill turns it (ADR 0044), and `around_secret` when
+    /// a buffer that may hold secrets was shown at any time while the prompt was open, as
+    /// [`Prompt::around_secret`] says, or as it was answered (ADR 0191).
     Answered {
         prompt: PromptId,
         text: String,
         secret: bool,
+        around_secret: bool,
     },
     /// A question was answered: run the command named.
     Run(&'static str),
@@ -986,6 +989,7 @@ mod tests {
             prompt: PromptId(1),
             text: "hunter2".into(),
             secret: false,
+            around_secret: false,
         };
         assert!(!format!("{outcome:?}").contains("hunter2"));
     }

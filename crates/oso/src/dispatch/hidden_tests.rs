@@ -1,7 +1,7 @@
 //! Commands and menus the host hides until their feature is set up, through the
 //! [`Dispatcher`] (ADR 0191): `M-x`, `where-is`, `describe-key`, `open-menu` and the agent
 //! channel leave them out, their default keys are unbound, and nothing runs them. Stand-in
-//! names, as no feature hides anything yet.
+//! names, so that what is told here holds whichever feature hides them.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
 
@@ -25,7 +25,8 @@ fn ran(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-/// The default commands and keys, with two stand-ins on `C-c n c` and `C-c n p`. The
+/// The default commands and keys, with two stand-ins on `C-c z c` and `C-c z p`, a prefix
+/// of their own as enghi's `C-c n` is (`enghi_tests` has its key). The
 /// second only looks, so that the agent channel's refusal of it comes from its being hidden.
 fn stand_ins() -> (Dispatcher, Editor) {
     let mut registry = commands::registry();
@@ -41,7 +42,7 @@ fn stand_ins() -> (Dispatcher, Editor) {
         registry.register(command).unwrap();
     }
     let mut global = bindings::global_keymap(&registry);
-    for (spelled, name) in [("C-c n c", CAPTURE), ("C-c n p", TASKS)] {
+    for (spelled, name) in [("C-c z c", CAPTURE), ("C-c z p", TASKS)] {
         global
             .bind(&keys(spelled), registry.lookup(name).unwrap())
             .unwrap();
@@ -80,7 +81,7 @@ fn m_x_leaves_out_a_hidden_command_and_lists_it_with_its_key_once_shown() {
     send(&mut dispatcher, &mut editor, "C-b");
     assert_eq!(
         m_x_lists(&dispatcher, &editor, CAPTURE).as_deref(),
-        Some("C-c n c")
+        Some("C-c z c")
     );
     assert_eq!(m_x_lists(&dispatcher, &editor, TASKS), None);
 }
@@ -89,39 +90,39 @@ fn m_x_leaves_out_a_hidden_command_and_lists_it_with_its_key_once_shown() {
 fn a_hidden_commands_default_keys_are_unbound_until_it_is_shown() {
     let (mut dispatcher, mut editor) = stand_ins();
     hide(&mut editor, &[CAPTURE, TASKS]);
-    // With both hidden, `C-c n` binds nothing, so it is no prefix.
-    send(&mut dispatcher, &mut editor, "C-c n");
-    assert_eq!(echo(&editor), "C-c n is undefined");
+    // With both hidden, `C-c z` binds nothing, so it is no prefix.
+    send(&mut dispatcher, &mut editor, "C-c z");
+    assert_eq!(echo(&editor), "C-c z is undefined");
     assert!(dispatcher.pending().is_empty());
     send(&mut dispatcher, &mut editor, "c");
     assert_ne!(echo(&editor), "stand-in ran");
     // One shown binds its key again, and only its own.
     hide(&mut editor, &[TASKS]);
-    send(&mut dispatcher, &mut editor, "C-c n c");
+    send(&mut dispatcher, &mut editor, "C-c z c");
     assert_eq!(echo(&editor), "stand-in ran");
-    send(&mut dispatcher, &mut editor, "C-c n p");
-    assert_eq!(echo(&editor), "C-c n p is undefined");
+    send(&mut dispatcher, &mut editor, "C-c z p");
+    assert_eq!(echo(&editor), "C-c z p is undefined");
     hide(&mut editor, &[]);
-    send(&mut dispatcher, &mut editor, "C-c n p");
+    send(&mut dispatcher, &mut editor, "C-c z p");
     assert_eq!(echo(&editor), "stand-in ran");
 }
 
 #[test]
 fn a_key_already_pending_when_its_command_is_hidden_runs_nothing() {
     let (mut dispatcher, mut editor) = stand_ins();
-    send(&mut dispatcher, &mut editor, "C-c n");
+    send(&mut dispatcher, &mut editor, "C-c z");
     assert!(!dispatcher.pending().is_empty());
     hide(&mut editor, &[CAPTURE]);
     // The keymap is built again as the key comes, so it is the key that is undefined.
     send(&mut dispatcher, &mut editor, "c");
-    assert_eq!(echo(&editor), "C-c n c is undefined");
+    assert_eq!(echo(&editor), "C-c z c is undefined");
     assert!(dispatcher.pending().is_empty());
 }
 
 #[test]
 fn where_is_names_no_key_of_a_hidden_command() {
     let (mut dispatcher, mut editor) = stand_ins();
-    assert_eq!(dispatcher.where_is(&editor, CAPTURE), "C-c n c");
+    assert_eq!(dispatcher.where_is(&editor, CAPTURE), "C-c z c");
     hide(&mut editor, &[CAPTURE]);
     // At once, before an input has unbound the key.
     assert_eq!(
@@ -141,7 +142,7 @@ fn where_is_names_no_key_of_a_hidden_command() {
         dispatcher.where_is_in_composer(CAPTURE),
         format!("M-x {CAPTURE}")
     );
-    assert_eq!(dispatcher.where_is(&editor, TASKS), "C-c n p");
+    assert_eq!(dispatcher.where_is(&editor, TASKS), "C-c z p");
 }
 
 #[test]
