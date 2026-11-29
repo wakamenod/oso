@@ -2519,6 +2519,7 @@ pub oso_core::editor::SessionRequest::SendBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::ShowList
 pub oso_core::editor::SessionRequest::Space(alloc::string::String)
 pub oso_core::editor::SessionRequest::Spaces(oso_core::editor::SpaceRequest)
+pub oso_core::editor::SessionRequest::SpacesMode(core::option::Option<bool>)
 pub oso_core::editor::SessionRequest::Start
 pub oso_core::editor::SessionRequest::Start::directory: core::option::Option<std::path::PathBuf>
 pub oso_core::editor::SessionRequest::Start::name: core::option::Option<alloc::string::String>
@@ -3632,6 +3633,8 @@ pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::Se
 pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
 pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>)
 pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)
+pub fn oso_core::editor::Editor::set_spaces_on(&mut self, bool)
+pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
 pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>

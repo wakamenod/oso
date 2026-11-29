@@ -17,6 +17,7 @@ mod new_space;
 mod offers;
 mod orchestrator;
 
+pub(in crate::app) use new_space::scratch;
 pub(in crate::app) use offers::Gave;
 pub(in crate::app) use orchestrator::Orchestrator;
 

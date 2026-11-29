@@ -105,8 +105,8 @@ const THEME_LABEL: &str = "theme";
 /// closes the menu. A test keeps it in step with the renderer's themes.
 const THEME_NOTE_CELLS: usize = 5;
 
-/// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair, and
-/// whitespace cleanup. Each toggling command has a `state`, so its head shows `[x]` or `[ ]`.
+/// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair,
+/// whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head shows `[x]` or `[ ]`.
 const TOGGLES: BuiltInMenu = BuiltInMenu {
     name: "toggles",
     title: "Toggles",
@@ -134,6 +134,8 @@ const TOGGLES: BuiltInMenu = BuiltInMenu {
             ],
         ),
         ("Theme", &[exit("T", "toggle-theme", THEME_LABEL)]),
+        // Spaces off and on (ADR 0194).
+        ("Spaces", &[exit("s", "spaces-mode", "spaces")]),
     ],
     describe: Some(describe_toggles),
 };

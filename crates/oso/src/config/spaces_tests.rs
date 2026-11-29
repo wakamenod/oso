@@ -1,5 +1,5 @@
-//! The tests of `[spaces]` in [`parse`](super::parse): `root`, its default, `naming`, and what is said of a
-//! bad one (ADR 0136).
+//! The tests of `[spaces]` in [`parse`](super::parse): `enabled` (ADR 0194), `root`, its
+//! default, `naming`, and what is said of a bad one (ADR 0136).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
@@ -162,4 +162,31 @@ fn a_bad_orchestrator_answers_key_is_said_and_answers_stay_off() {
         vec!["\"Read\""; 65].join(", ")
     );
     assert!(messages(&f.parse(&long))[0].contains("takes at most 64"));
+}
+
+#[test]
+fn enabled_starts_spaces_on_unless_false_and_a_bad_value_is_said() {
+    let f = Fixture::new();
+    assert!(f.parse("[spaces]\n").settings.spaces.enabled());
+    let off = f.parse("[spaces]\nenabled = false\n");
+    assert_eq!(messages(&off), Vec::<String>::new());
+    assert!(!off.settings.spaces.enabled());
+    assert!(
+        f.parse("[spaces]\nenabled = true\n")
+            .settings
+            .spaces
+            .enabled()
+    );
+    let bad = f.parse("[spaces]\nenabled = \"no\"\n");
+    let said = messages(&bad);
+    assert_eq!(said.len(), 1);
+    assert!(
+        said[0].contains("[spaces] enabled takes true or false, not a string"),
+        "{}",
+        said[0]
+    );
+    assert!(
+        bad.settings.spaces.enabled(),
+        "a bad value starts as by default"
+    );
 }

@@ -19,6 +19,7 @@ mod front;
 pub mod kept;
 pub mod migrate;
 pub mod orchestrator;
+pub mod plain;
 pub mod probe;
 pub mod record;
 pub mod stored;
@@ -137,6 +138,8 @@ pub struct Spaces {
     recalled: bool,
     /// The ids of every space this instance had, for a write to keep another's.
     known: HashSet<SpaceId>,
+    /// Whether spaces are off, and the side of the switch out of the frame (ADR 0194).
+    switch: plain::Switch,
     /// A space changed since the file was last written.
     unsaved: bool,
     /// The `spaces` file could not be read: a session joins a space in this instance only.
@@ -448,8 +451,12 @@ impl Spaces {
 
     /// Space `at` is the one whose tree is in the frame, as it is: oso's first space. The trees
     /// kept behind the frame's before there was a space, a zoom's and the review layout's, are
-    /// the space's.
+    /// the space's. Nothing while spaces are off.
     pub fn adopt(&mut self, at: usize) {
+        // While spaces are off the frame's tree is no space's (ADR 0194).
+        if self.is_off() {
+            return;
+        }
         if let Some(space) = self.spaces.get_mut(at) {
             space.entered = true;
             self.entries += 1;
@@ -466,12 +473,16 @@ impl Spaces {
     /// of them it has; with neither, the frame's tree becomes its own, with the trees kept behind
     /// it (its zoom and its review layout), and the
     /// space left gets one from its last buffers when it is entered again. With no space yet,
-    /// the frame's tree becomes `at`'s.
+    /// the frame's tree becomes `at`'s. Nothing while spaces are off.
     ///
     /// # Errors
     ///
     /// [`Refused`] while a prompt is open: nothing changed.
     pub fn enter(&mut self, editor: &mut Editor, at: usize) -> Result<(), Refused> {
+        // While spaces are off no space is entered (ADR 0194).
+        if self.is_off() {
+            return Ok(());
+        }
         let Some(from) = self.current else {
             self.adopt(at);
             return Ok(());
@@ -486,14 +497,7 @@ impl Spaces {
         let tree = match target.tree.take() {
             Some(tree) => Some(tree),
             None if target.entered => None,
-            None => {
-                let shown: Vec<BufferId> = [target.last_file, target.last_session]
-                    .into_iter()
-                    .flatten()
-                    .filter(|&id| editor.buffer(id).is_some())
-                    .collect();
-                (!shown.is_empty()).then(|| editor.window_tree_showing(&shown))
-            }
+            None => self.first_tree(editor, at),
         };
         match tree {
             Some(tree) => match editor.swap_window_tree(tree) {

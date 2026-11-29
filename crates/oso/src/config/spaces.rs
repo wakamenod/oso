@@ -1,6 +1,6 @@
-//! `[spaces]`: where the directories of issue spaces go (ADR 0136, Q1), how a new space is
-//! named (ADR 0159), and what a space's orchestrator may answer for its native workers
-//! (ADR 0186).
+//! `[spaces]`: whether oso starts with spaces on (ADR 0194), where the directories of issue
+//! spaces go (ADR 0136, Q1), how a new space is named (ADR 0159), and what a space's
+//! orchestrator may answer for its native workers (ADR 0186).
 //!
 //! Must not depend on: `app` or the file system; the app makes and checks the directories.
 
@@ -9,6 +9,7 @@ use toml::de::DeValue;
 
 use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
+use super::settings::switch;
 use super::{table, type_name, unknown};
 use crate::sessions::native::stand_in::Rules;
 
@@ -39,6 +40,9 @@ pub enum SpacesNaming {
 /// `[spaces]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Spaces {
+    /// `enabled`: whether oso starts with spaces on, as written; on unless it says `false`
+    /// (ADR 0194).
+    pub enabled: Option<bool>,
     /// `root`: the directory each new space's own directory is made in, as written: an
     /// absolute path, or one starting with `~/`. Else [`DEFAULT_ROOT`].
     pub root: Option<String>,
@@ -56,6 +60,11 @@ pub struct Spaces {
 }
 
 impl Spaces {
+    /// Whether oso starts with spaces on (ADR 0194).
+    pub fn enabled(&self) -> bool {
+        self.enabled.unwrap_or(true)
+    }
+
     /// The root in force, as written.
     pub fn root(&self) -> &str {
         self.root.as_deref().unwrap_or(DEFAULT_ROOT)
@@ -80,6 +89,7 @@ pub(super) fn spaces(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Spaces 
     };
     for (name, value) in entries {
         match name.get_ref().as_ref() {
+            "enabled" => spaces.enabled = switch(value, "[spaces]", "enabled", found),
             "root" => {
                 let label = "[spaces] root";
                 let root = user_path(value, label, "a directory's", MAX_ROOT, found);
