@@ -326,4 +326,6 @@ fn text_of(rope: &Rope, range: Range<usize>) -> String {
 #[cfg(test)]
 mod languages_tests;
 #[cfg(test)]
+mod open_line_tests;
+#[cfg(test)]
 mod tests;

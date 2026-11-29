@@ -1,5 +1,5 @@
 //! Scenario tests of the indentation commands with their keys, through the [`Dispatcher`]
-//! (ADR 0037, ADR 0115): `TAB`, `RET`, `C-j`, a typed closer, `electric-indent-mode`, and
+//! (ADR 0037, ADR 0115): `TAB`, `RET`, `C-j`, `C-o`, a typed closer, `electric-indent-mode`, and
 //! what each undoes as.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
@@ -446,4 +446,31 @@ fn electric_indent_modes_state_reads_whether_it_is_on() {
     assert!(state(&editor));
     run(&mut dispatcher, &mut editor, "electric-indent-mode", None);
     assert!(!state(&editor));
+}
+
+#[test]
+fn c_o_opens_a_line_after_every_cursor_which_stays() {
+    let (mut dispatcher, mut editor) = at(Mode::Rust, "fn f() {|}\nab|c");
+    send(&mut dispatcher, &mut editor, "C-o");
+    // No indentation, as Emacs's `open-line`.
+    assert_eq!(marked(&editor), "fn f() {|\n}\nab|\nc");
+    send(&mut dispatcher, &mut editor, "C-u 2 C-o");
+    assert_eq!(marked(&editor), "fn f() {|\n\n\n}\nab|\n\n\nc");
+    // One undo step each.
+    run(&mut dispatcher, &mut editor, "undo", None);
+    assert_eq!(marked(&editor), "fn f() {|\n}\nab|\nc");
+    send(&mut dispatcher, &mut editor, "C-u - C-o");
+    assert_eq!(echo(&editor), "Negative repetition argument -1");
+    assert_eq!(marked(&editor), "fn f() {|\n}\nab|\nc");
+}
+
+#[test]
+fn c_o_is_undefined_in_a_prompt_of_one_line() {
+    let (mut dispatcher, mut editor) = at(Mode::Fundamental, "a|b");
+    send(&mut dispatcher, &mut editor, "M-x f o C-o");
+    assert_eq!(echo(&editor), "C-o is undefined");
+    let id = editor.prompt().unwrap().buffer();
+    assert_eq!(editor.buffer(id).unwrap().text().to_string(), "fo");
+    send(&mut dispatcher, &mut editor, "C-g");
+    assert_eq!(marked(&editor), "a|b");
 }

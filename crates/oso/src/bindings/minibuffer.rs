@@ -15,6 +15,10 @@ pub const MINIBUFFER: &[(&str, &str)] = &[
     ("M-y", "yank-pop"),
 ];
 
+/// The global keys a prompt of one line leaves undefined, so that they say so there: `C-o`
+/// would break its line.
+pub const UNDEFINED: &[&str] = &["C-o"];
+
 /// The keys of a review comment's draft, above the global keymap (ADR 0122): `RET` breaks a
 /// line, as a draft holds several, and `C-c C-c` keeps it. It has no history, so no `M-p` or
 /// `M-n`.

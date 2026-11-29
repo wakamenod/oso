@@ -1,5 +1,6 @@
 //! The indentation commands of ADR 0115: `TAB` reindenting by the buffer's mode, the line
-//! breaks, `RET`'s `newline` among them, that indent and the one that does not,
+//! breaks, `RET`'s `newline` among them, that indent and the ones that do not (`C-o`'s
+//! `open-line` leaves the cursors before its breaks),
 //! `electric-indent-mode`, the region's `indent-region` and `indent-rigidly` with the commands
 //! of its layer, `back-to-indentation`, `delete-indentation`, Markdown's new list item and
 //! `describe-indentation` (`describe`).
@@ -49,6 +50,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: newline_and_indent,
+        state: None,
+    },
+    Command {
+        name: "open-line",
+        doc: "Insert a line break after every cursor, N times, leaving the cursors before them.\n\nThe line break is the one the file uses, so `\\r\\n` in a CRLF file. Nothing is indented, and the region is not deleted. A negative N signals an error.",
+        args: ArgSpec::Count,
+        reach: Reach::Change,
+        run: open_line,
         state: None,
     },
     Command {
@@ -286,6 +295,23 @@ fn electric_newline_and_maybe_indent(ctx: &mut Ctx<'_>, args: Args) -> Result<()
 
 fn newline_and_indent(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     line_breaks(ctx, args.count(), true)
+}
+
+/// `C-o`: `count` line breaks after every cursor, the file's own, the cursors staying before
+/// them, as Emacs's `open-line`.
+fn open_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let count = args.count();
+    let times = usize::try_from(count)
+        .map_err(|_| CommandError::new(format!("Negative repetition argument {count}")))?;
+    if times == 0 {
+        return Ok(());
+    }
+    let ending = ctx.editor.current().1.file_info().line_ending.text();
+    if !ctx.editor.open_line(ending, times, MAX_INSERT)? {
+        return Err(CommandError::new("Too much text to insert"));
+    }
+    ctx.request_redraw();
+    Ok(())
 }
 
 /// Turns `RET`'s indentation on or off as Emacs's minor modes read their argument: none
