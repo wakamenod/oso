@@ -261,7 +261,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   macOS uses `NSPasteboard`; Linux and Windows have none until their window layers.
 - **Dictation** (`dictation`, [ADR 0175](adr/0175-dictation-through-typewhisper.md)) asks
   TypeWhisper, on the person's Mac, for the text of their speech over its loopback API,
-  through curl on a dictation's thread (`dictation::state`), with the port and token from its
+  through curl (`loopback`, shared with enghi, [ADR 0191](adr/0191-local-tools-and-services.md))
+  on a dictation's thread (`dictation::state`), with the port and token from its
   discovery file (`dictation::discovery`). `dictation-toggle` (`s-d`) asks the host through
   the editor; `app/dictation.rs` takes the place at the start (the editor's
   `dictation_target`), shows `● REC` then `…` in the modeline, and types the text there in one

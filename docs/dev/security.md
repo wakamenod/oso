@@ -445,12 +445,23 @@ network features.
   its controls and bidi and invisible characters written out; one too large to show, or with
   edits that overlap, is refused, not shown in part. The new name is at most 256 bytes with no
   control, and neither it nor an edit's text is logged.
-- Dictation calls TypeWhisper's local API through curl, never a socket of oso's own
+- A call to a service on this machine is a run of curl, never a socket of oso's own, through
+  one module, `loopback` ([ADR 0191](adr/0191-local-tools-and-services.md), from
+  [ADR 0175](adr/0175-dictation-through-typewhisper.md)): curl by absolute path, with only
+  `-q --config -` as arguments. The address, the headers, any token and the body go in the
+  configuration on its standard input; the host is `127.0.0.1`, fixed in the module, with no
+  proxy, no protocol but `http`, no redirect, no globbing, a time limit and a 1 MiB size limit
+  for each call. A path must start with `/` and hold only a path's own characters, with no
+  empty, `.` or `..` segment (also as `%2e`), so no `?`, `#`, space, quote, backslash or
+  control; a segment from outside and a query's names and values are percent-encoded. A body
+  is JSON oso wrote, re-escaped for curl's quoting. A configuration over 4 KiB is written from a
+  thread of its own while the answer is read (at exit, whole before oso goes on), one over 4 MiB
+  is refused, and its limits come before its address, so a cut one keeps them. `max-time` is
+  whole seconds rounded up, never 0. A call's `Debug` withholds its query and body. curl gets only `oso-platform::process`'s base variables,
+  no terminal, and a session of its own. A token is a redacted type.
+- Dictation calls TypeWhisper's local API through `loopback`
   ([ADR 0175](adr/0175-dictation-through-typewhisper.md)): `/usr/bin/curl` or `[dictation]
-  curl` by absolute path, with only `-q --config -` as arguments. The address, the token and
-  the body go in the configuration on its standard input; the host is `127.0.0.1`, fixed in
-  oso, with no proxy, no protocol but `http`, no redirect, a time limit and a size limit. The
-  token comes from TypeWhisper's discovery file, read fresh for each use and refused when
+  curl`. The token comes from TypeWhisper's discovery file, read fresh for each use and refused when
   it is a link, not this user's, writable by its group or others, or over 4 KiB; it is a
   redacted type that no argument, log line, message, restart state or agent reaches. The
   commands are `Person`, refused in keyboard macros. A stale file with another local process on

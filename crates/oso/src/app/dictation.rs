@@ -29,7 +29,7 @@ use oso_core::editor::{DictationMark, DictationPlaced, DictationRequest, Dictati
 
 use super::shell::Loop;
 use super::{App, UserEvent};
-use crate::dictation::api::{Curl, Transport};
+use crate::dictation::api::{self, TypeWhisper};
 use crate::dictation::state::{self, Event, Handle, Heard, MakeTransport, Settings, Stopped};
 use crate::dictation::{self, MARKER};
 use crate::dispatch::PasteGuard;
@@ -183,8 +183,9 @@ impl App {
         };
         let curl = settings.curl();
         // Looking at curl's file touches the disk, so the thread does it.
-        let make: MakeTransport =
-            Box::new(move || Curl::at(&curl).map(|curl| Box::new(curl) as Box<dyn Transport>));
+        let make: MakeTransport = Box::new(move || {
+            api::curl_at(&curl).map(|curl| Box::new(curl) as Box<dyn TypeWhisper>)
+        });
         let generation = self.dictations.next;
         self.dictations.next += 1;
         let waker = self.waker.clone();

@@ -94,6 +94,8 @@ git
 dictation
 # `launch` takes the login shell's environment when oso starts as oso.app, before any thread (ADR 0187).
 launch
+# `loopback` calls a service on 127.0.0.1 through curl, for `dictation` and enghi (ADR 0191).
+loopback
 
 [oso-syntax]
 crate
