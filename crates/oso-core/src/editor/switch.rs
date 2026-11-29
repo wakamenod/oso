@@ -191,6 +191,17 @@ impl Editor {
         self.follow_window(index);
     }
 
+    /// Shows `buffer` in the selected window, where the window was in it the last time, or from
+    /// its start, or in the window beneath an open prompt, whose own window always shows its own
+    /// buffer (ADR 0072). Does nothing for an id that does not exist.
+    pub fn show(&mut self, buffer: BufferId) {
+        if self.buffer(buffer).is_some() {
+            self.window_moves_on();
+            let index = self.leave_side_at();
+            self.window_shows(index, buffer);
+        }
+    }
+
     /// The buffer a person may go to that is named `name`, as [`Editor::buffers_by_recency`]
     /// lists them.
     pub fn buffer_named(&self, name: &str) -> Option<BufferId> {
@@ -432,6 +443,10 @@ impl Editor {
             self.window_moves_on();
             // Before it goes, as what it was cannot be asked after.
             self.note_secret_shown();
+        }
+        // A buffer float shows only its owner's buffer: with that gone, it closes (ADR 0193).
+        if self.buffer_float() == Some(id) {
+            self.close_buffer_float();
         }
         // The side window shows only what the host gave it: with that gone, it goes (ADR 0121).
         let side = self.side_window();

@@ -78,6 +78,8 @@ impl Editor {
         // A prompt's window takes where its answer goes, and the window beneath it
         // follows its own cursor too, as the frame changed under both.
         self.relayout_prompt();
+        // A buffer float's place follows the frame (ADR 0193).
+        self.relayout_buffer_float();
         let beneath = tiled != self.selected && self.follow_window(tiled);
         let mut followed = self.follow_cursor();
         // The frame changed under every window, so each follows its own cursor.
@@ -254,6 +256,8 @@ impl Editor {
         // description's (ADR 0138).
         self.fit_preview();
         self.fit_hover();
+        // A buffer float follows its end, and is selected again once nothing hides it (ADR 0193).
+        self.fit_buffer_float();
         let mut moved = self.follow_window(self.selected);
         if self.prompts.is_empty() && !self.moved_windows.is_empty() {
             // By position, so the list keeps its room from command to command.
@@ -341,6 +345,12 @@ impl Editor {
         let Some(index) = self.tiled_window_index(id) else {
             return false;
         };
+        self.wheel_at(index, rows)
+    }
+
+    /// [`Editor::scroll_view`] for the window at `index`, tiled or a buffer float's (ADR 0193).
+    pub(super) fn wheel_at(&mut self, index: usize, rows: isize) -> bool {
+        let id = self.windows[index].id();
         let cursors_stay = self.cursors_stay(index);
         // The wheel's budget, all of it for the window it scrolls (ADR 0112).
         self.refill_wraps();
@@ -414,7 +424,7 @@ impl Editor {
         self.in_other_window(index, |editor| editor.scroll_lines_at(index, lines))
     }
 
-    fn scroll_lines_at(&mut self, index: usize, lines: isize) -> Result<bool, Edge> {
+    pub(super) fn scroll_lines_at(&mut self, index: usize, lines: isize) -> Result<bool, Edge> {
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let count = lines.unsigned_abs();

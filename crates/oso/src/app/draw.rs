@@ -1,5 +1,6 @@
 //! Drawing: the window and its renderer, and what a frame shows: every tiled window, the echo
-//! area, a server's description at point (ADR 0138) and a prompt's float (ADR 0112).
+//! area, a server's description at point (ADR 0138), a float that shows a buffer (ADR 0193) and
+//! a prompt's float (ADR 0112).
 //!
 //! Must not depend on: key presses or commands. Before a frame it takes in what
 //! has loaded and fits the gutter to it, as a load is no input, and sets `*Spaces*`' modeline
@@ -48,10 +49,8 @@ pub(super) struct Cells {
     pub(super) flash: Option<f32>,
     answer: Screen,
     preview: Screen,
-    /// The rows of a server's description at point, and the cells of its first row, which
-    /// names the server and is drawn dim (ADR 0138).
-    hover: Screen,
-    hover_named: Vec<CellRect>,
+    /// The floats over the tiled panes and under a prompt's.
+    beneath: Beneath,
     /// The matches a project search's preview shows (ADR 0114).
     preview_matches: MatchCells,
     /// Room for the spans and rows each frame lists, empty between frames.
@@ -63,6 +62,17 @@ pub(super) struct Cells {
     /// (ADR 0120).
     grid_rows: Vec<GridRow<'static>>,
     grids: Vec<(oso_core::buffer::BufferId, std::ops::Range<usize>)>,
+}
+
+/// The rows of the floats over the tiled panes and under a prompt's, kept from frame to frame.
+#[derive(Default)]
+struct Beneath {
+    /// A server's description at point, and the cells of its first row, which names the
+    /// server and is drawn dim (ADR 0138).
+    hover: Screen,
+    hover_named: Vec<CellRect>,
+    /// A float that shows a buffer (ADR 0193).
+    buffer_float: Screen,
 }
 
 /// `room`'s allocation, emptied, for elements that differ from its own only in their
@@ -151,9 +161,7 @@ pub(super) fn with_frame<R>(
         (Face::SearchCurrent, &cells.preview_matches.current[..]),
         (Face::SearchMatch, &cells.preview_matches.others[..]),
     ];
-    // A description at point goes over the tiled panes, under a prompt's float, which closes
-    // it anyway.
-    float::hover_panes(editor, (&cells.hover, &cells.hover_named), &mut list);
+    floats_beneath_prompt(editor, &cells.beneath, menu_shown, &mut list);
     if let (Some(parts), Some(lines)) = (&float, &lines) {
         let screens = float::Screens {
             answer: &cells.answer,
@@ -195,6 +203,19 @@ pub(super) fn with_frame<R>(
     result
 }
 
+/// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
+/// which a prompt closes anyway, and a buffer float, which a prompt or a menu, `menu_shown`,
+/// hides (ADR 0138, ADR 0193).
+fn floats_beneath_prompt<'a>(
+    editor: &'a Editor,
+    beneath: &'a Beneath,
+    menu_shown: bool,
+    list: &mut Vec<Pane<'a>>,
+) {
+    float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
+    float::buffer_float_panes(editor, (&beneath.buffer_float, menu_shown), list);
+}
+
 /// What a frame's first footer says, for the dev socket (ADR 0170).
 #[cfg(feature = "dev")]
 pub(super) fn footer_said(editor: &Editor, natives: &NativeSessions) -> Option<String> {
@@ -206,11 +227,13 @@ pub(super) fn footer_said(editor: &Editor, natives: &NativeSessions) -> Option<S
 fn fill_float_screens(editor: &Editor, cells: &mut Cells) {
     editor.preview_screen(&mut cells.preview);
     editor.preview_cells(&cells.preview, &mut cells.preview_matches);
-    editor.hover_screen(&mut cells.hover);
-    cells.hover_named.clear();
+    let beneath = &mut cells.beneath;
+    editor.hover_screen(&mut beneath.hover);
+    editor.buffer_float_screen(&mut beneath.buffer_float);
+    beneath.hover_named.clear();
     let named = editor.hover().filter(|shown| shown.top() == 0);
     if let (Some(regions), Some(shown)) = (editor.hover_layout(), named) {
-        cells.hover_named.push(CellRect {
+        beneath.hover_named.push(CellRect {
             rows: 1,
             columns: shown.label().min(regions.inner.columns),
             ..regions.inner
@@ -565,6 +588,71 @@ mod tests {
                 assert!(unique, "each pane its own id");
             },
         );
+    }
+
+    /// A float that shows a buffer is a framed panel over the tiled panes, its rows inside the
+    /// padding with the filled cursor, the tiled window's hollow beneath it, and nothing of it
+    /// shows while a prompt is open (ADR 0193).
+    #[test]
+    fn a_buffer_float_is_a_framed_panel_with_its_rows_and_a_prompt_hides_it() {
+        use oso_core::frame::{Bound, FloatPlace, Percent};
+        use oso_render::CursorStyle;
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let tiled = editor.window().id();
+        let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+        editor.set_internal_text(id, "passed\nfailed\n");
+        let place = FloatPlace::Centred {
+            columns: Bound {
+                max: 100,
+                share: Percent::new(75),
+            },
+            rows: Bound {
+                max: 30,
+                share: Percent::new(60),
+            },
+        };
+        editor.open_buffer_float(id, place).unwrap();
+        let regions = editor.buffer_float_layout().unwrap();
+        let float_panes = |editor: &Editor| {
+            with_panes(editor, &statuses(editor), &mut Cells::default(), |panes| {
+                panes
+                    .iter()
+                    .filter_map(|pane| {
+                        let framed = pane
+                            .panel
+                            .as_ref()
+                            .is_some_and(|panel| panel.border && panel.cells == regions.outer);
+                        let style = match &pane.content {
+                            PaneContent::Text(view) if view.buffer == id => {
+                                Some((view.cursor_style, view.screen.rows().len()))
+                            }
+                            _ => None,
+                        };
+                        (framed || style.is_some()).then_some((pane.layer, pane.region, style))
+                    })
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(
+            float_panes(&editor),
+            [
+                (Layer::FLOAT, editor.frame().tiled(), None),
+                (
+                    Layer::FLOAT_CONTENT,
+                    regions.inner,
+                    Some((CursorStyle::Box, 3))
+                ),
+            ]
+        );
+        assert_eq!(cursor_style(&editor, tiled), CursorStyle::Hollow);
+        editor
+            .open_prompt("Ask: ", Kind::Text { history: None })
+            .unwrap();
+        assert!(float_panes(&editor).is_empty());
     }
 
     /// The cursor's style in the text pane of `window`, as drawn.

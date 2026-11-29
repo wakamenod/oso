@@ -127,6 +127,8 @@ struct Now {
     persons_prompt: bool,
     /// The person has a menu open (ADR 0117).
     in_menu: bool,
+    /// A float that shows a buffer is open, shown or not (ADR 0193).
+    in_float: bool,
     keys_in_progress: bool,
     /// A mouse button is held: a drag or a click goes on (ADR 0120, step 4b-2).
     button_held: bool,
@@ -154,6 +156,9 @@ fn waits(now: &Now) -> Option<&'static str> {
     }
     if now.in_menu {
         return Some("the person is in a menu");
+    }
+    if now.in_float {
+        return Some("the person has a float open");
     }
     if now.keys_in_progress {
         return Some("the person is in the middle of a key sequence");
@@ -520,6 +525,8 @@ impl App {
                 || self.editor.replace().is_some()
                 || self.editor.indent_rigidly_layer()
                 || self.editor.hover().is_some(),
+            // A buffer float is the selected window, its keys the person's (ADR 0193).
+            in_float: self.editor.buffer_float().is_some(),
             macro_running: self.editor.macro_recording() || self.editor.macro_replaying(),
             undoing: self.editor.crossing().is_some(),
             since_typed: self.agent.typed.last.map(|at| at.elapsed()),
@@ -593,6 +600,15 @@ mod tests {
             ..Now::default()
         };
         assert_eq!(waits(&now), Some("the person is in a menu"));
+    }
+
+    #[test]
+    fn the_channel_waits_while_a_buffer_float_is_open() {
+        let now = Now {
+            in_float: true,
+            ..Now::default()
+        };
+        assert_eq!(waits(&now), Some("the person has a float open"));
     }
 
     #[test]

@@ -38,6 +38,7 @@ use std::sync::atomic::AtomicU64;
 
 mod agent;
 mod aids;
+mod buffer_float;
 mod click;
 mod completion;
 mod copies;
@@ -99,6 +100,7 @@ mod yank_pop;
 pub use crate::search::{SearchJob, SearchReport};
 pub use agent::AgentChannel;
 pub use aids::{ViewSample, VisualAids};
+pub use buffer_float::FloatRefused;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
 pub use crossing::Crossing;
@@ -259,6 +261,9 @@ pub struct Editor {
     /// The open prompts, the outermost first. Their windows come after the tiled ones,
     /// and the innermost's is selected (ADR 0072).
     prompts: Vec<Prompt>,
+    /// The float that shows a buffer, open or hidden (ADR 0193). Its window comes after the
+    /// tiled ones and before the prompts'.
+    buffer_float: Option<buffer_float::BufferFloat>,
     /// The answers given to prompts, in memory only.
     histories: Histories,
     /// How the last prompt to end ended, until the dispatcher takes it.
@@ -397,6 +402,7 @@ impl Editor {
             restart_when_idle: false,
             preedit: None,
             prompts: Vec::new(),
+            buffer_float: None,
             histories: Histories::default(),
             outcome: None,
             prompt_layout: None,
@@ -486,17 +492,6 @@ impl Editor {
             .iter()
             .filter(|(_, buffer)| !buffer.is_internal())
             .map(|(id, buffer)| (*id, buffer))
-    }
-
-    /// Shows `buffer` in the selected window, where the window was in it the last time, or from
-    /// its start, or in the window beneath an open prompt, whose own window always shows its own
-    /// buffer (ADR 0072). Does nothing for an id that does not exist.
-    pub fn show(&mut self, buffer: BufferId) {
-        if self.buffer(buffer).is_some() {
-            self.window_moves_on();
-            let index = self.leave_side_at();
-            self.window_shows(index, buffer);
-        }
     }
 
     /// The selected window.

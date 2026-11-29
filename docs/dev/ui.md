@@ -166,6 +166,13 @@ are rounded.
   beneath it, runs the one taken with the prefix argument typed before `M-x` (its label says
   it, `C-u M-x`), and puts the one run last first, so `M-x RET` runs it again.
 - A short frame gives up candidate rows first, down to one, then the padding.
+- **A float that shows a buffer** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
+  has the completion float's looks, centred with a cap and a share of the frame, or at the
+  completion float's centre and width with rows of its owner's, fixed whatever its text. It is
+  selected while it shows: its mode's keys, then `q` and `C-g` close it, `C-v` and `SPC`,
+  `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
+  beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
+  back as it was.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
 - **Preview inside the popup.** For commands with a preview, such as buffer

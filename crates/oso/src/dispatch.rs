@@ -55,6 +55,7 @@ mod slash;
 mod terminal;
 mod text_input;
 mod transient;
+mod unbound;
 
 use keymaps::Keymaps;
 use shown::{masked, reads_passphrase};
@@ -519,6 +520,10 @@ impl Dispatcher {
             }
             Resolution::Menu(menu) => return self.menu_key(editor, menu),
             Resolution::Unbound(_) if editor.jump().is_some() => return self.jump_unbound(editor),
+            Resolution::Unbound(keys) if editor.buffer_float_layout().is_some() => {
+                let keys = keys.to_vec();
+                return self.float_unbound(editor, keys);
+            }
             Resolution::Unbound(keys)
                 if editor.isearch().is_some() || editor.replace().is_some() =>
             {
@@ -528,14 +533,7 @@ impl Dispatcher {
                 let keys = keys.to_vec();
                 editor.isearch_exit();
                 editor.replace_exit();
-                let mut ran = Effects {
-                    redraw: true,
-                    ..Effects::default()
-                };
-                for key in keys {
-                    ran = ran.union(self.resolve_key(editor, key));
-                }
-                return ran;
+                return self.resolve_again(editor, keys);
             }
             Resolution::Unbound(keys) => {
                 // A key that types a character may be text meant for the buffer,
@@ -605,6 +603,8 @@ impl Dispatcher {
 
 #[cfg(test)]
 mod branch_tests;
+#[cfg(test)]
+mod buffer_float_tests;
 #[cfg(test)]
 mod buffer_tests;
 #[cfg(test)]

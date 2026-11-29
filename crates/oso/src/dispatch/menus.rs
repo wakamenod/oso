@@ -41,6 +41,9 @@ struct Stack {
     /// Whether a macro's replay that is still under way opened it: that replay presses its
     /// heads, and one that begins once it ended closes it (ADR 0117, Q19).
     in_replay: bool,
+    /// The buffer float's buffer when it opened: one that opens since takes the keys
+    /// (ADR 0193).
+    float: Option<oso_core::buffer::BufferId>,
 }
 
 /// One open menu.
@@ -164,6 +167,7 @@ impl Dispatcher {
             }],
             pending: Vec::new(),
             in_replay: editor.macro_replaying(),
+            float: editor.buffer_float(),
         });
         // A command keeps the run it counts only across keys of its own.
         self.last = None;
@@ -190,6 +194,9 @@ impl Dispatcher {
             || editor.replace().is_some()
             || editor.indent_rigidly_layer()
             || replay_began
+            || editor
+                .buffer_float()
+                .is_some_and(|float| stack.float != Some(float))
             || !self.reading.is_empty()
             || self.waiting.is_some();
         if taken {
@@ -438,11 +445,7 @@ impl Dispatcher {
             }
             ForeignKeys::Exit => {
                 self.menus.close();
-                let mut ran = redraw();
-                for key in keys {
-                    ran = ran.union(self.resolve_key(editor, key));
-                }
-                InMenu::Done(ran)
+                InMenu::Done(self.resolve_again(editor, keys))
             }
             ForeignKeys::Run => {
                 let mut ran = Effects::default();

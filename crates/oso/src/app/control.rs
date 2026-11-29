@@ -189,6 +189,10 @@ impl App {
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
+        // A menu hides a buffer float (ADR 0193).
+        if self.dispatcher.menu_open() && !state["float"].is_null() {
+            state["float"]["shown"] = json!(false);
+        }
         // An `M-v` held while a dictation's text is due (ADR 0175).
         state["paste_held"] = json!(self.dispatcher.checks_paste());
         // The dictation fixes under way (ADR 0175, step 2), and the dictations watched (step 3).
