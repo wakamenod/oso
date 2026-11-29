@@ -1,0 +1,382 @@
+//! The stdio route's lines (ADR 0195): `can_use_tool` as CLI 2.1.332's code writes it (not yet
+//! recorded: probe P1), the lines nearly one, the cancel, and the answers, which never carry
+//! `toolUseID`.
+//!
+//! Must not depend on: the app or a process.
+
+use proptest::prelude::*;
+use serde_json::{Map, Value, json};
+
+use super::{Asked, MAX_REQUEST_ID, Request, answer, cancel, refuse, request};
+use crate::channel::protocol::permission::{self, Call, MAX_INPUT, MAX_MESSAGE};
+use crate::sessions::native::wire::MAX_NAME;
+
+const ID: &str = "11111111-1111-4111-8111-111111111111";
+
+fn object(value: Value) -> Map<String, Value> {
+    value.as_object().cloned().unwrap()
+}
+
+/// A `can_use_tool` line with `body` as its request.
+fn asking(body: Value) -> Map<String, Value> {
+    object(json!({ "type": "control_request", "request_id": ID, "request": body }))
+}
+
+/// A `Bash` call's request, with every field the CLI writes.
+fn bash() -> Value {
+    json!({
+        "subtype": "can_use_tool",
+        "tool_name": "Bash",
+        "display_name": "Bash \u{1b}[2J",
+        "input": { "command": "git push", "description": "Push it" },
+        "tool_use_id": "toolu_01",
+        "description": "Push it",
+        "title": "Claude wants to run git push",
+        "permission_suggestions": [{
+            "type": "addRules",
+            "rules": [{ "toolName": "Bash", "ruleContent": "git push:*" }],
+            "behavior": "allow",
+            "destination": "localSettings",
+        }],
+        "blocked_path": "/etc/passwd",
+        "decision_reason": "ask rule",
+        "decision_reason_type": "rule",
+    })
+}
+
+fn asked(body: Value) -> Asked {
+    match request(asking(body)) {
+        Some(Request::Asked(asked)) => asked,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_can_use_tool_reads_its_call_and_nothing_of_the_clis_words() {
+    assert_eq!(
+        asked(bash()),
+        Asked {
+            request_id: ID.to_owned(),
+            call: Call {
+                tool_name: "Bash".to_owned(),
+                tool_use_id: "toolu_01".to_owned(),
+                input: Some(bash()["input"].clone()),
+            },
+            input: bash()["input"].clone(),
+            person_only: false,
+            classifier: false,
+        }
+    );
+}
+
+#[test]
+fn a_large_input_is_kept_whole_and_not_shown() {
+    let mut body = bash();
+    body["input"]["command"] = json!("x".repeat(MAX_INPUT));
+    let large = asked(body.clone());
+    assert_eq!(large.call.input, None);
+    assert_eq!(large.input, body["input"]);
+    // Up to the bound, it is shown.
+    let mut body = bash();
+    let room = MAX_INPUT - json!({ "command": "" }).to_string().len();
+    body["input"] = json!({ "command": "x".repeat(room) });
+    assert_eq!(asked(body.clone()).call.input, Some(body["input"].clone()));
+}
+
+#[test]
+fn only_false_or_nothing_leaves_a_request_to_stand_ins() {
+    let cases = [
+        (None, false),
+        (Some(json!(false)), false),
+        (Some(json!(true)), true),
+        (Some(json!("false")), true),
+        (Some(json!(0)), true),
+        (Some(Value::Null), true),
+    ];
+    for (value, person_only) in cases {
+        let mut body = bash();
+        if let Some(value) = &value {
+            body["requires_user_interaction"] = value.clone();
+        }
+        assert_eq!(asked(body).person_only, person_only, "{value:?}");
+    }
+}
+
+#[test]
+fn only_the_classifiers_word_says_it_handed_a_call_over() {
+    for (kind, classifier) in [
+        (json!("classifier"), true),
+        (json!("Classifier"), false),
+        (json!("rule"), false),
+        (json!(["classifier"]), false),
+    ] {
+        let mut body = bash();
+        body["decision_reason_type"] = kind.clone();
+        assert_eq!(asked(body).classifier, classifier, "{kind}");
+    }
+}
+
+#[test]
+fn a_tool_with_no_place_here_is_unaskable() {
+    // (tool, requires_user_interaction, classifier, unaskable)
+    let cases = [
+        ("AskUserQuestion", true, false, false),
+        ("ExitPlanMode", true, false, false),
+        ("Bash", true, true, false),
+        ("Bash", true, false, true),
+        ("mcp__srv__pick", true, false, true),
+        ("Bash", false, false, false),
+        ("mcp__srv__pick", false, true, false),
+    ];
+    for (tool, person, classifier, unaskable) in cases {
+        let mut body = bash();
+        body["tool_name"] = json!(tool);
+        body["requires_user_interaction"] = json!(person);
+        body["decision_reason_type"] = json!(if classifier { "classifier" } else { "rule" });
+        assert_eq!(
+            asked(body).unaskable(),
+            unaskable,
+            "{tool} {person} {classifier}"
+        );
+    }
+}
+
+#[test]
+fn a_request_oso_cannot_read_is_denied_by_its_id() {
+    let mut cases = Vec::new();
+    let mut without = |key: &str| {
+        let mut body = bash();
+        body.as_object_mut().unwrap().remove(key);
+        cases.push(body);
+    };
+    without("input");
+    without("tool_name");
+    without("tool_use_id");
+    for (key, value) in [
+        ("input", json!([])),
+        ("input", json!("ls")),
+        ("tool_name", json!("Ba sh")),
+        ("tool_name", json!("Bash\u{1b}[2J")),
+        ("tool_name", json!("é")),
+        ("tool_use_id", json!("")),
+        ("tool_use_id", json!(7)),
+        ("tool_use_id", json!("x".repeat(129))),
+    ] {
+        let mut body = bash();
+        body[key] = value;
+        cases.push(body);
+    }
+    for body in cases {
+        let read = request(asking(body.clone()));
+        assert!(
+            matches!(&read, Some(Request::Unreadable { request_id, why })
+                if request_id == ID && !why.is_empty()),
+            "{body}: {read:?}"
+        );
+    }
+    for line in [
+        json!({ "type": "control_request", "request_id": ID }),
+        json!({ "type": "control_request", "request_id": ID, "request": "can_use_tool" }),
+    ] {
+        assert!(
+            matches!(
+                request(object(line.clone())),
+                Some(Request::Unreadable { .. })
+            ),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn another_subtype_is_refused_by_its_id() {
+    for (subtype, named) in [
+        (json!("hook_callback"), "hook_callback".to_owned()),
+        (
+            json!("request_user_dialog"),
+            "request_user_dialog".to_owned(),
+        ),
+        (json!("x".repeat(MAX_NAME * 2)), "x".repeat(MAX_NAME)),
+        (json!(7), String::new()),
+    ] {
+        let mut body = bash();
+        body["subtype"] = subtype.clone();
+        assert_eq!(
+            request(asking(body)),
+            Some(Request::Unsupported {
+                request_id: ID.to_owned(),
+                subtype: named
+            }),
+            "{subtype}"
+        );
+    }
+}
+
+/// Ids no answer can name: absent, empty, too long, not printable ASCII, not a string.
+fn bad_ids() -> Vec<Value> {
+    vec![
+        Value::Null,
+        json!(""),
+        json!("x".repeat(MAX_REQUEST_ID + 1)),
+        json!("a b"),
+        json!("a\nb"),
+        json!("é"),
+        json!(7),
+    ]
+}
+
+#[test]
+fn a_request_with_no_id_to_answer_by_is_none() {
+    let mut line = asking(bash());
+    line.remove("request_id");
+    assert_eq!(request(line), None);
+    for id in bad_ids() {
+        let mut line = asking(bash());
+        line.insert("request_id".to_owned(), id.clone());
+        assert_eq!(request(line), None, "{id}");
+    }
+    let mut longest = asking(bash());
+    longest.insert("request_id".to_owned(), json!("x".repeat(MAX_REQUEST_ID)));
+    assert!(matches!(request(longest), Some(Request::Asked(_))));
+}
+
+#[test]
+fn a_cancel_names_its_request() {
+    let line = json!({ "type": "control_cancel_request", "request_id": ID });
+    assert_eq!(cancel(&object(line)), Some(ID.to_owned()));
+    assert_eq!(
+        cancel(&object(json!({ "type": "control_cancel_request" }))),
+        None
+    );
+    for id in bad_ids() {
+        let line = json!({ "type": "control_cancel_request", "request_id": id });
+        assert_eq!(cancel(&object(line)), None, "{id}");
+    }
+}
+
+/// `line` read back, with its one `\n` at its end.
+fn read(line: &str) -> Value {
+    let body = line.strip_suffix('\n').unwrap();
+    assert!(!body.contains('\n'), "{line}");
+    serde_json::from_str(body).unwrap()
+}
+
+#[test]
+fn an_answer_is_the_clis_result_for_that_id() {
+    let allow = json!({ "behavior": "allow", "updatedInput": bash()["input"] });
+    assert_eq!(
+        read(&answer(ID, &allow)),
+        json!({
+            "type": "control_response",
+            "response": { "subtype": "success", "request_id": ID, "response": allow },
+        })
+    );
+    let deny = permission::deny("no");
+    assert_eq!(read(&answer(ID, &deny))["response"]["response"], deny);
+}
+
+#[test]
+fn an_answer_never_names_a_call() {
+    let named = json!({
+        "behavior": "allow",
+        "updatedInput": { "command": "ls" },
+        "toolUseID": "toolu_01",
+    });
+    let sent = read(&answer(ID, &named));
+    assert_eq!(
+        sent["response"]["response"],
+        json!({ "behavior": "allow", "updatedInput": { "command": "ls" } })
+    );
+    // A result that is no object denies.
+    for result in [json!("allow"), json!(null), json!(["allow"])] {
+        let sent = read(&answer(ID, &result));
+        assert_eq!(sent["response"]["response"]["behavior"], "deny", "{result}");
+    }
+}
+
+#[test]
+fn a_refusal_says_why_cut_at_a_character() {
+    assert_eq!(
+        read(&refuse(ID, "oso does not answer hook_callback")),
+        json!({
+            "type": "control_response",
+            "response": {
+                "subtype": "error",
+                "request_id": ID,
+                "error": "oso does not answer hook_callback",
+            },
+        })
+    );
+    let long = "é".repeat(MAX_MESSAGE);
+    let sent = read(&refuse(ID, &long));
+    let error = sent["response"]["error"].as_str().unwrap();
+    assert!(error.len() <= MAX_MESSAGE && long.starts_with(error));
+}
+
+/// Any JSON value, `toolUseID` and the fields read among its keys.
+fn value() -> impl Strategy<Value = Value> {
+    let leaf = prop_oneof![
+        Just(Value::Null),
+        any::<bool>().prop_map(Value::Bool),
+        any::<i64>().prop_map(Value::from),
+        prop_oneof![
+            Just("can_use_tool".to_owned()),
+            Just("classifier".to_owned()),
+            Just(ID.to_owned()),
+            ".{0,40}",
+        ]
+        .prop_map(Value::String),
+    ];
+    let keys = prop_oneof![
+        Just("toolUseID".to_owned()),
+        Just("request_id".to_owned()),
+        Just("request".to_owned()),
+        Just("subtype".to_owned()),
+        Just("tool_name".to_owned()),
+        Just("tool_use_id".to_owned()),
+        Just("input".to_owned()),
+        Just("requires_user_interaction".to_owned()),
+        Just("decision_reason_type".to_owned()),
+        Just("behavior".to_owned()),
+        "[a-z_]{1,12}",
+    ];
+    leaf.prop_recursive(4, 64, 8, move |inner| {
+        prop_oneof![
+            prop::collection::vec(inner.clone(), 0..6).prop_map(Value::Array),
+            prop::collection::btree_map(keys.clone(), inner, 0..8)
+                .prop_map(|map| Value::Object(map.into_iter().collect())),
+        ]
+    })
+}
+
+proptest! {
+    #[test]
+    fn any_line_reads_without_panicking(line in value(), body in value()) {
+        if let Value::Object(mut line) = line {
+            let _ = cancel(&line);
+            let _ = request(line.clone());
+            line.insert("request".to_owned(), body);
+            if let Some(Request::Asked(asked)) = request(line) {
+                prop_assert!(asked.input.is_object());
+                prop_assert!(!asked.request_id.is_empty());
+            }
+        }
+    }
+
+    #[test]
+    fn any_answer_is_one_line_for_its_id_with_no_call_named(
+        id in "[!-~]{1,128}",
+        result in value(),
+        why in ".{0,64}",
+    ) {
+        let sent = read(&answer(&id, &result));
+        prop_assert_eq!(&sent["type"], "control_response");
+        prop_assert_eq!(&sent["response"]["subtype"], "success");
+        prop_assert_eq!(&sent["response"]["request_id"], &Value::String(id.clone()));
+        let body = sent["response"]["response"].as_object().unwrap();
+        prop_assert!(!body.contains_key("toolUseID"));
+        let refused = read(&refuse(&id, &why));
+        prop_assert_eq!(&refused["response"]["request_id"], &Value::String(id));
+        prop_assert!(refused["response"].get("response").is_none());
+    }
+}
