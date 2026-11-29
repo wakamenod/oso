@@ -1,0 +1,351 @@
+//! jejeje in the app (ADR 0191): looking for `je`, hiding jejeje's commands and menu while none
+//! is found, and carrying out what its commands ask on a thread of its own, `oso-jejeje`.
+//!
+//! Must not depend on: how a frame is drawn.
+//!
+//! - `je` is looked for at start, at each look at `config.toml` that brings something new, and
+//!   again by each command that runs it, always on the thread: `[jejeje] je` by absolute path,
+//!   else `je` on `PATH`, leaving out the current directory and the buffer's project (`je`).
+//! - Until a look finds one, `jejeje-*` and the `jejeje` menu are hidden, and `C-c j` unbound.
+//! - `jejeje-browse-problem` reads `.je-meta.json` from the buffer's directory up (`meta`) and
+//!   opens a judge's `https` page through `open_link`; any other `http(s)` address of plain
+//!   characters goes to the echo area and the kill ring, and anything else to the echo area
+//!   alone, as text.
+//! - `jejeje-template` asks `je config template_dir`, makes the directory if it is not there,
+//!   and opens the file of the buffer's file name there, else the directory's listing.
+//! - `jejeje-version` shows `je -V`'s first line.
+//! - The thread runs one job at a time, in order. What `je` wrote is shown as text, never run,
+//!   and reaches no log. A judge's page opened is in the opener's spawn line, as every opened
+//!   address is: plain characters on one of four hosts.
+
+mod je;
+mod meta;
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use oso_core::editor::{JejejeRequest, ListingRequest};
+
+use super::{App, UserEvent, Waker};
+use crate::git::printable;
+
+/// How long one run of `je` may take.
+const RUN_LIMIT: Duration = Duration::from_secs(10);
+/// How long the system's opener is waited for before it is reaped on a thread of its own.
+const OPENER_WAIT: Duration = Duration::from_secs(2);
+/// The most characters of an address or a path said in the echo area or put in the kill ring.
+const MAX_SAID: usize = 2048;
+
+/// jejeje's state in the app.
+#[derive(Default)]
+pub(super) struct Jejeje {
+    /// The thread's jobs, once one was sent.
+    jobs: Option<mpsc::Sender<Job>>,
+    /// Whether the last look found `je`.
+    found: bool,
+    /// The number of the last look asked: an older one's answer is dropped.
+    looks: u64,
+}
+
+impl Jejeje {
+    /// Whether the last look found `je`.
+    pub(super) fn found(&self) -> bool {
+        self.found
+    }
+}
+
+/// What the thread is asked.
+enum Job {
+    /// Look for `je`.
+    Look {
+        number: u64,
+        configured: Option<PathBuf>,
+    },
+    /// Carry out a command's request.
+    Run(Run),
+}
+
+/// A command's request, with what the thread needs of its buffer.
+struct Run {
+    kind: Kind,
+    /// `[jejeje] je`.
+    configured: Option<PathBuf>,
+    /// The buffer's project, left out of `PATH`.
+    project: Option<PathBuf>,
+    /// The directory the buffer stands in.
+    directory: PathBuf,
+    /// The name of the buffer's file, if it has one.
+    file_name: Option<OsString>,
+}
+
+#[derive(Clone, Copy)]
+enum Kind {
+    BrowseProblem,
+    Template,
+    Version,
+}
+
+/// What the thread found.
+#[derive(Debug)]
+pub enum Done {
+    /// The look of this number found `je`, or not.
+    Looked { number: u64, found: bool },
+    /// To say in the echo area.
+    Said(String),
+    /// An address not opened: put in the kill ring, and `said`.
+    Copied { text: String, said: String },
+    /// The template's file to visit, else its directory to list, and whether it was made.
+    Template {
+        file: Option<PathBuf>,
+        directory: PathBuf,
+        made: bool,
+    },
+}
+
+impl App {
+    /// Asks the thread to look for `je` again, with the `[jejeje]` in force: at start and when
+    /// the configuration brought something new (ADR 0191).
+    pub(super) fn look_for_je(&mut self) {
+        self.jejeje.looks += 1;
+        let job = Job::Look {
+            number: self.jejeje.looks,
+            configured: self.configuration.jejeje().je.clone(),
+        };
+        self.send_jejeje(job);
+    }
+
+    /// Carries out what commands asked of jejeje since the last event.
+    pub(super) fn sync_jejeje(&mut self) {
+        for request in self.editor.take_jejeje_requests() {
+            let (kind, buffer) = match request {
+                JejejeRequest::BrowseProblem { buffer } => (Kind::BrowseProblem, buffer),
+                JejejeRequest::Template { buffer } => (Kind::Template, buffer),
+                JejejeRequest::Version { buffer } => (Kind::Version, buffer),
+            };
+            let Some(shown) = self.editor.buffer(buffer) else {
+                continue;
+            };
+            let file_name = (shown.path()).and_then(|path| path.file_name().map(Into::into));
+            let project = (shown.project())
+                .and_then(|id| self.editor.project(id))
+                .map(|project| project.root().to_path_buf());
+            let run = Run {
+                kind,
+                configured: self.configuration.jejeje().je.clone(),
+                project,
+                directory: self.editor.default_directory(buffer),
+                file_name,
+            };
+            self.send_jejeje(Job::Run(run));
+        }
+    }
+
+    /// Carries out what the thread found.
+    pub(super) fn jejeje_done(&mut self, done: Done) {
+        match done {
+            Done::Looked { number, found } => {
+                if number == self.jejeje.looks && found != self.jejeje.found {
+                    log::info!("jejeje: je {}", if found { "found" } else { "not found" });
+                    self.jejeje.found = found;
+                    self.refresh_hidden();
+                }
+            }
+            Done::Said(said) => self.editor.message(said),
+            Done::Copied { text, said } => {
+                self.editor.kill_new(&text, false);
+                self.editor.message(said);
+            }
+            Done::Template {
+                file,
+                directory,
+                made,
+            } => {
+                if made {
+                    let shown = printable(&directory.to_string_lossy(), MAX_SAID);
+                    self.editor
+                        .message(format!("Made je's template directory {shown}"));
+                }
+                match file {
+                    Some(file) => self.editor.request_visit(file, oso_core::load::UNASKED),
+                    None => self.editor.request_listing(ListingRequest::Open {
+                        directory,
+                        point: None,
+                    }),
+                }
+            }
+        }
+        self.request_redraw();
+    }
+
+    /// Sends `job` to the thread, starting it if it is not there.
+    fn send_jejeje(&mut self, job: Job) {
+        let job = match &self.jejeje.jobs {
+            Some(jobs) => match jobs.send(job) {
+                Ok(()) => return,
+                Err(mpsc::SendError(job)) => job,
+            },
+            None => job,
+        };
+        let (jobs, taken) = mpsc::channel();
+        let waker = self.waker.clone();
+        let started = thread::Builder::new()
+            .name("oso-jejeje".into())
+            .spawn(move || work(&taken, &waker));
+        if let Err(e) = started {
+            log::error!("cannot start jejeje's thread: {e}");
+            return self.editor.message("jejeje could not start its thread");
+        }
+        let _ = jobs.send(job);
+        self.jejeje.jobs = Some(jobs);
+    }
+}
+
+/// The thread: each job in turn, until the app drops its end.
+fn work(jobs: &mpsc::Receiver<Job>, waker: &Waker) {
+    for job in jobs {
+        let done = match job {
+            Job::Look { number, configured } => Done::Looked {
+                number,
+                found: je::find(configured.as_deref(), None).is_ok(),
+            },
+            Job::Run(run) => match run.kind {
+                Kind::BrowseProblem => browse_problem(&run),
+                Kind::Template => template(&run),
+                Kind::Version => version(&run),
+            },
+        };
+        if !waker.send(UserEvent::Jejeje(done)) {
+            return;
+        }
+    }
+}
+
+/// `je -V`'s first line.
+fn version(run: &Run) -> Done {
+    let ran = je::find(run.configured.as_deref(), run.project.as_deref())
+        .and_then(|je| je::run(&je, &["-V"], run.project.as_deref(), RUN_LIMIT));
+    Done::Said(match ran {
+        Ok(out) if je::first_line(&out).is_empty() => "je -V said nothing".to_owned(),
+        Ok(out) => je::first_line(&out),
+        Err(e) => e,
+    })
+}
+
+/// `je config template_dir`, made if it is not there, and the file of the buffer's name there.
+fn template(run: &Run) -> Done {
+    let said = je::find(run.configured.as_deref(), run.project.as_deref()).and_then(|je| {
+        je::run(
+            &je,
+            &["config", "template_dir"],
+            run.project.as_deref(),
+            RUN_LIMIT,
+        )
+    });
+    let directory = match said
+        .and_then(|said| je::template_dir(&said, oso_platform::privacy::home().as_deref()))
+    {
+        Ok(directory) => directory,
+        Err(e) => return Done::Said(e),
+    };
+    let shown = || printable(&directory.to_string_lossy(), MAX_SAID);
+    let made = match std::fs::metadata(&directory) {
+        Ok(metadata) if metadata.is_dir() => false,
+        Ok(_) => return Done::Said(format!("je's template_dir {} is not a directory", shown())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => match make_directory(&directory) {
+            Ok(()) => true,
+            Err(e) => return Done::Said(format!("Cannot make {}: {e}", shown())),
+        },
+        Err(e) => return Done::Said(format!("Cannot look at {}: {e}", shown())),
+    };
+    let file = (run.file_name.as_ref())
+        .map(|name| directory.join(name))
+        .filter(|file| std::fs::metadata(file).is_ok_and(|metadata| metadata.is_file()));
+    Done::Template {
+        file,
+        directory,
+        made,
+    }
+}
+
+/// Makes `directory` and what is missing above it, for this user alone.
+fn make_directory(directory: &Path) -> std::io::Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.create(directory)
+}
+
+/// The problem's page from `.je-meta.json`: opened if it is a judge's, else copied.
+fn browse_problem(run: &Run) -> Done {
+    let shown_dir = || printable(&run.directory.to_string_lossy(), MAX_SAID);
+    let (_, bytes) = match meta::find(&run.directory) {
+        Ok(Some(found)) => found,
+        Ok(None) => {
+            return Done::Said(format!(
+                "No {} in {} or a directory above it",
+                meta::META,
+                shown_dir()
+            ));
+        }
+        Err(e) => return Done::Said(e),
+    };
+    let parsed = match meta::parse(&bytes) {
+        Ok(parsed) => parsed,
+        Err(e) => return Done::Said(e),
+    };
+    let task = meta::task_id(&run.directory).unwrap_or_default();
+    let Some(page) = meta::page(&parsed, &task) else {
+        return Done::Said(format!("{} names no page", meta::META));
+    };
+    let url = printable(&page.url, MAX_SAID);
+    if !meta::judge_page(&page.url) {
+        if !meta::copied_address(&page.url) {
+            return Done::Said(format!(
+                "{} names something that is not an address; not opened: {url}",
+                meta::META
+            ));
+        }
+        let said = format!("Not a judge's https page, so not opened; copied {url}");
+        return Done::Copied { text: url, said };
+    }
+    let opened = open(&page.url, run.project.as_deref());
+    Done::Said(if page.task {
+        opened
+    } else {
+        format!("No task {} in the contest; {opened}", printable(&task, 64))
+    })
+}
+
+/// Opens `url`, a judge's page, with the system's opener; what that came to.
+fn open(url: &str, project: Option<&Path>) -> String {
+    let mut child = match oso_platform::process::open_link(url, project) {
+        Ok(child) => child,
+        Err(e) => return format!("Cannot open {url}: {e}"),
+    };
+    let deadline = Instant::now() + OPENER_WAIT;
+    while Instant::now() < deadline {
+        match child.try_wait() {
+            Ok(Some(status)) if status.success() => return format!("Opened {url}"),
+            Ok(Some(status)) => return format!("The system's opener failed ({status}) for {url}"),
+            Ok(None) => thread::sleep(Duration::from_millis(50)),
+            Err(e) => return format!("Cannot open {url}: {e}"),
+        }
+    }
+    // An opener that waits for the browser is reaped on a thread of its own.
+    let reaped = thread::Builder::new()
+        .name("oso-jejeje-opener".into())
+        .spawn(move || {
+            let _ = child.wait();
+        });
+    if let Err(e) = reaped {
+        log::warn!("cannot wait for the system's opener: {e}");
+    }
+    format!("Opening {url}")
+}
+
+#[cfg(test)]
+mod tests;

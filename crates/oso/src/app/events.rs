@@ -50,6 +50,8 @@ impl App {
         self.sync_ime_after_event(event_loop);
         // What commands asked of dictation, and its text once a composition ended (ADR 0175).
         self.sync_dictation();
+        // What commands asked of jejeje (ADR 0191).
+        self.sync_jejeje();
         // What the person's events changed is looked at before the agent channel's turn, so
         // that what the channel changes is told apart (ADR 0127).
         self.sync_git(false, false);
@@ -103,6 +105,7 @@ impl App {
             UserEvent::DictationForgot(forgot) => self.dictation_forgot(forgot),
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
+            UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),
             UserEvent::Wrap(report) => self.wrap_reported(report),

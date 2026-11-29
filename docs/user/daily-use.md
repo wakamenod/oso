@@ -1010,6 +1010,38 @@ fix_context_lines = 3
 fix_min_confidence = "low"
 ```
 
+## Competitive programming with je
+
+oso drives `je`, a competitive programming CLI, as the jejeje package does in
+Emacs. It is there once oso finds `je`: `[jejeje] je` by absolute path, else `je` on your `PATH`.
+oso looks at start and each time `config.toml` changes; until it finds one, the commands below
+are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
+
+- `C-c j` opens the jejeje menu: `w` the problem's page, `T` the template, `V` the version.
+  `p` (prepare), `t` (test) and `i` (info) come later.
+- `w` (`jejeje-browse-problem`) reads the `.je-meta.json` that `je prepare` wrote, in the
+  buffer's directory or one above, and opens the page of the task named as the directory is
+  (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;
+  any other address is shown and put in the kill ring.
+- `T` (`jejeje-template`) opens `je config template_dir`: the file named as the current one,
+  else the directory's listing. A directory that is not there is made first.
+- `V` (`jejeje-version`) shows `je -V`.
+
+```toml
+[jejeje]
+# The je to run, by absolute path; else je on PATH.
+je = "/usr/local/bin/je"
+# A test's time limit, in seconds: 0.1 to 60, 2 unless set.
+tle = 2.0
+
+# How a solution is built and run, by its extension: argument arrays, no shell.
+# oso has its own for cpp, cc, cxx, c, py, rs, go, js and rb; a table replaces one.
+# {file}, {dir}, {stem} and {out} are the only placeholders, and no word of run holds a space.
+[jejeje.run.cpp]
+compile = ["g++", "-std=gnu++20", "-O2", "-o", "{out}", "{file}"]
+run = ["{out}"]
+```
+
 ## Developing beside it
 
 In the repository, run:

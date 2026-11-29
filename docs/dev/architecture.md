@@ -279,6 +279,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`app/dictation/log_view.rs`). While the text is due, the dispatcher holds an `M-v`
   (`dispatch/paste_guard.rs`) and drops it when the clipboard's types-only look finds
   TypeWhisper's marker, as TypeWhisper pastes the same text itself with Command-V.
+- **jejeje** (`app/jejeje.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 3)
+  drives `je`, the person's competitive programming CLI. Its thread, `oso-jejeje`, looks for
+  `je` (`app/jejeje/je.rs`) at start and at each new look at `config.toml`, and the host hides
+  `jejeje-*` and the `C-c j` menu until one is found (the editor's hidden names). The commands
+  (`commands/jejeje.rs`) ask the host through the editor's `JejejeRequest`; the thread runs
+  `je`, bounded, reads `.je-meta.json` from the buffer's directory up (`app/jejeje/meta.rs`),
+  and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved
