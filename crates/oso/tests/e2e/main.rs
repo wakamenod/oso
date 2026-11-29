@@ -35,6 +35,7 @@ mod highlight;
 mod ime;
 mod indent;
 mod isearch;
+mod jejeje;
 mod jump;
 mod kill;
 mod lines;
