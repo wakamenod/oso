@@ -50,12 +50,14 @@ mod calls;
 mod changes;
 mod past;
 mod sent;
+mod turns;
 
 pub use calls::Answered;
 use calls::new_call;
 pub use changes::{Changes, RowChange};
 pub use sent::Sending;
 use sent::Sent;
+pub use turns::Worked;
 
 /// The tools whose results carry a file's change to show as a diff.
 const EDITS: [&str; 4] = ["Edit", "MultiEdit", "Write", "NotebookEdit"];
@@ -76,6 +78,10 @@ pub struct Row {
     pub folded: bool,
     /// A blank line sets it apart from the row before.
     pub gap: bool,
+    /// It is in a finished turn folded to one line: it shows nothing (ADR 0200).
+    pub hidden: bool,
+    /// The finished turn whose rows follow it, folded or open: its line ends this row.
+    pub worked: Option<Box<Worked>>,
 }
 
 /// What a row shows.
@@ -175,6 +181,10 @@ pub struct Rows {
     kept: VecDeque<String>,
     /// The width the rows are drawn for, which an open reply's place depends on.
     width: usize,
+    /// The first row of the turn under way, or of the next: the row after the last turn's result.
+    turn_from: usize,
+    /// The rows whose turn after them folds, in their order (ADR 0200).
+    anchors: Vec<usize>,
 }
 
 /// A block that started: its message's id, its index, its row and its place in the row; for
@@ -201,6 +211,8 @@ impl Rows {
             turn: Vec::new(),
             kept: VecDeque::new(),
             width: UNSHOWN_WIDTH,
+            turn_from: 0,
+            anchors: Vec::new(),
         }
     }
 
@@ -305,6 +317,8 @@ impl Rows {
             depth,
             folded,
             gap,
+            hidden: false,
+            worked: None,
         });
         RowChange::Added(self.rows.len() - 1)
     }
@@ -539,25 +553,10 @@ impl Rows {
         }
         changes.extend(self.unfinish_turn());
         self.sending_turn_ended();
+        // What the turn did folds to one line, before its result (ADR 0200).
+        let from = std::mem::replace(&mut self.turn_from, self.rows.len() + 1);
+        changes.extend(self.fold_turn(from, self.rows.len(), result.millis));
         changes.push(self.push(Kind::Result(result), 0, false));
-        changes
-    }
-
-    /// The calls of the turn that still stream or run are unfinished now: their rows changed.
-    fn unfinish_turn(&mut self) -> Vec<RowChange> {
-        let mut changes = Vec::new();
-        for id in std::mem::take(&mut self.turn) {
-            let Some(&(row, slot)) = self.calls.get(&id) else {
-                continue;
-            };
-            if let Kind::Tools(tools) = &mut self.rows[row].kind
-                && let Some(tool) = tools.get_mut(slot)
-                && matches!(tool.state, ToolState::Streaming | ToolState::Running)
-            {
-                tool.state = ToolState::Unfinished;
-                changes.push(RowChange::Changed(row));
-            }
-        }
         changes
     }
 }

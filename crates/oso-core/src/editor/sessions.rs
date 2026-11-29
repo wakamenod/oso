@@ -324,8 +324,10 @@ pub enum RowAction {
 /// plan's edit (part 3d) does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NativeAction {
-    /// Fold or unfold the row, or in a row of several calls shown open, the call.
-    Toggle,
+    /// Fold or unfold the row, or in a row of several calls shown open, the call; on a finished
+    /// turn's line, the turn (ADR 0200). With `all`, as `C-u TAB`, open every finished turn, or
+    /// with none folded, fold them all.
+    Toggle { all: bool },
     /// Show the whole result of the call, read-only, in `*result: NAME*`; on a queued
     /// message's row (step 2), take it back into the composer.
     Open,

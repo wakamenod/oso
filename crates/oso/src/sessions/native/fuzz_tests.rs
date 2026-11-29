@@ -113,8 +113,21 @@ fn line_start(buffer: &str, start: usize, lines: usize) -> usize {
 /// of a nested one, and only a prompt's or a change's lines start in a band's face.
 fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
     let guides = GUIDE.repeat(usize::from(row.depth));
+    // A finished turn's line, oso's alone, ends the row before the turn's (ADR 0200).
+    let mut text = rendered.text.as_str();
+    if row.worked.is_some() {
+        let line = text
+            .trim_end_matches('\n')
+            .rfind('\n')
+            .map_or(0, |at| at + 1);
+        let worked = &text[line..];
+        if !(worked.starts_with("▸ Worked") || worked.starts_with("▾ Worked")) {
+            return false;
+        }
+        text = &text[..line];
+    }
     let mut at = 0;
-    rendered.text.split_inclusive('\n').all(|line| {
+    text.split_inclusive('\n').all(|line| {
         let start = at;
         at += line.len();
         let line = line.trim_end_matches('\n');
@@ -292,7 +305,7 @@ proptest! {
                     buffer.replace_range(range.clone(), text);
                     placed.put(at, range, text.len());
                 }
-                if matches!(row.kind, Kind::Result(_)) {
+                if matches!(row.kind, Kind::Result(_)) || row.worked.is_some() {
                     let range = placed.start(at)..placed.start(at + 1);
                     let text = render(row, directory, next).text;
                     buffer.replace_range(range.clone(), &text);
@@ -307,6 +320,11 @@ proptest! {
         if count > 0 {
             for (toggle, slot) in &toggles {
                 rows.toggle(toggle.index(count), *slot);
+                // A finished turn's, and all of them (ADR 0200).
+                rows.toggle_turn(toggle.index(count));
+                if *slot == Some(3) {
+                    rows.toggle_turns();
+                }
             }
         }
         for row in rows.rows() {

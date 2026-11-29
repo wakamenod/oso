@@ -1,0 +1,246 @@
+//! A native session's finished turns folded to one line (ADR 0200), from lines of its stream and
+//! of its transcript.
+//!
+//! Must not depend on: the editor or the UI.
+
+use std::path::PathBuf;
+
+use serde_json::json;
+
+use super::super::{RowChange, Rows};
+use super::short_name;
+use crate::sessions::native::render::render;
+use crate::sessions::native::wire::parse;
+use crate::sessions::native::wire::transcript::Said;
+
+fn read(rows: &mut Rows, line: &serde_json::Value) -> Vec<RowChange> {
+    rows.apply(parse(line.to_string().as_bytes()))
+}
+
+/// Every row rendered, as the buffer would hold it.
+fn shown(rows: &Rows) -> String {
+    (rows.rows().iter())
+        .map(|row| render(row, rows.directory(), 100).text)
+        .collect()
+}
+
+fn said(rows: &mut Rows, text: &str) {
+    let _ = rows.sent(text);
+    read(
+        rows,
+        &json!({"type": "user", "isReplay": true, "message": {"content": text}}),
+    );
+}
+
+fn text(id: &str, text: &str) -> serde_json::Value {
+    json!({"type": "assistant", "message": {"id": id, "content": [{"type": "text", "text": text}]}})
+}
+
+fn call(id: &str, name: &str) -> serde_json::Value {
+    json!({"type": "assistant", "message": {"id": format!("m-{id}"), "content": [
+        {"type": "tool_use", "id": id, "name": name, "input": {"command": "ls"}},
+    ]}})
+}
+
+fn answer(id: &str) -> serde_json::Value {
+    json!({"type": "user", "message": {"content": [
+        {"type": "tool_result", "tool_use_id": id, "content": "ok"},
+    ]}})
+}
+
+fn result(millis: u64) -> serde_json::Value {
+    json!({"type": "result", "subtype": "success", "duration_ms": millis})
+}
+
+/// A turn: the person's message, thinking, a word, three calls, then the reply.
+fn worked(rows: &mut Rows) {
+    said(rows, "Go");
+    read(
+        rows,
+        &json!({"type": "assistant", "message": {"id": "m0", "content": [
+            {"type": "thinking", "thinking": "hmm"},
+        ]}}),
+    );
+    read(rows, &text("m1", "Looking first."));
+    for (id, name) in [
+        ("a", "Bash"),
+        ("b", "mcp__oso__worktree_remove"),
+        ("c", "Bash"),
+    ] {
+        read(rows, &call(id, name));
+        read(rows, &answer(id));
+    }
+    read(rows, &text("m2", "Done."));
+}
+
+#[test]
+fn a_turn_folds_to_one_line_once_it_ends_and_its_reply_stays() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    worked(&mut rows);
+    // While it runs, each row shows.
+    assert!(shown(&rows).contains("Looking first."));
+    let changes = read(&mut rows, &result(134_000));
+    assert_eq!(
+        shown(&rows),
+        format!(
+            "〉 Go\n\n▸ Worked 2 min 14 s · 3 tools (Bash 2, worktree_remove 1)\n\n  Done.\n{}2 min 14 s\n\n",
+            " ".repeat(90)
+        ),
+    );
+    // The message's row ends with the line, each folded row is drawn as nothing, and the result
+    // is added.
+    let folded = rows.rows().iter().filter(|row| row.hidden).count();
+    assert_eq!(folded, 5);
+    assert_eq!(changes.first(), Some(&RowChange::Changed(0)));
+    assert_eq!(
+        changes.last(),
+        Some(&RowChange::Added(rows.rows().len() - 1))
+    );
+    assert_eq!(changes.len(), folded + 2);
+}
+
+#[test]
+fn tab_opens_a_turn_and_c_u_tab_opens_or_folds_them_all() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    worked(&mut rows);
+    read(&mut rows, &result(4_200));
+    let folded = shown(&rows);
+    let changes = rows.toggle_turn(0);
+    assert_eq!(changes.len(), 6);
+    let open = shown(&rows);
+    assert!(open.contains("▾ Worked 4.2 s · 3 tools"), "{open}");
+    assert!(open.contains("Looking first."), "{open}");
+    assert!(
+        rows.toggle_turn(1).is_empty(),
+        "no turn's line ends a folded row"
+    );
+    // Again, a second turn: one is open, so all fold; then all open.
+    said(&mut rows, "Again");
+    read(&mut rows, &call("d", "Read"));
+    read(&mut rows, &answer("d"));
+    read(&mut rows, &text("m3", "Read it."));
+    read(&mut rows, &result(1_000));
+    assert!(shown(&rows).contains("▸ Worked 1.0 s · 1 tool (Read 1)"));
+    let changes = rows.toggle_turns();
+    assert!(changes.windows(2).all(|two| two[0].row() < two[1].row()));
+    assert!(!shown(&rows).contains("▸ Worked"), "all open");
+    rows.toggle_turns();
+    assert!(!shown(&rows).contains("▾ Worked"), "all folded");
+    // The first open, the second folded: it opens.
+    rows.toggle_turn(0);
+    assert_eq!(rows.toggle_turns().len(), 2, "the one folded opens");
+    assert!(!shown(&rows).contains("▸ Worked"));
+    rows.toggle_turns();
+    assert!(shown(&rows).starts_with(&folded));
+}
+
+#[test]
+fn a_turn_with_nothing_but_its_reply_does_not_fold() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Hi");
+    read(&mut rows, &text("m", "Hello."));
+    let changes = read(&mut rows, &result(800));
+    assert_eq!(changes, [RowChange::Added(2)]);
+    assert!(
+        rows.rows()
+            .iter()
+            .all(|row| !row.hidden && row.worked.is_none())
+    );
+}
+
+#[test]
+fn an_interrupted_turn_with_no_reply_folds_whole() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Go");
+    read(&mut rows, &call("a", "Bash"));
+    let line = json!({"type": "result", "subtype": "error_during_execution", "is_error": true,
+        "terminal_reason": "aborted_streaming", "duration_ms": 1200});
+    read(&mut rows, &line);
+    let text = shown(&rows);
+    assert!(
+        text.starts_with("〉 Go\n\n▸ Worked 1.2 s · 1 tool (Bash 1)\n"),
+        "{text}"
+    );
+    assert!(text.contains("✗ interrupted"), "{text}");
+}
+
+#[test]
+fn a_turn_no_message_started_ends_the_last_result_s_row() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Hi");
+    read(&mut rows, &text("m", "Hello."));
+    read(&mut rows, &result(800));
+    // A background task's end starts a turn of its own.
+    read(&mut rows, &call("a", "Bash"));
+    read(&mut rows, &text("m2", "It ended."));
+    read(&mut rows, &result(500));
+    let anchor = rows.rows().iter().position(|row| row.worked.is_some());
+    assert_eq!(anchor, Some(2), "the first turn's result");
+    let text = shown(&rows);
+    assert!(
+        text.contains("800 ms\n\n▸ Worked 500 ms · 1 tool (Bash 1)\n\n  It ended."),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_call_that_comes_to_wait_opens_its_turn() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    worked(&mut rows);
+    read(&mut rows, &result(1));
+    assert!(rows.rows()[0].worked.as_ref().is_some_and(|w| w.folded()));
+    let changes = rows.waits("a", true);
+    assert!(changes.len() > 1, "{changes:?}");
+    assert!(rows.rows()[0].worked.as_ref().is_some_and(|w| w.open));
+    assert_eq!(rows.turn_of(3), Some(0));
+    assert_eq!(rows.turn_of(0), None);
+}
+
+#[test]
+fn earlier_turns_fold_as_the_next_starts_by_when_their_lines_were_written() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    rows.note("Earlier turns");
+    let assistant = |line: serde_json::Value| {
+        let Some(said) = super::super::super::wire::transcript::said(
+            line.to_string().as_bytes(),
+            super::super::super::wire::transcript::Shows::Message,
+        )
+        .unwrap() else {
+            panic!("reads");
+        };
+        said
+    };
+    let mut call = call("a", "Bash");
+    call["message"]["role"] = json!("assistant");
+    let said = vec![
+        Said::Prompt {
+            text: "One".into(),
+            uuid: None,
+        },
+        assistant(call),
+        assistant(text("m1", "First.")),
+        Said::Prompt {
+            text: "Two".into(),
+            uuid: None,
+        },
+        assistant(text("m2", "Second.")),
+    ];
+    let at = [Some(1_000), Some(2_000), Some(62_000), Some(70_000), None];
+    rows.past_at(said, &at, true);
+    let text = shown(&rows);
+    assert!(
+        text.contains("〉 One\n\n▸ Worked 1 min 1 s · 1 tool (Bash 1)\n\n  First."),
+        "{text}"
+    );
+    // The second has nothing to fold.
+    assert!(text.ends_with("〉 Two\n\n  Second.\n"), "{text}");
+}
+
+#[test]
+fn an_mcp_tool_is_named_without_its_server() {
+    assert_eq!(short_name("mcp__oso__worktree_remove"), "worktree_remove");
+    assert_eq!(short_name("mcp__plugin_a_b__c__d"), "c__d");
+    assert_eq!(short_name("mcp__oso__"), "mcp__oso__");
+    assert_eq!(short_name("mcp__"), "mcp__");
+    assert_eq!(short_name("Bash"), "Bash");
+}

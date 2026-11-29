@@ -307,8 +307,10 @@ fn the_recorded_turns_are_rows_as_live_ones_are() {
     // Every row is said once, as added.
     assert_eq!(changes.len(), rows.rows().len());
     assert!((changes.iter().enumerate()).all(|(at, change)| *change == RowChange::Added(at)));
+    // Each turn folded but its reply (ADR 0200).
     for row in rows.rows() {
-        assert!(render(row, Path::new("/w/proj"), 80).text.ends_with('\n'));
+        let text = render(row, Path::new("/w/proj"), 80).text;
+        assert!(text.ends_with('\n') || (row.hidden && text.is_empty()));
     }
 }
 

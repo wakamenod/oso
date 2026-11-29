@@ -393,8 +393,9 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
-        if let Some(change) = native.rows.waits(id, waiting) {
-            super::draw(&mut self.editor, native, [change]);
+        let changes = native.rows.waits(id, waiting);
+        if !changes.is_empty() {
+            super::draw(&mut self.editor, native, changes);
             self.request_redraw();
         }
     }

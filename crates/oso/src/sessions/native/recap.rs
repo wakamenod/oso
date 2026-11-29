@@ -98,6 +98,8 @@ mod tests {
             depth,
             folded: false,
             gap: false,
+            hidden: false,
+            worked: None,
         }
     }
 

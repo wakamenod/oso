@@ -6,6 +6,8 @@
 //! - Rows are only added at the end, so an added row goes after the last.
 //! - A reply that grew is drawn again from the start of its line `lines` on, found by the
 //!   host in the buffer's text; what the row held before that line stays.
+//! - Rows that changed one after another may be put in one change ([`Placed::put_run`]), as a
+//!   turn that folds or opens (ADR 0200); a row may take no bytes.
 
 use std::ops::Range;
 
@@ -56,6 +58,25 @@ impl Placed {
         }
     }
 
+    /// Notes that `range`, the whole of rows `first` on, one after another, was replaced by
+    /// `lengths`' bytes, each row's: their ends and the rows' after them move. O(the rows).
+    pub fn put_run(&mut self, first: usize, range: Range<usize>, lengths: &[usize]) {
+        let mut end = range.start;
+        for (row, length) in (first..).zip(lengths) {
+            end += length;
+            if let Some(at) = self.ends.get_mut(row) {
+                *at = end;
+            }
+        }
+        for later in self
+            .ends
+            .get_mut(first + lengths.len()..)
+            .unwrap_or_default()
+        {
+            *later = (*later + end).saturating_sub(range.end);
+        }
+    }
+
     /// Notes that `range` of row `at`, the whole row or some of it, was replaced by `length`
     /// bytes: its end and the rows after it move.
     pub fn put(&mut self, at: usize, range: Range<usize>, length: usize) {
@@ -90,5 +111,22 @@ mod tests {
         assert_eq!((placed.start(1), placed.end()), (7, 13));
         placed.put(1, 8..13, 0);
         assert_eq!((placed.start(1), placed.end()), (7, 8));
+    }
+
+    #[test]
+    fn rows_one_after_another_are_put_in_one_change() {
+        let mut placed = Placed::default();
+        for (row, at) in (0..4).zip([0, 3, 6, 9]) {
+            placed.put(row, at..at, 3);
+        }
+        // Rows 1 and 2 take 5 and none; row 3 moves with them.
+        placed.put_run(1, 3..9, &[5, 0]);
+        assert_eq!(
+            (0..4).map(|row| placed.start(row)).collect::<Vec<_>>(),
+            [0, 3, 8, 8]
+        );
+        assert_eq!(placed.end(), 11);
+        // An empty row holds no byte: the next row does.
+        assert_eq!(placed.row_at(8), Some(3));
     }
 }

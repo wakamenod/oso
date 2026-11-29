@@ -1,5 +1,5 @@
 //! The keys of a native session's buffer (ADR 0165, step 1; ADR 0130's design): `TAB` folds
-//! the row at point, `RET` shows a call's whole result, `w` copies a reply's Markdown, `n`/`p`
+//! the row at point, or a finished turn on its line, and `C-u TAB` every turn (ADR 0200), `RET` shows a call's whole result, `w` copies a reply's Markdown, `n`/`p`
 //! move between the messages that started turns and `]`/`[` between tool rows, and `C-c C-t`, from the composer too, opens or
 //! folds the to-do strip (part 3e). Each asks the host, which knows where each row is.
 //!
@@ -24,8 +24,8 @@ pub const REMOTE_CONFIRMED: &str = "native-remote-control-confirmed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "native-session-toggle",
-        doc: "Fold or unfold the row at point of a native session's buffer: thinking, or a tool call and its result.\n\nIn an open row of several calls, on a call's lines, that call.",
-        args: ArgSpec::None,
+        doc: "Fold or unfold the row at point of a native session's buffer: thinking, or a tool call and its result.\n\nIn an open row of several calls, on a call's lines, that call. On a finished turn's line, `▸ Worked …`, the turn.\n\nWith a prefix argument, open every finished turn, or with none folded, fold them all.",
+        args: ArgSpec::Count,
         reach: Reach::Person,
         run: toggle,
         state: None,
@@ -143,8 +143,9 @@ pub(super) fn at_point(ctx: &mut Ctx<'_>, action: NativeAction) -> Result<(), Co
     Ok(())
 }
 
-fn toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Toggle)
+fn toggle(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let all = args.prefix().is_some();
+    at_point(ctx, NativeAction::Toggle { all })
 }
 
 fn result(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -241,7 +242,7 @@ mod tests {
             editor.take_session_requests(),
             [
                 at(NativeAction::Tool(-3)),
-                at(NativeAction::Toggle),
+                at(NativeAction::Toggle { all: false }),
                 at(NativeAction::CycleMode),
                 at(NativeAction::CopyMarkdown)
             ]

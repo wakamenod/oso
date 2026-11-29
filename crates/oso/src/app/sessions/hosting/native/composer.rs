@@ -195,7 +195,7 @@ impl App {
                     None => self.editor.message("No queued message here"),
                 }
             }
-            NativeAction::Toggle
+            NativeAction::Toggle { .. }
             | NativeAction::CopyMarkdown
             | NativeAction::Prompt(_)
             | NativeAction::Tool(_)

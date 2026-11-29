@@ -203,16 +203,24 @@ impl Rows {
         self.update_call(id, |tool| tool.answered = Some(kept))
     }
 
-    /// The person is asked about call `id`, or no more: its row says so. `None` when it said
-    /// the same already.
-    pub fn waits(&mut self, id: &str, waiting: bool) -> Option<RowChange> {
-        let &(row, slot) = self.calls.get(id)?;
-        let Kind::Tools(tools) = &mut self.rows.get_mut(row)?.kind else {
-            return None;
+    /// The person is asked about call `id`, or no more: its row says so, and a folded turn it
+    /// is in opens (ADR 0200). None when it said the same already.
+    pub fn waits(&mut self, id: &str, waiting: bool) -> Vec<RowChange> {
+        let Some(&(row, slot)) = self.calls.get(id) else {
+            return Vec::new();
         };
-        let tool = tools.get_mut(slot).filter(|tool| tool.waiting != waiting)?;
+        let Some(Kind::Tools(tools)) = self.rows.get_mut(row).map(|row| &mut row.kind) else {
+            return Vec::new();
+        };
+        let Some(tool) = tools.get_mut(slot).filter(|tool| tool.waiting != waiting) else {
+            return Vec::new();
+        };
         tool.waiting = waiting;
-        Some(RowChange::Changed(row))
+        let mut changes = vec![RowChange::Changed(row)];
+        if waiting && self.rows[row].hidden {
+            changes = self.open_turn_of(row);
+        }
+        changes
     }
 
     /// The call `id` of a whole message, which runs and has no result yet: what the person is

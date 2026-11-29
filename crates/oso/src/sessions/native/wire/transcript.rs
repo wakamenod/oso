@@ -227,6 +227,50 @@ pub fn cwd(line: &[u8]) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// When `line`, a line of the conversation, was written, in milliseconds since the epoch, as its
+/// `timestamp` says it in UTC, `2026-11-15T15:36:29.287Z`: none for any other form.
+pub fn written(line: &[u8]) -> Option<u64> {
+    let [timestamp] = fields(line, ["timestamp"]);
+    let value = &line[timestamp?];
+    let text = value.strip_prefix(b"\"")?.strip_suffix(b"\"")?;
+    millis_of(std::str::from_utf8(text).ok()?)
+}
+
+/// `text`, a time as `YYYY-MM-DDTHH:MM:SS`, then `.` and up to 9 digits or none, then `Z`, in
+/// milliseconds since the epoch: none for another form, or a time before the epoch.
+fn millis_of(text: &str) -> Option<u64> {
+    let text = text.strip_suffix('Z')?;
+    let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
+    let digits = |range: Range<usize>| -> Option<u64> {
+        let part = whole.get(range)?;
+        part.bytes()
+            .all(|b| b.is_ascii_digit())
+            .then(|| part.parse().ok())?
+    };
+    let marks = (whole.as_bytes().iter())
+        .enumerate()
+        .filter(|(at, _)| [4, 7, 10, 13, 16].contains(at));
+    let marked = marks.map(|(_, mark)| *mark).eq(*b"--T::");
+    if whole.len() != 19
+        || !marked
+        || fraction.len() > 9
+        || !fraction.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    let (hour, minute, second) = (digits(11..13)?, digits(14..16)?, digits(17..19)?);
+    if hour > 23 || minute > 59 || second > 60 {
+        return None;
+    }
+    let month = u8::try_from(digits(5..7)?).ok()?;
+    let day = u8::try_from(digits(8..10)?).ok()?;
+    let date = oso_core::date::Date::new(i64::try_from(digits(0..4)?).ok()?, month, day)?;
+    let days = u64::try_from(date.days()).ok()?;
+    let millis = (fraction.bytes().chain(std::iter::repeat(b'0')).take(3))
+        .fold(0, |millis, digit| millis * 10 + u64::from(digit - b'0'));
+    Some(((days * 24 + hour) * 60 + minute) * 60_000 + second * 1000 + millis)
+}
+
 /// What `line`, placed by [`head`] as showing `shows`, says: `None` when it shows nothing.
 ///
 /// # Errors

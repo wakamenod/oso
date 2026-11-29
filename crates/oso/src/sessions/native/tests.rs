@@ -94,6 +94,8 @@ fn a_recorded_session_folds_into_rows() {
 #[test]
 fn a_recorded_session_unfolded() {
     let mut rows = recorded();
+    // Its turns open, as `C-u TAB` opens them (ADR 0200).
+    rows.toggle_turns();
     for at in 0..rows.rows().len() {
         // A change is open already.
         if rows.rows()[at].folded {
@@ -481,6 +483,7 @@ fn a_patch_keeps_within_its_bounds() {
 #[test]
 fn faces_cover_the_text_they_name() {
     let mut rows = recorded();
+    rows.toggle_turns();
     for at in 0..rows.rows().len() {
         // A change is open already.
         if rows.rows()[at].folded {

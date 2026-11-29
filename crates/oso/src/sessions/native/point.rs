@@ -1,6 +1,7 @@
 //! What a native session's keys find at point (ADR 0165, ADR 0130's design): the call of an
-//! open row of several that a line is in, the row `n`/`p` and `]`/`[` go to, the
-//! Markdown `w` copies, and the whole result `RET` shows in `*result: NAME*`.
+//! open row of several that a line is in, where `n`/`p` and `]`/`[` go, a folded turn's line
+//! among those (ADR 0200), the Markdown `w` copies, and the whole result `RET` shows in
+//! `*result: NAME*`.
 //!
 //! Must not depend on: the editor or the UI; the host says which row point is in, with
 //! `Placed`.
@@ -32,64 +33,45 @@ impl Wanted {
     }
 }
 
-/// Where point's line is: in row `row`, its first line or not; or past the last row.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Point {
-    In { row: usize, first_line: bool },
-    End,
-}
-
 /// Where row `row`'s first line that shows something starts: past its gap.
 pub fn first_line(rows: &[Row], placed: &Placed, row: usize) -> usize {
     placed.start(row) + usize::from(rows.get(row).is_some_and(|row| row.gap))
 }
 
-/// Where byte `offset` is, where a line starts. The blank line before a row is the row
-/// before's, so that the row comes next.
-pub fn point(rows: &[Row], placed: &Placed, offset: usize) -> Point {
-    let Some(row) = placed.row_at(offset) else {
-        return Point::End;
-    };
-    let first = first_line(rows, placed, row);
-    match row.checked_sub(1).filter(|_| offset < first) {
-        Some(row) => Point::In {
-            row,
-            first_line: false,
-        },
-        None => Point::In {
-            row,
-            first_line: offset == first,
-        },
-    }
-}
-
-/// The row `count` rows of `wanted` after point, before it if negative; `None` if there are
-/// not so many. Backwards, a row of `wanted` that point is inside, past its first line, counts
-/// first, as `p` goes to the start of the message point is in.
-pub fn step(rows: &[Row], point: Point, count: isize, wanted: Wanted) -> Option<usize> {
+/// Where point goes `count` stops of `wanted` on from byte `offset`, back if negative: a row's
+/// first line, and for `]`/`[` a folded turn's line (ADR 0200), which `worked` says the start of
+/// by the row it ends. `None` if there are not so many. Backwards, the start of a row of `wanted`
+/// that point is inside, past its first line, counts first, as `p` goes to the start of the
+/// message point is in; the blank line before a row is before it. O(the rows walked).
+pub fn step(
+    rows: &[Row],
+    placed: &Placed,
+    (offset, count): (usize, isize),
+    wanted: Wanted,
+    worked: impl Fn(usize) -> Option<usize>,
+) -> Option<usize> {
     let left = count.unsigned_abs().max(1);
+    let stops = |row: usize| {
+        let shown = &rows[row];
+        let first = (!shown.hidden && wanted.is(shown)).then(|| first_line(rows, placed, row));
+        let folded = shown.worked.as_ref().is_some_and(|turn| turn.folded());
+        let line = (wanted == Wanted::Tools && folded)
+            .then(|| worked(row))
+            .flatten();
+        first.into_iter().chain(line)
+    };
+    let here = placed.row_at(offset).unwrap_or(rows.len()).min(rows.len());
     if count >= 0 {
-        let after = match point {
-            Point::In { row, .. } => row + 1,
-            Point::End => return None,
-        };
-        let mut found = (after..rows.len()).filter(|at| wanted.is(&rows[*at]));
+        let mut found = (here..rows.len())
+            .flat_map(stops)
+            .filter(|stop| *stop > offset);
         return found.nth(left - 1);
     }
-    let before = match point {
-        Point::In {
-            row,
-            first_line: true,
-        } => row,
-        Point::In {
-            row,
-            first_line: false,
-        } => row + 1,
-        Point::End => rows.len(),
-    };
-    let mut found = (0..before.min(rows.len()))
+    let before = (here + 1).min(rows.len());
+    let mut found = (0..before)
         .rev()
-        .filter(|at| wanted.is(&rows[*at]));
+        .flat_map(|row| stops(row).rev())
+        .filter(|stop| *stop < offset);
     found.nth(left - 1)
 }
 
@@ -164,9 +146,9 @@ mod tests {
     use std::path::Path;
 
     use super::super::placed::Placed;
-    use super::super::rows::{Kind, Row, Tool, ToolState};
+    use super::super::rows::{Kind, Row, Tool, ToolState, Worked};
     use super::super::wire::{Hunk, ToolInput, ToolResult, TurnResult};
-    use super::{Point, Wanted, call, first_line, markdown, point, slot, step, whole};
+    use super::{Wanted, call, first_line, markdown, slot, step, whole};
     use crate::sessions::native::render::render;
 
     fn row(kind: Kind) -> Row {
@@ -175,6 +157,8 @@ mod tests {
             depth: 0,
             folded: false,
             gap: false,
+            hidden: false,
+            worked: None,
         }
     }
 
@@ -216,26 +200,8 @@ mod tests {
         ]
     }
 
-    #[test]
-    fn n_and_p_go_from_prompt_to_prompt() {
-        let rows = rows();
-        let at = |row, first_line| Point::In { row, first_line };
-        assert_eq!(step(&rows, at(0, true), 1, Wanted::Prompt), Some(3));
-        assert_eq!(step(&rows, at(1, false), 1, Wanted::Prompt), Some(3));
-        assert_eq!(step(&rows, at(0, true), 2, Wanted::Prompt), None);
-        assert_eq!(step(&rows, at(3, true), -1, Wanted::Prompt), Some(0));
-        // Inside a prompt, past its start, `p` goes to its start first.
-        assert_eq!(step(&rows, at(3, false), -1, Wanted::Prompt), Some(3));
-        assert_eq!(step(&rows, Point::End, -2, Wanted::Prompt), Some(0));
-        assert_eq!(step(&rows, Point::End, 1, Wanted::Prompt), None);
-    }
-
-    #[test]
-    fn a_blank_line_before_a_row_is_the_row_before_s() {
-        let mut rows = rows();
-        for at in [1, 3] {
-            rows[at].gap = true;
-        }
+    /// Where each of `rows` is, drawn one after another.
+    fn placed(rows: &[Row]) -> Placed {
         let mut placed = Placed::default();
         let mut at = 0;
         for (row, shown) in rows.iter().enumerate() {
@@ -243,38 +209,104 @@ mod tests {
             placed.put(row, at..at, length);
             at += length;
         }
-        let inside = |row| Point::In {
-            row,
-            first_line: false,
-        };
-        let on = |row| Point::In {
-            row,
-            first_line: true,
-        };
+        placed
+    }
+
+    /// Where `wanted` goes `count` on from `offset`, among `rows` with no folded turn.
+    fn go(rows: &[Row], offset: usize, count: isize, wanted: Wanted) -> Option<usize> {
+        step(rows, &placed(rows), (offset, count), wanted, |_| None)
+    }
+
+    #[test]
+    fn n_and_p_go_from_prompt_to_prompt() {
+        let rows = rows();
+        let placed = placed(&rows);
+        let on = |row| first_line(&rows, &placed, row);
+        assert_eq!(go(&rows, on(0), 1, Wanted::Prompt), Some(on(3)));
+        assert_eq!(go(&rows, on(1), 1, Wanted::Prompt), Some(on(3)));
+        assert_eq!(go(&rows, on(0), 2, Wanted::Prompt), None);
+        assert_eq!(go(&rows, on(3), -1, Wanted::Prompt), Some(on(0)));
+        // Inside a prompt, past its start, `p` goes to its start first.
+        assert_eq!(go(&rows, on(3) + 2, -1, Wanted::Prompt), Some(on(3)));
+        let end = placed.end();
+        assert_eq!(go(&rows, end, -2, Wanted::Prompt), Some(on(0)));
+        assert_eq!(go(&rows, end, 1, Wanted::Prompt), None);
+    }
+
+    #[test]
+    fn a_blank_line_before_a_row_is_before_it() {
+        let mut rows = rows();
+        for at in [1, 3] {
+            rows[at].gap = true;
+        }
+        let placed = placed(&rows);
         let blank = placed.start(3);
         assert_eq!(first_line(&rows, &placed, 3), blank + 1);
         assert_eq!(first_line(&rows, &placed, 2), placed.start(2));
-        assert_eq!(point(&rows, &placed, blank), inside(2));
-        assert_eq!(point(&rows, &placed, blank + 1), on(3));
-        assert_eq!(point(&rows, &placed, 0), on(0));
-        assert_eq!(point(&rows, &placed, at), Point::End);
         // From the blank line, the message under it is the next, and the one above the last.
-        assert_eq!(step(&rows, inside(2), 1, Wanted::Prompt), Some(3));
-        assert_eq!(step(&rows, inside(2), -1, Wanted::Prompt), Some(0));
-        assert_eq!(step(&rows, inside(2), -1, Wanted::Tools), Some(2));
+        let on = |row| first_line(&rows, &placed, row);
+        assert_eq!(go(&rows, blank, 1, Wanted::Prompt), Some(on(3)));
+        assert_eq!(go(&rows, blank, -1, Wanted::Prompt), Some(on(0)));
+        assert_eq!(go(&rows, blank, -1, Wanted::Tools), Some(on(2)));
     }
 
     #[test]
     fn brackets_go_from_tool_row_to_tool_row() {
         let rows = rows();
-        let at = |row| Point::In {
-            row,
-            first_line: true,
+        let placed = placed(&rows);
+        let on = |row| first_line(&rows, &placed, row);
+        assert_eq!(go(&rows, on(0), 1, Wanted::Tools), Some(on(2)));
+        assert_eq!(go(&rows, on(0), 2, Wanted::Tools), Some(on(4)));
+        assert_eq!(go(&rows, on(5), -1, Wanted::Tools), Some(on(4)));
+        assert_eq!(go(&rows, on(2), -1, Wanted::Tools), None);
+    }
+
+    #[test]
+    fn brackets_stop_on_a_folded_turn_s_line_and_skip_its_rows() {
+        let mut rows = rows();
+        // The first turn folds its note and its call: its line ends the first prompt's row.
+        for at in [1, 2] {
+            rows[at].hidden = true;
+        }
+        rows[0].worked = Some(Box::new(Worked {
+            rows: 1..3,
+            reply: None,
+            open: false,
+            millis: None,
+            calls: 1,
+            tools: vec![("Bash".to_owned(), 1)],
+        }));
+        let placed = placed(&rows);
+        let line = placed.start(1)
+            - render(&rows[0], Path::new("/w"), 80)
+                .text
+                .lines()
+                .last()
+                .unwrap()
+                .len()
+            - 1;
+        let on = |row| first_line(&rows, &placed, row);
+        let go = |offset, count, wanted| {
+            step(&rows, &placed, (offset, count), wanted, |row| {
+                (row == 0).then_some(line)
+            })
         };
-        assert_eq!(step(&rows, at(0), 1, Wanted::Tools), Some(2));
-        assert_eq!(step(&rows, at(0), 2, Wanted::Tools), Some(4));
-        assert_eq!(step(&rows, at(5), -1, Wanted::Tools), Some(4));
-        assert_eq!(step(&rows, at(2), -1, Wanted::Tools), None);
+        assert_eq!(go(on(0), 1, Wanted::Tools), Some(line));
+        assert_eq!(go(line, 1, Wanted::Tools), Some(on(4)));
+        assert_eq!(go(on(4), -1, Wanted::Tools), Some(line));
+        assert_eq!(go(line, -1, Wanted::Tools), None);
+        // Messages are as they were, the line inside the first's row.
+        assert_eq!(go(line, -1, Wanted::Prompt), Some(on(0)));
+        assert_eq!(go(line, 1, Wanted::Prompt), Some(on(3)));
+        // Open, its rows are stops again and its line is not.
+        rows[0].worked.as_mut().unwrap().open = true;
+        for at in [1, 2] {
+            rows[at].hidden = false;
+        }
+        let placed = self::placed(&rows);
+        let on = |row| first_line(&rows, &placed, row);
+        let go = |offset, count| step(&rows, &placed, (offset, count), Wanted::Tools, |_| Some(1));
+        assert_eq!(go(on(0), 1), Some(on(2)));
     }
 
     #[test]

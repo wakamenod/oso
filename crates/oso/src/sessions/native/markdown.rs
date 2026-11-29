@@ -31,6 +31,10 @@ pub const MAX_RUNS: usize = 64 << 10;
 /// The text of `row` to highlight: a reply whose block closed, of at most [`MAX_REPLY`] bytes,
 /// not cut short. `None` for any other row.
 pub fn highlightable(row: &Row) -> Option<&str> {
+    // In a folded turn, it shows nothing (ADR 0200).
+    if row.hidden {
+        return None;
+    }
     match &row.kind {
         Kind::Reply {
             text,
@@ -61,6 +65,9 @@ pub fn project(row: &Row, highlights: &Highlights, width: usize) -> Option<Vec<R
 /// `width` cells wide, with no text rendered: what a reply's faces are laid again with once highlighting is back on; `None` for
 /// a row that is no reply, or one cut as it came.
 pub fn plain(row: &Row, width: usize) -> Option<Vec<Run>> {
+    if row.hidden {
+        return None;
+    }
     match &row.kind {
         Kind::Reply {
             text,

@@ -1,0 +1,245 @@
+//! A native session's finished turns, each folded to one line (ADR 0200): once a turn ends,
+//! what it did between the person's message and its last reply, its tool calls, thinking and
+//! the text in between, shows as `▸ Worked 2 min 14 s · 7 tools (Bash 3, …)`, which `TAB` opens.
+//!
+//! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
+//!
+//! - A turn folds when it ends: with its result, an interrupted or failed one too, and an
+//!   earlier one read from its transcript once the next starts, or the last once all are read.
+//!   One whose process ended before its result stays open, so what happened shows.
+//! - No row is added or moved: the rows folded show nothing, and the line is drawn at the end
+//!   of the row before them, the turn's message or what started it, or the last turn's result.
+//!   A reply is never that row, so a reply's lines are where its Markdown's runs say.
+//! - The person's messages and the turn's last reply of its own never fold, but what came after
+//!   that reply does, as calls an interrupt left unfinished; a turn with nothing else does not
+//!   fold, nor one where a call waits for the person.
+//! - What the line counts is the turn's own calls, a subagent's being in its call's, by their
+//!   tool, at most [`MAX_NAMES`] of them named.
+
+use std::ops::Range;
+
+use super::{Kind, Row, RowChange, Rows, ToolState};
+
+/// The most tools a turn's line names; the calls of others are counted in all only.
+pub const MAX_NAMES: usize = 32;
+
+/// A finished turn folded to one line, or opened again.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Worked {
+    /// Its rows after the row it ends, which it folds but `reply`.
+    pub rows: Range<usize>,
+    /// Its last reply of the session's own, which always shows.
+    pub reply: Option<usize>,
+    /// The person opened it: its rows show as they are.
+    pub open: bool,
+    /// How long the turn took.
+    pub millis: Option<u64>,
+    /// Its own calls, in all.
+    pub calls: usize,
+    /// Its own calls by their tool's name, the most first, of as many the first called first.
+    pub tools: Vec<(String, usize)>,
+}
+
+impl Worked {
+    /// Whether its rows show nothing.
+    pub fn folded(&self) -> bool {
+        !self.open
+    }
+}
+
+impl Rows {
+    /// Folds the turn whose rows are `from..to`, which ended after `millis`, and says which rows
+    /// changed: none if it does not fold.
+    pub(super) fn fold_turn(
+        &mut self,
+        from: usize,
+        to: usize,
+        millis: Option<u64>,
+    ) -> Vec<RowChange> {
+        let to = to.min(self.rows.len());
+        if from >= to {
+            return Vec::new();
+        }
+        // What starts the turn: the person's message, then what the CLI said of it, or with none
+        // of the person's, what came from elsewhere, and a compaction, which `/compact` is.
+        let said = (self.rows[from..to].iter())
+            .rposition(|row| matches!(row.kind, Kind::Prompt(_) | Kind::Brief { .. }));
+        let mut start = from + said.map_or(0, |at| at + 1);
+        while start < to
+            && matches!(
+                self.rows[start].kind,
+                Kind::Note(_) | Kind::Compacted { .. }
+            )
+        {
+            start += 1;
+        }
+        let reply = (start..to).rev().find(|at| is_last_reply(&self.rows[*at]));
+        let folds = to - start - usize::from(reply.is_some());
+        let Some(anchor) = start.checked_sub(1).filter(|_| folds > 0) else {
+            return Vec::new();
+        };
+        if !may_end(&self.rows[anchor]) || self.rows[start..to].iter().any(waits) {
+            return Vec::new();
+        }
+        let (calls, tools) = count(&self.rows[start..to]);
+        let worked = Worked {
+            rows: start..to,
+            reply,
+            open: true,
+            millis,
+            calls,
+            tools,
+        };
+        self.rows[anchor].worked = Some(Box::new(worked));
+        self.anchors.push(anchor);
+        self.set_open(anchor, false)
+    }
+
+    /// The calls of the turn that still stream or run are unfinished now: their rows changed.
+    pub(super) fn unfinish_turn(&mut self) -> Vec<RowChange> {
+        let mut changes = Vec::new();
+        for id in std::mem::take(&mut self.turn) {
+            let Some(&(row, slot)) = self.calls.get(&id) else {
+                continue;
+            };
+            if let Kind::Tools(tools) = &mut self.rows[row].kind
+                && let Some(tool) = tools.get_mut(slot)
+                && matches!(tool.state, ToolState::Streaming | ToolState::Running)
+            {
+                tool.state = ToolState::Unfinished;
+                changes.push(RowChange::Changed(row));
+            }
+        }
+        changes
+    }
+
+    /// The row whose folded turn row `row` is in, if any.
+    pub fn turn_of(&self, row: usize) -> Option<usize> {
+        let before = self.anchors.partition_point(|anchor| *anchor < row);
+        let anchor = *self.anchors.get(before.checked_sub(1)?)?;
+        let worked = self.rows.get(anchor)?.worked.as_ref()?;
+        (worked.rows.contains(&row) && worked.reply != Some(row)).then_some(anchor)
+    }
+
+    /// Opens the turn that row `anchor` ends, or folds it again; none if it ends none.
+    pub fn toggle_turn(&mut self, anchor: usize) -> Vec<RowChange> {
+        let Some(open) = self.rows.get(anchor).and_then(|row| row.worked.as_ref()) else {
+            return Vec::new();
+        };
+        let open = !open.open;
+        self.set_open(anchor, open)
+    }
+
+    /// Opens every folded turn, or with none folded folds them all again, and says which rows
+    /// changed, in their order. O(the rows).
+    pub fn toggle_turns(&mut self) -> Vec<RowChange> {
+        let folded = |anchor: &usize| {
+            (self.rows.get(*anchor))
+                .and_then(|row| row.worked.as_ref())
+                .is_some_and(|worked| worked.folded())
+        };
+        let open = self.anchors.iter().any(folded);
+        let mut changes = Vec::new();
+        for at in 0..self.anchors.len() {
+            let anchor = self.anchors[at];
+            let shown = (self.rows[anchor].worked.as_ref()).is_some_and(|worked| worked.open);
+            if shown != open {
+                changes.extend(self.set_open(anchor, open));
+            }
+        }
+        changes
+    }
+
+    /// Opens the folded turn row `row` is in, as the person is asked about a call of it.
+    pub(super) fn open_turn_of(&mut self, row: usize) -> Vec<RowChange> {
+        match self.turn_of(row) {
+            Some(anchor) => self.set_open(anchor, true),
+            None => Vec::new(),
+        }
+    }
+
+    /// Opens the turn row `anchor` ends, or folds it, and says which rows changed, in their order.
+    fn set_open(&mut self, anchor: usize, open: bool) -> Vec<RowChange> {
+        let Some(worked) = self
+            .rows
+            .get_mut(anchor)
+            .and_then(|row| row.worked.as_mut())
+        else {
+            return Vec::new();
+        };
+        worked.open = open;
+        let (rows, reply) = (worked.rows.clone(), worked.reply);
+        let folded = rows.filter(|row| Some(*row) != reply);
+        for row in folded.clone() {
+            self.rows[row].hidden = !open;
+        }
+        std::iter::once(anchor)
+            .chain(folded)
+            .map(RowChange::Changed)
+            .collect()
+    }
+}
+
+/// Whether `row` may be a turn's last reply: the session's own, with something said.
+fn is_last_reply(row: &Row) -> bool {
+    row.depth == 0
+        && !row.hidden
+        && matches!(&row.kind, Kind::Reply { text, .. } if !text.trim().is_empty())
+}
+
+/// Whether a turn's line may end `row`: a row of one line or of the person's, never a reply,
+/// thinking or calls, whose lines have places of their own.
+fn may_end(row: &Row) -> bool {
+    !row.hidden
+        && row.worked.is_none()
+        && matches!(
+            row.kind,
+            Kind::Prompt(_)
+                | Kind::Brief { .. }
+                | Kind::Note(_)
+                | Kind::Result(_)
+                | Kind::Compacted { .. }
+                | Kind::Unreadable(_)
+        )
+}
+
+/// Whether a call of `row` waits for the person.
+fn waits(row: &Row) -> bool {
+    matches!(&row.kind, Kind::Tools(tools) if tools.iter().any(|tool| tool.waiting))
+}
+
+/// The calls of `rows` of the session's own, in all and by their tool's short name, the most
+/// first, at most [`MAX_NAMES`] names.
+fn count(rows: &[Row]) -> (usize, Vec<(String, usize)>) {
+    let mut calls = 0;
+    let mut tools: Vec<(String, usize)> = Vec::new();
+    for row in rows.iter().filter(|row| row.depth == 0) {
+        let Kind::Tools(called) = &row.kind else {
+            continue;
+        };
+        for tool in called {
+            calls += 1;
+            let name = short_name(&tool.name);
+            if let Some((_, count)) = tools.iter_mut().find(|(known, _)| known == name) {
+                *count += 1;
+            } else if tools.len() < MAX_NAMES {
+                tools.push((name.to_owned(), 1));
+            }
+        }
+    }
+    // Stable: of as many, the first called stays first.
+    tools.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+    (calls, tools)
+}
+
+/// A tool's name without an MCP server's `mcp__SERVER__` before it.
+pub(crate) fn short_name(name: &str) -> &str {
+    name.strip_prefix("mcp__")
+        .and_then(|rest| rest.split_once("__"))
+        .map(|(_, tool)| tool)
+        .filter(|tool| !tool.is_empty())
+        .unwrap_or(name)
+}
+
+#[cfg(test)]
+mod tests;

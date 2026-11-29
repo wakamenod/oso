@@ -18,6 +18,8 @@
 //! - Only what is shown is walked, so drawing a row costs what it shows, not what it holds.
 //! - A reply that grows is drawn again from its last line only ([`tail`]).
 //! - Paths under the session's directory are shown relative to it.
+//! - A row in a finished turn folded to one line shows nothing; that line ends the row before
+//!   the turn's rows ([`worked`], ADR 0200).
 
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -30,6 +32,7 @@ mod reply;
 mod runs;
 mod sending;
 mod tools;
+mod worked;
 
 pub use queued::queue_rows;
 pub(super) use reply::reply_lines;
@@ -176,6 +179,10 @@ fn blank_mark(mark: &str, empty: bool) -> &str {
 
 /// `row` as it shows, its paths relative to `directory`, for a window `width` cells wide.
 pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
+    // In a folded turn: its line is the row before's (ADR 0200).
+    if row.hidden {
+        return Rendered::default();
+    }
     if matches!(row.kind, Kind::Reply { .. }) {
         return tail(row, LineStart::default(), width);
     }
@@ -247,6 +254,11 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             let line = format!("⚠ unreadable event ({bytes} bytes)\n");
             out.put(&line, Some(Face::Error));
         }
+    }
+    // The line of the finished turn that follows, which a turn's result ends a blank line before.
+    if let Some(turn) = &row.worked {
+        let after_blank = matches!(row.kind, Kind::Result(_));
+        worked::worked_line(&mut out, turn, after_blank, width);
     }
     out
 }
