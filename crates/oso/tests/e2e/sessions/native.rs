@@ -43,12 +43,12 @@ const MESSAGE: &str = "hello there";
 
 /// What a fake runs, where it says `READ_ANSWERS`, to keep each answer oso writes on its standard
 /// input, a `control_response` a line, in `answered`, as the CLI reads them (ADR 0195): from a
-/// copy of its input, as a job in the background reads `/dev/null` otherwise. `answers` says how
-/// many came.
+/// copy of its input, as a job in the background reads `/dev/null` otherwise, and writing to
+/// none of the fake's output, which would stay open past its end. `answers` says how many came.
 const READ_ANSWERS: &str = r#"exec 3<&0
 while IFS= read -r line <&3; do
   case "$line" in *'"control_response"'*) printf '%s\n' "$line" >> "$dir/answered" ;; esac
-done &
+done > /dev/null 2>&1 &
 answers() { if [ -f "$dir/answered" ]; then echo $(( $(wc -l < "$dir/answered") )); else echo 0; fi; }"#;
 
 /// A fake's `can_use_tool` request `n` about `name`'s call `id` with `input`, as the CLI writes
@@ -312,9 +312,9 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
 }
 
 /// The asking fake: as [`FAKE`], then, once the flow writes `ask`, asks on its standard output
-/// about three calls, `req-2` to `req-4`: the first two the stream has, and one it has not. Once
-/// oso answered all three, the answers go to `answers`; then it prints `after.jsonl` and waits
-/// for `go`.
+/// about three calls, `req-2` to `req-4`, the next once one is answered: the first two the stream
+/// has, and one it has not. Once oso answered all three, the answers go to `answers`; then it
+/// prints `after.jsonl` and waits for `go`.
 const ASKING_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
@@ -330,7 +330,9 @@ ask() {
   printf '{"type":"control_request","request_id":"req-%s","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"%s"},"tool_use_id":"%s"}}\n' "$1" "$2" "$3"
 }
 ask 2 'rm -rf build' t1
+while [ "$(answers)" -lt 1 ]; do sleep 0.1; done
 ask 3 'make' t2
+while [ "$(answers)" -lt 2 ]; do sleep 0.1; done
 ask 4 'make' t9
 while [ "$(answers)" -lt 3 ]; do sleep 0.1; done
 head -n 3 "$dir/answered" > "$dir/partial"
