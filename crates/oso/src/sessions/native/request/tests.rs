@@ -333,3 +333,50 @@ fn a_tools_whole_name_is_in_its_block() {
             .starts_with(&format!("  {long}\\u{{e9}}\nIts input"))
     );
 }
+
+/// A question's block read whole allows nothing: `y` and `C-u y` are a call's, and a question is
+/// answered by its choices alone (ADR 0182, "Questions").
+#[test]
+fn a_question_read_whole_is_allowed_by_no_y() {
+    use super::reading::{Row, View};
+    let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
+    let (_, blocks) = questions::read(Some(&input)).unwrap();
+    let mut request = Request::new(blocks[0].clone());
+    let len = request.block.body().text.len();
+    let view = View {
+        window: None,
+        columns: 80,
+        wraps: true,
+        attended: true,
+        rows: vec![Row {
+            start: 0,
+            end: len,
+            at: 0,
+            cells: 10,
+        }],
+    };
+    let now = Instant::now();
+    request.reading.look(&view, true, now);
+    request
+        .reading
+        .look(&view, false, now + Duration::from_secs(1));
+    assert!(request.reading.allows(), "read whole, its end in view");
+    assert!(!request.allows_call(), "no y answers a question");
+    assert!(!request.may_ask_unread(), "nor C-u y");
+    // A call read so is allowed.
+    let mut call = Request::new(block("Bash", &json!({"command": "ls"})));
+    let len = call.block.body().text.len();
+    let view = View {
+        rows: vec![Row {
+            start: 0,
+            end: len,
+            at: 0,
+            cells: 10,
+        }],
+        ..view
+    };
+    call.reading.look(&view, true, now);
+    call.reading
+        .look(&view, false, now + Duration::from_secs(1));
+    assert!(call.allows_call() && call.may_ask_unread());
+}

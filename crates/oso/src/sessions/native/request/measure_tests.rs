@@ -213,7 +213,7 @@ fn what_a_crafted_change_costs() {
 }
 
 /// Questions at their bounds and some made to cost much: what each is, and its input.
-fn asks() -> Vec<(&'static str, Value)> {
+pub(crate) fn asks() -> Vec<(&'static str, Value)> {
     let options = |label: &str, description: &str| -> Vec<Value> {
         (0..9)
             .map(|at| json!({"label": format!("{at}{label}"), "description": description}))

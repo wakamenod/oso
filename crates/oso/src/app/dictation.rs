@@ -113,9 +113,25 @@ pub(super) struct Dictations {
     log_buffer: Option<BufferId>,
     /// How often the log was emptied: a read asked for before is not shown after.
     log_emptied: u64,
+    /// Whether a dictation or a fix was under way after the last event, and when the last one
+    /// ended: a question's own answer waits after it (ADR 0182, "Questions").
+    busy: bool,
+    settled: Option<Instant>,
 }
 
 impl App {
+    /// Since when no dictation and no fix has been under way, with none since oso started;
+    /// `Err` while one is (ADR 0182, "Questions": a dictated text never answers).
+    pub(super) fn dictation_quiet_since(&self) -> Result<Option<Instant>, ()> {
+        match self.dictations.busy
+            || self.dictation_under_way()
+            || !self.dictations.fixes.is_empty()
+        {
+            true => Err(()),
+            false => Ok(self.dictations.settled),
+        }
+    }
+
     /// Carries out what commands asked of dictation since the last event.
     pub(super) fn sync_dictation(&mut self) {
         for request in self.editor.take_dictation_requests() {
@@ -128,6 +144,11 @@ impl App {
         }
         self.place_due_dictation(false);
         self.note_dictation_under_way();
+        let busy = self.dictation_under_way() || !self.dictations.fixes.is_empty();
+        if self.dictations.busy && !busy {
+            self.dictations.settled = Some(Instant::now());
+        }
+        self.dictations.busy = busy;
         self.land_dictation_fixes();
     }
 

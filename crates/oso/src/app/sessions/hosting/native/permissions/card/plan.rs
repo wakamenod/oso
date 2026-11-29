@@ -32,12 +32,13 @@ use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Approval, NativeAction};
 use oso_core::window::DockSlot;
 
-use super::{Answer, Card, Mark};
+use super::{Answer, Mark};
 use crate::app::App;
 use crate::app::agent::QUIET;
 use crate::app::sessions::withheld_draft;
 use crate::channel::protocol::mode::PermissionMode;
 use crate::channel::protocol::permission;
+use crate::sessions::native::card::Card;
 use crate::sessions::worker::SessionKey;
 
 /// What the echo area says while a plan is edited.
@@ -364,10 +365,8 @@ impl App {
     /// approve a plan.
     fn waiting_plan(&self, key: SessionKey) -> Option<(String, String, bool)> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        match &ask.question()?.card {
-            Card::Plan { plan, cut } => Some((ask.call.tool_use_id.clone(), plan.clone(), *cut)),
-            Card::Questions(_) => None,
-        }
+        let Card::Plan { plan, cut } = &ask.question()?.card;
+        Some((ask.call.tool_use_id.clone(), plan.clone(), *cut))
     }
 
     /// Whether session `key`'s shown call asks to approve a plan.

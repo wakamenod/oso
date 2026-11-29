@@ -1615,19 +1615,37 @@ a switch made with its command stands until that setting changes in the file
   `C-c C-k` deny, `N` with a note, `RET` shows the input as JSON in `*result: NAME*`; `SPC`, `DEL`,
   `C-v`, `M-v` and the wheel scroll the transcript, `M-<` and `M->` go to the block's ends, `i` to
   the composer, `C-c C-o` and `C-g` to the transcript. A key answers only after a quiet moment.
-  Questions and plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
+  An `AskUserQuestion` is asked in the conversation too, a question at a time (ADR 0182, R2b): its
+  block, `⚠ Claude asks` or `⚠ Claude asks 2/3` on the band, `1 of 2` at the right, the header in the
+  quiet face, the whole question, and each option's number in column 0 and its whole label and
+  description from column 2. The line says `Claude asks   C-c C-j  answers it` above the composer;
+  point goes there by `C-c C-j`, `C-x o` or a click alone, never by itself (until R2c). There the
+  choices are written in the line's buffer: a title on the band that says the keys by what they do
+  now (`RET  takes, or type your own answer`, `TAB  marks   RET  gives those marked`,
+  `C-c C-c  answers in your words`, `C-c C-k  declines` at the right), then a row an option over
+  the float's face, `›` and the completion's colour on the marked one, as many as the window leaves
+  the block 4 rows, scrolled around the mark (`↑3 ↓3`). The answer input, `*answer: NAME*`
+  (`Mode::Answer`, withheld, no highlighting, wraps), takes the composer's place in its own window,
+  over a draft too, whose cursor, view and undo come back as it goes. `C-n`, `C-p` and the arrows
+  move the mark, and the transcript shows that option's rows if they are not in view (in a text of
+  several lines, a line, and to the options from its first); `RET` takes the marked option once the
+  question and its rows were read, `TAB` marks and `RET` gives those marked; typing puts the mark on
+  the input and dims the options, `RET` there is a line break and `C-c C-c` gives the text once the
+  question was read; `C-g` clears it into the history of own answers (`M-p`, `M-n`, 32 in memory,
+  none secret), then leaves; `C-c C-o` leaves, the question waiting; `C-v` and `M-v` scroll the
+  transcript. A point on the choices goes to the input, a click moving the mark only. Text typed
+  before a question's block is 500 ms old is refused.
+  Plans are asked on the session's card (step 2e-2), `*card: NAME*`, docked between the
   transcript and the composer and withheld from agents, on an amber background of its own
   (ADR 0180): oso's title on a band, the frame's top, and its keys, on chips, the bottom, around
   Claude's text, each row of it between `│ ` and ` │`. Point moves to it as it appears, while the
   person is in that session, its composer holds no draft and they are in the middle of nothing
   (else once that holds, after 500 ms with no key), and a key answers only after a quiet
-  moment since the last key and since the card came in front. `n` declines, `N`
-  with a note, `RET` shows the whole plan in the card; an `AskUserQuestion` takes a
-  digit, `RET` for several, or `o` for the person's words; an `ExitPlanMode` shows its plan.
-  In the session's empty composer, `y`, `n`, `N` and a question's `o` and digits answer it too,
-  under the same quiet wait; a key that would not is typed. A question's and a plan's card grow to
-  what they say, up to the window less 4 rows of transcript, and page past that with `SPC` and
-  `DEL`; a digit chooses only an option that has been on screen.
+  moment since the last key and since the card came in front. `n` keeps planning, `N`
+  with a note, `RET` shows the whole plan in the card. In the session's empty composer, `y`, `n`
+  and `N` answer it too, under the same quiet wait; a key that would not is typed. A plan's card
+  grows to what it says, up to the window less 4 rows of transcript, and pages past that with `SPC`
+  and `DEL`.
   On a plan's card (part 3d) `y` approves it, `a` approves it and leaves the session in accept
   edits, `A` in auto, after a y-or-n question, as Claude Code's own dialog offers; `e` edits it
   in `*plan: NAME*`, in the session's window in place of the transcript, Markdown, withheld

@@ -53,6 +53,7 @@ pub fn oso_core::buffer::EditError::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::buffer::EditError
 impl core::marker::StructuralPartialEq for oso_core::buffer::EditError
 pub enum oso_core::buffer::Mode
+pub oso_core::buffer::Mode::Answer
 pub oso_core::buffer::Mode::Bash
 pub oso_core::buffer::Mode::Brief
 pub oso_core::buffer::Mode::C
@@ -2034,7 +2035,7 @@ pub enum oso_core::editor::NativeAction
 pub oso_core::editor::NativeAction::Allow
 pub oso_core::editor::NativeAction::Approve(oso_core::editor::Approval)
 pub oso_core::editor::NativeAction::Cancel
-pub oso_core::editor::NativeAction::Choose(u8)
+pub oso_core::editor::NativeAction::Choice(isize)
 pub oso_core::editor::NativeAction::Compose
 pub oso_core::editor::NativeAction::Confirmed
 pub oso_core::editor::NativeAction::CopyMarkdown
@@ -2044,10 +2045,10 @@ pub oso_core::editor::NativeAction::DropQueued
 pub oso_core::editor::NativeAction::EditPlan
 pub oso_core::editor::NativeAction::EditQueued
 pub oso_core::editor::NativeAction::History(isize)
+pub oso_core::editor::NativeAction::Mark
 pub oso_core::editor::NativeAction::MoveQueued(isize)
 pub oso_core::editor::NativeAction::Note
 pub oso_core::editor::NativeAction::Open
-pub oso_core::editor::NativeAction::Other
 pub oso_core::editor::NativeAction::Page(isize)
 pub oso_core::editor::NativeAction::PastPrompt
 pub oso_core::editor::NativeAction::Prompt(isize)
@@ -2060,6 +2061,7 @@ pub oso_core::editor::NativeAction::Request
 pub oso_core::editor::NativeAction::Send
 pub oso_core::editor::NativeAction::SendNow
 pub oso_core::editor::NativeAction::Suggestion
+pub oso_core::editor::NativeAction::Take
 pub oso_core::editor::NativeAction::Todo
 pub oso_core::editor::NativeAction::Toggle
 pub oso_core::editor::NativeAction::Tool(isize)

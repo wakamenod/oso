@@ -157,14 +157,17 @@ pub enum Mode {
     /// A native agent session's conversation, `*claude: NAME*`, which oso writes from the
     /// session's stream (ADR 0165).
     NativeSession,
-    /// A native session's card, `*card: NAME*`, docked under its transcript: what questions or a
-    /// plan that wait for the person ask, which oso writes, with keys of its own to answer them
-    /// (ADR 0165, step 2e-2; ADR 0170).
+    /// A native session's card, `*card: NAME*`, docked under its transcript: what a plan that waits
+    /// for the person asks, which oso writes, with keys of its own to answer it (ADR 0165, step
+    /// 2e-2; ADR 0170).
     Card,
     /// The line of a native session's request, `*request: NAME*`, docked under its transcript:
-    /// the keys that answer the call whose block ends the transcript, which oso writes
-    /// (ADR 0182).
+    /// the keys that answer the call whose block ends the transcript, or a question's choices,
+    /// which oso writes (ADR 0182).
     Request,
+    /// The answer input of a native session's question, `*answer: NAME*`, docked in its
+    /// composer's slot: the person's own answer, which oso gives at `C-c C-c` (ADR 0182).
+    Answer,
     /// A native session's to-do list, `*todo: NAME*`, docked under its transcript as a strip, which
     /// oso writes (ADR 0165, part 3e). It has no keys of its own.
     Todo,
@@ -282,6 +285,7 @@ impl Mode {
             Self::NativeSession => "Session",
             Self::Card => "Card",
             Self::Request => "Request",
+            Self::Answer => "Answer",
             Self::Todo => "Todo",
             Self::Plan => "Plan",
         }
@@ -345,6 +349,7 @@ impl Mode {
             | Self::NativeSession
             | Self::Card
             | Self::Request
+            | Self::Answer
             | Self::Todo
             | Self::Plan => None,
         };
@@ -413,6 +418,7 @@ impl Mode {
             | Self::NativeSession
             | Self::Card
             | Self::Request
+            | Self::Answer
             | Self::Todo
             | Self::GitDiscarded
             | Self::Sessions => None,

@@ -111,6 +111,7 @@ impl Language {
             | Mode::NativeSession
             | Mode::Card
             | Mode::Request
+            | Mode::Answer
             | Mode::Todo
             | Mode::GitDiscarded
             | Mode::Sessions => None,

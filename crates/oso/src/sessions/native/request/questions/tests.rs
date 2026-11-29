@@ -352,3 +352,75 @@ fn the_history_of_own_answers_is_bounded_and_holds_no_secret() {
     let newest = format!("{}", MAX_KEPT * 2 - 1);
     assert_eq!(history.back(0), Some(newest.as_str()));
 }
+
+/// One question at a time: as each is answered, the block shown is the next one's, read anew, and its
+/// title, fixed in the block, says the place the questions are at (ADR 0182, R2a's one title source).
+#[test]
+fn the_block_shown_is_always_the_question_answered_now() {
+    let input = input(&[("One?", &["A", "B"]), ("Two?", &["C"]), ("Three?", &["D"])]);
+    let (questions, blocks) = read(Some(&input)).unwrap();
+    let mut asking = Asking::new(questions, blocks).unwrap();
+    let title = |asking: &Asking| asking.request().block.title((1, 1), 80).text;
+    assert!(
+        title(&asking).contains("Claude asks 1/3"),
+        "{}",
+        title(&asking)
+    );
+    assert!(!asking.request().reading.shown_read());
+    // A mark's move is no answer: the block stays.
+    assert_eq!(
+        asking.step(|questions| match questions.move_mark(1) {
+            true => Step::Toggled,
+            false => Step::Nothing,
+        }),
+        Step::Toggled
+    );
+    assert!(title(&asking).contains("1/3"));
+    assert_eq!(asking.step(Questions::take), Step::Next);
+    assert_eq!(asking.questions().place(), (2, 3));
+    assert!(
+        title(&asking).contains("Claude asks 2/3"),
+        "{}",
+        title(&asking)
+    );
+    assert!(asking.request().block.body().text.contains("Two?"));
+    assert_eq!(asking.step(Questions::take), Step::Next);
+    assert!(title(&asking).contains("Claude asks 3/3"));
+    assert_eq!(asking.step(Questions::take), Step::Done);
+    let answered = asking.questions().answered().unwrap();
+    let answers: Vec<&str> = answered.iter().map(|one| one.answer.as_str()).collect();
+    assert_eq!(answers, ["B", "C", "D"]);
+}
+
+/// `M-p` walks back from the newest, one at a time, and `M-n` forward to what the input held.
+#[test]
+fn the_history_is_walked_back_and_forth() {
+    let mut history = History::default();
+    assert_eq!(
+        history.walk(None, 1),
+        Walked::Edge("No own answer given yet")
+    );
+    for text in ["first", "second", "third"] {
+        assert!(history.keep(text, false));
+    }
+    assert_eq!(history.walk(None, -1), Walked::Edge("No later own answer"));
+    assert_eq!(history.walk(None, 1), Walked::To(0));
+    assert_eq!(history.back(0), Some("third"));
+    assert_eq!(
+        history.walk(Some(0), 1),
+        Walked::To(1),
+        "M-p goes further back"
+    );
+    assert_eq!(history.walk(Some(1), 1), Walked::To(2));
+    assert_eq!(
+        history.walk(Some(2), 1),
+        Walked::Edge("No earlier own answer")
+    );
+    assert_eq!(
+        history.walk(Some(2), -1),
+        Walked::To(1),
+        "M-n comes forward"
+    );
+    assert_eq!(history.walk(Some(0), -1), Walked::Before);
+    assert_eq!(history.walk(None, 2), Walked::To(1), "a count");
+}

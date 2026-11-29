@@ -1,6 +1,7 @@
-//! Whether a native session's call takes an answer now from its line (ADR 0182, "Point" 5): the one
-//! check of the line's keys, of what the line shows of them and of the dev state, so that a key does
-//! what the line says and end-to-end flows wait for what the keys check.
+//! Whether a native session's call takes an answer now from its line, or a question from its answer
+//! input (ADR 0182, "Point" 5, "Questions"): the one check of their keys, of what the line and the
+//! choices show of them and of the dev state, so that a key does what they say and end-to-end flows
+//! wait for what the keys check.
 //!
 //! Must not depend on: how a frame is drawn; the line's keys ask, and this answers. What was read is
 //! asked apart.
@@ -29,6 +30,9 @@ pub(super) enum Refusal {
     Wait,
     /// Its window shows less than all of it, or is too narrow.
     Cut,
+    /// A dictation, or its fix, is under way, or its text settled too lately: a dictated text never
+    /// answers.
+    Dictation,
 }
 
 impl Refusal {
@@ -38,6 +42,7 @@ impl Refusal {
             Self::Macro => "A macro does not answer a request",
             Self::NotCurrent | Self::Wait => "Wait a moment, then answer the request",
             Self::Cut => "The window is too small to answer the request in",
+            Self::Dictation => "Wait until the dictation's text settled, then answer",
         }
     }
 }
@@ -77,9 +82,51 @@ pub(in crate::app::sessions::hosting::native) fn waited(since: Instant, pressed:
 }
 
 /// Since when a call may be answered: the latest of point coming to its line, of the call being shown,
-/// and of oso's window coming in front.
+/// and of oso's window coming in front. A question's, of point coming to its answer input, of its
+/// block being shown, and of oso's window coming in front.
 fn since(point: Instant, shown: Instant, front: Instant) -> Instant {
     point.max(shown).max(front)
+}
+
+/// What a key of a question's answer input gives (ADR 0182, "Questions", "The gate").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app::sessions::hosting::native) enum Gives {
+    /// An option taken or marked, those marked given, or the questions declined: under the whole
+    /// quiet wait.
+    Take,
+    /// The input's text, the person's own words: not since the key before, as the person writes the
+    /// answer and then gives it, but since a composition was committed and a dictated text settled.
+    Own,
+}
+
+/// Since when an own answer may be given, of one that may be from `since`: the latest of that, of a
+/// composition being `committed` and of a dictated text settling; none while a dictation or its fix
+/// is under way, `dictated` being `Err` then.
+fn own_since(
+    since: Instant,
+    committed: Option<Instant>,
+    dictated: Result<Option<Instant>, ()>,
+) -> Result<Instant, Refusal> {
+    let dictated = dictated.map_err(|()| Refusal::Dictation)?;
+    Ok([committed, dictated]
+        .into_iter()
+        .flatten()
+        .fold(since, Instant::max))
+}
+
+/// Whether a key `pressed` gives what `gives` says, the quiet wait being from `since`.
+fn gives_in_time(gives: Gives, since: Instant, pressed: Pressed) -> bool {
+    match gives {
+        Gives::Take => waited(since, pressed),
+        // The key before is the person writing.
+        Gives::Own => waited(
+            since,
+            Pressed {
+                before: None,
+                ..pressed
+            },
+        ),
+    }
 }
 
 /// When a line dim now for the quiet wait alone is lit: [`QUIET`] after what came in front at
@@ -129,10 +176,73 @@ impl App {
     /// a prompt an agent opened closing. Worked out here, whatever was noted when. None with no call,
     /// or with oso's window not in front.
     fn request_since(&self, key: SessionKey, current: Current) -> Option<Instant> {
-        let ask = self.hosting.natives.permissions.asks.shown(key)?;
+        let permissions = &self.hosting.natives.permissions;
+        let ask = permissions.asks.shown(key)?;
         let shown = ask.shown.filter(|_| ask.request().is_some())?;
-        let since = since(current.since, shown, self.window_seen_since()?);
+        // A question's block came as it was put in, which the one before it answered did not.
+        let came = (permissions.requests.drawn.iter())
+            .find(|drawn| drawn.key == key)
+            .map_or(shown, |drawn| drawn.came.max(shown));
+        let since = since(current.since, came, self.window_seen_since()?);
         Some(self.waits_after_agents(since))
+    }
+
+    /// Why session `key`'s answer input, `answer`, gives nothing from a key `pressed` so of what
+    /// `gives` says, if it gives nothing: as a line's keys, and an own answer not since the key
+    /// before, but since a composition was committed and a dictation's text settled, and never while
+    /// one is under way. What was read is asked apart.
+    pub(super) fn question_refusal(
+        &self,
+        key: SessionKey,
+        answer: BufferId,
+        pressed: Pressed,
+        gives: Gives,
+    ) -> Option<Refusal> {
+        if self.editor.macro_replaying() {
+            return Some(Refusal::Macro);
+        }
+        let permissions = &self.hosting.natives.permissions;
+        let current = (permissions.current).filter(|now| now.key == key && now.place == answer);
+        let Some(current) = current else {
+            return Some(Refusal::NotCurrent);
+        };
+        let Some(since) = self.line_since(key) else {
+            return Some(Refusal::NotCurrent);
+        };
+        let since = match gives {
+            Gives::Take => since,
+            Gives::Own => {
+                let committed = self.composition_committed();
+                match own_since(since, committed, self.dictation_quiet_since()) {
+                    Ok(since) => since,
+                    Err(refusal) => return Some(refusal),
+                }
+            }
+        };
+        if !gives_in_time(gives, since, pressed) {
+            return Some(Refusal::Wait);
+        }
+        (!current.whole || !self.line_shows_all(key)).then_some(Refusal::Cut)
+    }
+
+    /// The key pressed last, if session `key`'s answer input gives what `gives` says of it; else the
+    /// echo area says why.
+    pub(super) fn question_admits(
+        &mut self,
+        key: SessionKey,
+        answer: BufferId,
+        gives: Gives,
+    ) -> Option<Pressed> {
+        let pressed = Pressed::last(self.person_typed_at(), Instant::now());
+        let Some(refusal) = self.question_refusal(key, answer, pressed, gives) else {
+            return Some(pressed);
+        };
+        log::debug!("native sessions: a question took no answer: {refusal:?}");
+        if refusal == Refusal::NotCurrent {
+            self.note_current_card();
+        }
+        self.editor.message(refusal.message());
+        None
     }
 
     /// The key pressed last, if session `key`'s line takes an answer of it; else the echo area says
@@ -151,6 +261,28 @@ impl App {
         None
     }
 
+    /// Whether a key that types, pressed now in a question's answer input, comes before its block was
+    /// there [`QUIET`]: it is refused, and the echo area says so, so that a question is answered by
+    /// what is typed once it shows (ADR 0182, "The gate").
+    pub(in crate::app) fn answer_typed_too_soon(&mut self) -> bool {
+        let selected = self.editor.tiled().0.buffer();
+        let Some(key) = self.answer_session(selected) else {
+            return false;
+        };
+        let permissions = &self.hosting.natives.permissions;
+        let asking = (permissions.asks.shown(key)).is_some_and(|ask| ask.asking().is_some());
+        let came = (permissions.requests.drawn.iter())
+            .find(|drawn| drawn.key == key)
+            .map(|drawn| drawn.came);
+        let soon = came.is_none_or(|came| std::time::Instant::now() < came + QUIET);
+        if !asking || !soon {
+            return false;
+        }
+        self.editor
+            .message("The question just came: read it, then type your answer");
+        true
+    }
+
     /// Whether session `key`'s line's window shows every row of it, at the width it is written at.
     pub(in crate::app::sessions::hosting::native::permissions) fn line_shows_all(
         &self,
@@ -161,9 +293,12 @@ impl App {
         };
         let drawn = &self.hosting.natives.permissions.requests.drawn;
         let drawn = drawn.iter().find(|drawn| drawn.key == key);
-        let Some((_, width, line)) = drawn.and_then(|drawn| drawn.line.as_ref()) else {
+        let Some((width, rows)) = drawn.and_then(super::Drawn::written) else {
             return false;
         };
+        // The choices take no answer under the narrowest.
+        let narrow =
+            drawn.is_some_and(|drawn| drawn.chosen.written().is_some() && !drawn.chosen.takes());
         let Some(id) = self.editor.dock_window(native.buffer, DockSlot::Card) else {
             return false;
         };
@@ -176,7 +311,8 @@ impl App {
         let columns = regions.text.columns;
         Some(window.buffer()) == native.line
             && !wraps
-            && (columns >= NARROWEST && columns >= *width && regions.text.rows >= line.rows)
+            && !narrow
+            && (columns >= NARROWEST && columns >= width && regions.text.rows >= rows)
             && (scroll.start, scroll.left) == (0, 0)
     }
 
@@ -205,12 +341,18 @@ impl App {
             .drawn
             .iter()
             .find(|drawn| drawn.key == current.key)?;
-        let (says, ..) = drawn.line.as_ref()?;
+        // A question's choices, while its answer input has the composer's place, else the line.
+        let dim = match drawn.chosen.dim() {
+            Some(dim) => dim,
+            None => {
+                let (says, ..) = drawn.line.as_ref()?;
+                says.here && !says.answers
+            }
+        };
         let since = self.request_since(current.key, current)?;
         let last = self.agent_person_typed();
         // Past it, what keeps it dim is no wait.
-        (says.here && !says.answers)
-            .then(|| lit_at(since, last))
+        dim.then(|| lit_at(since, last))
             .filter(|at| *at > Instant::now())
     }
 
@@ -219,27 +361,64 @@ impl App {
     #[cfg(feature = "dev")]
     pub(in crate::app) fn request_state(&self) -> Option<serde_json::Value> {
         let line = self.editor.tiled().0.buffer();
-        let key = (self.line_session(line)).or_else(|| {
-            let drawn = &self.hosting.natives.permissions.requests.drawn;
-            drawn.first().map(|drawn| drawn.key)
-        })?;
-        let request = self
-            .hosting
-            .natives
-            .permissions
-            .asks
-            .shown(key)?
-            .request()?;
+        let key = (self.line_session(line))
+            .or_else(|| self.answer_session(line))
+            .or_else(|| {
+                let drawn = &self.hosting.natives.permissions.requests.drawn;
+                drawn.first().map(|drawn| drawn.key)
+            })?;
+        let ask = self.hosting.natives.permissions.asks.shown(key)?;
+        let request = ask.request()?;
         let pressed = Pressed::next(self.person_typed_at(), Instant::now());
-        let refusal = self.request_refusal(key, line, pressed);
         let (read, of) = request.reading.lines();
+        if let Some(asking) = ask.asking() {
+            let refusal = |gives| self.question_refusal(key, line, pressed, gives);
+            let (take, own) = (refusal(Gives::Take), refusal(Gives::Own));
+            let questions = asking.questions();
+            let places = request.block.asked();
+            let option_read = |at: usize| {
+                (places.and_then(|places| places.options.get(at)))
+                    .is_some_and(|rows| request.reading.read(rows.clone()))
+            };
+            let options = questions.current().map_or(0, |asked| asked.options.len());
+            let drawn = &self.hosting.natives.permissions.requests.drawn;
+            let drawn = drawn.iter().find(|drawn| drawn.key == key);
+            return Some(serde_json::json!({
+                "seen": self.window_seen_since().is_some(),
+                "question": true,
+                "answering": self.answering(key),
+                "place": [questions.place().0, questions.place().1],
+                "mark": match questions.mark() {
+                    crate::sessions::native::request::questions::Mark::Option(at) => {
+                        serde_json::json!(at)
+                    }
+                    crate::sessions::native::request::questions::Mark::Input => {
+                        serde_json::json!("input")
+                    }
+                },
+                "marked": (0..options).filter(|&at| questions.marked(at)).collect::<Vec<_>>(),
+                "takes": take.is_none(),
+                "gives_own": own.is_none(),
+                "refusal": take.map(|refusal| format!("{refusal:?}")),
+                "own_refusal": own.map(|refusal| format!("{refusal:?}")),
+                "question_read": places.is_some_and(|places| request.reading.read(places.question.clone())),
+                "options_read": (0..options).filter(|&at| option_read(at)).collect::<Vec<_>>(),
+                "read": read,
+                "of": of,
+                "choices": drawn.and_then(|drawn| drawn.chosen.text()),
+                "line": drawn
+                    .and_then(|drawn| drawn.line.as_ref())
+                    .map(|(_, _, line)| line.shown.text.clone()),
+            }));
+        }
+        let refusal = self.request_refusal(key, line, pressed);
         Some(serde_json::json!({
             // Whether oso's window is in front and not covered, as the window system said.
             "seen": self.window_seen_since().is_some(),
             "takes_answer": refusal.is_none(),
             "refusal": refusal.map(|refusal| format!("{refusal:?}")),
-            "allows": refusal.is_none() && request.reading.allows(),
-            "may_ask": refusal.is_none() && request.reading.may_ask(),
+            "allows": refusal.is_none() && request.allows_call(),
+            "may_ask": refusal.is_none() && request.may_ask_unread(),
             "read": read,
             "of": of,
             "last_in_view": request.reading.last_in_view(),
@@ -255,7 +434,9 @@ impl App {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Pressed, QUIET, Typed, lit_at, since, waited};
+    use super::{
+        Gives, Pressed, QUIET, Refusal, Typed, gives_in_time, lit_at, own_since, since, waited,
+    };
 
     #[test]
     fn an_answer_waits_since_what_came_in_front_and_since_the_key_before() {
@@ -322,5 +503,67 @@ mod tests {
         // The next key is one of its own.
         assert!(!waited(since, Pressed::next(typed, at(1100))));
         assert!(waited(since, Pressed::next(typed, at(1160))));
+    }
+
+    /// A question's option is taken, or those marked given, under the whole quiet wait: since its
+    /// block came, since point came to the answer input, since oso's window came in front, and since
+    /// the key before (ADR 0182, "The gate").
+    #[test]
+    fn taking_an_option_waits_since_the_block_the_input_the_front_and_the_key_before() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let pressed = |ms, before: Option<u64>| Pressed {
+            at: at(ms),
+            before: before.map(at),
+        };
+        // Each of the three coming late: the input selected, the block, the front.
+        for late in [(600, 0, 0), (0, 600, 0), (0, 0, 600)] {
+            let since = since(at(late.0), at(late.1), at(late.2));
+            assert!(
+                !gives_in_time(Gives::Take, since, pressed(1000, None)),
+                "{late:?}"
+            );
+            assert!(
+                gives_in_time(Gives::Take, since, pressed(1100, None)),
+                "{late:?}"
+            );
+        }
+        let since = since(at(0), at(0), at(0));
+        assert!(
+            !gives_in_time(Gives::Take, since, pressed(1000, Some(700))),
+            "the key before"
+        );
+        assert!(gives_in_time(Gives::Take, since, pressed(1000, Some(500))));
+    }
+
+    /// An own answer is given not since the key before, as the person writes it and then gives it,
+    /// but since a composition was committed and a dictated text settled, and never while one is
+    /// under way.
+    #[test]
+    fn an_own_answer_waits_since_a_commit_and_a_dictation_not_since_the_key_before() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let pressed = |ms, before: Option<u64>| Pressed {
+            at: at(ms),
+            before: before.map(at),
+        };
+        let since = since(at(0), at(0), at(0));
+        // Typed right up to it.
+        let own = own_since(since, None, Ok(None)).unwrap();
+        assert!(gives_in_time(Gives::Own, own, pressed(600, Some(590))));
+        assert!(
+            !gives_in_time(Gives::Own, own, pressed(400, None)),
+            "the wait itself"
+        );
+        // A composition committed a moment before.
+        let own = own_since(since, Some(at(300)), Ok(None)).unwrap();
+        assert!(!gives_in_time(Gives::Own, own, pressed(700, None)));
+        assert!(gives_in_time(Gives::Own, own, pressed(800, None)));
+        // A dictated text settled a moment before.
+        let own = own_since(since, None, Ok(Some(at(400)))).unwrap();
+        assert!(!gives_in_time(Gives::Own, own, pressed(800, None)));
+        assert!(gives_in_time(Gives::Own, own, pressed(900, None)));
+        // A dictation under way.
+        assert_eq!(own_since(since, None, Err(())), Err(Refusal::Dictation));
     }
 }

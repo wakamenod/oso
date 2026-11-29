@@ -8,39 +8,17 @@ use serde_json::json;
 
 use super::call::details;
 use super::frame::{FENCE, FENCE_ON, SIDE, Shown};
-use super::{Card, Question, Questions, Step, question, whole};
+use super::{Card, Question, question, whole};
 use crate::sessions::native::render::Face;
-use crate::sessions::native::wire::card::{self, Asked};
+use crate::sessions::native::wire::card;
 
 /// `card` as it is drawn first, `width` cells wide, with room for 40 rows.
 fn draw(card: &Card, width: usize) -> Shown {
     Question::new(card.clone()).shown(width, 40)
 }
 
-pub(super) fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
-    Asked {
-        question: question.to_owned(),
-        header: String::new(),
-        options: options
-            .iter()
-            .map(|label| ((*label).to_owned(), String::new()))
-            .collect(),
-        multi,
-    }
-}
-
-/// Each question and its answer, once all are answered.
-fn answers(questions: &Questions) -> Option<Vec<(String, String)>> {
-    let answered = questions.answered()?;
-    Some(
-        (answered.into_iter())
-            .map(|asked| (asked.question, asked.answer))
-            .collect(),
-    )
-}
-
 /// What a row of the card says, without the frame: oso's after `─ `, Claude's after its fence.
-pub(super) fn said(row: &str) -> &str {
+fn said(row: &str) -> &str {
     let row = (row.strip_suffix(SIDE)).unwrap_or_else(|| row.trim_end_matches(['╮', '╯']));
     let row = row.trim_end_matches(['─', ' ']);
     ["╭─ ", "╰─ ", FENCE, FENCE_ON]
@@ -104,69 +82,7 @@ fn oso_s_rows_hold_claude_s_fenced_between_them_one_row_a_line() {
 }
 
 #[test]
-fn single_choice_questions_go_one_by_one_and_several_join_with_commas() {
-    let mut questions = Questions::new(vec![
-        asked("Which size?", &["Small", "Large"], false),
-        asked("Which colors?", &["Red", "Green", "Blue"], true),
-    ]);
-    assert_eq!(questions.choose(3), Step::Nothing, "no such option");
-    assert_eq!(questions.choose(2), Step::Next);
-    assert_eq!(questions.confirm(), Step::Nothing, "none chosen yet");
-    assert_eq!(questions.choose(3), Step::Toggled);
-    assert_eq!(questions.choose(1), Step::Toggled);
-    assert_eq!(questions.choose(2), Step::Toggled);
-    assert_eq!(questions.choose(2), Step::Toggled, "unchosen");
-    let shown = draw(&Card::Questions(questions.clone()), 80).text;
-    assert!(
-        shown.contains(" 1  [x] Red") && shown.contains(" 2  [ ] Green"),
-        "{shown}"
-    );
-    assert!(said(&shown).starts_with("Claude asks 2/2"), "{shown}");
-    assert_eq!(questions.confirm(), Step::Done);
-    assert_eq!(
-        answers(&questions),
-        Some(vec![
-            ("Which size?".to_owned(), "Large".to_owned()),
-            ("Which colors?".to_owned(), "Red, Blue".to_owned()),
-        ])
-    );
-}
-
-#[test]
-fn a_question_takes_the_persons_own_words() {
-    let mut questions = Questions::new(vec![asked("Name?", &["Ann"], false)]);
-    assert_eq!(questions.own("  "), Step::Nothing);
-    assert_eq!(answers(&questions), None, "not answered yet");
-    assert_eq!(questions.own(" Bob "), Step::Done);
-    assert_eq!(
-        answers(&questions),
-        Some(vec![("Name?".to_owned(), "Bob".to_owned())])
-    );
-}
-
-#[test]
-fn the_wire_reads_questions_and_plans_bounded() {
-    let input = json!({"questions": [
-        {
-            "question": "Which size?",
-            "header": "Size",
-            "multiSelect": false,
-            "options": [
-                {"label": "Small", "description": "Small size\nmore"},
-                {"label": ""},
-            ],
-        },
-        {"question": "No options", "options": []},
-    ]});
-    let asked = card::questions(&input).unwrap();
-    assert_eq!(asked.len(), 1, "one with no option is no question");
-    assert_eq!(
-        asked[0].options,
-        [("Small".to_owned(), "Small size\nmore".to_owned())]
-    );
-    assert_eq!(asked[0].header, "Size");
-    assert_eq!(card::questions(&json!({"questions": []})), None);
-
+fn the_wire_reads_plans_bounded() {
     assert_eq!(
         card::plan(&json!({"plan": "Do it.\n", "planFilePath": "/p"})),
         Some(("Do it.\n".to_owned(), false))
@@ -175,13 +91,10 @@ fn the_wire_reads_questions_and_plans_bounded() {
 }
 
 #[test]
-fn an_unreadable_question_and_a_call_have_no_card_and_a_plan_is_the_requests() {
-    let input = json!({"questions": [{"question": "Proceed?", "options": []}], "answers": {"Proceed?": "Yes"}});
-    assert!(question("AskUserQuestion", Some(&input)).is_none());
-    assert!(question("AskUserQuestion", None).is_none());
+fn questions_and_a_call_have_no_card_and_a_plan_is_the_requests() {
+    // Questions are asked in the conversation (ADR 0182).
     let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
-    let asked = question("AskUserQuestion", Some(&input)).unwrap();
-    assert!(matches!(asked.card, Card::Questions(_)), "{:?}", asked.card);
+    assert!(question("AskUserQuestion", Some(&input)).is_none());
     let plan = json!({"plan": "Do it.", "planFilePath": "/p"});
     let asked = question("ExitPlanMode", Some(&plan)).unwrap();
     assert!(
@@ -255,33 +168,4 @@ fn a_plans_card_offers_its_modes_and_its_edit_in_one_row() {
         assert!(rows.iter().any(|row| row.starts_with("├─ ")), "{text}");
         assert!(rows.last().unwrap().starts_with("╰─ "), "{text}");
     }
-}
-
-/// Once every question is answered, the card gives each whole, with its header, its options
-/// and its answer, for the call's row to keep (ADR 0182, "Answered").
-#[test]
-fn answered_questions_keep_what_was_asked_for_the_row() {
-    let mut scope = asked("Which part?", &["Workspace", "Core"], false);
-    scope.header = "Scope".to_owned();
-    scope.options[0].1 = "Every crate".to_owned();
-    let mut questions = Questions::new(vec![scope, asked("Name?", &["Ann"], false)]);
-    assert_eq!(questions.answered(), None, "not answered yet");
-    assert_eq!(questions.choose(1), Step::Next);
-    assert_eq!(questions.own("Bob"), Step::Done);
-    let answered = questions.answered().unwrap();
-    assert_eq!(answered.len(), 2);
-    assert_eq!(answered[0].header, "Scope");
-    assert_eq!(answered[0].question, "Which part?");
-    assert_eq!(
-        answered[0].options,
-        vec![
-            ("Workspace".to_owned(), "Every crate".to_owned()),
-            ("Core".to_owned(), String::new()),
-        ]
-    );
-    assert_eq!(answered[0].answer, "Workspace");
-    assert_eq!(
-        (answered[1].header.as_str(), answered[1].answer.as_str()),
-        ("", "Bob")
-    );
 }

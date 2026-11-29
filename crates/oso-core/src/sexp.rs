@@ -110,6 +110,7 @@ impl Table {
             | Mode::NativeSession
             | Mode::Card
             | Mode::Request
+            | Mode::Answer
             | Mode::Todo => Self::Fundamental,
         }
     }

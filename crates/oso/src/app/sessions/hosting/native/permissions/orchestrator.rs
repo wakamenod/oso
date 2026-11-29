@@ -12,7 +12,8 @@ use serde_json::Value;
 
 use super::card;
 use crate::app::App;
-use crate::sessions::native::asks::{Answerer, RequestId};
+use crate::sessions::native::asks::{Answerer, Ask, RequestId};
+use crate::sessions::native::request::is_call;
 use crate::sessions::native::stand_in;
 use crate::sessions::native::wire::tools::decode;
 use crate::sessions::tools::answer::{self, Verdict};
@@ -23,7 +24,7 @@ use crate::sessions::worker::SessionKey;
 pub(in crate::app) struct RequestShown {
     pub(in crate::app) id: RequestId,
     pub(in crate::app) tool: String,
-    /// A question or a plan, on the card.
+    /// Questions or a plan, which stay the person's.
     pub(in crate::app) card: bool,
     /// Whether the orchestrator may allow it, or why only the person may.
     pub(in crate::app) verdict: Result<(), stand_in::PersonOnly>,
@@ -43,7 +44,7 @@ impl App {
     ) -> Option<Value> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
         let shown_s = (ask.shown).map_or(0, |shown| now.saturating_duration_since(shown).as_secs());
-        let card = ask.question().is_some();
+        let card = the_persons(ask);
         let rules = self.configuration.stand_in();
         Some(stand_in::listing(
             ask.id, &ask.call, card, shown_s, directory, rules,
@@ -58,7 +59,7 @@ impl App {
         directory: &std::path::Path,
     ) -> Option<RequestShown> {
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        let card = ask.question().is_some();
+        let card = the_persons(ask);
         let rules = self.configuration.stand_in();
         let tool = ask.call.tool_name.as_str();
         let verdict = stand_in::eligible(tool, ask.call.input.as_ref(), card, directory, rules);
@@ -104,7 +105,7 @@ impl App {
         let asks = &self.hosting.natives.permissions.asks;
         if asks
             .shown(key)
-            .is_none_or(|ask| ask.id != id || ask.question().is_some())
+            .is_none_or(|ask| ask.id != id || the_persons(ask))
         {
             return false;
         }
@@ -121,6 +122,12 @@ impl App {
     }
 }
 
+/// Whether `ask` stays the person's whatever the rules say: questions and plans, judged by their
+/// tool and not by the form they show in (ADR 0186, "What stays with the person").
+fn the_persons<R>(ask: &Ask<R>) -> bool {
+    !is_call(&ask.call.tool_name)
+}
+
 /// What a call of `tool` with `value` works on, as its row says it, on one line and cut: its
 /// path and its command or pattern.
 fn summary(tool: &str, value: Option<&Value>) -> String {
@@ -131,4 +138,56 @@ fn summary(tool: &str, value: Option<&Value>) -> String {
         .map(|part| crate::git::printable(&part.replace(['\n', '\r'], " "), 200))
         .collect();
     parts.join(" · ")
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use serde_json::json;
+
+    use super::the_persons;
+    use crate::channel::Connection;
+    use crate::channel::protocol::permission::Call;
+    use crate::sessions::native::asks::{Ask, Asked, Made, RequestId};
+    use crate::sessions::native::card::{Card, Question};
+    use crate::sessions::native::request::questions::{self, Asking};
+    use crate::sessions::native::request::{Block, Request};
+
+    fn ask(tool: &str, asked: Asked) -> Ask<()> {
+        Ask {
+            id: RequestId::default(),
+            from: Connection { run: 1, number: 1 },
+            key: 1,
+            call: Call {
+                tool_name: tool.into(),
+                tool_use_id: "t1".into(),
+                input: None,
+            },
+            came: Instant::now(),
+            made: Made::Nothing,
+            asked: Some(asked),
+            shown: Some(Instant::now()),
+            reply: (),
+        }
+    }
+
+    /// Questions stay the person's in the conversation as on a card: the orchestrator is listed no
+    /// verdict for them, and `session_answer` answers them neither way; a call is judged by the rules.
+    #[test]
+    fn questions_and_plans_stay_the_persons_whatever_form_they_show_in() {
+        let input = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
+        let (asked, blocks) = questions::read(Some(&input)).unwrap();
+        let asking = Asking::new(asked, blocks).unwrap();
+        let question = ask("AskUserQuestion", Asked::Questions(Box::new(asking)));
+        assert!(the_persons(&question), "a question in the conversation");
+        let plan = Question::new(Card::Plan {
+            plan: "Do it.".into(),
+            cut: false,
+        });
+        assert!(the_persons(&ask("ExitPlanMode", Asked::Card(plan))));
+        let block = Block::call("Bash", Some(&json!({"command": "ls"})), Instant::now());
+        let call = ask("Bash", Asked::Request(Box::new(Request::new(block))));
+        assert!(!the_persons(&call), "a call is the rules'");
+    }
 }

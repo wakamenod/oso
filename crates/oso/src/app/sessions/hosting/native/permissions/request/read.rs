@@ -122,8 +122,10 @@ impl App {
         if !request.reading.look(view, presented, now) {
             return;
         }
-        // What the line says of it may be another thing now.
-        if let Some(drawn) = permissions.requests.drawn(key) {
+        // What the line says of it may be another thing now; a question's choices say nothing of it.
+        if let Some(drawn) = permissions.requests.drawn(key)
+            && drawn.chosen.written().is_none()
+        {
             drawn.stale = true;
         }
         // It is read once a frame of it was presented.

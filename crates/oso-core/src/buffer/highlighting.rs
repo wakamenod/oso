@@ -304,6 +304,7 @@ impl Buffer {
             | Mode::NativeSession
             | Mode::Card
             | Mode::Request
+            | Mode::Answer
             | Mode::Todo
             | Mode::GitDiscarded
             | Mode::Sessions => false,
