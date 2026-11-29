@@ -27,3 +27,18 @@ bytes (`.gitattributes`), never with its line breaks converted.
 - `cargo audit` reads `Cargo.lock`, where a patched crate has no registry source, so it does
   not look this crate up: check RustSec for `tree-sitter-yaml` by hand at a bump, and when
   `just audit` runs for other dependencies.
+
+## tree-sitter-ruby 0.23.1
+
+- **Source:** `tree-sitter-ruby-0.23.1.crate` from crates.io, sha256
+  `be0484ea4ef6bb9c575b4fdabde7e31340a8d2dbc7d52b321ac83da703249f95` (the checksum crates.io's
+  index gives it), from upstream commit `71bd32fb7607035768799732addba884a37a6210`
+  (`.cargo_vcs_info.json`). MIT, by its manifest; the package holds no `LICENSE` file.
+- **oso's change** ([ADR 0192](../docs/dev/adr/0192-c-c-plus-plus-ruby-and-bash.md)):
+  upstream's commit `ad907a69da0c8a4f7a943a7fe012712208da6dee` (2026-03-10), its change to
+  `src/scanner.c` only, bounding what the external scanner serializes, so that it stays within
+  tree-sitter's serialization buffer and reads back as it was written.
+- **At a bump:** as for tree-sitter-yaml above. A release after 0.23.1 that holds upstream's
+  commit carries the change.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-ruby` by
+  hand, as for tree-sitter-yaml.
