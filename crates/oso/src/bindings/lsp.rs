@@ -9,6 +9,7 @@
 //! at point in a float, which `C-v` and `M-v` scroll (step 10); and `C-c C-r` lists the code
 //! actions of the region or point, as the author's `eglot-code-actions` (step 13). A rename has
 //! no key, as `C-c` and a letter are the person's (step 14, Q2); `*lsp-rename*`'s are `rename`'s.
+//! Nor has `lsp-format-buffer`, for the same reason (ADR 0192, step 5, Q13).
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 

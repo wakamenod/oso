@@ -2471,6 +2471,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ServerFace
 pub enum oso_core::editor::ServerRequest
 pub oso_core::editor::ServerRequest::ApplyCodeAction
 pub oso_core::editor::ServerRequest::ApplyRename
+pub oso_core::editor::ServerRequest::CancelFormat
 pub oso_core::editor::ServerRequest::CancelRename
 pub oso_core::editor::ServerRequest::CodeActions
 pub oso_core::editor::ServerRequest::CodeActions::at: oso_core::editor::AskAt
@@ -2480,6 +2481,7 @@ pub oso_core::editor::ServerRequest::Complete(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::ConfirmCodeAction
 pub oso_core::editor::ServerRequest::Definition(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Describe(oso_core::editor::AskAt)
+pub oso_core::editor::ServerRequest::Format(oso_core::buffer::BufferId)
 pub oso_core::editor::ServerRequest::GoToXref
 pub oso_core::editor::ServerRequest::References(oso_core::editor::AskAt)
 pub oso_core::editor::ServerRequest::Rename(oso_core::editor::AskAt)

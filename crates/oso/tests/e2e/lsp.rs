@@ -19,10 +19,12 @@ use super::starts::{project, record_line};
 
 /// A configuration whose rust-analyzer is the fake server with `rules`.
 fn config(scratch: &Scratch, rules: &Value) -> PathBuf {
-    let script = scratch.write(
-        "conf/fake-lsp.json",
-        json!({ "rules": rules }).to_string().as_bytes(),
-    );
+    config_of(scratch, &json!({ "rules": rules }))
+}
+
+/// [`config`], with the fake server's whole script.
+fn config_of(scratch: &Scratch, script: &Value) -> PathBuf {
+    let script = scratch.write("conf/fake-lsp.json", script.to_string().as_bytes());
     let toml = format!(
         "[lsp.servers.rust-analyzer]\ncommand = [{:?}, {:?}]\n",
         super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
@@ -1427,4 +1429,113 @@ fn a_symbol_is_renamed_across_files_after_the_preview() {
     );
     let rows = app.call("get-text", Some(json!({ "start_row": 1, "rows": 1 })));
     assert!(rows.to_string().contains("let value = 1;"), "{rows}");
+}
+
+fn format_rules() -> Value {
+    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
+    let edits = json!([
+        {"range": range(1, 0, 2), "newText": "    "},
+        {"range": range(2, 9, 10), "newText": " = "},
+    ]);
+    json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "documentFormattingProvider": true,
+        }}}]},
+        {"method": "textDocument/formatting", "nth": 1, "do": [{"reply": edits.clone()}]},
+        {"method": "textDocument/formatting", "nth": 2, "do": [{"sleep_ms": 1500}, {"reply": edits}]},
+        {"method": "textDocument/formatting", "nth": 3, "do": [{"hang": true}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ])
+}
+
+/// `M-x lsp-format-buffer` asks with the buffer's indentation and applies the server's edits as
+/// one change to undo, the cursor kept on its character and the buffer left unsaved; a buffer
+/// changed while the server answers is left as it is; and `C-g` stops a format that waits,
+/// telling the server.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
+    let scratch = Scratch::new("lsp-format");
+    set_mode(scratch.path(), 0o700);
+    let root = project(&scratch, "proj-lsp", &["main.rs"]);
+    let text = "fn main() {\n  let a = 1;\n    let b=2;\n}\n";
+    scratch.write("proj-lsp/src/main.rs", text.as_bytes());
+    let script = json!({"rules": format_rules(), "log_positions": true});
+    let config = config_of(&scratch, &script);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(
+        &root.join("src/main.rs"),
+        scratch.path(),
+        &config,
+        &[],
+    );
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.rs", "] initialized in ", 1);
+    let rows = |app: &mut App| {
+        let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 4 })));
+        (text["rows"].as_array().unwrap().iter())
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    // On the `a` of line 2.
+    app.send_keys("M-< C-n C-a C-f C-f C-f C-f C-f C-f");
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    let state = app.wait_for("the format applied", |state| {
+        state["echo"].as_str().is_some_and(|echo| {
+            echo.contains("formatted the buffer: 2 edits, unsaved; C-x C-s saves")
+        })
+    });
+    assert_eq!(state["buffer"]["modified"], true, "{state}");
+    assert_eq!(
+        (&state["cursor"]["row"], &state["cursor"]["column"]),
+        (&json!(1), &json!(8)),
+        "on the `a` still: {state}"
+    );
+    assert_eq!(
+        rows(&mut app),
+        "fn main() {\n    let a = 1;\n    let b = 2;\n}"
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "main.rs",
+        "asked textDocument/formatting tabSize=4 insertSpaces=true",
+        1,
+    );
+    assert!(log.contains("formatted with 2 edits"), "{log}");
+    // One change to undo.
+    app.send_keys("C-z");
+    app.wait_for("the format undone", |state| {
+        state["buffer"]["modified"] == false
+    });
+    assert_eq!(rows(&mut app), "fn main() {\n  let a = 1;\n    let b=2;\n}");
+
+    // Typed into while the server answers: left as it is.
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    app.send_keys("M-> x");
+    app.wait_for("the late format refused", |state| {
+        state["echo"] == "Buffer changed while formatting; format again"
+    });
+    assert_eq!(
+        rows(&mut app),
+        "fn main() {\n  let a = 1;\n    let b=2;\n}\nx"
+    );
+
+    // `C-g` stops one that waits, and the server hears.
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    app.wait_for("the format waiting", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("formats\u{2026} (C-g stops)"))
+    });
+    app.send_keys("C-g");
+    app.wait_for("the format stopped", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.ends_with(": format stopped"))
+    });
+    lsp_log_with(&mut app, "main.rs", "stderr: cancel ", 1);
 }

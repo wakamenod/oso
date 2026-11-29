@@ -562,3 +562,52 @@ gains `amended by 0192`.
     `most_bytes`, or a look at why the grammar reuses so little, is for a later step.
   - Regular expressions after `=~` stay plain.
   - Each new test runs in 0.05 s or less in a debug build.
+
+### Step 5: formatting
+
+- **`lsp-format-buffer`** (`commands/format.rs`), `M-x` only, reach `Person`, in the
+  agent's withheld list, never run by a save. It asks the host with
+  `ServerRequest::Format(BufferId)` for the buffer shown; a buffer that may hold secrets is
+  refused before any ask, and a read-only one by the host (`Buffer is read-only`).
+- **The ask** is `AskKind::Format` with `AskContext::Format { tab_size, spaces }`: with spaces,
+  `tabSize` is a level's columns; with tabs, the tab width, as Eglot sends `tab-width`. The
+  session asks only a server whose `initialize` offered `documentFormattingProvider` (`true` or
+  options; `protocol::formatting`); another is not asked, and the echo area says
+  `clangd does not format`. A format with another context fails. It waits 30 s
+  (`FORMAT_WAIT`).
+- **The answer** (`protocol/formatting.rs`) is read with the workspace edit's reader, its bounds
+  now its own: `null` is no edits; otherwise at most 65,536 edits and 16 MiB of new text, none
+  with a control character but a tab or a line feed, or it is refused whole. The session places
+  it in the text of the revision asked about, positions clamped into the text as every
+  position is; a text that changed since refuses it. It reaches the UI as
+  `Answered::Formatted(OpenEdit)`. `*LSP*` gets the count only: `OpenEdit`'s `Debug` gives the
+  document, the revision and the count.
+- **On the UI thread** (`app/servers/format.rs`), one format at a time, and an answer or a
+  failure counts only if it is the format's own ask. It applies if the buffer is still at the
+  revision asked about, through `Editor::apply_server_edit`: overlapping edits refuse it all,
+  and it is one change for undo, every cursor and mark mapped, the buffer left unsaved
+  (`NAME formatted the buffer: N edits, unsaved; C-x C-s saves`). A buffer changed meanwhile,
+  whether the answer came or the session refused it, says `Buffer changed while formatting;
+  format again`. No edits says `NAME: already formatted`. `C-g` while it waits sends
+  `ServerRequest::CancelFormat` (the dispatcher hears `set_format_waits` as a format starts and
+  ends), which cancels the ask and tells the server; a newer `lsp-format-buffer` does the same.
+  An answer or a failure for a buffer killed meanwhile is dropped, with nothing said.
+- **Not here: `shfmt is not installed`.** It needs step 3's lookup of bash-language-server's
+  helpers, so step 3 adds it; until then an empty answer from a server without shfmt says
+  `already formatted`.
+- **The cost of the largest answer** (author's choice, 2026-11-29, kept at 65,536): applying it
+  is on the UI thread. Measured in release on the author's Mac, one cursor, each line's
+  indentation replaced: 1,000 edits 2.9 ms, 10,000 edits 31 ms, 65,536 edits 222 ms. Not
+  measured: long lines (each edit re-reads its whole chunk of the line), soft-wrapped windows,
+  which rewrap through every edit once each, several windows on the buffer, many cursors and
+  many diagnostics. The time is linear in the edits but large for each, as each rebuilds its
+  chunk of the rope; the edit list is freed on the UI thread. A formatter's usual answer is far
+  smaller; a faster apply, one pass over the chunks the edits touch, is a follow-up.
+- **Tests:** the capability, the parameters, the answer's bounds at and past each, and a fuzz
+  of answers read whole within them or not at all (`protocol/formatting/tests.rs`); against the fake server, which now logs a format's options,
+  the options sent and the edits placed in bytes in the server's order, a server that does not
+  format not asked, a control character, 65,537 edits, a change while it answers and a cancel
+  (`tests/lsp_server.rs`); the command, the secret buffer, `C-g` and the agent through the
+  dispatcher (`dispatch/format_tests.rs`); and end to end, the format applied as one undo
+  with the cursor on its character, the buffer typed into while the server answers, and `C-g`
+  (`tests/e2e/lsp.rs`).

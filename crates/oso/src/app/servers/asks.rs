@@ -2,8 +2,8 @@
 //! sent after the event's edits went to the server, who asked and where kept until its answer,
 //! and each answer routed by its kind: places to their jump or list (`places`, `xrefs`),
 //! completions to the popup (`complete`), a description to its float (`hover`), code actions to
-//! their list and their edits (`actions`), and a rename's check, edit and failure to it
-//! (`rename`).
+//! their list and their edits (`actions`), a rename's check, edit and failure to it
+//! (`rename`), and a format's edit and failure to it (`format`, ADR 0192, step 5).
 //!
 //! Must not depend on: the window system or the drawing; nothing here waits on a server.
 //!
@@ -95,7 +95,8 @@ impl App {
             | AskKind::ResolveAction
             | AskKind::ExecuteCommand
             | AskKind::PrepareRename
-            | AskKind::Rename => AskContext::None,
+            | AskKind::Rename
+            | AskKind::Format => AskContext::None,
         };
         self.send_ask(index, (at, kind, context), who);
     }
@@ -196,6 +197,11 @@ impl App {
         // A description goes to its float (step 10).
         if kind == AskKind::Hover {
             self.lsp_described(index, taken, outcome);
+            return;
+        }
+        // A format's edit or failure goes to it (ADR 0192, step 5).
+        if kind == AskKind::Format {
+            self.format_answered(index, taken, outcome);
             return;
         }
         let places = match outcome {
