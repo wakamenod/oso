@@ -1,7 +1,8 @@
-//! A native session's question and plan cards (ADR 0165, step 2e-2), with a fake `claude -p`
-//! that asks through `oso mcp --permission` about an `AskUserQuestion` and an `ExitPlanMode`
-//! its stream shows: the questions are answered one by one, their answers going back in the
-//! call's input, and the plan is denied with a note, from the composer (ADR 0180).
+//! A native session's plan card (ADR 0165, step 2e-2), with a fake `claude -p` that asks through
+//! `oso mcp --permission` about an `AskUserQuestion` and an `ExitPlanMode` its stream shows: the
+//! questions, in the conversation (ADR 0182), are declined from their answer input, and the plan,
+//! which waited behind them on its card, is denied with a note, from the composer (ADR 0180). The
+//! questions' own flow is `questions`.
 //!
 //! Must not depend on: the app's internals; the card's rules have their own tests.
 
@@ -11,9 +12,8 @@ use serde_json::{Value, json};
 
 use super::super::super::harness::App;
 use super::super::super::worktrees::keys;
-use super::{
-    Flow, MESSAGE, answer_after_quiet, card, card_saying, in_composer, sent, text, wait_for_answers,
-};
+use super::request::until;
+use super::{Flow, MESSAGE, card_saying, in_composer, sent, text, wait_for_answers};
 
 /// The fake: as the asking fake, but asks about the two calls `asks.jsonl` holds, the second
 /// once the flow writes `ask2`, and writes
@@ -115,41 +115,9 @@ fn note_from_the_composer(app: &mut App) {
     panic!("the composer's card took no N, typed three times as it took answers");
 }
 
-/// The answered questions are one row, each header and its answer (ADR 0182, "Answered"),
-/// which `TAB` opens on the whole questions, their options and the answers.
-fn answered_row_opens(app: &mut App) {
-    app.send_keys("C-c C-o");
-    let state = app.state();
-    let columns = state["window"]["columns"].as_u64().unwrap_or(0);
-    // The whole row fits: its cut is the unit tests'. The call runs on, as the fake gives no
-    // result.
-    let row = "… ? AskUserQuestion · Size → Large · Hue → Red, Blue";
-    assert!(columns > 52, "a window of {columns} columns cuts {row:?}");
-    app.wait_for("the answered row", |state| {
-        state["buffer"]["name"] == "*claude: proj*"
-            && text(state).lines().any(|line| line.trim_end() == row)
-    });
-    app.send_keys("M-<");
-    app.send_keys("]");
-    app.send_keys("TAB");
-    app.wait_for("the answered row open", |state| {
-        let text = text(state);
-        [
-            row,
-            "       Which size?",
-            "    2  Large",
-            "       Large size",
-        ]
-        .iter()
-        .all(|line| text.contains(line))
-            && text.contains("    →  Large\n")
-            && text.contains("    →  Red, Blue")
-    });
-}
-
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_question_card_answers_in_the_calls_input_and_a_plan_is_denied_with_a_note() {
+fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note() {
     let flow = Flow::with("native-cards", CARDS_FAKE, &stream());
     let plan = json!({"plan": "Do it.\nThen test it.", "planFilePath": "/plans/p.md"});
     let asks = [
@@ -164,27 +132,25 @@ fn a_question_card_answers_in_the_calls_input_and_a_plan_is_denied_with_a_note()
     });
     flow.scratch.write("ask", b"");
 
-    // The questions, one at a time: a digit answers the first, and the second takes several.
-    let first = card(&mut app, "the question card");
-    assert!(first.starts_with("╭─ Claude asks 1/2 "), "{first}");
-    assert!(first.contains("│  2  Large "), "{first}");
-    assert!(first.contains("│     Large size "), "{first}");
-    // The plan's call is asked while the question's card takes answers, as it was on a slow
-    // runner: it waits behind the card, which takes its answer all the same.
-    wait_for_answers(&mut app);
+    // The questions, in the conversation: declined from their answer input. The plan's call is
+    // asked meanwhile, as it was on a slow runner: it waits behind them.
+    app.wait_for("the questions' line", |state| {
+        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("Claude asks 1/2"))
+    });
     flow.scratch.write("ask2", b"");
-    std::thread::sleep(std::time::Duration::from_millis(700));
-    answer_after_quiet(&mut app, "2");
-    app.wait_for("the second question", |state| {
-        text(state).starts_with("╭─ Claude asks 2/2 ")
+    app.send_keys("C-c C-j");
+    app.wait_for("the answer input", |state| {
+        state["buffer"]["name"] == "*answer: proj*"
     });
-    answer_after_quiet(&mut app, "1");
-    answer_after_quiet(&mut app, "3");
-    app.wait_for("two chosen", |state| {
-        let text = text(state);
-        text.contains("[x] Red") && text.contains("[x] Blue")
-    });
-    answer_after_quiet(&mut app, "RET");
+    for _ in 0..3 {
+        until(&mut app, "the questions to take an answer", |state| {
+            state["request"]["takes"] == true
+        });
+        app.send_keys("C-c C-k");
+        if app.state()["echo"] != "Wait a moment, then answer the request" {
+            break;
+        }
+    }
 
     // The plan, which waited behind them, as the request gives it, denied with a note.
     let plan = card_saying(&mut app, "the plan card", "Claude's plan");
@@ -210,16 +176,11 @@ fn a_question_card_answers_in_the_calls_input_and_a_plan_is_denied_with_a_note()
             serde_json::from_str(text).unwrap()
         })
         .collect();
-    assert_eq!(answers[0]["behavior"], "allow");
-    assert_eq!(
-        answers[0]["updatedInput"]["answers"],
-        json!({"Which size?": "Large", "Which colors?": "Red, Blue"}),
+    assert_eq!(answers[0]["behavior"], "deny", "{}", answers[0]);
+    assert!(
+        (answers[0]["message"].as_str()).is_some_and(|m| m.contains("declined")),
         "{}",
         answers[0]
-    );
-    assert_eq!(
-        answers[0]["updatedInput"]["questions"],
-        questions()["questions"]
     );
     assert_eq!(answers[1]["behavior"], "deny");
     assert!(
@@ -228,7 +189,6 @@ fn a_question_card_answers_in_the_calls_input_and_a_plan_is_denied_with_a_note()
         answers[1]
     );
 
-    answered_row_opens(&mut app);
     let _ = fs::remove_file(flow.scratch.path().join("go"));
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);

@@ -1,5 +1,4 @@
-//! The pages of a question's or a plan's card (ADR 0180): turned with `SPC` and `DEL`, and which
-//! of a question's options have been on screen, as only those may be chosen.
+//! The pages of a plan's card (ADR 0180): turned with `SPC` and `DEL`.
 //!
 //! Must not depend on: key presses or how a frame is drawn; the card's keys ask, and this carries
 //! out.
@@ -24,26 +23,6 @@ impl App {
             self.editor
                 .message("RET shows all of it or goes back; C-v and M-v scroll it");
         }
-    }
-
-    /// Whether the card of session `key`'s question turned to option `number`, which has not
-    /// been on screen, in place of choosing it.
-    pub(super) fn turned_to(&mut self, key: SessionKey, number: u8) -> bool {
-        let number = usize::from(number);
-        let asks = &mut self.hosting.natives.permissions.asks;
-        let Some(question) = asks.shown_mut(key).and_then(|ask| ask.question_mut()) else {
-            return false;
-        };
-        if question.has_shown(number) || !question.offers(number) {
-            return false;
-        }
-        question.go_to(number);
-        self.draw_card(key);
-        self.editor.message(format!(
-            "Option {number} was not on screen yet: type its number again"
-        ));
-        self.request_redraw();
-        true
     }
 
     /// After each sync: what each card in a window that shows all of its page says is on screen.

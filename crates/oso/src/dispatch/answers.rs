@@ -106,7 +106,7 @@ mod tests {
     /// is named here: a new one is placed.
     #[test]
     fn every_command_of_a_request_is_placed() {
-        const NO_ANSWER: [&str; 12] = [
+        const NO_ANSWER: [&str; 17] = [
             "native-card-page-down",
             "native-card-page-up",
             "native-card-leave",
@@ -119,6 +119,13 @@ mod tests {
             "native-request-last",
             "native-request-leave",
             "native-session-request",
+            // A question's answer input: the mark moves, the input is cleared or filled from the
+            // history of own answers (ADR 0182).
+            "native-request-next-choice",
+            "native-request-previous-choice",
+            "native-request-answer-clear",
+            "native-request-previous-answer",
+            "native-request-next-answer",
         ];
         for command in CARD_COMMANDS.iter().chain(REQUEST_COMMANDS) {
             let placed = [ANSWERS, WRITTEN, &NO_ANSWER[..]]

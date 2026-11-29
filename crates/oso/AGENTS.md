@@ -113,8 +113,8 @@ often, so it must rebuild within 2 s.
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
   line and what of it was read, ADR 0182, its changes compared by `review::diff`; a question's
   input read whole by `wire/questions.rs`, its blocks made and its answers kept by
-  `request/questions.rs`, over `Block::question`, and its choices' text by `request/choices.rs`,
-  which nothing shows until R2b),
+  `request/questions.rs` (`Asking`, one question at a time), over `Block::question`, and its
+  choices' text by `request/choices.rs`),
   the control layer's requests and answers included (`wire/control.rs`), the slash
   commands listed (`wire/slash.rs`) and what the status line reads of the answers
   (`wire/status_line.rs`, part 3a), what the stream says of Remote Control (`wire/remote.rs`,
@@ -279,7 +279,9 @@ often, so it must rebuild within 2 s.
   `request/gate.rs`, its keys in `request/keys.rs` and the question before one not read in
   `request/ask.rs`; when point goes to its line in `request/point.rs`, with the input source in
   `app/ime/source.rs`, the composer's place in `request/place.rs`, a tall block's head in
-  `request/head.rs`, ADR 0182), questions and a plan on the
+  `request/head.rs`, ADR 0182), questions there too (their choices in the line's buffer and the
+  answer input, `Mode::Answer`, in the composer's window, in `request/answer.rs`, their keys and
+  history in `request/choose.rs`, ADR 0182, R2b), and a plan on the
   session's card (`permissions/card.rs`, over `sessions::native::card`, step 2e-2; when point goes
   to it in `card/focus.rs`, its keys typed in the session's empty composer in `card/composer.rs` and
   `dispatch/card.rs`, its pages in `card/pages.rs`, its size in `card/size.rs`, and what is drawn behind both in

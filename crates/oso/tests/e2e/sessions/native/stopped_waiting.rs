@@ -1,8 +1,9 @@
-//! A native session's card whose call the CLI stops waiting for (ADR 0165, part 2; ADR 0182,
+//! A native session's question whose call the CLI stops waiting for (ADR 0165, part 2; ADR 0182,
 //! "Gone otherwise"): with a fake `claude -p` that asks through `oso mcp --permission` about an
 //! `AskUserQuestion` its stream shows, then cancels the call, or gives it a result in the
-//! stream, as Claude Code does when it gives up on a tool, before the person answers. The card
-//! closes, and the call's row says why, so that no answer is lost unseen.
+//! stream, as Claude Code does when it gives up on a tool, before the person answers. Its block,
+//! its line and its answer input go, the draft of an own answer is kept in the session's history,
+//! and the call's row says why, so that no answer is lost unseen.
 //!
 //! Must not depend on: the app's internals; the queue and the bridge have their own tests.
 
@@ -10,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::super::super::harness::App;
 use super::cards::{ask, questions, stream};
-use super::{Flow, card, in_composer, joined, sent, text};
+use super::{Flow, in_composer, joined, sent, text};
 
 /// The fake: as the cards' fake, but its bridge, started in the background, asks about the
 /// first call `asks.jsonl` holds and sends `cancel.jsonl` once the flow writes `cancel`, its
@@ -52,30 +53,45 @@ fn flow(test: &str) -> Flow {
     flow
 }
 
-/// The app, once the questions' card is shown.
+/// The app, once the question is shown and point is in its answer input, an own answer begun.
 fn card_shown(flow: &Flow) -> App {
     let mut app = sent(flow);
     app.wait_for("the calls", |state| {
         state["buffer"]["name"] == "*claude: proj*" && text(state).contains("AskUserQuestion")
     });
     flow.scratch.write("ask", b"");
-    let shown = card(&mut app, "the question card");
-    assert!(shown.starts_with("╭─ Claude asks 1/2 "), "{shown}");
+    app.wait_for("the question's line", |state| {
+        (state["request"]["line"].as_str()).is_some_and(|line| line.contains("Claude asks 1/2"))
+    });
+    app.send_keys("C-c C-j");
+    app.wait_for("the answer input", |state| {
+        state["buffer"]["name"] == "*answer: proj*"
+    });
+    // Typed once the question is there long enough.
+    std::thread::sleep(std::time::Duration::from_millis(700));
+    app.send_keys(&super::super::super::worktrees::keys("half"));
+    app.wait_for("the own answer begun", |state| text(state) == "half");
     app
 }
 
-/// Waits until the card is gone and point is in the composer, then reads the transcript: the
-/// questions' call's row says [`STOPPED`].
+/// Waits until the question is gone and point is in the composer, then reads the transcript: the
+/// questions' call's row says [`STOPPED`]; what was begun is in the history of own answers.
 fn closed_with_its_row(app: &mut App) {
-    let state = app.wait_for("the card closed", |state| {
+    let state = app.wait_for("the question closed", |state| {
         in_composer(state)
+            && state["request"].is_null()
             && !(state["windows"].as_array())
                 .is_some_and(|windows| windows.iter().any(|w| w["docked"]["slot"] == "card"))
     });
     assert!(
-        (state["echo"].as_str()).is_some_and(|echo| echo.contains("Claude Code stopped waiting")),
+        (state["echo"].as_str()).is_some_and(|echo| echo.contains("no longer waits for you")),
         "{}",
         state["echo"]
+    );
+    assert_eq!(
+        text(&state),
+        "",
+        "the composer, empty: the answer is not put there"
     );
     app.send_keys("C-c C-o");
     // Read joined, as the row wraps in the window.
@@ -113,7 +129,7 @@ fn end(flow: &Flow, mut app: App) {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_card_the_cli_cancels_closes_and_its_row_says_so() {
+fn a_question_the_cli_cancels_closes_and_its_row_says_so() {
     let flow = flow("native-card-cancelled");
     let cancel = json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
         "params": {"requestId": 2, "reason": "MCP tool idle timeout"}});
@@ -131,7 +147,7 @@ fn a_card_the_cli_cancels_closes_and_its_row_says_so() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_card_whose_call_got_its_result_closes_and_its_row_says_so() {
+fn a_question_whose_call_got_its_result_closes_and_its_row_says_so() {
     let flow = flow("native-card-result-first");
     let result = json!({"type": "user", "message": {"content": [{
         "type": "tool_result", "tool_use_id": "q1", "is_error": true,

@@ -138,6 +138,16 @@ impl Default for Goes {
     }
 }
 
+impl Goes {
+    /// Point goes to it by the person's move alone: a question's, until ADR 0182's R2c.
+    pub(super) fn never() -> Self {
+        Self {
+            pending: false,
+            chosen: false,
+        }
+    }
+}
+
 /// A move of oso's to session `key`'s line, after which the person did nothing yet.
 #[derive(Debug, Clone, Copy)]
 struct ByItself {

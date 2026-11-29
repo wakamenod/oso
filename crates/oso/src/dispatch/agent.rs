@@ -240,8 +240,11 @@ const BRIEF_REFUSED: &str = concat!(
 /// plan being edited, though not docked: a region or cursors an agent left would steer the
 /// person's typing into what `C-c C-c` approves (part 3d).
 fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
-    if editor.current().1.mode() == Mode::Plan {
-        return Some(PLAN_REFUSED);
+    match editor.current().1.mode() {
+        Mode::Plan => return Some(PLAN_REFUSED),
+        // A question's answer input is the person's to write, and its choices theirs to read.
+        Mode::Answer => return Some(CARD_REFUSED),
+        _ => {}
     }
     match editor.tiled().0.docked()? {
         (_, oso_core::window::DockSlot::Card) => Some(CARD_REFUSED),
@@ -422,6 +425,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::NativeSession
         | Mode::Card
         | Mode::Request
+        | Mode::Answer
         | Mode::Plan
         | Mode::Sessions => true,
         Mode::Fundamental
@@ -538,6 +542,41 @@ mod tests {
         }
         assert_eq!(editor.tiled().0.id(), window);
         assert!(super::has_own_keys(Mode::Request));
+    }
+
+    /// A question's answer input (ADR 0182), docked in the composer's slot, takes no command of an
+    /// agent's, a look included: what it holds is the person's own answer, and a scroll or a mark
+    /// moved there would steer what `C-c C-c` gives.
+    #[test]
+    fn no_command_of_an_agents_runs_while_a_questions_answer_input_is_selected() {
+        use oso_core::buffer::Mode;
+        use oso_core::window::DockSlot;
+        let (mut dispatcher, mut editor) = (Dispatcher::new(), editor(""));
+        let host = editor.add_native_session_buffer("*claude: s*");
+        editor.show(host);
+        let mut answer = Buffer::from_text("*answer: s*", "my own");
+        assert!(answer.set_mode(Mode::Answer));
+        answer.withhold_from_agents();
+        let answer = editor.add_buffer(answer);
+        editor.set_dock(host, DockSlot::Composer, Some(answer));
+        let window = editor.dock_window(host, DockSlot::Composer).unwrap();
+        editor.select_window(window);
+        for (name, given, reach) in [
+            ("forward-char", Given::Nothing, Reach::Look),
+            ("set-mark-command", Given::Nothing, Reach::Look),
+            ("other-window", Given::Nothing, Reach::Look),
+            ("insert", Given::Text("y"), Reach::Change),
+        ] {
+            let why = refusal(&mut dispatcher, &mut editor, name, given, reach);
+            assert!(
+                why.contains("the person's to read and answer"),
+                "{name}: {why}"
+            );
+        }
+        assert_eq!(editor.tiled().0.id(), window);
+        let text = editor.buffer(answer).unwrap().text().to_string();
+        assert_eq!(text, "my own", "nothing typed");
+        assert!(super::has_own_keys(Mode::Answer));
     }
 
     /// A plan's edit (ADR 0165, part 3d) takes no command of an agent's, a look included, as

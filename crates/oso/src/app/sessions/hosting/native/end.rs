@@ -193,8 +193,12 @@ impl App {
 
     /// Kills `native`'s transcript and composer, as its session goes.
     pub(super) fn kill_native_buffers(&mut self, native: &Native) {
-        if let Some(composer) = native.composing.buffer {
-            self.editor.kill_buffer(composer);
+        // A question's answer input is a draft, as the composer is.
+        for draft in [native.composing.buffer, native.answer]
+            .into_iter()
+            .flatten()
+        {
+            self.editor.kill_buffer(draft);
         }
         // An internal buffer no kill takes away.
         for id in [native.card, native.line].into_iter().flatten() {
