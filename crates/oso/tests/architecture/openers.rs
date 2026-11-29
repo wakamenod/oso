@@ -1,0 +1,128 @@
+//! Where the openers of a service's pages and data may be called (ADR 0191): the one `http`
+//! address oso opens is a page of enghi's that `Route` builds, and a task's own address opens
+//! unlogged only from the task list's `o`.
+//!
+//! Must not depend on: the file system or the other checks; it sees only tokens.
+//!
+//! - `open_loopback_link` is named only where it is defined and in `app/enghi.rs`, whose `open`
+//!   takes a `Route` and gives it the route's path, and there once.
+//! - `open_link_unlogged` is named only where it is defined and in `app/enghi/task_list.rs`,
+//!   whose `open_url` opens a row's own address, and there once.
+//! - The defining module may name both in its tests, and its comments are not tokens.
+
+use crate::lexer::{Token, tokenize};
+
+/// Where the openers are defined and re-exported, which may name them anywhere.
+pub const DEFINED: &str = "crates/oso-platform/src/process";
+
+/// Each guarded opener and the one file that may call it, once. Adding one needs an ADR.
+pub const CALLERS: [(&str, &str); 2] = [
+    ("open_loopback_link", "crates/oso/src/app/enghi.rs"),
+    (
+        "open_link_unlogged",
+        "crates/oso/src/app/enghi/task_list.rs",
+    ),
+];
+
+/// What is wrong with `files`, given as paths and sources: an opener named outside its one
+/// caller, or named there other than once, which would also mean the walk missed it.
+pub fn problems(files: &[(String, String)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (opener, caller) in CALLERS {
+        let mut calls = 0;
+        for (at, src) in files {
+            if at.starts_with(DEFINED) {
+                continue;
+            }
+            let lines = names(&tokenize(src), opener);
+            if at == caller {
+                calls += lines.len();
+                continue;
+            }
+            for line in lines {
+                problems.push(format!(
+                    "{at}:{line}: only {caller} may call {opener} (ADR 0191)"
+                ));
+            }
+        }
+        if calls != 1 {
+            problems.push(format!(
+                "{caller} must call {opener} once, not {calls} times"
+            ));
+        }
+    }
+    problems
+}
+
+/// The lines that name `name`.
+pub fn names(tokens: &[Token], name: &str) -> Vec<usize> {
+    tokens
+        .iter()
+        .filter(|token| token.is_ident(name))
+        .map(|token| token.line)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::problems;
+
+    fn files(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(at, src)| ((*at).to_owned(), (*src).to_owned()))
+            .collect()
+    }
+
+    const ENGHI: &str = "fn open() { oso_platform::process::open_loopback_link(1, &p, None); }";
+    const TASK_LIST: &str = "fn open_url() { process::open_link_unlogged(u, None); }";
+
+    #[test]
+    fn each_opener_has_its_one_caller() {
+        let ok = files(&[
+            ("crates/oso/src/app/enghi.rs", ENGHI),
+            ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
+            (
+                "crates/oso-platform/src/process/opener.rs",
+                "pub fn open_loopback_link() {} pub fn open_link_unlogged() {}",
+            ),
+            (
+                "crates/oso/src/app/enghi/route.rs",
+                "// `open_loopback_link`'s rule",
+            ),
+        ]);
+        assert_eq!(problems(&ok), Vec::<String>::new());
+    }
+
+    #[test]
+    fn another_caller_or_a_second_call_is_refused() {
+        let elsewhere = files(&[
+            ("crates/oso/src/app/enghi.rs", ENGHI),
+            ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
+            (
+                "crates/oso/src/app/jejeje.rs",
+                "use oso_platform::process::open_link_unlogged as o;",
+            ),
+        ]);
+        let found = problems(&elsewhere);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("crates/oso/src/app/jejeje.rs:1:"),
+            "{found:?}"
+        );
+        let twice = files(&[
+            ("crates/oso/src/app/enghi.rs", &format!("{ENGHI} {ENGHI}")),
+            ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
+        ]);
+        assert_eq!(
+            problems(&twice),
+            ["crates/oso/src/app/enghi.rs must call open_loopback_link once, not 2 times"]
+        );
+        let missed = files(&[("crates/oso/src/app/enghi.rs", ENGHI)]);
+        assert_eq!(
+            problems(&missed),
+            [
+                "crates/oso/src/app/enghi/task_list.rs must call open_link_unlogged once, not 0 times"
+            ]
+        );
+    }
+}

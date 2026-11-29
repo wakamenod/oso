@@ -4,8 +4,8 @@
 //! version, a refusal written out, and a server that is gone. `C-c n c` captures a line at
 //! once and a stand-in `claude` tidies it, the change carrying the version the capture
 //! returned; a capture typed beside a buffer that may hold secrets is not tidied (E2). The task
-//! list (E3) opens in its float, changes a task at the version read and reloads, hides behind a
-//! prompt, and logs no title. No test calls the person's own enghi or a real `claude`, and none
+//! list (E3) opens in its float, changes a task at the version read and reloads, closes on a key
+//! it does not bind, and logs no title. No test calls the person's own enghi or a real `claude`, and none
 //! opens a page, which would start the browser: no flow presses `RET` or `o` in the task list.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the address's
@@ -292,12 +292,19 @@ fn the_task_list_shows_in_its_float_changes_a_task_and_reloads() {
         assert_eq!(app.state()["float"], float, "{keys}");
     }
 
-    // A prompt hides it, and it comes back as the prompt closes.
+    // A key it does not bind closes it and acts beneath, as any buffer float's (ADR 0193):
+    // `M-x` opens its prompt over the window beneath.
     app.send_keys("M-x");
     let state = app.state();
-    assert_eq!(state["float"]["shown"], false);
+    assert_eq!(state["float"], Value::Null);
+    assert_eq!(
+        state["prompts"].as_array().map(Vec::len),
+        Some(1),
+        "{state}"
+    );
     app.send_keys("C-g");
-    assert_eq!(app.state()["float"], float);
+    app.send_keys("C-c n p");
+    app.wait_for("the task list again", |state| state["float"] == float);
 
     // `q` closes it, and its buffer goes.
     app.send_keys("q");
