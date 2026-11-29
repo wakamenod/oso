@@ -1,7 +1,7 @@
 //! A native session's card (ADR 0165, step 2e-2, the author's (a) on Q1 to Q4; ADR 0170's `Card`
 //! dock): what an `AskUserQuestion` or an `ExitPlanMode` that waits for the person shows, as text
-//! and faces, and the answers of the questions as the person gives them. `call` makes the card
-//! from what the request says. Another call is a block in the conversation (ADR 0182).
+//! and faces; the answers of the questions are `request::questions`' (ADR 0182, R2a). `call` makes
+//! the card from what the request says. Another call is a block in the conversation (ADR 0182).
 //!
 //! Must not depend on: threads, the stream or the UI; the caller gives what the call says, the
 //! card's width and the keys' meaning, and docks the text.
@@ -21,8 +21,6 @@
 //! - A card grows to what it says, up to the rows the caller has, and pages past that (`body`): an
 //!   option may be chosen only once it has been on screen (ADR 0180). `RET` shows a whole plan in
 //!   it, at most [`MAX_WHOLE`] rows, with the keys on its title row.
-//! - A question's answer is an option's label, or several joined by `, ` (measured, CLI
-//!   2.1.330), or the person's own words.
 
 mod body;
 pub mod call;
@@ -35,8 +33,7 @@ pub use self::frame::Shown;
 use self::frame::{BOTTOM, Key, MIN_WIDTH, chips, room_in};
 use self::rows::{Break, Row, rows_of};
 use super::render::Face;
-use super::rows::Answered;
-use super::wire::card::Asked;
+pub use super::request::questions::{Questions, Step};
 
 /// The rows a card is drawn in while no window shows it.
 pub const UNSHOWN_ROWS: usize = 12;
@@ -128,7 +125,7 @@ impl Question {
                     self.page.remark(questions);
                 }
             }
-            Step::Nothing => {}
+            Step::Nothing | Step::Unmarked | Step::Blank => {}
         }
     }
 }
@@ -191,140 +188,6 @@ fn whole(card: &Card, details: &str, width: usize) -> Shown {
     }
     shown.edge(BOTTOM, &[], width);
     shown
-}
-
-/// An `AskUserQuestion`'s questions, answered one at a time.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Questions {
-    asked: Vec<Asked>,
-    /// The question answered now.
-    at: usize,
-    /// Each question's answer, once given.
-    answers: Vec<Option<String>>,
-    /// The options chosen of a question that takes several, by their index.
-    picked: Vec<usize>,
-}
-
-/// What a key in a question's card came to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Step {
-    /// The next question is asked.
-    Next,
-    /// Every question is answered: send them.
-    Done,
-    /// An option of a question that takes several was chosen or unchosen.
-    Toggled,
-    /// Nothing changed: no such option, or none chosen yet.
-    Nothing,
-}
-
-impl Questions {
-    /// `asked`, none of it answered.
-    pub fn new(asked: Vec<Asked>) -> Self {
-        let answers = vec![None; asked.len()];
-        Self {
-            asked,
-            at: 0,
-            answers,
-            picked: Vec::new(),
-        }
-    }
-
-    /// The question answered now.
-    pub fn current(&self) -> Option<&Asked> {
-        self.asked.get(self.at)
-    }
-
-    /// The person chose option `number`, from 1.
-    pub fn choose(&mut self, number: u8) -> Step {
-        let Some(asked) = self.current() else {
-            return Step::Nothing;
-        };
-        let Some(index) = usize::from(number).checked_sub(1) else {
-            return Step::Nothing;
-        };
-        if index >= asked.options.len() {
-            return Step::Nothing;
-        }
-        if asked.multi {
-            match self.picked.iter().position(|&picked| picked == index) {
-                Some(at) => {
-                    self.picked.remove(at);
-                }
-                None => self.picked.push(index),
-            }
-            return Step::Toggled;
-        }
-        let label = asked.options[index].0.clone();
-        self.give(label)
-    }
-
-    /// `RET`: a question that takes several is answered with those chosen, in the options'
-    /// order.
-    pub fn confirm(&mut self) -> Step {
-        let Some(asked) = self.current().filter(|asked| asked.multi) else {
-            return Step::Nothing;
-        };
-        if self.picked.is_empty() {
-            return Step::Nothing;
-        }
-        let mut picked = self.picked.clone();
-        picked.sort_unstable();
-        let labels: Vec<&str> = (picked.iter())
-            .filter_map(|&index| asked.options.get(index).map(|(label, _)| label.as_str()))
-            .collect();
-        let answer = labels.join(", ");
-        self.give(answer)
-    }
-
-    /// The person answered the question in their own words.
-    pub fn own(&mut self, text: &str) -> Step {
-        let text = text.trim();
-        if text.is_empty() || self.current().is_none() {
-            return Step::Nothing;
-        }
-        self.give(text.to_owned())
-    }
-
-    fn give(&mut self, answer: String) -> Step {
-        if let Some(slot) = self.answers.get_mut(self.at) {
-            *slot = Some(answer);
-        }
-        self.picked.clear();
-        self.at += 1;
-        match self.at < self.asked.len() {
-            true => Step::Next,
-            false => Step::Done,
-        }
-    }
-
-    /// Each question whole and its answer, once all are answered: what the bridge is told, and
-    /// what the call's row keeps (ADR 0182, "Answered").
-    pub fn answered(&self) -> Option<Vec<Answered>> {
-        (self.asked.iter().zip(&self.answers))
-            .map(|(asked, answer)| {
-                Some(Answered {
-                    header: asked.header.clone(),
-                    question: asked.question.clone(),
-                    options: asked.options.clone(),
-                    answer: answer.clone()?,
-                })
-            })
-            .collect()
-    }
-
-    /// The card's title: which question of how many is answered now.
-    fn title(&self) -> String {
-        match self.asked.len() {
-            0 | 1 => "Claude asks".to_owned(),
-            count => format!("Claude asks {}/{count}", (self.at + 1).min(count)),
-        }
-    }
-
-    /// Whether the option at `index` is chosen, of a question that takes several.
-    fn picks(&self, index: usize) -> bool {
-        self.picked.contains(&index)
-    }
 }
 
 #[cfg(test)]

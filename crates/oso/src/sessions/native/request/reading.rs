@@ -171,6 +171,19 @@ impl Reading {
         (self.read.get(at)).is_some_and(|read| read.start <= bytes.start && bytes.end <= read.end)
     }
 
+    /// Whether all of `bytes` of the body was read: an option's rows and its question's, before
+    /// it is taken. None of nothing.
+    #[cfg_attr(
+        not(test),
+        expect(
+            dead_code,
+            reason = "nothing asks a question as a request until ADR 0182's R2b"
+        )
+    )]
+    pub fn read(&self, bytes: Range<usize>) -> bool {
+        !bytes.is_empty() && self.covers(&bytes)
+    }
+
     /// What of the call the block does not show.
     pub fn hidden(&self) -> Hidden {
         self.hidden

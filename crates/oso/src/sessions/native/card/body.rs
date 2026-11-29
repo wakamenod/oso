@@ -52,7 +52,7 @@ impl Body {
         body.text(&asked.question, Face::Target, &[]);
         body.rows.push((Row::default(), Face::Dim));
         for index in 0..asked.options.len() {
-            body.option(asked, index, questions.picks(index));
+            body.option(asked, index, questions.marked(index));
         }
         body
     }
@@ -91,7 +91,7 @@ impl Body {
         for (index, rows) in self.options.iter().enumerate() {
             let lead = self.rows.get_mut(rows.start).map(|(row, _)| &mut row.lead);
             if let Some((text, _)) = lead.and_then(|lead| lead.get_mut(1)) {
-                mark(multi, questions.picks(index)).clone_into(text);
+                mark(multi, questions.marked(index)).clone_into(text);
             }
         }
     }
