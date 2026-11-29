@@ -60,6 +60,15 @@ network features.
   root, by path and identity, is still the one asked about; run any other way,
   the command asks. `M-x untrust-project` takes the line out without asking.
   Both are `Person`, so the agent channel never runs them.
+- `C-c p p` looks for projects on its own thread, `oso-scan`, and runs nothing
+  (ADR 0197). It reads metadata, directory listings and `.git` files of at most
+  1 KiB, as detection does. Below a directory `[projects] search-path` names, which
+  the person wrote and which may be a link, it enters no link, no hidden directory,
+  no directory another user owns and no other file system, and no project. A
+  worktree's claim is never followed: such a root is left out, and so is one
+  whose real place is not the path walked. `search-path` refuses the home
+  directory itself and `/`. At most 4096 directories are looked at, 65,536
+  entries read and 1000 roots found.
 - `C-x p f` walks a project's files in-process on its own thread, `oso-walk`,
   and runs nothing. It reads no directory above the project's root. Each
   directory below the root is opened from its parent by its name, following no

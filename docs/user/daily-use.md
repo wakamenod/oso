@@ -106,6 +106,19 @@ of the current buffer's file, or of a session's own buffer, so run it from one o
 a plain terminal or `*Spaces*`.
 A git worktree is trusted while its main repository is. `M-x untrust-project` takes it back.
 
+## Switch projects
+
+`C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then
+those of the files you visited last, then those under the directories you name in
+`config.toml`. `RET` opens the project's root in dired. `C-c p f` finds a file in the current
+project, as `C-x p f` does.
+
+```toml
+[projects]
+search-path = ["~/src"]   # where to look for projects
+search-depth = 2          # how deep below each: 2 finds ~/src/work/app
+```
+
 ## Language servers
 
 In a trusted project, visiting a file starts its language server for the project, if it is

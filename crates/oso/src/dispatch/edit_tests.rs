@@ -798,14 +798,14 @@ mod scenarios {
             })
             .unwrap();
         let mut global = bindings::global_keymap(&registry);
-        let keys: KeySequence = "C-c p".parse().unwrap();
+        let keys: KeySequence = "C-c z".parse().unwrap();
         global
             .bind(&keys.0, registry.lookup("edit-and-panic").unwrap())
             .unwrap();
         let mut dispatcher = Dispatcher::with(registry, global);
         let mut editor = editor("");
         send(&mut dispatcher, &mut editor, "a");
-        assert_eq!(send(&mut dispatcher, &mut editor, "C-c p"), REDRAW);
+        assert_eq!(send(&mut dispatcher, &mut editor, "C-c z"), REDRAW);
         assert_eq!(text(&editor), "XXa");
         assert_eq!(
             last_message(&editor).as_deref(),

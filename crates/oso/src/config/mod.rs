@@ -34,6 +34,7 @@ mod modes;
 mod outcome;
 mod paths;
 mod problems;
+mod projects;
 mod session_mode;
 mod settings;
 mod source;
@@ -65,6 +66,7 @@ pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;
 pub use problems::Problem;
+pub use projects::Projects;
 pub use settings::Settings;
 #[cfg(test)]
 pub use source::FILE_NAME;
@@ -245,6 +247,7 @@ fn apply(
             "dictation" => settings.dictation = dictation::dictation(value, found),
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             "enghi" => settings.enghi = enghi::enghi(value, found),
+            "projects" => settings.projects = projects::projects(value, found),
             other => found.at(
                 name.span().start,
                 format_args!("unknown table [{}], skipped", TableName(other)),
@@ -363,6 +366,8 @@ mod keys_tests;
 mod lsp_tests;
 #[cfg(test)]
 mod menus_tests;
+#[cfg(test)]
+mod projects_tests;
 #[cfg(test)]
 mod search_tests;
 #[cfg(test)]

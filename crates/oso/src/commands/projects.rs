@@ -1,5 +1,6 @@
 //! Commands of the project a buffer's file is in (ADR 0114): visiting one of its files or a line
-//! found by searching them, trusting it to run its code, and taking that back.
+//! found by searching them, trusting it to run its code, and taking that back; and switching to
+//! another project, whose root opens in dired (ADR 0197).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -7,12 +8,15 @@
 use std::path::PathBuf;
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::TrustRefused;
+use oso_core::editor::{ListingRequest, TrustRefused};
 use oso_core::project::ProjectId;
 
 /// How many characters of a root's path a question or a message shows, its end, so that its
 /// own words always do.
 const ROOT_CELLS: usize = 60;
+
+/// The list of projects the host keeps for `project-switch-project` (ADR 0197).
+pub const PROJECTS_LIST: &str = "projects";
 
 /// The commands of projects.
 pub const COMMANDS: &[Command] = &[
@@ -34,6 +38,17 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: project_search,
+        state: None,
+    },
+    Command {
+        name: "project-switch-project",
+        doc: "Switch to another project, read with completion, and open its root in dired.\n\nThe list holds the projects oso knows: those of the open spaces, the sessions and the buffers, then those of the recent files, most recent first, then those found in the directories `[projects] search-path` names, as deep as `search-depth` says, the shallower first, then by path. The current buffer's project is last, so `RET` at once goes to the one before. A row is the root's path from the home directory, `open` when a buffer visits a file in it. A git worktree is not listed, only its main repository. Looking for projects runs nothing and follows no link.",
+        args: ArgSpec::Project {
+            list: PROJECTS_LIST,
+            history: "project",
+        },
+        reach: Reach::Person,
+        run: project_switch_project,
         state: None,
     },
     Command {
@@ -59,6 +74,24 @@ fn project_find_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     let path = PathBuf::from(ctx.answer().unwrap_or_default());
     super::files::visit(ctx, path)
+}
+
+/// Opens the root of the project the prompt gave in dired: the row's path, from the home
+/// directory as `~/`.
+fn project_switch_project(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    let row = ctx.answer().unwrap_or_default();
+    let directory = match (row.strip_prefix("~/"), ctx.editor.home()) {
+        (Some(rest), Some(home)) => home.join(rest),
+        (Some(_), None) => return Err(CommandError::new("No home directory to start from")),
+        (None, _) => PathBuf::from(row),
+    };
+    ctx.editor.request_listing(ListingRequest::Open {
+        directory,
+        point: None,
+    });
+    ctx.request_redraw();
+    Ok(())
 }
 
 /// Visits the file of the row the search's prompt gave, through the loader's verdict, and goes

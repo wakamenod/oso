@@ -74,6 +74,7 @@ mod order;
 mod pairs;
 mod past_prompts;
 mod preedit;
+mod project_list;
 mod project_search;
 mod projects;
 mod prompts;
@@ -131,6 +132,7 @@ pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
 pub use pairs::NoPair;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
+pub use project_list::ProjectScanRequest;
 pub use project_search::*;
 pub use projects::{ProjectRequest, TrustRefused};
 pub use prompts::Quit;
@@ -216,6 +218,7 @@ pub struct Editor {
     file_list: files::FileList,
     /// What the prompt that lists a project's files keeps beside its candidates (ADR 0114).
     project_files: walks::ProjectFiles,
+    project_list: project_list::ProjectList,
     /// What the prompt that searches a project keeps beside its rows (ADR 0114).
     project_search: project_search::ProjectSearch,
     /// Where a visit a search's row asked for goes once it shows (ADR 0114).
@@ -396,6 +399,7 @@ impl Editor {
             past_prompts: past_prompts::PastPrompts::default(),
             file_list: files::FileList::default(),
             project_files: walks::ProjectFiles::default(),
+            project_list: project_list::ProjectList::default(),
             project_search: project_search::ProjectSearch::default(),
             visit_place: None,
             completion_work: completion::CompletionWork::default(),

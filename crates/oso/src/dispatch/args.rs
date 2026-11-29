@@ -60,6 +60,10 @@ pub fn map(
         (ArgSpec::Listed { .. } | ArgSpec::ListedAndNoteUnlessRegion { .. }, _) => Err(format!(
             "{name} reads one of a list, which only its prompt takes, from keys"
         )),
+        // So is the list of projects, which a scan fills (ADR 0197).
+        (ArgSpec::Project { .. }, _) => Err(format!(
+            "{name} reads one of a list, which only its prompt takes, from keys"
+        )),
         // With no prefix it reads nothing (ADR 0122, step 12).
         (ArgSpec::ListedOnPrefix { .. }, Given::Nothing) => plain(Args::NONE),
         (ArgSpec::ListedOnPrefix { .. }, _) => Err(format!(

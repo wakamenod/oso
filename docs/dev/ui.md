@@ -273,6 +273,32 @@ are rounded.
 - The history is the project's own, in memory, and a listing beside a buffer that may hold
   secrets keeps none.
 
+### Switching projects (`C-c p p`)
+
+[ADR 0197](adr/0197-switching-projects.md):
+
+```
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 3/4 Switch to project: █                                   ┃
+┃▌~/src/app                                            open ▐┃
+┃ ~/notes                                                    ┃
+┃ ~/src/work/tool                                            ┃
+┃ ~/src/oso                                             open ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+```
+
+- `project-switch-project` opens the centred float, `Switch to project:`, and `RET` opens the
+  chosen project's root in dired. From inside a prompt it says `Not in the minibuffer`.
+- The rows are roots from the home directory as `~/`, `open` in the annotation's face while a
+  buffer's project is that root: first the projects oso knows (the open spaces', the sessions'
+  and the open buffers'), then the recent files' projects, most recent first, then those found
+  under `[projects] search-path`, the shallower first, then by path. The current buffer's project is last, so `RET` at once
+  goes to the one before. A git worktree is not listed, only its main repository.
+- The float opens with what the last scan found; the scan it starts adds the rest as it finds
+  them, the count showing `…` until it ends and `+` if it stopped at a limit. A row found again
+  takes its new annotation. Only a listed row is taken. `C-g` stops the scan.
+- `C-c p f` is `C-x p f`.
+
 ### Searching a project (`M-s r`, `C-x p g`)
 
 [ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md):

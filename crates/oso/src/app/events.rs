@@ -118,6 +118,7 @@ impl App {
             UserEvent::EditorConfig => self.editorconfigs_read(),
             UserEvent::Migemo(read) => self.migemo_dictionary_read(*read),
             UserEvent::Walked(walked) => self.walked(event_loop, walked),
+            UserEvent::Scanned(scanned) => self.scanned(scanned),
             UserEvent::Grepped(found) => self.grepped(event_loop, found),
             UserEvent::LinesFound(found) => self.lines_found(event_loop, found),
             UserEvent::Previewed(read) => self.previewed(read),

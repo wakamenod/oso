@@ -40,6 +40,7 @@ mod loads;
 mod log_gate;
 mod migemo;
 mod opener;
+mod project_lists;
 mod projects;
 mod recent_files;
 mod reloads;
@@ -140,6 +141,8 @@ pub enum UserEvent {
     EditorConfig,
     /// The walker found a project's files, or ended (ADR 0114).
     Walked(crate::walk::Walked),
+    /// The scan for projects to switch to found roots, or ended (ADR 0197).
+    Scanned(crate::project::scan::Scanned),
     /// A project's search found rows, or ended (ADR 0114).
     Grepped(crate::grep::Found),
     /// A search of a buffer's lines found rows, or ended (ADR 0154).
@@ -321,6 +324,10 @@ pub struct App {
     walker: crate::walk::Walker,
     /// When the rows a walk sent are added if it sends nothing more.
     quiet_walk: walks::Quiet,
+    /// The thread that looks for projects for `project-switch-project` (ADR 0197).
+    scanner: crate::project::scan::Scanner,
+    /// The rows the scan of the newest list of projects has found, kept for the next list.
+    project_rows: project_lists::LastScan,
     /// The threads that search a project's files for `project-search` (ADR 0114).
     /// And the thread that searches a buffer's lines for `consult-line` (ADR 0154).
     grep: crate::grep::Grep,
@@ -405,6 +412,7 @@ impl App {
         let (lister, projects) = (files::lister(&waker), projects::detector(&waker));
         let (home_dir, editorconfigs) = projects::editorconfig_reader(&waker);
         let walker = walks::walker(&waker);
+        let scanner = project_lists::scanner(&waker);
         let (grep, previewer) = (greps::grep(&waker), greps::previewer(&waker));
         let sessions = sessions::worker(&waker, theme_directory.as_deref());
         let mut editor = starting_editor();
@@ -460,6 +468,8 @@ impl App {
             projects,
             walker,
             quiet_walk: walks::Quiet::default(),
+            scanner,
+            project_rows: project_lists::LastScan::default(),
             grep,
             previewer,
             trust_file: None,
@@ -532,6 +542,7 @@ impl App {
         self.stop_operation_if_asked();
         self.forget_listings();
         self.start_walks();
+        self.start_project_scans();
         self.start_project_search();
         self.start_saves();
         self.start_released();
