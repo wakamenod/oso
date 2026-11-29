@@ -5,7 +5,7 @@
 //!
 //! - The host keeps the lists and the view; `*enghi*` shows only what `draw` writes of them,
 //!   drawn again on each key, as the float's size changes, and as lists come back.
-//! - A change (`m`, `d`, `S`) goes to the thread with what the row was read at, and the lists
+//! - A change (a task's `m`, `d`, `S`) goes to the thread with what the row was read at, and the lists
 //!   come back after it, the row kept. While one is under way another waits, as the rows are
 //!   not yet what enghi holds; moving does not wait.
 //! - `o` hands the row's own address to the opener, which opens only an `https` one; `RET`
@@ -14,7 +14,8 @@
 //!   (ADR 0193): lists that come meanwhile are written, and the cursor goes back to the chosen
 //!   row once it shows.
 //! - Once the float closes, the list ends and its buffer goes; lists that come later are freed.
-//! - An action that asks (E4: `n l w t x f p .` and a project's `a t x`) walks `asking`'s chain:
+//! - An action that asks (E4: `n l w t x f p .` and a project's `a t x`; E5: `s` and a
+//!   project's `m`) walks `asking`'s chain:
 //!   each [`Step::Ask`] is a prompt the host opens, whose answer comes back here once the prompt
 //!   closed. One that closes with no answer cancels it; the change goes once every answer is in,
 //!   with what the row was read at as its key was pressed. While one asks another waits.
@@ -38,8 +39,8 @@ use super::route::Route;
 pub const BUFFER: &str = "*enghi*";
 
 /// The float's rows: the result, tab and scroll lines, 15 task rows, the rule and the key table
-/// (the author's choice, ADR 0193).
-const ROWS: usize = 28;
+/// (the author's choice, ADR 0193), whose `Move to` column is six keys with `s` (E5).
+const ROWS: usize = 29;
 
 /// The size drawn at while the float's own is not known: it is hidden, or not open yet.
 const UNKNOWN: Size = Size {
@@ -200,7 +201,7 @@ impl TaskList {
                 }
                 return Step::Send(Kind::ListUrl(url.clone()));
             }
-            (TaskListAct::Someday | TaskListAct::Skip, Chosen::Project(_)) => {
+            (TaskListAct::Skip, Chosen::Project(_)) => {
                 return self.say("That key acts on tasks, not projects".to_owned());
             }
             (TaskListAct::Skip, Chosen::Task(task)) if task.recurrence.is_empty() => {
@@ -238,6 +239,13 @@ impl TaskList {
         Step::Send(Kind::Lists(Some(change)))
     }
 
+    /// Whether `act` asks before it changes the chosen row ([`super::asking::asks`]).
+    pub fn asks(&self, act: TaskListAct) -> bool {
+        (self.lists.as_ref())
+            .and_then(|lists| self.view.chosen(lists))
+            .is_some_and(|chosen| super::asking::asks(act, chosen))
+    }
+
     /// What `act`, an action that asks, starts on the chosen row, `today` being the host's day,
     /// `YYYY-MM-DD`.
     pub fn ask(&mut self, act: TaskListAct, today: &str) -> Step {
@@ -272,16 +280,27 @@ impl TaskList {
     /// that it closed; `None` back if no action waits for one, or its prompt is still open,
     /// as an answer then is not to it.
     pub fn answer(&mut self, editor: &Editor, answer: Option<&str>) -> Option<Step> {
+        self.reply(editor, |asking| match answer {
+            Some(text) => asking.answered(text),
+            None => asking.confirmed(),
+        })
+    }
+
+    /// `n` to the question the action opened last, now that it closed: an answer to a repeat's
+    /// end or a review date, else the end of the action (E5); `None` back as [`Self::answer`].
+    pub fn declined(&mut self, editor: &Editor) -> Option<Step> {
+        self.reply(editor, Asking::declined)
+    }
+
+    /// What `reply` makes of the action's answer, once the prompt it opened last closed.
+    fn reply(&mut self, editor: &Editor, reply: impl FnOnce(&mut Asking) -> Next) -> Option<Step> {
         let prompt = self.asked?;
         if editor.prompts().iter().any(|open| open.id() == prompt) {
             return None;
         }
         let asking = self.asking.as_mut()?;
         self.asked = None;
-        let next = match answer {
-            Some(text) => asking.answered(text),
-            None => asking.confirmed(),
-        };
+        let next = reply(asking);
         Some(self.next(next))
     }
 
@@ -529,3 +548,7 @@ fn highlight(look: Look) -> Highlight {
 #[cfg(test)]
 #[path = "tasks_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tasks_dates_tests.rs"]
+mod dates_tests;

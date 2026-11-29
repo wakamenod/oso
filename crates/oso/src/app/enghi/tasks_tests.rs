@@ -60,7 +60,7 @@ fn the_first_lists_open_the_float_at_the_completion_float_s_place() {
     assert_eq!(editor.window().buffer(), id);
     assert_eq!(editor.tiled().0.id(), tiled);
     let regions = editor.buffer_float_layout().unwrap();
-    assert!(regions.inner.rows <= 28, "{regions:?}");
+    assert!(regions.inner.rows <= 29, "{regions:?}");
     // It shows the Inbox, its first row chosen, lit, with the cursor at its start.
     let text = float_text(&editor);
     assert!(text.contains("Inbox 2 · Next 1"), "{text}");
@@ -157,13 +157,13 @@ fn a_project_s_keys_are_d_o_and_ret() {
     assert!(float_text(&editor).contains("Projects 2"));
     list.draw(&mut editor, NOW);
     assert!(float_text(&editor).contains("›   project 1"));
-    for key in [TaskListAct::Someday, TaskListAct::Skip] {
-        assert_eq!(list.key(key), Step::Draw, "{key:?}");
-        assert_eq!(
-            list.view_last(),
-            Some("That key acts on tasks, not projects")
-        );
-    }
+    assert_eq!(list.key(TaskListAct::Skip), Step::Draw);
+    assert_eq!(
+        list.view_last(),
+        Some("That key acts on tasks, not projects")
+    );
+    // A project's `m` asks, through `ask` (E5).
+    assert!(list.asks(TaskListAct::Someday));
     assert_eq!(
         list.key(TaskListAct::OpenUrl),
         Step::Send(Kind::ListUrl("https://example.com/p".into()))

@@ -48,8 +48,8 @@ prompt reads a date.
   - **centered on the frame's text area**, with columns and rows each given as a cap and a
     share of the text area (jejeje's results: 100 columns and 75%, 30 rows and 60%);
   - **the completion float's place**: its center and its width (62%, at least 40 columns), with
-    rows of the owner's (enghi's task list: its own fixed height, about 28 rows, for 15 task
-    rows, its result, tab and scroll lines and the key table).
+    rows of the owner's (enghi's task list: its own fixed height, 29 rows since ADR 0191's E5,
+    for 15 task rows, its result, tab and scroll lines and the key table).
   Either is never closer than 2 columns or 1 row to an edge, and never taller than the text
   area; a small frame gives up rows first.
 - **It looks like the completion float**: the text's background, the 5-point border, square
@@ -158,7 +158,8 @@ the faces `CalendarToday`, `CalendarDefault` and `CalendarSelected`:
 - **An impossible date**, such as `2026-02-30`, names none, and the prompt says `Not a date`; Org
   would roll it over.
 - **Only the years 0001 to 9999** are read and given, so that the answer always has four
-  digits; the calendar's keys stop at their first and last days. A month on from a longer
+  digits; the calendar's keys stop at their first and last days. Nothing typed on a default past
+  them names none, as an owner's default may come from elsewhere (ADR 0191, E5). A month on from a longer
   month's last day is the shorter month's last, as Emacs's `calendar-forward-month` moves.
 - **Days count from 1970-01-01** over any `i64`, in `i64` arithmetic within some 3e9 years and
   `i128` past it, so the listing's dates and the other copies of the conversion (`dired::rows`,
@@ -179,8 +180,8 @@ the faces `CalendarToday`, `CalendarDefault` and `CalendarSelected`:
 - **Today** is read as the prompt opens, from the clock and the local offset. `oso-utc-offset`
   reads the offset off the UI thread at start and once a minute, as reading it may read the time
   zone's file; until its first reading, today is UTC's, as a listing's dates are.
-- `ArgSpec::Date` opens one on today for a command, as enghi's `s` will; the agent channel never
-  runs such a command. A dev command, `dev-read-date` on `<f33>`, opens one for the end-to-end
+- `ArgSpec::Date` opens one on today for a command; the agent channel never runs such a
+  command. enghi's `s` (ADR 0191, E5) opens one from the host instead, on the task's own day. A dev command, `dev-read-date` on `<f33>`, opens one for the end-to-end
   flows and echoes `Date: YYYY-MM-DD`. The dev state's prompt has `"date": {"selected", "today",
   "default"}`.
 

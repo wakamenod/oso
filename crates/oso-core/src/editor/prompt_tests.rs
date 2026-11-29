@@ -382,3 +382,60 @@ fn a_third_answer_runs_its_command_and_only_a_question_with_one_takes_it() {
     assert_eq!(editor.answer_question_third(), Err(PromptError::NoPrompt));
     assert!(editor.prompt().is_some());
 }
+
+#[test]
+fn a_question_with_a_no_runs_it_on_n_and_nothing_on_quit() {
+    let mut editor = editor(3);
+    editor
+        .ask_with_no("Stop repeating on a date?", "yes-cmd", "no-cmd")
+        .unwrap();
+    assert_eq!(
+        editor.prompt().unwrap().label(),
+        "Stop repeating on a date? (y or n)"
+    );
+    editor.answer_question(false).unwrap();
+    assert!(editor.prompt().is_none());
+    assert!(matches!(
+        editor.take_prompt_outcome(),
+        Some(Outcome::Run("no-cmd"))
+    ));
+    editor.ask_with_no("Set?", "yes-cmd", "no-cmd").unwrap();
+    editor.answer_question(true).unwrap();
+    assert!(matches!(
+        editor.take_prompt_outcome(),
+        Some(Outcome::Run("yes-cmd"))
+    ));
+    // `C-g` still runs nothing.
+    editor.ask_with_no("Set?", "yes-cmd", "no-cmd").unwrap();
+    editor.quit();
+    assert!(editor.prompt().is_none());
+    assert!(editor.take_prompt_outcome().is_none());
+}
+
+#[test]
+fn a_question_without_a_no_still_runs_nothing_on_n() {
+    let mut editor = editor(3);
+    editor.ask("Exit?", "exit-now").unwrap();
+    editor.answer_question(false).unwrap();
+    assert!(editor.prompt().is_none());
+    assert!(editor.take_prompt_outcome().is_none());
+    let third = Third {
+        command: "quit-when-idle",
+        verb: "wait",
+    };
+    (editor.ask_with_third("Exit?", "exit-now", ["exit", "stay"], third)).unwrap();
+    editor.answer_question(false).unwrap();
+    assert!(editor.take_prompt_outcome().is_none());
+}
+
+#[test]
+fn an_agent_s_question_still_runs_nothing_on_n() {
+    let mut editor = editor(3);
+    editor
+        .ask_for_agent("Run it?", "exit-now", ["run", "skip"])
+        .unwrap();
+    editor.answer_question(false).unwrap();
+    assert!(editor.prompt().is_none());
+    assert!(editor.take_prompt_outcome().is_none());
+    assert!(!editor.take_agents_answer());
+}

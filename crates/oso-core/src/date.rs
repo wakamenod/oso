@@ -197,7 +197,7 @@ fn days_in_month(year: i64, month: u8) -> u8 {
 
 /// The date `input` names, as Org's `org-read-date` takes it, with spaces around it (ADR 0193):
 ///
-/// - nothing: `default`;
+/// - nothing: `default`, if it is in those years;
 /// - `.`: `today`;
 /// - `2026-12-03`, also `2026-12-3`: that day;
 /// - `12-3`: that day this year, or next year once it has passed;
@@ -211,7 +211,7 @@ fn days_in_month(year: i64, month: u8) -> u8 {
 pub fn parse(input: &str, today: Date, default: Date) -> Option<Date> {
     let text = input.trim();
     let found = match text.as_bytes().first() {
-        None => return Some(default),
+        None => default,
         Some(b'.') if text.len() == 1 => today,
         Some(b'+') => relative(&text[1..], 1, today)?,
         Some(b'-') => relative(&text[1..], -1, today)?,

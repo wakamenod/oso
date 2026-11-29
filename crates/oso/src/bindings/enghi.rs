@@ -23,6 +23,7 @@ pub const TASK_LIST: &[(&str, &str)] = &[
     ("p", "enghi-list-to-project"),
     ("l", "enghi-list-later"),
     ("w", "enghi-list-waiting"),
+    ("s", "enghi-list-schedule"),
     ("m", "enghi-list-someday"),
     ("d", "enghi-list-done"),
     ("S", "enghi-list-skip"),

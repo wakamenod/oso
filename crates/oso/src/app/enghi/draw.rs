@@ -16,7 +16,6 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use oso_core::date::Date;
 use oso_core::display_map::text_clusters;
 
 use super::api::Task;
@@ -78,8 +77,7 @@ const FIXED: usize = 7;
 /// A key and what it does, as the key table shows it.
 type Key = (&'static str, &'static str);
 
-/// The tasks' keys in columns, each under its heading, as enghi.el's `enghi--triage-columns`
-/// with only the keys there are: `s` comes with the calendar (E5).
+/// The tasks' keys in columns, each under its heading, as enghi.el's `enghi--triage-columns`.
 const TASK_KEYS: &[(&str, &[Key])] = &[
     (
         "Move to",
@@ -88,6 +86,7 @@ const TASK_KEYS: &[(&str, &[Key])] = &[
             ("p", "Project"),
             ("l", "Later"),
             ("w", "Waiting"),
+            ("s", "Scheduled"),
             ("m", "Someday"),
         ],
     ),
@@ -96,10 +95,10 @@ const TASK_KEYS: &[(&str, &[Key])] = &[
     ("View", &[("RET", "Details"), ("o", "Open URL")]),
 ];
 
-/// The projects' keys, as `enghi--triage-project-columns`: `m` comes with the calendar (E5).
+/// The projects' keys, as `enghi--triage-project-columns`.
 const PROJECT_KEYS: &[(&str, &[Key])] = &[
     ("Project", &[("a", "Add next"), ("t", "Rename")]),
-    ("Status", &[("d", "Done"), ("x", "Drop")]),
+    ("Status", &[("d", "Done"), ("m", "Someday"), ("x", "Drop")]),
     ("View", &[("RET", "Details"), ("o", "Open URL")]),
 ];
 
@@ -272,22 +271,16 @@ fn age(created: &str, now: i64) -> Option<String> {
             .then(|| text.parse::<i64>().ok())
             .flatten()
     };
-    let mut date = date.split('-');
-    let (year, month, day) = (
-        number(date.next()?, 4)?,
-        number(date.next()?, 2).filter(|m| (1..=12).contains(m))?,
-        number(date.next()?, 2).filter(|d| (1..=31).contains(d))?,
-    );
+    let date = super::list::day_of(date)?;
     let mut clock = clock.split(':');
     let (hour, minute, second) = (
         number(clock.next()?, 2).filter(|h| *h < 24)?,
         number(clock.next()?, 2).filter(|m| *m < 60)?,
         number(clock.next()?, 2).filter(|s| *s <= 60)?,
     );
-    if date.next().is_some() || clock.next().is_some() {
+    if clock.next().is_some() {
         return None;
     }
-    let date = Date::new(year, u8::try_from(month).ok()?, u8::try_from(day).ok()?)?;
     let days = date.days();
     let then = days * 86_400 + hour * 3600 + minute * 60 + second;
     match (now - then).div_euclid(86_400) {

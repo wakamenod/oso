@@ -33,9 +33,9 @@ const COMMANDS: [&str; 4] = [
 ];
 
 /// The fake enghi, running until the flow ends.
-struct Fake {
+pub(super) struct Fake {
     child: Child,
-    port: u16,
+    pub(super) port: u16,
     requests: PathBuf,
 }
 
@@ -48,7 +48,7 @@ impl Drop for Fake {
 
 impl Fake {
     /// Starts the fake with `script`, and waits for its port.
-    fn start(scratch: &Scratch, script: &Value) -> Self {
+    pub(super) fn start(scratch: &Scratch, script: &Value) -> Self {
         let script = scratch.write("enghi/script.json", script.to_string().as_bytes());
         let dir = scratch.path().join("enghi");
         let (port_file, requests) = (dir.join("port"), dir.join("requests.jsonl"));
@@ -96,7 +96,7 @@ impl Fake {
 
     /// The requests it was asked, each `{"method", "path", "host", "content_type", "body"}`.
     /// A line not ended yet is still being written, and left out.
-    fn requests(&self) -> Vec<Value> {
+    pub(super) fn requests(&self) -> Vec<Value> {
         let text = fs::read_to_string(&self.requests).unwrap_or_default();
         text.split_inclusive('\n')
             .filter(|line| line.ends_with('\n'))
@@ -114,7 +114,7 @@ fn replace(path: &Path, text: &str) {
 }
 
 /// Whether every one of enghi's commands is hidden, or none is.
-fn hidden(state: &Value, all: bool) -> bool {
+pub(super) fn hidden(state: &Value, all: bool) -> bool {
     let names = state["hidden_commands"]
         .as_array()
         .cloned()
@@ -184,18 +184,18 @@ fn enghi_is_hidden_until_its_url_is_read_and_says_its_status() {
 }
 
 /// A task as enghi's API gives one.
-fn task(id: u64, title: &str, state: &str, version: u64) -> Value {
+pub(super) fn task(id: u64, title: &str, state: &str, version: u64) -> Value {
     let created = "2026-11-01 10:00:00";
     json!({"id": id, "title": title, "state": state, "version": version, "created_at": created})
 }
 
 /// `{"tasks": [...]}`, as a route's answer.
-fn tasks(tasks: &[Value]) -> Value {
+pub(super) fn tasks(tasks: &[Value]) -> Value {
     json!({"status": 200, "body": {"tasks": tasks}})
 }
 
 /// The requests of `method` and `path`, without the query.
-fn asked<'a>(requests: &'a [Value], method: &str, path: &str) -> Vec<&'a Value> {
+pub(super) fn asked<'a>(requests: &'a [Value], method: &str, path: &str) -> Vec<&'a Value> {
     (requests.iter())
         .filter(|request| request["method"] == method)
         .filter(|request| {
@@ -469,13 +469,13 @@ fn asking_fake(scratch: &Scratch) -> Fake {
 }
 
 /// The innermost prompt's label, once one is open.
-fn prompt_label(state: &Value) -> Option<String> {
+pub(super) fn prompt_label(state: &Value) -> Option<String> {
     let prompts = state["prompts"].as_array()?;
     prompts.last()?["prompt"].as_str().map(str::to_owned)
 }
 
 /// Waits for a prompt that says `label`, the float hidden beneath it.
-fn wait_for_prompt(app: &mut App, label: &str) {
+pub(super) fn wait_for_prompt(app: &mut App, label: &str) {
     let state = app.wait_for(label, |state| {
         prompt_label(state).is_some_and(|said| said.starts_with(label))
     });
@@ -483,7 +483,7 @@ fn wait_for_prompt(app: &mut App, label: &str) {
 }
 
 /// Waits until the fake was asked `count` times for the stalled projects: that many loads.
-fn wait_for_loads(fake: &Fake, count: usize) {
+pub(super) fn wait_for_loads(fake: &Fake, count: usize) {
     let deadline = Instant::now() + Duration::from_secs(10);
     while asked(&fake.requests(), "GET", "/api/projects/stalled").len() < count {
         assert!(
@@ -496,7 +496,7 @@ fn wait_for_loads(fake: &Fake, count: usize) {
 }
 
 /// The JSON body of a request, as the fake recorded it.
-fn json_body(request: &Value) -> Value {
+pub(super) fn json_body(request: &Value) -> Value {
     serde_json::from_str(request["body"].as_str().unwrap()).unwrap()
 }
 

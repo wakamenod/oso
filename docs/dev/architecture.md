@@ -312,7 +312,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   The keys that ask (E4) walk a chain (`app/enghi/asking.rs`): the host opens each prompt
   through `Dispatcher::read_for_host`, its answer comes back as `enghi-list-answer` or a
   question's `y` as `enghi-list-confirmed`, and once every answer is in the thread makes the
-  change, a few calls in order (`app/enghi/changes.rs`).
+  change, a few calls in order (`app/enghi/changes.rs`). `s` and a project's `m` (E5,
+  `app/enghi/asking/dates.rs`) open the date prompt in the same chain, and a question's `n`
+  comes back as `enghi-list-declined`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

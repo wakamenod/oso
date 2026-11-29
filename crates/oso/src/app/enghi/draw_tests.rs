@@ -15,7 +15,7 @@ const NOW: i64 = 1_795_953_600;
 
 const WIDE: Size = Size {
     columns: 100,
-    rows: 28,
+    rows: 29,
 };
 
 fn cells(text: &str) -> usize {
@@ -67,11 +67,12 @@ fn a_list_is_written_as_enghi_el_s_posframe() {
     expected.extend([
         String::new(),
         "─".repeat(74),
-        " Move to        Finish      Task          View".into(),
-        "  n  Next        d  Done     .  Start      RET  Details".into(),
-        "  p  Project     S  Skip     t  Rename     o    Open URL".into(),
-        "  l  Later       x  Drop     f  File".into(),
+        " Move to          Finish      Task          View".into(),
+        "  n  Next          d  Done     .  Start      RET  Details".into(),
+        "  p  Project       S  Skip     t  Rename     o    Open URL".into(),
+        "  l  Later         x  Drop     f  File".into(),
         "  w  Waiting".into(),
+        "  s  Scheduled".into(),
         "  m  Someday".into(),
         String::new(),
         "  j/k  Move    Tab  List    g  Refresh    q  Quit".into(),
@@ -166,8 +167,10 @@ fn the_side_column_says_what_each_list_waits_on() {
     );
     assert!(drawn.text.contains(&row(false, false, "project 3", "")));
     assert_eq!(looks_at(&drawn, "no next"), [Look::Alert]);
-    // The projects' keys are theirs.
+    // The projects' keys are theirs, `m` among them (E5).
     assert!(drawn.text.contains(" Status"), "{}", drawn.text);
+    assert!(drawn.text.contains("m  Someday"), "{}", drawn.text);
+    assert!(!drawn.text.contains("s  Scheduled"), "{}", drawn.text);
     assert!(!drawn.text.contains("Move to"), "{}", drawn.text);
 }
 
@@ -228,8 +231,8 @@ fn a_shorter_float_shows_fewer_rows_and_keeps_the_keys() {
     let drawn = draw(&lists, &view, size, NOW);
     let lines = lines(&drawn);
     assert_eq!(lines.len(), 20);
-    assert_eq!(lines[9], row(false, false, "task 107", ""));
-    assert_eq!(lines[10], "   ↓ 33 more");
+    assert_eq!(lines[8], row(false, false, "task 106", ""));
+    assert_eq!(lines[9], "   ↓ 34 more");
     assert!(lines[19].contains("Quit"), "{lines:?}");
     // However few its rows, a row is shown, at the narrowest a float is.
     for rows in 0..12 {
@@ -290,11 +293,12 @@ fn the_projects_list_shows_its_own_keys_in_the_same_room() {
     let lines = lines(&drawn);
     let rule = lines.iter().position(|line| line.starts_with('─')).unwrap();
     assert_eq!(
-        lines[rule + 1..rule + 4],
+        lines[rule + 1..rule + 5],
         [
-            " Project         Status      View",
-            "  a  Add next     d  Done     RET  Details",
-            "  t  Rename       x  Drop     o    Open URL",
+            " Project         Status         View",
+            "  a  Add next     d  Done        RET  Details",
+            "  t  Rename       m  Someday     o    Open URL",
+            "                  x  Drop",
         ]
     );
     // The room of the tasks' taller table is kept, so the float keeps its size.

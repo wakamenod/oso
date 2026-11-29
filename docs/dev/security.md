@@ -540,6 +540,14 @@ network features.
   opens only through `Route` (`/wiki/SLUG`). The agent channel sees only each prompt's kind;
   the dev socket, in dev builds, shows a prompt's label, answer and candidates, which hold
   enghi's titles, as for any prompt.
+- The task list's dates (ADR 0191, E5): `s` and a project's `m` change nothing until the last
+  answer, at the version read as the key was pressed. A date is taken only as `YYYY-MM-DD` in
+  the years 0001 to 9999; a day enghi gave that is none opens the calendar on today, and a rule
+  enghi gave that was cut or written out is not offered back. A question's `n` runs a command
+  only where it was asked with `Editor::ask_with_no`, which only the task list does:
+  `enghi-list-declined` needs a question's `n`, as `enghi-list-confirmed` needs a `y`, and is
+  taken only from the list's own question once it closed. Every other question, the agent
+  channel's among them, still runs nothing on `n`.
 - `jejeje-test` (step 3, J2) builds the buffer's file and runs `je test` on it, in trusted and
   untrusted projects alike (the author's exception, ADR 0191's "Trust"). Its command comes only
   from `[jejeje.run.EXTENSION]`, oso's own table or what the person types after `C-u`, checked

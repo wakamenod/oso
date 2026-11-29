@@ -2702,6 +2702,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::Step
 pub enum oso_core::editor::TaskListAct
 pub oso_core::editor::TaskListAct::AddNext
 pub oso_core::editor::TaskListAct::Confirmed
+pub oso_core::editor::TaskListAct::Declined
 pub oso_core::editor::TaskListAct::Done
 pub oso_core::editor::TaskListAct::Down
 pub oso_core::editor::TaskListAct::Drop
@@ -2714,6 +2715,7 @@ pub oso_core::editor::TaskListAct::OpenUrl
 pub oso_core::editor::TaskListAct::PreviousList
 pub oso_core::editor::TaskListAct::Reload
 pub oso_core::editor::TaskListAct::Rename
+pub oso_core::editor::TaskListAct::Schedule
 pub oso_core::editor::TaskListAct::Skip
 pub oso_core::editor::TaskListAct::Someday
 pub oso_core::editor::TaskListAct::Start
@@ -3317,6 +3319,7 @@ pub fn oso_core::editor::Editor::tiled(&self) -> (&oso_core::window::Window, &os
 pub fn oso_core::editor::Editor::walk_history(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::answer_question_third(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::ask_with_no(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with_third(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2], oso_core::minibuffer::Third) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::append_internal_text(&mut self, oso_core::buffer::BufferId, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
@@ -5837,6 +5840,7 @@ pub oso_core::minibuffer::Kind::Number
 pub oso_core::minibuffer::Kind::Number::history: core::option::Option<&'static str>
 pub oso_core::minibuffer::Kind::Passphrase
 pub oso_core::minibuffer::Kind::Question
+pub oso_core::minibuffer::Kind::Question::no: core::option::Option<&'static str>
 pub oso_core::minibuffer::Kind::Question::third: core::option::Option<oso_core::minibuffer::Third>
 pub oso_core::minibuffer::Kind::Question::verbs: [&'static str; 2]
 pub oso_core::minibuffer::Kind::Question::yes: &'static str

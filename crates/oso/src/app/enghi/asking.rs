@@ -1,4 +1,4 @@
-//! The questions of the task list's actions that ask (ADR 0191, E4), in the order enghi.el's
+//! The questions of the task list's actions that ask (ADR 0191, E4; its dates, E5, in `dates`), in the order enghi.el's
 //! `enghi-task-list` asks them: what to ask next, what each answer comes to, and the change once
 //! every answer is in.
 //!
@@ -18,8 +18,10 @@ use super::api::{Context, Id, Project, Task};
 use super::changes::{self, Change, Read, Target};
 use super::list::Chosen;
 
+mod dates;
 mod offers;
 
+use dates::Dates;
 use offers::tags_of;
 
 /// The candidate that stands for no project, or no context.
@@ -34,15 +36,22 @@ pub enum Ask {
         default: String,
         history: &'static str,
     },
-    /// One of `items`, in their order, the first chosen; any text too if `takes_input`.
+    /// One of `items`, in their order, the first chosen, each with its note in `notes` if
+    /// given; any text too if `takes_input`.
     Pick {
         label: &'static str,
         items: Vec<String>,
+        notes: Vec<String>,
         takes_input: bool,
         history: &'static str,
     },
     /// A question answered by `y` or `n`.
     YesNo(String),
+    /// A day, on a calendar opened on `default`, else today (E5).
+    Date {
+        label: &'static str,
+        default: Option<oso_core::date::Date>,
+    },
 }
 
 /// What comes after a key or an answer.
@@ -81,6 +90,10 @@ enum Goal {
     File,
     ToProject,
     AddNext,
+    /// A task scheduled, and how it repeats (E5).
+    Schedule,
+    /// A project to Someday, with a review date if one is wanted (E5).
+    ProjectSomeday,
 }
 
 /// The row an action acts on, as it was read.
@@ -125,6 +138,14 @@ enum Field {
     NextAction,
     /// Whether to drop it.
     Drop,
+    /// A task's day, its repeat, whether it stops and its last day (E5).
+    Date,
+    Repeat,
+    StopRepeating,
+    Ends,
+    /// Whether to set a project's review date, and the date.
+    SetReview,
+    Review,
 }
 
 /// An action between its key and its change.
@@ -147,23 +168,29 @@ pub struct Asking {
     outcome: Option<String>,
     /// The second line read: the tags, or the words of a next action.
     second: Option<String>,
+    /// What `s` and a project's `m` read.
+    dates: Dates,
 }
 
-/// Whether `act` names an action that asks before it changes anything.
-pub fn asks(act: oso_core::editor::TaskListAct) -> bool {
+/// Whether `act` on `chosen` asks before it changes anything: a project's `m` asks for a
+/// review date (E5), a task's changes it at once.
+pub fn asks(act: oso_core::editor::TaskListAct, chosen: Chosen<'_>) -> bool {
     use oso_core::editor::TaskListAct as A;
-    matches!(
-        act,
-        A::ToNext
-            | A::Later
-            | A::Waiting
-            | A::Rename
-            | A::Drop
-            | A::File
-            | A::ToProject
-            | A::Start
-            | A::AddNext
-    )
+    let project_someday = act == A::Someday && matches!(chosen, Chosen::Project(_));
+    project_someday
+        || matches!(
+            act,
+            A::ToNext
+                | A::Later
+                | A::Waiting
+                | A::Rename
+                | A::Drop
+                | A::File
+                | A::ToProject
+                | A::Start
+                | A::AddNext
+                | A::Schedule
+        )
 }
 
 /// Whether `task` is on the Next Actions list: in Next, or scheduled on `today` or before,
@@ -227,6 +254,8 @@ impl Asking {
             (A::File, Chosen::Task(task)) => (Goal::File, task_of(task)),
             (A::ToProject, Chosen::Task(task)) => (Goal::ToProject, task_of(task)),
             (A::AddNext, Chosen::Project(project)) => (Goal::AddNext, project_of(project)),
+            (A::Schedule, Chosen::Task(task)) => (Goal::Schedule, task_of(task)),
+            (A::Someday, Chosen::Project(project)) => (Goal::ProjectSomeday, project_of(project)),
             (A::AddNext, Chosen::Task(_)) => {
                 return (None, say("That key acts on projects, not tasks"));
             }
@@ -256,6 +285,7 @@ impl Asking {
             first: None,
             outcome: None,
             second: None,
+            dates: Dates::of(chosen),
         };
         let next = if matches!(goal, Goal::ToNext { .. } | Goal::ToProject | Goal::AddNext) {
             Next::Contexts
@@ -287,6 +317,18 @@ impl Asking {
                 text("Outcome (optional): ", "", "enghi-outcome"),
             ),
             Some(Field::Drop) => self.advance_with(|this| this.first = Some(String::new())),
+            Some(Field::StopRepeating) => self.ends_prompt(),
+            Some(Field::SetReview) => self.review_prompt(),
+            _ => cancelled(),
+        }
+    }
+
+    /// The `n` to the question open: no end to a repeat, or no review date (E5); to any other
+    /// question it ends the action, as `C-g` does.
+    pub fn declined(&mut self) -> Next {
+        match self.asked.take() {
+            Some(Field::StopRepeating) => self.no_end(),
+            Some(Field::SetReview) => self.no_review(),
             _ => cancelled(),
         }
     }
@@ -322,8 +364,10 @@ impl Asking {
             Field::Tags | Field::NextAction => {
                 self.advance_with(|this| this.second = Some(answer.to_owned()))
             }
-            // A question is answered by `y`, which `confirmed` takes.
-            Field::Create(_) | Field::Drop => cancelled(),
+            Field::Date | Field::Ends | Field::Review => self.date_answered(&asked, answer),
+            Field::Repeat => self.repeat_answered(answer),
+            // A question is answered by `y`, which `confirmed` takes, or `n`, `declined`.
+            Field::Create(_) | Field::Drop | Field::StopRepeating | Field::SetReview => cancelled(),
         }
     }
 
@@ -421,6 +465,8 @@ impl Asking {
                 }),
             },
             Goal::Drop => self.drop_next(read),
+            Goal::Schedule => self.schedule_next(),
+            Goal::ProjectSomeday => self.someday_next(),
             Goal::File => self.file_next(read),
             Goal::ToProject => self.project_next(read),
             Goal::AddNext => match self.second.clone() {

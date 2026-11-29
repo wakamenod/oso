@@ -592,6 +592,7 @@ mod tests {
         yes: "exit",
         verbs: ["exit", "stay"],
         third: None,
+        no: None,
     };
 
     #[test]

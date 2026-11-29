@@ -225,6 +225,13 @@ fn a_date_past_the_four_digit_years_names_none() {
     let first = date(1, 1, 1);
     assert_eq!(parse("-1d", first, first), None);
     assert_eq!(read("0000-01-01"), None);
+    // Nor does nothing typed on a default past them, as an owner's default may be.
+    let today = date(2026, 11, 29);
+    for default in [date(0, 1, 1), date(10_000, 1, 1)] {
+        assert_eq!(parse("", today, default), None, "{default}");
+        assert_eq!(parse("  ", today, default), None, "{default}");
+    }
+    assert_eq!(parse("", today, first), Some(first));
 }
 
 #[test]

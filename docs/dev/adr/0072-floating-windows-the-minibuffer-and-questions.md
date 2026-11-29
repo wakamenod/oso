@@ -1,6 +1,6 @@
 # 0072. Floating windows, the minibuffer and questions
 
-- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116 and 0158
+- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158 and 0191
 - Date: 2026-11-08
 
 ## Context
@@ -157,7 +157,8 @@ covered cursor, long input and the IME. They are marked "(chosen)" where they ap
 ### Questions
 
 - **A command that has to ask ends, and leaves a question** through `Editor::ask`: its text, and the
-  name of the command `y` runs, confirmed. `n` runs nothing. A name that is no command is a bug, which
+  name of the command `y` runs, confirmed. `n` runs nothing, unless the question names a command
+  for it (`Editor::ask_with_no`, ADR 0191, E5). A name that is no command is a bug, which
   the log and the echo area say. No closure is kept, so commands keep no
   state, and the answer runs a command like any other, which reads `ctx.confirmed()`.
 - **The command `y` runs checks again,** and asks again if more is at risk than the question said.

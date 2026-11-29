@@ -93,8 +93,22 @@ pub enum Change {
         action: String,
         context: Context,
     },
+    /// A task scheduled `on` a day, `YYYY-MM-DD`, repeating by `rule` until `ends`; an empty
+    /// rule or end clears it, as enghi.el's `s` does (E5).
+    Schedule {
+        task: Read,
+        on: String,
+        rule: String,
+        ends: String,
+    },
     /// A project renamed.
     ProjectRename { project: Read, title: String },
+    /// A project to Someday, back in the weekly review on `review` if given; with none, the
+    /// date it had stays, as enghi.el's `m` sends none (E5).
+    ProjectSomeday {
+        project: Read,
+        review: Option<String>,
+    },
     /// A project dropped.
     ProjectDrop { project: Read },
 }
@@ -271,11 +285,52 @@ fn made(enghi: &mut Enghi<'_>, change: &Change) -> Result<String, String> {
             patch_project(enghi, project, fields([("title", json!(title))]))?;
             Ok(format!("Renamed: {title}"))
         }
+        Change::Schedule {
+            task,
+            on,
+            rule,
+            ends,
+        } => {
+            let fields = fields([
+                ("state", json!("scheduled")),
+                ("scheduled_on", json!(on)),
+                ("recurrence", json!(rule)),
+                ("recurrence_ends_on", json!(ends)),
+            ]);
+            enghi.patch(task.id, task.version, fields)?;
+            Ok(scheduled(&task.title, on, rule, ends))
+        }
+        Change::ProjectSomeday { project, review } => {
+            let mut fields = fields([("status", json!("someday"))]);
+            if let Some(review) = review {
+                fields.insert("review_on".into(), json!(review));
+            }
+            patch_project(enghi, project, fields)?;
+            Ok(match review {
+                Some(review) => format!("→ Someday: {} (review: {review})", project.title),
+                None => format!("→ Someday: {}", project.title),
+            })
+        }
         Change::ProjectDrop { project } => {
             patch_project(enghi, project, fields([("status", json!("dropped"))]))?;
             Ok(format!("Dropped: {}", project.title))
         }
     }
+}
+
+/// What a schedule says, as enghi.el's: the day, then the rule and its end, if any.
+fn scheduled(title: &str, on: &str, rule: &str, ends: &str) -> String {
+    let rule = if rule.is_empty() {
+        String::new()
+    } else {
+        format!(", {rule}")
+    };
+    let ends = if ends.is_empty() {
+        String::new()
+    } else {
+        format!(" until {ends}")
+    };
+    format!("→ Scheduled: {title} ({on}{rule}{ends})")
 }
 
 /// `task` to Next in the project `target` names, made first if it is new, with `context`;

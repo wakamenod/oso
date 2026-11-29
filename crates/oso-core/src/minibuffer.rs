@@ -85,13 +85,15 @@ pub enum Kind {
     /// (ADR 0076). `RET` gives the selected candidate.
     Complete { history: &'static str },
     /// A question answered by `y` or `n`. `yes` names the command `y` runs, confirmed,
-    /// which checks again what was true when it was asked. `n` runs nothing. `verbs` say
+    /// which checks again what was true when it was asked. `n` runs `no` if given, as `y`
+    /// runs `yes`, else nothing; `C-g` runs nothing either way (ADR 0191, E5). `verbs` say
     /// what `y` and `n` do, after their keys (ADR 0075). `third`, if any, is what `w` does
     /// (ADR 0133).
     Question {
         yes: &'static str,
         verbs: [&'static str; 2],
         third: Option<Third>,
+        no: Option<&'static str>,
     },
     /// A review comment's draft (ADR 0122): any text, over several rows that wrap, in no
     /// history. `RET` breaks a line; its own key keeps it.
@@ -635,6 +637,7 @@ mod tests {
         yes: "x",
         verbs: ["exit", "stay"],
         third: None,
+        no: None,
     };
 
     #[test]
@@ -735,6 +738,7 @@ mod tests {
                 command: "w",
                 verb: "wait",
             }),
+            no: None,
         };
         let label = format!("Exit?{QUESTION_END_THIRD}");
         let layout = layout(&frame(40), &label, third, None);

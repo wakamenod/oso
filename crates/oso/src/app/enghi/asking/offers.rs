@@ -47,6 +47,7 @@ impl Asking {
                 .iter()
                 .map(|(label, _)| label.clone())
                 .collect(),
+            notes: Vec::new(),
             takes_input: true,
             history: "enghi-project",
         }
@@ -72,6 +73,7 @@ impl Asking {
                 .iter()
                 .map(|(label, _)| label.clone())
                 .collect(),
+            notes: Vec::new(),
             takes_input: false,
             history: "enghi-context",
         }
