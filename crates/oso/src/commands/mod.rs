@@ -22,6 +22,7 @@ pub(crate) mod dired;
 mod edit;
 pub use edit::MAX_CROSSINGS;
 pub use modes::FONT_LOCK;
+pub use projects::PROJECTS_LIST;
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
@@ -350,6 +351,7 @@ mod tests {
         "previous-history-element",
         "project-find-file",
         "project-search",
+        "project-switch-project",
         // Moving every terminal and session to another binary (ADR 0133).
         "oso-restart",
         // The person's microphone, and curl, which dictation starts, and what it learned of
@@ -538,6 +540,7 @@ mod tests {
         "native-session-result",
         "native-session-toggle",
         "native-session-todo",
+        "native-session-visit",
         // A native session's composer, queue and permission card: the person's message and
         // answers (ADR 0165, step 2).
         "native-card-allow",

@@ -488,6 +488,9 @@ pub oso_core::command::ArgSpec::Passphrase
 pub oso_core::command::ArgSpec::Passphrase::prompt: &'static str
 pub oso_core::command::ArgSpec::PastPrompt
 pub oso_core::command::ArgSpec::PastPrompt::prompt: &'static str
+pub oso_core::command::ArgSpec::Project
+pub oso_core::command::ArgSpec::Project::history: &'static str
+pub oso_core::command::ArgSpec::Project::list: &'static str
 pub oso_core::command::ArgSpec::ProjectFile
 pub oso_core::command::ArgSpec::ProjectFile::history: &'static str
 pub oso_core::command::ArgSpec::ProjectSearch
@@ -2135,6 +2138,7 @@ pub oso_core::editor::NativeAction::Toggle::all: bool
 pub oso_core::editor::NativeAction::Tool(isize)
 pub oso_core::editor::NativeAction::Transcript
 pub oso_core::editor::NativeAction::Unread
+pub oso_core::editor::NativeAction::Visit(usize)
 impl core::clone::Clone for oso_core::editor::NativeAction
 pub fn oso_core::editor::NativeAction::clone(&self) -> oso_core::editor::NativeAction
 impl core::cmp::Eq for oso_core::editor::NativeAction
@@ -3820,6 +3824,10 @@ pub fn oso_core::editor::Editor::open_past_prompts(&mut self, &str) -> core::res
 pub fn oso_core::editor::Editor::set_past_prompts(&mut self, alloc::sync::Arc<[alloc::sync::Arc<str>]>)
 pub fn oso_core::editor::Editor::take_past_prompt(&mut self) -> core::option::Option<alloc::sync::Arc<str>>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::open_project_list(&mut self, &'static str, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::projects_scanned(&mut self, u64, alloc::vec::Vec<oso_core::complete::Candidate>, core::option::Option<oso_core::editor::WalkEnd>)
+pub fn oso_core::editor::Editor::take_project_scan(&mut self) -> core::option::Option<oso_core::editor::ProjectScanRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_project_search(&mut self, std::path::PathBuf, &str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::rows_found(&mut self, u64, alloc::vec::Vec<oso_core::editor::ProjectSearchRow>, core::option::Option<oso_core::editor::WalkEnd>)
 pub fn oso_core::editor::Editor::search_highlights(&self, usize, &str, &mut alloc::vec::Vec<core::ops::range::Range<usize>>) -> core::option::Option<usize>
@@ -4168,6 +4176,13 @@ pub fn oso_core::editor::ProjectRequest::eq(&self, &oso_core::editor::ProjectReq
 impl core::fmt::Debug for oso_core::editor::ProjectRequest
 pub fn oso_core::editor::ProjectRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ProjectRequest
+pub struct oso_core::editor::ProjectScanRequest
+pub oso_core::editor::ProjectScanRequest::generation: u64
+pub oso_core::editor::ProjectScanRequest::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
+impl core::clone::Clone for oso_core::editor::ProjectScanRequest
+pub fn oso_core::editor::ProjectScanRequest::clone(&self) -> oso_core::editor::ProjectScanRequest
+impl core::fmt::Debug for oso_core::editor::ProjectScanRequest
+pub fn oso_core::editor::ProjectScanRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ProjectSearchHit
 pub oso_core::editor::ProjectSearchHit::column: usize
 pub oso_core::editor::ProjectSearchHit::line: usize
@@ -4256,6 +4271,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ReviewArea
 pub struct oso_core::editor::ReviewCells
 pub oso_core::editor::ReviewCells::added: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::cards: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::changed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::fillers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::headers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::refine_added: alloc::vec::Vec<oso_core::frame::CellRect>
@@ -6281,6 +6297,7 @@ pub oso_core::review::RowKind::Label::comment: oso_core::review::CommentId
 pub oso_core::review::RowKind::Lines
 pub oso_core::review::RowKind::Lines::first: u32
 pub oso_core::review::RowKind::Lines::hunk: usize
+pub oso_core::review::RowKind::Lines::paired: bool
 pub oso_core::review::RowKind::Lines::side: oso_core::review::Side
 pub oso_core::review::RowKind::Message
 pub oso_core::review::RowKind::Note
@@ -6498,6 +6515,7 @@ pub oso_core::review::Row::path: &'a [u8]
 impl oso_core::review::Row<'_>
 pub fn oso_core::review::Row<'_>::context(&self) -> core::option::Option<(u32, u32)>
 pub fn oso_core::review::Row<'_>::line(&self) -> core::option::Option<(oso_core::review::Side, u32)>
+pub fn oso_core::review::Row<'_>::number_on(&self, oso_core::review::Side) -> core::option::Option<u32>
 impl<'a> core::clone::Clone for oso_core::review::Row<'a>
 pub fn oso_core::review::Row<'a>::clone(&self) -> oso_core::review::Row<'a>
 impl<'a> core::cmp::Eq for oso_core::review::Row<'a>
@@ -6512,6 +6530,7 @@ impl oso_core::review::Rows
 pub fn oso_core::review::Rows::at(&self, usize) -> core::option::Option<oso_core::review::Row<'_>>
 pub fn oso_core::review::Rows::line_of(&self, &[u8], core::option::Option<(oso_core::review::Side, u32)>) -> core::option::Option<usize>
 pub fn oso_core::review::Rows::lines(&self) -> usize
+pub fn oso_core::review::Rows::most_number(&self) -> u32
 pub fn oso_core::review::Rows::new(alloc::vec::Vec<alloc::sync::Arc<oso_core::review::Section>>) -> oso_core::review::Rows
 pub fn oso_core::review::Rows::refined(&self, usize) -> &[core::ops::range::Range<u32>]
 pub fn oso_core::review::Rows::seek(&self, usize, oso_core::review::Seek, bool) -> core::option::Option<usize>

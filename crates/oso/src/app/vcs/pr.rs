@@ -10,15 +10,17 @@
 //!   answer goes in the status's view, which lays the line out.
 //! - A missing or logged-out `gh` is said once a repository, and the status shows no line.
 //! - A pull request's or a list's buffer is read when it is shown and on `g`; nothing polls.
-//! - A review thread's file is visited only at a plain relative path under the root; an address
-//!   is shown in the echo area before it opens, and only the pull request's own opens (Q5).
+//! - A review thread's file is visited only at a plain relative path under the root, at its line
+//!   as GitHub counts it, from 1; an address is shown in the echo area before it opens, and only
+//!   the pull request's own opens (Q5).
 //! - A project no longer trusted runs nothing more: its thread's root is revoked.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{GitRequest, GitShown, PrAct, ScopeKind};
+use oso_core::editor::{Editor, GitRequest, GitShown, PrAct, ScopeKind};
 use oso_core::project::ProjectId;
 
 use super::super::{App, UserEvent};
@@ -561,14 +563,50 @@ impl App {
                 .editor
                 .message("That file is not one under the project's root");
         };
-        let path = root.path().join(path);
-        let at = line.and_then(|line| usize::try_from(line.saturating_sub(1)).ok());
-        match at {
-            Some(line) => self
-                .editor
-                .request_visit_at(path, oso_core::load::UNASKED, line, 0),
-            None => self.editor.request_visit(path, oso_core::load::UNASKED),
-        }
+        ask_thread_visit(&mut self.editor, root.path().join(path), line);
         self.serve_files();
+    }
+}
+
+/// Asks `editor` to visit `path` at `line`, a review thread's line as GitHub gives it, from 1
+/// as [`Editor::request_visit_at`] takes it too; at no line for none, or for 0, which GitHub
+/// does not give.
+fn ask_thread_visit(editor: &mut Editor, path: PathBuf, line: Option<u64>) {
+    let at = line
+        .filter(|line| *line > 0)
+        .and_then(|line| usize::try_from(line).ok());
+    match at {
+        Some(line) => editor.request_visit_at(path, oso_core::load::UNASKED, line, 0),
+        None => editor.request_visit(path, oso_core::load::UNASKED),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::Editor;
+
+    use super::ask_thread_visit;
+
+    /// An editor showing `/w/oso/a.rs`, loaded with four lines.
+    fn showing() -> Editor {
+        let mut buffer = Buffer::visiting(PathBuf::from("/w/oso/a.rs"));
+        let text = oso_core::load::decode_all(b"one\ntwo\nthree\nfour\n", Default::default());
+        buffer.apply_load(text);
+        Editor::with_buffer(buffer)
+    }
+
+    #[test]
+    fn a_review_thread_s_file_opens_at_its_line() {
+        let mut editor = showing();
+        // GitHub's line 3 is `three`, the third line, not the second.
+        ask_thread_visit(&mut editor, PathBuf::from("/w/oso/a.rs"), Some(3));
+        assert_eq!(editor.cursor_line(), 2);
+        // No line, or GitHub's never-given 0, visits at no line: point stays.
+        ask_thread_visit(&mut editor, PathBuf::from("/w/oso/a.rs"), Some(0));
+        ask_thread_visit(&mut editor, PathBuf::from("/w/oso/a.rs"), None);
+        assert_eq!(editor.cursor_line(), 2);
     }
 }

@@ -39,7 +39,7 @@ use super::Editor;
 use crate::buffer::{BufferId, Mode, Rewrap};
 use crate::load::{Change, Reloaded};
 use crate::project::ProjectId;
-use crate::review::{Review, RowKind, Rows};
+use crate::review::{Review, RowKind, Rows, Side};
 use crate::sum_tree::Bias;
 use crate::syntax::Highlights;
 
@@ -124,7 +124,27 @@ struct Open {
     pull: Option<(ReviewId, commits::Link)>,
 }
 
+/// Which files' line numbers a review buffer's gutter shows (ADR 0199): both sides' in the
+/// unified stream, a pane's own side's in a pane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Numbering {
+    Both,
+    Side(Side),
+}
+
 impl Open {
+    /// Which numbers `buffer`'s gutter shows, its review buffer or a pane of it.
+    fn numbering(&self, buffer: BufferId) -> Option<Numbering> {
+        if self.buffer == buffer {
+            return Some(Numbering::Both);
+        }
+        let panes = self.panes.as_ref()?;
+        match panes.buffers.iter().position(|pane| *pane == buffer)? {
+            0 => Some(Numbering::Side(Side::Old)),
+            _ => Some(Numbering::Side(Side::New)),
+        }
+    }
+
     /// What each line of `buffer` is, its review buffer or a pane of it.
     fn rows_of(&self, buffer: BufferId) -> Option<&Rows> {
         if self.buffer == buffer {
@@ -265,6 +285,20 @@ impl Editor {
     /// What each line of `buffer` is, a review buffer or a pane of one.
     pub fn review_rows_of(&self, buffer: BufferId) -> Option<&Rows> {
         self.reviews.holding(buffer)?.rows_of(buffer)
+    }
+
+    /// The rows of `buffer`, a review buffer or a pane of it, which files' line numbers its
+    /// gutter shows, and the largest of them it is as wide as (ADR 0199): a pane's both panes'
+    /// largest, so that the two panes' text starts in the same column.
+    pub(super) fn review_numbering(&self, buffer: BufferId) -> Option<(&Rows, Numbering, u32)> {
+        let open = self.reviews.holding(buffer)?;
+        let numbering = open.numbering(buffer)?;
+        let most = match (numbering, open.panes.as_ref()) {
+            (Numbering::Side(_), Some(panes)) => panes.rows.iter().map(Rows::most_number).max(),
+            _ => None,
+        };
+        let rows = open.rows_of(buffer)?;
+        Some((rows, numbering, most.unwrap_or_else(|| rows.most_number())))
     }
 
     /// Whether a review's new text must wait, as a file read again does

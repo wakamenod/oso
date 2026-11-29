@@ -282,3 +282,26 @@ fn a_label_with_no_room_for_its_fill_draws_no_key() {
         "no `y` on the text it would cover"
     );
 }
+
+/// A label draws printable ASCII and the light shade a review pane's filler rows take
+/// (ADR 0199), and nothing else: no other letter, and no control a file's text could carry.
+#[test]
+fn a_label_draws_ascii_and_the_shade_and_nothing_else() {
+    let buffer = Buffer::from_text("t", "");
+    let labels = [label(
+        rect(0, 0, 1, 4),
+        "\u{2591}\u{e9}\u{202e}A",
+        Face::DiffFiller,
+    )];
+    let panes = [pane(0, rect(0, 0, 1, 6), 0, view(&buffer, AWAY, &labels))];
+    let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
+    build(&mut scene, &panes, &mut atlas);
+    assert_eq!(looked_up(&atlas), "\u{2591}A");
+    assert_eq!(
+        quads(&scene),
+        [
+            glyph((0, 0), Face::DiffFiller),
+            glyph((0, 3), Face::DiffFiller)
+        ]
+    );
+}

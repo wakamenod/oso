@@ -267,21 +267,47 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     assert_eq!(first["type"], "user");
     assert_eq!(first["message"]["content"], MESSAGE);
 
-    // The stream's rows, in the session's buffer.
+    // The stream's rows, in the session's buffer: the turn ended, so what it did is one line
+    // (ADR 0200).
     let state = app.wait_for("the session's rows", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && text(state).contains("There is one file.")
+        state["buffer"]["name"] == "*claude: proj*"
+            && text(state).contains("▸ Worked 1.5 s · 1 tool (Bash 1)")
     });
     let shown = text(&state);
     assert!(shown.contains(&format!("〉 {MESSAGE}")), "{shown}");
-    assert!(shown.contains("\n\n  Reading it.\n"), "{shown}");
-    assert!(shown.contains("$ Bash · ls"), "{shown}");
+    assert!(shown.contains("There is one file."), "{shown}");
+    assert!(!shown.contains("Reading it."), "{shown}");
     assert!(shown.contains("1.5 s · $0.0100"), "{shown}");
 
-    // Its keys: `]` goes to the call's row, `TAB` opens it, `RET` shows its whole result,
-    // read-only and withheld, and `p` goes back to the message.
+    walk_the_keys(&mut app);
+
+    // Its process ends: the session is stopped, and the modeline says so.
+    flow.scratch.write("go", b"0");
+    app.wait_for("the session stopped", |state| {
+        state["modeline"]
+            .as_str()
+            .is_some_and(|modeline| modeline.contains("stopped"))
+    });
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// A finished turn's keys: `]` goes to the turn's line, `TAB` opens the turn (ADR 0200), `]`
+/// goes on to the call's row, `TAB` opens it, `RET` shows its whole result, read-only and
+/// withheld, and `p` goes back to the message.
+fn walk_the_keys(app: &mut App) {
     app.send_keys("M-<");
     app.send_keys("]");
-    app.wait_for("point on the call", |state| state["cursor"]["row"] == 4);
+    app.wait_for("point on the turn's line", |state| {
+        state["cursor"]["row"] == 2
+    });
+    app.send_keys("TAB");
+    app.wait_for("the turn open", |state| {
+        text(state).contains("▾ Worked 1.5 s")
+    });
+    assert!(text(&app.state()).contains("\n\n  Reading it.\n"));
+    app.send_keys("]");
+    app.wait_for("point on the call", |state| state["cursor"]["row"] == 6);
     app.send_keys("TAB");
     app.wait_for("the call open", |state| {
         text(state).contains("▾ $ Bash · ls\n    notes.md")
@@ -299,16 +325,6 @@ fn a_native_session_starts_with_its_first_message_and_shows_its_stream() {
     });
     app.send_keys("p");
     app.wait_for("point on the message", |state| state["cursor"]["row"] == 0);
-
-    // Its process ends: the session is stopped, and the modeline says so.
-    flow.scratch.write("go", b"0");
-    app.wait_for("the session stopped", |state| {
-        state["modeline"]
-            .as_str()
-            .is_some_and(|modeline| modeline.contains("stopped"))
-    });
-    let _ = app.exchange("exit", None);
-    app.wait_for_exit();
 }
 
 /// The asking fake: as [`FAKE`], then, once the flow writes `ask`, asks on its standard output
@@ -548,6 +564,7 @@ mod follow;
 mod front;
 mod image;
 mod interrupt;
+mod links;
 mod markdown;
 mod model;
 mod modes;

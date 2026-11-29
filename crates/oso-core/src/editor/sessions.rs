@@ -331,6 +331,9 @@ pub enum NativeAction {
     /// Show the whole result of the call, read-only, in `*result: NAME*`; on a queued
     /// message's row (step 2), take it back into the composer.
     Open,
+    /// Open the address or the file written in a reply at this byte of point's line, or else
+    /// what [`NativeAction::Open`] does (ADR 0198).
+    Visit(usize),
     /// Copy the Markdown of the reply, as Claude wrote it, to the kill ring and the clipboard.
     CopyMarkdown,
     /// Move to the start of the person's message this many after, before if negative.

@@ -166,7 +166,7 @@ impl App {
     }
 
     /// Shows a listing of `directory`, the one open if there is one, with point on `point`.
-    fn open_listing_of(&mut self, directory: &Path, point: Option<OsString>) {
+    pub(in crate::app) fn open_listing_of(&mut self, directory: &Path, point: Option<OsString>) {
         let directory = lexically_clean(directory, self.editor.start_directory());
         if let Some(id) = self.listing_of_directory(&directory) {
             self.editor.show(id);
@@ -402,7 +402,7 @@ impl App {
 
 /// `directory` made absolute from `start` and cleaned by its words: `.` dropped and `..` taking
 /// the name before it, as Emacs's `expand-file-name` does, with no look at the disk.
-fn lexically_clean(directory: &Path, start: &Path) -> PathBuf {
+pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf {
     let joined = if directory.is_absolute() {
         directory.to_path_buf()
     } else {

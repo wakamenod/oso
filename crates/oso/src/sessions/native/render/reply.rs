@@ -52,9 +52,13 @@ pub fn tail(row: &Row, at: LineStart, width: usize) -> Rendered {
 
 /// The lines of each whole table of reply `row`, drawn in a box or as written for a window `width`
 /// cells wide, one after another: [`Rendered::tables`] says where in the row each is, and which
-/// they are is the same at every width.
+/// they are is the same at every width. None in a folded turn.
 pub fn tables(row: &Row, width: usize) -> Rendered {
     let mut out = Rendered::default();
+    // In a folded turn, it draws nothing (ADR 0200).
+    if row.hidden {
+        return out;
+    }
     let Kind::Reply {
         text,
         streaming,

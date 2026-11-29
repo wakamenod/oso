@@ -81,7 +81,10 @@ impl Editor {
         // A buffer float's place follows the frame (ADR 0193).
         self.relayout_buffer_float();
         let beneath = tiled != self.selected && self.follow_window(tiled);
-        let mut followed = self.follow_cursor();
+        // Not the command's end: a review's panes and files pane no window shows stay until it
+        // (ADR 0122), so that no window goes while this walks them, as a gutter that changed
+        // width in a command lays the frame out (ADR 0199).
+        let mut followed = self.follow_cursor_in_command();
         // The frame changed under every window, so each follows its own cursor.
         for index in 0..count {
             let hidden_dock = self.windows[index].docked().is_some()
@@ -252,6 +255,16 @@ impl Editor {
     /// and the panes of a review no window shows are dropped, as the host puts them in only as
     /// it switches an area to them (ADR 0122, step 11); and the other window of a pair follows.
     pub fn follow_cursor(&mut self) -> bool {
+        self.follow_windows(true)
+    }
+
+    /// As [`Editor::follow_cursor`], within a command: the panes and files panes no window
+    /// shows stay until it ends.
+    fn follow_cursor_in_command(&mut self) -> bool {
+        self.follow_windows(false)
+    }
+
+    fn follow_windows(&mut self, command_end: bool) -> bool {
         // So does the preview's wrap, which a command may have moved (ADR 0100), and a
         // description's (ADR 0138).
         self.fit_preview();
@@ -273,7 +286,9 @@ impl Editor {
         }
         if self.prompts.is_empty() {
             // Off a pane's filler rows first, and the panes no window shows go (ADR 0122).
-            self.sync_review_panes();
+            if command_end {
+                self.sync_review_panes();
+            }
             // The other window of its pair goes where it is (ADR 0122).
             moved |= self.follow_pair();
             self.pass_wrap_budget(self.selected);

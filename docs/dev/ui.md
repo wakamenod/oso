@@ -273,6 +273,32 @@ are rounded.
 - The history is the project's own, in memory, and a listing beside a buffer that may hold
   secrets keeps none.
 
+### Switching projects (`C-c p p`)
+
+[ADR 0197](adr/0197-switching-projects.md):
+
+```
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ 3/4 Switch to project: █                                   ┃
+┃▌~/src/app                                            open ▐┃
+┃ ~/notes                                                    ┃
+┃ ~/src/work/tool                                            ┃
+┃ ~/src/oso                                             open ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
+```
+
+- `project-switch-project` opens the centred float, `Switch to project:`, and `RET` opens the
+  chosen project's root in dired. From inside a prompt it says `Not in the minibuffer`.
+- The rows are roots from the home directory as `~/`, `open` in the annotation's face while a
+  buffer's project is that root: first the projects oso knows (the open spaces', the sessions'
+  and the open buffers'), then the recent files' projects, most recent first, then those found
+  under `[projects] search-path`, the shallower first, then by path. The current buffer's project is last, so `RET` at once
+  goes to the one before. A git worktree is not listed, only its main repository.
+- The float opens with what the last scan found; the scan it starts adds the rest as it finds
+  them, the count showing `…` until it ends and `+` if it stopped at a limit. A row found again
+  takes its new annotation. Only a listed row is taken. `C-g` stops the scan.
+- `C-c p f` is `C-x p f`.
+
 ### Searching a project (`M-s r`, `C-x p g`)
 
 [ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md):
@@ -1546,8 +1572,9 @@ a switch made with its command stands until that setting changes in the file
   start with no brief starts at once, with its composer selected, where the person writes the
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds
-  the row at point (a call of an open row of several on its own), `RET` shows a call's whole
-  result read-only in `*result: NAME*`, withheld from agents, `w` copies a reply as the
+  the row at point (a call of an open row of several on its own), `RET` opens the address or
+  the file a reply writes at point (ADR 0198), or else shows a call's whole result read-only in
+  `*result: NAME*`, withheld from agents, `w` copies a reply as the
   Markdown Claude wrote, `n`/`p` move between the person's
   messages and `]`/`[` between tool rows; session mode's `C-c` keys work there too, but
   `C-c +` and `C-c -`, as it has no screen for an agent to read. Its next messages are

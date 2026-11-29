@@ -1,5 +1,7 @@
 //! The keys of a native session's buffer (ADR 0165, step 1; ADR 0130's design): `TAB` folds
-//! the row at point, or a finished turn on its line, and `C-u TAB` every turn (ADR 0200), `RET` shows a call's whole result, `w` copies a reply's Markdown, `n`/`p`
+//! the row at point, or a finished turn on its line, and `C-u TAB` every turn (ADR 0200), `RET`
+//! opens an address or a file written in a reply (ADR 0198) or shows a call's whole result, `w`
+//! copies a reply's Markdown, `n`/`p`
 //! move between the messages that started turns and `]`/`[` between tool rows, and `C-c C-t`, from the composer too, opens or
 //! folds the to-do strip (part 3e). Each asks the host, which knows where each row is.
 //!
@@ -36,6 +38,14 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: result,
+        state: None,
+    },
+    Command {
+        name: "native-session-visit",
+        doc: "Open the address or the file written in the reply at point of a native session's buffer, else show the whole result of the tool call at point.\n\nAn `https` address opens in the browser and stays out of the log; an `http` one is copied. A file opens in the next window, at the line and column written after it, relative to the session's directory, its repository's root or a file the session worked on, and only if it is there.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: visit,
         state: None,
     },
     Command {
@@ -150,6 +160,15 @@ fn toggle(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
 
 fn result(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Open)
+}
+
+fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let column = {
+        let (window, buffer) = ctx.editor.tiled();
+        let cursor = window.selections.primary().cursor;
+        buffer.text().offset_to_point(cursor).column
+    };
+    at_point(ctx, NativeAction::Visit(column))
 }
 
 fn copy_markdown(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

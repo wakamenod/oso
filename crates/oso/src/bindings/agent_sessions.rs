@@ -38,7 +38,8 @@ pub const SESSION: &[(&str, &str)] = &[
 /// [`SESSION`] keys beside them but [`NOT_NATIVE`]'s: its rows are read, not typed into.
 pub const NATIVE: &[(&str, &str)] = &[
     ("TAB", "native-session-toggle"),
-    ("RET", "native-session-result"),
+    // An address or a file written in a reply, else the call's whole result (ADR 0198).
+    ("RET", "native-session-visit"),
     ("w", "native-session-copy-markdown"),
     ("n", "native-session-next-prompt"),
     ("p", "native-session-previous-prompt"),

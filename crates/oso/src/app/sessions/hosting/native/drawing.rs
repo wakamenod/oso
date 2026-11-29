@@ -53,6 +53,11 @@ fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool
     let Some(row) = native.rows.rows().get(at) else {
         return true;
     };
+    // A folded row draws nothing, from any line (ADR 0200).
+    let change = match change {
+        RowChange::Grew { .. } if row.hidden => RowChange::Changed(at),
+        change => change,
+    };
     let Some(text) = editor.buffer(native.buffer).map(Buffer::text) else {
         return false;
     };

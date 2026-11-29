@@ -115,13 +115,22 @@ struct SideLines {
     first: u32,
     /// The pane's rows just after its last line of this side, if none came after it since.
     after: Option<usize>,
+    /// Whether its last line was paired with the other side's (ADR 0199).
+    paired: bool,
 }
 
 impl SideLines {
-    fn write(&mut self, writer: &mut Writer, number: u32, line: &[u8], refined: &[Range<u32>]) {
-        if self.after != Some(writer.rows()) {
+    fn write(
+        &mut self,
+        writer: &mut Writer,
+        (number, paired): (u32, bool),
+        line: &[u8],
+        refined: &[Range<u32>],
+    ) {
+        if self.after != Some(writer.rows()) || self.paired != paired {
             self.first = number;
         }
+        self.paired = paired;
         let (sign, highlight) = match self.side {
             Side::Old => (b"-", Highlight::DiffRemoved),
             Side::New => (b"+", Highlight::DiffAdded),
@@ -131,6 +140,7 @@ impl SideLines {
             hunk: self.hunk,
             side: self.side,
             first: self.first,
+            paired,
         };
         writer.side_line(
             kind,
@@ -166,17 +176,20 @@ fn hunk(
         hunk: index,
         first: 0,
         after: None,
+        paired: false,
     });
     let [old_lines, new_lines] = &mut sides;
+    let pairs = crate::review::refine::pairs(hunk.removed.len(), hunk.added.len());
     for at in 0..hunk.removed.len().max(hunk.added.len()) {
         let number = |start: u32| start.saturating_add(u32::try_from(at).unwrap_or(u32::MAX));
+        let paired = at < pairs;
         if let Some(line) = hunk.removed.get(at) {
             let spans = refined.line(index, Side::Old, at);
-            old_lines.write(old, number(hunk.old_start), line, spans);
+            old_lines.write(old, (number(hunk.old_start), paired), line, spans);
         }
         if let Some(line) = hunk.added.get(at) {
             let spans = refined.line(index, Side::New, at);
-            new_lines.write(new, number(hunk.new_start), line, spans);
+            new_lines.write(new, (number(hunk.new_start), paired), line, spans);
         }
         pad(old, new);
         if at < hunk.removed.len() {

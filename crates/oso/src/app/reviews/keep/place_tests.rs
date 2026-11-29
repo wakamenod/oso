@@ -23,6 +23,7 @@ fn rows(read: bool) -> Rows {
             hunk: 0,
             side,
             first: 75,
+            paired: false,
         };
         file.push(lines(Side::Old), 1);
         file.push(lines(Side::New), 1);

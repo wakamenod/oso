@@ -1,6 +1,6 @@
 # 0191. Local tools and services
 
-- Status: Accepted
+- Status: Accepted, amended by 0198 (the openers' callers, 2026-11-29)
 - Date: 2026-11-29
 
 ## Context

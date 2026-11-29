@@ -1,5 +1,6 @@
 //! The backgrounds of a review window's rows in view (ADR 0122, "The views"): added and
-//! removed lines, the words refinement marked in them, headers, cards and a pane's filler rows,
+//! removed lines, changed lines paired across the sides (ADR 0199), the words refinement marked
+//! in them, headers, cards and a pane's filler rows,
 //! as cells for a frame; and the refined words of a git status's rows in view, from its highlights (ADR 0127,
 //! step 1c).
 //!
@@ -22,8 +23,12 @@ use crate::window::{Screen, WindowId};
 /// so that a frame allocates nothing once they have grown.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReviewCells {
+    /// Lines only the new side has.
     pub added: Vec<CellRect>,
+    /// Lines only the old side has.
     pub removed: Vec<CellRect>,
+    /// Changed lines paired with a line of the other side, of either side (ADR 0199).
+    pub changed: Vec<CellRect>,
     pub refine_added: Vec<CellRect>,
     pub refine_removed: Vec<CellRect>,
     pub headers: Vec<CellRect>,
@@ -39,6 +44,7 @@ impl ReviewCells {
     pub fn clear(&mut self) {
         self.added.clear();
         self.removed.clear();
+        self.changed.clear();
         self.refine_added.clear();
         self.refine_removed.clear();
         self.headers.clear();
@@ -51,6 +57,7 @@ impl ReviewCells {
 /// Which background a row of `kind` takes.
 fn band(kind: RowKind) -> Band {
     match kind {
+        RowKind::Lines { paired: true, .. } => Band::Changed,
         RowKind::Lines {
             side: Side::Old, ..
         } => Band::Removed,
@@ -68,6 +75,7 @@ fn band(kind: RowKind) -> Band {
 enum Band {
     Added,
     Removed,
+    Changed,
     Header,
     Card,
     Filler,
@@ -95,9 +103,17 @@ impl Editor {
                 continue;
             };
             let kind = band(row.kind);
+            // A filler row is written empty; one that shows text, were the rows ever to miss
+            // the text, keeps it in view: the shade drawn over a filler would hide it (ADR 0199).
+            if kind == Band::Filler
+                && text.line_start(screen_row.line) != text.line_end(screen_row.line)
+            {
+                continue;
+            }
             let list = match kind {
                 Band::Added => &mut out.added,
                 Band::Removed => &mut out.removed,
+                Band::Changed => &mut out.changed,
                 Band::Header => &mut out.headers,
                 Band::Card => &mut out.cards,
                 Band::Filler => &mut out.fillers,
@@ -114,7 +130,11 @@ impl Editor {
                 }),
             }
             let refined = rows.refined(screen_row.line);
-            if refined.is_empty() || !matches!(kind, Band::Added | Band::Removed) {
+            let side = match row.kind {
+                RowKind::Lines { side, .. } => side,
+                _ => continue,
+            };
+            if refined.is_empty() {
                 continue;
             }
             let start = text.line_start(screen_row.line);
@@ -127,7 +147,7 @@ impl Editor {
                 let to = text.clip_offset(to, Bias::Right);
                 (from < to).then_some(from..to)
             }));
-            let list = if kind == Band::Added {
+            let list = if side == Side::New {
                 &mut out.refine_added
             } else {
                 &mut out.refine_removed

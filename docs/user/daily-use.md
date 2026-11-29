@@ -106,6 +106,19 @@ of the current buffer's file, or of a session's own buffer, so run it from one o
 a plain terminal or `*Spaces*`.
 A git worktree is trusted while its main repository is. `M-x untrust-project` takes it back.
 
+## Switch projects
+
+`C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then
+those of the files you visited last, then those under the directories you name in
+`config.toml`. `RET` opens the project's root in dired. `C-c p f` finds a file in the current
+project, as `C-x p f` does.
+
+```toml
+[projects]
+search-path = ["~/src"]   # where to look for projects
+search-depth = 2          # how deep below each: 2 finds ~/src/work/app
+```
+
 ## Language servers
 
 In a trusted project, visiting a file starts its language server for the project, if it is
@@ -658,11 +671,17 @@ as it was; closing the review stops the fetch, and `g` asks `gh` again. Its comm
 session in the worktree its head branch is checked out in.
 
 `|` shows the review as two panes that scroll together: the old side at the left and the new side
-at the right when the review's area is 160 columns wide or more, else one above the other.
-Blank rows keep the panes lined up; the cursor skips them. A comment shows in the pane of its
-side, a hunk's in the new side's. `|` again, or `q`, goes back to one window. Until you press
-`|`, a review shows as two panes side by side in an area 160 columns wide or more and as one
-stream below 150, judged when the width changes; `C-u |` goes back to that.
+at the right when the review's area is 104 columns wide or more, else one above the other.
+Shaded rows (`░`) keep the panes lined up across from a line only the other side has; the cursor
+skips them. A comment shows in the pane of its side, a hunk's in the new side's. `|` again, or
+`q`, goes back to one window. Until you press `|`, a review shows as two panes side by side in an
+area 104 columns wide or more and as one stream below 96, judged when the width changes; `C-u |`
+goes back to that.
+
+The gutter shows the files' line numbers: the old side's and the new side's in the one stream,
+each pane its own side's. A changed line, one the other side has a line beside, is on a band of
+its own colour, its changed words red on the old side and green on the new; a line only one side
+has is on a red or green band.
 
 ## Source control
 
@@ -839,13 +858,18 @@ each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `�
 asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
-12 lines; each turn's time and cost is at the right. Questions you answered are one row, each
+12 lines; each turn's time and cost is at the right. Once a turn ends, all it did between your
+message and its last reply folds to one line, `▸ Worked 2 min 14 s · 7 tools (Bash 3, Read 2, …)`:
+`TAB` on that line opens the turn, and `C-u TAB` opens every turn, or folds them all again; a
+search does not look into a folded turn. Questions you answered are one row, each
 question's header and your answer (`Scope → The whole workspace · Lang → Rust`), cut at the
 window's edge; `TAB` opens it on the whole questions, their options and your answers. In the
 session's buffer, `TAB` folds
-or unfolds the row at point, `RET` shows a tool call's whole result in `*result: NAME*`, which
-agents cannot read, `w` copies a reply as the Markdown Claude wrote, `n` and `p` move between
-your messages, and `]` and `[` between tool rows. Replies show without their Markdown's marks,
+or unfolds the row at point, `RET` on an address in a reply opens it in your browser (an
+`http` one is copied) and on a file's path opens the file in the next window, at the line written
+after it, and elsewhere shows a tool call's whole result in `*result: NAME*`, which agents cannot
+read, `w` copies a reply as the Markdown Claude wrote, `n` and `p` move between
+your messages, and `]` and `[` between tool rows and the lines of folded turns. Replies show without their Markdown's marks,
 and a table as a box as wide as the window lets it, at most 100 columns, once its last row came (one
 with too many columns for the window stays as written);
 `M-w` copies what shows.

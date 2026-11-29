@@ -60,6 +60,15 @@ network features.
   root, by path and identity, is still the one asked about; run any other way,
   the command asks. `M-x untrust-project` takes the line out without asking.
   Both are `Person`, so the agent channel never runs them.
+- `C-c p p` looks for projects on its own thread, `oso-scan`, and runs nothing
+  (ADR 0197). It reads metadata, directory listings and `.git` files of at most
+  1 KiB, as detection does. Below a directory `[projects] search-path` names, which
+  the person wrote and which may be a link, it enters no link, no hidden directory,
+  no directory another user owns and no other file system, and no project. A
+  worktree's claim is never followed: such a root is left out, and so is one
+  whose real place is not the path walked. `search-path` refuses the home
+  directory itself and `/`. At most 4096 directories are looked at, 65,536
+  entries read and 1000 roots found.
 - `C-x p f` walks a project's files in-process on its own thread, `oso-walk`,
   and runs nothing. It reads no directory above the project's root. Each
   directory below the root is opened from its parent by its name, following no
@@ -518,9 +527,9 @@ network features.
   The opener's spawn line logs no such address, only that one argument went, as the path
   holds enghi's ids and names.
   Every other address still opens only as `https`, through `open_link`; a task's or a
-  project's own address from enghi goes through `open_link_unlogged`, which takes the same
-  addresses and keeps them out of the spawn line; an architecture guard (`openers`) allows each
-  one caller only. The task list (E3) opens a row's page only through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
+  project's own address from enghi, and one a native session's reply writes (ADR 0198), go
+  through `open_link_unlogged`, which takes the same addresses and keeps them out of the spawn
+  line; an architecture guard (`openers`) allows only the callers it lists, once each. The task list (E3) opens a row's page only through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
   the agent channel does not read (ADR 0193), an action's result, an opened address or why the
   lists did not come, goes to the echo area withheld from the channel, the dev socket, the log
   and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that
@@ -947,6 +956,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   reply's indent, so it is no card's frame, guide or diff; a cell hides nothing a line would not, and one broken inside a word says so with `↩`,
   and one that would not stand as it measures leaves the table as written, as do the bounds on
   its size. `w` copies the raw text, on the person's key.
+- `RET` on what a native session's reply writes (ADR 0198), on the person's key only: a plain
+  `https` address opens with the system's opener, out of the log; a link whose words hide its
+  target opens it at once (the author's choice), the echo area naming it with its host whole,
+  and the target is the one the renderer read for those words, never another written in them.
+  A plain `http` address is copied; nothing else reaches the opener. A path opens in oso only if
+  a file or directory is there, as `C-x C-f` would, outside the session's directory too (the
+  echo area says so); it is looked for off the UI thread, at most four looks at once, and a path
+  on another computer, an automounter's (`/net`, macOS's `/Network`) or a device's, a Windows
+  device's name among them, is never looked at. What the echo area says of it is withheld from
+  the log, `*Messages*` and the channel.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
   answer only its id, its success, its error, cut to 256 bytes and logged escaped,

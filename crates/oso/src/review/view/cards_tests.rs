@@ -365,7 +365,8 @@ fn past_the_texts_room_cards_show_their_label_alone() {
             RowKind::Lines {
                 hunk: 0,
                 side: Side::New,
-                first: 2
+                first: 2,
+                paired: false,
             },
             RowKind::Label { comment: second },
         ]

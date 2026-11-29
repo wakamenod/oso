@@ -154,7 +154,7 @@ pub(super) struct Behind<'a> {
 /// The fills behind a window's text, from the back: `*Spaces*`' bands and the lit beat of its
 /// blink, in the side window only (ADR 0140), the current line's band, a native session's rows'
 /// bands (ADR 0165), a review's bands
-/// (added and removed lines, a pane's filler rows, their refined words, file headers and
+/// (added, removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers and
 /// comment cards), trailing
 /// whitespace, a dictation's text while Claude fixes it (ADR 0175), then the current match first, so that it always has room, a jump's matches as
 /// isearch's others (ADR 0116), and the regions over the matches.
@@ -193,6 +193,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::MenuKey, &cells.card.keys[..]),
         (Face::DiffAdded, &cells.review.added[..]),
         (Face::DiffRemoved, &cells.review.removed[..]),
+        (Face::DiffChanged, &cells.review.changed[..]),
         (Face::DiffFiller, &cells.review.fillers[..]),
         (Face::DiffRefineAdded, &cells.review.refine_added[..]),
         (Face::DiffRefineRemoved, &cells.review.refine_removed[..]),
@@ -208,7 +209,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 37;
+const FILLS: usize = 38;
 
 /// Room for what a frame lists of the tiled windows, empty between frames, which each frame
 /// takes at its own lifetime ([`super::reuse`]), so that a frame allocates nothing once warm.

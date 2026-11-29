@@ -15,7 +15,7 @@ often, so it must rebuild within 2 s.
   in `src/bindings/`.
 - `src/app.rs` holds the app's state and what its concerns share, and `src/app/`
   the concerns: `shell` runs winit, or `native` oso's own layer (ADR 0070), `events` routes, `input`, `ime`, `draw`, `configuration`,
-  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls, its pages, a capture's tidy and the task list with its keys that ask, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
+  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls, its pages, a capture's tidy and the task list with its keys that ask, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `project_lists` (the projects `C-c p p` lists, ADR 0197), `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
   `starts` (what opening and saving start, and what waits for the person, ADR 0118) and
   `held_starts` (the starts that wait for the configuration's first look, ADR 0173, and native
   resumes, forks and adoptions for the record of trusted projects, ADR 0165 parts 4a and 4e,
@@ -166,7 +166,9 @@ often, so it must rebuild within 2 s.
   (`sessions/start/gone.rs`)
   (part 4d); its earlier turns, read from Claude Code's transcript on `oso-native-past`, which
   the start thread waits for, by `sessions/past.rs`, chosen by `sessions/native/past.rs`, read by `wire/transcript.rs` and
-  drawn by `native/past.rs` (part 5a). `app/sessions.rs` and
+  drawn by `native/past.rs` (part 5a); `RET` on an address or a path a reply writes is found by
+  `sessions/native/links.rs` and opened by `native/visit.rs`, which looks at the disk on
+  `oso-transcript-look` and starts the opener on `oso-transcript-link` (ADR 0198). `app/sessions.rs` and
   `app/sessions/` carry out what the worker, the jobs and the start thread find.
 - `src/review.rs` runs git and diffs for an agent review on `oso-review` (ADR 0122), only for
   a trusted project's root, and git only through `oso_platform::process`, with `src/git.rs`'s
@@ -262,6 +264,8 @@ often, so it must rebuild within 2 s.
   listing's keys are listed in `commands::dired::KEYS` and bound by `bindings/dired.rs`. Its
   commands that open a file, show a buffer or write the clipboard are `Person`, as the host
   carries them out after the command, where the agent channel's guards no longer see it.
+- `src/project/scan.rs` looks for projects to switch to on `oso-scan` (ADR 0197), by
+  detection's rules in `src/project.rs`.
 - `src/walk.rs` walks a project's files on `oso-walk` (ADR 0114). Only it and
   `sessions/worktree/include.rs`, which matches `.worktreeinclude` (ADR 0121), use `ignore`,
   which review keeps: no guard test checks it. `src/grep.rs` searches them on `oso-grep` over the same

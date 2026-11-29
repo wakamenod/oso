@@ -1,8 +1,8 @@
 //! A native session's buffer's keys carried out (ADR 0165, ADR 0130's design): `TAB` folds the
 //! row at point, or the call of an open row of several that point is on, or a finished turn on
-//! its line, `C-u TAB` every finished turn (ADR 0200), `RET` shows a call's
-//! whole result in `*result: NAME*`, `w` copies a reply's Markdown, and `n`/`p`, `]`/`[` move
-//! to the start of a prompt's row or a tool row. The composer's keys and the queue's (step 2) go to `composer` first: from
+//! its line, `C-u TAB` every finished turn (ADR 0200), `RET` opens what a reply writes at point
+//! (`visit`, ADR 0198) or shows a call's whole result in `*result: NAME*`, `w` copies a reply's
+//! Markdown, and `n`/`p`, `]`/`[` move to the start of a prompt's row or a tool row. The composer's keys and the queue's (step 2) go to `composer` first: from
 //! the composer, for the session it is docked under; from the transcript, at point's line. A
 //! plan's edit's keys (part 3d) and a card's (step 2e-2) go to `permissions` first.
 //!
@@ -50,6 +50,11 @@ impl App {
         if self.refuse_aside_key(buffer) {
             return;
         }
+        // `RET` in a reply opens what is written there (ADR 0198); anywhere else it is `Open`.
+        let (action, visit) = match action {
+            NativeAction::Visit(column) => (NativeAction::Open, Some(column)),
+            action => (action, None),
+        };
         // The `y` to the question before a plan's approval (part 3d), which keeps
         // the session it asked about.
         if action == NativeAction::Confirmed {
@@ -115,6 +120,18 @@ impl App {
             }
             return;
         }
+        self.transcript_key(buffer, line, action, visit);
+    }
+
+    /// Carries out `action` at line `line` of native session transcript `buffer`, and `RET`'s
+    /// on what a reply writes at byte `visit` of it, if given (ADR 0198).
+    fn transcript_key(
+        &mut self,
+        buffer: BufferId,
+        line: usize,
+        action: NativeAction,
+        visit: Option<usize>,
+    ) {
         let key = self.hosting.table().by_buffer(buffer).map(|s| s.key);
         let Some(key) = key.filter(|key| self.hosting.natives.has(*key)) else {
             return self.editor.message("This buffer holds no native session");
@@ -127,6 +144,11 @@ impl App {
             return;
         };
         if self.composer_key(key, Some(offset), action) {
+            return;
+        }
+        if let Some(column) = visit
+            && self.native_visit(key, buffer, line, column)
+        {
             return;
         }
         match action {

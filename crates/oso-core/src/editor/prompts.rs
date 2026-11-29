@@ -506,6 +506,7 @@ impl Editor {
         self.forget_kill_list(prompt.id);
         self.forget_files(prompt.id);
         self.forget_project_files(prompt.id);
+        self.forget_project_list(prompt.id);
         self.forget_project_search(prompt.id);
         self.forget_diagnostics_list(prompt.id);
         self.forget_xref_list(prompt.id);

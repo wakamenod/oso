@@ -36,6 +36,7 @@ fn rows(top: u32) -> Rows {
             hunk: 0,
             side: Side::Old,
             first: hunk,
+            paired: false,
         },
         1,
     );

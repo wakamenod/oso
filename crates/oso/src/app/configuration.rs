@@ -135,6 +135,11 @@ impl Configuration {
         self.in_force.sessions.steer_worktrees
     }
 
+    /// `[projects]` in force (ADR 0197): where `project-switch-project` looks for projects.
+    pub(super) fn projects(&self) -> &crate::config::Projects {
+        &self.in_force.projects
+    }
+
     /// `[spaces] root` in force, as written (ADR 0136): where a new space's directory goes.
     pub(super) fn spaces_root(&self) -> &str {
         self.in_force.spaces.root()

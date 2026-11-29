@@ -29,6 +29,7 @@ mod place;
 mod signs;
 mod table;
 
+pub use inline::link_target;
 use place::{Fence, Open, State};
 pub use place::{LineStart, again};
 use signs::{could_be_mark, past_spaces, stands};

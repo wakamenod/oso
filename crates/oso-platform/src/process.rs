@@ -21,8 +21,8 @@
 //!   (ADR 0151, step 2).
 //! - [`open_link`] opens an `https` address with the system's opener (ADR 0127, step 5a), and
 //!   [`open_loopback_link`] a page on a loopback port, from the port and a plain path, and
-//!   [`open_link_unlogged`] an `https` address from a service's data, kept out of the log
-//!   (ADR 0191).
+//!   [`open_link_unlogged`] an `https` address from a service's data or a native session's
+//!   reply, kept out of the log (ADR 0191, ADR 0198).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
 //!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133).
 //! - On Unix a child gets only its standard streams and the descriptor passed, whatever else
