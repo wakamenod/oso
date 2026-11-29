@@ -78,6 +78,10 @@ pub const WRITTEN: &[&str] = &[CARD_NOTE];
 /// The list `session-switch` completes over: each session's buffer name.
 pub const SESSIONS_LIST: &str = "sessions";
 
+/// The list `space-session-switch` completes over: the buffer name of each session of the space
+/// in front.
+pub const SPACE_SESSIONS_LIST: &str = "space-sessions";
+
 /// The list `space-switch` completes over: each space's name.
 pub const SPACES_LIST: &str = "spaces";
 
@@ -91,9 +95,18 @@ const ADOPT_HISTORY: &str = "session-adopt";
 /// lists live sessions, then the newest stopped ones, an order a history or the names' lengths
 /// must not undo; a native session's models and effort levels come in the CLI's order, the
 /// levels from the least (part 3c); `space-close` lists the space in front first, which `RET`
-/// alone closes.
+/// alone closes; the session switches list the space in front's sessions first, the one shown
+/// last first, which `RET` alone shows.
 pub fn listed_in_given_order(list: &str) -> bool {
-    [ADOPT_LIST, MODEL_LIST, EFFORT_LIST, CLOSE_LIST].contains(&list)
+    [
+        ADOPT_LIST,
+        MODEL_LIST,
+        EFFORT_LIST,
+        CLOSE_LIST,
+        SESSIONS_LIST,
+        SPACE_SESSIONS_LIST,
+    ]
+    .contains(&list)
 }
 
 /// Whether the prompt of a command over `list` takes any text as its answer, not only a
@@ -190,10 +203,24 @@ It lists the spaces, their repositories, worktrees and sessions, or the sessions
         name: "session-switch",
         doc: "Show a session, read with completion over the sessions, switching to its space.
 
-Each session is its buffer's name, with its state, space, branch and recap after it: `&needs` keeps those that need input.",
+Each session is its buffer's name, with its state, space, branch and recap after it: `&needs` keeps those that need input. The space in front's come first, the one shown last first.",
         args: ArgSpec::Listed {
             list: SESSIONS_LIST,
             prompt: "Session:",
+            history: "session",
+        },
+        reach: Reach::Look,
+        run: session_switch,
+        state: None,
+    },
+    Command {
+        name: "space-session-switch",
+        doc: "Show a session of the space in front, read with completion over its sessions.
+
+Each session is its buffer's name, with its state, branch and recap after it, the one shown last first. `session-switch` reads every space's.",
+        args: ArgSpec::Listed {
+            list: SPACE_SESSIONS_LIST,
+            prompt: "Session in space:",
             history: "session",
         },
         reach: Reach::Look,
@@ -462,6 +489,7 @@ mod tests {
         let mut editor = editor("");
         for (name, none) in [
             ("session-switch", "No session"),
+            ("space-session-switch", "No session"),
             ("space-switch", "No space"),
         ] {
             let id = registry.lookup(name).unwrap();
@@ -475,12 +503,19 @@ mod tests {
         }
         assert!(editor.take_session_requests().is_empty());
         run(&mut editor, "session-switch", Some("*claude: api*"), None);
+        run(
+            &mut editor,
+            "space-session-switch",
+            Some("*claude: fix*"),
+            None,
+        );
         run(&mut editor, "space-switch", Some("oso/fix-1"), None);
         run(&mut editor, "sessions", None, None);
         assert_eq!(
             editor.take_session_requests(),
             [
                 SessionRequest::Switch("*claude: api*".into()),
+                SessionRequest::Switch("*claude: fix*".into()),
                 SessionRequest::Space("oso/fix-1".into()),
                 SessionRequest::ShowList,
             ]

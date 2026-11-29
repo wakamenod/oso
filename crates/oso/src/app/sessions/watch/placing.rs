@@ -172,6 +172,6 @@ impl App {
 
 /// The buffer of the frame's tree's selected window, else of the one selected last, as the side
 /// window is; of a selected docked window's host.
-fn tree_buffer_of(editor: &Editor) -> Option<BufferId> {
+pub(super) fn tree_buffer_of(editor: &Editor) -> Option<BufferId> {
     (editor.window_by_id(editor.tree_window())).map(oso_core::window::Window::buffer)
 }

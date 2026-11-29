@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185 and 0194; "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185 and 0194; "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
@@ -909,6 +909,28 @@ frame's tree as it was. Nothing of the space showed, and the space left lost its
 - **Left for later:** carrying each space's tree and the trees kept behind it across a restart
   (open questions, "Later"); a restart with spaces off that turns them on builds the space it
   comes back to from its last buffers as before.
+
+## Session switches, as amended
+
+Amended on 2026-11-30, with the author's choices through the coordinator: `session-switch` read
+every space's sessions, sorted as completion sorts (a history's first, then the shorter), and the
+author wanted to pick from the space in front's alone.
+
+- **`space-session-switch`** (`C-c a l`, and `C-c C-l` in session mode) reads a session of the
+  space in front with completion, under `Session in space:`, and shows it, as `session-switch`
+  does. Its rows name no space. `Look`, as `session-switch` is; refused before its prompt while
+  spaces are off (ADR 0194).
+- **Both switches keep the order the host gives:** the space in front's sessions first, each group
+  by the buffers' order, the one shown last first and the one the tree's selected window shows
+  last, as `C-x b` lists buffers, so that `RET` alone shows the session the person was at before.
+  No history reorders them.
+- **Built:** the host keeps a second list, `space-sessions` (`SPACE_SESSIONS_LIST`), beside
+  `sessions`, both made where the sessions' views are and again once the tree's selected window
+  shows another buffer, which moves the order. The command sends the existing
+  `SessionRequest::Switch`; nothing is added to `oso-core`.
+- **Rejected:** `session-switch` narrowed to the space in front with `C-u` for every space, which
+  needs a new argument spec in `oso-core` and changes three keys the person knows; and a key in the
+  prompt that swaps the list, which needs completion to change lists in place.
 
 ## Consequences
 

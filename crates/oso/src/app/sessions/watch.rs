@@ -16,20 +16,19 @@ mod placing;
 mod requests;
 pub(super) mod sending;
 mod shared;
+mod switching;
 mod view;
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use oso_core::buffer::BufferId;
-use oso_core::complete::Candidate;
 use oso_core::editor::SessionMarks;
 use oso_core::minibuffer::PromptId;
 
 use super::feed::Feed;
 use crate::app::App;
-use crate::commands::agent_sessions::{SESSIONS_LIST, SPACES_LIST};
+use crate::commands::agent_sessions::SPACES_LIST;
 use crate::sessions::attention::Attention;
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
@@ -76,6 +75,9 @@ pub(in crate::app) struct Watch {
     touched: bool,
     /// The views are made again for their ages only.
     aging: bool,
+    /// The buffer the tree's selected window showed as the session switches' lists were made,
+    /// whose order follows it.
+    switches_for: Option<BufferId>,
     /// Each hosted session's space's name.
     placed: HashMap<SessionKey, String>,
     /// The spaces sessions joined in this instance only, while the `spaces` file could not be
@@ -223,8 +225,7 @@ impl App {
         }
         // Ages alone change no candidate.
         if !aging {
-            let candidates = self.session_candidates(&entries);
-            self.editor.set_listed(SESSIONS_LIST, candidates);
+            self.switch_lists(&entries);
             self.editor
                 .set_listed(SPACES_LIST, self.watch.spaces.candidates());
             self.sending_lists(&entries);
@@ -237,6 +238,12 @@ impl App {
     /// A frame is drawn anyway: the ages shown are made again once they may have moved on,
     /// a second later (ADR 0121, Q4: no timer of their own).
     pub(in crate::app) fn age_sessions(&mut self) {
+        // The switches' lists follow the buffers' order, which the buffer selected moves.
+        if self.switch_order_moved() && self.hosting.table().iter().next().is_some() {
+            self.watch.stale = true;
+            self.remake_sessions();
+            return;
+        }
         let shows = self.watch.view.shown || self.hosting.table().iter().next().is_some();
         if shows
             && self
@@ -440,34 +447,6 @@ impl App {
                 (state, since)
             }
         }
-    }
-
-    /// The candidates of `session-switch`: each hosted session with a buffer, by its buffer's
-    /// name, annotated with its state, space, branch and recap, so that `&needs` finds those
-    /// that need input.
-    fn session_candidates(&self, entries: &[Entry]) -> Arc<[Candidate]> {
-        let buffers = self.session_buffers();
-        entries
-            .iter()
-            .filter(|entry| !entry.archived)
-            .filter_map(|entry| {
-                let Key::Hosted(key) = entry.key else {
-                    return None;
-                };
-                let buffer = *buffers.get(&key)?;
-                let name = self.editor.buffer(buffer)?.name();
-                let mut annotation = format!("{} · {}", entry.state, entry.space);
-                if let Some(branch) = &entry.branch {
-                    annotation.push_str(" · ");
-                    annotation.push_str(branch);
-                }
-                if !entry.said().is_empty() {
-                    annotation.push_str(" · ");
-                    annotation.push_str(entry.said());
-                }
-                Some(Candidate::new(name, "", annotation))
-            })
-            .collect()
     }
 
     /// Puts each hosted session's state and age in its terminal's modeline, beside the title

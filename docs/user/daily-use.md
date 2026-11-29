@@ -190,7 +190,8 @@ it oso's own tools through `oso mcp`.
 | `r` | `session-resume` | Resume the stopped session whose buffer this is. |
 | `a` | `session-adopt` | Bring a session started outside oso into oso. |
 | `s` | `sessions` | Show and select the `*Spaces*` pane, or go back from it; with `C-u`, hide it. |
-| `b` | `session-switch` | Show a session, picked by name. |
+| `b` | `session-switch` | Show a session, picked by name: the space in front's first, the one you used last first. |
+| `l` | `space-session-switch` | Show a session of the space in front, picked by name, the one you used last first. |
 | `n` | `session-next-waiting` | Show the session that has waited for input longest. |
 | `d` | `session-next-done` | Show the session that has been done longest. |
 | `f` | `session-follow-message` | Show the session that sent this one its newest message. |
@@ -241,7 +242,7 @@ the head's letter with Control, `C-c C-n` for `n`:
 |---|---|
 | `C-c a` | The Agents menu, as anywhere. |
 | `C-c C-n`, `C-c C-d` | The session that waited longest, the one done longest. |
-| `C-c C-b` | Show a session, picked by name. |
+| `C-c C-b`, `C-c C-l` | Show a session, picked by name: of any space, or of the space in front. |
 | `C-c C-p` | The `*Sessions*` pane (`s` in the menu; `C-c C-s` is kept for the terminal's search). |
 | `C-c C-r`, `C-c C-a` | Resume, adopt. |
 | `C-c C-t` | Take this TUI session back to native (`session-switch-mode`). |

@@ -6,7 +6,8 @@
 //! review's question to it, stopped, resumes it and goes once it runs (part O-2). A new
 //! orchestrator, by `space-orchestrator-start` or as a successor, starts natively there too
 //! (part O-3). A space entered for the first time shows the session of its own it showed last,
-//! and the space left keeps its windows (ADR 0136, as amended).
+//! and the space left keeps its windows (ADR 0136, as amended); `space-session-switch` lists the
+//! space in front's sessions alone and both switches the one shown last first.
 //! The space and its sessions are a record written before oso starts, in the flow's own state
 //! directory, with the space's directory under a private root of the flow's.
 //!
@@ -487,12 +488,11 @@ fn tree_names(state: &serde_json::Value) -> Vec<String> {
         .collect()
 }
 
-#[test]
-#[ignore = "opens windows; run with `just e2e`"]
-fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_its_windows() {
-    let (flow, _root, directory) = seeded("native-space-first-entry");
-    // A second space, of another repository, with its own stopped native session: no space
-    // showed anything yet, as after a start or a restart.
+/// A seeded flow whose record holds a second space, `other`, of another repository, with its
+/// own stopped native session, each session naming its space: no space showed anything yet,
+/// as after a start or a restart.
+fn two_spaces(test: &str) -> (Flow, PrivateRoot) {
+    let (flow, root, directory) = seeded(test);
     let other = flow.scratch.path().join("other");
     fs::create_dir(&other).unwrap();
     git(&other, &["init", "-q", "-b", "main"]);
@@ -525,12 +525,25 @@ fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_i
     let spaces = fs::read_to_string(state.join("spaces")).unwrap() + &space + "\n";
     write_private(&state, "spaces", &spaces);
 
+    (flow, root)
+}
+
+/// `flow`'s app once both spaces are listed.
+fn with_both_spaces(flow: &Flow) -> App {
     let mut app = flow.start();
     app.wait_for("both spaces", |state| {
         state["sessions"]["spaces"]
             .as_array()
             .is_some_and(|s| s.len() == 2)
     });
+    app
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_its_windows() {
+    let (flow, _root) = two_spaces("native-space-first-entry");
+    let mut app = with_both_spaces(&flow);
     enter_space(&mut app);
     select(&mut app, "*claude: fix-login*");
     let left = tree_names(&app.wait_for("the orchestrator shown", |state| {
@@ -548,4 +561,57 @@ fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_i
     app.wait_for("the windows it left", |state| tree_names(state) == left);
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn space_session_switch_lists_the_space_in_fronts_sessions_the_one_shown_last_first() {
+    let (flow, _root) = two_spaces("native-space-session-switch");
+    let mut app = with_both_spaces(&flow);
+    enter_space(&mut app);
+    select(&mut app, "*claude: helper*");
+    select(&mut app, "*claude: fix-login*");
+    // The space in front's alone, the one shown before the selected one first.
+    offered(
+        &mut app,
+        "C-c a l",
+        "Session in space:",
+        &["*claude: helper*", "*claude: fix-login*"],
+    );
+    app.send_keys("RET");
+    app.wait_for("the session shown before", |state| {
+        state["buffer"]["name"] == "*claude: helper*"
+    });
+    // Every space's, the space in front's first.
+    offered(
+        &mut app,
+        "C-c a b",
+        "Session:",
+        &["*claude: fix-login*", "*claude: helper*", "*claude: other*"],
+    );
+    app.send_keys("C-g");
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// Opens the prompt `keys` open, labelled as `label` starts, until it offers `rows` in that
+/// order: its lists are made again with the frame after a buffer is selected.
+fn offered(app: &mut App, keys: &str, label: &str, rows: &[&str]) {
+    let started = std::time::Instant::now();
+    loop {
+        app.send_keys(keys);
+        let state = app.wait_for(label, |state| {
+            asks(state).is_some_and(|prompt| prompt.starts_with(label))
+        });
+        let shown = &state["prompts"][0]["completion"]["rows"];
+        if *shown == serde_json::json!(rows) {
+            return;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "{label} offers {shown}, not {rows:?}"
+        );
+        app.send_keys("C-g");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }

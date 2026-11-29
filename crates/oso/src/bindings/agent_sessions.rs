@@ -15,6 +15,7 @@ pub const SESSION: &[(&str, &str)] = &[
     ("C-c C-n", "session-next-waiting"),
     ("C-c C-d", "session-next-done"),
     ("C-c C-b", "session-switch"),
+    ("C-c C-l", "space-session-switch"),
     ("C-c C-p", "sessions"),
     ("C-c C-r", "session-resume"),
     ("C-c C-a", "session-adopt"),
