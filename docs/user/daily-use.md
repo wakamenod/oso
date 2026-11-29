@@ -906,16 +906,31 @@ question that says how much that is. `n` denies it, `N` denies it with a note Cl
 shows its input, and `C-c C-o` leaves it waiting. The line takes keys once you have typed none for half a
 second, so that what you were typing never answers it; its keys are dim until then.
 
-A question or a plan opens a framed card between the conversation and the composer, under the to-do
+When Claude asks you questions, they come at the end of the conversation too, one at a time: an amber
+title (`⚠ Claude asks`, or `Claude asks 2/3`), the header, the whole question and its options,
+numbered. The line under the conversation says `Claude asks   C-c C-j  answers it`, above the
+composer, and you stay where you are. `C-c C-j` (or `C-x o` or a click on the line) puts the
+choices in the line's place and an answer input, `*answer: NAME*`, in the composer's, over a draft
+too, which waits there as you left it. `C-n` and `C-p` (or the arrows) move the mark, and the
+conversation shows that option's rows; `RET` takes it, once the question and that option were on
+screen for half a second. Where several may be taken, `TAB` marks one (`[x]`) and `RET` gives those
+marked. To answer in your own words, type: the options dim, `RET` breaks the line, and `C-c C-c`
+gives what you wrote, once the question was read; a digit is text too. `C-p` goes back to the
+options and keeps what you wrote, `C-g` clears it, and again goes back to the conversation; `M-p`
+and `M-n` bring back what you wrote before, kept in memory only. `C-c C-k` declines, and `C-c C-o`
+leaves the question waiting. Your draft comes back as the question is answered or as you leave.
+What you type in the first half second after a question shows is refused, so that you answer what
+you saw.
+
+A plan opens a framed card between the conversation and the composer, under the to-do
 line if there is one, and the cursor moves to it at once, unless you are writing
-in the composer (then `C-x o` from the conversation goes to it, past the to-do line): Claude's own words are inside the frame, on rows that
-start with `│`, and the keys on its last row. The card takes the same half second. A question from
-Claude shows all it asks and its options numbered: type the number, or `o` to answer in your own
-words. A plan is approved with `y`. A question or a plan too long for the window shows a page and
-how many rows there are; `SPC` goes on and `DEL` back, and an option can be chosen once it was on
-screen. In the composer, while it is empty, `y`, `n`, `N` and a question's `o` and numbers answer
-the card too, but not a call; once you have written something, every key is text. Elsewhere, the session shows
-that it needs you, as a terminal session does.
+in the composer (then `C-x o` from the conversation goes to it, past the to-do line): Claude's own
+words are inside the frame, on rows that start with `│`, and the keys on its last row. The card
+takes the same half second. A plan is approved with `y`. A plan too long for the window shows a
+page and how many rows there are; `SPC` goes on and `DEL` back. In the composer, while it is empty,
+`y`, `n` and `N` answer the card too, but not a call or a question; once you have written
+something, every key is text. Elsewhere, the session shows that it needs you, as a terminal
+session does.
 
 When Claude keeps a to-do list, it shows as one line above the composer and what asks you something, `▸ Tasks (2/5)` and the
 item it works on; `C-c C-t`, in the conversation or the composer, opens it to a row an item

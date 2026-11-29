@@ -926,7 +926,24 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     log.
   - **Only a key pressed now answers** a call, a question or a plan: no macro's, none held back while
     something else went on, no repeat of a held key, and no text an input method commits.
-  - **Questions and plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
+  - **Questions** are asked in the conversation, one at a time, each by its block (ADR 0182, R2b):
+    read whole and made on the socket's thread, and denied unasked, never cut, over 64 KiB of input,
+    2000 lines of a block, 4 questions, 9 options or 8 KiB of a question, or where two questions or
+    two of a question's options are alike, or a label of one that takes several holds `, `; the row
+    and the echo area say why in oso's words. The choices are oso's rows in the line's buffer, Claude's
+    label and description escaped there and cut to the row, and the answer input, `*answer: NAME*`,
+    is the person's draft, withheld from agents, who run no command while it is selected, a look
+    included. An option is taken or marked only once the question and that option's own rows were
+    read, under the whole quiet wait; an own answer only by `C-c C-c` with the mark on the input,
+    once the question was read, 500 ms since the input was selected, since that question's block
+    came, since a composition was committed and since a dictated text settled, never while a
+    dictation or its fix is under way, nor since the key before. Text typed before a block is 500 ms
+    old is refused. `y` and `C-u y` answer no question, however much of it was read. An answer that a
+    yank made secret, or one over 64 KiB, is refused; the history of own answers is in memory only,
+    32 of 8 KiB at most, never one that holds a secret, and a restart carries no answer input.
+    Questions stay the person's whatever form they show in: a space's orchestrator is judged by the
+    tool, never by the form, and answers them neither way (ADR 0186).
+  - **Plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
     and keys around Claude's text, fenced row by row after `│ ` in a face of its own, each of
     Claude's line feeds a row, a long row broken at the card's width as the display measures
     it, the rows it goes on to fenced `┊ `, so that no text of Claude's runs off the card,
@@ -941,18 +958,18 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     never from a macro, nor from a window that shows less than all of
     the card from its start, unwrapped, or is under 20 cells wide; a held key answers once, `RET`
     and a plan's chords among them. From the session's composer,
-    `y`, `n`, `N` and a question's `o` and digits answer only while it is empty and selected, with
+    `y`, `n` and `N` answer a plan only while it is empty and selected, with
     one cursor and no composition, under the same gate, measured since it was so, which looks at
     the card's window, and only as a
     key that would be typed: never text an input method commits, a held key's repeat, nor what a
     macro replays. Never a plan's `a`, `A` or `e`. Point moves
     to it only from that session's transcript, or its composer with no draft, at once as it
     appears and never in the middle of a key sequence, a prompt, a search, a composition or a
-    drag. A question's digit chooses only an option whose every row has been on screen. Whatever goes
+    drag. Whatever goes
     wrong, the bridge denies: a call runs only on the person's `y` or answers, an `allow`
     gives the CLI back the input it sent, and only an `AskUserQuestion`'s takes answers, the
     person's alone, and an `ExitPlanMode`'s the person's edit and mode (part 3d, below). A
-    note or an answer holding a yanked secret is refused, as `session-send`'s note is.
+    note holding a yanked secret is refused, as `session-send`'s note is.
   - A plan's card (part 3d) also approves with a mode after it, `acceptEdits` or `auto`, the
     only two the protocol and the bridge carry: an answer naming any other mode, or a plan
     that is not a string within 64 KiB, denies, and only an `ExitPlanMode`'s `allow` takes

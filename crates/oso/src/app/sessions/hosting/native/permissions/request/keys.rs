@@ -28,7 +28,7 @@ const HIDDEN: &str = "The request is hidden: the window is too short for it";
 
 /// Which place of a block is shown.
 #[derive(Clone, Copy)]
-enum At {
+pub(super) enum At {
     /// Its title.
     Title,
     /// A byte of its body.
@@ -54,6 +54,13 @@ impl App {
         let shown = self.hosting.natives.permissions.asks.shown(key);
         if shown.is_none_or(|ask| ask.request().is_none()) {
             self.editor.message("No call waits for you here");
+            return true;
+        }
+        // A question is answered from its answer input, which its line's keys go to.
+        if shown.is_some_and(|ask| ask.asking().is_some()) {
+            if !self.go_to_answer_input(key) {
+                self.editor.message(HIDDEN);
+            }
             return true;
         }
         match action {
@@ -87,12 +94,17 @@ impl App {
     fn allow_request(&mut self, key: SessionKey, pressed: Pressed) {
         self.look_at_request(key, pressed.at);
         let shown = self.hosting.natives.permissions.asks.shown(key);
-        let Some(reading) = shown.and_then(|ask| ask.request()).map(|r| &r.reading) else {
+        // A question's block is no call's: its choices alone answer it.
+        let Some(request) = shown
+            .and_then(|ask| ask.request())
+            .filter(|r| r.block.asked().is_none())
+        else {
             return;
         };
-        if reading.allows() {
+        if request.allows_call() {
             return self.answer_card(key, Answer::Allow(By::Person));
         }
+        let reading = &request.reading;
         let (unread, in_view, whole) = (
             reading.unread(),
             reading.unread_in_view(),
@@ -124,13 +136,16 @@ impl App {
     fn allow_unread(&mut self, key: SessionKey, pressed: Pressed) {
         self.look_at_request(key, pressed.at);
         let shown = self.hosting.natives.permissions.asks.shown(key);
-        let Some(reading) = shown.and_then(|ask| ask.request()).map(|r| &r.reading) else {
+        let Some(request) = shown
+            .and_then(|ask| ask.request())
+            .filter(|r| r.block.asked().is_none())
+        else {
             return;
         };
-        if reading.all_read() {
+        if request.reading.all_read() {
             return self.allow_request(key, pressed);
         }
-        if !reading.may_ask() {
+        if !request.may_ask_unread() {
             return self
                 .editor
                 .message("Wait until some of it was in view for a moment");
@@ -140,7 +155,7 @@ impl App {
 
     /// `SPC`, `DEL` and the block's ends: the window that carries session `key`'s line shows the
     /// transcript `pages` pages on. With nothing more below, what is left to read above.
-    fn read_on(&mut self, key: SessionKey, pages: isize) {
+    pub(super) fn read_on(&mut self, key: SessionKey, pages: isize) {
         match pages {
             isize::MIN => return self.show_in_block(key, At::Title),
             isize::MAX => return self.show_end(key),
@@ -172,7 +187,7 @@ impl App {
 
     /// The window that carries session `key`'s line shows `at` of its block at its top, or its
     /// block's end at its bottom if less than a window is below.
-    fn show_in_block(&mut self, key: SessionKey, at: At) {
+    pub(super) fn show_in_block(&mut self, key: SessionKey, at: At) {
         let Some((id, offset)) = self.place_in_block(key, at) else {
             return;
         };
@@ -232,7 +247,8 @@ impl App {
         self.show_request_input(key, &name, &text);
     }
 
-    /// `C-c C-j`: point goes to session `key`'s request, its line or its card.
+    /// `C-c C-j`: point goes to session `key`'s request, its line, a question's answer input, or its
+    /// card.
     pub(in crate::app::sessions::hosting::native) fn go_to_request(&mut self, key: SessionKey) {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
@@ -241,6 +257,12 @@ impl App {
             return self.editor.message("Nothing waits for you here");
         }
         let shown = self.hosting.natives.permissions.asks.shown(key);
+        if shown.is_some_and(|ask| ask.asking().is_some()) {
+            if !self.go_to_answer_input(key) {
+                self.editor.message(HIDDEN);
+            }
+            return;
+        }
         if shown.is_some_and(|ask| ask.request().is_some()) {
             match self.select_line(key) {
                 true => self.note_current_card(),

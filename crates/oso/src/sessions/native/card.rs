@@ -1,7 +1,7 @@
 //! A native session's card (ADR 0165, step 2e-2, the author's (a) on Q1 to Q4; ADR 0170's `Card`
-//! dock): what an `AskUserQuestion` or an `ExitPlanMode` that waits for the person shows, as text
-//! and faces; the answers of the questions are `request::questions`' (ADR 0182, R2a). `call` makes
-//! the card from what the request says. Another call is a block in the conversation (ADR 0182).
+//! dock): what an `ExitPlanMode` that waits for the person shows, as text and faces. `call` makes
+//! the card from what the request says. A call and questions are blocks in the conversation (ADR
+//! 0182).
 //!
 //! Must not depend on: threads, the stream or the UI; the caller gives what the call says, the
 //! card's width and the keys' meaning, and docks the text.
@@ -18,9 +18,9 @@
 //!   the display draws it, the rows it goes on to fenced `┊ `: no text of Claude's runs past
 //!   the card's edge or wraps unfenced, and a row is one row on screen. A mark that would
 //!   start a row goes on `◌`, as it would join the fence.
-//! - A card grows to what it says, up to the rows the caller has, and pages past that (`body`): an
-//!   option may be chosen only once it has been on screen (ADR 0180). `RET` shows a whole plan in
-//!   it, at most [`MAX_WHOLE`] rows, with the keys on its title row.
+//! - A card grows to what it says, up to the rows the caller has, and pages past that (`body`,
+//!   ADR 0180). `RET` shows a whole plan in it, at most [`MAX_WHOLE`] rows, with the keys on its
+//!   title row.
 
 mod body;
 pub mod call;
@@ -33,7 +33,6 @@ pub use self::frame::Shown;
 use self::frame::{BOTTOM, Key, MIN_WIDTH, chips, room_in};
 use self::rows::{Break, Row, rows_of};
 use super::render::Face;
-pub use super::request::questions::{Questions, Step};
 
 /// The rows a card is drawn in while no window shows it.
 pub const UNSHOWN_ROWS: usize = 12;
@@ -76,14 +75,8 @@ impl Question {
             return whole(&self.card, details, width);
         }
         let keys = self.card.keys();
-        match &self.card {
-            Card::Questions(questions) => {
-                (self.page).shown((width, room), keys, || Body::question(questions, width))
-            }
-            Card::Plan { plan, cut } => {
-                (self.page).shown((width, room), keys, || Body::plan(plan, *cut, width))
-            }
-        }
+        let Card::Plan { plan, cut } = &self.card;
+        (self.page).shown((width, room), keys, || Body::plan(plan, *cut, width))
     }
 
     /// Turns `pages` pages on, back if negative. Whether the page changed.
@@ -95,46 +88,11 @@ impl Question {
     pub fn on_screen(&mut self) {
         self.page.on_screen();
     }
-
-    /// Whether option `number` of the question, from 1, has been on screen: only then may the
-    /// person choose it.
-    pub fn has_shown(&self, number: usize) -> bool {
-        self.page.has_shown(number)
-    }
-
-    /// Whether the question offers option `number`, from 1.
-    pub fn offers(&self, number: usize) -> bool {
-        match &self.card {
-            Card::Questions(questions) => (questions.current())
-                .is_some_and(|asked| (1..=asked.options.len()).contains(&number)),
-            Card::Plan { .. } => false,
-        }
-    }
-
-    /// Turns to option `number`, from 1.
-    pub fn go_to(&mut self, number: usize) {
-        self.page.go_to(number);
-    }
-
-    /// The question went through `step`: the next one starts at its first page.
-    pub fn stepped(&mut self, step: Step) {
-        match step {
-            Step::Next | Step::Done => *self.page = Page::default(),
-            Step::Toggled => {
-                if let Card::Questions(questions) = &self.card {
-                    self.page.remark(questions);
-                }
-            }
-            Step::Nothing | Step::Unmarked | Step::Blank => {}
-        }
-    }
 }
 
-/// What a card asks.
+/// What a card asks: a plan, until ADR 0182's R3.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Card {
-    /// Questions to answer.
-    Questions(Questions),
     /// A plan to approve, and whether the request cut it.
     Plan { plan: String, cut: bool },
 }
@@ -143,19 +101,6 @@ impl Card {
     /// Its keys, the card's last row.
     fn keys(&self) -> &'static [Key] {
         match self {
-            Self::Questions(questions) if questions.current().is_some_and(|asked| asked.multi) => {
-                &[
-                    ("1-9", "choose or unchoose", "choose"),
-                    ("RET", "done", "done"),
-                    ("o", "in your words", "own"),
-                    ("n", "decline", "decline"),
-                ]
-            }
-            Self::Questions(_) => &[
-                ("1-9", "choose", "choose"),
-                ("o", "in your words", "own"),
-                ("n", "decline", "decline"),
-            ],
             // `a` and `A` approve too, with that mode after it (part 3d).
             Self::Plan { .. } => &[
                 ("y", "approve", "approve"),

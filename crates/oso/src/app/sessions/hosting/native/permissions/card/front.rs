@@ -72,6 +72,7 @@ fn session_at(natives: &NativeSessions, window: &Window) -> Option<SessionKey> {
             || native.composing.buffer == Some(shown)
             || native.card == Some(shown)
             || native.line == Some(shown)
+            || native.answer == Some(shown)
             // A call's whole input, as its line shows it, in the transcript's place.
             || native.result == Some(shown);
         here.then_some(*key)
@@ -105,7 +106,7 @@ mod tests {
     use crate::app::sessions::hosting::native::markdown::tests::native;
     use crate::channel::Connection;
     use crate::channel::protocol::permission::Call;
-    use crate::sessions::native::asks::{Ask, RequestId};
+    use crate::sessions::native::asks::{Ask, Made, RequestId};
     use crate::sessions::worker::SessionKey;
 
     const KEY: SessionKey = 7;
@@ -124,7 +125,7 @@ mod tests {
                 input: None,
             },
             came: Instant::now(),
-            made: None,
+            made: Made::Nothing,
             asked: None,
             shown: shown.then(Instant::now),
             reply: mpsc::channel().0,

@@ -165,8 +165,8 @@ pub enum SessionRequest {
         line: usize,
         action: NativeAction,
     },
-    /// The text the person wrote for the permission card the host asked about last: a
-    /// denial's note, or a question's own answer (ADR 0165, step 2e-2).
+    /// The text the person wrote for the request the host asked about last: a denial's note (ADR
+    /// 0165, step 2e-2).
     CardText(String),
     /// Give the session whose rename the host asked about last this name (`session-rename-to`,
     /// the answer to `session-rename`'s prompt, ADR 0155).
@@ -363,11 +363,15 @@ pub enum NativeAction {
     Deny,
     /// From a line or a card: deny, with a note the host reads in the minibuffer.
     Note,
-    /// From a question's card: choose its option of this number, from 1, or in a question
-    /// that takes several, choose or unchoose it.
-    Choose(u8),
-    /// From a question's card: answer it in the person's own words, read in the minibuffer.
-    Other,
+    /// From a question's answer input (ADR 0182): move the mark this many options on, back if
+    /// negative; past the last option, to the input.
+    Choice(isize),
+    /// From a question's answer input: mark or unmark the marked option of a question that takes
+    /// several.
+    Mark,
+    /// From a question's answer input: take the marked option, or give those marked; on the
+    /// input, a line break.
+    Take,
     /// From the transcript or the composer: to the request that waits, its line or its card
     /// (ADR 0182).
     Request,

@@ -75,11 +75,14 @@ pub fn import_allowed(editor: &Editor) -> Result<(), String> {
     }
     // A session that came back stopped is a terminal with nothing running: the import may
     // bring its terminal (ADR 0120, step 11). A native session that came back has an empty
-    // composer, which a restart makes again rather than carries (ADR 0165, part 4b).
+    // composer, which a restart makes again rather than carries (ADR 0165, part 4b), and so is
+    // an empty answer input of a question (ADR 0182).
     let opened = editor
         .buffers()
         .filter(|(_, buffer)| !buffer.is_terminal() || buffer.is_running())
-        .filter(|(_, buffer)| buffer.mode() != Mode::Composer || !buffer.text().is_empty())
+        .filter(|(_, buffer)| {
+            !matches!(buffer.mode(), Mode::Composer | Mode::Answer) || !buffer.text().is_empty()
+        })
         .count();
     if opened > 1 || scratch.name() != SCRATCH {
         return Err("this instance has already opened something".into());

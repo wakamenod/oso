@@ -687,14 +687,18 @@ As built:
   entry turned secret is refused. The approved public items: `Mode::Card`,
   `NativeAction::{Allow, Deny, Note, Choose(u8), Other}` and `SessionRequest::CardText(String)`,
   which carries a note or an own answer from its prompt's command (`native-card-note-text`,
-  `native-card-own-text`) to the host, as `session-rename-to` does.
-- **`AskUserQuestion` (Q3 (a)):** one question at a time, its options numbered; a digit answers
+  `native-card-own-text`) to the host, as `session-rename-to` does. Amended by ADR 0182 (R2b):
+  `Choose(u8)`, `Other` and `native-card-own-text` go, and `CardText` carries a note alone.
+- **`AskUserQuestion` (Q3 (a)),** amended by ADR 0182 (R2b, 2026-11-29): its questions are asked in
+  the conversation, a block each, and answered from their choices and the answer input; a digit is
+  text, `o` goes. Before: one question at a time, its options numbered; a digit answers
   a question that takes one and moves on, and in one that takes several chooses or unchooses
   it, `RET` giving those chosen; `o` answers in the person's own words, and `n` declines. oso
   answers with `{"behavior": "allow", "answers": {…}}`, which the bridge puts in the call's
   `updatedInput`, and only those: answers the model put in its own input are taken out, and
   an `AskUserQuestion` whose questions cannot be read is denied unasked. Answers for any other
-  tool change nothing. At most 4 questions of 9 options, each text cut.
+  tool change nothing. At most 4 questions of 9 options, each text cut; since ADR 0182's R2a,
+  nothing is cut, and questions over a bound are denied unasked.
 - **`ExitPlanMode` (Q2 (a)):** the plan is shown as the request gives it, marked so, as only
   the request carries it: the request is the session's own `claude`'s, by ADR 0121's claim of
   its bridge, and the call is still found by its id and tool in the stream. `y` approves

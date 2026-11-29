@@ -42,13 +42,17 @@ pub struct Says {
 pub struct Choices {
     pub shown: Rendered,
     pub rows: usize,
-    /// The index of the first option that shows.
+    /// The index of the first option that shows, and how many show.
     pub top: usize,
+    pub shows: usize,
     /// The row of the option the mark is on, if it shows.
     pub marked: Option<usize>,
     /// They take an answer: the window is wide enough.
     pub takes: bool,
 }
+
+/// What stands before the option the mark is on, in oso's face: the app paints that row.
+pub const MARK: &str = "›";
 
 /// A key on the title: the key, what it does, and that in fewer words.
 type Key = (&'static str, &'static str, &'static str);
@@ -132,20 +136,12 @@ pub fn choices(
     let first = title.len();
     let marked = mark.map(|at| first + at - top);
     let mut shown = Rendered::default();
-    for (at, row) in title.iter().enumerate() {
-        if at > 0 {
-            shown.put("\n", Some(Face::CardTitle));
-        }
-        shown.put(&" ".repeat(margin), Some(Face::CardTitle));
-        for (text, face) in row {
-            shown.put(text, Some(*face));
-        }
-    }
+    put_title(&mut shown, &title, margin);
     let multi = questions.current().is_some_and(|asked| asked.multi);
     let dim = (questions.mark() == Mark::Input).then_some(Face::Dim);
     for (at, (label, description)) in options.iter().enumerate().skip(top).take(shows) {
         let mut lead = String::from(if marked == Some(first + at - top) {
-            "›"
+            MARK
         } else {
             " "
         });
@@ -176,8 +172,22 @@ pub fn choices(
         rows: first + shows,
         shown,
         top,
+        shows,
         marked,
         takes,
+    }
+}
+
+/// Puts the title's `rows` in `shown`, each after a `margin` of cells, on the band.
+fn put_title(shown: &mut Rendered, rows: &[Pieces], margin: usize) {
+    for (at, row) in rows.iter().enumerate() {
+        if at > 0 {
+            shown.put("\n", Some(Face::CardTitle));
+        }
+        shown.put(&" ".repeat(margin), Some(Face::CardTitle));
+        for (text, face) in row {
+            shown.put(text, Some(*face));
+        }
     }
 }
 

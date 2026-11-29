@@ -60,7 +60,11 @@ impl Buffer {
         }
         // A person's draft, a brief, a composer or a plan's edit, keeps its mode: what may change
         // it and how it is sent are the mode's (ADR 0121, ADR 0165).
-        if matches!(self.mode, Mode::Brief | Mode::Composer | Mode::Plan) && mode != self.mode {
+        if matches!(
+            self.mode,
+            Mode::Brief | Mode::Composer | Mode::Answer | Mode::Plan
+        ) && mode != self.mode
+        {
             return false;
         }
         self.put_mode(mode);

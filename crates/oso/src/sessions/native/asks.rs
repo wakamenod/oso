@@ -1,7 +1,7 @@
 //! The permission requests of native sessions' bridges, from their coming to their answer (ADR
 //! 0165, step 2): each waits until its call is found in its session's stream, is shown, a call in
-//! its session's conversation (ADR 0182) and a question or a plan on its card (step 2e-2), and is
-//! answered there.
+//! its session's conversation (ADR 0182), questions there too one at a time, and a plan on its card
+//! (step 2e-2), and is answered there.
 //!
 //! Must not depend on: threads, sockets, the editor or the UI; the app finds the calls, shows
 //! them and sends the replies.
@@ -21,7 +21,10 @@ use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 pub use super::card::Question;
-use super::request::{Block, Request};
+use serde_json::Value;
+
+use super::request::questions::{self, Asking, Unasked};
+use super::request::{Block, COMPARE_WITHIN, Request, is_call};
 use crate::channel::Connection;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::worker::SessionKey;
@@ -93,8 +96,40 @@ impl std::fmt::Display for RequestId {
     }
 }
 
-/// The block of a call, made off the UI thread as its request came: none of a question or a plan.
-pub type Made = Option<Box<Block>>;
+/// What is made of a request off the UI thread as it came: a call's block, or a question's blocks,
+/// or why its questions are not asked; nothing of a plan.
+#[derive(Debug, Default)]
+pub enum Made {
+    #[default]
+    Nothing,
+    Call(Box<Block>),
+    Questions(Box<Asking>),
+    /// Its questions are denied unasked, for this.
+    Unasked(Unasked),
+}
+
+impl Made {
+    /// What a request about `tool` with `input` shows: a call's block, an `AskUserQuestion`'s blocks
+    /// or why it is not asked, and nothing of a plan, which its card shows. Made off the UI thread, by
+    /// whichever route the request came, as a change is compared for a call until a deadline and a
+    /// question's input may be 64 KiB.
+    pub fn of(tool: &str, input: Option<&Value>) -> Self {
+        match tool {
+            "AskUserQuestion" => match questions::read(input) {
+                Ok((asked, blocks)) => match Asking::new(asked, blocks) {
+                    Some(asking) => Self::Questions(Box::new(asking)),
+                    None => Self::Unasked(Unasked::Unread),
+                },
+                Err(why) => Self::Unasked(why),
+            },
+            tool if is_call(tool) => {
+                let block = Block::call(tool, input, Instant::now() + COMPARE_WITHIN);
+                Self::Call(Box::new(block))
+            }
+            _ => Self::Nothing,
+        }
+    }
+}
 
 /// One request, and what replies to it.
 #[derive(Debug)]
@@ -105,7 +140,7 @@ pub struct Ask<R> {
     pub key: SessionKey,
     pub call: Call,
     pub came: Instant,
-    /// Its block, until it is asked.
+    /// Its block or blocks, until it is asked.
     pub made: Made,
     /// What the person is asked, once the call was found.
     pub asked: Option<Asked>,
@@ -114,35 +149,39 @@ pub struct Ask<R> {
     pub reply: R,
 }
 
-/// What the person is asked: never both for one request.
+/// What the person is asked: one form for one request.
 #[derive(Debug)]
 pub enum Asked {
-    /// Questions or a plan, on the session's card.
+    /// A plan, on the session's card.
     Card(Question),
     /// A call, by its block in the conversation and its line.
     Request(Box<Request>),
+    /// Questions, by the block of the one answered now, its line, its choices and its answer
+    /// input.
+    Questions(Box<Asking>),
 }
 
 impl<R> Ask<R> {
-    /// What its card asks, if it has one.
+    /// What its card asks, if it has one: a plan.
     pub fn question(&self) -> Option<&Question> {
         match self.asked.as_ref()? {
             Asked::Card(question) => Some(question),
-            Asked::Request(_) => None,
+            Asked::Request(_) | Asked::Questions(_) => None,
         }
     }
 
     pub fn question_mut(&mut self) -> Option<&mut Question> {
         match self.asked.as_mut()? {
             Asked::Card(question) => Some(question),
-            Asked::Request(_) => None,
+            Asked::Request(_) | Asked::Questions(_) => None,
         }
     }
 
-    /// What it shows in the conversation, if it is a call.
+    /// What it shows in the conversation, a call's or a question's block, if it shows one there.
     pub fn request(&self) -> Option<&Request> {
         match self.asked.as_ref()? {
             Asked::Request(request) => Some(request),
+            Asked::Questions(asking) => Some(asking.request()),
             Asked::Card(_) => None,
         }
     }
@@ -150,7 +189,23 @@ impl<R> Ask<R> {
     pub fn request_mut(&mut self) -> Option<&mut Request> {
         match self.asked.as_mut()? {
             Asked::Request(request) => Some(request),
+            Asked::Questions(asking) => Some(asking.request_mut()),
             Asked::Card(_) => None,
+        }
+    }
+
+    /// Its questions, if it asks some in the conversation.
+    pub fn asking(&self) -> Option<&Asking> {
+        match self.asked.as_ref()? {
+            Asked::Questions(asking) => Some(asking),
+            Asked::Request(_) | Asked::Card(_) => None,
+        }
+    }
+
+    pub fn asking_mut(&mut self) -> Option<&mut Asking> {
+        match self.asked.as_mut()? {
+            Asked::Questions(asking) => Some(asking),
+            Asked::Request(_) | Asked::Card(_) => None,
         }
     }
 }
@@ -160,15 +215,15 @@ impl<R> Ask<R> {
 pub enum Look {
     /// It waits in the stream, and says what the request says: what its card asks.
     Found(Question),
-    /// It waits in the stream, and says what the request says: the block made of it shows it.
-    Call,
+    /// It waits in the stream, and says what the request says: what was made of it shows it.
+    Made,
     /// It still waits, and was found before.
     Waits,
     /// No call of that id and tool waits in the stream.
     NotWaiting,
     /// It waits, but the request's input says something else.
     Differs,
-    /// It waits, but what the request asks cannot be read, as a question with no options.
+    /// It waits, but what the request asks cannot be read, as a plan that is no text.
     Unreadable,
     /// The session is gone.
     Gone,
@@ -190,6 +245,8 @@ pub enum Denied {
     NoLonger,
     Differs,
     Unreadable,
+    /// Its questions cannot be asked, for this.
+    Unasked(Unasked),
     Gone,
 }
 
@@ -284,15 +341,21 @@ impl<R> Asks<R> {
                     outcomes.push(Outcome::Found(ask.key));
                     None
                 }
-                Look::Call if !found => match ask.made.take() {
-                    Some(block) => {
+                Look::Made if !found => match std::mem::take(&mut ask.made) {
+                    Made::Call(block) => {
                         ask.asked = Some(Asked::Request(Box::new(Request::new(*block))));
                         outcomes.push(Outcome::Found(ask.key));
                         None
                     }
-                    None => Some(Denied::Unreadable),
+                    Made::Questions(asking) => {
+                        ask.asked = Some(Asked::Questions(asking));
+                        outcomes.push(Outcome::Found(ask.key));
+                        None
+                    }
+                    Made::Unasked(why) => Some(Denied::Unasked(why)),
+                    Made::Nothing => Some(Denied::Unreadable),
                 },
-                Look::Found(_) | Look::Call | Look::Waits => None,
+                Look::Found(_) | Look::Made | Look::Waits => None,
                 Look::NotWaiting if found => Some(Denied::NoLonger),
                 Look::NotWaiting if now.saturating_duration_since(ask.came) >= FIND_WITHIN => {
                     Some(Denied::NotFound)
