@@ -12,6 +12,16 @@ use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
 
+/// Whether a look found `je`: none of jejeje's names is hidden. Other features' may be, as
+/// enghi's are with no `[enghi] url`.
+fn je_found(state: &Value) -> bool {
+    state["hidden_commands"].as_array().is_some_and(|hidden| {
+        !(hidden.iter())
+            .filter_map(Value::as_str)
+            .any(|name| name == "jejeje" || name.starts_with("jejeje-"))
+    })
+}
+
 /// The shown buffer's rows, whole.
 fn rows(app: &mut App) -> Vec<String> {
     let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 100 })));
@@ -44,11 +54,7 @@ fn the_template_opens_as_je_answers_with_no_key_after() {
     );
     let mut app = App::start_with_file_config_and_env(&solution, scratch.path(), &config, &[]);
     app.wait_until_ready();
-    app.wait_for("je found", |state| {
-        state["hidden_commands"]
-            .as_array()
-            .is_some_and(Vec::is_empty)
-    });
+    app.wait_for("je found", je_found);
 
     // The template of the file's name opens, and nothing else is pressed meanwhile.
     app.send_keys("C-c j T");
@@ -111,11 +117,7 @@ fn a_test_streams_into_its_float_and_t_runs_it_again() {
     );
     let mut app = App::start_with_file_config_and_env(&solution, scratch.path(), &config, &[]);
     app.wait_until_ready();
-    app.wait_for("je found", |state| {
-        state["hidden_commands"]
-            .as_array()
-            .is_some_and(Vec::is_empty)
-    });
+    app.wait_for("je found", je_found);
 
     // The menu's `t`: the float shows `*jejeje*`, and the echo area how many passed.
     app.send_keys("C-c j t");
@@ -202,11 +204,7 @@ fn a_test_that_floods_its_output_keeps_the_app_answering() {
     );
     let mut app = App::start_with_file_config_and_env(&solution, scratch.path(), &config, &[]);
     app.wait_until_ready();
-    app.wait_for("je found", |state| {
-        state["hidden_commands"]
-            .as_array()
-            .is_some_and(Vec::is_empty)
-    });
+    app.wait_for("je found", je_found);
     let started = std::time::Instant::now();
     app.send_keys("C-c j t");
     app.wait_for("the summary past the flood", |state| {
