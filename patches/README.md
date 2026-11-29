@@ -52,6 +52,10 @@ bytes (`.gitattributes`), never with its line breaks converted.
   index gives it), from upstream commit `a06c2e4415e9bc0346c6b86d401879ffb44058f7`
   (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The package's own
   `Cargo.lock` is kept as published; a path dependency's lock file is not read.
-- **At a bump:** as for tree-sitter-yaml above.
+- **oso's change** ([ADR 0192](../docs/dev/adr/0192-c-c-plus-plus-ruby-and-bash.md)): two
+  lines of `src/scanner.c`, where a brace range's digits are read, take `iswdigit`, a character
+  class check that also takes code points above 255, as the rest of the scanner's checks do.
+- **At a bump:** as for tree-sitter-yaml above. Upstream has not made the change as of
+  2026-11-29.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-bash` by
   hand, as for tree-sitter-yaml.

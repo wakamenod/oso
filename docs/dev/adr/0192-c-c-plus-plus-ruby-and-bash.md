@@ -503,10 +503,16 @@ gains `amended by 0192`.
 
 ### Step 2c: Bash
 
-- **`Language::Bash`** (public), from `tree-sitter-bash` `=0.25.1`, for `Mode::Bash`, so zsh's
-  files too; `Buffer::can_highlight` allows it. Its scanner was read before adding it: when
-  its stack of heredocs does not fit tree-sitter's buffer it serializes nothing, and the
-  scanner starts again from an empty state.
+- **tree-sitter-bash 0.25.1 from oso's copy** in `patches/tree-sitter-bash/`: the published
+  `.crate` unpacked unchanged (its sha256 the one crates.io's index gives), then oso's change:
+  two lines of `src/scanner.c`, where a brace range's digits are read, take `iswdigit`, a
+  character class check that also takes code points above 255, as the scanner's other checks
+  do; upstream has not made it. `[patch.crates-io]`, the workspace's `exclude`,
+  `patches/tree-sitter-bash.sha256` under the guard test, and a section in `patches/README.md`.
+  The whole scanner was read: when its stack of heredocs does not fit tree-sitter's buffer it
+  serializes nothing, and the scanner starts again from an empty state.
+- **`Language::Bash`** (public), for `Mode::Bash`, so zsh's files too; `Buffer::can_highlight`
+  allows it.
 - **oso's queries,** `queries/bash/highlights.scm` from upstream's, and
   `queries/bash/definitions.scm`, oso's own: a `function_definition`, in either form, whatever
   its body, is a function. Keywords are upstream's, the declaration commands (`declare`,
@@ -522,7 +528,8 @@ gains `amended by 0192`.
 - **Tests:** the captures, the code in strings and heredocs, options and words plain, comments
   as one run, line breaks plain, a zsh file, many heredocs on one line up to the 16 KiB line, a
   heredoc's word from 1 to 4,096 bytes (past what the scanner keeps), 2,000 heredocs one after
-  another, deep `$(` nesting, the parse, the fences and a long fence, the definitions; a seed
+  another, deep `$(` nesting, `{` and `{1..` before characters past U+00FF in a file and in a
+  fence, the parse, the fences and a long fence, the definitions; a seed
   of Bash and one of Markdown with `sh` and `zsh` fences, and the pieces `$(`, `<<A`, `A` and
   `bash` appended to the property tests; the atoms `$(`, `"$(`, `${`, `<<A`, `case a in `,
   `$((` and `[[ a =~ x(` appended to the crafted texts.

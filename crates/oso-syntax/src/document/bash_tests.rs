@@ -288,6 +288,20 @@ fn shell_fences_take_bashs_grammar() {
     assert_plain(&document, text, "ls -l # c");
 }
 
+/// A brace's text may hold any character: `{` and `{1..` before characters past U+00FF parse
+/// and highlight, in a file and in a fence, and the commands after them are still commands.
+#[test]
+fn braces_before_any_character_parse() {
+    for c in ['\u{100}', '\u{FFFF}', '\u{10000}', '\u{10FFFD}', '٣'] {
+        let script = format!("echo {{{c}\necho {{1..{c}}}\necho {{a,{c}}} {{1..2}}\nls\n");
+        let fenced = format!("Text.\n\n```sh\n{script}```\n");
+        for (language, text) in [(Language::Bash, &script), (Language::Markdown, &fenced)] {
+            let found = runs(&highlighted(language, text));
+            assert_runs(&found, &[("echo", Function), ("ls", Function)]);
+        }
+    }
+}
+
 /// A shell fence is parsed only under the fence cap, as every fence (ADR 0111).
 #[test]
 fn a_long_shell_fence_stays_plain() {
