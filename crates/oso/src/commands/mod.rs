@@ -538,6 +538,7 @@ mod tests {
         "native-session-result",
         "native-session-toggle",
         "native-session-todo",
+        "native-session-visit",
         // A native session's composer, queue and permission card: the person's message and
         // answers (ADR 0165, step 2).
         "native-card-allow",

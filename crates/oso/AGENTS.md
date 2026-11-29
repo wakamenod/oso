@@ -166,7 +166,9 @@ often, so it must rebuild within 2 s.
   (`sessions/start/gone.rs`)
   (part 4d); its earlier turns, read from Claude Code's transcript on `oso-native-past`, which
   the start thread waits for, by `sessions/past.rs`, chosen by `sessions/native/past.rs`, read by `wire/transcript.rs` and
-  drawn by `native/past.rs` (part 5a). `app/sessions.rs` and
+  drawn by `native/past.rs` (part 5a); `RET` on an address or a path a reply writes is found by
+  `sessions/native/links.rs` and opened by `native/visit.rs`, which looks at the disk on
+  `oso-transcript-look` and starts the opener on `oso-transcript-link` (ADR 0198). `app/sessions.rs` and
   `app/sessions/` carry out what the worker, the jobs and the start thread find.
 - `src/review.rs` runs git and diffs for an agent review on `oso-review` (ADR 0122), only for
   a trusted project's root, and git only through `oso_platform::process`, with `src/git.rs`'s

@@ -1546,8 +1546,9 @@ a switch made with its command stands until that setting changes in the file
   start with no brief starts at once, with its composer selected, where the person writes the
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds
-  the row at point (a call of an open row of several on its own), `RET` shows a call's whole
-  result read-only in `*result: NAME*`, withheld from agents, `w` copies a reply as the
+  the row at point (a call of an open row of several on its own), `RET` opens the address or
+  the file a reply writes at point (ADR 0198), or else shows a call's whole result read-only in
+  `*result: NAME*`, withheld from agents, `w` copies a reply as the
   Markdown Claude wrote, `n`/`p` move between the person's
   messages and `]`/`[` between tool rows; session mode's `C-c` keys work there too, but
   `C-c +` and `C-c -`, as it has no screen for an agent to read. Its next messages are

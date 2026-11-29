@@ -74,12 +74,14 @@ mod stopped;
 mod suggesting;
 mod switching;
 mod todo;
+mod visit;
 mod widths;
 mod windows;
 
 pub(crate) use prompt_history::PromptHistoryEvent;
 pub(crate) use remote::Looked;
 pub(super) use resumed::runs_elsewhere;
+pub(crate) use visit::Done as VisitDone;
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -142,6 +144,8 @@ pub(in crate::app) struct NativeSessions {
     remotes: remote::Remotes,
     /// What an empty composer's placeholder says (ADR 0170), until the user's keys change.
     placeholder: Option<Placeholder>,
+    /// The looks for a path a reply writes under way (ADR 0198).
+    looks: visit::Looks,
 }
 
 /// A native session's buffer, rows and process.

@@ -195,7 +195,9 @@ impl App {
                     None => self.editor.message("No queued message here"),
                 }
             }
-            NativeAction::Toggle
+            // `native_key` makes it `Open` first (ADR 0198).
+            NativeAction::Visit(_)
+            | NativeAction::Toggle
             | NativeAction::CopyMarkdown
             | NativeAction::Prompt(_)
             | NativeAction::Tool(_)

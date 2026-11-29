@@ -101,6 +101,7 @@ impl App {
             UserEvent::DictationFix(id, answer) => self.dictation_fixed(id, answer),
             UserEvent::DictationForgot(forgot) => self.dictation_forgot(forgot),
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
+            UserEvent::TranscriptVisit(done) => self.transcript_visit_done(done),
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Enghi(done) => self.enghi_done(done),

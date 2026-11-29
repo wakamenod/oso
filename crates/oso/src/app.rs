@@ -107,6 +107,9 @@ pub enum UserEvent {
     DictationForgot(dictation::Forgot),
     /// The prompt history's thread read or wrote it (ADR 0165, step 2).
     PromptHistory(sessions::PromptHistoryEvent),
+    /// An address written in a native session's reply was opened, or a path written there
+    /// looked for (ADR 0198).
+    TranscriptVisit(sessions::VisitDone),
     /// Dictation's learning log was read, or not, by how often it had been emptied (step 4).
     DictationLog(Option<String>, u64),
     /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
