@@ -186,7 +186,8 @@ ADR 0182's R2 goes on as planned. Its blocks are made by the same function on ei
     not given, given twice and after a cancel, each running nothing; an interrupt while one
     waits; the file descriptors a `Bash` call holds; a request left waiting as the process ends,
     and what `--resume` does with it.
-  - **P2,** with Remote Control and the author's phone, at the author's word: the cancel and
+  - **P2,** run on 2026-11-29 ("P2, as measured", below), with Remote Control and the author's
+    phone, at the author's word: the cancel and
     what follows when the phone allows or denies; the phone's view once oso answered first;
     questions and plans on the phone; whether it offers "always allow".
 
@@ -226,6 +227,37 @@ own exit, about $0.07 in all.
 
 So S2 drops the CLI's echo of an answer (2), needs no `timeout` for the route (9), and interrupts
 a turn under way before it closes a session's input (8).
+
+## P2, as measured
+
+On 2026-11-29, CLI 2.1.332, Haiku, flags only as P1, but Remote Control on, turned on as RC-2
+measured (`remote_control` after `initialize`), in throwaway sessions named `oso-p2-probe` and
+`oso-p2-probe-5`, answered on the author's phone in the Claude app; oso answered nothing but in
+step 3. Both processes turned Remote Control off and ended by their own exit.
+
+1. **A call allowed on the phone:** the CLI cancelled its request here 48 s after asking, and the
+   call ran. The phone offered "always allow" beside allow and deny; its scope was not noted.
+2. **A call denied on the phone:** cancelled here as well; the call did not run.
+3. **A call answered here first:** the turn went on at once. What the phone showed then was not
+   observed.
+4. **A question answered on the phone:** cancelled here; the call's result held the answer chosen
+   there, as an answer from here does.
+5. **A plan:** the phone says it cannot approve a plan yet ("respond on the computer") and offers
+   only Deny. Denied there, the request was cancelled here and the call's result was "Denied by
+   user"; no mode changed. In a first try, the plan showed only once the session was opened
+   again, then went, and nothing reached the CLI: the request waited until oso denied it.
+6. **Notifications:** the phone was not always notified of a request: one came for the second or
+   third of five, and none for the first or the question. A request is found by having the
+   session open.
+7. **In plan mode** the CLI ran the turn on another model than the session's (Sonnet for a Haiku
+   session), and wrote the plan's file under the person's Claude Code directory unasked, as the
+   TUI does.
+
+So a plan stays oso's to approve: on claude.ai it can only be denied. And the phone offers
+"always allow" for a call: chosen there, it adds a rule, for the session or kept in Claude Code's
+settings (its scope was not noted), that oso neither sees nor can stop, and that may allow later
+calls unasked here (Consequences). Q4's "no permission
+suggestions" holds for oso's own answers alone. Nothing of S2 changes.
 
 ## S2, as built
 
