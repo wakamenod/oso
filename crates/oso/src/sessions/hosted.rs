@@ -13,6 +13,7 @@ use std::sync::Arc;
 use oso_core::buffer::BufferId;
 
 mod claims;
+use super::bridge::Bound;
 use super::identity::Origin;
 use super::identity::{SessionId, unique_name};
 use super::record::Remembered;
@@ -20,7 +21,7 @@ use super::spaces::SpaceId;
 use super::state::Exit;
 use super::worker::SessionKey;
 use crate::channel::Connection;
-pub use claims::PermissionClaim;
+pub use claims::Claim;
 
 /// Where a hosted session's `claude` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -88,6 +89,13 @@ pub struct Hosted {
     /// permission for its calls (ADR 0165, step 2), at most one. A connection of that socket,
     /// never of the agent channel's, whose numbers it may share.
     pub permission_bridge: Option<Connection>,
+    /// The process that first held its bridge slot on the channel while its `claude` runs
+    /// (`sessions::bridge::Bound`); cleared when that `claude` ends or another starts. Never
+    /// in the record; a restart carries it with a terminal session (ADR 0133).
+    pub bridge_bound: Option<Bound>,
+    /// As `bridge_bound`, for its slot on the sessions' socket; never carried, as a native
+    /// session is not carried running.
+    pub permission_bound: Option<Bound>,
     /// Whether its running `claude` came over a restart, `oso dev`'s or `oso-restart`'s: it is
     /// no longer oso's child, so its id could be another's once it ends (ADR 0120, step 11).
     /// Until [`Hosted::started_here`]: a `claude` started in this instance is oso's own.
@@ -148,6 +156,8 @@ impl Hosted {
         self.run = Run::Running { child };
         self.carried = false;
         self.started = None;
+        self.bridge_bound = None;
+        self.permission_bound = None;
     }
 }
 
@@ -234,6 +244,8 @@ impl Table {
             changed: new.changed,
             bridge: None,
             permission_bridge: None,
+            bridge_bound: None,
+            permission_bound: None,
             carried: false,
             launched_as: None,
             started: None,
@@ -292,6 +304,8 @@ impl Table {
                 changed: session.changed,
                 bridge: None,
                 permission_bridge: None,
+                bridge_bound: None,
+                permission_bound: None,
                 carried: false,
                 launched_as: None,
                 started: None,
@@ -455,6 +469,8 @@ impl Table {
         session.changed = changed;
         session.bridge = None;
         session.permission_bridge = None;
+        session.bridge_bound = None;
+        session.permission_bound = None;
         Some(exit)
     }
 
@@ -485,8 +501,9 @@ mod tests {
 
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{New, Run, Table, exit_of};
+    use super::{Claim, New, Run, Table, exit_of};
     use crate::channel::Connection;
+    use crate::sessions::bridge::Starts;
     use crate::sessions::identity::Origin;
     use crate::sessions::identity::SessionId;
     use crate::sessions::record::Remembered;
@@ -677,18 +694,18 @@ mod tests {
             Connection { run: 1, number: 2 },
         );
         assert!(
-            table.admit(first, &peer, Some(&id), None).is_none(),
+            table.admit(first, &peer, Some(&id), known()).is_none(),
             "starting"
         );
         table.get_mut(key).unwrap().run = Run::Running { child: Some(77) };
-        assert!(table.admit(first, &peer, Some(&id), None).is_some());
+        assert!(table.admit(first, &peer, Some(&id), known()).is_some());
         assert!(
-            table.admit(second, &peer, Some(&id), None).is_none(),
+            table.admit(second, &peer, Some(&id), known()).is_none(),
             "held"
         );
         assert_eq!(table.by_connection(first).unwrap().key, key);
         table.bridge_gone(first);
-        assert!(table.admit(second, &peer, Some(&id), None).is_some());
+        assert!(table.admit(second, &peer, Some(&id), known()).is_some());
         assert_eq!(table.ended(key, Some(0), 2), Some(Exit::Stopped));
         assert!(table.by_connection(second).is_none());
     }
@@ -698,7 +715,6 @@ mod tests {
     /// carried `claude` started at says nothing of it (ADR 0165, part 4d-2).
     #[test]
     fn a_carried_sessions_new_claude_is_judged_as_one_started_here() {
-        use super::PermissionClaim;
         let mut table = Table::default();
         let key = add(&mut table, 1, "/p", "p");
         let id = table.get(key).unwrap().id.clone();
@@ -715,49 +731,63 @@ mod tests {
         let connection = |number| Connection { run: 1, number };
         // The carried `claude`'s bridge: only with its start.
         let later = carried_at + std::time::Duration::from_secs(5);
+        let parent = |parent| Starts { parent, ..known() };
         assert!(
-            (table.admit(connection(1), &peer(77), Some(&id), Some(later))).is_none(),
+            (table.admit(connection(1), &peer(77), Some(&id), parent(Some(later)))).is_none(),
             "another start"
         );
-        assert!((table.admit(connection(1), &peer(77), Some(&id), Some(carried_at))).is_some());
+        assert!(
+            (table.admit(
+                connection(1),
+                &peer(77),
+                Some(&id),
+                parent(Some(carried_at))
+            ))
+            .is_some()
+        );
         table.bridge_gone(connection(1));
         // It ended; the switch starts `claude -p` here, which asks on the sessions' socket.
         assert_eq!(table.ended(key, Some(0), 2), Some(Exit::Stopped));
         let session = table.get_mut(key).unwrap();
         session.native = true;
         session.started_here(Some(88));
-        let claim =
-            table.answer_permission_claim(connection(2), &peer(88), Some(&id), Some(later), |_| {
-                true
-            });
-        assert_eq!(claim, PermissionClaim::Holds(key));
+        let claim = table.answer_permission_claim(
+            connection(2),
+            &peer(88),
+            Some(&id),
+            parent(Some(later)),
+            |_| true,
+        );
+        assert_eq!(claim, Claim::Holds(key));
         let session = table.get(key).unwrap();
         assert!(!session.carried && session.started.is_none());
         // The carried `claude`'s id is no longer believed, with its start or with none; the
         // new child's is, with no start known.
         table.permission_bridge_gone(connection(2));
         for started in [Some(carried_at), None] {
-            let claim =
-                table.answer_permission_claim(connection(3), &peer(77), Some(&id), started, |_| {
-                    true
-                });
-            assert_eq!(claim, PermissionClaim::No, "{started:?}");
+            let claim = table.answer_permission_claim(
+                connection(3),
+                &peer(77),
+                Some(&id),
+                parent(started),
+                |_| true,
+            );
+            assert_eq!(claim, Claim::No, "{started:?}");
             assert!(
                 table
-                    .admit(connection(3), &peer(77), Some(&id), started)
+                    .admit(connection(3), &peer(77), Some(&id), parent(started))
                     .is_none()
             );
         }
         let claim =
-            table.answer_permission_claim(connection(4), &peer(88), Some(&id), None, |_| true);
-        assert_eq!(claim, PermissionClaim::Holds(key));
+            table.answer_permission_claim(connection(4), &peer(88), Some(&id), known(), |_| true);
+        assert_eq!(claim, Claim::Holds(key));
     }
 
     /// A running native session's bridge asks on the sessions' socket beside its connection to
     /// the channel; a terminal session's never does (ADR 0165, step 2).
     #[test]
     fn only_a_native_sessions_bridge_asks_and_one_at_a_time() {
-        use super::PermissionClaim;
         let mut table = Table::default();
         let key = add(&mut table, 1, "/p", "p");
         let id = table.get(key).unwrap().id.clone();
@@ -773,27 +803,26 @@ mod tests {
             Connection { run: 1, number: 3 },
         );
         let asks = |table: &mut Table, connection| {
-            table.answer_permission_claim(connection, &peer, Some(&id), None, |_| true)
+            table.answer_permission_claim(connection, &peer, Some(&id), known(), |_| true)
         };
-        assert_eq!(asks(&mut table, first), PermissionClaim::No, "a terminal's");
+        assert_eq!(asks(&mut table, first), Claim::No, "a terminal's");
         table.get_mut(key).unwrap().native = true;
-        assert!(table.admit(bridge, &peer, Some(&id), None).is_some());
-        assert_eq!(
-            asks(&mut table, first),
-            PermissionClaim::Holds(key),
-            "beside its channel's"
+        assert_eq!(asks(&mut table, first), Claim::Holds(key));
+        assert!(
+            table.admit(bridge, &peer, Some(&id), known()).is_some(),
+            "its channel's beside it"
         );
         // A second claimant is told apart: the person hears of it.
-        assert_eq!(asks(&mut table, second), PermissionClaim::Held(key));
+        assert_eq!(asks(&mut table, second), Claim::Held(key));
         let holder = table.by_permission_bridge(first).map(|session| session.key);
         assert_eq!(holder, Some(key));
         table.permission_bridge_gone(first);
         assert!(table.by_permission_bridge(first).is_none());
         // One whose answer did not reach holds nothing.
-        let late = table.answer_permission_claim(second, &peer, Some(&id), None, |_| false);
-        assert_eq!(late, PermissionClaim::No);
+        let late = table.answer_permission_claim(second, &peer, Some(&id), known(), |_| false);
+        assert_eq!(late, Claim::No);
         assert!(table.get(key).unwrap().permission_bridge.is_none());
-        assert_eq!(asks(&mut table, second), PermissionClaim::Holds(key));
+        assert_eq!(asks(&mut table, second), Claim::Holds(key));
         assert_eq!(table.ended(key, Some(0), 2), Some(Exit::Stopped));
         assert!(table.by_permission_bridge(second).is_none());
     }
@@ -816,20 +845,291 @@ mod tests {
         // The server stopped waiting: its receiver is gone, and the send fails.
         let (reply, gone) = std::sync::mpsc::channel::<bool>();
         drop(gone);
-        let kept = table.answer_claim(late, &peer, Some(&id), None, |admitted| {
+        let kept = table.answer_claim(late, &peer, Some(&id), known(), |admitted| {
             reply.send(admitted).is_ok()
         });
-        assert_eq!(kept, None);
+        assert_eq!(kept, Claim::No);
         assert!(table.by_connection(late).is_none());
         assert!(table.get(key).unwrap().bridge.is_none());
         // The session's next bridge is let in.
         let (reply, answered) = std::sync::mpsc::channel::<bool>();
-        let kept = table.answer_claim(next, &peer, Some(&id), None, |admitted| {
+        let kept = table.answer_claim(next, &peer, Some(&id), known(), |admitted| {
             reply.send(admitted).is_ok()
         });
-        assert_eq!(kept.as_deref(), Some(table.get(key).unwrap().name.as_str()));
+        assert_eq!(kept, Claim::Holds(key));
         assert_eq!(answered.try_recv(), Ok(true));
     }
+
+    /// A native session's channel slot takes only the process that holds its permission slot,
+    /// which its bridge takes as MCP's `initialize` comes; a terminal session's takes any
+    /// bridge, as before.
+    #[test]
+    fn a_native_sessions_channel_slot_is_the_bridge_that_asks_permission() {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.native = true;
+        let peer = |pid, parent| Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(parent, Some("claude"))),
+            runs_this_program: true,
+        };
+        let connection = |number| Connection { run: 1, number };
+        let channel = |table: &mut Table, number, pid| {
+            table.answer_claim(
+                connection(number),
+                &peer(pid, 77),
+                Some(&id),
+                known(),
+                |_| true,
+            )
+        };
+        assert_eq!(
+            channel(&mut table, 1, 9),
+            Claim::No,
+            "none asks yet: no second claimant"
+        );
+        let asks =
+            table
+                .answer_permission_claim(connection(2), &peer(9, 77), Some(&id), known(), |_| true);
+        assert_eq!(asks, Claim::Holds(key));
+        assert_eq!(
+            channel(&mut table, 3, 10),
+            Claim::Held(key),
+            "another child"
+        );
+        assert_eq!(
+            channel(&mut table, 4, 9),
+            Claim::Holds(key),
+            "the one that asks"
+        );
+        let terminal = add(&mut table, 2, "/q", "q");
+        let terminal_id = table.get(terminal).unwrap().id.clone();
+        table.get_mut(terminal).unwrap().run = Run::Running { child: Some(78) };
+        let claim = table.answer_claim(
+            connection(5),
+            &peer(10, 78),
+            Some(&terminal_id),
+            known(),
+            |_| true,
+        );
+        assert_eq!(claim, Claim::Holds(terminal));
+    }
+
+    /// When the test's bridges started, as the system said.
+    fn known() -> Starts {
+        Starts {
+            process: Some(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(50)),
+            parent: None,
+        }
+    }
+
+    /// Once its bridge's connection went, a session's slot, on the channel and on the
+    /// sessions' socket, is held again only by that same process while its `claude` runs; any
+    /// other claimant is told apart, so the person hears of it.
+    #[test]
+    fn a_slot_is_kept_for_the_process_that_first_held_it() {
+        let (mut table, key, id) = native_running();
+        let connection = |number| Connection { run: 1, number };
+        let (bridge, other) = (peer_of(9, 77), peer_of(10, 77));
+        let restarted = Starts {
+            process: known()
+                .process
+                .map(|at| at + std::time::Duration::from_secs(1)),
+            parent: None,
+        };
+        for (slot, answer, gone) in SLOTS {
+            assert_eq!(
+                answer(&mut table, connection(1), &bridge, &id, known()),
+                Claim::Holds(key),
+                "{slot}: the first"
+            );
+            gone(&mut table, connection(1));
+            // Each refused; the person is told of a second claimant only where the system's
+            // word tells it from the one bound.
+            for (case, who, starts, told) in [
+                (
+                    "another child of its claude",
+                    &other,
+                    known(),
+                    Claim::Held(key),
+                ),
+                (
+                    "a later process with its id",
+                    &bridge,
+                    restarted,
+                    Claim::Held(key),
+                ),
+                ("a start not said", &bridge, Starts::default(), Claim::No),
+            ] {
+                assert_eq!(
+                    answer(&mut table, connection(2), who, &id, starts),
+                    told,
+                    "{slot}: {case}"
+                );
+            }
+            assert_eq!(
+                answer(&mut table, connection(3), &bridge, &id, known()),
+                Claim::Holds(key),
+                "{slot}: the same process again"
+            );
+            gone(&mut table, connection(3));
+        }
+    }
+
+    /// A later `claude` of the session is free of the binding, on both slots; one bound with
+    /// no start said lets no process hold it again unasked, and a native session's channel
+    /// slot, tied to it, takes none.
+    #[test]
+    fn a_later_claude_is_free_of_the_binding_and_one_with_no_start_holds_it() {
+        let (mut table, key, id) = native_running();
+        let connection = |number| Connection { run: 1, number };
+        let (_, permission, permission_gone) = SLOTS[0];
+        assert_eq!(
+            permission(&mut table, connection(1), &peer_of(9, 77), &id, known()),
+            Claim::Holds(key)
+        );
+        assert_eq!(table.ended(key, Some(0), 2), Some(Exit::Stopped));
+        table.get_mut(key).unwrap().started_here(Some(88));
+        for (slot, answer, gone) in SLOTS {
+            assert_eq!(
+                answer(&mut table, connection(4), &peer_of(10, 88), &id, known()),
+                Claim::Holds(key),
+                "{slot}: a later claude's"
+            );
+            gone(&mut table, connection(4));
+        }
+        assert_eq!(table.ended(key, Some(0), 3), Some(Exit::Stopped));
+        table.get_mut(key).unwrap().started_here(Some(89));
+        let unknown = peer_of(11, 89);
+        let unsaid = Starts::default();
+        assert_eq!(
+            permission(&mut table, connection(5), &unknown, &id, unsaid),
+            Claim::Holds(key)
+        );
+        permission_gone(&mut table, connection(5));
+        // Refused, though not told as a second claimant: nothing tells it from the one bound.
+        for (slot, answer, _) in SLOTS {
+            assert_eq!(
+                answer(&mut table, connection(6), &unknown, &id, known()),
+                Claim::No,
+                "{slot}: bound with no start"
+            );
+        }
+    }
+
+    /// A claim refused when no other process holds or held the slot is no second claimant,
+    /// whom the person is told of; with no start said, the channel of a native session takes
+    /// the process whose permission connection is open.
+    #[test]
+    fn a_second_claimant_is_only_another_process() {
+        let (mut table, key, id) = native_running();
+        let connection = |number| Connection { run: 1, number };
+        let unsaid = Starts::default();
+        let (_, permission, permission_gone) = SLOTS[0];
+        let (_, channel, channel_gone) = SLOTS[1];
+        assert_eq!(
+            permission(&mut table, connection(1), &peer_of(9, 77), &id, unsaid),
+            Claim::Holds(key)
+        );
+        assert_eq!(
+            channel(&mut table, connection(2), &peer_of(9, 77), &id, unsaid),
+            Claim::Holds(key),
+            "its permission connection open"
+        );
+        channel_gone(&mut table, connection(2));
+        permission_gone(&mut table, connection(1));
+        for (case, pid, expected) in [
+            ("the same process, its start not said", 9, Claim::No),
+            ("another process", 10, Claim::Held(key)),
+        ] {
+            assert_eq!(
+                channel(&mut table, connection(3), &peer_of(pid, 77), &id, unsaid),
+                expected,
+                "{case}"
+            );
+        }
+    }
+
+    /// A session carried over a restart keeps its channel slot for the process the state said
+    /// it was kept for: another child of its `claude` is told apart, and that process gets in.
+    #[test]
+    fn a_carried_sessions_slot_is_kept_for_the_process_the_restart_said() {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let carried_at = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100);
+        let bridge_at = known().process.unwrap();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.carried = true;
+        session.started = Some(carried_at);
+        session.bridge_bound = Some(crate::sessions::bridge::Bound::carried(77, 9, bridge_at));
+        let starts = Starts {
+            process: Some(bridge_at),
+            parent: Some(carried_at),
+        };
+        let connection = |number| Connection { run: 1, number };
+        let claim = |table: &mut Table, number, pid| {
+            table.answer_claim(
+                connection(number),
+                &peer_of(pid, 77),
+                Some(&id),
+                starts,
+                |_| true,
+            )
+        };
+        assert_eq!(claim(&mut table, 1, 10), Claim::Held(key), "another child");
+        assert_eq!(
+            claim(&mut table, 2, 9),
+            Claim::Holds(key),
+            "the one kept for"
+        );
+    }
+
+    /// A table with one native session whose `claude` is 77: it, its key and its id.
+    fn native_running() -> (Table, u64, SessionId) {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.native = true;
+        (table, key, id)
+    }
+
+    /// `oso` process `pid`, whose parent is `parent`.
+    fn peer_of(pid: u32, parent: u32) -> Peer {
+        Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(parent, Some("claude"))),
+            runs_this_program: true,
+        }
+    }
+
+    type Answer = fn(&mut Table, Connection, &Peer, &SessionId, Starts) -> Claim;
+    type Gone = fn(&mut Table, Connection);
+
+    /// A session's two slots, in the order its native bridge takes them as MCP's
+    /// `initialize` comes: how a claim of each is answered, and how its connection goes.
+    const SLOTS: [(&str, Answer, Gone); 2] = [
+        (
+            "permission",
+            |table, connection, peer, id, starts| {
+                table.answer_permission_claim(connection, peer, Some(id), starts, |_| true)
+            },
+            Table::permission_bridge_gone,
+        ),
+        (
+            "channel",
+            |table, connection, peer, id, starts| {
+                table.answer_claim(connection, peer, Some(id), starts, |_| true)
+            },
+            Table::bridge_gone,
+        ),
+    ];
 
     #[test]
     fn a_removal_archives_the_sessions_in_and_under_its_worktree_that_do_not_run() {

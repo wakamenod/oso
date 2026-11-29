@@ -1,19 +1,17 @@
 //! The editor state that commands operate on.
 //!
-//! Must not depend on: `command`, `keymap`, or the host's window, threads or
-//! I/O.
+//! Must not depend on: `command`, `keymap`, or the host's window, threads or I/O.
 //!
 //! The host owns one [`Editor`] and lends it to each command through
-//! [`Ctx`](crate::command::Ctx). It holds the buffers and the windows that
-//! show them, each window with its own selection set (ADR 0007), and the tree
-//! the tiled ones are laid out by (ADR 0112, `windows`). New state is added
-//! here, so commands keep their signature as it grows.
+//! [`Ctx`](crate::command::Ctx). It holds the buffers and the windows that show them, each
+//! window with its own selection set (ADR 0007), and the tree the tiled ones are laid out by
+//! (ADR 0112, `windows`). New state is added here, so commands keep their signature as it grows.
 //!
-//! Text changes here ([`Editor::apply_edits`], ADR 0053), because a buffer does
-//! not know its windows. An edit is made on clones, every window's cursors are
-//! worked out against the result, and only then does anything change, in moves
-//! that cannot panic. An undo group spans a command: the dispatcher opens one
-//! before it runs a command and closes it after, also when the command panics.
+//! Text changes here ([`Editor::apply_edits`], ADR 0053), because a buffer does not know its
+//! windows. An edit is made on clones, every window's cursors are worked out against the result,
+//! and only then does anything change, in moves that cannot panic. An undo group spans a
+//! command: the dispatcher opens one before it runs a command and closes it after, also when the
+//! command panics.
 //!
 //! Saving and the exit guard are in [`save`]: a command starts a save here, and the
 //! host, which owns threads and files, takes the job and reports back. What the
@@ -54,6 +52,7 @@ mod follow;
 mod git;
 mod global_marks;
 mod gutter;
+mod hidden;
 mod indent;
 mod isearch;
 mod jump;
@@ -336,6 +335,7 @@ pub struct Editor {
     reviews: reviews::Reviews,
     listings: listings::Listings,
     git: git::Statuses,
+    hidden_commands: Arc<[&'static str]>,
 }
 
 impl Default for Editor {
@@ -441,6 +441,7 @@ impl Editor {
             reviews: reviews::Reviews::default(),
             listings: listings::Listings::default(),
             git: git::Statuses::default(),
+            hidden_commands: Arc::new([]),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

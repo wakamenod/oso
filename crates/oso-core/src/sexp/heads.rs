@@ -70,6 +70,9 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::Go => braces(indent == 0 && keyword(text, &[b"func", b"type", b"var", b"const"])),
         Table::Script => braces(script(text)),
         Table::Swift => braces(swift(text)),
+        Table::C => braces(indent == 0 && c(text, line.last)),
+        Table::Ruby => ruby(text).then(|| level(indent)),
+        Table::Shell => braces(shell(text)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
         Table::Yaml => (indent == 0 && yaml(text)).then(|| level(0)),
@@ -240,6 +243,64 @@ fn swift(mut text: &[u8]) -> bool {
             return false;
         }
     }
+}
+
+/// A declaration at the line's start in C or C++ (ADR 0192): a line that starts with a name
+/// (or a destructor's `~`), as a function's, a type's or a variable's does, but not a
+/// namespace's, a linkage block's, a `template<…>` line before what it declares, a label, or a
+/// line a declaration or a macro goes on past (ending with `,` or `\`).
+fn c(text: &[u8], last: Option<u8>) -> bool {
+    const NOT_HEADS: &[&[u8]] = &[
+        b"namespace",
+        b"extern",
+        b"using",
+        b"template",
+        b"return",
+        b"case",
+        b"default",
+        b"else",
+    ];
+    let starts = text
+        .first()
+        .is_some_and(|&b| b.is_ascii_alphabetic() || b == b'_' || b == b'~' || !b.is_ascii());
+    // `out:`, not `Foo::`.
+    let label = last == Some(b':') && !text.ends_with(b"::");
+    let goes_on = matches!(last, Some(b',' | b'\\'));
+    starts && !keyword(text, NOT_HEADS) && !goes_on && !label
+}
+
+/// `def`, `class` or `module`, after an access modifier on the same line (ADR 0192).
+fn ruby(mut text: &[u8]) -> bool {
+    const MODIFIERS: &[&[u8]] = &[
+        b"private",
+        b"protected",
+        b"public",
+        b"private_class_method",
+        b"public_class_method",
+        b"module_function",
+    ];
+    if let Some(rest) = MODIFIERS.iter().find_map(|word| after_word(text, word)) {
+        text = rest;
+    }
+    keyword(text, &[b"def", b"class", b"module"])
+}
+
+/// A function's definition (ADR 0192): `function NAME`, or `NAME()` with blanks allowed
+/// around the parentheses. A shell function's name may hold `-`, `.`, `:` and `@`.
+fn shell(text: &[u8]) -> bool {
+    if let Some(rest) = after_word(text, b"function") {
+        return rest.first().is_some_and(|&b| shell_name_byte(b));
+    }
+    let name = text.iter().take_while(|&&b| shell_name_byte(b)).count();
+    let rest = blanks(&text[name..]);
+    name > 0
+        && rest
+            .strip_prefix(b"(")
+            .is_some_and(|rest| blanks(rest).starts_with(b")"))
+}
+
+fn shell_name_byte(b: u8) -> bool {
+    word_byte(b) || matches!(b, b'-' | b'.' | b':' | b'@')
 }
 
 /// `[table]` or `[[table]]`, with nothing but a comment after.
@@ -468,6 +529,103 @@ mod tests {
                 "fileprivate override func a() {",
             ],
             &["let a = 1", "funcs()", "return a"],
+        );
+    }
+
+    #[test]
+    fn c_declarations_at_the_line_start() {
+        heads(
+            Table::C,
+            &[
+                "int main(void) {",
+                "static void",
+                "struct point {",
+                "typedef struct a a;",
+                "class A : public B {",
+                "Foo::~Foo() {",
+                "~Foo() {",
+                "std::vector<int> f();",
+                "enum class E {",
+                "int x = 1;",
+            ],
+            &[
+                "    return 0;",
+                "  int f() {",
+                "#include <stdio.h>",
+                "#define A(x) \\",
+                "namespace a {",
+                "extern \"C\" {",
+                "template <typename T>",
+                "using a = b;",
+                "out:",
+                "foo(int a,",
+                "}",
+                "// int f() {",
+                "/* int f() */",
+                "{",
+                "",
+            ],
+        );
+        assert_eq!(
+            head(Table::C, line("int f() {"), None).unwrap().ends,
+            Ends::Braces
+        );
+    }
+
+    #[test]
+    fn ruby_definitions_at_any_depth_end_by_level() {
+        heads(
+            Table::Ruby,
+            &[
+                "def a",
+                "  def a(b) = b",
+                "class A < B",
+                "class << self",
+                "module M",
+                "  private def a",
+                "  def self.a",
+                "\tdef tabbed",
+            ],
+            &[
+                "defined?(a)",
+                "define_method(:a) do",
+                "# def a",
+                "a.class",
+                "end",
+                "classify",
+            ],
+        );
+        assert_eq!(
+            head(Table::Ruby, line("  def a"), None),
+            Some(Head {
+                indent: 2,
+                level: 2,
+                ends: Ends::Level
+            })
+        );
+    }
+
+    #[test]
+    fn shell_functions_by_both_forms() {
+        heads(
+            Table::Shell,
+            &[
+                "f() {",
+                "  f () {",
+                "f ( ) {",
+                "my-func.x() {",
+                "function f {",
+                "function f() {",
+                "\tinner() (",
+            ],
+            &[
+                "f a b",
+                "functions",
+                "# f() {",
+                "f(a)",
+                "function",
+                "(cd a)",
+            ],
         );
     }
 

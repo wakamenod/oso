@@ -80,6 +80,9 @@ pub enum Event {
     },
     /// A `system/task_*` line about a subagent or a background task.
     Task(Task),
+    /// `system/background_tasks_changed`: how many tasks run in the background now, such as
+    /// a shell, an agent or a `Monitor` a tool call left running. Only the count is kept.
+    Background { tasks: usize },
     /// A `stream_event`: part of a message as it streams.
     Partial(Partial),
     /// An `assistant` message: its blocks, whole.
@@ -379,6 +382,10 @@ fn system(object: &Map<String, Value>) -> Event {
         "permission_denied" => Event::Denied {
             tool_use_id: string(object, "tool_use_id"),
             message: text(object, "message", MAX_TEXT).0,
+        },
+        "background_tasks_changed" => match object.get("tasks").and_then(Value::as_array) {
+            Some(tasks) => Event::Background { tasks: tasks.len() },
+            None => other(object),
         },
         "task_started" | "task_progress" | "task_updated" | "task_notification" => {
             let status = object

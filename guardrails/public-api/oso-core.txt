@@ -53,12 +53,15 @@ pub fn oso_core::buffer::EditError::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::buffer::EditError
 impl core::marker::StructuralPartialEq for oso_core::buffer::EditError
 pub enum oso_core::buffer::Mode
+pub oso_core::buffer::Mode::Bash
 pub oso_core::buffer::Mode::Brief
+pub oso_core::buffer::Mode::C
 pub oso_core::buffer::Mode::Card
 pub oso_core::buffer::Mode::Composer
 pub oso_core::buffer::Mode::Conversation
 pub oso_core::buffer::Mode::CopyList
 pub oso_core::buffer::Mode::CopyView
+pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Directory
 pub oso_core::buffer::Mode::Fundamental
@@ -86,6 +89,7 @@ pub oso_core::buffer::Mode::Review
 pub oso_core::buffer::Mode::ReviewCommits
 pub oso_core::buffer::Mode::ReviewFiles
 pub oso_core::buffer::Mode::ReviewMessage
+pub oso_core::buffer::Mode::Ruby
 pub oso_core::buffer::Mode::Rust
 pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
@@ -3086,8 +3090,10 @@ pub fn oso_core::editor::Editor::take_listing_requests(&mut self) -> alloc::vec:
 pub fn oso_core::editor::Editor::take_operation_stop(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_native_session_buffer(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::background_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::busy_native_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::replace_native_rows(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
+pub fn oso_core::editor::Editor::set_session_background(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
 pub fn oso_core::editor::Editor::project(&self, oso_core::project::ProjectId) -> core::option::Option<&oso_core::project::Project>
@@ -3446,7 +3452,7 @@ pub fn oso_core::editor::Editor::mode_indent(&self, oso_core::buffer::Mode) -> o
 pub fn oso_core::editor::Editor::request_editorconfig(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::set_buffer_mode(&mut self, oso_core::buffer::BufferId, oso_core::buffer::Mode) -> bool
 pub fn oso_core::editor::Editor::set_editorconfig(&mut self, oso_core::buffer::BufferId, core::option::Option<oso_core::editorconfig::Applied>)
-pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 14])
+pub fn oso_core::editor::Editor::set_mode_indents(&mut self, [(oso_core::buffer::Mode, oso_core::indent::Settings, oso_core::indent::Origins); 18])
 pub fn oso_core::editor::Editor::take_editorconfig_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ProjectRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::electric_indent(&self) -> bool
@@ -3513,6 +3519,9 @@ pub fn oso_core::editor::Editor::open_definition_list(&mut self, &str) -> core::
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::go_to_listed_mark(&mut self, &str) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_mark_list(&mut self, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::hidden_commands(&self) -> &alloc::sync::Arc<[&'static str]>
+pub fn oso_core::editor::Editor::set_hidden_commands(&mut self, alloc::sync::Arc<[&'static str]>)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::hide_review_commits(&mut self, oso_core::editor::ReviewId) -> bool
 pub fn oso_core::editor::Editor::review_commits(&self, oso_core::editor::ReviewId) -> core::option::Option<&oso_core::editor::Commits>
@@ -6614,6 +6623,7 @@ pub fn oso_core::sexp::ScanError::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::sexp::ScanError
 impl core::marker::StructuralPartialEq for oso_core::sexp::ScanError
 pub enum oso_core::sexp::Table
+pub oso_core::sexp::Table::C
 pub oso_core::sexp::Table::Css
 pub oso_core::sexp::Table::Fundamental
 pub oso_core::sexp::Table::Go
@@ -6621,8 +6631,10 @@ pub oso_core::sexp::Table::Html
 pub oso_core::sexp::Table::Json
 pub oso_core::sexp::Table::Latex
 pub oso_core::sexp::Table::Markdown
+pub oso_core::sexp::Table::Ruby
 pub oso_core::sexp::Table::Rust
 pub oso_core::sexp::Table::Script
+pub oso_core::sexp::Table::Shell
 pub oso_core::sexp::Table::Swift
 pub oso_core::sexp::Table::Toml
 pub oso_core::sexp::Table::Yaml

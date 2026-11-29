@@ -855,7 +855,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     never asks the person about a connection, and answers only `permission`, which the agent
     channel refuses. The bridge connects as MCP's `initialize` comes, before the session's
     first turn; a second process that claims a session's slot, as a command the session runs
-    can, is refused, and the person is told.
+    can, is refused, and the person is told. The slot is bound to the process that first held
+    it while the session's `claude` runs, as the channel's is, below.
   - Only a bridge started with `--permission`, which only a native session's MCP configuration
     gives, lists the tool; the CLI keeps the prompt tool from the model, as measured.
   - The person is asked about the call as the session's own stream has it, by its id and tool,
@@ -1012,6 +1013,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     whitespace cleanup, runs at once. Each kind of thing opening or saving starts declares
     whether it runs a program, with no default, and the modeline and the agent's reply say what
     waits ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)).
+  - A command or a menu the host hides until its feature is set up
+    ([ADR 0191](adr/0191-local-tools-and-services.md)) is not there for it: `commands` leaves
+    it out, and a run of it is refused as one of no command by that name, whatever its reach,
+    so the channel learns nothing of what the person has set up. The dev socket's
+    `run-command` refuses it the same way.
   - It runs nothing while a buffer that may hold secrets is shown, while the person is in a
     prompt, a key sequence, a composition or an isearch (ADR 0082), while a mouse button is
     held, within 1 s of the person's last key or mouse press or release, or while a
@@ -1244,6 +1250,21 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     parent is the `claude` oso started and has not reaped, it runs oso's own program, and no
     other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
     session, and keeps every rate limit. A claim that fails this asks as any connection does.
+  - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
+    the process that first held it, by its id and when it started, until that session's
+    `claude` ends or another starts, and a restart carries a terminal session's channel
+    binding with it ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
+    bridge slot is kept for its first process, as amended"). The same bridge connects again
+    after a dropped connection; another process is not let in unasked, and the person is
+    told. Where the system does not say when a process started, as on Windows, no process
+    holds a slot again. The cost: an MCP server that Claude Code itself starts again, as on a
+    reconnect or after it crashed, is a new process, so it asks as any connection, has no
+    session tools and asks no permission until the session is resumed.
+  - A session's bridge takes its slots as MCP's `initialize` comes (a native session's
+    sessions' socket first, then the channel). That early connection is refused at once if
+    it is not let in unasked, never asked about. A native session's channel slot is held only
+    by the process its permission slot is bound to; where the system says no start, by the
+    process with that id while its connection there is open.
 - A hosted session's state comes from rules over its screen, which a model wrote: untrusted
   text ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). No state authorises anything, and
   needs input is set only by a rule that knows a dialog; an unknown prompt is idle. The rules

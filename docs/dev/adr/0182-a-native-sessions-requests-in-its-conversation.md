@@ -646,6 +646,26 @@ choice's colour is the app's.
   (combining marks, DEL, tabs, wide letters, a label of 60 KiB). Not measured: the line's buffer
   written and laid out with that text (R2b).
 
+## R2d, as built (2026-11-29)
+
+The answered row ("Answered"), built beside R2a and R2b on what the question's card gives until
+they land.
+
+- **One row** (the author's (a) on Q5, 2026-11-29): `▸ ? AskUserQuestion · Scope → The whole
+  workspace · Lang → Rust`, each question's header, or the start of its text where it has none, and
+  its answer, joined by ` · `. Each part is escaped and its runs of spaces are one, as on any tool
+  row, and the line is cut with `…` where it would pass the window's width, so that it does not
+  wrap: as a turn's result, it is drawn again for the narrowest window that shows the session.
+- **`TAB` opens it** on each question's header, its whole text, its options numbered with their
+  descriptions, and the answer after `→`. oso's numbers and `→` stand four columns in, where a
+  call's input does, and in no dim face; Claude's and the person's words three columns further in,
+  dim. The call's result, which says the answers again, shows only if it failed.
+- **Kept within the request's bounds:** at most 4 questions of 9 options, 64 KiB of what was asked
+  in all, and each answer cut at 8 KiB, as the person's own words may be longer.
+- **Not kept across a restart:** a session's earlier turns, read from its transcript, show the row
+  as before, its first question.
+- **No public item.** `rows::Answered` is the row's; the card's `Questions` gives it until R2b.
+
 ## Alternatives considered
 
 - **The block in the call's own row:** rows that stream in after it push it away from its keys.

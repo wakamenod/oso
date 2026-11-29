@@ -1,13 +1,14 @@
 # 0121. Agent sessions and spaces
 
-- Status: Accepted, amended by 0126, 0128, 0131, 0132, 0135, 0136, 0138, 0140, 0141, 0143, 0145, 0151, 0153, 0155, 0160, 0161, 0162, 0163, 0165, 0170, 0173, 0176, 0177, 0179, 0181 and 0185;
+- Status: Accepted, amended by 0126, 0128, 0131, 0132, 0135, 0136, 0138, 0140, 0141, 0143, 0145, 0151, 0153, 0155, 0160, 0161, 0162, 0163, 0165, 0170, 0173, 0176, 0177, 0179, 0181, 0185 and 0194;
   "Merged work is not ready for review, as amended" (2026-11-17); "Removal archives its
   sessions, as amended" (2026-11-18); "An incomplete registry read refuses, as amended"
   (2026-11-22); "An unverifiable registry entry is busy, as amended" (2026-11-22); "Every
   incomplete registry read refuses, as amended" (2026-11-22); "Registry entries and
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
-  that a secret was yanked into, as amended" (2026-11-28)
+  that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
+  process, as amended" (2026-11-29, twice)
 - Date: 2026-11-12
 
 ## Context
@@ -802,7 +803,9 @@ points:
   `--mcp-config` is the one started.
 - **The claim:** `oso mcp` reads `OSO_SESSION` and sends it as `{"session": ID}` in its first
   request, `version`, at most 64 bytes. A claim that fails proof is dropped, and the connection
-  asks and has no session.
+  asks and has no session. (Amended 2026-11-29: a bridge's connection at MCP's `initialize`
+  also says `"early": true`, and is refused at once instead of asking; see "A bridge slot is
+  kept for its first process, as amended".)
 - **The command line** uses `--flag=value` for every option, and `--` before a brief, since
   `--mcp-config` takes several values and would take a brief as one. A fork passes oso's new id
   with `--session-id`, which the CLI accepts only together with `--fork-session`. A test keeps the
@@ -1981,6 +1984,73 @@ model the person's settings give, though a task may want a smaller or a larger o
   asking each end with ` Model: MODEL.`.
 - It reaches nothing new: which model runs is the session's only change. The tool, its
   question, its trust checks and its limits are as before.
+
+## A bridge slot is kept for its first process, as amended
+
+Amended on 2026-11-29, the author's approval through the coordinator: step 1's proof ends
+with "no other connection holds that session", so a slot whose connection had dropped was
+free to any process that passed the rest of the proof while the session's `claude` ran.
+What holds now, for both of a session's slots, on the channel and on the sessions' socket
+(ADR 0165, step 2):
+
+- **The slot is bound to the process that first held it** while that `claude` runs: its
+  process id and when it started, both as the system says, read off the UI thread as the
+  connection comes, and two reads of one start agree within a second
+  (`sessions::bridge::Bound`, judged in `sessions::bridge::admit`). The binding is cleared
+  when that `claude` ends or the session's next one starts. It is kept in memory, and a
+  restart (`oso dev`'s or `oso-restart`'s) carries a terminal session's channel binding with
+  the session (ADR 0133; amended 2026-11-29, below).
+- **The same bridge connects again.** `oso mcp` drops its connection after a cancelled or a
+  broken call and connects again on the next; it is the same process, so it is let in
+  unasked as before.
+- **Another process is not let in unasked**, however it passes the rest of the proof. On the
+  channel it asks as any connection, and if the person lets it in it holds no session, so a
+  session tool refuses it; on the sessions' socket it is refused. Either way the echo area
+  and `*Agent*` say that a second process claimed the session's bridge.
+- **Where the system does not say when a process started** (Windows), no process holds a
+  slot again once its connection dropped: the same bridge asks, or is refused, as another
+  would be.
+- **The cost:** an MCP server that Claude Code itself starts again, as on a reconnect or
+  after it crashed, is a new process. It asks as any connection, has no session tools, and a
+  native session's permission calls are denied, until the session is resumed.
+- No public item changes.
+
+Amended again on 2026-11-29, the author's approval through the coordinator, so that the
+session's own bridge takes its slots before the session's first turn:
+
+- **A session's bridge connects to the channel as MCP's `initialize` comes**, as it does to
+  the sessions' socket (ADR 0165, step 2), the sessions' socket first. Its `version` then
+  says `"early": true`. A claim oso does not let in unasked is refused at once, never asked
+  about, so that the agent's start never waits on the person; the bridge connects again when
+  a call needs it, as before, and that connection asks. If the channel is off, the early
+  connection fails quietly and the first call connects. A bridge of no session connects
+  when a call needs it, as before.
+- **A native session's channel slot is tied to its permission slot:** only the process the
+  permission slot is bound to may hold it, its id and start as the system says, so the same
+  bridge holds both. With none bound there yet, no process holds the channel slot unasked.
+  Where the system says no start (Windows), the process with the bound id may hold it while
+  its connection to the sessions' socket is open, as then that process runs and no other can
+  have its id. A terminal session, which has no permission slot, is judged as above.
+- **Who the person is told of:** the echo area and `*Agent*` say a second process claimed
+  the session's bridge only when another process holds or held the slot, or the permission
+  slot it is tied to; a claim refused only as nothing is bound yet, or by a process the
+  system's word cannot tell from the one bound, is refused without it.
+- `version`'s new optional `early` is all the channel's protocol gains; its version stays 2.
+  No public item changes.
+
+Amended a third time on 2026-11-29, the author's approval through the space's orchestrator:
+a restart carries the binding.
+
+- **A carried terminal session keeps its channel slot for the process the instance before
+  kept it for.** The state's entry for the session says `"bridge": {"pid": PID, "started":
+  MICROS}`, only for a binding of the `claude` the terminal runs, its process's id and start
+  both said. The new instance binds the slot to it for that `claude`, so the bridge
+  connecting again after the restart gets in unasked and another child of that `claude` is
+  told apart, as before the restart.
+- A state from before, or one with no binding to carry, carries none: the slot goes to the
+  first that claims it, as before. A native session carries none, as it is not carried
+  running. The state's version is unchanged; an older reader ignores the field.
+- No public item changes.
 
 ## Consequences
 

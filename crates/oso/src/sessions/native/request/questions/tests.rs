@@ -232,6 +232,14 @@ fn claudes_text_in_a_question_stays_out_of_osos_columns() {
     assert_eq!(body, wanted);
 }
 
+/// Each question and its answer, once all are answered.
+fn answers(questions: &Questions) -> Vec<(String, String)> {
+    let answered = questions.answered().unwrap();
+    (answered.into_iter())
+        .map(|answered| (answered.question, answered.answer))
+        .collect()
+}
+
 /// Questions of `asked`, answered as the person goes.
 fn questions(asked: Vec<Asked>) -> Questions {
     Questions::new(asked)
@@ -277,7 +285,7 @@ fn ret_takes_the_marked_option_and_the_next_question_starts_at_its_first() {
     assert_eq!(questions.take(), Step::Nothing);
     questions.move_mark(-1);
     assert_eq!(questions.take(), Step::Done);
-    let answers = questions.answers().unwrap();
+    let answers = answers(&questions);
     let wanted = [("Q1", "b"), ("Q2", "d")].map(|(q, a)| (q.to_owned(), a.to_owned()));
     assert_eq!(answers, wanted);
     assert_eq!(questions.take(), Step::Nothing);
@@ -303,7 +311,7 @@ fn tab_marks_and_ret_gives_those_marked_in_their_order() {
     assert_eq!(questions.toggle(), Step::Nothing);
     questions.move_mark(-1);
     assert_eq!(questions.take(), Step::Done);
-    let answers = questions.answers().unwrap();
+    let answers = answers(&questions);
     assert_eq!(answers, [("Q".to_owned(), "a, b".to_owned())]);
     // A question that takes one marks nothing.
     let mut one = self::questions(vec![asked("Q", &["a"], false)]);
@@ -320,7 +328,7 @@ fn an_own_answer_is_given_from_the_input_alone() {
     assert_eq!(questions.give(" \n "), Step::Blank);
     // Those marked are not given.
     assert_eq!(questions.give("mine\nand more\n"), Step::Done);
-    let answers = questions.answers().unwrap();
+    let answers = answers(&questions);
     assert_eq!(answers, [("Q".to_owned(), "mine\nand more".to_owned())]);
 }
 

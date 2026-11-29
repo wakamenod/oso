@@ -29,6 +29,16 @@ pub(super) fn asked(question: &str, options: &[&str], multi: bool) -> Asked {
     }
 }
 
+/// Each question and its answer, once all are answered.
+fn answers(questions: &Questions) -> Option<Vec<(String, String)>> {
+    let answered = questions.answered()?;
+    Some(
+        (answered.into_iter())
+            .map(|asked| (asked.question, asked.answer))
+            .collect(),
+    )
+}
+
 /// What a row of the card says, without the frame: oso's after `─ `, Claude's after its fence.
 pub(super) fn said(row: &str) -> &str {
     let row = (row.strip_suffix(SIDE)).unwrap_or_else(|| row.trim_end_matches(['╮', '╯']));
@@ -114,7 +124,7 @@ fn single_choice_questions_go_one_by_one_and_several_join_with_commas() {
     assert!(said(&shown).starts_with("Claude asks 2/2"), "{shown}");
     assert_eq!(questions.confirm(), Step::Done);
     assert_eq!(
-        questions.answers(),
+        answers(&questions),
         Some(vec![
             ("Which size?".to_owned(), "Large".to_owned()),
             ("Which colors?".to_owned(), "Red, Blue".to_owned()),
@@ -126,10 +136,10 @@ fn single_choice_questions_go_one_by_one_and_several_join_with_commas() {
 fn a_question_takes_the_persons_own_words() {
     let mut questions = Questions::new(vec![asked("Name?", &["Ann"], false)]);
     assert_eq!(questions.own("  "), Step::Nothing);
-    assert_eq!(questions.answers(), None, "not answered yet");
+    assert_eq!(answers(&questions), None, "not answered yet");
     assert_eq!(questions.own(" Bob "), Step::Done);
     assert_eq!(
-        questions.answers(),
+        answers(&questions),
         Some(vec![("Name?".to_owned(), "Bob".to_owned())])
     );
 }
@@ -245,4 +255,33 @@ fn a_plans_card_offers_its_modes_and_its_edit_in_one_row() {
         assert!(rows.iter().any(|row| row.starts_with("├─ ")), "{text}");
         assert!(rows.last().unwrap().starts_with("╰─ "), "{text}");
     }
+}
+
+/// Once every question is answered, the card gives each whole, with its header, its options
+/// and its answer, for the call's row to keep (ADR 0182, "Answered").
+#[test]
+fn answered_questions_keep_what_was_asked_for_the_row() {
+    let mut scope = asked("Which part?", &["Workspace", "Core"], false);
+    scope.header = "Scope".to_owned();
+    scope.options[0].1 = "Every crate".to_owned();
+    let mut questions = Questions::new(vec![scope, asked("Name?", &["Ann"], false)]);
+    assert_eq!(questions.answered(), None, "not answered yet");
+    assert_eq!(questions.choose(1), Step::Next);
+    assert_eq!(questions.own("Bob"), Step::Done);
+    let answered = questions.answered().unwrap();
+    assert_eq!(answered.len(), 2);
+    assert_eq!(answered[0].header, "Scope");
+    assert_eq!(answered[0].question, "Which part?");
+    assert_eq!(
+        answered[0].options,
+        vec![
+            ("Workspace".to_owned(), "Every crate".to_owned()),
+            ("Core".to_owned(), String::new()),
+        ]
+    );
+    assert_eq!(answered[0].answer, "Workspace");
+    assert_eq!(
+        (answered[1].header.as_str(), answered[1].answer.as_str()),
+        ("", "Bob")
+    );
 }

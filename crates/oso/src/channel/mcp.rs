@@ -9,7 +9,10 @@
 //!   stdout, escaped as the channel's are. It says what goes wrong on stderr only.
 //! - It connects on the first tool call, only to an oso that runs this program, and asks the
 //!   channel's `version` first, with the session `OSO_SESSION` names, if it names one
-//!   (ADR 0121). A connection that breaks, as when oso restarts, is made again
+//!   (ADR 0121). A hosted session's bridge connects as `initialize` comes instead, saying it
+//!   is early, so that oso refuses at once a claim it does not believe rather than ask while
+//!   the agent starts; a call then connects again. A connection that breaks, as when oso
+//!   restarts, is made again
 //!   on the next call, which asks the person again. It looks through every instance's socket
 //!   only while it knows none to connect to, and at most once each [`PROBE_EVERY`]: each look
 //!   counts toward each instance's connections a minute.
@@ -207,9 +210,14 @@ impl Bridge {
         };
         let result = match method {
             "initialize" => {
-                // Before the session's first turn, so that the session's slot is its bridge's
-                // before any command the session runs could claim it (ADR 0165, step 2).
+                // Before the session's first turn, so that the session's slots are its
+                // bridge's before any command the session runs could claim them (ADR 0165,
+                // step 2; ADR 0121): the sessions' socket's first, which a native session's
+                // channel slot is tied to.
                 self.connect_early(Which::SessionSocket);
+                if self.session.is_some() {
+                    self.connect_early(Which::Channel);
+                }
                 Ok(initialize(params))
             }
             "ping" => Ok(json!({})),
@@ -351,7 +359,12 @@ impl Bridge {
             }
             calls.close = link.closer();
         }
+        // Early, a claim oso does not believe is refused at once, and never asks the person
+        // while the agent waits for its start: a call connects again, and asks.
         let params = match &session {
+            Some(session) if !in_call && which == Which::Channel => {
+                json!({ "session": session, "early": true })
+            }
             Some(session) => json!({ "session": session }),
             None => json!({}),
         };

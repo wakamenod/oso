@@ -16,6 +16,7 @@ use serde_json::Value;
 
 use super::Block;
 use super::body::MAX_LINES;
+use crate::sessions::native::rows::Answered;
 pub use crate::sessions::native::wire::card::{Asked, MAX_ASKED};
 use crate::sessions::native::wire::card::{MAX_OPTIONS, MAX_QUESTIONS};
 pub use crate::sessions::native::wire::questions::Unasked;
@@ -234,7 +235,7 @@ impl Questions {
             return Step::Toggled;
         }
         let label = asked.options[index].0.clone();
-        self.answered(label)
+        self.record(label)
     }
 
     /// `RET`: a question that takes several is answered with those chosen, in the options'
@@ -252,7 +253,7 @@ impl Questions {
             .filter_map(|&index| asked.options.get(index).map(|(label, _)| label.as_str()))
             .collect();
         let answer = labels.join(", ");
-        self.answered(answer)
+        self.record(answer)
     }
 
     /// The person answered the question in their own words.
@@ -261,10 +262,10 @@ impl Questions {
         if text.is_empty() || self.current().is_none() {
             return Step::Nothing;
         }
-        self.answered(text.to_owned())
+        self.record(text.to_owned())
     }
 
-    fn answered(&mut self, answer: String) -> Step {
+    fn record(&mut self, answer: String) -> Step {
         if let Some(slot) = self.answers.get_mut(self.at) {
             *slot = Some(answer);
         }
@@ -277,10 +278,18 @@ impl Questions {
         }
     }
 
-    /// Each question and its answer, once all are answered.
-    pub fn answers(&self) -> Option<Vec<(String, String)>> {
+    /// Each question whole and its answer, once all are answered: what the bridge is told, and
+    /// what the call's row keeps (ADR 0182, "Answered").
+    pub fn answered(&self) -> Option<Vec<Answered>> {
         (self.asked.iter().zip(&self.answers))
-            .map(|(asked, answer)| Some((asked.question.clone(), answer.clone()?)))
+            .map(|(asked, answer)| {
+                Some(Answered {
+                    header: asked.header.clone(),
+                    question: asked.question.clone(),
+                    options: asked.options.clone(),
+                    answer: answer.clone()?,
+                })
+            })
             .collect()
     }
 

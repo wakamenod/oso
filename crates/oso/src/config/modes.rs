@@ -7,7 +7,7 @@
 use oso_core::buffer::Mode;
 
 /// The modes the configuration names, by name, Fundamental last.
-pub const MODES: [(&str, Mode); 14] = [
+pub const MODES: [(&str, Mode); 18] = [
     ("rust", Mode::Rust),
     ("markdown", Mode::Markdown),
     ("toml", Mode::Toml),
@@ -19,6 +19,11 @@ pub const MODES: [(&str, Mode); 14] = [
     ("css", Mode::Css),
     ("json", Mode::Json),
     ("yaml", Mode::Yaml),
+    // `c++` is no bare TOML key (ADR 0192).
+    ("c", Mode::C),
+    ("cpp", Mode::Cpp),
+    ("ruby", Mode::Ruby),
+    ("bash", Mode::Bash),
     ("latex", Mode::Latex),
     ("swift", Mode::Swift),
     ("fundamental", Mode::Fundamental),

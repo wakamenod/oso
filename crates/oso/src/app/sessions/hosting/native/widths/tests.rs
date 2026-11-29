@@ -290,3 +290,39 @@ fn a_session_no_window_shows_is_left_alone() {
     assert!(native.rows.width() < 30);
     is_drawn(&editor, &native);
 }
+
+/// An answered question's row is cut at its window's width (ADR 0182, "Answered"), so it is
+/// drawn again as that changes, as a result is.
+#[test]
+fn an_answered_question_s_row_is_drawn_for_the_narrowest_window() {
+    use crate::sessions::native::rows::Answered;
+    let (mut editor, mut native) = shown(80);
+    let input = serde_json::json!({"questions": [{"question": "Which part?", "header": "Scope"}]});
+    let ask = serde_json::json!({"type": "assistant", "message": {"id": "m", "content": [
+        {"type": "tool_use", "id": "q", "name": "AskUserQuestion", "input": input},
+    ]}});
+    feed(&mut editor, &mut native, &ask);
+    let answered = Answered {
+        header: "Scope".into(),
+        question: "Which part?".into(),
+        options: Vec::new(),
+        answer: "The whole workspace, every crate".into(),
+    };
+    let change = native.rows.answered("q", vec![answered]);
+    draw(&mut editor, &mut native, change);
+    let buffer = native.buffer;
+    let first = |editor: &Editor| {
+        let text = editor.buffer(buffer).unwrap().text().to_string();
+        text.lines().next().unwrap().to_owned()
+    };
+    assert!(first(&editor).ends_with("crate"), "{}", first(&editor));
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 40,
+    });
+    assert!(sync(&mut editor, &mut native));
+    let width = native.rows.width();
+    assert!(cells_of(&first(&editor)) <= width, "{}", first(&editor));
+    assert!(first(&editor).ends_with('…'), "{}", first(&editor));
+    is_drawn(&editor, &native);
+}

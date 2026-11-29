@@ -20,6 +20,7 @@ use super::wire::{Event, MAX_LINE, MAX_TEXT, parse, user_message};
 use crate::sessions::state::Target;
 
 mod answered;
+mod background;
 mod look;
 mod sending;
 

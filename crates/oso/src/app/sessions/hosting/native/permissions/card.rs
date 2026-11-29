@@ -48,6 +48,7 @@ use crate::commands::agent_sessions::{CARD_NOTE, CARD_OWN};
 use crate::git::printable;
 use crate::sessions::native::asks::Answerer;
 use crate::sessions::native::card::{self, Card, Questions, Shown, Step};
+use crate::sessions::native::rows::Answered;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
 
@@ -83,8 +84,8 @@ pub(super) enum By {
 /// What a request's answer comes to.
 pub(super) enum Answer {
     Allow(By),
-    /// Each question with its answer.
-    Answers(Vec<(String, String)>),
+    /// Each question, whole, with its answer.
+    Answers(Vec<Answered>),
     /// A plan approved: the person's edit of it, if any, and the mode after it (part 3d).
     Plan(Option<String>, Approval),
     /// What the CLI is told, what the call's row says, and who denied it.
@@ -99,6 +100,8 @@ enum Mark {
     Allowed(String),
     /// A plan's: whether the person edited it, and the mode after it (part 3d).
     Approved(bool, Approval),
+    /// Questions', all that was asked and answered (ADR 0182, "Answered").
+    Answered(Vec<Answered>),
 }
 
 /// Where an answer to a request may come from now, and since when: the card, its session's empty
@@ -422,7 +425,7 @@ impl App {
         };
         let step = step(questions);
         let answers = match step {
-            Step::Done => questions.answers(),
+            Step::Done => questions.answered(),
             _ => None,
         };
         question.stepped(step);
@@ -463,6 +466,7 @@ impl App {
                 Mark::Denied(row) => native.rows.denied(id, &row),
                 Mark::Allowed(row) => native.rows.allowed(id, &row),
                 Mark::Approved(edited, after) => native.rows.approved(id, edited, after),
+                Mark::Answered(answered) => native.rows.answered(id, answered),
             };
             super::super::draw(&mut self.editor, native, change);
         }
@@ -537,7 +541,13 @@ fn replied(answer: Answer) -> (serde_json::Value, Option<Mark>, &'static str) {
             Some(Mark::Allowed(format!("allowed by {name}"))),
             "allowed by the space's orchestrator",
         ),
-        Answer::Answers(answers) => (permission::allow_answering(&answers), None, "answered"),
+        Answer::Answers(answered) => {
+            let answers: Vec<(String, String)> = (answered.iter())
+                .map(|asked| (asked.question.clone(), asked.answer.clone()))
+                .collect();
+            let reply = permission::allow_answering(&answers);
+            (reply, Some(Mark::Answered(answered)), "answered")
+        }
         Answer::Plan(edit, approval) => {
             let (reply, mark, said) = plan::answered(edit.as_deref(), approval);
             (reply, Some(mark), said)
@@ -558,6 +568,7 @@ mod tests {
     use super::{Answer, By, Mark, answerer, replied};
     use crate::channel::protocol::permission;
     use crate::sessions::native::asks::Answerer;
+    use crate::sessions::native::rows::Answered;
     use crate::sessions::tools::answer::{denial, denied_row};
 
     #[test]
@@ -571,6 +582,23 @@ mod tests {
         assert_eq!(stand_in, serde_json::json!({ "behavior": "allow" }));
         assert!(stand_in.get("updatedPermissions").is_none());
         assert_eq!(mark, Some(Mark::Allowed("allowed by fix-login".into())));
+    }
+
+    /// Answered questions tell the bridge each question's answer, and their row keeps all
+    /// of what was asked and answered (ADR 0182, "Answered").
+    #[test]
+    fn answered_questions_tell_the_bridge_and_mark_their_row() {
+        let answered = vec![Answered {
+            header: "Scope".into(),
+            question: "Which part?".into(),
+            options: vec![("Workspace".into(), "Every crate".into())],
+            answer: "Workspace".into(),
+        }];
+        let (reply, mark, said) = replied(Answer::Answers(answered.clone()));
+        let pairs = [("Which part?".to_owned(), "Workspace".to_owned())];
+        assert_eq!(reply, permission::allow_answering(&pairs));
+        assert_eq!(mark, Some(Mark::Answered(answered)));
+        assert_eq!(said, "answered");
     }
 
     #[test]
