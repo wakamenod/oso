@@ -380,3 +380,80 @@ gains `amended by 0192`.
   `@`, `$`, `?` and `!`; the shell's `-`, `$` and `.`.
 - **Defun heads by line,** as the Decision has them (`sexp/heads.rs`): C's rule needs the
   line's start at column 0, Ruby's ends by level (`Ends::Level`), and the shell's by braces.
+
+### Step 2a: C and C++
+
+- **`tree-sitter-c` 0.24.2 and `tree-sitter-cpp` 0.23.4,** exact, in `deny.toml` as used only by
+  `oso-syntax`; `Cargo.lock` gains those two and nothing else. Their `build.rs` files and C++'s
+  scanner are as the Context says.
+- **`Language::C` and `Language::Cpp`** (public), `Mode::C` and `Mode::Cpp` highlightable
+  unless the buffer may hold secrets, and both in `Language::ALL`.
+- **The queries:** C's is `queries/c`, C++'s `queries/cpp` then `queries/c`. The preprocessor's
+  directives and the names a `#define`, `#ifdef` or `#elifdef` names are `Macro`, before calls and
+  constants, so `MAX` is a macro where defined and a function where called; an all-caps field
+  is `Constant` too; `unsigned long` is one `Type`; a destructor's and an operator's whole name
+  (`~Box`, `operator==`) is `Function`. A `#define`'s value is one token to both grammars, so it
+  stays plain, and so does a `//` comment after it, which the grammars read as part of the
+  value; a `/* */` comment there is a comment. The queries' test reads past quoted tokens now,
+  since C's `"#include"` holds a `#`.
+- **Definitions:** in C, a function where it is defined (behind one or two layers of
+  declarator, as `*` makes), a struct, union or enum with its body, and a typedef, all `Type`
+  but the functions. In C++ also: a function defined in a class, or by a qualified name, is a
+  method, named in full (`app::Box::run`, `Box::operator==`), and so are destructors and
+  operators; a class with its body is a type, a namespace a module (`a::b` whole). A template's
+  defun starts after its `template<…>`, as JavaScript's starts after `export`; prototypes are
+  none. A declarator's layers are matched by any node, not named, as each named nesting costs
+  4–5 ms more to compile in C++'s grammar.
+- **Fences:** `c` and `h` C, `cpp`, `c++`, `cc`, `cxx` and `hpp` C++, ignoring ASCII case.
+- **A document's queries compile in more than one slice when they must** (`highlight.rs`,
+  `prepare`): one after another at its first call, the next only while what is left of the slice
+  is as long as the last compile took, so C++'s two share no slice. A call that leaves one
+  waiting is `Paused`. Found by the performance review: before, both fell in one slice of
+  about 57 ms.
+- **Measured** with `syntax_perf`, release, on the author's Mac, with other sessions building
+  (load about 4 to 7). Inputs: 2 MiB of curl's and zstd's C; of libc++'s headers (LLVM's
+  style, from the SDK); of the other C++ in the crates oso depends on; and of the C headers of
+  curl, zstd and zlib, which open in C++ mode:
+
+  | Input, 2 MiB | Parse | Parse and highlight | In 20 ms slices | After one key | Peak memory |
+  |---|---|---|---|---|---|
+  | C, curl and zstd | 92–112 ms | 178–197 ms | 9, the longest 20.0 ms | 3.4 ms | 114 MB |
+  | C++, libc++'s headers | 180–199 ms | 311–338 ms | 16–17, the longest 24–27 ms | 100–109 ms | 131 MB |
+  | C++, other | 183–187 ms | 344–351 ms | 18–19, the longest 24–25 ms | 25–26 ms | 166 MB |
+  | C headers, as C++ | 65–69 ms | 159–173 ms | 7–9, the longest 24–26 ms | 15–16 ms | 91 MB |
+  | Rust (oso-core, for comparison) | 103–107 ms | 250–253 ms | 13–14, the longest 20.0 ms | 5.6–6.3 ms | 179 MB |
+
+  In C++ the longest slice is each query's compile. "After one key" is in one call; in slices
+  it takes 1 slice in C and in C headers, and 2 to 6 in C++, the longest 20–24 ms. C++'s cost
+  is the grammar's incremental parse, not the queries: typed at nine places in libc++'s
+  headers, 101–120 ms each, and C's grammar reads the same text, which it takes for broken C,
+  in 400 ms. Typing steadily in such a header keeps one of the worker's two threads busy, and
+  colour comes 100–200 ms after the keys.
+- **Compiling the queries,** release, fresh each time, 5 runs: C's highlights 2.7–3.3 ms and
+  definitions 2.4–2.9 ms; C++'s 17–26 ms and 23 ms (Rust's together 9–10 ms, TypeScript's
+  17 ms). C++'s grammar is large: tree-sitter spends about 2.7 ms on any query for it. It
+  happens once a session on each of the worker's threads; the first, which loads the grammar's
+  tables, took 29 ms. A C++ fence compiles only the highlights.
+- **Crafted texts** of 2 MiB in lines of 100 bytes, a few characters repeated (`(`, `{`, `a<`,
+  `template<`, `#if X`, `/*`, `f(`, `"`, `R"(`, `[[`, `(T)`, `a[`, `[](){`): each parses within
+  the first parse's 5 s (`f(` and `(T)` in 1.2–3.7 s) but C++'s `a<`, which reaches it; the
+  highlighting then reaches its limits and stays plain, but for `"` and `[[` (1.1–1.6 s) and
+  C++'s `R"(` (56 ms), which are highlighted, as Rust's grammar does on such texts.
+- **Tests:** each grammar's captures, C read alike by both, comments as one run (after a
+  directive too), line breaks plain, a parse of each, the definitions of each, fences, C++'s
+  queries compiled in two short slices with what one call gives, and the two languages in the
+  property tests (seeds and pieces appended: `template<`, `#if X`, `R"(`, `::`, a `cpp` fence)
+  and the random and crafted texts (`template<`, `a<`, `#if X`, `R"(`, a `cpp` fence); in
+  `oso-core`, that both modes can be highlighted and their secret buffers cannot.
+- **Left as they are:**
+  - Motion by expressions inside a `#define`'s value: the value is one token, plain in the
+    highlights, so once the buffer is highlighted a bracket in a string, a character or a `//`
+    comment there counts as code (`#define LP '('`), where step 1's lexing of the line had it
+    right. In `open-questions.md`.
+  - A call or a declaration qualified past two levels (`a::b::C::run`) leaves its name plain; a
+    method returning a pointer is found behind one layer; `operator bool()` and an explicit
+    specialization are no defuns. C's storage class `auto` is plain, as the shared part cannot
+    name it.
+  - C++'s scanner keeps a raw string's delimiter in `wchar_t`, 16 bits on Windows: there a
+    delimiter with a character past U+FFFF never closes, and the rest of the file is a string.
+    Colour only; upstream's.

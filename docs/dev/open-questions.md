@@ -380,9 +380,15 @@ item notes when it must be settled.
   Its API (`DisplayMap::invalid_bytes`) does not change.
 - Tree-sitter grammars beyond Rust, Markdown, TOML, Go, JavaScript, TypeScript and TSX
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
-  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)): LaTeX and Swift have
-  modes and no grammar, and keep the line before's indentation. C, C++, Ruby and Bash get theirs
-  in [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)'s steps.
+  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), and C and C++
+  ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md), step 2a): LaTeX and Swift have modes and
+  no grammar, and keep the line before's indentation. Ruby and Bash get theirs in ADR 0192's
+  next steps.
+- Motion by expressions inside a C `#define`'s value (ADR 0192, step 2a): both grammars read
+  the value as one token, which the highlights leave plain, so once a C or C++ buffer is
+  highlighted a bracket in a string, a character or a `//` comment there counts as code
+  (`#define LP '('`), where step 1's lexing of the line had it right. A fix would lex the plain
+  runs of a directive's value with C's table.
 - After ADR 0192: indentation rules for C, C++, Ruby and Bash (their own ADR, C and C++
   first); range formatting and format on save; Ruby's `def … end` as one sexp; a configured
   table of file names to modes, for a C header.

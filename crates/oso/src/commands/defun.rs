@@ -56,7 +56,7 @@ pub const COMMANDS: &[Command] = &[
         name: "imenu",
         doc: "Go to a definition of the current buffer, picked from a list of them with the text around each beside it.
 
-In a language whose grammar names its definitions (Rust, Go, JavaScript, TypeScript), each row is its line, its kind and its name, as the highlighter found them; elsewhere, each row is a line that begins a defun, as `beginning-of-defun` finds them. One cursor goes there, with the region hidden, and the mark goes where it was.",
+In a language whose grammar names its definitions (Rust, Go, JavaScript, TypeScript, TSX, C and C++), each row is its line, its kind and its name, as the highlighter found them; elsewhere, each row is a line that begins a defun, as `beginning-of-defun` finds them. One cursor goes there, with the region hidden, and the mark goes where it was.",
         args: ArgSpec::Definitions { prompt: "Imenu: " },
         reach: Reach::Person,
         run: imenu,

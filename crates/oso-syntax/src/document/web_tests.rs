@@ -11,40 +11,15 @@ use oso_core::syntax::Highlight::{
 use oso_core::syntax::Splice;
 
 use super::embedded::MAX_EMBEDDED_BYTES;
-use super::highlight_tests::{highlighted, runs};
+use super::highlight_tests::{assert_plain, assert_runs, highlighted, runs};
 use super::tests::LONG;
 use super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::Queries;
 
-type Runs = Vec<(std::string::String, Highlight)>;
-
-fn has(runs: &Runs, text: &str, highlight: Highlight) -> bool {
-    runs.iter().any(|(run, h)| run == text && *h == highlight)
-}
-
-#[track_caller]
-fn assert_runs(runs: &Runs, expected: &[(&str, Highlight)]) {
-    for (part, highlight) in expected {
-        assert!(
-            has(runs, part, *highlight),
-            "{part:?} as {highlight:?} in {runs:?}"
-        );
-    }
-}
-
 #[track_caller]
 fn assert_has(language: Language, text: &str, expected: &[(&str, Highlight)]) {
     assert_runs(&runs(&highlighted(language, text)), expected);
-}
-
-/// No run holds `part`, whatever it is.
-#[track_caller]
-fn assert_plain(runs: &Runs, part: &str) {
-    assert!(
-        runs.iter().all(|(run, _)| !run.contains(part)),
-        "{part:?} in {runs:?}"
-    );
 }
 
 #[test]

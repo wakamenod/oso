@@ -17,6 +17,8 @@
 //!   all before it is done. Each counts the worker's time, not the wall clock's (ADR 0172): a
 //!   piece the slice stopped that ran less than half a slice of it was held back, and is done
 //!   again in the next slice, though pieces still shrink by the wall clock.
+//! - A document's queries are compiled at its first call, one after another while what is left
+//!   of the slice is as long as the last took, so that a large grammar's share no slice.
 //! - Line breaks are never highlighted ([`crate::paint`]).
 
 use std::cell::Cell;
@@ -92,6 +94,15 @@ pub(super) enum Piece {
     Compiled,
 }
 
+/// Whether a document's queries are ready for a call to highlight.
+enum Prepare {
+    Ready,
+    /// Too little of the slice is left for one still to compile: the next call compiles it.
+    Waits,
+    /// Its highlights could not be compiled.
+    Broken,
+}
+
 impl Document {
     /// Parses and highlights for at most about `slice`, going on from where the last call
     /// stopped. Of the text still to highlight, what meets `first` (the ranges windows show)
@@ -108,9 +119,13 @@ impl Document {
         if let Some(failure) = self.failed {
             return Highlighted::Failed(failure);
         }
-        if !self.prepare(queries) {
-            self.fail(Failure::Incompatible);
-            return Highlighted::Failed(Failure::Incompatible);
+        match self.prepare(queries, deadline) {
+            Prepare::Ready => {}
+            Prepare::Waits => return Highlighted::Paused,
+            Prepare::Broken => {
+                self.fail(Failure::Incompatible);
+                return Highlighted::Failed(Failure::Incompatible);
+            }
         }
         // What compiling the queries left of the slice.
         match self.parse(deadline.saturating_duration_since(Instant::now()), clock) {
@@ -243,7 +258,7 @@ impl Document {
 
     /// Compiles the queries the document's language needs before any piece, and says whether
     /// they compiled.
-    fn prepare(&self, queries: &mut Queries) -> bool {
+    fn prepare(&self, queries: &mut Queries, deadline: Instant) -> Prepare {
         let mut kinds = vec![Kind::Highlights(self.language)];
         // The queries of a host's code wait for code of theirs (`highlight_piece`): a fence's,
         // or an HTML element's. Markdown's inline grammar is part of Markdown's.
@@ -253,12 +268,33 @@ impl Document {
         if self.language == Language::Markdown {
             kinds.push(Kind::Highlights(Language::MarkdownInline));
         }
+        let needed = kinds.len();
         // A definitions query that does not compile leaves defuns to the lines, and the
         // highlights as they are.
         if let Some(defined) = Defined::of(self.language) {
-            queries.prepare(Kind::Definitions(defined));
+            kinds.push(Kind::Definitions(defined));
         }
-        kinds.into_iter().all(|kind| queries.prepare(kind))
+        // One after another, at least one a call, the next only while the slice still holds
+        // as long as the last took: C++'s two take about 20 and 25 ms (ADR 0192, step 2a).
+        let mut last = None;
+        for kind in &kinds {
+            if !queries.tried(*kind) {
+                let now = Instant::now();
+                if last.is_some_and(|took| deadline.saturating_duration_since(now) < took) {
+                    return Prepare::Waits;
+                }
+                queries.prepare(*kind);
+                last = Some(now.elapsed());
+            }
+        }
+        if kinds[..needed]
+            .iter()
+            .all(|kind| queries.get(*kind).is_some())
+        {
+            Prepare::Ready
+        } else {
+            Prepare::Broken
+        }
     }
 
     fn leave_plain(&mut self, piece: Range<usize>) {

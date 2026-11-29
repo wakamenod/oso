@@ -73,13 +73,14 @@ fn queries_use_only_the_predicates_tree_sitter_evaluates() {
             assert!(query.property_predicates(pattern).is_empty(), "{kind:?}");
             assert!(query.property_settings(pattern).is_empty(), "{kind:?}");
         }
-        // The crate evaluates `not-` forms and `#set!` too: the text says what is used.
+        // The crate evaluates `not-` forms and `#set!` too: the text says what is used. A `#`
+        // in a quoted token, as C's `"#include"`, is no predicate.
         let (_, text) = source(kind);
         for line in text
             .lines()
             .filter(|line| !line.trim_start().starts_with(';'))
         {
-            for predicate in line.split('#').skip(1) {
+            for predicate in unquoted(line).split('#').skip(1) {
                 let name: String = predicate
                     .chars()
                     .take_while(|c| !c.is_whitespace() && *c != ')')
@@ -88,6 +89,30 @@ fn queries_use_only_the_predicates_tree_sitter_evaluates() {
             }
         }
     }
+}
+
+/// `line` with its quoted tokens left out, escapes inside them too.
+fn unquoted(line: &str) -> String {
+    let (mut out, mut quoted, mut escaped) = (String::new(), false, false);
+    for c in line.chars() {
+        match (quoted, escaped, c) {
+            (true, true, _) => escaped = false,
+            (true, false, '\\') => escaped = true,
+            (_, false, '"') => quoted = !quoted,
+            (false, _, c) => out.push(c),
+            (true, false, _) => {}
+        }
+    }
+    out
+}
+
+#[test]
+fn the_predicate_check_reads_past_quoted_tokens_only() {
+    assert_eq!(
+        unquoted(r##""#include" @macro (#eq? @x "a\"#b")"##),
+        " @macro (#eq? @x )"
+    );
+    assert!(unquoted(r##"("#if") (#not-eq? @x "y")"##).contains("#not-eq?"));
 }
 
 #[test]
