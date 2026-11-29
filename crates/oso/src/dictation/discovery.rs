@@ -1,6 +1,6 @@
 //! TypeWhisper's discovery file (ADR 0175): the port of its API server and the token it takes,
-//! read fresh for each dictation, off the UI thread, and refused unless it is plainly the
-//! person's own.
+//! as a [`Port`] and a [`Bearer`], read fresh for each dictation, off the UI thread, and refused
+//! unless it is plainly the person's own.
 //!
 //! Must not depend on: `app`, processes or the API; this reads one file and says what it holds.
 //!
@@ -9,14 +9,15 @@
 //! - It must say `version` 1, a `port` from 1 to 65535 and a `token` of 16 to 256 characters
 //!   from `A-Z a-z 0-9 . _ ~ + / = -`, which can go in a curl configuration as it is. Nothing
 //!   falls back to TypeWhisper's usual port.
-//! - The token is a [`Token`], whose `Debug` says nothing of it and which has no `Display`, so
+//! - The token is a [`Bearer`], whose `Debug` says nothing of it and which has no `Display`, so
 //!   that no message, log line or argument holds it.
 
-use std::fmt;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
+
+use crate::loopback::{Bearer, Port};
 
 /// The most bytes the file may hold.
 pub const MAX_BYTES: u64 = 4096;
@@ -37,40 +38,22 @@ pub fn default_path(home: &Path) -> Option<PathBuf> {
     })
 }
 
-/// The token TypeWhisper's API takes. Its `Debug` gives nothing of it, and it has no
-/// `Display`: it goes only into curl's configuration on curl's standard input.
-#[derive(Clone, PartialEq, Eq)]
-pub struct Token(String);
-
-impl fmt::Debug for Token {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("Token(withheld)")
+/// `text` as TypeWhisper's token, if it holds as one: [`TOKEN_CHARS`] long, of the characters
+/// a [`Bearer`] takes.
+fn token(text: &str) -> Option<Bearer> {
+    if !TOKEN_CHARS.contains(&text.len()) {
+        return None;
     }
-}
-
-impl Token {
-    /// The token, for the one line of curl's configuration that carries it.
-    pub(super) fn reveal(&self) -> &str {
-        &self.0
-    }
-
-    /// `text` as a token, if it holds as one.
-    fn of(text: &str) -> Option<Self> {
-        let holds = TOKEN_CHARS.contains(&text.len())
-            && text
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"._~+/=-".contains(&b));
-        holds.then(|| Self(text.to_owned()))
-    }
+    Bearer::of(text)
 }
 
 /// What the file says: where TypeWhisper listens, and the token it takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Discovery {
     /// The port on `127.0.0.1`.
-    pub port: u16,
+    pub port: Port,
     /// The token.
-    pub token: Token,
+    pub token: Bearer,
 }
 
 /// Why the file gave no [`Discovery`].
@@ -156,12 +139,12 @@ pub fn parse(bytes: &[u8]) -> Result<Discovery, &'static str> {
         .get("port")
         .and_then(Value::as_u64)
         .and_then(|port| u16::try_from(port).ok())
-        .filter(|&port| port != 0)
+        .and_then(Port::new)
         .ok_or("it names no port from 1 to 65535")?;
     let token = value
         .get("token")
         .and_then(Value::as_str)
-        .and_then(Token::of)
+        .and_then(token)
         .ok_or("its token is not one oso takes")?;
     Ok(Discovery { port, token })
 }
@@ -179,8 +162,8 @@ mod tests {
     #[test]
     fn a_file_of_version_1_gives_its_port_and_token() {
         let found = parse(&file("8978", TOKEN)).unwrap();
-        assert_eq!(found.port, 8978);
-        assert_eq!(found.token.reveal(), TOKEN);
+        assert_eq!(found.port.get(), 8978);
+        assert_eq!(found.token, Bearer::of(TOKEN).unwrap());
     }
 
     #[test]
@@ -223,7 +206,7 @@ mod tests {
         assert_eq!(read(&path), Err(Unread::Missing));
         std::fs::write(&path, file("8978", TOKEN)).unwrap();
         set_mode(&path, 0o600);
-        assert_eq!(read(&path).map(|found| found.port), Ok(8978));
+        assert_eq!(read(&path).map(|found| found.port.get()), Ok(8978));
         #[cfg(unix)]
         {
             set_mode(&path, 0o620);

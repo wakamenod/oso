@@ -153,6 +153,15 @@ Each step is a pull request or a few, and fills in its "as built" here.
 1. This ADR.
 2. **`loopback`**: dictation's transport moved out and made general, with no change in what
    dictation does.
+   *As built:* `crates/oso/src/loopback.rs` holds `Port`, `Bearer` (dictation's token type,
+   whose 16 to 256 length stays TypeWhisper's own check), `Method`, `Call` (`new` checks the
+   path, `query` and `encode_segment` percent-encode every byte but `A-Z a-z 0-9 - . _ ~`,
+   `json` takes a `serde_json::Value`), `Answer`, `Failure`, `Transport`, `Curl`, `config`,
+   `arguments` and `cleaned`. A configuration over 4 KiB is written on `oso-loopback-write`
+   while `oso-loopback-read` reads the answer, and whole before `call_and_go` returns; one over
+   4 MiB is refused. The limits come before the address, `max-time` is rounded up to whole
+   seconds and never 0, and a `Call`'s `Debug` withholds its query and body. `dictation::api` keeps TypeWhisper's calls and a
+   `TypeWhisper` seam over them, which its tests fake, and `loopback::Curl` fills.
 3. **jejeje**: the setup, `info`, the problem's page, `template`, `version` and the menu
    (`C-c j`); `test`, its results in a float (ADR 0193); `prepare`.
 4. **enghi, first milestone**: the setup and the opening of its pages; capture and tidy
@@ -162,6 +171,28 @@ Each step is a pull request or a few, and fills in its "as built" here.
    buffer on a conflict, carried over `oso-restart`; search as you type, each kind of result
    opening; the work log, with code links to the remote's GitHub page, else the path and line;
    editing projects. No uploads, no capture of a region.
+
+## The visibility gate, as built
+
+Built before steps 3 and 4, with stand-in names, as neither feature has a command yet:
+
+- **`Editor::set_hidden_commands(Arc<[&'static str]>)`** keeps the names of the commands and
+  menus to leave out, and `Editor::hidden_commands()` gives them back; the author approved both.
+  The host sets them through one call that also forgets the keys drawn hints name. A dev build's
+  end-to-end flow names stand-ins in `OSO_DEV_HIDDEN_COMMANDS`, read at the first look at
+  `config.toml`, and `get-state` reports them as `hidden_commands`.
+- **A default key is bound only while its command or menu is not hidden.** At the next input
+  after the names change, the dispatcher builds the global keymap again from the default keys
+  without those of hidden names, so a prefix that binds nothing else, as `C-c n` will, is
+  undefined. Each feature's table goes in with the others, and its keys follow the names.
+- **`M-x` and `open-menu` do not list them; `where-is` names no key of a hidden command, nor
+  one through a hidden menu.** The key list ([ADR 0117](0117-menus.md), step 6) is not built
+  yet: it reads the global keymap, which binds no key of a hidden name.
+- **A key that still comes to one is undefined:** one the user binds to it in `config.toml`, or
+  one pending as it was hidden, says "That key is undefined", as a key to a menu no longer
+  defined does, and `describe-key` says the keys are undefined. Nothing else runs one either: a
+  menu's head or a macro is refused with "not set up", and the dev socket's `run-command` and
+  the agent channel refuse it as no command of that name, and `commands` leaves it out.
 
 ## The author's choices
 

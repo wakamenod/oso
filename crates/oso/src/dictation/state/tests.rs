@@ -88,9 +88,9 @@ fn next(list: &Mutex<VecDeque<Reply>>) -> Reply {
     }
 }
 
-impl Transport for Fake {
+impl TypeWhisper for Fake {
     fn call(&mut self, discovery: &Discovery, call: &Call) -> Result<Answer, Failure> {
-        assert_eq!(discovery.port, 8978);
+        assert_eq!(discovery.port.get(), 8978);
         let (name, list) = match call {
             Call::Start { .. } => ("start", &self.starts),
             Call::Stop => ("stop", &self.stops),
@@ -138,7 +138,7 @@ fn settings(discovery: &Path) -> Settings {
 fn begin(settings: Settings, fake: &Fake) -> (Handle, Receiver<Event>) {
     let (tx, events) = mpsc::channel();
     let fake = fake.clone();
-    let make: MakeTransport = Box::new(move || Ok(Box::new(fake) as Box<dyn Transport>));
+    let make: MakeTransport = Box::new(move || Ok(Box::new(fake) as Box<dyn TypeWhisper>));
     let handle = start(settings, make, FAST, move |event| {
         let _ = tx.send(event);
     })

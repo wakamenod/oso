@@ -1,15 +1,18 @@
 //! Hosted sessions carried over a restart (ADR 0120, step 11, ADR 0121, ADR 0133): what the
 //! state says of the session a terminal runs, and hosting it again in the new instance with
 //! its id, name, space, parent and baseline, running a `claude` that is not this instance's
-//! child, whose start time its bridge's proof checks. The sessions worker is told of it as
-//! of a start, so that its screens are judged.
+//! child, whose start time its bridge's proof checks, and its channel slot kept for the
+//! process the instance before kept it for (ADR 0121, "A bridge slot is kept for its first
+//! process, as amended"). The sessions worker is told of it as of a start, so that its
+//! screens are judged.
 //!
 //! Must not depend on: sockets, or the terminal's screen.
 
 use oso_core::buffer::BufferId;
 
 use crate::app::App;
-use crate::carry::terminals::{SessionState, TerminalState};
+use crate::carry::terminals::{CarriedBridge, SessionState, TerminalState};
+use crate::sessions::bridge::Bound;
 use crate::sessions::hosted::{Run, TuiProcess};
 use crate::sessions::identity::{Origin, SessionId};
 use crate::sessions::record::Remembered;
@@ -34,6 +37,7 @@ impl App {
             pinned: session.pinned,
             changed: session.changed,
             launched_as: session.launched_as.clone(),
+            bridge: carried_bridge(running_child(&session.run), session.bridge_bound),
         })
     }
 
@@ -106,6 +110,7 @@ impl App {
                 started: terminal.started,
             });
             hosted.launched_as.clone_from(&session.launched_as);
+            hosted.bridge_bound = restored_bound(terminal.pid, session.bridge);
         }
         // The worker judges only the sessions it was told of, as a start tells it: without
         // this, every screen of a carried session is dropped and its state never judged.
@@ -116,5 +121,81 @@ impl App {
         self.editor
             .set_buffer_directory(buffer, session.directory.clone());
         Some(buffer)
+    }
+}
+
+/// The `claude` that `run` runs, if it runs one oso knows the id of.
+const fn running_child(run: &Run) -> Option<u32> {
+    match run {
+        Run::Running { child } => *child,
+        _ => None,
+    }
+}
+
+/// What the state says of the process the channel slot of a session whose `claude` is
+/// `child` is kept for, by `bound`: only a binding of that `claude`, its process's id and
+/// start both said, and an id the state's reader takes, never the first process's.
+fn carried_bridge(child: Option<u32>, bound: Option<Bound>) -> Option<CarriedBridge> {
+    let (pid, started) = bound?.process_for(child?)?;
+    (pid > 1).then_some(CarriedBridge { pid, started })
+}
+
+/// The binding of the channel slot of a carried session whose `claude` is `child`, as the
+/// state said it: none without that `claude`'s id, as then nothing tells it from a later one.
+fn restored_bound(child: Option<u32>, bridge: Option<CarriedBridge>) -> Option<Bound> {
+    let (child, bridge) = child.zip(bridge)?;
+    Some(Bound::carried(child, bridge.pid, bridge.started))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, SystemTime};
+
+    use oso_platform::control::{Peer, PeerProcess};
+
+    use super::{carried_bridge, restored_bound};
+    use crate::carry::terminals::CarriedBridge;
+    use crate::sessions::bridge::Bound;
+
+    /// The binding the instance before kept goes into the state and comes back as it was, for
+    /// the `claude` it was kept for only.
+    #[test]
+    fn a_sessions_channel_binding_goes_over_a_restart_as_it_was() {
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let bridge = Peer {
+            process: Some(PeerProcess::new(900, Some("oso"))),
+            parent: Some(PeerProcess::new(100, Some("claude"))),
+            runs_this_program: true,
+        };
+        let bound = Bound::of(&bridge, Some(then));
+        let carried = carried_bridge(Some(100), bound);
+        assert_eq!(
+            carried,
+            Some(CarriedBridge {
+                pid: 900,
+                started: then
+            })
+        );
+        assert_eq!(restored_bound(Some(100), carried), bound, "back as it was");
+        assert_eq!(carried_bridge(Some(101), bound), None, "another claude's");
+        assert_eq!(carried_bridge(None, bound), None, "no claude known");
+        assert_eq!(carried_bridge(Some(100), None), None, "none kept");
+        let unsaid = Bound::of(&bridge, None);
+        assert_eq!(carried_bridge(Some(100), unsaid), None, "no start said");
+        let first = Peer {
+            process: Some(PeerProcess::new(1, Some("oso"))),
+            ..bridge.clone()
+        };
+        let first = Bound::of(&first, Some(then));
+        assert_eq!(
+            carried_bridge(Some(100), first),
+            None,
+            "an id the reader refuses"
+        );
+        assert_eq!(
+            restored_bound(None, carried),
+            None,
+            "no claude to keep it for"
+        );
     }
 }

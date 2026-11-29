@@ -380,8 +380,18 @@ item notes when it must be settled.
   Its API (`DisplayMap::invalid_bytes`) does not change.
 - Tree-sitter grammars beyond Rust, Markdown, TOML, Go, JavaScript, TypeScript and TSX
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
-  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)): LaTeX and Swift have
-  modes and no grammar, and keep the line before's indentation.
+  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), and C and C++
+  ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md), step 2a): LaTeX and Swift have modes and
+  no grammar, and keep the line before's indentation. Ruby and Bash get theirs in ADR 0192's
+  next steps.
+- Motion by expressions inside a C `#define`'s value (ADR 0192, step 2a): both grammars read
+  the value as one token, which the highlights leave plain, so once a C or C++ buffer is
+  highlighted a bracket in a string, a character or a `//` comment there counts as code
+  (`#define LP '('`), where step 1's lexing of the line had it right. A fix would lex the plain
+  runs of a directive's value with C's table.
+- After ADR 0192: indentation rules for C, C++, Ruby and Bash (their own ADR, C and C++
+  first); range formatting and format on save; Ruby's `def … end` as one sexp; a configured
+  table of file names to modes, for a C header.
 - After ADR 0164's indentation: rules for LaTeX and Swift; `style` attributes and Markdown's raw
   HTML as CSS and HTML; the layouts Prettier writes that the rules do not know (a long condition
   broken inside `if (`, a JSX attribute on the tag's line with the rest under it); a `/` after
@@ -459,13 +469,19 @@ item notes when it must be settled.
   there, what it shows while a request waits in oso, whether the session stays listed after
   `enabled: false` with `keep_session_on_exit`, coming back over `oso-restart`, and what a fork's
   connection attaches to.
+- The stdio route's probes ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md)),
+  to run before its S2 merges: P1, the fields of `can_use_tool`, each answer, answers to an id
+  not given, given twice or cancelled, an interrupt, a `Bash` call's file descriptors and a
+  request left waiting across `--resume`; P2, with the author's phone, a request answered there
+  and on oso first, questions and plans there, and whether it offers "always allow".
 
 ## Later
 
 - The review layout's toggle: another ratio, or the slot below the review so that two panes
   side by side get the frame's width; and carrying the trees kept behind a frame's (a space's
-  other trees, a zoom and the review layout's tree from before) across a restart, all together
-  ([ADR 0160](adr/0160-the-review-layout.md)).
+  other trees, a zoom, the review layout's tree from before, and the side of the spaces switch
+  not in front) across a restart, all together
+  ([ADR 0160](adr/0160-the-review-layout.md), [ADR 0194](adr/0194-spaces-on-and-off.md)).
 - Search tests that read a result before isearch's worker runs: 16 in `oso-core`'s
   `isearch_regexp_tests`, `isearch_migemo_tests` and `cursors/isearch_tests` assert right after
   `isearch_repeat` or `isearch_mark`, which search a few bytes with a pattern already built, so

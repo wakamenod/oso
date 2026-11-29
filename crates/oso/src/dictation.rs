@@ -6,7 +6,7 @@
 //! thread `state` starts, and carries out what it says.
 //!
 //! - `discovery` reads TypeWhisper's discovery file: its port and its token, checked.
-//! - `api` is the calls, the curl configuration that makes them, and what an answer means.
+//! - `api` is the calls and what an answer means; `crate::loopback` makes them through curl.
 //! - `state` is a dictation's thread, from the start to the text.
 //! - `fix` is what `claude -p` is asked to fix the text with, and how its answer becomes edits
 //!   (step 2). The editor keeps where the text went (`oso_core::editor`'s dictation).

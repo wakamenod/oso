@@ -261,7 +261,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   macOS uses `NSPasteboard`; Linux and Windows have none until their window layers.
 - **Dictation** (`dictation`, [ADR 0175](adr/0175-dictation-through-typewhisper.md)) asks
   TypeWhisper, on the person's Mac, for the text of their speech over its loopback API,
-  through curl on a dictation's thread (`dictation::state`), with the port and token from its
+  through curl (`loopback`, shared with enghi, [ADR 0191](adr/0191-local-tools-and-services.md))
+  on a dictation's thread (`dictation::state`), with the port and token from its
   discovery file (`dictation::discovery`). `dictation-toggle` (`s-d`) asks the host through
   the editor; `app/dictation.rs` takes the place at the start (the editor's
   `dictation_target`), shows `● REC` then `…` in the modeline, and types the text there in one
@@ -812,11 +813,12 @@ The UI thread never blocks on I/O or parsing:
   reports replace it, mapped through the edits made since. Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
-  JavaScript, TypeScript, TSX, HTML, CSS, JSON and YAML, and HTML's `<script>` and `<style>`
-  as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the worker
-  highlights; a fence's or an element's grammar's query is compiled at the first one of it
+  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C and C++, and HTML's `<script>` and
+  `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the
+  worker highlights; a fence's or an element's grammar's query is compiled at the first one of it
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
-  [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)). Buffers that may
+  [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
+  [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). Buffers that may
   hold secrets, files over 2 MiB ([ADR 0111](adr/0111-tree-sitter-highlighting.md)) and text
   with a line longer than 16 KiB (ADR 0147) are not parsed. The same schedule takes documents no
   buffer owns, texts that never change such as a review's sides, opened with the verdict of

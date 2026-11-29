@@ -445,12 +445,23 @@ network features.
   its controls and bidi and invisible characters written out; one too large to show, or with
   edits that overlap, is refused, not shown in part. The new name is at most 256 bytes with no
   control, and neither it nor an edit's text is logged.
-- Dictation calls TypeWhisper's local API through curl, never a socket of oso's own
+- A call to a service on this machine is a run of curl, never a socket of oso's own, through
+  one module, `loopback` ([ADR 0191](adr/0191-local-tools-and-services.md), from
+  [ADR 0175](adr/0175-dictation-through-typewhisper.md)): curl by absolute path, with only
+  `-q --config -` as arguments. The address, the headers, any token and the body go in the
+  configuration on its standard input; the host is `127.0.0.1`, fixed in the module, with no
+  proxy, no protocol but `http`, no redirect, no globbing, a time limit and a 1 MiB size limit
+  for each call. A path must start with `/` and hold only a path's own characters, with no
+  empty, `.` or `..` segment (also as `%2e`), so no `?`, `#`, space, quote, backslash or
+  control; a segment from outside and a query's names and values are percent-encoded. A body
+  is JSON oso wrote, re-escaped for curl's quoting. A configuration over 4 KiB is written from a
+  thread of its own while the answer is read (at exit, whole before oso goes on), one over 4 MiB
+  is refused, and its limits come before its address, so a cut one keeps them. `max-time` is
+  whole seconds rounded up, never 0. A call's `Debug` withholds its query and body. curl gets only `oso-platform::process`'s base variables,
+  no terminal, and a session of its own. A token is a redacted type.
+- Dictation calls TypeWhisper's local API through `loopback`
   ([ADR 0175](adr/0175-dictation-through-typewhisper.md)): `/usr/bin/curl` or `[dictation]
-  curl` by absolute path, with only `-q --config -` as arguments. The address, the token and
-  the body go in the configuration on its standard input; the host is `127.0.0.1`, fixed in
-  oso, with no proxy, no protocol but `http`, no redirect, a time limit and a size limit. The
-  token comes from TypeWhisper's discovery file, read fresh for each use and refused when
+  curl`. The token comes from TypeWhisper's discovery file, read fresh for each use and refused when
   it is a link, not this user's, writable by its group or others, or over 4 KiB; it is a
   redacted type that no argument, log line, message, restart state or agent reaches. The
   commands are `Person`, refused in keyboard macros. A stale file with another local process on
@@ -1013,6 +1024,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     whitespace cleanup, runs at once. Each kind of thing opening or saving starts declares
     whether it runs a program, with no default, and the modeline and the agent's reply say what
     waits ([ADR 0118](adr/0118-what-an-agents-open-or-save-starts.md)).
+  - A command or a menu the host hides until its feature is set up
+    ([ADR 0191](adr/0191-local-tools-and-services.md)) is not there for it: `commands` leaves
+    it out, and a run of it is refused as one of no command by that name, whatever its reach,
+    so the channel learns nothing of what the person has set up. The dev socket's
+    `run-command` refuses it the same way.
   - It runs nothing while a buffer that may hold secrets is shown, while the person is in a
     prompt, a key sequence, a composition or an isearch (ADR 0082), while a mouse button is
     held, within 1 s of the person's last key or mouse press or release, or while a
@@ -1246,8 +1262,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
     session, and keeps every rate limit. A claim that fails this asks as any connection does.
   - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
-    the process that first held it in this instance of oso, by its id and when it started,
-    until that session's `claude` ends or another starts ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
+    the process that first held it, by its id and when it started, until that session's
+    `claude` ends or another starts, and a restart carries a terminal session's channel
+    binding with it ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
     bridge slot is kept for its first process, as amended"). The same bridge connects again
     after a dropped connection; another process is not let in unasked, and the person is
     told. Where the system does not say when a process started, as on Windows, no process

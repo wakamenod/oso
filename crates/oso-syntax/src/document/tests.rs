@@ -113,6 +113,16 @@ fn each_language_parses_its_text() {
         ),
         (Language::Json, "{\"a\": [1, true, \"日本\"]}\n", "document"),
         (Language::Yaml, "a: 日本\nb:\n  - 1\n", "stream"),
+        (
+            Language::C,
+            "#include <stdio.h>\nint main(void) {\n    const char *s = \"日本\";\n}\n",
+            "translation_unit",
+        ),
+        (
+            Language::Cpp,
+            "template <typename T> class A { T x = R\"(日本)\"; };\n",
+            "translation_unit",
+        ),
     ];
     for (language, text, root) in cases {
         let document = parsed(language, text);

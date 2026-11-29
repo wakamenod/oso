@@ -341,7 +341,9 @@ impl Document {
             | Language::Html
             | Language::Css
             | Language::Json
-            | Language::Yaml => MAX_BYTES,
+            | Language::Yaml
+            | Language::C
+            | Language::Cpp => MAX_BYTES,
         }
     }
 
@@ -407,6 +409,8 @@ mod long_line;
 mod nested;
 
 pub use highlight::Highlighted;
+#[cfg(test)]
+mod c_tests;
 #[cfg(test)]
 mod clock_tests;
 #[cfg(test)]

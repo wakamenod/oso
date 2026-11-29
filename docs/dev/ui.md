@@ -410,8 +410,8 @@ planned.
   channel waits (`the person is in a menu`). `M-x open-menu` opens any menu by name.
 - Built-in menus, each with heads only for commands oso has:
   - `toggles` on `C-c t`: whitespace, whitespace cleanup, the cursor flash, truncation, line
-    numbers, the current line's band, highlighting, and the theme pair, whose note names the
-    theme drawn now. Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
+    numbers, the current line's band, highlighting, the theme pair, whose note names the
+    theme drawn now, and spaces (`s`, [ADR 0194](adr/0194-spaces-on-and-off.md)). Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`
     split, `d` kills a buffer, `0` deletes the window and `O` the others, `b` switches buffer,
     `,` and `.` go to the previous and next buffer and stay, `f` finds a project's file and `F`
@@ -1005,8 +1005,8 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (Swift, LaTeX, Fundamental, a
-  buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
+- Strings and comments are as the highlighting says; with none (Swift, LaTeX, C, C++, Ruby,
+  Bash, Fundamental, a buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
   its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
   parentheses", "Don't have two things to transpose", and "Count too large" for a scan that would
@@ -1139,8 +1139,11 @@ step 3):
   `pub`, `async`, `unsafe`, `extern "…"` or `const`; in Go `func`, `type`, `var` and `const` at
   the line's start; in JavaScript and TypeScript `function`, `class`, `interface`, `export` and
   `const f = (…) =>`; in Swift `func`, `class`, `struct`, `enum`, `extension` and `protocol`
-  after their modifiers; a CSS rule's line that ends with `{`; a TOML `[table]`; a YAML key at
-  the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
+  after their modifiers; in C and C++ a line at the line's start that begins with a name, not a
+  `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
+  Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
+  level or above; in Bash `function NAME` and `NAME()`; a CSS rule's line that ends with `{`; a
+  TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
 - In the languages of braces a defun ends after the braces from its first `{`, or at a `;`
   before any, or before a blank line or the next defun if there is neither. A section ends
@@ -1156,13 +1159,14 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (Swift, LaTeX, Fundamental, a buffer past 2 MiB or before the first
-  report), a head inside a string or a block comment that spans lines is taken as one. A
+- With no highlights (Swift, LaTeX, C, C++, Ruby, Bash, Fundamental, a buffer past 2 MiB or
+  before the first report), a head inside a string or a block comment that spans lines is taken as one. A
   defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript and TSX the highlighter's definitions query finds the
-  defuns once a buffer is highlighted whole (step 7): a class's methods with no keyword, an
-  `impl`'s items, functions held in variables. The keys go by those, and stop where the lines
+- In Rust, Go, JavaScript, TypeScript, TSX, C and C++ the highlighter's definitions query finds
+  the defuns once a buffer is highlighted whole (step 7): a class's methods with no keyword, an
+  `impl`'s items, functions held in variables, C's functions and types with a body, and C++'s
+  namespaces, classes and methods, named in full when defined as `Box::run` (ADR 0192). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the text around the selected one beside it, as `C-.` lists the marks. In the languages above a
@@ -1321,12 +1325,17 @@ Dusk's are pale tints or the text's own, so it looks nearly plain. Off, it drops
 highlights. A buffer's language is its major mode, from the file's name
 on a visit and on `C-x C-w`, and set by hand with `rust-mode`, `markdown-mode`, `toml-mode`,
 `go-mode`, `typescript-mode`, `tsx-mode`, `javascript-mode`, `html-mode`, `css-mode`,
-`json-mode`, `yaml-mode`, `latex-mode`, `swift-mode` and `fundamental-mode` (`M-x`, no keys),
+`json-mode`, `yaml-mode`, `c-mode`, `cpp-mode`, `ruby-mode`, `bash-mode`, `latex-mode`,
+`swift-mode` and `fundamental-mode` (`M-x`, no keys),
 which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highlighted too (ADR
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
-JSON when its `type` says so, and its `<style>` CSS, up to 16 KiB an element. LaTeX and Swift
+JSON when its `type` says so, and its `<style>` CSS, up to 16 KiB an element. C (`.c`) and
+C++ (`.cpp`, `.cc`, `.h` and the like) are highlighted too (ADR 0192), and so is their code in
+Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`. LaTeX and Swift
 have no highlighting yet: they are
-there for their language servers (ADR 0138). Setting a mode again, the same one too, gives a
+there for their language servers (ADR 0138). Ruby (`.rb`, `Gemfile`, `Rakefile` and the like)
+and Bash (`.sh`, `.bashrc`, and zsh's files) have modes, and their grammars come next (ADR
+0192). Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 2 MiB, or with a line longer than
 16 KiB (minified or generated code), stays plain (ADR 0147). The modeline names
 the mode.
@@ -1793,6 +1802,16 @@ a switch made with its command stands until that setting changes in the file
   `C-c a z` (`space-zoom`) shows the selected window alone, and back. Under `oso dev`, a
   restart keeps only the windows in front: the other spaces' windows go, and a zoomed
   window stays alone.
+- `C-c t s` (`spaces-mode`) turns spaces off and on at once
+  ([ADR 0194](adr/0194-spaces-on-and-off.md)); `[spaces] enabled = false` starts oso with them
+  off, and a change of it applies at the next start. Off, `*Spaces*` is hidden and the frame
+  shows the plain side's windows, `*scratch*` alone the first time: oso is plain Emacs, with no
+  space in front. On again, the spaces' windows come back exactly as left, and `*Spaces*` with
+  them unless it was hidden; off again, the plain side's do. Each side keeps its own zoom and
+  review layout; buffers are both sides'. While off, sessions run on and agents' tools work, a
+  session shown or started comes up in the frame's windows, and `C-c a s`, `space-switch`,
+  `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
+  restart keeps whether spaces are off and the side in front; a quit forgets it.
 - The selected window's modeline counts `⚠ N` sessions that need input and `● N` done or
   ready for review. A session's own modeline says its state and age, `needs input
   (permission) 3m`, before its title. A session counts as seen after 2 s in the selected window

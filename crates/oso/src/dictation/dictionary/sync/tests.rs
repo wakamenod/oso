@@ -5,9 +5,9 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::dictation::api::Answer;
 use crate::dictation::discovery;
 use crate::dictation::learning::Pair;
+use crate::loopback::Answer;
 
 const DAY: u32 = 20_000;
 
@@ -85,7 +85,7 @@ impl Fake {
     }
 }
 
-impl Transport for Fake {
+impl TypeWhisper for Fake {
     fn call(&mut self, _: &Discovery, call: &Call) -> Result<Answer, Failure> {
         let answer = |status, body: Vec<u8>| Ok(Answer { status, body });
         match call {

@@ -1,6 +1,6 @@
 # 0164. Indenting HTML, CSS, JSON, YAML, JavaScript, TypeScript and Go
 
-- Status: Accepted
+- Status: Accepted, amended by 0192
 - Date: 2026-11-21
 
 ## Context

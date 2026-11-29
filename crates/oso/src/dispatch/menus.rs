@@ -90,6 +90,12 @@ impl Dispatcher {
     /// A key bound to `menu` was pressed: it opens, unless a prompt is open, as no menu sits
     /// over one (ADR 0117, Q20). A prefix argument typed before it goes to its first head.
     pub(super) fn menu_key(&mut self, editor: &mut Editor, menu: MenuId) -> Effects {
+        // A key of the user's to one the host hides, as a key to no menu (ADR 0191).
+        if self.hides_menu(editor, menu) {
+            editor.echo("That key is undefined");
+            self.note_undefined_and_forget(editor);
+            return Effects::default();
+        }
         let set = Arc::clone(&self.menus.menus);
         self.open_menu(editor, &set, menu)
     }
@@ -127,7 +133,9 @@ impl Dispatcher {
     /// the host asks when no review is left to lay out (ADR 0160).
     pub(crate) fn open_menu_named(&mut self, editor: &mut Editor, name: &str) -> Effects {
         let set = Arc::clone(&self.menus.menus);
-        match set.lookup(name) {
+        // One the host hides is not there (ADR 0191).
+        let hidden = editor.hidden_commands();
+        match set.lookup(name).filter(|_| !hidden.contains(&name)) {
             Some(id) => self.open_menu(editor, &set, id),
             None => {
                 editor.message(format!("No menu named {name}"));

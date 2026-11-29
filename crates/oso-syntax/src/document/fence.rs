@@ -8,7 +8,8 @@
 //!   `rust` and `rs` are Rust's, `toml` TOML's, `go` and `golang` Go's, `js`, `javascript`,
 //!   `jsx`, `mjs` and `cjs` JavaScript's, `ts`, `typescript`, `mts` and `cts` TypeScript's, and
 //!   `tsx` TSX's (ADR 0147); `html`, `htm` and `xhtml` HTML's, `css` CSS's, `json` and `jsonc`
-//!   JSON's, and `yaml` and `yml` YAML's (ADR 0157); ignoring ASCII case. An HTML fence's
+//!   JSON's, and `yaml` and `yml` YAML's (ADR 0157); `c` and `h` C's, and `cpp`, `c++`, `cc`,
+//!   `cxx` and `hpp` C++'s (ADR 0192); ignoring ASCII case. An HTML fence's
 //!   `<script>` and `<style>` stay plain: code embedded in a fence's code is not parsed again.
 //!   Any other, and a fence with none, stays plain, as does an indented code block. A fence only
 //!   picks one of the compiled-in grammars, and nothing reads its content to guess one.
@@ -79,6 +80,8 @@ fn named(text: &Rope, node: Node) -> Option<Language> {
         b"css" => Some(Language::Css),
         b"json" | b"jsonc" => Some(Language::Json),
         b"yaml" | b"yml" => Some(Language::Yaml),
+        b"c" | b"h" => Some(Language::C),
+        b"cpp" | b"c++" | b"cc" | b"cxx" | b"hpp" => Some(Language::Cpp),
         _ => None,
     }
 }

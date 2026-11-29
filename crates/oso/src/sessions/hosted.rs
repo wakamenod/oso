@@ -90,10 +90,11 @@ pub struct Hosted {
     /// never of the agent channel's, whose numbers it may share.
     pub permission_bridge: Option<Connection>,
     /// The process that first held its bridge slot on the channel while its `claude` runs
-    /// (`sessions::bridge::Bound`); cleared when that `claude` ends or another starts. Kept in
-    /// memory only.
+    /// (`sessions::bridge::Bound`); cleared when that `claude` ends or another starts. Never
+    /// in the record; a restart carries it with a terminal session (ADR 0133).
     pub bridge_bound: Option<Bound>,
-    /// As `bridge_bound`, for its slot on the sessions' socket.
+    /// As `bridge_bound`, for its slot on the sessions' socket; never carried, as a native
+    /// session is not carried running.
     pub permission_bound: Option<Bound>,
     /// Whether its running `claude` came over a restart, `oso dev`'s or `oso-restart`'s: it is
     /// no longer oso's child, so its id could be another's once it ends (ADR 0120, step 11).
@@ -1050,6 +1051,42 @@ mod tests {
                 "{case}"
             );
         }
+    }
+
+    /// A session carried over a restart keeps its channel slot for the process the state said
+    /// it was kept for: another child of its `claude` is told apart, and that process gets in.
+    #[test]
+    fn a_carried_sessions_slot_is_kept_for_the_process_the_restart_said() {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let carried_at = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(100);
+        let bridge_at = known().process.unwrap();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.carried = true;
+        session.started = Some(carried_at);
+        session.bridge_bound = Some(crate::sessions::bridge::Bound::carried(77, 9, bridge_at));
+        let starts = Starts {
+            process: Some(bridge_at),
+            parent: Some(carried_at),
+        };
+        let connection = |number| Connection { run: 1, number };
+        let claim = |table: &mut Table, number, pid| {
+            table.answer_claim(
+                connection(number),
+                &peer_of(pid, 77),
+                Some(&id),
+                starts,
+                |_| true,
+            )
+        };
+        assert_eq!(claim(&mut table, 1, 10), Claim::Held(key), "another child");
+        assert_eq!(
+            claim(&mut table, 2, 9),
+            Claim::Holds(key),
+            "the one kept for"
+        );
     }
 
     /// A table with one native session whose `claude` is 77: it, its key and its id.

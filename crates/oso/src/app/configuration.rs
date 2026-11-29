@@ -8,6 +8,7 @@
 //! Must not depend on: winit or the GPU; this only carries out what the thread brings.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use oso_core::keymap::Keymap;
 use oso_core::menu::Menus;
@@ -294,7 +295,43 @@ impl App {
             self.starting.ask();
             self.settle_opens();
             self.release_held_starts();
+            #[cfg(feature = "dev")]
+            self.dev_hide_commands();
         }
+    }
+
+    /// Hides the commands and menus named in `names` until their feature is set up, in place of
+    /// those hidden before (ADR 0191), and forgets the keys drawn hints name, which may have
+    /// named theirs.
+    #[cfg_attr(
+        not(feature = "dev"),
+        expect(
+            dead_code,
+            reason = "jejeje and enghi call it once built (ADR 0191, steps 3 and 4)"
+        )
+    )]
+    pub(super) fn hide_commands(&mut self, names: Arc<[&'static str]>) {
+        if self.editor.hidden_commands()[..] == names[..] {
+            return;
+        }
+        self.editor.set_hidden_commands(names);
+        self.forget_named_keys();
+        self.request_redraw();
+    }
+
+    /// Hides the commands a dev build's end-to-end flow names, comma-separated, in
+    /// `OSO_DEV_HIDDEN_COMMANDS`, as no feature hides any yet (ADR 0191).
+    #[cfg(feature = "dev")]
+    fn dev_hide_commands(&mut self) {
+        let Ok(asked) = std::env::var("OSO_DEV_HIDDEN_COMMANDS") else {
+            return;
+        };
+        let asked: Vec<&str> = asked.split(',').collect();
+        let names: Arc<[&'static str]> = (self.dispatcher.commands(&self.editor))
+            .map(|command| command.name)
+            .filter(|name| asked.contains(name))
+            .collect();
+        self.hide_commands(names);
     }
 
     /// Carries out what `settings` come to on this `look`, against those in force

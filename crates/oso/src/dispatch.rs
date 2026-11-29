@@ -34,6 +34,7 @@ mod clipboard;
 mod describe;
 mod extended;
 mod held;
+mod hidden;
 mod hold_all;
 mod host;
 pub use hold_all::{Cancelled, holds_input};
@@ -129,6 +130,8 @@ pub struct Dispatcher {
     lossage: lossage::Lossage,
     /// The sequence `describe-key` reads (ADR 0150).
     describe: describe::DescribeKey,
+    /// The names the global keymap was last built without, and its default keys (ADR 0191).
+    hidden: hidden::HiddenKeys,
     /// `RET` or `TAB`, held while a worker matches the input (ADR 0096).
     completion_held: Option<held::HeldTake>,
     /// Whether the last input made the cursor flash, until the host takes it (ADR 0097).
@@ -209,6 +212,7 @@ impl Dispatcher {
             review_menu_by_host: false,
             lossage,
             describe,
+            hidden: hidden::HiddenKeys::default(),
             completion_held: None,
             view_jumped: None,
             not_input: false,
@@ -263,6 +267,7 @@ impl Dispatcher {
         work: impl FnOnce(&mut Self, &mut Editor) -> R,
     ) -> R {
         editor.clear_echo();
+        self.follow_hidden(editor);
         // A prefix may have been dropped outside an input, as a window's close does.
         self.take_waiting_user();
         let before = editor.view_sample();
@@ -371,7 +376,7 @@ impl Dispatcher {
             repeats,
             ..invocation
         };
-        let refused = self.answer_refused(editor, id);
+        let refused = self.refused(editor, id);
         let mut ctx = Ctx::invoked(editor, invocation);
         let boundary = self.publisher.as_ref().map(Publisher::enter_command);
         let result = match refused {
@@ -511,6 +516,11 @@ impl Dispatcher {
         let pending = !self.resolver.pending().is_empty();
         let (layers, key) = (self.keymaps).for_key(&reading, self.prefix, pending, editor, key);
         let (id, shifted) = match self.resolver.feed(&layers, key) {
+            Resolution::Command(id) | Resolution::Shifted(id)
+                if hidden::hides(&self.registry, editor, id) =>
+            {
+                return self.hidden_key(editor);
+            }
             Resolution::Command(id) => (id, false),
             // A shifted key that only its unshifted form binds (ADR 0071).
             Resolution::Shifted(id) => (id, true),
@@ -639,6 +649,8 @@ mod grid_tests;
 mod held_tests;
 #[cfg(test)]
 mod help_tests;
+#[cfg(test)]
+mod hidden_tests;
 #[cfg(test)]
 mod idle_exit_tests;
 #[cfg(test)]

@@ -1,6 +1,6 @@
 # 0157. Highlighting HTML, CSS, JSON and YAML
 
-- Status: Accepted, amended by 0164
+- Status: Accepted, amended by 0164 and 0192
 - Date: 2026-11-18
 
 ## Context
