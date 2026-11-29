@@ -15,7 +15,8 @@
 //!   (tier 2, step 2c). A line of Claude Code's transcript of a conversation, read for a
 //!   session's earlier turns, is `transcript`'s (step 5).
 //! - `messages` reads the messages' bodies, `tools` a tool call's input, `card` what a
-//!   permission card shows, `request` what a request's block does (ADR 0182), `control` the control protocol's lines, `permission`
+//!   permission card shows, `request` what a request's block does (ADR 0182),
+//!   `questions` what a question's asks, `control` the control protocol's lines, `permission`
 //!   the stdio route's requests and answers (ADR 0195), `slash` the slash commands
 //!   listed, `status_line` what the status line reads of the answers (part 3a), `todo` the
 //!   to-do tools' input and results (part 3e) and `remote` what the stream says of Remote
@@ -26,6 +27,7 @@ pub mod card;
 pub mod control;
 mod messages;
 pub mod permission;
+pub mod questions;
 pub mod remote;
 pub mod request;
 pub mod slash;

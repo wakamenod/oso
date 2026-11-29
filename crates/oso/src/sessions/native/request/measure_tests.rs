@@ -211,3 +211,147 @@ fn what_a_crafted_change_costs() {
         }
     }
 }
+
+/// Questions at their bounds and some made to cost much: what each is, and its input.
+fn asks() -> Vec<(&'static str, Value)> {
+    let options = |label: &str, description: &str| -> Vec<Value> {
+        (0..9)
+            .map(|at| json!({"label": format!("{at}{label}"), "description": description}))
+            .collect()
+    };
+    let one = |question: String, options: Vec<Value>| {
+        json!({"questions": [{
+            "question": question, "header": "Scope", "options": options, "multiSelect": true,
+        }]})
+    };
+    let kib = |piece: &str, kib: usize| piece.repeat((kib << 10) / piece.len());
+    vec![
+        (
+            "4 questions, 9 short options each",
+            json!({"questions": (0..4).map(|at| json!({
+                "question": format!("Which {at}?"), "options": options("An option", "What it does"),
+            })).collect::<Vec<_>>()}),
+        ),
+        // Its header, 1981 lines of its text and 9 options of 2 lines.
+        ("2000 lines", one("x\n".repeat(1980), options("a", "b"))),
+        (
+            "64 KiB of words",
+            one(
+                kib("word ", 8),
+                options(&kib("label ", 3), &kib("words ", 3)),
+            ),
+        ),
+        (
+            "64 KiB of marks",
+            one(
+                kib("\u{301}", 8),
+                options(&kib("\u{301}", 3), &kib("\u{301}", 3)),
+            ),
+        ),
+        (
+            "64 KiB of DEL",
+            one(
+                kib("\u{7f}", 8),
+                options(&kib("\u{7f}", 3), &kib("\u{7f}", 3)),
+            ),
+        ),
+        (
+            "64 KiB of tabs",
+            one(kib("\tx", 8), options(&kib("\t", 3), &kib("\t", 3))),
+        ),
+        (
+            "64 KiB of marks in the options",
+            one(
+                "Which?".to_owned(),
+                options(&kib("\u{301}", 3), &kib("\u{301}", 3)),
+            ),
+        ),
+        (
+            "one label of 60 KiB of words",
+            one(
+                "Which?".to_owned(),
+                vec![json!({"label": kib("words ", 60)})],
+            ),
+        ),
+        (
+            "one label of 60 KiB of marks",
+            one(
+                "Which?".to_owned(),
+                vec![json!({"label": format!("x{}", kib("\u{301}", 60))})],
+            ),
+        ),
+        (
+            "emoji joined",
+            one(
+                "Which?".to_owned(),
+                options(&kib("👩\u{200d}👩 ", 3), &kib("👩\u{200d}👩 ", 3)),
+            ),
+        ),
+        (
+            "wide",
+            one(
+                "Which?".to_owned(),
+                options(&kib("漢字", 3), &kib("漢字", 3)),
+            ),
+        ),
+    ]
+}
+
+#[test]
+#[ignore = "a timing to read, run by hand in release"]
+#[expect(clippy::disallowed_macros, reason = "the timing is printed to be read")]
+fn what_a_question_costs() {
+    use super::choices::{Says, choices};
+    use super::questions::read;
+    for (what, input) in &asks() {
+        let size = input.to_string().len();
+        let made = times(|| drop(read(Some(input))));
+        let (mut questions, blocks) = read(Some(input)).unwrap();
+        let body = blocks[0].body();
+        eprintln!(
+            "{what}: {size} bytes of input, a block of {} bytes and {} lines, read and made in {made}",
+            body.text.len(),
+            body.text.lines().count()
+        );
+        let reading = Reading::new(&blocks[0]);
+        let places = blocks[0].asked().unwrap().clone();
+        eprintln!(
+            "  an option's reading {}",
+            times(|| {
+                std::hint::black_box(
+                    reading.read(places.options[places.options.len() - 1].clone()),
+                );
+            })
+        );
+        let writes = Says {
+            answers: true,
+            text: false,
+        };
+        let sizes = [
+            (20, 6),
+            (62, 6),
+            (100, 6),
+            (100, 14),
+            (200, 14),
+            (300, 14),
+            (400, 14),
+        ];
+        for (width, room) in sizes {
+            let mut top = 0;
+            let mut by = 1;
+            let per_key = times(|| {
+                if !questions.move_mark(by) {
+                    by = -by;
+                }
+                top = choices(&questions, writes, top, width, room).top;
+            });
+            let bytes = choices(&questions, writes, top, width, room)
+                .shown
+                .text
+                .len();
+            eprintln!(
+                "  a key and the choices, {width} cells, {room} rows {per_key}, {bytes} bytes"
+            );
+        }
+    }
+}

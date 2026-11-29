@@ -95,7 +95,7 @@ pub(super) fn title(block: &Block, (at, of): (usize, usize), width: usize) -> Re
 /// What `block` asks, in oso's words after `mark`, cut to `width` cells: the tool's name first, so
 /// that what it asks stays in sight.
 pub(super) fn said(block: &Block, mark: &str, width: usize) -> String {
-    let after = cells_of(mark) + 1 + cells_of(block.asks());
+    let after = cells_of(mark) + 1 + cells_of(&block.asks());
     let room = width.saturating_sub(after).max(LEAST_NAME);
     let tool = cut(&block.tool, room);
     cut(&format!("{mark}{tool} {}", block.asks()), width)
