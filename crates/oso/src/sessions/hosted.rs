@@ -806,11 +806,10 @@ mod tests {
         };
         assert_eq!(asks(&mut table, first), Claim::No, "a terminal's");
         table.get_mut(key).unwrap().native = true;
-        assert!(table.admit(bridge, &peer, Some(&id), known()).is_some());
-        assert_eq!(
-            asks(&mut table, first),
-            Claim::Holds(key),
-            "beside its channel's"
+        assert_eq!(asks(&mut table, first), Claim::Holds(key));
+        assert!(
+            table.admit(bridge, &peer, Some(&id), known()).is_some(),
+            "its channel's beside it"
         );
         // A second claimant is told apart: the person hears of it.
         assert_eq!(asks(&mut table, second), Claim::Held(key));
@@ -860,6 +859,64 @@ mod tests {
         assert_eq!(answered.try_recv(), Ok(true));
     }
 
+    /// A native session's channel slot takes only the process that holds its permission slot,
+    /// which its bridge takes as MCP's `initialize` comes; a terminal session's takes any
+    /// bridge, as before.
+    #[test]
+    fn a_native_sessions_channel_slot_is_the_bridge_that_asks_permission() {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.native = true;
+        let peer = |pid, parent| Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(parent, Some("claude"))),
+            runs_this_program: true,
+        };
+        let connection = |number| Connection { run: 1, number };
+        let channel = |table: &mut Table, number, pid| {
+            table.answer_claim(
+                connection(number),
+                &peer(pid, 77),
+                Some(&id),
+                known(),
+                |_| true,
+            )
+        };
+        assert_eq!(
+            channel(&mut table, 1, 9),
+            Claim::No,
+            "none asks yet: no second claimant"
+        );
+        let asks =
+            table
+                .answer_permission_claim(connection(2), &peer(9, 77), Some(&id), known(), |_| true);
+        assert_eq!(asks, Claim::Holds(key));
+        assert_eq!(
+            channel(&mut table, 3, 10),
+            Claim::Held(key),
+            "another child"
+        );
+        assert_eq!(
+            channel(&mut table, 4, 9),
+            Claim::Holds(key),
+            "the one that asks"
+        );
+        let terminal = add(&mut table, 2, "/q", "q");
+        let terminal_id = table.get(terminal).unwrap().id.clone();
+        table.get_mut(terminal).unwrap().run = Run::Running { child: Some(78) };
+        let claim = table.answer_claim(
+            connection(5),
+            &peer(10, 78),
+            Some(&terminal_id),
+            known(),
+            |_| true,
+        );
+        assert_eq!(claim, Claim::Holds(terminal));
+    }
+
     /// When the test's bridges started, as the system said.
     fn known() -> Starts {
         Starts {
@@ -873,59 +930,42 @@ mod tests {
     /// other claimant is told apart, so the person hears of it.
     #[test]
     fn a_slot_is_kept_for_the_process_that_first_held_it() {
-        let mut table = Table::default();
-        let key = add(&mut table, 1, "/p", "p");
-        let id = table.get(key).unwrap().id.clone();
-        let session = table.get_mut(key).unwrap();
-        session.run = Run::Running { child: Some(77) };
-        session.native = true;
-        let peer = |pid, parent| Peer {
-            process: Some(PeerProcess::new(pid, Some("oso"))),
-            parent: Some(PeerProcess::new(parent, Some("claude"))),
-            runs_this_program: true,
-        };
+        let (mut table, key, id) = native_running();
         let connection = |number| Connection { run: 1, number };
-        let (bridge, other) = (peer(9, 77), peer(10, 77));
+        let (bridge, other) = (peer_of(9, 77), peer_of(10, 77));
         let restarted = Starts {
             process: known()
                 .process
                 .map(|at| at + std::time::Duration::from_secs(1)),
             parent: None,
         };
-        let unsaid = Starts::default();
-        type Answer = fn(&mut Table, Connection, &Peer, &SessionId, Starts) -> Claim;
-        type Gone = fn(&mut Table, Connection);
-        let slots: [(&str, Answer, Gone); 2] = [
-            (
-                "channel",
-                |table, connection, peer, id, starts| {
-                    table.answer_claim(connection, peer, Some(id), starts, |_| true)
-                },
-                Table::bridge_gone,
-            ),
-            (
-                "permission",
-                |table, connection, peer, id, starts| {
-                    table.answer_permission_claim(connection, peer, Some(id), starts, |_| true)
-                },
-                Table::permission_bridge_gone,
-            ),
-        ];
-        for (slot, answer, gone) in slots {
+        for (slot, answer, gone) in SLOTS {
             assert_eq!(
                 answer(&mut table, connection(1), &bridge, &id, known()),
                 Claim::Holds(key),
                 "{slot}: the first"
             );
             gone(&mut table, connection(1));
-            for (case, who, starts) in [
-                ("another child of its claude", &other, known()),
-                ("a later process with its id", &bridge, restarted),
-                ("a start the system did not say", &bridge, unsaid),
+            // Each refused; the person is told of a second claimant only where the system's
+            // word tells it from the one bound.
+            for (case, who, starts, told) in [
+                (
+                    "another child of its claude",
+                    &other,
+                    known(),
+                    Claim::Held(key),
+                ),
+                (
+                    "a later process with its id",
+                    &bridge,
+                    restarted,
+                    Claim::Held(key),
+                ),
+                ("a start not said", &bridge, Starts::default(), Claim::No),
             ] {
                 assert_eq!(
                     answer(&mut table, connection(2), who, &id, starts),
-                    Claim::Held(key),
+                    told,
                     "{slot}: {case}"
                 );
             }
@@ -936,23 +976,123 @@ mod tests {
             );
             gone(&mut table, connection(3));
         }
-        // A later `claude` of the session is free of it, on both slots.
+    }
+
+    /// A later `claude` of the session is free of the binding, on both slots; one bound with
+    /// no start said lets no process hold it again unasked, and a native session's channel
+    /// slot, tied to it, takes none.
+    #[test]
+    fn a_later_claude_is_free_of_the_binding_and_one_with_no_start_holds_it() {
+        let (mut table, key, id) = native_running();
+        let connection = |number| Connection { run: 1, number };
+        let (_, permission, permission_gone) = SLOTS[0];
+        assert_eq!(
+            permission(&mut table, connection(1), &peer_of(9, 77), &id, known()),
+            Claim::Holds(key)
+        );
         assert_eq!(table.ended(key, Some(0), 2), Some(Exit::Stopped));
         table.get_mut(key).unwrap().started_here(Some(88));
-        for (slot, answer, _) in slots {
+        for (slot, answer, gone) in SLOTS {
             assert_eq!(
-                answer(&mut table, connection(4), &peer(10, 88), &id, unsaid),
+                answer(&mut table, connection(4), &peer_of(10, 88), &id, known()),
                 Claim::Holds(key),
                 "{slot}: a later claude's"
             );
+            gone(&mut table, connection(4));
         }
-        // Bound with no start said, no process holds it again unasked.
-        table.bridge_gone(connection(4));
+        assert_eq!(table.ended(key, Some(0), 3), Some(Exit::Stopped));
+        table.get_mut(key).unwrap().started_here(Some(89));
+        let unknown = peer_of(11, 89);
+        let unsaid = Starts::default();
         assert_eq!(
-            (slots[0].1)(&mut table, connection(5), &peer(10, 88), &id, known()),
-            Claim::Held(key)
+            permission(&mut table, connection(5), &unknown, &id, unsaid),
+            Claim::Holds(key)
         );
+        permission_gone(&mut table, connection(5));
+        // Refused, though not told as a second claimant: nothing tells it from the one bound.
+        for (slot, answer, _) in SLOTS {
+            assert_eq!(
+                answer(&mut table, connection(6), &unknown, &id, known()),
+                Claim::No,
+                "{slot}: bound with no start"
+            );
+        }
     }
+
+    /// A claim refused when no other process holds or held the slot is no second claimant,
+    /// whom the person is told of; with no start said, the channel of a native session takes
+    /// the process whose permission connection is open.
+    #[test]
+    fn a_second_claimant_is_only_another_process() {
+        let (mut table, key, id) = native_running();
+        let connection = |number| Connection { run: 1, number };
+        let unsaid = Starts::default();
+        let (_, permission, permission_gone) = SLOTS[0];
+        let (_, channel, channel_gone) = SLOTS[1];
+        assert_eq!(
+            permission(&mut table, connection(1), &peer_of(9, 77), &id, unsaid),
+            Claim::Holds(key)
+        );
+        assert_eq!(
+            channel(&mut table, connection(2), &peer_of(9, 77), &id, unsaid),
+            Claim::Holds(key),
+            "its permission connection open"
+        );
+        channel_gone(&mut table, connection(2));
+        permission_gone(&mut table, connection(1));
+        for (case, pid, expected) in [
+            ("the same process, its start not said", 9, Claim::No),
+            ("another process", 10, Claim::Held(key)),
+        ] {
+            assert_eq!(
+                channel(&mut table, connection(3), &peer_of(pid, 77), &id, unsaid),
+                expected,
+                "{case}"
+            );
+        }
+    }
+
+    /// A table with one native session whose `claude` is 77: it, its key and its id.
+    fn native_running() -> (Table, u64, SessionId) {
+        let mut table = Table::default();
+        let key = add(&mut table, 1, "/p", "p");
+        let id = table.get(key).unwrap().id.clone();
+        let session = table.get_mut(key).unwrap();
+        session.run = Run::Running { child: Some(77) };
+        session.native = true;
+        (table, key, id)
+    }
+
+    /// `oso` process `pid`, whose parent is `parent`.
+    fn peer_of(pid: u32, parent: u32) -> Peer {
+        Peer {
+            process: Some(PeerProcess::new(pid, Some("oso"))),
+            parent: Some(PeerProcess::new(parent, Some("claude"))),
+            runs_this_program: true,
+        }
+    }
+
+    type Answer = fn(&mut Table, Connection, &Peer, &SessionId, Starts) -> Claim;
+    type Gone = fn(&mut Table, Connection);
+
+    /// A session's two slots, in the order its native bridge takes them as MCP's
+    /// `initialize` comes: how a claim of each is answered, and how its connection goes.
+    const SLOTS: [(&str, Answer, Gone); 2] = [
+        (
+            "permission",
+            |table, connection, peer, id, starts| {
+                table.answer_permission_claim(connection, peer, Some(id), starts, |_| true)
+            },
+            Table::permission_bridge_gone,
+        ),
+        (
+            "channel",
+            |table, connection, peer, id, starts| {
+                table.answer_claim(connection, peer, Some(id), starts, |_| true)
+            },
+            Table::bridge_gone,
+        ),
+    ];
 
     #[test]
     fn a_removal_archives_the_sessions_in_and_under_its_worktree_that_do_not_run() {

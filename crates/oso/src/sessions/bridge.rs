@@ -17,6 +17,9 @@
 //!   its `claude` runs: the slot is bound to the process that first held it, known by its id
 //!   and when it started, so the same bridge connects again after a dropped connection, and
 //!   where the system does not say when a process started, none connects again unasked;
+//! - for a native session's channel slot, the process is the one bound to its permission
+//!   slot, which its bridge takes as MCP's `initialize` comes (ADR 0165, step 2); where the
+//!   system says no start, the one with that id while its connection there is open;
 //! - for a session carried over a restart, `oso dev`'s or `oso-restart`'s, whose `claude` is no
 //!   longer oso's child (until one is started in this instance),
 //!   the parent also started when that `claude` did, so a process that took its id after it
@@ -45,9 +48,10 @@ pub struct Starts {
 pub struct Bound {
     /// The `claude` it was proved the bridge of.
     child: u32,
-    /// The process, and when it started; `None` if the system did not say either, and then
-    /// no process holds the slot again unasked.
-    process: Option<(u32, SystemTime)>,
+    /// The process, and when it started, as the system said: with either not said, no
+    /// process holds the slot again unasked.
+    pid: Option<u32>,
+    started: Option<SystemTime>,
 }
 
 impl Bound {
@@ -55,8 +59,12 @@ impl Bound {
     /// session; `None` if the system named no parent.
     pub fn of(peer: &Peer, started: Option<SystemTime>) -> Option<Self> {
         let child = peer.parent.as_ref()?.pid();
-        let process = peer.process.as_ref().map(PeerProcess::pid).zip(started);
-        Some(Self { child, process })
+        let pid = peer.process.as_ref().map(PeerProcess::pid);
+        Some(Self {
+            child,
+            pid,
+            started,
+        })
     }
 
     /// Whether `peer`, which started at `started`, may hold the slot of the session whose
@@ -64,11 +72,53 @@ impl Bound {
     /// process that held it, its id and its start both said and the same, as two reads of one
     /// start are (`same_start`).
     fn lets(&self, child: u32, peer: &Peer, started: Option<SystemTime>) -> bool {
-        self.child != child
-            || self.process.is_some_and(|(pid, then)| {
-                peer.process.as_ref().map(PeerProcess::pid) == Some(pid)
-                    && started.is_some_and(|now| same_start(now, then))
-            })
+        self.child != child || self.is(peer, started)
+    }
+
+    /// Whether `peer`, which started at `started`, is the process bound: its id and its start
+    /// both said and the same.
+    fn is(&self, peer: &Peer, started: Option<SystemTime>) -> bool {
+        self.same_pid(peer)
+            && (self.started).is_some_and(|then| started.is_some_and(|now| same_start(now, then)))
+    }
+
+    /// Whether `peer` has the process id bound, as the system said it.
+    fn same_pid(&self, peer: &Peer) -> bool {
+        self.pid.is_some() && peer.process.as_ref().map(PeerProcess::pid) == self.pid
+    }
+
+    /// Whether a process other than `peer`, which started at `started`, is bound for the
+    /// `claude` `child`: what makes `peer` a second claimant, whom the person is told of. A
+    /// former `claude`'s is not, nor one the system's word cannot tell from `peer`.
+    pub fn other_than(&self, child: u32, peer: &Peer, started: Option<SystemTime>) -> bool {
+        let starts_agree = match (self.started, started) {
+            (Some(then), Some(now)) => same_start(now, then),
+            _ => true,
+        };
+        self.child == child && !(self.same_pid(peer) && starts_agree)
+    }
+}
+
+/// What a native session's channel slot is tied to (ADR 0165, step 2): the process its
+/// permission slot is bound to, which its bridge takes as MCP's `initialize` comes, and
+/// whether that process holds its connection there now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Tie {
+    pub to: Option<Bound>,
+    pub open: bool,
+}
+
+impl Tie {
+    /// Whether `peer`, which started at `started`, may hold the channel slot of the session
+    /// whose `claude` is `child`: the process bound, its id and start said and the same; or,
+    /// where the system said no start, the one with its id while its connection there is
+    /// open, as then that process runs and no other can have its id.
+    fn lets(&self, child: u32, peer: &Peer, started: Option<SystemTime>) -> bool {
+        self.to.is_some_and(|bound| {
+            bound.child == child
+                && (bound.is(peer, started)
+                    || (self.open && bound.started.is_none() && bound.same_pid(peer)))
+        })
     }
 }
 
@@ -86,6 +136,10 @@ pub struct Candidate<'a> {
     pub started: Option<std::time::SystemTime>,
     /// The process that first held this slot, if one did.
     pub bound: Option<Bound>,
+    /// For a native session's channel slot, its [`Tie`]: only the process its permission slot
+    /// is bound to may hold this slot, and with none bound there yet, none may. `None` for any
+    /// other slot.
+    pub tied: Option<Tie>,
 }
 
 /// The session among `sessions` that the connection of `peer`, claiming `claim`, belongs to,
@@ -106,6 +160,7 @@ pub fn admit<'a>(
             && session.child == Some(parent)
             && !session.bridged
             && (session.bound).is_none_or(|bound| bound.lets(parent, peer, starts.process))
+            && (session.tied).is_none_or(|tie| tie.lets(parent, peer, starts.process))
             && (!session.carried
                 || session
                     .started
@@ -117,7 +172,7 @@ pub fn admit<'a>(
 mod tests {
     use oso_platform::control::{Peer, PeerProcess};
 
-    use super::{Bound, Candidate, Starts, admit};
+    use super::{Bound, Candidate, Starts, Tie, admit};
     use crate::sessions::identity::SessionId;
 
     /// What a case is called, who connects, what it claims, the sessions, and the one let in.
@@ -138,6 +193,7 @@ mod tests {
             carried: false,
             started: None,
             bound: None,
+            tied: None,
         }
     }
 
@@ -220,6 +276,7 @@ mod tests {
             carried: true,
             started: Some(then),
             bound: None,
+            tied: None,
         }];
         let by = peer(true, Some(100));
         let parent = |parent| Starts {
@@ -325,5 +382,73 @@ mod tests {
             None
         );
         assert_eq!(Bound::of(&peer(true, None), Some(then)), None, "no parent");
+    }
+
+    #[test]
+    fn a_native_sessions_channel_slot_takes_only_the_process_that_asks_permission() {
+        use std::time::{Duration, SystemTime};
+        let a = SessionId::from_random([1; 16]);
+        let then = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        let asks = bridge(900, 100);
+        let tied = |to| {
+            [Candidate {
+                tied: Some(Tie { to, open: true }),
+                ..own(&a, Some(100), false)
+            }]
+        };
+        let at = |process| Starts {
+            process,
+            parent: None,
+        };
+        let admitted = |peer: &Peer, started, tie| {
+            admit(peer, Some(&a), at(started), tied(tie).iter().copied())
+        };
+        let bound = Bound::of(&asks, Some(then));
+        assert_eq!(
+            admitted(&asks, Some(then), bound),
+            Some(0),
+            "the one that asks"
+        );
+        assert_eq!(
+            admitted(&bridge(901, 100), Some(then), bound),
+            None,
+            "another child of its claude"
+        );
+        assert_eq!(
+            admitted(&asks, Some(then + Duration::from_secs(1)), bound),
+            None,
+            "a later process with its id"
+        );
+        assert_eq!(admitted(&asks, None, bound), None, "a start not said");
+        assert_eq!(admitted(&asks, Some(then), None), None, "none asks yet");
+        let former = Bound::of(&bridge(900, 50), Some(then));
+        assert_eq!(
+            admitted(&asks, Some(then), former),
+            None,
+            "a former claude's"
+        );
+    }
+
+    /// Where the system says no start, as on Windows, a native session's channel slot takes
+    /// the process that holds its permission connection open now: while that connection is
+    /// held, its process runs, so no other can have its id.
+    #[test]
+    fn with_no_start_said_the_channel_takes_the_process_whose_permission_connection_is_open() {
+        let a = SessionId::from_random([1; 16]);
+        let asks = bridge(900, 100);
+        let to = Bound::of(&asks, None);
+        let tied = |open| {
+            [Candidate {
+                tied: Some(Tie { to, open }),
+                ..own(&a, Some(100), false)
+            }]
+        };
+        let unsaid = Starts::default();
+        let admitted =
+            |peer: &Peer, open| admit(peer, Some(&a), unsaid, tied(open).iter().copied());
+        assert_eq!(admitted(&asks, true), Some(0), "its connection there open");
+        assert_eq!(admitted(&asks, false), None, "its connection there gone");
+        assert_eq!(admitted(&bridge(901, 100), true), None, "another process");
+        assert_eq!(admitted(&bridge(900, 101), true), None, "another claude's");
     }
 }

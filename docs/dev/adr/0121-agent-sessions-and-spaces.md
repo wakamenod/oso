@@ -8,7 +8,7 @@
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
-  process, as amended" (2026-11-29)
+  process, as amended" (2026-11-29, twice)
 - Date: 2026-11-12
 
 ## Context
@@ -803,7 +803,9 @@ points:
   `--mcp-config` is the one started.
 - **The claim:** `oso mcp` reads `OSO_SESSION` and sends it as `{"session": ID}` in its first
   request, `version`, at most 64 bytes. A claim that fails proof is dropped, and the connection
-  asks and has no session.
+  asks and has no session. (Amended 2026-11-29: a bridge's connection at MCP's `initialize`
+  also says `"early": true`, and is refused at once instead of asking; see "A bridge slot is
+  kept for its first process, as amended".)
 - **The command line** uses `--flag=value` for every option, and `--` before a brief, since
   `--mcp-config` takes several values and would take a brief as one. A fork passes oso's new id
   with `--session-id`, which the CLI accepts only together with `--fork-session`. A test keeps the
@@ -2011,6 +2013,29 @@ What holds now, for both of a session's slots, on the channel and on the session
   after it crashed, is a new process. It asks as any connection, has no session tools, and a
   native session's permission calls are denied, until the session is resumed.
 - No public item changes.
+
+Amended again on 2026-11-29, the author's approval through the coordinator, so that the
+session's own bridge takes its slots before the session's first turn:
+
+- **A session's bridge connects to the channel as MCP's `initialize` comes**, as it does to
+  the sessions' socket (ADR 0165, step 2), the sessions' socket first. Its `version` then
+  says `"early": true`. A claim oso does not let in unasked is refused at once, never asked
+  about, so that the agent's start never waits on the person; the bridge connects again when
+  a call needs it, as before, and that connection asks. If the channel is off, the early
+  connection fails quietly and the first call connects. A bridge of no session connects
+  when a call needs it, as before.
+- **A native session's channel slot is tied to its permission slot:** only the process the
+  permission slot is bound to may hold it, its id and start as the system says, so the same
+  bridge holds both. With none bound there yet, no process holds the channel slot unasked.
+  Where the system says no start (Windows), the process with the bound id may hold it while
+  its connection to the sessions' socket is open, as then that process runs and no other can
+  have its id. A terminal session, which has no permission slot, is judged as above.
+- **Who the person is told of:** the echo area and `*Agent*` say a second process claimed
+  the session's bridge only when another process holds or held the slot, or the permission
+  slot it is tied to; a claim refused only as nothing is bound yet, or by a process the
+  system's word cannot tell from the one bound, is refused without it.
+- `version`'s new optional `early` is all the channel's protocol gains; its version stays 2.
+  No public item changes.
 
 ## Consequences
 

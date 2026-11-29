@@ -67,7 +67,7 @@ impl App {
             Claim::Held(key) => {
                 let Some(name) = name(key) else { return };
                 let said = format!(
-                    "A second process claimed session {name}'s bridge; it asks as any agent"
+                    "A second process claimed session {name}'s bridge and was not let in unasked"
                 );
                 self.agent_log(&format!("pid {pid}: {said}"));
                 self.editor.message(said);

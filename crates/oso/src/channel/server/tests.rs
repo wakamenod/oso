@@ -17,6 +17,8 @@ use super::{Connection, Event, REFUSED_BY_THE_PERSON, Request, Shared, spawn};
 use crate::channel::protocol::{Op, PROTOCOL_VERSION};
 use crate::channel::wire::{request, response_result};
 
+mod early;
+
 /// A scratch control directory with the channel listening in it, and what reaches the UI.
 struct Running {
     dir: ControlDir,
