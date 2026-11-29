@@ -21,7 +21,7 @@ use oso_core::selection::SelectionSet;
 use oso_core::syntax::Highlights;
 use oso_core::window::{DockSlot, Scroll};
 
-use super::{Drawn, runs};
+use super::{Waiting, runs};
 use crate::app::App;
 use crate::app::sessions::hosting::native::carrier::carrier;
 use crate::app::sessions::withheld_draft;
@@ -35,14 +35,21 @@ const PARKED: DockSlot = DockSlot::Strip;
 
 /// What the choices are drawn as: for which state, width and room, and the first option shown.
 #[derive(Debug, Default)]
-pub(super) struct Chosen {
+pub(super) struct ChoicesDrawn {
     /// The first option that shows, kept as the mark moves.
     top: usize,
     /// What it was drawn for, and as.
     drawn: Option<((Says, usize, usize), Choices)>,
+    /// What they say changed since, whatever they were drawn for.
+    stale: bool,
 }
 
-impl Chosen {
+impl ChoicesDrawn {
+    /// What they say changed: they are drawn again.
+    pub(super) fn changed(&mut self) {
+        self.stale = true;
+    }
+
     /// The rows written, and the width they were written at.
     pub(super) fn written(&self) -> Option<(usize, usize)> {
         self.drawn
@@ -77,6 +84,19 @@ impl Chosen {
         let at = row.checked_sub(title)?;
         (at < choices.shows).then_some(choices.top + at)
     }
+}
+
+/// A question's choices and answer input, while it is asked.
+#[derive(Debug, Default)]
+pub(super) struct Answering {
+    /// Its choices, as drawn, while its answer input has the composer's place.
+    pub(super) choices: ChoicesDrawn,
+    /// A walk of the session's own answers, in the answer input.
+    pub(super) walk: Option<super::choose::Walk>,
+    /// The answer input's revision as last looked at: a change is the person typing.
+    typed: Option<u64>,
+    /// Where the composer's window was in the draft as the answer input took its place.
+    draft: Option<Place>,
 }
 
 /// Where a draft was in its window: its cursors and its view.
@@ -177,7 +197,7 @@ impl App {
     }
 
     /// Whether session `key`'s answer input has the composer's place.
-    pub(super) fn answering(&self, key: SessionKey) -> bool {
+    pub(super) fn answer_input_shown(&self, key: SessionKey) -> bool {
         let native = self.hosting.natives.map.get(&key);
         native.is_some_and(|native| {
             (native.answer).is_some_and(|answer| shown(&self.editor, native.buffer, answer))
@@ -202,7 +222,7 @@ impl App {
         let (Some(line), Some(answer)) = (self.line_buffer(key), self.answer_buffer(key)) else {
             return false;
         };
-        if !self.answering(key) {
+        if !self.answer_input_shown(key) {
             // A call's line may have had it.
             self.composer_back(key);
             let composer = self
@@ -212,8 +232,8 @@ impl App {
                 .get(&key)
                 .and_then(|n| n.composing.buffer);
             let place = give(&mut self.editor, (transcript, line), composer, answer);
-            if let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) {
-                drawn.draft = place;
+            if let Some(answering) = self.hosting.natives.permissions.requests.answering(key) {
+                answering.draft = place;
             }
         }
         self.draw_line(key);
@@ -229,7 +249,7 @@ impl App {
     /// The composer has its place again from session `key`'s answer input, its draft where it was,
     /// and the line says its keys: point is where it was.
     pub(super) fn answer_back(&mut self, key: SessionKey) {
-        if !self.answering(key) {
+        if !self.answer_input_shown(key) {
             return;
         }
         let Some(native) = self.hosting.natives.map.get(&key) else {
@@ -240,8 +260,8 @@ impl App {
             return;
         };
         let selected = self.editor.tiled().0.id();
-        let place = (self.hosting.natives.permissions.requests.drawn(key))
-            .and_then(|drawn| drawn.draft.take());
+        let place = (self.hosting.natives.permissions.requests.answering(key))
+            .and_then(|answering| answering.draft.take());
         take(
             &mut self.editor,
             (transcript, line),
@@ -253,9 +273,11 @@ impl App {
         if self.editor.window_by_id(selected).is_some() {
             self.editor.select_window(selected);
         }
-        if let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) {
-            drawn.chosen = Chosen::default();
-            drawn.line = None;
+        if let Some(waiting) = self.hosting.natives.permissions.requests.waiting(key) {
+            waiting.drawn.line = None;
+            if let Some(answering) = &mut waiting.answering {
+                answering.choices = ChoicesDrawn::default();
+            }
         }
         self.draw_line(key);
         self.request_redraw();
@@ -286,8 +308,8 @@ impl App {
         };
         let secret = buffer.is_secret();
         keep(&mut native.answers, buffer);
-        if let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) {
-            drawn.walk = None;
+        if let Some(answering) = self.hosting.natives.permissions.requests.answering(key) {
+            answering.walk = None;
         }
         match (secret, closing) {
             (true, true) => self.answer_input_anew(key),
@@ -323,7 +345,7 @@ impl App {
         let Some(old) = self.hosting.natives.map.get(&key).and_then(|n| n.answer) else {
             return;
         };
-        let answering = self.answering(key);
+        let answering = self.answer_input_shown(key);
         let was_in = self.editor.tiled().0.buffer() == old;
         self.answer_back(key);
         if let Some(line) = self.hosting.natives.map.get(&key).and_then(|n| n.line) {
@@ -359,9 +381,9 @@ impl App {
                 .offset_to_point(window.selections.primary().cursor)
                 .row
         });
-        let clicked = (self.hosting.natives.permissions.requests.drawn(key))
-            .and_then(|drawn| drawn.chosen.option_at(row?));
-        let answering = self.answering(key);
+        let clicked = (self.hosting.natives.permissions.requests.answering(key))
+            .and_then(|answering| answering.choices.option_at(row?));
+        let answering = self.answer_input_shown(key);
         if !self.go_to_answer_input(key) {
             return;
         }
@@ -383,10 +405,10 @@ impl App {
             return;
         };
         let (revision, empty) = (buffer.revision(), buffer.text().is_empty());
-        let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) else {
+        let Some(answering) = self.hosting.natives.permissions.requests.answering(key) else {
             return;
         };
-        let before = drawn.typed.replace(revision);
+        let before = answering.typed.replace(revision);
         if before.is_some_and(|before| before != revision) && !empty {
             self.typed_in_answer(key);
         }
@@ -407,24 +429,25 @@ impl App {
         let Some(asking) = permissions.asks.shown(key).and_then(|ask| ask.asking()) else {
             return;
         };
-        let Some(drawn) = permissions.requests.drawn(key) else {
+        let answering = permissions.requests.answering(key);
+        let Some(drawn_choices) = answering.map(|answering| &mut answering.choices) else {
             return;
         };
-        let before = drawn.chosen.drawn.as_ref().map(|(at, _)| *at);
+        let before = drawn_choices.drawn.as_ref().map(|(at, _)| *at);
         // Out of sight it keeps the width and the room it had.
         let width = (width.or(before.map(|(_, width, _)| width)))
             .unwrap_or(super::super::card::UNSHOWN_WIDTH);
         let room = room.or(before.map(|(_, _, room)| room)).unwrap_or(1);
         let at = (says, width, room);
-        if !drawn.stale && before == Some(at) {
+        if !drawn_choices.stale && before == Some(at) {
             return;
         }
-        let shown = choices(asking.questions(), says, drawn.chosen.top, width, room);
-        drawn.stale = false;
-        drawn.chosen.top = shown.top;
-        let same = (drawn.chosen.drawn.as_ref()).is_some_and(|(_, before)| *before == shown);
+        let shown = choices(asking.questions(), says, drawn_choices.top, width, room);
+        drawn_choices.stale = false;
+        drawn_choices.top = shown.top;
+        let same = (drawn_choices.drawn.as_ref()).is_some_and(|(_, before)| *before == shown);
         let lit = (self.editor.buffer(line)).is_some_and(|b| b.highlights().is_some());
-        let kept = &drawn.chosen.drawn.insert((at, shown)).1;
+        let kept = &drawn_choices.drawn.insert((at, shown)).1;
         if same && lit {
             return;
         }
@@ -456,22 +479,12 @@ impl App {
     fn choices_room(&self, key: SessionKey) -> Option<usize> {
         let native = self.hosting.natives.map.get(&key)?;
         let (id, regions) = carrier(&self.editor, native.buffer, DockSlot::Card)?;
-        let drawn = self.hosting.natives.permissions.requests.drawn.iter();
-        let rows = (drawn.into_iter().find(|drawn| drawn.key == key))
-            .and_then(|drawn| drawn.chosen.written())
+        let rows = (self.hosting.natives.permissions.requests.of(key))
+            .and_then(Waiting::choices)
+            .and_then(ChoicesDrawn::written)
             .map_or(0, |(_, rows)| rows);
         let room = super::super::card::room_of(&self.editor, native.buffer, (id, regions), rows);
         Some(room.max(1))
-    }
-}
-
-impl Drawn {
-    /// What session's choices or line are written as: their width and rows.
-    pub(super) fn written(&self) -> Option<(usize, usize)> {
-        match self.chosen.written() {
-            Some(written) => Some(written),
-            None => (self.line.as_ref()).map(|(_, width, line)| (*width, line.rows)),
-        }
     }
 }
 

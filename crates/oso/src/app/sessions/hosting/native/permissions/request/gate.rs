@@ -180,9 +180,7 @@ impl App {
         let ask = permissions.asks.shown(key)?;
         let shown = ask.shown.filter(|_| ask.request().is_some())?;
         // A question's block came as it was put in, which the one before it answered did not.
-        let came = (permissions.requests.drawn.iter())
-            .find(|drawn| drawn.key == key)
-            .map_or(shown, |drawn| drawn.came.max(shown));
+        let came = (permissions.requests.of(key)).map_or(shown, |waiting| waiting.came.max(shown));
         let since = since(current.since, came, self.window_seen_since()?);
         Some(self.waits_after_agents(since))
     }
@@ -270,10 +268,8 @@ impl App {
             return false;
         };
         let permissions = &self.hosting.natives.permissions;
-        let asking = (permissions.asks.shown(key)).is_some_and(|ask| ask.asking().is_some());
-        let came = (permissions.requests.drawn.iter())
-            .find(|drawn| drawn.key == key)
-            .map(|drawn| drawn.came);
+        let asking = self.asks_question(key);
+        let came = permissions.requests.of(key).map(|waiting| waiting.came);
         let soon = came.is_none_or(|came| std::time::Instant::now() < came + QUIET);
         if !asking || !soon {
             return false;
@@ -291,14 +287,13 @@ impl App {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return false;
         };
-        let drawn = &self.hosting.natives.permissions.requests.drawn;
-        let drawn = drawn.iter().find(|drawn| drawn.key == key);
-        let Some((width, rows)) = drawn.and_then(super::Drawn::written) else {
+        let waiting = self.hosting.natives.permissions.requests.of(key);
+        let Some((width, rows)) = waiting.and_then(super::Waiting::written) else {
             return false;
         };
         // The choices take no answer under the narrowest.
-        let narrow =
-            drawn.is_some_and(|drawn| drawn.chosen.written().is_some() && !drawn.chosen.takes());
+        let narrow = (waiting.and_then(super::Waiting::choices))
+            .is_some_and(|chosen| chosen.written().is_some() && !chosen.takes());
         let Some(id) = self.editor.dock_window(native.buffer, DockSlot::Card) else {
             return false;
         };
@@ -336,16 +331,12 @@ impl App {
     pub(in crate::app::sessions::hosting::native) fn line_lit_deadline(&self) -> Option<Instant> {
         let permissions = &self.hosting.natives.permissions;
         let current = permissions.current?;
-        let drawn = permissions
-            .requests
-            .drawn
-            .iter()
-            .find(|drawn| drawn.key == current.key)?;
+        let waiting = permissions.requests.of(current.key)?;
         // A question's choices, while its answer input has the composer's place, else the line.
-        let dim = match drawn.chosen.dim() {
+        let dim = match waiting.choices().and_then(super::answer::ChoicesDrawn::dim) {
             Some(dim) => dim,
             None => {
-                let (says, ..) = drawn.line.as_ref()?;
+                let (says, ..) = waiting.drawn.line.as_ref()?;
                 says.here && !says.answers
             }
         };
@@ -364,8 +355,8 @@ impl App {
         let key = (self.line_session(line))
             .or_else(|| self.answer_session(line))
             .or_else(|| {
-                let drawn = &self.hosting.natives.permissions.requests.drawn;
-                drawn.first().map(|drawn| drawn.key)
+                let waiting = &self.hosting.natives.permissions.requests.waiting;
+                waiting.first().map(|waiting| waiting.key)
             })?;
         let ask = self.hosting.natives.permissions.asks.shown(key)?;
         let request = ask.request()?;
@@ -381,12 +372,11 @@ impl App {
                     .is_some_and(|rows| request.reading.read(rows.clone()))
             };
             let options = questions.current().map_or(0, |asked| asked.options.len());
-            let drawn = &self.hosting.natives.permissions.requests.drawn;
-            let drawn = drawn.iter().find(|drawn| drawn.key == key);
+            let waiting = self.hosting.natives.permissions.requests.of(key);
             return Some(serde_json::json!({
                 "seen": self.window_seen_since().is_some(),
                 "question": true,
-                "answering": self.answering(key),
+                "answering": self.answer_input_shown(key),
                 "place": [questions.place().0, questions.place().1],
                 "mark": match questions.mark() {
                     crate::sessions::native::request::questions::Mark::Option(at) => {
@@ -405,9 +395,9 @@ impl App {
                 "options_read": (0..options).filter(|&at| option_read(at)).collect::<Vec<_>>(),
                 "read": read,
                 "of": of,
-                "choices": drawn.and_then(|drawn| drawn.chosen.text()),
-                "line": drawn
-                    .and_then(|drawn| drawn.line.as_ref())
+                "choices": waiting.and_then(super::Waiting::choices).and_then(super::answer::ChoicesDrawn::text),
+                "line": waiting
+                    .and_then(|waiting| waiting.drawn.line.as_ref())
                     .map(|(_, _, line)| line.shown.text.clone()),
             }));
         }
@@ -422,9 +412,8 @@ impl App {
             "read": read,
             "of": of,
             "last_in_view": request.reading.last_in_view(),
-            "line": self.hosting.natives.permissions.requests.drawn.iter()
-                .find(|drawn| drawn.key == key)
-                .and_then(|drawn| drawn.line.as_ref())
+            "line": self.hosting.natives.permissions.requests.of(key)
+                .and_then(|waiting| waiting.drawn.line.as_ref())
                 .map(|(_, _, line)| line.shown.text.clone()),
         }))
     }

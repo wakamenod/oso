@@ -129,6 +129,8 @@ fn questions_are_declined_and_a_plan_waiting_behind_them_is_denied_with_a_note()
     app.wait_for("the calls", |state| {
         state["buffer"]["name"] == "*claude: proj*" && text(state).contains("ExitPlanMode")
     });
+    // A Japanese source: point stays until `C-c C-j`.
+    super::request::keyboard(&mut app, super::request::Keyboard::Japanese);
     flow.scratch.write("ask", b"");
 
     // The questions, in the conversation: declined from their answer input. The plan's call is

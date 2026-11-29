@@ -21,6 +21,7 @@ mod choose;
 pub(in crate::app::sessions::hosting::native) mod gate;
 mod head;
 mod keys;
+mod next;
 mod place;
 mod point;
 mod read;
@@ -42,10 +43,10 @@ use crate::sessions::native::request::line::{Line, Says, line};
 use crate::sessions::native::tail::{Part, Run};
 use crate::sessions::worker::SessionKey;
 
-/// What the shown calls' blocks and lines are drawn as, and the question asked last.
+/// The requests shown in their sessions' conversations, and the question asked last.
 #[derive(Debug, Default)]
 pub(super) struct Requests {
-    drawn: Vec<Drawn>,
+    waiting: Vec<Waiting>,
     /// The question before a call not all read runs, while it is open.
     asked: Option<ask::Asked>,
     /// Room for what a window shows.
@@ -54,37 +55,82 @@ pub(super) struct Requests {
     drawn_now: bool,
     /// Where point is, and what it came from.
     point: point::Point,
+    /// The session whose answered request had point on its line or in its answer input, as the
+    /// one that waited behind it is to show.
+    kept: Option<SessionKey>,
 }
 
-/// What session `key`'s block and line are drawn as.
+/// The request session `key` shows: what is drawn of it, whether point goes to it by itself, the
+/// windows looked at for its block's head, and a question's answering.
+#[derive(Debug)]
+struct Waiting {
+    key: SessionKey,
+    /// When its block came: a question's next one comes as the one before it is answered.
+    came: Instant,
+    drawn: Drawn,
+    /// Whether point goes to its line or answer input by itself.
+    goes: point::Goes,
+    /// The windows looked at for its block's head.
+    heads: head::Heads,
+    /// A question's choices and answer input: none of a call.
+    answering: Option<answer::Answering>,
+}
+
+impl Waiting {
+    /// Session `key`'s request, whose title is drawn as `title`, just shown, a question's or not.
+    fn new(key: SessionKey, title: ((usize, usize), usize), question: bool) -> Self {
+        Self {
+            key,
+            came: Instant::now(),
+            drawn: Drawn {
+                title,
+                line: None,
+                stale: false,
+            },
+            goes: point::Goes::default(),
+            heads: head::Heads::default(),
+            answering: question.then(answer::Answering::default),
+        }
+    }
+
+    /// What its line, or a question's choices, are written as: their width and rows.
+    pub(super) fn written(&self) -> Option<(usize, usize)> {
+        match self.choices().and_then(answer::ChoicesDrawn::written) {
+            Some(written) => Some(written),
+            None => (self.drawn.line.as_ref()).map(|(_, width, line)| (*width, line.rows)),
+        }
+    }
+
+    /// The choices as drawn, of a question.
+    fn choices(&self) -> Option<&answer::ChoicesDrawn> {
+        self.answering.as_ref().map(|answering| &answering.choices)
+    }
+}
+
+/// What a request's block's title and its line are drawn as.
 #[derive(Debug)]
 struct Drawn {
-    key: SessionKey,
     /// Its title's place among the session's requests, and width.
     title: ((usize, usize), usize),
     /// What its line says, its width, and the line as written.
     line: Option<(Says, usize, Line)>,
     /// What was read changed since.
     stale: bool,
-    /// Whether point goes to its line by itself.
-    goes: point::Goes,
-    /// The windows looked at for its block's head.
-    heads: head::Heads,
-    /// When its block came: a question's next one comes as the one before it is answered.
-    came: Instant,
-    /// A question's choices, as drawn, while its answer input has the composer's place.
-    chosen: answer::Chosen,
-    /// A walk of the session's own answers, in the answer input.
-    walk: Option<choose::Walk>,
-    /// The answer input's revision as last looked at: a change is the person typing.
-    typed: Option<u64>,
-    /// Where the composer's window was in the draft as the answer input took its place.
-    draft: Option<answer::Place>,
 }
 
 impl Requests {
-    fn drawn(&mut self, key: SessionKey) -> Option<&mut Drawn> {
-        self.drawn.iter_mut().find(|drawn| drawn.key == key)
+    fn waiting(&mut self, key: SessionKey) -> Option<&mut Waiting> {
+        self.waiting.iter_mut().find(|waiting| waiting.key == key)
+    }
+
+    /// Session `key`'s request, as [`Requests::waiting`], to read.
+    fn of(&self, key: SessionKey) -> Option<&Waiting> {
+        self.waiting.iter().find(|waiting| waiting.key == key)
+    }
+
+    /// Session `key`'s question's answering, if it shows one.
+    fn answering(&mut self, key: SessionKey) -> Option<&mut answer::Answering> {
+        self.waiting(key)?.answering.as_mut()
     }
 }
 
@@ -146,25 +192,11 @@ impl App {
         let title = (place, native.rows.width());
         put_block(&mut self.editor, native, &request.block, title);
         let question = (permissions.asks.shown(key)).is_some_and(|ask| ask.asking().is_some());
-        permissions.requests.drawn.retain(|drawn| drawn.key != key);
-        // Point goes to a question by `C-c C-j`, `C-x o` or a click alone, until R2c.
-        let goes = match question {
-            true => point::Goes::never(),
-            false => point::Goes::default(),
-        };
-        (permissions.requests.drawn).push(Drawn {
-            key,
-            title,
-            line: None,
-            stale: false,
-            goes,
-            heads: head::Heads::default(),
-            came: Instant::now(),
-            chosen: answer::Chosen::default(),
-            walk: None,
-            typed: None,
-            draft: None,
-        });
+        permissions
+            .requests
+            .waiting
+            .retain(|waiting| waiting.key != key);
+        (permissions.requests.waiting).push(Waiting::new(key, title, question));
         self.draw_line(key);
         let line = self.line_buffer(key);
         if let (Some(line), Some(native)) = (line, self.hosting.natives.map.get(&key)) {
@@ -172,7 +204,7 @@ impl App {
         }
         // Its width is known once it is docked.
         self.draw_line(key);
-        if !question {
+        if !self.point_kept(key) {
             self.line_focus_at_once(key);
         }
         self.show_heads(key);
@@ -192,12 +224,14 @@ impl App {
         };
         let title = (place, native.rows.width());
         put_block(&mut self.editor, native, &request.block, title);
-        if let Some(drawn) = permissions.requests.drawn(key) {
-            drawn.title = title;
-            drawn.came = Instant::now();
-            drawn.chosen = answer::Chosen::default();
-            drawn.heads = head::Heads::default();
-            drawn.stale = true;
+        if let Some(waiting) = permissions.requests.waiting(key) {
+            waiting.drawn.title = title;
+            waiting.came = Instant::now();
+            waiting.heads = head::Heads::default();
+            waiting.drawn.stale = true;
+            if let Some(answering) = &mut waiting.answering {
+                answering.choices = answer::ChoicesDrawn::default();
+            }
         }
         self.wait_on_card_again(key);
         self.draw_line(key);
@@ -211,9 +245,9 @@ impl App {
         if self.request_read_deadline().is_some_and(|due| due <= now) {
             return self.sync_requests();
         }
-        for at in 0..self.hosting.natives.permissions.requests.drawn.len() {
-            let drawn = self.hosting.natives.permissions.requests.drawn.get(at);
-            if let Some(key) = drawn.map(|drawn| drawn.key) {
+        for at in 0..self.hosting.natives.permissions.requests.waiting.len() {
+            let waiting = self.hosting.natives.permissions.requests.waiting.get(at);
+            if let Some(key) = waiting.map(|waiting| waiting.key) {
                 self.draw_line(key);
             }
         }
@@ -225,17 +259,17 @@ impl App {
         let requests = &mut self.hosting.natives.permissions.requests;
         // A frame just drawn was looked at as it was.
         let drawn_now = std::mem::take(&mut requests.drawn_now);
-        if requests.drawn.is_empty() {
+        if requests.waiting.is_empty() {
             return;
         }
         self.note_point();
         self.point_back_if_japanese();
         self.note_current_card();
-        for at in 0..self.hosting.natives.permissions.requests.drawn.len() {
-            let Some(drawn) = self.hosting.natives.permissions.requests.drawn.get(at) else {
+        for at in 0..self.hosting.natives.permissions.requests.waiting.len() {
+            let Some(waiting) = self.hosting.natives.permissions.requests.waiting.get(at) else {
                 break;
             };
-            let (key, before) = (drawn.key, drawn.title);
+            let (key, before) = (waiting.key, waiting.drawn.title);
             let place = (1, self.hosting.natives.permissions.asks.count(key));
             let NativeSessions {
                 map, permissions, ..
@@ -245,8 +279,8 @@ impl App {
                 let title = (place, native.rows.width());
                 if title != before {
                     put_title(&mut self.editor, native, &request.block, title);
-                    if let Some(drawn) = permissions.requests.drawn(key) {
-                        drawn.title = title;
+                    if let Some(waiting) = permissions.requests.waiting(key) {
+                        waiting.drawn.title = title;
                     }
                     self.request_redraw();
                 }
@@ -275,9 +309,7 @@ impl App {
             return;
         };
         // A question's choices stand in its line's place once point went to them.
-        let asking = (self.hosting.natives.permissions.asks.shown(key))
-            .is_some_and(|ask| ask.asking().is_some());
-        if asking && self.answering(key) {
+        if self.asks_question(key) && self.answer_input_shown(key) {
             return self.draw_choices(key, buffer);
         }
         let says = self.line_says(key, buffer);
@@ -286,7 +318,11 @@ impl App {
         let Some(request) = permissions.asks.shown(key).and_then(|ask| ask.request()) else {
             return;
         };
-        let Some(drawn) = permissions.requests.drawn(key) else {
+        let Some(drawn) = permissions
+            .requests
+            .waiting(key)
+            .map(|waiting| &mut waiting.drawn)
+        else {
             return;
         };
         let before = drawn.line.as_ref();
@@ -329,9 +365,10 @@ impl App {
         Some(id)
     }
 
-    /// Session `key`'s call was answered, or went: its block and its line go, unless the session's next
-    /// call is to show in their place, with point where it was.
-    pub(super) fn close_request(&mut self, key: SessionKey) {
+    /// Session `key`'s request was answered, by the person or not (`by_person`), or went: its block
+    /// and its line go, unless the session's next request is to show in their place, with point at
+    /// that one where it was at this one, if the person answered this one, else in the composer.
+    pub(super) fn close_request(&mut self, key: SessionKey, by_person: bool) {
         // What a question's answer input held is kept, and the draft comes back where it was.
         let answer = self
             .hosting
@@ -339,7 +376,10 @@ impl App {
             .map
             .get(&key)
             .and_then(|native| native.answer);
-        let in_answer = answer.is_some_and(|answer| self.editor.tiled().0.buffer() == answer);
+        let selected = self.editor.tiled().0.buffer();
+        let in_answer = answer.is_some_and(|answer| selected == answer);
+        let on_line =
+            (self.hosting.natives.map.get(&key)).is_some_and(|n| n.line == Some(selected));
         if answer.is_some() {
             self.answer_input_done(key, true);
             self.answer_back(key);
@@ -348,8 +388,17 @@ impl App {
         let next = (self.hosting.natives.permissions.asks.unshown())
             .find(|ask| ask.key == key)
             .is_some_and(|ask| ask.request().is_some());
-        // Its block and its line take their place as it shows, which the caller does next.
+        // Its block and its line take their place as it shows, which the caller does next, and point
+        // that was at this one is at that one.
         if next {
+            let requests = &mut self.hosting.natives.permissions.requests;
+            requests.kept = (by_person && (in_answer || on_line)).then_some(key);
+            // Gone otherwise, point goes to the composer, so that no key meant for this one is
+            // the next one's.
+            if !by_person && (in_answer || on_line) {
+                self.composer_go(key, true);
+                self.point_moved_by_oso();
+            }
             return;
         }
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
@@ -379,17 +428,26 @@ impl App {
         let name = (self.hosting.table.get(key)).map_or_else(String::new, |s| s.name.clone());
         self.editor
             .message(format!("{tool} no longer waits for you in session {name}"));
-        self.close_request(key);
+        self.close_request(key, false);
     }
 
     /// Nothing of session `key`'s call is asked any more: its question, and what is written for it.
     fn forget_request(&mut self, key: SessionKey) {
         let permissions = &mut self.hosting.natives.permissions;
-        permissions.requests.drawn.retain(|drawn| drawn.key != key);
+        permissions
+            .requests
+            .waiting
+            .retain(|waiting| waiting.key != key);
         if (permissions.writing.as_ref()).is_some_and(|(writing, _)| writing.session() == key) {
             permissions.writing = None;
         }
         self.drop_unread_question(key);
+    }
+
+    /// Whether session `key` shows a question, of a call's `AskUserQuestion`.
+    pub(super) fn asks_question(&self, key: SessionKey) -> bool {
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        shown.is_some_and(|ask| ask.asking().is_some())
     }
 
     /// Whether `buffer` is a request's line, and whose.

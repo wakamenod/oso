@@ -168,6 +168,7 @@ impl App {
         for &(key, ..) in shown.iter().filter(|(_, call, _)| !call) {
             self.focus_card_at_once(key);
         }
+        self.point_kept_for_none();
         self.note_cards_on_screen();
         // A frame only for a card just drawn.
         if !shown.is_empty() || drawn_again > 0 {
@@ -412,7 +413,7 @@ impl App {
             self.native_note_changed(key);
         }
         match ask.request() {
-            Some(_) => self.close_request(key),
+            Some(_) => self.close_request(key, by == Answerer::Person),
             None => self.close_card(key),
         }
         // The session's next, at once: none of it is anyone else's to change meanwhile.

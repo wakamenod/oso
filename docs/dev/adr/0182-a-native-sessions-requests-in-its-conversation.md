@@ -747,6 +747,43 @@ Questions leave the card (the author's (a) on Q1 to Q7, 2026-11-29). Plans keep 
   and at 400 columns under 150 µs but for emoji joined, 330 µs. Not measured: the app's whole event
   path around them (no harness builds the app), and the frame's draw of the choices at 400 cells.
 
+## R2c, as built (2026-11-29)
+
+"Point" 1 to 4 and 7 for questions, by R1d's rules, and "Several requests" as it says. Two rules go
+further than a call's, and the author approved both (2026-11-29, through the space's orchestrator):
+no move by itself over a draft from the transcript either, and any key but `RET` typed as point
+comes out of the composer goes back there.
+
+- **By itself,** point goes to a question's answer input, its choices in the line's place, as it goes
+  to a call's line: from the session's empty composer or its transcript's end, in the middle of
+  nothing, with oso's window in front and in sight and the source settled and not Japanese, at once
+  or later as R1d has it; never once the person chose the composer while the request waits, nor
+  over a draft, also from the transcript, where a call's line would stand above it but the input
+  would take its place. Not while the composer's window does not show, as the input would.
+  Told of a Japanese source late, the person having done nothing since, point goes back, and the
+  composer has its place again. The answer input is the request's place as the line is: point
+  there is point gone to it.
+- **What is typed as it comes** out of the composer goes there: the composer has its place again
+  from the answer input, and the sentence goes on as a draft. Not only a letter, as for a call: any
+  key but `RET`, which does nothing, as the answer input would take what a yank or `M-p` writes as
+  the person's words, and the composer's `C-c C-c` then give them. From the transcript no key is
+  taken, and the echo area says to wait. A press on the choices or the answer input as it came is
+  one on the composer, and chooses it.
+- **The next one:** a call's next question, `Claude asks 2/3`, keeps point in the answer input. Since
+  [ADR 0195](0195-a-native-sessions-requests-over-its-own-stream.md)'s S2 a turn's requests wait together,
+  so the next request may have waited already, which R1d's "the next one is gone to by `C-c C-j`"
+  did not see: as "Several requests" says, it shows at once with point at its line or answer input
+  where point was at the one answered, whatever the source, with a wait and a reading of its own. It
+  is no move by itself, so no letter is a draft there, and a key held down does nothing more. A
+  request that comes after one was answered is as any other. From one that went otherwise ("Point"
+  9), or that a space's orchestrator answered, as the person is not answering then, point goes to
+  the composer, also with the next one waiting, so that no key meant for one is the next one's.
+- **The cards' moves** (ADR 0180) are a plan's alone since R2b; none is a question's.
+- **The app's parts:** each request shown is a `Waiting`: what is drawn of it, whether point goes to
+  it, the windows looked at for its head, and, of a question, its `Answering` (choices, the walk of
+  the history, the input as last looked at, the draft's place).
+- **No public item.** Not measured: point goes by the same path as `C-c C-j` (R2b).
+
 ## Alternatives considered
 
 - **The block in the call's own row:** rows that stream in after it push it away from its keys.

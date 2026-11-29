@@ -1068,7 +1068,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     once the question was read, 500 ms since the input was selected, since that question's block
     came, since a composition was committed and since a dictated text settled, never while a
     dictation or its fix is under way, nor since the key before. Text typed before a block is 500 ms
-    old is refused. `y` and `C-u y` answer no question, however much of it was read. An answer that a
+    old is refused. Point goes to the answer input by itself by the line's rules (R2c), never over a
+    draft, and goes back likewise; any key but `RET` pressed as it came out of the composer goes to
+    the composer, as the input would take what a yank writes as the person's words, and from the
+    transcript no key is taken. Only a request that waited behind one the person answered keeps
+    point at its line or answer input, whatever the source; from one that went otherwise, or that a
+    space's orchestrator answered, point goes to the composer. `y` and `C-u y` answer no question, however much of it was read. An answer that a
     yank made secret, or one over 64 KiB, is refused; the history of own answers is in memory only,
     32 of 8 KiB at most, never one that holds a secret, and a restart carries no answer input.
     Questions stay the person's whatever form they show in: a space's orchestrator is judged by the

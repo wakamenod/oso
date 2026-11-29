@@ -10,10 +10,10 @@ use oso_core::frame::{FrameSize, Way};
 use oso_core::key::{KeyPress, KeySequence};
 use oso_core::window::WindowId;
 
-use super::super::Drawn;
+use super::super::Waiting;
 use super::super::gate::{Pressed, waited};
 use super::{
-    ByItself, Came, Goes, Here, Person, Point, QUIET, Typing, Where, as_it_came, means_composer,
+    ByItself, Came, Here, Kind, Person, Point, QUIET, Typing, Where, as_it_came, means_composer,
 };
 use crate::app::agent::Typed;
 use crate::dispatch::Dispatcher;
@@ -140,52 +140,82 @@ fn point_goes_later_once_nothing_holds_it_and_half_a_second_passed() {
     }
 }
 
-/// The keys typed at the moment of the move out of the empty composer, and later: what is text goes to
-/// the composer, and nothing of it answers.
+/// The keys typed at the moment of the move out of the empty composer, and later, to a call's line or
+/// a question's answer input: what is text goes to the composer, and nothing of it answers; nor does
+/// anything the answer input would write.
 #[test]
 fn what_is_typed_as_point_comes_is_text_or_does_nothing() {
     let clock = Clock::new();
     let came = clock.at(0);
-    let of = |typed, ms, middle| as_it_came(typed, true, Some(came), clock.at(ms), middle);
-    for name in ["y", "n", "N", "a", "Y", "1", "SPC", "i", "é"] {
+    for kind in [Kind::Call, Kind::Question] {
+        let of =
+            |typed, ms, middle| as_it_came(typed, kind, true, Some(came), clock.at(ms), middle);
+        for name in ["y", "n", "N", "a", "Y", "1", "SPC", "i", "é"] {
+            let typed = Typing::Key(key(name));
+            assert_eq!(of(typed, 0, false), Came::Draft, "{kind:?} {name}");
+            assert_eq!(of(typed, 499, false), Came::Draft, "{kind:?} {name}");
+            assert_eq!(of(typed, 500, false), Came::Line, "{kind:?} {name}");
+            // After a prefix key or an argument, in a macro, behind what is held.
+            assert_eq!(of(typed, 100, true), Came::Line, "{kind:?} {name}");
+        }
+        assert_eq!(of(Typing::Text, 100, false), Came::Draft, "{kind:?}");
+        assert_eq!(of(Typing::Text, 100, true), Came::Line, "{kind:?}");
+        for name in ["RET", "S-RET"] {
+            let typed = Typing::Key(key(name));
+            assert_eq!(of(typed, 100, false), Came::Dropped, "{kind:?} {name}");
+            assert_eq!(of(typed, 500, false), Came::Line, "{kind:?} {name}");
+        }
+        // On a call's line they are its keys, which write nothing; the answer input would take a
+        // yank or an own answer from the history as the person's words: they go to the composer.
+        let other = match kind {
+            Kind::Call => Came::Line,
+            Kind::Question => Came::Draft,
+        };
+        for name in [
+            "C-c", "C-u", "C-g", "C-v", "M-v", "C-y", "M-p", "C-q", "DEL", "TAB", "<down>", "C-x",
+        ] {
+            let typed = Typing::Key(key(name));
+            assert_eq!(of(typed, 100, false), other, "{kind:?} {name}");
+        }
+        assert_eq!(of(Typing::Act, 100, false), Came::Line, "{kind:?}");
+        // No frame showed point there yet, or oso's window is not in front: whatever the time is.
+        let unseen = |typed| as_it_came(typed, kind, true, None, clock.at(9000), false);
+        assert_eq!(unseen(Typing::Key(key("y"))), Came::Draft, "{kind:?}");
+        assert_eq!(unseen(Typing::Key(key("RET"))), Came::Dropped, "{kind:?}");
+    }
+}
+
+/// From the transcript it is no text: the line takes `y` as its key, under its wait; a question's
+/// answer input, which would take it as text, takes nothing, as the person meant it for the
+/// transcript.
+#[test]
+fn from_the_transcript_what_is_typed_as_point_comes_is_no_text() {
+    let clock = Clock::new();
+    let came = clock.at(0);
+    let from = |kind, typed| as_it_came(typed, kind, false, Some(came), clock.at(100), false);
+    let call = |name| from(Kind::Call, Typing::Key(key(name)));
+    assert_eq!((call("y"), call("RET")), (Came::Line, Came::Dropped));
+    assert_eq!(from(Kind::Call, Typing::Text), Came::Line);
+    for name in ["y", "1", "SPC", "é", "RET"] {
         let typed = Typing::Key(key(name));
-        assert_eq!(of(typed, 0, false), Came::Draft, "{name}");
-        assert_eq!(of(typed, 499, false), Came::Draft, "{name}");
-        assert_eq!(of(typed, 500, false), Came::Line, "{name}");
-        // After a prefix key or an argument, in a macro, behind what is held.
-        assert_eq!(of(typed, 100, true), Came::Line, "{name}");
+        assert_eq!(from(Kind::Question, typed), Came::Dropped, "{name}");
     }
-    assert_eq!(of(Typing::Text, 100, false), Came::Draft);
-    assert_eq!(of(Typing::Text, 100, true), Came::Line);
-    for name in ["RET", "S-RET"] {
-        assert_eq!(
-            of(Typing::Key(key(name)), 100, false),
-            Came::Dropped,
-            "{name}"
-        );
-        assert_eq!(of(Typing::Key(key(name)), 500, false), Came::Line, "{name}");
+    assert_eq!(from(Kind::Question, Typing::Text), Came::Dropped);
+    for name in ["C-n", "TAB", "C-g", "C-v", "C-y", "M-p", "C-c"] {
+        let typed = Typing::Key(key(name));
+        assert_eq!(from(Kind::Question, typed), Came::Dropped, "{name}");
     }
-    for name in [
-        "C-c", "C-u", "C-g", "C-v", "M-v", "C-y", "DEL", "TAB", "<down>", "C-x",
-    ] {
-        assert_eq!(of(Typing::Key(key(name)), 100, false), Came::Line, "{name}");
-    }
-    assert_eq!(of(Typing::Act, 100, false), Came::Line);
-    // No frame showed point on the line yet, or oso's window is not in front: whatever the time is.
-    let unseen = |typed| as_it_came(typed, true, None, clock.at(9000), false);
-    assert_eq!(unseen(Typing::Key(key("y"))), Came::Draft);
-    assert_eq!(unseen(Typing::Key(key("RET"))), Came::Dropped);
-    // From the transcript it is no text.
-    let from = |name| {
-        as_it_came(
-            Typing::Key(key(name)),
-            false,
-            Some(came),
-            clock.at(100),
-            false,
-        )
-    };
-    assert_eq!((from("y"), from("RET")), (Came::Line, Came::Dropped));
+    assert_eq!(from(Kind::Question, Typing::Act), Came::Line);
+    // Once the wait is over, as any key there.
+    let later = as_it_came(
+        Typing::Key(key("y")),
+        Kind::Question,
+        false,
+        Some(came),
+        clock.at(500),
+        false,
+    );
+    assert_eq!(later, Came::Line);
 }
 
 /// Text stops being the composer's at the moment the line may take a key, and no later: no key is both,
@@ -200,6 +230,7 @@ fn no_key_is_both_text_and_an_answer() {
         };
         let draft = as_it_came(
             Typing::Key(key("y")),
+            Kind::Call,
             true,
             Some(clock.at(0)),
             clock.at(ms),
@@ -297,20 +328,8 @@ fn window(n: usize) -> WindowId {
 const ONE: u64 = 1;
 const TWO: u64 = 2;
 
-fn waits(key: u64) -> Drawn {
-    Drawn {
-        key,
-        title: ((1, 1), 80),
-        line: None,
-        stale: false,
-        goes: Goes::default(),
-        heads: super::super::head::Heads::default(),
-        came: std::time::Instant::now(),
-        chosen: super::super::answer::Chosen::default(),
-        walk: None,
-        typed: None,
-        draft: None,
-    }
+fn waits(key: u64) -> Waiting {
+    Waiting::new(key, ((1, 1), 80), false)
 }
 
 /// Point as it went by itself from the composer of session `ONE` to its line, in window 1.
@@ -373,7 +392,7 @@ fn a_line_point_came_to_by_itself_takes_no_key_before_a_frame_showed_it() {
 fn a_composer_chosen_and_a_line_gone_to_are_one_sessions() {
     let mut calls = vec![waits(ONE), waits(TWO)];
     let mut point = Point::default();
-    let state = |calls: &[Drawn]| -> Vec<(bool, bool)> {
+    let state = |calls: &[Waiting]| -> Vec<(bool, bool)> {
         calls
             .iter()
             .map(|call| (call.goes.pending, call.goes.chosen))
@@ -425,6 +444,7 @@ fn a_key_soon_after_one_that_was_dropped_does_nothing() {
     let of = |name, ms| {
         as_it_came(
             Typing::Key(key(name)),
+            Kind::Call,
             true,
             Some(clock.at(0)),
             clock.at(ms),
