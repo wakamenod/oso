@@ -28,6 +28,12 @@ pub enum JejejeRequest {
     TestAgain,
     /// Show `je info`'s contest and tasks in `*jejeje*`'s float.
     Info { buffer: BufferId },
+    /// List `judge`'s contests with `je contests`, for the prompt of the one to prepare in
+    /// `buffer`'s directory.
+    Contests { buffer: BufferId, judge: String },
+    /// Run `je prepare` in `buffer`'s directory, on the contest `query` names, the one its
+    /// prompt listed, else what the person typed.
+    Prepare { buffer: BufferId, query: String },
 }
 
 impl Editor {
@@ -65,7 +71,7 @@ mod tests {
     }
 
     #[test]
-    fn a_test_carries_the_run_command_typed() {
+    fn the_requests_carry_what_was_read() {
         let mut editor = Editor::default();
         let buffer = editor.window().buffer();
         let typed = Some("python3 {file}".to_owned());
@@ -75,6 +81,14 @@ mod tests {
         });
         editor.request_jejeje(JejejeRequest::TestAgain);
         editor.request_jejeje(JejejeRequest::Info { buffer });
+        editor.request_jejeje(JejejeRequest::Contests {
+            buffer,
+            judge: "aoj".to_owned(),
+        });
+        editor.request_jejeje(JejejeRequest::Prepare {
+            buffer,
+            query: "abc300".to_owned(),
+        });
         assert_eq!(
             editor.take_jejeje_requests(),
             [
@@ -84,6 +98,14 @@ mod tests {
                 },
                 JejejeRequest::TestAgain,
                 JejejeRequest::Info { buffer },
+                JejejeRequest::Contests {
+                    buffer,
+                    judge: "aoj".to_owned()
+                },
+                JejejeRequest::Prepare {
+                    buffer,
+                    query: "abc300".to_owned()
+                },
             ]
         );
     }

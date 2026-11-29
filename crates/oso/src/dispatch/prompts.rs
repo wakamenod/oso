@@ -316,7 +316,8 @@ impl Dispatcher {
                 let items = editor.listed_candidates(list);
                 let style = CompletionStyle {
                     given_order: crate::commands::agent_sessions::listed_in_given_order(list)
-                        || crate::commands::vcs::listed_in_given_order(list),
+                        || crate::commands::vcs::listed_in_given_order(list)
+                        || crate::commands::jejeje::listed_in_given_order(list),
                     takes_input: crate::commands::agent_sessions::listed_takes_input(list)
                         || crate::commands::vcs::listed_takes_input(list),
                     ..CompletionStyle::default()

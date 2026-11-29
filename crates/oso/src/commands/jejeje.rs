@@ -9,7 +9,10 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::JejejeRequest;
 
 /// The names the host hides while no `je` is found: the commands and their menu.
-pub const HIDDEN: [&str; 7] = [
+pub const HIDDEN: [&str; 10] = [
+    "jejeje-prepare",
+    "jejeje-prepare-contest",
+    "jejeje-prepare-query",
     "jejeje-test",
     "jejeje-test-again",
     "jejeje-info",
@@ -19,8 +22,60 @@ pub const HIDDEN: [&str; 7] = [
     "jejeje",
 ];
 
+/// The judges `je` knows, as `je contests` names them, in the order `jejeje-prepare` offers.
+pub const JUDGES: [&str; 4] = ["atcoder", "codeforces", "yukicoder", "aoj"];
+/// The list `jejeje-prepare` completes over: [`JUDGES`], which the host gives at start.
+pub const JUDGES_LIST: &str = "jejeje-judges";
+/// The list `jejeje-prepare-contest` completes over: the contests `je contests` listed.
+pub const CONTESTS_LIST: &str = "jejeje-contests";
+/// The prompt the host opens once the contests are listed.
+pub const CONTEST_COMMAND: &str = "jejeje-prepare-contest";
+/// The prompt the host opens when no contest could be listed.
+pub const QUERY_COMMAND: &str = "jejeje-prepare-query";
+
+/// Whether the prompt over `list`, one of jejeje's, shows its rows in the order given: the
+/// judges as jejeje.el offers them, the contests as `je` lists them, newest first.
+pub fn listed_in_given_order(list: &str) -> bool {
+    list == JUDGES_LIST || list == CONTESTS_LIST
+}
+
 /// jejeje's commands. Each needs the person: it runs `je` or the system's opener.
 pub const COMMANDS: &[Command] = &[
+    Command {
+        name: "jejeje-prepare",
+        doc: "Fetch a contest's samples with je prepare, picking the judge and then the contest.\n\nThe judge is read first: AtCoder, Codeforces, yukicoder or AOJ. Then `je contests` lists its contests, and a prompt completes over them, by id or by a word of the name. When none can be listed, what to prepare is read as text instead: a contest's or a problem's address, an id or a query.\n\n`je prepare` runs in this buffer's directory, where it makes the contest's directory with a directory and samples for each task. The echo area says when it is done; only a failure shows what je wrote, in a float.",
+        args: ArgSpec::Listed {
+            list: JUDGES_LIST,
+            prompt: "Judge: ",
+            history: "jejeje-judge",
+        },
+        reach: Reach::Person,
+        run: prepare,
+        state: None,
+    },
+    Command {
+        name: "jejeje-prepare-contest",
+        doc: "Run je prepare on the contest read in a prompt: what jejeje-prepare asks once the judge's contests are listed.\n\nA contest goes to je by its address on the judge, else by its id.",
+        args: ArgSpec::Listed {
+            list: CONTESTS_LIST,
+            prompt: "Contest: ",
+            history: "jejeje-contest",
+        },
+        reach: Reach::Person,
+        run: prepare_named,
+        state: None,
+    },
+    Command {
+        name: "jejeje-prepare-query",
+        doc: "Run je prepare in this buffer's directory on what is read in a prompt: a contest's or a problem's address, an id such as abc300, or a query.\n\nWhat jejeje-prepare asks when no contest can be listed. The text goes to je as one argument, never read as an option.",
+        args: ArgSpec::Text {
+            prompt: "je prepare (address, id or query): ",
+            history: "jejeje-query",
+        },
+        reach: Reach::Person,
+        run: prepare_named,
+        state: None,
+    },
     Command {
         name: "jejeje-test",
         doc: "Build this buffer's file and run je's tests on its samples, in a float.\n\nThe command comes from `[jejeje.run.EXTENSION]` in `config.toml`, else oso's own for C++, C, Rust, Go, Python, JavaScript and Ruby: `compile` runs first, then `je test --command RUN --tle SECONDS` in the file's directory, as argument arrays that no shell sees, each program found by oso on `PATH` without the project. The float shows the output as it comes, with AC, WA, TLE, RE and SKIP in colour, and the echo area says how many passed. The file is tested as saved.\n\nWith `C-u`, the run command is read first, in place of the file's own; an empty answer keeps it.\n\nIn the float, `t` runs the test again and `q` closes it.",
@@ -103,6 +158,42 @@ fn test(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         .map(str::to_owned);
     ctx.editor
         .request_jejeje(JejejeRequest::Test { buffer, command });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn prepare(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    if ctx.editor.current().1.is_secret() {
+        return Err(CommandError::new(
+            "Not prepared from a buffer that may hold secrets",
+        ));
+    }
+    let answer = ctx.answer().unwrap_or_default().trim();
+    let Some(judge) = JUDGES.iter().find(|judge| **judge == answer) else {
+        return Err(CommandError::new(
+            "Name one of the judges: atcoder, codeforces, yukicoder or aoj",
+        ));
+    };
+    let buffer = ctx.editor.window().buffer();
+    ctx.editor.request_jejeje(JejejeRequest::Contests {
+        buffer,
+        judge: (*judge).to_owned(),
+    });
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// The contest picked, or the text typed, for `je prepare`.
+fn prepare_named(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::refuse_secret_answer(ctx, "What may be secret is not given to je")?;
+    let query = ctx.answer().unwrap_or_default().trim().to_owned();
+    if query.is_empty() {
+        return Err(CommandError::new("Nothing to prepare was named"));
+    }
+    let buffer = ctx.editor.window().buffer();
+    ctx.editor
+        .request_jejeje(JejejeRequest::Prepare { buffer, query });
     ctx.request_redraw();
     Ok(())
 }
@@ -197,6 +288,69 @@ mod tests {
                 JejejeRequest::Test {
                     buffer,
                     command: None
+                },
+            ]
+        );
+    }
+
+    /// Runs `name` with `answer` read, and what it said if it failed.
+    fn answered(
+        editor: &mut oso_core::editor::Editor,
+        name: &str,
+        answer: &str,
+    ) -> Result<(), String> {
+        use oso_core::command::{Ctx, ExecuteError, Invocation};
+        let registry = crate::commands::registry();
+        let id = registry.lookup(name).unwrap();
+        let invocation = Invocation {
+            answer: Some(answer),
+            ..Invocation::default()
+        };
+        let mut ctx = Ctx::invoked(editor, invocation);
+        (registry.execute(id, &mut ctx, Args::NONE)).map_err(|e| match e {
+            ExecuteError::Failed { error, .. } => error.message().to_owned(),
+            other => panic!("{other}"),
+        })
+    }
+
+    #[test]
+    fn prepare_asks_for_a_judge_s_contests_then_for_the_contest_named() {
+        let mut editor = editor("text");
+        let buffer = editor.window().buffer();
+        assert_eq!(
+            answered(&mut editor, "jejeje-prepare", " codeforces "),
+            Ok(())
+        );
+        let refused = answered(&mut editor, "jejeje-prepare", "topcoder");
+        assert!(refused.unwrap_err().starts_with("Name one of the judges"));
+        assert_eq!(
+            answered(&mut editor, "jejeje-prepare-contest", "abc300 "),
+            Ok(())
+        );
+        assert_eq!(
+            answered(
+                &mut editor,
+                "jejeje-prepare-query",
+                " https://atcoder.jp/contests/abc1"
+            ),
+            Ok(())
+        );
+        let refused = answered(&mut editor, "jejeje-prepare-query", "  ");
+        assert_eq!(refused.unwrap_err(), "Nothing to prepare was named");
+        assert_eq!(
+            editor.take_jejeje_requests(),
+            [
+                JejejeRequest::Contests {
+                    buffer,
+                    judge: "codeforces".to_owned()
+                },
+                JejejeRequest::Prepare {
+                    buffer,
+                    query: "abc300".to_owned()
+                },
+                JejejeRequest::Prepare {
+                    buffer,
+                    query: "https://atcoder.jp/contests/abc1".to_owned()
                 },
             ]
         );

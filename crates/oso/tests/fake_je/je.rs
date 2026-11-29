@@ -1,5 +1,5 @@
-//! oso's fake `je`, for tests only (ADR 0191): it answers `-V`, `config template_dir`, `info`
-//! and `test` as the competitive programming CLI does, but fetches nothing and asks no judge. A
+//! oso's fake `je`, for tests only (ADR 0191): it answers `-V`, `config template_dir`, `info`,
+//! `test`, `contests` and `prepare` as the competitive programming CLI does, but fetches nothing and asks no judge. A
 //! binary of dev builds only, so it never ships (`just release-safety`). Not `main.rs`, so that
 //! cargo does not take its directory for a test.
 //!
@@ -18,6 +18,11 @@
 //! - A `fake-je.txt` in the current directory changes `test`: `flood BYTES` writes that many
 //!   bytes of lines before the samples, and `hang` starts a child that sleeps in its process
 //!   group and then sleeps itself, never ending, so that a test can see the whole group end.
+//! - `contests --limit N JUDGE` lists at most `N` made-up contests of `JUDGE`, a header line
+//!   first, as `je` does; for `aoj` it fails as a fetch that cannot reach the judge does.
+//! - `prepare -- QUERY` makes, in the current directory, the contest's directory, named as the
+//!   last part of `QUERY`, with its `.je-meta.json` and a task `a` with a sample; a `QUERY` of
+//!   `broken` writes a few lines and fails as a query that names no contest does.
 //! - `info` writes the contest's lines from the current directory's name; `-V` its version; `config
 //!   template_dir` the value of a `template_dir` file beside the binary, if there is one.
 //!
@@ -60,6 +65,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         ["info"] => info(),
+        ["contests", "--limit", limit, judge] => match limit.parse() {
+            Ok(limit) => contests(judge, limit),
+            Err(_) => usage(),
+        },
+        ["prepare", "--", query] => prepare(query),
         ["test", "--command", command, "--tle", tle] => match tle.parse::<f64>() {
             Ok(tle) if tle > 0.0 => test(command, Duration::from_secs_f64(tle)),
             _ => usage(),
@@ -80,6 +90,56 @@ fn info() -> ExitCode {
     say!("Judge:    fake");
     say!("Tasks:");
     say!("  [  a]  A - Fake  https://atcoder.jp/contests/fake/tasks/fake_a");
+    ExitCode::SUCCESS
+}
+
+/// `je contests`: a few contests of `judge`, newest first, at most `limit`.
+fn contests(judge: &str, limit: usize) -> ExitCode {
+    say!("Fetching contest list for {judge}...");
+    if judge == "aoj" {
+        complain!("Error: HTTP request failed: error sending request for url (fake)");
+        return ExitCode::FAILURE;
+    }
+    let made_up = [
+        ("fake302", "Fake Beginner Contest 302"),
+        ("fake301", "Fake Regular Contest (Div. 1) 301"),
+        ("fake300", "Fake Beginner Contest 300"),
+    ];
+    for (id, name) in made_up.into_iter().take(limit) {
+        say!("{id} \u{2014} {name} (https://atcoder.jp/contests/{id})");
+    }
+    ExitCode::SUCCESS
+}
+
+/// `je prepare`: the contest's directory, its `.je-meta.json` and one task with a sample.
+fn prepare(query: &str) -> ExitCode {
+    if query == "broken" {
+        say!("Query 'broken' did not match direct patterns. Searching all judges...");
+        complain!("Error: Failed to resolve contest query");
+        complain!("Caused by: no contest matched 'broken'");
+        return ExitCode::FAILURE;
+    }
+    let id = query
+        .trim_end_matches('/')
+        .rsplit('/')
+        .next()
+        .unwrap_or(query);
+    let url = format!("https://atcoder.jp/contests/{id}");
+    let meta = format!(
+        "{{\"judge\":\"atcoder\",\"contest_id\":\"{id}\",\"contest_name\":\"Fake\",\"url\":\"{url}\",\"tasks\":[{{\"id\":\"a\",\"name\":\"A\",\"url\":\"{url}/tasks/{id}_a\"}}]}}\n"
+    );
+    let task = Path::new(id).join("a");
+    let made = std::fs::create_dir_all(task.join("test"))
+        .and_then(|()| std::fs::write(task.join("test").join("1.in"), "1\n"))
+        .and_then(|()| std::fs::write(task.join("test").join("1.out"), "1\n"))
+        .and_then(|()| std::fs::write(Path::new(id).join(".je-meta.json"), meta));
+    if let Err(e) = made {
+        complain!("Error: Failed to create {id}: {e}");
+        return ExitCode::FAILURE;
+    }
+    say!("Fetching contest info from {query}...");
+    say!("Contest: Fake ({id})");
+    say!("  [a] A \u{2014} {id}/a");
     ExitCode::SUCCESS
 }
 

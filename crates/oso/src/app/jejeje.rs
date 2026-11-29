@@ -14,14 +14,20 @@
 //! - `jejeje-template` asks `je config template_dir`, makes the directory if it is not there,
 //!   and opens the file of the buffer's file name there, else the directory's listing.
 //! - `jejeje-version` shows `je -V`'s first line.
-//! - The thread runs one job at a time, in order. What `je` wrote is shown as text, never run,
-//!   and reaches no log. A judge's page opened is in the opener's spawn line, as every opened
+//! - `jejeje-prepare` lists the judge's contests with `je contests` for a prompt, else reads
+//!   what to prepare as text, and runs `je prepare` in the buffer's directory, its output shown
+//!   only if it fails (`preparing`).
+//! - The thread runs one job at a time, in order; `je contests` and `je prepare` run on one of
+//!   their own, `oso-jejeje-prepare`, so that a test does not wait for the network. What `je`
+//!   wrote is shown as text, never run, and reaches no log. A judge's page opened is in the opener's spawn line, as every opened
 //!   address is: plain characters on one of four hosts.
 
 mod float;
 mod je;
 mod meta;
 mod plan;
+mod prepare;
+mod preparing;
 mod results;
 mod stream;
 mod testing;
@@ -47,6 +53,9 @@ const MAX_SAID: usize = 2048;
 pub(super) struct Jejeje {
     /// The thread's jobs, once one was sent.
     jobs: Option<mpsc::Sender<Job>>,
+    /// `oso-jejeje-prepare`'s jobs, once one was sent: `je contests` and `je prepare`, which
+    /// take their time over the network, so that no test or look waits for them.
+    prepare_jobs: Option<mpsc::Sender<Job>>,
     /// Whether the last look found `je`.
     found: bool,
     /// The number of the last look asked: an older one's answer is dropped.
@@ -59,6 +68,8 @@ pub(super) struct Jejeje {
     stop: Option<std::sync::Arc<testing::Stop>>,
     /// The last test asked, for `t`: its buffer and the run command typed.
     last_test: Option<(oso_core::buffer::BufferId, Option<String>)>,
+    /// `jejeje-prepare`'s fetch, prompt and run (`preparing`).
+    preparing: preparing::Preparing,
 }
 
 impl Jejeje {
@@ -81,6 +92,10 @@ enum Job {
     Test(testing::TestJob),
     /// Run `je info`.
     Info(testing::InfoJob),
+    /// List a judge's contests.
+    Contests(prepare::ContestsJob),
+    /// Run `je prepare`.
+    Prepare(prepare::PrepareJob),
 }
 
 /// A command's request, with what the thread needs of its buffer.
@@ -122,12 +137,23 @@ pub enum Done {
     Output { run: u64, chunk: results::Chunk },
     /// The run of this number ended, and what the echo area says, if anything.
     Ended { run: u64, said: String },
+    /// The fetch of this number listed these contests, or why none.
+    Contests {
+        number: u64,
+        listed: Result<prepare::Listed, String>,
+    },
+    /// `je prepare` ended: what the echo area says, and on a failure what it wrote, to show.
+    Prepared {
+        said: String,
+        failed: Option<results::Chunk>,
+    },
 }
 
 impl App {
     /// Asks the thread to look for `je` again, with the `[jejeje]` in force: at start and when
     /// the configuration brought something new (ADR 0191).
     pub(super) fn look_for_je(&mut self) {
+        self.list_judges();
         self.jejeje.looks += 1;
         let job = Job::Look {
             number: self.jejeje.looks,
@@ -155,6 +181,14 @@ impl App {
                     self.start_info(buffer);
                     continue;
                 }
+                JejejeRequest::Contests { buffer, judge } => {
+                    self.fetch_contests(buffer, &judge);
+                    continue;
+                }
+                JejejeRequest::Prepare { buffer, query } => {
+                    self.start_prepare(buffer, &query);
+                    continue;
+                }
             };
             let Some(shown) = self.editor.buffer(buffer) else {
                 continue;
@@ -172,6 +206,7 @@ impl App {
             };
             self.send_jejeje(Job::Run(run));
         }
+        self.forget_closed_contest_prompt();
     }
 
     /// Carries out what the thread found.
@@ -184,10 +219,12 @@ impl App {
                     self.refresh_hidden();
                 }
             }
-            Done::Said(said) => self.editor.message(said),
+            // The echo area only: what `je` wrote, or an address `.je-meta.json` gave, stays
+            // out of `*Messages*` and the log (ADR 0191).
+            Done::Said(said) => self.editor.echo(said),
             Done::Copied { text, said } => {
                 self.editor.kill_new(&text, false);
-                self.editor.message(said);
+                self.editor.echo(said);
             }
             Done::Template {
                 file,
@@ -196,8 +233,9 @@ impl App {
             } => {
                 if made {
                     let shown = printable(&directory.to_string_lossy(), MAX_SAID);
+                    // A path `je` gave: the echo area only.
                     self.editor
-                        .message(format!("Made je's template directory {shown}"));
+                        .echo(format!("Made je's template directory {shown}"));
                 }
                 // Served now, as no command follows to serve them: the next key would.
                 match file {
@@ -216,13 +254,21 @@ impl App {
             }
             Done::Output { run, chunk } => self.show_jejeje_output(run, &chunk),
             Done::Ended { run, said } => self.jejeje_ended(run, said),
+            Done::Contests { number, listed } => self.contests_listed(number, listed),
+            Done::Prepared { said, failed } => self.prepared(said, failed),
         }
         self.request_redraw();
     }
 
     /// Sends `job` to the thread, starting it if it is not there.
     fn send_jejeje(&mut self, job: Job) {
-        let job = match &self.jejeje.jobs {
+        let preparing = matches!(job, Job::Contests(_) | Job::Prepare(_));
+        let (sender, name) = if preparing {
+            (&mut self.jejeje.prepare_jobs, "oso-jejeje-prepare")
+        } else {
+            (&mut self.jejeje.jobs, "oso-jejeje")
+        };
+        let job = match sender {
             Some(jobs) => match jobs.send(job) {
                 Ok(()) => return,
                 Err(mpsc::SendError(job)) => job,
@@ -232,14 +278,14 @@ impl App {
         let (jobs, taken) = mpsc::channel();
         let waker = self.waker.clone();
         let started = thread::Builder::new()
-            .name("oso-jejeje".into())
+            .name(name.into())
             .spawn(move || work(&taken, &waker));
         if let Err(e) = started {
-            log::error!("cannot start jejeje's thread: {e}");
+            log::error!("cannot start {name}: {e}");
             return self.editor.message("jejeje could not start its thread");
         }
         let _ = jobs.send(job);
-        self.jejeje.jobs = Some(jobs);
+        *sender = Some(jobs);
     }
 }
 
@@ -258,6 +304,20 @@ fn work(jobs: &mpsc::Receiver<Job>, waker: &Waker) {
             }
             Job::Info(job) => {
                 testing::info(&job, &mut send);
+                if gone {
+                    return;
+                }
+                continue;
+            }
+            Job::Contests(job) => {
+                prepare::contests(&job, &mut send);
+                if gone {
+                    return;
+                }
+                continue;
+            }
+            Job::Prepare(job) => {
+                prepare::prepare(&job, &mut send);
                 if gone {
                     return;
                 }

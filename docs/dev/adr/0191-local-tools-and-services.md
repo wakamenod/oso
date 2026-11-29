@@ -290,6 +290,50 @@ Approved on 2026-11-29, through the orchestrator, with the public items
   keeps out of release builds, answers `-V`, `config template_dir`, `info` and `test` as `je`
   does, with its colours, and floods or hangs on cue, for the end-to-end flows.
 
+## jejeje-prepare (step 3, J3), as built
+
+Approved on 2026-11-29 by the author, through the orchestrator, with the public items
+`JejejeRequest::Contests { buffer, judge }` and `Prepare { buffer, query }`:
+
+- **Commands:** `jejeje-prepare` (`p` on the menu) reads the judge, `atcoder`, `codeforces`,
+  `yukicoder` or `aoj` in jejeje.el's order, over a list the host gives at each look for `je`.
+  `jejeje-prepare-contest` completes over the contests listed, each row `NAME  [ID]` as
+  jejeje.el shows it, the name cut at 100 characters, so a word of either picks it;
+  `jejeje-prepare-query` reads text. The host opens one of them once the contests are read,
+  only while the buffer asked over is still the selected window's and no prompt is open, and
+  an answer counts only for that buffer, as a branch's prompt's does (ADR 0127). All are
+  `Person` and hidden with the rest until `je` is found; an answer a secret was yanked into is
+  refused. Nothing is prepared from a buffer that may hold secrets, whose keys a late prompt
+  could catch, nor from a terminal, whose program's output (OSC 7) may say where it is
+  (ADR 0141).
+- **A thread of their own,** `oso-jejeje-prepare`, runs `je contests` and `je prepare`, so that
+  a test or a look never waits for the network, nor they for a test. A job stopped before its
+  turn starts nothing.
+- **`je contests --limit 5000 JUDGE`** runs from the home directory as J1's runs do, 30 s, and
+  ends with its group as J2's runs do. Its output is cleaned and capped as `*jejeje*`'s (1 MiB,
+  2000 characters a line), collected whole with no tick between pieces, and read as
+  `<id> — <name> (<url>)` lines, the last bracket the address: an id of ASCII letters, digits,
+  `_`, `-` and `.` with no `..`, a name, an `http(s)` address with no space or `)`, each id
+  once, at most 5000. Any other line is left out. The rows are made on the thread. When it
+  fails or lists none, the echo area says why and the text prompt opens.
+- **What `je prepare` is given:** a contest's address if it is a judge's `https` page (J1's
+  check), else its id; typed text, one trimmed line of printable characters, at most 2048. It
+  comes after `--`, so that `-V` or `--help` is a query, not an option. The spawn's log line
+  leaves the arguments out, and the echo area alone, not `*Messages*` or the log, says it.
+- **`je prepare -- QUERY`** runs in the buffer's directory, where it makes the contest's, as
+  jejeje.el runs it, with its project left out of `PATH` (with none, that directory), 120 s,
+  its group ended past it and at oso's exit. One runs at a time. On success, the echo area
+  says what was prepared where; on a failure, the echo area says why with standard error's
+  first line, and its output, at most 64 KiB cleaned as `*jejeje*`'s, shows in the float, but
+  only while the person is still where they asked and no test or `je info` holds the float: a
+  float that opens takes the keys, and its `t` tests.
+- **J1's answers** (`je -V`'s line, an address of `.je-meta.json` not opened, the template
+  directory made) are now said in the echo area alone, as J2's are, and no longer reach
+  `*Messages*` or the log.
+- **`fake-je`** also answers `contests` (made-up contests; `aoj` fails as a fetch that reaches
+  no judge) and `prepare` (a contest's directory with `.je-meta.json` and one sample; `broken`
+  fails).
+
 ## enghi's base (step 4, E1), as built
 
 - **`[enghi]`** (`config/enghi.rs`): `url`, only `http://127.0.0.1:PORT` with an optional `/`,

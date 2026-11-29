@@ -139,7 +139,8 @@ pub(super) struct Lines {
     held: Vec<u8>,
     /// Whether the held line went past [`MAX_HELD`]: the rest of it is dropped.
     overlong: bool,
-    /// The bytes it may still show.
+    /// The bytes it may show in all, and still.
+    max: usize,
     room: usize,
     /// Whether the output was cut, and said so.
     cut: bool,
@@ -158,13 +159,23 @@ impl Lines {
         Self {
             held: Vec::new(),
             overlong: false,
+            max: room,
             room,
             cut: false,
             tally: Tally::default(),
         }
     }
 
+    /// Lines that may show what this may still show, a run's next stream's.
+    pub(super) fn rest(&self) -> Self {
+        Self {
+            max: self.max,
+            ..Self::new(self.room)
+        }
+    }
+
     /// The bytes it may still show.
+    #[cfg(test)]
     pub(super) fn room(&self) -> usize {
         self.room
     }
@@ -231,7 +242,7 @@ impl Lines {
                 self.cut = true;
                 self.room = 0;
                 chunk.line(
-                    &format!("[output cut at {} MiB]", MAX_SHOWN >> 20),
+                    &format!("[output cut at {}]", size(self.max)),
                     Some(Paint::JejejeDetail),
                 );
             }
@@ -253,6 +264,17 @@ impl Lines {
                 }
             }
         }
+    }
+}
+
+/// `bytes` as a person reads a size: `1 MiB`, `64 KiB`.
+fn size(bytes: usize) -> String {
+    if bytes >= 1 << 20 && bytes.is_multiple_of(1 << 20) {
+        format!("{} MiB", bytes >> 20)
+    } else if bytes >= 1 << 10 && bytes.is_multiple_of(1 << 10) {
+        format!("{} KiB", bytes >> 10)
+    } else {
+        format!("{bytes} bytes")
     }
 }
 

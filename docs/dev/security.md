@@ -551,6 +551,20 @@ network features.
   characters, and the rest is read away for the summary, never kept. None of it reaches a log
   or `*Messages*`: the summary, or the first line of standard error with a failure, is shown in
   the echo area alone.
+- `jejeje-prepare` (step 3, J3) runs `je contests` from the home directory and `je prepare` in
+  the buffer's directory, in trusted and untrusted projects alike (ADR 0191's "Trust"), with
+  J2's base variables and process groups, on a thread of their own: 30 s and 120 s, the group
+  ended past them and at oso's exit, and nothing started for a job stopped before its turn.
+  Nothing is prepared from a buffer that may hold secrets, nor from a terminal, whose OSC 7
+  must not choose where a process writes (ADR 0141); with no project, the directory is left
+  out of `PATH`. The contest list is cleaned and capped as `*jejeje*`'s output is, at most 5000
+  rows, an id only of ASCII letters, digits, `_`, `-` and `.` with no `..`. `je prepare` is
+  given a listed contest's address only if it is a judge's `https` page, else its id, or typed
+  text of one printable line, at most 2048 characters, always after `--` so it is never an
+  option; a typed answer a secret was yanked into is refused, and the query reaches neither the
+  spawn's log line nor `*Messages*`. What it wrote shows only on a failure, at most 64 KiB, in
+  `*jejeje*`'s float, and only while the person is still where they asked, so that no key
+  meant for another buffer reaches the float's `t`; the reason is in the echo area alone.
 - enghi's capture (ADR 0191, step 4, E2) sends the typed line, at most 1000 characters, to
   enghi at once, and then to Anthropic through the person's `claude -p` for its tidy, unless
   `[enghi] tidy = false`: the line alone, as one JSON object on its standard input that the

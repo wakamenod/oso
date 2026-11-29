@@ -291,7 +291,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   written at its end only with `Editor::append_internal_text` (`app/jejeje/float.rs`): the
   thread plans the run (`plan.rs`), runs the compile and `je test` (`testing.rs`), streams
   their output in whole lines and ends each run with its process group (`stream.rs`), and
-  cleans, paints and sums up the lines (`results.rs`).
+  cleans, paints and sums up the lines (`results.rs`). `jejeje-prepare` (J3) lists a judge's
+  contests and runs `je prepare` on the thread (`prepare.rs`); the host opens the contest's
+  prompt over them, or a text one, with `set_listed` and `open_host_prompt` (`preparing.rs`).
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The
