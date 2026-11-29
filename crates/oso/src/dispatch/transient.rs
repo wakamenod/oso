@@ -35,6 +35,10 @@ impl Dispatcher {
         if ran && self.rename_waits && !self.not_input && self.keymaps.keyboard_quit == Some(id) {
             editor.request_server(oso_core::editor::ServerRequest::CancelRename);
         }
+        // And a format that waits for its server (ADR 0192, step 5).
+        if ran && self.format_waits && !self.not_input && self.keymaps.keyboard_quit == Some(id) {
+            editor.request_server(oso_core::editor::ServerRequest::CancelFormat);
+        }
     }
 
     /// Whether command `id` was the person's typing of a character: not an agent's, nor what
@@ -47,6 +51,12 @@ impl Dispatcher {
     /// step 14): the host's to say, after each change.
     pub fn set_rename_waits(&mut self, waits: bool) {
         self.rename_waits = waits;
+    }
+
+    /// Whether a format waits for its server, which `C-g` then stops (ADR 0192, step 5): the
+    /// host's to say, after each change.
+    pub fn set_format_waits(&mut self, waits: bool) {
+        self.format_waits = waits;
     }
 
     /// Before command `id` runs: each layer it is not one of the commands of closes, and a

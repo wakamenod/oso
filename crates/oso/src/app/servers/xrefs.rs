@@ -110,7 +110,8 @@ impl App {
             | AskKind::ResolveAction
             | AskKind::ExecuteCommand
             | AskKind::PrepareRename
-            | AskKind::Rename => return,
+            | AskKind::Rename
+            | AskKind::Format => return,
         };
         let Some(running) = self.servers.running.get(index) else {
             return;

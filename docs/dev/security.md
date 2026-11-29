@@ -445,6 +445,15 @@ network features.
   its controls and bidi and invisible characters written out; one too large to show, or with
   edits that overlap, is refused, not shown in part. The new name is at most 256 bytes with no
   control, and neither it nor an edit's text is logged.
+- Formatting (`M-x lsp-format-buffer`, [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
+  step 5) is the person's alone, as its command is `Person`, and is never run by a save: a
+  formatter may run a program. It is the one server edit applied with no preview. Its answer
+  edits only the buffer asked about, at the revision asked about, whole or not at all, never one
+  that may hold secrets or is read-only: at most 65,536 edits and 16 MiB of new text, with no
+  control but a tab or a line feed; bidi and invisible characters pass, shown as T3 shows them.
+  It is one change to undo and leaves the buffer unsaved, so nothing it wrote reaches the disk
+  without the person's save. No edit's text is logged, and the server's error is shown
+  unlogged.
 - A call to a service on this machine is a run of curl, never a socket of oso's own, through
   one module, `loopback` ([ADR 0191](adr/0191-local-tools-and-services.md), from
   [ADR 0175](adr/0175-dictation-through-typewhisper.md)): curl by absolute path, with only

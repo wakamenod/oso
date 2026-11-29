@@ -106,6 +106,12 @@ pub const ACTION_DIAGNOSTICS_MAX: usize = 64;
 /// The most bytes of a rename's new name, and of a prepare's placeholder as it is shown
 /// (step 14).
 pub const NEW_NAME_BYTES_MAX: usize = 256;
+/// The most text edits one formatting answer may make (ADR 0192, step 5): a whole buffer
+/// reindented, at a line an edit.
+pub(crate) const FORMAT_EDITS_MAX: usize = 65_536;
+/// The most bytes of new text one formatting answer may insert (ADR 0192, step 5): twice the
+/// largest document sent.
+pub(crate) const FORMAT_BYTES_MAX: usize = 16 << 20;
 
 /// The most bytes queued for the writer. Sync cannot drop a message, so past this the
 /// server is stopped (step 3).
@@ -121,6 +127,9 @@ pub const INITIALIZE_WAIT: Duration = Duration::from_secs(60);
 pub const DEFINITION_WAIT: Duration = Duration::from_secs(10);
 /// How long a rename may take: a server may read the whole workspace for one (step 14, Q7).
 pub const RENAME_WAIT: Duration = Duration::from_secs(30);
+/// How long formatting may take, as a rename (ADR 0192, step 5): a server may run a program
+/// for it.
+pub(crate) const FORMAT_WAIT: Duration = Duration::from_secs(30);
 /// How long a completion or hover request may take (steps 9 and 10).
 pub const COMPLETION_WAIT: Duration = Duration::from_secs(3);
 /// How long `shutdown` may take (step 3).

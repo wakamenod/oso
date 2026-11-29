@@ -2,7 +2,7 @@
 //! a request at the position its offset is in the text the server has, a newer one cancelling
 //! the older of its kind for the document, and each answer, the places of a definition or the
 //! text of a description, or the end of its wait or of the run, becomes an [`Answer`] for the
-//! UI. Code actions' are in `actions`, a rename's in `rename`.
+//! UI. Code actions' are in `actions`, a rename's in `rename`, a format's in `format`.
 //!
 //! Must not depend on: the process or the pipes; the run sends, and the reporter hands over.
 
@@ -54,6 +54,11 @@ impl Session {
             if let Err(why) = why {
                 self.fail(ask, why.to_owned());
             }
+            return Ok(());
+        }
+        // Nor one that does not format (ADR 0192, step 5).
+        if let Some(why) = Self::format_refused(run, &ask) {
+            self.fail(ask, why.to_owned());
             return Ok(());
         }
         let Some((uri, text)) = self.documents.as_sent(ask.document, ask.revision) else {
@@ -156,6 +161,9 @@ impl Session {
                 let name = name.ok_or("a rename takes a new name, short and with no control")?;
                 protocol::rename_params(uri, at, name)
             }
+            (AskKind::Format, AskContext::Format { tab_size, spaces }) => {
+                protocol::formatting_params(uri, tab_size, spaces)
+            }
             _ => return Err("an ask of this kind takes another context".to_owned()),
         })
     }
@@ -200,6 +208,7 @@ impl Session {
             AskKind::ExecuteCommand => return self.executed(id, ask, took),
             AskKind::PrepareRename => return self.prepared_rename(run, (id, ask), &result, took),
             AskKind::Rename => return self.renamed(run, (id, ask), &result, took),
+            AskKind::Format => return self.formatted(run, (id, ask), &result, took),
             AskKind::Definition | AskKind::References => {}
         }
         let (located, left) = protocol::located(&result);

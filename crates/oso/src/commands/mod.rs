@@ -25,6 +25,7 @@ pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
 mod files;
+mod format;
 pub(crate) mod help;
 mod indent;
 mod isearch;
@@ -130,6 +131,7 @@ const TABLES: &[&[Command]] = &[
     prefix::COMMANDS,
     projects::COMMANDS,
     recovery::COMMANDS,
+    format::COMMANDS,
     rename::COMMANDS,
     replace::COMMANDS,
     restart::COMMANDS,
@@ -738,6 +740,8 @@ mod tests {
         "lsp-describe-scroll-down",
         "lsp-describe-scroll-up",
         "lsp-diagnostics",
+        // Answering can make the server run a program (ADR 0192, step 5).
+        "lsp-format-buffer",
         "lsp-go-to-xref",
         "lsp-rename",
         "lsp-rename-apply",
