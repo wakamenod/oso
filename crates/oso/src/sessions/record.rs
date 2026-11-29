@@ -540,7 +540,9 @@ mod tests {
                 known: known(&[]),
             });
         }
-        assert!(worker.flush(std::time::Duration::from_secs(10)));
+        // No deadline: each write syncs the file to the disk, which a busy machine can make
+        // take seconds, and what is tested is the order. A thread that ended says no at once.
+        assert!(worker.flush(std::time::Duration::MAX));
         assert_eq!(read(&scratch.oso()).len(), 20);
     }
 

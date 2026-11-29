@@ -524,6 +524,23 @@ fn a_place_names_a_worktree_with_its_repository() {
     assert_eq!(place(Path::new("/")), "/");
 }
 
+/// The batches the thread sent for one search, up to the one that ends it. A batch goes once
+/// [`BATCH_EVERY`] passed since the last, so a busy machine sends rows before their end: the
+/// rows are all the batches', not the first's.
+pub(super) fn found_whole(reports: &mpsc::Receiver<Report>) -> Vec<Found> {
+    let mut batches = Vec::new();
+    loop {
+        let Report::Found(found) = reports.recv_timeout(Duration::from_secs(10)).unwrap() else {
+            panic!("rows first");
+        };
+        let end = found.end.is_some();
+        batches.push(found);
+        if end {
+            return batches;
+        }
+    }
+}
+
 #[test]
 fn the_thread_searches_and_previews() {
     let scratch = Scratch::new("thread");
@@ -534,11 +551,9 @@ fn the_thread_searches_and_previews() {
         let _ = sent.lock().unwrap().send(report);
     });
     history.search(request("record", ConversationScope::all()));
-    let Report::Found(found) = reports.recv_timeout(Duration::from_secs(10)).unwrap() else {
-        panic!("rows first");
-    };
-    assert_eq!(found.hits.len(), 1);
-    assert_eq!(found.end, Some(WalkEnd { cut: false }));
+    let found = found_whole(&reports);
+    assert_eq!(found.iter().map(|batch| batch.hits.len()).sum::<usize>(), 1);
+    assert_eq!(found.last().unwrap().end, Some(WalkEnd { cut: false }));
     history.preview(ConversationPreviewRequest {
         generation: 7,
         session: older.as_str().into(),
