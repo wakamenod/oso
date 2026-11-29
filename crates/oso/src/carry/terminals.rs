@@ -75,6 +75,16 @@ pub struct SessionState {
     /// The name its `claude` was started with, where a rename changed the record's since
     /// (ADR 0155).
     pub launched_as: Option<String>,
+    /// The process its bridge slot on the agent channel is kept for (ADR 0121, "A bridge slot
+    /// is kept for its first process, as amended"), so that the new instance keeps it too.
+    pub bridge: Option<CarriedBridge>,
+}
+
+/// A session's bridge process, by its id and when it started, as the system said.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CarriedBridge {
+    pub pid: u32,
+    pub started: SystemTime,
 }
 
 /// What an entry says of `terminal`, beside its item. An error if a path is not UTF-8.
@@ -92,6 +102,11 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
             "pinned": session.pinned,
             "changed": session.changed,
             "launched_as": session.launched_as,
+            // One whose start cannot be written goes as none, which keeps nothing for it.
+            "bridge": session.bridge.and_then(|bridge| {
+                let started = micros(bridge.started)?;
+                Some(json!({ "pid": bridge.pid, "started": started }))
+            }),
         }),
     };
     Ok(json!({
@@ -223,7 +238,24 @@ fn parse_session(session: &Map<String, Value>) -> Result<SessionState, String> {
         pinned: switch(session, "pinned")?,
         changed: session.get("changed").and_then(Value::as_u64).unwrap_or(0),
         launched_as: text(session, "launched_as")?,
+        bridge: match session.get("bridge") {
+            None | Some(Value::Null) => None,
+            Some(Value::Object(bridge)) => Some(parse_bridge(bridge)?),
+            Some(_) => return Err("a session's bridge is not an object".into()),
+        },
     })
+}
+
+/// A session's bridge process: its id, never the first process's, and when it started.
+fn parse_bridge(bridge: &Map<String, Value>) -> Result<CarriedBridge, String> {
+    let pid = (bridge.get("pid").and_then(Value::as_u64))
+        .and_then(|pid| u32::try_from(pid).ok())
+        .filter(|&pid| pid > 1)
+        .ok_or("a session's bridge has no process id")?;
+    let started = (bridge.get("started").and_then(Value::as_u64))
+        .and_then(|at| SystemTime::UNIX_EPOCH.checked_add(Duration::from_micros(at)))
+        .ok_or("a session's bridge has no start")?;
+    Ok(CarriedBridge { pid, started })
 }
 
 /// A string field of at most [`MAX_TEXT`] bytes, if there.
@@ -315,7 +347,7 @@ mod tests {
 
     use serde_json::json;
 
-    use super::{SessionState, TerminalState, entry, parse};
+    use super::{CarriedBridge, SessionState, TerminalState, entry, parse};
     use crate::carry::format::Items;
     use crate::carry::tests::absolute;
 
@@ -345,6 +377,10 @@ mod tests {
                 pinned: true,
                 changed: 7,
                 launched_as: Some("wa".into()),
+                bridge: Some(CarriedBridge {
+                    pid: 4343,
+                    started: SystemTime::UNIX_EPOCH + Duration::from_micros(1_700_000_000_654_321),
+                }),
             }),
             shell,
         }
@@ -365,6 +401,37 @@ mod tests {
                 let entry = entry(&written).unwrap();
                 assert_eq!(parsed(json!([entry])).unwrap(), vec![written]);
             }
+        }
+    }
+
+    /// A session's bridge is a process id and a start, or nothing, as from a state before it was
+    /// carried.
+    #[test]
+    fn a_sessions_bridge_is_a_process_and_its_start() {
+        let mut written = entry(&terminal(true)).unwrap();
+        written["session"]["bridge"] = serde_json::Value::Null;
+        let back = parsed(json!([written.clone()])).unwrap();
+        assert_eq!(back[0].session.as_ref().unwrap().bridge, None, "none");
+        written["session"].as_object_mut().unwrap().remove("bridge");
+        let back = parsed(json!([written.clone()])).unwrap();
+        assert_eq!(
+            back[0].session.as_ref().unwrap().bridge,
+            None,
+            "a state from before"
+        );
+        for (case, bridge) in [
+            ("not an object", json!(3)),
+            ("no pid", json!({ "started": 1 })),
+            ("the first process", json!({ "pid": 1, "started": 1 })),
+            ("no start", json!({ "pid": 4343 })),
+            (
+                "a start that is no time",
+                json!({ "pid": 4343, "started": "now" }),
+            ),
+        ] {
+            written["session"]["bridge"] = bridge;
+            let failed = parsed(json!([written.clone()])).unwrap_err();
+            assert!(failed.contains("bridge"), "{case}: {failed}");
         }
     }
 

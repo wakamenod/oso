@@ -1,6 +1,7 @@
 # 0133. Keeping terminals and sessions over an update of the installed oso
 
-- Status: Accepted, amended by 0137 and 0165
+- Status: Accepted, amended by 0137 and 0165; a carried session's bridge binding, by ADR
+  0121's "A bridge slot is kept for its first process, as amended" (2026-11-29)
 - Date: 2026-11-15
 
 ## Context
