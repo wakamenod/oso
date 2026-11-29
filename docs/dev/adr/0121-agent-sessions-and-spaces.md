@@ -2106,6 +2106,14 @@ while its TUI waited at its prompt, and check 4 refused its worktree's removal a
   comes (p50 122 µs and 121 µs at 400 × 100), and 16 µs more (p50) with a line of output before
   each move. The UI thread compares at most 40 rows and keeps them; moving the view sends the
   worker nothing, as the feed counts the live rows' own generation then.
+- **Fuzzing:** one hour of `just fuzz-term` with `ReleaseSafe` in a Linux container of 2 CPUs,
+  run on this change and on the main branch before it, both with seed 111704828, so both
+  fed the same inputs. Neither stopped. This change took 413,525 inputs and the main branch
+  403,658, both with 1,041 slow (over 500 ms): 0.252 % and 0.258 % of the inputs, with a p99
+  of 6.7 s and 7.0 s among the slow ones. The 929 inputs slow in both took the same time on
+  each (a mean ratio of 1.005), so reading the live rows adds no cost these inputs show. The container's
+  two CPUs, not the change, make slow inputs more common there than on the Mac mini (ADR 0120,
+  step 4a). The Mac mini's hour with `ReleaseFast` and with `ReleaseSafe` waits for a quiet CI.
 - **Not covered:** a read that fails after an earlier one leaves the earlier rows, so the state
   follows them for a while and is not marked; no failure was seen in the tests. The alternate
   screen has no scrollback, so a full-screen program is unchanged.
