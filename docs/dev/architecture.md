@@ -894,9 +894,12 @@ The UI thread never blocks on I/O or parsing:
   the 3 s grace period, from instants it is given, so its tests need no clock. The thread judges
   a session's screen only after it changed, at most 10 times a second, and wakes on its own only
   while a debounce or grace period waits. It sends the UI thread only changes
-  (`UserEvent::Sessions`). Step 3's screen feed (`app/sessions/feed.rs`) hands it a session's
-  screen from ADR 0120's kept grid after a snapshot is merged, at most every 100 ms and only
-  on a change, into a slot of one screen per session; step 2 built
+  (`UserEvent::Sessions`). Step 3's screen feed (`app/sessions/feed.rs`, its pass in
+  `app/sessions/watch/feeding.rs`) hands it a session's screen from ADR 0120's kept grid after
+  a snapshot is merged, or, while the person has the terminal scrolled back, the live screen's
+  rows its terminal read apart from the view (ADR 0121, "A scrolled-back terminal's state, as
+  amended"), at most every 100 ms and only on a change, into a slot of one screen per session;
+  step 2 built
   it against recorded screens, and `session-explain-file` explains a saved one in
   `*Session explain*`, a buffer the agent channel cannot read.
 - What follows a session's change is made once after the event that brought it

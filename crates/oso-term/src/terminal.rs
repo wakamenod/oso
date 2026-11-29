@@ -70,6 +70,8 @@ enum Request {
     Scroll(Scroll),
     Resize(Size),
     Palette(Palette),
+    /// Read the live screen's last rows while the view is scrolled back: this many, 0 for none.
+    Live(u16),
     Recycle(Snapshot),
     HangUp,
     /// a restart (ADR 0120, step 11; ADR 0133): see `handoff`.
@@ -278,6 +280,13 @@ impl Terminal {
     /// `Snapshot::scrolled`. Output while scrolled back keeps the view on the same lines.
     pub fn scroll(&self, scroll: Scroll) {
         self.request(Request::Scroll(scroll));
+    }
+
+    /// While the view is scrolled back, each snapshot that follows output, a resize or the
+    /// view leaving the bottom carries the live screen's last `rows` non-empty rows as text
+    /// (`Snapshot::live`). 0, the default, stops it. At most `limits::LIVE_ROWS_MAX`.
+    pub fn read_live(&self, rows: u16) {
+        self.request(Request::Live(rows));
     }
 
     fn input(&self, input: Input) -> Result<(), QueueFull> {

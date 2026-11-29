@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 use oso_platform::process::pty::Size;
 
 use super::Request;
-use super::thread::{Hold, Inputs, judge};
+use super::thread::{Hold, Inputs, Live, judge};
 use crate::engine::ghostty::Ghostty;
 use crate::engine::{Effect, Engine};
 use crate::event::Event;
@@ -414,6 +414,8 @@ struct Driver {
     replies: Vec<u8>,
     inputs: Inputs,
     hold: Hold,
+    /// Reads the live rows as a hosted session's terminal does, while the view is scrolled.
+    live: Live,
     now: Instant,
 }
 
@@ -433,6 +435,11 @@ impl Driver {
             replies: Vec::new(),
             inputs: Inputs::new(),
             hold: Hold::default(),
+            live: {
+                let mut live = Live::default();
+                live.ask(limits::LIVE_ROWS_MAX);
+                live
+            },
             now: Instant::now(),
         }
     }
@@ -476,8 +483,16 @@ impl Driver {
             return;
         }
         self.engine.snapshot(&mut self.snapshot, &mut self.spare);
+        self.live.touched();
+        self.live.read(&mut self.engine, &mut self.snapshot);
         let s = &self.snapshot;
         assert!(s.scrolled <= s.history, "{} {}", s.scrolled, s.history);
+        let live = s.live.as_deref().unwrap_or_default();
+        assert!(live.len() <= usize::from(limits::LIVE_ROWS_MAX));
+        assert!(
+            live.iter()
+                .all(|row| row.len() <= limits::LIVE_ROW_BYTES_MAX)
+        );
         self.snapshot.clear(&mut self.spare);
     }
 

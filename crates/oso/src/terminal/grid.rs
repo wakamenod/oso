@@ -2,7 +2,9 @@
 //! draws it, merged from the rows each snapshot says changed. A row gets a new generation when
 //! it changes, so the renderer shapes only rows that did. The mouse's selection is kept here
 //! too (step 4b-2): its cells are drawn `SELECTED`, it follows its text while output scrolls,
-//! and output into it, or a new size, clears it.
+//! and output into it, or a new size, clears it. While the view is scrolled back, it keeps the
+//! live screen's rows its terminal read for a hosted session (ADR 0121, Q6 as amended), with a
+//! generation of their own.
 //!
 //! Must not depend on: `app` or the terminal's thread. A snapshot is read here and given back
 //! by the caller.
@@ -44,6 +46,11 @@ pub(crate) struct Grid {
     /// Lines in the scrollback.
     history: usize,
     selection: Option<Selection>,
+    /// While the view is scrolled back, the live screen's last rows as its terminal last read
+    /// them, for a hosted session's state (ADR 0121, Q6 as amended); `None` at the bottom.
+    live: Option<Vec<String>>,
+    /// The generation the live rows were kept at: moving the view does not raise it.
+    live_generation: u64,
     /// A row's text, read again into the same string while a selection is checked.
     scratch: String,
 }
@@ -306,7 +313,45 @@ impl Grid {
         self.size
     }
 
-    /// Raised by every row that changes: the same number means the same rows.
+    /// Merges `snapshot` in, as [`Grid::apply`] does, and keeps the live rows it carried,
+    /// taking them from it: what the UI does with each snapshot it takes.
+    pub(crate) fn merge(&mut self, snapshot: &mut Snapshot) {
+        self.apply(snapshot);
+        self.keep_live(snapshot.live.take());
+    }
+
+    /// Keeps the live rows a snapshot carried, which raises the generation and the live rows'
+    /// own when they differ from those kept. At the bottom none are kept: the rows are the live
+    /// screen. Its view's scroll is the last snapshot's, so it follows [`Grid::apply`].
+    fn keep_live(&mut self, live: Option<Vec<String>>) {
+        if self.scrolled == 0 {
+            self.live = None;
+            return;
+        }
+        if let Some(live) = live
+            && self.live.as_ref() != Some(&live)
+        {
+            self.next += 1;
+            self.live_generation = self.next;
+            self.live = Some(live);
+        }
+    }
+
+    /// The generation the live rows were last kept at, which only they raise: the feed's
+    /// number while the view is scrolled back, so that moving the view sends nothing. It is
+    /// one of [`Grid::generation`]'s values, so it never equals one the feed saw at the bottom
+    /// before the view left it.
+    pub(crate) fn live_generation(&self) -> u64 {
+        self.live_generation
+    }
+
+    /// While the view is scrolled back, the live screen's last rows, if its terminal read them.
+    pub(crate) fn live_rows(&self) -> Option<&[String]> {
+        self.live.as_deref()
+    }
+
+    /// Raised by every row that changes, and by the live rows read while scrolled back: the
+    /// same number means the same rows.
     pub(crate) fn generation(&self) -> u64 {
         self.next
     }
@@ -470,6 +515,7 @@ mod tests {
             history: 0,
             scrolled: 0,
             events: Vec::new(),
+            live: None,
             dropped_events: 0,
         }
     }
@@ -478,6 +524,45 @@ mod tests {
         let mut rows: Vec<GridRow<'_>> = Vec::new();
         grid.rows_into(&mut rows);
         rows.iter().map(|row| row.generation).collect()
+    }
+
+    #[test]
+    fn live_rows_are_kept_only_while_scrolled_back_and_raise_the_generation_when_they_differ() {
+        let live = |rows: &[&str]| Some(rows.iter().map(|&row| row.to_owned()).collect());
+        let mut grid = Grid::default();
+        grid.apply(&snapshot(size(2, 4), vec![row(0, "a")]));
+        grid.keep_live(live(&["x"]));
+        assert_eq!(
+            grid.live_rows(),
+            None,
+            "at the bottom the rows are the live screen"
+        );
+        let back = Snapshot {
+            scrolled: 3,
+            ..snapshot(size(2, 4), Vec::new())
+        };
+        grid.apply(&back);
+        let before = grid.generation();
+        grid.keep_live(live(&["❯ "]));
+        assert_eq!(grid.live_rows(), Some(&["❯ ".to_owned()][..]));
+        let read = grid.generation();
+        assert!(read > before);
+        assert_eq!(grid.live_generation(), read);
+        let moved = Snapshot {
+            scrolled: 5,
+            ..snapshot(size(2, 4), vec![row(0, "old")])
+        };
+        grid.apply(&moved);
+        grid.keep_live(None);
+        assert!(grid.generation() > read, "the view's rows changed");
+        assert_eq!(grid.live_generation(), read, "the live rows did not");
+        grid.keep_live(live(&["❯ "]));
+        grid.keep_live(None);
+        assert_eq!(grid.live_generation(), read, "the same rows, or none read");
+        assert_eq!(grid.live_rows(), Some(&["❯ ".to_owned()][..]));
+        grid.apply(&snapshot(size(2, 4), Vec::new()));
+        grid.keep_live(None);
+        assert_eq!(grid.live_rows(), None, "back at the bottom");
     }
 
     #[test]

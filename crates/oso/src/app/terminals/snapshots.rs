@@ -84,7 +84,7 @@ impl App {
             // Another may wait already, as the end does behind one in flight: the next frame
             // looks again, so that this one takes one only.
             again = true;
-            hosted.grid.apply(&snapshot);
+            hosted.grid.merge(&mut snapshot);
             let buffer = self.editor.buffer(id);
             let (echo_off, job) = flags(&snapshot, buffer);
             reported.push((id, echo_off, job));

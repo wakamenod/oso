@@ -293,10 +293,11 @@ impl App {
             .values()
             .chain(worktrees.creating.values())
             .any(|brief| brief.place.starts_with(path));
-        let busy = running_sessions(self.hosting.table.all(), &self.watch)
+        let stale_screen = |session: &Hosted| self.stale_screen(session);
+        let busy = running_sessions(self.hosting.table.all(), &self.watch, &stale_screen)
             .into_iter()
             .filter(|session| !session.settled && session.directory.starts_with(path))
-            .map(|session| session.name)
+            .map(|session| session.shown())
             .collect();
         // The registry's half, and with it a background shell's, is the job's to read.
         Held {
@@ -324,10 +325,11 @@ impl App {
             .map(|brief| brief.place.clone())
             .collect();
         let sessions = self.hosting.table.all();
+        let stale_screen = |session: &Hosted| self.stale_screen(session);
         Snapshot {
             unsaved,
             briefs,
-            sessions: running_sessions(sessions, &self.watch),
+            sessions: running_sessions(sessions, &self.watch, &stale_screen),
             hosted: hosted_pids(sessions),
         }
     }
@@ -382,8 +384,13 @@ pub(in crate::app) fn settled(state: Option<State>) -> bool {
 }
 
 /// The hosted sessions that run, neither failed nor stopped, each with whether it is
-/// [`settled`]: check 4's half that the UI thread knows.
-fn running_sessions(sessions: &[Hosted], watch: &Watch) -> Vec<HostedSession> {
+/// [`settled`], and `stale_screen` its screen could not be read: check 4's half that the UI thread
+/// knows.
+fn running_sessions(
+    sessions: &[Hosted],
+    watch: &Watch,
+    stale_screen: &dyn Fn(&Hosted) -> bool,
+) -> Vec<HostedSession> {
     sessions
         .iter()
         .filter(|session| session.runs())
@@ -400,6 +407,7 @@ fn running_sessions(sessions: &[Hosted], watch: &Watch) -> Vec<HostedSession> {
                     _ => None,
                 },
                 settled: settled(state),
+                stale_screen: stale_screen(session),
             })
         })
         .collect()

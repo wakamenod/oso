@@ -1,7 +1,7 @@
 //! A session's row of `*Spaces*` (ADR 0131, ADR 0140): its indent and guides, its mark, its
 //! label cut in the middle, its place where there is room, and its age at the right edge; and
 //! a second line, its reason, for a session that needs input or failed, or did not resume, or
-//! has nested sessions that need input.
+//! has nested sessions that need input, or whose state may be old.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, as the list.
 
@@ -14,6 +14,7 @@ use super::{
     Beat, Entry, Key, Line, PLACE_FROM, Rendered, SPINNER, age, cells, cut, cut_middle, face, mark,
     pad, shown_age, unmarked,
 };
+use crate::sessions::screen::UNREAD;
 use crate::sessions::state::State;
 
 /// The mark of a session an agent started without asking (ADR 0135, as built).
@@ -150,7 +151,8 @@ impl<'e> Row<'e> {
         }
     }
 
-    /// Its reason, on the line under it, only where the person has something to do.
+    /// Its reason, on the line under it, only where the person has something to do, or where
+    /// its state may be old.
     fn reason(&self, out: &mut Rendered, width: usize, line: Line) {
         let entry = self.entry;
         let own = match entry.state {
@@ -159,6 +161,11 @@ impl<'e> Row<'e> {
             _ => None,
         };
         let own = own.filter(|own| !own.is_empty());
+        let stale = entry.stale_screen.then(|| match own {
+            Some(own) => format!("state may be old: {UNREAD} · {own}"),
+            None => format!("state may be old: {UNREAD}"),
+        });
+        let own = stale.as_deref().or(own);
         let reason = match (self.waiting, own) {
             (0, None) => return,
             (0, Some(own)) => own.to_owned(),

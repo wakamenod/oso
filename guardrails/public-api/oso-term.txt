@@ -1,6 +1,8 @@
 pub mod oso_term
 pub mod oso_term::limits
 pub const oso_term::limits::INPUT_QUEUE_MAX: usize
+pub const oso_term::limits::LIVE_ROWS_MAX: u16
+pub const oso_term::limits::LIVE_ROW_BYTES_MAX: usize
 pub const oso_term::limits::SCROLLBACK_DEFAULT: usize
 pub const oso_term::limits::SCROLLBACK_MAX: usize
 pub enum oso_term::Button
@@ -362,6 +364,7 @@ pub oso_term::Snapshot::echo_off: bool
 pub oso_term::Snapshot::events: alloc::vec::Vec<oso_term::Event>
 pub oso_term::Snapshot::foreground_job: bool
 pub oso_term::Snapshot::history: usize
+pub oso_term::Snapshot::live: core::option::Option<alloc::vec::Vec<alloc::string::String>>
 pub oso_term::Snapshot::modes: oso_term::Modes
 pub oso_term::Snapshot::rows: alloc::vec::Vec<oso_term::Row>
 pub oso_term::Snapshot::scrolled: usize
@@ -397,6 +400,7 @@ impl oso_term::Terminal
 pub fn oso_term::Terminal::hang_up(&self)
 pub fn oso_term::Terminal::paste(&self, alloc::string::String, bool) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::pid(&self) -> core::option::Option<u32>
+pub fn oso_term::Terminal::read_live(&self, u16)
 pub fn oso_term::Terminal::recycle(&self, oso_term::Snapshot)
 pub fn oso_term::Terminal::resize(&self, oso_platform::process::pty::Size)
 pub fn oso_term::Terminal::scroll(&self, oso_term::Scroll)

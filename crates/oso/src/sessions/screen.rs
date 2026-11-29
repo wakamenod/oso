@@ -19,6 +19,11 @@ pub const MAX_ROW_BYTES: usize = 1024;
 /// The most bytes kept of the title, cut on a character's boundary.
 pub const MAX_TITLE_BYTES: usize = 1024;
 
+/// Why a session's state may be old, where `*Spaces*` and check 4 say so: its terminal is
+/// scrolled back and no live rows of it could be read (ADR 0121, "A scrolled-back terminal's
+/// state, as amended").
+pub const UNREAD: &str = "its terminal is scrolled back and its screen could not be read";
+
 /// The fewest `─` a row needs to be a rule, the line the TUI draws above and below its prompt.
 const MIN_RULE_CHARS: usize = 3;
 

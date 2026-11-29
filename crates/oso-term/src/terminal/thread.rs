@@ -2,7 +2,8 @@
 //! in it, and then reads at most 64 KiB at a time, parses for at most 4 ms (and at most 1 MiB)
 //! before it looks at the UI's requests again, encodes and writes what is queued, judges each
 //! effect, looks at the PTY's flags for a password prompt around input and output (Q17), and
-//! at the same looks whether a job holds its foreground (ADR 0133), and sends a snapshot when the last one was taken and no synchronized update holds it back. When
+//! at the same looks whether a job holds its foreground (ADR 0133), and sends a snapshot when the last one was taken and no synchronized update holds it back,
+//! with the live screen's rows while the view is scrolled back, as the UI asked (`live`). When
 //! the PTY ends it reaps the child and sends the end.
 //!
 //! Must not depend on: the UI thread's state; it shares only the channels and `Shared`.
@@ -12,6 +13,7 @@ mod handoff;
 mod hold;
 mod inputs;
 mod judge;
+mod live;
 mod pointer;
 
 use std::collections::VecDeque;
@@ -37,6 +39,7 @@ pub(super) use handoff::adopt;
 pub(super) use hold::Hold;
 pub(super) use inputs::Inputs;
 pub(super) use judge::{judge, keep};
+pub(super) use live::Live;
 
 /// How often, and for how long, a child is looked for after the PTY ended.
 const REAP_EVERY: Duration = Duration::from_millis(50);
@@ -155,6 +158,8 @@ struct Running<'a> {
     echo: EchoWatch,
     /// What the thread knows of a job in the foreground (ADR 0133).
     job: Job,
+    /// The live screen's rows while the view is scrolled back.
+    live: Live,
     /// Output was read since the flags were last looked at.
     fed: bool,
     /// Output, input or a request reached the engine since it last built a snapshot: a wake
@@ -245,6 +250,7 @@ impl<'a> Running<'a> {
             inputs: Inputs::new(),
             echo: EchoWatch::default(),
             job: Job::default(),
+            live: Live::default(),
             fed: false,
             touched: true,
             detached: false,
@@ -278,6 +284,7 @@ impl<'a> Running<'a> {
             };
             if std::mem::take(&mut self.fed) {
                 self.touched = true;
+                self.live.touched();
                 // A PTY that ended has no flags worth reading: a failed look would read as a
                 // password prompt.
                 if !matches!(slice, Slice::Ended) {
@@ -355,6 +362,7 @@ impl<'a> Running<'a> {
             self.engine.resize(size);
             self.next.size = size;
             self.changed = true;
+            self.live.touched();
         }
     }
 
@@ -367,6 +375,7 @@ impl<'a> Running<'a> {
                 self.changed = true;
             }
             Request::Resize(size) => self.resize = Some(limits::clamp(size)),
+            Request::Live(rows) => self.live.ask(rows),
             Request::Palette(palette) => {
                 self.engine.set_palette(&palette);
                 self.changed = true;
@@ -484,6 +493,7 @@ impl<'a> Running<'a> {
         let built = std::mem::take(&mut self.touched);
         if built {
             self.changed |= self.engine.snapshot(&mut self.next, &mut self.spare);
+            self.changed |= self.live.read(&mut self.engine, &mut self.next);
         }
         if !std::mem::take(&mut self.changed) {
             return;

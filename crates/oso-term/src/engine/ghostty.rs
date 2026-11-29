@@ -13,6 +13,8 @@ mod pointers;
 mod raw;
 
 #[cfg(test)]
+mod live_tests;
+#[cfg(test)]
 mod manifest_tests;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -339,6 +341,10 @@ impl Engine for Ghostty {
             Scroll::Lines(delta) => self.vt.scroll(Some(delta.clamp(-most, most))),
             Scroll::Bottom => self.vt.scroll(None),
         }
+    }
+
+    fn live_rows(&mut self, most: usize, out: &mut Vec<String>) -> bool {
+        self.vt.live_rows(most, out)
     }
 
     fn modes(&self) -> Modes {

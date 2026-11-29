@@ -1,7 +1,9 @@
 //! The screen feed (ADR 0121 step 3, Q6): when a hosted session's screen, as the UI keeps it
 //! for its terminal (ADR 0120), goes to the sessions worker. At most once every
-//! [`FEED_EVERY`] a session, only when a row, the title or the progress changed, and never
-//! while the person has scrolled its terminal back: rules read the live screen only.
+//! [`FEED_EVERY`] a session, only when a row, the title or the progress changed. Rules read
+//! the live screen only: while the person has scrolled its terminal back, the live rows its
+//! terminal reads apart from the view go, and nothing while it has read none (ADR 0121, Q6 as
+//! amended).
 //!
 //! Must not depend on: the worker's thread, the terminal's thread, or how a frame is drawn.
 //! The instants come from the caller.
@@ -42,6 +44,10 @@ pub(in crate::app) struct Now<'a> {
     pub(in crate::app) progress: Option<Progress>,
     /// Lines the person has scrolled its terminal back.
     pub(in crate::app) scrolled: usize,
+    /// While scrolled back, the live screen's rows are known apart from the view: its terminal
+    /// reads them for the session (ADR 0121, Q6 as amended), and `generation` rises when they
+    /// change.
+    pub(in crate::app) live: bool,
 }
 
 impl Feed {
@@ -53,8 +59,9 @@ impl Feed {
             || fed.generation != screen.generation
             || fed.title != screen.title
             || fed.progress != screen.progress;
-        if !changed || screen.scrolled > 0 {
-            // Back at the bottom, the next snapshot raises the generation and looks again.
+        // Scrolled back, only the live rows its terminal read are the live screen; with none,
+        // nothing goes, and back at the bottom the next snapshot raises the generation.
+        if !changed || (screen.scrolled > 0 && !screen.live) {
             fed.waiting = false;
             return false;
         }
@@ -110,6 +117,7 @@ mod tests {
             title,
             progress: None,
             scrolled: 0,
+            live: false,
         }
     }
 
@@ -147,7 +155,7 @@ mod tests {
     }
 
     #[test]
-    fn nothing_goes_while_the_person_has_scrolled_back() {
+    fn nothing_goes_while_scrolled_back_with_no_live_rows() {
         let (mut feed, t0) = (Feed::default(), Instant::now());
         assert!(feed.look(1, screen(1, "a"), t0));
         let back = Now {
@@ -157,6 +165,38 @@ mod tests {
         assert!(!feed.look(1, back, t0 + FEED_EVERY));
         assert_eq!(feed.due(), None, "no wake while scrolled back");
         assert!(feed.look(1, screen(2, "a"), t0 + FEED_EVERY * 2));
+    }
+
+    /// The person scrolled back during a turn and left: the turn's end changes only the live
+    /// rows, under a view that stays where it is. It must still go, or the session stays
+    /// working until a key brings the view back (ADR 0121, Q6 as amended).
+    #[test]
+    fn a_turn_that_ends_under_a_scrolled_view_goes_from_the_live_rows() {
+        let (mut feed, t0) = (Feed::default(), Instant::now());
+        assert!(feed.look(1, screen(1, "a"), t0));
+        let ended = Now {
+            scrolled: 3,
+            live: true,
+            ..screen(2, "a")
+        };
+        assert!(feed.look(1, ended, t0 + FEED_EVERY));
+        let same = Now {
+            scrolled: 9,
+            live: true,
+            ..screen(2, "a")
+        };
+        assert!(!feed.look(1, same, t0 + FEED_EVERY), "the same live rows");
+        let soon = Now {
+            scrolled: 3,
+            live: true,
+            ..screen(3, "a")
+        };
+        assert!(!feed.look(1, soon, t0 + FEED_EVERY + FEED_EVERY / 2));
+        assert_eq!(
+            feed.due(),
+            Some(t0 + FEED_EVERY * 2),
+            "paced as at the bottom"
+        );
     }
 
     #[test]

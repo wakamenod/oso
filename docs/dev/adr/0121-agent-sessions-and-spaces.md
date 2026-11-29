@@ -8,7 +8,8 @@
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
-  process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29)
+  process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29); "A
+  scrolled-back terminal's state, as amended" (2026-11-29)
 - Date: 2026-11-12
 
 ## Context
@@ -227,7 +228,8 @@ question under [Questions](#questions), but Q14 (see [The author's choices](#the
 - **For a session oso hosts, the screen is the authority,** as herdr has it after leaving hooks:
   rules over 0120's host API, evaluated on the sessions worker, never on the UI thread.
   - The evidence: the last 40 non-empty rows of the live screen (never the person's scrolled view or
-    copy mode), the title, and OSC 9;4 progress, each with when it changed.
+    copy mode; while the view is scrolled back, read apart from it: "A scrolled-back terminal's
+    state, as amended"), the title, and OSC 9;4 progress, each with when it changed.
   - **A rule** has a state, a priority, a reason (for needs input), a region (`title`, `progress`,
     `bottom(N)`, `prompt_box`, `after_last_rule`, `above_prompt_box`), matchers (`contains`,
     `regex`, `line_regex`) combined with `any`, `all` and `not`, and an optional `hold` that keeps
@@ -1074,7 +1076,9 @@ approved these points:
 - **The screen feed goes through the UI thread** (Q6), not from each terminal's thread as
   step 2 proposed: after a session's snapshot is merged into ADR 0120's kept grid, its last
   rows, title and OSC 9;4 progress go to the worker at most every 100 ms, and only when
-  something changed, never while the person has scrolled back. The worker keeps them in a
+  something changed, never the person's scrolled-back view: while it is scrolled back, the live
+  screen's rows its terminal reads apart from it go ("A scrolled-back terminal's state, as
+  amended"). The worker keeps them in a
   slot of one screen per session, so a busy worker never queues more than one each.
 - **Other programs' sessions:** once oso has a session, the worker looks at Claude Code's
   registry once a second: a listing and a `stat` of each `<pid>.json`, read again with step
@@ -2051,6 +2055,60 @@ a restart carries the binding.
   first that claims it, as before. A native session carries none, as it is not carried
   running. The state's version is unchanged; an older reader ignores the field.
 - No public item changes.
+
+## A scrolled-back terminal's state, as amended
+
+Amended on 2026-11-29, with the author's choice through the coordinator. The screen feed sent
+nothing while the person had a session's terminal scrolled back, so that rules never read the
+person's view. But only input that sends bytes brings the view back to the bottom: the wheel and
+`C-s` do not, and neither does a turn a `SendMessage` starts. A session whose terminal was
+scrolled back during a turn and left so kept the state of its last screen, working, for hours
+while its TUI waited at its prompt, and check 4 refused its worktree's removal as busy.
+
+- **The live screen is read apart from the view.** A hosted session's terminal is asked, once it
+  is installed (started, or carried over a restart), for the live screen's last 40 non-empty rows,
+  each cut at 1 KiB on a character's boundary: the evidence's own bounds
+  (`Terminal::read_live`, ADR 0120's host API). While its view is scrolled back, its thread reads
+  them after output or a resize, once as the view leaves the bottom, once as it is asked, and
+  again with each snapshot it builds after a read the library refused; the snapshot carries them
+  (`Snapshot::live`). Moving the view reads nothing. The UI keeps the newest, and the feed
+  sends them as the screen's rows, paced as at the bottom. Back at the bottom, the snapshot's rows
+  are the live screen again. The person's view is never read, as before.
+- **A state that may be old says so.** Should no live rows have been read while the view is
+  scrolled back (the library refused the read, or the terminal was not asked yet), the feed still
+  sends nothing and the state holds. The session's row in `*Spaces*` then says "state may be old:
+  its terminal is scrolled back and its screen could not be read" under it, `session_list` and
+  `session_state` give it `"stale": "scrolled back"`, and check 4's refusal names it "NAME (its
+  terminal is scrolled back and its screen could not be read)". The author chose to say it only
+  when the read failed, not for every session scrolled back, whose state is then current.
+- **Check 4 refuses a worktree with a stale session in it,** whatever the session's last state:
+  a check that cannot be run refuses, and a screen that could not be read is one (the author's
+  choice). The mark and the refusal end once a read succeeds or the view is back at the bottom.
+- **Built with** libghostty-vt's `ghostty_terminal_grid_ref` on the active area's points and its
+  formatter's plain text of a selection, at the library's own size (a program's DECCOLM changes
+  it), in `engine::ghostty::raw::snapshot` with the other formatter calls. One formatter reads
+  blocks of 40 rows from the bottom up until 40 rows are kept, as each format walks the
+  library's pages to its selection; a block of more than 80 KiB of text is read a row at a
+  time, each row's write ending at 1 KiB. `terminal::thread::live` decides when to read. In the
+  `oso` binary, `Grid::merge` keeps the rows and `watch::feeding` sends them. The public items, approved by the author: `Terminal::read_live`, `Snapshot::live`,
+  `limits::LIVE_ROWS_MAX` (40) and `limits::LIVE_ROW_BYTES_MAX` (1024). Their declarations are
+  checked against the library's manifest, and the fuzz driver reads the live rows after each
+  case.
+- **Cost,** measured in release on the author's Mac, on the terminal's thread, never the UI's
+  (`engine::ghostty::live_tests`, `measure_wheel`), p99 of a read of 40 rows: full rows 26 µs at 80 × 50,
+  31 µs at 400 × 100 and 68 µs at 1000 × 500. Crafted screens cost most at 1000 × 500, where
+  rows that keep no text are still read: 62 µs for a blank screen but its last row, 151 µs for
+  rows erased in a colour and 261 µs for rows of written spaces, and up to 463 µs over runs, the
+  worst, for those under a full scrollback of 100,000 lines with the view deep in it; rows of joined emoji take
+  212 µs and cells of 30 combining marks 258 µs. Read a row at a time, the last case took 3.1 ms,
+  which is why rows are read in blocks. A read runs at most once a snapshot the UI takes. A
+  snapshot while the wheel moves the view costs the same with the read as without when no output
+  comes (p50 122 µs and 121 µs at 400 × 100), and 16 µs more (p50) with a line of output before
+  each move. The UI thread compares at most 40 rows and keeps them; moving the view sends the
+  worker nothing, as the feed counts the live rows' own generation then.
+- **Not covered:** a read that fails after an earlier one leaves the earlier rows, so the state
+  follows them for a while and is not marked; no failure was seen in the tests. The alternate
+  screen has no scrollback, so a full-screen program is unchanged.
 
 ## Consequences
 

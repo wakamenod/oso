@@ -79,7 +79,9 @@ When no rule matches, the session counts as idle.
 | `above_prompt_box` | the last row above the prompt box |
 
 Rows are the last 40 non-empty rows of the live screen. oso never reads your scrolled view or
-copy mode. Each row is cut at 1 KiB, and control characters become spaces.
+copy mode: while you have a session's terminal scrolled back, its terminal reads the live
+screen's rows apart from your view, so the state still follows the session. Each row is cut at
+1 KiB, and control characters become spaces.
 
 ### Recaps
 

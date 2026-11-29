@@ -55,7 +55,7 @@ pub(super) fn reading() -> Vec<Value> {
     vec![
         tool(
             "session_list",
-            "The agent sessions oso hosts, with each one's id, name, directory, state and age, the session that started it, and which one is you. Use it to follow the sessions you started. messaging_name is the name Claude Code knows the session's claude by: its registry's while it runs, else the one oso gives it at its next start or resume, which differs from name after a rename until then; Claude Code may add a suffix when two sessions share a name, so check ListAgents before SendMessage.",
+            "The agent sessions oso hosts, with each one's id, name, directory, state and age, the session that started it, and which one is you. A session whose state may be old, as its terminal is scrolled back and its screen could not be read, has stale: \"scrolled back\". Use it to follow the sessions you started. messaging_name is the name Claude Code knows the session's claude by: its registry's while it runs, else the one oso gives it at its next start or resume, which differs from name after a rename until then; Claude Code may add a suffix when two sessions share a name, so check ListAgents before SendMessage.",
             json!({
                 "offset": { "type": "integer", "minimum": 0, "description": "Where the list starts, when it holds more than one reply." },
             }),

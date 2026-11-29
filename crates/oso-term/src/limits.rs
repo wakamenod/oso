@@ -1,6 +1,6 @@
 //! The bounds every terminal keeps, whatever a program prints (ADR 0120): scrollback, queues,
 //! the sizes of what a sequence may carry and what a key encodes to, how long a synchronized
-//! update may hold the view, and the grid's size.
+//! update may hold the view, the grid's size, and the live rows a snapshot carries.
 //!
 //! Must not depend on: anything else in the crate.
 
@@ -26,6 +26,11 @@ pub(crate) const KEY_BYTES_MAX: usize = 128;
 /// that hold.
 pub(crate) const RENDER_HOLD_MAX: std::time::Duration = std::time::Duration::from_secs(1);
 
+/// The most rows of the live screen a snapshot carries while the view is scrolled back
+/// (`Terminal::read_live`), the rows a hosted session's state is read from (ADR 0121).
+pub const LIVE_ROWS_MAX: u16 = 40;
+/// The most bytes of each such row, cut on a character's boundary.
+pub const LIVE_ROW_BYTES_MAX: usize = 1024;
 /// The most bytes read from the PTY at once.
 pub(crate) const READ_CHUNK: usize = 64 << 10;
 /// The most bytes, and the longest time, parsed before the thread answers the UI's requests
