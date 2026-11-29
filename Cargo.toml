@@ -90,6 +90,10 @@ tree-sitter-json = "=0.24.8"
 # ADR 0157. Its external scanner keeps stacks of indentation. Built from oso's copy in
 # `patches/` (see `[patch.crates-io]`).
 tree-sitter-yaml = "=0.7.2"
+# ADR 0192. No external scanner.
+tree-sitter-c = "=0.24.2"
+# ADR 0192. Its external scanner keeps a raw string's delimiter, at most 16 characters.
+tree-sitter-cpp = "=0.23.4"
 
 # Dev-only (the `dev` features, ADR 0016). Release builds never contain them.
 # Deflate for screenshot PNGs. Pure Rust, forbids `unsafe`.
