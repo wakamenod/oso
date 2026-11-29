@@ -5,9 +5,10 @@
 //!
 //! - The labels come sorted by row, then column. A row finds its own with a search, and its
 //!   glyphs, which come in rising columns, walk them once.
-//! - A label's keys are printable ASCII, one a cell. Each is shaped once, alone, and kept until
-//!   the font changes, so a frame of labels shapes nothing. Anything else in a label's text
-//!   draws no glyph.
+//! - A label's keys are printable ASCII, one a cell, or the light shade, `░`, a review pane's
+//!   filler rows are drawn in (ADR 0199). Each is shaped once, alone, and kept until the font
+//!   changes, so a frame of labels shapes nothing. Anything else in a label's text draws no
+//!   glyph.
 //! - What the labels draw is held back while their layer is built ([`Over`]), and goes in a
 //!   layer of its own just in front of it, so no glyph of another row or pane paints over a
 //!   label.
@@ -29,6 +30,12 @@ const KEYS: Range<u8> = b'!'..b'\x7f';
 
 /// How many [`KEYS`] there are.
 const KEY_COUNT: usize = (KEYS.end - KEYS.start) as usize;
+
+/// The light shade a review pane's filler rows are drawn in (ADR 0199), kept after [`KEYS`].
+const SHADE: char = '\u{2591}';
+
+/// How many characters a label draws: [`KEYS`] and [`SHADE`].
+const DRAWN: usize = KEY_COUNT + 1;
 
 /// The labels on one frame row, from the first that may still cover a glyph.
 pub(super) struct Covered<'a>(&'a [(CellRect, Span<'a>)]);
@@ -110,7 +117,7 @@ impl Draws {
 /// from frame to frame, until the font changes.
 pub(super) struct Keys {
     /// By key, from the first of [`KEYS`]: where its glyphs are in `glyphs`, once shaped.
-    placed: [Option<(u32, u32)>; KEY_COUNT],
+    placed: [Option<(u32, u32)>; DRAWN],
     glyphs: Vec<PlacedGlyph>,
     /// Scratch space for shaping and placing a key.
     shaped: Vec<ShapedGlyph>,
@@ -121,7 +128,7 @@ pub(super) struct Keys {
 impl Default for Keys {
     fn default() -> Self {
         Self {
-            placed: [None; KEY_COUNT],
+            placed: [None; DRAWN],
             glyphs: Vec::new(),
             shaped: Vec::new(),
             one: Vec::new(),
@@ -133,15 +140,19 @@ impl Default for Keys {
 impl Keys {
     /// Forgets every key's glyphs, for when the font changes.
     pub(super) fn clear(&mut self) {
-        self.placed = [None; KEY_COUNT];
+        self.placed = [None; DRAWN];
         self.glyphs.clear();
     }
 
     /// Where the glyphs of `key` are in `glyphs`, shaping it the first time, or `None` if it is
     /// no key a label draws.
     fn get(&mut self, system: &mut dyn TextSystem, key: char) -> Option<Range<usize>> {
-        let byte = u8::try_from(key).ok().filter(|byte| KEYS.contains(byte))?;
-        let slot = usize::from(byte - KEYS.start);
+        let slot = if key == SHADE {
+            KEY_COUNT
+        } else {
+            let byte = u8::try_from(key).ok().filter(|byte| KEYS.contains(byte))?;
+            usize::from(byte - KEYS.start)
+        };
         if let Some((start, end)) = self.placed[slot] {
             return Some(start as usize..end as usize);
         }

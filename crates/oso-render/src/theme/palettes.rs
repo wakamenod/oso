@@ -109,8 +109,13 @@ pub(super) enum Name {
     FgCommentPerson,
     FgCommentAgent,
     BgCard,
-    /// The band behind a pane's filler rows, neutral and faint.
+    /// The band behind a pane's filler rows, neutral and faint, and the shade drawn over it,
+    /// fainter than any text (ADR 0199).
     BgFiller,
+    FgFiller,
+    /// The band behind a changed line paired across the sides (ADR 0199), in a hue apart from
+    /// the added and removed bands.
+    BgChanged,
     /// A native session's rows (ADR 0165): the band behind the person's words and their mark, a
     /// tool's name, inline code, a bullet and a running mark. A tool's name is in no hue a
     /// reply's text has; inline code is in a string's.
@@ -254,6 +259,8 @@ pub(super) fn dark(name: Name) -> Color {
         FgCommentAgent => rgb(0xf2c2ff),
         BgCard => rgb(0x1d1b2a),
         BgFiller => rgb(0x17181e),
+        FgFiller => rgb(0x40434f),
+        BgChanged => rgb(0x281800),
         BgSaid => rgb(0x2c4020),
         FgSaidMark => rgb(0xb9e08a),
         BgBrief => rgb(0x33264a),
@@ -360,6 +367,8 @@ pub(super) fn light(name: Name) -> Color {
         FgCommentAgent => rgb(0x6a1b84),
         BgCard => rgb(0xf0eef8),
         BgFiller => rgb(0xefefeb),
+        FgFiller => rgb(0xb8b8b0),
+        BgChanged => rgb(0xffeec4),
         BgSaid => rgb(0xd9eabb),
         FgSaidMark => rgb(0x3a5c00),
         BgBrief => rgb(0xeadcf8),
@@ -468,6 +477,8 @@ pub(super) fn dusk(name: Name) -> Color {
         FgCommentAgent => rgb(0xffbcf0),
         BgCard => rgb(0x35303f),
         BgFiller => rgb(0x36363f),
+        FgFiller => rgb(0x5c5c6a),
+        BgChanged => rgb(0x3c2c16),
         BgSaid => rgb(0x34400e),
         FgSaidMark => rgb(0xd2f2a0),
         BgBrief => rgb(0x38244d),

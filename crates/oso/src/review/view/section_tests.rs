@@ -93,15 +93,28 @@ fn a_text_reading_shows_its_header_hunks_and_lines() {
     );
     let rendered = plain(&reading, true);
     let lines = lines_of(&rendered);
-    let hunk_lines = |hunk, side, first| RowKind::Lines { hunk, side, first };
+    let hunk_lines = |hunk, side, first| RowKind::Lines {
+        hunk,
+        side,
+        first,
+        paired: false,
+    };
+    // The lines a hunk's other side has a line beside are paired (ADR 0199), and the first
+    // line past them starts a run of its own, numbered from itself.
+    let paired = |hunk, side, first| RowKind::Lines {
+        hunk,
+        side,
+        first,
+        paired: true,
+    };
     assert_eq!(
         lines,
         [
             ("modified  src/a.rs  +3 \u{2212}1".into(), RowKind::File),
             ("@@ -2 +2,2 @@".into(), RowKind::Hunk { hunk: 0 }),
-            ("-old".into(), hunk_lines(0, Side::Old, 2)),
-            ("+new".into(), hunk_lines(0, Side::New, 2)),
-            ("+more".into(), hunk_lines(0, Side::New, 2)),
+            ("-old".into(), paired(0, Side::Old, 2)),
+            ("+new".into(), paired(0, Side::New, 2)),
+            ("+more".into(), hunk_lines(0, Side::New, 3)),
             ("@@ -8,0 +10 @@".into(), RowKind::Hunk { hunk: 1 }),
             ("+put in".into(), hunk_lines(1, Side::New, 10)),
         ]
@@ -266,7 +279,8 @@ fn a_lines_text_cannot_pass_for_a_header() {
         RowKind::Lines {
             hunk: 0,
             side: Side::New,
-            first: 1
+            first: 1,
+            paired: false,
         }
     );
 }

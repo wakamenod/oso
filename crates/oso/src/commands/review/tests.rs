@@ -69,6 +69,7 @@ fn rows() -> Rows {
         hunk: 0,
         side,
         first,
+        paired: false,
     };
     a.push(lines(Side::Old, 1), 1);
     a.push(lines(Side::New, 1), 2);
@@ -195,6 +196,7 @@ pub(crate) fn with_comments(editor: &mut Editor, project: ProjectId) -> (ReviewI
         hunk: 0,
         side,
         first,
+        paired: false,
     };
     let mut a = Section::new(b"a".as_slice().into());
     a.push(RowKind::File, 1);
@@ -466,6 +468,7 @@ pub(crate) fn put_panes(editor: &mut Editor, review: ReviewId) {
             hunk: 0,
             side,
             first,
+            paired: false,
         };
         let (mut a, mut b) = (
             Section::new(b"a".as_slice().into()),

@@ -20,7 +20,12 @@ use crate::window::WindowId;
 const PATH: &str = "a.rs";
 
 fn lines(hunk: usize, side: Side, first: u32) -> RowKind {
-    RowKind::Lines { hunk, side, first }
+    RowKind::Lines {
+        hunk,
+        side,
+        first,
+        paired: false,
+    }
 }
 
 fn label() -> RowKind {
@@ -412,4 +417,106 @@ fn panes_made_again_take_their_text_whole_though_it_did_not_change() {
 
 fn loaded_rope(text: &str) -> crate::rope::Rope {
     crate::rope::Rope::from(text)
+}
+
+/// The gutter's rows of `window` in view, trimmed.
+fn gutter_of(editor: &Editor, window: WindowId) -> Vec<String> {
+    let mut screen = crate::window::Screen::default();
+    editor.screen_of(window, &mut screen);
+    let mut gutter = crate::editor::Gutter::default();
+    editor.gutter_into(window, &screen, &mut gutter);
+    gutter
+        .rows()
+        .map(|(text, _)| text.trim_end().to_owned())
+        .collect()
+}
+
+#[test]
+fn the_gutter_numbers_the_files_lines_both_sides_unified_and_its_own_in_a_pane() {
+    // Line numbers are off, as they are by default: a review's gutter shows the files' anyway.
+    let (mut editor, id, window) = editor_with_review(200);
+    let unified = gutter_of(&editor, window);
+    assert_eq!(
+        unified[..9],
+        [
+            "", "", "  2", "  3", "      2", "", "", "      3", "      4"
+        ],
+        "the old side's numbers, then the new side's (ADR 0199)"
+    );
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let other = editor.pair_of(window).unwrap();
+    let (old, _) = editor.review_panes(id).unwrap();
+    let (old_window, new_window) = if editor.window_by_id(window).unwrap().buffer() == old {
+        (window, other)
+    } else {
+        (other, window)
+    };
+    assert_eq!(
+        gutter_of(&editor, old_window)[..7],
+        ["", "", "  2", "", "", "  3", ""],
+        "a filler row has no number"
+    );
+    assert_eq!(
+        gutter_of(&editor, new_window)[..7],
+        ["", "", "  2", "", "", "  3", "  4"]
+    );
+}
+
+#[test]
+fn both_panes_gutters_are_as_wide_as_the_larger_sides_numbers() {
+    let (mut editor, id, window) = editor_with_review(200);
+    // The new side reaches line 1000, the old side stays under it.
+    let old = rows(&[(RowKind::File, 1), (lines(0, Side::Old, 998), 1)]);
+    let new = rows(&[(RowKind::File, 1), (lines(0, Side::New, 1000), 1)]);
+    let _ = editor.set_review_panes(
+        id,
+        text_of("modified  a.rs\n-old\n", old),
+        text_of("modified  a.rs\n+new\n", new),
+        &|_, _, number| Some(number),
+    );
+    editor.show_review_panes(window, Way::Across).unwrap();
+    let other = editor.pair_of(window).unwrap();
+    let gutter = |id| editor.frame().regions(id).unwrap().gutter.columns;
+    assert_eq!(gutter(window), 5, "four digits and a space");
+    assert_eq!(
+        gutter(other),
+        gutter(window),
+        "the panes' text starts in one column"
+    );
+}
+
+/// The rows of `window` the review's cells list as filler rows, from the text area's top.
+fn filler_rows(editor: &Editor, window: WindowId) -> Vec<usize> {
+    let mut screen = crate::window::Screen::default();
+    editor.screen_of(window, &mut screen);
+    let mut cells = crate::editor::ReviewCells::default();
+    editor.review_cells(window, &screen, &mut cells);
+    let top = editor.frame().regions(window).unwrap().text.row;
+    (cells.fillers.iter())
+        .flat_map(|fill| fill.row - top..fill.row - top + fill.rows)
+        .collect()
+}
+
+#[test]
+fn a_panes_filler_rows_are_listed_but_one_that_shows_text_is_not() {
+    let (mut editor, id, window) = editor_with_review(200);
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let (old, _) = editor.review_panes(id).unwrap();
+    let other = editor.pair_of(window).unwrap();
+    let old_window = if editor.window_by_id(window).unwrap().buffer() == old {
+        window
+    } else {
+        other
+    };
+    assert_eq!(filler_rows(&editor, old_window), [3, 4, 6]);
+    // Rows that say a filler is where the text has a line: never shaded over (ADR 0199).
+    let ((_, old_rows), (new, new_rows)) = panes();
+    let shown = "modified  a.rs\n@@ -2,2 +2,3 @@\n-old two\nhidden\n\n-old three\n\n";
+    let _ = editor.set_review_panes(
+        id,
+        text_of(shown, old_rows),
+        text_of(new, new_rows),
+        &|_, _, number| Some(number),
+    );
+    assert_eq!(filler_rows(&editor, old_window), [4, 6]);
 }

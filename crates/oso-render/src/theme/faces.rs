@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 153] = [
+pub(super) const FACES: [Face; 154] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -161,6 +161,7 @@ pub(super) const FACES: [Face; 153] = [
     Face::JejejeRe,
     Face::JejejeSkip,
     Face::JejejeDetail,
+    Face::DiffChanged,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -324,6 +325,7 @@ pub(super) const fn index(face: Face) -> usize {
         Face::JejejeRe => 150,
         Face::JejejeSkip => 151,
         Face::JejejeDetail => 152,
+        Face::DiffChanged => 153,
     }
 }
 
@@ -403,8 +405,11 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::ReviewCommentPerson => (FgCommentPerson, BgCard),
         Face::ReviewCommentAgent => (FgCommentAgent, BgCard),
         Face::ReviewOutdated => (Slate, BgCard),
-        // A pane's filler rows hold no text: a band only, faint beside the text's background.
-        Face::DiffFiller => (FgMain, BgFiller),
+        // A pane's filler rows hold no text: a band, faint beside the text's background, and a
+        // shade over it, fainter still (ADR 0199).
+        Face::DiffFiller => (FgFiller, BgFiller),
+        // A changed line paired across the sides (ADR 0199): a band only, in a hue of its own.
+        Face::DiffChanged => (FgMain, BgChanged),
         // One colour each, on the text's background (ADR 0120).
         Face::TerminalColor0 => (Terminal(0), BgMain),
         Face::TerminalColor1 => (Terminal(1), BgMain),

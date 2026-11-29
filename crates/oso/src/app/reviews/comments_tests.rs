@@ -64,6 +64,7 @@ fn rows_with(comment: CommentId, text: usize) -> Rows {
         hunk: 0,
         side: Side::New,
         first,
+        paired: false,
     };
     section.push(lines(1), 1);
     section.push(RowKind::Label { comment }, 1);

@@ -414,14 +414,20 @@ fn lines(
         Side::New => (&hunk.added, hunk.new_start, b"+", Highlight::DiffAdded),
     };
     // A card after a line ends the run of lines, so the next run is numbered from its own
-    // first line, as a row's line is its run's first plus how far into the run it is.
+    // first line, as a row's line is its run's first plus how far into the run it is; so does
+    // the first line past those paired with the other side's (ADR 0199).
     let mut run_first = first;
+    let pairs = crate::review::refine::pairs(hunk.removed.len(), hunk.added.len());
     for (nth, (number, line)) in (first..).zip(lines).enumerate() {
         let (text, _) = without_ending(line);
+        if nth == pairs && nth > 0 {
+            run_first = number;
+        }
         let kind = RowKind::Lines {
             hunk: index,
             side,
             first: run_first,
+            paired: nth < pairs,
         };
         let spans = refined.line(index, side, nth);
         writer.side_line(kind, (side, number), (sign, text), Some(highlight), spans);

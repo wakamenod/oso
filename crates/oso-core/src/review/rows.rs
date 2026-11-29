@@ -29,8 +29,15 @@ pub enum RowKind {
     Message,
     /// The header of the file's hunk of this index.
     Hunk { hunk: usize },
-    /// Lines of a side in a hunk, numbered from `first` there.
-    Lines { hunk: usize, side: Side, first: u32 },
+    /// Lines of a side in a hunk, numbered from `first` there. `paired` lines are the changed
+    /// lines a hunk's other side has a line beside, which refinement pairs them with; the
+    /// others are lines only one side has, added or removed (ADR 0199).
+    Lines {
+        hunk: usize,
+        side: Side,
+        first: u32,
+        paired: bool,
+    },
     /// Unchanged lines shown around the hunks, the same on both sides: numbered from `old` on
     /// the old side and from `new` on the new.
     Context { old: u32, new: u32 },
@@ -92,6 +99,22 @@ impl Row<'_> {
         }
     }
 
+    /// The number of the line of `side` this row shows: a changed line of that side, or an
+    /// unchanged line around the hunks by that side's number (ADR 0199).
+    pub fn number_on(&self, side: Side) -> Option<u32> {
+        match self.kind {
+            RowKind::Lines { side: at, .. } if at == side => Some(self.line()?.1),
+            RowKind::Context { .. } => {
+                let (old, new) = self.context()?;
+                Some(match side {
+                    Side::Old => old,
+                    Side::New => new,
+                })
+            }
+            _ => None,
+        }
+    }
+
     /// The old and new sides' numbers of the unchanged line this row shows, for context.
     pub fn context(&self) -> Option<(u32, u32)> {
         let RowKind::Context { old, new } = self.kind else {
@@ -136,6 +159,8 @@ pub struct Section {
     /// A line is kept as a `u32`: a review's text, at most 64 MiB, has fewer lines.
     refined_lines: Vec<u32>,
     refined: Vec<Range<u32>>,
+    /// The largest number of a file's line its rows show, of either side.
+    most: u32,
 }
 
 impl Section {
@@ -152,6 +177,13 @@ impl Section {
         if lines == 0 {
             return;
         }
+        let last = |first: u32| first.saturating_add(u32::try_from(lines - 1).unwrap_or(u32::MAX));
+        let most = match kind {
+            RowKind::Lines { first, .. } => last(first),
+            RowKind::Context { old, new } => last(old.max(new)),
+            _ => 0,
+        };
+        self.most = self.most.max(most);
         self.runs.push(Run {
             kind,
             start: self.lines,
@@ -234,6 +266,8 @@ pub struct Rows {
     /// looked for among the sections in order.
     by_path: Arc<HashMap<u64, usize>>,
     lines: usize,
+    /// The largest number of a file's line any section shows.
+    most: u32,
 }
 
 /// The hash a path is looked up by.
@@ -252,9 +286,11 @@ impl Rows {
         let mut starts = Vec::with_capacity(sections.len());
         let mut by_path = HashMap::with_capacity(sections.len());
         let mut lines = 0;
+        let mut most = 0;
         for (index, section) in sections.iter().enumerate() {
             starts.push(lines);
             lines += section.lines;
+            most = most.max(section.most);
             by_path
                 .entry(path_hash(&section.path))
                 .and_modify(|at| *at = SHARED)
@@ -265,12 +301,20 @@ impl Rows {
             starts: starts.into(),
             by_path: Arc::new(by_path),
             lines,
+            most,
         }
     }
 
     /// How many lines the rows describe.
     pub fn lines(&self) -> usize {
         self.lines
+    }
+
+    /// The largest number of a file's line the rows show, of either side, changed or
+    /// unchanged; 0 when they show none. O(1): a review's gutter is as wide as it needs
+    /// (ADR 0199).
+    pub fn most_number(&self) -> u32 {
+        self.most
     }
 
     /// The section line `line` is in, and its line there.
@@ -512,7 +556,12 @@ mod tests {
     }
 
     fn lines(hunk: usize, side: Side, first: u32) -> RowKind {
-        RowKind::Lines { hunk, side, first }
+        RowKind::Lines {
+            hunk,
+            side,
+            first,
+            paired: false,
+        }
     }
 
     fn sample() -> Rows {
@@ -697,6 +746,30 @@ mod tests {
     }
 
     #[test]
+    fn the_largest_number_shown_and_each_sides_number_of_a_row() {
+        let rows = sample();
+        // a.rs shows new line 20, its largest; context would count both sides.
+        assert_eq!(rows.most_number(), 20);
+        let context = Rows::new(vec![section(
+            "d.rs",
+            &[
+                (RowKind::File, 1),
+                (RowKind::Context { old: 7, new: 30 }, 3),
+            ],
+        )]);
+        assert_eq!(context.most_number(), 32);
+        assert_eq!(Rows::default().most_number(), 0);
+        let row = context.at(2).unwrap();
+        assert_eq!(row.number_on(Side::Old), Some(8));
+        assert_eq!(row.number_on(Side::New), Some(31));
+        // A side's line has its own side's number only.
+        let old = rows.at(3).unwrap();
+        assert_eq!(old.number_on(Side::Old), Some(5));
+        assert_eq!(old.number_on(Side::New), None);
+        assert_eq!(rows.at(0).unwrap().number_on(Side::New), None);
+    }
+
+    #[test]
     fn refinement_is_kept_by_line() {
         let mut section = Section::new(b"a".to_vec().into());
         section.push(RowKind::File, 1);
@@ -719,11 +792,14 @@ mod tests {
             Just(RowKind::File),
             Just(RowKind::Note),
             (0..3usize).prop_map(|hunk| RowKind::Hunk { hunk }),
-            (0..3usize, any::<bool>(), 1..50u32).prop_map(|(hunk, old, first)| RowKind::Lines {
-                hunk,
-                side: if old { Side::Old } else { Side::New },
-                first
-            }),
+            (0..3usize, any::<bool>(), 1..50u32, any::<bool>()).prop_map(
+                |(hunk, old, first, paired)| RowKind::Lines {
+                    hunk,
+                    side: if old { Side::Old } else { Side::New },
+                    first,
+                    paired,
+                }
+            ),
             (0..3u64).prop_map(|id| RowKind::Label {
                 comment: CommentId(id)
             }),
