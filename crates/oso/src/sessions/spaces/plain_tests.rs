@@ -229,3 +229,30 @@ fn a_start_with_spaces_off_and_no_space_turns_on_to_scratch_alone() {
     assert_eq!(shown(&editor), [SCRATCH]);
     assert_eq!(spaces.current(), None);
 }
+
+#[test]
+fn a_restart_that_carries_spaces_on_takes_back_a_start_off() {
+    let mut editor = editor();
+    let scratch = scratch(&mut editor);
+    let mut spaces = Spaces::default();
+    let one = add(&mut spaces, "/src/one");
+    spaces.adopt(one);
+    spaces.start_off();
+    editor.split_window(Way::Down, false).unwrap();
+    let frame = layout(&editor);
+    spaces.start_on();
+    assert_eq!((spaces.is_off(), spaces.current()), (false, None));
+    assert_eq!(
+        layout(&editor),
+        frame,
+        "the frame's tree is the spaces side's"
+    );
+
+    // A space is adopted as at any start, and the plain side starts from *scratch*.
+    spaces.adopt(one);
+    assert_eq!(spaces.current(), Some(one));
+    spaces.turn_off(&mut editor, scratch).unwrap();
+    assert_eq!(shown(&editor), [SCRATCH]);
+    spaces.turn_on(&mut editor, scratch).unwrap();
+    assert_eq!(layout(&editor), frame);
+}

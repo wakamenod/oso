@@ -51,7 +51,8 @@ impl Spaces {
         self.switch.side == Side::Plain
     }
 
-    /// Spaces are off from the start (`[spaces] enabled = false`): the frame's tree, as it is,
+    /// Spaces are off from the start (`[spaces] enabled = false`, or a restart's state that says
+    /// so): the frame's tree, as it is,
     /// becomes the plain side's, with the trees kept behind it. A space adopted before, as the
     /// record was read, is entered as for the first time when spaces come on.
     pub fn start_off(&mut self) {
@@ -68,6 +69,16 @@ impl Spaces {
             self.switch.back = Some(space.stored.id.clone());
         }
         self.switch.side = Side::Plain;
+    }
+
+    /// Spaces on after all at the start: a restart's state says they were on, where the
+    /// configuration started them off. The frame's tree, as it is, is the spaces side's, with no
+    /// space in front until one is adopted, as at any start; the plain side starts again from
+    /// `*scratch*`. Only a new instance takes a state, so nothing else is kept.
+    pub fn start_on(&mut self) {
+        if self.is_off() {
+            self.switch = Switch::default();
+        }
     }
 
     /// Turns spaces off: the frame's tree stays with the spaces side, as the space in front's

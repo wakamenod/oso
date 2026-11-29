@@ -472,6 +472,7 @@ mod docks;
 mod layout;
 mod order;
 mod secret;
+mod spaces;
 
 #[test]
 fn the_theme_drawn_in_is_handed_over() {

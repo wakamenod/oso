@@ -1,6 +1,7 @@
-//! The look a state hands over (ADR 0089, ADR 0097, ADR 0111): the theme's name, the visual
-//! aids and whether buffers are highlighted, written and read back checked. A state from before
-//! one of them says nothing of it, and the new instance keeps its default.
+//! The look a state hands over (ADR 0089, ADR 0097, ADR 0111, ADR 0194): the theme's name, the
+//! visual aids, whether buffers are highlighted and whether spaces are off, written and read
+//! back checked. A state from before one of them says nothing of it, and the new instance keeps
+//! its default.
 //!
 //! Must not depend on: `app`, `server` or the editor; these are pure functions of values.
 
@@ -54,6 +55,16 @@ pub(super) fn parse_switch(state: &Map<String, Value>, key: &str) -> Result<Opti
             .as_bool()
             .map(Some)
             .ok_or_else(|| format!("{key} is not true or false")),
+    }
+}
+
+/// Whether spaces were off: `"spaces": "off"`, left out while they were on, as in a state from
+/// before them (ADR 0194).
+pub(super) fn parse_spaces_off(state: &Map<String, Value>) -> Result<bool, String> {
+    match state.get("spaces").filter(|spaces| !spaces.is_null()) {
+        None => Ok(false),
+        Some(spaces) if spaces == "off" => Ok(true),
+        Some(_) => Err("spaces is not \"off\"".to_owned()),
     }
 }
 

@@ -1,6 +1,6 @@
 //! Spaces on and off in the app (ADR 0194): `spaces-mode`'s switch carried out, `*Spaces*`
 //! hidden as spaces go off and shown again as they come on, and spaces off from oso's start
-//! when `[spaces] enabled = false` says so. The sides' trees are kept by
+//! when `[spaces] enabled = false` says so, or as a restart's state carries them. The sides' trees are kept by
 //! [`Spaces`](crate::sessions::spaces::Spaces).
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
@@ -69,6 +69,20 @@ impl App {
         self.watch.spaces.start_off();
         self.editor.set_spaces_on(false);
         self.sessions_touched();
+    }
+
+    /// Spaces as a restart's state carries them, which win over the configuration's start
+    /// (ADR 0194): off as [`App::start_spaces_off`] turns them off, or on again where the
+    /// launch's look turned them off before the state came.
+    pub(in crate::app) fn take_carried_spaces(&mut self, off: bool) {
+        if off {
+            self.start_spaces_off();
+        } else if self.watch.spaces.is_off() {
+            self.watch.spaces.start_on();
+            self.watch.view.left = PaneLeft::default();
+            self.editor.set_spaces_on(true);
+            self.sessions_touched();
+        }
     }
 
     /// The spaces side leaves the frame as a space switch leaves a space, and `*Spaces*` with

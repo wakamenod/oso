@@ -13,7 +13,8 @@
 //! space folds while another is in front, `RET` on its row enters it, `a` reads a repository,
 //! and a closed space goes in `Archived spaces`. ADR 0194: `C-c t s` turns spaces off, hiding
 //! `*Spaces*` for `*scratch*` alone, and each side gets its windows back as it was left; a start
-//! with `[spaces] enabled = false` keeps the frame's windows and shows no pane.
+//! with `[spaces] enabled = false` keeps the frame's windows and shows no pane; and a restart
+//! carries spaces off with the frame's windows, or on over the configuration's start.
 //!
 //! Must not depend on: the app's internals, or what the spaces' own tests cover: the join
 //! rule, the file's format and the directory checks.
@@ -26,6 +27,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use super::harness::emergency_dir;
+use super::terminal::restart::hand_over;
 use super::worktrees::{Flow, keys};
 
 /// oso's state directory for an instance started in `cwd`, as the harness gives it: beside
@@ -1142,7 +1144,65 @@ fn a_start_with_spaces_off_shows_no_pane_until_they_come_on() {
     app.send_keys("C-c t s");
     let back = app.wait_for("off again", |state| state["sessions"]["spaces_on"] == false);
     assert_eq!(back["buffer"]["name"], "README.md");
-    let _ = app.exchange("exit", None);
-    app.wait_for_exit();
+
+    // On, then a restart: what the state carries wins over the configuration's start, which
+    // the new instance has taken before the state comes.
+    app.send_keys("C-c t s");
+    app.wait_for("on again", |state| state["sessions"]["spaces_on"] == true);
+    let mut new = flow.start_for_restart();
+    new.wait_for("the configuration's start, off", |state| {
+        state["sessions"]["spaces_on"] == false
+    });
+    let state = hand_over(&mut app, &mut new);
+    assert!(state.get("spaces").is_none(), "left out while on");
+    new.wait_for("spaces on after the restart, with *Spaces*", |state| {
+        state["sessions"]["spaces_on"] == true
+            && !state["sessions"]["side"].is_null()
+            && state["sessions"]["space"] == "repo"
+    });
+    let _ = new.exchange("exit", None);
+    new.wait_for_exit();
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_restart_carries_spaces_off_with_the_frames_windows_and_no_pane() {
+    let flow = Flow::new("spaces-restart-off", "");
+    let repo = fs::canonicalize(&flow.repo).unwrap();
+    remember_one_session(&flow, &repo);
+    let (mut old, _) = flow.start();
+    old.wait_for("the space in front and *Spaces*", |state| {
+        state["sessions"]["space"] == "repo" && !state["sessions"]["side"].is_null()
+    });
+    old.send_keys("C-c t s");
+    old.wait_for("spaces off", |state| {
+        state["sessions"]["spaces_on"] == false
+    });
+    old.send_keys("C-x 2");
+    old.wait_for("two plain windows", |state| tree_windows(state).len() == 2);
+
+    let mut new = flow.start_for_restart();
+    let state = hand_over(&mut old, &mut new);
+    assert_eq!(state["spaces"], "off");
+    let off = new.wait_for("spaces off after the restart", |state| {
+        state["sessions"]["spaces_on"] == false && tree_windows(state).len() == 2
+    });
+    assert!(off["sessions"]["side"].is_null(), "*Spaces* is not shown");
+    assert!(off["sessions"]["space"].is_null(), "no space in front");
+    assert_eq!(
+        off["buffer"]["name"], "*scratch*",
+        "the frame's windows as carried"
+    );
+
+    // On: the space entered from its last buffers, with *Spaces*.
+    new.send_keys("C-c t s");
+    new.wait_for("spaces on, with *Spaces*", |state| {
+        state["sessions"]["spaces_on"] == true
+            && !state["sessions"]["side"].is_null()
+            && state["sessions"]["space"] == "repo"
+    });
+    let _ = new.exchange("exit", None);
+    new.wait_for_exit();
     flow.exit_with(0);
 }
