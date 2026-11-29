@@ -109,6 +109,38 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "c-mode",
+        doc: "Set the current buffer's major mode to C.\n\nIt has no highlighting yet (ADR 0192).",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: c_mode,
+        state: None,
+    },
+    Command {
+        name: "cpp-mode",
+        doc: "Set the current buffer's major mode to C++.\n\nIt has no highlighting yet (ADR 0192).",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: cpp_mode,
+        state: None,
+    },
+    Command {
+        name: "ruby-mode",
+        doc: "Set the current buffer's major mode to Ruby.\n\nIt has no highlighting yet (ADR 0192).",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: ruby_mode,
+        state: None,
+    },
+    Command {
+        name: "bash-mode",
+        doc: "Set the current buffer's major mode to Bash.\n\nIt has no highlighting yet (ADR 0192).",
+        args: ArgSpec::None,
+        reach: Reach::Look,
+        run: bash_mode,
+        state: None,
+    },
+    Command {
         name: "latex-mode",
         doc: "Set the current buffer's major mode to LaTeX.\n\nIt has no highlighting yet. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
@@ -184,6 +216,22 @@ fn json_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn yaml_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     set_mode(ctx, Mode::Yaml)
+}
+
+fn c_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::C)
+}
+
+fn cpp_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Cpp)
+}
+
+fn ruby_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Ruby)
+}
+
+fn bash_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    set_mode(ctx, Mode::Bash)
 }
 
 fn latex_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

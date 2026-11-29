@@ -58,6 +58,10 @@ fn is_symbol(table: Table, c: char) -> bool {
         || match table {
             Table::Script => c == '$',
             Table::Css | Table::Html | Table::Yaml => c == '-',
+            // `@x`, `$x`, and names that end in `?` or `!` (ADR 0192).
+            Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
+            // `--flag`, `$x`, `run.sh` (ADR 0192).
+            Table::Shell => matches!(c, '-' | '$' | '.'),
             _ => false,
         }
 }
