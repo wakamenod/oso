@@ -8,7 +8,7 @@
   directories, as amended" (2026-11-22); "Composed text, as amended" (2026-11-22, 2026-11-23); "An
   agent's brief, as amended" (2026-11-22); "A start's model, as amended" (2026-11-27); "A brief
   that a secret was yanked into, as amended" (2026-11-28); "A bridge slot is kept for its first
-  process, as amended" (2026-11-29, twice)
+  process, as amended" (2026-11-29, twice); the permission slot by 0195 (2026-11-29)
 - Date: 2026-11-12
 
 ## Context
