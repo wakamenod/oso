@@ -126,7 +126,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "ruby-mode",
-        doc: "Set the current buffer's major mode to Ruby.\n\nIts text is highlighted as Ruby. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
+        doc: "Set the current buffer's major mode to Ruby.\n\nIts text is highlighted as Ruby. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `ruby`, `jruby` or `truffleruby`, as `#!/usr/bin/env ruby` does, unless it may hold secrets.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: ruby_mode,
@@ -134,7 +134,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "bash-mode",
-        doc: "Set the current buffer's major mode to Bash.\n\nIts text is highlighted as Bash, zsh's files too. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project bash-language-server follows it once the buffer is visited again or `lsp-start` runs, but not a zsh file (`.zsh`, `.zshrc` and zsh's other start-up files), which ShellCheck refuses.",
+        doc: "Set the current buffer's major mode to Bash.\n\nIts text is highlighted as Bash, zsh's files too. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project bash-language-server follows it once the buffer is visited again or `lsp-start` runs, but not a zsh file (`.zsh`, `.zshrc` and zsh's other start-up files, or a script whose `#!` line runs zsh), which ShellCheck refuses.\n\nA file whose name has no extension and gives no mode is visited in it when its first line runs `bash`, `sh`, `dash`, `ksh` or `zsh`, as `#!/bin/sh` or `#!/usr/bin/env bash` does, unless it may hold secrets.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: bash_mode,

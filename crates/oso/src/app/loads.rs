@@ -27,6 +27,18 @@ pub(super) struct Load {
 }
 
 pub(super) mod opened;
+
+impl Load {
+    fn new(handle: LoadHandle, started: Instant) -> Self {
+        Self {
+            handle,
+            started,
+            first_screen: None,
+            editorconfig: None,
+        }
+    }
+}
+
 impl App {
     /// Visits `path` in the selected window: a buffer named after the file
     /// shows at once, read-only, and fills in as a background thread loads
@@ -76,12 +88,7 @@ impl App {
         };
         match spawned {
             Ok(handle) => {
-                self.loads.push(Load {
-                    handle,
-                    started,
-                    first_screen: None,
-                    editorconfig: None,
-                });
+                self.loads.push(Load::new(handle, started));
                 Some(buffer)
             }
             Err(e) => {
@@ -122,12 +129,7 @@ impl App {
             waker.send(UserEvent::Load(buffer))
         }) {
             Ok(handle) => {
-                self.loads.push(Load {
-                    handle,
-                    started,
-                    first_screen: None,
-                    editorconfig: None,
-                });
+                self.loads.push(Load::new(handle, started));
                 Some(buffer)
             }
             Err(e) => {
@@ -211,12 +213,7 @@ impl App {
             waker.send(UserEvent::Load(buffer))
         });
         match spawned {
-            Ok(handle) => self.loads.push(Load {
-                handle,
-                started,
-                first_screen: None,
-                editorconfig: None,
-            }),
+            Ok(handle) => self.loads.push(Load::new(handle, started)),
             Err(e) => {
                 self.editor.message(format!("Cannot read the copy: {e}"));
                 self.free_copy_buffer(buffer);
@@ -271,7 +268,8 @@ impl App {
                     #[cfg(feature = "dev")]
                     self.timings.load_done(load.started);
                 }
-                // The windows showing it wrap the text that came, if it wraps (ADR 0103).
+                // The windows showing it wrap the text that came, if it wraps (ADR 0103), and
+                // once it is all in, a shebang may give its mode (ADR 0192).
                 self.editor.loaded(id);
                 if done {
                     self.recent_loaded(id);

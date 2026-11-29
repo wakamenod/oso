@@ -338,13 +338,13 @@ fn bash_language_server_serves_bash_with_its_helpers() {
     }
 }
 
-/// ADR 0192 (Q5): the built-in bash-language-server follows no zsh file; every other entry
-/// follows each file of its modes.
+/// ADR 0192 (Q5): the built-in bash-language-server follows no zsh file, by name or shebang;
+/// every other entry follows each file of its modes.
 #[test]
 fn bash_language_server_skips_zsh_s_files() {
     use std::path::Path;
     let (lsp, _) = parsed("");
-    let follows = |path: &str| lsp.for_file(Mode::Bash, Path::new(path)).is_some();
+    let follows = |path: &str| lsp.for_file(Mode::Bash, Path::new(path), || None).is_some();
     for path in [
         "/p/run.sh",
         "/p/x.bash",
@@ -368,7 +368,10 @@ fn bash_language_server_skips_zsh_s_files() {
     ] {
         assert!(!follows(path), "{path}");
     }
-    assert!(lsp.for_file(Mode::Rust, Path::new("/p/.zshrc")).is_some());
+    assert!(
+        lsp.for_file(Mode::Rust, Path::new("/p/.zshrc"), || None)
+            .is_some()
+    );
     // Each name skipped is one `Mode::for_path` gives Bash, so the two lists stay in step.
     for name in super::lsp::ZSH_NAMES {
         let path = Path::new("/home/me").join(name);
@@ -379,16 +382,62 @@ fn bash_language_server_skips_zsh_s_files() {
     let (lsp, said) = parsed("[lsp.servers.bash-language-server]\ncommand = [\"my-bash-ls\"]\n");
     assert!(said.is_empty(), "{said:?}");
     assert!(
-        lsp.for_file(Mode::Bash, Path::new("/home/me/.zshrc"))
+        lsp.for_file(Mode::Bash, Path::new("/home/me/.zshrc"), || None)
             .is_none()
     );
     // The person's own entry for Bash follows zsh's files: the skip is the built-in one's.
     let (lsp, said) = parsed("[lsp.servers.my-sh]\nmodes = [\"bash\"]\ncommand = [\"my-sh\"]\n");
     assert!(said.is_empty(), "{said:?}");
     let mine = lsp
-        .for_file(Mode::Bash, Path::new("/home/me/.zshrc"))
+        .for_file(Mode::Bash, Path::new("/home/me/.zshrc"), || None)
         .unwrap();
     assert_eq!(mine.name, "my-sh");
+    let mine = lsp.for_file(Mode::Bash, Path::new("/p/bin/prompt"), || Some("zsh"));
+    assert_eq!(mine.unwrap().name, "my-sh");
+}
+
+/// ADR 0192, step 6: the built-in bash-language-server follows no script whose shebang runs
+/// zsh, and reads the first line only where the name has not decided and something is skipped.
+#[test]
+fn bash_language_server_skips_a_zsh_shebang() {
+    use std::path::Path;
+    let (lsp, _) = parsed("");
+    // A loaded zsh script's own interpreter, so the two crates' spellings stay in step.
+    let mut zsh = oso_core::buffer::Buffer::visiting("/p/bin/prompt".into());
+    zsh.judge_secret(Some(&["/p/bin/prompt".into()]));
+    zsh.apply_load(oso_core::load::decode_all(
+        b"#!/usr/bin/env zsh\n",
+        Default::default(),
+    ));
+    assert_eq!(zsh.file_mode(), Mode::Bash);
+    let path = Path::new("/p/bin/prompt");
+    assert!(
+        lsp.for_file(Mode::Bash, path, || zsh.interpreter())
+            .is_none()
+    );
+    // The first line is read only where the name has not decided, for an entry that skips.
+    let unread = || -> Option<&'static str> { panic!("the first line was read") };
+    assert!(
+        lsp.for_file(Mode::Bash, Path::new("/p/a.zsh"), unread)
+            .is_none()
+    );
+    assert!(
+        lsp.for_file(Mode::Rust, Path::new("/p/main.rs"), unread)
+            .is_some()
+    );
+    assert!(
+        lsp.for_file(Mode::Fundamental, Path::new("/p/run"), unread)
+            .is_none()
+    );
+    // A shebang that runs zsh, as `Buffer::interpreter` names it (step 6); others follow.
+    let script = Path::new("/p/bin/prompt");
+    assert!(lsp.for_file(Mode::Bash, script, || Some("zsh")).is_none());
+    for shell in ["bash", "sh", "dash", "ksh"] {
+        assert!(
+            lsp.for_file(Mode::Bash, script, || Some(shell)).is_some(),
+            "{shell}"
+        );
+    }
 }
 
 /// The person's `options` merge over the built-in settings, as ever: a helper's path of theirs

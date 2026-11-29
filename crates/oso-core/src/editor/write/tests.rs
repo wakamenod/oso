@@ -290,3 +290,53 @@ fn a_new_name_asks_for_the_editorconfig_of_where_it_now_is() {
     assert_eq!(requests.len(), 1);
     assert_eq!((requests[0].buffer, &requests[0].location), (id, &location));
 }
+
+#[test]
+fn a_script_written_to_a_name_with_no_mode_takes_its_shebang_unless_secret() {
+    use crate::buffer::Mode;
+
+    let written = |text: &str, name: &str, secret: bool| {
+        let buffer = if secret {
+            let mut buffer = secret_buffer();
+            let tab_width = crate::display_map::TabWidth::default();
+            buffer.apply_load(crate::load::decode_all(text.as_bytes(), tab_width));
+            buffer
+        } else {
+            Buffer::from_text("a", text)
+        };
+        let mut editor = Editor::with_buffer(buffer);
+        let id = editor.window().buffer();
+        let location = path(name);
+        let content = editor.current().1.content_id();
+        let judge =
+            |buffer: &mut Buffer| buffer.judge_secret(Some(std::slice::from_ref(&location)));
+        editor.written_elsewhere(
+            id,
+            location.clone(),
+            content,
+            location.clone(),
+            stamp(1),
+            judge,
+        );
+        editor.current().1.mode()
+    };
+    let script = "#!/usr/bin/env bash\necho hi\n";
+    assert_eq!(written(script, "run", false), Mode::Bash);
+    assert_eq!(written("#!/usr/bin/ruby\n", "setup", false), Mode::Ruby);
+    assert_eq!(
+        written(script, "notes.md", false),
+        Mode::Markdown,
+        "the name decides"
+    );
+    assert_eq!(
+        written(script, "credentials", false),
+        Mode::Fundamental,
+        "a secret name"
+    );
+    assert_eq!(
+        written(script, "run", true),
+        Mode::Fundamental,
+        "a secret buffer"
+    );
+    assert_eq!(written("echo hi\n", "run", false), Mode::Fundamental);
+}

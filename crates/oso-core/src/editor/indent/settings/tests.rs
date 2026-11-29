@@ -174,3 +174,65 @@ fn what_is_read_applies_only_while_the_file_is_where_it_was_asked_about() {
     assert!(editor.editorconfig_read(&request, Some(applied("[*]\nindent_size = 3\n"))));
     assert_eq!(of(&editor, id).0.indent_size(), 3);
 }
+
+/// ADR 0192, step 6: a file whose name gives no mode takes its shebang's once its text is all
+/// in and judged ordinary, with that mode's indentation; one still loading, unjudged or secret,
+/// or whose mode was set meanwhile, keeps its own, and an edit of the line since changes
+/// nothing.
+#[test]
+fn a_loaded_script_takes_its_shebangs_mode_unless_it_may_hold_secrets() {
+    let script = "#!/usr/bin/env ruby\nputs 1\n";
+    let load = |path: &str, text: &str, judged: bool, done: bool| {
+        let path = PathBuf::from(path);
+        let mut buffer = Buffer::visiting(path.clone());
+        if judged {
+            buffer.judge_secret(Some(&[path]));
+        }
+        let mut snapshot = decode_all(text.as_bytes(), TabWidth::default());
+        snapshot.done = done;
+        buffer.apply_load(snapshot);
+        let editor = Editor::with_buffer(buffer);
+        let id = editor.window().buffer();
+        (editor, id)
+    };
+    let loaded = |path: &str, text: &str, judged: bool, done: bool| {
+        let (mut editor, id) = load(path, text, judged, done);
+        editor.loaded(id);
+        let buffer = editor.buffer(id).unwrap();
+        (buffer.mode(), buffer.indent_settings().indent_size())
+    };
+    assert_eq!(loaded("/p/bin/setup", script, true, true), (Mode::Ruby, 2));
+    assert_eq!(loaded("/p/bin/up", "#!/bin/sh\n", true, true).0, Mode::Bash);
+    assert_eq!(
+        loaded("/p/bin/setup", script, true, false).0,
+        Mode::Fundamental,
+        "loading"
+    );
+    assert_eq!(
+        loaded("/p/bin/setup", script, false, true).0,
+        Mode::Fundamental,
+        "unjudged"
+    );
+    assert_eq!(
+        loaded("/p/.ssh/rc", "#!/bin/sh\n", true, true).0,
+        Mode::Fundamental
+    );
+    assert_eq!(loaded("/p/notes.md", script, true, true).0, Mode::Markdown);
+
+    let (mut editor, id) = load("/p/bin/setup", script, true, true);
+    assert!(editor.set_buffer_mode(id, Mode::Toml));
+    editor.loaded(id);
+    assert_eq!(
+        editor.buffer(id).unwrap().mode(),
+        Mode::Toml,
+        "set meanwhile"
+    );
+
+    // The line edited after the load: the file still gives what it gave then.
+    let (mut editor, id) = load("/p/bin/notes", "plain\n", true, true);
+    editor.loaded(id);
+    crate::editor::edit_tests::plain_edit(&mut editor, id, 0..0, "#!/bin/sh\n");
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.file_mode(), Mode::Fundamental);
+    assert_eq!(buffer.interpreter(), None);
+}

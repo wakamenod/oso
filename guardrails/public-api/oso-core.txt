@@ -110,6 +110,8 @@ pub fn oso_core::buffer::Mode::for_path(&std::path::Path) -> Self
 pub fn oso_core::buffer::Mode::indent_rules(self) -> core::option::Option<fn(&oso_core::rope::Rope, oso_core::indent::Settings, &[oso_core::indent::Line], &mut oso_core::indent::Budget) -> alloc::vec::Vec<oso_core::indent::Answer>>
 pub fn oso_core::buffer::Mode::name(self) -> &'static str
 pub fn oso_core::buffer::Mode::shows_copies(self) -> bool
+impl oso_core::buffer::Mode
+pub fn oso_core::buffer::Mode::for_interpreter(&[u8]) -> core::option::Option<oso_core::buffer::Mode>
 impl core::clone::Clone for oso_core::buffer::Mode
 pub fn oso_core::buffer::Mode::clone(&self) -> oso_core::buffer::Mode
 impl core::cmp::Eq for oso_core::buffer::Mode
@@ -308,6 +310,8 @@ pub fn oso_core::buffer::Buffer::diagnostics(&self) -> core::option::Option<&oso
 pub fn oso_core::buffer::Buffer::take_diagnostics(&mut self, u64, oso_core::diagnostic::Diagnostics) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
+pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
+pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
 impl oso_core::buffer::Buffer
