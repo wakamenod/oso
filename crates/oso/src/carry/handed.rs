@@ -40,6 +40,11 @@ pub(super) fn handed(buffer: &Buffer) -> Result<Handed<'_>, String> {
             buffer.name()
         ));
     }
+    // A question's answer input goes with its question, which a restart waits for, and keeps its
+    // text in memory only: it is never carried (ADR 0182).
+    if buffer.mode() == Mode::Answer {
+        return Ok(Handed::Nothing);
+    }
     // A plan's edit goes with its call, which a restart denies: one the person changed refuses
     // the restart, which would lose it (ADR 0165, part 3d).
     if buffer.mode() == Mode::Plan {

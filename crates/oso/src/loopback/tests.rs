@@ -104,6 +104,7 @@ fn each_method_is_named() {
         (Method::Get, "GET"),
         (Method::Post, "POST"),
         (Method::Put, "PUT"),
+        (Method::Patch, "PATCH"),
         (Method::Delete, "DELETE"),
     ] {
         let call = Call::new(method, "/x", LIMIT).unwrap();

@@ -153,7 +153,7 @@ impl App {
 
     /// The selected tiled buffer, or the one beneath the prompts, if a request may be answered from
     /// it, and its session: a card, the empty composer of a session whose card shows, the
-    /// edit of a plan that waits, or a call's line.
+    /// edit of a plan that waits, a call's line, or a question's answer input.
     fn answering_place(&self) -> Option<(SessionKey, BufferId)> {
         let (window, buffer) = self.editor.tiled();
         let selected = window.buffer();
@@ -161,6 +161,9 @@ impl App {
             Mode::Card => Some((self.card_session(selected)?, selected)),
             Mode::Request if window.docked().is_some() => {
                 Some((self.line_session(selected)?, selected))
+            }
+            Mode::Answer if window.docked().is_some() => {
+                Some((self.answer_session(selected)?, selected))
             }
             Mode::Plan => Some((self.waiting_edit(selected)?, selected)),
             Mode::Composer => {

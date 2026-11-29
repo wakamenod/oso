@@ -55,6 +55,8 @@ pub(super) struct Run {
     pub(super) renaming: protocol::Renaming,
     /// Its pulls of diagnostics (ADR 0192, step 4).
     pub(super) pulls: super::pulls::Pulls,
+    /// Whether it formats a document, as `initialize` said (ADR 0192, step 5).
+    pub(super) formatting: protocol::Formatting,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last

@@ -24,9 +24,10 @@
 //! and writes `doc <uri> v<version> len=<bytes> hash=<FNV-1a 64, hex>` after each open and
 //! change, and `closed <uri>` after a close. With `"log_positions": true`, a request with a
 //! `position` writes `asked <method> <line>:<character>`, one with a `range`, a code action's,
-//! `asked <method> <line>:<character>-<line>:<character> <count> diagnostics=<JSON>`, a pull of
-//! diagnostics `asked textDocument/diagnostic <file name> id=<id> previous=<JSON>`, and
-//! `$/cancelRequest` writes `cancel <id>`. A request no rule matches gets `MethodNotFound`, a notification nothing,
+//! `asked <method> <line>:<character>-<line>:<character> <count> diagnostics=<JSON>`, a format's
+//! `asked <method> tabSize=<n> insertSpaces=<bool>`, a pull of diagnostics
+//! `asked textDocument/diagnostic <file name> id=<id> previous=<JSON>`, and `$/cancelRequest`
+//! writes `cancel <id>`. A request no rule matches gets `MethodNotFound`, a notification nothing,
 //! and `exit` ends the server with 0. The actions:
 //!
 //! - `reply`: the request's result; `error`: its error, `{"code", "message"}`;
@@ -420,6 +421,12 @@ fn asked(method: &str, message: &Value) -> Option<Action> {
             "asked {method} {file} id={} previous={}\n",
             message["id"],
             params.get("previousResultId").unwrap_or(&Value::Null)
+        )
+    } else if let Some(options) = params.get("options") {
+        // A format's ask: the indentation it gives (ADR 0192, step 5).
+        format!(
+            "asked {method} tabSize={} insertSpaces={}\n",
+            options["tabSize"], options["insertSpaces"]
         )
     } else if let Some(range) = params.get("range") {
         // A code action's ask: its range and the diagnostics it gives back (step 13).

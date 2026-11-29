@@ -7,11 +7,13 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use super::{
-    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Look, Outcome, Question, Refused, RequestId,
+    Answerer, Ask, Asks, Block, Denied, FIND_WITHIN, Look, Made, Outcome, Question, Refused,
+    RequestId,
 };
 use crate::channel::Connection;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::native::card::Card;
+use crate::sessions::native::request::questions::{self, Unasked};
 
 fn ask(from: u64, key: u64, id: &str, came: Instant) -> Ask<()> {
     Ask {
@@ -27,7 +29,7 @@ fn ask(from: u64, key: u64, id: &str, came: Instant) -> Ask<()> {
             input: None,
         },
         came,
-        made: None,
+        made: Made::Nothing,
         asked: None,
         shown: None,
         reply: (),
@@ -201,27 +203,66 @@ fn a_call_is_shown_by_the_block_made_of_it_and_denied_with_none() {
     let mut asks = Asks::default();
     let block = Block::call("Bash", Some(&json!({"command": "ls"})), now);
     let mut made = ask(1, 7, "t1", now);
-    made.made = Some(Box::new(block.clone()));
+    made.made = Made::Call(Box::new(block.clone()));
     asks.push(made);
     asks.push(ask(2, 7, "t2", now));
     asks.push(ask(3, 8, "t3", now));
     assert_eq!(asks.count(7), 0);
     let outcomes = asks.look(now, |ask| match ask.key {
-        7 => Look::Call,
+        7 => Look::Made,
         _ => Look::Found(question("q")),
     });
     assert_eq!(denied(&outcomes), [("t2".to_owned(), Denied::Unreadable)]);
     // Found, it is as it was made.
-    asks.look(now, |_| Look::Call);
+    asks.look(now, |_| Look::Made);
     assert_eq!((asks.count(7), asks.count(8)), (1, 1));
     for ask in asks.unshown() {
         ask.shown = Some(now);
     }
     let shown = asks.shown(7).unwrap();
     assert_eq!(shown.request().unwrap().block, block);
-    assert!(shown.question().is_none() && shown.made.is_none());
+    assert!(shown.question().is_none() && matches!(shown.made, Made::Nothing));
+    assert!(shown.asking().is_none(), "a call asks no question");
     let card = asks.shown(8).unwrap();
     assert!(card.request().is_none() && card.question().is_some());
+}
+
+/// An `AskUserQuestion` is asked in the conversation by the blocks made of it, never on a card, and
+/// one whose questions were not to be asked is denied with why.
+#[test]
+fn questions_are_asked_by_their_blocks_and_unasked_ones_are_denied_saying_why() {
+    let now = Instant::now();
+    let mut asks = Asks::default();
+    let input = json!({"questions": [
+        {"question": "Which?", "header": "Scope", "options": [{"label": "A"}, {"label": "B"}]},
+        {"question": "And?", "options": [{"label": "C"}]},
+    ]});
+    let (asked, blocks) = questions::read(Some(&input)).unwrap();
+    let first = blocks[0].clone();
+    let mut question = ask(1, 7, "t1", now);
+    question.call.tool_name = "AskUserQuestion".into();
+    question.made = Made::Questions(Box::new(questions::Asking::new(asked, blocks).unwrap()));
+    asks.push(question);
+    let mut unasked = ask(2, 8, "t2", now);
+    unasked.call.tool_name = "AskUserQuestion".into();
+    unasked.made = Made::Unasked(Unasked::Questions(5));
+    asks.push(unasked);
+    let outcomes = asks.look(now, |_| Look::Made);
+    assert_eq!(
+        denied(&outcomes),
+        [("t2".to_owned(), Denied::Unasked(Unasked::Questions(5)))]
+    );
+    for ask in asks.unshown() {
+        ask.shown = Some(now);
+    }
+    let shown = asks.shown(7).unwrap();
+    assert!(shown.question().is_none(), "no card");
+    assert_eq!(
+        shown.request().unwrap().block,
+        first,
+        "the first question's block"
+    );
+    assert_eq!(shown.asking().unwrap().questions().place(), (1, 2));
 }
 
 #[test]

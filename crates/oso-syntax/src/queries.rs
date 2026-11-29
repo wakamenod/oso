@@ -47,6 +47,7 @@ const CPP: &str = concat!(
     include_str!("../queries/c/highlights.scm"),
 );
 const RUBY: &str = include_str!("../queries/ruby/highlights.scm");
+const BASH: &str = include_str!("../queries/bash/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -74,6 +75,7 @@ const CPP_DEFINITIONS: &str = concat!(
     include_str!("../queries/c/definitions.scm"),
 );
 const RUBY_DEFINITIONS: &str = include_str!("../queries/ruby/definitions.scm");
+const BASH_DEFINITIONS: &str = include_str!("../queries/bash/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -120,11 +122,12 @@ pub(crate) enum Defined {
     C,
     Cpp,
     Ruby,
+    Bash,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 8] = [
+    const ALL: [Self; 9] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -133,6 +136,7 @@ impl Defined {
         Self::C,
         Self::Cpp,
         Self::Ruby,
+        Self::Bash,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -146,6 +150,7 @@ impl Defined {
             Language::C => Some(Self::C),
             Language::Cpp => Some(Self::Cpp),
             Language::Ruby => Some(Self::Ruby),
+            Language::Bash => Some(Self::Bash),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -187,7 +192,8 @@ impl Host {
             | Language::Yaml
             | Language::C
             | Language::Cpp
-            | Language::Ruby => None,
+            | Language::Ruby
+            | Language::Bash => None,
         }
     }
 }
@@ -297,6 +303,8 @@ fn slot(kind: Kind) -> usize {
         Kind::Definitions(Defined::Cpp) => 22,
         Kind::Highlights(Language::Ruby) => 23,
         Kind::Definitions(Defined::Ruby) => 24,
+        Kind::Highlights(Language::Bash) => 25,
+        Kind::Definitions(Defined::Bash) => 26,
     }
 }
 
@@ -328,6 +336,8 @@ fn source(kind: Kind) -> (Language, &'static str) {
         Kind::Definitions(Defined::Cpp) => (Language::Cpp, CPP_DEFINITIONS),
         Kind::Highlights(Language::Ruby) => (Language::Ruby, RUBY),
         Kind::Definitions(Defined::Ruby) => (Language::Ruby, RUBY_DEFINITIONS),
+        Kind::Highlights(Language::Bash) => (Language::Bash, BASH),
+        Kind::Definitions(Defined::Bash) => (Language::Bash, BASH_DEFINITIONS),
     }
 }
 

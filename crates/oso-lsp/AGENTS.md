@@ -26,7 +26,10 @@ and a command's arguments. Step 13b runs a declared command and hands the UI the
 Step 14 checks a rename's place, asked only of a server that checks one first, and asks the
 rename with its name beside the ask (`Server::rename`), its edit placed as a code action's
 (`protocol/rename.rs`, `session/rename.rs`); `Server::cancel` stops an ask and tells the
-server. ADR 0192's step 4 pulls diagnostics from a server that offers them
+server. ADR 0192 step 5 formats a whole document, asked only of a server that offers
+`documentFormattingProvider`, with the indentation in the ask's context, its answer read whole
+or not at all and placed in the text asked about (`protocol/formatting.rs`,
+`session/format.rs`). ADR 0192's step 4 pulls diagnostics from a server that offers them
 (`protocol/pulled.rs`, `session/pulls.rs`): after an open, once edits rest, after a save and on
 `workspace/diagnostic/refresh`, one pull a document and at most 8 in flight; a pulled report is
 kept apart from the published one in the same store and bounds, and the two are one set

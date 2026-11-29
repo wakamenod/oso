@@ -92,6 +92,8 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         state: NativeState::Running,
         card: None,
         line: None,
+        answer: None,
+        answers: Default::default(),
         control: None,
         interrupt: Interrupt::new(SIGNALS),
         commands: SlashCommands::default(),

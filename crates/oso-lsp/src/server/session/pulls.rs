@@ -179,8 +179,17 @@ impl Pulls {
 }
 
 impl Session {
+    /// What is due of the pulls at `now`: those whose wait ended are cancelled, and the
+    /// documents due are asked about.
+    pub(super) fn pulls_tick(&mut self, run: &mut Run, now: Instant) -> Result<(), String> {
+        for (id, pull) in run.overdue_pulls(now) {
+            self.overdue_pull(run, id, pull)?;
+        }
+        self.pull_due(run, now)
+    }
+
     /// Asks about the documents due now, within the bound.
-    pub(super) fn pull_due(&mut self, run: &mut Run, now: Instant) -> Result<(), String> {
+    fn pull_due(&mut self, run: &mut Run, now: Instant) -> Result<(), String> {
         if !run.ready || run.stopping.is_some() {
             return Ok(());
         }
@@ -272,12 +281,7 @@ impl Session {
     }
 
     /// A pull whose wait ended: cancelled; the next edit asks again.
-    pub(super) fn overdue_pull(
-        &mut self,
-        run: &mut Run,
-        id: i64,
-        pull: Pull,
-    ) -> Result<(), String> {
+    fn overdue_pull(&mut self, run: &mut Run, id: i64, pull: Pull) -> Result<(), String> {
         run.pulls.ended(pull.document, id);
         self.reporter.log(format!(
             "request {id} not answered within {} s, cancelled",

@@ -58,11 +58,12 @@ pub(super) struct Modes {
     session: Keymap,
     /// A native session's buffer's own keys and session mode's (ADR 0165).
     native: Keymap,
-    /// A native session's composer's keys, its card's (ADR 0165, step 2), its request's line's (ADR
-    /// 0182) and its plan's edit's (part 3d).
+    /// A native session's composer's keys, its card's (ADR 0165, step 2), its request's line's and
+    /// a question's answer input's (ADR 0182), and its plan's edit's (part 3d).
     composer: Keymap,
     card: Keymap,
     request: Keymap,
+    answer: Keymap,
     plan: Keymap,
 }
 
@@ -96,13 +97,14 @@ impl Modes {
             composer: bindings::composer_keymap(registry),
             card: bindings::card_keymap(registry),
             request: bindings::request_keymap(registry),
+            answer: bindings::answer_keymap(registry),
             plan: bindings::plan_keymap(registry),
         }
     }
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 29] {
+    pub(super) fn all(&self) -> [&Keymap; 30] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -129,6 +131,7 @@ impl Modes {
             composer,
             card,
             request,
+            answer,
             plan,
         } = self;
         [
@@ -160,6 +163,7 @@ impl Modes {
             composer,
             card,
             request,
+            answer,
             plan,
         ]
     }
@@ -190,6 +194,7 @@ impl Modes {
             Mode::Composer => Some(&self.composer),
             Mode::Card => Some(&self.card),
             Mode::Request => Some(&self.request),
+            Mode::Answer => Some(&self.answer),
             Mode::Plan => Some(&self.plan),
             Mode::Review => Some(&self.review),
             Mode::Directory => Some(&self.dired),

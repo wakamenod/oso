@@ -1,6 +1,6 @@
 //! A native session's request in its conversation (ADR 0182): what a call or a question that
 //! waits for the person shows, as text and faces, the line that says its keys, and what of it has
-//! been read. Questions keep their cards until R2b, and plans until R3.
+//! been read. Plans keep their cards until R3.
 //!
 //! Must not depend on: threads, the stream or the UI; the caller gives what the call says, the
 //! widths, what its window shows and the times, and puts the text in the session's buffer.
@@ -14,23 +14,9 @@
 //!   their own; `choices`: the text of the dock its options are taken in.
 
 pub mod body;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "nothing asks a question as a request until ADR 0182's R2b"
-    )
-)]
 pub mod choices;
 pub mod input;
 pub mod line;
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "nothing asks a question as a request until ADR 0182's R2b"
-    )
-)]
 pub mod questions;
 pub mod reading;
 mod title;
@@ -57,14 +43,14 @@ use super::wire::request::{changes_a_file, parts};
 /// How long a call's changes may be compared, all of them together, off the UI thread.
 pub const COMPARE_WITHIN: Duration = Duration::from_millis(50);
 
-/// Whether a request about `tool` is a call's, shown by a block: neither questions nor a plan, which
-/// have a card, or are denied if they cannot be read.
+/// Whether a request about `tool` is a call's: neither questions, which are shown by blocks of their
+/// own, nor a plan, which has a card; both are denied unasked if they cannot be read.
 pub fn is_call(tool: &str) -> bool {
     !matches!(tool, "AskUserQuestion" | "ExitPlanMode")
 }
 
-/// A call that waits for the person, a question's from R2b: its block, and what of it was read,
-/// which goes with it.
+/// A call that waits for the person, or a question: its block, and what of it was read, which goes
+/// with it.
 #[derive(Debug)]
 pub struct Request {
     pub block: Block,
@@ -78,6 +64,17 @@ impl Request {
             reading: Reading::new(&block),
             block,
         }
+    }
+
+    /// Whether `y` allows its call, the wait aside: all of the call's block read, its last row in
+    /// view. Never a question's, which its choices alone answer.
+    pub fn allows_call(&self) -> bool {
+        self.block.asked().is_none() && self.reading.allows()
+    }
+
+    /// Whether `C-u y` may ask to allow its call unread, the wait aside: never a question's.
+    pub fn may_ask_unread(&self) -> bool {
+        self.block.asked().is_none() && self.reading.may_ask()
     }
 }
 

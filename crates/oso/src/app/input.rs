@@ -49,8 +49,9 @@ fn held_from_the_window(
 /// Whether `key` in a buffer of `mode`, or in a question, is an answer and not something to
 /// repeat. Where a letter answers, holding it must not go on through the rows, and some answers
 /// delete; on a native session's card `RET` answers too, in its plan's edit a chord does, while
-/// `sequence` says one is under way, and on its request's line every key but those that move: no
-/// repeat of one answers (ADR 0182). The app also
+/// `sequence` says one is under way, on its request's line every key but those that move, and in a
+/// question's answer input `RET`, `TAB` and a chord, a letter repeating as text: no repeat of one
+/// answers (ADR 0182). The app also
 /// drops the repeats of a press this was true of, as an answer can move the window to a file,
 /// where the same letter would type, and a held `y` must answer once (ADR 0072).
 fn answers_once(mode: Mode, question: bool, sequence: bool, key: KeyPress) -> bool {
@@ -64,6 +65,11 @@ fn answers_once(mode: Mode, question: bool, sequence: bool, key: KeyPress) -> bo
                     || sequence
             }
             Mode::Plan => sequence,
+            Mode::Answer => {
+                key.key == Key::Named(NamedKey::Return)
+                    || key.key == Key::Named(NamedKey::Tab)
+                    || sequence
+            }
             mode => mode.shows_copies() && letter,
         }
 }
@@ -111,6 +117,13 @@ impl App {
             // Before where it goes is asked: text typed as point came to a request's line goes to the
             // composer (ADR 0182).
             if !input.repeat && self.typed_as_point_came(Typing::Key(key)) {
+                self.note_key_for_agent(key);
+                self.held_key.pressed(key, true);
+                return;
+            }
+            // Text typed in a question's answer input before its block was there long enough is
+            // refused: a question is answered by what is typed once it shows (ADR 0182).
+            if key.text().is_some() && self.answer_typed_too_soon() {
                 self.note_key_for_agent(key);
                 self.held_key.pressed(key, true);
                 return;
@@ -194,7 +207,7 @@ impl App {
     fn handle_text(&mut self, event_loop: &Loop<'_>, text: &str) {
         self.person_typed("text");
         self.key_after_composition();
-        if self.typed_as_point_came(Typing::Text) {
+        if self.typed_as_point_came(Typing::Text) || self.answer_typed_too_soon() {
             return;
         }
         self.note_person_acted();
@@ -348,10 +361,12 @@ mod tests {
             (Mode::CopyView, false, false, "r"),
             // A held `y` on a native session's card answers once, and types nothing after it.
             (Mode::Card, false, false, "y"),
-            (Mode::Card, false, false, "3"),
-            // `RET` there gives a question's marked options.
             (Mode::Card, false, false, "RET"),
             (Mode::Card, false, false, "S-RET"),
+            // A question's answer input: `RET` takes, `TAB` marks, a chord gives or declines.
+            (Mode::Answer, false, false, "RET"),
+            (Mode::Answer, false, false, "TAB"),
+            (Mode::Answer, false, true, "C-c"),
             // A request's line's, its chord and an argument's key among them.
             (Mode::Request, false, false, "y"),
             (Mode::Request, false, false, "n"),
@@ -381,6 +396,12 @@ mod tests {
             (Mode::Request, false, false, "SPC"),
             (Mode::Request, false, false, "DEL"),
             (Mode::Request, false, false, "C-v"),
+            // Its letters and digits are text, and the mark moves.
+            (Mode::Answer, false, false, "x"),
+            (Mode::Answer, false, false, "3"),
+            (Mode::Answer, false, false, "C-n"),
+            (Mode::Answer, false, false, "<up>"),
+            (Mode::Answer, false, false, "DEL"),
             (Mode::Plan, false, false, "x"),
             (Mode::Plan, false, false, "RET"),
             (Mode::Plan, false, false, "C-k"),

@@ -502,3 +502,21 @@ fn a_reply_summarizes_only_what_the_listing_could_show() {
         assert!(!shows_summary(Err(withheld)), "{withheld:?}");
     }
 }
+
+/// Questions and plans are the person's by their tool, whatever form they show in and whatever a
+/// caller says of a card (ADR 0186, as amended by ADR 0182's R2b).
+#[test]
+fn questions_and_plans_are_the_persons_by_their_tool() {
+    let question = json!({"questions": [{"question": "Which?", "options": [{"label": "A"}]}]});
+    let everything = rules(&["AskUserQuestion", "ExitPlanMode", "Read"]);
+    for (tool, input) in [
+        ("AskUserQuestion", &question),
+        ("ExitPlanMode", &json!({"plan": "x"})),
+    ] {
+        assert_eq!(
+            eligible(tool, Some(input), false, &directory(), &everything),
+            Err(PersonOnly::Card),
+            "{tool}"
+        );
+    }
+}

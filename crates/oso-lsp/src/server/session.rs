@@ -29,6 +29,7 @@ mod actions;
 mod apply;
 mod asks;
 mod edits;
+mod format;
 mod incoming;
 mod pulls;
 mod rename;
@@ -313,6 +314,7 @@ impl Session {
             actions: run::Actions::default(),
             renaming: crate::protocol::Renaming::default(),
             pulls: pulls::Pulls::default(),
+            formatting: crate::protocol::Formatting::default(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
         let root_name = start
@@ -388,12 +390,7 @@ impl Session {
                 return Some(End::Crashed(full));
             }
         }
-        for (id, pull) in run.overdue_pulls(now) {
-            if let Err(full) = self.overdue_pull(run, id, pull) {
-                return Some(End::Crashed(full));
-            }
-        }
-        if let Err(full) = self.pull_due(run, now) {
+        if let Err(full) = self.pulls_tick(run, now) {
             return Some(End::Crashed(full));
         }
         if let Some((asked, _)) = run.overdue(now) {

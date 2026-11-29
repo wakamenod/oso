@@ -9,6 +9,7 @@
 
 mod actions;
 mod completion;
+mod formatting;
 mod hover;
 mod located;
 mod published;
@@ -27,6 +28,8 @@ pub use completion::{
     Completing, CompletionList, Extra, Invoked, Offered, completed, completing, completion_params,
     extra_edits, kind_name, plain, resolved, take_items,
 };
+pub use formatting::{Formatting, formatting};
+pub(crate) use formatting::{formatted, formatting_params};
 pub use hover::{Hover, hover};
 pub use located::{Located, located, position_params, references_params};
 pub use published::{Published, Reported, published};

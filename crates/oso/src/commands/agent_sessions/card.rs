@@ -1,13 +1,12 @@
-//! A native session's card, as keys (ADR 0165, step 2e-2; ADR 0170's card dock): `y`
-//! approves the plan, `n` declines the questions or keeps
-//! planning, `N` with a note, a digit chooses a question's option, `o` answers it in the
-//! person's own words, and `RET` shows the whole plan. A question or a plan longer than
-//! its card pages with `SPC` and `DEL` (ADR 0180). A plan's card (part 3d) also
+//! A native session's plan's card, as keys (ADR 0165, step 2e-2; ADR 0170's card dock): `y`
+//! approves the plan, `n` keeps planning, `N` with a note, and `RET` shows the whole plan. A plan
+//! longer than its card pages with `SPC` and `DEL` (ADR 0180). Questions are asked in the
+//! conversation (ADR 0182). A plan's card (part 3d) also
 //! approves with accept edits (`a`) or auto (`A`, after `y` to a question) after it, or edits
 //! it (`e`) in `*plan: NAME*`, where `C-c C-c` approves the edit, `C-c C-a` and `C-c C-A` with
 //! those modes, after `y` to a question if it differs, and `C-c C-k` gives it up. Each asks the host,
-//! which holds the call and answers its bridge; a note and an own answer are read in the
-//! minibuffer, from the host, which opens [`CARD_NOTE`]'s or [`CARD_OWN`]'s prompt.
+//! which holds the call and answers its bridge; a note is read in the minibuffer, from the host,
+//! which opens [`CARD_NOTE`]'s prompt.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host for the rest.
@@ -24,8 +23,6 @@ use super::native::at_point;
 pub const PLAN_CONFIRMED: &str = "native-plan-confirmed";
 /// The command whose prompt reads a denial's note.
 pub const CARD_NOTE: &str = "native-card-note-text";
-/// The command whose prompt reads a question's answer in the person's own words.
-pub const CARD_OWN: &str = "native-card-own-text";
 
 /// The commands of a native session's card.
 pub const COMMANDS: &[Command] = &[
@@ -39,7 +36,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-deny",
-        doc: "Decline the questions of a native session's card, or keep planning.",
+        doc: "Keep planning: decline the plan a native session's card shows.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: deny,
@@ -47,31 +44,15 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-note",
-        doc: "Decline the questions of a native session's card, or keep planning, with a note, read in the minibuffer, which the session's claude is told.",
+        doc: "Keep planning, with a note, read in the minibuffer, which the session's claude is told.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: note,
         state: None,
     },
     Command {
-        name: "native-card-choose",
-        doc: "Choose the option of the digit typed in a native session's question card; in a question that takes several, choose or unchoose it.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: choose,
-        state: None,
-    },
-    Command {
-        name: "native-card-other",
-        doc: "Answer the question of a native session's question card in your own words, read in the minibuffer.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: other,
-        state: None,
-    },
-    Command {
         name: "native-card-whole",
-        doc: "Show the whole plan in a native session's card, or go back to the card; in a question that takes several options, answer with those chosen.",
+        doc: "Show the whole plan in a native session's card, or go back to the card.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: whole,
@@ -79,7 +60,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-page-down",
-        doc: "Show the next page of a native session's question or plan card; with a prefix argument, as many pages on.",
+        doc: "Show the next page of a native session's plan card; with a prefix argument, as many pages on.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: page_down,
@@ -87,7 +68,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-card-page-up",
-        doc: "Show the page before of a native session's question or plan card; with a prefix argument, as many pages back.",
+        doc: "Show the page before of a native session's plan card; with a prefix argument, as many pages back.",
         args: ArgSpec::Count,
         reach: Reach::Person,
         run: page_up,
@@ -160,17 +141,6 @@ pub const COMMANDS: &[Command] = &[
         run: text,
         state: None,
     },
-    Command {
-        name: CARD_OWN,
-        doc: "Give the question card the host asked about the answer read in its prompt.",
-        args: ArgSpec::Text {
-            prompt: "Your answer: ",
-            history: "native-card-own",
-        },
-        reach: Reach::Person,
-        run: text,
-        state: None,
-    },
 ];
 
 fn allow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -183,10 +153,6 @@ fn deny(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn note(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Note)
-}
-
-fn other(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    at_point(ctx, NativeAction::Other)
 }
 
 fn whole(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -232,18 +198,7 @@ fn confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Confirmed)
 }
 
-fn choose(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let digit = ctx.key_char().and_then(|c| c.to_digit(10));
-    let Some(digit) = digit
-        .filter(|&digit| digit > 0)
-        .and_then(|d| u8::try_from(d).ok())
-    else {
-        return Err(CommandError::new("Type an option's number, 1 to 9"));
-    };
-    at_point(ctx, NativeAction::Choose(digit))
-}
-
-/// The answer of [`CARD_NOTE`]'s or [`CARD_OWN`]'s prompt, for the card the host asked about.
+/// The answer of [`CARD_NOTE`]'s prompt, for the request the host asked about.
 fn text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::super::not_in_prompt(ctx)?;
     // A yank of a secret entry turns it secret: it never goes to the session.

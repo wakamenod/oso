@@ -25,9 +25,10 @@ use crate::language::Language;
 /// one, so that an edit spans chunks, Go's fence and a token of it, TSX's fence, a tag and a
 /// template's code, and HTML's elements of embedded code, a `type` that changes their language,
 /// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
-/// C++ fence, and Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence.
-/// New pieces go at the end, as do new seeds, so that each keeps its index.
-const PIECES: [&str; 43] = [
+/// C++ fence, Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence,
+/// and Bash's command substitution, heredoc, its word line and fence. New pieces go at the end,
+/// as do new seeds, so that each keeps its index.
+const PIECES: [&str; 47] = [
     "fn ",
     "{",
     "}",
@@ -71,6 +72,10 @@ const PIECES: [&str; 43] = [
     "\nA\n",
     "end\n",
     "ruby\n",
+    "$(",
+    "<<A\n",
+    "A\n",
+    "bash\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -78,7 +83,7 @@ const PIECES: [&str; 43] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 19] = [
+pub(super) const SEEDS: [(Language, &str, usize); 21] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -173,6 +178,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 19] = [
         Language::Markdown,
         "Text.\n\n```ruby\ndef f = \"#{1}\"\n```\n\n- item\n\n  ```rb\n  x = <<~A\n    y\n  A\n  ```\n",
         40,
+    ),
+    (
+        Language::Bash,
+        "f() {\n  local s=\"日本 $(date +%s) ${x:-y}\" # note\n  cat <<E\n$s\nE\n  case $1 in a) :;; esac\n}\n",
+        40,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```sh\necho \"$(ls)\" <<'E'\nraw\nE\n```\n\n```zsh\nexport A=1\n```\n",
+        30,
     ),
 ];
 

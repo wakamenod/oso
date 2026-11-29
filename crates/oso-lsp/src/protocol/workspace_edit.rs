@@ -49,7 +49,7 @@ impl std::fmt::Debug for WireEdit {
 /// `changes`, whole and within the bounds, or why not.
 pub fn workspace_edit(value: &Value) -> Result<WireEdit, &'static str> {
     let mut files = Vec::new();
-    let mut budget = Budget::default();
+    let mut budget = Budget::new(EDIT_EDITS_MAX, EDIT_BYTES_MAX);
     if let Some(changes) = value.get("documentChanges") {
         let changes = array(changes, EDIT_FILES_MAX + 1).ok_or(UNREAD)?;
         for change in changes {
@@ -87,11 +87,24 @@ pub fn workspace_edit(value: &Value) -> Result<WireEdit, &'static str> {
 /// Why an edit that does not read cannot be applied.
 const UNREAD: &str = "its edit does not read";
 
-/// What an edit has used of its bounds so far.
-#[derive(Default)]
-struct Budget {
+/// What an edit has used of its bounds so far, and the bounds.
+pub(super) struct Budget {
     edits: usize,
     bytes: usize,
+    edits_max: usize,
+    bytes_max: usize,
+}
+
+impl Budget {
+    /// Nothing used of at most `edits_max` edits and `bytes_max` of new text.
+    pub(super) fn new(edits_max: usize, bytes_max: usize) -> Self {
+        Self {
+            edits: 0,
+            bytes: 0,
+            edits_max,
+            bytes_max,
+        }
+    }
 }
 
 fn uri_of(value: Option<&Value>) -> Result<String, &'static str> {
@@ -103,10 +116,13 @@ fn uri_of(value: Option<&Value>) -> Result<String, &'static str> {
 }
 
 /// A list of text edits, within what is left of `budget`.
-fn text_edits(value: Option<&Value>, budget: &mut Budget) -> Result<Vec<Extra>, &'static str> {
+pub(super) fn text_edits(
+    value: Option<&Value>,
+    budget: &mut Budget,
+) -> Result<Vec<Extra>, &'static str> {
     let given = value.and_then(Value::as_array).ok_or(UNREAD)?;
     budget.edits += given.len();
-    if budget.edits > EDIT_EDITS_MAX {
+    if budget.edits > budget.edits_max {
         return Err("it makes too many edits");
     }
     let mut edits = Vec::with_capacity(given.len());
@@ -117,7 +133,7 @@ fn text_edits(value: Option<&Value>, budget: &mut Budget) -> Result<Vec<Extra>, 
             .and_then(|text| string(text, usize::MAX))
             .ok_or(UNREAD)?;
         budget.bytes += text.len();
-        if budget.bytes > EDIT_BYTES_MAX {
+        if budget.bytes > budget.bytes_max {
             return Err("it inserts too much text");
         }
         if has_controls(text) {

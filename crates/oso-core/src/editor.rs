@@ -49,6 +49,7 @@ mod definitions;
 mod diagnostics;
 mod dictation;
 mod directories;
+mod enghi;
 mod excerpt;
 mod file_preview;
 mod files;
@@ -113,6 +114,7 @@ pub use dictation::{
     DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,
     DictationTarget,
 };
+pub use enghi::EnghiRequest;
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
 pub use git::*;
@@ -348,6 +350,8 @@ pub struct Editor {
     hidden_commands: Arc<[&'static str]>,
     /// What commands asked of jejeje (ADR 0191).
     jejeje_requests: Vec<JejejeRequest>,
+    /// What commands asked of enghi (ADR 0191).
+    enghi_requests: Vec<EnghiRequest>,
 }
 
 impl Default for Editor {
@@ -456,6 +460,7 @@ impl Editor {
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
             jejeje_requests: Vec::new(),
+            enghi_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

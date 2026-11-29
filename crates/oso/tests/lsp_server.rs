@@ -1927,6 +1927,195 @@ fn a_rename_that_renames_a_file_is_refused_and_one_cancelled_is_not_answered() {
     seen.server.shut_down();
 }
 
+/// A script whose server formats or not, its answer to `textDocument/formatting` given by
+/// `formatted`, in UTF-16.
+fn format_script(offers: bool, formatted: Vec<Value>) -> Value {
+    let mut capabilities = json!({
+        "positionEncoding": "utf-16",
+        "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+    });
+    if offers {
+        capabilities["documentFormattingProvider"] = json!(true);
+    }
+    json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": capabilities}}]},
+            {"method": "textDocument/formatting", "do": formatted},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "log_positions": true,
+        "encoding": "utf-16",
+    })
+}
+
+fn format_ask(serial: u64, context: oso_lsp::server::AskContext) -> oso_lsp::server::Ask {
+    oso_lsp::server::Ask {
+        serial,
+        document: 1,
+        kind: oso_lsp::server::AskKind::Format,
+        revision: 7,
+        offset: 0,
+        context,
+    }
+}
+
+fn format_failure(seen: &mut Seen) -> String {
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    let answer = seen.answers.pop().unwrap();
+    assert_eq!(answer.kind, oso_lsp::server::AskKind::Format);
+    match answer.outcome {
+        Err(oso_lsp::server::AskFailure::Other(why)) => why,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn formatting_sends_the_buffers_indentation_and_places_its_edits() {
+    use oso_lsp::server::{Answered, AskContext};
+    let dir = scratch("format");
+    let here = oso_lsp::uri::from_path(&dir.join("a.sh")).unwrap();
+    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
+    // In UTF-16: `é` is one unit and two bytes.
+    let edits = json!([
+        {"range": range(1, 0, 4), "newText": "  "},
+        {"range": range(0, 3, 3), "newText": " # kept"},
+    ]);
+    let script = format_script(true, vec![json!({"reply": edits})]);
+    let mut seen = started("format", &script, open());
+    opened(&mut seen, 1, &here, "é=1\n    b=2\n");
+    seen.server.ask(format_ask(
+        3,
+        AskContext::Format {
+            tab_size: 2,
+            spaces: true,
+        },
+    ));
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    seen.until(LIMIT, |seen| {
+        seen.logged("asked textDocument/formatting tabSize=2 insertSpaces=true")
+    });
+    let answer = seen.answers.pop().unwrap();
+    assert_eq!((answer.serial, answer.revision), (3, 7));
+    let Ok(Answered::Formatted(edit)) = answer.outcome else {
+        panic!("formatted: {:?}", answer.outcome)
+    };
+    assert_eq!((edit.document, edit.revision), (1, 7));
+    let line = "é=1\n".len();
+    assert_eq!(
+        edit.edits,
+        [
+            (line..line + 4, "  ".to_owned()),
+            (4..4, " # kept".to_owned()),
+        ],
+        "in the server's order, in bytes"
+    );
+    assert!(seen.logged("formatted with 2 edits"), "{:?}", seen.log);
+    assert!(
+        !(seen.log.iter()).any(|line| line.contains("# kept")),
+        "no edit's text is logged: {:?}",
+        seen.log
+    );
+    // Tabs, from another ask.
+    seen.server.ask(format_ask(
+        4,
+        AskContext::Format {
+            tab_size: 8,
+            spaces: false,
+        },
+    ));
+    seen.until(LIMIT, |seen| {
+        seen.logged("asked textDocument/formatting tabSize=8 insertSpaces=false")
+    });
+    seen.until(LIMIT, |seen| !seen.answers.is_empty());
+    seen.server.shut_down();
+}
+
+#[test]
+fn a_server_that_does_not_format_is_not_asked_and_a_format_takes_its_options() {
+    use oso_lsp::server::AskContext;
+    let dir = scratch("format-unoffered");
+    let here = oso_lsp::uri::from_path(&dir.join("a.c")).unwrap();
+    let script = format_script(false, vec![json!({"reply": []})]);
+    let mut seen = started("format-unoffered", &script, open());
+    opened(&mut seen, 1, &here, "int x;\n");
+    let options = AskContext::Format {
+        tab_size: 4,
+        spaces: true,
+    };
+    seen.server.ask(format_ask(1, options));
+    assert_eq!(format_failure(&mut seen), "it does not format");
+    assert!(!seen.logged("textDocument/formatting"), "{:?}", seen.log);
+    seen.server.shut_down();
+
+    let script = format_script(true, vec![json!({"reply": []})]);
+    let mut seen = started("format-no-options", &script, open());
+    opened(&mut seen, 1, &here, "int x;\n");
+    seen.server.ask(format_ask(1, AskContext::None));
+    assert!(format_failure(&mut seen).contains("context"));
+    assert!(!seen.logged("textDocument/formatting"), "{:?}", seen.log);
+    seen.server.shut_down();
+}
+
+#[test]
+fn a_format_past_its_bounds_or_after_a_change_is_refused_and_one_cancelled_is_not_answered() {
+    use oso_lsp::server::{AskContext, AskKind, Change};
+    let dir = scratch("format-refused");
+    let here = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
+    let options = AskContext::Format {
+        tab_size: 2,
+        spaces: true,
+    };
+    let range = json!({"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}});
+    // A control character, and one edit past the most.
+    let control = json!({"reply": [{"range": range, "newText": "\u{1b}[2J"}]});
+    let many = json!({"reply": vec![json!({"range": range, "newText": ""}); 65_537]});
+    let script = format_script(true, vec![control]);
+    let mut seen = started("format-control", &script, open());
+    opened(&mut seen, 1, &here, "x = 1\n");
+    seen.server.ask(format_ask(1, options));
+    assert!(format_failure(&mut seen).contains("control"));
+    seen.server.shut_down();
+    let script = format_script(true, vec![many]);
+    let mut seen = started("format-many", &script, open());
+    opened(&mut seen, 1, &here, "x = 1\n");
+    seen.server.ask(format_ask(1, options));
+    assert!(format_failure(&mut seen).contains("too many"));
+    seen.server.shut_down();
+
+    // The buffer changes while the server answers.
+    let late = vec![
+        json!({"sleep_ms": 1500}),
+        json!({"reply": [{"range": range, "newText": "# a\n"}]}),
+    ];
+    let script = format_script(true, late);
+    let mut seen = started("format-late", &script, open());
+    opened(&mut seen, 1, &here, "x = 1\n");
+    seen.server.ask(format_ask(1, options));
+    seen.until(LIMIT, |seen| seen.logged("asked textDocument/formatting"));
+    seen.server.change(Change {
+        id: 1,
+        before: oso_core::rope::Rope::from("x = 1\n"),
+        after: oso_core::rope::Rope::from("x = 2\n"),
+        splices: None,
+        revision: 8,
+    });
+    assert!(format_failure(&mut seen).contains("changed while formatting"));
+    seen.server.shut_down();
+
+    // One that waits: cancelled, the server told, and no answer comes.
+    let script = format_script(true, vec![json!({"hang": true})]);
+    let mut seen = started("format-cancelled", &script, open());
+    opened(&mut seen, 1, &here, "x = 1\n");
+    seen.server.ask(format_ask(1, options));
+    seen.until(LIMIT, |seen| seen.logged("asked textDocument/formatting"));
+    seen.server.cancel(1, AskKind::Format);
+    seen.until(LIMIT, |seen| seen.logged("stderr: cancel "));
+    assert!(seen.logged("cancelled request"), "{:?}", seen.log);
+    assert!(seen.answers.is_empty(), "{:?}", seen.answers);
+    seen.server.shut_down();
+}
+
 /// A script for a server that answers pulls of diagnostics (ADR 0192, step 4), with
 /// `provider` its `diagnosticProvider` and `rules` after `initialize`; it logs the pulls, the
 /// cancels, its copy of each document and the answers oso gives its requests.

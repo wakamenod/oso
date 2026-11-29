@@ -1,7 +1,6 @@
-//! A native session's card answered from the session's empty composer (ADR 0180): `y`, `n` and
-//! `N` of a plan's card, and `n`, `N`, `o` and the digit of an option of a
-//! question's, typed there with nothing written, answer the card in place of going in. No letter
-//! typed there answers a call (ADR 0182).
+//! A native session's plan's card answered from the session's empty composer (ADR 0180): `y`, `n`
+//! and `N`, typed there with nothing written, answer the card in place of going in. No letter
+//! typed there answers a call or a question (ADR 0182).
 //!
 //! Must not depend on: how a key is dispatched, or how a frame is drawn; the app asks before it
 //! hands a key to the dispatcher, which runs the card's command in place of typing.
@@ -21,33 +20,20 @@ use oso_core::buffer::Mode;
 use oso_core::editor::NativeAction;
 use oso_core::key::KeyPress;
 
-use super::Card;
 use crate::app::App;
-use crate::sessions::native::card::Question;
+use crate::sessions::native::card::{Card, Question};
 
 /// Whether `question`'s card takes the character `c` typed in its session's empty composer.
 fn takes(question: &Question, c: char) -> bool {
-    match &question.card {
-        Card::Plan { .. } => matches!(c, 'y' | 'n' | 'N'),
-        Card::Questions(_) if matches!(c, 'n' | 'N' | 'o') => true,
-        Card::Questions(questions) => {
-            let number = c.to_digit(10).and_then(|digit| usize::try_from(digit).ok());
-            let options = (questions.current()).map_or(0, |asked| asked.options.len());
-            // One not on screen yet is typed.
-            number.is_some_and(|n| (1..=options).contains(&n) && question.has_shown(n))
-        }
-    }
+    let Card::Plan { .. } = &question.card;
+    matches!(c, 'y' | 'n' | 'N')
 }
 
 /// Whether `action` is one a card takes from its session's composer.
 pub(super) fn takes_action(action: NativeAction) -> bool {
     matches!(
         action,
-        NativeAction::Allow
-            | NativeAction::Deny
-            | NativeAction::Note
-            | NativeAction::Choose(_)
-            | NativeAction::Other
+        NativeAction::Allow | NativeAction::Deny | NativeAction::Note
     )
 }
 
@@ -77,38 +63,19 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::takes;
-    use crate::sessions::native::card::{Card, Question, Questions};
-    use crate::sessions::native::wire::card::Asked;
-
-    fn question(card: Card) -> Question {
-        Question::new(card)
-    }
-
-    fn taken(question: &Question) -> String {
-        "yYnNoOaAeE0123456789 \n"
-            .chars()
-            .filter(|&c| takes(question, c))
-            .collect()
-    }
+    use crate::sessions::native::card::{Card, Question};
 
     #[test]
-    fn only_the_keys_that_answer_the_card_asked_are_taken_from_the_composer() {
-        // Never what grants a mode after a plan, or edits it.
-        let plan = question(Card::Plan {
+    fn only_the_keys_that_answer_a_plans_card_are_taken_from_the_composer() {
+        // Never what grants a mode after a plan, or edits it, and no digit.
+        let plan = Question::new(Card::Plan {
             plan: String::new(),
             cut: false,
         });
-        assert_eq!(taken(&plan), "ynN");
-        let asked = Asked {
-            question: "Which?".into(),
-            header: String::new(),
-            options: vec![("A".into(), String::new()), ("B".into(), String::new())],
-            multi: false,
-        };
-        let mut which = question(Card::Questions(Questions::new(vec![asked])));
-        assert_eq!(taken(&which), "nNo", "its options not on screen yet");
-        let _ = which.shown(80, 40);
-        which.on_screen();
-        assert_eq!(taken(&which), "nNo12", "its two options");
+        let taken: String = "yYnNoOaAeE0123456789 \n"
+            .chars()
+            .filter(|&c| takes(&plan, c))
+            .collect();
+        assert_eq!(taken, "ynN");
     }
 }

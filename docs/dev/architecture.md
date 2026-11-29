@@ -286,6 +286,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`commands/jejeje.rs`) ask the host through the editor's `JejejeRequest`; the thread runs
   `je`, bounded, reads `.je-meta.json` from the buffer's directory up (`app/jejeje/meta.rs`),
   and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`.
+- **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
+  client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
+  milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The
+  commands (`commands/enghi.rs`) ask the host through the editor's `EnghiRequest`; its thread,
+  `oso-enghi`, makes one call at a time through `loopback` and opens a page through
+  `open_loopback_link`. Until `[enghi] url` (`config/enghi.rs`) is read, the host hides
+  `enghi-*`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved
@@ -566,8 +573,9 @@ A window shows a view. A text view renders a buffer through the display model.
 A docked window (`editor/sessions/docks.rs`, `frame/docks.rs`) is a window the
 split tree does not hold, laid out inside the tiled window that shows its host
 buffer, from that window's bottom rows: a native session's to-do strip, card or
-request's line, and composer ([ADR 0170](adr/0170-docked-windows-under-a-sessions-transcript.md)),
-the card and the line on a face of their own. The rows around a composer's text and a session's
+request's line (or a question's choices), and composer or a question's answer input
+([ADR 0170](adr/0170-docked-windows-under-a-sessions-transcript.md), ADR 0182), the card and the
+line on a face of their own, the choices on the float's. The rows around a composer's text and a session's
 footer under its docks (`FrameLayout::padding`, `footer`) are no windows: the host draws them
 (`app/draw/tiled/composer.rs`, `footer.rs`).
 A terminal view renders a cell grid that the terminal's thread publishes as
@@ -821,10 +829,10 @@ The UI thread never blocks on I/O or parsing:
   reports replace it, mapped through the edits made since. Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
-  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++ and Ruby, and HTML's `<script>` and
-  `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the
-  worker highlights; a fence's or an element's grammar's query is compiled at the first one of it
-  ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
+  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++, Ruby and Bash, and HTML's
+  `<script>` and `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars,
+  wherever the worker highlights; a fence's or an element's grammar's query is compiled at the
+  first one of it ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),
   [ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). Buffers that may
   hold secrets, files over 2 MiB ([ADR 0111](adr/0111-tree-sitter-highlighting.md)) and text
@@ -1342,12 +1350,15 @@ Full details are in [`security.md`](security.md).
     of it (`request/read.rs`, looked at after each event and as `app/draw.rs` presented a frame), its
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), when point goes to the line by itself (`request/point.rs`), the composer's place
-    there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions and plans are asked on the session's
-    docked card (`permissions/card.rs`), whose text is `sessions::native::card`'s and whose questions'
-    answers are `sessions::native::request::questions`', from what `sessions::native::wire::card`
-    reads of the call; both are answered there. The parts that will set a question in the
-    conversation (ADR 0182, R2a: its input read whole by `sessions::native::wire::questions`, its
-    block, its choices in `request/choices.rs`) are made but shown nowhere until R2b. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
+    there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions are asked
+    in the conversation too (ADR 0182, R2b): their input read whole by `sessions::native::wire::questions`
+    and their blocks made on the socket's thread (`request::questions::Asking`, one a question,
+    answered one at a time), the choices' text written in the line's buffer
+    (`request/choices.rs`, `permissions/request/answer.rs`), the answer input, `*answer: NAME*`
+    (`Mode::Answer`), docked in the composer's own window over a draft, and their keys and gate in
+    `request/choose.rs` and `request/gate.rs`. Plans are asked on the session's docked card
+    (`permissions/card.rs`), whose text is `sessions::native::card`'s, from what
+    `sessions::native::wire::card` reads of the call. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
     in the session's empty composer may answer it: the app judges it just before the dispatcher
     (`card/composer.rs`), which runs the card's command in place of typing it (`dispatch/card.rs`)
     ([ADR 0180](adr/0180-a-permission-card-that-stands-out-and-is-read-as-it-is.md)). A plan's

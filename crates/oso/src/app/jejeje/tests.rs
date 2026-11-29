@@ -190,8 +190,7 @@ fn an_address_not_a_judge_s_is_copied_as_text_never_opened() {
 #[test]
 fn jejeje_starts_hidden_until_a_look_finds_je() {
     let editor = crate::app::starting_editor();
-    assert_eq!(
-        editor.hidden_commands()[..],
-        crate::commands::jejeje::HIDDEN[..]
-    );
+    for name in crate::commands::jejeje::HIDDEN {
+        assert!(editor.hidden_commands().contains(&name), "{name}");
+    }
 }

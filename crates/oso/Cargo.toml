@@ -71,6 +71,16 @@ path = "tests/fake_typewhisper/server.rs"
 required-features = ["dev"]
 test = true
 
+# An enghi for tests that checks Host and Content-Type as enghi does, answers its JSON API from
+# a script on the loopback and records what it was asked (ADR 0191). No test calls the person's
+# own enghi. Only a dev build has it, and `just release-safety` checks that no release build
+# does. `test = true` runs its unit tests.
+[[bin]]
+name = "fake-enghi"
+path = "tests/fake_enghi/server.rs"
+required-features = ["dev"]
+test = true
+
 # A server's life against the fake server: `oso-lsp`'s threads, spawn, restarts and stops
 # (ADR 0138, step 3).
 [[test]]
