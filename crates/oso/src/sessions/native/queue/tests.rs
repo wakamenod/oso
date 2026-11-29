@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the app; the tests say where the session is.
 
-use super::{MAX_MESSAGE, MAX_QUEUED, Move, Pause, Queue, Refusal, Run, Sent, Turn};
+use super::{Held, MAX_MESSAGE, MAX_QUEUED, Move, Pause, Queue, Refusal, Run, Sent, Turn};
 use crate::sessions::native::render::queue_rows;
 
 const IDLE: Turn = Turn {
@@ -161,6 +161,59 @@ fn nothing_queued_goes_while_a_restart_is_under_way_but_the_persons_send_does() 
     };
     assert_eq!(queue.idle(leaving), None);
     assert_eq!(queue.send("b".into(), leaving), Sent::Now("b".into()));
+    assert_eq!(queue.idle(IDLE).as_deref(), Some("a"));
+}
+
+/// What `held` says of `turn`, checked against `idle`, which sends only when nothing holds.
+fn held_and_idle(queue: &mut Queue, turn: Turn) -> Option<Held> {
+    let held = queue.held(turn);
+    let before = queue.waiting().len();
+    let sent = queue.idle(turn);
+    assert_eq!(sent.is_some(), held.is_none(), "{turn:?}: {held:?}");
+    if let Some(text) = sent {
+        // Put back first, so that the next case sees the same queue.
+        queue.failed(Some(text));
+        assert_eq!(queue.send(String::new(), BUSY), Sent::Resumed);
+    }
+    assert_eq!(queue.waiting().len(), before);
+    held
+}
+
+#[test]
+fn why_the_first_does_not_go_is_said_and_idle_agrees() {
+    let mut queue = Queue::default();
+    assert_eq!(held_and_idle(&mut queue, IDLE), Some(Held::Empty));
+    let first = queued(&mut queue, "a");
+    queued(&mut queue, "b");
+    assert_eq!(held_and_idle(&mut queue, BUSY), Some(Held::Busy));
+    let starting = Turn {
+        busy: false,
+        ..STARTING
+    };
+    assert_eq!(
+        held_and_idle(&mut queue, starting),
+        Some(Held::NotRunning(Run::Starting))
+    );
+    assert_eq!(
+        held_and_idle(&mut queue, STOPPED),
+        Some(Held::NotRunning(Run::Ended))
+    );
+    let leaving = Turn {
+        leaving: true,
+        ..IDLE
+    };
+    assert_eq!(held_and_idle(&mut queue, leaving), Some(Held::Leaving));
+    queue.interrupted();
+    assert_eq!(
+        held_and_idle(&mut queue, IDLE),
+        Some(Held::Paused(Pause::Held))
+    );
+    // An empty send goes on with it, and the next idle moment sends the first.
+    assert_eq!(queue.send(String::new(), BUSY), Sent::Resumed);
+    assert!(queue.edit(first).is_some());
+    assert_eq!(held_and_idle(&mut queue, IDLE), Some(Held::Editing));
+    queue.give_up_edit();
+    assert_eq!(queue.held(IDLE), None);
     assert_eq!(queue.idle(IDLE).as_deref(), Some("a"));
 }
 

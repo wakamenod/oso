@@ -9,7 +9,7 @@ use oso_core::frame::FrameSize;
 use oso_core::window::{DockSlot, Screen};
 
 use super::composed::put_at_end;
-use super::{Composing, HIDDEN, Run, Turn, new_docked_composer};
+use super::{Composing, HIDDEN, Run, Turn, new_docked_composer, settle_empty};
 
 impl Composing {
     /// A message queued and taken to be edited.
@@ -171,4 +171,61 @@ fn what_is_put_after_a_short_draft_shows_whole_with_it() {
         let (seen, _) = shown(&editor, composer);
         assert_eq!(seen, format!("see this{text}"), "{columns} columns");
     }
+}
+
+/// Empties the composer, as a send, a queued message, a put-back edit or a cleared composer
+/// does, and settles it, as oso does then.
+fn emptied(editor: &mut Editor, composer: BufferId) {
+    let all = editor.buffer(composer).unwrap().text().len();
+    let emptied = Replacement {
+        range: 0..all,
+        text: "",
+    };
+    editor.apply_edits(composer, &[emptied]).unwrap();
+    settle_empty(editor, composer);
+}
+
+fn modified(editor: &Editor, composer: BufferId) -> bool {
+    editor.buffer(composer).unwrap().is_modified()
+}
+
+/// A composer once its text went is not modified: its modeline has no `**`, and an exit does not
+/// count it. One still being written in stays modified, and asks.
+#[test]
+fn an_emptied_composer_is_unmodified_and_one_written_in_stays_modified() {
+    let (mut editor, _, composer) = composing();
+    assert!(!modified(&editor, composer), "a new composer");
+    typed(&mut editor, composer, "Fix it");
+    settle_empty(&mut editor, composer);
+    assert!(modified(&editor, composer), "text not sent");
+    let refused = editor.confirm_exit(false).unwrap_err();
+    assert_eq!(refused.modified, 1);
+    emptied(&mut editor, composer);
+    assert!(!modified(&editor, composer), "sent");
+    editor.reset_exit_guard();
+    assert_eq!(editor.confirm_exit(false), Ok(()));
+    // An undo brings the text back, which is at risk again.
+    editor.undo().unwrap();
+    assert_eq!(
+        editor.buffer(composer).unwrap().text().to_string(),
+        "Fix it"
+    );
+    assert!(modified(&editor, composer), "undone");
+    assert!(editor.confirm_exit(false).is_err());
+}
+
+/// An exit that waits, which the person agreed to while the composer held a message, goes once
+/// the message was sent: the composer, empty, puts no more at risk than they agreed to.
+#[test]
+fn an_exit_agreed_to_goes_once_the_composer_sent_its_text() {
+    let (mut editor, _, composer) = composing();
+    typed(&mut editor, composer, "second");
+    assert!(editor.confirm_exit(false).is_err(), "asked");
+    emptied(&mut editor, composer);
+    assert_eq!(editor.confirm_exit(true), Ok(()));
+    // Nor does a wait that agreed to nothing refuse an empty composer.
+    typed(&mut editor, composer, "third");
+    emptied(&mut editor, composer);
+    editor.reset_exit_guard();
+    assert_eq!(editor.confirm_exit(true), Ok(()));
 }

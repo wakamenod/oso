@@ -11,6 +11,7 @@
 //!   [`MAX_MESSAGE`] is copied out of it, and nothing is sent from a buffer that is no longer
 //!   in `Composer` mode or that a yank turned secret.
 //! - The queue goes from one place, [`App::send_waiting_queues`], after each event.
+//! - What holds it is logged by `queue_log`, counts and flags only, under its own target.
 //! - What oso sends a native session is put into the composer, or a review's confirmed
 //!   question sent, by `composed` (part 2f).
 //! - A send while a dictation's fix runs waits for it, in `held` (ADR 0175, step 2).
@@ -21,6 +22,7 @@ mod composed;
 mod held;
 mod past;
 mod placeholder;
+mod queue_log;
 mod queued;
 
 pub(in crate::app) use placeholder::Placeholder;
@@ -60,6 +62,8 @@ pub(super) struct Composing {
     pub(super) busy: bool,
     /// A send that waits for a dictation's fix (ADR 0175, step 2).
     held: Option<held::Held>,
+    /// What the log last said of the queue at debug, so that it says it once a change.
+    logged: Option<queue_log::Seen>,
 }
 
 impl Composing {
@@ -99,6 +103,19 @@ pub(super) fn new_docked_composer(
     editor.set_wraps(id, true);
     editor.set_dock(transcript, DockSlot::Composer, Some(id));
     id
+}
+
+/// A composer `id` that holds nothing is unmodified: what it held was sent, queued, given up or
+/// cleared, and nothing in it is at risk, so neither its modeline nor an exit counts it. One
+/// that holds text is left as it is.
+pub(super) fn settle_empty(editor: &mut Editor, id: BufferId) {
+    let Some(buffer) = editor.buffer_mut(id) else {
+        return;
+    };
+    if buffer.mode() == Mode::Composer && buffer.text().is_empty() && buffer.is_modified() {
+        let now = buffer.content_id();
+        buffer.mark_saved(now);
+    }
 }
 
 impl NativeSessions {
@@ -280,6 +297,7 @@ impl App {
                 self.editor.message("The queue goes on once the turn ends");
             }
             Sent::Queued(count) => {
+                self.log_queued(key, count, false, turn);
                 self.sent_from_composer(key, &taken);
                 let when = match turn.run {
                     Run::Running => "C-c C-q goes to the queue",
@@ -290,7 +308,8 @@ impl App {
                 self.editor.message(format!("Queued as {count}: {when}"));
             }
             // It goes first, the queue not paused: a send now is a send (Q1 (a)).
-            Sent::Ahead(_) => {
+            Sent::Ahead(count) => {
+                self.log_queued(key, count, true, turn);
                 self.sent_from_composer(key, &taken);
                 if self.native_interrupt(key, false) != Interrupted::Yes {
                     self.editor.message("It goes first, once the turn ends");
@@ -359,7 +378,7 @@ impl App {
         }
         match stream.send(text) {
             Ok(()) => {
-                native.composing.busy = true;
+                native.composing.note_turn(key, true, "oso wrote");
                 // The CLI replays no command it runs: the person's row is shown now (step 2d).
                 // Any other message shows as being sent, until its replay.
                 let change = match native.commands.runs(text) {
@@ -397,6 +416,7 @@ impl App {
     /// What the queue gave was not written: the queue's own (`Some`) goes back first, and the
     /// queue waits for the person.
     fn not_sent(&mut self, key: SessionKey, queued: Option<String>) {
+        queue_log::not_written(key, queued.is_some(), "was not written");
         if let Some(native) = self.hosting.natives.map.get_mut(&key) {
             native.composing.queue.failed(queued);
         }
@@ -413,6 +433,7 @@ impl App {
             let Some(turn) = self.turn(key) else {
                 continue;
             };
+            self.log_queue(key, turn);
             let Some(native) = self.hosting.natives.map.get_mut(&key) else {
                 continue;
             };
@@ -422,6 +443,7 @@ impl App {
             // Refused, it goes back first and the queue waits: the person drops it.
             if native.commands.refused(&text).is_some() {
                 native.composing.queue.failed(Some(text));
+                queue_log::not_written(key, true, "was refused as a /clear");
                 self.editor.message(
                     "The first queued message would /clear, which oso does not follow: d on its row drops it",
                 );
@@ -531,6 +553,17 @@ impl App {
             text,
         };
         let _ = self.editor.apply_edits(id, &[edit]);
+        // Emptied by oso, as a send does, it is no longer modified.
+        settle_empty(&mut self.editor, id);
+    }
+
+    /// After each event: each native session's composer that holds nothing, as the person
+    /// cleared it, is not modified, so that an exit counts none of them.
+    pub(super) fn settle_empty_composers(&mut self) {
+        let docked = (self.hosting.natives.map.values()).filter_map(|n| n.composing.buffer);
+        for id in docked {
+            settle_empty(&mut self.editor, id);
+        }
     }
 
     /// Whether native session `key`'s composer holds nothing, read without a copy.

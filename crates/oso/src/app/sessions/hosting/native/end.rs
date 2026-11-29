@@ -207,9 +207,9 @@ impl App {
     }
 
     /// After each event: a native session whose buffer was killed is stopped and archived, or
-    /// forgotten given no message, a queue that may go does, the replies whole since are
-    /// highlighted (part 2g), results in view are laid out again, a turn that ended out of
-    /// sight is recapped (part 3f), and what a restart left stopped is said.
+    /// forgotten given no message, a queue that may go does, an empty composer is not modified,
+    /// the replies whole since are highlighted (part 2g), results in view are laid out again, a
+    /// turn that ended out of sight is recapped (part 3f), and what a restart left stopped is said.
     pub(in crate::app) fn sync_native_sessions(&mut self) {
         self.sync_sessions_socket();
         self.sweep_killed_natives();
@@ -220,6 +220,8 @@ impl App {
         self.sweep_remote_off();
         // After the sweep: no message goes to a session whose buffer was just killed.
         self.send_waiting_queues();
+        // After the queue: what it took leaves no composer modified that holds nothing.
+        self.settle_empty_composers();
         self.sync_slash_commands();
         self.sync_remote_question();
         // After the sweep: nothing is opened for a session that is gone.

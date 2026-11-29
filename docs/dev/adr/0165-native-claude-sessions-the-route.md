@@ -733,6 +733,10 @@ part 2a-1). The author chose (a) on Q1 and on each of Q1a to Q1e:
   starts the exit's wait again, as the person's send does: held, it would be lost with the exit
   (amended 2026-11-29, below). A refused send changes nothing. `C-u C-c C-c` (send now, interrupting) and `C-c C-k` as an
   interrupt came with part 2c.
+- **Why the queue's first waits** is `Queue::held`'s (added 2026-11-29): a turn under way, the
+  process not running, a restart under way, a pause or an edit, or nothing queued; `idle` sends
+  only when nothing holds it. `RUST_LOG=oso::native_queue=debug` logs it each time it changes,
+  with the counts and flags it reads and each turn's start and end, and never a message's text.
 - **The rules are one pure state machine,** `sessions::native::queue`, told whether a turn runs,
   whether the process starts, runs or ended, and whether oso waits to exit, and tested there;
   the app carries out what it comes to, and the queue goes from one place, after each event.
@@ -755,6 +759,13 @@ part 2a-1). The author chose (a) on Q1 and on each of Q1a to Q1e:
   queued message may go in the moment before it, accepted.
 - **A killed composer** is docked again, empty, the next time the session's composer keys need
   it; the edit of a queued message it held is given up.
+- **Modified while it holds text** (fixed 2026-11-29): a composer that holds nothing is not
+  modified, so its modeline has no `**` and an exit (ADR 0133) counts it among no modified buffers.
+  Its text sent, queued, put back or given up, and once the person cleared it, it is marked
+  unmodified, after each event too; an undo that brings text back makes it modified again. It
+  stayed modified once its text went, so `C-x C-c` asked about an empty composer, and an exit that
+  waited refused itself. A composer that holds text, a draft or a taken-back message, is modified as
+  any buffer and still asks; the restart's check above reads its text, not this.
 - **Left for later parts:** asking before a session's buffer with messages queued is killed or
   archived; resuming a stopped session to take its queue came with part 2b.
 
