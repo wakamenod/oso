@@ -5,7 +5,8 @@
 //! Must not depend on: `app`, `dispatch` or winit; commands act on the editor.
 
 use oso_core::command::{Args, CommandError, Ctx};
-use oso_core::review::Seek;
+use oso_core::review::{RowKind, Rows, Seek};
+use oso_core::selection::SelectionSet;
 use oso_core::window::Recenter;
 
 use super::current_review;
@@ -18,22 +19,42 @@ pub(crate) fn seek(
     count: isize,
     edge: &str,
 ) -> Result<(), CommandError> {
-    current_review(ctx)?;
-    // A clone of the rows is O(1): they are shared. A pane has rows of its own.
-    let Some(rows) = ctx
-        .editor
-        .review_rows_of(ctx.editor.window().buffer())
-        .cloned()
-    else {
-        return Err(CommandError::new("Not in a review"));
+    let id = current_review(ctx)?;
+    // A clone of the rows is O(1): they are shared. A pane has rows of its own; a hunk starts in
+    // either pane, as one with no line of a side has only filler rows in that side's pane, and
+    // the two panes' lines are the same lines (ADR 0201).
+    let buffer = ctx.editor.window().buffer();
+    let panes = (ctx.editor.review_panes(id))
+        .filter(|(old, new)| to == Seek::Hunk && (buffer == *old || buffer == *new));
+    let rows: Vec<Rows> = match panes {
+        Some((old, new)) => [old, new]
+            .iter()
+            .filter_map(|pane| ctx.editor.review_rows_of(*pane).cloned())
+            .collect(),
+        None => ctx
+            .editor
+            .review_rows_of(buffer)
+            .cloned()
+            .into_iter()
+            .collect(),
     };
+    if rows.is_empty() {
+        return Err(CommandError::new("Not in a review"));
+    }
     seek_in(ctx, &rows, to, count, edge)
 }
 
-/// [`seek`] by `rows`, those of the selected window's buffer.
+/// The nearest line after `line` (`forward`) or before it that `to` seeks in any of `rows`.
+fn nearest(rows: &[Rows], line: usize, to: Seek, forward: bool) -> Option<usize> {
+    let found = rows.iter().filter_map(|rows| rows.seek(line, to, forward));
+    if forward { found.min() } else { found.max() }
+}
+
+/// [`seek`] by `rows`, those of the selected window's buffer, or of both panes, which have the
+/// same lines.
 pub(crate) fn seek_in(
     ctx: &mut Ctx<'_>,
-    rows: &oso_core::review::Rows,
+    rows: &[Rows],
     to: Seek,
     count: isize,
     edge: &str,
@@ -46,7 +67,7 @@ pub(crate) fn seek_in(
     let update = window.selections.update(|selection| {
         let mut line = text.offset_to_point(selection.cursor).row;
         for _ in 0..steps {
-            match rows.seek(line, to, forward) {
+            match nearest(rows, line, to, forward) {
                 Some(next) => line = next,
                 None => {
                     short = true;
@@ -86,6 +107,7 @@ fn seek_hunk(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
     let moved = seek(ctx, Seek::Hunk, count, edge);
     // Short of `count` hunks, the cursor may still have gone as far as it could.
     if ctx.editor.window().selections.primary().cursor != before {
+        to_pane_with_lines(ctx);
         let quarter = ctx.editor.window().size().rows / 4;
         let line = Recenter::Line(isize::try_from(quarter).unwrap_or(0));
         if ctx.editor.recenter(line) {
@@ -93,6 +115,31 @@ fn seek_hunk(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
         }
     }
     moved
+}
+
+/// After a hunk motion in a pane: a hunk with no line of this pane's side starts on one of its
+/// filler rows, which the cursor does not stay on, so the other pane, which has its lines, is
+/// selected there instead, as ediff goes to the buffer that has the difference (ADR 0201).
+fn to_pane_with_lines(ctx: &mut Ctx<'_>) {
+    let window = ctx.editor.window().id();
+    let (Some(other), Some(rows)) = (
+        ctx.editor.pair_of(window),
+        ctx.editor.review_rows_of(ctx.editor.window().buffer()),
+    ) else {
+        return;
+    };
+    let text = ctx.editor.current().1.text();
+    let line = text
+        .offset_to_point(ctx.editor.window().selections.primary().cursor)
+        .row;
+    if rows.at(line).map(|row| row.kind) != Some(RowKind::Filler) {
+        return;
+    }
+    ctx.editor.select_window(other);
+    let (window, buffer) = ctx.editor.current_mut();
+    let start = buffer.text().line_start(line);
+    window.selections = SelectionSet::new(start);
+    ctx.request_redraw();
 }
 
 pub(super) fn review_next_file(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {

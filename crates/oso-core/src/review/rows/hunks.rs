@@ -55,6 +55,42 @@ impl Rows {
             .then_some((&section.path[..], *hunk as usize))
     }
 
+    /// The first line after `line` (`forward`) or before it that starts a hunk. O(log of files
+    /// and hunks), and the files with no hunk passed.
+    pub(super) fn seek_hunk(&self, line: usize, forward: bool) -> Option<usize> {
+        let start_of = |index: usize, local: u32| self.starts[index] + local as usize;
+        if forward {
+            let (first, local) = self.section(line)?;
+            let local = u32::try_from(local).unwrap_or(u32::MAX);
+            (first..self.sections.len()).find_map(|index| {
+                let hunks = &self.sections[index].hunks;
+                let from = if index == first {
+                    hunks.partition_point(|(_, lines)| lines.start <= local)
+                } else {
+                    0
+                };
+                hunks
+                    .get(from)
+                    .map(|(_, lines)| start_of(index, lines.start))
+            })
+        } else {
+            let (last, local) = match self.section(line) {
+                Some((index, local)) => (index, u32::try_from(local).unwrap_or(u32::MAX)),
+                None => (self.sections.len().checked_sub(1)?, u32::MAX),
+            };
+            (0..=last).rev().find_map(|index| {
+                let hunks = &self.sections[index].hunks;
+                let to = if index == last {
+                    hunks.partition_point(|(_, lines)| lines.start < local)
+                } else {
+                    hunks.len()
+                };
+                let (_, lines) = hunks.get(to.checked_sub(1)?)?;
+                Some(start_of(index, lines.start))
+            })
+        }
+    }
+
     /// The first hunk the rows show, and its file. O(files).
     pub(crate) fn first_hunk(&self) -> Option<(&[u8], usize)> {
         self.sections.iter().find_map(|section| {

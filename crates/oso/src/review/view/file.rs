@@ -116,6 +116,7 @@ impl File {
             new,
             lines,
             revealed: self.revealed.against(shape.base()),
+            whole: false,
         };
         (!self.held && lines.holds(shape.hunks())).then_some((shape.hunks(), around))
     }

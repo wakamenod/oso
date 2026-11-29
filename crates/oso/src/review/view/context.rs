@@ -1,7 +1,7 @@
 //! The unchanged lines a file's section shows around its hunks (ADR 0122, step 13): three
 //! before and after each hunk, as GitHub shows them, and those the person asked to see with
 //! the context keys; each stretch of the rest is one gap's row, but a stretch of one line,
-//! which shows instead.
+//! which shows instead. The two panes show every one, as they show whole files (ADR 0201).
 //!
 //! Must not depend on: `app`, `dispatch`, git or the file system; this lays out a reading the
 //! view thread holds.
@@ -160,6 +160,8 @@ pub(crate) struct Around<'a> {
     pub(super) new: &'a [u8],
     pub(super) lines: &'a Lines,
     pub(super) revealed: &'a [Range<u32>],
+    /// Whether every unchanged line shows, as the two panes show whole files (ADR 0201).
+    pub(super) whole: bool,
 }
 
 /// A stretch of unchanged lines, numbered from `old` and `new`: shown, or one gap's row.
@@ -188,6 +190,9 @@ pub(super) fn pieces(hunks: &[Hunk], index: usize, around: &Around) -> Vec<Piece
     let lines = until.saturating_sub(new);
     if lines == 0 {
         return Vec::new();
+    }
+    if around.whole {
+        return vec![Piece::Shown { old, new, lines }];
     }
     // The offsets into the gap that are shown, as ranges in order.
     let mut shown: Vec<Range<u32>> = Vec::new();

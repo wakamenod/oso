@@ -409,15 +409,16 @@ fn bar_shows_the_two_panes_in_step_and_the_one_stream_again() {
     assert_eq!(cursor(&app.state()), (5, 0));
 
     // `|`: the new side's pane holds the cursor, beside `-two` in the old one. The pair takes
-    // the review layout's left, the slot staying at its right (ADR 0160, Q5).
+    // the review layout's left, the slot staying at its right (ADR 0160, Q5). The panes show
+    // whole files, with no hunk header (ADR 0201).
     app.send_keys("|");
     let state = app.wait_for("the panes", |state| {
         state["buffer"]["name"] == "*review: uncommitted proj-review \u{b7} new*"
     });
-    assert_eq!(cursor(&state), (4, 0));
+    assert_eq!(cursor(&state), (3, 0));
     assert_eq!(window_count(&mut app), 3);
     let new = rows_until(&mut app, "+fn b() {}");
-    assert_eq!(new[4], "+2", "{new:?}");
+    assert_eq!(new[3], "+2", "{new:?}");
     // Past the slot, to the old pane.
     app.send_keys("C-x o C-x o");
     assert_eq!(
@@ -430,10 +431,11 @@ fn bar_shows_the_two_panes_in_step_and_the_one_stream_again() {
         new.len(),
         "the panes are in step: {old:?} {new:?}"
     );
-    assert_eq!(old[4], "-two", "{old:?}");
-    // Context goes in both panes, row for row.
+    assert_eq!(old[3], "-two", "{old:?}");
+    // Every unchanged line goes in both panes, row for row.
     assert_eq!((old[2].as_str(), new[2].as_str()), (" one", " one"));
-    assert_eq!((old[5].as_str(), new[5].as_str()), (" three", " three"));
+    assert_eq!((old[4].as_str(), new[4].as_str()), (" three", " three"));
+    assert!(!new.iter().any(|row| row.starts_with("@@")), "{new:?}");
     // b.rs is new: its added line stands beside a filler row.
     let at = new.iter().position(|row| row == "+fn b() {}").unwrap();
     assert_eq!(old[at], "", "{old:?}");

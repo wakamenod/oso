@@ -192,7 +192,7 @@ fn walk(ctx: &mut Ctx<'_>, count: isize) -> Result<(), CommandError> {
     } else {
         "No file before"
     };
-    super::seek_in(ctx, &rows, Seek::File, count, edge)
+    super::seek_in(ctx, std::slice::from_ref(&rows), Seek::File, count, edge)
 }
 
 fn review_files_next(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
