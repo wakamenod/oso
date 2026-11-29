@@ -38,6 +38,7 @@ pub(super) mod footer;
 mod ids;
 mod labels;
 mod modeline;
+mod numbers;
 pub(super) mod placeholder;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
@@ -69,6 +70,8 @@ pub(super) struct WindowCells {
     card: CardFills,
     screen: Screen,
     gutter: Gutter,
+    /// The band each gutter row carries in a review's two panes (ADR 0201).
+    bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: Vec<Option<Face>>,
 }
@@ -88,6 +91,7 @@ impl WindowCells {
         editor.dictation_span_cells(id, screen, &mut self.provisional);
         editor.review_cells(id, screen, &mut self.review);
         editor.gutter_into(id, screen, &mut self.gutter);
+        numbers::bands_into(editor, (id, &self.review), &mut self.bands);
         editor.diagnostic_cells(id, screen, &mut self.diagnostics);
         self.signs.clear();
         let signs = self.gutter.signs().iter();
@@ -194,6 +198,10 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
         (Face::DiffAdded, &cells.review.added[..]),
         (Face::DiffRemoved, &cells.review.removed[..]),
         (Face::DiffChanged, &cells.review.changed[..]),
+        // The current hunk's, in two panes (ADR 0201).
+        (Face::DiffAddedCurrent, &cells.review.current_added[..]),
+        (Face::DiffRemovedCurrent, &cells.review.current_removed[..]),
+        (Face::DiffChangedCurrent, &cells.review.current_changed[..]),
         (Face::DiffFiller, &cells.review.fillers[..]),
         (Face::DiffRefineAdded, &cells.review.refine_added[..]),
         (Face::DiffRefineRemoved, &cells.review.refine_removed[..]),
@@ -209,7 +217,7 @@ fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
 }
 
 /// How many lists of cells a window fills behind its text.
-const FILLS: usize = 38;
+const FILLS: usize = 41;
 
 /// Room for what a frame lists of the tiled windows, empty between frames, which each frame
 /// takes at its own lifetime ([`super::reuse`]), so that a frame allocates nothing once warm.
@@ -217,7 +225,7 @@ const FILLS: usize = 38;
 pub(super) struct Room {
     modelines: Vec<[Span<'static>; MODELINE_SPANS]>,
     modeline_rows: Vec<[&'static [Span<'static>]; 1]>,
-    numbers: Vec<[Span<'static>; 1]>,
+    numbers: Vec<[Span<'static>; 2]>,
     gutters: Vec<&'static [Span<'static>]>,
     behind: Vec<Behind<'static>>,
     labels: Vec<(CellRect, Span<'static>)>,
@@ -258,16 +266,9 @@ pub(super) fn spans_of<'a>(
             .enumerate()
             .map(|(index, (id, _))| modeline_spans(status_of(statuses, (index, *id), empty))),
     );
-    let mut numbers: Vec<[Span<'a>; 1]> = super::reuse(std::mem::take(&mut room.numbers));
+    let mut numbers: Vec<[Span<'a>; 2]> = super::reuse(std::mem::take(&mut room.numbers));
     for window in cells {
-        numbers.extend(window.gutter.rows().map(|(text, current)| {
-            let face = if current {
-                Face::LineNumberCurrent
-            } else {
-                Face::LineNumber
-            };
-            [Span { text, face }]
-        }));
+        numbers::rows_into(window.gutter.rows(), &window.bands, &mut numbers);
     }
     let mut behind: Vec<Behind<'a>> = super::reuse(std::mem::take(&mut room.behind));
     behind.extend(cells.iter().map(|cells| Behind {
@@ -284,7 +285,7 @@ pub(super) fn spans_of<'a>(
 /// Every window's modeline spans, gutter numbers and fills, as [`spans_of`] makes them.
 pub(super) type Spans<'a> = (
     Vec<[Span<'a>; MODELINE_SPANS]>,
-    Vec<[Span<'a>; 1]>,
+    Vec<[Span<'a>; 2]>,
     Vec<Behind<'a>>,
     Vec<(CellRect, Span<'a>)>,
 );
@@ -292,14 +293,14 @@ pub(super) type Spans<'a> = (
 /// The rows of every window's modeline and gutter, over the spans [`spans_of`] made.
 pub(super) fn rows_of<'a>(
     modelines: &'a [[Span<'a>; MODELINE_SPANS]],
-    numbers: &'a [[Span<'a>; 1]],
+    numbers: &'a [[Span<'a>; 2]],
     room: &mut Room,
 ) -> (Vec<[&'a [Span<'a>]; 1]>, Vec<&'a [Span<'a>]>) {
     let mut modeline_rows: Vec<[&'a [Span<'a>]; 1]> =
         super::reuse(std::mem::take(&mut room.modeline_rows));
     modeline_rows.extend(modelines.iter().map(|spans| [&spans[..]]));
     let mut gutters: Vec<&'a [Span<'a>]> = super::reuse(std::mem::take(&mut room.gutters));
-    gutters.extend(numbers.iter().map(|row| &row[..]));
+    gutters.extend(numbers.iter().map(|row| numbers::spans(row)));
     (modeline_rows, gutters)
 }
 

@@ -81,3 +81,29 @@ fn a_new_text_that_puts_a_hunk_above_keeps_the_current_one_by_its_first_line() {
         modeline(&editor)
     );
 }
+
+#[test]
+fn the_current_hunk_takes_its_own_bands_in_the_panes_and_none_in_the_stream() {
+    use crate::editor::reviews::panes::tests::switch;
+    use crate::frame::Way;
+    let (mut editor, id, window) = editor_with_review(200);
+    let cells = |editor: &Editor, window| {
+        let mut screen = crate::window::Screen::default();
+        editor.screen_of(window, &mut screen);
+        let mut cells = crate::editor::ReviewCells::default();
+        editor.review_cells(window, &screen, &mut cells);
+        cells
+    };
+    // The stream keeps its colours (ADR 0201, Q4).
+    let stream = cells(&editor, window);
+    assert!(stream.current_added.is_empty() && stream.current_removed.is_empty());
+    assert!(!stream.removed.is_empty());
+    switch(&mut editor, id, window, Way::Across).unwrap();
+    let other = editor.pair_of(window).unwrap();
+    for pane in [window, other] {
+        let pane = cells(&editor, pane);
+        // The only hunk is the current one: all its lines take the stronger bands.
+        assert!(pane.removed.is_empty() && pane.added.is_empty(), "{pane:?}");
+        assert!(!pane.current_removed.is_empty() || !pane.current_added.is_empty());
+    }
+}

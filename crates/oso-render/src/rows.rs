@@ -109,6 +109,13 @@ pub(crate) struct ShapedRow {
     looks: Option<Box<RowLooks>>,
 }
 
+impl ShapedRow {
+    /// Its graphemes, each with its column, cells and face, from [`ShapedRow::base`].
+    pub(crate) fn graphemes(&self) -> &[Grapheme] {
+        &self.graphemes
+    }
+}
+
 /// What a grid row is read into for [`Rows::grid_row`]: its text, its display clusters, in
 /// order from byte 0, where it is cut into pieces shaped on their own, and its boxes, each its
 /// first column and cells.

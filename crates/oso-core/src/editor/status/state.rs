@@ -70,12 +70,15 @@ pub(super) fn push_state(
     }
     out.push_str(buffer.mode().name());
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
-    // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165).
+    // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),
+    // nor a review, text oso writes, whose hunk count follows, in a pane's narrow modeline too
+    // (ADR 0201).
     if matches!(
         buffer.mode(),
         crate::buffer::Mode::Directory
             | crate::buffer::Mode::GitStatus
             | crate::buffer::Mode::NativeSession
+            | crate::buffer::Mode::Review
     ) {
         if buffer.mode() == Mode::NativeSession {
             return push_native_note(out, buffer, footer);

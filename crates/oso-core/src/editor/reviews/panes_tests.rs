@@ -460,12 +460,12 @@ fn the_gutter_numbers_the_files_lines_both_sides_unified_and_its_own_in_a_pane()
     };
     assert_eq!(
         gutter_of(&editor, old_window)[..7],
-        ["", "", "  2", "", "", "  3", ""],
-        "a filler row has no number"
+        ["", "", "   2", "", "", "   3", ""],
+        "a filler row has no number, and a pane keeps a first cell for the bar (ADR 0201)"
     );
     assert_eq!(
         gutter_of(&editor, new_window)[..7],
-        ["", "", "  2", "", "", "  3", "  4"]
+        ["", "", "   2", "", "", "   3", "   4"]
     );
 }
 
@@ -484,7 +484,11 @@ fn both_panes_gutters_are_as_wide_as_the_larger_sides_numbers() {
     editor.show_review_panes(window, Way::Across).unwrap();
     let other = editor.pair_of(window).unwrap();
     let gutter = |id| editor.frame().regions(id).unwrap().gutter.columns;
-    assert_eq!(gutter(window), 5, "four digits and a space");
+    assert_eq!(
+        gutter(window),
+        6,
+        "the bar's cell, four digits and a space (ADR 0201)"
+    );
     assert_eq!(
         gutter(other),
         gutter(window),

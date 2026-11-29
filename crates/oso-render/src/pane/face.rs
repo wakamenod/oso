@@ -147,6 +147,15 @@ pub enum Face {
     /// The band behind a changed line paired with a line of the other side (ADR 0199): the
     /// words refinement marks in it keep their sides' bands, over it.
     DiffChanged,
+    /// The current hunk's bands in a review's two panes (ADR 0201): an added line's, a removed
+    /// line's and a changed line's, stronger than the other hunks', which keep the bands above.
+    /// Text keeps its syntax colours on them, held to 4.5:1 rather than 7:1.
+    DiffAddedCurrent,
+    DiffRemovedCurrent,
+    DiffChangedCurrent,
+    /// The current hunk's bar at the left edge of a review's two panes' gutters (ADR 0201),
+    /// on the gutter's background.
+    DiffCurrentMark,
     /// A session's mark that needs the person (ADR 0131): needs input or failed, in red.
     SessionAlert,
     /// The modeline's `● REC` while a dictation records (ADR 0175), in the alert's red.

@@ -4272,6 +4272,9 @@ pub struct oso_core::editor::ReviewCells
 pub oso_core::editor::ReviewCells::added: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::cards: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::changed: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::current_added: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::current_changed: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::current_removed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::fillers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::headers: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::refine_added: alloc::vec::Vec<oso_core::frame::CellRect>

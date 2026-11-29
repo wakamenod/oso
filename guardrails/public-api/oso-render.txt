@@ -83,13 +83,17 @@ pub oso_render::Face::DiagnosticWarning
 pub oso_render::Face::Dictation
 pub oso_render::Face::DictationProvisional
 pub oso_render::Face::DiffAdded
+pub oso_render::Face::DiffAddedCurrent
 pub oso_render::Face::DiffChanged
+pub oso_render::Face::DiffChangedCurrent
+pub oso_render::Face::DiffCurrentMark
 pub oso_render::Face::DiffFileHeader
 pub oso_render::Face::DiffFiller
 pub oso_render::Face::DiffHunkHeader
 pub oso_render::Face::DiffRefineAdded
 pub oso_render::Face::DiffRefineRemoved
 pub oso_render::Face::DiffRemoved
+pub oso_render::Face::DiffRemovedCurrent
 pub oso_render::Face::DiredBrokenSymlink
 pub oso_render::Face::DiredDetails
 pub oso_render::Face::DiredDirectory

@@ -116,6 +116,12 @@ pub(super) enum Name {
     /// The band behind a changed line paired across the sides (ADR 0199), in a hue apart from
     /// the added and removed bands.
     BgChanged,
+    /// The current hunk's bands in a review's two panes (ADR 0201), stronger than the others.
+    BgAddedCurrent,
+    BgRemovedCurrent,
+    BgChangedCurrent,
+    /// The current hunk's bar in a review's two panes' gutters (ADR 0201).
+    FgCurrentMark,
     /// A native session's rows (ADR 0165): the band behind the person's words and their mark, a
     /// tool's name, inline code, a bullet and a running mark. A tool's name is in no hue a
     /// reply's text has; inline code is in a string's.
@@ -261,6 +267,10 @@ pub(super) fn dark(name: Name) -> Color {
         BgFiller => rgb(0x17181e),
         FgFiller => rgb(0x40434f),
         BgChanged => rgb(0x281800),
+        BgAddedCurrent => rgb(0x10402a),
+        BgRemovedCurrent => rgb(0x5c1a28),
+        BgChangedCurrent => rgb(0x4a3700),
+        FgCurrentMark => rgb(0xf0b400),
         BgSaid => rgb(0x2c4020),
         FgSaidMark => rgb(0xb9e08a),
         BgBrief => rgb(0x33264a),
@@ -369,6 +379,10 @@ pub(super) fn light(name: Name) -> Color {
         BgFiller => rgb(0xefefeb),
         FgFiller => rgb(0xb8b8b0),
         BgChanged => rgb(0xffeec4),
+        BgAddedCurrent => rgb(0xbff0c8),
+        BgRemovedCurrent => rgb(0xffc9d4),
+        BgChangedCurrent => rgb(0xffe08a),
+        FgCurrentMark => rgb(0xb07800),
         BgSaid => rgb(0xd9eabb),
         FgSaidMark => rgb(0x3a5c00),
         BgBrief => rgb(0xeadcf8),
@@ -479,6 +493,10 @@ pub(super) fn dusk(name: Name) -> Color {
         BgFiller => rgb(0x36363f),
         FgFiller => rgb(0x5c5c6a),
         BgChanged => rgb(0x3c2c16),
+        BgAddedCurrent => rgb(0x2a5a38),
+        BgRemovedCurrent => rgb(0x64183a),
+        BgChangedCurrent => rgb(0x4e3600),
+        FgCurrentMark => rgb(0xe8b040),
         BgSaid => rgb(0x34400e),
         FgSaidMark => rgb(0xd2f2a0),
         BgBrief => rgb(0x38244d),

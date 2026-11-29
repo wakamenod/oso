@@ -36,6 +36,27 @@ fn first_line(rows: &Rows, path: &[u8], hunk: usize) -> Option<(Side, u32)> {
 }
 
 impl Editor {
+    /// Whether `buffer` is one of a review's two panes.
+    pub(in crate::editor) fn review_panes_hold(&self, buffer: crate::buffer::BufferId) -> bool {
+        self.reviews.holding(buffer).is_some_and(|open| {
+            (open.panes.as_ref()).is_some_and(|panes| panes.buffers.contains(&buffer))
+        })
+    }
+
+    /// The lines the current hunk takes in `buffer` if it is one of its review's two panes,
+    /// which alone show it in colours of its own (ADR 0201, Q4).
+    pub(in crate::editor) fn review_current_in_pane(
+        &self,
+        buffer: crate::buffer::BufferId,
+    ) -> Option<std::ops::Range<usize>> {
+        let open = self.reviews.holding(buffer)?;
+        let panes = open.panes.as_ref()?;
+        panes.buffers.contains(&buffer).then_some(())?;
+        let current = open.current.as_ref()?;
+        open.rows_of(buffer)?
+            .hunk_lines(&current.path, current.hunk)
+    }
+
     /// After the review `id` takes new texts: its current hunk found again by its first changed
     /// line, or forgotten; then the selected window's cursor, in a hunk of the review, takes it,
     /// as after a command; and with none still, the review's first hunk is.

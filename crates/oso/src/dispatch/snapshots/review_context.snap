@@ -37,7 +37,7 @@ keys: none
 │        ┆⋯ 2 unchanged lines             │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆                                │
-=%% *review: uncommitte…  1:0  Review  UT=
+=%% *review: uncommitte…  1:0  Review  re=
 "                                        "
 
 keys: n
@@ -75,7 +75,7 @@ keys: n
 │        ┆⋯ 2 unchanged lines             │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │        ┆                                │
-=%% *review: uncommitte…  7:0  Review  UT=
+=%% *review: uncommitte…  7:0  Review  re=
 "                                        "
 
 keys: n
@@ -109,5 +109,5 @@ keys: n
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  17:0  Review  U=
+=%% *review: uncommitte…  17:0  Review  r=
 "                                        "

@@ -83,13 +83,18 @@ fn digits_for(lines: usize) -> usize {
     digits.max(MIN_DIGITS)
 }
 
+/// The cell a pane's gutter keeps blank before its numbers, for the current hunk's bar
+/// (ADR 0201).
+const BAR_CELLS: usize = 1;
+
 /// The columns a review buffer's gutter takes for `numbering` (ADR 0199): each side's number
-/// as wide as `most`, the largest it is to show, with a cell of space after it.
+/// as wide as `most`, the largest it is to show, with a cell of space after it, and a pane's
+/// [`BAR_CELLS`] before.
 fn review_columns(numbering: Numbering, most: u32) -> usize {
     let digits = digits_for(most as usize);
     match numbering {
         Numbering::Both => 2 * (digits + 1),
-        Numbering::Side(_) => digits + 1,
+        Numbering::Side(_) => BAR_CELLS + digits + 1,
     }
 }
 
@@ -103,6 +108,9 @@ fn review_numbers(
 ) {
     let row = rows.at(line);
     let number = |side| row.as_ref().and_then(|row| row.number_on(side));
+    if let Numbering::Side(_) = numbering {
+        let _ = write!(text, "{:BAR_CELLS$}", "");
+    }
     let mut write = |number: Option<u32>| match number {
         Some(number) => {
             let _ = write!(text, "{number:>digits$} ");
@@ -218,7 +226,7 @@ impl Editor {
         // Each side's digits, as `review_columns` made them, cut to the gutter the layout gave.
         let review_digits = review.map(|(_, numbering)| match numbering {
             Numbering::Both => (numbers / 2).saturating_sub(1),
-            Numbering::Side(_) => numbers.saturating_sub(1),
+            Numbering::Side(_) => numbers.saturating_sub(BAR_CELLS + 1),
         });
         let display = buffer.display();
         let current = window.cursor_point(&display).row;
@@ -232,6 +240,11 @@ impl Editor {
             match (review, review_digits) {
                 (Some(review), Some(digits)) if row.starts_line() && digits > 0 => {
                     review_numbers(&mut gutter.text, review, row.line, digits);
+                }
+                // A pane's row that goes on a line keeps its gutter blank, so that a band and
+                // the current hunk's bar run on beside it (ADR 0201).
+                (Some((_, Numbering::Side(_))), _) => {
+                    let _ = write!(gutter.text, "{:numbers$}", "");
                 }
                 (Some(_), _) => {}
                 _ if row.starts_line() && numbers > 0 => {

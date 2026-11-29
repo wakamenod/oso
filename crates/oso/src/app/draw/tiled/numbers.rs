@@ -1,0 +1,225 @@
+//! A tiled window's gutter rows as spans: each row's number, and in a review's two panes the
+//! rows' bands carried across the gutter, so that a changed line's band runs from one pane
+//! through the gutters to the other, and a bar in the first cell beside the current hunk's
+//! rows, a cell the panes' gutters keep for it (ADR 0201).
+//!
+//! Must not depend on: key presses or commands; a frame only reads the editor's state.
+
+use oso_core::editor::{Editor, ReviewCells};
+use oso_core::frame::CellRect;
+use oso_core::window::WindowId;
+use oso_render::{Face, Span};
+
+/// The most cells of a gutter's filler row the shade covers.
+const SHADE_CELLS: usize = 32;
+
+/// [`SHADE_CELLS`] light shades, `░`, three bytes each.
+const SHADE: &str = "░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░";
+
+/// Whether the window `id` shows one of a review's two panes.
+fn shows_a_pane(editor: &Editor, id: WindowId) -> bool {
+    let Some(buffer) = editor.window_by_id(id).map(|window| window.buffer()) else {
+        return false;
+    };
+    (editor.review_of(buffer))
+        .and_then(|review| editor.review_panes(review))
+        .is_some_and(|(old, new)| buffer == old || buffer == new)
+}
+
+/// The current hunk's bar, a left half block, in a pane's gutter's first cell (ADR 0201).
+const MARK: &str = "\u{258c}";
+
+/// A gutter row's band in a review's two panes: the face its row's band is in, and whether
+/// the row is the current hunk's, its filler rows too.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Band {
+    face: Face,
+    current: bool,
+}
+
+/// The spans of a gutter row as [`rows_into`] made them: one, or the bar and the rest.
+pub(super) fn spans<'s, 'a>(row: &'s [Span<'a>; 2]) -> &'s [Span<'a>] {
+    if row[1].text.is_empty() {
+        &row[..1]
+    } else {
+        &row[..]
+    }
+}
+
+/// The frame rows `cells` has the current hunk's lines on, and its filler rows: those that
+/// touch them, as no two hunks touch, an unchanged line always being between them.
+fn current_rows(cells: &ReviewCells) -> Option<std::ops::Range<usize>> {
+    let currents = [
+        &cells.current_added,
+        &cells.current_removed,
+        &cells.current_changed,
+    ];
+    let rects = || currents.iter().flat_map(|list| list.iter());
+    let start = rects().map(|rect| rect.row).min()?;
+    let end = rects().map(|rect| rect.row + rect.rows).max()?;
+    let mut rows = start..end;
+    for rect in &cells.fillers {
+        if rect.row == rows.end {
+            rows.end += rect.rows;
+        } else if rect.row + rect.rows == rows.start {
+            rows.start = rect.row;
+        }
+    }
+    Some(rows)
+}
+
+/// The band of each row of the window `id`'s text area from its top, as `cells` has them, if
+/// it shows one of a review's two panes: none for a row with no band a gutter carries, and none
+/// at all in any other window.
+pub(super) fn bands_into(
+    editor: &Editor,
+    (id, cells): (WindowId, &ReviewCells),
+    out: &mut Vec<Option<Band>>,
+) {
+    out.clear();
+    if !shows_a_pane(editor, id) {
+        return;
+    }
+    let top = editor
+        .frame()
+        .regions(id)
+        .map_or(0, |regions| regions.text.row);
+    let lists: [(&[CellRect], Face); 7] = [
+        (&cells.added, Face::DiffAdded),
+        (&cells.removed, Face::DiffRemoved),
+        (&cells.changed, Face::DiffChanged),
+        (&cells.current_added, Face::DiffAddedCurrent),
+        (&cells.current_removed, Face::DiffRemovedCurrent),
+        (&cells.current_changed, Face::DiffChangedCurrent),
+        (&cells.fillers, Face::DiffFiller),
+    ];
+    let current_rows = current_rows(cells);
+    for (list, face) in lists {
+        for rect in list {
+            let current = (current_rows.as_ref())
+                .is_some_and(|span| span.start <= rect.row && rect.row + rect.rows <= span.end);
+            let rows = rect.row.saturating_sub(top)..(rect.row + rect.rows).saturating_sub(top);
+            if out.len() < rows.end {
+                out.resize(rows.end, None);
+            }
+            out[rows].fill(Some(Band { face, current }));
+        }
+    }
+}
+
+/// Every row of a gutter, its text and whether it is the cursor's line, into `out`: its text in its row's band of `bands` if it has one, a
+/// filler row's shaded, else in a line number's face; the current hunk's rows with the bar in
+/// place of their first cell, which a pane's gutter keeps blank for it.
+pub(super) fn rows_into<'a>(
+    rows: impl Iterator<Item = (&'a str, bool)>,
+    bands: &[Option<Band>],
+    out: &mut Vec<[Span<'a>; 2]>,
+) {
+    const NONE: Span<'static> = Span {
+        text: "",
+        face: Face::Text,
+    };
+    for (index, (text, current)) in rows.enumerate() {
+        let band = bands.get(index).copied().flatten();
+        let shown = match band.map(|band| band.face) {
+            Some(Face::DiffFiller) => &SHADE[..text.len().min(SHADE_CELLS) * '░'.len_utf8()],
+            _ => text,
+        };
+        let span = match band {
+            Some(Band { face, .. }) => Span { text: shown, face },
+            None if current => Span {
+                text,
+                face: Face::LineNumberCurrent,
+            },
+            None => Span {
+                text,
+                face: Face::LineNumber,
+            },
+        };
+        let first = shown.chars().next().map_or(0, char::len_utf8);
+        match band {
+            Some(Band { current: true, .. }) if first > 0 => out.push([
+                Span {
+                    text: MARK,
+                    face: Face::DiffCurrentMark,
+                },
+                Span {
+                    text: &shown[first..],
+                    ..span
+                },
+            ]),
+            _ => out.push([span, NONE]),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rect(row: usize, rows: usize) -> CellRect {
+        CellRect {
+            row,
+            column: 0,
+            rows,
+            columns: 10,
+        }
+    }
+
+    /// The current hunk's rows run over the filler rows that touch them, and no further.
+    #[test]
+    fn the_current_hunks_rows_take_the_filler_rows_that_touch_them() {
+        let mut cells = ReviewCells::default();
+        cells.current_changed = vec![rect(4, 2)];
+        cells.current_added = vec![rect(6, 1)];
+        cells.fillers = vec![rect(1, 1), rect(3, 1), rect(7, 2), rect(12, 1)];
+        assert_eq!(current_rows(&cells), Some(3..9));
+        assert_eq!(current_rows(&ReviewCells::default()), None);
+    }
+
+    fn band(face: Face, current: bool) -> Option<Band> {
+        Some(Band { face, current })
+    }
+
+    /// The current hunk's rows, its filler rows too, take the bar in their first cell, which a
+    /// pane's gutter keeps blank, so no digit is hidden; other rows keep their band's face
+    /// (ADR 0201).
+    #[test]
+    fn the_current_hunks_rows_take_the_bar_in_the_cell_kept_for_it() {
+        let rows = [
+            (" 101 ", false),
+            ("     ", false),
+            (" 102 ", false),
+            (" 103 ", true),
+        ];
+        let bands = [
+            band(Face::DiffChangedCurrent, true),
+            band(Face::DiffFiller, true),
+            band(Face::DiffAdded, false),
+            None,
+        ];
+        let mut out = Vec::new();
+        rows_into(rows.into_iter(), &bands, &mut out);
+        let shown: Vec<Vec<(&str, Face)>> = out
+            .iter()
+            .map(|row| {
+                spans(row)
+                    .iter()
+                    .map(|span| (span.text, span.face))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                vec![
+                    (MARK, Face::DiffCurrentMark),
+                    ("101 ", Face::DiffChangedCurrent)
+                ],
+                vec![(MARK, Face::DiffCurrentMark), ("░░░░", Face::DiffFiller)],
+                vec![(" 102 ", Face::DiffAdded)],
+                vec![(" 103 ", Face::LineNumberCurrent)],
+            ]
+        );
+    }
+}

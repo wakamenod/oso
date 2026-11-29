@@ -1,7 +1,6 @@
 # 0201. A review's two panes show whole files
 
-- Status: Accepted (the author, 2026-11-29, through the coordinator); steps 1 and 2 built, step 3
-  to build
+- Status: Accepted (the author, 2026-11-29, through the coordinator); built
 - Date: 2026-11-29
 
 ## Context
@@ -69,6 +68,9 @@ In the two panes only:
   which are muted already beside the current ones, with no words marked.
 - **The bands go across the gutters,** the numbers in the band's ink, so that a changed line's band
   runs from one pane to the other.
+- **A bar beside the current hunk** (the author, 2026-11-30, after step 3's screenshots): a thick
+  `▌` in `diff.current-mark` in the first cell of both panes' gutters, on the current hunk's rows
+  and its filler rows, a cell each pane's gutter keeps for it, so that no number is hidden.
 - **An exception to the 7:1 of highlighted text:** on the current hunk's bands the floor is 4.5:1,
   WCAG's AA, so that they can stand out in the dark themes, where 7:1 leaves no room above the
   muted bands. Every other band and the text keep 7:1. A theme test holds both floors.
@@ -83,6 +85,7 @@ The author approved these on 2026-11-29, through the coordinator, for step 3:
   panes, the current hunk's rows; the other hunks' rows stay in `added`, `removed` and `changed`.
   Empty in the unified stream.
 - `oso_render::Face::{DiffAddedCurrent, DiffRemovedCurrent, DiffChangedCurrent}`.
+- `oso_render::Face::DiffCurrentMark` (2026-11-30): the current hunk's bar.
 - `oso_render::TextMarks::plain: &[CellRect]`: cells whose text is drawn in the text's colour,
   not its syntax colours, as `faded` names cells to fade.
 
@@ -126,6 +129,8 @@ Steps 1 and 2 add none.
 - **The strong and muted colours in the unified stream too** (Q4 (a)).
 - **One file at a time in the panes** (Q6 (b)), and **the slot hidden while the panes show**
   (Q7 (a)).
+- **A bright fill behind the current hunk's numbers** in the gutters (2026-11-30): it stood out
+  most, but the author chose the bar.
 - ADR 0199's step 3: see there.
 
 ## Step 2, as built
@@ -141,3 +146,41 @@ Steps 1 and 2 add none.
   as ediff goes to the buffer that has the difference.
 - **The modeline** says what was decided of the current hunk after its count, `diff 3 of 8 ·
   accepted · viewed`, in the stream as in the panes.
+
+## Step 3, as built
+
+- **The current hunk's bands** in the two panes, `diff.added-current`, `diff.removed-current` and
+  `diff.changed-current`, are the mock's strong green, red and amber, darkened where the dark
+  theme's syntax colours fell short of 4.5:1. The other hunks keep `diff.added`, `diff.removed`
+  and `diff.changed`; only the current hunk's words take their refined bands there. In the
+  unified stream nothing changes.
+- **The exception to 7:1** is three faces held to 4.5:1 for text and highlighted text, a constant
+  of its own in the theme's rules; a test holds that no other fill is below 7:1, and that each
+  strong band is told from its muted one.
+- **The words over their band in the text's colour** needed nothing new: the renderer already
+  draws text in the text's colour on any fill that is not one of the fills highlighted text keeps
+  its colours on, and the refined bands are not among them. `TextMarks::plain`, approved for it,
+  was not added.
+- **A fix:** ADR 0199's changed band was not among those fills either, so a changed line's text
+  lost its syntax colours, in the stream too. It is now one, as are the current hunk's bands; its
+  7:1 rules were in place already.
+- **The bands go across the panes' gutters:** a pane's gutter row takes its row's band, its number
+  in the band's ink, a filler row's shaded. The renderer fills a span's cells in a row that is no
+  buffer's when its face is one of a review's bands (`scene/bands.rs`); nothing new is public for
+  it. The stream's gutter is unchanged.
+- **The bar:** the screenshots showed the current hunk's bands told from the others in the light
+  theme, less so in the dark ones, where 4.5:1 keeps them dark. The author kept the bands and
+  asked for the gutter to say it: of a bright fill behind the current hunk's numbers and a bar at
+  the gutter's left edge, the author chose the bar. Each pane's gutter is a cell wider, the cell
+  before its numbers blank but on the current hunk's rows, where the bar is, in a colour of its own
+  held to 3:1 on the background, a mark's floor; the rows a line goes on keep their gutter blank
+  too, so that the bar and the bands run on beside them. Its filler rows are those that touch its
+  lines, as an unchanged line is always between two hunks. The unified stream's gutter is
+  unchanged.
+- **A review's modeline says no encoding,** as a listing's and a git status's do not: its text is
+  oso's own. So `diff 3 of 8` and what was decided fit a pane's narrow modeline beside the slot.
+
+### Public items (step 3, as built)
+
+- `oso_core::editor::ReviewCells::{current_added, current_removed, current_changed}`.
+- `oso_render::Face::{DiffAddedCurrent, DiffRemovedCurrent, DiffChangedCurrent, DiffCurrentMark}`.

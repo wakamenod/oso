@@ -31,7 +31,7 @@ keys: none
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  1:0  Review  UT=
+=%% *review: uncommitte…  1:0  Review  re=
 "                                        "
 
 keys: n
@@ -62,7 +62,7 @@ keys: n
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  3:0  Review  UT=
+=%% *review: uncommitte…  3:0  Review  re=
 "                                        "
 
 keys: n
@@ -93,7 +93,7 @@ keys: n
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  6:0  Review  UT=
+=%% *review: uncommitte…  6:0  Review  re=
 "                                        "
 
 keys: N
@@ -124,7 +124,7 @@ keys: N
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  8:0  Review  UT=
+=%% *review: uncommitte…  8:0  Review  re=
 "                                        "
 
 keys: P
@@ -155,7 +155,7 @@ keys: P
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  2:0  Review  UT=
+=%% *review: uncommitte…  2:0  Review  re=
 "                                        "
 
 keys: p
@@ -186,5 +186,5 @@ keys: p
 │        ┆                                │
 │        ┆                                │
 │        ┆                                │
-=%% *review: uncommitte…  2:0  Review  UT=
+=%% *review: uncommitte…  2:0  Review  re=
 "No hunk before                          "
