@@ -2,7 +2,7 @@
 //! or to the last row it may share, putting the whole call in its place, changing a call
 //! found by its id, finding one that waits for the person's permission, saying that it does, and
 //! how the person answered it (step 2), questions with all that was asked (ADR 0182,
-//! "Answered").
+//! "Answered"); and folding a row, or one call of a row that holds several.
 //!
 //! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
 //!
@@ -142,6 +142,21 @@ impl Rows {
         let id = task.tool_use_id?;
         let description = task.description?;
         self.update_call(&id, |tool| tool.progress = Some(description))
+    }
+
+    /// Turns the row at `index` between folded and not, or with `slot` that call of the row
+    /// when the row is open and holds several. Rows of one line do not fold.
+    pub fn toggle(&mut self, index: usize, slot: Option<usize>) -> Option<RowChange> {
+        let row = self.rows.get_mut(index)?;
+        match (&mut row.kind, slot) {
+            (Kind::Tools(tools), Some(slot)) if tools.len() > 1 && !row.folded => {
+                let tool = tools.get_mut(slot)?;
+                tool.folded = !tool.folded;
+            }
+            (Kind::Tools(_) | Kind::Thinking { .. }, _) => row.folded = !row.folded,
+            _ => return None,
+        }
+        Some(RowChange::Changed(index))
     }
 
     /// Changes the call `id`, if there is one, and says its row changed.

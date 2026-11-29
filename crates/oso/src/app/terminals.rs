@@ -76,7 +76,7 @@ impl App {
         for request in self.editor.take_terminal_requests() {
             match request {
                 TerminalRequest::Open { new } => self.open_terminal(new),
-                TerminalRequest::Restart => self.begin_restart(),
+                TerminalRequest::Restart => self.restart_asked_for(),
                 _ => {}
             }
         }
