@@ -350,3 +350,48 @@ fn the_wheel_stops_with_its_last_row_at_the_bottom() {
     assert_eq!(editor.window().top_row(&display), 7);
     assert!(!editor.scroll_buffer_float(1));
 }
+
+#[test]
+fn an_append_splices_only_at_the_end_with_its_runs_and_the_float_follows() {
+    use crate::syntax::Highlight;
+    let (mut editor, _) = editor_with("");
+    let id = editor.add_internal_buffer("*jejeje*", Mode::Jejeje);
+    editor.open_buffer_float(id, RESULTS).unwrap();
+    let first = "a: AC\n";
+    editor.append_internal_text(id, first, &[(3, None), (2, Some(Highlight::JejejeAc))]);
+    let revision = editor.buffer(id).unwrap().revision();
+    editor.append_internal_text(id, &lines(100), &[(4, Some(Highlight::JejejeDetail))]);
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.text().to_string(), format!("{first}{}", lines(100)));
+    assert!(buffer.revision() > revision);
+    // The old text keeps its runs; the new takes the ones given, the rest none.
+    let highlights = buffer.highlights().expect("generated");
+    assert_eq!(highlights.at(0), None);
+    assert_eq!(highlights.at(3), Some(Highlight::JejejeAc));
+    assert_eq!(highlights.at(first.len()), Some(Highlight::JejejeDetail));
+    assert_eq!(highlights.at(first.len() + 5), None);
+    assert_eq!(highlights.len(), buffer.text().len());
+    // The float's cursor was at the end, and stays there.
+    let end = buffer.text().len();
+    assert_eq!(editor.window().selections.primary().cursor, end);
+    // Moved off the end, it stays.
+    editor.windows[editor.selected].selections = SelectionSet::new(0);
+    editor.follow_cursor();
+    editor.append_internal_text(id, "more\n", &[]);
+    assert_eq!(editor.window().selections.primary().cursor, 0);
+}
+
+#[test]
+fn an_append_leaves_a_buffer_that_is_not_its_owner_s_alone() {
+    let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", "fn main() {}\n"));
+    let file = editor.window().buffer();
+    editor.append_internal_text(file, "x", &[]);
+    assert_eq!(
+        editor.buffer(file).unwrap().text().to_string(),
+        "fn main() {}\n"
+    );
+    let messages = editor.messages_buffer;
+    let before = editor.buffer(messages).unwrap().text().to_string();
+    editor.append_internal_text(messages, "forged\n", &[]);
+    assert_eq!(editor.buffer(messages).unwrap().text().to_string(), before);
+}

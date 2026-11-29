@@ -69,24 +69,9 @@ pub(super) fn run(
 ) -> Result<String, String> {
     let args: Vec<OsString> = args.iter().map(OsString::from).collect();
     let home = oso_platform::privacy::home().filter(|home| home.is_absolute());
-    let child = spawn(&Spawn {
-        executable: je,
-        args: &args,
-        // Not oso's own directory, which may be a project's: `je` is asked nothing of one.
-        cwd: home.as_deref(),
-        project,
-        inherit: &[],
-        stdin: Source::Closed,
-        stdout: Sink::Piped,
-        stderr: Sink::Piped,
-        own_process_group: false,
-        own_session: true,
-        set: &[("NO_COLOR", OsStr::new("1"))],
-        terminal: None,
-        pass_fd: None,
-        args_logged: true,
-    })
-    .map_err(|e| format!("cannot run je: {e}"))?;
+    // Not oso's own directory, which may be a project's: `je` is asked nothing of one.
+    let child = start(je, &args, home.as_deref(), project, true)
+        .map_err(|e| format!("cannot run je: {e}"))?;
     let read = |stdout| read_at_most(stdout, MAX_OUTPUT);
     let out = collect(child, None, read, limit).map_err(|e| match e {
         GitError::TimedOut => format!(
@@ -107,6 +92,40 @@ pub(super) fn run(
         return Err(format!("je failed ({status}): {said}"));
     }
     Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// Starts `program` with `args` in `cwd`, leaving `project` out of its `PATH`: the base
+/// variables, `NO_COLOR=1` and `GOTOOLCHAIN=local`, so that a project's `go.mod` fetches no
+/// other Go, its input closed, its output and errors piped, in a session of its own, so that it
+/// leads a process group that [`super::stream`] ends whole. `logged` says whether the spawn's
+/// log line may give the arguments: only when they are all oso's own, never a command the person
+/// wrote.
+pub(super) fn start(
+    program: &Executable,
+    args: &[OsString],
+    cwd: Option<&Path>,
+    project: Option<&Path>,
+    logged: bool,
+) -> std::io::Result<oso_platform::process::Child> {
+    spawn(&Spawn {
+        executable: program,
+        args,
+        cwd,
+        project,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Piped,
+        stderr: Sink::Piped,
+        own_process_group: false,
+        own_session: true,
+        set: &[
+            ("NO_COLOR", OsStr::new("1")),
+            ("GOTOOLCHAIN", OsStr::new("local")),
+        ],
+        terminal: None,
+        pass_fd: None,
+        args_logged: logged,
+    })
 }
 
 /// The first line of `text` with words, trimmed, as a person is shown it.

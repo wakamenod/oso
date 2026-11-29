@@ -20,6 +20,7 @@ mod files;
 mod help;
 mod indent;
 mod isearch;
+mod jejeje;
 mod jump;
 mod kill;
 mod lines;
@@ -274,6 +275,12 @@ pub fn git_commit_keymap(registry: &Registry) -> Keymap {
 /// its commands.
 pub fn git_log_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, vcs::LOG).unwrap_or_default()
+}
+
+/// `*jejeje*`'s own keymap, above the global one in it: `t` runs the test again (ADR 0191).
+/// Empty for a registry without its command.
+pub fn jejeje_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, jejeje::KEYS).unwrap_or_default()
 }
 
 /// A graph's own keymap, above the global one in it, with `l` opening the log menu (ADR 0127,

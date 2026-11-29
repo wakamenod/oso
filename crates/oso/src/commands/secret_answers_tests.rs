@@ -87,6 +87,10 @@ const REFUSED: &[(&str, &str)] = &[
         "lsp-rename-to",
         "A name holding what may be secret is not sent to the server",
     ),
+    (
+        "jejeje-test",
+        "A run command holding what may be secret is not given to je",
+    ),
 ];
 
 /// Runs `name` with `answer` as both its prompts' answers, which may hold a secret if
@@ -112,6 +116,7 @@ fn asked(editor: &mut Editor) -> bool {
     !editor.take_session_requests().is_empty()
         || !editor.take_git_requests().is_empty()
         || !editor.take_server_requests().is_empty()
+        || !editor.take_jejeje_requests().is_empty()
 }
 
 #[test]

@@ -360,7 +360,10 @@ mod tests {
         "dictation-toggle",
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
+        "jejeje-info",
         "jejeje-template",
+        "jejeje-test",
+        "jejeje-test-again",
         "jejeje-version",
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",

@@ -384,15 +384,19 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
     describe: Some(agents_menu),
 };
 
-/// jejeje's (ADR 0191), on `C-c j` once `je` is found: the problem's page, the template and
-/// the version. `p` (prepare), `t` (test) and `i` (info) come with their commands.
+/// jejeje's (ADR 0191), on `C-c j` once `je` is found: the test, the contest's info, the
+/// problem's page, the template and the version. `p` (prepare) comes with its command.
 const JEJEJE: BuiltInMenu = BuiltInMenu {
     name: "jejeje",
     title: "jejeje",
     groups: &[
         (
             "Problem",
-            &[exit("w", "jejeje-browse-problem", "problem's page")],
+            &[
+                exit("t", "jejeje-test", "test"),
+                exit("i", "jejeje-info", "info"),
+                exit("w", "jejeje-browse-problem", "problem's page"),
+            ],
         ),
         (
             "je",

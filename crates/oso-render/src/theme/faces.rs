@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 147] = [
+pub(super) const FACES: [Face; 153] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -155,6 +155,12 @@ pub(super) const FACES: [Face; 147] = [
     Face::CalendarToday,
     Face::CalendarDefault,
     Face::CalendarSelected,
+    Face::JejejeAc,
+    Face::JejejeWa,
+    Face::JejejeTle,
+    Face::JejejeRe,
+    Face::JejejeSkip,
+    Face::JejejeDetail,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -312,6 +318,12 @@ pub(super) const fn index(face: Face) -> usize {
         Face::CalendarToday => 144,
         Face::CalendarDefault => 145,
         Face::CalendarSelected => 146,
+        Face::JejejeAc => 147,
+        Face::JejejeWa => 148,
+        Face::JejejeTle => 149,
+        Face::JejejeRe => 150,
+        Face::JejejeSkip => 151,
+        Face::JejejeDetail => 152,
     }
 }
 
@@ -503,6 +515,14 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::GitLane6 => (Warning, BgMain),
         Face::GitLane7 => (FgInfo, BgMain),
         Face::GitTag => (Gold, BgMain),
+        // A test's verdicts in a terminal's bright colours, which every theme has apart from its
+        // text, as jejeje.el draws them: AC green, WA red, TLE yellow, RE magenta; a skip and
+        // oso's own lines quiet (ADR 0191).
+        Face::JejejeAc => (Terminal(10), BgMain),
+        Face::JejejeWa => (Terminal(9), BgMain),
+        Face::JejejeTle => (Terminal(11), BgMain),
+        Face::JejejeRe => (Terminal(13), BgMain),
+        Face::JejejeSkip | Face::JejejeDetail => (FgPrompt, BgMain),
         // Dim, as an outdated comment's note, on the comments' band (ADR 0122, step 12).
         Face::ReviewSent => (Slate, BgCard),
         Face::ReviewDecided => (Teal, BgHeader),

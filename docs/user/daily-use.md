@@ -1039,8 +1039,17 @@ Emacs. It is there once oso finds `je`: `[jejeje] je` by absolute path, else `je
 oso looks at start and each time `config.toml` changes; until it finds one, the commands below
 are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 
-- `C-c j` opens the jejeje menu: `w` the problem's page, `T` the template, `V` the version.
-  `p` (prepare), `t` (test) and `i` (info) come later.
+- `C-c j` opens the jejeje menu: `t` the test, `i` the contest's info, `w` the problem's page,
+  `T` the template, `V` the version. `p` (prepare) comes later.
+- `t` (`jejeje-test`) builds the current file and runs `je test` on the samples in its
+  directory's `test/`, as `[jejeje.run]` below says. The output shows in a float at the centre
+  as it comes, AC, WA, TLE, RE and SKIP in colour, and the echo area says how many passed. In
+  the float, `t` runs the test again, `C-v`, `M-v`, `SPC` and `DEL` scroll, and `q` or `C-g`
+  closes it; any other key closes it and does what it does in the file. With `C-u`, the run
+  command is asked first, in place of the file's own (`{file}` and the others work there too).
+  The file is tested as saved. A test still running stops when another starts, and when oso
+  quits.
+- `i` (`jejeje-info`) shows `je info`, the contest's name and tasks, in the same float.
 - `w` (`jejeje-browse-problem`) reads the `.je-meta.json` that `je prepare` wrote, in the
   buffer's directory or one above, and opens the page of the task named as the directory is
   (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;

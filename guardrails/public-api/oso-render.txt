@@ -119,6 +119,12 @@ pub oso_render::Face::GitLane6
 pub oso_render::Face::GitLane7
 pub oso_render::Face::GitSectionHeading
 pub oso_render::Face::GitTag
+pub oso_render::Face::JejejeAc
+pub oso_render::Face::JejejeDetail
+pub oso_render::Face::JejejeRe
+pub oso_render::Face::JejejeSkip
+pub oso_render::Face::JejejeTle
+pub oso_render::Face::JejejeWa
 pub oso_render::Face::JumpLabel
 pub oso_render::Face::JumpLabelNext
 pub oso_render::Face::Key

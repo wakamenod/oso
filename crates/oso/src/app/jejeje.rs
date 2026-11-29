@@ -18,8 +18,13 @@
 //!   and reaches no log. A judge's page opened is in the opener's spawn line, as every opened
 //!   address is: plain characters on one of four hosts.
 
+mod float;
 mod je;
 mod meta;
+mod plan;
+mod results;
+mod stream;
+mod testing;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -33,7 +38,7 @@ use super::{App, UserEvent, Waker};
 use crate::git::printable;
 
 /// How long one run of `je` may take.
-const RUN_LIMIT: Duration = Duration::from_secs(10);
+pub(super) const RUN_LIMIT: Duration = Duration::from_secs(10);
 /// The most characters of an address or a path said in the echo area or put in the kill ring.
 const MAX_SAID: usize = 2048;
 
@@ -46,6 +51,14 @@ pub(super) struct Jejeje {
     found: bool,
     /// The number of the last look asked: an older one's answer is dropped.
     looks: u64,
+    /// `*jejeje*`, once a test or `je info` showed.
+    results: Option<oso_core::buffer::BufferId>,
+    /// The number of the run `*jejeje*` shows: an older one's output is dropped.
+    runs: u64,
+    /// The stop of the test or `je info` that runs, if one does.
+    stop: Option<std::sync::Arc<testing::Stop>>,
+    /// The last test asked, for `t`: its buffer and the run command typed.
+    last_test: Option<(oso_core::buffer::BufferId, Option<String>)>,
 }
 
 impl Jejeje {
@@ -64,6 +77,10 @@ enum Job {
     },
     /// Carry out a command's request.
     Run(Run),
+    /// Build a solution and run `je test` on it.
+    Test(testing::TestJob),
+    /// Run `je info`.
+    Info(testing::InfoJob),
 }
 
 /// A command's request, with what the thread needs of its buffer.
@@ -101,6 +118,10 @@ pub enum Done {
         directory: PathBuf,
         made: bool,
     },
+    /// What the run of this number wrote next, for `*jejeje*`.
+    Output { run: u64, chunk: results::Chunk },
+    /// The run of this number ended, and what the echo area says, if anything.
+    Ended { run: u64, said: String },
 }
 
 impl App {
@@ -122,6 +143,18 @@ impl App {
                 JejejeRequest::BrowseProblem { buffer } => (Kind::BrowseProblem, buffer),
                 JejejeRequest::Template { buffer } => (Kind::Template, buffer),
                 JejejeRequest::Version { buffer } => (Kind::Version, buffer),
+                JejejeRequest::Test { buffer, command } => {
+                    self.start_test(buffer, command);
+                    continue;
+                }
+                JejejeRequest::TestAgain => {
+                    self.test_again();
+                    continue;
+                }
+                JejejeRequest::Info { buffer } => {
+                    self.start_info(buffer);
+                    continue;
+                }
             };
             let Some(shown) = self.editor.buffer(buffer) else {
                 continue;
@@ -181,6 +214,8 @@ impl App {
                     }
                 }
             }
+            Done::Output { run, chunk } => self.show_jejeje_output(run, &chunk),
+            Done::Ended { run, said } => self.jejeje_ended(run, said),
         }
         self.request_redraw();
     }
@@ -211,7 +246,23 @@ impl App {
 /// The thread: each job in turn, until the app drops its end.
 fn work(jobs: &mpsc::Receiver<Job>, waker: &Waker) {
     for job in jobs {
+        let mut gone = false;
+        let mut send = |done| gone |= !waker.send(UserEvent::Jejeje(done));
         let done = match job {
+            Job::Test(job) => {
+                testing::test(&job, &mut send);
+                if gone {
+                    return;
+                }
+                continue;
+            }
+            Job::Info(job) => {
+                testing::info(&job, &mut send);
+                if gone {
+                    return;
+                }
+                continue;
+            }
             Job::Look { number, configured } => Done::Looked {
                 number,
                 found: je::find(configured.as_deref(), None).is_ok(),
