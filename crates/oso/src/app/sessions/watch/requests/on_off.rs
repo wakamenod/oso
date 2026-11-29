@@ -5,6 +5,9 @@
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
 
+use oso_core::selection::SelectionSet;
+use oso_core::window::Scroll;
+
 use crate::app::App;
 use crate::app::sessions::spaces::scratch;
 use crate::sessions::spaces::Refused;
@@ -17,12 +20,15 @@ const SPACES_ON: &str = "Spaces on";
 const SPACES_TURNED_OFF: &str = "Spaces off; C-c t s turns them on";
 
 /// What `*Spaces*` was as spaces went off, for when they come on.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub(in crate::app::sessions::watch) struct PaneLeft {
     /// It was shown in the side window.
     shown: bool,
     /// The side window was selected.
     selected: bool,
+    /// The side window's point and scroll: a window shown again starts at the top, and a
+    /// pane whose text did not change meanwhile is not rendered again to move it.
+    positions: Option<(SelectionSet, Scroll)>,
 }
 
 impl App {
@@ -72,7 +78,11 @@ impl App {
             return Err(Refused);
         }
         let shown = self.sessions_list_shown();
-        let selected = shown && self.editor.side_window() == Some(self.editor.window().id());
+        let side = self.editor.side_window().filter(|_| shown);
+        let selected = side.is_some() && side == Some(self.editor.window().id());
+        let positions = side
+            .and_then(|side| self.editor.window_by_id(side))
+            .map(|window| (window.selections.clone(), window.scroll()));
         // The review layout leaving the frame keeps its state (ADR 0184), and the space in
         // front what it showed last.
         self.keep_review_layout_state();
@@ -88,7 +98,11 @@ impl App {
             }
             return Err(refused);
         }
-        self.watch.view.left = PaneLeft { shown, selected };
+        self.watch.view.left = PaneLeft {
+            shown,
+            selected,
+            positions,
+        };
         Ok(())
     }
 
@@ -99,10 +113,13 @@ impl App {
         let left = std::mem::take(&mut self.watch.view.left);
         if left.shown && !self.watch.view.hidden {
             self.show_sessions_side();
-            if left.selected
-                && let Some(side) = self.editor.side_window()
-            {
-                self.editor.select_window(side);
+            if let Some(side) = self.editor.side_window() {
+                if let Some((selections, scroll)) = left.positions {
+                    self.editor.restore_positions_in(side, selections, scroll);
+                }
+                if left.selected {
+                    self.editor.select_window(side);
+                }
             }
         }
         Ok(())

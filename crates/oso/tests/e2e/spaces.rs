@@ -1033,6 +1033,16 @@ fn tree_windows(state: &Value) -> Vec<(u64, u64, u64, bool)> {
         .unwrap_or_default()
 }
 
+/// The side window's primary cursor, while the dev state lists one.
+fn pane_cursor(state: &Value) -> Option<u64> {
+    let side = state["sessions"]["side"].as_u64()?;
+    state["windows"]
+        .as_array()?
+        .iter()
+        .find(|window| window["id"].as_u64() == Some(side))?["selections"][0]["cursor"]
+        .as_u64()
+}
+
 /// A state directory whose `sessions` record remembers one session at `repo`, so that oso
 /// has a space of it and shows `*Spaces*`.
 fn remember_one_session(flow: &Flow, repo: &Path) {
@@ -1060,6 +1070,11 @@ fn spaces_off_and_on_give_each_side_its_windows_back() {
         let windows = tree_windows(state);
         windows.len() == 2 && windows.iter().any(|w| w.3 && w.2 > 0)
     });
+    let pane = pane_cursor(&spaced);
+    assert!(
+        pane.is_some_and(|at| at > 0),
+        "*Spaces* point is off its title"
+    );
     let spaced = tree_windows(&spaced);
 
     app.send_keys("C-c t s");
@@ -1085,6 +1100,7 @@ fn spaces_off_and_on_give_each_side_its_windows_back() {
         state["sessions"]["spaces_on"] == true && !state["sessions"]["side"].is_null()
     });
     assert_eq!(tree_windows(&on), spaced, "the space's windows as left");
+    assert_eq!(pane_cursor(&on), pane, "*Spaces* point as left");
     assert_eq!(on["sessions"]["space"], "repo");
 
     app.send_keys("C-c t s");
