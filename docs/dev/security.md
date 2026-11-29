@@ -456,6 +456,25 @@ network features.
   commands are `Person`, refused in keyboard macros. A stale file with another local process on
   its port would get the token and type what it answers. TypeWhisper itself puts dictated text
   on the clipboard, unmarked, also from a buffer that may hold secrets.
+- jejeje runs `je`, the person's competitive programming CLI
+  ([ADR 0191](adr/0191-local-tools-and-services.md), step 3): `[jejeje] je` by absolute path,
+  else `je` on `PATH` without the current directory and the buffer's project, looked for on
+  jejeje's thread at start, at each new look at `config.toml` and again by each command; on
+  Windows only an `.exe`. oso never downloads, installs or updates it, and nothing in a project
+  names a program. A run gets oso's own arguments, the base variables and `NO_COLOR=1`, its
+  input closed, the home directory as its working directory, a session of its own, and is
+  killed at 10 s; more than 1 MiB of output is
+  refused. What it writes is shown in the echo area, its controls, invisible and bidi
+  characters written out, and reaches no log. Until `je` is found, jejeje's commands and menu
+  are hidden. Its commands are `Person`.
+- `jejeje-browse-problem` reads `.je-meta.json` from the buffer's directory up: a regular file
+  of this user's only, never through a link at its name, a FIFO or a device, at most 256 KiB,
+  and only its addresses. One opens only if it is `https` on `atcoder.jp`, `codeforces.com`,
+  `yukicoder.me` or `onlinejudge.u-aizu.ac.jp`, as written, with no user part or port and only
+  `open_link`'s plain characters. Another `http(s)` address of those characters is shown and put
+  in the kill ring; anything else is only shown, written out. `jejeje-template` makes
+  `je config template_dir` if it is not there (mode 0700 on Unix), an absolute path of printable
+  characters only, and opens a file there by the current file's name, else its listing.
 - A dictation's fix (ADR 0175, step 2) sends the dictated text, `[dictation]
   fix_context_lines` lines on each side (3 unless set, at most 20, and at most 4 KiB a side),
   the mode's name and TypeWhisper's dictionary, capped, to Anthropic through the person's

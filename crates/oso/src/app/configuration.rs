@@ -43,6 +43,9 @@ pub(super) struct Configuration {
     /// A dev restart's handoff set the theme and the aids before any look applied settings: the
     /// next takes the file's as those in force without applying them (ADR 0108).
     handed_over: bool,
+    /// The stand-ins a dev build's end-to-end flow hides (ADR 0191).
+    #[cfg(feature = "dev")]
+    dev_hidden: Vec<&'static str>,
 }
 
 impl Configuration {
@@ -60,6 +63,8 @@ impl Configuration {
             applied: false,
             looked: false,
             handed_over: false,
+            #[cfg(feature = "dev")]
+            dev_hidden: Vec::new(),
         }
     }
 
@@ -98,6 +103,11 @@ impl Configuration {
     /// `[dictation]` in force, for the next dictation (ADR 0175).
     pub(super) fn dictation(&self) -> &crate::config::Dictation {
         &self.in_force.dictation
+    }
+
+    /// `[jejeje]` in force, for the next look for `je` and the next jejeje command (ADR 0191).
+    pub(super) fn jejeje(&self) -> &crate::config::Jejeje {
+        &self.in_force.jejeje
     }
 
     /// `[sessions] mode` in force: whether a new session in a trusted project runs native
@@ -212,6 +222,10 @@ impl App {
             })
             .unwrap_or_default();
         self.configuration.looked = reader.is_none();
+        // With no file to look at, `je` is looked for at once (ADR 0191).
+        if reader.is_none() {
+            self.look_for_je();
+        }
         self.configuration.reader = reader;
         self.configuration.directories = source.directories();
         self.configuration.name = name;
@@ -288,6 +302,8 @@ impl App {
             self.editor.message(said);
         }
         self.configuration.troubled = outcome.troubled;
+        // `[jejeje] je` may have changed, or `je` been installed meanwhile (ADR 0191).
+        self.look_for_je();
         // The first look lets opens settle, now with the person's `[lsp]`, and what started
         // meanwhile start with the person's settings (ADR 0173).
         if !self.configuration.looked {
@@ -300,17 +316,23 @@ impl App {
         }
     }
 
+    /// Hides the commands and menus of each feature not set up, in place of those hidden before
+    /// (ADR 0191): jejeje's while no `je` is found, and in a dev build the stand-ins an
+    /// end-to-end flow names.
+    pub(super) fn refresh_hidden(&mut self) {
+        let mut names: Vec<&'static str> = Vec::new();
+        if !self.jejeje.found() {
+            names.extend(crate::commands::jejeje::HIDDEN);
+        }
+        #[cfg(feature = "dev")]
+        names.extend(self.configuration.dev_hidden.iter().copied());
+        self.hide_commands(names.into());
+    }
+
     /// Hides the commands and menus named in `names` until their feature is set up, in place of
     /// those hidden before (ADR 0191), and forgets the keys drawn hints name, which may have
     /// named theirs.
-    #[cfg_attr(
-        not(feature = "dev"),
-        expect(
-            dead_code,
-            reason = "jejeje and enghi call it once built (ADR 0191, steps 3 and 4)"
-        )
-    )]
-    pub(super) fn hide_commands(&mut self, names: Arc<[&'static str]>) {
+    fn hide_commands(&mut self, names: Arc<[&'static str]>) {
         if self.editor.hidden_commands()[..] == names[..] {
             return;
         }
@@ -320,18 +342,18 @@ impl App {
     }
 
     /// Hides the commands a dev build's end-to-end flow names, comma-separated, in
-    /// `OSO_DEV_HIDDEN_COMMANDS`, as no feature hides any yet (ADR 0191).
+    /// `OSO_DEV_HIDDEN_COMMANDS`, beside those of features not set up (ADR 0191).
     #[cfg(feature = "dev")]
     fn dev_hide_commands(&mut self) {
         let Ok(asked) = std::env::var("OSO_DEV_HIDDEN_COMMANDS") else {
             return;
         };
         let asked: Vec<&str> = asked.split(',').collect();
-        let names: Arc<[&'static str]> = (self.dispatcher.commands(&self.editor))
+        self.configuration.dev_hidden = (self.dispatcher.commands(&self.editor))
             .map(|command| command.name)
             .filter(|name| asked.contains(name))
             .collect();
-        self.hide_commands(names);
+        self.refresh_hidden();
     }
 
     /// Carries out what `settings` come to on this `look`, against those in force

@@ -27,6 +27,7 @@ mod files;
 pub(crate) mod help;
 mod indent;
 mod isearch;
+pub(crate) mod jejeje;
 mod jump;
 mod kill;
 mod lines;
@@ -109,6 +110,7 @@ const TABLES: &[&[Command]] = &[
     help::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
+    jejeje::COMMANDS,
     jump::COMMANDS,
     kill::COMMANDS,
     lines::COMMANDS,
@@ -341,6 +343,10 @@ mod tests {
         "dictation-forget-learned",
         "dictation-learning-log",
         "dictation-toggle",
+        // `je`, which jejeje runs, and the system's opener (ADR 0191).
+        "jejeje-browse-problem",
+        "jejeje-template",
+        "jejeje-version",
         // Emergency copies.
         "emergency-copies-back",
         "emergency-copies-refresh",

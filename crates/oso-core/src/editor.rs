@@ -23,7 +23,9 @@
 //! Internal buffers (ADR 0063) are in the editor but not in [`Editor::buffers`], so
 //! whatever goes through a user's work leaves them out without having to know them.
 
-use crate::buffer::{Buffer, BufferId, ContentId, EditError, Replacement};
+use crate::buffer::{Buffer, BufferId, ContentId};
+#[cfg(test)]
+use crate::buffer::{EditError, Replacement};
 use crate::display_map::Preedit;
 use crate::frame::{FrameLayout, Splits};
 use crate::minibuffer::{Histories, Outcome, Prompt, PromptLayout};
@@ -36,6 +38,7 @@ use std::sync::atomic::AtomicU64;
 
 mod agent;
 mod aids;
+mod apply;
 mod click;
 mod completion;
 mod copies;
@@ -55,6 +58,7 @@ mod gutter;
 mod hidden;
 mod indent;
 mod isearch;
+mod jejeje;
 mod jump;
 mod key_time;
 mod kill;
@@ -114,6 +118,7 @@ pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
 pub use indent::{IndentError, Shift};
 pub use isearch::{Isearch, MatchCells};
+pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};
 pub use kill::{ClipboardWrite, YankError};
 pub use listings::{Listing, ListingOrder, ListingRequest, ListingShown, RowMark};
@@ -336,6 +341,8 @@ pub struct Editor {
     listings: listings::Listings,
     git: git::Statuses,
     hidden_commands: Arc<[&'static str]>,
+    /// What commands asked of jejeje (ADR 0191).
+    jejeje_requests: Vec<JejejeRequest>,
 }
 
 impl Default for Editor {
@@ -442,6 +449,7 @@ impl Editor {
             listings: listings::Listings::default(),
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
+            jejeje_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));
@@ -540,62 +548,6 @@ impl Editor {
     pub fn shown(&self, window: &Window) -> &Buffer {
         self.buffer(window.buffer())
             .expect("every window shows a buffer that exists")
-    }
-
-    /// Applies `edits` to the buffer `id` as one step, and moves the cursors of
-    /// every window showing it. All of it happens, or none of it does.
-    ///
-    /// `edits` are usually one per cursor, in any order. They are applied in descending offset
-    /// order, so all their ranges are offsets in the text as it is now. Ranges that overlap,
-    /// and insertions at one offset, become their union, replaced by their texts joined in
-    /// offset order; ranges that only touch stay apart. Empty edits do nothing.
-    ///
-    /// In the selected window, a cursor at the start of an edit or inside its replaced text
-    /// ends after the new text, so a command that inserts at each cursor need not move them,
-    /// though it may move them afterward. In other windows such a cursor stays before the new
-    /// text, as an Emacs marker. Cursors are then clipped to a display cluster, since a
-    /// combining mark can move the boundaries: to its start, or to its end for a selected
-    /// cursor just after new text that joined what follows, so typed text stays before the
-    /// cursor. Cursors that met merge.
-    ///
-    /// # Errors
-    ///
-    /// [`EditError::ReadOnly`] for a read-only buffer, and
-    /// [`EditError::NoSuchBuffer`]. Nothing changes.
-    pub fn apply_edits(
-        &mut self,
-        id: BufferId,
-        edits: &[Replacement<'_>],
-    ) -> Result<(), EditError> {
-        let buffer = self.buffer(id).ok_or(EditError::NoSuchBuffer)?;
-        let Some(staged) = buffer.stage_edits(edits)? else {
-            return Ok(());
-        };
-        let opening = self.opening(id, buffer);
-        let moved = self.moved_selections(
-            id,
-            &staged.display(),
-            staged.steps(),
-            staged.changed(),
-            Selected::Edited,
-        );
-        let after = moved
-            .iter()
-            .find_map(|(index, set)| (*index == self.selected).then(|| set.clone()));
-        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
-        // Nothing past this point can panic part way.
-        self.marks_follow(id, staged.steps());
-        if let Some(buffer) = self.buffer_mut(id) {
-            buffer.commit_edit(staged, opening, after);
-        }
-        for (index, set) in moved {
-            self.windows[index].selections = set;
-        }
-        self.commit_views(id, views);
-        self.note_edited(id);
-        // The line count may have another digit (ADR 0097).
-        self.fit_gutter();
-        Ok(())
     }
 }
 

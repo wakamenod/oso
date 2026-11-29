@@ -33,6 +33,7 @@ mod held_starts;
 mod idle_quit;
 mod ime;
 mod input;
+mod jejeje;
 mod jumps;
 mod loads;
 mod log_gate;
@@ -46,6 +47,7 @@ mod saves;
 mod searches;
 mod servers;
 mod sessions;
+mod shown_theme;
 mod slices;
 mod starts;
 mod syntax;
@@ -104,6 +106,8 @@ pub enum UserEvent {
     PromptHistory(sessions::PromptHistoryEvent),
     /// Dictation's learning log was read, or not, by how often it had been emptied (step 4).
     DictationLog(Option<String>, u64),
+    /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
+    Jejeje(jejeje::Done),
     /// A whitespace scan ended (ADR 0113).
     Trim(oso_core::editor::TrimReport),
     /// isearch's worker found or counted something (ADR 0082).
@@ -268,6 +272,8 @@ pub struct App {
     clipboard: Option<oso_platform::clipboard::Clipboard>,
     /// The dictation under way, and text waiting for a composition to end (ADR 0175).
     dictations: dictation::Dictations,
+    /// jejeje: whether `je` was found, and its thread (ADR 0191).
+    jejeje: jejeje::Jejeje,
     /// isearch's worker (ADR 0082).
     searcher: searches::Searcher,
     /// The thread that reads migemo's dictionary, and what became of it (ADR 0116).
@@ -288,7 +294,7 @@ pub struct App {
     /// The renderer's themes, each a name and what it is, the default first: made once, as
     /// making them resolves every theme's colours.
     themes: Vec<(&'static str, &'static str)>,
-    remembered_theme: ShownTheme,
+    remembered_theme: shown_theme::ShownTheme,
     /// The threads that list directories for a prompt that reads a path (ADR 0087), and for
     /// the directory editor (ADR 0134).
     lister: crate::lister::Lister,
@@ -355,23 +361,6 @@ pub struct App {
     restart: restart::Restart,
 }
 
-/// A theme shown, by its index among the renderer's, and the configuration's default theme
-/// then (ADR 0108).
-struct ShownTheme {
-    index: usize,
-    default: String,
-}
-
-impl ShownTheme {
-    /// The first theme, with `default` as the configured one.
-    fn first(default: &str) -> Self {
-        Self {
-            index: 0,
-            default: default.to_owned(),
-        }
-    }
-}
-
 /// The home directory as the environment names it, if absolute (`oso_platform::privacy::home`).
 /// It is what `~` stands for, and never a project (ADR 0114).
 fn home() -> Option<std::path::PathBuf> {
@@ -408,7 +397,7 @@ impl App {
         let mut editor = starting_editor();
         let themes = configuration::theme_names();
         let configuration = configuration::Configuration::new(&themes);
-        let remembered_theme = ShownTheme::first(configuration.default_theme());
+        let remembered_theme = shown_theme::ShownTheme::first(configuration.default_theme());
         editor.set_themes(themes.clone(), 0);
         Self {
             view: None,
@@ -440,6 +429,7 @@ impl App {
             ime: ime::ImeState::default(),
             clipboard,
             dictations: dictation::Dictations::default(),
+            jejeje: jejeje::Jejeje::default(),
             searcher: searches::Searcher::default(),
             migemo_reader: migemo::MigemoReader::default(),
             wrapper: wraps::Wrapper::default(),
@@ -500,30 +490,9 @@ impl App {
                     self.configuration.set_default_theme(default);
                 }
                 let default = self.configuration.default_theme().to_owned();
-                self.remembered_theme = ShownTheme { index, default };
+                self.remembered_theme = shown_theme::ShownTheme { index, default };
             }
             None => log::warn!("no theme named {name}, as remembered; drawing the default"),
-        }
-    }
-
-    /// Hands the theme shown now, with the configuration's default theme, to the writer, if
-    /// they are not those last remembered: a choice, or a theme the configuration set.
-    fn remember_theme(&mut self) {
-        let index = self.editor.theme();
-        let default = self.configuration.default_theme();
-        let remembered = &self.remembered_theme;
-        if (index, default) == (remembered.index, remembered.default.as_str()) {
-            return;
-        }
-        self.remembered_theme = ShownTheme {
-            index,
-            default: default.to_owned(),
-        };
-        if let Some(name) = self.editor.theme_name() {
-            self.theme_writer.remember(theme_file::Remembered {
-                name: name.to_owned(),
-                default: Some(default.to_owned()),
-            });
         }
     }
 
@@ -592,6 +561,8 @@ impl App {
 /// in the start directory.
 fn starting_editor() -> Editor {
     let mut editor = Editor::default();
+    // jejeje is hidden until a look finds `je` (ADR 0191).
+    editor.set_hidden_commands(std::sync::Arc::from(crate::commands::jejeje::HIDDEN));
     editor.set_home(home());
     if let Ok(directory) = std::env::current_dir() {
         editor.set_start_directory(directory);
