@@ -8,6 +8,10 @@
 use crate::limits::{DOCUMENT_BYTES_MAX, WRITER_QUEUE_BYTES_MAX};
 use crate::protocol::{self, SyncKind};
 
+use std::path::PathBuf;
+use std::time::Instant;
+
+use super::super::diagnosed::Kind;
 use super::super::documents::Out;
 use super::super::{Change, Document};
 use super::Session;
@@ -34,12 +38,26 @@ impl Ask {
     }
 }
 
+/// What an ask about a document leads to for its pulls of diagnostics.
+enum Follow {
+    Nothing,
+    /// It changed: asked once the edits rest.
+    Rest,
+    /// It was saved: asked at once.
+    Save,
+    /// It closed, or was kept from the server, at this path.
+    Forget(Option<PathBuf>),
+}
+
 impl Session {
     /// Carries out `ask`, against `run` if a server runs. `Err` says why it stops the server.
-    pub(super) fn document(&mut self, run: Option<&mut Run>, ask: Ask) -> Result<(), String> {
+    pub(super) fn document(&mut self, mut run: Option<&mut Run>, ask: Ask) -> Result<(), String> {
         let live = run
             .as_ref()
             .is_some_and(|run| run.ready && run.stopping.is_none() && run.sync.open_close);
+        let now = Instant::now();
+        // What follows for its pulls (ADR 0192, step 4).
+        let mut follow = Follow::Nothing;
         let (id, out) = match ask {
             Ask::Open(document) => (document.id, self.documents.open(*document, live)),
             Ask::Change(change) => {
@@ -59,6 +77,7 @@ impl Session {
                     encoding,
                     incremental,
                 );
+                follow = Follow::Rest;
                 (change.id, out)
             }
             Ask::Close(id) => {
@@ -68,10 +87,26 @@ impl Session {
                     let encoding = run.encoding;
                     self.deliver_file(path, encoding);
                 }
+                follow = Follow::Forget(self.documents.path_of(id));
                 (id, self.documents.close(id))
             }
-            Ask::Save(id) => (id, self.documents.save(id, live)),
+            Ask::Save(id) => {
+                follow = Follow::Save;
+                (id, self.documents.save(id, live))
+            }
         };
+        // Kept from the server: nothing is pulled until it opens again.
+        if matches!(out.state, Some(Some(_))) {
+            follow = Follow::Forget(self.documents.path_of(id));
+        }
+        if let Some(run) = run.as_deref_mut() {
+            match follow {
+                Follow::Nothing => {}
+                Follow::Rest => run.pulls.rest(id, now),
+                Follow::Save => self.pull_after_save(run, id, now),
+                Follow::Forget(path) => self.forget_pulls(run, id, path.as_deref())?,
+            }
+        }
         match run.filter(|_| live) {
             Some(run) => {
                 self.deliver(Some(run), id, out)?;
@@ -98,19 +133,21 @@ impl Session {
             return Ok(());
         }
         while run.queued() < WRITER_QUEUE_BYTES_MAX / 2 {
-            let Some(send) = self.documents.next_whole() else {
+            let Some((id, send)) = self.documents.next_whole() else {
                 break;
             };
             self.deliver(Some(run), 0, Out { send, state: None })?;
+            // The server has its text now: its diagnostics are asked for (ADR 0192, step 4).
+            run.pulls.soon(id, Instant::now());
         }
         // A report kept from before a document opened, which names no version, as a check's
         // on save does: placed against the text it opened with.
         // A file's report the UI holds goes once its document opens: from then on its set is
         // the document's (step 6b).
         for path in self.documents.take_opened() {
-            let report = self.diagnosed.get(&path);
+            let report = self.diagnosed.get(&path, Kind::Published);
             if let Some(report) = report.as_ref().filter(|r| r.version.is_none()) {
-                self.deliver_diagnostics(&path, report, run.encoding);
+                self.deliver_diagnostics(&path, (report, Kind::Published), run.encoding);
             }
             if report.is_some() {
                 self.forget_file(path);

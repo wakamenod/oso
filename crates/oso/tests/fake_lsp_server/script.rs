@@ -25,9 +25,10 @@
 //! change, and `closed <uri>` after a close. With `"log_positions": true`, a request with a
 //! `position` writes `asked <method> <line>:<character>`, one with a `range`, a code action's,
 //! `asked <method> <line>:<character>-<line>:<character> <count> diagnostics=<JSON>`, a format's
-//! `asked <method> tabSize=<n> insertSpaces=<bool>`, and `$/cancelRequest` writes `cancel <id>`. A
-//! request no rule matches gets `MethodNotFound`, a notification nothing, and `exit` ends the
-//! server with 0. The actions:
+//! `asked <method> tabSize=<n> insertSpaces=<bool>`, a pull of diagnostics
+//! `asked textDocument/diagnostic <file name> id=<id> previous=<JSON>`, and `$/cancelRequest`
+//! writes `cancel <id>`. A request no rule matches gets `MethodNotFound`, a notification nothing,
+//! and `exit` ends the server with 0. The actions:
 //!
 //! - `reply`: the request's result; `error`: its error, `{"code", "message"}`;
 //! - `notify` and `request`: a message to the client, `{"method", "params"}`;
@@ -412,6 +413,15 @@ fn asked(method: &str, message: &Value) -> Option<Action> {
     let params = &message["params"];
     let line = if method == "$/cancelRequest" {
         format!("cancel {}\n", params["id"])
+    } else if method == "textDocument/diagnostic" {
+        // A pull: the file it names, and the result it gives back (ADR 0192, step 4).
+        let uri = params["textDocument"]["uri"].as_str().unwrap_or_default();
+        let file = uri.rsplit('/').next().unwrap_or_default();
+        format!(
+            "asked {method} {file} id={} previous={}\n",
+            message["id"],
+            params.get("previousResultId").unwrap_or(&Value::Null)
+        )
     } else if let Some(options) = params.get("options") {
         // A format's ask: the indentation it gives (ADR 0192, step 5).
         format!(

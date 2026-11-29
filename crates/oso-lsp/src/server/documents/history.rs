@@ -10,7 +10,8 @@
 //!   go: nothing could be mapped through it.
 //! - A document kept from the server, or not sent yet, keeps only its latest text: no report
 //!   can name one of its earlier ones.
-//! - A report naming a version lets the texts before it go.
+//! - A report naming a version lets the texts before it go, but for the one the other kind's
+//!   report (published or pulled, ADR 0192 step 4) is placed against.
 
 use std::path::Path;
 
@@ -19,9 +20,32 @@ use oso_core::rope::Rope;
 use oso_core::syntax::{Splice, compose};
 
 use super::{Documents, Kept};
-use crate::limits::KEPT_VERSIONS_MAX;
+use crate::limits::{DIAGNOSTICS_MAX, KEPT_VERSIONS_MAX};
 use crate::position::{self, Encoding};
 use crate::protocol::Published;
+use crate::server::diagnosed::Kind;
+
+/// One set of `a`'s and `b`'s diagnostics, for a text of `len` bytes: at most
+/// [`DIAGNOSTICS_MAX`], the most severe kept, each severity's in the order of `a` then `b`.
+fn joined(a: &Diagnostics, b: &Diagnostics, server: &str, len: usize) -> Diagnostics {
+    let mut both: Vec<_> = a.iter().chain(b.iter()).collect();
+    if both.len() > DIAGNOSTICS_MAX {
+        both.sort_by_key(|diagnostic| diagnostic.severity());
+        both.truncate(DIAGNOSTICS_MAX);
+    }
+    Diagnostics::new(
+        server,
+        both.into_iter().map(|diagnostic| New {
+            range: diagnostic.range(),
+            severity: diagnostic.severity(),
+            tags: diagnostic.tags(),
+            source: diagnostic.source(),
+            code: diagnostic.code(),
+            message: diagnostic.message(),
+        }),
+        len,
+    )
+}
 
 #[cfg(test)]
 mod tests;
@@ -68,6 +92,39 @@ impl Kept {
         }
     }
 
+    /// The batches given after the text at `index`, as one; `None` past a whole text, or if
+    /// they do not compose.
+    fn batch_since(&self, index: usize) -> Option<Vec<Splice>> {
+        (self.given.range(index + 1..)).try_fold(Vec::new(), |batch, given| {
+            compose(&batch, given.splices.as_deref()?)
+        })
+    }
+
+    /// `report`'s diagnostics placed in the text at `index`, then through `batch`.
+    fn place(
+        &self,
+        (index, batch): (usize, Vec<Splice>),
+        report: &Published,
+        server: &str,
+        encoding: Encoding,
+    ) -> Diagnostics {
+        let text = &self.given[index].text;
+        let mut diagnostics = Diagnostics::new(
+            server,
+            report.diagnostics.iter().map(|reported| New {
+                range: position::to_range(text, reported.start, reported.end, encoding),
+                severity: reported.severity,
+                tags: reported.tags,
+                source: &reported.source,
+                code: &reported.code,
+                message: &reported.message,
+            }),
+            text.len(),
+        );
+        diagnostics.splice(&batch);
+        diagnostics
+    }
+
     /// The latest text given went to the server as `version`.
     pub(super) fn went_as(&mut self, version: i32) {
         if let Some(latest) = self.given.back_mut() {
@@ -77,15 +134,19 @@ impl Kept {
 }
 
 impl Documents {
-    /// The diagnostics `report`, for the file at `path`, gives the document open with the
-    /// server at that path, by server `server`: placed against the text of the version it
-    /// names, or of the latest sent when it names none, then mapped through the splices of the
-    /// texts given since, composed into one batch. A versioned report lets the texts before its
-    /// version go.
+    /// The diagnostics `report`, of `kind`, for the file at `path`, gives the document open with
+    /// the server at that path, by server `server`, with those of `other`, the other kind's
+    /// report kept for it, if any (ADR 0192, step 4). Each is placed against the text of the
+    /// version it names, or, naming none, `report` against the latest sent and `other` where it
+    /// was placed when it came; then mapped through the splices of the texts given since,
+    /// composed into one batch; then the two are one set, at most [`DIAGNOSTICS_MAX`], the most
+    /// severe kept. `other` is left out if it no longer places. A versioned `report` lets the
+    /// texts before its version go, but for one `other` is placed against.
     pub(in crate::server) fn diagnose(
         &mut self,
         path: &Path,
-        report: &Published,
+        (report, kind): (&Published, Kind),
+        other: Option<&Published>,
         server: &str,
         encoding: Encoding,
     ) -> Diagnose {
@@ -102,36 +163,32 @@ impl Documents {
             return Diagnose::Stale;
         };
         let latest = kept.given.len() - 1;
-        // The batches since, as one; `None` past a whole text, or if they do not compose.
-        let batch = kept
-            .given
-            .range(index + 1..)
-            .try_fold(Vec::new(), |batch, given| {
-                compose(&batch, given.splices.as_deref()?)
-            });
-        let (from, batch) = match (batch, report.version) {
+        let from = match (kept.batch_since(index), report.version) {
             (Some(batch), _) => (index, batch),
             (None, Some(_)) => return Diagnose::Stale,
             // A report for no version, past a whole text: placed against the latest.
             (None, None) => (latest, Vec::new()),
         };
-        let text = &kept.given[from].text;
-        let mut diagnostics = Diagnostics::new(
-            server,
-            report.diagnostics.iter().map(|reported| New {
-                range: position::to_range(text, reported.start, reported.end, encoding),
-                severity: reported.severity,
-                tags: reported.tags,
-                source: &reported.source,
-                code: &reported.code,
-                message: &reported.message,
-            }),
-            text.len(),
-        );
-        diagnostics.splice(&batch);
+        kept.placed[kind as usize] = kept.given[from.0].version;
+        let mut diagnostics = kept.place(from, report, server, encoding);
+        // The other kind's, where it was placed, if it still maps to the latest.
+        let other = other.and_then(|other| {
+            let version = other.version.or(kept.placed[kind.other() as usize])?;
+            let at = kept.given.iter().position(|g| g.version == Some(version))?;
+            let batch = kept.batch_since(at)?;
+            Some((at, kept.place((at, batch), other, server, encoding)))
+        });
+        let len = kept.given[latest].text.len();
+        let keep_from = match &other {
+            Some((at, set)) => {
+                diagnostics = joined(&diagnostics, set, server, len);
+                index.min(*at)
+            }
+            None => index,
+        };
         let revision = kept.given[latest].revision;
         if report.version.is_some() {
-            kept.given.drain(..index);
+            kept.given.drain(..keep_from);
         }
         Diagnose::For {
             id,

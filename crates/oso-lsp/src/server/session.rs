@@ -31,6 +31,7 @@ mod asks;
 mod edits;
 mod format;
 mod incoming;
+mod pulls;
 mod rename;
 mod run;
 mod sync;
@@ -74,6 +75,8 @@ enum Asked {
     Shutdown,
     /// An ask of the UI's about a document (step 8).
     Ask(super::Ask),
+    /// A pull of a document's diagnostics (ADR 0192, step 4).
+    Pull(pulls::Pull),
 }
 
 /// Where a stop the person asked for is: waiting for `shutdown`'s answer, for the process to
@@ -310,6 +313,7 @@ impl Session {
             last_items: None,
             actions: run::Actions::default(),
             renaming: crate::protocol::Renaming::default(),
+            pulls: pulls::Pulls::default(),
             formatting: crate::protocol::Formatting::default(),
         };
         let root_uri = uri::from_path(&start.root).unwrap_or_default();
@@ -386,10 +390,13 @@ impl Session {
                 return Some(End::Crashed(full));
             }
         }
+        if let Err(full) = self.pulls_tick(run, now) {
+            return Some(End::Crashed(full));
+        }
         if let Some((asked, _)) = run.overdue(now) {
             run.pending.retain(|_, (_, deadline)| *deadline > now);
             match asked {
-                Asked::Ask(_) => {}
+                Asked::Ask(_) | Asked::Pull(_) => {}
                 Asked::Initialize => {
                     return Some(End::Crashed(format!(
                         "did not answer initialize within {} s",

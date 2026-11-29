@@ -513,6 +513,81 @@ fn diagnostics_are_counted_moved_to_and_said_at_point() {
     assert!(modeline.contains("lsp E1 W1  "), "{modeline}");
 }
 
+/// ADR 0192, step 4: a Ruby file in a trusted project starts ruby-lsp, here the fake server
+/// named by `[lsp.servers.ruby-lsp] command`, which publishes nothing and answers pulls only: the
+/// pull as the file opens shows its counts, and typing asks again once it rests, giving back the
+/// last result's id, whose new report replaces the old.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_ruby_file_s_diagnostics_are_pulled_from_ruby_lsp() {
+    let scratch = Scratch::new("lsp-ruby-pull");
+    set_mode(scratch.path(), 0o700);
+    scratch.write("proj-rb/app.rb", b"def x; end\n");
+    let root = project(&scratch, "proj-rb", &[]);
+    let range = |start: u32, end: u32| json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}});
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "diagnosticProvider": {"interFileDependencies": false, "workspaceDiagnostics": false},
+        }}}]},
+        {"method": "textDocument/diagnostic", "nth": 1, "do": [{"reply": {
+            "kind": "full", "resultId": "r1",
+            "items": [{"range": range(0, 3), "severity": 1, "message": "a def"}],
+        }}]},
+        {"method": "textDocument/diagnostic", "do": [{"reply": {
+            "kind": "full", "resultId": "r2",
+            "items": [{"range": range(4, 5), "severity": 2, "message": "a name"}],
+        }}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": rules, "log_positions": true})
+            .to_string()
+            .as_bytes(),
+    );
+    let toml = format!(
+        "[lsp.servers.ruby-lsp]\ncommand = [{:?}, {:?}]\n",
+        super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+        script.to_str().unwrap(),
+    );
+    let config = scratch.write("conf/config.toml", toml.as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("app.rb"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    let state = modeline_has(&mut app, "the pulled counts", "proj-rb  lsp E1  ");
+    assert!(
+        state["modeline"].as_str().unwrap().contains("Ruby"),
+        "{}",
+        state["modeline"]
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        1,
+    );
+    assert!(log.contains("[ruby-lsp proj-rb] initialized"), "{log}");
+    assert!(log.contains("app.rb id=2 previous=null"), "{log}");
+
+    // Typing asks again once it rests, with the last result's id; the new report replaces it.
+    app.send_keys("C-e x");
+    modeline_has(&mut app, "the counts of the next pull", "proj-rb  lsp W1  ");
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        2,
+    );
+    assert!(log.contains(r#"previous="r1""#), "{log}");
+}
+
 /// `C-c C-d` shows the server's description in a float at point, `C-v` scrolls it, and the next
 /// key closes it and does what it always does.
 #[cfg(unix)]
