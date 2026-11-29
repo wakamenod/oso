@@ -191,6 +191,7 @@ fn times_read_as_github_writes_them() {
     for odd in [
         "2026-11-16 12:00:00Z",
         "2026-13-01T00:00:00Z",
+        "2026-02-31T00:00:00Z",
         "2026-11-16T12:00:00+09:00",
     ] {
         assert_eq!(seconds(odd), None, "{odd}");

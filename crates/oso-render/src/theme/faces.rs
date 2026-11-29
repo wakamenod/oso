@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 144] = [
+pub(super) const FACES: [Face; 147] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -152,6 +152,9 @@ pub(super) const FACES: [Face; 144] = [
     Face::SessionLink,
     Face::SessionThinking,
     Face::SessionShown,
+    Face::CalendarToday,
+    Face::CalendarDefault,
+    Face::CalendarSelected,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -306,6 +309,9 @@ pub(super) const fn index(face: Face) -> usize {
         Face::SessionLink => 141,
         Face::SessionThinking => 142,
         Face::SessionShown => 143,
+        Face::CalendarToday => 144,
+        Face::CalendarDefault => 145,
+        Face::CalendarSelected => 146,
     }
 }
 
@@ -506,6 +512,12 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::DiagnosticError => (Terminal(9), BgMain),
         Face::DiagnosticWarning => (Warning, BgMain),
         Face::DiagnosticInfo => (FgInfo, BgMain),
+        // A date prompt's calendar (ADR 0193), on the completion float's background, the
+        // text's: today in the info's blue and the default in the warning's amber, which no other
+        // part of it uses, and the selected day on a candidate's bar, as a list's selected row.
+        Face::CalendarToday => (FgInfo, BgMain),
+        Face::CalendarDefault => (Warning, BgMain),
+        Face::CalendarSelected => (FgMain, BgSelected),
     }
 }
 

@@ -433,6 +433,8 @@ pub oso_core::command::ArgSpec::Count
 pub oso_core::command::ArgSpec::CountAndChar
 pub oso_core::command::ArgSpec::CountAndChar::prompt: &'static str
 pub oso_core::command::ArgSpec::CountAndClipboard
+pub oso_core::command::ArgSpec::Date
+pub oso_core::command::ArgSpec::Date::prompt: &'static str
 pub oso_core::command::ArgSpec::Definitions
 pub oso_core::command::ArgSpec::Definitions::prompt: &'static str
 pub oso_core::command::ArgSpec::Diagnostics
@@ -810,6 +812,36 @@ pub fn oso_core::complete::Query::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::StructuralPartialEq for oso_core::complete::Query
 pub const oso_core::complete::ROWS: usize
 pub fn oso_core::complete::typed_form(&std::path::Path, bool, core::option::Option<&std::path::Path>) -> alloc::string::String
+pub mod oso_core::date
+pub struct oso_core::date::Date
+impl oso_core::date::Date
+pub fn oso_core::date::Date::add_months(self, i64) -> Self
+pub fn oso_core::date::Date::day(self) -> u8
+pub fn oso_core::date::Date::days(self) -> i64
+pub fn oso_core::date::Date::from_days(i64) -> Self
+pub fn oso_core::date::Date::month(self) -> u8
+pub fn oso_core::date::Date::new(i64, u8, u8) -> core::option::Option<Self>
+pub fn oso_core::date::Date::weekday(self) -> u8
+pub fn oso_core::date::Date::year(self) -> i64
+impl core::clone::Clone for oso_core::date::Date
+pub fn oso_core::date::Date::clone(&self) -> oso_core::date::Date
+impl core::cmp::Eq for oso_core::date::Date
+impl core::cmp::Ord for oso_core::date::Date
+pub fn oso_core::date::Date::cmp(&self, &oso_core::date::Date) -> core::cmp::Ordering
+impl core::cmp::PartialEq for oso_core::date::Date
+pub fn oso_core::date::Date::eq(&self, &oso_core::date::Date) -> bool
+impl core::cmp::PartialOrd for oso_core::date::Date
+pub fn oso_core::date::Date::partial_cmp(&self, &oso_core::date::Date) -> core::option::Option<core::cmp::Ordering>
+impl core::fmt::Debug for oso_core::date::Date
+pub fn oso_core::date::Date::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::date::Date
+pub fn oso_core::date::Date::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::date::Date
+pub fn oso_core::date::Date::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::date::Date
+impl core::marker::StructuralPartialEq for oso_core::date::Date
+pub fn oso_core::date::month_grid(i64, u8) -> [[core::option::Option<u8>; 7]; 6]
+pub fn oso_core::date::parse(&str, oso_core::date::Date, oso_core::date::Date) -> core::option::Option<oso_core::date::Date>
 pub mod oso_core::decode
 pub enum oso_core::decode::LineEnding
 pub oso_core::decode::LineEnding::Crlf
@@ -3709,6 +3741,11 @@ pub fn oso_core::editor::Editor::start_write(&mut self, std::path::PathBuf, bool
 pub fn oso_core::editor::Editor::write_over_asked(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::editor::Editor::written_elsewhere(&mut self, oso_core::buffer::BufferId, std::path::PathBuf, oso_core::buffer::ContentId, std::path::PathBuf, oso_core::buffer::FileStamp, impl core::ops::function::FnOnce(&mut oso_core::buffer::Buffer))
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::move_date(&mut self, i64, i64) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::open_date_prompt(&mut self, impl core::convert::Into<alloc::string::String>, oso_core::date::Date, oso_core::date::Date) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::set_utc_offset(&mut self, core::option::Option<i32>)
+pub fn oso_core::editor::Editor::utc_offset(&self) -> core::option::Option<i32>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::newline(&mut self, &str, usize, bool, usize) -> core::result::Result<bool, oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::note_persons_command(&mut self)
@@ -5737,6 +5774,9 @@ pub mod oso_core::minibuffer
 pub enum oso_core::minibuffer::Kind
 pub oso_core::minibuffer::Kind::Complete
 pub oso_core::minibuffer::Kind::Complete::history: &'static str
+pub oso_core::minibuffer::Kind::Date
+pub oso_core::minibuffer::Kind::Date::default: oso_core::date::Date
+pub oso_core::minibuffer::Kind::Date::today: oso_core::date::Date
 pub oso_core::minibuffer::Kind::Draft
 pub oso_core::minibuffer::Kind::Number
 pub oso_core::minibuffer::Kind::Number::history: core::option::Option<&'static str>
@@ -5803,6 +5843,7 @@ impl oso_core::minibuffer::Prompt
 pub fn oso_core::minibuffer::Prompt::around_secret(&self) -> bool
 pub fn oso_core::minibuffer::Prompt::buffer(&self) -> oso_core::buffer::BufferId
 pub fn oso_core::minibuffer::Prompt::candidates(&self) -> core::option::Option<&oso_core::complete::Candidates>
+pub fn oso_core::minibuffer::Prompt::date(&self) -> core::option::Option<oso_core::date::Date>
 pub fn oso_core::minibuffer::Prompt::from_agent(&self) -> bool
 pub fn oso_core::minibuffer::Prompt::id(&self) -> oso_core::minibuffer::PromptId
 pub fn oso_core::minibuffer::Prompt::kind(&self) -> oso_core::minibuffer::Kind
