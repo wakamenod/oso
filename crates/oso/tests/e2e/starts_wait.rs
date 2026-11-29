@@ -18,13 +18,15 @@ use serde_json::{Value, json};
 
 use super::harness::{App, Scratch};
 
-/// A stand-in `claude`: what it was given and the variable `[sessions] env` passes, then a
-/// wait. `DIR` is the flow's scratch directory.
+/// A stand-in `claude`: what it was given and the variable `[sessions] env` passes, written
+/// whole with a rename so that a flow never reads it half written, then a wait. `DIR` is the
+/// flow's scratch directory.
 const FAKE: &str = r#"#!/bin/sh
 {
   for a in "$@"; do printf 'arg %s\n' "$a"; done
   printf 'passed %s\n' "$OSO_E2E_PASSED"
-} > 'DIR'/run.$$
+} > 'DIR'/tmp.$$
+mv 'DIR'/tmp.$$ 'DIR'/run.$$
 printf 'fake claude\n'
 while :; do sleep 1; done
 "#;
