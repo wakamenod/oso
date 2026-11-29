@@ -12,6 +12,7 @@ mod completion;
 mod hover;
 mod located;
 mod published;
+mod pulled;
 mod rename;
 #[cfg(test)]
 mod tests;
@@ -29,6 +30,7 @@ pub use completion::{
 pub use hover::{Hover, hover};
 pub use located::{Located, located, position_params, references_params};
 pub use published::{Published, Reported, published};
+pub(crate) use pulled::{Pulled, Pulling, diagnostic_params, pulled, pulling, retriggered};
 pub(crate) use rename::new_name_fits;
 pub use rename::{Renaming, prepare_rename_params, prepared, rename_params, renaming};
 use serde_json::{Map, Value, json};
@@ -205,8 +207,8 @@ pub struct Initialize<'a> {
 /// settings, and the capabilities the steps so far use: positions in UTF-8 or UTF-16,
 /// progress, `workspace/configuration`, saves (step 4), diagnostics with their versions and
 /// tags (step 6), definitions, with links, and references (step 8), completion with no
-/// snippets (step 9), hover (step 10), and code actions with edits by document version
-/// (step 13).
+/// snippets (step 9), hover (step 10), code actions with edits by document version
+/// (step 13), and pulled diagnostics (ADR 0192, step 4).
 pub fn initialize_params(start: &Initialize<'_>) -> Value {
     let mut params = json!({
         "processId": std::process::id(),
@@ -227,9 +229,14 @@ pub fn initialize_params(start: &Initialize<'_>) -> Value {
                 // A command a code action runs, and its edits, applied as the action's (13b).
                 "applyEdit": true,
                 "executeCommand": {},
+                // Every document asked again when the server says (ADR 0192, step 4).
+                "diagnostics": {"refreshSupport": true},
             },
             "textDocument": {
                 "synchronization": {"didSave": true},
+                // Pulled diagnostics, as the server says it answers them, of the document asked
+                // about only (ADR 0192, step 4).
+                "diagnostic": {"dynamicRegistration": false, "relatedDocumentSupport": false},
                 "publishDiagnostics": {
                     "versionSupport": true,
                     "tagSupport": {"valueSet": [1, 2]},
@@ -344,7 +351,8 @@ pub fn server_name(result: &Value) -> Option<&str> {
 
 /// What oso answers the server's request `method`: `workspace/configuration` from `options`,
 /// the entry's settings under `section`; an empty success for progress tokens and
-/// registrations; `applied: false`, `success: false` and `null` for what oso never lets a
+/// registrations, and for a refresh of pulled diagnostics, which the session acts on (ADR 0192);
+/// `applied: false`, `success: false` and `null` for what oso never lets a
 /// server do by itself (ADR 0138, Bounds); and [`METHOD_NOT_FOUND`] for anything else.
 ///
 /// # Errors
@@ -364,6 +372,8 @@ pub fn answer_for(
         "workspace/applyEdit" => Ok(json!({"applied": false})),
         "window/showDocument" => Ok(json!({"success": false})),
         "window/showMessageRequest" => Ok(Value::Null),
+        // The session asks about each document again (ADR 0192, step 4).
+        "workspace/diagnostic/refresh" => Ok(Value::Null),
         _ => Err((METHOD_NOT_FOUND, "oso does not have this method")),
     }
 }

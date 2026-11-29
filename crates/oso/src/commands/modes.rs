@@ -126,7 +126,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "ruby-mode",
-        doc: "Set the current buffer's major mode to Ruby.\n\nIts text is highlighted as Ruby. Setting it again in a buffer whose highlighting stopped tries again.",
+        doc: "Set the current buffer's major mode to Ruby.\n\nIts text is highlighted as Ruby. Setting it again in a buffer whose highlighting stopped tries again. In a trusted project its language server follows it once the buffer is visited again or `lsp-start` runs.",
         args: ArgSpec::None,
         reach: Reach::Look,
         run: ruby_mode,

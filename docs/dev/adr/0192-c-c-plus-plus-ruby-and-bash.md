@@ -500,3 +500,55 @@ gains `amended by 0192`.
   nested `module`, `class` and `def`, heredocs many to a line), are highlighted, or reach a
   first parse's 5 s or the highlighting limits and stay plain, as the same kinds of text do in
   Rust's grammar.
+
+### Step 4: pull diagnostics and ruby-lsp
+
+- **`initialize` claims** `textDocument.diagnostic` (no dynamic registration, no related
+  documents) and `workspace.diagnostics.refreshSupport`. A `diagnosticProvider` given as
+  options is read: `interFileDependencies`, and its `identifier`, given back with each pull
+  (one longer than 1 KiB is none). `workspace/diagnostic/refresh` is answered `null`.
+- **When a document is asked:** as its text goes to the server whole (its open, or a whole
+  text after a change that could not be placed), once its edits rest 200 ms (`PULL_REST`, the
+  wait of completion as you type), after a save (every document the server has, with
+  `interFileDependencies`), and after a refresh. One pull a document is in flight: a newer one
+  cancels the older (`$/cancelRequest`); at most 8 are in flight in all (`PULLS_MAX`), the rest
+  waiting, earliest first, for an answer. A pull waits 30 s (`PULL_WAIT`), then is cancelled,
+  and the next edit asks again. The bounds are crate-private constants in `limits`.
+- **The answer:** `full` items are read by the same reader as `publishDiagnostics`' list, with
+  its bounds; its `resultId` (at most 1 KiB, else none) goes back with the next pull while the
+  report is kept. `unchanged` keeps the kept report, now as of the text asked about: placed
+  there again, not mapped from the older text, and taken out of the store whole, with no copy;
+  one of the text it is of already changes nothing. A `ServerCancelled` error with
+  `retriggerRequest: true`, read from the message before it is told apart (an answer keeps only
+  an error's code and message), asks again after the rest, the wait doubling for each such
+  answer in a row up to 5 s (`PULL_RETRY_MAX`), and from the rest again after an edit or a
+  report. Nothing is asked of a server being stopped.
+- **Both models apart:** the session's store keeps each file's published and pulled reports
+  apart, in the same bounds (10,000 reports, 64 MiB). A set for an open document is placed from
+  the report that came, and from the other kind's kept one where that was placed, a report for
+  no version at the version it was placed against when it came; each is mapped forward, and the
+  two are one `Diagnosed::Open` set of at most 2000, the most severe kept. A versioned report
+  lets go only the texts before both. An other report that no longer places (a whole text came
+  between) is left out until its next. Code actions are given the diagnostics of both reports
+  that are of the text asked about. A pulled report is judged as a published one is: outside the
+  project, or for a name that may hold secrets, it is dropped and counted.
+- **A document closed, or kept from the server,** has its pull cancelled, none follows, and its
+  pulled report goes. A pulled report is kept by path, so one is read only for the one
+  document at its path. An `unchanged` answer to a pull that gave no last result's id names no
+  report and is not read; one whose report the store let go while it was asked asks for the
+  whole report again.
+- **Untested here:** the 30 s wait of a pull, which a test against the fake server would wait
+  for; it is the overdue path every ask takes.
+- **No public items:** the readers (`protocol/pulled.rs`) and the pulls (`session/pulls.rs`) are
+  crate-private; `Outcome` is unchanged.
+- **ruby-lsp** is the table's entry for Ruby: `["ruby-lsp"]` on `PATH`, no section and no
+  settings, and the `env` the Decision lists, `BUNDLE_GEMFILE` not among them. `ruby-mode`'s
+  documentation says its server follows it in a trusted project.
+- **Tests:** the readers at and past their bounds, with a fuzz target; the store's two kinds; the
+  two reports as one set, each placed from its own text, the texts kept for the other, the bound
+  of one document; the pulls' rest, cap and cancels; against the fake server
+  (`crates/oso/tests/lsp_server.rs`), a pull after the open, after the rest with the last
+  result's id and after a save, `unchanged` and an empty `full`, a refresh past 8 documents, a
+  server that does both, `ServerCancelled` with and without a retry, the bounds and the secret
+  rule; the entry; and end to end, a `.rb` file's counts from a pull-only `ruby-lsp`, and the
+  next pull after typing.

@@ -53,6 +53,8 @@ pub(super) struct Run {
     pub(super) actions: Actions,
     /// Whether it renames, and checks a place first, as `initialize` said (step 14).
     pub(super) renaming: protocol::Renaming,
+    /// Its pulls of diagnostics (ADR 0192, step 4).
+    pub(super) pulls: super::pulls::Pulls,
 }
 
 /// What a run keeps of its code actions (step 13): what `initialize` said of them, the last
@@ -142,11 +144,31 @@ impl Run {
             .collect()
     }
 
+    /// The pulls whose wait has ended, taken out of what is in flight.
+    pub(super) fn overdue_pulls(&mut self, now: Instant) -> Vec<(i64, super::pulls::Pull)> {
+        let ids: Vec<i64> = self
+            .pending
+            .iter()
+            .filter(|(_, (asked, deadline))| matches!(asked, Asked::Pull(_)) && *deadline <= now)
+            .map(|(id, _)| *id)
+            .collect();
+        ids.into_iter()
+            .filter_map(|id| match self.pending.remove(&id) {
+                Some((Asked::Pull(pull), _)) => Some((id, pull)),
+                _ => None,
+            })
+            .collect()
+    }
+
     /// The first moment something is due.
     pub(super) fn next_deadline(&self) -> Instant {
         let requests = self.pending.values().map(|(_, deadline)| *deadline);
         let stop = self.stopping.iter().map(|(_, deadline, _)| *deadline);
-        requests.chain(stop).fold(self.look_at, Instant::min)
+        let pull = (self.pulls.next_due()).filter(|_| self.ready && self.stopping.is_none());
+        requests
+            .chain(stop)
+            .chain(pull)
+            .fold(self.look_at, Instant::min)
     }
 
     /// Begins a stop the person asked for, then `after`: `shutdown` if the server was
@@ -156,6 +178,7 @@ impl Run {
             stopping.2 = after;
             return;
         }
+        self.pulls.stop();
         if self.ready && self.writer.is_some() {
             self.stopping = Some((Phase::Shutdown, now + SHUTDOWN_WAIT, after));
             let _ = self.request(Asked::Shutdown, "shutdown", Value::Null, SHUTDOWN_WAIT);
