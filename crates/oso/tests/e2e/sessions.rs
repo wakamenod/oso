@@ -19,14 +19,16 @@ use serde_json::{Value, json};
 use super::harness::{App, Scratch};
 
 /// The fake: what it was given, its registry entry, the bridge, then the exit the flow
-/// writes to `go`. `DIR` is the flow's scratch directory.
+/// writes to `go`. `DIR` is the flow's scratch directory. What it was given is written whole,
+/// with a rename, so that a flow never reads a run half written.
 const FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 {
   for a in "$@"; do printf 'arg %s\n' "$a"; done
   printf 'session %s\n' "$OSO_SESSION"
   printf 'cwd %s\n' "$PWD"
-} > "$dir/run.$$"
+} > "$dir/tmp.$$"
+mv "$dir/tmp.$$" "$dir/run.$$"
 id=''; name=''; cfg=''
 for a in "$@"; do
   case "$a" in
