@@ -150,6 +150,59 @@ impl Candidates {
         self.items = items.into();
     }
 
+    /// Adds `added`, in the order given, before the last `kept` rows of the order, as a list of
+    /// projects keeps the current one last while a scan adds others (ADR 0197). Only the added
+    /// rows are matched, against the input matched last. A row moved to stays selected; until
+    /// one is, the first is. `kept` is a row or two: each match is looked for among them.
+    pub(crate) fn insert_before_last(
+        &mut self,
+        added: impl IntoIterator<Item = Candidate>,
+        kept: usize,
+    ) {
+        let mut added = added.into_iter().peekable();
+        if added.peek().is_none() {
+            return;
+        }
+        let start = self.items.len();
+        let mut items: Vec<Candidate> = match Arc::get_mut(&mut self.items) {
+            Some(items) => items.iter_mut().map(Candidate::take).collect(),
+            None => self.items.iter().map(Candidate::duplicate).collect(),
+        };
+        items.extend(added);
+        let new: Vec<u32> = (start..items.len()).map(super::offset_u32).collect();
+        let at = self.order.len().saturating_sub(kept);
+        let last = &self.order[at..];
+        let order: Vec<u32> = (self.order[..at].iter().copied())
+            .chain(new.iter().copied())
+            .chain(last.iter().copied())
+            .collect();
+        let matching = new
+            .iter()
+            .copied()
+            .filter(|&index| self.query.matches(&items[index as usize]));
+        // The matches of the rows kept last stay after the added ones.
+        let split = self
+            .matches
+            .iter()
+            .position(|index| last.contains(index))
+            .unwrap_or(self.matches.len());
+        let matches: Vec<u32> = (self.matches[..split].iter().copied())
+            .chain(matching)
+            .chain(self.matches[split..].iter().copied())
+            .collect();
+        let kept_item = self.selected_item();
+        self.items = items.into();
+        self.exact = exact_in(&self.items, &matches, self.input.as_deref());
+        self.order = order.into();
+        self.matches = matches.into();
+        self.reselect(kept_item);
+        // Until a row is moved to, the first stays selected: rows coming before the kept last
+        // one would otherwise leave that one selected, as it was when it came alone.
+        if !self.chosen {
+            self.selected = 0;
+        }
+    }
+
     /// Takes in a list that grew on a worker: `items` hold the ones before at the same
     /// indexes, then those added, in `order`, and `matched` is what an input came to over
     /// them. For the input matched last, the selected row stays selected; for another, a row

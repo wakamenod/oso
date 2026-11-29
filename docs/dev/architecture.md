@@ -677,6 +677,14 @@ The UI thread never blocks on I/O or parsing:
   session's terminal has no file: it is asked about by its session's directory, under a stand-in
   file name, which the thread resolves to its real place first; a directory that does not exist
   is in no project ([ADR 0132](adr/0132-a-session-mode-for-hosted-sessions.md)).
+- `C-c p p` looks for projects on a thread of its own, `oso-scan` (`crates/oso/src/project/scan.rs`,
+  glue in `app/project_lists.rs`; [ADR 0197](adr/0197-switching-projects.md)): it checks the
+  roots oso knows and finds the recent files' projects by detection's rules, then looks under
+  `[projects] search-path` as deep as `search-depth`, entering no link, hidden directory, other
+  user's directory or other file system, and no project, level by level over every directory
+  named. At most 4096 directories, 65,536 entries and 1000 roots.
+  Roots come back every 50 ms with the list's generation (`UserEvent::Scanned`), and the editor
+  adds them before the current project's row (`editor/project_list.rs`).
 - A project's files for `C-x p f` are walked on a thread of their own, `oso-walk`
   (`crates/oso/src/walk.rs`, glue in `app/walks.rs`): a depth-first walk of its own, each
   directory opened from its parent by name and listed from the descriptor

@@ -3,7 +3,8 @@
 //! searched for (ADR 0114). The mark list and the list of a project's diagnostics (ADR 0138)
 //! share their way in, as they too list before they read, and so does the list of a server's
 //! places, which the host opens (step 8b), and its code actions' (step 13). A rename's new name
-//! is read here too, in the prompt the host opens once the server checked the place (step 14).
+//! is read here too, in the prompt the host opens once the server checked the place (step 14),
+//! and a project to switch to, listed as a scan finds them (ADR 0197).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
@@ -24,7 +25,8 @@ pub(super) struct First {
 }
 
 /// Whether `spec` is read in a prompt [`Dispatcher::read_listed`] opens: a mark, the list of
-/// diagnostics, a path, a project's file or search, or a search of conversations (ADR 0145).
+/// diagnostics, a path, a project's file or search, a search of conversations (ADR 0145), or a
+/// project (ADR 0197).
 pub(super) fn reads_listed(spec: ArgSpec) -> bool {
     matches!(
         spec,
@@ -39,12 +41,13 @@ pub(super) fn reads_listed(spec: ArgSpec) -> bool {
             | ArgSpec::ProjectSearch { .. }
             | ArgSpec::BufferLines { .. }
             | ArgSpec::ConversationSearch { .. }
+            | ArgSpec::Project { .. }
     )
 }
 
 impl Dispatcher {
     /// Opens the prompt for the command `id` that lists what `spec` reads: a mark, a path by its
-    /// segments, or a project's file.
+    /// segments, a project's file, or a project.
     pub(super) fn read_listed(
         &mut self,
         editor: &mut Editor,
@@ -91,6 +94,9 @@ impl Dispatcher {
                 self.read_conversations(editor, id, prefix, history)
             }
             ArgSpec::BufferLines { history } => self.read_buffer_lines(editor, id, prefix, history),
+            ArgSpec::Project { list, history } => {
+                self.read_projects(editor, id, prefix, list, history)
+            }
             _ => self.execute(
                 editor,
                 id,
@@ -99,6 +105,26 @@ impl Dispatcher {
                 Step::MayJoin,
             ),
         }
+    }
+
+    /// Opens the list of projects for the command `id`, unless a prompt is selected (ADR 0197):
+    /// the host's rows for `list` at once, and those its scan finds as they come.
+    fn read_projects(
+        &mut self,
+        editor: &mut Editor,
+        id: CommandId,
+        prefix: Option<Prefix>,
+        list: &'static str,
+        history: &'static str,
+    ) -> (Effects, Result<(), ExecuteError>) {
+        if let Some(refused) = refused_in_a_prompt(editor) {
+            return refused;
+        }
+        match editor.open_project_list(list, "Switch to project:", history) {
+            Ok(prompt) => self.reading.push(Reading::run(id, prefix, prompt)),
+            Err(error) => editor.prompt_says(error.to_string()),
+        }
+        (redraw(), Ok(()))
     }
 
     /// Opens the list of what the person sent native sessions for the command `id`, unless a

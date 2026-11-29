@@ -204,12 +204,12 @@ fn a_panic_around_a_secret_reaches_the_messages_naming_only_the_command() {
     };
     registry.register(command).unwrap();
     let mut global = bindings::global_keymap(&registry);
-    let keys: KeySequence = "C-c p".parse().unwrap();
+    let keys: KeySequence = "C-c z".parse().unwrap();
     let id = registry.lookup("just-panic").unwrap();
     global.bind(&keys.0, id).unwrap();
     let mut dispatcher = Dispatcher::with(registry, global);
     let mut editor = on_a_secret("KEY=value\n");
-    send(&mut dispatcher, &mut editor, "C-c p");
+    send(&mut dispatcher, &mut editor, "C-c z");
     assert_eq!(kept_messages(&editor), ["just-panic panicked"]);
 }
 

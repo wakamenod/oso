@@ -418,6 +418,7 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     | ArgSpec::Command { .. }
                     | ArgSpec::Theme { .. }
                     | ArgSpec::Listed { .. }
+                    | ArgSpec::Project { .. }
                     | ArgSpec::ListedAndNoteUnlessRegion { .. }
                     | ArgSpec::Menu { .. }
                     | ArgSpec::Buffer { .. }

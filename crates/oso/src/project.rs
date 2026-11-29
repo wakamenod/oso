@@ -25,7 +25,8 @@
 //! root afresh with [`detect_root`], never on the `oso-project` thread (ADR 0165).
 //!
 //! One thread answers every request in turn, so a slow or hung file system delays other
-//! projects, never a file's text or the UI.
+//! projects, never a file's text or the UI. [`scan`] looks for projects to switch to on a
+//! thread of its own, by the same rules (ADR 0197).
 
 use std::fs::{self, Metadata};
 use std::io::{self, Read};
@@ -39,6 +40,8 @@ use oso_core::project::{
     Found, MARKERS, MAX_GIT_FILE, RootIdentity, same_place, worktree_backlink, worktree_claim,
     worktree_entry,
 };
+
+pub mod scan;
 
 /// A request answered: the project found, or none.
 pub type Answer = (ProjectRequest, Option<Found>);

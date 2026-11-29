@@ -156,10 +156,10 @@ impl Editor {
 
     /// Whether the innermost prompt that reads a path left candidates out: past the limits of a
     /// listing, of a segment's directories or of the list, of a project's walk or search (ADR
-    /// 0114), or of a language server's list (ADR 0138). The count says so with `+`.
+    /// 0114), of projects (ADR 0197), or of a server's list (ADR 0138). The count says `+`.
     pub fn files_cut(&self) -> bool {
         (self.reads_path() && self.file_list.cut)
-            || self.project_files_cut()
+            || self.projects_cut()
             || self.search_cut()
             || self.server_list_cut()
     }
@@ -171,10 +171,10 @@ impl Editor {
 
     /// Whether the innermost prompt that reads a path waits for a listing: of a directory, of
     /// a project whose walk has not ended or whose rows are not all in its list, for a search
-    /// that runs (ADR 0114), or for the rows of a language server's list (ADR 0138).
+    /// that runs (ADR 0114), for projects (ADR 0197), or for a server's list (ADR 0138).
     pub fn files_pending(&self) -> bool {
         (self.reads_path() && !self.file_list.asked.is_empty())
-            || self.project_files_pending()
+            || self.projects_pending()
             || self.search_pending()
             || self.server_list_pending()
     }

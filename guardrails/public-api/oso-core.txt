@@ -488,6 +488,9 @@ pub oso_core::command::ArgSpec::Passphrase
 pub oso_core::command::ArgSpec::Passphrase::prompt: &'static str
 pub oso_core::command::ArgSpec::PastPrompt
 pub oso_core::command::ArgSpec::PastPrompt::prompt: &'static str
+pub oso_core::command::ArgSpec::Project
+pub oso_core::command::ArgSpec::Project::history: &'static str
+pub oso_core::command::ArgSpec::Project::list: &'static str
 pub oso_core::command::ArgSpec::ProjectFile
 pub oso_core::command::ArgSpec::ProjectFile::history: &'static str
 pub oso_core::command::ArgSpec::ProjectSearch
@@ -3820,6 +3823,10 @@ pub fn oso_core::editor::Editor::open_past_prompts(&mut self, &str) -> core::res
 pub fn oso_core::editor::Editor::set_past_prompts(&mut self, alloc::sync::Arc<[alloc::sync::Arc<str>]>)
 pub fn oso_core::editor::Editor::take_past_prompt(&mut self) -> core::option::Option<alloc::sync::Arc<str>>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::open_project_list(&mut self, &'static str, &'static str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::projects_scanned(&mut self, u64, alloc::vec::Vec<oso_core::complete::Candidate>, core::option::Option<oso_core::editor::WalkEnd>)
+pub fn oso_core::editor::Editor::take_project_scan(&mut self) -> core::option::Option<oso_core::editor::ProjectScanRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_project_search(&mut self, std::path::PathBuf, &str, &'static str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::rows_found(&mut self, u64, alloc::vec::Vec<oso_core::editor::ProjectSearchRow>, core::option::Option<oso_core::editor::WalkEnd>)
 pub fn oso_core::editor::Editor::search_highlights(&self, usize, &str, &mut alloc::vec::Vec<core::ops::range::Range<usize>>) -> core::option::Option<usize>
@@ -4168,6 +4175,13 @@ pub fn oso_core::editor::ProjectRequest::eq(&self, &oso_core::editor::ProjectReq
 impl core::fmt::Debug for oso_core::editor::ProjectRequest
 pub fn oso_core::editor::ProjectRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::ProjectRequest
+pub struct oso_core::editor::ProjectScanRequest
+pub oso_core::editor::ProjectScanRequest::generation: u64
+pub oso_core::editor::ProjectScanRequest::live: alloc::sync::Arc<core::sync::atomic::AtomicU64>
+impl core::clone::Clone for oso_core::editor::ProjectScanRequest
+pub fn oso_core::editor::ProjectScanRequest::clone(&self) -> oso_core::editor::ProjectScanRequest
+impl core::fmt::Debug for oso_core::editor::ProjectScanRequest
+pub fn oso_core::editor::ProjectScanRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ProjectSearchHit
 pub oso_core::editor::ProjectSearchHit::column: usize
 pub oso_core::editor::ProjectSearchHit::line: usize

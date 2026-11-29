@@ -51,7 +51,8 @@ impl fmt::Debug for WalkRequest {
 }
 
 /// A walk ended: every file was found, or `cut` says it stopped at
-/// [`MAX_WALKED`](crate::project::MAX_WALKED), which the count shows as `+`.
+/// [`MAX_WALKED`](crate::project::MAX_WALKED), which the count shows as `+`. A scan for projects
+/// ends the same way, `cut` at one of its limits (ADR 0197).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WalkEnd {
     pub cut: bool,

@@ -55,6 +55,8 @@ pub struct Settings {
     pub jejeje: super::jejeje::Jejeje,
     /// `[enghi]` (ADR 0191).
     pub enghi: super::enghi::Enghi,
+    /// `[projects]` (ADR 0197).
+    pub projects: super::projects::Projects,
 }
 
 /// `[sessions]`: how a hosted session's `claude` starts (ADR 0121).

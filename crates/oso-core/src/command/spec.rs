@@ -95,6 +95,15 @@ pub enum ArgSpec {
         prompt: &'static str,
         history: &'static str,
     },
+    /// A project, read in a prompt that says `Switch to project:` and lists the rows the host
+    /// keeps for `list`, the current buffer's project last, and those a scan finds as they come
+    /// (ADR 0197), kept in the history named `history`. Only a listed row is taken. The command
+    /// reads the row's text, the root from the home directory as `~/`, with
+    /// [`Ctx::answer`](super::Ctx::answer).
+    Project {
+        list: &'static str,
+        history: &'static str,
+    },
     /// One of a list the host keeps, read as [`ArgSpec::Listed`] reads it, but only with a
     /// prefix argument, such as `C-u`; with none, the command runs at once with no answer
     /// (ADR 0122, step 12): `C-u C-c C-c` in a review's message picks its session. Only keys

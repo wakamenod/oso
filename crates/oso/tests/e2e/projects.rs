@@ -1,7 +1,8 @@
 //! Projects in the running app (ADR 0114): `C-x p f` over a real directory on the walking
 //! thread, `M-s r` over it on the searching threads, the preview of each row, `RET` visiting
 //! the file or the line found, `C-u`'s directory prompt, and `trust-project` and
-//! `untrust-project` with the record they write beside the configuration file.
+//! `untrust-project` with the record they write beside the configuration file; and `C-c p p`
+//! over `[projects] search-path` on the scanning thread, opening dired (ADR 0197).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The query, the
 //! walk, the reading of files and the record's lines have their own tests.
@@ -280,6 +281,73 @@ fn c_u_c_x_p_f_lists_only_directories_then_the_one_given_as_a_project() {
     app.wait_for("the visit", |state| {
         state["buffer"]["name"] == "notes.md" && state["buffer"]["loading"].is_null()
     });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_c_p_p_lists_the_projects_under_the_search_path_and_ret_opens_dired_at_the_root() {
+    let scratch = Scratch::new("projects-switch");
+    set_mode(scratch.path(), 0o700);
+    let main = project(&scratch);
+    let repos = scratch.path().join("repos");
+    for repo in ["repos/group/alpha", "repos/beta"] {
+        std::fs::create_dir_all(scratch.path().join(repo).join(".git")).unwrap();
+    }
+    // Inside a project, and hidden: neither is looked in.
+    std::fs::create_dir_all(repos.join("beta/vendor/.git")).unwrap();
+    std::fs::create_dir_all(repos.join(".cache/gamma/.git")).unwrap();
+    let text = format!(
+        "[lsp]\nstart = \"manual\"\n[projects]\nsearch-path = [{:?}]\n",
+        repos.to_str().expect("a UTF-8 scratch path")
+    );
+    let config = scratch.write("config.toml", text.as_bytes());
+    set_mode(&config, 0o644);
+    let mut app = App::start_with_config(Some(&main), scratch.path(), &config);
+    app.wait_until_ready();
+    restricted(&mut app, "proj-search");
+
+    app.send_keys("C-c p p");
+    let state = app.wait_for("the scan", |state| {
+        state["prompts"][0]["completion"]["pending"] == false
+            && state["prompts"][0]["completion"]["total"] == 3
+    });
+    assert_eq!(state["prompts"][0]["prompt"], "Switch to project:");
+    // Those found, by path, then the current project, which oso knows from its buffer.
+    let found = rows(&state);
+    let ends = ["/repos/beta", "/repos/group/alpha", "/proj-search"];
+    assert!(
+        found.iter().zip(ends).all(|(row, end)| row.ends_with(end)),
+        "{found:?}"
+    );
+    app.send_keys(&typing("beta"));
+    app.wait_for("the match", |state| {
+        state["prompts"][0]["completion"]["count"] == 1
+    });
+    app.send_keys("RET");
+    let state = app.wait_for("the listing", |state| state["buffer"]["name"] == "beta/");
+    assert!(state["prompts"].as_array().is_some_and(Vec::is_empty));
+    // The listing stands in its root, which is last the next time.
+    app.send_keys("C-c p p");
+    let state = app.wait_for("the scan", |state| {
+        state["prompts"][0]["completion"]["pending"] == false
+            && state["prompts"][0]["completion"]["total"] == 3
+    });
+    let found = rows(&state);
+    assert!(
+        found.last().is_some_and(|row| row.ends_with("/repos/beta")),
+        "{found:?}"
+    );
+    app.send_keys("C-g");
+
+    // `C-c p f` is `C-x p f`.
+    app.send_keys("C-x b");
+    app.send_keys(&typing("main.rs"));
+    app.send_keys("RET");
+    app.wait_for("the file", |state| state["buffer"]["name"] == "main.rs");
+    app.send_keys("C-c p f");
+    let state = app.state();
+    assert_eq!(state["prompts"][0]["prompt"], "Find file in proj-search:");
+    assert_eq!(walked(&mut app, 3).len(), 3);
 }
 
 /// The record's line for `root`, by its path and its directory's device and inode.

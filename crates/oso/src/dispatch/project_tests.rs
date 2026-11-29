@@ -1,6 +1,7 @@
 //! Scenario tests of the project commands run by keys (ADR 0114): `trust-project` and
 //! `untrust-project`, with the question, the `y` that re-checks it and the refusals,
-//! `project-find-file` over a walk handed in, and `project-search` over rows handed in.
+//! `project-find-file` over a walk handed in, `project-search` over rows handed in, and
+//! `project-switch-project` over a scan's rows handed in (ADR 0197).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
 
@@ -362,4 +363,79 @@ fn c_u_refuses_the_root_of_the_file_system_and_a_path_that_climbs() {
         assert!(editor.take_search_request().is_none());
         assert_eq!(echo(&editor), said);
     }
+}
+
+/// Opens `C-c p p` over the list the host keeps, `kept`, and hands it a scan of `found`, ended.
+fn switching(d: &mut Dispatcher, editor: &mut Editor, kept: &[&str], found: &[&str]) {
+    use oso_core::complete::Candidate;
+    let row = |text: &&str| Candidate::new(*text, "", "");
+    let kept: Vec<Candidate> = kept.iter().map(row).collect();
+    editor.set_listed(crate::commands::PROJECTS_LIST, kept.into());
+    send(d, editor, "C-c p p");
+    let request = editor.take_project_scan().expect("a scan is asked for");
+    let found = found.iter().map(row).collect();
+    let end = Some(oso_core::editor::WalkEnd { cut: false });
+    editor.projects_scanned(request.generation, found, end);
+}
+
+#[test]
+fn c_c_p_p_lists_the_projects_the_current_one_last_and_ret_opens_dired_at_the_root() {
+    let (mut d, mut editor) = in_oso(None);
+    switching(
+        &mut d,
+        &mut editor,
+        &["~/src/oso", "~/notes"],
+        &["~/src/app", "/srv/x"],
+    );
+    assert_eq!(editor.prompt().unwrap().label(), "Switch to project:");
+    let candidates = editor.prompt().unwrap().candidates().unwrap();
+    let rows: Vec<&str> = (0..candidates.len())
+        .map(|place| candidates.get(place).unwrap().text())
+        .collect();
+    assert_eq!(rows, ["~/notes", "~/src/app", "/srv/x", "~/src/oso"]);
+    // `RET` at once goes to the project before.
+    send(&mut d, &mut editor, "RET");
+    assert!(editor.prompt().is_none());
+    assert!(editor.take_visits().is_empty(), "no file is visited");
+    let requests = editor.take_listing_requests();
+    let [oso_core::editor::ListingRequest::Open { directory, point }] = &requests[..] else {
+        panic!("{requests:?}");
+    };
+    assert_eq!(directory, &PathBuf::from("/home/me/notes"));
+    assert!(point.is_none());
+    // A row from outside the home directory is its whole path.
+    switching(&mut d, &mut editor, &[], &["/srv/x"]);
+    send(&mut d, &mut editor, "s r v RET");
+    let requests = editor.take_listing_requests();
+    let [oso_core::editor::ListingRequest::Open { directory, .. }] = &requests[..] else {
+        panic!("{requests:?}");
+    };
+    assert_eq!(directory, &PathBuf::from("/srv/x"));
+}
+
+#[test]
+fn c_c_p_p_takes_only_a_listed_row_and_c_g_stops_its_scan() {
+    let (mut d, mut editor) = in_oso(None);
+    editor.set_listed(crate::commands::PROJECTS_LIST, std::sync::Arc::from([]));
+    send(&mut d, &mut editor, "C-c p p");
+    let request = editor.take_project_scan().unwrap();
+    send(&mut d, &mut editor, "n o p e RET");
+    assert!(editor.prompt().is_some(), "no row matches");
+    assert!(editor.take_listing_requests().is_empty());
+    send(&mut d, &mut editor, "C-g");
+    assert!(editor.prompt().is_none());
+    assert_ne!(
+        request.live.load(std::sync::atomic::Ordering::Relaxed),
+        request.generation,
+        "the scan stops at its next directory"
+    );
+}
+
+#[test]
+fn c_c_p_f_finds_a_file_in_the_project_as_c_x_p_f_does() {
+    let (mut d, mut editor) = in_oso(None);
+    send(&mut d, &mut editor, "C-c p f");
+    let request = editor.take_walk_request().expect("a walk is asked for");
+    assert_eq!(request.root, PathBuf::from("/home/me/src/oso"));
+    assert_eq!(editor.prompt().unwrap().label(), "Find file in oso:");
 }
