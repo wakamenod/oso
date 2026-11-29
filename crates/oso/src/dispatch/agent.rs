@@ -21,12 +21,20 @@ pub const MAX_INSERTED: usize = 1 << 20;
 pub struct Refused(pub String);
 
 impl Dispatcher {
-    /// Every registered command, for the channel to list those it may run.
-    pub fn commands(&self) -> impl Iterator<Item = &oso_core::command::Command> {
-        self.registry.iter().map(|(_, command)| command)
+    /// Every registered command but those `editor` hides (ADR 0191), for the channel to list
+    /// those it may run.
+    pub fn commands<'a>(
+        &'a self,
+        editor: &'a Editor,
+    ) -> impl Iterator<Item = &'a oso_core::command::Command> {
+        let hidden = editor.hidden_commands();
+        (self.registry.iter())
+            .map(|(_, command)| command)
+            .filter(|command| !hidden.contains(&command.name))
     }
 
-    /// The command `name`, if the channel may run it with `reach`: it is there, it is no
+    /// The command `name`, if the channel may run it with `reach`: it is there, `editor` does
+    /// not hide it (ADR 0191), it is no
     /// `Person` command, and `reach` is its own. Asked before anything waits for the person,
     /// so that an agent hears at once what it may never run.
     ///
@@ -35,6 +43,7 @@ impl Dispatcher {
     /// [`Refused`], naming only a registered command.
     pub fn by_reach(
         &self,
+        editor: &Editor,
         name: &str,
         reach: Reach,
     ) -> Result<(oso_core::command::CommandId, oso_core::command::Command), Refused> {
@@ -45,6 +54,10 @@ impl Dispatcher {
         let Some(command) = self.registry.get(id).copied() else {
             return refused("no command by that name".into());
         };
+        // As if it were not there, so that the channel learns nothing of what is set up.
+        if editor.hidden_commands().contains(&command.name) {
+            return refused("no command by that name".into());
+        }
         if command.reach == Reach::Person {
             return refused(format!("{name} needs a person at the keyboard"));
         }
@@ -95,7 +108,7 @@ impl Dispatcher {
         reach: Reach,
     ) -> Result<(Effects, Result<(), String>), Refused> {
         let refused = |why: String| Err(Refused(why));
-        let (id, command) = self.by_reach(name, reach)?;
+        let (id, command) = self.by_reach(editor, name, reach)?;
         // A commit's message is the person's to write until `draft_set` (ADR 0127, Q6), and a
         // pull request's (step 5a); the agent may read them. So is a review's message, which
         // goes to the agent (ADR 0122, step 12, Q7), and a brief, which starts a session as the

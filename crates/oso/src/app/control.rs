@@ -189,6 +189,8 @@ impl App {
         };
         state["ime"] = dev::ime_state(&self.editor, &facts);
         state["clipboard"] = json!({ "waiting": self.dispatcher.waits_for_clipboard() });
+        // What the host hides until it is set up (ADR 0191).
+        state["hidden_commands"] = json!(&self.editor.hidden_commands()[..]);
         // An `M-v` held while a dictation's text is due (ADR 0175).
         state["paste_held"] = json!(self.dispatcher.checks_paste());
         // The dictation fixes under way (ADR 0175, step 2), and the dictations watched (step 3).

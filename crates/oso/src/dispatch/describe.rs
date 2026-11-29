@@ -40,6 +40,7 @@ impl DescribeKey {
 enum Found {
     Runs(CommandId, bool),
     Says(&'static str),
+    Menu(oso_core::menu::MenuId),
     Quit,
 }
 
@@ -93,10 +94,17 @@ impl Dispatcher {
             let pending = !self.resolver.pending().is_empty();
             let (layers, fed) = (self.keymaps).for_key(&reading, self.prefix, pending, editor, key);
             match self.resolver.feed(&layers, fed) {
+                // A key to what the host hides is undefined, as it is where it resolves
+                // (ADR 0191).
+                Resolution::Command(id) | Resolution::Shifted(id)
+                    if super::hidden::hides(&self.registry, editor, id) =>
+                {
+                    Some(Found::Says("is undefined"))
+                }
                 Resolution::Pending => None,
                 Resolution::Command(id) => Some(Found::Runs(id, false)),
                 Resolution::Shifted(id) => Some(Found::Runs(id, true)),
-                Resolution::Menu(_) => Some(Found::Says("opens a menu")),
+                Resolution::Menu(menu) => Some(Found::Menu(menu)),
                 Resolution::Unbound(_) => Some(Found::Says("is undefined")),
                 Resolution::Cancelled => Some(Found::Quit),
             }
@@ -116,6 +124,11 @@ impl Dispatcher {
                 }
             }
             Found::Says(what) => editor.echo(format!("{} {what}", shown())),
+            // One the host hides is undefined, as it is where it opens (ADR 0191).
+            Found::Menu(menu) if self.hides_menu(editor, menu) => {
+                editor.echo(format!("{} is undefined", shown()));
+            }
+            Found::Menu(_) => editor.echo(format!("{} opens a menu", shown())),
             Found::Quit => editor.echo("Quit"),
         }
         Some(Effects {
