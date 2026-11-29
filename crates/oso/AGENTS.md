@@ -15,7 +15,7 @@ often, so it must rebuild within 2 s.
   in `src/bindings/`.
 - `src/app.rs` holds the app's state and what its concerns share, and `src/app/`
   the concerns: `shell` runs winit, or `native` oso's own layer (ADR 0070), `events` routes, `input`, `ime`, `draw`, `configuration`,
-  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je` and `.je-meta.json`, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148),
+  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148),
   `starts` (what opening and saving start, and what waits for the person, ADR 0118) and
   `held_starts` (the starts that wait for the configuration's first look, ADR 0173, and native
   resumes, forks and adoptions for the record of trusted projects, ADR 0165 parts 4a and 4e,
@@ -82,8 +82,9 @@ often, so it must rebuild within 2 s.
   it through the same transient place. The fake server the tests run against is the dev-only binary
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
-  TypeWhisper dictation's flows run against (ADR 0175), and `fake-enghi` (`tests/fake_enghi/`),
-  which checks `Host` and `Content-Type` as enghi does (ADR 0191).
+  TypeWhisper dictation's flows run against (ADR 0175), `fake-enghi` (`tests/fake_enghi/`),
+  which checks `Host` and `Content-Type` as enghi does (ADR 0191), and `fake-je`
+  (`tests/fake_je/`), the `je` jejeje's test flows run against (ADR 0191).
 - `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
   of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
   `http` only, no redirect, the limits, everything on standard input), with the path checked

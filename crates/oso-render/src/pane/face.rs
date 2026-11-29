@@ -271,6 +271,18 @@ pub enum Face {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// A sample's `AC` in `*jejeje*`, and "All N tests passed!" (ADR 0191).
+    JejejeAc,
+    /// A sample's `WA`, and "N / M passed".
+    JejejeWa,
+    /// A sample's `TLE`.
+    JejejeTle,
+    /// A sample's `RE`.
+    JejejeRe,
+    /// A sample's `SKIP`.
+    JejejeSkip,
+    /// What `*jejeje*` says quietly: oso's lines, and a wrong answer's labels.
+    JejejeDetail,
     /// An error a language server reports (ADR 0138): the wavy line under its range, its
     /// line's sign in the gutter and the modeline's `E2`, each in this face's foreground.
     DiagnosticError,

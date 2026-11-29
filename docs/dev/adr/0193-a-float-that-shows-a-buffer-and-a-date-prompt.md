@@ -135,6 +135,9 @@ Approved on 2026-11-29, through the orchestrator, with the public items `FloatPl
   jejeje's results, which stream large output (ADR 0191, step 3), need an append that splices
   only at the end.
 - A dev command, `dev-buffer-float`, opens it on a stand-in buffer for the end-to-end flows.
+- jejeje's results (ADR 0191, J2) are its first owner. They write with
+  `Editor::append_internal_text`, which splices only at the end of an internal buffer, with the
+  new text's highlights, so a chunk of a stream costs what it adds.
 
 ## The author's choices
 

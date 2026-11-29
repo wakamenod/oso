@@ -21,10 +21,16 @@
 use std::fmt;
 
 use super::Editor;
-use crate::buffer::BufferId;
+use super::follow::Selected;
+use crate::buffer::{BufferId, Replacement};
 use crate::frame::{FloatPlace, FloatRegions, buffer_float_regions};
 use crate::selection::SelectionSet;
+use crate::syntax::{Highlight, Highlights, Splice};
 use crate::window::{Screen, ViewSize, WindowId};
+
+/// The longest text an append wraps the rows of within the budget; past it, the rows in view
+/// at the new end take it all.
+const EDIT_WRAPS: usize = 16 * 1024;
 
 /// Why a buffer float did not open. Nothing changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -201,6 +207,75 @@ impl Editor {
         }
         let window = &self.windows[self.selected];
         window.screen_into(&self.shown(window).display(), None, out);
+    }
+
+    /// Adds `text` at the end of the internal buffer `id`, with `runs` laid over it as lengths
+    /// and highlights in a buffer whose mode the host highlights, as `*jejeje*`'s; the text
+    /// before keeps its own. Only the end is spliced, so a write costs what it adds, never the
+    /// whole text: O(log n) and the new text's length, with no undo record. A cursor at the end
+    /// goes to the new end; one elsewhere stays, as in a process buffer. Nothing happens to a
+    /// buffer that is not internal, a terminal's, or one the editor shows by rules of its own.
+    pub fn append_internal_text(
+        &mut self,
+        id: BufferId,
+        text: &str,
+        runs: &[(usize, Option<Highlight>)],
+    ) {
+        if text.is_empty() || self.editor_shows_itself(id) {
+            return;
+        }
+        let Some(buffer) = (self.buffer(id)).filter(|b| b.is_internal() && !b.is_terminal()) else {
+            return;
+        };
+        let end = buffer.text().len();
+        let edits = [Replacement {
+            range: end..end,
+            text,
+        }];
+        let Some(staged) = buffer.stage_internal(&edits) else {
+            return;
+        };
+        let moved = self.moved_selections(
+            id,
+            &staged.display(),
+            staged.steps(),
+            staged.changed(),
+            Selected::Logged,
+        );
+        // A short write spends the wraps' budget on its own rows in the float; a long one
+        // leaves it to the rows in view at the new end, as a native session's does.
+        let budget = self.gather_wrap_budget();
+        let float = (self.buffer_float_index())
+            .filter(|&index| self.windows[index].buffer() == id && text.len() <= EDIT_WRAPS)
+            .and_then(|index| self.windows[index].wrap_map_mut());
+        match float {
+            Some(wrap) => wrap.give_budget(budget),
+            None => self.wrap_pool = budget,
+        }
+        let views = self.moved_views(id, &staged.display(), staged.steps(), staged.rewrap());
+        // Nothing past this point can panic part way.
+        if let Some(buffer) = self.buffer_mut(id) {
+            let mut highlights = (buffer.take_generated_highlights())
+                .filter(|highlights| highlights.len() == end)
+                .unwrap_or_else(|| Highlights::new(end));
+            buffer.commit_internal(staged);
+            highlights.splice(&[Splice {
+                start: end,
+                old_len: 0,
+                new_len: text.len(),
+            }]);
+            highlights.replace(end..end + text.len(), runs.iter().copied());
+            // A buffer the host does not highlight takes none, and they are dropped.
+            let _ = buffer.set_generated_highlights(highlights);
+        }
+        for (index, set) in moved {
+            self.windows[index].selections = set;
+        }
+        self.commit_views(id, views);
+        self.pass_wrap_budget(self.selected);
+        if self.window().buffer() == id {
+            self.follow_cursor();
+        }
     }
 
     /// Whether `id` is an internal buffer the editor shows by rules of its own, which a float

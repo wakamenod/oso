@@ -223,3 +223,27 @@ fn too_many_run_tables_are_refused_whole() {
     assert!(messages[0].contains("at most 64"), "{}", messages[0]);
     assert_eq!(loaded.settings.jejeje.run_for("x0"), None);
 }
+
+#[test]
+fn a_typed_run_command_takes_what_a_table_s_run_takes() {
+    use super::jejeje::typed_run;
+    assert_eq!(
+        typed_run("  python3   {file} -v "),
+        Ok(words(&["python3", "{file}", "-v"]))
+    );
+    assert_eq!(typed_run("{out}"), Ok(words(&["{out}"])));
+    for (typed, said) in [
+        ("", "takes a list of words, the program first"),
+        ("./a.out", "takes a program first"),
+        (
+            "sh -c {x}",
+            "takes only {file}, {dir}, {stem} and {out} in braces",
+        ),
+        ("ruby\u{7}", "takes words with no control character"),
+    ] {
+        let refused = typed_run(typed).unwrap_err();
+        assert!(refused.contains(said), "{typed:?}: {refused}");
+    }
+    let many = vec!["x"; 65].join(" ");
+    assert!(typed_run(&many).is_err());
+}

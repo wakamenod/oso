@@ -9,7 +9,7 @@ use crate::buffer::BufferId;
 
 /// What a command asks of the host for jejeje. Each names the buffer it ran in: the host reads
 /// from it the directory to start from and the project to leave out of `PATH`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JejejeRequest {
     /// Open the problem's page that `.je-meta.json` names, from `buffer`'s directory up.
     BrowseProblem { buffer: BufferId },
@@ -17,6 +17,17 @@ pub enum JejejeRequest {
     Template { buffer: BufferId },
     /// Show `je -V`'s first line in the echo area.
     Version { buffer: BufferId },
+    /// Build `buffer`'s file and run `je test` on it, its output in `*jejeje*`'s float: with
+    /// `command`, the run command the person typed, in place of the one of the file's
+    /// extension.
+    Test {
+        buffer: BufferId,
+        command: Option<String>,
+    },
+    /// Run the last test again, else test the buffer of the window beneath the float.
+    TestAgain,
+    /// Show `je info`'s contest and tasks in `*jejeje*`'s float.
+    Info { buffer: BufferId },
 }
 
 impl Editor {
@@ -51,5 +62,29 @@ mod tests {
             ]
         );
         assert!(editor.take_jejeje_requests().is_empty());
+    }
+
+    #[test]
+    fn a_test_carries_the_run_command_typed() {
+        let mut editor = Editor::default();
+        let buffer = editor.window().buffer();
+        let typed = Some("python3 {file}".to_owned());
+        editor.request_jejeje(JejejeRequest::Test {
+            buffer,
+            command: typed.clone(),
+        });
+        editor.request_jejeje(JejejeRequest::TestAgain);
+        editor.request_jejeje(JejejeRequest::Info { buffer });
+        assert_eq!(
+            editor.take_jejeje_requests(),
+            [
+                JejejeRequest::Test {
+                    buffer,
+                    command: typed
+                },
+                JejejeRequest::TestAgain,
+                JejejeRequest::Info { buffer },
+            ]
+        );
     }
 }

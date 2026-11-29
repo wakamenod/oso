@@ -516,6 +516,32 @@ network features.
   The opener's spawn line logs no such address, only that one argument went, as the path
   holds enghi's ids and names.
   Every other address still opens only as `https`, through `open_link`.
+- `jejeje-test` (step 3, J2) builds the buffer's file and runs `je test` on it, in trusted and
+  untrusted projects alike (the author's exception, ADR 0191's "Trust"). Its command comes only
+  from `[jejeje.run.EXTENSION]`, oso's own table or what the person types after `C-u`, checked
+  as a table's `run`; nothing in a project names a program. `compile` runs as an argument
+  array, its program by absolute path or found on `PATH` without the current directory and the
+  project (with none, the file's directory); `run`'s program is found the same way and given to
+  `je` by absolute path, so `je`'s own lookup chooses nothing (`je` splits the command on
+  whitespace and starts it itself, with no shell), and a word of it with a space is refused.
+  Placeholders are filled in one pass over each word as written, and a solution whose path holds
+  a brace is refused, so a file's name cannot name another file. On Windows only an `.exe`
+  runs. `{out}` is in `oso/jejeje` under the cache directory, made for this user alone
+  (`PrivateDir`). The compile, `je test` and `je info` run in the buffer's directory with the
+  base variables, `NO_COLOR=1` and `GOTOOLCHAIN=local`, input closed, each in a session of its
+  own, and the spawn's log line leaves out the compile's and the test's arguments, which may be
+  what the person typed. On Unix, past its limit (60 s for a compile, 10 s for `je info`, 10 s
+  and the samples' time limits for a test), at the next test or `je info`, and at oso's exit
+  (which waits 300 ms), the whole process group gets `SIGKILL`, and once the run exits what it
+  left in its group does too, before it is reaped; what is still read after a stop or a limit
+  is read for at most 2 s. A buffer that may hold secrets is not tested, and a run command a
+  secret was yanked into is refused. What a run writes goes to `*jejeje*` in a buffer float,
+  which the agent channel and the dev socket do not read: `je` colours its verdicts whatever
+  `NO_COLOR` says, so SGR sequences are taken out and every other control, invisible and bidi
+  character is written out; 1 MiB a run is shown, counted as shown, a line at most 2000
+  characters, and the rest is read away for the summary, never kept. None of it reaches a log
+  or `*Messages*`: the summary, or the first line of standard error with a failure, is shown in
+  the echo area alone.
 - A dictation's fix (ADR 0175, step 2) sends the dictated text, `[dictation]
   fix_context_lines` lines on each side (3 unless set, at most 20, and at most 4 KiB a side),
   the mode's name and TypeWhisper's dictionary, capped, to Anthropic through the person's

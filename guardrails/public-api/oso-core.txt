@@ -79,6 +79,7 @@ pub oso_core::buffer::Mode::GitStatus
 pub oso_core::buffer::Mode::Go
 pub oso_core::buffer::Mode::Html
 pub oso_core::buffer::Mode::JavaScript
+pub oso_core::buffer::Mode::Jejeje
 pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Markdown
@@ -1821,8 +1822,14 @@ impl core::marker::StructuralPartialEq for oso_core::editor::IssueAct
 pub enum oso_core::editor::JejejeRequest
 pub oso_core::editor::JejejeRequest::BrowseProblem
 pub oso_core::editor::JejejeRequest::BrowseProblem::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Info
+pub oso_core::editor::JejejeRequest::Info::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::JejejeRequest::Template
 pub oso_core::editor::JejejeRequest::Template::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Test
+pub oso_core::editor::JejejeRequest::Test::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Test::command: core::option::Option<alloc::string::String>
+pub oso_core::editor::JejejeRequest::TestAgain
 pub oso_core::editor::JejejeRequest::Version
 pub oso_core::editor::JejejeRequest::Version::buffer: oso_core::buffer::BufferId
 impl core::clone::Clone for oso_core::editor::JejejeRequest
@@ -1832,7 +1839,6 @@ impl core::cmp::PartialEq for oso_core::editor::JejejeRequest
 pub fn oso_core::editor::JejejeRequest::eq(&self, &oso_core::editor::JejejeRequest) -> bool
 impl core::fmt::Debug for oso_core::editor::JejejeRequest
 pub fn oso_core::editor::JejejeRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
-impl core::marker::Copy for oso_core::editor::JejejeRequest
 impl core::marker::StructuralPartialEq for oso_core::editor::JejejeRequest
 pub enum oso_core::editor::JumpActionError
 pub oso_core::editor::JumpActionError::Cursor(oso_core::editor::CursorError)
@@ -3292,6 +3298,7 @@ pub fn oso_core::editor::Editor::crossing(&self) -> core::option::Option<&oso_co
 pub fn oso_core::editor::Editor::go_on_crossing(&mut self) -> core::option::Option<core::result::Result<(), oso_core::buffer::EditError>>
 pub fn oso_core::editor::Editor::take_crossing_freed(&mut self) -> core::option::Option<alloc::boxed::Box<dyn core::marker::Send>>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::append_internal_text(&mut self, oso_core::buffer::BufferId, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
 pub fn oso_core::editor::Editor::buffer_float(&self) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::buffer_float_layout(&self) -> core::option::Option<oso_core::frame::FloatRegions>
 pub fn oso_core::editor::Editor::buffer_float_screen(&self, &mut oso_core::window::Screen)
@@ -6929,6 +6936,12 @@ pub oso_core::syntax::Highlight::GitLane7
 pub oso_core::syntax::Highlight::GitSectionHeading
 pub oso_core::syntax::Highlight::GitTag
 pub oso_core::syntax::Highlight::Heading
+pub oso_core::syntax::Highlight::JejejeAc
+pub oso_core::syntax::Highlight::JejejeDetail
+pub oso_core::syntax::Highlight::JejejeRe
+pub oso_core::syntax::Highlight::JejejeSkip
+pub oso_core::syntax::Highlight::JejejeTle
+pub oso_core::syntax::Highlight::JejejeWa
 pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
 pub oso_core::syntax::Highlight::Macro
