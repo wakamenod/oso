@@ -51,6 +51,23 @@ pub fn open_link(url: &str, project: Option<&Path>) -> io::Result<Child> {
     start(url, project, LINK_LOGGED)
 }
 
+/// As [`open_link`], with the address kept out of the spawn line, which says only that one
+/// argument went: for a link that comes from a service's data, as a task's own address in
+/// enghi, which stays out of the log (ADR 0191).
+///
+/// # Errors
+///
+/// As [`open_link`]'s.
+pub fn open_link_unlogged(url: &str, project: Option<&Path>) -> io::Result<Child> {
+    if !may_open(url) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "only an https address of plain characters opens",
+        ));
+    }
+    start(url, project, UNLOGGED_LINK_LOGGED)
+}
+
 /// Starts the system's opener on `http://127.0.0.1:PORT` and `path`, a page of a service on
 /// this machine's loopback, as [`open_link`] does an `https` address (ADR 0191). The address is
 /// written here from `port` and `path`, never taken whole. The caller builds `path` from the
@@ -76,6 +93,8 @@ const LINK_LOGGED: bool = true;
 /// Whether it logs a loopback page's: no, as its path holds a service's ids and names, which
 /// stay out of the log (ADR 0191).
 const LOOPBACK_LOGGED: bool = false;
+/// Whether it logs a link from a service's data: no, as for a loopback page.
+const UNLOGGED_LINK_LOGGED: bool = false;
 
 /// `http://127.0.0.1:PORT` and `path`, if `port` is not 0 and `path` is one
 /// [`open_loopback_link`] takes, all of it within [`MAX_LINK`] bytes.
@@ -180,7 +199,25 @@ mod tests {
     use std::ffi::OsString;
 
     use super::super::{Executable, LoggedArgs};
-    use super::{LINK_LOGGED, LOOPBACK_LOGGED, loopback_address, may_open, request};
+    use super::{
+        LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED, loopback_address, may_open,
+        open_link_unlogged, request,
+    };
+
+    #[test]
+    fn a_link_from_a_service_s_data_stays_out_of_the_spawn_line() {
+        let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let link = [OsString::from("https://example.com/private/doc/12")];
+        let unlogged = request(&executable, &[], &link, None, UNLOGGED_LINK_LOGGED);
+        let shown = format!("{unlogged:?} {:?}", LoggedArgs(&unlogged));
+        assert!(!shown.contains("private"), "{shown}");
+        assert!(shown.contains("[1 arguments not logged]"), "{shown}");
+        // It takes only what `open_link` takes, and starts nothing else.
+        for url in ["http://example.com/a", "https://x y", "file:///etc/passwd"] {
+            let refused = open_link_unlogged(url, None).map(|_| ()).unwrap_err();
+            assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput, "{url}");
+        }
+    }
 
     #[test]
     fn a_loopback_page_stays_out_of_the_spawn_line_and_a_link_does_not() {

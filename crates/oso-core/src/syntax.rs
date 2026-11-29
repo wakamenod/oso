@@ -99,6 +99,8 @@ pub enum Highlight {
     /// What a line of a native session's request starts with, under its title (ADR 0182), which
     /// its tint is drawn by: oso's marks and words alone, as a card's title; no parser gives it.
     RequestBody,
+    /// The chosen row of enghi's task list (ADR 0191, E3): only the host gives it.
+    EnghiCurrent,
     /// A working session's mark.
     SessionWorking,
     /// The mark of a session done or ready for review.

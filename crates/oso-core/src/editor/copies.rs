@@ -265,6 +265,7 @@ impl Editor {
             | Mode::Request
             | Mode::Answer
             | Mode::Todo
+            | Mode::Enghi
             | Mode::Plan
             | Mode::GitDiscarded
             | Mode::Sessions => {}
@@ -936,6 +937,14 @@ mod tests {
                 .is_none()
         );
         assert!(editor.buffer(strip).unwrap().highlights().is_some());
+        // So does enghi's task list (ADR 0191), its chosen row lit.
+        let tasks = editor.add_internal_buffer("*enghi*", Mode::Enghi);
+        editor.set_internal_text(tasks, "⚠ ask\n");
+        let mut row = Highlights::new("⚠ ask\n".len());
+        row.replace(0..3, [(3, Some(Highlight::EnghiCurrent))]);
+        assert!(editor.set_internal_highlights(tasks, row).is_none());
+        let shown = editor.buffer(tasks).unwrap().highlights().unwrap();
+        assert_eq!(shown.at(0), Some(Highlight::EnghiCurrent));
         // Another internal buffer, and a buffer of the person's, take none.
         let report = editor.add_internal_buffer("*Report*", Mode::Fundamental);
         editor.set_internal_text(report, "⚠ ask\n");

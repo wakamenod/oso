@@ -86,6 +86,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::Request
         | Mode::Answer
         | Mode::Todo
+        | Mode::Enghi
         | Mode::Plan
         | Mode::GitDiscarded => "plaintext",
     }

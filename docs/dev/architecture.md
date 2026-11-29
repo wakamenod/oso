@@ -292,7 +292,12 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   commands (`commands/enghi.rs`) ask the host through the editor's `EnghiRequest`; its thread,
   `oso-enghi`, makes one call at a time through `loopback` and opens a page through
   `open_loopback_link`. Until `[enghi] url` (`config/enghi.rs`) is read, the host hides
-  `enghi-*`.
+  `enghi-*`. The task list (`C-c n p`, step 4, E3) is `*enghi*` in a buffer float
+  ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): the host keeps the
+  lists and the chosen rows (`app/enghi/list.rs`), writes only the rows shown
+  (`app/enghi/draw.rs`) and carries out each key (`app/enghi/tasks.rs`); the thread brings the
+  lists and makes the changes (`app/enghi/fetch.rs`), and lists the list no longer holds go
+  back to it to be freed.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

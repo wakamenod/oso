@@ -114,7 +114,7 @@ pub use dictation::{
     DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,
     DictationTarget,
 };
-pub use enghi::EnghiRequest;
+pub use enghi::{EnghiRequest, TaskListAct};
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
 pub use git::*;

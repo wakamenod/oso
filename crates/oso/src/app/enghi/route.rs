@@ -12,7 +12,7 @@
     not(test),
     expect(
         dead_code,
-        reason = "the task list opens tasks', projects' and filed pages (ADR 0191, step 4, E3)"
+        reason = "the task list's `f` opens a filed page (ADR 0191, step 4, E4)"
     )
 )]
 

@@ -305,6 +305,8 @@ fn task_json(n: u64) -> Value {
         "waiting_for": "",
         "scheduled_on": "2026-12-01",
         "created_at": "2026-11-29 01:02:03",
+        "recurrence": "FREQ=WEEKLY",
+        "area_name": "Home",
         "version": 4,
         "working": true,
         "unknown": {"deep": [1, 2, 3]},
@@ -324,6 +326,8 @@ fn a_task_is_read_and_written_out() {
     assert_eq!(task.context, "@home");
     assert_eq!(task.scheduled_on, "2026-12-01");
     assert_eq!(task.created_at, "2026-11-29 01:02:03");
+    assert_eq!(task.recurrence, "FREQ=WEEKLY");
+    assert_eq!(task.area, "Home");
     assert_eq!(task.version, 4);
     assert!(task.working);
     // Every text is written out and cut.
@@ -349,6 +353,9 @@ fn a_list_is_cut_at_a_thousand_and_skips_what_is_not_a_task() {
     let tasks = tasks(&json!({ "tasks": many })).unwrap();
     assert_eq!(tasks.len(), MAX_ITEMS);
     assert_eq!(tasks[999].id, id(1000));
+    // A list keeps no note, which the task list never shows; a task read alone does.
+    assert!(tasks.iter().all(|task| task.note.is_empty()));
+    assert_eq!(task(&task_json(1)).unwrap().note, "a note");
     let mixed = json!({"tasks": [task_json(1), {"id": 0}, "x", task_json(2)]});
     let ids: Vec<u64> = super::tasks(&mixed)
         .unwrap()
@@ -365,8 +372,12 @@ fn a_list_is_cut_at_a_thousand_and_skips_what_is_not_a_task() {
 
 #[test]
 fn projects_contexts_tags_and_settings_are_read() {
+    let mut first = json!({"id": 2, "title": "Move", "status": "active", "version": 3});
+    first["next_count"] = json!(0);
+    first["url"] = json!("u");
+    first["area_name"] = json!("Work\u{7}");
     let projects = projects(&json!({"projects": [
-        {"id": 2, "title": "Move", "status": "active", "version": 3, "next_count": 0, "url": "u"},
+        first,
         {"id": "x"},
     ]}))
     .unwrap();
@@ -377,6 +388,7 @@ fn projects_contexts_tags_and_settings_are_read() {
     assert_eq!(projects[0].version, 3);
     assert_eq!(projects[0].next_count, 0);
     assert_eq!(projects[0].url, "u");
+    assert_eq!(projects[0].area, "Work\\u{7}");
     let created = project(&json!({"id": 8, "title": "New"})).unwrap();
     assert_eq!(created.id, id(8));
     assert_eq!(

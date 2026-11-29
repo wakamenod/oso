@@ -279,6 +279,47 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   enghi's `secure` does, and answers from a script. The end-to-end flow (`e2e/enghi.rs`) runs
   `enghi-status` against it; no test calls the person's enghi or opens a page.
 
+## The task list (step 4, E3), as built
+
+- **`C-c n p`** runs `enghi-task-list`, bound only while enghi is set up. It asks for the
+  eight lists (`app/enghi/fetch.rs`: the six task lists at `limit=1000`, the active projects,
+  the stalled ones) and, once they come, shows `*enghi*` (`Mode::Enghi`) in a buffer float at
+  the completion float's place, 28 rows ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)).
+  Lists that fail to come open nothing, and the echo area says why. A list's tasks keep no
+  note, which the list never shows. Each list is one answer, so the loopback's 1 MiB a call
+  bounds it before the 1000 items do: a list over 1 MiB fails the load, and says so.
+- **Its look** is enghi.el's posframe (`app/enghi/draw.rs`): the last action's result, a tab
+  line with each list's count, at most 15 rows with `↑`/`↓ N more`, a rule, the key table of
+  the list shown and a line of the keys of every list. Its height is fixed: a missing line is
+  blank, the key table takes the room of the larger of the tasks' and the projects', and a
+  float with fewer rows shows fewer task rows. A row is `›` for the chosen one, `▶` for a task
+  being worked on, its title cut to the float's columns by cells (48 at most), and a side
+  column of 20: an Inbox task's age, whom a waiting one waits for, a scheduled one's date,
+  else its project or its area; a project's `no next`, else its area. The Inbox is oldest
+  first. Only the rows shown are written.
+- **Its keys** (`*enghi*`'s mode, over the float's `q` and `C-g`): `j`/`C-n`/`<down>` and
+  `k`/`C-p`/`<up>` choose a row, `TAB` and `S-TAB` go through the seven lists, each keeping its
+  row, `g` reloads. On a task: `m` Someday (a change at the version read), `d` done, `S` skip
+  (only a task that repeats); on a project, `d` done (at the version read). `o` opens the row's
+  own address through `open_link_unlogged`, which takes only `https`; `RET` its page through
+  `Route`. A change's result shows as soon as its call returns, and the lists come again after
+  it, the row kept; until they do another change waits, and moving does not. The eight calls
+  run one after another, a curl run each (about 11 ms here). The commands are `enghi-task-list` and `enghi-list-*`,
+  each asking the host with `EnghiRequest::TaskList(TaskListAct)`; the author approved them,
+  `Mode::Enghi`, `TaskListAct`, `Highlight::EnghiCurrent` (the chosen row, drawn as a
+  completion's chosen candidate; the rest reuse `*Spaces*`' and a card's highlights) and
+  `oso_platform::process::open_link_unlogged`.
+- **The float** hides behind a prompt or a question and comes back as it was: lists that come
+  meanwhile are written, and the cursor goes back to the chosen row once it shows. Once it
+  closes, the list ends, `*enghi*` goes, and the lists are freed on `oso-enghi`.
+- **What is logged:** a call's route and status, as before. What the list says outside its
+  float (an action's result once it closed, an opened address, why the lists did not come)
+  goes to the echo area withheld from the agent channel, the dev socket, the log and
+  `*Messages*`, as the float's text is. `enghi-status` now says its text unlogged.
+- **Rows:** a reload keeps each list's chosen row on its task or project, wherever it went, or
+  if it went on the row that took its place. A change waits while any job that brings lists is
+  under way, a reopen's included, and a row read with no version is not changed.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;

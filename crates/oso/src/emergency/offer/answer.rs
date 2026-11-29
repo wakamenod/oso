@@ -147,6 +147,7 @@ impl Offer {
             | Mode::Request
             | Mode::Answer
             | Mode::Todo
+            | Mode::Enghi
             | Mode::Plan
             | Mode::GitDiscarded
             | Mode::Sessions => None,

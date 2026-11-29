@@ -11,9 +11,9 @@ use crate::loopback::{self, Answer, Bearer, Call, Failure, Port, Transport};
 
 /// A transport that answers from a script and keeps curl's configuration of each call.
 #[derive(Default)]
-struct Fake {
-    answers: VecDeque<Result<Answer, Failure>>,
-    configs: Vec<String>,
+pub(super) struct Fake {
+    pub(super) answers: VecDeque<Result<Answer, Failure>>,
+    pub(super) configs: Vec<String>,
 }
 
 impl Transport for Fake {
@@ -27,7 +27,7 @@ impl Transport for Fake {
     }
 }
 
-fn port() -> Port {
+pub(super) fn port() -> Port {
     Port::new(7777).unwrap()
 }
 
@@ -38,7 +38,7 @@ fn said(answer: Result<Answer, Failure>) -> (String, Vec<String>) {
     (said, fake.configs)
 }
 
-fn ok(status: u16, body: &str) -> Result<Answer, Failure> {
+pub(super) fn ok(status: u16, body: &str) -> Result<Answer, Failure> {
     Ok(Answer {
         status,
         body: body.as_bytes().to_vec(),

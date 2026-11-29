@@ -173,6 +173,11 @@ are rounded.
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
   back as it was.
+- **enghi's task list** (`C-c n p`, [ADR 0191](adr/0191-local-tools-and-services.md), E3) is
+  such a float, 28 rows at the completion float's place: the last action's result, a tab line
+  with each list's count, 15 rows with `›` on the chosen one (lit as a chosen candidate) and
+  `▶` on a task being worked on, then a rule and the keys. Its height is the same whichever
+  list shows; a shorter frame shows fewer rows, and a narrower one cuts titles.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
 - **Preview inside the popup.** For commands with a preview, such as buffer

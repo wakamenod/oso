@@ -15,6 +15,7 @@ mod defun;
 mod dictation;
 mod dired;
 mod edit;
+mod enghi;
 mod files;
 mod help;
 mod indent;
@@ -68,6 +69,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     dictation::BINDINGS,
     dired::BINDINGS,
     edit::BINDINGS,
+    enghi::BINDINGS,
     files::BINDINGS,
     help::BINDINGS,
     indent::BINDINGS,
@@ -304,6 +306,12 @@ pub fn git_issue_keymap(registry: &Registry) -> Keymap {
 /// 1c). Empty for a registry without its commands.
 pub fn git_discarded_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, vcs::DISCARDED).unwrap_or_default()
+}
+
+/// `*enghi*`'s own keymap, the task list's keys, above its float's (ADR 0191, E3). Empty for a
+/// registry without its commands.
+pub fn enghi_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, enghi::TASK_LIST).unwrap_or_default()
 }
 
 /// `*Spaces*`'s own keymap, above the global one in it (ADR 0121). Empty for a registry
@@ -704,6 +712,24 @@ mod tests {
                 panic!("{keys} is not bound to a command");
             };
             assert_eq!(registry.get(id).unwrap().name, *name);
+        }
+    }
+
+    #[test]
+    fn the_enghi_keymap_binds_all_its_rows() {
+        let registry = commands::registry();
+        let keymap = super::enghi_keymap(&registry);
+        for (keys, name) in super::enghi::TASK_LIST {
+            let keys: KeySequence = keys.parse().unwrap();
+            let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {
+                panic!("{keys} is not bound to a command");
+            };
+            assert_eq!(registry.get(id).unwrap().name, *name);
+        }
+        // `q` and `C-g` are left to the float, which closes.
+        for keys in ["q", "C-g"] {
+            let keys: KeySequence = keys.parse().unwrap();
+            assert!(keymap.lookup(&keys.0).is_none(), "{keys}");
         }
     }
 

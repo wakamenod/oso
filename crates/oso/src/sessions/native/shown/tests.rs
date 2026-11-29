@@ -424,6 +424,7 @@ fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::CardTitle
         | Highlight::CardKey
         | Highlight::RequestBody
+        | Highlight::EnghiCurrent
         | Highlight::SessionWorking
         | Highlight::SessionDone
         | Highlight::SessionQuiet

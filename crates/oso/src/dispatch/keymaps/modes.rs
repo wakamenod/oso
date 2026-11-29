@@ -65,6 +65,8 @@ pub(super) struct Modes {
     request: Keymap,
     answer: Keymap,
     plan: Keymap,
+    /// enghi's task list's keys, in its float (ADR 0191, E3).
+    enghi: Keymap,
 }
 
 impl Modes {
@@ -99,12 +101,13 @@ impl Modes {
             request: bindings::request_keymap(registry),
             answer: bindings::answer_keymap(registry),
             plan: bindings::plan_keymap(registry),
+            enghi: bindings::enghi_keymap(registry),
         }
     }
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 30] {
+    pub(super) fn all(&self) -> [&Keymap; 31] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -133,6 +136,7 @@ impl Modes {
             request,
             answer,
             plan,
+            enghi,
         } = self;
         [
             list,
@@ -165,6 +169,7 @@ impl Modes {
             request,
             answer,
             plan,
+            enghi,
         ]
     }
 
@@ -196,6 +201,7 @@ impl Modes {
             Mode::Request => Some(&self.request),
             Mode::Answer => Some(&self.answer),
             Mode::Plan => Some(&self.plan),
+            Mode::Enghi => Some(&self.enghi),
             Mode::Review => Some(&self.review),
             Mode::Directory => Some(&self.dired),
             Mode::RenamePreview => Some(&self.rename_preview),
