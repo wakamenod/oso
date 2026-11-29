@@ -279,6 +279,50 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   enghi's `secure` does, and answers from a script. The end-to-end flow (`e2e/enghi.rs`) runs
   `enghi-status` against it; no test calls the person's enghi or opens a page.
 
+## enghi's capture (step 4, E2), as built
+
+- **`enghi-capture`** on `C-c n c` (`bindings/enghi.rs`), `Person`, reads one line in a
+  `Capture: ` prompt (history `enghi-capture`) and asks the host through
+  `EnghiRequest::Capture { text, tidy }`, whose `Debug` leaves the text out; the author
+  approved both, with `EnghiRequest` no longer `Copy`. The line is trimmed; an empty one, one
+  over 1000 characters and one a secret was yanked into (`answer_secret`) are refused before
+  anything is sent. It is hidden with `enghi-*`, so `C-c n` is undefined until enghi is set up.
+- **Around a secret:** `Invocation::answer_around_secret` and `Ctx::answer_around_secret()`,
+  approved by the author, say a buffer that may hold secrets was shown at the prompt's opening
+  or at any time before its answer (`Prompt::around_secret`, or `shows_secret()` as it
+  answered), carried in `Outcome::Answered`; set for a command that reads one answer. Such a
+  capture is asked with `tidy: false`, and goes to enghi untidied.
+- **The capture** is `POST /api/tasks` with the line as its title, on `oso-enghi` at once; the
+  task it answers gives the id and the version. The echo area says "Captured to enghi's Inbox",
+  with why there is no tidy, never the line.
+- **The tidy** (`app/enghi/tidy.rs`) is `enghi-tidy.el`'s prompt and schema with the input as
+  `{"captured": LINE}`, on an `oso-enghi-tidy` thread of its own through `sessions::oneshot`,
+  in `oneshot::ENGHI_TIDY` (`enghi-tidy`), killed at 120 s, at most four at once; an exit or a
+  restart's handoff kills them (`leave_enghi_tidies`, beside the dictation's fixes). Its
+  `[enghi] tidy` and `tidy_model` are those in force when the command ran.
+- **The answer's checks:** a title (at most 200 characters) and a note (at most 2000) trimmed,
+  their controls (but a note's line breaks), invisible and bidi characters and noncharacters
+  dropped, a tab as a space; an empty title is no answer. An address is any `http://` or
+  `https://`, in any case, to the first space, control, non-ASCII character or one of
+  ``<>"'`{}|\^``, and that again without its trailing `.,;:!?)]}`; the `url` is kept only if it
+  is, trimmed, one of the typed line's, exactly. A title or a note naming an address the line
+  does not hold refuses the whole answer, and so does one whose address is glued to a
+  character past ASCII (a full stop of another script, a full-width letter, which a browser's
+  reading of a host folds to ASCII) unless the line holds that whole run, up to a space, a
+  control or a delimiter. One that changes nothing is not sent.
+- **The change** is `PATCH /api/tasks/ID` with the title, the note with `Captured as: LINE` after
+  it, as `enghi-tidy.el` keeps it, the address if any, and the version the capture returned; a
+  `409` `version_conflict` says "changed meanwhile, so its tidy was left out". It goes back
+  through `oso-enghi`, so enghi still gets one call at a time, and to where the capture went:
+  the port, curl and timeout in force when the command ran, whatever `[enghi]` says by then. A
+  capture enghi answers with no version is not tidied. Its title is shown in the echo area
+  alone (`echo_withheld_text`); a refusal of the capture or of its change says its status
+  only, as enghi's message could repeat the line or the tidy's words.
+- **`fake-enghi`** learns `version` on an answer: a request whose body carries another version,
+  or none, gets a `409` `version_conflict`. The end-to-end flow captures against it with a
+  stand-in `claude` from `[sessions] claude`: the tidy at the version, the conflict, and no
+  tidy beside a `.env`.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;

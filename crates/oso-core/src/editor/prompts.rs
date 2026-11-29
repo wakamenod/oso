@@ -315,7 +315,8 @@ impl Editor {
         };
         let id = prompt.id;
         // Also not if a buffer that may hold secrets came beneath it since it opened.
-        let records = !prompt.around_secret && !prompt.from_socket && !self.shows_secret();
+        let around_secret = prompt.around_secret || self.shows_secret();
+        let records = !around_secret && !prompt.from_socket;
         let secret =
             (self.prompt_windows().last()).is_some_and(|window| self.shown(window).is_secret());
         self.note_kill_pick();
@@ -332,6 +333,7 @@ impl Editor {
             prompt: id,
             text,
             secret,
+            around_secret,
         });
         Ok(())
     }

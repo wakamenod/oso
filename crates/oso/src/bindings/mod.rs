@@ -15,6 +15,7 @@ mod defun;
 mod dictation;
 mod dired;
 mod edit;
+mod enghi;
 mod files;
 mod help;
 mod indent;
@@ -68,6 +69,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     dictation::BINDINGS,
     dired::BINDINGS,
     edit::BINDINGS,
+    enghi::BINDINGS,
     files::BINDINGS,
     help::BINDINGS,
     indent::BINDINGS,

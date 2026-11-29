@@ -355,6 +355,7 @@ mod tests {
         "jejeje-version",
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",
+        "enghi-capture",
         "enghi-status",
         // Emergency copies.
         "emergency-copies-back",
