@@ -44,3 +44,14 @@ bytes (`.gitattributes`), never with its line breaks converted.
   holds none. A release after 0.23.1 that holds upstream's commit carries the change.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-ruby` by
   hand, as for tree-sitter-yaml.
+
+## tree-sitter-bash 0.25.1
+
+- **Source:** `tree-sitter-bash-0.25.1.crate` from crates.io, sha256
+  `9e5ec769279cc91b561d3df0d8a5deb26b0ad40d183127f409494d6d8fc53062` (the checksum crates.io's
+  index gives it), from upstream commit `a06c2e4415e9bc0346c6b86d401879ffb44058f7`
+  (`.cargo_vcs_info.json`). MIT, whose text in `LICENSE` is unchanged. The package's own
+  `Cargo.lock` is kept as published; a path dependency's lock file is not read.
+- **At a bump:** as for tree-sitter-yaml above.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-bash` by
+  hand, as for tree-sitter-yaml.
