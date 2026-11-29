@@ -840,6 +840,8 @@ pub struct oso_lsp::server::Found
 pub oso_lsp::server::Found::args: alloc::vec::Vec<std::ffi::os_str::OsString>
 pub oso_lsp::server::Found::executable: oso_platform::process::Executable
 pub oso_lsp::server::Found::notes: alloc::vec::Vec<alloc::string::String>
+pub oso_lsp::server::Found::options: core::option::Option<serde_json::value::Value>
+pub oso_lsp::server::Found::said: alloc::vec::Vec<alloc::string::String>
 impl core::fmt::Debug for oso_lsp::server::Found
 pub fn oso_lsp::server::Found::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_lsp::server::Location

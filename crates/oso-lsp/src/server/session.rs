@@ -210,6 +210,15 @@ impl Session {
         for note in found.notes {
             self.reporter.log(note);
         }
+        for line in found.said {
+            self.reporter.log(line.clone());
+            self.reporter
+                .show(Severity::Info, line, false, Instant::now());
+        }
+        // A gate that completes the settings does so at each start, so each run has its own.
+        if found.options.is_some() {
+            self.start.options = found.options;
+        }
         let run = match self.spawn(&found.executable, &found.args) {
             Ok(run) => run,
             Err(error) => {

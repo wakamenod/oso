@@ -57,7 +57,7 @@ pub use dictation::Dictation;
 pub use git::GitSettings;
 pub use in_force::{AgentStarts, InForce, JUMP_TIMEOUT, Look};
 pub use jejeje::Jejeje;
-pub use lsp::{AlsoIn, Entry as LspEntry, InProject, Lsp, StartWhen};
+pub use lsp::{AlsoIn, Entry as LspEntry, Helper, InProject, Lsp, StartWhen};
 pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;

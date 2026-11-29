@@ -167,7 +167,9 @@ fn bad_values_are_reported_and_left_out() {
             "texlab",
             "sourcekit-lsp",
             "taplo",
-            "marksman"
+            "marksman",
+            "clangd",
+            "bash-language-server"
         ],
         "only the built-in table: none of the bad ones"
     );
@@ -221,5 +223,137 @@ fn a_bad_name_is_reported() {
         said.iter()
             .any(|line| line.contains("a server's name takes letters")),
         "{said:?}"
+    );
+}
+
+/// ADR 0192, step 3: clangd for C and C++, with no arguments and no settings.
+#[test]
+fn clangd_serves_c_and_cpp_with_no_arguments() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    for mode in [Mode::C, Mode::Cpp] {
+        let clangd = lsp.for_mode(mode).unwrap();
+        assert_eq!(clangd.name, "clangd");
+        assert_eq!(clangd.command, ["clangd"], "never --query-driver");
+        assert_eq!(clangd.also_in, super::lsp::AlsoIn::Nowhere);
+        assert_eq!(clangd.section, None);
+        assert_eq!(clangd.options, None);
+        assert_eq!(
+            clangd.env,
+            [
+                "SDKROOT",
+                "DEVELOPER_DIR",
+                "CPATH",
+                "C_INCLUDE_PATH",
+                "CPLUS_INCLUDE_PATH",
+                "XDG_CACHE_HOME"
+            ]
+        );
+        assert!(clangd.helpers.is_empty());
+        assert_eq!(
+            clangd.flags_from,
+            [
+                "compile_commands.json",
+                "build/compile_commands.json",
+                "compile_flags.txt"
+            ]
+        );
+    }
+}
+
+/// ADR 0192, step 3: bash-language-server for Bash, with ShellCheck and shfmt as its helpers
+/// and explainshell off.
+#[test]
+fn bash_language_server_serves_bash_with_its_helpers() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let bash = lsp.for_mode(Mode::Bash).unwrap();
+    assert_eq!(bash.name, "bash-language-server");
+    assert_eq!(bash.command, ["bash-language-server", "start"]);
+    assert_eq!(bash.section.as_deref(), Some("bashIde"));
+    assert_eq!(bash.options, Some(json!({"explainshellEndpoint": ""})));
+    assert!(bash.env.is_empty());
+    assert!(bash.flags_from.is_empty());
+    let helpers: Vec<(&str, &str)> = bash
+        .helpers
+        .iter()
+        .map(|helper| (helper.program, helper.setting))
+        .collect();
+    assert_eq!(
+        helpers,
+        [("shellcheck", "/shellcheckPath"), ("shfmt", "/shfmt/path")]
+    );
+    // No other entry has any.
+    for entry in &lsp.servers {
+        if entry.name != "bash-language-server" {
+            assert!(entry.helpers.is_empty(), "{}", entry.name);
+        }
+    }
+}
+
+/// ADR 0192 (Q5): the built-in bash-language-server follows no zsh file; every other entry
+/// follows each file of its modes.
+#[test]
+fn bash_language_server_skips_zsh_s_files() {
+    use std::path::Path;
+    let (lsp, _) = parsed("");
+    let follows = |path: &str| lsp.for_file(Mode::Bash, Path::new(path)).is_some();
+    for path in [
+        "/p/run.sh",
+        "/p/x.bash",
+        "/p/a.command",
+        "/home/me/.bashrc",
+        "/home/me/.profile",
+        "/p/.envrc",
+        // Only the name counts: a directory named as zsh's file is not one.
+        "/home/.zshrc/run.sh",
+    ] {
+        assert!(follows(path), "{path}");
+    }
+    for path in [
+        "/p/prompt.zsh",
+        "/p/PROMPT.ZSH",
+        "/home/me/.zshrc",
+        "/home/me/.zshenv",
+        "/home/me/.zprofile",
+        "/home/me/.zlogin",
+        "/home/me/.zlogout",
+    ] {
+        assert!(!follows(path), "{path}");
+    }
+    assert!(lsp.for_file(Mode::Rust, Path::new("/p/.zshrc")).is_some());
+    // Each name skipped is one `Mode::for_path` gives Bash, so the two lists stay in step.
+    for name in super::lsp::ZSH_NAMES {
+        let path = Path::new("/home/me").join(name);
+        assert_eq!(Mode::for_path(&path), Mode::Bash, "{name}");
+        assert!(!follows(path.to_str().unwrap()), "{name}");
+    }
+    // A change of the person's to the entry keeps the skip.
+    let (lsp, said) = parsed("[lsp.servers.bash-language-server]\ncommand = [\"my-bash-ls\"]\n");
+    assert!(said.is_empty(), "{said:?}");
+    assert!(
+        lsp.for_file(Mode::Bash, Path::new("/home/me/.zshrc"))
+            .is_none()
+    );
+    // The person's own entry for Bash follows zsh's files: the skip is the built-in one's.
+    let (lsp, said) = parsed("[lsp.servers.my-sh]\nmodes = [\"bash\"]\ncommand = [\"my-sh\"]\n");
+    assert!(said.is_empty(), "{said:?}");
+    let mine = lsp
+        .for_file(Mode::Bash, Path::new("/home/me/.zshrc"))
+        .unwrap();
+    assert_eq!(mine.name, "my-sh");
+}
+
+/// The person's `options` merge over the built-in settings, as ever: a helper's path of theirs
+/// is kept for the start to see.
+#[test]
+fn the_persons_helper_path_is_kept_in_the_options() {
+    let (lsp, said) = parsed(
+        "[lsp.servers.bash-language-server.options]\nshellcheckPath = \"/opt/sc/shellcheck\"\n",
+    );
+    assert!(said.is_empty(), "{said:?}");
+    assert_eq!(
+        lsp.for_mode(Mode::Bash).unwrap().options,
+        Some(json!({"explainshellEndpoint": "", "shellcheckPath": "/opt/sc/shellcheck"}))
     );
 }
