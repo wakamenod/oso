@@ -25,12 +25,13 @@ use oso_platform::privacy::PrivateDir;
 
 use super::App;
 use super::learning::{self, Shared, Work};
-use crate::dictation::api::Curl;
+use crate::dictation::api;
 use crate::dictation::dictionary::list::{self, List};
 use crate::dictation::dictionary::sync;
 use crate::dictation::discovery::{self, Discovery};
 use crate::dictation::learning::{self as record, Record};
 use crate::dictation::state::Heard;
+use crate::loopback::Curl;
 use crate::sessions::record::{read_file, replace_file};
 
 /// How long a forget waits for another instance's pass, which is longer than one takes, and
@@ -192,7 +193,7 @@ pub(super) fn note_used(directory: &Path, heard: &Heard, at: u64) {
 /// The connection to TypeWhisper, if it can be made.
 fn connect(endpoint: &Endpoint) -> Option<(Discovery, Curl)> {
     let discovery = discovery::read(&endpoint.discovery).ok()?;
-    Some((discovery, Curl::at(&endpoint.curl).ok()?))
+    Some((discovery, api::curl_at(&endpoint.curl).ok()?))
 }
 
 fn read_record(directory: &Path, today: u32) -> Option<Record> {

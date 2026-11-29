@@ -153,6 +153,13 @@ Each step is a pull request or a few, and fills in its "as built" here.
 1. This ADR.
 2. **`loopback`**: dictation's transport moved out and made general, with no change in what
    dictation does.
+   *As built:* `crates/oso/src/loopback.rs` holds `Port`, `Bearer` (dictation's token type,
+   whose 16 to 256 length stays TypeWhisper's own check), `Method`, `Call` (`new` checks the
+   path, `query` and `encode_segment` percent-encode every byte but `A-Z a-z 0-9 - . _ ~`,
+   `json` takes a `serde_json::Value`), `Answer`, `Failure`, `Transport`, `Curl`, `config`,
+   `arguments` and `cleaned`. A configuration over 4 KiB is written on `oso-loopback-write`
+   while `oso-loopback-read` reads the answer. `dictation::api` keeps TypeWhisper's calls and a
+   `TypeWhisper` seam over them, which its tests fake, and `loopback::Curl` fills.
 3. **jejeje**: the setup, `info`, the problem's page, `template`, `version` and the menu
    (`C-c j`); `test`, its results in a float (ADR 0193); `prepare`.
 4. **enghi, first milestone**: the setup and the opening of its pages; capture and tidy

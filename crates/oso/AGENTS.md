@@ -80,6 +80,11 @@ often, so it must rebuild within 2 s.
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
   TypeWhisper dictation's flows run against (ADR 0175).
+- `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
+  of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
+  `http` only, no redirect, the limits, everything on standard input), with the path checked
+  and its segments and query percent-encoded. Dictation's TypeWhisper calls go through it; a
+  feature's thread makes the calls, never the UI thread.
 - `src/sessions.rs` and `src/sessions/` are agent sessions (ADR 0121): the rules that read a
   hosted session's state from its screen, the tracker, the `oso-sessions` worker, and worktree
   sessions (`sessions/worktree/`), whose git and `gh` jobs run on `oso-sessions-git`, beside the

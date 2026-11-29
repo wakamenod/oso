@@ -18,9 +18,10 @@ use std::time::{Duration, Instant};
 use super::list::{By, Entry, List, MAX_ENTRIES, MAX_LISTED, State};
 use super::rules::clashes;
 use super::{Dictionary, Held, Kind, corrections, terms};
-use crate::dictation::api::{Call, Failure, Transport};
+use crate::dictation::api::{Call, TypeWhisper};
 use crate::dictation::discovery::Discovery;
 use crate::dictation::learning::Record;
+use crate::loopback::Failure;
 
 /// How long after its start a pass still starts a change.
 pub const MAX_TIME: Duration = Duration::from_secs(10);
@@ -94,7 +95,7 @@ pub type Blocked = HashMap<(String, String), u32>;
 
 /// One pass.
 pub struct Pass<'a> {
-    pub transport: &'a mut dyn Transport,
+    pub transport: &'a mut dyn TypeWhisper,
     pub discovery: &'a Discovery,
     /// The TypeWhisper it is over, as its discovery file's path.
     pub server: &'a str,
