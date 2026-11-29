@@ -207,6 +207,18 @@ impl Reporter {
         self.wake_now();
     }
 
+    /// What a gate found to say (`Found`): `notes` for `*LSP*`, and `said`, lines of oso's for
+    /// `*LSP*` that also reach the person, never held back by the interval.
+    pub(super) fn found(&mut self, notes: Vec<String>, said: Vec<String>) {
+        for note in notes {
+            self.log(note);
+        }
+        for line in said {
+            self.log(line.clone());
+            self.show(Severity::Info, line, false, Instant::now());
+        }
+    }
+
     /// Document `id` was kept from the server, and why, or opened with it again (`None`). The
     /// UI is woken at once: the modeline follows it.
     pub(super) fn document(&mut self, id: u64, closed: Option<Closed>) {

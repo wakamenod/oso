@@ -15,7 +15,7 @@ often, so it must rebuild within 2 s.
   in `src/bindings/`.
 - `src/app.rs` holds the app's state and what its concerns share, and `src/app/`
   the concerns: `shell` runs winit, or `native` oso's own layer (ADR 0070), `events` routes, `input`, `ime`, `draw`, `configuration`,
-  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je` and `.je-meta.json`, ADR 0191), `enghi` (its calls and its pages, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148),
+  `loads`, `reloads`, `saves`, `idle_quit`, `copies`, `clipboard`, `searches`, `migemo`, `dictation` (ADR 0175), `jejeje` (`je`, `.je-meta.json`, and `je test`'s float, ADR 0191), `enghi` (its calls, its pages and a capture's tidy, ADR 0191), `opener` (waiting for the system's opener), `slices`, `walks`, `greps`, `wraps`, `flash`, `jumps`, `reviews`, `dired`, `vcs`, `terminals`, `recent_files` (the recent files' record, ADR 0148), `utc_offset` (the local offset a date prompt's today needs, ADR 0193),
   `starts` (what opening and saving start, and what waits for the person, ADR 0118) and
   `held_starts` (the starts that wait for the configuration's first look, ADR 0173, and native
   resumes, forks and adoptions for the record of trusted projects, ADR 0165 parts 4a and 4e,
@@ -66,9 +66,10 @@ often, so it must rebuild within 2 s.
   let agents read (`terminal-allow-agent-read`), never while its program reads a password.
 - `src/app/servers.rs` runs language servers (ADR 0138): one per project root and entry, each
   on `oso-lsp`'s threads, started from an open (`app/starts.rs`), the `lsp-*` commands
-  (`commands/lsp.rs`), trust and the configuration (`config/lsp.rs`, the built-in table and
-  `[lsp]`). Its `Gate` checks `git::TrustedRoot` and finds the program (`servers/find.rs`) on
-  the server's thread. A server's diagnostics go into its buffers, and the message at point
+  (`commands/lsp.rs`), trust and the configuration (`config/lsp.rs`, `[lsp]`, and
+  `config/lsp/builtin.rs`, the built-in table). Its `Gate` (`servers/gate.rs`) checks
+  `git::TrustedRoot`, finds the program and the programs the server runs itself, and looks for
+  the files it takes its flags from (`servers/find.rs`), on the server's thread. A server's diagnostics go into its buffers, and the message at point
   waits 300 ms there (`servers/diagnostics.rs`); its reports of files no buffer holds are kept
   there for `M-g d` and the agent channel's `diagnostics`, in one order
   (`channel::diagnostics::ordered`); `M-g d`'s rows are built on `oso-diagnostics` (`servers/diagnostics/rows.rs`). An answer's several places, and `M-?`'s references, are listed (`servers/xrefs.rs`), their rows built on `oso-xrefs` (`servers/xrefs/rows.rs`), each file's lines read by `grep/preview/lines.rs`. `C-M-i`'s answer opens the completion popup (`servers/complete.rs`, which also asks as the person types, after a trigger character or three identifier characters at rest, and resolves the selected item; the asks themselves and who made them are `servers/asks.rs`'), whose keys are `commands/popup.rs` and `bindings/popup.rs` in the transient layer `dispatch/transient.rs` closes, drawn by `app/draw/float/popup.rs`. A server's description at point (`C-c C-d`) goes to its float from `servers/hover.rs`, drawn by `draw/float/hover.rs`. `C-c C-r`'s code actions are listed and
@@ -82,8 +83,9 @@ often, so it must rebuild within 2 s.
   it through the same transient place. The fake server the tests run against is the dev-only binary
   `fake-lsp-server` (`tests/fake_lsp_server/`), which `just release-safety` keeps out of
   release builds, as it does `fake-typewhisper` (`tests/fake_typewhisper/`), the loopback
-  TypeWhisper dictation's flows run against (ADR 0175), and `fake-enghi` (`tests/fake_enghi/`),
-  which checks `Host` and `Content-Type` as enghi does (ADR 0191).
+  TypeWhisper dictation's flows run against (ADR 0175), `fake-enghi` (`tests/fake_enghi/`),
+  which checks `Host` and `Content-Type` as enghi does and a change's version (ADR 0191), and `fake-je`
+  (`tests/fake_je/`), the `je` jejeje's test flows run against (ADR 0191).
 - `src/loopback.rs` is the one way oso calls an HTTP service on `127.0.0.1` (ADR 0191): a run
   of curl through `oso_platform::process`, its rules fixed in the module (the host, no proxy,
   `http` only, no redirect, the limits, everything on standard input), with the path checked

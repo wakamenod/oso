@@ -298,6 +298,7 @@ impl Buffer {
             | Mode::GitIssue
             | Mode::ReviewMessage
             | Mode::GitLog
+            | Mode::Jejeje
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove
@@ -517,6 +518,7 @@ impl Buffer {
                     | Mode::GitPrList
                     | Mode::GitIssueList
                     | Mode::GitIssue
+                    | Mode::Jejeje
             ) && self.internal)
     }
 

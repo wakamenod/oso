@@ -2347,3 +2347,16 @@ public items were approved with the plan, and their final names after the review
   leaving out a file judged to may hold secrets, and the channel's `list` of references, of a
   file's row and of diagnostics, with each withheld case and the input typed in no field; and
   the end-to-end flow `an_agent_reads_the_list_of_references_the_person_has_open`.
+
+### ADR 0192: clangd and bash-language-server
+
+The table gains two rows ([ADR 0192](0192-c-c-plus-plus-ruby-and-bash.md), step 3):
+
+| Modes | Server | Found | Settings oso sends |
+|---|---|---|---|
+| C, C++ | `clangd` | `PATH` | none |
+| Bash (not zsh's files) | `bash-language-server start` | `PATH` | section `bashIde`: `shellcheckPath`, `shfmt.path` (each found on `PATH`, or `""`), `explainshellEndpoint = ""` |
+
+An entry may name helpers, the programs its server runs itself, which oso finds and names in
+its settings, and may skip some files of its modes; a gate's `Found` carries the run's
+settings and lines for the person.

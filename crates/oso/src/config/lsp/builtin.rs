@@ -1,0 +1,187 @@
+//! oso's own table of language servers (ADR 0138, Q2; ADR 0192): each mode's server, how it
+//! is found and what it is told, before the person's changes.
+//!
+//! Must not depend on: `app`, `dispatch` or the file system, as `[lsp]`'s parsing.
+
+use oso_core::buffer::Mode;
+use serde_json::json;
+
+use super::{AlsoIn, Entry, Helper, InProject, Skips};
+
+/// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
+/// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
+/// compose its own bundle.
+const RUBY_ENV: [&str; 24] = [
+    "GEM_HOME",
+    "GEM_PATH",
+    "GEM_SPEC_CACHE",
+    "BUNDLE_PATH",
+    "BUNDLE_APP_CONFIG",
+    "BUNDLE_USER_HOME",
+    "BUNDLE_USER_CONFIG",
+    "BUNDLE_USER_CACHE",
+    "BUNDLE_WITH",
+    "BUNDLE_WITHOUT",
+    "RUBY_ROOT",
+    "RUBY_ENGINE",
+    "RUBY_VERSION",
+    "RBENV_ROOT",
+    "RBENV_VERSION",
+    "ASDF_DIR",
+    "ASDF_DATA_DIR",
+    "MISE_DATA_DIR",
+    "MISE_CONFIG_DIR",
+    "MISE_CACHE_DIR",
+    "MISE_STATE_DIR",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+];
+
+/// An entry of `name` for `modes`, running `command`, its section its name, and nothing else.
+pub(super) fn entry(name: &str, modes: &[Mode], command: &[&str]) -> Entry {
+    Entry {
+        name: name.to_owned(),
+        modes: modes.to_vec(),
+        in_project: Vec::new(),
+        command: command.iter().map(|word| (*word).to_owned()).collect(),
+        also_in: AlsoIn::Nowhere,
+        env: Vec::new(),
+        section: Some(name.to_owned()),
+        options: None,
+        helpers: &[],
+        skips: Skips::Nothing,
+        flags_from: &[],
+    }
+}
+
+/// oso's own table (ADR 0138, Q2).
+pub(super) fn builtin() -> Vec<Entry> {
+    vec![
+        Entry {
+            also_in: AlsoIn::CargoBin,
+            // rustup's proxy needs them when they are not the defaults (step 3's Q3).
+            env: vec!["CARGO_HOME".into(), "RUSTUP_HOME".into()],
+            // Its own target directory, so that its checks never wait on `cargo`'s lock.
+            options: Some(json!({"cargo": {"targetDir": true}})),
+            ..entry("rust-analyzer", &[Mode::Rust], &["rust-analyzer"])
+        },
+        Entry {
+            also_in: AlsoIn::GoBin,
+            // The person's Go settings, from oso's own environment: without them gopls's module
+            // loading would ask the public proxy about private modules.
+            env: [
+                "GOPATH",
+                "GOROOT",
+                "GOBIN",
+                "GOFLAGS",
+                "GOPROXY",
+                "GOPRIVATE",
+                "GONOPROXY",
+                "GONOSUMDB",
+                "GOSUMDB",
+                "GOINSECURE",
+                "GOMODCACHE",
+                "GOTOOLCHAIN",
+            ]
+            .map(str::to_owned)
+            .to_vec(),
+            options: Some(json!({
+                "usePlaceholders": true,
+                "gofumpt": true,
+                "staticcheck": true,
+                "completeUnimported": true,
+                "matcher": "CaseSensitive",
+            })),
+            ..entry("gopls", &[Mode::Go], &["gopls"])
+        },
+        Entry {
+            // The project's own TypeScript, as the author's set-up runs it: its server before
+            // the native compiler's (ADR 0138, Which servers).
+            in_project: vec![
+                InProject {
+                    program: "typescript-language-server",
+                    args: &["--stdio"],
+                    needs: Some("node_modules/typescript/lib/tsserver.js"),
+                },
+                InProject {
+                    program: "tsc",
+                    args: &["--lsp", "--stdio"],
+                    needs: None,
+                },
+            ],
+            section: None,
+            ..entry(
+                "typescript",
+                &[Mode::TypeScript, Mode::Tsx, Mode::JavaScript],
+                &["tsc", "--lsp", "--stdio"],
+            )
+        },
+        entry("texlab", &[Mode::Latex], &["texlab"]),
+        entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"]),
+        entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
+        entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
+        Entry {
+            env: RUBY_ENV.map(str::to_owned).to_vec(),
+            // Its settings come with no section of `workspace/configuration`.
+            section: None,
+            ..entry("ruby-lsp", &[Mode::Ruby], &["ruby-lsp"])
+        },
+        clangd(),
+        bash_language_server(),
+    ]
+}
+
+/// clangd for C and C++ (ADR 0192, Q7).
+fn clangd() -> Entry {
+    Entry {
+        // The toolchain's: Xcode's `xcrun` shim and its SDK, and the include paths the
+        // person's compiler takes (ADR 0192). No `--query-driver`, the one flag that makes
+        // clangd run a compiler.
+        env: [
+            "SDKROOT",
+            "DEVELOPER_DIR",
+            "CPATH",
+            "C_INCLUDE_PATH",
+            "CPLUS_INCLUDE_PATH",
+            "XDG_CACHE_HOME",
+        ]
+        .map(str::to_owned)
+        .to_vec(),
+        section: None,
+        flags_from: &[
+            "compile_commands.json",
+            "build/compile_commands.json",
+            "compile_flags.txt",
+        ],
+        ..entry("clangd", &[Mode::C, Mode::Cpp], &["clangd"])
+    }
+}
+
+/// bash-language-server for Bash, but zsh's files (ADR 0192, Q5 and Q11).
+fn bash_language_server() -> Entry {
+    Entry {
+        section: Some("bashIde".into()),
+        // Its one feature that reaches the network, off by default, off for sure.
+        options: Some(json!({"explainshellEndpoint": ""})),
+        helpers: &[
+            Helper {
+                program: "shellcheck",
+                setting: "/shellcheckPath",
+                without: "lint",
+            },
+            Helper {
+                program: "shfmt",
+                setting: "/shfmt/path",
+                without: "formatting",
+            },
+        ],
+        // ShellCheck refuses zsh (Q5).
+        skips: Skips::Zsh,
+        ..entry(
+            "bash-language-server",
+            &[Mode::Bash],
+            &["bash-language-server", "start"],
+        )
+    }
+}

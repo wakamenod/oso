@@ -99,6 +99,12 @@ impl Face {
             Highlight::GitLane6 => Self::GitLane6,
             Highlight::GitLane7 => Self::GitLane7,
             Highlight::GitTag => Self::GitTag,
+            Highlight::JejejeAc => Self::JejejeAc,
+            Highlight::JejejeWa => Self::JejejeWa,
+            Highlight::JejejeTle => Self::JejejeTle,
+            Highlight::JejejeRe => Self::JejejeRe,
+            Highlight::JejejeSkip => Self::JejejeSkip,
+            Highlight::JejejeDetail => Self::JejejeDetail,
         }
     }
 

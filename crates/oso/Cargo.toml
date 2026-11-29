@@ -81,6 +81,15 @@ path = "tests/fake_enghi/server.rs"
 required-features = ["dev"]
 test = true
 
+# A `je` for tests that runs a solution on its samples as the competitive programming CLI does,
+# and misbehaves on cue, but asks no judge (ADR 0191). Only a dev build has it, and
+# `just release-safety` checks that no release build does. `test = true` runs its unit tests.
+[[bin]]
+name = "fake-je"
+path = "tests/fake_je/je.rs"
+required-features = ["dev"]
+test = true
+
 # A server's life against the fake server: `oso-lsp`'s threads, spawn, restarts and stops
 # (ADR 0138, step 3).
 [[test]]

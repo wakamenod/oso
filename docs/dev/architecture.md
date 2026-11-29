@@ -285,19 +285,28 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `jejeje-*` and the `C-c j` menu until one is found (the editor's hidden names). The commands
   (`commands/jejeje.rs`) ask the host through the editor's `JejejeRequest`; the thread runs
   `je`, bounded, reads `.je-meta.json` from the buffer's directory up (`app/jejeje/meta.rs`),
-  and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`.
+  and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`. `jejeje-test` and
+  `jejeje-info` (J2) show their output in `*jejeje*` (`Mode::Jejeje`, whose `t` tests again)
+  in a buffer float ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)),
+  written at its end only with `Editor::append_internal_text` (`app/jejeje/float.rs`): the
+  thread plans the run (`plan.rs`), runs the compile and `je test` (`testing.rs`), streams
+  their output in whole lines and ends each run with its process group (`stream.rs`), and
+  cleans, paints and sums up the lines (`results.rs`).
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The
   commands (`commands/enghi.rs`) ask the host through the editor's `EnghiRequest`; its thread,
   `oso-enghi`, makes one call at a time through `loopback` and opens a page through
   `open_loopback_link`. Until `[enghi] url` (`config/enghi.rs`) is read, the host hides
-  `enghi-*`. The task list (`C-c n p`, step 4, E3) is `*enghi*` in a buffer float
+  `enghi-*`, and `C-c n c` is unbound. A capture's tidy (`app/enghi/tidy.rs`) runs the
+  person's `claude -p` through `sessions::oneshot` on an `oso-enghi-tidy` thread, in the state
+  directory's `enghi-tidy`; its change goes back through `oso-enghi`.
+  The task list (`C-c n p`, step 4, E3) is `*enghi*` in a buffer float
   ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): the host keeps the
   lists and the chosen rows (`app/enghi/list.rs`), writes only the rows shown
-  (`app/enghi/draw.rs`) and carries out each key (`app/enghi/tasks.rs`); the thread brings the
-  lists and makes the changes (`app/enghi/fetch.rs`), and lists the list no longer holds go
-  back to it to be freed.
+  (`app/enghi/draw.rs`) and carries out each key (`app/enghi/tasks.rs`,
+  `app/enghi/task_list.rs`); the thread brings the lists and makes the changes
+  (`app/enghi/fetch.rs`), and lists the list no longer holds go back to it to be freed.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved
@@ -613,7 +622,12 @@ completes keeps its candidates in the editor (`oso_core::complete`): orderless m
 order fixed as it opens, matched once each command ends, on the UI thread up to 5000 candidates
 and on a worker past that, in a float at the center of the frame.
 `M-x` reads a command's name through `ArgSpec::Command`, and the dispatcher runs that command
-with `M-x`'s prefix argument ([ADR 0076](adr/0076-completion-and-m-x.md)).
+with `M-x`'s prefix argument ([ADR 0076](adr/0076-completion-and-m-x.md)). A date prompt
+(`Kind::Date`, `ArgSpec::Date`) floats at the completion float's place with a month's calendar
+under its answer; its input is read once each command ends, with the pure date arithmetic and
+parsing of `oso_core::date`, and today is the host's, from the clock and the local offset that
+`oso-utc-offset` reads off the UI thread once a minute
+([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)).
 
 ### Background work
 
@@ -630,6 +644,10 @@ The UI thread never blocks on I/O or parsing:
   `\xNN` for invalid bytes
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md),
   [ADR 0040](adr/0040-buffers-loading-motion-and-scrolling.md)).
+- The local time zone's offset from UTC is read by `oso-utc-offset` at start and once a minute,
+  as reading it may read the time zone's file, and sent to the UI thread when it changes; a date
+  prompt's today is the clock plus the offset last read
+  ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)).
 - Open files are looked at once a second, and when the window gains the focus, by a
   thread that only `stat`s them (`loader::Watcher`). A file that changed under a buffer
   with no unsaved edits is read again on a loading thread, which compares the new text

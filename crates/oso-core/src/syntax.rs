@@ -207,4 +207,17 @@ pub enum Highlight {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// A sample's `AC` in `*jejeje*`, and "All N tests passed!" (ADR 0191). Only the host's
+    /// `*jejeje*` gives these six; no parser does.
+    JejejeAc,
+    /// A sample's `WA`, and "N / M passed".
+    JejejeWa,
+    /// A sample's `TLE`.
+    JejejeTle,
+    /// A sample's `RE`.
+    JejejeRe,
+    /// A sample's `SKIP`.
+    JejejeSkip,
+    /// What is said quietly: oso's lines, and the labels of a wrong answer's blocks.
+    JejejeDetail,
 }

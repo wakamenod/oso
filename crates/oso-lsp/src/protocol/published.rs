@@ -91,6 +91,17 @@ pub fn published(params: &Value) -> Option<Published> {
     }
     let version = params.get("version").and_then(integer);
     let list = params.get("diagnostics")?.as_array()?;
+    Some(Published {
+        uri: uri.to_owned(),
+        version,
+        diagnostics: bounded(list),
+    })
+}
+
+/// The diagnostics of `list`, a report's, read: one with no range that reads is left out; past
+/// [`DIAGNOSTICS_MAX`], the most severe are kept, each severity's first ones. A pull's answer is
+/// read with it too (ADR 0192, step 4).
+pub(super) fn bounded(list: &[Value]) -> Vec<Reported> {
     let mut counts = [0usize; 4];
     for value in list {
         if let Some(severity) = placed(value) {
@@ -115,11 +126,7 @@ pub fn published(params: &Value) -> Option<Published> {
             diagnostics.extend(reported(value, severity));
         }
     }
-    Some(Published {
-        uri: uri.to_owned(),
-        version,
-        diagnostics,
-    })
+    diagnostics
 }
 
 /// The severity of `value` if it has a range that reads, which a diagnostic must.

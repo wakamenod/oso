@@ -16,9 +16,11 @@ use proptest::prelude::*;
 use std::path::PathBuf;
 
 use super::*;
+use crate::limits::DIAGNOSTICS_MAX;
 use crate::position::{Encoding, Position};
 use crate::protocol::Reported;
 use crate::server::Document;
+use crate::server::diagnosed::Kind;
 use crate::server::documents::Documents;
 
 /// The document's URI, with a drive on Windows, where a path needs one.
@@ -128,8 +130,13 @@ fn a_report_for_an_older_version_is_mapped_to_the_latest_text() {
         "// a\nlet x = 1;\n",
         Some(&[insert(0, 5)]),
     );
-    let (revision, ranges) =
-        placed(documents.diagnose(&path(), &report(Some(1), &[X]), "fake", Encoding::Utf8));
+    let (revision, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(Some(1), &[X]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
     assert_eq!((revision, ranges), (11, vec![9..10]));
     assert_eq!(
         documents.given(1),
@@ -138,12 +145,23 @@ fn a_report_for_an_older_version_is_mapped_to_the_latest_text() {
     );
     // Version 2 names the new text, and lets version 1's go.
     let line_1 = (Position::new(1, 4), Position::new(1, 5));
-    let (_, ranges) =
-        placed(documents.diagnose(&path(), &report(Some(2), &[line_1]), "fake", Encoding::Utf8));
+    let (_, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(Some(2), &[line_1]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
     assert_eq!(ranges, vec![9..10]);
     assert_eq!(documents.given(1), 1);
     assert!(matches!(
-        documents.diagnose(&path(), &report(Some(1), &[X]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(Some(1), &[X]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::Stale
     ));
 }
@@ -159,17 +177,33 @@ fn a_report_for_no_version_is_placed_against_the_latest_sent() {
         "let xy = 1;\n",
         Some(&[insert(5, 1)]),
     );
-    let (revision, ranges) =
-        placed(documents.diagnose(&path(), &report(None, &[X]), "fake", Encoding::Utf8));
+    let (revision, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(None, &[X]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
     assert_eq!((revision, ranges), (11, vec![4..5]));
     // Past a whole text, a versioned one is past, and one for no version takes the latest.
     change(&mut documents, 12, "let xy = 1;\n", "fn x() {}\n", None);
     assert!(matches!(
-        documents.diagnose(&path(), &report(Some(2), &[X]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(Some(2), &[X]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::Stale
     ));
-    let (revision, ranges) =
-        placed(documents.diagnose(&path(), &report(None, &[X]), "fake", Encoding::Utf8));
+    let (revision, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(None, &[X]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
     assert_eq!((revision, ranges), (12, vec![4..5]));
 }
 
@@ -177,7 +211,13 @@ fn a_report_for_no_version_is_placed_against_the_latest_sent() {
 fn a_report_for_a_document_not_open_or_a_version_never_sent_is_not_placed() {
     let mut documents = Documents::default();
     assert!(matches!(
-        documents.diagnose(&path(), &report(None, &[X]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(None, &[X]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::NotOpen
     ));
     documents.open(
@@ -191,7 +231,13 @@ fn a_report_for_a_document_not_open_or_a_version_never_sent_is_not_placed() {
         false,
     );
     assert!(matches!(
-        documents.diagnose(&path(), &report(None, &[X]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(None, &[X]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::NotOpen
     ));
     assert!(documents.paths().contains(path().as_path()));
@@ -199,7 +245,13 @@ fn a_report_for_a_document_not_open_or_a_version_never_sent_is_not_placed() {
     while documents.next_whole().is_some() {}
     assert_eq!(documents.take_opened(), [path()]);
     assert!(matches!(
-        documents.diagnose(&path(), &report(Some(9), &[X]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(Some(9), &[X]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::Stale
     ));
 }
@@ -222,11 +274,22 @@ fn at_most_sixteen_texts_are_kept() {
     }
     assert_eq!(documents.given(1), KEPT_VERSIONS_MAX);
     assert!(matches!(
-        documents.diagnose(&path(), &report(Some(1), &[]), "fake", Encoding::Utf8),
+        documents.diagnose(
+            &path(),
+            (&report(Some(1), &[]), Kind::Published),
+            None,
+            "fake",
+            Encoding::Utf8
+        ),
         Diagnose::Stale
     ));
-    let (revision, _) =
-        placed(documents.diagnose(&path(), &report(Some(10), &[]), "fake", Encoding::Utf8));
+    let (revision, _) = placed(documents.diagnose(
+        &path(),
+        (&report(Some(10), &[]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
     assert_eq!(revision, 30);
 }
 
@@ -318,7 +381,7 @@ proptest! {
             text = after;
         }
         let Diagnose::For { revision, diagnostics, .. } =
-            documents.diagnose(&path(), &report(Some(1), &positions), "fake", encoding)
+            documents.diagnose(&path(), (&report(Some(1), &positions), Kind::Published), None, "fake", encoding)
         else {
             return Err(TestCaseError::fail("not placed"));
         };
@@ -361,4 +424,147 @@ fn a_whole_text_or_a_document_kept_from_the_server_keeps_only_its_latest() {
         change(&mut documents, 41 + n, &before, &large, Some(&[]));
     }
     assert_eq!(documents.given(1), 1, "a document kept from the server");
+}
+
+/// A report of `count` diagnostics of `severity`, each at `at`, for `version`.
+fn many(
+    version: Option<i32>,
+    at: (Position, Position),
+    severity: Severity,
+    count: usize,
+) -> Published {
+    let mut report = report(version, &vec![at; count]);
+    for reported in &mut report.diagnostics {
+        reported.severity = severity;
+    }
+    report
+}
+
+#[test]
+fn a_published_and_a_pulled_report_show_together_each_mapped_from_its_own_text() {
+    let mut documents = Documents::default();
+    open(&mut documents, "let x = 1;\n");
+    // A check's report for no version, placed against version 1.
+    let (_, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(None, &[X]), Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
+    assert_eq!(ranges, vec![4..5]);
+    let published = report(None, &[X]);
+    change(
+        &mut documents,
+        11,
+        "let x = 1;\n",
+        "// a\nlet x = 1;\n",
+        Some(&[insert(0, 5)]),
+    );
+    // A pull answered for version 2, on `a`: the check's stays where it was placed, moved by
+    // the change, not placed again against the newer text.
+    let a = (Position::new(0, 3), Position::new(0, 4));
+    let (revision, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(Some(2), &[a]), Kind::Pulled),
+        Some(&published),
+        "fake",
+        Encoding::Utf8,
+    ));
+    assert_eq!(revision, 11);
+    assert_eq!(ranges, vec![3..4, 9..10]);
+}
+
+#[test]
+fn the_other_kind_s_text_is_kept_while_a_versioned_report_lets_older_ones_go() {
+    let mut documents = Documents::default();
+    open(&mut documents, "let x = 1;\n");
+    let pulled = report(Some(1), &[X]);
+    placed(documents.diagnose(
+        &path(),
+        (&pulled, Kind::Pulled),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
+    for (revision, before, after) in [
+        (11, "let x = 1;\n", "// a\nlet x = 1;\n"),
+        (12, "// a\nlet x = 1;\n", "// a\n// a\nlet x = 1;\n"),
+    ] {
+        change(
+            &mut documents,
+            revision,
+            before,
+            after,
+            Some(&[insert(0, 5)]),
+        );
+    }
+    // Version 3's report would let 1 and 2 go, but the pulled report of 1 still needs 1.
+    let line_2 = (Position::new(2, 0), Position::new(2, 3));
+    for _ in 0..2 {
+        let (_, ranges) = placed(documents.diagnose(
+            &path(),
+            (&report(Some(3), &[line_2]), Kind::Published),
+            Some(&pulled),
+            "fake",
+            Encoding::Utf8,
+        ));
+        assert_eq!(ranges, vec![10..13, 14..15]);
+    }
+    assert_eq!(documents.given(1), 3);
+}
+
+#[test]
+fn the_two_reports_together_keep_the_most_severe_within_one_document_s_bound() {
+    let mut documents = Documents::default();
+    open(&mut documents, "let x = 1;\n");
+    let errors = many(Some(1), X, Severity::Error, DIAGNOSTICS_MAX - 1);
+    placed(documents.diagnose(
+        &path(),
+        (&errors, Kind::Published),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
+    let mut pulled = many(Some(1), X, Severity::Warning, 2);
+    pulled.diagnostics[1].severity = Severity::Error;
+    let Diagnose::For { diagnostics, .. } = documents.diagnose(
+        &path(),
+        (&pulled, Kind::Pulled),
+        Some(&errors),
+        "fake",
+        Encoding::Utf8,
+    ) else {
+        panic!("placed");
+    };
+    assert_eq!(diagnostics.len(), DIAGNOSTICS_MAX);
+    assert_eq!(
+        diagnostics.counts().errors as usize,
+        DIAGNOSTICS_MAX,
+        "the warning goes"
+    );
+}
+
+#[test]
+fn an_other_report_that_no_longer_places_is_left_out() {
+    let mut documents = Documents::default();
+    open(&mut documents, "let x = 1;\n");
+    let pulled = report(Some(1), &[X]);
+    placed(documents.diagnose(
+        &path(),
+        (&pulled, Kind::Pulled),
+        None,
+        "fake",
+        Encoding::Utf8,
+    ));
+    // A whole text: version 1 cannot be mapped to it.
+    change(&mut documents, 11, "let x = 1;\n", "fn x() {}\n", None);
+    let (_, ranges) = placed(documents.diagnose(
+        &path(),
+        (&report(Some(2), &[X]), Kind::Published),
+        Some(&pulled),
+        "fake",
+        Encoding::Utf8,
+    ));
+    assert_eq!(ranges, vec![4..5]);
 }

@@ -1,12 +1,13 @@
-//! enghi's keys (ADR 0191): `C-c n p` opens the task list, bound only while enghi is set up,
-//! and the list's own keys in `*enghi*`, its float's buffer, as enghi.el's task list reads them.
-//! `q` and `C-g` are the float's own, which close it (ADR 0193).
+//! enghi's keys (ADR 0191), bound only while enghi is set up, as the dispatcher leaves out a
+//! hidden command's keys: `C-c n c` captures a line to its Inbox and `C-c n p` opens the task
+//! list; then the list's own keys in `*enghi*`, its float's buffer, as enghi.el's task list
+//! reads them. `q` and `C-g` are the float's own, which close it (ADR 0193). enghi has no menu.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
 /// The global keys.
-pub const BINDINGS: &[(&str, &str)] = &[("C-c n p", "enghi-task-list")];
-
+pub const BINDINGS: &[(&str, &str)] =
+    &[("C-c n c", "enghi-capture"), ("C-c n p", "enghi-task-list")];
 /// `*enghi*`'s own keys, above the float's.
 pub const TASK_LIST: &[(&str, &str)] = &[
     ("j", "enghi-list-down"),

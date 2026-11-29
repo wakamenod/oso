@@ -331,6 +331,7 @@ pub const fn kind(kind: Kind) -> &'static str {
         Kind::Complete { .. } => "complete",
         Kind::Question { .. } => "question",
         Kind::Draft => "draft",
+        Kind::Date { .. } => "date",
     }
 }
 
@@ -412,6 +413,7 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     // A kill's buffer, a mark or a path is read in a prompt, which the channel
                     // never opens.
                     ArgSpec::Passphrase { .. }
+                    | ArgSpec::Date { .. }
                     | ArgSpec::CountAndClipboard
                     | ArgSpec::Command { .. }
                     | ArgSpec::Theme { .. }

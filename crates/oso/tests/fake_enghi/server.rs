@@ -29,7 +29,9 @@
 //! `PATCH` or `DELETE` with a body or a `Content-Type` but not JSON, are a 415. Each route's
 //! answers are given in order, the last again once they run out; `GET /api/status` answers
 //! `{"ok": true, "version": "fake"}` unless the script gives it; a request with no route gets
-//! a 404. `delay_ms` in an answer waits before it. `exit_after` ends the server once it has
+//! a 404. `delay_ms` in an answer waits before it. `version` in an answer is the version the
+//! item is at: a request whose JSON body carries another `version`, or none, gets a 409
+//! `version_conflict` in its place, as enghi answers a change to an item changed meanwhile. `exit_after` ends the server once it has
 //! answered that many requests. A server that has heard nothing for [`IDLE`] ends too, so that
 //! a flow that was cut short leaves no listener behind.
 
@@ -59,6 +61,8 @@ struct Answer {
     status: u16,
     body: String,
     delay: Duration,
+    /// The version a change must carry to get this answer, as enghi's item is at it.
+    version: Option<u64>,
 }
 
 /// What the script says.
@@ -142,6 +146,7 @@ fn parse(text: &str) -> Option<Script> {
                     delay: Duration::from_millis(
                         answer.get("delay_ms").and_then(Value::as_u64).unwrap_or(0),
                     ),
+                    version: answer.get("version").and_then(Value::as_u64),
                 })
             })
             .collect::<Option<Vec<_>>>()?;
@@ -207,7 +212,7 @@ fn serve(stream: TcpStream, script: &mut Script, requests: &Path) -> std::io::Re
     log.write_all(format!("{record}\n").as_bytes())?;
     let answer = refusal(&request).unwrap_or_else(|| {
         let path = request.target.split('?').next().unwrap_or("");
-        next_answer(script, &format!("{} {path}", request.method))
+        answer_for(script, &format!("{} {path}", request.method), &body)
     });
     std::thread::sleep(answer.delay);
     let reason = if answer.status < 400 { "OK" } else { "Error" };
@@ -230,6 +235,7 @@ fn refusal(request: &Request) -> Option<Answer> {
             status,
             body: json!({"error": error, "message": message}).to_string(),
             delay: Duration::ZERO,
+            version: None,
         })
     };
     if !is_loopback_name(&host_name(&request.host)) {
@@ -297,6 +303,28 @@ fn media_type(kind: &str) -> String {
         .to_ascii_lowercase()
 }
 
+/// The answer to a request on `route` with `body`: the route's next, unless that one names a
+/// version and `body`'s `version` is another or none, which enghi answers with a 409
+/// `version_conflict`, as an item changed meanwhile.
+fn answer_for(script: &mut Script, route: &str, body: &str) -> Answer {
+    let answer = next_answer(script, route);
+    let Some(version) = answer.version else {
+        return answer;
+    };
+    let carried = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|body| body.get("version")?.as_u64());
+    if carried == Some(version) {
+        return answer;
+    }
+    Answer {
+        status: 409,
+        body: json!({"error": "version_conflict", "message": "changed meanwhile"}).to_string(),
+        delay: Duration::ZERO,
+        version: None,
+    }
+}
+
 /// The route's next answer: the first left, or its last again; the status unless scripted; a
 /// 404 with no route.
 fn next_answer(script: &mut Script, route: &str) -> Answer {
@@ -307,19 +335,21 @@ fn next_answer(script: &mut Script, route: &str) -> Answer {
             status: 200,
             body: json!({"ok": true, "version": "fake"}).to_string(),
             delay: Duration::ZERO,
+            version: None,
         },
         _ => Answer {
             status: 404,
             body: json!({"error": "not_found", "message": format!("Not found: {route}")})
                 .to_string(),
             delay: Duration::ZERO,
+            version: None,
         },
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Request, next_answer, parse, refusal};
+    use super::{Request, answer_for, next_answer, parse, refusal};
 
     fn request(method: &str, host: &str, content_type: Option<&str>, length: usize) -> Request {
         Request {
@@ -398,5 +428,19 @@ mod tests {
         let status = next_answer(&mut script, "GET /api/status");
         assert_eq!(status.body, r#"{"ok":true,"version":"fake"}"#);
         assert!(parse("[]").is_none());
+    }
+
+    #[test]
+    fn a_change_at_another_version_is_a_conflict_as_enghi_answers() {
+        const SCRIPT: &str = r#"{"routes": {"PATCH /api/tasks/42": [{"status": 200, "body": {"id": 42}, "version": 3}]}}"#;
+        let at = |body: &str| answer_for(&mut parse(SCRIPT).unwrap(), "PATCH /api/tasks/42", body);
+        assert_eq!(at(r#"{"title": "t", "version": 3}"#).status, 200);
+        let stale = at(r#"{"title": "t", "version": 2}"#);
+        assert_eq!(stale.status, 409);
+        assert!(stale.body.contains("version_conflict"), "{}", stale.body);
+        assert_eq!(at(r#"{"title": "t"}"#).status, 409, "no version");
+        // An answer that names no version takes any.
+        let status = answer_for(&mut parse(SCRIPT).unwrap(), "GET /api/status", "");
+        assert_eq!(status.status, 200);
     }
 }

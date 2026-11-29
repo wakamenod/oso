@@ -236,6 +236,60 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
 - **The menu** on `C-c j` has `w`, `T` and `V`; `p`, `t` and `i` come with their commands
   (J2, J3), as the built-in menus leave out a head whose command is not there.
 
+## jejeje-test and jejeje-info (step 3, J2), as built
+
+Approved on 2026-11-29, through the orchestrator, with the public items
+`Editor::append_internal_text`, `JejejeRequest::Test { buffer, command }`, `TestAgain` and
+`Info { buffer }` (the enum no longer `Copy`), `Mode::Jejeje`, and the highlights and faces
+`JejejeAc`, `JejejeWa`, `JejejeTle`, `JejejeRe`, `JejejeSkip` and `JejejeDetail`:
+
+- **Commands:** `jejeje-test` (`TextOnPrefix`: with `C-u` the run command is read, an empty
+  answer keeping the file's), `jejeje-test-again` (`t` in the float: the last test with the
+  same command, else the buffer beneath) and `jejeje-info`, all `Person` and hidden with the
+  rest until `je` is found; the menu gains `t` and `i`. A buffer that may hold secrets is not
+  tested, and a run command a secret was yanked into is refused.
+- **The command** is `[jejeje.run.EXTENSION]` (the file's extension, lower case), else oso's
+  own. A typed one is split on whitespace and checked as a table's `run`, and replaces `run`
+  only: the extension's `compile` still runs first. The programs are found by oso, as `je` is,
+  leaving out the project, or the file's directory with none, and `run`'s program is given to
+  `je` by absolute path; a word of `run` with a space once the placeholders are filled in is
+  refused (`je` splits on whitespace and starts the program itself, no shell). The placeholders
+  are filled in one pass over each word as written, and a path with a brace is refused, so that
+  no file's name is read as a placeholder. `{out}` is `oso/jejeje/STEM-HASH` under the cache
+  directory, made for this user alone when the command names it; `{dir}` is the file's
+  directory.
+- **Runs** (`app/jejeje/testing.rs`, `stream.rs`): the compile (60 s), then `je test --command
+  RUN --tle SECONDS` (10 s, and each `test/*.in`'s time limit and 1 s more, counting at most
+  1000), or `je info` (10 s), each in the file's directory, as `je` reads `test/` and
+  `.je-meta.json` from its own; the base variables, `NO_COLOR=1` and `GOTOOLCHAIN=local`, input
+  closed, a session of its own, and no arguments in the spawn's log line but `je info`'s. Past
+  its limit, at a new test or `je info`, and at oso's exit (waiting 300 ms), the whole process
+  group gets `SIGKILL` (`Child::signal_group`), and so does what a run left in its group once
+  it exits, before it is reaped: J1's runs end only `je`. After a stop or a limit, output is
+  read for at most 2 s more. The file is tested as saved; the float says so when its buffer has
+  changes.
+- **Output:** read on the thread through a queue of 16 pieces of 64 KiB, so that a run that
+  writes faster waits on its pipe, and handed to the UI in whole lines, at most 64 KiB every
+  50 ms, with their highlights made on the thread. `append_internal_text` adds them at the end
+  of `*jejeje*`, splicing only there, so a chunk costs what it adds; a chunk of at most 16 KiB
+  spends the wraps' budget on its own rows, a longer one on the rows in view at the new end.
+  Standard error follows standard output. `NO_COLOR=1` is set, but
+  `je test` colours its verdicts whatever it says (owo-colors' direct calls), so SGR sequences
+  are taken out; every other control, invisible and bidi character is written out
+  (`git::printable`). 1 MiB a run is shown, counted as shown and shared by the compile and the
+  test, then a line that says it was cut; a line is at most 2000 characters. The rest is read away for the summary and never kept. `AC`, `WA`, `TLE`,
+  `RE` and `SKIP` are painted after a sample's `LABEL: `, as jejeje.el's font lock does; "All N
+  tests passed!" as `AC`, "N / M passed" as `WA`, and oso's own lines and a wrong answer's
+  labels quietly.
+- **The float:** centred, at most 100 columns and 75%, 30 rows and 60% (ADR 0193), opened empty
+  so that it follows what comes. A new run empties it, and an older run's output is dropped. The
+  echo area alone, not `*Messages*` or the log, says the summary ("✓ All N tests passed!",
+  "P / N passed"), or why the compile or `je` failed with the first line of its standard error,
+  or that it was stopped past its limit.
+- **`fake-je`** (`crates/oso/tests/fake_je/`), a dev-only binary that `just release-safety`
+  keeps out of release builds, answers `-V`, `config template_dir`, `info` and `test` as `je`
+  does, with its colours, and floods or hangs on cue, for the end-to-end flows.
+
 ## enghi's base (step 4, E1), as built
 
 - **`[enghi]`** (`config/enghi.rs`): `url`, only `http://127.0.0.1:PORT` with an optional `/`,
@@ -279,6 +333,50 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   enghi's `secure` does, and answers from a script. The end-to-end flow (`e2e/enghi.rs`) runs
   `enghi-status` against it; no test calls the person's enghi or opens a page.
 
+## enghi's capture (step 4, E2), as built
+
+- **`enghi-capture`** on `C-c n c` (`bindings/enghi.rs`), `Person`, reads one line in a
+  `Capture: ` prompt (history `enghi-capture`) and asks the host through
+  `EnghiRequest::Capture { text, tidy }`, whose `Debug` leaves the text out; the author
+  approved both, with `EnghiRequest` no longer `Copy`. The line is trimmed; an empty one, one
+  over 1000 characters and one a secret was yanked into (`answer_secret`) are refused before
+  anything is sent. It is hidden with `enghi-*`, so `C-c n` is undefined until enghi is set up.
+- **Around a secret:** `Invocation::answer_around_secret` and `Ctx::answer_around_secret()`,
+  approved by the author, say a buffer that may hold secrets was shown at the prompt's opening
+  or at any time before its answer (`Prompt::around_secret`, or `shows_secret()` as it
+  answered), carried in `Outcome::Answered`; set for a command that reads one answer. Such a
+  capture is asked with `tidy: false`, and goes to enghi untidied.
+- **The capture** is `POST /api/tasks` with the line as its title, on `oso-enghi` at once; the
+  task it answers gives the id and the version. The echo area says "Captured to enghi's Inbox",
+  with why there is no tidy, never the line.
+- **The tidy** (`app/enghi/tidy.rs`) is `enghi-tidy.el`'s prompt and schema with the input as
+  `{"captured": LINE}`, on an `oso-enghi-tidy` thread of its own through `sessions::oneshot`,
+  in `oneshot::ENGHI_TIDY` (`enghi-tidy`), killed at 120 s, at most four at once; an exit or a
+  restart's handoff kills them (`leave_enghi_tidies`, beside the dictation's fixes). Its
+  `[enghi] tidy` and `tidy_model` are those in force when the command ran.
+- **The answer's checks:** a title (at most 200 characters) and a note (at most 2000) trimmed,
+  their controls (but a note's line breaks), invisible and bidi characters and noncharacters
+  dropped, a tab as a space; an empty title is no answer. An address is any `http://` or
+  `https://`, in any case, to the first space, control, non-ASCII character or one of
+  ``<>"'`{}|\^``, and that again without its trailing `.,;:!?)]}`; the `url` is kept only if it
+  is, trimmed, one of the typed line's, exactly. A title or a note naming an address the line
+  does not hold refuses the whole answer, and so does one whose address is glued to a
+  character past ASCII (a full stop of another script, a full-width letter, which a browser's
+  reading of a host folds to ASCII) unless the line holds that whole run, up to a space, a
+  control or a delimiter. One that changes nothing is not sent.
+- **The change** is `PATCH /api/tasks/ID` with the title, the note with `Captured as: LINE` after
+  it, as `enghi-tidy.el` keeps it, the address if any, and the version the capture returned; a
+  `409` `version_conflict` says "changed meanwhile, so its tidy was left out". It goes back
+  through `oso-enghi`, so enghi still gets one call at a time, and to where the capture went:
+  the port, curl and timeout in force when the command ran, whatever `[enghi]` says by then. A
+  capture enghi answers with no version is not tidied. Its title is shown in the echo area
+  alone (`echo_withheld_text`); a refusal of the capture or of its change says its status
+  only, as enghi's message could repeat the line or the tidy's words.
+- **`fake-enghi`** learns `version` on an answer: a request whose body carries another version,
+  or none, gets a `409` `version_conflict`. The end-to-end flow captures against it with a
+  stand-in `claude` from `[sessions] claude`: the tidy at the version, the conflict, and no
+  tidy beside a `.env`.
+
 ## The task list (step 4, E3), as built
 
 - **`C-c n p`** runs `enghi-task-list`, bound only while enghi is set up. It asks for the
@@ -304,18 +402,21 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   own address through `open_link_unlogged`, which takes only `https`; `RET` its page through
   `Route`. A change's result shows as soon as its call returns, and the lists come again after
   it, the row kept; until they do another change waits, and moving does not. The eight calls
-  run one after another, a curl run each (about 11 ms here). The commands are `enghi-task-list` and `enghi-list-*`,
-  each asking the host with `EnghiRequest::TaskList(TaskListAct)`; the author approved them,
+  run one after another, a curl run each (about 11 ms here). The commands are
+  `enghi-task-list` and `enghi-list-*`, each asking the host with `EnghiRequest::TaskList(TaskListAct)`; the author approved them,
   `Mode::Enghi`, `TaskListAct`, `Highlight::EnghiCurrent` (the chosen row, drawn as a
   completion's chosen candidate; the rest reuse `*Spaces*`' and a card's highlights) and
   `oso_platform::process::open_link_unlogged`.
+- **In the app:** `app/enghi/task_list.rs` carries out each key's step and takes what the
+  thread brings, between `tasks` and `oso-enghi`.
 - **The float** hides behind a prompt or a question and comes back as it was: lists that come
   meanwhile are written, and the cursor goes back to the chosen row once it shows. Once it
   closes, the list ends, `*enghi*` goes, and the lists are freed on `oso-enghi`.
 - **What is logged:** a call's route and status, as before. What the list says outside its
   float (an action's result once it closed, an opened address, why the lists did not come)
   goes to the echo area withheld from the agent channel, the dev socket, the log and
-  `*Messages*`, as the float's text is. `enghi-status` now says its text unlogged.
+  `*Messages*`, as the float's text is. `enghi-status` and the capture's plain lines are now
+  said unlogged.
 - **Rows:** a reload keeps each list's chosen row on its task or project, wherever it went, or
   if it went on the row that took its place. A change waits while any job that brings lists is
   under way, a reopen's included, and a row read with no version is not changed.

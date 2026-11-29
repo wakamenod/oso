@@ -177,6 +177,9 @@ pub enum Mode {
     /// enghi's task list, `*enghi*`, in its float: the GTD lists, which oso writes from what
     /// enghi answers, with keys of its own (ADR 0191, E3).
     Enghi,
+    /// `*jejeje*`, what `je test` and `je info` wrote, which oso writes and a buffer float shows
+    /// (ADR 0191, ADR 0193): `t` runs the test again.
+    Jejeje,
 }
 
 impl Mode {
@@ -292,6 +295,7 @@ impl Mode {
             Self::Todo => "Todo",
             Self::Enghi => "enghi",
             Self::Plan => "Plan",
+            Self::Jejeje => "je",
         }
     }
 
@@ -346,6 +350,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitCommit
             | Self::GitLog
+            | Self::Jejeje
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -417,6 +422,7 @@ impl Mode {
             | Self::GitIssueList
             | Self::GitIssue
             | Self::GitLog
+            | Self::Jejeje
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove

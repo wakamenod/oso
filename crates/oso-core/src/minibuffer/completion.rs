@@ -1,12 +1,16 @@
 //! Where the parts of a prompt that completes go in its float, centered in the frame
 //! (ADR 0076): the count, the label and the answer on one row, with the candidates' rows right
-//! below it.
+//! below it, and a date prompt's, with its calendar's rows there (ADR 0193).
 //!
 //! Must not depend on: `editor`, `command` or `keymap`; it places text in cells.
 
 use super::{MIN_INPUT_COLUMNS, PromptLayout, cells_of, cut_to};
 use crate::complete::ROWS;
-use crate::frame::{CellRect, FrameLayout, completion_regions};
+use crate::frame::{CellRect, FloatRegions, FrameLayout, completion_regions};
+
+/// The rows of a date prompt's calendar under its answer (ADR 0193): the month's name, the
+/// weekdays' and six weeks, so that it keeps one height whatever the month.
+pub(crate) const CALENDAR_ROWS: usize = 8;
 
 /// The cells between the count, the label and the answer.
 const GAP: usize = 1;
@@ -31,6 +35,26 @@ pub(crate) fn completion_layout(
     previews: bool,
 ) -> PromptLayout {
     let regions = completion_regions(frame, ROWS, previews);
+    centred_layout(regions, label, message, count_cells(total, cut))
+}
+
+/// Where a date prompt that says `label` goes in a frame laid out as `frame`, with `message` at
+/// the end of its answer (ADR 0193): at a completion's place, its answer's row as a
+/// completion's with no count, and [`CALENDAR_ROWS`] rows of its calendar below in the
+/// candidates' place.
+pub(crate) fn date_layout(frame: &FrameLayout, label: &str, message: Option<&str>) -> PromptLayout {
+    let regions = completion_regions(frame, CALENDAR_ROWS, false);
+    centred_layout(regions, label, message, 0)
+}
+
+/// The parts of a float at the center in `regions`: a count of `count` cells, the label and the
+/// answer on its first row.
+fn centred_layout(
+    regions: FloatRegions,
+    label: &str,
+    message: Option<&str>,
+    count: usize,
+) -> PromptLayout {
     let inner = regions.inner;
     let rect = |column: usize, columns: usize| {
         let columns = if inner.rows == 0 {
@@ -45,8 +69,8 @@ pub(crate) fn completion_layout(
             columns,
         }
     };
-    let count = count_cells(total, cut).min(inner.columns.saturating_sub(MIN_INPUT_COLUMNS));
-    let at_label = (count + GAP).min(inner.columns);
+    let count = count.min(inner.columns.saturating_sub(MIN_INPUT_COLUMNS));
+    let at_label = (count + usize::from(count > 0) * GAP).min(inner.columns);
     let (shown, cut) = cut_to(label, inner.columns / 3);
     let label_columns = cells_of(shown) + cells_of(cut);
     let start =

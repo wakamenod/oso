@@ -258,6 +258,11 @@ pub struct Invocation<'a> {
     /// (ADR 0044), so that a command keeps no such answer where others read it. For a
     /// command that reads two, of either.
     pub answer_secret: bool,
+    /// Whether a buffer that may hold secrets was shown while the prompt that gave
+    /// [`Invocation::answer`] was open, or as it gave it (ADR 0191): what was typed may have
+    /// been read off it, so a command sends it to no model. Set for a command that reads one
+    /// answer.
+    pub answer_around_secret: bool,
     /// What a second prompt read, for [`ArgSpec::Replace`] (ADR 0113),
     /// [`ArgSpec::DirectoryAndTextOnPrefix`], [`ArgSpec::ListedAndNoteUnlessRegion`] and,
     /// after a prefix argument, the base of [`ArgSpec::BranchAndBaseOnPrefix`] (ADR 0121).
@@ -344,6 +349,12 @@ impl<'a> Ctx<'a> {
     /// Whether the answer came from a prompt whose buffer may hold secrets.
     pub fn answer_secret(&self) -> bool {
         self.invocation.answer_secret
+    }
+
+    /// Whether a buffer that may hold secrets was shown around the prompt that gave the
+    /// answer, as [`Invocation::answer_around_secret`] says.
+    pub fn answer_around_secret(&self) -> bool {
+        self.invocation.answer_around_secret
     }
 
     /// The string to replace and its replacement, read for a command whose [`ArgSpec`] is

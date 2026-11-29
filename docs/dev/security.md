@@ -525,6 +525,57 @@ network features.
   and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that
   brings lists is under way, and a reload keeps the chosen row on its task, so a key acts on
   the row it was pressed on; a row read with no version is not changed.
+- `jejeje-test` (step 3, J2) builds the buffer's file and runs `je test` on it, in trusted and
+  untrusted projects alike (the author's exception, ADR 0191's "Trust"). Its command comes only
+  from `[jejeje.run.EXTENSION]`, oso's own table or what the person types after `C-u`, checked
+  as a table's `run`; nothing in a project names a program. `compile` runs as an argument
+  array, its program by absolute path or found on `PATH` without the current directory and the
+  project (with none, the file's directory); `run`'s program is found the same way and given to
+  `je` by absolute path, so `je`'s own lookup chooses nothing (`je` splits the command on
+  whitespace and starts it itself, with no shell), and a word of it with a space is refused.
+  Placeholders are filled in one pass over each word as written, and a solution whose path holds
+  a brace is refused, so a file's name cannot name another file. On Windows only an `.exe`
+  runs. `{out}` is in `oso/jejeje` under the cache directory, made for this user alone
+  (`PrivateDir`). The compile, `je test` and `je info` run in the buffer's directory with the
+  base variables, `NO_COLOR=1` and `GOTOOLCHAIN=local`, input closed, each in a session of its
+  own, and the spawn's log line leaves out the compile's and the test's arguments, which may be
+  what the person typed. On Unix, past its limit (60 s for a compile, 10 s for `je info`, 10 s
+  and the samples' time limits for a test), at the next test or `je info`, and at oso's exit
+  (which waits 300 ms), the whole process group gets `SIGKILL`, and once the run exits what it
+  left in its group does too, before it is reaped; what is still read after a stop or a limit
+  is read for at most 2 s. A buffer that may hold secrets is not tested, and a run command a
+  secret was yanked into is refused. What a run writes goes to `*jejeje*` in a buffer float,
+  which the agent channel and the dev socket do not read: `je` colours its verdicts whatever
+  `NO_COLOR` says, so SGR sequences are taken out and every other control, invisible and bidi
+  character is written out; 1 MiB a run is shown, counted as shown, a line at most 2000
+  characters, and the rest is read away for the summary, never kept. None of it reaches a log
+  or `*Messages*`: the summary, or the first line of standard error with a failure, is shown in
+  the echo area alone.
+- enghi's capture (ADR 0191, step 4, E2) sends the typed line, at most 1000 characters, to
+  enghi at once, and then to Anthropic through the person's `claude -p` for its tidy, unless
+  `[enghi] tidy = false`: the line alone, as one JSON object on its standard input that the
+  system prompt calls data, never in an argument. The run is `sessions::oneshot`'s, as a
+  space's naming is: no tool, no MCP server, no project setting and no session kept, `haiku`
+  unless `[enghi] tidy_model` says, in a new private directory under the state directory's
+  `enghi-tidy`, which the sessions list leaves out, killed at 120 s and at an exit or a
+  restart's handoff, at most four at once. Its answer is untrusted text: the title (at most 200
+  characters) and the note (at most 2000) lose their controls, invisible and bidi characters
+  and noncharacters; the address is kept only if it is `http(s)` and was typed whole, as
+  written; and an answer whose title or note names an `http(s)` address that was not typed is
+  refused, as is one whose address is glued to a character past ASCII, such as `。` or a
+  full-width letter, which a browser's host reading folds to ASCII, unless the line holds that
+  whole run. Only `http(s)://` addresses are looked for: a bare `www.` host or a `//` link in
+  the title or the note is kept as text, which matters only if enghi turns it into a link. The
+  change carries the version the capture returned, and goes to the port the capture went to,
+  so an item changed meanwhile is left alone, and a capture with no version is not tidied; it
+  sets only the title, the note (the line as typed at its end) and the address. A line holding what was yanked from a buffer that may hold secrets is refused
+  before anything is sent; one typed while such a buffer was shown, at the prompt's opening or
+  at any time before its answer, goes to enghi but not to Claude. The tidy's words are shown
+  in the echo area alone, withheld from the dev socket and agents, and never in `*Messages*`
+  or the log, which records only each call's route and status; enghi's refusal of the capture
+  or of the change is said by its status alone, as its message could repeat them. A line that
+  steers Claude can only change its own item's title and note, which the person typed and can
+  read.
 - A dictation's fix (ADR 0175, step 2) sends the dictated text, `[dictation]
   fix_context_lines` lines on each side (3 unless set, at most 20, and at most 4 KiB a side),
   the mode's name and TypeWhisper's dictionary, capped, to Anthropic through the person's

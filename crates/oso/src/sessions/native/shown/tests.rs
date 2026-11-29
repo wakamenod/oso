@@ -469,7 +469,13 @@ fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::GitLane5
         | Highlight::GitLane6
         | Highlight::GitLane7
-        | Highlight::GitTag => false,
+        | Highlight::GitTag
+        | Highlight::JejejeAc
+        | Highlight::JejejeWa
+        | Highlight::JejejeTle
+        | Highlight::JejejeRe
+        | Highlight::JejejeSkip
+        | Highlight::JejejeDetail => false,
     }
 }
 

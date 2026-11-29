@@ -45,6 +45,8 @@ pub(super) struct Keymaps {
     pub(super) completing: Keymap,
     /// The keys of a review comment's draft, above the global ones (ADR 0122).
     pub(super) draft: Keymap,
+    /// The keys of a date prompt, with the minibuffer's, above the global ones (ADR 0193).
+    pub(super) date: Keymap,
     /// The keys of a search under way, in place of the others (ADR 0082).
     pub(super) isearch: Keymap,
     /// The keys of a jump under way, in place of the others, isearch's too (ADR 0116).
@@ -88,7 +90,7 @@ impl Keymaps {
     /// and no user keys.
     pub(super) fn new(registry: &Registry, global: Keymap) -> Self {
         let (digits, minus) = bindings::prefix_keymaps(registry);
-        let [minibuffer, question, completing, draft] = bindings::prompt_keymaps(registry);
+        let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
         let (popup, popup_commands) = bindings::popup_keymaps(registry);
         Self {
@@ -99,6 +101,7 @@ impl Keymaps {
             question,
             completing,
             draft,
+            date,
             isearch: bindings::isearch_keymap(registry),
             jump: bindings::jump_keymap(registry),
             replace: bindings::replace_keymap(registry),
@@ -129,6 +132,7 @@ impl Keymaps {
             question,
             completing,
             draft,
+            date,
             isearch,
             jump,
             replace,
@@ -155,6 +159,7 @@ impl Keymaps {
             question,
             completing,
             draft,
+            date,
             isearch,
             jump,
             replace,
@@ -278,6 +283,8 @@ impl Keymaps {
                 Kind::Complete { .. } => Some(&self.completing),
                 // `RET` breaks a line in a draft, which `C-c C-c` keeps (ADR 0122).
                 Kind::Draft => Some(&self.draft),
+                // The calendar's keys move its day (ADR 0193).
+                Kind::Date { .. } => Some(&self.date),
                 _ => Some(&self.minibuffer),
             }
         } else {

@@ -55,6 +55,9 @@ struct Kept {
     closed: Option<Closed>,
     /// The texts given last, oldest first: the last is `text`.
     given: VecDeque<Given>,
+    /// The version each kind's last report was placed against, by [`Kind`] (ADR 0192, step
+    /// 4): one that names none is placed again there when the other kind's comes.
+    placed: [Option<i32>; 2],
 }
 
 /// A whole text that waits for room in the writer's queue.
@@ -116,6 +119,7 @@ impl Documents {
             save_after: false,
             closed,
             given,
+            placed: [None; 2],
         };
         self.0.insert(document.id, kept);
         // Said of every open, so that a report about an earlier document of the same id never
@@ -257,6 +261,7 @@ impl Documents {
             kept.sent = false;
             kept.waits = Waits::Nothing;
             kept.save_after = false;
+            kept.placed = [None; 2];
         }
     }
 
@@ -274,14 +279,14 @@ impl Documents {
         self.0.values().any(|kept| kept.waits != Waits::Nothing)
     }
 
-    /// The next whole text that waits, as notifications to send in order: an open, or a change of
-    /// the whole text and the save that waited for it. Built only as it goes, so that what
-    /// waits takes no more than the documents' ropes.
-    pub(super) fn next_whole(&mut self) -> Option<Vec<(&'static str, Value)>> {
-        let kept = self
+    /// The next whole text that waits, as its document's id and notifications to send in order:
+    /// an open, or a change of the whole text and the save that waited for it. Built only as it
+    /// goes, so that what waits takes no more than the documents' ropes.
+    pub(super) fn next_whole(&mut self) -> Option<(u64, Vec<(&'static str, Value)>)> {
+        let (&id, kept) = self
             .0
-            .values_mut()
-            .find(|kept| kept.waits != Waits::Nothing)?;
+            .iter_mut()
+            .find(|(_, kept)| kept.waits != Waits::Nothing)?;
         let waited = std::mem::replace(&mut kept.waits, Waits::Nothing);
         kept.version += 1;
         kept.went_as(kept.version);
@@ -311,7 +316,7 @@ impl Documents {
         if std::mem::take(&mut kept.save_after) {
             send.push(("textDocument/didSave", identifier(&kept.uri)));
         }
-        Some(send)
+        Some((id, send))
     }
 
     /// The paths opened with the server since the last call, for a report kept from before.
@@ -322,6 +327,14 @@ impl Documents {
     /// The path document `id`'s URI reads as, if it is kept and reads as one.
     pub(super) fn path_of(&self, id: u64) -> Option<PathBuf> {
         self.0.get(&id)?.path.clone()
+    }
+
+    /// The ids of the documents at `path`.
+    pub(super) fn ids_at(&self, path: &Path) -> Vec<u64> {
+        (self.0.iter())
+            .filter(|(_, kept)| kept.path.as_deref() == Some(path))
+            .map(|(id, _)| *id)
+            .collect()
     }
 
     /// The paths of the documents open with the server, or waiting to be.

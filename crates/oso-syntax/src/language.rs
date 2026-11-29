@@ -109,6 +109,7 @@ impl Language {
             | Mode::GitPrMessage
             | Mode::ReviewMessage
             | Mode::GitLog
+            | Mode::Jejeje
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove

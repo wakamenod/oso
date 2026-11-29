@@ -110,8 +110,15 @@ A git worktree is trusted while its main repository is. `M-x untrust-project` ta
 
 In a trusted project, visiting a file starts its language server for the project, if it is
 installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~/go/bin`), the
-project's own TypeScript server in `node_modules`, or `tsc --lsp`, texlab, sourcekit-lsp, taplo
-and marksman. One that is not installed is said once. The modeline says `lsp` after the project's name: dim while it starts,
+project's own TypeScript server in `node_modules`, or `tsc --lsp`, texlab, sourcekit-lsp, taplo,
+marksman, ruby-lsp, clangd for C and C++, and bash-language-server for shell scripts but zsh's.
+One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
+runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
+installed. clangd reads the project's `compile_commands.json` (CMake writes one with
+`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), at the root or in `build/`, or its `compile_flags.txt`;
+without one it guesses the flags, which oso says once a project. The modeline says `lsp` after
+the project's name: dim while it starts,
 `lsp 34%` while it indexes, `lsp!` if it stopped after crashing three times. `*LSP*` says what
 the servers did. `M-x lsp-restart` starts the buffer's server again, `M-x lsp-shutdown` stops it
 until `M-x lsp-start`, and untrusting the project stops it. In a buffer a server follows,
@@ -1032,8 +1039,17 @@ Emacs. It is there once oso finds `je`: `[jejeje] je` by absolute path, else `je
 oso looks at start and each time `config.toml` changes; until it finds one, the commands below
 are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 
-- `C-c j` opens the jejeje menu: `w` the problem's page, `T` the template, `V` the version.
-  `p` (prepare), `t` (test) and `i` (info) come later.
+- `C-c j` opens the jejeje menu: `t` the test, `i` the contest's info, `w` the problem's page,
+  `T` the template, `V` the version. `p` (prepare) comes later.
+- `t` (`jejeje-test`) builds the current file and runs `je test` on the samples in its
+  directory's `test/`, as `[jejeje.run]` below says. The output shows in a float at the centre
+  as it comes, AC, WA, TLE, RE and SKIP in colour, and the echo area says how many passed. In
+  the float, `t` runs the test again, `C-v`, `M-v`, `SPC` and `DEL` scroll, and `q` or `C-g`
+  closes it; any other key closes it and does what it does in the file. With `C-u`, the run
+  command is asked first, in place of the file's own (`{file}` and the others work there too).
+  The file is tested as saved. A test still running stops when another starts, and when oso
+  quits.
+- `i` (`jejeje-info`) shows `je info`, the contest's name and tasks, in the same float.
 - `w` (`jejeje-browse-problem`) reads the `.je-meta.json` that `je prepare` wrote, in the
   buffer's directory or one above, and opens the page of the task named as the directory is
   (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;
@@ -1063,10 +1079,16 @@ oso is a client of enghi, the local wiki and GTD server, as enghi.el is in Emacs
 once `[enghi] url` says where enghi runs; until then the commands below are not in `M-x`, and
 oso calls nothing. oso calls enghi through curl, and only on `127.0.0.1`.
 
+- `C-c n c` (`enghi-capture`) asks for a line and puts it in the Inbox at once. Then, in the
+  background, your `claude -p` turns it into a short title and a note, and the item is
+  changed to them; the line as you typed it stays at the note's end. Capturing never waits
+  for Claude, and an item you changed meanwhile is left alone. A URL is kept only if you typed
+  it. A line typed while a buffer that may hold secrets is shown is captured but not tidied,
+  and one holding what you yanked from such a buffer is not sent.
 - `enghi-status` says whether enghi runs, and its version.
 - `enghi-browse-gtd` opens enghi's GTD top in the browser.
 
-Capturing to the Inbox (`C-c n c`) and the task list (`C-c n p`) come later.
+The task list (`C-c n p`) comes later.
 
 ```toml
 [enghi]
@@ -1077,7 +1099,7 @@ url = "http://127.0.0.1:7777"
 curl = "/usr/bin/curl"
 # How long a call may take, in seconds: 1 to 60, 10 unless set.
 timeout = 10
-# Whether claude -p tidies a capture, and with which model (with the capture, later).
+# Whether claude -p tidies a capture, and with which model.
 tidy = true
 tidy_model = "haiku"
 ```

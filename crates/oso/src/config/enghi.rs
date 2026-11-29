@@ -66,19 +66,11 @@ impl Enghi {
     }
 
     /// Whether a capture is tidied.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a capture's tidy reads it (ADR 0191, step 4, E2)")
-    )]
     pub fn tidy(&self) -> bool {
         self.tidy.unwrap_or(true)
     }
 
     /// The model a capture is tidied with.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "a capture's tidy reads it (ADR 0191, step 4, E2)")
-    )]
     pub fn tidy_model(&self) -> &str {
         self.tidy_model.as_deref().unwrap_or(TIDY_MODEL)
     }

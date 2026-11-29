@@ -42,13 +42,24 @@ const UNKNOWN: Size = Size {
 };
 
 /// What a key asks of the host.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(PartialEq, Eq)]
 pub enum Step {
     Nothing,
     /// Draw the list again.
     Draw,
     /// Send this job to the thread.
     Send(Kind),
+}
+
+impl std::fmt::Debug for Step {
+    /// Never what a job carries: a title, a line or an address.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::Nothing => "Nothing",
+            Self::Draw => "Draw",
+            Self::Send(_) => "Send(..)",
+        })
+    }
 }
 
 /// What lists that came back came to.

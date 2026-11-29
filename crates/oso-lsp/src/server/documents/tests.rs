@@ -184,7 +184,7 @@ fn methods(out: &Out) -> Vec<&'static str> {
 /// Every whole text that waits, sent as room allows: here, at once.
 fn waiting(documents: &mut Documents) -> Vec<(&'static str, Value)> {
     let mut sent = Vec::new();
-    while let Some(next) = documents.next_whole() {
+    while let Some((_, next)) = documents.next_whole() {
         sent.extend(next);
     }
     sent

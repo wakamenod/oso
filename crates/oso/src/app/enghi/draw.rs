@@ -16,6 +16,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
+use oso_core::date::Date;
 use oso_core::display_map::text_clusters;
 
 use super::api::Task;
@@ -275,7 +276,8 @@ fn age(created: &str, now: i64) -> Option<String> {
     if date.next().is_some() || clock.next().is_some() {
         return None;
     }
-    let days = crate::sessions::registry::days_from_civil(year, month, day);
+    let date = Date::new(year, u8::try_from(month).ok()?, u8::try_from(day).ok()?)?;
+    let days = date.days();
     let then = days * 86_400 + hour * 3600 + minute * 60 + second;
     match (now - then).div_euclid(86_400) {
         days if days < 1 => Some("today".to_owned()),

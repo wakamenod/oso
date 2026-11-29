@@ -175,6 +175,38 @@ fn an_answer_given_once_a_secret_came_beneath_enters_no_history() {
     assert_eq!(editor.histories.entries("line").count(), 0);
 }
 
+/// Whether the answer of a prompt `editor` opens, after `meanwhile`, says a secret was shown
+/// around it.
+fn answered_around_secret(mut editor: Editor, meanwhile: impl FnOnce(&mut Editor)) -> bool {
+    editor
+        .open_prompt("Capture: ", Kind::Text { history: None })
+        .unwrap();
+    meanwhile(&mut editor);
+    type_in_prompt(&mut editor, "milk");
+    editor.submit_prompt().unwrap();
+    let Some(Outcome::Answered { around_secret, .. }) = editor.take_prompt_outcome() else {
+        panic!("no answer");
+    };
+    around_secret
+}
+
+#[test]
+fn an_answer_says_whether_a_secret_was_shown_while_its_prompt_was_open() {
+    assert!(!answered_around_secret(editor(3), |_| {}));
+    assert!(answered_around_secret(
+        Editor::with_buffer(secret_buffer()),
+        |_| {}
+    ));
+    // Shown beneath and gone again before the answer: still around it.
+    assert!(answered_around_secret(editor(3), |editor| {
+        let plain = editor.tiled().0.buffer();
+        let secret = editor.add_buffer(secret_buffer());
+        editor.show(secret);
+        editor.show(plain);
+        assert!(!editor.shows_secret());
+    }));
+}
+
 #[test]
 fn a_region_in_the_answer_takes_its_cells_and_not_the_window_beneath() {
     let mut editor = editor(3);

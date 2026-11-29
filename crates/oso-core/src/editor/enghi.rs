@@ -8,14 +8,33 @@ use super::Editor;
 
 /// What a command asks of the host for enghi. None names a buffer: enghi reads nothing from
 /// one.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum EnghiRequest {
     /// Say in the echo area whether enghi runs at `[enghi] url`, and its version.
     Status,
     /// Open enghi's GTD top in the browser.
     BrowseGtd,
+    /// Capture `text`, a line the person typed, to the Inbox, then have `claude -p` tidy it
+    /// if `tidy`: not when a buffer that may hold secrets was shown as it was typed (ADR 0191,
+    /// step 4, E2).
+    Capture { text: String, tidy: bool },
     /// Open the task list, or act in it with one of its keys.
     TaskList(TaskListAct),
+}
+
+impl std::fmt::Debug for EnghiRequest {
+    /// Never the captured text, which is the person's.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Status => f.write_str("Status"),
+            Self::BrowseGtd => f.write_str("BrowseGtd"),
+            Self::Capture { tidy, .. } => f
+                .debug_struct("Capture")
+                .field("tidy", tidy)
+                .finish_non_exhaustive(),
+            Self::TaskList(act) => f.debug_tuple("TaskList").field(act).finish(),
+        }
+    }
 }
 
 /// What a key of enghi's task list asks (ADR 0191, E3): the host keeps the lists and the row
@@ -88,5 +107,14 @@ mod tests {
             [EnghiRequest::BrowseGtd, EnghiRequest::Status]
         );
         assert!(editor.take_enghi_requests().is_empty());
+    }
+
+    #[test]
+    fn a_capture_never_prints_its_text() {
+        let capture = EnghiRequest::Capture {
+            text: "call the bank".into(),
+            tidy: true,
+        };
+        assert!(!format!("{capture:?}").contains("bank"));
     }
 }

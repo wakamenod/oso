@@ -626,6 +626,8 @@ mod composer_tests;
 #[cfg(test)]
 mod cursor_tests;
 #[cfg(test)]
+mod date_prompt_tests;
+#[cfg(test)]
 mod defun_tests;
 #[cfg(test)]
 mod dictation_tests;
@@ -641,6 +643,8 @@ mod edit_tests;
 mod editorconfig_tests;
 #[cfg(test)]
 mod emergency_tests;
+#[cfg(test)]
+mod enghi_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]

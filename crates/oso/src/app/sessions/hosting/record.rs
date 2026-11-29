@@ -69,6 +69,8 @@ impl App {
         // Nor does a dictation's fix, which would edit the buffer the next oso takes over
         // (ADR 0175, step 2).
         self.leave_dictation_fixes();
+        // Nor does an enghi capture's tidy, whose capture stays as typed (ADR 0191).
+        self.leave_enghi_tidies();
         // Nor does a native session's `claude`: it is stopped, and resumed by the next oso
         // (ADR 0165, Q8).
         self.kill_native_sessions();
