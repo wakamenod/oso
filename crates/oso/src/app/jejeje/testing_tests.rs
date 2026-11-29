@@ -4,6 +4,8 @@
 //!
 //! Must not depend on: a window or the UI thread; these run on the test's thread.
 
+#![cfg(unix)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -23,7 +25,6 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 /// A stand-in program `name` in `dir` that runs `body` with `sh`.
-#[cfg(unix)]
 fn stand_in(dir: &Path, name: &str, body: &str) -> PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let path = dir.join(name);
@@ -81,7 +82,6 @@ fn the_time_limit_grows_with_the_samples() {
     assert_eq!(limit(base, 5000, 100), limit(base, 1000, 100));
 }
 
-#[cfg(unix)]
 #[test]
 fn a_compiled_solution_is_built_then_je_runs_it_in_its_directory() {
     let dir = scratch("compiled");
@@ -131,7 +131,6 @@ fn a_compiled_solution_is_built_then_je_runs_it_in_its_directory() {
             problem = problem.display(),
         )
     );
-    #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let mode = fs::metadata(dir.join("out")).unwrap().permissions().mode();
@@ -140,7 +139,6 @@ fn a_compiled_solution_is_built_then_je_runs_it_in_its_directory() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn a_failed_compile_runs_no_test() {
     let dir = scratch("compile-fails");
@@ -166,7 +164,6 @@ fn a_failed_compile_runs_no_test() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn a_failed_or_slow_je_is_said() {
     let dir = scratch("je-fails");
@@ -204,7 +201,6 @@ fn a_failed_or_slow_je_is_said() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn what_cannot_run_is_said_before_anything_runs() {
     let dir = scratch("refused");
@@ -233,7 +229,6 @@ fn what_cannot_run_is_said_before_anything_runs() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn a_modified_buffer_is_said_to_be_tested_as_saved() {
     let dir = scratch("modified");
@@ -254,7 +249,6 @@ fn a_modified_buffer_is_said_to_be_tested_as_saved() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-#[cfg(unix)]
 #[test]
 fn info_is_je_info_in_the_buffer_s_directory() {
     let dir = scratch("info");

@@ -62,7 +62,7 @@ impl Stop {
     }
 
     /// Whether the run has ended.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(super) fn is_done(&self) -> bool {
         *self
             .done
