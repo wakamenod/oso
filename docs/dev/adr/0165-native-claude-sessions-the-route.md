@@ -576,7 +576,9 @@ check's change.
   Amended on 2026-11-29: the slot is bound to the process that first held it while the
   session's `claude` runs, so one that claims it after that connection dropped is refused
   too, and only the same bridge connects again (ADR 0121, "A bridge slot is kept for its
-  first process, as amended").
+  first process, as amended"). Amended again the same day: the session's channel slot is
+  held only by the process this slot is bound to, and the bridge connects to the channel
+  just after this socket, as `initialize` comes.
   The bridge sends the tool's name, the call's id and its input, if that is at most 64 KiB as
   JSON, and gives the CLI back the input it sent, unchanged, as `updatedInput` on an `allow`
   (but an `AskUserQuestion`'s, which takes the person's answers, part 2e-2, and an

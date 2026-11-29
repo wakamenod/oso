@@ -23,6 +23,8 @@ struct Asked {
     protocol: u32,
     /// What each `version` was given.
     versions: Vec<Value>,
+    /// A `version` that says `early` is refused, as a claim oso does not believe is.
+    refuses_early: bool,
 }
 
 impl Default for Asked {
@@ -33,6 +35,7 @@ impl Default for Asked {
             breaks: false,
             protocol: PROTOCOL_VERSION,
             versions: Vec::new(),
+            refuses_early: false,
         }
     }
 }
@@ -43,7 +46,11 @@ impl Link for StandIn {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, Failed> {
         let mut asked = self.0.borrow_mut();
         if method == "version" {
+            let early = params["early"] == true;
             asked.versions.push(params);
+            if early && asked.refuses_early {
+                return Err(Failed::Refused("not let in unasked".into()));
+            }
             return Ok(json!({ "protocol": asked.protocol }));
         }
         asked.calls.push((method.to_owned(), params.clone()));
@@ -471,6 +478,77 @@ fn a_call_that_waits_ends_when_the_agents_stdin_does() {
 
 mod cancel;
 mod target;
+
+/// A hosted session's bridge connects to the channel as MCP's `initialize` comes, saying it is
+/// early, before any command its session runs could claim the session; one oso does not let
+/// in then connects again when a call needs it, as any. A bridge of no session waits for a call.
+#[test]
+fn a_sessions_bridge_connects_the_channel_as_it_initializes() {
+    let initialize = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} });
+    let asked: Rc<RefCell<Asked>> = Rc::default();
+    let mut session = bridge(&asked).for_session(Some("id-1".into()));
+    response(&mut session, &initialize);
+    assert_eq!(
+        asked.borrow().versions,
+        [json!({ "session": "id-1", "early": true })]
+    );
+    response(&mut session, &call("state", &json!({})));
+    assert_eq!(
+        asked.borrow().connects,
+        1,
+        "the early connection serves the call"
+    );
+    let refused: Rc<RefCell<Asked>> = Rc::default();
+    refused.borrow_mut().refuses_early = true;
+    let mut session = bridge(&refused).for_session(Some("id-1".into()));
+    response(&mut session, &initialize);
+    response(&mut session, &call("state", &json!({})));
+    assert_eq!(
+        refused.borrow().versions,
+        [
+            json!({ "session": "id-1", "early": true }),
+            json!({ "session": "id-1" })
+        ]
+    );
+    let plain: Rc<RefCell<Asked>> = Rc::default();
+    response(&mut bridge(&plain), &initialize);
+    assert_eq!(plain.borrow().connects, 0);
+}
+
+/// A link that logs, under `name`, each `version` it is asked.
+struct Logged(&'static str, Rc<RefCell<Vec<String>>>);
+
+impl Link for Logged {
+    fn call(&mut self, method: &str, params: Value) -> Result<Value, Failed> {
+        self.1
+            .borrow_mut()
+            .push(format!("{} {method} {params}", self.0));
+        Ok(json!({ "protocol": PROTOCOL_VERSION }))
+    }
+}
+
+/// A native session's bridge takes the sessions' socket first, and the channel only once that
+/// answered, which a native session's channel slot is tied to.
+#[test]
+fn a_native_sessions_bridge_connects_the_sessions_socket_before_the_channel() {
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let on = |name: &'static str| -> Connect {
+        let log = Rc::clone(&log);
+        Box::new(move || Ok(Box::new(Logged(name, Rc::clone(&log))) as Box<dyn Link>))
+    };
+    let mut bridge = Bridge::new(on("channel"))
+        .for_session(Some("id-1".into()))
+        .with_permission(on("socket"));
+    let initialize = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} });
+    response(&mut bridge, &initialize);
+    assert_eq!(
+        *log.borrow(),
+        [
+            r#"socket version {"session":"id-1"}"#,
+            r#"channel version {"early":true,"session":"id-1"}"#,
+        ]
+    );
+}
 
 #[test]
 fn a_hosted_sessions_bridge_names_its_session_when_it_connects() {

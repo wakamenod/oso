@@ -1254,6 +1254,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     holds a slot again. The cost: an MCP server that Claude Code itself starts again, as on a
     reconnect or after it crashed, is a new process, so it asks as any connection, has no
     session tools and asks no permission until the session is resumed.
+  - A session's bridge takes its slots as MCP's `initialize` comes (a native session's
+    sessions' socket first, then the channel). That early connection is refused at once if
+    it is not let in unasked, never asked about. A native session's channel slot is held only
+    by the process its permission slot is bound to; where the system says no start, by the
+    process with that id while its connection there is open.
 - A hosted session's state comes from rules over its screen, which a model wrote: untrusted
   text ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). No state authorises anything, and
   needs input is set only by a rule that knows a dialog; an unknown prompt is idle. The rules

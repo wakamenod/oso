@@ -87,8 +87,12 @@ pub struct Request {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Method {
     /// The protocol version, which needs no UI, and the session a hosted session's bridge
-    /// claims, as the bridge gave it (ADR 0121).
-    Version { session: Option<String> },
+    /// claims, as the bridge gave it (ADR 0121). `early`: the bridge connects before any call
+    /// needs it, so a claim that is not believed is refused at once rather than asked about.
+    Version {
+        session: Option<String>,
+        early: bool,
+    },
     /// Work for the UI thread.
     Ui(Op),
 }
@@ -178,9 +182,10 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         None => Ok(()),
     };
     let method = match parts.method.as_str() {
-        "version" => Method::Version {
-            session: parse_version(&parts.params).map_err(bad)?,
-        },
+        "version" => {
+            let (session, early) = parse_version(&parts.params).map_err(bad)?;
+            Method::Version { session, early }
+        }
         "state" => Method::Ui(parse_state(&parts.params).map_err(bad)?),
         "commands" => none(&parts.params).map(|()| Method::Ui(Op::Commands))?,
         "cancel" => none(&parts.params).map(|()| Method::Ui(Op::Cancel))?,
@@ -203,17 +208,26 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
 }
 
 /// The parameters of `version`: the session a bridge claims, if it claims one.
-fn parse_version(params: &Map<String, Value>) -> Result<Option<String>, String> {
-    if let Some(other) = params.keys().find(|name| name.as_str() != "session") {
+fn parse_version(params: &Map<String, Value>) -> Result<(Option<String>, bool), String> {
+    if let Some(other) = (params.keys()).find(|name| !matches!(name.as_str(), "session" | "early"))
+    {
         return Err(format!("version takes no parameter {:?}", short(other)));
     }
-    match params.get("session") {
-        None | Some(Value::Null) => Ok(None),
-        Some(Value::String(id)) if id.len() <= MAX_SESSION => Ok(Some(id.clone())),
-        Some(_) => Err(format!(
-            "version's \"session\" is a session's id of at most {MAX_SESSION} bytes"
-        )),
-    }
+    let session = match params.get("session") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(id)) if id.len() <= MAX_SESSION => Some(id.clone()),
+        Some(_) => {
+            return Err(format!(
+                "version's \"session\" is a session's id of at most {MAX_SESSION} bytes"
+            ));
+        }
+    };
+    let early = match params.get("early") {
+        None | Some(Value::Null) => false,
+        Some(Value::Bool(early)) => *early,
+        Some(_) => return Err("version's \"early\" is true or false".into()),
+    };
+    Ok((session, early))
 }
 
 /// The parameters of `state`: where its list of buffers starts.
@@ -410,16 +424,30 @@ mod tests {
     fn parses_each_method() {
         assert_eq!(
             parse(r#"{"id": 1, "method": "version"}"#).unwrap().method,
-            Method::Version { session: None }
+            Method::Version {
+                session: None,
+                early: false
+            }
         );
         assert_eq!(
             parse(r#"{"method": "version", "params": {"session": "abc"}}"#)
                 .unwrap()
                 .method,
             Method::Version {
-                session: Some("abc".into())
+                session: Some("abc".into()),
+                early: false
             }
         );
+        assert_eq!(
+            parse(r#"{"method": "version", "params": {"session": "abc", "early": true}}"#)
+                .unwrap()
+                .method,
+            Method::Version {
+                session: Some("abc".into()),
+                early: true
+            }
+        );
+        assert!(error(r#"{"method": "version", "params": {"early": "yes"}}"#).contains("early"));
         let long = "a".repeat(super::MAX_SESSION + 1);
         let line = format!(r#"{{"method": "version", "params": {{"session": "{long}"}}}}"#);
         assert!(error(&line).contains("at most"));

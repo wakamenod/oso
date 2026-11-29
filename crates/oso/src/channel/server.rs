@@ -157,6 +157,10 @@ const ONLY_PERMISSION: &str = "this socket answers only a native session's permi
 /// What the sessions' socket answers a connection that is no hosted session's bridge with.
 const ONLY_BRIDGES: &str = "this socket takes only the bridges of the sessions oso hosts";
 
+/// What an early connection that is not a session's bridge is told.
+const NOT_EARLY: &str =
+    "not let in unasked as the session's bridge; a call connects again and asks";
+
 /// What the server's threads share.
 #[derive(Debug, Default)]
 pub struct Shared {
@@ -364,15 +368,15 @@ where
         return Ok(());
     };
     drop(silent);
-    let (first_id, claim) = match protocol::parse(&first) {
+    let (first_id, claim, early) = match protocol::parse(&first) {
         Ok(request) => match request.method {
-            Method::Version { session } => (request.id, session),
-            Method::Ui(_) => (request.id, None),
+            Method::Version { session, early } => (request.id, session, early),
+            Method::Ui(_) => (request.id, None, false),
         },
-        Err(bad) => (bad.id, None),
+        Err(bad) => (bad.id, None, false),
     };
     let admitted = let_in(
-        (&first_id, claim),
+        (&first_id, claim, early),
         (&peer, connection),
         (&lines, &mut writer, shared),
         send,
@@ -418,9 +422,11 @@ where
 /// Lets the connection of `peer` in after its first request `first_id`, which claims the
 /// hosted session `claim` if it names one: a session's bridge unasked and in no slot, which is
 /// all the sessions' socket lets in; any other once the person agrees, in one of the slots.
+/// One that says it is `early`, a bridge before any call needs it, is told no at once if it is
+/// not let in unasked: nothing asks the person, so its agent's start never waits on them.
 /// `None` once it was told no, or went; else the slot it holds, if any.
 fn let_in<'s, S>(
-    (first_id, claim): (&Value, Option<String>),
+    (first_id, claim, early): (&Value, Option<String>, bool),
     (peer, connection): (&Peer, Connection),
     (lines, writer, shared): (&mpsc::Receiver<Line>, &mut ControlStream, &'s Shared),
     send: &S,
@@ -435,6 +441,10 @@ where
     }
     if shared.policy == Policy::Sessions {
         writeln!(writer, "{}", failure(first_id, ONLY_BRIDGES))?;
+        return Ok(None);
+    }
+    if early {
+        writeln!(writer, "{}", failure(first_id, NOT_EARLY))?;
         return Ok(None);
     }
     let Some(slot) = Slot::take(&shared.open, MAX_CLIENTS) else {

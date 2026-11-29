@@ -5,7 +5,7 @@
 //!
 //! Must not depend on: `app`, `dispatch` or threads; methods of the table over its sessions.
 
-use super::super::bridge::{self, Bound, Candidate, Starts};
+use super::super::bridge::{self, Bound, Candidate, Starts, Tie};
 use super::{Connection, Hosted, Run, SessionId, SessionKey, Table};
 
 impl Hosted {
@@ -37,6 +37,30 @@ impl Hosted {
             Slot::Channel => &mut self.bridge_bound,
             Slot::Permission => &mut self.permission_bound,
         }
+    }
+
+    /// Whether a connection holds its `slot` now, or a process other than `peer`, which
+    /// started at `started`, holds or held it or, for a native session's channel slot, the
+    /// permission slot it is tied to: what makes `peer` a second claimant, whom the person is
+    /// told of, rather than one refused only as nothing is bound yet.
+    fn held_by_another(
+        &self,
+        slot: Slot,
+        peer: &oso_platform::control::Peer,
+        started: Option<std::time::SystemTime>,
+    ) -> bool {
+        let Some(child) = peer
+            .parent
+            .as_ref()
+            .map(oso_platform::control::PeerProcess::pid)
+        else {
+            return false;
+        };
+        let other =
+            |bound: Option<Bound>| bound.is_some_and(|b| b.other_than(child, peer, started));
+        self.slot(slot).is_some()
+            || other(self.bound(slot))
+            || (slot == Slot::Channel && self.native && other(self.permission_bound))
     }
 }
 
@@ -114,7 +138,8 @@ impl Table {
 
     /// The sessions as candidates for `slot`: a running session's `claude`, for the
     /// permission slot only a native one's (ADR 0165, step 2); one that holds a connection
-    /// there is `bridged`, and one another process held is `bound`, unless not `held_counts`.
+    /// there is `bridged`, one another process held is `bound`, and a native one's channel slot
+    /// is `tied` to its permission slot's process, unless not `held_counts`.
     fn candidates(&self, slot: Slot, held_counts: bool) -> impl Iterator<Item = Candidate<'_>> {
         self.sessions.iter().map(move |session| Candidate {
             id: &session.id,
@@ -128,6 +153,11 @@ impl Table {
             carried: session.carried,
             started: session.started,
             bound: session.bound(slot).filter(|_| held_counts),
+            // The channel's bridge of a native session is the process that asks permission.
+            tied: (held_counts && slot == Slot::Channel && session.native).then_some(Tie {
+                to: session.permission_bound,
+                open: session.permission_bridge.is_some(),
+            }),
         })
     }
 
@@ -192,9 +222,15 @@ impl Table {
                 *self.sessions[index].slot_mut(slot) = None;
                 Claimed::No
             }
-            // The one it would have been, had the slot been free.
-            None => bridge::admit(peer, claim.0, claim.1, self.candidates(slot, false))
-                .map_or(Claimed::No, Claimed::Held),
+            // The one it would have been, had the slot been free, if another holds or held it.
+            None => match bridge::admit(peer, claim.0, claim.1, self.candidates(slot, false)) {
+                Some(index)
+                    if self.sessions[index].held_by_another(slot, peer, claim.1.process) =>
+                {
+                    Claimed::Held(index)
+                }
+                _ => Claimed::No,
+            },
         }
     }
 
