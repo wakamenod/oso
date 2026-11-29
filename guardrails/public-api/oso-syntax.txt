@@ -36,6 +36,7 @@ pub oso_syntax::Language::JavaScript
 pub oso_syntax::Language::Json
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
+pub oso_syntax::Language::Ruby
 pub oso_syntax::Language::Rust
 pub oso_syntax::Language::Toml
 pub oso_syntax::Language::Tsx

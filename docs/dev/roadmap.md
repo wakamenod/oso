@@ -246,6 +246,8 @@ alongside the steps above, after M2-16:
   Markdown's fences ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)).
 - Highlighting HTML, with its scripts and styles, CSS, JSON and YAML, in their own files and in
   Markdown's fences ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)).
+- Highlighting C, C++, Ruby and Bash, in their own files and in Markdown's fences, with their
+  language servers ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)).
 - Window splits ([ADR 0112](adr/0112-window-splits.md)), indentation
   ([ADR 0115](adr/0115-indentation.md)), project trust model.
 - Indenting HTML, CSS, JSON, YAML, JavaScript, TypeScript and Go

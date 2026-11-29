@@ -46,6 +46,7 @@ const CPP: &str = concat!(
     include_str!("../queries/cpp/highlights.scm"),
     include_str!("../queries/c/highlights.scm"),
 );
+const RUBY: &str = include_str!("../queries/ruby/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -72,6 +73,7 @@ const CPP_DEFINITIONS: &str = concat!(
     include_str!("../queries/cpp/definitions.scm"),
     include_str!("../queries/c/definitions.scm"),
 );
+const RUBY_DEFINITIONS: &str = include_str!("../queries/ruby/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -117,11 +119,12 @@ pub(crate) enum Defined {
     Tsx,
     C,
     Cpp,
+    Ruby,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 8] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -129,6 +132,7 @@ impl Defined {
         Self::Tsx,
         Self::C,
         Self::Cpp,
+        Self::Ruby,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -141,6 +145,7 @@ impl Defined {
             Language::Tsx => Some(Self::Tsx),
             Language::C => Some(Self::C),
             Language::Cpp => Some(Self::Cpp),
+            Language::Ruby => Some(Self::Ruby),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -181,7 +186,8 @@ impl Host {
             | Language::Json
             | Language::Yaml
             | Language::C
-            | Language::Cpp => None,
+            | Language::Cpp
+            | Language::Ruby => None,
         }
     }
 }
@@ -289,6 +295,8 @@ fn slot(kind: Kind) -> usize {
         Kind::Highlights(Language::Cpp) => 20,
         Kind::Definitions(Defined::C) => 21,
         Kind::Definitions(Defined::Cpp) => 22,
+        Kind::Highlights(Language::Ruby) => 23,
+        Kind::Definitions(Defined::Ruby) => 24,
     }
 }
 
@@ -318,6 +326,8 @@ fn source(kind: Kind) -> (Language, &'static str) {
         Kind::Highlights(Language::Cpp) => (Language::Cpp, CPP),
         Kind::Definitions(Defined::C) => (Language::C, C_DEFINITIONS),
         Kind::Definitions(Defined::Cpp) => (Language::Cpp, CPP_DEFINITIONS),
+        Kind::Highlights(Language::Ruby) => (Language::Ruby, RUBY),
+        Kind::Definitions(Defined::Ruby) => (Language::Ruby, RUBY_DEFINITIONS),
     }
 }
 
