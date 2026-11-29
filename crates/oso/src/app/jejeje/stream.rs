@@ -52,11 +52,44 @@ pub(super) enum Ended {
 /// Reads `child`'s output into `lines`, handing each chunk of whole lines to `send`, until it
 /// ends, goes past `limit` or `stop` is set; then ends what is left of its group and reaps it.
 pub(super) fn stream(
+    child: Child,
+    limit: Duration,
+    stop: &AtomicBool,
+    lines: &mut Lines,
+    send: &mut dyn FnMut(Chunk),
+) -> Ended {
+    run(child, limit, stop, lines, send, true)
+}
+
+/// Reads `child`'s output into `lines` as [`stream`] does, but gives it whole once the run
+/// ended, with no tick between pieces: for a run whose output only a job reads, as
+/// `je contests`'.
+pub(super) fn collect(
+    child: Child,
+    limit: Duration,
+    stop: &AtomicBool,
+    lines: &mut Lines,
+) -> (Ended, Chunk) {
+    let mut whole = Chunk::default();
+    let ended = run(
+        child,
+        limit,
+        stop,
+        lines,
+        &mut |chunk| whole.extend(chunk),
+        false,
+    );
+    (ended, whole)
+}
+
+/// [`stream`], its pieces handed on a tick's share at a time if `paced`, else all at its end.
+fn run(
     mut child: Child,
     limit: Duration,
     stop: &AtomicBool,
     lines: &mut Lines,
     send: &mut dyn FnMut(Chunk),
+    paced: bool,
 ) -> Ended {
     let deadline = Instant::now() + limit;
     let (pieces, error) = match readers(&mut child) {
@@ -83,8 +116,9 @@ pub(super) fn stream(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Err(mpsc::RecvTimeoutError::Disconnected) => break None,
         }
-        // A tick's share at most, so that the UI thread adds little at a time.
-        if !pending.is_empty() && last_sent.elapsed() >= TICK {
+        // A tick's share at most, so that the UI thread adds little at a time; unpaced, all at
+        // the end.
+        if paced && !pending.is_empty() && last_sent.elapsed() >= TICK {
             send(pending.split_front(MAX_CHUNK));
             last_sent = Instant::now();
         }
@@ -119,10 +153,13 @@ pub(super) fn stream(
     }
     pending.extend(lines.finish());
     let error = error.recv_timeout(DRAIN).unwrap_or_default();
-    let mut errors = Lines::new(lines.room());
+    let mut errors = lines.rest();
     pending.extend(errors.feed(&error));
     pending.extend(errors.finish());
-    // The rest, a tick's share at a time, unless a stop comes meanwhile.
+    // The rest, a tick's share at a time, unless a stop comes meanwhile; unpaced, at once.
+    if !paced && !pending.is_empty() {
+        send(std::mem::take(&mut pending));
+    }
     while !pending.is_empty() && !stop.load(Ordering::Relaxed) {
         let sleep = TICK.saturating_sub(last_sent.elapsed());
         thread::sleep(sleep);
@@ -204,4 +241,4 @@ fn read_pieces(mut from: impl Read, sent: &mpsc::SyncSender<Vec<u8>>) {
 
 #[cfg(test)]
 #[path = "stream_tests.rs"]
-mod tests;
+pub(super) mod tests;

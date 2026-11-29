@@ -73,7 +73,7 @@ fn runs(file: &Path) -> bool {
 }
 
 /// Waits a little for the process whose ID `file` holds to be gone.
-fn gone(file: &Path) -> bool {
+pub(in crate::app::jejeje) fn gone(file: &Path) -> bool {
     let deadline = Instant::now() + Duration::from_secs(3);
     while Instant::now() < deadline {
         if !runs(file) {

@@ -91,6 +91,14 @@ const REFUSED: &[(&str, &str)] = &[
         "jejeje-test",
         "A run command holding what may be secret is not given to je",
     ),
+    (
+        "jejeje-prepare-contest",
+        "What may be secret is not given to je",
+    ),
+    (
+        "jejeje-prepare-query",
+        "What may be secret is not given to je",
+    ),
 ];
 
 /// Runs `name` with `answer` as both its prompts' answers, which may hold a secret if

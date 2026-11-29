@@ -1039,8 +1039,15 @@ Emacs. It is there once oso finds `je`: `[jejeje] je` by absolute path, else `je
 oso looks at start and each time `config.toml` changes; until it finds one, the commands below
 are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 
-- `C-c j` opens the jejeje menu: `t` the test, `i` the contest's info, `w` the problem's page,
-  `T` the template, `V` the version. `p` (prepare) comes later.
+- `C-c j` opens the jejeje menu: `p` prepare, `t` the test, `i` the contest's info, `w` the
+  problem's page, `T` the template, `V` the version.
+- `p` (`jejeje-prepare`) asks for the judge (AtCoder, Codeforces, yukicoder or AOJ), lists its
+  contests with `je contests`, and completes over them: type a word of the id or the name. When
+  the list cannot be fetched, it asks for an address, an id such as `abc300` or a query
+  instead. `je prepare` then runs in the current buffer's directory, where it makes the
+  contest's directory with a directory and samples for each task. The echo area says when it
+  is done; only a failure shows what `je` wrote, in the float below. It is not run from a
+  terminal or a buffer that may hold secrets.
 - `t` (`jejeje-test`) builds the current file and runs `je test` on the samples in its
   directory's `test/`, as `[jejeje.run]` below says. The output shows in a float at the centre
   as it comes, AC, WA, TLE, RE and SKIP in colour, and the echo area says how many passed. In

@@ -70,7 +70,13 @@ impl Stop {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn finish(&self) {
+    /// The flag a stream looks at.
+    pub(super) fn asked(&self) -> &AtomicBool {
+        &self.asked
+    }
+
+    /// Says the run and its group have ended.
+    pub(super) fn finish(&self) {
         *self
             .done
             .lock()
@@ -163,7 +169,7 @@ fn run_info(job: &InfoJob, output: &mut dyn FnMut(Chunk)) -> String {
         Err(e) => return format!("cannot run je: {e}"),
     };
     let mut lines = Lines::default();
-    let ended = stream(child, INFO_LIMIT, &job.stop.asked, &mut lines, output);
+    let ended = stream(child, INFO_LIMIT, job.stop.asked(), &mut lines, output);
     match said_of("je info", &ended, INFO_LIMIT, None) {
         Ok(_) => String::new(),
         Err(failed) => {
@@ -221,7 +227,7 @@ fn run_test(job: &TestJob, output: &mut dyn FnMut(Chunk)) -> String {
             Err(e) => return format!("Cannot start the compile: {e}"),
         };
         let mut lines = Lines::default();
-        let ended = stream(child, COMPILE_LIMIT, &job.stop.asked, &mut lines, output);
+        let ended = stream(child, COMPILE_LIMIT, job.stop.asked(), &mut lines, output);
         if let Err(failed) = said_of("the compile", &ended, COMPILE_LIMIT, None) {
             output(detail(&format!("[{}]", failed.line)));
             return capitalized(&failed.said);
@@ -242,7 +248,7 @@ fn run_test(job: &TestJob, output: &mut dyn FnMut(Chunk)) -> String {
     };
     let limit = limit(job.base_limit, samples(&directory), job.tle_ms);
     let mut lines = Lines::default();
-    let ended = stream(child, limit, &job.stop.asked, &mut lines, output);
+    let ended = stream(child, limit, job.stop.asked(), &mut lines, output);
     match said_of("je test", &ended, limit, Some(&lines)) {
         Ok(said) => {
             output(detail(&format!("[{said}]")));
@@ -256,13 +262,13 @@ fn run_test(job: &TestJob, output: &mut dyn FnMut(Chunk)) -> String {
 }
 
 /// Why a run failed: what the echo area says, and the float's last line.
-struct Failed {
-    said: String,
-    line: String,
+pub(super) struct Failed {
+    pub(super) said: String,
+    pub(super) line: String,
 }
 
 /// What a run that `ended` says: its tally's summary once it exited well, else why not.
-fn said_of(
+pub(super) fn said_of(
     what: &str,
     ended: &Ended,
     limit: Duration,
@@ -340,7 +346,7 @@ fn format_seconds(ms: u32) -> String {
 }
 
 /// One of oso's own lines, said quietly.
-fn detail(line: &str) -> Chunk {
+pub(super) fn detail(line: &str) -> Chunk {
     let mut chunk = Chunk::default();
     chunk.line(line, Some(Paint::JejejeDetail));
     chunk

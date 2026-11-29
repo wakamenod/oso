@@ -216,3 +216,94 @@ fn a_test_that_floods_its_output_keeps_the_app_answering() {
     app.send_keys("C-v M-v");
     assert_eq!(float(&app.state())["shown"], true);
 }
+
+/// The label of the prompt open, if one is.
+fn prompt_label(state: &Value) -> Option<&str> {
+    state["prompts"][0]["prompt"].as_str()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn prepare_reads_the_judge_then_a_listed_contest_else_text() {
+    let scratch = Scratch::new("jejeje-prepare");
+    let je = super::harness::bin(env!("CARGO_BIN_EXE_fake-je"));
+    let notes = scratch.write("contests/notes.txt", b"contests\n");
+    let config = scratch.write(
+        "config.toml",
+        format!("[jejeje]\nje = \"{}\"\n", je.display()).as_bytes(),
+    );
+    let mut app = App::start_with_file_config_and_env(&notes, scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    app.wait_for("je found", je_found);
+
+    // The four judges, in jejeje.el's order.
+    app.send_keys("C-c j p");
+    let state = app.wait_for("the judge's prompt", |state| {
+        prompt_label(state).is_some_and(|label| label.starts_with("Judge:"))
+    });
+    assert_eq!(
+        state["prompts"][0]["completion"]["rows"],
+        json!(["atcoder", "codeforces", "yukicoder", "aoj"])
+    );
+
+    // The contests `je contests` listed, in its order, with no key after the judge.
+    app.send_keys("RET");
+    let state = app.wait_for("the contest's prompt", |state| {
+        prompt_label(state).is_some_and(|label| label.starts_with("Contest:"))
+    });
+    assert_eq!(
+        state["prompts"][0]["completion"]["rows"],
+        json!([
+            "Fake Beginner Contest 302  [fake302]",
+            "Fake Regular Contest (Div. 1) 301  [fake301]",
+            "Fake Beginner Contest 300  [fake300]"
+        ])
+    );
+    // A word of a name picks its contest; je prepare is given its address.
+    app.send_keys(&format!("{} RET", typed("regular")));
+    let state = app.wait_for("the contest prepared", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.starts_with("Prepared "))
+    });
+    assert!(
+        state["echo"]
+            .as_str()
+            .unwrap()
+            .starts_with("Prepared https://atcoder.jp/contests/fake301 in "),
+        "{}",
+        state["echo"]
+    );
+    assert_eq!(float(&state), &Value::Null, "nothing shows when it is done");
+    assert!(
+        scratch
+            .path()
+            .join("contests/fake301/a/test/1.in")
+            .is_file()
+    );
+
+    // A judge whose contests cannot be listed: what to prepare is read as text, and a failure
+    // shows what je wrote in the float.
+    app.send_keys("C-c j p");
+    app.wait_for("the judge's prompt again", |state| {
+        prompt_label(state).is_some_and(|label| label.starts_with("Judge:"))
+    });
+    app.send_keys(&format!("{} RET", typed("aoj")));
+    app.wait_for("the text prompt", |state| {
+        prompt_label(state).is_some_and(|label| label.starts_with("je prepare"))
+    });
+    app.send_keys(&format!("{} RET", typed("broken")));
+    let state = app.wait_for("the failure", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.starts_with("je prepare failed"))
+    });
+    assert_eq!(
+        state["echo"],
+        "je prepare failed (exit status 1): Error: Failed to resolve contest query"
+    );
+    assert_eq!(
+        float(&state),
+        &json!({ "buffer": "*jejeje*", "shown": true })
+    );
+}

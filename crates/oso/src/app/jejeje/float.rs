@@ -156,15 +156,22 @@ impl App {
 
     /// Ends the run under way, with its group, at oso's exit: waits a little for it.
     pub(in crate::app) fn leave_jejeje(&mut self) {
+        let mut stops = self.leave_preparing();
         if let Some(stop) = self.jejeje.stop.take() {
             stop.ask();
-            stop.wait(EXIT_WAIT);
+            stops.push(stop);
+        }
+        // Asked together, so each waits on what is left of one wait: the thread runs one job
+        // at a time, and the others have not begun.
+        let until = std::time::Instant::now() + EXIT_WAIT;
+        for stop in stops {
+            stop.wait(until.saturating_duration_since(std::time::Instant::now()));
         }
     }
 
     /// Stops the run under way, empties `*jejeje*` and shows it in its float, for a new run;
     /// that run's stop.
-    fn show_jejeje(&mut self) -> Option<Arc<Stop>> {
+    pub(super) fn show_jejeje(&mut self) -> Option<Arc<Stop>> {
         if let Some(old) = self.jejeje.stop.take() {
             old.ask();
         }

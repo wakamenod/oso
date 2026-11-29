@@ -361,6 +361,9 @@ mod tests {
         // `je`, which jejeje runs, and the system's opener (ADR 0191).
         "jejeje-browse-problem",
         "jejeje-info",
+        "jejeje-prepare",
+        "jejeje-prepare-contest",
+        "jejeje-prepare-query",
         "jejeje-template",
         "jejeje-test",
         "jejeje-test-again",
