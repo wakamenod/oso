@@ -932,9 +932,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   of its conversation once its process is spawned, before its stream: only a regular file of
   this user's with one name under the transcripts' directory, in a project directory that is
   not a link, opened without following a link, whose first line naming a directory names the
-  session's; at most its last 128 MiB and 131,072 lines, within 1 s on a thread the start
-  thread waits for no longer, lines over 16 MiB not read, and at most 8 MiB and 2000 lines of
-  it decoded. Attachment
+  session's, looked for within its first 1 MiB when the bytes read do not reach its start; at
+  most its last 128 MiB and 131,072 lines, within 1 s on a thread the start thread waits for no
+  longer, lines over 16 MiB not read, and at most 8 MiB and 2000 lines of it decoded. Attachment
   lines, which hold the account's email and organisation ids, and the CLI's own records are
   never decoded, and nothing read is logged. A message shows as the person's only where the
   transcript marks it so. Rows that hold the conversation read only what follows the ids of

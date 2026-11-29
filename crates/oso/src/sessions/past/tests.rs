@@ -300,3 +300,35 @@ fn a_stopped_sessions_read_with_no_transcripts_directory_or_file_says_so() {
         ["Its earlier turns are not shown: its transcript was not found."]
     );
 }
+
+/// Places `text`, written as `work`'s transcript, reading only its last `tail` bytes.
+fn placed_from_tail(scratch: &Scratch, text: &str, tail: usize) -> Placed {
+    let work = scratch.work();
+    let path = scratch.write(&slug_of(&work), &id(), text);
+    let mut file = File::open(path).unwrap();
+    let len = file.metadata().unwrap().len();
+    let ran_here = |cwd: &Path| cwd == work;
+    place(&mut file, len, tail as u64, far(), ran_here).unwrap()
+}
+
+#[test]
+fn a_session_that_moved_to_another_directory_since_its_start_still_reads() {
+    let scratch = Scratch::new("moved");
+    let (start, since) = (
+        Scratch::recorded(&scratch.work()),
+        Scratch::recorded(Path::new("/somewhere/else")),
+    );
+    let placed = placed_from_tail(&scratch, &format!("{start}{since}"), since.len());
+    assert!(matches!(placed, Placed::Whole(index) if !index.is_empty()));
+}
+
+#[test]
+fn a_transcript_that_started_in_another_directory_is_not_read_from_its_tail() {
+    let scratch = Scratch::new("started-elsewhere");
+    let (start, since) = (
+        Scratch::recorded(Path::new("/somewhere/else")),
+        Scratch::recorded(&scratch.work()),
+    );
+    let placed = placed_from_tail(&scratch, &format!("{start}{since}"), since.len());
+    assert!(matches!(placed, Placed::Elsewhere));
+}

@@ -2566,7 +2566,12 @@ conversation already, and a switch back into the transcript set aside, wait for 
 - **Trust.** It is read only as a regular file of this user's with one name, opened without
   following a link, in a project directory that is not a link, and only if the first line
   naming a directory names the session's, as given or resolved; a transcript naming none is
-  not read. Nothing of it is logged; `Debug` gives counts.
+  not read. That is the file's first such line: when the last 128 MiB do not reach its start, it
+  is looked for within the file's first 1 MiB (on the author's machine, 1016 transcripts' first
+  at a median of 1.1 KB, at most 38 KB), within the same 1 s, so that a session that moved to
+  another directory since, as a `cd` in its Bash does, still reads (amended 2026-11-29, when a
+  136 MB transcript's last 128 MiB first named the directory the session had moved to). Nothing
+  of it is logged; `Debug` gives counts.
 - **A missing or malformed file** (Q5-7): the session starts as it would have, and one note says
   why none is shown (not found, not a regular file of this user's, another directory's or none's,
   too slow, too many lines). A line that does not read, its fields or its whole, is left out,
@@ -2574,7 +2579,8 @@ conversation already, and a switch back into the transcript set aside, wait for 
 - **Tests.** `wire::transcript` (placing, the person's marks, side chains, compaction, attachments
   left undecoded), `native::past` (the chain, a rewound branch, a compaction, the budget and its
   cut, the notes, the recorded transcript's rows, an unfinished call), `sessions::past` (the slug,
-  the scan, another directory, a link, a second name, a partial and a bad line, the deadline), and
+  the scan, another directory, a session moved since, a link, a second name, a partial and a bad
+  line, the deadline), and
   the fuzz target over the transcript's lines. The fixture `fixtures/2.1.330/transcript.jsonl` is
   this probe's, scrubbed of ids, paths, attachments' contents and the account.
 - **Not done:** one reader of the transcripts' format and one way to find a transcript, shared

@@ -13,7 +13,9 @@
 //!   then as it resolves; else the first of at most [`MAX_DIRECTORIES`] project directories
 //!   that holds `<id>.jsonl`, the project directory not a link. It is read only as a regular
 //!   file of this user's with one name, opened without following a link, and only if the
-//!   first line that names a directory names the session's; one that names none is not.
+//!   first line that names a directory names the session's, looked for within the file's
+//!   first [`MAX_HEAD`] bytes when [`MAX_READ`] does not reach them, so that a session that
+//!   moved to another directory since still reads; one that names none is not.
 //! - At most the last [`MAX_READ`] bytes are read, up to the length the file had when opened:
 //!   what the process writes meanwhile is its own. A line longer than `wire`'s
 //!   [`MAX_LINE`](crate::sessions::native::wire::MAX_LINE) does not read, nor does anything
@@ -43,6 +45,9 @@ use super::native::wire::{self, transcript};
 pub const DEADLINE: Duration = Duration::from_secs(1);
 /// The most bytes of a transcript read, its end.
 pub const MAX_READ: u64 = 128 << 20;
+/// The most bytes of a transcript's start looked through for its first line that names a
+/// directory, when [`MAX_READ`] does not reach its start.
+const MAX_HEAD: u64 = 1 << 20;
 /// The most project directories looked in for a transcript not where its slug says.
 pub const MAX_DIRECTORIES: usize = 1024;
 /// How many lines are read between looks at the clock.
@@ -133,7 +138,7 @@ fn read_chosen(projects: &Path, ask: &PastAsk, directory: &Path, deadline: Insta
         return Past::missing(Missing::NotRead);
     };
     let ran_here = |cwd: &Path| cwd == directory || resolved.as_deref() == Some(cwd);
-    let placed = place(&mut file, meta.len(), deadline, ran_here);
+    let placed = place(&mut file, meta.len(), MAX_READ, deadline, ran_here);
     let index = match placed {
         Ok(Placed::Whole(index)) => index,
         Ok(Placed::Elsewhere) => return Past::missing(Missing::Elsewhere),
@@ -212,15 +217,26 @@ enum Placed {
     TooMany,
 }
 
-/// Places the whole lines of `file`'s last [`MAX_READ`] bytes of `len`, until `deadline`,
-/// once the first that names a directory names one `ran_here` takes.
+/// Places the whole lines of `file`'s last `max_read` bytes of `len`, until `deadline`, once
+/// the first of the file's lines that names a directory names one `ran_here` takes: looked
+/// for in those bytes, or within its first [`MAX_HEAD`] when they do not reach its start, as
+/// the session may have moved to another directory since.
 fn place(
     file: &mut File,
     len: u64,
+    max_read: u64,
     deadline: Instant,
     ran_here: impl Fn(&Path) -> bool,
 ) -> io::Result<Placed> {
-    let from = len.saturating_sub(MAX_READ);
+    let from = len.saturating_sub(max_read);
+    let mut looked = false;
+    if from > 0 {
+        match ran_here_at_start(file, len, deadline, &ran_here)? {
+            Some(true) => looked = true,
+            Some(false) => return Ok(Placed::Elsewhere),
+            None => return Ok(Placed::TooSlow),
+        }
+    }
     file.seek(SeekFrom::Start(from))?;
     let mut reader = BufReader::with_capacity(256 << 10, io::Read::take(&mut *file, len - from));
     let mut line = Vec::new();
@@ -230,7 +246,7 @@ fn place(
         at += next_line_within(&mut reader, &mut line, 0)?.1;
     }
     let mut index = Index::default();
-    let (mut looked, mut lines) = (false, 0usize);
+    let mut lines = 0usize;
     loop {
         line.clear();
         let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, wire::MAX_LINE)?;
@@ -243,7 +259,7 @@ fn place(
             return Ok(Placed::Whole(index));
         }
         lines += 1;
-        if lines % LINES_PER_LOOK == 0 && Instant::now() > deadline {
+        if lines.is_multiple_of(LINES_PER_LOOK) && Instant::now() > deadline {
             return Ok(Placed::TooSlow);
         }
         if skipped {
@@ -260,6 +276,34 @@ fn place(
             }
         }
         at += taken;
+    }
+}
+
+/// Whether the first line of `file` that names a directory, within its first [`MAX_HEAD`]
+/// bytes of `len`, names one `ran_here` takes: not if none does; `None` past `deadline`.
+fn ran_here_at_start(
+    file: &mut File,
+    len: u64,
+    deadline: Instant,
+    ran_here: &impl Fn(&Path) -> bool,
+) -> io::Result<Option<bool>> {
+    file.seek(SeekFrom::Start(0))?;
+    let mut reader = BufReader::new(io::Read::take(&mut *file, len.min(MAX_HEAD)));
+    let mut line = Vec::new();
+    let mut lines = 0usize;
+    loop {
+        line.clear();
+        let (ended, taken, skipped) = next_line_within(&mut reader, &mut line, wire::MAX_LINE)?;
+        if taken == 0 || !ended {
+            return Ok(Some(false));
+        }
+        lines += 1;
+        if lines.is_multiple_of(LINES_PER_LOOK) && Instant::now() > deadline {
+            return Ok(None);
+        }
+        if !skipped && let Some(cwd) = transcript::cwd(&line) {
+            return Ok(Some(ran_here(&cwd)));
+        }
     }
 }
 
