@@ -1466,10 +1466,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Two, tree-sitter-yaml and tree-sitter-ruby, are built from oso's copies in
-  `patches/`, which bound what their scanners serialize; every file of a copy is hashed in a
-  list a guard test checks, the directory needs approval as dependencies do, and `cargo audit`
-  does not look a patched crate up, so RustSec is checked for them by hand
+  may hold secrets. Three, tree-sitter-yaml, tree-sitter-ruby and tree-sitter-bash, are built
+  from oso's copies in `patches/`: the first two bound what their scanners serialize, and
+  Bash's checks a character class with a call that takes any code point. Every file of a copy
+  is hashed in a list a guard test checks, the directory needs approval as dependencies do,
+  and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). A memory error in one ends oso with no emergency save
   ([ADR 0111](adr/0111-tree-sitter-highlighting.md)).

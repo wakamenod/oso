@@ -500,3 +500,65 @@ gains `amended by 0192`.
   nested `module`, `class` and `def`, heredocs many to a line), are highlighted, or reach a
   first parse's 5 s or the highlighting limits and stay plain, as the same kinds of text do in
   Rust's grammar.
+
+### Step 2c: Bash
+
+- **tree-sitter-bash 0.25.1 from oso's copy** in `patches/tree-sitter-bash/`: the published
+  `.crate` unpacked unchanged (its sha256 the one crates.io's index gives), then oso's change:
+  two lines of `src/scanner.c`, where a brace range's digits are read, take `iswdigit`, a
+  character class check that also takes code points above 255, as the scanner's other checks
+  do; upstream has not made it. `[patch.crates-io]`, the workspace's `exclude`,
+  `patches/tree-sitter-bash.sha256` under the guard test, and a section in `patches/README.md`.
+  The whole scanner was read: when its stack of heredocs does not fit tree-sitter's buffer it
+  serializes nothing, and the scanner starts again from an empty state.
+- **`Language::Bash`** (public), for `Mode::Bash`, so zsh's files too; `Buffer::can_highlight`
+  allows it.
+- **oso's queries,** `queries/bash/highlights.scm` from upstream's, and
+  `queries/bash/definitions.scm`, oso's own: a `function_definition`, in either form, whatever
+  its body, is a function. Keywords are upstream's, the declaration commands (`declare`,
+  `local`, `readonly`, `typeset`) and `unsetenv`, which the grammar reads as `unset`; `$1`,
+  `$@` and `$?` are variables as `$x` is. A
+  double-quoted string's `"` and text are `String`, so the code in its `$(…)`, `${…}` and `$x`
+  is code, its words and `$` plain. A heredoc's body is a `String` throughout, with its
+  commands and variables drawn over it: the grammar keeps the text before a body's first `$` in
+  no node of its own. In arithmetic the grammar reads a hex number (`$(( 0x1f ))`) as a
+  variable's name; a `#match?` makes it `Constant`, as no variable can be named so. Regular
+  expressions after `=~` stay plain.
+- **Fences** `sh`, `bash`, `shell`, `shellscript` and `zsh`, ignoring ASCII case.
+- **Tests:** the captures, the code in strings and heredocs, options and words plain, comments
+  as one run, line breaks plain, a zsh file, many heredocs on one line up to the 16 KiB line, a
+  heredoc's word from 1 to 4,096 bytes (past what the scanner keeps), 2,000 heredocs one after
+  another, deep `$(` nesting, `{` and `{1..` before characters past U+00FF in a file and in a
+  fence, the parse, the fences and a long fence, the definitions; a seed
+  of Bash and one of Markdown with `sh` and `zsh` fences, and the pieces `$(`, `<<A`, `A` and
+  `bash` appended to the property tests; the atoms `$(`, `"$(`, `${`, `<<A`, `case a in `,
+  `$((` and `[[ a =~ x(` appended to the crafted texts.
+- **Measured** with `syntax_perf`, release, on the author's Mac under the load of other
+  sessions' builds (load average 12–17, the example at `nice -n 19`), so the longest slices
+  read high. Input: 2 MiB of the shell scripts of installed tools (902 files):
+
+  | Input, 2 MiB | Parse | Parse and highlight | In 20 ms slices | After one key | Peak memory |
+  |---|---|---|---|---|---|
+  | Shell scripts | 115–116 ms | 203–214 ms | 11–12, the longest 20.0–20.3 ms | 150–157 ms (7–8 slices, the longest 34–42 ms) | 148 MB |
+
+  **A key costs a whole parse in a large file:** tree-sitter-bash's incremental parse reuses
+  little of a large tree. Parsed alone with tree-sitter, one key in the middle takes 0.16 ms in
+  16 KiB of these scripts, 0.65 ms in 64 KiB, 13 ms in 256 KiB and 92 ms in 2 MiB, as much as
+  a first parse, wherever it falls, and so do 2 MiB of one `echo a b` a line. A later parse's
+  1 s limit holds it, in slices; shell scripts are seldom past a few tens of KiB.
+- **Crafted texts of 2,000,000 bytes,** a few characters a line repeated (`$(`, `"$(`, `${`, `$((`, a
+  backtick, `(`, `{`, `[[`, `<<A`, `case a in`, `if a; then`, `"`, heredocs of `$(`, an
+  unclosed `(` after `=~`), are
+  highlighted, or reach a first parse's 5 s or the highlighting limits and stay plain, as the
+  same kinds of text do in Rust's grammar. Lines of 4,000 heredocs, and heredocs whose word is
+  4 KiB long, parse in under 20 ms.
+- **Compiling the queries,** release, fresh each time, 5 runs: the highlights 1.8–3.8 ms, the
+  definitions 1.2–1.7 ms.
+- **Left as they are:**
+  - A key in a large script costs a whole parse, above. A document whose first parse took
+    over 1 s, crafted text only, fails at its first key under a later parse's limit and stays
+    plain. The slices after a key ran to 34–42 ms under load; how much of it is the parse,
+    `changed_ranges` and freeing the old tree is not measured. A cap of Bash's own in
+    `most_bytes`, or a look at why the grammar reuses so little, is for a later step.
+  - Regular expressions after `=~` stay plain.
+  - Each new test runs in 0.05 s or less in a debug build.
