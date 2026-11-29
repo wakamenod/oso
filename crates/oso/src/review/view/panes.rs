@@ -5,16 +5,19 @@
 //! Must not depend on: `app`, `dispatch`, git or the file system; this lays out what the view
 //! thread holds.
 //!
-//! - Headers, notes and hunks' headers go in both panes. Each pane shows its own side's lines,
-//!   with the sign the unified text has: a hunk's paired lines, as refinement pairs them by
-//!   likeness (ADR 0199), each beside its pair, and the lines between two pairs beside each
-//!   other in order.
+//! - The panes show whole files (ADR 0201): each file's header and notes go in both panes, then
+//!   every unchanged line and the hunks' lines, with no hunk header and no gap row; a file with
+//!   no unchanged lines to show (one whose open buffer may hold secrets, or whose new side has
+//!   fewer lines than its hunks) keeps its hunks' headers, to tell them apart. Each pane shows
+//!   its own side's lines, with the sign the unified text has: a hunk's paired lines, as
+//!   refinement pairs them by likeness (ADR 0199), each beside its pair, and the lines between
+//!   two pairs beside each other in order.
 //! - A card goes in the pane of its side, under its line, and a hunk's or an outdated one in the
 //!   new pane: the other pane holds filler rows as tall, so that the panes stay in step.
 //! - The text is cut at the same file in both panes, by both panes' bytes together, so that the
 //!   two hold about what the unified text does.
-//! - Unchanged lines around the hunks (step 13) go in both panes row for row, each pane's
-//!   numbered and highlighted by its own side.
+//! - Unchanged lines go in both panes row for row, each pane's numbered and highlighted by its
+//!   own side.
 //! - Each pane's lines take their sides' runs as the unified text's do (step 9), and when only
 //!   those changed, a paint of both lays out nothing.
 
@@ -186,23 +189,26 @@ fn rows_of(
     rows
 }
 
-/// A hunk's header in both panes, then its removed and added lines beside each other, each
-/// line's cards under it in its own pane, and the hunk's cards in the new pane.
+/// A hunk's header in both panes when `said` is given, what was decided of it, then its removed
+/// and added lines beside each other, each line's cards under it in its own pane, and the
+/// hunk's cards in the new pane.
 fn hunk(
     (old, new): (&mut Writer, &mut Writer),
     plan: &mut Plan,
     (index, hunk): (usize, &Hunk),
-    (said, refined): (&str, &Refined),
+    (said, refined): (Option<&str>, &Refined),
 ) {
-    let header = crate::review::hunk_header(hunk);
-    for writer in [&mut *old, &mut *new] {
-        writer.line(
-            RowKind::Hunk { hunk: index },
-            &[
-                (header.as_bytes(), Some(Highlight::DiffHunkHeader)),
-                (said.as_bytes(), Some(Highlight::Decided)),
-            ],
-        );
+    if let Some(said) = said {
+        let header = crate::review::hunk_header(hunk);
+        for writer in [&mut *old, &mut *new] {
+            writer.line(
+                RowKind::Hunk { hunk: index },
+                &[
+                    (header.as_bytes(), Some(Highlight::DiffHunkHeader)),
+                    (said.as_bytes(), Some(Highlight::Decided)),
+                ],
+            );
+        }
     }
     let mut sides = [Side::Old, Side::New].map(|side| SideLines {
         side,
@@ -297,19 +303,26 @@ pub(crate) fn render(reading: &Reading, room: usize, shown: &Shown) -> Sides {
             plan.outdated(&mut new);
             pad(&mut old, &mut new);
             let hunks = shape.hunks();
+            // Whole files: every unchanged line, and no hunk header between, which only a file
+            // with no unchanged lines to show keeps, to tell its hunks apart (ADR 0201).
+            let whole = (shown.context).map(|around| Around {
+                whole: true,
+                ..around
+            });
             for (index, at) in hunks.iter().enumerate() {
-                if let Some(around) = &shown.context {
+                if let Some(around) = &whole {
                     context_in_both((&mut old, &mut new), (hunks, index), around);
                 }
                 let said = cards.decided(shape, index);
+                let header = whole.is_none().then_some(said.as_str());
                 hunk(
                     (&mut old, &mut new),
                     &mut plan,
                     (index, at),
-                    (&said, refined),
+                    (header, refined),
                 );
             }
-            if let Some(around) = &shown.context {
+            if let Some(around) = &whole {
                 context_in_both((&mut old, &mut new), (hunks, hunks.len()), around);
             }
             plan.rest(&mut new);

@@ -296,7 +296,12 @@ proptest! {
         for (start, len) in asked {
             revealed.add(start..start + len, &base);
         }
-        let around = Around { new: &new, lines: &lines, revealed: revealed.against(&base) };
+        let around = Around {
+            new: &new,
+            lines: &lines,
+            revealed: revealed.against(&base),
+            whole: false,
+        };
         let mut covered = Vec::new();
         for index in 0..=hunks.len() {
             for piece in pieces(&hunks, index, &around) {
@@ -570,3 +575,6 @@ fn a_blank_unchanged_line_takes_no_sign_so_it_shows_no_trailing_space() {
     let texts = texts(&file.render(usize::MAX, false));
     assert_eq!(texts[1..4], [" a|ctx", "|ctx", " b|ctx"], "ADR 0199");
 }
+
+#[path = "whole_tests.rs"]
+mod whole;

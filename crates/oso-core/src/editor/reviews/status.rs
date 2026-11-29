@@ -61,6 +61,17 @@ impl Editor {
             && let Some((at, total)) = open.rows.hunk_number(&current.path, current.hunk)
         {
             let _ = write!(out, "  diff {at} of {total}");
+            // What was decided of it, which no hunk header says in the two panes (ADR 0201).
+            let (path, hunk) = (&current.path, current.hunk);
+            let decided = match open.review.decision(path, hunk) {
+                Some(crate::review::Decision::Accepted) => Some("accepted"),
+                Some(crate::review::Decision::Rejected) => Some("rejected"),
+                None => None,
+            };
+            let viewed = open.review.viewed(path, hunk).then_some("viewed");
+            for word in [decided, viewed].into_iter().flatten() {
+                let _ = write!(out, " \u{b7} {word}");
+            }
         }
         // How far the person is (ADR 0122, step 5).
         let (decided, viewed, hunks) = open.review.progress();

@@ -1,6 +1,6 @@
 # 0201. A review's two panes show whole files
 
-- Status: Accepted (the author, 2026-11-29, through the coordinator); step 1 built, steps 2 and 3
+- Status: Accepted (the author, 2026-11-29, through the coordinator); steps 1 and 2 built, step 3
   to build
 - Date: 2026-11-29
 
@@ -127,3 +127,17 @@ Steps 1 and 2 add none.
 - **One file at a time in the panes** (Q6 (b)), and **the slot hidden while the panes show**
   (Q7 (a)).
 - ADR 0199's step 3: see there.
+
+## Step 2, as built
+
+- **Whole files:** the view thread lays each file's unchanged lines out whole between and around
+  its hunks, as step 13's context with nothing hidden, and writes no hunk header. A file it can
+  show no unchanged lines of, one whose open buffer may hold secrets or whose new side has fewer
+  lines than its hunks, keeps its hunks' headers, so that its hunks are still told apart. The
+  unified stream is unchanged, its context keys too.
+- **`n` and `p` in a pane** go to the nearest hunk start of either pane, as a hunk with no line of
+  one side, all added or all removed, has only filler rows in that side's pane and starts in the
+  other. There the cursor, which does not stay on a filler row, goes to the other pane, selected,
+  as ediff goes to the buffer that has the difference.
+- **The modeline** says what was decided of the current hunk after its count, `diff 3 of 8 ·
+  accepted · viewed`, in the stream as in the panes.

@@ -594,3 +594,6 @@ fn the_decision_keys_ask_for_the_hunk_at_point_and_refuse_elsewhere() {
     assert_eq!(run(&mut editor, "review-undo", Args::NONE).0, Ok(()));
     assert_eq!(editor.take_review_requests(), [ReviewRequest::Undo(review)]);
 }
+
+#[path = "motion_tests.rs"]
+mod motion;

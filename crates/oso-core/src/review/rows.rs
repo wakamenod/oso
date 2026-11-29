@@ -505,6 +505,11 @@ impl Rows {
     /// O(log of files and runs, and the runs passed): the runs of `line`'s own section are
     /// found by halving, so a step costs what it passes, not what lies before it.
     pub fn seek(&self, line: usize, to: Seek, forward: bool) -> Option<usize> {
+        // A hunk starts at its header or, with none, as whole files show it, at its first
+        // line: the index has both (ADR 0201).
+        if to == Seek::Hunk {
+            return self.seek_hunk(line, forward);
+        }
         if forward {
             let (first, local) = self.section(line)?;
             let end = if to == Seek::Gap {
@@ -1039,10 +1044,37 @@ mod tests {
                 prop_assert_eq!(row.offset, offset);
             }
             prop_assert!(rows.at(flat.len()).is_none());
+            // A hunk starts at its header, or at lines of a hunk not open before them, as the
+            // index keeps them (ADR 0201).
+            let mut hunk_starts = Vec::new();
+            let (mut open, mut last) = (false, None);
+            for line in (0..flat.len()).filter(|&line| flat[line].2 == 0) {
+                if line > 0 && flat[line - 1].0 != flat[line].0 {
+                    (open, last) = (false, None);
+                }
+                match flat[line].1 {
+                    RowKind::Hunk { hunk } => {
+                        hunk_starts.push(line);
+                        (open, last) = (true, Some(hunk));
+                    }
+                    RowKind::Lines { hunk, .. } => {
+                        if !(open && last == Some(hunk)) {
+                            hunk_starts.push(line);
+                        }
+                        (open, last) = (true, Some(hunk));
+                    }
+                    RowKind::Label { .. } | RowKind::Card { .. } | RowKind::Filler => {}
+                    _ => open = false,
+                }
+            }
             for to in [Seek::Hunk, Seek::File, Seek::Comment, Seek::Gap] {
-                let starts: Vec<usize> = (0..flat.len())
-                    .filter(|&line| flat[line].2 == 0 && to.takes(flat[line].1))
-                    .collect();
+                let starts: Vec<usize> = if to == Seek::Hunk {
+                    hunk_starts.clone()
+                } else {
+                    (0..flat.len())
+                        .filter(|&line| flat[line].2 == 0 && to.takes(flat[line].1))
+                        .collect()
+                };
                 for line in 0..=flat.len() {
                     // A gap is looked for in the line's own file alone, the last section for
                     // a line past the end.

@@ -670,9 +670,10 @@ the remote when this clone lacks them, moving none of your branches and leaving 
 as it was; closing the review stops the fetch, and `g` asks `gh` again. Its comments go to the
 session in the worktree its head branch is checked out in.
 
-`|` shows the review as two panes that scroll together: the old side at the left and the new side
-at the right when the review's area is 104 columns wide or more, else one above the other.
-Shaded rows (`░`) keep the panes lined up across from a line only the other side has; the cursor
+`|` shows the review as two panes that scroll together, each file whole, as ediff shows it: the
+old file at the left and the new one at the right, one file after another with no hunk header,
+side by side when the review's area is 104 columns wide or more, else one above the other. In
+them, `n` and `p` go to the other pane when the hunk has no line on this one's side. Shaded rows (`░`) keep the panes lined up across from a line only the other side has; the cursor
 skips them. A comment shows in the pane of its side, a hunk's in the new side's. `|` again, or
 `q`, goes back to one window. Until you press `|`, a review shows as two panes side by side in an
 area 104 columns wide or more and as one stream below 96, judged when the width changes; `C-u |`
