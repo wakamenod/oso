@@ -187,6 +187,7 @@ mod tests {
             state: ToolState::Done,
             approved: None,
             allowed: None,
+            answered: None,
             result: Some(ToolResult {
                 tool_use_id: name.to_owned(),
                 error: false,

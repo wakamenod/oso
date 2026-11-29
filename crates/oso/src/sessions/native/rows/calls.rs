@@ -1,17 +1,40 @@
 //! A native session's tool calls among its rows (ADR 0165): adding a call, to a row of its own
 //! or to the last row it may share, putting the whole call in its place, changing a call
 //! found by its id, finding one that waits for the person's permission, saying that it does, and
-//! how the person answered it (step 2).
+//! how the person answered it (step 2), questions with all that was asked (ADR 0182,
+//! "Answered").
 //!
 //! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
+//!
+//! - What a question's row keeps of what was asked is within a request's bounds,
+//!   [`MAX_INPUT`] bytes in all, at most [`MAX_QUESTIONS`] questions of [`MAX_OPTIONS`]
+//!   options, and each answer within [`MAX_ASKED`], as the person's own words may be longer.
 
 use std::path::Path;
 
 use oso_core::buffer::Buffer;
 
-use super::{
-    GROUPED, Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState,
-};
+use super::{Kind, MAX_GROUP, Open, Row, RowChange, Rows, Task, Tool, ToolInput, ToolState};
+use crate::sessions::native::capped;
+use crate::sessions::native::wire::card::{MAX_ASKED, MAX_OPTIONS, MAX_QUESTIONS};
+use crate::sessions::native::wire::tools::MAX_INPUT;
+
+/// The tools whose calls one after another share a row: they read or search, and change
+/// nothing.
+const GROUPED: [&str; 3] = ["Read", "Grep", "Glob"];
+
+/// A question the person answered, with all that was asked: what its call's row shows
+/// (ADR 0182, "Answered").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Answered {
+    /// Its short label, empty if it has none.
+    pub header: String,
+    pub question: String,
+    /// Each option's label and description.
+    pub options: Vec<(String, String)>,
+    /// An option's label, several joined, or the person's own words.
+    pub answer: String,
+}
 
 impl Rows {
     /// Adds a tool call: to the last row when it and every call there are calls of one tool
@@ -158,6 +181,13 @@ impl Rows {
         self.update_call(id, |tool| tool.approved = Some((edited, after)))
     }
 
+    /// The person answered call `id`'s questions as `answered` says: its row keeps them, within
+    /// the bounds above.
+    pub fn answered(&mut self, id: &str, answered: Vec<Answered>) -> Option<RowChange> {
+        let kept = bounded(answered);
+        self.update_call(id, |tool| tool.answered = Some(kept))
+    }
+
     /// The person is asked about call `id`, or no more: its row says so. `None` when it said
     /// the same already.
     pub fn waits(&mut self, id: &str, waiting: bool) -> Option<RowChange> {
@@ -198,5 +228,35 @@ pub(super) fn new_call(id: String, name: String, input: ToolInput, state: ToolSt
         approved: None,
         allowed: None,
         waiting: false,
+        answered: None,
     }
+}
+
+/// `answered` within the bounds the module names: what was asked cut where [`MAX_INPUT`] bytes
+/// of it are kept, and each answer at [`MAX_ASKED`], with `…`.
+fn bounded(answered: Vec<Answered>) -> Vec<Answered> {
+    let mut room = MAX_INPUT;
+    let mut keep = |text: &mut String| {
+        let kept = capped(text, room).0.len();
+        text.truncate(kept);
+        room -= kept;
+    };
+    let mut answered = answered;
+    answered.truncate(MAX_QUESTIONS);
+    for asked in &mut answered {
+        keep(&mut asked.header);
+        keep(&mut asked.question);
+        asked.options.truncate(MAX_OPTIONS);
+        for (label, about) in &mut asked.options {
+            keep(label);
+            keep(about);
+        }
+        let (kept, cut) = capped(&asked.answer, MAX_ASKED);
+        let kept = kept.len();
+        asked.answer.truncate(kept);
+        if cut {
+            asked.answer.push('…');
+        }
+    }
+    answered
 }
