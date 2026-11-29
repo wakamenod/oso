@@ -562,3 +562,11 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_blank_unchanged_line_takes_no_sign_so_it_shows_no_trailing_space() {
+    let (old, new) = ("a\n\nb\nc\n", "a\n\nb\nC\n");
+    let file = file_of(reading_of(old, new, b"a"));
+    let texts = texts(&file.render(usize::MAX, false));
+    assert_eq!(texts[1..4], [" a|ctx", "|ctx", " b|ctx"], "ADR 0199");
+}

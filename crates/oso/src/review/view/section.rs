@@ -415,19 +415,29 @@ fn lines(
     };
     // A card after a line ends the run of lines, so the next run is numbered from its own
     // first line, as a row's line is its run's first plus how far into the run it is; so does
-    // the first line past those paired with the other side's (ADR 0199).
+    // a line paired with the other side's after one that is not, and the other way round
+    // (ADR 0199).
     let mut run_first = first;
-    let pairs = crate::review::refine::pairs(hunk.removed.len(), hunk.added.len());
+    let mut paired = vec![false; lines.len()];
+    for (old, new) in refined.pairs(index) {
+        let nth = match side {
+            Side::Old => old,
+            Side::New => new,
+        };
+        if let Some(line) = paired.get_mut(nth) {
+            *line = true;
+        }
+    }
     for (nth, (number, line)) in (first..).zip(lines).enumerate() {
         let (text, _) = without_ending(line);
-        if nth == pairs && nth > 0 {
+        if nth > 0 && paired[nth] != paired[nth - 1] {
             run_first = number;
         }
         let kind = RowKind::Lines {
             hunk: index,
             side,
             first: run_first,
-            paired: nth < pairs,
+            paired: paired[nth],
         };
         let spans = refined.line(index, side, nth);
         writer.side_line(kind, (side, number), (sign, text), Some(highlight), spans);

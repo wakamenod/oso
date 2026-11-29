@@ -10,9 +10,9 @@ keys: none
 │        ┆@@ -1 +1 @@                               │
 +         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
 │  1     ┆-old                                      │
-+         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
++         rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr+
 │      1 ┆+new                                      │
-+         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
++         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa+
 │        ┆    ▍You  #0                              │
 +         cccccccccccccccccccccccccccccccccccccccccc+
 │        ┆    ▍  looks right                        │

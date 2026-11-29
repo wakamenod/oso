@@ -6,8 +6,9 @@
 //! thread holds.
 //!
 //! - Headers, notes and hunks' headers go in both panes. Each pane shows its own side's lines,
-//!   with the sign the unified text has, and a hunk's removed and added lines are paired in
-//!   order, as refinement pairs them.
+//!   with the sign the unified text has: a hunk's paired lines, as refinement pairs them by
+//!   likeness (ADR 0199), each beside its pair, and the lines between two pairs beside each
+//!   other in order.
 //! - A card goes in the pane of its side, under its line, and a hunk's or an outdated one in the
 //!   new pane: the other pane holds filler rows as tall, so that the panes stay in step.
 //! - The text is cut at the same file in both panes, by both panes' bytes together, so that the
@@ -153,6 +154,38 @@ impl SideLines {
     }
 }
 
+/// The rows a hunk's lines take in the panes, each a removed line's index or none, an added
+/// line's or none, and whether the two are paired (ADR 0199): each pair on a row of its own,
+/// and the lines between two pairs, which pair with nothing, beside each other in order, the
+/// shorter side's run padded with filler rows.
+fn rows_of(
+    hunk: &Hunk,
+    pairs: impl Iterator<Item = (usize, usize)>,
+) -> Vec<(Option<usize>, Option<usize>, bool)> {
+    let (removed, added) = (hunk.removed.len(), hunk.added.len());
+    let mut rows = Vec::with_capacity(removed.max(added));
+    let (mut old, mut new) = (0, 0);
+    let ends = pairs
+        .filter(|&(i, j)| i < removed && j < added)
+        .map(Some)
+        .chain([None]);
+    for pair in ends {
+        let (to_old, to_new) = pair.unwrap_or((removed, added));
+        let (to_old, to_new) = (to_old.max(old), to_new.max(new));
+        for at in 0..(to_old - old).max(to_new - new) {
+            let side = |from: usize, to: usize| Some(from + at).filter(|&line| line < to);
+            rows.push((side(old, to_old), side(new, to_new), false));
+        }
+        if let Some((i, j)) = pair.filter(|&(i, j)| i >= old && j >= new) {
+            rows.push((Some(i), Some(j), true));
+            (old, new) = (i + 1, j + 1);
+        } else {
+            (old, new) = (to_old, to_new);
+        }
+    }
+    rows
+}
+
 /// A hunk's header in both panes, then its removed and added lines beside each other, each
 /// line's cards under it in its own pane, and the hunk's cards in the new pane.
 fn hunk(
@@ -179,24 +212,25 @@ fn hunk(
         paired: false,
     });
     let [old_lines, new_lines] = &mut sides;
-    let pairs = crate::review::refine::pairs(hunk.removed.len(), hunk.added.len());
-    for at in 0..hunk.removed.len().max(hunk.added.len()) {
-        let number = |start: u32| start.saturating_add(u32::try_from(at).unwrap_or(u32::MAX));
-        let paired = at < pairs;
-        if let Some(line) = hunk.removed.get(at) {
+    for (at_old, at_new, paired) in rows_of(hunk, refined.pairs(index)) {
+        let number =
+            |start: u32, at: usize| start.saturating_add(u32::try_from(at).unwrap_or(u32::MAX));
+        if let Some(at) = at_old {
             let spans = refined.line(index, Side::Old, at);
-            old_lines.write(old, (number(hunk.old_start), paired), line, spans);
+            let line = &hunk.removed[at];
+            old_lines.write(old, (number(hunk.old_start, at), paired), line, spans);
         }
-        if let Some(line) = hunk.added.get(at) {
+        if let Some(at) = at_new {
             let spans = refined.line(index, Side::New, at);
-            new_lines.write(new, (number(hunk.new_start), paired), line, spans);
+            let line = &hunk.added[at];
+            new_lines.write(new, (number(hunk.new_start, at), paired), line, spans);
         }
         pad(old, new);
-        if at < hunk.removed.len() {
-            plan.after_line(old, Side::Old, number(hunk.old_start));
+        if let Some(at) = at_old {
+            plan.after_line(old, Side::Old, number(hunk.old_start, at));
         }
-        if at < hunk.added.len() {
-            plan.after_line(new, Side::New, number(hunk.new_start));
+        if let Some(at) = at_new {
+            plan.after_line(new, Side::New, number(hunk.new_start, at));
         }
         pad(old, new);
     }

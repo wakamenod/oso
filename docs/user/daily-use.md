@@ -679,9 +679,10 @@ area 104 columns wide or more and as one stream below 96, judged when the width 
 goes back to that.
 
 The gutter shows the files' line numbers: the old side's and the new side's in the one stream,
-each pane its own side's. A changed line, one the other side has a line beside, is on a band of
-its own colour, its changed words red on the old side and green on the new; a line only one side
-has is on a red or green band.
+each pane its own side's. A changed line, one oso pairs with a line of the other side that shares
+most of its words, is on a band of its own colour, beside its pair in the panes, its changed words
+red on the old side and green on the new; a line that pairs with nothing is on a red or green
+band.
 
 ## Source control
 

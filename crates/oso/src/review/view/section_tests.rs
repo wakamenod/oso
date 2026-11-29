@@ -87,7 +87,7 @@ fn a_text_reading_shows_its_header_hunks_and_lines() {
     let reading = text_reading(
         b"src/a.rs",
         vec![
-            hunk(2, 2, &[b"old\n"], &[b"new\n", b"more\n"]),
+            hunk(2, 2, &[b"let a = 1;\n"], &[b"let a = 2;\n", b"more\n"]),
             hunk(9, 10, &[], &[b"put in\n"]),
         ],
     );
@@ -112,8 +112,8 @@ fn a_text_reading_shows_its_header_hunks_and_lines() {
         [
             ("modified  src/a.rs  +3 \u{2212}1".into(), RowKind::File),
             ("@@ -2 +2,2 @@".into(), RowKind::Hunk { hunk: 0 }),
-            ("-old".into(), paired(0, Side::Old, 2)),
-            ("+new".into(), paired(0, Side::New, 2)),
+            ("-let a = 1;".into(), paired(0, Side::Old, 2)),
+            ("+let a = 2;".into(), paired(0, Side::New, 2)),
             ("+more".into(), hunk_lines(0, Side::New, 3)),
             ("@@ -8,0 +10 @@".into(), RowKind::Hunk { hunk: 1 }),
             ("+put in".into(), hunk_lines(1, Side::New, 10)),

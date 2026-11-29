@@ -1,6 +1,6 @@
 # 0199. The review's diff, aligned and marked
 
-- Status: Accepted (the author, 2026-11-29, through the coordinator); steps 2 and 3 to build
+- Status: Accepted (the author, 2026-11-29, through the coordinator); step 3 to build
 - Date: 2026-11-29
 
 ## Context
@@ -80,8 +80,8 @@ A review buffer's gutter shows **the files' line numbers**, whether line numbers
 - Pairing is decided in one place (`review/refine.rs`), which refinement and both views ask, so
   that a changed band and refined words are always on the same lines.
 
-Pairing stays in order in step 1. Step 2 pairs lines by how alike they are, as delta does, so
-that a changed line is beside the line it came from.
+Pairing stayed in order in step 1. Step 2 pairs lines by how alike they are, as delta does, so
+that a changed line is beside the line it came from (see "Step 2, as built").
 
 ### The current hunk (Q5, Q7), step 3
 
@@ -151,3 +151,28 @@ too. Nothing new is public in `oso-render` for it.
   look alike until step 3's marks, and the marks are one cell.
 - **Diagonal hatching** (Q4 (a)): louder than the shade, as `╱` reads as a character; **the faint
   band alone** (Q4 (c)): what the author found hard to see.
+
+## Step 2, as built
+
+The coordinator asked for it on 2026-11-29; it adds no public item.
+
+- **Pairing by likeness** (`review/refine/likeness.rs`): two lines are alike by the words they
+  share, weighted by their bytes: twice the bytes of the words both have, over both lines' word
+  bytes. Punctuation and white space count for nothing, and lines with no word are alike only
+  when the same, white space left out. Lines pair when at least 0.4 alike, delta's
+  `max-line-distance` of 0.6, and the pairs are the ones, in order on both sides, whose likeness
+  adds up the most, found over a table of at most 100 × 100 cells.
+- **Measured on the screenshots' sample:** `fn debug_dump(&self) {` and
+  `pub fn total(&self) -> u64 {` are 0.36 alike and no longer pair; `total: u32,` and
+  `total: u64,` are 0.63 alike, and `名前 = 古い` and `名前 = 新しい` 0.44.
+- **Past the limits pairs nothing:** a block of more than 100 lines a side, and one the file's
+  refining time passes in, has no changed band; step 1 paired those in order. Their lines are
+  removed and added, as git's are.
+- **The panes** put each pair on a row of its own, and the lines between two pairs, which pair
+  with nothing, beside each other in order in their red and green, the shorter run padded with
+  filler rows. A block with no pair looks as before, but without the changed band.
+- **The unified stream** keeps git's order, removed lines then added ones; pairing gives only
+  the band.
+- **A git status** pairs by likeness too, within 10 ms a block, as it refines with the same code.
+- **A blank unchanged line takes no sign.** Its space alone was trailing white space, which the
+  window marks with a red cell, in the unified stream and in the panes.
