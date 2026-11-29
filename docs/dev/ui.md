@@ -403,8 +403,8 @@ planned.
   channel waits (`the person is in a menu`). `M-x open-menu` opens any menu by name.
 - Built-in menus, each with heads only for commands oso has:
   - `toggles` on `C-c t`: whitespace, whitespace cleanup, the cursor flash, truncation, line
-    numbers, the current line's band, highlighting, and the theme pair, whose note names the
-    theme drawn now. Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
+    numbers, the current line's band, highlighting, the theme pair, whose note names the
+    theme drawn now, and spaces (`s`, [ADR 0194](adr/0194-spaces-on-and-off.md)). Each toggle shows `[x]` or `[ ]`, and every head closes the menu.
   - `windows`: the arrows resize the window by 3 and stay, `=` balances and stays, `-` and `/`
     split, `d` kills a buffer, `0` deletes the window and `O` the others, `b` switches buffer,
     `,` and `.` go to the previous and next buffer and stay, `f` finds a project's file and `F`
@@ -1786,6 +1786,16 @@ a switch made with its command stands until that setting changes in the file
   `C-c a z` (`space-zoom`) shows the selected window alone, and back. Under `oso dev`, a
   restart keeps only the windows in front: the other spaces' windows go, and a zoomed
   window stays alone.
+- `C-c t s` (`spaces-mode`) turns spaces off and on at once
+  ([ADR 0194](adr/0194-spaces-on-and-off.md)); `[spaces] enabled = false` starts oso with them
+  off, and a change of it applies at the next start. Off, `*Spaces*` is hidden and the frame
+  shows the plain side's windows, `*scratch*` alone the first time: oso is plain Emacs, with no
+  space in front. On again, the spaces' windows come back exactly as left, and `*Spaces*` with
+  them unless it was hidden; off again, the plain side's do. Each side keeps its own zoom and
+  review layout; buffers are both sides'. While off, sessions run on and agents' tools work, a
+  session shown or started comes up in the frame's windows, and `C-c a s`, `space-switch`,
+  `space-new` and the space menu's commands say "Spaces are off; C-c t s turns them on". A
+  restart keeps whether spaces are off and the side in front; a quit forgets it.
 - The selected window's modeline counts `⚠ N` sessions that need input and `● N` done or
   ready for review. A session's own modeline says its state and age, `needs input
   (permission) 3m`, before its title. A session counts as seen after 2 s in the selected window
