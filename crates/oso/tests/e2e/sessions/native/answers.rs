@@ -57,7 +57,7 @@ case "$(pwd -P)" in
   exec 3<&0
   while IFS= read -r line <&3; do
     case "$line" in *'"control_response"'*) printf '%s\n' "$line" >> "$dir/answered.tmp" ;; esac
-  done &
+  done > /dev/null 2>&1 &
   printf '{"type":"system","subtype":"init","cwd":"%s","session_id":"s","model":"m"}\n' "$(pwd -P)"
   call t1 e2e E2E
   ask 2 t1 e2e E2E
