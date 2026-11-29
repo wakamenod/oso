@@ -158,7 +158,9 @@ Each step is a pull request or a few, and fills in its "as built" here.
    path, `query` and `encode_segment` percent-encode every byte but `A-Z a-z 0-9 - . _ ~`,
    `json` takes a `serde_json::Value`), `Answer`, `Failure`, `Transport`, `Curl`, `config`,
    `arguments` and `cleaned`. A configuration over 4 KiB is written on `oso-loopback-write`
-   while `oso-loopback-read` reads the answer. `dictation::api` keeps TypeWhisper's calls and a
+   while `oso-loopback-read` reads the answer, and whole before `call_and_go` returns; one over
+   4 MiB is refused. The limits come before the address, `max-time` is rounded up to whole
+   seconds and never 0, and a `Call`'s `Debug` withholds its query and body. `dictation::api` keeps TypeWhisper's calls and a
    `TypeWhisper` seam over them, which its tests fake, and `loopback::Curl` fills.
 3. **jejeje**: the setup, `info`, the problem's page, `template`, `version` and the menu
    (`C-c j`); `test`, its results in a float (ADR 0193); `prepare`.

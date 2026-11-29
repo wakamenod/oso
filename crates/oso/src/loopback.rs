@@ -14,9 +14,10 @@
 //! - A [`Call`]'s path is checked, and its query's names and values and a path's segments
 //!   ([`encode_segment`]) are percent-encoded, so nothing a feature is given leaves its place
 //!   in the address, nor the address's line in the configuration.
-//! - A body is JSON oso wrote, its quotes and backslashes escaped again for curl. One over a
-//!   pipe's size is written from a thread of its own while the answer is read, so a large body
-//!   blocks neither curl nor the caller.
+//! - A body is JSON oso wrote, its quotes and backslashes escaped again for curl. A
+//!   configuration over a pipe's size is written from a thread of its own while the answer is
+//!   read, so a large body blocks neither curl nor the caller; one over [`MAX_CONFIG`] is
+//!   refused. Its limits come before the address, so a configuration cut short keeps them.
 //! - curl gets no variable beyond `oso-platform::process`'s base set, no terminal, and a session
 //!   of its own.
 //! - What a service says is cut and cleaned ([`cleaned`]) before the echo area shows it.
@@ -44,6 +45,10 @@ const MAX_BEARER: usize = 1024;
 /// The most bytes of curl's configuration written on the caller's thread: no pipe holds less,
 /// so writing it does not wait for curl to read.
 const PIPE_SIZE: usize = 4096;
+
+/// The most bytes of curl's configuration: well below the 10 MiB curl takes on one line, past
+/// which an older curl goes on without the line.
+const MAX_CONFIG: usize = 4 << 20;
 
 /// curl's exit when it could not connect: nothing listens on the port.
 const CANNOT_CONNECT: i32 = 7;
@@ -119,14 +124,36 @@ impl Method {
 }
 
 /// A call to a service on the loopback: its method, its path and query, already encoded, any
-/// body, and how long it may take.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// body, and how long it may take. Its `Debug` gives the method, the path and the limit, never
+/// the query or the body, which carry the person's words.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Call {
     method: Method,
     path: String,
     query: String,
     body: Option<String>,
     limit: Duration,
+}
+
+impl fmt::Debug for Call {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Call")
+            .field("method", &self.method)
+            .field("path", &self.path)
+            .field(
+                "query",
+                &format_args!("{} bytes withheld", self.query.len()),
+            )
+            .field(
+                "body",
+                &format_args!(
+                    "{} bytes withheld",
+                    self.body.as_ref().map_or(0, String::len)
+                ),
+            )
+            .field("limit", &self.limit)
+            .finish()
+    }
 }
 
 impl Call {
@@ -238,12 +265,11 @@ fn is_segment(segment: &str) -> bool {
 /// standard input. Every value in it is oso's own or checked: the port is a number, the path
 /// and query are checked or encoded ([`Call`]), the token's characters need no quoting
 /// ([`Bearer`]), and a body is JSON oso wrote, with its quotes and backslashes escaped again for
-/// curl.
+/// curl. The rules and limits come first, so that a configuration cut short still has them, and
+/// one cut before its `request` is a `GET`.
 pub fn config(port: Port, token: Option<&Bearer>, call: &Call) -> String {
     let mut config = format!(
-        "url = \"http://127.0.0.1:{port}{path}{query}\"\n\
-         request = \"{method}\"\n\
-         noproxy = \"*\"\n\
+        "noproxy = \"*\"\n\
          proto = \"=http\"\n\
          max-redirs = 0\n\
          max-time = {limit}\n\
@@ -251,12 +277,14 @@ pub fn config(port: Port, token: Option<&Bearer>, call: &Call) -> String {
          globoff\n\
          silent\n\
          http1.1\n\
-         write-out = \"\\n%{{http_code}}\"\n",
+         write-out = \"\\n%{{http_code}}\"\n\
+         url = \"http://127.0.0.1:{port}{path}{query}\"\n\
+         request = \"{method}\"\n",
         port = port.get(),
         path = call.path,
         query = call.query,
         method = call.method.name(),
-        limit = call.limit.as_secs(),
+        limit = seconds(call.limit),
     );
     if let Some(token) = token {
         config.push_str("header = \"Authorization: Bearer ");
@@ -270,6 +298,17 @@ pub fn config(port: Port, token: Option<&Bearer>, call: &Call) -> String {
         config.push_str("\"\n");
     }
     config
+}
+
+/// `limit` in whole seconds for curl's `max-time`, rounded up and at least 1, as curl takes 0 for
+/// no limit.
+fn seconds(limit: Duration) -> u64 {
+    let whole = limit.as_secs();
+    if whole == 0 || limit.subsec_nanos() != 0 {
+        whole.saturating_add(1)
+    } else {
+        whole
+    }
 }
 
 /// curl's arguments: it reads its configuration, and only that, from its standard input.
@@ -380,14 +419,20 @@ impl Curl {
     }
 
     /// Starts curl with `call`'s configuration on its standard input, which is closed after it,
-    /// and its output to `output`.
+    /// and its output to `output`. A configuration over a pipe's size is written from a thread
+    /// of its own when the caller then reads the answer (`in_thread`), else here.
     fn start(
         &self,
         port: Port,
         token: Option<&Bearer>,
         call: &Call,
         output: Sink,
+        in_thread: bool,
     ) -> Result<Child, Failure> {
+        let config = config(port, token, call);
+        if config.len() > MAX_CONFIG {
+            return Err(Failure::Curl("the call is too large to send".to_owned()));
+        }
         let args = arguments();
         let mut child = spawn(&Spawn {
             executable: &self.executable,
@@ -410,9 +455,9 @@ impl Curl {
         let Some(mut stdin) = child.stdin.take() else {
             return Ok(child);
         };
-        let config = config(port, token, call);
-        if config.len() <= PIPE_SIZE {
-            // It fits in the pipe, so this does not wait for curl to read.
+        if config.len() <= PIPE_SIZE || !in_thread {
+            // It fits in the pipe, or curl writes nowhere but reads it all first: this does not
+            // wait for long, and a call at exit is not cut short by oso's end.
             let _ = stdin.write_all(config.as_bytes());
             return Ok(child);
         }
@@ -434,7 +479,7 @@ impl Curl {
 
 impl Transport for Curl {
     fn call(&mut self, port: Port, token: Option<&Bearer>, call: &Call) -> Result<Answer, Failure> {
-        let mut child = self.start(port, token, call, Sink::Piped)?;
+        let mut child = self.start(port, token, call, Sink::Piped, true)?;
         let Some(stdout) = child.stdout.take() else {
             let _ = child.kill();
             let _ = child.wait();
@@ -457,7 +502,7 @@ impl Transport for Curl {
             let _ = child.wait();
             return Err(Failure::Curl("curl could not be read".to_owned()));
         }
-        let output = match got.recv_timeout(call.limit + Duration::from_secs(2)) {
+        let output = match got.recv_timeout(call.limit.saturating_add(Duration::from_secs(2))) {
             Ok(Ok(output)) => output,
             _ => {
                 let _ = child.signal_group(Signal::Kill);
@@ -478,7 +523,7 @@ impl Transport for Curl {
 
     fn call_and_go(&mut self, port: Port, token: Option<&Bearer>, call: &Call) {
         // Its own session lets it finish after oso; nothing waits for it.
-        if let Err(e) = self.start(port, token, call, Sink::Null) {
+        if let Err(e) = self.start(port, token, call, Sink::Null, false) {
             log::warn!("loopback: a call at exit did not start: {e:?}");
         }
     }

@@ -428,3 +428,132 @@ fn neither_the_token_nor_the_body_nor_the_address_is_in_curls_arguments() {
         assert!(read.contains(secret), "{secret} on standard input");
     }
 }
+
+#[test]
+fn the_limits_come_before_the_address_so_a_cut_configuration_keeps_them() {
+    let call = Call::new(Method::Put, "/x", LIMIT)
+        .unwrap()
+        .json(&json!({"a": 1}));
+    let config = config(port(), Some(&bearer()), &call);
+    let at = |prefix: &str| {
+        config
+            .lines()
+            .position(|line| line.starts_with(prefix))
+            .unwrap_or_else(|| panic!("{prefix} in\n{config}"))
+    };
+    let url = at("url");
+    for fixed in [
+        "noproxy",
+        "proto",
+        "max-redirs",
+        "max-time",
+        "max-filesize",
+        "globoff",
+        "http1.1",
+        "write-out",
+    ] {
+        assert!(at(fixed) < url, "{fixed} before url in\n{config}");
+    }
+    assert!(url < at("request"));
+    assert!(at("request") < at("header"));
+    assert!(at("header") < at("data-binary"));
+}
+
+#[test]
+fn a_limit_is_whole_seconds_rounded_up_and_never_0() {
+    for (limit, written) in [
+        (Duration::from_millis(1), "max-time = 1\n"),
+        (Duration::from_millis(500), "max-time = 1\n"),
+        (Duration::from_millis(1001), "max-time = 2\n"),
+        (Duration::from_secs(3), "max-time = 3\n"),
+        (Duration::ZERO, "max-time = 1\n"),
+        (Duration::MAX, "max-time = 18446744073709551615\n"),
+    ] {
+        let call = Call::new(Method::Get, "/x", limit).unwrap();
+        assert!(config(port(), None, &call).contains(written), "{limit:?}");
+    }
+}
+
+#[test]
+fn a_calls_debug_holds_no_query_and_no_body() {
+    let call = get("/x")
+        .query("q", "secret-query")
+        .json(&json!({"text": "secret-body"}));
+    let shown = format!("{call:?}");
+    assert!(!shown.contains("secret"), "{shown}");
+    assert!(shown.contains("/x"), "{shown}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_configuration_over_its_cap_is_refused_before_curl_starts() {
+    let stand_in = StandIn::new("over", 0);
+    let text = "x".repeat(MAX_CONFIG);
+    let call = Call::new(Method::Post, "/capture", LIMIT)
+        .unwrap()
+        .json(&json!({ "text": text }));
+    let failure = call_in_time(stand_in.curl(), call).unwrap_err();
+    assert!(matches!(failure, Failure::Curl(_)), "{failure:?}");
+    assert!(!stand_in.dir.join("args").exists(), "curl never started");
+}
+
+/// A stand-in for curl that runs `script` and nothing else.
+#[cfg(unix)]
+fn stand_in_running(test: &str, script: &str) -> StandIn {
+    let stand_in = StandIn::new(test, 0);
+    std::fs::write(stand_in.dir.join("curl"), format!("#!/bin/sh\n{script}\n")).unwrap();
+    stand_in
+}
+
+#[cfg(unix)]
+#[test]
+fn a_curl_that_ends_before_reading_a_large_body_is_a_failure_soon() {
+    let stand_in = stand_in_running("early", "exit 3");
+    let call = Call::new(Method::Post, "/capture", Duration::from_secs(10))
+        .unwrap()
+        .json(&json!({ "text": "x".repeat(1 << 20) }));
+    let started = std::time::Instant::now();
+    let failure = call_in_time(stand_in.curl(), call).unwrap_err();
+    assert_eq!(failure, Failure::Curl("curl ended with exit 3".to_owned()));
+    assert!(
+        started.elapsed() < Duration::from_secs(5),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_curl_that_never_reads_is_stopped_past_its_limit() {
+    let stand_in = stand_in_running("stuck", "sleep 60");
+    let call = Call::new(Method::Post, "/capture", Duration::from_secs(1))
+        .unwrap()
+        .json(&json!({ "text": "x".repeat(1 << 20) }));
+    let started = std::time::Instant::now();
+    assert_eq!(call_in_time(stand_in.curl(), call), Err(Failure::NoAnswer));
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_call_at_exit_hands_curl_its_whole_configuration() {
+    let stand_in = stand_in_running(
+        "going",
+        "cd \"$(dirname \"$0\")\" || exit 1\ncat > config.part && mv config.part config",
+    );
+    let call = Call::new(Method::Put, "/page", LIMIT)
+        .unwrap()
+        .json(&json!({ "text": "y".repeat(64 * 1024) }));
+    let mut curl = stand_in.curl();
+    curl.call_and_go(port(), Some(&bearer()), &call);
+    let path = stand_in.dir.join("config");
+    let started = std::time::Instant::now();
+    while !path.exists() && started.elapsed() < Duration::from_secs(10) {
+        thread::sleep(Duration::from_millis(20));
+    }
+    assert!(stand_in.read("config") == config(port(), Some(&bearer()), &call));
+}

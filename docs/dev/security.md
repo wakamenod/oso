@@ -454,8 +454,10 @@ network features.
   for each call. A path must start with `/` and hold only a path's own characters, with no
   empty, `.` or `..` segment (also as `%2e`), so no `?`, `#`, space, quote, backslash or
   control; a segment from outside and a query's names and values are percent-encoded. A body
-  is JSON oso wrote, re-escaped for curl's quoting, and one over 4 KiB is written from a thread
-  of its own while the answer is read. curl gets only `oso-platform::process`'s base variables,
+  is JSON oso wrote, re-escaped for curl's quoting. A configuration over 4 KiB is written from a
+  thread of its own while the answer is read (at exit, whole before oso goes on), one over 4 MiB
+  is refused, and its limits come before its address, so a cut one keeps them. `max-time` is
+  whole seconds rounded up, never 0. A call's `Debug` withholds its query and body. curl gets only `oso-platform::process`'s base variables,
   no terminal, and a session of its own. A token is a redacted type.
 - Dictation calls TypeWhisper's local API through `loopback`
   ([ADR 0175](adr/0175-dictation-through-typewhisper.md)): `/usr/bin/curl` or `[dictation]
