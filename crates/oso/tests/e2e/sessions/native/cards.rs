@@ -59,7 +59,7 @@ pub(super) fn questions() -> Value {
         },
         {
             "question": "Which colors?",
-            "header": "Colors",
+            "header": "Hue",
             "multiSelect": true,
             "options": [{"label": "Red"}, {"label": "Green"}, {"label": "Blue"}],
         },
@@ -119,9 +119,15 @@ fn note_from_the_composer(app: &mut App) {
 /// which `TAB` opens on the whole questions, their options and the answers.
 fn answered_row_opens(app: &mut App) {
     app.send_keys("C-c C-o");
-    let folded = "? AskUserQuestion · Size → Large · Colors → Red, Blue";
+    let state = app.state();
+    let columns = state["window"]["columns"].as_u64().unwrap_or(0);
+    // The whole row fits: its cut is the unit tests'. The call runs on, as the fake gives no
+    // result.
+    let row = "… ? AskUserQuestion · Size → Large · Hue → Red, Blue";
+    assert!(columns > 52, "a window of {columns} columns cuts {row:?}");
     app.wait_for("the answered row", |state| {
-        state["buffer"]["name"] == "*claude: proj*" && text(state).contains(folded)
+        state["buffer"]["name"] == "*claude: proj*"
+            && text(state).lines().any(|line| line.trim_end() == row)
     });
     app.send_keys("M-<");
     app.send_keys("]");
@@ -129,7 +135,7 @@ fn answered_row_opens(app: &mut App) {
     app.wait_for("the answered row open", |state| {
         let text = text(state);
         [
-            "▾ ? AskUserQuestion",
+            row,
             "       Which size?",
             "    2  Large",
             "       Large size",
