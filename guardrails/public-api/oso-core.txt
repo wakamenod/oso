@@ -1610,6 +1610,7 @@ pub oso_core::editor::EnghiRequest::BrowseGtd
 pub oso_core::editor::EnghiRequest::Capture
 pub oso_core::editor::EnghiRequest::Capture::text: alloc::string::String
 pub oso_core::editor::EnghiRequest::Capture::tidy: bool
+pub oso_core::editor::EnghiRequest::ListAnswer(alloc::string::String)
 pub oso_core::editor::EnghiRequest::Status
 pub oso_core::editor::EnghiRequest::TaskList(oso_core::editor::TaskListAct)
 impl core::clone::Clone for oso_core::editor::EnghiRequest
@@ -2699,17 +2700,27 @@ pub fn oso_core::editor::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::Copy for oso_core::editor::Step
 impl core::marker::StructuralPartialEq for oso_core::editor::Step
 pub enum oso_core::editor::TaskListAct
+pub oso_core::editor::TaskListAct::AddNext
+pub oso_core::editor::TaskListAct::Confirmed
 pub oso_core::editor::TaskListAct::Done
 pub oso_core::editor::TaskListAct::Down
+pub oso_core::editor::TaskListAct::Drop
+pub oso_core::editor::TaskListAct::File
+pub oso_core::editor::TaskListAct::Later
 pub oso_core::editor::TaskListAct::NextList
 pub oso_core::editor::TaskListAct::Open
 pub oso_core::editor::TaskListAct::OpenPage
 pub oso_core::editor::TaskListAct::OpenUrl
 pub oso_core::editor::TaskListAct::PreviousList
 pub oso_core::editor::TaskListAct::Reload
+pub oso_core::editor::TaskListAct::Rename
 pub oso_core::editor::TaskListAct::Skip
 pub oso_core::editor::TaskListAct::Someday
+pub oso_core::editor::TaskListAct::Start
+pub oso_core::editor::TaskListAct::ToNext
+pub oso_core::editor::TaskListAct::ToProject
 pub oso_core::editor::TaskListAct::Up
+pub oso_core::editor::TaskListAct::Waiting
 impl core::clone::Clone for oso_core::editor::TaskListAct
 pub fn oso_core::editor::TaskListAct::clone(&self) -> oso_core::editor::TaskListAct
 impl core::cmp::Eq for oso_core::editor::TaskListAct

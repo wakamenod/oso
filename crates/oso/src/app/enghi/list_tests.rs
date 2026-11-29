@@ -15,6 +15,7 @@ pub(crate) fn task(n: u64) -> Task {
         state: String::new(),
         project: None,
         project_title: String::new(),
+        context_id: None,
         context: String::new(),
         waiting_for: String::new(),
         scheduled_on: String::new(),

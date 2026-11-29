@@ -431,3 +431,163 @@ fn a_capture_goes_at_once_and_its_tidy_changes_it_at_the_version_it_returned() {
     assert_eq!(claude_inputs(&scratch).len(), 2, "nothing went to claude");
     assert_eq!(body_of(&fake, "PATCH", "/api/tasks/44"), None);
 }
+
+/// The fake enghi of the asking actions' flow: an Inbox of two tasks, an active project, and
+/// contexts on. The lists come three times: as the list opens, after `w` moved the first task
+/// to Waiting, and after `n` moved the second to Next, into a project it made.
+fn asking_fake(scratch: &Scratch) -> Fake {
+    let read = task(1, "Read the secret plan", "inbox", 3);
+    let water = task(2, "Water the plants", "inbox", 1);
+    let empty = tasks(&[]);
+    let mut lists = vec![tasks(&[read, water.clone()])];
+    lists.extend(std::iter::repeat_n(empty.clone(), 5));
+    // After `w`: the Inbox holds the second, and Waiting the first.
+    lists.extend([tasks(&[water]), empty.clone()]);
+    lists.push(tasks(&[task(1, "Read the secret plan", "waiting", 4)]));
+    lists.extend(std::iter::repeat_n(empty.clone(), 3));
+    // After `n`: Next holds the second, as a next action.
+    lists.extend([
+        empty.clone(),
+        tasks(&[task(2, "Water the plants", "next", 2)]),
+    ]);
+    lists.extend(std::iter::repeat_n(empty, 4));
+    let house = json!({"id": 8, "title": "House", "status": "active", "version": 2});
+    Fake::start(
+        scratch,
+        &json!({"routes": {
+            "GET /api/tasks": lists,
+            "GET /api/projects": [{"status": 200, "body": {"projects": [house]}}],
+            "GET /api/projects/stalled": [{"status": 200, "body": {"projects": []}}],
+            "GET /api/settings": [{"status": 200, "body": {"contexts": true}}],
+            "GET /api/contexts": [{"status": 200, "body": {"contexts": [{"id": 1, "name": "@home"}]}}],
+            "PATCH /api/tasks/1": [{"status": 200, "body": task(1, "Read the secret plan", "waiting", 4)}],
+            "PATCH /api/tasks/2": [{"status": 200, "body": task(2, "Water the plants", "next", 2)}],
+            "POST /api/projects": [{"status": 201, "body": {"id": 30, "title": "Garden", "version": 1}}],
+            "POST /api/tasks/2/logs": [{"status": 201, "body": {"created": true, "paused": []}}],
+        }}),
+    )
+}
+
+/// The innermost prompt's label, once one is open.
+fn prompt_label(state: &Value) -> Option<String> {
+    let prompts = state["prompts"].as_array()?;
+    prompts.last()?["prompt"].as_str().map(str::to_owned)
+}
+
+/// Waits for a prompt that says `label`, the float hidden beneath it.
+fn wait_for_prompt(app: &mut App, label: &str) {
+    let state = app.wait_for(label, |state| {
+        prompt_label(state).is_some_and(|said| said.starts_with(label))
+    });
+    assert_eq!(state["float"]["shown"], false, "{label}: the list hides");
+}
+
+/// Waits until the fake was asked `count` times for the stalled projects: that many loads.
+fn wait_for_loads(fake: &Fake, count: usize) {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while asked(&fake.requests(), "GET", "/api/projects/stalled").len() < count {
+        assert!(
+            Instant::now() < deadline,
+            "no load {count}: {:?}",
+            fake.requests()
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// The JSON body of a request, as the fake recorded it.
+fn json_body(request: &Value) -> Value {
+    serde_json::from_str(request["body"].as_str().unwrap()).unwrap()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_task_list_s_actions_ask_in_prompts_and_change_once_every_answer_is_in() {
+    let scratch = Scratch::new("enghi-asking");
+    set_mode(scratch.path(), 0o700);
+    let fake = asking_fake(&scratch);
+    let at = format!("127.0.0.1:{}", fake.port);
+    let config = scratch.write(
+        "config.toml",
+        format!("[enghi]\nurl = \"http://{at}\"\n").as_bytes(),
+    );
+    set_mode(&config, 0o644);
+    let mut app = App::start_with_config(None, scratch.path(), &config);
+    app.wait_until_ready();
+    app.wait_for("enghi shown", |state| hidden(state, false));
+    app.send_keys("C-c n p");
+    let float = json!({"buffer": "*enghi*", "shown": true});
+    app.wait_for("the task list", |state| state["float"] == float);
+
+    // `w` asks whom the task waits for, the list hidden, and moves it at the version read.
+    app.send_keys("w");
+    wait_for_prompt(&mut app, "Waiting for: ");
+    app.send_keys("a n n RET");
+    wait_for_loads(&fake, 2);
+    let requests = fake.requests();
+    let patch = asked(&requests, "PATCH", "/api/tasks/1");
+    assert_eq!(patch.len(), 1, "{requests:?}");
+    let moved = json!({"state": "waiting", "waiting_for": "ann", "version": 3});
+    assert_eq!(json_body(patch[0]), moved);
+    app.wait_for("the list back", |state| state["float"] == float);
+
+    // `x` asks first, and `n` to it drops nothing; `C-g` in `t`'s prompt renames nothing. The
+    // list comes back each time, on the same row.
+    let before = fake.requests().len();
+    app.send_keys("x");
+    wait_for_prompt(&mut app, "Drop \"Water the plants\"?");
+    app.send_keys("n");
+    app.wait_for("back after n", |state| state["float"] == float);
+    app.send_keys("t");
+    wait_for_prompt(&mut app, "Title: ");
+    app.send_keys("C-g");
+    app.wait_for("back after C-g", |state| state["float"] == float);
+    assert_eq!(fake.requests().len(), before, "nothing sent");
+
+    // `n` asks enghi's contexts, then the project: a new name asks to make it and its outcome,
+    // then the context. The project is made, then the task moves into it at its version.
+    app.send_keys("n");
+    wait_for_prompt(&mut app, "Project: ");
+    app.send_keys("g a r d e n RET");
+    wait_for_prompt(&mut app, "Create project \"garden\"?");
+    app.send_keys("y");
+    wait_for_prompt(&mut app, "Outcome (optional): ");
+    app.send_keys("RET");
+    wait_for_prompt(&mut app, "Context: ");
+    app.send_keys("h o m e RET");
+    wait_for_loads(&fake, 3);
+    let requests = fake.requests();
+    assert_eq!(asked(&requests, "GET", "/api/settings").len(), 1);
+    assert_eq!(asked(&requests, "GET", "/api/contexts").len(), 1);
+    let made = asked(&requests, "POST", "/api/projects");
+    assert_eq!(made.len(), 1, "{requests:?}");
+    let project = json!({"title": "garden", "outcome": "", "status": "active"});
+    assert_eq!(json_body(made[0]), project);
+    let patch = asked(&requests, "PATCH", "/api/tasks/2");
+    let moved = json!({"state": "next", "project_id": 30, "context_id": 1, "version": 1});
+    assert_eq!(json_body(patch[0]), moved);
+    app.wait_for("the list back", |state| state["float"] == float);
+
+    // `.` on a next action asks nothing, and starts it.
+    app.send_keys("TAB .");
+    wait_for_loads(&fake, 4);
+    let requests = fake.requests();
+    let started = asked(&requests, "POST", "/api/tasks/2/logs");
+    assert_eq!(started.len(), 1, "{requests:?}");
+    assert_eq!(json_body(started[0]), json!({"kind": "start", "body": ""}));
+
+    app.send_keys("q");
+    assert_eq!(app.state()["float"], Value::Null);
+    drop(fake);
+    // What enghi answered and what was typed stay out of the log.
+    let log = app.stop_and_read_log();
+    for word in [
+        "secret plan",
+        "Water the plants",
+        "garden",
+        "@home",
+        "House",
+    ] {
+        assert!(!log.contains(word), "{word} reached the log");
+    }
+}

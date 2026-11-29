@@ -16,6 +16,7 @@ use std::time::Duration;
 use serde_json::{Map, json};
 
 use super::api::{self, Call, Id, Problem};
+use super::changes::{self, Change};
 use super::list::{Lists, TABS, Tab};
 use crate::loopback::{Port, Transport};
 
@@ -30,6 +31,8 @@ pub enum Act {
     Skip { id: Id, title: String },
     /// A project completed.
     ProjectDone { id: Id, version: u64, title: String },
+    /// What an action that asks makes once every answer is in (E4).
+    Asked(Change),
 }
 
 /// The lists, from enghi on `port` through `transport`, each call within `timeout`.
@@ -61,12 +64,48 @@ pub fn fetch(
 /// Makes the change `act` to enghi on `port`; what it came to, as the list's result line says
 /// it.
 pub fn act(transport: &mut dyn Transport, port: Port, timeout: Duration, act: &Act) -> String {
+    let (call, title) = match (act, one_call(act)) {
+        (_, Some(one)) => one,
+        (Act::Asked(change), None) => {
+            let mut open = |route: &super::route::Route| super::open(port, route);
+            return changes::make((transport, port, timeout), &mut open, change);
+        }
+        (_, None) => return String::new(),
+    };
+    let answer = match super::call(transport, port, timeout, &call) {
+        Ok(answer) => answer,
+        Err(problem) => return problem.said(port),
+    };
+    match act {
+        Act::Someday { .. } => format!("→ Someday: {title}"),
+        Act::Done { .. } | Act::Skip { .. } => {
+            let verb = if matches!(act, Act::Skip { .. }) {
+                "Skipped"
+            } else {
+                "Done"
+            };
+            let next = (api::completed(&answer).ok())
+                .and_then(|done| done.next)
+                .map(|next| next.scheduled_on)
+                .filter(|date| !date.is_empty());
+            match next {
+                Some(date) => format!("{verb}: {title} (next: {date})"),
+                None => format!("{verb}: {title}"),
+            }
+        }
+        Act::ProjectDone { .. } | Act::Asked(_) => format!("Done: {title}"),
+    }
+}
+
+/// The one call of E3's `act` and the title it names; none for an action that asked, which
+/// may make a few.
+fn one_call(act: &Act) -> Option<(Call, &str)> {
     let fields = |key: &str, value: &str| {
         let mut fields = Map::new();
         fields.insert(key.to_owned(), json!(value));
         fields
     };
-    let (call, title) = match act {
+    Some(match act {
         Act::Someday { id, version, title } => (
             Call::PatchTask {
                 id: *id,
@@ -97,30 +136,8 @@ pub fn act(transport: &mut dyn Transport, port: Port, timeout: Duration, act: &A
             },
             title,
         ),
-    };
-    let answer = match super::call(transport, port, timeout, &call) {
-        Ok(answer) => answer,
-        Err(problem) => return problem.said(port),
-    };
-    match act {
-        Act::Someday { .. } => format!("→ Someday: {title}"),
-        Act::ProjectDone { .. } => format!("Done: {title}"),
-        Act::Done { .. } | Act::Skip { .. } => {
-            let verb = if matches!(act, Act::Skip { .. }) {
-                "Skipped"
-            } else {
-                "Done"
-            };
-            let next = (api::completed(&answer).ok())
-                .and_then(|done| done.next)
-                .map(|next| next.scheduled_on)
-                .filter(|date| !date.is_empty());
-            match next {
-                Some(date) => format!("{verb}: {title} (next: {date})"),
-                None => format!("{verb}: {title}"),
-            }
-        }
-    }
+        Act::Asked(_) => return None,
+    })
 }
 
 #[cfg(test)]

@@ -1098,7 +1098,26 @@ oso calls nothing. oso calls enghi through curl, and only on `127.0.0.1`.
 - `enghi-status` says whether enghi runs, and its version.
 - `enghi-browse-gtd` opens enghi's GTD top in the browser.
 
-The task list (`C-c n p`) comes later.
+`C-c n p` (`enghi-task-list`) shows the GTD lists in a float, as enghi.el's task list does: a
+line with the last action's result, a tab line with each list's count, the tasks, and the keys
+under them. `j` and `k` choose a row, `TAB` and `S-TAB` go through the lists, `g` reloads them
+and `q` closes it. On a task:
+
+- `n` Next, asking its project and, if contexts are on in enghi, its context; `l` Later, asking
+  its project, which it needs; `w` Waiting, asking whom it waits for; `m` Someday.
+- `p` makes it a project of its own, asking the project's title and outcome, then the task's
+  words as its first next action.
+- `d` Done, `S` skips this time of one that repeats, `x` Drop after `y`.
+- `.` starts working on it, moving it to Next first if it is not a next action; enghi pauses
+  the task that was being worked on. `t` renames it. `f` files it as a wiki page, asking its
+  title and tags (between commas), and opens the page.
+- `o` opens its own `https` address, `RET` its page of enghi's.
+
+On the Projects list, `a` adds a next action, `t` renames the project, `d` completes it and `x`
+drops it after `y`. A project's name that is none of the active ones makes one, after `y`. The
+list hides while a key asks, and comes back on the same row; `C-g` cancels, and nothing changes
+until the last answer. A change carries what the row was read at, so one changed in enghi
+meanwhile is left alone. Scheduling a task (`s`) comes later.
 
 ```toml
 [enghi]

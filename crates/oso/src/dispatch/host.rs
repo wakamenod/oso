@@ -1,14 +1,17 @@
 //! Commands the host runs on its own: `space-new` with no repository to start from opens
-//! `space-add-repo`'s prompt, as its keys would (ADR 0136, step 1b), and an exit that waited
-//! for the terminals runs once they are idle (ADR 0133, step 5).
+//! `space-add-repo`'s prompt, as its keys would (ADR 0136, step 1b), an exit that waited for
+//! the terminals runs once they are idle (ADR 0133, step 5), and a prompt the host labels
+//! runs a command with its answer, as enghi's task list asks its questions (ADR 0191, E4).
 //!
 //! Must not depend on: `app` or winit; the host names the command.
 
 use oso_core::command::{Args, Effects, Invocation};
 use oso_core::editor::Editor;
+use oso_core::minibuffer::{PromptError, PromptId};
 
 use super::Dispatcher;
 use super::hold_all::holds_input;
+use super::prompts::Reading;
 
 impl Dispatcher {
     /// Runs the command `name` as its keys would, opening its prompt first when it reads
@@ -23,6 +26,34 @@ impl Dispatcher {
         };
         self.run_or_read(editor, id, Args::NONE, Invocation::default())
             .0
+    }
+
+    /// Opens a prompt with `open`, whose answer runs the command `name` as a prompt the command
+    /// opened would, unless a prompt is open: the prompt, if one opened. The host labels it and
+    /// gives what it offers, as no command's spec can: enghi's questions (ADR 0191, E4).
+    pub fn read_for_host(
+        &mut self,
+        editor: &mut Editor,
+        name: &str,
+        open: impl FnOnce(&mut Editor) -> Result<PromptId, PromptError>,
+    ) -> Option<PromptId> {
+        let Some(id) = self.registry.lookup(name) else {
+            log::error!("the host read for no command's name: {name}");
+            return None;
+        };
+        if editor.prompt().is_some() {
+            return None;
+        }
+        match open(editor) {
+            Ok(prompt) => {
+                self.reading.push(Reading::run(id, None, prompt));
+                Some(prompt)
+            }
+            Err(error) => {
+                editor.prompt_says(error.to_string());
+                None
+            }
+        }
     }
 
     /// Runs `save-buffers-kill-terminal` confirmed, as `y` to its question would, for an exit
@@ -72,3 +103,7 @@ impl Dispatcher {
         Some(effects.union(self.after_prompts(editor)))
     }
 }
+
+#[cfg(test)]
+#[path = "host_tests.rs"]
+mod tests;

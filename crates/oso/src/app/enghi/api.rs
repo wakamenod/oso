@@ -16,14 +16,6 @@
 //! - [`Call::route`] names a call without its ids or query, for the log, which records
 //!   nothing more of a call than that and its status.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the capture and the task list's questions make the rest (ADR 0191, E2, E4)"
-    )
-)]
-
 use std::time::Duration;
 
 use serde_json::{Map, Value, json};
@@ -31,7 +23,7 @@ use serde_json::{Map, Value, json};
 use crate::git::printable;
 use crate::loopback::{self, Answer, Failure, Method, Port, encode_segment};
 
-/// The most items of a list taken: tasks, projects, contexts or tags.
+/// The most items of a list taken: tasks, projects or contexts.
 pub const MAX_ITEMS: usize = 1000;
 /// The most characters of a title kept, and of a note.
 const MAX_TITLE: usize = 500;
@@ -108,8 +100,8 @@ pub enum Call {
     },
     /// `GET /api/projects?status=active`.
     Projects,
-    /// `POST /api/projects`: an active project.
-    CreateProject { title: String },
+    /// `POST /api/projects`: an active project, and the outcome it is for, which may be empty.
+    CreateProject { title: String, outcome: String },
     /// `PATCH /api/projects/ID`: a change of `fields`, at the version read.
     PatchProject {
         id: Id,
@@ -120,8 +112,6 @@ pub enum Call {
     Stalled,
     /// `GET /api/contexts`.
     Contexts,
-    /// `GET /api/tags`.
-    Tags,
     /// `GET /api/settings`: whether contexts are on.
     Settings,
     /// `POST /api/tasks/ID/complete`: done, or skipped if it repeats.
@@ -164,8 +154,8 @@ impl Call {
                 fields,
             } => call(Method::Patch, &of(*id, ""))?.json(&versioned(fields, *version)),
             Self::Projects => call(Method::Get, "/api/projects")?.query("status", "active"),
-            Self::CreateProject { title } => call(Method::Post, "/api/projects")?
-                .json(&json!({ "title": title, "status": "active" })),
+            Self::CreateProject { title, outcome } => call(Method::Post, "/api/projects")?
+                .json(&json!({ "title": title, "outcome": outcome, "status": "active" })),
             Self::PatchProject {
                 id,
                 version,
@@ -174,7 +164,6 @@ impl Call {
                 .json(&versioned(fields, *version)),
             Self::Stalled => call(Method::Get, "/api/projects/stalled")?,
             Self::Contexts => call(Method::Get, "/api/contexts")?,
-            Self::Tags => call(Method::Get, "/api/tags")?,
             Self::Settings => call(Method::Get, "/api/settings")?,
             Self::Complete { id, skip } => {
                 let body = if *skip {
@@ -204,7 +193,6 @@ impl Call {
             Self::PatchProject { .. } => "PATCH /api/projects/{id}",
             Self::Stalled => "GET /api/projects/stalled",
             Self::Contexts => "GET /api/contexts",
-            Self::Tags => "GET /api/tags",
             Self::Settings => "GET /api/settings",
             Self::Complete { .. } => "POST /api/tasks/{id}/complete",
             Self::File { .. } => "POST /api/tasks/{id}/file",
@@ -313,7 +301,8 @@ pub struct Task {
     pub state: String,
     pub project: Option<Id>,
     pub project_title: String,
-    /// Its context's name.
+    /// Its context's id, and its name.
+    pub context_id: Option<Id>,
     pub context: String,
     pub waiting_for: String,
     pub scheduled_on: String,
@@ -414,6 +403,10 @@ fn task_with(value: &Value, note: bool) -> Result<Task, Problem> {
             .and_then(Value::as_u64)
             .and_then(Id::of),
         project_title: text(object, "project_title", MAX_TITLE),
+        context_id: object
+            .get("context_id")
+            .and_then(Value::as_u64)
+            .and_then(Id::of),
         context: text(object, "context_name", MAX_FIELD),
         waiting_for: text(object, "waiting_for", MAX_FIELD),
         scheduled_on: text(object, "scheduled_on", MAX_FIELD),
@@ -480,7 +473,7 @@ pub fn stalled(value: &Value) -> Result<Vec<Id>, Problem> {
         .collect())
 }
 
-/// [`Call::Contexts`]'s answer.
+/// [`Call::Contexts`]'s answer, without the archived ones, which no task is given.
 ///
 /// # Errors
 ///
@@ -489,24 +482,14 @@ pub fn contexts(value: &Value) -> Result<Vec<Context>, Problem> {
     Ok(items(value, "contexts")?
         .filter_map(|item| {
             let object = item.as_object()?;
+            if object.get("archived").and_then(Value::as_bool) == Some(true) {
+                return None;
+            }
             Some(Context {
                 id: id_of(object)?,
                 name: text(object, "name", MAX_FIELD),
             })
         })
-        .take(MAX_ITEMS)
-        .collect())
-}
-
-/// [`Call::Tags`]'s answer: the tags' names, written out and cut.
-///
-/// # Errors
-///
-/// When it holds no list of tags.
-pub fn tags(value: &Value) -> Result<Vec<String>, Problem> {
-    Ok(items(value, "tags")?
-        .filter_map(|item| item.get("name")?.as_str())
-        .map(|name| printable(name, MAX_FIELD))
         .take(MAX_ITEMS)
         .collect())
 }

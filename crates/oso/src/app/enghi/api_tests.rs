@@ -52,7 +52,10 @@ fn every_call() -> Vec<Call> {
             fields: fields.clone(),
         },
         Call::Projects,
-        Call::CreateProject { title: "p".into() },
+        Call::CreateProject {
+            title: "p".into(),
+            outcome: String::new(),
+        },
         Call::PatchProject {
             id: id(4),
             version: 1,
@@ -60,7 +63,6 @@ fn every_call() -> Vec<Call> {
         },
         Call::Stalled,
         Call::Contexts,
-        Call::Tags,
         Call::Settings,
         Call::Complete {
             id: id(5),
@@ -226,8 +228,11 @@ fn the_bodies_are_those_enghi_reads() {
         json!({"kind": "start", "body": ""})
     );
     assert_eq!(
-        body(Call::CreateProject { title: "p".into() }),
-        json!({"title": "p", "status": "active"})
+        body(Call::CreateProject {
+            title: "p".into(),
+            outcome: "o".into(),
+        }),
+        json!({"title": "p", "outcome": "o", "status": "active"})
     );
 }
 
@@ -301,6 +306,7 @@ fn task_json(n: u64) -> Value {
         "state": "inbox",
         "project_id": 9,
         "project_title": "P",
+        "context_id": 4,
         "context_name": "@home",
         "waiting_for": "",
         "scheduled_on": "2026-12-01",
@@ -324,6 +330,7 @@ fn a_task_is_read_and_written_out() {
     assert_eq!(task.project, Some(id(9)));
     assert_eq!(task.project_title, "P");
     assert_eq!(task.context, "@home");
+    assert_eq!(task.context_id, Some(id(4)));
     assert_eq!(task.scheduled_on, "2026-12-01");
     assert_eq!(task.created_at, "2026-11-29 01:02:03");
     assert_eq!(task.recurrence, "FREQ=WEEKLY");
@@ -395,18 +402,18 @@ fn projects_contexts_tags_and_settings_are_read() {
         stalled(&json!({"projects": [{"id": 2}, {"id": 5}, {"id": -1}]})).unwrap(),
         [id(2), id(5)]
     );
-    let contexts = contexts(&json!({"contexts": [{"id": 1, "name": "@pc\u{7}"}]})).unwrap();
+    let listed = json!({"contexts": [
+        {"id": 1, "name": "@pc\u{7}"},
+        {"id": 2, "name": "@old", "archived": true},
+    ]});
+    // An archived context is given to no task.
+    let contexts = contexts(&listed).unwrap();
     assert_eq!(
         contexts,
         [Context {
             id: id(1),
             name: "@pc\\u{7}".into()
         }]
-    );
-    assert_eq!(
-        tags(&json!({"tags": [{"name": "rust", "count": 3}, {"name": 1}, {"name": "go"}]}))
-            .unwrap(),
-        ["rust", "go"]
     );
     assert_eq!(
         settings(&json!({"contexts": true})).unwrap(),
