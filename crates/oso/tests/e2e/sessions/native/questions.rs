@@ -2,8 +2,9 @@
 //! asking about two `AskUserQuestion`s its stream shows. A draft is in the composer: the line stands
 //! above it, `C-c C-j` puts the choices in the line's place and the answer input in the composer's;
 //! the mark moves with `C-n`, `RET` takes once the question and its option were read, `TAB` marks
-//! and `RET` gives those marked, one question at a time; the second request is answered in the
-//! person's own words by `C-c C-c`; the draft comes back with its text; the answers go back in the
+//! and `RET` gives those marked, one question at a time; the second request, which waited behind
+//! the first, has point in its answer input at once and is answered in the person's own words by
+//! `C-c C-c`; the draft comes back with its text; the answers go back in the
 //! calls' inputs and the first one's row says them.
 //!
 //! Must not depend on: the app's internals; what counts as read, the gate and the choices' text have
@@ -22,7 +23,7 @@ use super::request::{Keyboard, asks, until};
 use super::{Flow, MESSAGE, in_composer, sent, text};
 
 /// The second request's question.
-fn name() -> Value {
+pub(super) fn name() -> Value {
     json!({"questions": [{
         "question": "Which name?",
         "header": "Name",
@@ -45,17 +46,17 @@ fn stream() -> String {
 }
 
 /// Whether point is in the session's answer input.
-fn in_answer(state: &Value) -> bool {
+pub(super) fn in_answer(state: &Value) -> bool {
     state["buffer"]["name"] == "*answer: proj*"
 }
 
 /// The question's dev state.
-fn question(state: &Value) -> &Value {
+pub(super) fn question(state: &Value) -> &Value {
     &state["request"]
 }
 
 /// Waits until the question shown is at `place` and all of it was read, its `options` options.
-fn read_whole(app: &mut App, place: [u64; 2], options: usize) {
+pub(super) fn read_whole(app: &mut App, place: [u64; 2], options: usize) {
     until(app, "the question read", |state| {
         let request = question(state);
         request["place"] == json!(place)
@@ -65,7 +66,7 @@ fn read_whole(app: &mut App, place: [u64; 2], options: usize) {
 }
 
 /// Sends `key`, which takes or marks, once the question takes it, again while it says to wait.
-fn take(app: &mut App, key: &str) {
+pub(super) fn take(app: &mut App, key: &str) {
     for _ in 0..3 {
         until(app, "the question to take an answer", |state| {
             question(state)["takes"] == true
@@ -118,14 +119,17 @@ fn answer_the_first(app: &mut App) {
     take(app, "RET");
 }
 
-/// The next request, gone to as any: answered in the person's own words, a digit among them.
+/// The next request, which waited already: point is in its answer input as it was in the first's,
+/// and it is answered in the person's own words, a digit among them.
 fn answer_the_second(app: &mut App) {
-    app.wait_for("the second request", |state| {
+    let state = app.wait_for("the second request", |state| {
         (question(state)["line"].as_str()).is_some_and(|line| line.contains("Claude asks"))
             && question(state)["place"] == json!([1, 1])
     });
-    app.send_keys("C-c C-j");
-    app.wait_for("the answer input again", in_answer);
+    assert!(
+        in_answer(&state),
+        "point stays for the next request: {state}"
+    );
     read_whole(app, [1, 1], 2);
     app.send_keys(&keys("Carol 2"));
     let state = app.wait_for("the own answer", |state| {
@@ -184,7 +188,7 @@ fn questions_are_answered_from_their_choices_and_in_own_words_over_a_draft() {
     app.wait_for("the draft", |state| text(state) == "half a thought");
     asks(&flow, &mut app, "ask", Keyboard::Plain);
     flow.scratch.write("ask2", b"");
-    // The line stands above the draft, which keeps point: nothing goes by itself to a question.
+    // The line stands above the draft, which keeps point: nothing goes by itself over a draft.
     app.wait_for("the question's line", |state| {
         (question(state)["line"].as_str())
             .is_some_and(|line| line.contains("Claude asks 1/2") && line.contains("C-c C-j"))

@@ -932,9 +932,12 @@ second, so that what you were typing never answers it; its keys are dim until th
 When Claude asks you questions, they come at the end of the conversation too, one at a time: an amber
 title (`⚠ Claude asks`, or `Claude asks 2/3`), the header, the whole question and its options,
 numbered. The line under the conversation says `Claude asks   C-c C-j  answers it`, above the
-composer, and you stay where you are. `C-c C-j` (or `C-x o` or a click on the line) puts the
-choices in the line's place and an answer input, `*answer: NAME*`, in the composer's, over a draft
-too, which waits there as you left it. `C-n` and `C-p` (or the arrows) move the mark, and the
+composer. As with a call, from an empty composer or the conversation's end you are put in its
+answer input half a second later, unless your input source is Japanese, you have a draft, or you
+chose the composer; what you type just as it comes goes to the composer. Else `C-c C-j` (or
+`C-x o` or a click on the line) puts the choices in the line's place and an answer input,
+`*answer: NAME*`, in the composer's, over a draft too, which waits there as you left it. Once you
+answer, the next question, and the next request that was already waiting, keep you there. `C-n` and `C-p` (or the arrows) move the mark, and the
 conversation shows that option's rows; `RET` takes it, once the question and that option were on
 screen for half a second. Where several may be taken, `TAB` marks one (`[x]`) and `RET` gives those
 marked. To answer in your own words, type: the options dim, `RET` breaks the line, and `C-c C-c`

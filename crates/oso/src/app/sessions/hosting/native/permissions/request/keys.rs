@@ -57,7 +57,7 @@ impl App {
             return true;
         }
         // A question is answered from its answer input, which its line's keys go to.
-        if shown.is_some_and(|ask| ask.asking().is_some()) {
+        if self.asks_question(key) {
             if !self.go_to_answer_input(key) {
                 self.editor.message(HIDDEN);
             }
@@ -257,7 +257,7 @@ impl App {
             return self.editor.message("Nothing waits for you here");
         }
         let shown = self.hosting.natives.permissions.asks.shown(key);
-        if shown.is_some_and(|ask| ask.asking().is_some()) {
+        if self.asks_question(key) {
             if !self.go_to_answer_input(key) {
                 self.editor.message(HIDDEN);
             }

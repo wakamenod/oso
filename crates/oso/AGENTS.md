@@ -286,7 +286,8 @@ often, so it must rebuild within 2 s.
   session's conversation (`permissions/request.rs`, over `sessions::native::request`, whose block is
   made on the stream's reader thread; what of it was read in `request/read.rs`, whether a key answers in
   `request/gate.rs`, its keys in `request/keys.rs` and the question before one not read in
-  `request/ask.rs`; when point goes to its line in `request/point.rs`, with the input source in
+  `request/ask.rs`; when point goes to its line, or a question's answer input, in `request/point.rs`,
+  with the input source in
   `app/ime/source.rs`, the composer's place in `request/place.rs`, a tall block's head in
   `request/head.rs`, ADR 0182), questions there too (their choices in the line's buffer and the
   answer input, `Mode::Answer`, in the composer's window, in `request/answer.rs`, their keys and

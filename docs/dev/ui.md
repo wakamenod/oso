@@ -1635,7 +1635,11 @@ a switch made with its command stands until that setting changes in the file
   block, `⚠ Claude asks` or `⚠ Claude asks 2/3` on the band, `1 of 2` at the right, the header in the
   quiet face, the whole question, and each option's number in column 0 and its whole label and
   description from column 2. The line says `Claude asks   C-c C-j  answers it` above the composer;
-  point goes there by `C-c C-j`, `C-x o` or a click alone, never by itself (until R2c). There the
+  point goes there by `C-c C-j`, `C-x o` or a click, and by itself as to a call's line (R2c): from
+  the empty composer and the transcript's end, not with a Japanese input source, a draft or the
+  composer chosen, also from the transcript's end with a draft; any key pressed as point goes out of
+  the composer goes back there with it, `RET` doing nothing, and from the transcript none is taken. A call's next question, and a next request that waited
+  behind the one answered, keep point in the answer input, whatever the source. There the
   choices are written in the line's buffer: a title on the band that says the keys by what they do
   now (`RET  takes, or type your own answer`, `TAB  marks   RET  gives those marked`,
   `C-c C-c  answers in your words`, `C-c C-k  declines` at the right), then a row an option over

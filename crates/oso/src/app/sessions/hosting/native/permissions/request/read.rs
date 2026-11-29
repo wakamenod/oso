@@ -123,10 +123,8 @@ impl App {
             return;
         }
         // What the line says of it may be another thing now; a question's choices say nothing of it.
-        if let Some(drawn) = permissions.requests.drawn(key)
-            && drawn.chosen.written().is_none()
-        {
-            drawn.stale = true;
+        if let Some(waiting) = permissions.requests.waiting(key) {
+            waiting.drawn.stale = true;
         }
         // It is read once a frame of it was presented.
         if view.attended && !presented {
@@ -138,22 +136,22 @@ impl App {
     pub(in crate::app) fn note_frame_of_requests(&mut self) {
         let requests = &mut self.hosting.natives.permissions.requests;
         requests.room.framed = 0;
-        if requests.drawn.is_empty() {
+        if requests.waiting.is_empty() {
             return;
         }
         let mut room = std::mem::take(&mut requests.room);
         let watched = self.rows_are_seen();
-        for drawn in &self.hosting.natives.permissions.requests.drawn {
+        for waiting in &self.hosting.natives.permissions.requests.waiting {
             if room.framed == room.frame.len() {
-                room.frame.push((drawn.key, View::default()));
+                room.frame.push((waiting.key, View::default()));
             }
             let (key, view) = &mut room.frame[room.framed];
-            *key = drawn.key;
+            *key = waiting.key;
             let into = (&mut room.screen, view);
             view_of(
                 &self.editor,
                 &self.hosting.natives,
-                (drawn.key, watched),
+                (waiting.key, watched),
                 into,
             );
             room.framed += 1;
@@ -185,8 +183,15 @@ impl App {
         &self,
     ) -> Option<Instant> {
         let permissions = &self.hosting.natives.permissions;
-        (permissions.requests.drawn.iter())
-            .filter_map(|drawn| permissions.asks.shown(drawn.key)?.request()?.reading.due())
+        (permissions.requests.waiting.iter())
+            .filter_map(|waiting| {
+                permissions
+                    .asks
+                    .shown(waiting.key)?
+                    .request()?
+                    .reading
+                    .due()
+            })
             .min()
     }
 }

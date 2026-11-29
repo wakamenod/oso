@@ -555,6 +555,7 @@ mod past;
 mod plan;
 mod point;
 mod prompt_history;
+mod question_point;
 mod questions;
 mod quit;
 mod remote;

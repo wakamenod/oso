@@ -21,22 +21,22 @@ use super::request::{
 use super::{Flow, in_composer, text};
 
 /// Longer than point waits before it goes by itself.
-const LONG: Duration = Duration::from_millis(1500);
+pub(super) const LONG: Duration = Duration::from_millis(1500);
 
-fn front(app: &mut App, focused: bool) {
+pub(super) fn front(app: &mut App, focused: bool) {
     app.try_call("focus", Some(json!({ "focused": focused })))
         .unwrap();
 }
 
 /// The person chose `source`.
-fn source(app: &mut App, source: Keyboard) {
+pub(super) fn source(app: &mut App, source: Keyboard) {
     let japanese = source == Japanese;
     app.try_call("input-source", Some(json!({ "japanese": japanese })))
         .unwrap();
 }
 
 /// The slots docked in a window that shows the session, as drawn.
-fn slots(state: &Value) -> Vec<String> {
+pub(super) fn slots(state: &Value) -> Vec<String> {
     (state["windows"].as_array().into_iter().flatten())
         .filter(|window| window["area"]["rows"].as_u64().unwrap_or(0) > 0)
         .filter_map(|window| window["docked"]["slot"].as_str().map(str::to_owned))
@@ -54,7 +54,7 @@ fn in_empty_composer(name: &str) -> (Flow, App) {
 }
 
 /// The request is docked, and point stayed in the composer, which holds `draft`.
-fn stays(app: &mut App, what: &str, draft: &str) {
+pub(super) fn stays(app: &mut App, what: &str, draft: &str) {
     app.wait_for(what, |state| slots(state).contains(&"card".to_owned()));
     thread::sleep(LONG);
     let state = app.state();
@@ -62,7 +62,7 @@ fn stays(app: &mut App, what: &str, draft: &str) {
     assert_eq!(text(&state), draft, "{what}: {state}");
 }
 
-fn end(flow: &Flow, mut app: App) {
+pub(super) fn end(flow: &Flow, mut app: App) {
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);
 }

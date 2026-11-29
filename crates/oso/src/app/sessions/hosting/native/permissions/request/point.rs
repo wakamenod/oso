@@ -1,18 +1,22 @@
-//! When point goes to a native session's call's line by itself, and what a key does that is typed as
-//! it goes (ADR 0182, "Point" 1 to 4).
+//! When point goes by itself to a native session's call's line or question's answer input, and what
+//! a key does that is typed as it goes (ADR 0182, "Point" 1 to 4); where a next request keeps point
+//! is `next`'s.
 //!
 //! Must not depend on: how a frame is drawn; the loop says when an event ended and what is due.
 //!
-//! - At once, as the call is shown, while the person is in its session's composer with nothing in it,
+//! - At once, as the request is shown, while the person is in its session's composer with nothing in it,
 //!   or at the end of its transcript, in the middle of nothing, and oso's window has been in front
 //!   and the input source what it is for [`QUIET`]. Else once that holds, and [`QUIET`] passed with no
-//!   key since the call was shown.
-//! - Never with a Japanese input source, which oso is told of only in front; nor, for a call, once the
-//!   person chose the composer while it waited. A source oso is not told of is not Japanese. One told
+//!   key since the request was shown. Never over a draft: from the transcript, a question's answer
+//!   input would take the composer's place.
+//! - Never with a Japanese input source, which oso is told of only in front; nor once the person
+//!   chose the composer while the request waited. A source oso is not told of is not Japanese. One told
 //!   of only after point went takes it back, if the person did nothing since.
 //! - Until the line takes a key after that, the first thing the person does: text goes into the
-//!   composer, if point came from there, and point with it; `RET` does nothing; a press of the mouse
-//!   on the line in the composer's place is one on the composer.
+//!   composer, if point came from there, and point with it, and any key does, to a question's answer
+//!   input, which would write what a key writes; from the transcript a question takes no key; `RET`
+//!   does nothing; a press of the mouse on the line, the choices or the answer input in the
+//!   composer's place is one on the composer.
 //! - The line takes no key before a frame with point on it was presented, and [`QUIET`] since.
 //! - A key held down as oso moves point, either way, does nothing more until it is let go.
 
@@ -22,12 +26,12 @@ use oso_core::key::{Key, KeyPress, NamedKey};
 use oso_core::selection::MarkActive;
 use oso_core::window::{DockSlot, Window, WindowId};
 
-use super::Drawn;
+use super::Waiting;
 use crate::app::agent::QUIET;
 use crate::app::{App, UserEvent};
 use crate::sessions::worker::SessionKey;
 
-/// Where point is, for a session's call.
+/// Where point is, for a session's request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Where {
     /// In its composer, with nothing in it.
@@ -37,13 +41,13 @@ pub(super) enum Where {
     Elsewhere,
 }
 
-/// What decides whether point goes to a call's line by itself.
+/// What decides whether point goes to a request's line or answer input by itself.
 #[derive(Debug, Clone, Copy)]
 struct Person {
     at: Where,
     /// In the middle of something.
     middle: bool,
-    /// They chose the composer while the call waited.
+    /// They chose the composer while the request waited.
     chosen: bool,
     /// Their input source is a Japanese one, and since when it is settled, if it ever was not.
     japanese: (bool, Option<Instant>),
@@ -72,6 +76,15 @@ impl Person {
     }
 }
 
+/// What waits for an answer where point went by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app::sessions::hosting::native::permissions::request) enum Kind {
+    /// A call's line, which takes keys, not text.
+    Call,
+    /// A question's choices and answer input, where what types is an answer of one's own.
+    Question,
+}
+
 /// What the person does as point has just come to a line by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum Typing {
@@ -93,11 +106,12 @@ enum Came {
     Line,
 }
 
-/// What comes of `typing` at `now`, the first thing done since point came to a line by itself, out of
-/// the composer or not (`composer`), which takes keys as from `since`, if it will; the person in the
-/// `middle` of something or not.
+/// What comes of `typing` at `now`, the first thing done since point came by itself to what `kind`
+/// waits at, out of the composer or not (`composer`), which takes keys as from `since`, if it will;
+/// the person in the `middle` of something or not.
 fn as_it_came(
     typing: Typing,
+    kind: Kind,
     composer: bool,
     since: Option<Instant>,
     now: Instant,
@@ -106,11 +120,17 @@ fn as_it_came(
     if middle || since.is_some_and(|since| now >= since + QUIET) {
         return Came::Line;
     }
-    match typing {
-        Typing::Text if composer => Came::Draft,
-        Typing::Key(key) if composer && key.text().is_some() => Came::Draft,
-        Typing::Key(key) if key.key == Key::Named(NamedKey::Return) => Came::Dropped,
-        Typing::Key(_) | Typing::Text | Typing::Act => Came::Line,
+    let ret = |key: KeyPress| key.key == Key::Named(NamedKey::Return);
+    match (typing, kind) {
+        (Typing::Text, _) if composer => Came::Draft,
+        (Typing::Key(key), _) if composer && key.text().is_some() => Came::Draft,
+        (Typing::Key(key), _) if ret(key) => Came::Dropped,
+        // The answer input would take what a key writes, a yank or an own answer from the history
+        // among it, as the person's words: out of the composer it goes there, and from the
+        // transcript nowhere.
+        (Typing::Key(_), Kind::Question) if composer => Came::Draft,
+        (Typing::Key(_) | Typing::Text, Kind::Question) => Came::Dropped,
+        (Typing::Key(_) | Typing::Text | Typing::Act, _) => Came::Line,
     }
 }
 
@@ -120,12 +140,12 @@ fn means_composer(on_line: bool, has_place: bool, since: Option<Instant>, now: I
     on_line && has_place && since.is_none_or(|since| now < since + QUIET)
 }
 
-/// Whether point goes to a call's line by itself.
+/// Whether point goes to a request's line or answer input by itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct Goes {
     /// It has not been there yet.
     pending: bool,
-    /// The person chose the composer while the call waits: it goes by itself no more.
+    /// The person chose the composer while the request waits: it goes by itself no more.
     chosen: bool,
 }
 
@@ -139,12 +159,9 @@ impl Default for Goes {
 }
 
 impl Goes {
-    /// Point goes to it by the person's move alone: a question's, until ADR 0182's R2c.
-    pub(super) fn never() -> Self {
-        Self {
-            pending: false,
-            chosen: false,
-        }
+    /// Point is there: it waits for it no more.
+    pub(super) fn came(&mut self) {
+        self.pending = false;
     }
 }
 
@@ -168,9 +185,10 @@ pub(super) struct Point {
     refused: Option<Instant>,
 }
 
-/// What the tiled window selected shows, of the sessions whose calls wait.
+/// What the tiled window selected shows, of the sessions whose requests wait.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Here {
+    /// Its line, or its question's choices or answer input.
     Line(SessionKey),
     Composer(SessionKey),
     Elsewhere,
@@ -201,16 +219,16 @@ impl Point {
     fn note<'a>(
         &mut self,
         (id, here): (WindowId, Here),
-        waits: impl Iterator<Item = &'a mut Drawn>,
+        waits: impl Iterator<Item = &'a mut Waiting>,
     ) {
         let moved = self.window.replace(id) != Some(id);
         (self.by_itself).take_if(|by| here != Here::Line(by.key));
         (self.unseen).take_if(|key| here != Here::Line(*key));
-        for drawn in waits {
-            if here == Here::Line(drawn.key) {
-                drawn.goes.pending = false;
-            } else if moved && here == Here::Composer(drawn.key) {
-                drawn.goes.chosen = true;
+        for waiting in waits {
+            if here == Here::Line(waiting.key) {
+                waiting.goes.pending = false;
+            } else if moved && here == Here::Composer(waiting.key) {
+                waiting.goes.chosen = true;
             }
         }
     }
@@ -232,8 +250,10 @@ impl App {
         if selections.len() != 1 || selections.mark_active() != MarkActive::Inactive {
             return Where::Elsewhere;
         }
-        // Where it is docked: a composer shown elsewhere is a buffer as any.
-        if window.docked() == Some((native.buffer, DockSlot::Composer)) {
+        // Where it is docked: a composer shown elsewhere is a buffer as any, and the answer input in
+        // its place no composer.
+        let composer = native.composing.buffer == Some(window.buffer());
+        if composer && window.docked() == Some((native.buffer, DockSlot::Composer)) {
             return match self.composer_free(key) {
                 true => Where::Composer,
                 false => Where::Elsewhere,
@@ -242,7 +262,9 @@ impl App {
         let end = self.editor.buffer(native.buffer).map(|b| b.text().len());
         let cursor = Some(selections.primary().cursor);
         let at_end = cursor == end || cursor == self.head_of(key, window.id());
-        match window.docked().is_none() && window.buffer() == native.buffer && at_end {
+        // A question's answer input would take the place of a draft, which nothing hides by itself.
+        let hides = self.kind(key) == Kind::Question && !self.composer_free(key);
+        match window.docked().is_none() && window.buffer() == native.buffer && at_end && !hides {
             true => Where::Transcript,
             false => Where::Elsewhere,
         }
@@ -250,49 +272,48 @@ impl App {
 
     /// What decides whether point goes to session `key`'s line by itself.
     fn person_at(&self, key: SessionKey) -> Person {
-        let drawn = &self.hosting.natives.permissions.requests.drawn;
-        let drawn = drawn.iter().find(|drawn| drawn.key == key);
+        let waiting = self.hosting.natives.permissions.requests.of(key);
         Person {
             at: self.point_is(key),
             middle: self.person_in_the_middle() || self.dispatcher.waits_for_branches(),
-            chosen: drawn.is_none_or(|drawn| drawn.goes.chosen),
+            chosen: waiting.is_none_or(|waiting| waiting.goes.chosen),
             japanese: self.types_japanese(),
             seen: self.window_seen_since(),
         }
     }
 
-    /// As session `key`'s call is shown: point goes to its line at once, if it does.
+    /// As session `key`'s request is shown: point goes to its line or answer input at once, if it does.
     pub(super) fn line_focus_at_once(&mut self, key: SessionKey) {
         if self.person_at(key).goes_at_once(Instant::now()) {
             self.line_focus(key);
         }
     }
 
-    /// The call point goes to the line of next, and when, if nothing changes before.
+    /// The request point goes to next, and when, if nothing changes before.
     fn line_focus_next(&self) -> Option<(SessionKey, Instant)> {
         let permissions = &self.hosting.natives.permissions;
         let typed = self.agent_person_typed();
         let refused = permissions.requests.point.refused;
-        (permissions.requests.drawn.iter())
-            .filter(|drawn| drawn.goes.pending)
-            .filter_map(|drawn| {
-                let shown = permissions.asks.shown(drawn.key)?.shown?;
+        (permissions.requests.waiting.iter())
+            .filter(|waiting| waiting.goes.pending)
+            .filter_map(|waiting| {
+                let shown = permissions.asks.shown(waiting.key)?.shown?;
                 // A line that does not show takes no point.
-                let at = (self.person_at(drawn.key).goes_at(shown, typed))
-                    .filter(|_| self.line_shows_all(drawn.key))?;
+                let at = (self.person_at(waiting.key).goes_at(shown, typed))
+                    .filter(|_| self.line_shows_all(waiting.key))?;
                 // One not made is not due again until something changes.
                 let due = refused.is_none_or(|refused| at > refused);
-                due.then_some((drawn.key, at))
+                due.then_some((waiting.key, at))
             })
             .min_by_key(|(_, at)| *at)
     }
 
-    /// When point goes to a call's line by itself, if nothing changes before.
+    /// When point goes to a request's line or answer input by itself, if nothing changes before.
     pub(in crate::app::sessions::hosting::native) fn line_focus_deadline(&self) -> Option<Instant> {
         self.line_focus_next().map(|(_, at)| at)
     }
 
-    /// Before the loop waits, at `now`: point goes to a call's line, if it is due.
+    /// Before the loop waits, at `now`: point goes to a request's line or answer input, if it is due.
     pub(in crate::app::sessions::hosting::native) fn line_focus_due(&mut self, now: Instant) {
         if let Some((key, _)) = self.line_focus_next().filter(|(_, at)| *at <= now) {
             let went = self.line_focus(key);
@@ -301,20 +322,20 @@ impl App {
         }
     }
 
-    /// Point goes to session `key`'s line by itself, if its window shows all of it. Whether it
-    /// went.
+    /// Point goes to session `key`'s line by itself, or a question's answer input, if its window
+    /// shows all of the line. Whether it went.
     fn line_focus(&mut self, key: SessionKey) -> bool {
         let composer = match self.point_is(key) {
             Where::Elsewhere => return false,
             from => from == Where::Composer,
         };
-        if !self.line_shows_all(key) || !self.select_line(key) {
+        if !self.line_shows_all(key) || !self.go_to_place(key) {
             return false;
         }
         self.point_moved_by_oso();
         let requests = &mut self.hosting.natives.permissions.requests;
-        if let Some(drawn) = requests.drawn(key) {
-            drawn.goes.pending = false;
+        if let Some(waiting) = requests.waiting(key) {
+            waiting.goes.pending = false;
         }
         requests.point.went(ByItself { key, composer });
         self.note_current_card();
@@ -337,14 +358,14 @@ impl App {
     pub(super) fn note_point(&mut self) {
         let (id, here) = (self.editor.tiled().0.id(), self.here());
         let requests = &mut self.hosting.natives.permissions.requests;
-        requests.point.note((id, here), requests.drawn.iter_mut());
+        requests.point.note((id, here), requests.waiting.iter_mut());
     }
 
-    /// What the selected tiled window shows, of the sessions whose calls wait.
+    /// What the selected tiled window shows, of the sessions whose requests wait.
     fn here(&self) -> Here {
         let window = self.editor.tiled().0;
         let shown = window.buffer();
-        if let Some(key) = self.line_session(shown) {
+        if let Some(key) = (self.line_session(shown)).or_else(|| self.answer_session(shown)) {
             return Here::Line(key);
         }
         match self.composer_session(shown) {
@@ -381,7 +402,8 @@ impl App {
         };
         let since = self.line_since(by.key);
         let middle = self.person_in_the_middle();
-        match as_it_came(typing, by.composer, since, Instant::now(), middle) {
+        let kind = self.kind(by.key);
+        match as_it_came(typing, kind, by.composer, since, Instant::now(), middle) {
             Came::Line => false,
             Came::Draft if self.point_back(by) => false,
             Came::Draft | Came::Dropped => {
@@ -407,6 +429,10 @@ impl App {
             false => native.buffer == shown,
         });
         if !back {
+            // A question's answer input gave the composer its place: it takes it again.
+            if self.kind(by.key) == Kind::Question {
+                self.go_to_answer_input(by.key);
+            }
             self.editor.select_window(line);
             return false;
         }
@@ -416,8 +442,8 @@ impl App {
         self.point_moved_by_oso();
         let requests = &mut self.hosting.natives.permissions.requests;
         requests.point.unseen = None;
-        if let Some(drawn) = requests.drawn(by.key) {
-            drawn.goes.pending = true;
+        if let Some(waiting) = requests.waiting(by.key) {
+            waiting.goes.pending = true;
         }
         self.note_current_card();
         self.request_redraw();
@@ -433,8 +459,9 @@ impl App {
         let Some(by) = self.take_by_itself() else {
             return;
         };
-        // Where the composer does not fit, the transcript: in no case the line.
+        // Where the composer does not fit, the transcript: in no case the line or the answer input.
         if !self.point_back(by) {
+            self.answer_back(by.key);
             self.composer_go(by.key, false);
             self.point_moved_by_oso();
             self.hosting.natives.permissions.requests.point.unseen = None;
@@ -442,14 +469,17 @@ impl App {
         }
     }
 
-    /// The mouse is pressed in the text of window `id`: as point just came to a line by itself, in the
-    /// place of the composer, a press there is meant for that. Whether it was.
+    /// The mouse is pressed in the text of window `id`: as point just came to a line or a question's
+    /// answer input by itself, in the place of the composer, a press there, or on the choices, is
+    /// meant for that. Whether it was.
     pub(in crate::app) fn pressed_as_point_came(&mut self, id: Option<WindowId>) -> bool {
         let Some(by) = self.hosting.natives.permissions.requests.point.by_itself else {
             return false;
         };
         let over = (id.and_then(|id| self.editor.window_by_id(id))).map(Window::buffer);
-        let on_line = over.and_then(|over| self.line_session(over)) == Some(by.key);
+        let on_line = over
+            .and_then(|over| (self.line_session(over)).or_else(|| self.answer_session(over)))
+            == Some(by.key);
         let has_place = self.line_has_place(by.key);
         let since = self.line_since(by.key);
         if !means_composer(on_line, has_place, since, Instant::now()) {
@@ -463,8 +493,8 @@ impl App {
             ..by
         });
         let requests = &mut self.hosting.natives.permissions.requests;
-        match requests.drawn(by.key) {
-            Some(drawn) if back => drawn.goes.chosen = true,
+        match requests.waiting(by.key) {
+            Some(waiting) if back => waiting.goes.chosen = true,
             // It stays as it came.
             _ => requests.point.by_itself = Some(by),
         }

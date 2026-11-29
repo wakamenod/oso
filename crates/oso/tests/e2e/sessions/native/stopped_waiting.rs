@@ -52,6 +52,8 @@ fn card_shown(flow: &Flow) -> App {
     app.wait_for("the calls", |state| {
         state["buffer"]["name"] == "*claude: proj*" && text(state).contains("AskUserQuestion")
     });
+    // A Japanese source: point stays until `C-c C-j`.
+    super::request::keyboard(&mut app, super::request::Keyboard::Japanese);
     flow.scratch.write("ask", b"");
     app.wait_for("the question's line", |state| {
         (state["request"]["line"].as_str()).is_some_and(|line| line.contains("Claude asks 1/2"))

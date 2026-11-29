@@ -1378,7 +1378,8 @@ Full details are in [`security.md`](security.md).
     `permissions/request.rs` puts it in the transcript's tail and docks its line, with what was read
     of it (`request/read.rs`, looked at after each event and as `app/draw.rs` presented a frame), its
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
-    (`request/ask.rs`), when point goes to the line by itself (`request/point.rs`), the composer's place
+    (`request/ask.rs`), when point goes to the line or a question's answer input by itself
+    (`request/point.rs`), the composer's place
     there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions are asked
     in the conversation too (ADR 0182, R2b): their input read whole by `sessions::native::wire::questions`
     and their blocks made on the socket's thread (`request::questions::Asking`, one a question,

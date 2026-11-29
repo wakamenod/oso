@@ -217,8 +217,8 @@ impl App {
 
     /// The choices are drawn again, as the mark or what is marked changed.
     pub(super) fn choices_changed(&mut self, key: SessionKey) {
-        if let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) {
-            drawn.stale = true;
+        if let Some(answering) = self.hosting.natives.permissions.requests.answering(key) {
+            answering.choices.changed();
         }
         self.draw_line(key);
     }
@@ -423,23 +423,22 @@ impl App {
         }
         let revision = buffer.revision();
         // What the input holds is copied once, as a walk starts.
-        let walking = (self.hosting.natives.permissions.requests.drawn.iter())
-            .find(|drawn| drawn.key == key)
-            .and_then(|drawn| drawn.walk.as_ref())
+        let walking = (self.hosting.natives.permissions.requests.of(key))
+            .and_then(|waiting| waiting.answering.as_ref()?.walk.as_ref())
             .is_some_and(|walk| walk.revision == revision);
         let text = match walking {
             true => String::new(),
             false => buffer.text().to_string(),
         };
         let requests = &mut self.hosting.natives.permissions.requests;
-        let Some(drawn) = requests.drawn(key) else {
+        let Some(answering) = requests.answering(key) else {
             return;
         };
         // A walk whose text the person changed is over.
-        if (drawn.walk.as_ref()).is_some_and(|walk| walk.revision != revision) {
-            drawn.walk = None;
+        if (answering.walk.as_ref()).is_some_and(|walk| walk.revision != revision) {
+            answering.walk = None;
         }
-        let from = drawn.walk.as_ref().map(|walk| walk.back);
+        let from = answering.walk.as_ref().map(|walk| walk.back);
         let Some(history) = self.hosting.natives.map.get(&key).map(|n| &n.answers) else {
             return;
         };
@@ -449,11 +448,12 @@ impl App {
                 let Some(put) = history.back(back).map(str::to_owned) else {
                     return;
                 };
-                let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) else {
+                let Some(answering) = self.hosting.natives.permissions.requests.answering(key)
+                else {
                     return;
                 };
-                let before = drawn.walk.take().map_or(text, |walk| walk.before);
-                drawn.walk = Some(Walk {
+                let before = answering.walk.take().map_or(text, |walk| walk.before);
+                answering.walk = Some(Walk {
                     back,
                     before,
                     revision: 0,
@@ -461,10 +461,11 @@ impl App {
                 put
             }
             Walked::Before => {
-                let Some(drawn) = self.hosting.natives.permissions.requests.drawn(key) else {
+                let Some(answering) = self.hosting.natives.permissions.requests.answering(key)
+                else {
                     return;
                 };
-                drawn.walk.take().map_or(text, |walk| walk.before)
+                answering.walk.take().map_or(text, |walk| walk.before)
             }
         };
         let len = self.editor.buffer(answer).map_or(0, |b| b.text().len());
@@ -474,8 +475,8 @@ impl App {
         };
         let _ = self.editor.apply_edits(answer, &[edit]);
         let revision = self.editor.buffer(answer).map(|b| b.revision());
-        let walking = self.hosting.natives.permissions.requests.drawn(key);
-        if let (Some(walk), Some(revision)) = (walking.and_then(|d| d.walk.as_mut()), revision) {
+        let walking = self.hosting.natives.permissions.requests.answering(key);
+        if let (Some(walk), Some(revision)) = (walking.and_then(|a| a.walk.as_mut()), revision) {
             walk.revision = revision;
         }
         let asks = &mut self.hosting.natives.permissions.asks;

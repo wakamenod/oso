@@ -99,10 +99,10 @@ impl App {
         let Some(native) = natives.map.get(&key) else {
             return;
         };
-        let Some(drawn) = natives.permissions.requests.drawn(key) else {
+        let Some(waiting) = natives.permissions.requests.waiting(key) else {
             return;
         };
-        let heads = &mut drawn.heads.seen;
+        let heads = &mut waiting.heads.seen;
         let new: Vec<WindowId> = (self.editor.windows())
             .filter(|window| window.buffer() == native.buffer)
             .map(Window::id)
@@ -125,9 +125,8 @@ impl App {
     /// Where oso put point in window `id` as it showed the head of session `key`'s call's block, as
     /// that is now.
     pub(super) fn head_of(&self, key: SessionKey, id: WindowId) -> Option<usize> {
-        let drawn = &self.hosting.natives.permissions.requests.drawn;
-        let drawn = drawn.iter().find(|drawn| drawn.key == key)?;
-        let shown = (drawn.heads.seen.iter()).any(|&(window, shown)| shown && window == id);
+        let waiting = self.hosting.natives.permissions.requests.of(key)?;
+        let shown = (waiting.heads.seen.iter()).any(|&(window, shown)| shown && window == id);
         let native = self.hosting.natives.map.get(&key).filter(|_| shown)?;
         Some(first(native))
     }
