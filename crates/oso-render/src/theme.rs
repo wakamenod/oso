@@ -437,7 +437,7 @@ pub(crate) mod tests {
     }
 
     /// Plain text is read on every fill a line of it sits on, and on a selected candidate.
-    const TEXT: [(Face, f32); 17] = [
+    const TEXT: [(Face, f32); 18] = [
         (Face::Text, 7.0),
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 7.0),
@@ -452,6 +452,8 @@ pub(crate) mod tests {
         // A highlighted side's plain text on its line's band (ADR 0122, step 9).
         (Face::DiffAdded, 7.0),
         (Face::DiffRemoved, 7.0),
+        // A changed line's band (ADR 0199).
+        (Face::DiffChanged, 7.0),
         (Face::ReviewCommentPerson, 7.0),
         (Face::CurrentLine, 7.0),
         (Face::Flash, 7.0),
@@ -463,20 +465,21 @@ pub(crate) mod tests {
 
     /// Highlighted text is read on the background, on [`SYNTAX_FILLS`], and on a float's
     /// background, where the preview of `switch-to-buffer` and the mark list draws it.
-    const SYNTAX_PAIRS: [(Face, f32); 6] = [
+    const SYNTAX_PAIRS: [(Face, f32); 7] = [
         (Face::Text, 7.0),
         (SYNTAX_FILLS[0], 7.0),
         (Face::Float, 7.0),
         // A review's lines of a side, highlighted over their bands (ADR 0122, step 9).
         (Face::DiffAdded, 7.0),
         (Face::DiffRemoved, 7.0),
+        (Face::DiffChanged, 7.0),
         // A permission card's text of Claude's (ADR 0180).
         (Face::Card, 7.0),
     ];
 
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
-    const ESCAPE_PAIRS: [(Face, f32); 21] = [
+    const ESCAPE_PAIRS: [(Face, f32); 22] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 4.5),
         (Face::SessionBrief, 4.5),
@@ -493,6 +496,7 @@ pub(crate) mod tests {
         (Face::Float, 4.5),
         (Face::DiffAdded, 4.5),
         (Face::DiffRemoved, 4.5),
+        (Face::DiffChanged, 4.5),
         (Face::DiffRefineAdded, 4.5),
         (Face::DiffRefineRemoved, 4.5),
         (Face::DiffFileHeader, 4.5),
@@ -503,7 +507,7 @@ pub(crate) mod tests {
     ];
 
     /// A whitespace or wrap mark sits on everything behind buffer text (ADR 0097).
-    const MARK_PAIRS: [(Face, f32); 17] = [
+    const MARK_PAIRS: [(Face, f32); 18] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 3.0),
         (Face::SessionBrief, 3.0),
@@ -517,6 +521,7 @@ pub(crate) mod tests {
         (Face::SearchCurrent, 3.0),
         (Face::DiffAdded, 3.0),
         (Face::DiffRemoved, 3.0),
+        (Face::DiffChanged, 3.0),
         (Face::DiffRefineAdded, 3.0),
         (Face::DiffRefineRemoved, 3.0),
         (Face::DiffFileHeader, 3.0),
@@ -611,8 +616,17 @@ pub(crate) mod tests {
             Face::MenuKeySwitch => &[(Face::MenuKeySwitch, LABEL)],
             // A review's text on its bands (ADR 0122): the headers share one band, and the
             // comments another.
-            Face::DiffAdded => &[(Face::DiffAdded, READ), (Face::Card, READ)],
-            Face::DiffRemoved => &[(Face::DiffRemoved, READ), (Face::Card, READ)],
+            // A changed line's text keeps its side's colour on the changed band (ADR 0199).
+            Face::DiffAdded => &[
+                (Face::DiffAdded, READ),
+                (Face::Card, READ),
+                (Face::DiffChanged, READ),
+            ],
+            Face::DiffRemoved => &[
+                (Face::DiffRemoved, READ),
+                (Face::Card, READ),
+                (Face::DiffChanged, READ),
+            ],
             Face::DiffHunkHeader | Face::DiffFileHeader => &[(Face::DiffFileHeader, READ)],
             // The to-do strip's keys too, on a float's background (ADR 0165).
             Face::ReviewCommentPerson => &[
@@ -789,6 +803,7 @@ pub(crate) mod tests {
             | Face::DiffRefineAdded
             | Face::DiffRefineRemoved
             | Face::DiffFiller
+            | Face::DiffChanged
             | Face::SessionHeader
             | Face::SessionFrontTint
             | Face::SessionShown
@@ -971,8 +986,12 @@ pub(crate) mod tests {
                 (Face::DiffFileHeader, behind_text),
                 (Face::ReviewCommentPerson, behind_text),
                 (Face::DiffFiller, behind_text),
+                (Face::DiffChanged, behind_text),
                 (Face::DiffRefineAdded, theme.background(Face::DiffAdded)),
                 (Face::DiffRefineRemoved, theme.background(Face::DiffRemoved)),
+                // A changed line's refined words, over its band (ADR 0199).
+                (Face::DiffRefineAdded, theme.background(Face::DiffChanged)),
+                (Face::DiffRefineRemoved, theme.background(Face::DiffChanged)),
                 // The spaces pane's bands, and point's on a section's or the front's (ADR 0140).
                 (Face::SessionHeader, behind_text),
                 (Face::SessionFrontTint, behind_text),
@@ -1364,6 +1383,19 @@ pub(crate) mod tests {
         }
     }
 
+    /// A pane's filler rows are shaded (ADR 0199): the shade is seen on its band, and stays
+    /// quieter than a label, so that it never reads as text.
+    #[test]
+    fn a_fillers_shade_is_seen_and_quiet() {
+        for theme in &themes() {
+            let ratio = contrast(
+                theme.foreground(Face::DiffFiller),
+                theme.background(Face::DiffFiller),
+            );
+            assert!((1.6..3.0).contains(&ratio), "{}: {ratio:.2}", theme.name());
+        }
+    }
+
     /// A review's person's and agent's labels are told apart by their colour, besides their
     /// words, and the added and removed bands by theirs (ADR 0122).
     #[test]
@@ -1380,6 +1412,19 @@ pub(crate) mod tests {
                 theme.background(Face::DiffRemoved),
             );
             assert!(bands >= 0.05, "{name}: the bands {bands:.3}");
+            // A changed line's band is told from the others a review's lines have, and less
+            // far from the headers' and the cards', whose rows say what they are in their own
+            // words (ADR 0199): a light theme's bands are all pale, to keep text at 7:1.
+            for (other, floor) in [
+                (Face::DiffAdded, 0.035),
+                (Face::DiffRemoved, 0.035),
+                (Face::DiffFiller, 0.035),
+                (Face::DiffFileHeader, 0.02),
+                (Face::ReviewCommentPerson, 0.02),
+            ] {
+                let apart = distance(theme.background(Face::DiffChanged), theme.background(other));
+                assert!(apart >= floor, "{name}: changed and {other:?} {apart:.3}");
+            }
         }
     }
 

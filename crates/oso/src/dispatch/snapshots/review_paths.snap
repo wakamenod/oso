@@ -4,40 +4,40 @@ assertion_line: 495
 description: "text: "
 ---
 keys: none
-│Review · uncommitted · oso                                  │
-:^                                                           :
-│modified  a␤modified  b.rs  +1 −1                           │
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│@@ -1 +1 @@                                                 │
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│-x                                                          │
-+rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr+
-│+y                                                          │
-+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa+
-│added  evilU+202Esr.txt                                     │
-:           #####]                                           :
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│binary: 0 B → 3 B                                           │
-│added  esc^[[31mred                                         │
-:          ~~                                                :
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│may hold secrets: not shown                                 │
-│added  bad\xFFbyte.rs                                       │
-:          ~~~~                                              :
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│may hold secrets: not shown                                 │
-│modified  lines.rs  +1 −1                                   │
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│line endings differ: CR LF on the new side                  │
-│@@ -1 +1 @@                                                 │
-+hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
-│-@@ -1 +1 @@                                                │
-+rRRRRRRrRrRRrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr+
-│++++ b/x                                                    │
-+aaAAaAAAaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa+
-│                                                            │
-│                                                            │
-│                                                            │
-│                                                            │
+│        ┆Review · uncommitted · oso                          │
+:         ^                                                   :
+│        ┆modified  a␤modified  b.rs  +1 −1                   │
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆@@ -1 +1 @@                                         │
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│  1     ┆-x                                                  │
++         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
+│      1 ┆+y                                                  │
++         mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
+│        ┆added  evilU+202Esr.txt                             │
+:                    #####]                                   :
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆binary: 0 B → 3 B                                   │
+│        ┆added  esc^[[31mred                                 │
+:                   ~~                                        :
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆may hold secrets: not shown                         │
+│        ┆added  bad\xFFbyte.rs                               │
+:                   ~~~~                                      :
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆may hold secrets: not shown                         │
+│        ┆modified  lines.rs  +1 −1                           │
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│        ┆line endings differ: CR LF on the new side          │
+│        ┆@@ -1 +1 @@                                         │
++         hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh+
+│  1     ┆-@@ -1 +1 @@                                        │
++         mRRRRRRmRmRRmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
+│      1 ┆++++ b/x                                            │
++         mmAAmAAAmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm+
+│        ┆                                                    │
+│        ┆                                                    │
+│        ┆                                                    │
+│        ┆                                                    │
 =[bidi controls] %% *review: uncommitte…  1:0  Review  UTF-8 =
 "                                                            "

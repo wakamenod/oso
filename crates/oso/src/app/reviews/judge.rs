@@ -20,11 +20,12 @@ use oso_core::frame::Way;
 use oso_core::window::WindowId;
 
 /// The width in cells, gutters and dividers too, from which a review's two panes go side by
-/// side (ADR 0122, Q6, Q-E).
-pub(super) const SIDE_BY_SIDE: usize = 160;
+/// side (ADR 0122, Q6, Q-E): two panes of about 50 columns each (ADR 0199), so that they sit
+/// side by side in the review layout's three fifths of a laptop's frame.
+pub(super) const SIDE_BY_SIDE: usize = 104;
 /// The width below which an automatic review shows unified again, and two panes chosen go
 /// stacked.
-pub(super) const UNIFIED_BELOW: usize = 150;
+pub(super) const UNIFIED_BELOW: usize = 96;
 /// How long an area's new width must stay the same before it is judged.
 pub(super) const SETTLE: Duration = Duration::from_millis(100);
 

@@ -144,6 +144,9 @@ pub enum Face {
     /// The band behind a pane's filler rows, which hold nothing and line it up with the other
     /// pane (ADR 0122, step 11).
     DiffFiller,
+    /// The band behind a changed line paired with a line of the other side (ADR 0199): the
+    /// words refinement marks in it keep their sides' bands, over it.
+    DiffChanged,
     /// A session's mark that needs the person (ADR 0131): needs input or failed, in red.
     SessionAlert,
     /// The modeline's `● REC` while a dictation records (ADR 0175), in the alert's red.

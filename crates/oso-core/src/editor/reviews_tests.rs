@@ -35,6 +35,7 @@ fn review_text(files: &[(&str, usize)]) -> (String, Rows) {
                 hunk: 0,
                 side: Side::New,
                 first: 1,
+                paired: false,
             },
             added,
         );

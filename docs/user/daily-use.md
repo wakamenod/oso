@@ -658,11 +658,17 @@ as it was; closing the review stops the fetch, and `g` asks `gh` again. Its comm
 session in the worktree its head branch is checked out in.
 
 `|` shows the review as two panes that scroll together: the old side at the left and the new side
-at the right when the review's area is 160 columns wide or more, else one above the other.
-Blank rows keep the panes lined up; the cursor skips them. A comment shows in the pane of its
-side, a hunk's in the new side's. `|` again, or `q`, goes back to one window. Until you press
-`|`, a review shows as two panes side by side in an area 160 columns wide or more and as one
-stream below 150, judged when the width changes; `C-u |` goes back to that.
+at the right when the review's area is 104 columns wide or more, else one above the other.
+Shaded rows (`░`) keep the panes lined up across from a line only the other side has; the cursor
+skips them. A comment shows in the pane of its side, a hunk's in the new side's. `|` again, or
+`q`, goes back to one window. Until you press `|`, a review shows as two panes side by side in an
+area 104 columns wide or more and as one stream below 96, judged when the width changes; `C-u |`
+goes back to that.
+
+The gutter shows the files' line numbers: the old side's and the new side's in the one stream,
+each pane its own side's. A changed line, one the other side has a line beside, is on a band of
+its own colour, its changed words red on the old side and green on the new; a line only one side
+has is on a red or green band.
 
 ## Source control
 

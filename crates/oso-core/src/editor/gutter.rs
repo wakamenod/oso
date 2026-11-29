@@ -2,7 +2,9 @@
 //! make it, laying the frame out again when that changes, and the numbers and signs of the rows
 //! in view, built each frame as the modeline's text is. The sign column, one cell at the
 //! gutter's left, is there while a language server follows the buffer, before its first report
-//! too, so the text does not move when one comes (ADR 0138, Q13).
+//! too, so the text does not move when one comes (ADR 0138, Q13). A review buffer's gutter shows
+//! the files' line numbers, not its own, whether line numbers are on or not (ADR 0199): both
+//! sides' in the unified stream, a pane's own side's in a pane.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window.
 
@@ -11,8 +13,10 @@ use std::ops::Range;
 
 use super::Editor;
 use super::diagnostics::{line_sign, starts_in_view};
+use super::reviews::Numbering;
 use crate::diagnostic::Severity;
 use crate::frame;
+use crate::review::{Rows, Side};
 use crate::window::{Screen, Window, WindowId};
 
 /// What a docked window's gutter shows on its text's first row: the composer's mark.
@@ -65,13 +69,55 @@ pub(super) const NARROWEST: usize = MIN_DIGITS + 1;
 /// The columns line numbers take for a buffer of `lines` lines: its digits, at least 3, and a
 /// cell of space.
 fn columns_for(lines: usize) -> usize {
+    digits_for(lines) + 1
+}
+
+/// The digits of the largest of `lines`, at least [`MIN_DIGITS`].
+fn digits_for(lines: usize) -> usize {
     let mut digits = 1;
     let mut rest = lines / 10;
     while rest > 0 {
         digits += 1;
         rest /= 10;
     }
-    digits.max(MIN_DIGITS) + 1
+    digits.max(MIN_DIGITS)
+}
+
+/// The columns a review buffer's gutter takes for `numbering` (ADR 0199): each side's number
+/// as wide as `most`, the largest it is to show, with a cell of space after it.
+fn review_columns(numbering: Numbering, most: u32) -> usize {
+    let digits = digits_for(most as usize);
+    match numbering {
+        Numbering::Both => 2 * (digits + 1),
+        Numbering::Side(_) => digits + 1,
+    }
+}
+
+/// Writes the files' numbers row `line` of a review buffer shows, `digits` wide each, into
+/// `text`: blank for a row that shows no line of a side, and for a side the row has none of.
+fn review_numbers(
+    text: &mut String,
+    (rows, numbering): (&Rows, Numbering),
+    line: usize,
+    digits: usize,
+) {
+    let row = rows.at(line);
+    let number = |side| row.as_ref().and_then(|row| row.number_on(side));
+    let mut write = |number: Option<u32>| match number {
+        Some(number) => {
+            let _ = write!(text, "{number:>digits$} ");
+        }
+        None => {
+            let _ = write!(text, "{:digits$} ", "");
+        }
+    };
+    match numbering {
+        Numbering::Both => {
+            write(number(Side::Old));
+            write(number(Side::New));
+        }
+        Numbering::Side(side) => write(number(side)),
+    }
 }
 
 impl Editor {
@@ -97,11 +143,16 @@ impl Editor {
     /// newline typed and deleted at 1000 lines, does not change the text area's width at each
     /// key, which would wrap its rows again (ADR 0104, ADR 0105).
     pub(super) fn number_columns(&self, window: &Window) -> usize {
-        // A terminal's grid has no lines of the buffer's to number (ADR 0120).
-        if !self.aids.line_numbers || self.shown(window).is_terminal() {
-            return 0;
-        }
-        let own = columns_for(self.shown(window).text().line_count());
+        // A review's rows number the files' lines, line numbers on or off (ADR 0199).
+        let own = if let Some((_, numbering, most)) = self.review_numbering(window.buffer()) {
+            review_columns(numbering, most)
+        } else {
+            // A terminal's grid has no lines of the buffer's to number (ADR 0120).
+            if !self.aids.line_numbers || self.shown(window).is_terminal() {
+                return 0;
+            }
+            columns_for(self.shown(window).text().line_count())
+        };
         match window.gutter_floor() {
             Some((id, floor)) if id == window.buffer() => own.max(floor),
             _ => own,
@@ -162,6 +213,13 @@ impl Editor {
         }
         let signs = self.sign_columns(window).min(columns);
         let numbers = columns - signs;
+        let review =
+            (self.review_numbering(window.buffer())).map(|(rows, numbering, _)| (rows, numbering));
+        // Each side's digits, as `review_columns` made them, cut to the gutter the layout gave.
+        let review_digits = review.map(|(_, numbering)| match numbering {
+            Numbering::Both => (numbers / 2).saturating_sub(1),
+            Numbering::Side(_) => numbers.saturating_sub(1),
+        });
         let display = buffer.display();
         let current = window.cursor_point(&display).row;
         gutter.starts.clear();
@@ -171,8 +229,15 @@ impl Editor {
         }
         for row in screen.rows().iter().take(regions.text.rows) {
             let start = gutter.text.len();
-            if row.starts_line() && numbers > 0 {
-                let _ = write!(gutter.text, "{:>1$} ", row.line + 1, numbers - 1);
+            match (review, review_digits) {
+                (Some(review), Some(digits)) if row.starts_line() && digits > 0 => {
+                    review_numbers(&mut gutter.text, review, row.line, digits);
+                }
+                (Some(_), _) => {}
+                _ if row.starts_line() && numbers > 0 => {
+                    let _ = write!(gutter.text, "{:>1$} ", row.line + 1, numbers - 1);
+                }
+                _ => {}
             }
             gutter
                 .rows

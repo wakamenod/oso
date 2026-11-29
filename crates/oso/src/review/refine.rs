@@ -40,6 +40,14 @@ pub(crate) const MAX_SPANS: usize = 64;
 /// How long refining one file's hunks may take in a review: hunks past it stay plain.
 pub(crate) const FILE_BUDGET: Duration = Duration::from_millis(50);
 
+/// How many of a hunk's `removed` and `added` lines are paired, each the first left of its side
+/// with the first left of the other, in order: refinement diffs these pairs, and the views give
+/// them the changed band (ADR 0199). The one place pairing is decided, so that a changed band
+/// and refined words are always on the same lines.
+pub(crate) fn pairs(removed: usize, added: usize) -> usize {
+    removed.min(added)
+}
+
 /// The spans of each removed and each added line that refinement marks, by byte from the line's
 /// start, a line's line break left out; an empty list for a line left plain.
 pub(crate) fn refine(removed: &[&[u8]], added: &[&[u8]]) -> (Vec<Spans>, Vec<Spans>) {
@@ -57,7 +65,8 @@ fn refine_until(
     if removed.len() > MAX_SIDE || added.len() > MAX_SIDE {
         return (old, new);
     }
-    for (at, (from, to)) in removed.iter().zip(added).enumerate() {
+    for at in 0..pairs(removed.len(), added.len()) {
+        let (from, to) = (removed[at], added[at]);
         let now = Instant::now();
         if deadline.is_some_and(|deadline| now >= deadline) {
             break;

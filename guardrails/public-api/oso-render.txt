@@ -83,6 +83,7 @@ pub oso_render::Face::DiagnosticWarning
 pub oso_render::Face::Dictation
 pub oso_render::Face::DictationProvisional
 pub oso_render::Face::DiffAdded
+pub oso_render::Face::DiffChanged
 pub oso_render::Face::DiffFileHeader
 pub oso_render::Face::DiffFiller
 pub oso_render::Face::DiffHunkHeader

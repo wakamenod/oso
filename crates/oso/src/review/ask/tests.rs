@@ -204,6 +204,7 @@ fn section_rows() -> (Rows, Rope) {
             hunk: 0,
             side: Side::Old,
             first: 6,
+            paired: false,
         },
         1,
     );
@@ -212,6 +213,7 @@ fn section_rows() -> (Rows, Rope) {
             hunk: 0,
             side: Side::New,
             first: 6,
+            paired: false,
         },
         2,
     );
@@ -222,6 +224,7 @@ fn section_rows() -> (Rows, Rope) {
             hunk: 0,
             side: Side::New,
             first: 1,
+            paired: false,
         },
         1,
     );
@@ -298,6 +301,7 @@ fn a_long_region_reads_only_its_first_lines_and_is_named_to_its_end() {
             hunk: 0,
             side: Side::New,
             first: 1,
+            paired: false,
         },
         500,
     );

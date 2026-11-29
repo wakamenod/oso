@@ -155,6 +155,7 @@ fn fills_of(
         (band.into_iter().collect(), 'l'),
         (review.added, 'a'),
         (review.removed, 'r'),
+        (review.changed, 'm'),
         (review.refine_added, 'A'),
         (review.refine_removed, 'R'),
         (review.headers, 'h'),
