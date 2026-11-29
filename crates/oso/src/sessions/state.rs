@@ -187,6 +187,17 @@ impl Tracker {
         }
     }
 
+    /// A native session's start, told at once (ADR 0165, "States", as amended): its process
+    /// waits at its prompt, idle, until a message is under way, which a resume, a respawn or a
+    /// start with no first message never writes, so no turn's `result` would tell it. `None`
+    /// for a terminal session's tracker, which its screen tells, or once a state was told.
+    pub fn begun(&mut self) -> Option<Change> {
+        if !self.stream {
+            return None;
+        }
+        self.first_word()
+    }
+
     #[cfg(test)]
     pub fn state(&self) -> State {
         self.state

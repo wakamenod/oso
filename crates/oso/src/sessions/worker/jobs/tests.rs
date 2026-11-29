@@ -12,7 +12,7 @@ use super::{Core, MAX_EXPLAIN_BYTES};
 use crate::sessions::engine::UNHURRIED;
 use crate::sessions::rules::{BUDGET, RuleSet, Source, parse};
 use crate::sessions::screen::Evidence;
-use crate::sessions::state::{Exit, GRACE, State};
+use crate::sessions::state::{Exit, GRACE, State, Target};
 use crate::sessions::worker::{EVALUATE_EVERY, Job, Out};
 
 const RULES: &str = r#"
@@ -475,4 +475,53 @@ fn the_look_for_stranded_sessions_runs_apart_and_finds_a_gone_worktrees() {
     );
     assert!(crate::sessions::worker::stranded_apart(Vec::new()).is_empty());
     let _ = fs::remove_dir_all(&scratch);
+}
+
+/// A native session's process that runs with no message under way waits at its prompt: idle
+/// from its start and told at once (ADR 0165, "States", as built), as a resume, a respawn or
+/// `oso-restart`'s resume gives it no turn whose `result` would tell it.
+#[test]
+fn a_native_start_is_told_idle_at_once() {
+    let mut core = core();
+    let t0 = Instant::now();
+    let found = core.handle(Job::StartStream(1), t0);
+    assert_eq!(states(&found), [State::Idle]);
+    assert!(
+        !found
+            .iter()
+            .any(|out| matches!(out, Out::Changed(_, c) if c.turn_ended))
+    );
+    // Nothing waits: no timer runs for it.
+    assert_eq!(core.due(), None);
+}
+
+/// A native session resumed in the same instance after its exit: the watch holds `stopped`
+/// from the exit, which a session that runs does not show; its new start tells idle.
+#[test]
+fn a_native_resume_after_its_exit_is_told_idle_again() {
+    let mut core = core();
+    let t0 = Instant::now();
+    core.handle(Job::StartStream(1), t0);
+    core.handle(Job::Stream(1, Target::Working), t0 + ms(10));
+    core.handle(Job::Stream(1, Target::Idle { visible: true }), t0 + ms(20));
+    let exited = core.handle(Job::Exited(1, Exit::Stopped), t0 + ms(30));
+    assert_eq!(states(&exited), [State::Stopped]);
+    let resumed = core.handle(Job::StartStream(1), t0 + ms(40));
+    assert_eq!(states(&resumed), [State::Idle]);
+}
+
+/// A start given a first message is idle, then working at once: the app's `Working` follows
+/// the start in order, and no turn's end is told between them.
+#[test]
+fn a_native_start_with_a_message_works_after_its_idle_word() {
+    let mut core = core();
+    let t0 = Instant::now();
+    let mut found = core.handle(Job::StartStream(1), t0);
+    found.extend(core.handle(Job::Stream(1, Target::Working), t0));
+    assert_eq!(states(&found), [State::Idle, State::Working]);
+    assert!(
+        !found
+            .iter()
+            .any(|out| matches!(out, Out::Changed(_, c) if c.turn_ended))
+    );
 }

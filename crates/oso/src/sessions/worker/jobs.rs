@@ -334,9 +334,10 @@ impl Core {
                 self.started(key, Tracker::new(now));
                 return Vec::new();
             }
+            // Idle from its start: a first message's `Working` follows it.
             Job::StartStream(key) => {
                 self.started(key, Tracker::stream(now));
-                return Vec::new();
+                (key, self.tracker(key, Tracker::begun))
             }
             Job::Screen(key, evidence) => {
                 // A look that found what the last one did changes nothing to judge.

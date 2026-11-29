@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29)
 - Date: 2026-11-21
 
 ## Context
@@ -412,6 +412,12 @@ reviews' findings:
   error result shows in its row, and `failed` stays the exit's. ADR 0121's tracker holds a new
   session's screen back for a grace period and debounces idleness; part 1b adds an entry for a
   stream, which needs neither, so the tracker is reused with that entry, not unchanged.
+  - Amended 2026-11-29 (as built): a process that runs with no message under way waits at its
+    prompt, which ADR 0121 calls idle, so the stream's entry tells `idle` at its start. A
+    resume, a respawn, `oso-restart`'s resume and a start with no first message write no message,
+    so no turn's `result` would ever tell it, and the agents' tools showed such a session as
+    `running` and busy, refusing `worktree_remove` and `session_archive`, until its next turn
+    ended. A start given a first message is `working` right after.
 - **Fixtures:** a four-turn session recorded from CLI 2.1.330 in an empty directory with
   `--safe-mode`, scrubbed of ids, paths, signatures, the account's values and the setup's
   lists; a proptest target checks that a buffer kept by the changes alone holds what rendering
