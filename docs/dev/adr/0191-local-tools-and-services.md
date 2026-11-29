@@ -236,6 +236,49 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
 - **The menu** on `C-c j` has `w`, `T` and `V`; `p`, `t` and `i` come with their commands
   (J2, J3), as the built-in menus leave out a head whose command is not there.
 
+## enghi's base (step 4, E1), as built
+
+- **`[enghi]`** (`config/enghi.rs`): `url`, only `http://127.0.0.1:PORT` with an optional `/`,
+  the port's digits with no sign or leading zero, 1 to 65535; `curl` by absolute path, else the
+  system's (`/usr/bin/curl`, or `curl.exe` in Windows's own directory); `timeout`, 1 to 60
+  seconds, 10 unless set, as enghi.el's; `tidy` and `tidy_model`, parsed now for the capture
+  (E2). Anything else is refused with its line.
+- **Commands:** `enghi-status` and `enghi-browse-gtd`, `Person`, with no key; they ask the host
+  through `oso_core::editor::EnghiRequest` (`Editor::request_enghi`,
+  `Editor::take_enghi_requests`), which name no buffer. The author approved the three, and
+  `enghi-browse-gtd` in this step. Both are hidden from the start and at each look at
+  `config.toml` that leaves `[enghi] url` out (`App::refresh_hidden`).
+- **The calls** (`app/enghi/api.rs`): status, the six task lists (`limit=1000`, `next_actions` for
+  Next), a task's capture and change, the active projects, a project's creation and change,
+  the stalled projects, contexts, tags, settings, a completion (or skip), a filing as a page
+  and a start (a `start` log). Every write carries a JSON body, `{}` if nothing else, so it
+  has the `Content-Type` enghi asks of one; a change carries the version it was read at. No
+  token. `loopback::Method` gains `Patch` for enghi's changes. Only the status is called in
+  this step; the capture (E2) and the task list (E3) call the rest.
+- **The answers:** a `2xx` is read as JSON; a `409` `version_conflict` means changed
+  meanwhile; any other status is a refusal with enghi's `message`, trimmed, written out and cut
+  to 120 characters. Each text of a task, a project, a context, a tag, a page or a paused task
+  is written out (`git::printable`) and cut (500 characters a title, 4000 a note, 2048 an
+  address, 200 anything else); a list takes at most 1000 items and leaves out what is not one;
+  an id is a positive whole number; a filed page's slug, 1 to 512 bytes and never empty, `.`
+  or `..`, is kept as given for its route only. The log records a call's route, without its
+  ids or query, and its status or the kind of failure.
+- **The thread:** `oso-enghi` (`app/enghi.rs`) runs one job at a time, in order, with the
+  `[enghi]` in force when the command ran, and answers through `UserEvent::Enghi`. curl is
+  checked to be an executable file there, at each call.
+- **The pages** (`app/enghi/route.rs`): `/gtd`, `/gtd/clarify/ID`, `/gtd/project/ID` and
+  `/wiki/SLUG`, an id as its number and a slug percent-encoded as one segment, at most 512
+  bytes. `oso_platform::process::open_loopback_link(port, path, project)`, approved by the
+  author, refuses port 0 and any path that is not `/`-led segments of `A-Z a-z 0-9 - . _ ~`
+  and `%XX` (no `%2e`), none empty, `.` or `..`, the address at most 2048 bytes, and writes
+  `http://127.0.0.1:PORT` and the path itself; it shares the opener's start with `open_link`,
+  but its spawn line logs only that one argument went, not the address.
+  The wait for the opener, which jejeje had, is `app/opener.rs` for both.
+- **`fake-enghi`** (`tests/fake_enghi/`), a dev-only binary that `just release-safety` keeps out
+  of release builds, checks `Host`, `Sec-Fetch-Site`, `Origin` and a write's `Content-Type` as
+  enghi's `secure` does, and answers from a script. The end-to-end flow (`e2e/enghi.rs`) runs
+  `enghi-status` against it; no test calls the person's enghi or opens a page.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;

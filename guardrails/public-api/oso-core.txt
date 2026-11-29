@@ -1565,6 +1565,18 @@ pub fn oso_core::editor::DraftFor::eq(&self, &oso_core::editor::DraftFor) -> boo
 impl core::fmt::Debug for oso_core::editor::DraftFor
 pub fn oso_core::editor::DraftFor::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::DraftFor
+pub enum oso_core::editor::EnghiRequest
+pub oso_core::editor::EnghiRequest::BrowseGtd
+pub oso_core::editor::EnghiRequest::Status
+impl core::clone::Clone for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::clone(&self) -> oso_core::editor::EnghiRequest
+impl core::cmp::Eq for oso_core::editor::EnghiRequest
+impl core::cmp::PartialEq for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::eq(&self, &oso_core::editor::EnghiRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::EnghiRequest
+pub fn oso_core::editor::EnghiRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::EnghiRequest
+impl core::marker::StructuralPartialEq for oso_core::editor::EnghiRequest
 pub enum oso_core::editor::FetchFrom
 pub oso_core::editor::FetchFrom::All
 pub oso_core::editor::FetchFrom::Upstream
@@ -3747,6 +3759,9 @@ pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::Rep
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
+pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
 pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>

@@ -286,6 +286,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`commands/jejeje.rs`) ask the host through the editor's `JejejeRequest`; the thread runs
   `je`, bounded, reads `.je-meta.json` from the buffer's directory up (`app/jejeje/meta.rs`),
   and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`.
+- **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
+  client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
+  milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The
+  commands (`commands/enghi.rs`) ask the host through the editor's `EnghiRequest`; its thread,
+  `oso-enghi`, makes one call at a time through `loopback` and opens a page through
+  `open_loopback_link`. Until `[enghi] url` (`config/enghi.rs`) is read, the host hides
+  `enghi-*`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

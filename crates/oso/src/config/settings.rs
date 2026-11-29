@@ -53,6 +53,8 @@ pub struct Settings {
     pub dictation: super::dictation::Dictation,
     /// `[jejeje]` (ADR 0191).
     pub jejeje: super::jejeje::Jejeje,
+    /// `[enghi]` (ADR 0191).
+    pub enghi: super::enghi::Enghi,
 }
 
 /// `[sessions]`: how a hosted session's `claude` starts (ADR 0121).

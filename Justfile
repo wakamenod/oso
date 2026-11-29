@@ -366,16 +366,16 @@ release-safety:
         fi
     done
 
-    # The fake language server and the fake TypeWhisper are binaries of dev builds only
-    # (ADR 0138, step 3; ADR 0175): a dev build makes them, and the release build makes no such
-    # executable.
+    # The fake language server, the fake TypeWhisper and the fake enghi are binaries of dev
+    # builds only (ADR 0138, step 3; ADR 0175; ADR 0191): a dev build makes them, and the release
+    # build makes no such executable.
     executables() {
         cargo build --locked --message-format=json-render-diagnostics "$@" \
             | sed -n 's|.*"executable":"\([^"]*\)".*|\1|p'
     }
     dev_executables=$(executables -p oso --features dev)
     release_executables=$(executables --workspace --release)
-    for fake in fake-lsp-server fake-typewhisper; do
+    for fake in fake-lsp-server fake-typewhisper fake-enghi; do
         grep -q "/$fake\$" <<<"$dev_executables" \
             || { echo "error: the dev build made no $fake; fix this check"; exit 1; }
         if grep "/$fake\$" <<<"$release_executables"; then
@@ -434,7 +434,8 @@ e2e-remote tests ref="":
         target="$root/ref"
         what="$ref at ${rev:0:9}"
     fi
-    # cargo test builds the flows' bins too: oso, fake-lsp-server and fake-typewhisper.
+    # cargo test builds the flows' bins too: oso, fake-lsp-server, fake-typewhisper and
+    # fake-enghi.
     exe=$(cargo test --locked --no-run --manifest-path "$manifest" --target-dir "$PWD/$target" \
             -p oso --features dev --test e2e --message-format=json-render-diagnostics \
         | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
@@ -511,7 +512,7 @@ e2e-remote tests ref="":
     rsync -q "$out/run.sh" "$host:oso-e2e/$run/run.sh"
     rsync -q "$exe" "$host:oso-e2e/$run/bin/e2e"
     rsync -q "$target/debug/oso" "$target/debug/fake-lsp-server" "$target/debug/fake-typewhisper" \
-        "$host:oso-e2e/$run/bin/"
+        "$target/debug/fake-enghi" "$host:oso-e2e/$run/bin/"
     # A terminal there, so that a dropped connection or ^C here hangs the run up and it cleans up.
     status=0
     ssh -tt "$host" "bash oso-e2e/$run/run.sh $run ${filters[*]}" | tr -d '\r' | tee "$out/output.log" \

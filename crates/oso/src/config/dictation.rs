@@ -168,7 +168,7 @@ fn workflow(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
 }
 
 /// A string `value` that `holds`, else what `takes` says and what it was.
-fn string_that(
+pub(super) fn string_that(
     value: &Spanned<DeValue<'_>>,
     found: &mut Found,
     takes: &str,
@@ -192,13 +192,17 @@ fn string_that(
 /// It goes to `claude` as one `--model=` argument, so only a name's characters are taken.
 fn fix_model(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
     let takes = "[dictation] fix_model takes a model's name, such as \"sonnet\"";
-    string_that(value, found, takes, |name| {
-        !name.is_empty()
-            && name.len() <= MAX_MODEL
-            && name
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'[' | b']'))
-    })
+    string_that(value, found, takes, is_model_name)
+}
+
+/// Whether `name` is a model's name or alias `claude` takes as one `--model=` argument: 1 to
+/// [`MAX_MODEL`] letters, digits and `- . _ [ ]`.
+pub(super) fn is_model_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= MAX_MODEL
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'[' | b']'))
 }
 
 /// `[dictation] fix_effort`: one of `claude`'s efforts.

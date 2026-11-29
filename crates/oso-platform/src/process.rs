@@ -19,7 +19,8 @@
 //! - [`start_time`] says when a process started, by its ID (ADR 0121).
 //! - [`terminate_parent`] asks this process's own parent to end, only while it is its parent
 //!   (ADR 0151, step 2).
-//! - [`open_link`] opens an `https` address with the system's opener (ADR 0127, step 5a).
+//! - [`open_link`] opens an `https` address with the system's opener (ADR 0127, step 5a), and
+//!   [`open_loopback_link`] a page on a loopback port, from the port and a plain path (ADR 0191).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
 //!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133).
 //! - On Unix a child gets only its standard streams and the descriptor passed, whatever else
@@ -46,7 +47,7 @@ use other as imp;
 use unix as imp;
 
 pub use child::Child;
-pub use opener::open_link;
+pub use opener::{open_link, open_loopback_link};
 
 use std::env;
 use std::ffi::{OsStr, OsString};
