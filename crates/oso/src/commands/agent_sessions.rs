@@ -220,7 +220,7 @@ Each session is its buffer's name, with its state, space, branch and recap after
         name: "space-switch",
         doc: "Switch to a space, read with completion: the workplace of an issue, with its repositories, sessions and its own windows.
 
-The windows of the space left are kept for when it is shown again. A space shown the first time shows its last file and its last session side by side.",
+The windows of the space left are kept for when it is shown again. A space shown the first time shows the session of its own shown last and the file of its places shown last side by side, or `*scratch*` alone with neither.",
         args: ArgSpec::Listed {
             list: SPACES_LIST,
             prompt: "Space:",

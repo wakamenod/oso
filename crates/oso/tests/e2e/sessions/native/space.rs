@@ -5,7 +5,8 @@
 //! A repository trusted while it runs is given by a resume with it, at the person's `y`, and a
 //! review's question to it, stopped, resumes it and goes once it runs (part O-2). A new
 //! orchestrator, by `space-orchestrator-start` or as a successor, starts natively there too
-//! (part O-3).
+//! (part O-3). A space entered for the first time shows the session of its own it showed last,
+//! and the space left keeps its windows (ADR 0136, as amended).
 //! The space and its sessions are a record written before oso starts, in the flow's own state
 //! directory, with the space's directory under a private root of the flow's.
 //!
@@ -30,6 +31,8 @@ use super::{Flow, in_composer, joined, remote_control_off, text};
 /// The orchestrator's id, and that of a session an agent started in the space's directory.
 const ORCHESTRATOR: &str = "00000001-0000-4000-8000-000000000000";
 const AGENTS: &str = "00000002-0000-4000-8000-000000000000";
+/// The session of a second space, of another repository.
+const OTHERS: &str = "00000003-0000-4000-8000-000000000000";
 
 /// What the person's own settings alone are, on a native line.
 const USER_ONLY: &str = "--setting-sources=user";
@@ -451,6 +454,98 @@ fn with_mode_tui_a_new_orchestrator_starts_in_a_terminal() {
         "{line:?}"
     );
     app.wait_for("the TUI", |state| screen(state).contains("Claude Code"));
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+/// The names of the buffers the tree's windows show, the side window and docked ones left out:
+/// a native session's transcript, which the dev state's buffers do not list, by the composer
+/// docked under it, `*compose: NAME*` for `*claude: NAME*`.
+fn tree_names(state: &serde_json::Value) -> Vec<String> {
+    let side = state["sessions"]["side"].as_u64();
+    let buffers = state["buffers"].as_array().cloned().unwrap_or_default();
+    let windows = state["windows"].as_array().cloned().unwrap_or_default();
+    let name_of =
+        |id: &serde_json::Value| buffers.iter().find(|b| b["id"] == *id)?["name"].as_str();
+    let named = |id: &serde_json::Value| {
+        let composer = windows
+            .iter()
+            .find(|w| w["docked"]["host"] == *id)
+            .map(|w| &w["buffer"]);
+        match composer
+            .and_then(name_of)
+            .and_then(|n| n.strip_prefix("*compose: "))
+        {
+            Some(rest) => format!("*claude: {rest}"),
+            None => name_of(id).map_or_else(|| format!("#{id}"), str::to_owned),
+        }
+    };
+    windows
+        .iter()
+        .filter(|window| window["id"].as_u64() != side && window["docked"].is_null())
+        .map(|window| named(&window["buffer"]))
+        .collect()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_its_windows() {
+    let (flow, _root, directory) = seeded("native-space-first-entry");
+    // A second space, of another repository, with its own stopped native session: no space
+    // showed anything yet, as after a start or a restart.
+    let other = flow.scratch.path().join("other");
+    fs::create_dir(&other).unwrap();
+    git(&other, &["init", "-q", "-b", "main"]);
+    let other = fs::canonicalize(&other).unwrap();
+    let member = fs::symlink_metadata(&other).unwrap();
+    let state = emergency_dir(&flow.project).parent().unwrap().to_path_buf();
+    let id = "8".repeat(32);
+    // Each session names its space, so that none joins a space of its own first.
+    let in_space =
+        |line: String, space: &str| line.replacen('{', &format!(r#"{{"space":"{space}","#), 1);
+    let fix_login = "9".repeat(32);
+    let sessions = [
+        in_space(
+            session_line(ORCHESTRATOR, "fix-login", &directory, None),
+            &fix_login,
+        ),
+        in_space(
+            session_line(AGENTS, "helper", &directory, Some(ORCHESTRATOR)),
+            &fix_login,
+        ),
+        in_space(session_line(OTHERS, "other", &other, None), &id),
+    ];
+    write_private(&state, "sessions", &(sessions.join("\n") + "\n"));
+    let space = format!(
+        r#"{{"id":"{id}","name":"other","description":"Other","issue":"","members":[{{"root":"{}","identity":[{},{}]}}],"archived":false,"earlier":[],"worktrees":[],"created":1,"changed":1}}"#,
+        other.display(),
+        member.dev(),
+        member.ino(),
+    );
+    let spaces = fs::read_to_string(state.join("spaces")).unwrap() + &space + "\n";
+    write_private(&state, "spaces", &spaces);
+
+    let mut app = flow.start();
+    app.wait_for("both spaces", |state| {
+        state["sessions"]["spaces"]
+            .as_array()
+            .is_some_and(|s| s.len() == 2)
+    });
+    enter_space(&mut app);
+    select(&mut app, "*claude: fix-login*");
+    let left = tree_names(&app.wait_for("the orchestrator shown", |state| {
+        tree_names(state).contains(&"*claude: fix-login*".to_owned())
+    }));
+    switch_space(&mut app, "other");
+    let entered = app.wait_for("its own session", |state| {
+        tree_names(state) == ["*claude: other*"]
+    });
+    assert!(
+        !tree_names(&entered).contains(&"*claude: fix-login*".to_owned()),
+        "{entered}"
+    );
+    switch_space(&mut app, "fix-login");
+    app.wait_for("the windows it left", |state| tree_names(state) == left);
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
