@@ -92,7 +92,7 @@ enum ProjectPrompt {
 
 impl Reading {
     /// A command waiting to run with the answer of `prompt`.
-    fn run(id: CommandId, prefix: Option<Prefix>, prompt: PromptId) -> Self {
+    pub(super) fn run(id: CommandId, prefix: Option<Prefix>, prompt: PromptId) -> Self {
         Self {
             id,
             prefix,

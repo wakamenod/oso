@@ -18,11 +18,16 @@
 //!   words reach the echo area alone, withheld from the dev socket and agents, and never
 //!   `*Messages*` or the log.
 //! - The task list (`task_list`, E3) shows the lists this thread brings in a float, and its
-//!   changes go through this thread too; lists it holds no more are freed here.
+//!   changes go through this thread too; lists it holds no more are freed here. Its actions that
+//!   ask (`asking`, E4) open one prompt at a time, and make their change (`changes`) once every
+//!   answer is in.
 
 mod api;
+mod asking;
+mod changes;
 mod draw;
 mod fetch;
+mod jobs;
 mod list;
 mod route;
 mod task_list;
@@ -42,8 +47,8 @@ use route::Route;
 use tasks::TaskList;
 use tidy::Tidied;
 
-use super::{App, UserEvent, Waker};
-use crate::loopback::{Curl, Port, Transport};
+use super::{App, UserEvent};
+use crate::loopback::{Port, Transport};
 use crate::sessions::oneshot::{self, Running};
 
 /// The most tidies that run at once, each a whole `claude`.
@@ -115,6 +120,8 @@ enum Kind {
     ListOpen(Route),
     /// Open a task's or a project's own address, for the task list's result line.
     ListUrl(String),
+    /// Ask whether contexts are on, and which there are, for an action of the task list.
+    ListContexts,
 }
 
 /// Whether a capture is tidied.
@@ -177,6 +184,8 @@ enum Found {
     },
     /// What an action of the task list came to, for its result line.
     ListSaid(String),
+    /// enghi's contexts, or why they did not come, for the action of the task list asking.
+    ListContexts(Result<asking::Contexts, String>),
 }
 
 impl std::fmt::Debug for Found {
@@ -188,6 +197,7 @@ impl std::fmt::Debug for Found {
             Self::Tidied { id, .. } => write!(f, "Tidied {{ id: {id}, .. }}"),
             Self::Lists { .. } => f.write_str("Lists { .. }"),
             Self::ListSaid(_) => f.write_str("ListSaid(..)"),
+            Self::ListContexts(_) => f.write_str("ListContexts(..)"),
         }
     }
 }
@@ -199,12 +209,12 @@ impl App {
         self.settle_task_list();
         for request in self.editor.take_enghi_requests() {
             let settings = self.configuration.enghi();
-            let Some(port) = settings.port() else {
+            if settings.port().is_none() {
                 // Hidden until set up, so only a request made as `[enghi] url` went away.
                 self.editor
                     .message("enghi is not set up: [enghi] url names where it runs");
                 continue;
-            };
+            }
             let kind = match request {
                 EnghiRequest::Status => Kind::Status,
                 EnghiRequest::BrowseGtd => Kind::Open(Route::Gtd),
@@ -220,18 +230,15 @@ impl App {
                     Some(kind) => kind,
                     None => continue,
                 },
+                EnghiRequest::ListAnswer(text) => match self.task_list_answer(Some(&text)) {
+                    Some(kind) => kind,
+                    None => continue,
+                },
             };
-            let settings = self.configuration.enghi();
-            let at = At {
-                port,
-                curl: settings.curl(),
-                timeout: settings.timeout(),
-            };
-            if matches!(kind, Kind::Lists(_)) {
-                self.enghi.lists_under_way += 1;
-            }
-            self.send_enghi(Job { kind, at });
+            self.send_kind(kind);
         }
+        // After the answers: an action whose prompt closed with none is cancelled.
+        self.cancel_unanswered_list();
         self.task_list_drew();
     }
 
@@ -254,6 +261,7 @@ impl App {
             } => self.enghi_tidied(id, (captured, typed, at), answer),
             Found::Lists { lists, said } => self.task_lists_done(lists, said),
             Found::ListSaid(said) => self.task_list_said(said),
+            Found::ListContexts(contexts) => self.task_list_contexts(contexts),
         }
         self.request_redraw();
     }
@@ -377,6 +385,26 @@ impl App {
         }
     }
 
+    /// Sends `kind` to the thread with the `[enghi]` in force now, counting a job that brings
+    /// lists, as a change waits until none is under way.
+    fn send_kind(&mut self, kind: Kind) {
+        let settings = self.configuration.enghi();
+        let Some(port) = settings.port() else {
+            return self
+                .editor
+                .message("enghi is not set up: [enghi] url names where it runs");
+        };
+        let at = At {
+            port,
+            curl: settings.curl(),
+            timeout: settings.timeout(),
+        };
+        if matches!(kind, Kind::Lists(_)) {
+            self.enghi.lists_under_way += 1;
+        }
+        self.send_enghi(Job { kind, at });
+    }
+
     /// Sends `job` to the thread, starting it if it is not there.
     fn send_enghi(&mut self, job: Job) {
         self.send_work(Work::Job(job));
@@ -398,7 +426,7 @@ impl App {
         let waker = self.waker.clone();
         let started = thread::Builder::new()
             .name("oso-enghi".into())
-            .spawn(move || work_on(&taken, &waker));
+            .spawn(move || jobs::work_on(&taken, &waker));
         if let Err(e) = started {
             log::error!("cannot start enghi's thread: {e}");
             if matches!(job.kind, Kind::Lists(_)) {
@@ -408,72 +436,6 @@ impl App {
         }
         let _ = jobs.send(Work::Job(job));
         self.enghi.jobs = Some(jobs);
-    }
-}
-
-/// The thread: each job in turn, until the app drops its end. Lists to free are dropped
-/// here.
-fn work_on(jobs: &mpsc::Receiver<Work>, waker: &Waker) {
-    for work in jobs {
-        let job = match work {
-            Work::Job(job) => job,
-            Work::Free(lists) => {
-                drop(lists);
-                continue;
-            }
-        };
-        let done = match job.kind {
-            Kind::Open(route) => Found::Said(Said::Plain(open(job.at.port, &route))),
-            Kind::ListOpen(route) => Found::ListSaid(open(job.at.port, &route)),
-            Kind::ListUrl(url) => Found::ListSaid(task_list::open_url(&url)),
-            // A change's result is told before its lists come.
-            Kind::Lists(act) => match Curl::at(&job.at.curl, "[enghi] curl") {
-                Ok(mut curl) => task_list::lists(&mut curl, &job.at, act.as_ref(), Some(waker)),
-                Err(e) => Found::Lists {
-                    lists: Err(e),
-                    said: None,
-                },
-            },
-            kind => match Curl::at(&job.at.curl, "[enghi] curl") {
-                Ok(mut curl) => call_for(&mut curl, &job.at, kind),
-                Err(e) => Found::Said(Said::Plain(e)),
-            },
-        };
-        if !waker.send(UserEvent::Enghi(Done(done))) {
-            return;
-        }
-    }
-}
-
-/// What `kind`, a call to enghi through `transport` as `at` says, found.
-fn call_for(transport: &mut dyn Transport, at: &At, kind: Kind) -> Found {
-    let (port, timeout) = (at.port, at.timeout);
-    match kind {
-        Kind::Status => Found::Said(Said::Plain(status(transport, port, timeout))),
-        Kind::Capture { text, tidy } => match capture(transport, port, timeout, &text) {
-            Ok(captured) => Found::Captured {
-                captured,
-                typed: text,
-                // With no version, a change could not be guarded.
-                tidy: match tidy {
-                    Tidy::With(_) if captured.version == 0 => Tidy::NoVersion,
-                    tidy => tidy,
-                },
-                at: at.clone(),
-            },
-            Err(said) => Found::Said(Said::Plain(said)),
-        },
-        Kind::Tidied {
-            captured,
-            tidied,
-            typed,
-        } => Found::Said(tidy_capture(
-            transport, port, timeout, captured, &tidied, &typed,
-        )),
-        Kind::Open(route) => Found::Said(Said::Plain(open(port, &route))),
-        Kind::Lists(act) => task_list::lists(transport, at, act.as_ref(), None),
-        Kind::ListOpen(route) => Found::ListSaid(open(port, &route)),
-        Kind::ListUrl(url) => Found::ListSaid(task_list::open_url(&url)),
     }
 }
 

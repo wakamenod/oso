@@ -506,8 +506,9 @@ network features.
   slug is used only percent-encoded in a route. The log records a call's route and status,
   nothing it carried or got back. Its commands are `Person`. Another local process on the
   port while enghi is down would answer in its place: its answers are only shown, written out,
-  `enghi-browse-gtd` and the task list's `RET` would open its pages, and the task list's `o`
-  would open an `https` address it gave, which the list shows only once opened.
+  `enghi-browse-gtd`, the task list's `RET` and a filing's `f` would open its pages, the task
+  list's `o` would open an `https` address it gave, which the list shows only once opened, and
+  what the person answers the task list's prompts goes to it, as a capture does.
 - The one `http` address oso opens is a page of the configured enghi origin:
   `oso_platform::process::open_loopback_link` takes the port and a path, and writes
   `http://127.0.0.1:PORT` and the path itself; the path must be `/`-led segments of
@@ -525,6 +526,20 @@ network features.
   and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that
   brings lists is under way, and a reload keeps the chosen row on its task, so a key acts on
   the row it was pressed on; a row read with no version is not changed.
+- The task list's keys that ask (ADR 0191, E4) read the row as the key is pressed, and every
+  change of it carries the version read then; the task `a` captures is moved at the version
+  its capture returned, and not at all with none; a filing and a start carry none, as enghi's
+  API takes none. A candidate stands for one project or context, as a name shared, empty or
+  reading `(none)` is shown with its id, and the first prompt after enghi was asked opens only
+  while the list takes the keys: no search, menu, keys in progress or macro over it. Nothing is
+  sent until the last answer, so a prompt cancelled makes nothing, not even a project named on
+  the way. An answer is taken only from the prompt the list opened,
+  once it closed: `enghi-list-answer` run by hand, or while that prompt is still open, changes
+  nothing, and `enghi-list-confirmed` needs a question's `y`. An answer holding what was yanked
+  from a buffer that may hold secrets is not sent, nor one over 1000 characters. A filed page
+  opens only through `Route` (`/wiki/SLUG`). The agent channel sees only each prompt's kind;
+  the dev socket, in dev builds, shows a prompt's label, answer and candidates, which hold
+  enghi's titles, as for any prompt.
 - `jejeje-test` (step 3, J2) builds the buffer's file and runs `je test` on it, in trusted and
   untrusted projects alike (the author's exception, ADR 0191's "Trust"). Its command comes only
   from `[jejeje.run.EXTENSION]`, oso's own table or what the person types after `C-u`, checked

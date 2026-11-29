@@ -8,17 +8,29 @@
 //! - While any job that brings lists is under way, whichever list asked, a change waits.
 //! - What the list says outside its float goes to the echo area withheld from the agent
 //!   channel, the dev socket, the log and `*Messages*`, as the float's text is (ADR 0193).
+//! - An action that asks (E4) opens each of its prompts here, through the dispatcher, so that
+//!   the answer runs `enghi-list-answer`, and a question's `y` runs `enghi-list-confirmed`;
+//!   both come back as requests, taken only once that prompt closed.
 
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use oso_core::editor::TaskListAct;
+use oso_core::complete::Candidate;
+use oso_core::editor::{CompletionStyle, TaskListAct};
+use oso_core::minibuffer::Kind as PromptKind;
 
+use super::api;
+use super::asking::{self, Ask, Contexts};
 use super::fetch::{self, Act};
 use super::list::Lists;
 use super::tasks::{Step, TaskList, Took};
 use super::{At, Found, Kind, Work};
 use crate::app::{App, UserEvent, Waker};
+use crate::commands::enghi::{LIST_ANSWER, LIST_CONFIRMED};
 use crate::loopback::Transport;
+
+/// The most characters of a question shown: a title is at most 500.
+const MAX_QUESTION: usize = 400;
 
 impl App {
     /// What the task list's key `act` sends the thread, if anything, once it moved the list.
@@ -32,14 +44,128 @@ impl App {
             self.enghi.list = Some(TaskList::opening());
             return Some(Kind::Lists(None));
         }
+        if act == TaskListAct::Confirmed {
+            return self.task_list_answer(None);
+        }
         let list = self.enghi.list.as_mut()?;
-        match list.key(act) {
+        let step = if asking::asks(act) {
+            let today = crate::commands::calendar::today(&self.editor, SystemTime::now());
+            list.ask(act, &today.to_string())
+        } else {
+            list.key(act)
+        };
+        self.list_step(step)
+    }
+
+    /// The answer to the task list's prompt, `None` for `y` to its question: what it sends the
+    /// thread, if anything. One that no action asked for is said so.
+    pub(super) fn task_list_answer(&mut self, answer: Option<&str>) -> Option<Kind> {
+        let step = self
+            .enghi
+            .list
+            .as_mut()
+            .and_then(|list| list.answer(&self.editor, answer));
+        let Some(step) = step else {
+            self.editor
+                .message("No question of enghi's task list is open: its keys ask");
+            return None;
+        };
+        self.list_step(step)
+    }
+
+    /// enghi's contexts came for the action asking, or why they did not.
+    pub(super) fn task_list_contexts(&mut self, contexts: Result<Contexts, String>) {
+        let Some(list) = self.enghi.list.as_mut() else {
+            return;
+        };
+        // No prompt opens over a menu, keys in progress, input held or a macro (ADR 0072).
+        let free = !self.dispatcher.menu_open()
+            && !self.dispatcher.keys_in_progress()
+            && !crate::dispatch::holds_input(&self.editor)
+            && !self.dispatcher.replay_goes_on(&self.editor);
+        let step = list.contexts_came(&self.editor, free, contexts);
+        if let Some(kind) = self.list_step(step) {
+            self.send_kind(kind);
+        }
+        self.task_list_drew();
+    }
+
+    /// Cancels the task list's action whose prompt closed with no answer.
+    pub(super) fn cancel_unanswered_list(&mut self) {
+        if let Some(list) = self.enghi.list.as_mut()
+            && list.cancel_unanswered(&self.editor)
+        {
+            list.draw(&mut self.editor, now());
+        }
+    }
+
+    /// Carries out `step` of the task list: drawn, or a prompt opened, here; a job given back
+    /// to send.
+    fn list_step(&mut self, step: Step) -> Option<Kind> {
+        let list = self.enghi.list.as_mut()?;
+        match step {
             Step::Nothing => None,
             Step::Draw => {
                 list.draw(&mut self.editor, now());
                 None
             }
             Step::Send(kind) => Some(kind),
+            Step::Ask(ask) => {
+                let prompt = self.open_list_prompt(ask);
+                self.request_redraw();
+                let step = self.enghi.list.as_mut()?.opened_prompt(prompt);
+                self.list_step(step)
+            }
+        }
+    }
+
+    /// Opens `ask`, the task list's prompt or question: which opened, if one did.
+    fn open_list_prompt(&mut self, ask: Ask) -> Option<oso_core::minibuffer::PromptId> {
+        let editor = &mut self.editor;
+        match ask {
+            Ask::Text {
+                label,
+                default,
+                history,
+            } => self
+                .dispatcher
+                .read_for_host(editor, LIST_ANSWER, |editor| {
+                    let kind = PromptKind::Text {
+                        history: Some(history),
+                    };
+                    let prompt = editor.open_prompt(label, kind)?;
+                    // It holds the default, `M-p` giving back an empty prompt.
+                    if !default.is_empty() {
+                        editor.offer_prompt_default(prompt, default);
+                        let _ = editor.walk_history(false);
+                    }
+                    Ok(prompt)
+                }),
+            Ask::Pick {
+                label,
+                items,
+                takes_input,
+                history,
+            } => self
+                .dispatcher
+                .read_for_host(editor, LIST_ANSWER, |editor| {
+                    let items: Arc<[Candidate]> = (items.into_iter())
+                        .map(|item| Candidate::new(item, "", ""))
+                        .collect();
+                    let style = CompletionStyle {
+                        given_order: true,
+                        takes_input,
+                        ..CompletionStyle::default()
+                    };
+                    editor.open_completion_as(label, history, items, style)
+                }),
+            Ask::YesNo(question) => {
+                if editor.prompt().is_some() {
+                    return None;
+                }
+                let question = crate::commands::review::one_line(&question, MAX_QUESTION);
+                editor.ask(question, LIST_CONFIRMED).ok()
+            }
         }
     }
 
@@ -165,6 +291,26 @@ pub(super) fn lists(
         .map(Box::new)
         .map_err(|problem| problem.said(port));
     Found::Lists { lists, said }
+}
+
+/// Asks enghi on `at` whether contexts are on, and which there are if they are.
+///
+/// # Errors
+///
+/// Why they did not come, as the list's result line says it.
+pub(super) fn contexts(transport: &mut dyn Transport, at: &At) -> Result<Contexts, String> {
+    let (port, timeout) = (at.port, at.timeout);
+    let said = |problem: api::Problem| problem.said(port);
+    let settings = super::call(transport, port, timeout, &api::Call::Settings)
+        .and_then(|value| api::settings(&value))
+        .map_err(said)?;
+    if !settings.contexts {
+        return Ok(Contexts::default());
+    }
+    let list = super::call(transport, port, timeout, &api::Call::Contexts)
+        .and_then(|value| api::contexts(&value))
+        .map_err(said)?;
+    Ok(Contexts { on: true, list })
 }
 
 /// Opens `url`, a task's or a project's own address from enghi, with the system's opener if it

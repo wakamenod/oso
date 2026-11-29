@@ -14,15 +14,21 @@
 //!   (ADR 0193): lists that come meanwhile are written, and the cursor goes back to the chosen
 //!   row once it shows.
 //! - Once the float closes, the list ends and its buffer goes; lists that come later are freed.
+//! - An action that asks (E4: `n l w t x f p .` and a project's `a t x`) walks `asking`'s chain:
+//!   each [`Step::Ask`] is a prompt the host opens, whose answer comes back here once the prompt
+//!   closed. One that closes with no answer cancels it; the change goes once every answer is in,
+//!   with what the row was read at as its key was pressed. While one asks another waits.
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, TaskListAct};
 use oso_core::frame::FloatPlace;
+use oso_core::minibuffer::PromptId;
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::{Highlight, Highlights};
 
 use super::Kind;
 use super::api::{Project, Task};
+use super::asking::{Ask, Asking, Contexts, Next};
 use super::draw::{self, Drawn, Look, Size};
 use super::fetch::Act;
 use super::list::{Chosen, Lists, View};
@@ -49,6 +55,8 @@ pub enum Step {
     Draw,
     /// Send this job to the thread.
     Send(Kind),
+    /// Open this prompt, and say which opened ([`TaskList::opened_prompt`]).
+    Ask(Ask),
 }
 
 impl std::fmt::Debug for Step {
@@ -58,6 +66,7 @@ impl std::fmt::Debug for Step {
             Self::Nothing => "Nothing",
             Self::Draw => "Draw",
             Self::Send(_) => "Send(..)",
+            Self::Ask(_) => "Ask(..)",
         })
     }
 }
@@ -93,6 +102,12 @@ pub struct TaskList {
     drawn: Option<(Size, Drawn)>,
     /// It was written since the host last asked.
     drew: bool,
+    /// The action asking, between its key and its change (E4).
+    asking: Option<Asking>,
+    /// The prompt it opened last, whose answer it waits for.
+    asked: Option<PromptId>,
+    /// enghi's contexts, once an action asked them; `g` forgets them.
+    contexts: Option<Contexts>,
 }
 
 impl TaskList {
@@ -143,11 +158,16 @@ impl TaskList {
             TaskListAct::NextList => self.view.turn(lists, false),
             TaskListAct::PreviousList => self.view.turn(lists, true),
             TaskListAct::Reload if self.busy => return Step::Nothing,
+            // While an action asks enghi before its first prompt, nothing else acts on the row.
+            TaskListAct::Reload if self.asking.is_some() => return self.wait_asking(),
             TaskListAct::Reload => {
                 self.busy = true;
                 self.view.last = None;
+                // Contexts are asked again, as `g` asks for everything again.
+                self.contexts = None;
                 return Step::Send(Kind::Lists(None));
             }
+            _ if self.asking.is_some() => return self.wait_asking(),
             _ => return self.act(act),
         }
         self.view.last = None;
@@ -216,6 +236,141 @@ impl TaskList {
         }
         self.busy = true;
         Step::Send(Kind::Lists(Some(change)))
+    }
+
+    /// What `act`, an action that asks, starts on the chosen row, `today` being the host's day,
+    /// `YYYY-MM-DD`.
+    pub fn ask(&mut self, act: TaskListAct, today: &str) -> Step {
+        let Some(lists) = &self.lists else {
+            return Step::Nothing;
+        };
+        let Some(chosen) = self.view.chosen(lists) else {
+            return Step::Nothing;
+        };
+        if self.asking.is_some() {
+            return self.wait_asking();
+        }
+        if self.busy {
+            return self.say("Wait: the last change is still under way".to_owned());
+        }
+        let (asking, next) = Asking::start(act, chosen, &lists.projects, today);
+        self.asking = asking;
+        self.next(next)
+    }
+
+    /// The prompt the last [`Step::Ask`] opened, or none if it could not: the action stops.
+    pub fn opened_prompt(&mut self, prompt: Option<PromptId>) -> Step {
+        if prompt.is_none() {
+            self.asking = None;
+            return self.say("Cannot ask now: a prompt is open, or too many".to_owned());
+        }
+        self.asked = prompt;
+        Step::Nothing
+    }
+
+    /// The answer to the prompt the action opened last, `None` for `y` to its question, now
+    /// that it closed; `None` back if no action waits for one, or its prompt is still open,
+    /// as an answer then is not to it.
+    pub fn answer(&mut self, editor: &Editor, answer: Option<&str>) -> Option<Step> {
+        let prompt = self.asked?;
+        if editor.prompts().iter().any(|open| open.id() == prompt) {
+            return None;
+        }
+        let asking = self.asking.as_mut()?;
+        self.asked = None;
+        let next = match answer {
+            Some(text) => asking.answered(text),
+            None => asking.confirmed(),
+        };
+        Some(self.next(next))
+    }
+
+    /// enghi's contexts came for the action asking, or why they did not. Its first prompt opens
+    /// only while the float shows and takes the keys, as no prompt opens from a background
+    /// event over what the person does now (ADR 0072); else the action is cancelled.
+    /// `free` is the host's word that nothing else takes the keys: no menu, no keys in
+    /// progress, no input held.
+    pub fn contexts_came(
+        &mut self,
+        editor: &Editor,
+        free: bool,
+        contexts: Result<Contexts, String>,
+    ) -> Step {
+        if self.asking.is_none() || self.asked.is_some() {
+            return Step::Nothing;
+        }
+        if !free || !self.takes_keys(editor) {
+            self.asking = None;
+            return self.say("Cancelled: the list was left while it asked enghi".to_owned());
+        }
+        if let Ok(came) = &contexts {
+            self.contexts = Some(came.clone());
+        }
+        let Some(asking) = &mut self.asking else {
+            return Step::Nothing;
+        };
+        let next = asking.contexts_came(contexts);
+        self.next(next)
+    }
+
+    /// Whether the float shows, selected, with no prompt, search, jump or replace in it.
+    fn takes_keys(&self, editor: &Editor) -> bool {
+        let Some(buffer) = self.buffer else {
+            return false;
+        };
+        float_size(editor, buffer).is_some()
+            && editor.window().buffer() == buffer
+            && editor.prompt().is_none()
+            && editor.isearch().is_none()
+            && editor.jump().is_none()
+            && editor.replace().is_none()
+    }
+
+    /// Cancels the action whose prompt closed with no answer: true if one was, to draw.
+    pub fn cancel_unanswered(&mut self, editor: &Editor) -> bool {
+        let Some(prompt) = self.asked else {
+            return false;
+        };
+        if editor.prompts().iter().any(|open| open.id() == prompt) {
+            return false;
+        }
+        self.asked = None;
+        self.asking = None;
+        self.view.last = Some("Cancelled".to_owned());
+        true
+    }
+
+    /// Says that the action asking holds the other keys back.
+    fn wait_asking(&mut self) -> Step {
+        self.say("Wait: the last action is still asking".to_owned())
+    }
+
+    /// What `next`, from the action asking, asks of the host: enghi's contexts are asked once
+    /// for the list, and again after `g`.
+    fn next(&mut self, next: Next) -> Step {
+        match next {
+            Next::Ask(ask) => Step::Ask(ask),
+            Next::Contexts => match (self.contexts.clone(), &mut self.asking) {
+                (Some(contexts), Some(asking)) => {
+                    let next = asking.contexts_came(Ok(contexts));
+                    self.next(next)
+                }
+                _ => Step::Send(Kind::ListContexts),
+            },
+            Next::Run(change) => {
+                self.asking = None;
+                if self.busy {
+                    return self.say("Wait: the last change is still under way".to_owned());
+                }
+                self.busy = true;
+                self.view.last = None;
+                Step::Send(Kind::Lists(Some(Act::Asked(change))))
+            }
+            Next::Say(said) => {
+                self.asking = None;
+                self.say(said)
+            }
+        }
     }
 
     /// Puts `said` in the result line.

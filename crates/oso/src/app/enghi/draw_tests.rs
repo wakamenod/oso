@@ -67,9 +67,12 @@ fn a_list_is_written_as_enghi_el_s_posframe() {
     expected.extend([
         String::new(),
         "─".repeat(74),
-        " Move to        Finish      View".into(),
-        "  m  Someday     d  Done     RET  Details".into(),
-        format!(" {} S  Skip     o    Open URL", " ".repeat(15)),
+        " Move to        Finish      Task          View".into(),
+        "  n  Next        d  Done     .  Start      RET  Details".into(),
+        "  p  Project     S  Skip     t  Rename     o    Open URL".into(),
+        "  l  Later       x  Drop     f  File".into(),
+        "  w  Waiting".into(),
+        "  m  Someday".into(),
         String::new(),
         "  j/k  Move    Tab  List    g  Refresh    q  Quit".into(),
     ]);
@@ -225,8 +228,8 @@ fn a_shorter_float_shows_fewer_rows_and_keeps_the_keys() {
     let drawn = draw(&lists, &view, size, NOW);
     let lines = lines(&drawn);
     assert_eq!(lines.len(), 20);
-    assert_eq!(lines[12], row(false, false, "task 110", ""));
-    assert_eq!(lines[13], "   ↓ 30 more");
+    assert_eq!(lines[9], row(false, false, "task 107", ""));
+    assert_eq!(lines[10], "   ↓ 33 more");
     assert!(lines[19].contains("Quit"), "{lines:?}");
     // However few its rows, a row is shown, at the narrowest a float is.
     for rows in 0..12 {
@@ -276,4 +279,30 @@ fn a_thousand_rows_a_list_cost_what_fifteen_do() {
     assert!(drawn.looks.len() < 100, "{}", drawn.looks.len());
     assert!(drawn.text.contains("Inbox 1000 · Next 1000"));
     let _ = (task(1), project(1));
+}
+
+#[test]
+fn the_projects_list_shows_its_own_keys_in_the_same_room() {
+    let lists = small();
+    let mut view = View::new(&lists);
+    view.tab = 6;
+    let drawn = draw(&lists, &view, WIDE, NOW);
+    let lines = lines(&drawn);
+    let rule = lines.iter().position(|line| line.starts_with('─')).unwrap();
+    assert_eq!(
+        lines[rule + 1..rule + 4],
+        [
+            " Project         Status      View",
+            "  a  Add next     d  Done     RET  Details",
+            "  t  Rename       x  Drop     o    Open URL",
+        ]
+    );
+    // The room of the tasks' taller table is kept, so the float keeps its size.
+    assert_eq!(lines.len(), lines_of_tasks());
+}
+
+/// How many lines the Inbox of `small` is drawn in.
+fn lines_of_tasks() -> usize {
+    let lists = small();
+    lines(&draw(&lists, &View::new(&lists), WIDE, NOW)).len()
 }

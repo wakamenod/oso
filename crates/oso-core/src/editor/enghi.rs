@@ -20,6 +20,9 @@ pub enum EnghiRequest {
     Capture { text: String, tidy: bool },
     /// Open the task list, or act in it with one of its keys.
     TaskList(TaskListAct),
+    /// The answer, `text`, to the prompt the task list's action opened last (E4): a line the
+    /// person typed or a candidate they chose.
+    ListAnswer(String),
 }
 
 impl std::fmt::Debug for EnghiRequest {
@@ -33,6 +36,7 @@ impl std::fmt::Debug for EnghiRequest {
                 .field("tidy", tidy)
                 .finish_non_exhaustive(),
             Self::TaskList(act) => f.debug_tuple("TaskList").field(act).finish(),
+            Self::ListAnswer(_) => f.write_str("ListAnswer(..)"),
         }
     }
 }
@@ -61,6 +65,27 @@ pub enum TaskListAct {
     OpenUrl,
     /// Open the chosen task's or project's page of enghi's in the browser.
     OpenPage,
+    /// Move the chosen task to Next, asking its project and, if contexts are on, its context.
+    ToNext,
+    /// Move the chosen task to Later, asking its project.
+    Later,
+    /// Move the chosen task to Waiting, asking whom it waits for.
+    Waiting,
+    /// Rename the chosen task or project, asking its title.
+    Rename,
+    /// Drop the chosen task or project, once the person says yes.
+    Drop,
+    /// File the chosen task as a wiki page, asking its title and tags, and open the page.
+    File,
+    /// Make the chosen task a project of its own, asking the project's title and outcome and
+    /// the task's words as its first next action.
+    ToProject,
+    /// Start working on the chosen task, moving it to Next first if it is not a next action.
+    Start,
+    /// Add a next action to the chosen project, asking its words.
+    AddNext,
+    /// Go on with the action whose question the person said yes to.
+    Confirmed,
 }
 
 impl Editor {
@@ -107,6 +132,12 @@ mod tests {
             [EnghiRequest::BrowseGtd, EnghiRequest::Status]
         );
         assert!(editor.take_enghi_requests().is_empty());
+    }
+
+    #[test]
+    fn an_answer_never_prints_its_text() {
+        let answer = EnghiRequest::ListAnswer("call the bank".into());
+        assert!(!format!("{answer:?}").contains("bank"));
     }
 
     #[test]

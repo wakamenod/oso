@@ -403,3 +403,179 @@ fn its_buffer_is_withheld_from_agents() {
     let id = editor.buffer_float().unwrap();
     assert!(editor.buffer(id).unwrap().withheld_from_agents());
 }
+
+/// Opens a prompt in `editor` as the host would for the list's [`Step::Ask`].
+fn prompt(editor: &mut Editor) -> oso_core::minibuffer::PromptId {
+    editor
+        .open_prompt("Waiting for: ", PromptKind::Text { history: None })
+        .unwrap()
+}
+
+#[test]
+fn an_action_that_asks_takes_its_answer_once_its_prompt_closed() {
+    use super::super::asking::Ask;
+    use super::super::changes::{Change, Read};
+    let mut editor = editor();
+    let mut list = shown(&mut editor, lists([1, 0, 0, 0, 0, 0], 0));
+    let Step::Ask(Ask::Text { label, .. }) = list.ask(TaskListAct::Waiting, "2026-11-29") else {
+        panic!("a prompt");
+    };
+    assert_eq!(label, "Waiting for: ");
+    let asked = prompt(&mut editor);
+    assert_eq!(list.opened_prompt(Some(asked)), Step::Nothing);
+    // Another key waits while it asks.
+    assert_eq!(list.ask(TaskListAct::Rename, "2026-11-29"), Step::Draw);
+    assert_eq!(
+        list.view_last(),
+        Some("Wait: the last action is still asking")
+    );
+    // An answer while its prompt is open is to another prompt.
+    assert_eq!(list.answer(&editor, Some("Ann")), None);
+    editor.quit();
+    // The answer the closed prompt gave makes the change, at the version read.
+    let change = Change::Waiting {
+        task: Read {
+            id: id(101),
+            version: 1,
+            title: "task 101".into(),
+        },
+        who: "Ann".into(),
+    };
+    assert_eq!(
+        list.answer(&editor, Some("Ann")),
+        Some(Step::Send(Kind::Lists(Some(Act::Asked(change)))))
+    );
+    // Nothing waits for an answer then.
+    assert_eq!(list.answer(&editor, Some("Bob")), None);
+    assert_eq!(
+        list.ask(TaskListAct::Rename, "2026-11-29"),
+        Step::Draw,
+        "a change under way"
+    );
+}
+
+#[test]
+fn a_prompt_closed_with_no_answer_cancels_the_action() {
+    let mut editor = editor();
+    let mut list = shown(&mut editor, lists([1, 0, 0, 0, 0, 0], 0));
+    assert!(matches!(
+        list.ask(TaskListAct::Rename, "2026-11-29"),
+        Step::Ask(_)
+    ));
+    let asked = prompt(&mut editor);
+    list.opened_prompt(Some(asked));
+    assert!(!list.cancel_unanswered(&editor), "still open");
+    editor.quit();
+    assert!(list.cancel_unanswered(&editor));
+    assert_eq!(list.view_last(), Some("Cancelled"));
+    // A later answer is to nothing, and a new action may start.
+    assert_eq!(list.answer(&editor, Some("x")), None);
+    assert!(matches!(
+        list.ask(TaskListAct::Rename, "2026-11-29"),
+        Step::Ask(_)
+    ));
+}
+
+#[test]
+fn an_action_needing_contexts_asks_the_thread_first() {
+    use super::super::asking::{Ask, Contexts};
+    let mut editor = editor();
+    let mut list = shown(&mut editor, lists([1, 0, 0, 0, 0, 0], 2));
+    assert_eq!(
+        list.ask(TaskListAct::ToNext, "2026-11-29"),
+        Step::Send(Kind::ListContexts)
+    );
+    let Step::Ask(Ask::Pick { items, .. }) =
+        list.contexts_came(&editor, true, Ok(Contexts::default()))
+    else {
+        panic!("the project's prompt");
+    };
+    assert_eq!(items, ["(none)", "project 1", "project 2"]);
+    // A prompt that cannot open stops it.
+    assert_eq!(list.opened_prompt(None), Step::Draw);
+    assert_eq!(
+        list.view_last(),
+        Some("Cannot ask now: a prompt is open, or too many")
+    );
+    // Contexts that come for no action are dropped.
+    assert_eq!(
+        list.contexts_came(&editor, true, Ok(Contexts::default())),
+        Step::Nothing
+    );
+    // The contexts that came are kept for the list: the next action asks at once.
+    assert!(matches!(
+        list.ask(TaskListAct::ToNext, "2026-11-29"),
+        Step::Ask(_)
+    ));
+}
+
+#[test]
+fn while_an_action_asks_enghi_no_other_key_acts_on_the_row() {
+    use super::super::asking::Contexts;
+    let mut editor = editor();
+    let mut list = shown(&mut editor, lists([1, 0, 0, 0, 0, 0], 1));
+    assert_eq!(
+        list.key_asking(TaskListAct::ToNext),
+        Step::Send(Kind::ListContexts)
+    );
+    for act in [
+        TaskListAct::Done,
+        TaskListAct::Someday,
+        TaskListAct::OpenPage,
+        TaskListAct::Reload,
+    ] {
+        assert_eq!(list.key(act), Step::Draw, "{act:?}");
+        assert_eq!(
+            list.view_last(),
+            Some("Wait: the last action is still asking")
+        );
+    }
+    // Moving does not wait.
+    assert_eq!(list.key(TaskListAct::Down), Step::Draw);
+    // Once the person left the list, the contexts open no prompt over what they do now.
+    prompt(&mut editor);
+    assert_eq!(
+        list.contexts_came(&editor, true, Ok(Contexts::default())),
+        Step::Draw
+    );
+    assert_eq!(
+        list.view_last(),
+        Some("Cancelled: the list was left while it asked enghi")
+    );
+    editor.quit();
+    // Nor while another thing takes the keys: a menu, keys in progress, a search in the float.
+    for searching in [false, true] {
+        assert_eq!(
+            list.key_asking(TaskListAct::ToNext),
+            Step::Send(Kind::ListContexts)
+        );
+        if searching {
+            assert!(editor.isearch_begin(false, false));
+        }
+        // The host says the keys are free only when no menu or key in progress takes them.
+        assert_eq!(
+            list.contexts_came(&editor, searching, Ok(Contexts::default())),
+            Step::Draw,
+            "{searching}"
+        );
+        assert_eq!(
+            list.view_last(),
+            Some("Cancelled: the list was left while it asked enghi")
+        );
+        editor.quit();
+    }
+    // `g` asks for everything again, the contexts too.
+    assert!(matches!(list.key(TaskListAct::Reload), Step::Send(_)));
+    list.took(&mut editor, Ok(lists([1, 0, 0, 0, 0, 0], 1)), None, NOW);
+    assert_eq!(
+        list.key_asking(TaskListAct::ToNext),
+        Step::Send(Kind::ListContexts)
+    );
+}
+
+impl TaskList {
+    /// `act`, an action that asks, on 2026-11-29.
+    fn key_asking(&mut self, act: TaskListAct) -> Step {
+        self.ask(act, "2026-11-29")
+    }
+}

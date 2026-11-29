@@ -79,16 +79,27 @@ const FIXED: usize = 7;
 type Key = (&'static str, &'static str);
 
 /// The tasks' keys in columns, each under its heading, as enghi.el's `enghi--triage-columns`
-/// with only the keys there are.
+/// with only the keys there are: `s` comes with the calendar (E5).
 const TASK_KEYS: &[(&str, &[Key])] = &[
-    ("Move to", &[("m", "Someday")]),
-    ("Finish", &[("d", "Done"), ("S", "Skip")]),
+    (
+        "Move to",
+        &[
+            ("n", "Next"),
+            ("p", "Project"),
+            ("l", "Later"),
+            ("w", "Waiting"),
+            ("m", "Someday"),
+        ],
+    ),
+    ("Finish", &[("d", "Done"), ("S", "Skip"), ("x", "Drop")]),
+    ("Task", &[(".", "Start"), ("t", "Rename"), ("f", "File")]),
     ("View", &[("RET", "Details"), ("o", "Open URL")]),
 ];
 
-/// The projects' keys, as `enghi--triage-project-columns`.
+/// The projects' keys, as `enghi--triage-project-columns`: `m` comes with the calendar (E5).
 const PROJECT_KEYS: &[(&str, &[Key])] = &[
-    ("Status", &[("d", "Done")]),
+    ("Project", &[("a", "Add next"), ("t", "Rename")]),
+    ("Status", &[("d", "Done"), ("x", "Drop")]),
     ("View", &[("RET", "Details"), ("o", "Open URL")]),
 ];
 

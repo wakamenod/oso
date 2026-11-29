@@ -9,8 +9,9 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::api::Id;
+use super::jobs::call_for;
 use super::tidy::Tidied;
-use super::{At, Captured, Found, Kind, Said, Tidy, call_for, capture, status, tidy_capture};
+use super::{At, Captured, Found, Kind, Said, Tidy, capture, status, tidy_capture};
 use crate::loopback::{self, Answer, Bearer, Call, Failure, Port, Transport};
 
 /// A transport that answers from a script and keeps curl's configuration of each call.

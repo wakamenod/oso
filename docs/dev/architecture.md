@@ -305,8 +305,12 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): the host keeps the
   lists and the chosen rows (`app/enghi/list.rs`), writes only the rows shown
   (`app/enghi/draw.rs`) and carries out each key (`app/enghi/tasks.rs`,
-  `app/enghi/task_list.rs`); the thread brings the lists and makes the changes
-  (`app/enghi/fetch.rs`), and lists the list no longer holds go back to it to be freed.
+  `app/enghi/task_list.rs`); the thread (`app/enghi/jobs.rs`) brings the lists and makes the
+  changes (`app/enghi/fetch.rs`), and lists the list no longer holds go back to it to be freed.
+  The keys that ask (E4) walk a chain (`app/enghi/asking.rs`): the host opens each prompt
+  through `Dispatcher::read_for_host`, its answer comes back as `enghi-list-answer` or a
+  question's `y` as `enghi-list-confirmed`, and once every answer is in the thread makes the
+  change, a few calls in order (`app/enghi/changes.rs`).
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

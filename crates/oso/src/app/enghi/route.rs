@@ -8,14 +8,6 @@
 //!   page. An id goes in as its number; a slug enghi gave goes in percent-encoded as one
 //!   segment (`loopback::encode_segment`), so nothing it holds leaves its place.
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the task list's `f` opens a filed page (ADR 0191, step 4, E4)"
-    )
-)]
-
 use super::api::Id;
 use crate::loopback::encode_segment;
 

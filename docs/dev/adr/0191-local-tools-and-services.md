@@ -424,6 +424,63 @@ Approved on 2026-11-29, through the orchestrator, with the public items
   if it went on the row that took its place. A change waits while any job that brings lists is
   under way, a reopen's included, and a row read with no version is not changed.
 
+## The task list's keys that ask (step 4, E4), as built
+
+Approved on 2026-11-29, through the orchestrator, with the public items
+`TaskListAct::ToNext`, `Later`, `Waiting`, `Rename`, `Drop`, `File`, `ToProject`, `Start`,
+`AddNext` and `Confirmed`, and `EnghiRequest::ListAnswer`, whose `Debug` leaves the text out:
+
+- **The keys**, as enghi.el's `enghi-task-list`'s, on a task: `n` Next (its project, then its
+  context while contexts are on), `l` Later (its project, which it needs), `w` Waiting (whom it
+  waits for, the task's own offered), `t` Rename, `x` Drop (after `y`), `f` File (the page's
+  title, then its tags between commas, none needed), `p` a project of its own (its title and
+  outcome, then the task's words as its next action, then its context), `.` Start (a next
+  action at once, as Next lists it, a scheduled task whose day has come among them; another
+  moves to Next first, asking as `n` does). On a project: `a` a next action (its words, then
+  its context), `t` Rename and `x` Drop. `s` and a project's `m`, which read a date, come with
+  the calendar (E5). The key table shows them in enghi.el's columns, which keeps the float at
+  15 task rows.
+- **A chain the host walks** (`app/enghi/asking.rs`), as commands cannot wait for keys: the
+  host opens each prompt through `Dispatcher::read_for_host`, which labels it and runs
+  `enghi-list-answer` with its answer, and asks a question whose `y` runs
+  `enghi-list-confirmed`. An answer is taken only once the prompt the list opened has closed;
+  one that closes with none (`C-g`, `n`) ends the action, and the result line says
+  "Cancelled". While one asks, the keys that act on a row or reload wait; moving does not.
+- **The prompts:** a project from the active ones in a completion that keeps the list's order,
+  the task's own first (added if it is no longer active), else `(none)` where it may be none; a
+  name that is none of them asks `Create project "NAME"?`, then its outcome. A context from the
+  contexts not archived, the task's first, else `(none)`, which clears it. A candidate stands
+  for one project or context: a name that is empty, reads `(none)` or is another's too is
+  shown with its id, and the answer is looked up among what the prompt offered. Whether
+  contexts are on, and which there are, is asked of enghi (`/api/settings`, then
+  `/api/contexts` if on) as the first of `n`, `.`, `p` or `a` starts, before its first prompt,
+  and kept for the list until `g`; the list's eight calls are unchanged. That first prompt
+  opens only while the list still shows, selected, with no prompt, search, jump, replace,
+  menu, keys in progress, held input or macro over it, as no prompt opens from a background
+  event over what the person does now; else the action is cancelled.
+  The text prompts hold what the row has, as enghi.el's `read-string` does, and each keeps a
+  history of its own.
+- **Nothing is sent until the last answer** (`app/enghi/changes.rs`): one job, after which the
+  lists come again, the row kept. A project named on the way is made then, first, so a prompt
+  cancelled makes nothing; enghi.el's `n` makes it before the context's question. A change of
+  the row carries the version it was read at as its key was pressed; the task `a` captures is
+  moved at the version its capture returned, and stays in the Inbox if it has none. A project
+  made on the way is not changed after it is made. A filing and a start carry none: enghi's
+  API takes none for them.
+- **What is said** follows enghi.el's words ("→ Next: T (P)", "Renamed: T", "→ Project: P
+  (next: A)", "+ Next: A (P)", "▶ Started: T (⏸ Paused: …)"), in the result line, or the
+  echo area withheld once the list closed. An empty title, whom a task waits for, a project
+  `l` needs and an unchanged title stop the action and say why. A project made before a
+  change that failed is said.
+- **`f`** opens the new page in the browser through `Route::Wiki`, as this ADR's decision says;
+  enghi.el's task list does not. The tags are a text prompt, as oso has no completion of
+  several answers, so the tags' call went.
+- **Answers:** one holding what was yanked from a buffer that may hold secrets, or over 1000
+  characters, is not sent. The agent channel sees only each prompt's kind; the dev socket, in
+  dev builds, shows a prompt's label, answer and candidates, as for any prompt.
+- **In the app:** the thread's loop moved to `app/enghi/jobs.rs`, and the prompts' candidates to
+  `app/enghi/asking/offers.rs`.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;
@@ -433,6 +490,12 @@ only; `127.0.0.1` only; `tidy` on with `haiku`; `https` only, but for the config
 origin. Then: a missing template directory is made, then opened; `je` is looked for at start
 and at each reload; enghi has only `C-c n c` and `C-c n p`, no menu; the browser opens from
 `RET` in the task list, from `f`, and for the GTD top.
+
+For E4, on 2026-11-29, through the orchestrator: `f`'s tags typed between commas; `f` opens
+its new page; a project named on the way made with the change, at the end; contexts asked of
+enghi as an action starts, not with every reload; the dev socket shows the prompts as it shows
+any; a filing and a start carry no version, as enghi's API takes none; a project's `m` with the
+calendar (E5); an action's first prompt opens only while the list still shows.
 
 ## Changes to accepted ADRs
 
