@@ -142,6 +142,80 @@ fn typescript_declarations() {
     );
 }
 
+/// C's functions, as defined, a pointer's too, and its types with a body (ADR 0192); a
+/// prototype, a type only named, and a typedef's nameless struct are none.
+#[test]
+fn c_functions_and_types() {
+    let text = "struct Point { int x; };\n\
+                typedef struct { int y; } Pair;\n\
+                union U { int a; };\n\
+                enum Color { RED };\n\
+                static int *make(void) { return 0; }\n\
+                int main(void) { struct Point p; enum Color c; return 0; }\n\
+                int proto(void);\n";
+    for language in [Language::C, Language::Cpp] {
+        let document = highlighted(language, text);
+        assert_eq!(
+            named(&document),
+            of(&[
+                (Type, "Point"),
+                (Type, "Pair"),
+                (Type, "U"),
+                (Type, "Color"),
+                (Function, "make"),
+                (Function, "main"),
+            ]),
+            "{language:?}"
+        );
+        assert!(
+            defuns(&document)[1].2.starts_with("typedef"),
+            "{language:?}"
+        );
+        assert!(
+            defuns(&document)[4].2.starts_with("static int"),
+            "{language:?}"
+        );
+    }
+}
+
+/// C++'s namespaces are modules, its classes types, and a function defined in a class or by a
+/// qualified name a method, named in full, a destructor's and an operator's too (ADR 0192).
+#[test]
+fn cpp_namespaces_classes_and_methods() {
+    let text = "namespace app {\n\
+                class Box {\n\
+                public:\n\
+                \x20   int get() const { return 1; }\n\
+                \x20   ~Box() {}\n\
+                };\n\
+                struct S { void f(); };\n\
+                enum class E { A };\n\
+                }\n\
+                void app::Box::run() {}\n\
+                bool Box::operator==(const Box &o) const { return true; }\n\
+                int &ref() { static int x; return x; }\n\
+                template <typename T> T id(T t) { return t; }\n\
+                namespace a::b { int c; }\n";
+    let document = highlighted(Language::Cpp, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Module, "app"),
+            (Type, "Box"),
+            (Method, "get"),
+            (Method, "~Box"),
+            (Type, "S"),
+            (Type, "E"),
+            (Method, "app::Box::run"),
+            (Method, "Box::operator=="),
+            (Function, "ref"),
+            (Function, "id"),
+            (Module, "a::b"),
+        ])
+    );
+    assert!(defuns(&document)[6].2.starts_with("void app::"));
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

@@ -269,14 +269,14 @@ impl Buffer {
             | Mode::Css
             | Mode::Json
             | Mode::Yaml
+            | Mode::C
+            | Mode::Cpp
             | Mode::GitCommit
             | Mode::Plan => true,
             // These modes of ADR 0138 have no grammar yet, nor ADR 0192's until theirs come.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
-            | Mode::C
-            | Mode::Cpp
             | Mode::Ruby
             | Mode::Bash
             | Mode::CopyList

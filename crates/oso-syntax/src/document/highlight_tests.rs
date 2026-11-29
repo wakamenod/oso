@@ -36,19 +36,41 @@ pub(super) fn runs(document: &Document) -> Vec<(std::string::String, Highlight)>
         .collect()
 }
 
-fn has(runs: &[(std::string::String, Highlight)], text: &str, highlight: Highlight) -> bool {
+/// Whether one of `runs` is `text`, as `highlight`.
+pub(super) fn has(
+    runs: &[(std::string::String, Highlight)],
+    text: &str,
+    highlight: Highlight,
+) -> bool {
     runs.iter().any(|(run, h)| run == text && *h == highlight)
+}
+
+/// Each of `expected` is one of `runs`.
+#[track_caller]
+pub(super) fn assert_runs(
+    runs: &[(std::string::String, Highlight)],
+    expected: &[(&str, Highlight)],
+) {
+    for (part, highlight) in expected {
+        assert!(
+            has(runs, part, *highlight),
+            "{part:?} as {highlight:?} in {runs:?}"
+        );
+    }
+}
+
+/// No run of `runs` holds `part`, whatever it is.
+#[track_caller]
+pub(super) fn assert_plain(runs: &[(std::string::String, Highlight)], part: &str) {
+    assert!(
+        runs.iter().all(|(run, _)| !run.contains(part)),
+        "{part:?} in {runs:?}"
+    );
 }
 
 #[track_caller]
 fn assert_has(language: Language, text: &str, expected: &[(&str, Highlight)]) {
-    let runs = runs(&highlighted(language, text));
-    for (part, highlight) in expected {
-        assert!(
-            has(&runs, part, *highlight),
-            "{part:?} as {highlight:?} in {runs:?}"
-        );
-    }
+    assert_runs(&runs(&highlighted(language, text)), expected);
 }
 
 #[test]

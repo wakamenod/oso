@@ -24,9 +24,9 @@ use crate::language::Language;
 /// same tree, a fence and its languages, which change how its content is highlighted, a long
 /// one, so that an edit spans chunks, Go's fence and a token of it, TSX's fence, a tag and a
 /// template's code, and HTML's elements of embedded code, a `type` that changes their language,
-/// YAML's item and key, and HTML's fence. New pieces go at the end, as do new seeds, so that
-/// each keeps its index.
-const PIECES: [&str; 33] = [
+/// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
+/// C++ fence. New pieces go at the end, as do new seeds, so that each keeps its index.
+const PIECES: [&str; 38] = [
     "fn ",
     "{",
     "}",
@@ -60,6 +60,11 @@ const PIECES: [&str; 33] = [
     "- ",
     ": ",
     "html\n",
+    "template<",
+    "#if X\n",
+    "R\"(",
+    "::",
+    "cpp\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -67,7 +72,7 @@ const PIECES: [&str; 33] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 14] = [
+pub(super) const SEEDS: [(Language, &str, usize); 17] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -137,6 +142,21 @@ pub(super) const SEEDS: [(Language, &str, usize); 14] = [
         Language::Markdown,
         "Text.\n\n```html\n<p a=\"b\">x</p><script>f()</script>\n```\n\n```yaml\nk: v\n```\n\n```json\n{\"a\": 1}\n```\n",
         30,
+    ),
+    (
+        Language::C,
+        "#include <stdio.h>\n#define N 2 /* 日本 */\nstatic int f(struct p *q) { return q->x + 'c'; } // c\n",
+        40,
+    ),
+    (
+        Language::Cpp,
+        "template <class T> struct A : B<T> { auto f() const -> T { return R\"x(日本)x\"; } }; // c\n",
+        40,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```c\nint x = 1; /* c */\n```\n\n```cpp\nnamespace n { auto s = R\"(y)\"; }\n```\n",
+        40,
     ),
 ];
 
