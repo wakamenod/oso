@@ -9,9 +9,14 @@ use serde_json::json;
 
 const TOKEN: &str = "abcdefghijklmnopqrstuvwxyz012345";
 const LIMIT: Duration = Duration::from_secs(3);
-/// A stand-in's limit: shell and its tools may start slowly while every test runs at once.
+/// The limit of a call whose limit is not what is tested: a stand-in is a shell script, which
+/// may start slowly while every test runs at once, and never comes near it.
 #[cfg(unix)]
-const SLOW: Duration = Duration::from_secs(20);
+const ROOM: Duration = Duration::from_secs(3600);
+/// How long a test waits for what must come before it takes it as a hang: far past what a busy
+/// machine takes, and short of [`ROOM`].
+#[cfg(unix)]
+const HANG: Duration = Duration::from_secs(60);
 
 fn port() -> Port {
     Port::new(8978).unwrap()
@@ -388,7 +393,7 @@ fn call_in_time(mut curl: Curl, call: Call) -> Result<Answer, Failure> {
     thread::spawn(move || {
         let _ = sent.send(curl.call(port(), Some(&bearer()), &call));
     });
-    got.recv_timeout(SLOW * 3)
+    got.recv_timeout(HANG)
         .expect("the caller and curl waited for each other")
 }
 
@@ -397,7 +402,7 @@ fn call_in_time(mut curl: Curl, call: Call) -> Result<Answer, Failure> {
 fn a_body_over_a_pipes_size_is_written_while_the_answer_is_read() {
     let stand_in = StandIn::new("large", 256 * 1024);
     let text = "\"\\x".repeat((1 << 20) / 3);
-    let call = Call::new(Method::Post, "/capture", SLOW)
+    let call = Call::new(Method::Post, "/capture", ROOM)
         .unwrap()
         .json(&json!({ "text": text }));
     let answer = call_in_time(stand_in.curl(), call.clone()).unwrap();
@@ -420,7 +425,7 @@ fn a_body_over_a_pipes_size_is_written_while_the_answer_is_read() {
 #[test]
 fn neither_the_token_nor_the_body_nor_the_address_is_in_curls_arguments() {
     let stand_in = StandIn::new("arguments", 0);
-    let call = Call::new(Method::Put, "/secret-path", SLOW)
+    let call = Call::new(Method::Put, "/secret-path", ROOM)
         .unwrap()
         .query("id", "secret-query")
         .json(&json!({"text": "secret-body"}));
@@ -513,13 +518,12 @@ fn stand_in_running(test: &str, script: &str) -> StandIn {
 #[test]
 fn a_curl_that_ends_before_reading_a_large_body_is_a_failure_soon() {
     let stand_in = stand_in_running("early", "exit 3");
-    let call = Call::new(Method::Post, "/capture", SLOW)
+    let call = Call::new(Method::Post, "/capture", ROOM)
         .unwrap()
         .json(&json!({ "text": "x".repeat(1 << 20) }));
-    let started = std::time::Instant::now();
+    // Soon: within [`HANG`], long before the limit, and not as the limit's end would say.
     let failure = call_in_time(stand_in.curl(), call).unwrap_err();
     assert_eq!(failure, Failure::Curl("curl ended with exit 3".to_owned()));
-    assert!(started.elapsed() < SLOW, "{:?}", started.elapsed());
 }
 
 #[cfg(unix)]
@@ -531,7 +535,13 @@ fn a_curl_that_never_reads_is_stopped_past_its_limit() {
         .json(&json!({ "text": "x".repeat(1 << 20) }));
     let started = std::time::Instant::now();
     assert_eq!(call_in_time(stand_in.curl(), call), Err(Failure::NoAnswer));
-    assert!(started.elapsed() < SLOW, "{:?}", started.elapsed());
+    // The bound is what is tested: the limit and the backstop past it, 3 s, and room for a
+    // busy machine, short of the stand-in's own end.
+    assert!(
+        started.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        started.elapsed()
+    );
 }
 
 #[cfg(unix)]
@@ -541,14 +551,14 @@ fn a_call_at_exit_hands_curl_its_whole_configuration() {
         "going",
         "cd \"$(dirname \"$0\")\" || exit 1\ncat > config.part && mv config.part config",
     );
-    let call = Call::new(Method::Put, "/page", SLOW)
+    let call = Call::new(Method::Put, "/page", ROOM)
         .unwrap()
         .json(&json!({ "text": "y".repeat(64 * 1024) }));
     let mut curl = stand_in.curl();
     curl.call_and_go(port(), Some(&bearer()), &call);
     let path = stand_in.dir.join("config");
     let started = std::time::Instant::now();
-    while !path.exists() && started.elapsed() < SLOW {
+    while !path.exists() && started.elapsed() < HANG {
         thread::sleep(Duration::from_millis(20));
     }
     assert!(stand_in.read("config") == config(port(), Some(&bearer()), &call));

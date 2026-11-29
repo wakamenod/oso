@@ -397,8 +397,19 @@ mod tests {
         note_used(&directory, &heard, 105 * 86_400);
         assert_eq!(read_list(&directory, 105).unwrap(), one());
         drop(held_lock);
-        note_used(&directory, &heard, 105 * 86_400);
-        assert_eq!(read_list(&directory, 105).unwrap().entries[0].used, 105);
+        // A child another test starts by a fork at this moment holds a copy of the lock's
+        // descriptor until it runs its program, and the lock with it: the note is made again
+        // until the lock is free, as the next dictation's would be. A busy machine draws the
+        // moment out; it is never long.
+        let free = Instant::now() + Duration::from_secs(60);
+        loop {
+            note_used(&directory, &heard, 105 * 86_400);
+            if read_list(&directory, 105).unwrap().entries[0].used == 105 {
+                break;
+            }
+            assert!(Instant::now() < free, "the lock is free once dropped");
+            std::thread::sleep(Duration::from_millis(10));
+        }
         assert!(write_list(&private, &List::default()));
         assert!(!directory.join(list::FILE).exists(), "nothing to keep");
         clean(&directory);

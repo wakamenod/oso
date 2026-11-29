@@ -11,7 +11,7 @@ use std::time::Duration;
 use oso_core::editor::ConversationScope;
 
 use super::held::{MAX_VIEW, VIEW_LINE_COST};
-use super::tests::{Scratch, id, prompt, request, search, tree};
+use super::tests::{Scratch, found_whole, id, prompt, request, search, tree};
 use super::{History, Hold, Report, view_of};
 
 #[test]
@@ -76,9 +76,7 @@ fn the_thread_reads_a_view() {
         let _ = sent.lock().unwrap().send(report);
     });
     history.search(request("record", ConversationScope::all()));
-    let Report::Found(_) = reports.recv_timeout(Duration::from_secs(10)).unwrap() else {
-        panic!("rows first");
-    };
+    found_whole(&reports);
     history.read(older.clone(), 0);
     let Report::Read(read) = reports.recv_timeout(Duration::from_secs(10)).unwrap() else {
         panic!("the view");

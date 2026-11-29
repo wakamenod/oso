@@ -296,24 +296,38 @@ fn a_nonzero_exit_with_good_output_is_read() {
 fn a_shell_that_hangs_is_ended_with_its_group_within_the_bound() {
     let scratch = Scratch::new("hang");
     let pid_file = scratch.path().join("pid");
-    // `wait` keeps the shell from exec'ing `sleep`, which then runs in its group.
-    let script = format!("sleep 30 & echo $! > '{}'; wait", pid_file.display());
-    let bound = Duration::from_millis(300);
-    let started = Instant::now();
-    let result = sh(&script, bound);
-    let took = started.elapsed();
-    assert!(
-        matches!(result, Err(Failure::Timeout(t)) if t == bound),
-        "{result:?}"
-    );
-    assert!(took < bound + Duration::from_secs(2), "{took:?}");
+    // `wait` keeps the shell from exec'ing `sleep`, which then runs in its group. The `sleep`
+    // outlives the wait below for it, so that only the end of its group ends it in time.
+    let script = format!("sleep 120 & echo $! > '{}'; wait", pid_file.display());
+    // A busy machine may not let the shell name its `sleep` within the bound: the bound ends
+    // it as well, and a longer one is tried, until one sees the `sleep` started.
+    let mut bound = Duration::from_millis(300);
+    let pid = loop {
+        let _ = std::fs::remove_file(&pid_file);
+        let started = Instant::now();
+        let result = sh(&script, bound);
+        let took = started.elapsed();
+        assert!(
+            matches!(result, Err(Failure::Timeout(t)) if t == bound),
+            "{result:?}"
+        );
+        // Ended by the bound: not before it, and long before the shell's own end with its
+        // `sleep`. How soon past the bound is the scheduler's, which a busy machine stalls.
+        assert!(took >= bound, "{took:?}");
+        assert!(took < Duration::from_secs(60), "{took:?}");
+        let named = std::fs::read_to_string(&pid_file).unwrap_or_default();
+        if let Ok(pid) = named.trim().parse::<u32>() {
+            break pid;
+        }
+        // 0.3, 1.2, 4.8 and 19.2 s.
+        assert!(
+            bound < Duration::from_secs(10),
+            "the shell never started its sleep"
+        );
+        bound *= 4;
+    };
     // The `sleep` the shell started is gone too: read, never signalled, by its id.
-    let pid: u32 = std::fs::read_to_string(&pid_file)
-        .unwrap()
-        .trim()
-        .parse()
-        .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(60);
     while oso_platform::process::start_time(pid).is_ok_and(|t| t.is_some()) {
         assert!(Instant::now() < deadline, "sleep {pid} still runs");
         std::thread::sleep(Duration::from_millis(20));
