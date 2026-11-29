@@ -1860,8 +1860,14 @@ impl core::marker::StructuralPartialEq for oso_core::editor::IssueAct
 pub enum oso_core::editor::JejejeRequest
 pub oso_core::editor::JejejeRequest::BrowseProblem
 pub oso_core::editor::JejejeRequest::BrowseProblem::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Contests
+pub oso_core::editor::JejejeRequest::Contests::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Contests::judge: alloc::string::String
 pub oso_core::editor::JejejeRequest::Info
 pub oso_core::editor::JejejeRequest::Info::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Prepare
+pub oso_core::editor::JejejeRequest::Prepare::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Prepare::query: alloc::string::String
 pub oso_core::editor::JejejeRequest::Template
 pub oso_core::editor::JejejeRequest::Template::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::JejejeRequest::Test
