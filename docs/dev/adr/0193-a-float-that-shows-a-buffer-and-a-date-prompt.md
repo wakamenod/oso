@@ -105,6 +105,37 @@ prompt reads a date.
 1. **The buffer float**, with jejeje's results as its first user (ADR 0191, step 3).
 2. **The date prompt**, with enghi's `s` as its first user (ADR 0191, step 4).
 
+## Step 1 as built
+
+Approved on 2026-11-29, through the orchestrator, with the public items `FloatPlace`, `Bound`,
+`Percent`, `FloatRefused`, `Editor::open_buffer_float`, `close_buffer_float`, `buffer_float`,
+`scroll_buffer_float`, `buffer_float_layout` and `buffer_float_screen`:
+
+- Its window goes after the tiled ones and before the prompts'. One opened while a prompt is
+  open waits beneath it, the prompt closing onto it; one opened during isearch, a jump or
+  query-replace waits unselected, and is selected once they end.
+- isearch, a jump or query-replace hides it only beneath it: one its mode's keys start in it
+  keeps it shown.
+- It refuses, as `NotInternal`, the internal buffers the editor shows by rules of its own: a
+  prompt's, `*Messages*`, the list of copies, a native session's, a docked window's, a review's
+  and a listing.
+- A menu opened from it hides it while it shows: it is not drawn, the wheel and a press go
+  beneath, and the states say `"shown": false`. A menu that was open before a float opened
+  closes, as the float took its keys ([ADR 0117](0117-menus.md)).
+- Text, as an input method's commit, closes it and goes beneath as a key does, unless its mode
+  takes text.
+- The float's buffer is withheld from the agent channel, which waits while a float is open.
+  Both states have `"float": {"buffer": name, "shown": bool}`, or null.
+- The wheel over it scrolls it as a tiled window's, its last row no higher than the bottom; a
+  press of the mouse while it shows closes it.
+- While it shows, it holds the command's wrap budget first, as the selected tiled window does
+  otherwise (ADR 0112).
+- However the owner writes the buffer, new text takes a cursor that was at the end to the new
+  end. The only write an owner has today, `set_internal_text`, replaces the whole text, so
+  jejeje's results, which stream large output (ADR 0191, step 3), need an append that splices
+  only at the end.
+- A dev command, `dev-buffer-float`, opens it on a stand-in buffer for the end-to-end flows.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: a separate ADR for these; any other key closes the

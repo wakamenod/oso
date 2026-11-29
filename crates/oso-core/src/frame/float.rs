@@ -1,7 +1,8 @@
 //! Where a float goes over the frame: a prompt's panel at the top of the tiled window and a
 //! completion's list centred in it, both on the window's gutter and text together, so that line
-//! numbers never move one (ADR 0072, ADR 0075, ADR 0076, ADR 0097); and a float at point under
-//! or over the cursor's row, in the window's text area (ADR 0138).
+//! numbers never move one (ADR 0072, ADR 0075, ADR 0076, ADR 0097); a float at point under
+//! or over the cursor's row, in the window's text area (ADR 0138); and a float that shows a
+//! buffer, at a place its owner gives (ADR 0193).
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
@@ -130,6 +131,100 @@ pub(crate) fn completion_regions(
         gap: false,
         candidates,
         preview,
+    }
+}
+
+/// A share of the tiled area, in hundredths: at most 100 (ADR 0193).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Percent(u8);
+
+impl Percent {
+    /// `percent` hundredths, or all of it past 100.
+    pub const fn new(percent: u8) -> Self {
+        Self(if percent > 100 { 100 } else { percent })
+    }
+
+    /// The hundredths it stands for, from 0 to 100.
+    pub const fn get(self) -> u8 {
+        self.0
+    }
+}
+
+/// How many columns or rows of text a buffer float shows: at most `max`, and at most `share`
+/// of the tiled area's (ADR 0193).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Bound {
+    pub max: usize,
+    pub share: Percent,
+}
+
+impl Bound {
+    /// What it allows of `total`, at least 1.
+    fn of(self, total: usize) -> usize {
+        let share = total.saturating_mul(usize::from(self.share.get())) / 100;
+        self.max.min(share).max(1)
+    }
+}
+
+/// Where a buffer float goes, and how large it is, fixed from the moment it opens whatever its
+/// text holds (ADR 0193).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FloatPlace {
+    /// Centred on the tiled area, with columns and rows of text each a cap and a share.
+    Centred { columns: Bound, rows: Bound },
+    /// At a completion's float's centre and as wide (ADR 0076), with `rows` rows of text.
+    CompletionPlace { rows: usize },
+}
+
+/// The rows a buffer float keeps from the top and the bottom of the tiled area.
+const BUFFER_FLOAT_EDGE_ROWS: usize = 1;
+
+/// Where a buffer float at `place` goes over the tiled area in `frame` (ADR 0193): its text
+/// with a column of padding at each side, as a completion's float has, and no padding rows.
+/// It never comes closer than 2 columns or 1 row to an edge, nor is it taller than the tiled
+/// area; a small frame gives up rows first. `candidates` and `preview` are empty.
+pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> FloatRegions {
+    let text = frame.tiled();
+    let (columns, wanted_rows) = match place {
+        FloatPlace::Centred { columns, rows } => {
+            let room = text.columns.saturating_sub(2 * FLOAT_EDGE);
+            let room = if room == 0 { text.columns } else { room };
+            ((columns.of(text.columns) + 2).min(room), rows.of(text.rows))
+        }
+        FloatPlace::CompletionPlace { rows } => (
+            float_columns(text.columns, COMPLETION_HUNDREDTHS, 100),
+            rows.max(1),
+        ),
+    };
+    let side = match place {
+        FloatPlace::Centred { .. } => usize::from(columns >= 3),
+        FloatPlace::CompletionPlace { .. } => usize::from(columns >= 5),
+    };
+    let room = text.rows.saturating_sub(2 * BUFFER_FLOAT_EDGE_ROWS);
+    let room = if room == 0 { text.rows } else { room };
+    let rows = wanted_rows.min(room);
+    let outer = CellRect {
+        row: text.row + (text.rows - rows) / 2,
+        column: text.column + (text.columns - columns) / 2,
+        rows,
+        columns,
+    };
+    let inner = CellRect {
+        column: outer.column + side,
+        columns: columns - 2 * side,
+        ..outer
+    };
+    let none = CellRect {
+        rows: 0,
+        columns: 0,
+        ..inner
+    };
+    FloatRegions {
+        outer,
+        inner,
+        gap: false,
+        candidates: none,
+        preview: none,
     }
 }
 

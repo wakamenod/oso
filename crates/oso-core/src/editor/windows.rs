@@ -5,8 +5,9 @@
 //! functions of the tree and the cells, in the frame's module; this applies them to the
 //! windows and lays the frame out again after each change.
 //!
-//! Tiled windows come first in [`Editor::windows`], in the order they were made, and the
-//! prompts' after them, so a split puts its new window just before the prompts'.
+//! Tiled windows come first in [`Editor::windows`], in the order they were made, then a buffer
+//! float's (ADR 0193) and the prompts' after them, so a split puts its new window just before
+//! those.
 
 use std::fmt;
 
@@ -113,6 +114,31 @@ impl Editor {
             0
         };
         self.splits.set_gutter(gutter);
+    }
+
+    /// The index of the selected tiled window, or of the one beneath a buffer float and the
+    /// prompts.
+    pub(super) fn tiled_index(&self) -> usize {
+        // Beneath a buffer float, and any prompt over it (ADR 0193).
+        if let Some(index) =
+            (self.buffer_float.as_ref()).and_then(|float| self.window_index(float.beneath()))
+        {
+            return index;
+        }
+        let index = match self.prompts.first() {
+            Some(prompt) => self.window_index(prompt.beneath).unwrap_or(0),
+            None => self.selected,
+        };
+        // Never the float's own window; the first window is always tiled.
+        if self.buffer_float.is_some() && self.buffer_float_index() == Some(index) {
+            return 0;
+        }
+        index
+    }
+
+    /// How many windows are tiled: those before a buffer float's and the prompts'.
+    pub(super) fn tiled_count(&self) -> usize {
+        self.windows.len() - self.prompts.len() - usize::from(self.buffer_float.is_some())
     }
 
     /// The selected tiled window's name, or the name of the one beneath the prompts.
@@ -276,8 +302,16 @@ impl Editor {
         let Some(index) = self.window_index(id) else {
             return;
         };
+        // Beneath a buffer float, it stays selected, and the prompts over it close onto it
+        // (ADR 0193).
+        let float = self.buffer_float.as_mut().map(|float| {
+            float.set_beneath(id);
+            float.window()
+        });
         match self.prompts.first_mut() {
+            Some(outermost) if Some(outermost.beneath) == float => {}
             Some(outermost) => outermost.beneath = id,
+            None if float.is_some_and(|float| self.windows[self.selected].id() == float) => {}
             None => self.selected = index,
         }
         self.recent.retain(|other| *other != id);
@@ -290,7 +324,8 @@ impl Editor {
     /// row and a column ([`PixelGrid::cell_at`]): the one whose text, gutter or modeline
     /// holds it, as Emacs's `mouse-wheel-follow-mouse` has it (ADR 0112). Over a divider, the
     /// echo area or past the frame, and with no cell, the selected tiled window, or the one
-    /// beneath the prompts. Floats take no wheel, so over one it is the window under it.
+    /// beneath the prompts. No float is tiled, so over one it is the window under it: the host
+    /// scrolls a buffer float or a description itself (ADR 0138, ADR 0193).
     pub fn wheel_window(&self, cell: Option<(usize, usize)>) -> WindowId {
         cell.and_then(|(row, column)| self.frame.hit(row, column))
             .filter(|hit| hit.part != Part::Divider)

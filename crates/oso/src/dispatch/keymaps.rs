@@ -68,6 +68,9 @@ pub(super) struct Keymaps {
     /// (ADR 0138, Hover), and the commands it runs rather than closes for.
     pub(super) hover: Keymap,
     pub(super) hover_commands: Vec<CommandId>,
+    /// The keys of a float that shows a buffer, below its mode's, in place of the others while
+    /// it shows (ADR 0193).
+    pub(super) buffer_float: Keymap,
     /// The user's keys from `[keys.session]`, above `session` in a session's terminal
     /// (ADR 0132, step 2). Empty without any, and then not a layer.
     pub(super) user_session: Keymap,
@@ -107,6 +110,7 @@ impl Keymaps {
             keyboard_quit: registry.lookup("keyboard-quit"),
             hover: bindings::hover_keymap(registry),
             hover_commands: bindings::hover_commands(registry),
+            buffer_float: bindings::buffer_float_keymap(registry),
             session_help: SessionHelp::new(modes.session(), registry),
             modes,
             user_session: Keymap::new(),
@@ -136,6 +140,7 @@ impl Keymaps {
             keyboard_quit: _,
             hover,
             hover_commands: _,
+            buffer_float,
             user_session,
             lsp,
             modes,
@@ -157,6 +162,7 @@ impl Keymaps {
             popup,
             popup_moved,
             hover,
+            buffer_float,
             user_session,
             lsp,
         ]
@@ -236,6 +242,14 @@ impl Keymaps {
             return Layers::global(&self.replace);
         }
         let buffer = editor.current().1;
+        // A buffer float's mode keys, then its own, and no other: any other key closes it
+        // (ADR 0193).
+        if editor.buffer_float_layout().is_some() {
+            return Layers {
+                major: self.modes.keys(buffer),
+                ..Layers::global(&self.buffer_float)
+            };
+        }
         // The user's session keys, or the `lsp` layer's, come after the prefix argument's,
         // which bind no `C-c` or `C-M-` key.
         let minor_on = if buffer.hosts_session() {

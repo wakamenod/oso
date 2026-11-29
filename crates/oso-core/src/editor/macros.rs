@@ -212,14 +212,9 @@ impl Editor {
     }
 
     /// Whether input goes to a buffer that may hold secrets: the selected window's, or with a
-    /// prompt open, the one's it was opened over.
+    /// prompt or a buffer float open, the tiled one's beneath them (ADR 0193).
     fn typing_in_secret(&self) -> bool {
-        let beneath = self.prompts.first().and_then(|prompt| {
-            self.windows
-                .iter()
-                .find(|window| window.id() == prompt.beneath)
-        });
-        self.current().1.is_secret() || beneath.is_some_and(|window| self.shown(window).is_secret())
+        self.current().1.is_secret() || self.tiled().1.is_secret()
     }
 
     /// Whether a question or a passphrase is asked, which a replay never answers.

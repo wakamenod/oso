@@ -3,7 +3,15 @@
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
 
+use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::frame::{Bound, FloatPlace, Percent};
+
+/// The stand-in buffer `dev-buffer-float` shows.
+const DEV_FLOAT: &str = "*dev-float*";
+
+/// The lines `dev-buffer-float` writes each time.
+const DEV_FLOAT_LINES: usize = 40;
 
 /// The dev commands.
 pub const COMMANDS: &[Command] = &[
@@ -25,7 +33,69 @@ pub const COMMANDS: &[Command] = &[
         run: dev_read_passphrase,
         state: None,
     },
+    Command {
+        name: "dev-buffer-float",
+        doc: "Show `*dev-float*`, a stand-in buffer of numbered lines, in a float that shows a buffer.\n\nFor the end-to-end flows of ADR 0193. Centred, at most 100 columns and 75%, 30 rows and 60%, written once it shows and followed at its end, as jejeje's results; with a prefix argument, at the completion float's place with 28 rows, written first, as enghi's list. While it shows `*dev-float*`, it adds 40 lines at the end instead, as an owner writing it would.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: dev_buffer_float,
+        state: None,
+    },
 ];
+
+/// `DEV_FLOAT_LINES` numbered lines from `start`.
+fn dev_lines(start: usize) -> String {
+    (start..start + DEV_FLOAT_LINES)
+        .map(|n| format!("dev float line {n}\n"))
+        .collect()
+}
+
+fn dev_buffer_float(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let editor = &mut *ctx.editor;
+    // While it shows, more comes at its end.
+    let shown = editor
+        .buffer_float()
+        .filter(|&id| editor.buffer(id).is_some_and(|b| b.name() == DEV_FLOAT));
+    if let Some(id) = shown {
+        let held = editor
+            .buffer(id)
+            .map(|b| b.text().to_string())
+            .unwrap_or_default();
+        let start = held.lines().count();
+        editor.set_internal_text(id, &format!("{held}{}", dev_lines(start)));
+        ctx.request_redraw();
+        return Ok(());
+    }
+    let id = editor.add_internal_buffer(DEV_FLOAT, Mode::Fundamental);
+    // As jejeje's results, written once it shows, so that it follows them; with an argument as
+    // enghi's list, written first, its cursor at the top.
+    let (place, before) = if args.raw().is_some() {
+        (FloatPlace::CompletionPlace { rows: 28 }, true)
+    } else {
+        let place = FloatPlace::Centred {
+            columns: Bound {
+                max: 100,
+                share: Percent::new(75),
+            },
+            rows: Bound {
+                max: 30,
+                share: Percent::new(60),
+            },
+        };
+        (place, false)
+    };
+    if before {
+        editor.set_internal_text(id, &dev_lines(0));
+    }
+    editor
+        .open_buffer_float(id, place)
+        .map_err(|why| CommandError::new(why.to_string()))?;
+    if !before {
+        editor.set_internal_text(id, &dev_lines(0));
+    }
+    ctx.request_redraw();
+    Ok(())
+}
 
 fn dev_read_passphrase(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if ctx.answer().is_none() {

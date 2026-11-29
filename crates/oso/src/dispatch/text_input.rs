@@ -61,11 +61,15 @@ impl Dispatcher {
             self.forget_keys(editor);
             return Effects::default();
         }
-        let reading = self.keymaps.reading(editor);
-        let text_command = self
-            .keymaps
-            .active(&reading, self.prefix, editor)
-            .text_command();
+        let mut reading = self.keymaps.reading(editor);
+        let mut text_command = (self.keymaps.active(&reading, self.prefix, editor)).text_command();
+        // A buffer float whose mode takes no text closes, and the text goes beneath, as a key
+        // does (ADR 0193).
+        if text_command.is_none() && editor.buffer_float_layout().is_some() {
+            editor.close_buffer_float();
+            reading = self.keymaps.reading(editor);
+            text_command = (self.keymaps.active(&reading, self.prefix, editor)).text_command();
+        }
         match text_command {
             Some(id) if !text.is_empty() => {
                 self.drop_branch_wait(editor);

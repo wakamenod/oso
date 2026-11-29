@@ -1,0 +1,287 @@
+//! A float that shows a buffer (ADR 0193): a window of its own over the tiled ones, showing
+//! one internal buffer its owner writes, at a place and a size the owner gives.
+//!
+//! Must not depend on: `command` or `keymap`, or the host's window; the host's keys and
+//! commands open and close it, and its owner writes its buffer as any internal buffer's.
+//!
+//! - Its window goes after the tiled ones and before the prompts' in [`Editor::windows`], so
+//!   [`Editor::tiled`] is the window beneath it, which the modeline and `get-state` speak of.
+//!   While it shows it is the selected window, so its buffer's keys and motion work there.
+//! - One at a time: opening another replaces it. Never a file's buffer, a terminal's, a
+//!   prompt's, or one that may hold secrets; the agent channel never reads the one it shows.
+//! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
+//!   frame, never the text.
+//! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
+//!   it was once they close: a prompt opened from it has it as the window beneath, and one
+//!   opened under a prompt or a search waits under them, selected once they are gone. A menu,
+//!   which is the dispatcher's, hides it where the host draws.
+//! - Text that comes while its cursor is at the end takes the cursor to the new end, as a
+//!   process buffer's window follows its output, however the owner writes it.
+
+use std::fmt;
+
+use super::Editor;
+use crate::buffer::BufferId;
+use crate::frame::{FloatPlace, FloatRegions, buffer_float_regions};
+use crate::selection::SelectionSet;
+use crate::window::{Screen, ViewSize, WindowId};
+
+/// Why a buffer float did not open. Nothing changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FloatRefused {
+    /// No buffer has that id.
+    NoBuffer,
+    /// The buffer is not an internal buffer its owner writes: a file's, a terminal's, or one
+    /// the editor shows by rules of its own, as a prompt's, `*Messages*`, a native session's,
+    /// a review's or a listing.
+    NotInternal,
+    /// The buffer may hold secrets.
+    Secret,
+}
+
+impl fmt::Display for FloatRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoBuffer => "No such buffer",
+            Self::NotInternal => "Only an internal buffer shows in a float",
+            Self::Secret => "A buffer that may hold secrets shows in no float",
+        })
+    }
+}
+
+impl std::error::Error for FloatRefused {}
+
+/// The buffer float open, hidden or not.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct BufferFloat {
+    window: WindowId,
+    buffer: BufferId,
+    /// The tiled window it came from, which closing it selects again.
+    beneath: WindowId,
+    place: FloatPlace,
+    /// The buffer's revision when it was last fitted, and whether its cursor was at the end.
+    revision: u64,
+    at_end: bool,
+}
+
+impl BufferFloat {
+    /// Its window's name.
+    pub(super) fn window(&self) -> WindowId {
+        self.window
+    }
+
+    /// The tiled window beneath it.
+    pub(super) fn beneath(&self) -> WindowId {
+        self.beneath
+    }
+
+    /// Makes `id` the tiled window beneath it.
+    pub(super) fn set_beneath(&mut self, id: WindowId) {
+        self.beneath = id;
+    }
+}
+
+impl Editor {
+    /// Shows the internal buffer `buffer` in a float at `place` over the tiled windows, in
+    /// place of any float open, and selects it unless a prompt or a search is open, under which
+    /// it waits until they close. Its buffer is withheld from the agent channel from now on.
+    ///
+    /// Its owner writes the buffer as any internal buffer's; a write that does not end in
+    /// [`Editor::follow_cursor`], as [`Editor::set_internal_text`] does, is followed after the
+    /// next command, or once the host calls it.
+    ///
+    /// # Errors
+    ///
+    /// [`FloatRefused`] for a buffer that is gone, not internal text, or may hold secrets.
+    pub fn open_buffer_float(
+        &mut self,
+        buffer: BufferId,
+        place: FloatPlace,
+    ) -> Result<(), FloatRefused> {
+        let Some(shown) = self.buffer(buffer) else {
+            return Err(FloatRefused::NoBuffer);
+        };
+        if !shown.is_internal() || shown.is_terminal() || self.editor_shows_itself(buffer) {
+            return Err(FloatRefused::NotInternal);
+        }
+        if shown.is_secret() {
+            return Err(FloatRefused::Secret);
+        }
+        let (len, revision) = (shown.text().len(), shown.revision());
+        self.close_buffer_float();
+        // It takes the keys, as a prompt does, so what a key opened at point goes.
+        self.close_hover();
+        self.close_completion_popup();
+        if let Some(shown) = self.buffer_mut(buffer) {
+            shown.withhold_from_agents();
+        }
+        let beneath = self.tiled_id();
+        let mut window = self.new_window(buffer);
+        let id = window.id();
+        window.set_size(Self::float_view(&buffer_float_regions(&self.frame, place)));
+        let at = self.tiled_count();
+        self.windows.insert(at, window);
+        if self.selected >= at {
+            self.selected += 1;
+        }
+        self.buffer_float = Some(BufferFloat {
+            window: id,
+            buffer,
+            beneath,
+            place,
+            revision,
+            at_end: len == 0,
+        });
+        // A prompt open over the tiled window now closes onto the float.
+        if let Some(outermost) = self.prompts.first_mut() {
+            outermost.beneath = id;
+        }
+        if self.nothing_over_float() {
+            self.selected = at;
+        }
+        self.follow_window(at);
+        Ok(())
+    }
+
+    /// Closes the buffer float, if one is open, and selects the tiled window beneath it again
+    /// if it was selected. Its buffer stays, its owner's.
+    pub fn close_buffer_float(&mut self) {
+        let Some(float) = self.buffer_float.take() else {
+            return;
+        };
+        let Some(index) = self.window_index(float.window) else {
+            return;
+        };
+        let was_selected = self.selected == index;
+        self.windows.remove(index);
+        if self.selected > index {
+            self.selected -= 1;
+        }
+        if let Some(outermost) = self.prompts.first_mut()
+            && outermost.beneath == float.window
+        {
+            outermost.beneath = float.beneath;
+        }
+        if was_selected {
+            // The first window is always tiled.
+            self.selected = self.window_index(float.beneath).unwrap_or(0);
+        }
+    }
+
+    /// The buffer the float shows, while one is open, hidden or not.
+    pub fn buffer_float(&self) -> Option<BufferId> {
+        self.buffer_float.map(|float| float.buffer)
+    }
+
+    /// Scrolls the buffer float by `rows` view rows, toward the end for more than 0, as the
+    /// wheel scrolls a tiled window ([`Editor::scroll_view`]); its cursor stays in view. Says whether it moved: never while it is
+    /// hidden or none is open.
+    pub fn scroll_buffer_float(&mut self, rows: isize) -> bool {
+        if self.buffer_float_layout().is_none() {
+            return false;
+        }
+        // As the wheel scrolls a tiled window, its last row no higher than the bottom.
+        self.wheel_at(self.selected, rows)
+    }
+
+    /// Where the buffer float goes, while one shows: none while it is hidden. A menu hides it
+    /// too, which the host knows of.
+    pub fn buffer_float_layout(&self) -> Option<FloatRegions> {
+        let float = self.buffer_float.as_ref()?;
+        // A search beneath it keeps the window beneath selected; one in it keeps it shown.
+        let shown = self.prompts.is_empty() && self.windows[self.selected].id() == float.window;
+        shown.then(|| buffer_float_regions(&self.frame, float.place))
+    }
+
+    /// The rows the buffer float shows, into `out`; none while it is hidden or none is open.
+    pub fn buffer_float_screen(&self, out: &mut Screen) {
+        if self.buffer_float_layout().is_none() {
+            out.clear();
+            return;
+        }
+        let window = &self.windows[self.selected];
+        window.screen_into(&self.shown(window).display(), None, out);
+    }
+
+    /// Whether `id` is an internal buffer the editor shows by rules of its own, which a float
+    /// would break: a prompt's, `*Messages*`, the list of copies, a native session's, a docked
+    /// window's, a review's or a listing.
+    fn editor_shows_itself(&self, id: BufferId) -> bool {
+        self.prompts.iter().any(|prompt| prompt.buffer == id)
+            || id == self.messages_buffer
+            || Some(id) == self.copies_buffer
+            || self
+                .buffer(id)
+                .is_some_and(crate::buffer::Buffer::is_native_session)
+            || self.docked_buffer(id)
+            || self.review_of(id).is_some()
+            || self.listing(id).is_some()
+    }
+
+    /// The index of the buffer float's window, while one is open.
+    pub(super) fn buffer_float_index(&self) -> Option<usize> {
+        let float = self.buffer_float.as_ref()?;
+        self.window_index(float.window)
+    }
+
+    /// Whether nothing that keeps the buffer float from being selected is open: a prompt, or
+    /// isearch, a jump or query-replace in the window beneath.
+    fn nothing_over_float(&self) -> bool {
+        self.prompts.is_empty()
+            && self.isearch.is_none()
+            && self.jump.is_none()
+            && self.replace().is_none()
+    }
+
+    /// The size of the float's window: its text's cells, at least one.
+    fn float_view(regions: &FloatRegions) -> ViewSize {
+        ViewSize::new(regions.inner.rows.max(1), regions.inner.columns.max(1))
+    }
+
+    /// Gives the float's window the size its place takes in the frame laid out now.
+    pub(super) fn relayout_buffer_float(&mut self) {
+        let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
+            return;
+        };
+        let size = Self::float_view(&buffer_float_regions(&self.frame, float.place));
+        self.windows[index].set_size(size);
+        if index != self.selected {
+            self.follow_window(index);
+        }
+    }
+
+    /// Brings the buffer float in step after a command or a write, before the selected window
+    /// follows its cursor: it closes once its buffer is gone or may hold secrets, is selected
+    /// again once nothing hides it, and its cursor goes to the end of new text if it was at the
+    /// end before.
+    pub(super) fn fit_buffer_float(&mut self) {
+        let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
+            self.buffer_float = None;
+            return;
+        };
+        let Some(buffer) = self
+            .buffer(float.buffer)
+            .filter(|buffer| !buffer.is_secret())
+            .filter(|_| self.windows[index].buffer() == float.buffer)
+        else {
+            self.close_buffer_float();
+            return;
+        };
+        let (len, revision) = (buffer.text().len(), buffer.revision());
+        if self.nothing_over_float() && self.selected != index {
+            self.selected = index;
+        }
+        let window = &mut self.windows[index];
+        if revision != float.revision && float.at_end {
+            window.selections = SelectionSet::new(len);
+        }
+        let at_end = window.selections.primary().cursor == len;
+        if let Some(kept) = self.buffer_float.as_mut() {
+            kept.revision = revision;
+            kept.at_end = at_end;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

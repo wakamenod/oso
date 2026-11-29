@@ -107,6 +107,9 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
         // A server's description at point, by the row it shows first, never its text
         // (ADR 0138).
         "hover": editor.hover().map(|shown| json!({ "top": shown.top() })),
+        // A float that shows a buffer, by its buffer's name and whether it shows, never its
+        // text (ADR 0193); the host says whether a menu hides it.
+        "float": crate::channel::state::buffer_float_state(editor, false),
         "replace": replace_state(editor),
         "undoing": crate::channel::state::undoing_state(editor),
         "macro": { "recording": editor.macro_recording(), "replaying": editor.macro_replaying() },
@@ -756,8 +759,7 @@ mod tests {
                 "prompts": [],
                 "popup": null,
                 "isearch": null,
-                "jump": null,
-                "hover": null,
+                "jump": null, "hover": null, "float": null,
                 "replace": null,
                 "undoing": null,
                 "macro": { "recording": false, "replaying": false },
@@ -1284,6 +1286,33 @@ mod tests {
         let state = self::state(&editor, &[]);
         assert_eq!(state["keys"]["pending"], "");
         assert_eq!(state["echo"], "");
+    }
+
+    /// A float that shows a buffer is named and said to show, but none of its text is read:
+    /// the text and the window are the tiled window's beneath it (ADR 0193).
+    #[test]
+    fn a_buffer_float_is_named_and_its_text_never_read() {
+        use oso_core::buffer::Mode;
+        use oso_core::frame::FloatPlace;
+        let mut editor = editor("one", 10, 40);
+        assert_eq!(state(&editor, &[])["float"], json!(null));
+        let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+        editor.set_internal_text(id, "SECRET-LOOKING OUTPUT\n");
+        editor
+            .open_buffer_float(id, FloatPlace::CompletionPlace { rows: 5 })
+            .unwrap();
+        let now = state(&editor, &[]);
+        assert_eq!(
+            now["float"],
+            json!({ "buffer": "*results*", "shown": true })
+        );
+        assert!(!now.to_string().contains("SECRET-LOOKING"));
+        assert!(now["text"].to_string().contains("one"));
+        editor
+            .open_prompt("Ask: ", oso_core::minibuffer::Kind::Text { history: None })
+            .unwrap();
+        let now = state(&editor, &[]);
+        assert_eq!(now["float"]["shown"], false);
     }
 
     #[test]

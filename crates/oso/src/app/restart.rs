@@ -321,6 +321,11 @@ impl App {
 
     /// Starts the restart's thread.
     fn start_the_restart(&mut self, start: carry::going::Start) {
+        // Nothing of a buffer float is carried (ADR 0193).
+        if self.editor.buffer_float().is_some() {
+            self.editor.close_buffer_float();
+            self.request_redraw();
+        }
         // The new instance reads the sessions, spaces and recent files as it starts, before this
         // one exits.
         self.flush_records();

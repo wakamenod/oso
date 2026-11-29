@@ -83,6 +83,8 @@ pub fn state(
             .collect::<Vec<_>>(),
         "text": (!unreadable(buffer)).then(|| visible_text(window, buffer.text(), &buffer.display())),
         "undoing": undoing_state(editor),
+        // A float that shows a buffer, by its buffer's name, never its text (ADR 0193).
+        "float": buffer_float_state(editor, menu.is_some()),
         // A menu's name is the configuration's, never a buffer's text.
         "menu": menu,
         "prompts": editor.prompts().iter().map(|prompt| {
@@ -121,6 +123,19 @@ pub fn state(
         }
     }
     state
+}
+
+/// The `float` field of the state: null, or the float that shows a buffer, by its buffer's name
+/// and whether it shows now or waits under a prompt, a search or a menu, `in_menu` (ADR 0193).
+/// Its text is a tool's output or the person's data from a service, so nothing of it is told.
+pub fn buffer_float_state(editor: &Editor, in_menu: bool) -> Value {
+    let Some(buffer) = editor.buffer_float().and_then(|id| editor.buffer(id)) else {
+        return Value::Null;
+    };
+    json!({
+        "buffer": buffer.name(),
+        "shown": editor.buffer_float_layout().is_some() && !in_menu,
+    })
 }
 
 /// Whether isearch, a jump or query-replace is on that began, or went on, while a buffer that may
@@ -448,6 +463,33 @@ mod tests {
         let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", text));
         editor.set_view_size(ViewSize::new(10, 40));
         editor
+    }
+
+    /// A float that shows a buffer is named and said to show, but none of its text is read:
+    /// the text and the window are the tiled window's beneath it (ADR 0193).
+    #[test]
+    fn a_buffer_float_is_named_and_its_text_never_read() {
+        use oso_core::buffer::Mode;
+        use oso_core::frame::FloatPlace;
+        let mut editor = editor("one");
+        assert_eq!(state(&editor, None, 0)["float"], json!(null));
+        let id = editor.add_internal_buffer("*results*", Mode::Fundamental);
+        editor.set_internal_text(id, "SECRET-LOOKING OUTPUT\n");
+        editor
+            .open_buffer_float(id, FloatPlace::CompletionPlace { rows: 5 })
+            .unwrap();
+        let now = state(&editor, None, 0);
+        assert_eq!(
+            now["float"],
+            json!({ "buffer": "*results*", "shown": true })
+        );
+        assert!(!now.to_string().contains("SECRET-LOOKING"));
+        assert!(now["text"].to_string().contains("one"));
+        editor
+            .open_prompt("Ask: ", oso_core::minibuffer::Kind::Text { history: None })
+            .unwrap();
+        let now = state(&editor, None, 0);
+        assert_eq!(now["float"]["shown"], false);
     }
 
     #[test]

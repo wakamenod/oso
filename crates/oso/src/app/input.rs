@@ -255,17 +255,17 @@ impl App {
             };
         }
         let (rows, columns) = wheeling.remainder.add(rows, columns);
-        // Over a server's description at point, the wheel scrolls it (ADR 0138).
-        let over_hover =
-            (self.editor.hover_layout())
-                .zip(cell)
-                .is_some_and(|(regions, (row, column))| {
-                    let cells = regions.outer;
-                    (cells.row..cells.row + cells.rows).contains(&row)
-                        && (cells.column..cells.column + cells.columns).contains(&column)
-                });
-        if over_hover {
-            let moved = rows != 0 && self.editor.scroll_hover(rows);
+        // Over a float that shows a buffer (ADR 0193) or a server's description at point
+        // (ADR 0138), the wheel scrolls it, and elsewhere what is under the pointer.
+        // A menu hides the float, and the wheel scrolls what is under it.
+        let float = !self.dispatcher.menu_open() && over(self.editor.buffer_float_layout(), cell);
+        if float || over(self.editor.hover_layout(), cell) {
+            let moved = rows != 0
+                && if float {
+                    self.editor.scroll_buffer_float(rows)
+                } else {
+                    self.editor.scroll_hover(rows)
+                };
             if moved {
                 self.request_redraw();
             }
@@ -305,6 +305,14 @@ impl App {
     }
 }
 
+/// Whether `cell`, a row and a column, is in the float `regions` lay out, while one shows.
+fn over(regions: Option<oso_core::frame::FloatRegions>, cell: Option<(usize, usize)>) -> bool {
+    regions.zip(cell).is_some_and(|(regions, (row, column))| {
+        let cells = regions.outer;
+        (cells.row..cells.row + cells.rows).contains(&row)
+            && (cells.column..cells.column + cells.columns).contains(&column)
+    })
+}
 #[cfg(test)]
 mod tests {
     use super::answers_once;

@@ -576,7 +576,11 @@ at point is no buffer: it is the editor's state of a server's items, drawn as a 
 over the cursor's row, and typing goes on into the buffer beneath
 ([ADR 0138](adr/0138-language-servers.md), step 9). A language server's description at point is
 a buffer in a float with no window, which `C-v` and `M-v` scroll and any other key closes
-(step 10). A menu (hydra/transient-style) is a float with no window or
+(step 10). A float that shows a buffer is a window of its own, after the tiled ones and before
+the prompts', selected while it shows, at a place and size its owner gives
+([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): its mode's keys come
+first, then its own, and any other key closes it and goes to the tiled window beneath, which
+`Editor::tiled` and `get-state` speak of. A menu (hydra/transient-style) is a float with no window or
 buffer, whose heads act on the window beneath ([ADR 0117](adr/0117-menus.md)). The open menus are
 the dispatcher's, a stack over the set the first came from, and their keys come first while one
 is open; the app draws the one on top over the tiled panes. A command never
