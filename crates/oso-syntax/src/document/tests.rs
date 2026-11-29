@@ -123,6 +123,11 @@ fn each_language_parses_its_text() {
             "template <typename T> class A { T x = R\"(日本)\"; };\n",
             "translation_unit",
         ),
+        (
+            Language::Ruby,
+            "def f(a) = \"日本 #{a}\" + <<~A\n  b\nA\n",
+            "program",
+        ),
     ];
     for (language, text, root) in cases {
         let document = parsed(language, text);

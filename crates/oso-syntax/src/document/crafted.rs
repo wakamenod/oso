@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 33] = [
+const ATOMS: [&str; 37] = [
     "[",
     "a",
     "](",
@@ -61,6 +61,10 @@ const ATOMS: [&str; 33] = [
     "#if X\n",
     "R\"(",
     "```cpp\n",
+    "#{\"",
+    "%w(",
+    "<<A ",
+    "do |x|",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives
@@ -218,6 +222,40 @@ fn deeply_nested_yaml_parses_safely() {
     let document = highlighted(Language::Markdown, &fenced);
     let x = fenced.rfind('x').unwrap();
     assert_eq!(document.highlights().at(x), Some(Highlight::String));
+}
+
+/// Ruby's heredocs crafted against what its scanner serializes (ADR 0192, oso's copy of
+/// tree-sitter-ruby): long words, one and two at once at every length around what its state
+/// holds, a few and many open at once, and as many as one line of 16 KiB opens, each
+/// highlighted to the end on a small stack.
+#[test]
+fn crafted_ruby_heredocs_highlight_safely() {
+    let mut texts = Vec::new();
+    for length in 1000..1030 {
+        let word = "W".repeat(length);
+        texts.push(format!("a = <<~{word}\n  text\n{word}\ndef after = 1\n"));
+        let (first, second) = ("V".repeat(500), "U".repeat(length - 500));
+        texts.push(format!(
+            "p(<<~{first}, <<~{second})\n  a\n{first}\n  b\n{second}\ndef after = 1\n"
+        ));
+    }
+    let long = |n: usize| format!("W{n}{}", "x".repeat(300));
+    let few: Vec<String> = (0..3).map(long).collect();
+    let many: Vec<String> = (0..8).map(long).collect();
+    for words in [&few, &many] {
+        let opened: Vec<String> = words.iter().map(|word| format!("<<~{word}")).collect();
+        let bodies: String = words
+            .iter()
+            .map(|word| format!("  text #{{x}}\n{word}\n"))
+            .collect();
+        texts.push(format!("p({})\n{bodies}def after = 1\n", opened.join(", ")));
+    }
+    let line = format!("p {}\n", "<<A, ".repeat(16 << 10 >> 3));
+    texts.push(format!("{line}{}", "A\n".repeat(16 << 10 >> 3)));
+    texts.push(format!("{}x\n", "<<A ".repeat(4000)));
+    for text in texts {
+        highlight_on_a_small_stack(Language::Ruby, text, LONG).unwrap();
+    }
 }
 
 proptest! {
