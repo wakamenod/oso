@@ -10,9 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
-use objc2::MainThreadOnly;
 use objc2::runtime::ProtocolObject;
-use objc2_app_kit::{NSBackingStoreType, NSWindow, NSWindowStyleMask};
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSString};
 use raw_window_handle::{
     AppKitDisplayHandle, AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle,
@@ -21,6 +19,7 @@ use raw_window_handle::{
 
 use super::delegates::WindowDelegate;
 use super::runloop::Wake;
+use super::title_bar;
 use super::view::OsoView;
 use super::{FIRST_SIZE, Request, State, primary_screen_height};
 use crate::window::CursorArea;
@@ -60,30 +59,14 @@ impl Control {
         self.state.deadline.set(Some(deadline));
     }
 
-    /// Opens the window, titled `title`. There is one; a second call gives the same.
+    /// Opens the window, titled `title`, with no title bar to see (ADR 0196). There is one; a
+    /// second call gives the same.
     pub fn open_window(&self, title: &str) -> Window {
         let state = self.state;
         state.window.get_or_init(|| {
             let mtm = state.mtm;
             let frame = NSRect::new(NSPoint::new(0.0, 0.0), FIRST_SIZE);
-            let style = NSWindowStyleMask::Titled
-                | NSWindowStyleMask::Closable
-                | NSWindowStyleMask::Miniaturizable
-                | NSWindowStyleMask::Resizable;
-            // SAFETY: the window is not released when closed (below), as one made outside a
-            // window controller must not be.
-            let window = unsafe {
-                NSWindow::initWithContentRect_styleMask_backing_defer(
-                    NSWindow::alloc(mtm),
-                    frame,
-                    style,
-                    NSBackingStoreType::Buffered,
-                    false,
-                )
-            };
-            // SAFETY: the state keeps the window for the rest of the process.
-            unsafe { window.setReleasedWhenClosed(false) };
-            window.setTitle(&NSString::from_str(title));
+            let window = title_bar::new_window(mtm, frame, &NSString::from_str(title));
             window.setRestorable(false);
             let view = OsoView::new(mtm, state, frame);
             window.setContentView(Some(&view));

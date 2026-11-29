@@ -1,6 +1,7 @@
 //! The mouse in oso's view, as oso's events: the wheel (ADR 0112), and the buttons, their
-//! drags and, while the app asks for them, the pointer's moves (ADR 0120, step 4b-2). Places
-//! are in the drawable's pixels from its top left, as the view is flipped.
+//! drags and, while the app asks for them, the pointer's moves (ADR 0120, step 4b-2), and a
+//! Command-drag, which moves the window (ADR 0196). Places are in the drawable's pixels from
+//! its top left, as the view is flipped.
 //!
 //! Must not depend on: the run loop's hooks or the delegates; it reports to the state.
 
@@ -10,10 +11,19 @@ use objc2_app_kit::NSEvent;
 use super::Delivery;
 use super::keys;
 use super::view::OsoView;
-use crate::window::{Event, Mouse, MouseAction, Position, Wheel};
+use crate::window::MouseAction::{Moved, Press, Release};
+use crate::window::MouseButton::Left;
+use crate::window::{Event, Held, Mouse, MouseAction, Position, Wheel};
 
 /// `otherMouse*`'s button number for the middle button; higher ones report nothing.
 const MIDDLE: isize = 2;
+
+/// Whether a left press with `held` moves the window rather than reaching oso: Command and
+/// nothing else, as the window has no title bar to drag (ADR 0196). Command is Meta, and oso
+/// gives `M-drag` nothing.
+pub(super) fn moves_window(held: Held) -> bool {
+    held == Held::LOGO
+}
 
 impl OsoView {
     /// `scrollWheel:`.
@@ -50,6 +60,38 @@ impl OsoView {
             .deliver(Delivery::Window(Event::Mouse(mouse)));
     }
 
+    /// `mouseDown:`: a Command-press hands the window to the window server, which moves it as
+    /// the pointer goes until the button is released; any other press is oso's.
+    pub(super) fn left_down(&self, event: &NSEvent) {
+        let moves = moves_window(keys::held(event.modifierFlags()));
+        self.ivars().moving.set(moves);
+        if moves {
+            if let Some(window) = self.window() {
+                window.performWindowDragWithEvent(event);
+            }
+        } else {
+            self.ivars()
+                .state
+                .during_event(|| self.mouse(event, Press(Left)));
+        }
+    }
+
+    /// `mouseUp:`, which after a Command-press may never come: the next press starts afresh.
+    pub(super) fn left_up(&self, event: &NSEvent) {
+        if !self.ivars().moving.replace(false) {
+            self.ivars()
+                .state
+                .during_event(|| self.mouse(event, Release(Left)));
+        }
+    }
+
+    /// `mouseDragged:`, not oso's while a Command-press moves the window.
+    pub(super) fn left_dragged(&self, event: &NSEvent) {
+        if !self.ivars().moving.get() {
+            self.ivars().state.during_event(|| self.mouse(event, Moved));
+        }
+    }
+
     /// `otherMouse*`: the middle button's press or release, or its drag; the others report
     /// nothing.
     pub(super) fn other_mouse(&self, event: &NSEvent, action: MouseAction) {
@@ -66,6 +108,28 @@ impl OsoView {
         Position {
             x: point.x * scale,
             y: point.y * scale,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::moves_window;
+    use crate::window::Held;
+
+    #[test]
+    fn only_command_alone_moves_the_window() {
+        assert!(moves_window(Held::LOGO));
+        for held in [
+            Held::NONE,
+            Held::SHIFT,
+            Held::CONTROL,
+            Held::ALT,
+            Held::LOGO | Held::SHIFT,
+            Held::LOGO | Held::CONTROL,
+            Held::LOGO | Held::ALT,
+        ] {
+            assert!(!moves_window(held), "{held:?}");
         }
     }
 }
