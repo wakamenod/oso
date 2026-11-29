@@ -342,6 +342,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
             &[
                 exit("s", "sessions", "pane"),
                 exit("b", "session-switch", "session\u{2026}"),
+                exit("l", "space-session-switch", "session in space\u{2026}"),
                 exit("n", "session-next-waiting", "next waiting"),
                 exit("d", "session-next-done", "next done"),
                 exit("f", "session-follow-message", "message's sender"),

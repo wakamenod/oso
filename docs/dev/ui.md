@@ -1451,7 +1451,7 @@ a switch made with its command stands until that setting changes in the file
 - A session's buffer has session mode ([ADR 0132](adr/0132-a-session-mode-for-hosted-sessions.md)):
   its modeline says `Session` in place of `Terminal`, and `C-c C-<letter>` runs the Agents menu's
   head of that letter where the terminal and Emacs leave `C-<letter>` free (ADR 0143): `C-c C-n`,
-  `C-c C-d`, `C-c C-b`, `C-c C-r`, `C-c C-a`, `C-c C-w`, `C-c C-e`, `C-c C-f`, `C-c C-z`,
+  `C-c C-d`, `C-c C-b`, `C-c C-l`, `C-c C-r`, `C-c C-a`, `C-c C-w`, `C-c C-e`, `C-c C-f`, `C-c C-z`,
   `C-c C-t` and `C-c C-v`, with `C-c C-p` for the pane (`s`), as `C-c C-s` is the live search. `C-c a` opens the
   menu, for `c`, `m`, `j`, `O`, `S`, `K`, `P`, `A`, `D` and `V`; `C-c C-v` is `review-layout`
   since ADR 0163, `C-c a D` the session's review. `C-c @` mentions, `C-c +` and `C-c -`
@@ -1840,7 +1840,10 @@ a switch made with its command stands until that setting changes in the file
     fold's mark it folds. Presses wait while a prompt or a key sequence holds input, as
     everywhere.
 - `C-c a b` (`session-switch`) completes over sessions by buffer name; their state, space and
-  recap are searched too, so `&needs` finds those that need input. `C-c a n` shows the session
+  recap are searched too, so `&needs` finds those that need input. `C-c a l`
+  (`space-session-switch`) completes over the space in front's alone. Both keep the host's order
+  (ADR 0136, "Session switches, as amended"): the space in front's first, each group by the
+  buffers' order, the one shown last first and the one the tree's selected window shows last. `C-c a n` shows the session
   that has needed input longest, `C-c a d` the one done longest, `C-c a e` explains the shown
   session's state in `*Session explain*`.
 - With `[sessions] agents_start_without_asking`, a session the person started starts sessions with

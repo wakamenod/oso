@@ -93,6 +93,29 @@ fn the_switch_floats_complete_over_what_the_host_listed() {
 }
 
 #[test]
+fn the_space_session_switch_floats_complete_over_the_space_in_fronts_sessions_in_given_order() {
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    // As the host gives them: the one shown last first, though it is the longer.
+    let here: Arc<[Candidate]> = Arc::from([
+        Candidate::new("*claude: longer*", "", "idle · main"),
+        Candidate::new("*claude: fix*", "", "needs input · main"),
+    ]);
+    editor.set_listed("space-sessions", here);
+    send(&mut d, &mut editor, "C-c a l");
+    let prompt = editor.prompt().expect("the float");
+    assert!(
+        prompt.label().starts_with("Session in space:"),
+        "{}",
+        prompt.label()
+    );
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(
+        editor.take_session_requests(),
+        [SessionRequest::Switch("*claude: longer*".to_owned())]
+    );
+}
+
+#[test]
 fn space_close_offers_the_space_in_front_first_and_closes_the_one_chosen() {
     use oso_core::editor::SpaceRequest;
     let (mut d, mut editor) = (Dispatcher::new(), editor());
@@ -205,16 +228,16 @@ fn the_adopt_float_keeps_the_order_the_host_gave() {
     );
     // The same candidates in another list are sorted as completion sorts them.
     editor.set_listed(
-        "sessions",
+        "spaces",
         Arc::from([
             Candidate::new("a-longer-newest-name", "", ""),
             Candidate::new("old", "", ""),
         ]),
     );
-    send(&mut d, &mut editor, "C-c a b RET");
+    send(&mut d, &mut editor, "C-c a j RET");
     assert_eq!(
         editor.take_session_requests(),
-        [SessionRequest::Switch("old".to_owned())]
+        [SessionRequest::Space("old".to_owned())]
     );
 }
 
