@@ -123,6 +123,34 @@ fn a_split_too_small_is_refused_and_changes_nothing() {
     assert!(editor.split_window(Way::Across, false).is_ok());
 }
 
+#[test]
+fn a_split_below_the_frame_spans_its_width_takes_its_share_and_is_selected() {
+    use crate::frame::Percent;
+    let mut editor = editor(&lines(100), (41, 80));
+    let first = selected(&editor);
+    let right = editor.split_window(Way::Across, false).unwrap();
+    let new = editor.split_frame_below(Percent::new(30)).unwrap();
+    assert_eq!(ids(&editor), [first, right, new]);
+    assert_eq!(selected(&editor), new);
+    let below = editor.regions(new).unwrap().outer();
+    // 40 rows above the echo area: 12 of them, the whole width.
+    assert_eq!(
+        (below.row, below.rows, below.column, below.columns),
+        (28, 12, 0, 80)
+    );
+    assert_eq!(editor.regions(first).unwrap().outer().rows, 28);
+    assert_eq!(editor.regions(right).unwrap().outer().rows, 28);
+    // Too few rows: nothing changes.
+    let mut editor = editor_on(80);
+    editor.set_frame_size(FrameSize {
+        rows: 6,
+        columns: 80,
+    });
+    let before = ids(&editor);
+    assert_eq!(editor.split_frame_below(Percent::new(30)), Err(TooSmall));
+    assert_eq!(ids(&editor), before);
+}
+
 fn editor_on(columns: usize) -> Editor {
     editor("text", (24, columns))
 }

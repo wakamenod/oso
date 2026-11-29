@@ -793,6 +793,13 @@ columns, and 62% high.
   window beneath. A click outside it hides it too.
 - When its shell exits, its buffer goes, and the echo area says how it ended. The next `` C-` ``
   starts another.
+- `C-~` shows it and types `cd` to the directory of the buffer you were in, quoted, and `RET`
+  (from a terminal, the directory that terminal started in). It types nothing while a program
+  runs there or reads a password, where your shell marks its prompt (OSC 133) and something may be
+  typed there, or for a shell other than sh, bash, zsh, fish, dash or ksh; the echo area says why.
+  Without such marks oso cannot tell what is typed, so clear a half-typed line first.
+- ``C-M-` `` shows the same terminal in a window below the whole frame, 30% of its height, and
+  ``C-M-` `` again deletes it. Any of the three keys hides it wherever it shows.
 - The buffer is `*float-terminal*`. `C-x b` shows it in a window; `M-x terminal` never switches
   to it.
 

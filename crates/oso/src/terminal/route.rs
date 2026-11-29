@@ -1,6 +1,6 @@
 //! Which keys in a terminal are oso's and which go to its program (ADR 0120, Q12): semi-char
-//! mode keeps `C-x`, `M-x`, the `C-c` prefix, `C-q`, `C-y`, `` C-` `` and every Super key
-//! (ADR 0143, ADR 0202); char mode keeps only `C-c C-k`, which leaves it, `C-c C-c`, which sends
+//! mode keeps `C-x`, `M-x`, the `C-c` prefix, `C-q`, `C-y`, `` C-` ``, `C-~`, ``C-M-` `` and every
+//! Super key (ADR 0143, ADR 0202); char mode keeps only `C-c C-k`, which leaves it, `C-c C-c`, which sends
 //! one `C-c` there too, and `` C-` ``, so that the floating terminal always hides. While the
 //! floating terminal shows, `C-M-p` in it is oso's in either mode, which moves it (ADR 0202).
 //! Anything of oso's that is open, a prompt or a key sequence, takes every key.
@@ -95,7 +95,8 @@ fn is_c_m_p(key: KeyPress) -> bool {
 }
 
 /// The keys semi-char mode keeps for oso: `C-x` and `M-x`, the `C-c` prefix, `C-q`, which sends
-/// the next key as it is, `C-y`, which pastes, `` C-` ``, the floating terminal's (ADR 0202), and
+/// the next key as it is, `C-y`, which pastes, `` C-` ``, `C-~` and ``C-M-` ``, the floating
+/// terminal's (ADR 0202), and
 /// any key with Super, which few programs read, so that a key the user binds with Super, or a
 /// keyboard's Hyper, works in a terminal too (ADR 0143).
 fn oso_keeps(key: KeyPress) -> bool {
@@ -111,13 +112,10 @@ fn oso_keeps(key: KeyPress) -> bool {
             key: Key::Char('x'),
         };
     let sup = key.modifiers.contains(Modifiers::SUPER);
-    control('x')
-        || control('c')
-        || control('q')
-        || control('y')
-        || key == C_BACKTICK
-        || meta_x
-        || sup
+    let float = key == C_BACKTICK
+        || control('~')
+        || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
+    control('x') || control('c') || control('q') || control('y') || float || meta_x || sup
 }
 
 /// Where `key` goes. The caller clears `quoted` and `held_c_c` once a key was routed.
@@ -226,6 +224,18 @@ mod tests {
             route(held, key("C-M-p")),
             Route::Send(vec![C_C, key("C-M-p")])
         );
+    }
+
+    #[test]
+    fn c_tilde_and_c_m_backtick_are_oso_s_in_semi_char_mode_only() {
+        for name in ["C-~", "C-M-`"] {
+            assert_eq!(route(semi(), key(name)), Route::Oso, "{name}");
+            assert_eq!(
+                route(char_mode(), key(name)),
+                Route::Send(vec![key(name)]),
+                "{name} in char mode"
+            );
+        }
     }
 
     #[test]

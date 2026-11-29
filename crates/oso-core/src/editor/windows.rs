@@ -14,7 +14,7 @@ use std::fmt;
 use super::{Editor, FIRST_WINDOW};
 use crate::buffer::BufferId;
 use crate::frame::{
-    self, BadTiling, FrameLayout, FrameSize, Part, Side, Splits, Tiling, TooSmall, Way,
+    self, BadTiling, FrameLayout, FrameSize, Part, Percent, Side, Splits, Tiling, TooSmall, Way,
 };
 use crate::window::{ViewSize, Window, WindowId};
 
@@ -164,6 +164,13 @@ impl Editor {
         self.set_split_gutter();
         let mut splits = self.splits.clone();
         splits.split(self.windows[at].id(), way, id, &self.frame)?;
+        self.take_split(splits, at, id, select);
+        Ok(id)
+    }
+
+    /// Takes `splits`, which hold the new window `id` split off the window at `at`, and makes
+    /// that window, selected if `select`. Ends isearch.
+    fn take_split(&mut self, splits: Splits, at: usize, id: WindowId, select: bool) {
         self.isearch_exit();
         self.splits = splits;
         self.next_window += 1;
@@ -173,6 +180,24 @@ impl Editor {
         if select {
             self.select_window(id);
         }
+    }
+
+    /// Splits the whole tiled area, below every window of the tree and across its width, the
+    /// new window taking `share` of its rows, a modeline included, or fewer as the windows
+    /// above keep their smallest, and selects it (ADR 0202). Deleted, its rows go back to the
+    /// windows above in proportion. It shows what the selected window does, as
+    /// [`Editor::split_window`]'s does. Returns the new window's name. Ends isearch.
+    ///
+    /// # Errors
+    ///
+    /// [`TooSmall`] when the new window would be smaller than a window may be. Nothing changes.
+    pub fn split_frame_below(&mut self, share: Percent) -> Result<WindowId, TooSmall> {
+        let at = self.tree_index();
+        let id = WindowId::new(self.next_window);
+        self.set_split_gutter();
+        let mut splits = self.splits.clone();
+        splits.split_below_all(id, share, &self.frame)?;
+        self.take_split(splits, at, id, true);
         Ok(id)
     }
 

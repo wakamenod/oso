@@ -359,6 +359,7 @@ enum Op {
     Unpair(usize),
     Aside(usize, usize),
     RemoveToNext(usize),
+    Below(u8),
 }
 
 fn op() -> impl Strategy<Value = Op> {
@@ -374,6 +375,7 @@ fn op() -> impl Strategy<Value = Op> {
         (0usize..8).prop_map(Op::Unpair),
         (0usize..8, 0usize..60).prop_map(|(w, c)| Op::Aside(w, c)),
         (0usize..8).prop_map(Op::RemoveToNext),
+        (0u8..=100).prop_map(Op::Below),
     ]
 }
 
@@ -459,6 +461,12 @@ proptest! {
                 Op::RemoveToNext(w) => {
                     let alone = splits.only(pick(w)).iter().count() == windows.len();
                     prop_assert_eq!(splits.remove_toward_next(pick(w), &frame), !alone);
+                }
+                Op::Below(share) => {
+                    let share = crate::frame::Percent::new(share);
+                    if splits.split_below_all(WindowId::new(next), share, &frame).is_ok() {
+                        next += 1;
+                    }
                 }
             }
             let windows: Vec<WindowId> = splits.iter().collect();

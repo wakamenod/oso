@@ -1,9 +1,13 @@
 //! The floating terminal (ADR 0202), as the author's popterm: one terminal, `*float-terminal*`,
-//! in the buffer float (ADR 0193), which `` C-` `` shows and hides and `C-M-p` moves. Hidden, its
-//! program keeps running; once it ends, its buffer goes and the echo area says how it ended.
-//! Where it shows is kept here for the instance, carried over a restart and never written.
+//! in the buffer float (ADR 0193), which `` C-` `` shows and hides and `C-M-p` moves, or in a
+//! window split below the whole tiled area, which ``C-M-` `` shows and hides; `C-~` shows it and types
+//! `cd` to the directory of the buffer it was shown from. Hidden, its program keeps running; once
+//! it ends, its buffer goes and the echo area says how it ended. Where it shows is kept here for
+//! the instance, carried over a restart and never written.
 //!
 //! Must not depend on: how a frame is drawn, beyond the size of a cell.
+
+use std::path::{Path, PathBuf};
 
 use oso_core::buffer::BufferId;
 use oso_core::editor::FloatAsk;
@@ -12,6 +16,7 @@ use oso_core::window::WindowId;
 use oso_platform::process::pty::Size;
 
 use crate::app::App;
+use crate::dispatch::TerminalSend;
 use crate::terminal::hosted::Request;
 
 /// The floating terminal's buffer's name.
@@ -22,6 +27,16 @@ const SHARE: Percent = Percent::new(62);
 
 /// The fewest columns it takes, room allowing, as popterm's `popterm-posframe-min-width`.
 const LEAST_COLUMNS: usize = 100;
+
+/// The share of the tiled area's rows its split window takes, as popterm's `popterm-size`.
+const WINDOW_SHARE: Percent = Percent::new(30);
+
+/// Where a command asked it to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shows {
+    Float,
+    Window,
+}
 
 /// Where the floating terminal shows (ADR 0202).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -83,7 +98,9 @@ impl App {
     /// What a command asked of the floating terminal.
     pub(super) fn float_asked(&mut self, ask: FloatAsk) {
         match ask {
-            FloatAsk::Toggle => self.float_toggle(),
+            FloatAsk::Toggle => self.float_toggle(Shows::Float, false),
+            FloatAsk::ToggleCd => self.float_toggle(Shows::Float, true),
+            FloatAsk::WindowToggle => self.float_toggle(Shows::Window, false),
             FloatAsk::CyclePosition => self.float_cycle_position(),
         }
         self.request_redraw();
@@ -100,35 +117,90 @@ impl App {
         (window.buffer() == float).then(|| (window.id(), float))
     }
 
-    /// `` C-` ``: hides the floating terminal if the float holds it, or shows it, starting its
-    /// shell the first time.
-    fn float_toggle(&mut self) {
+    /// The window ``C-M-` `` split below the tiled area, while it is tiled and shows the floating
+    /// terminal, and the window selected before it. One that shows another buffer since is an
+    /// ordinary window.
+    fn float_window(&self) -> Option<(WindowId, WindowId)> {
+        let (split, before) = self.terminals.float_window?;
+        let float = self.terminals.map.float()?;
+        let shows = self.editor.window_by_id(split)?.buffer() == float;
+        (shows && self.editor.frame().regions(split).is_some()).then_some((split, before))
+    }
+
+    /// Forgets the split window once it shows another buffer or is gone: it is an ordinary
+    /// window from then on, which no key of the floating terminal's deletes.
+    pub(super) fn forget_float_window(&mut self) {
+        if self.terminals.float_window.is_some() && self.float_window().is_none() {
+            self.terminals.float_window = None;
+        }
+    }
+
+    /// `` C-` ``, `C-~` and ``C-M-` ``: hides the floating terminal wherever it shows, as each
+    /// of popterm's keys does, or shows it where `shows` says, starting its shell the first
+    /// time, and with `cd` types its `cd`.
+    fn float_toggle(&mut self, shows: Shows, cd: bool) {
         let float = self.terminals.map.float();
         if float.is_some() && self.editor.buffer_float() == float {
             self.editor.close_buffer_float();
             return;
         }
+        if let Some((split, before)) = self.float_window() {
+            self.close_float_window(split, before);
+            return;
+        }
+        // Where `C-~` goes, from the buffer it is shown from.
+        let target = cd.then(|| self.cd_target()).flatten();
         // One whose shell could not start is let go, and another starts.
         let live = float.filter(|id| {
             self.editor.buffer(*id).is_some()
                 && (self.terminals.map.get(*id)).is_some_and(|hosted| hosted.ended.is_none())
         });
-        match (live, float) {
-            (Some(id), _) => self.show_float(id),
-            (None, gone) => {
-                if let Some(gone) = gone {
+        let (id, start) = match live {
+            Some(id) => (id, None),
+            None => {
+                if let Some(gone) = float {
                     self.let_float_go(gone);
                 }
-                self.start_float();
+                // `C-~`'s starts where it would `cd` to, and types nothing.
+                let (id, start) = self.new_float(target.clone());
+                (id, Some(start))
+            }
+        };
+        let window = match shows {
+            Shows::Float => self.show_float(id),
+            Shows::Window => self.show_float_window(id),
+        };
+        if let Some((cwd, project)) = start {
+            self.start_float_shell(id, window, cwd, project);
+        }
+        if cd && window.is_some() {
+            match target {
+                Some(target) => self.float_cd(id, &target),
+                None => self.editor.message(format!("{NO_DIRECTORY}: no cd")),
             }
         }
     }
 
-    /// Takes away the floating terminal `id`'s buffer, and its terminal at once, so that a
-    /// new one is the only floating terminal from now on.
+    /// Where `C-~` sends the floating terminal: the directory the buffer selected stands in
+    /// (ADR 0141), or, from a terminal, where that one started, as what a program says of its
+    /// directory (OSC 7) never chooses where a process starts or runs. None from a terminal
+    /// that says none.
+    fn cd_target(&self) -> Option<PathBuf> {
+        let (window, buffer) = self.editor.tiled();
+        if buffer.is_terminal() {
+            return buffer.directory().map(Path::to_path_buf);
+        }
+        Some(self.editor.default_directory(window.buffer()))
+    }
+
+    /// Takes away the floating terminal `id`'s buffer, its split window, and its terminal at
+    /// once, so that a new one is the only floating terminal from now on.
     fn let_float_go(&mut self, id: BufferId) {
         if self.editor.buffer_float() == Some(id) {
             self.editor.close_buffer_float();
+        }
+        if let Some((split, before)) = self.float_window() {
+            self.close_float_window(split, before);
         }
         self.editor.kill_buffer(id);
         // Dropping it hangs it up; its thread finishes on its own.
@@ -141,7 +213,9 @@ impl App {
         let at = self.terminals.float_at.next();
         self.terminals.float_at = at;
         match self.terminals.map.float() {
-            Some(id) if self.editor.buffer_float() == Some(id) => self.show_float(id),
+            Some(id) if self.editor.buffer_float() == Some(id) => {
+                self.show_float(id);
+            }
             _ => self.editor.message(format!(
                 "The floating terminal will show at the {}",
                 at.name()
@@ -149,25 +223,58 @@ impl App {
         }
     }
 
-    /// Shows the floating terminal `id` in the float, where it shows now, and gives its PTY the
-    /// float's size.
-    fn show_float(&mut self, id: BufferId) {
+    /// Shows the floating terminal `id` in the float, where it shows now, which owns its PTY's
+    /// size from now on. Returns the float's window.
+    fn show_float(&mut self, id: BufferId) -> Option<WindowId> {
         if let Err(refused) = self
             .editor
             .open_terminal_float(id, self.terminals.float_at.place())
         {
             self.editor.message(refused.to_string());
-            return;
+            return None;
         }
-        if let Some((window, _)) = self.float_shown() {
-            self.terminals.map.selected(id, window);
+        let (window, _) = self.float_shown()?;
+        self.terminals.map.selected(id, window);
+        Some(window)
+    }
+
+    /// Shows the floating terminal `id` in a window split below the whole tiled area, 30% of
+    /// its rows, and selects it. Returns that window.
+    fn show_float_window(&mut self, id: BufferId) -> Option<WindowId> {
+        let before = self.editor.tiled().0.id();
+        match self.editor.split_frame_below(WINDOW_SHARE) {
+            Ok(split) => {
+                self.editor.show(id);
+                self.terminals.map.selected(id, split);
+                self.terminals.float_window = Some((split, before));
+                Some(split)
+            }
+            Err(too_small) => {
+                self.editor.message(too_small.to_string());
+                None
+            }
         }
     }
 
-    /// Starts the floating terminal's shell, as `terminal` starts one, in its float.
-    fn start_float(&mut self) {
-        // Where `terminal` would start it, from the buffer selected before the float.
-        let cwd = self.terminal_directory();
+    /// Deletes the split window, and selects the window selected before it again.
+    fn close_float_window(&mut self, split: WindowId, before: WindowId) {
+        self.terminals.float_window = None;
+        self.editor.select_window(split);
+        if let Err(sole) = self.editor.delete_window() {
+            self.editor.message(sole.to_string());
+            return;
+        }
+        self.editor.select_window(before);
+    }
+
+    /// A new floating terminal's buffer, its program not started yet, and where it starts: in
+    /// `cwd` where given, else where `terminal` would start it, from the buffer selected before
+    /// it shows.
+    fn new_float(
+        &mut self,
+        cwd: Option<PathBuf>,
+    ) -> (BufferId, (Option<PathBuf>, Option<PathBuf>)) {
+        let cwd = cwd.or_else(|| self.terminal_directory());
         let project = self.terminal_project();
         let id = self.editor.add_terminal_buffer(NAME);
         self.terminals.map.add_float(id);
@@ -175,18 +282,26 @@ impl App {
         if let Some(cwd) = &cwd {
             self.editor.set_buffer_directory(id, cwd.clone());
         }
-        self.show_float(id);
         // From now on, until it ends or fails: a restart or an exit started before the shell
         // is found would end the child about to start.
         self.editor.set_running(id, true);
-        let size = (self.float_shown())
-            .and_then(|(window, _)| self.window_size(window))
-            .unwrap_or(Size {
-                rows: 24,
-                columns: 80,
-                width: 0,
-                height: 0,
-            });
+        (id, (cwd, project))
+    }
+
+    /// Starts the floating terminal `id`'s shell, at the size of `window`, where it shows.
+    fn start_float_shell(
+        &mut self,
+        id: BufferId,
+        window: Option<WindowId>,
+        cwd: Option<PathBuf>,
+        project: Option<PathBuf>,
+    ) {
+        let size = (window.and_then(|window| self.window_size(window))).unwrap_or(Size {
+            rows: 24,
+            columns: 80,
+            width: 0,
+            height: 0,
+        });
         if let Some(hosted) = self.terminals.map.get_mut(id) {
             hosted.sized = Some(size);
         }
@@ -201,7 +316,39 @@ impl App {
         self.start_shell(request);
     }
 
-    /// Once the floating terminal `id`'s program ended: the float or a window that showed it
+    /// `C-~`'s `cd` into the floating terminal `id`, to `target`, typed as the person would,
+    /// with its `RET` in one send, or why not in the echo area.
+    fn float_cd(&mut self, id: BufferId, target: &Path) {
+        // The shell that reads it: the one it started, else, carried over a restart, the one
+        // it would start.
+        let configured = self.terminal_settings().shell;
+        let (Some(buffer), Some(hosted)) = (self.editor.buffer(id), self.terminals.map.get_mut(id))
+        else {
+            return;
+        };
+        let shell = (hosted.shell.clone())
+            .or(configured)
+            .or_else(|| std::env::var_os("SHELL").map(PathBuf::from));
+        // Where it started (ADR 0141) counts for its first `cd` only, as its program may have
+        // moved since without saying so.
+        let first = !std::mem::replace(&mut hosted.cd_asked, true);
+        let facts = CdFacts {
+            starting: hosted.terminal.is_none(),
+            password: super::reads_a_password(buffer),
+            busy: buffer.is_busy(),
+            typed: hosted.prompt.typed(),
+            running: hosted.prompt.running(),
+            shell: shell.as_deref(),
+            started_in: buffer.directory().filter(|_| first),
+        };
+        match cd_line(target, &facts) {
+            Ok(Some(line)) => self.terminal_send(id, TerminalSend::Text(format!("{line}\r"))),
+            Ok(None) => {}
+            Err(why) => self.editor.message(format!("{why}: no cd")),
+        }
+    }
+
+    /// Once the floating terminal `id`'s program ended: the float or the window that showed it
     /// no longer does, its buffer goes, and the echo area says how it ended (ADR 0202).
     /// Whether `id` was the floating terminal's.
     pub(super) fn float_ended(&mut self, id: BufferId, how: &str) -> bool {
@@ -215,9 +362,192 @@ impl App {
     }
 }
 
+/// Why `C-~` types nothing where the buffer it was shown from says no directory.
+const NO_DIRECTORY: &str = "The terminal beneath started in no directory oso knows";
+
+/// The shells whose reading of `'…'` and `'\''` `cd_line` relies on: POSIX shells and fish.
+const QUOTING_SHELLS: &[&str] = &["sh", "bash", "zsh", "fish", "dash", "ksh", "mksh"];
+
+/// What `C-~`'s `cd` looks at in the floating terminal.
+struct CdFacts<'a> {
+    /// Its shell has not started yet, so nothing below is known.
+    starting: bool,
+    /// Its program reads a password.
+    password: bool,
+    /// A job runs in its foreground.
+    busy: bool,
+    /// OSC 133's marks say the line may hold typed text, or that a command runs.
+    typed: bool,
+    running: bool,
+    /// The shell that reads the line, if oso knows it.
+    shell: Option<&'a Path>,
+    /// Where it started, for its first `cd` only, whenever that comes.
+    started_in: Option<&'a Path>,
+}
+
+/// The line `C-~` types into the floating terminal to go to `target`, or none where it started
+/// there and this is its first, or why it types nothing (ADR 0202). The path goes in single
+/// quotes, each `'` in it as `'\''`, which POSIX shells and fish read alike; nothing in it is
+/// expanded. A name with a backslash is refused, which fish reads differently, and so is any
+/// other shell, which may read quotes otherwise.
+fn cd_line(target: &Path, facts: &CdFacts<'_>) -> Result<Option<String>, &'static str> {
+    if facts.started_in == Some(target) {
+        return Ok(None);
+    }
+    if facts.starting {
+        return Err("The floating terminal's shell is starting");
+    }
+    if facts.password {
+        return Err("The floating terminal reads a password");
+    }
+    if facts.busy {
+        return Err("A job runs in the floating terminal");
+    }
+    if facts.running {
+        return Err("A command runs in the floating terminal");
+    }
+    if facts.typed {
+        return Err("The floating terminal's prompt may hold typed text");
+    }
+    let quotes = (facts.shell.and_then(Path::file_name))
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|name| QUOTING_SHELLS.contains(&name));
+    if !quotes {
+        return Err("The floating terminal's shell may read the quotes otherwise");
+    }
+    let Some(path) = target.to_str() else {
+        return Err("The directory's name is not UTF-8");
+    };
+    if path.chars().any(char::is_control) {
+        return Err("The directory's name holds a control character");
+    }
+    // fish reads `\\` and `\'` inside single quotes, and POSIX shells do not: no quoting reads
+    // the same in both.
+    if path.contains('\\') {
+        return Err("The directory's name holds a backslash");
+    }
+    if !target.is_absolute() {
+        return Err("The directory is not absolute");
+    }
+    Ok(Some(format!("cd '{}'", path.replace('\'', "'\\''"))))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::FloatAt;
+    use std::path::Path;
+
+    use super::{CdFacts, FloatAt, cd_line};
+
+    fn idle() -> CdFacts<'static> {
+        CdFacts {
+            starting: false,
+            password: false,
+            busy: false,
+            typed: false,
+            running: false,
+            shell: Some(Path::new("/bin/bash")),
+            started_in: None,
+        }
+    }
+
+    #[test]
+    fn the_cd_quotes_the_whole_path_and_writes_a_quote_in_it_apart() {
+        let typed = |path: &str| cd_line(Path::new(path), &idle()).unwrap().unwrap();
+        assert_eq!(typed("/work/oso"), "cd '/work/oso'");
+        assert_eq!(
+            typed("/work/my dir; rm -rf $HOME `x` ~"),
+            "cd '/work/my dir; rm -rf $HOME `x` ~'"
+        );
+        assert_eq!(typed("/work/it's"), "cd '/work/it'\\''s'");
+        assert_eq!(typed("/work/日本語"), "cd '/work/日本語'");
+    }
+
+    #[test]
+    fn the_cd_is_refused_for_a_busy_terminal_typed_text_or_an_odd_name() {
+        let why = |path: &str, facts: &CdFacts<'_>| cd_line(Path::new(path), facts).unwrap_err();
+        let password = CdFacts {
+            password: true,
+            ..idle()
+        };
+        assert!(why("/w", &password).contains("password"));
+        let busy = CdFacts {
+            busy: true,
+            ..idle()
+        };
+        assert!(why("/w", &busy).contains("job"));
+        let typed = CdFacts {
+            typed: true,
+            ..idle()
+        };
+        assert!(why("/w", &typed).contains("typed text"));
+        let running = CdFacts {
+            running: true,
+            ..idle()
+        };
+        assert!(why("/w", &running).contains("command"));
+        let starting = CdFacts {
+            starting: true,
+            ..idle()
+        };
+        assert!(why("/w", &starting).contains("starting"));
+        // A shell oso does not know to read the quotes as POSIX shells do, or none known.
+        for shell in [Some("/usr/local/bin/pwsh"), Some("/usr/bin/nu"), None] {
+            let other = CdFacts {
+                shell: shell.map(Path::new),
+                ..idle()
+            };
+            assert!(why("/w", &other).contains("quotes"), "{shell:?}");
+        }
+        for shell in [
+            "/bin/sh",
+            "/opt/homebrew/bin/bash",
+            "/bin/zsh",
+            "/usr/bin/fish",
+        ] {
+            let known = CdFacts {
+                shell: Some(Path::new(shell)),
+                ..idle()
+            };
+            assert!(
+                cd_line(Path::new("/w"), &known).unwrap().is_some(),
+                "{shell}"
+            );
+        }
+        for (path, said) in [
+            ("/w/a\nb", "control"),
+            ("/w/a\u{1b}[31m", "control"),
+            ("/w/a\u{7f}", "control"),
+            ("/w/a\u{9b}", "control"),
+            ("relative", "absolute"),
+        ] {
+            assert!(why(path, &idle()).contains(said), "{path:?}");
+        }
+        assert!(why("/w/a\\b", &idle()).contains("backslash"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_utf_8_is_refused() {
+        use std::os::unix::ffi::OsStrExt;
+        let path = Path::new(std::ffi::OsStr::from_bytes(b"/w/\xff"));
+        assert!(cd_line(path, &idle()).unwrap_err().contains("UTF-8"));
+    }
+
+    #[test]
+    fn no_cd_on_the_first_where_it_started_there_however_busy_or_starting() {
+        let target = Path::new("/work/oso");
+        let started = CdFacts {
+            starting: true,
+            started_in: Some(Path::new("/work/oso/")),
+            ..idle()
+        };
+        assert_eq!(cd_line(target, &started), Ok(None));
+        let elsewhere = CdFacts {
+            started_in: Some(Path::new("/tmp")),
+            ..idle()
+        };
+        assert!(cd_line(target, &elsewhere).unwrap().is_some());
+    }
 
     #[test]
     fn c_m_p_goes_top_center_bottom_and_round() {

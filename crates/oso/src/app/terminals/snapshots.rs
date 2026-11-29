@@ -108,11 +108,10 @@ impl App {
                     )),
                     Event::Progress(progress) => hosted.progress = Some(progress),
                     Event::Directory(sent) => moved.extend(directory_of(id, buffer, &sent, host)),
+                    // What the floating terminal's `cd` looks at (ADR 0202).
+                    Event::Prompt(mark) => hosted.prompt.mark(&mark),
                     // Step 6 and after (ADR 0120).
-                    Event::Bell
-                    | Event::Notification { .. }
-                    | Event::Prompt(_)
-                    | Event::ClipboardWrite(_) => {}
+                    Event::Bell | Event::Notification { .. } | Event::ClipboardWrite(_) => {}
                 }
             }
             if hosted.ended.is_some() {

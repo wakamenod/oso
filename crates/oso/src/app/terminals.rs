@@ -51,6 +51,9 @@ pub(super) struct Host {
     pub(super) host_name: Option<String>,
     /// Where the floating terminal shows, for the instance and over a restart (ADR 0202).
     pub(super) float_at: float::FloatAt,
+    /// The window ``C-M-` `` split below the tiled area for the floating terminal, and the window
+    /// selected before it, while it may show it (ADR 0202).
+    pub(super) float_window: Option<(oso_core::window::WindowId, oso_core::window::WindowId)>,
 }
 
 impl Host {
@@ -66,6 +69,7 @@ impl Host {
             pointer: mouse::Pointing::default(),
             host_name: oso_platform::host::name(),
             float_at: float::FloatAt::default(),
+            float_window: None,
         }
     }
 }
@@ -85,6 +89,7 @@ impl App {
                 _ => {}
             }
         }
+        self.forget_float_window();
         for (buffer, send) in sends {
             self.terminal_send(buffer, send);
         }
@@ -117,6 +122,10 @@ impl App {
     pub(super) fn terminal_send(&mut self, buffer: BufferId, send: TerminalSend) {
         // What is typed or pasted into a terminal clears its selection.
         self.clear_terminal_selection(buffer);
+        // And is typed text at its prompt, for the floating terminal's `cd` (ADR 0202).
+        if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+            hosted.prompt.sent();
+        }
         // Typed while the shell is found: it goes once the terminal starts.
         if let Some(hosted) = self.terminals.map.get_mut(buffer)
             && hosted.terminal.is_none()

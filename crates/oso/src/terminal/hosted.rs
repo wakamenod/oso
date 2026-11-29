@@ -1,6 +1,7 @@
 //! The terminals the app hosts, by their buffers' ids (ADR 0120): each one's handle to its
-//! thread, the screen the UI keeps, and which window's size it takes. How each reads keys is
-//! the dispatcher's, as key-reading state. A
+//! thread, the screen the UI keeps, and which window's size it takes, and what the floating
+//! terminal's `cd` looks at: its prompt's OSC 133 marks and the shell it started (ADR 0202).
+//! How each reads keys is the dispatcher's, as key-reading state. A
 //! terminal starts on a thread of its own, which finds the shell, since that looks at the disk
 //! and may ask the user database, never on the UI thread.
 //!
@@ -59,6 +60,12 @@ pub(crate) struct Hosted {
     /// It is the floating terminal's (ADR 0202), which `terminal` never switches to, and
     /// whose buffer goes once its program ends.
     pub float: bool,
+    /// What OSC 133's marks say of its prompt, for the floating terminal's `cd` (ADR 0202).
+    pub prompt: PromptMarks,
+    /// The floating terminal's `cd` was asked of it: where it started counts no more.
+    pub cd_asked: bool,
+    /// The shell it started, once it did; none for one carried over a restart.
+    pub shell: Option<PathBuf>,
     /// Whether the program was last told it has the focus (mode 1004).
     pub focused: Option<bool>,
     /// An agent session's state, reason and age, for its modeline (ADR 0121 step 3).
@@ -92,6 +99,9 @@ impl Hosted {
             selected: 0,
             person_shell: false,
             float: false,
+            prompt: PromptMarks::default(),
+            cd_asked: false,
+            shell: None,
             focused: None,
             session_note: String::new(),
             note: String::new(),
@@ -344,6 +354,49 @@ impl Terminals {
     }
 }
 
+/// What OSC 133's marks say of a terminal's prompt (ADR 0202), with what oso sent its program:
+/// nothing while its shell sends no marks, as most do unless set up to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PromptMarks {
+    seen: bool,
+    /// Something went to the program since a command last started, which the line may hold:
+    /// typed at the prompt, or typed ahead while a command ran.
+    sent: bool,
+    running: bool,
+}
+
+impl PromptMarks {
+    /// After the program's mark: only `C`, a command starting, takes the line as run, so that
+    /// a prompt drawn again (`A`) or a job's end (`D`) leaves what was typed counted.
+    pub(crate) fn mark(&mut self, mark: &oso_term::Prompt) {
+        self.seen = true;
+        match mark {
+            oso_term::Prompt::Output { .. } => {
+                self.sent = false;
+                self.running = true;
+            }
+            oso_term::Prompt::Start | oso_term::Prompt::Input | oso_term::Prompt::End { .. } => {
+                self.running = false;
+            }
+        }
+    }
+
+    /// After a key, text or a paste went to the program, in any state.
+    pub(crate) fn sent(&mut self) {
+        self.sent = true;
+    }
+
+    /// The marks say the line may hold typed text.
+    pub(crate) fn typed(self) -> bool {
+        self.seen && self.sent && !self.running
+    }
+
+    /// The marks say a command runs.
+    pub(crate) fn running(self) -> bool {
+        self.seen && self.running
+    }
+}
+
 /// What a terminal starts with, from the app.
 pub(crate) struct Request {
     pub buffer: BufferId,
@@ -541,6 +594,35 @@ mod tests {
         terminals.selected(a, second);
         assert_eq!(terminals.get(a).unwrap().lent_from, None);
         assert_eq!(terminals.last_shell(), Some(a));
+    }
+
+    #[test]
+    fn the_prompt_marks_count_what_was_sent_until_a_command_starts() {
+        use oso_term::Prompt;
+        let mut marks = super::PromptMarks::default();
+        marks.sent();
+        assert!(
+            !marks.typed() && !marks.running(),
+            "no marks, nothing known"
+        );
+        marks.mark(&Prompt::Start);
+        marks.mark(&Prompt::Input);
+        assert!(marks.typed(), "sent before the first mark still counts");
+        marks.mark(&Prompt::Output { command: None });
+        assert!(marks.running() && !marks.typed());
+        // Typed ahead while the command runs stays typed once it ends.
+        marks.sent();
+        marks.mark(&Prompt::End { exit: Some(0) });
+        marks.mark(&Prompt::Start);
+        marks.mark(&Prompt::Input);
+        assert!(marks.typed() && !marks.running());
+        // A prompt drawn again keeps it typed; only a command's start takes the line.
+        marks.mark(&Prompt::Start);
+        assert!(marks.typed());
+        marks.mark(&Prompt::Output { command: None });
+        marks.mark(&Prompt::End { exit: Some(0) });
+        marks.mark(&Prompt::Input);
+        assert!(!marks.typed() && !marks.running());
     }
 
     #[test]

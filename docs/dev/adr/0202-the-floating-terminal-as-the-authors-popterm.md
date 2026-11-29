@@ -1,6 +1,6 @@
 # 0202. The floating terminal, as the author's popterm
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); step 1 built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); built
 - Date: 2026-11-30
 
 ## Context
@@ -112,14 +112,20 @@ They approved the public items below.
 
 - **`C-~` (`terminal-float-toggle-cd`)** hides the float as `` C-` `` does, or shows it and types
   `cd` to the directory of the buffer beneath (`Editor::default_directory`, ADR 0141), and `RET`,
-  as the person would.
+  as the person would. From a terminal beneath, the directory is where that terminal started: what
+  a program says of its directory (OSC 7) never chooses where anything runs, as ADR 0141 keeps it.
+  A floating terminal `C-~` starts begins in that directory, and types nothing.
   - The path is in single quotes, each `'` in it written `'\''`; it is absolute, so it starts with
-    no `-`, and no `~`, `$`, backquote, space or `;` in it is read by the shell.
-  - Nothing is typed, and the echo area says why, while a job runs in the foreground, while the
-    program reads a password, for a path that is not UTF-8 or that holds a control character (C0,
-    `DEL` or C1), or where OSC 133 marks say the prompt holds typed text.
-  - Nothing is typed, and nothing said, where the directory the program reports (OSC 7) is that
-    one, or where a terminal just started there.
+    no `-`, and no `~`, `$`, backquote, space or `;` in it is read by the shell. A path with a
+    backslash is refused: fish reads `\\` and `\'` inside single quotes, and POSIX shells do not,
+    so no quoting reads the same in both.
+  - Nothing is typed, and the echo area says why, while its shell is still starting, while a job
+    runs in the foreground, while the program reads a password, where OSC 133 marks say a command
+    runs or the line may hold typed text, for a shell other than `sh`, `bash`, `zsh`, `fish`,
+    `dash`, `ksh` or `mksh`, which may read the quotes otherwise, and for a path that is not
+    UTF-8, not absolute, or that holds a control character (C0, `DEL` or C1) or a backslash.
+  - Nothing is typed, and nothing said, on its first `C-~` where it started in that directory. A
+    `cd` to where the shell is already is typed: harmless, and no program's word can stop it.
   - Where the shell sends no OSC 133, oso cannot tell typed text, and types (Q6), as popterm does.
     The author's shell sends none today.
   - oso does not look at the directory first, as ADR 0120 said: that would read the file system on
@@ -194,13 +200,40 @@ Approved on 2026-11-30, through the orchestrator:
   the host shows or hides the float before the next key, so that the key goes where it went as it
   was recorded.
 
+## Step 2, as built
+
+- `C-~` and ``C-M-` `` are oso's in semi-char mode, in every terminal; char mode sends them to the
+  program, as ADR 0120 keeps only `` C-` `` there. In the float, both are in its own keymap.
+- **Any of the three keys hides the floating terminal wherever it shows**, the float or its window,
+  as popterm's do; the next shows it where that key shows it.
+- **The prompt's marks:** anything oso sends the program, a key, text or a paste, counts as typed
+  until OSC 133's `C` says a command started, which took the line; a prompt drawn again (`A`) or a
+  job's end (`D`) keeps it counted, so text typed ahead while a command ran counts too. `C` until
+  `D` is a command running. With no mark ever seen, nothing is known, and it types (Q6). The host
+  keeps them per terminal (`hosted::PromptMarks`), for this check alone. A key typed and then
+  deleted still counts: the check errs toward typing nothing.
+- **The shell** is the one the terminal started, or, carried over a restart, `[terminal] shell`,
+  else `$SHELL`; none known types nothing.
+- **The line and its `RET` go in one send**, `cd '…'` and a carriage return, so that a full input
+  queue drops both or neither.
+- **Where it started** counts for the first `C-~` only, whenever that comes: its program may have
+  moved since without saying so.
+- The refusals read `A job runs in the floating terminal: no cd`, and so on, in the echo area.
+- **The window** is split below the tiled tree's root with `Editor::split_frame_below`: one more
+  child of a run down the frame, whose children keep their proportions, or a new run around the
+  root. Deleted, by ``C-M-` `` or `C-x 0`, its rows go back to the windows above in proportion,
+  as they were; once another window is split from it, it goes as any. The host remembers it and
+  the window selected before; one that shows another buffer since, or a restart, leaves it an
+  ordinary window.
+- The author chose, through the orchestrator, to press `C-~` and `` C-` `` once on their own
+  keyboard after the install, rather than a dev-only path that posts synthetic key events.
+
 ## Consequences
 
 - The buffer float shows a terminal's grid as well as text, from one place in the draw code.
 - `` C-` `` no longer reaches a terminal's program; `C-q` sends it.
 - The agent channel waits while the floating terminal shows, as for any float. The author uses it
   briefly; if that holds agents too long, the float could stop holding the channel.
-- Until step 2, ``C-M-` `` and `C-~` do nothing of popterm's.
 
 ## Alternatives considered
 
@@ -212,4 +245,7 @@ Approved on 2026-11-30, through the orchestrator:
 - **Keeping the ended terminal's buffer:** ghostel's default, which the author uses, kills it.
 - **Clearing the prompt before `cd`** (`C-e C-u`): it would destroy what the person typed (Q6).
 - **A shell integration that sends OSC 133 and OSC 7** (ADR 0120, step 6): it would let `C-~` tell
-  typed text, and skip a `cd` to where the shell is. It is its own work.
+  typed text. It is its own work.
+- **The directory a terminal beneath reports (OSC 7)** as `C-~`'s target, as popterm takes
+  ghostel's: a program's output could then choose where the shell goes and what its prompt runs
+  there.

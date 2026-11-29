@@ -83,6 +83,9 @@ struct Run {
 struct Child {
     weight: usize,
     node: Node,
+    /// The window split below the whole tree (ADR 0202), whose rows go back to the others in
+    /// proportion when it goes.
+    below: bool,
 }
 
 impl Splits {
@@ -99,6 +102,7 @@ impl Splits {
         let child = |window| Child {
             weight: 1,
             node: Node::Window(window),
+            below: false,
         };
         Self {
             root: Node::Run(Run {
@@ -197,6 +201,9 @@ impl Splits {
     /// A window of a pair takes the pair out with it, both its windows going (ADR 0122), and
     /// a pair that is the whole frame stays, as the only window does.
     pub(crate) fn remove(&mut self, window: WindowId, layout: &FrameLayout) -> bool {
+        if self.is_below_all(window) {
+            return self.remove_below_all(window, layout);
+        }
         self.remove_giving(window, layout, false)
     }
 
@@ -291,10 +298,12 @@ impl Node {
                 Child {
                     weight: first,
                     node: one,
+                    below: false,
                 },
                 Child {
                     weight: second,
                     node: two,
+                    below: false,
                 },
             ];
             *self = Self::Run(Run {
@@ -323,6 +332,7 @@ impl Node {
                         Child {
                             weight: new_weight,
                             node: Self::Window(new),
+                            below: false,
                         },
                     );
                     return true;

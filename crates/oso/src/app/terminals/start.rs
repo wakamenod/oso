@@ -192,6 +192,10 @@ impl App {
                 if !self.install_terminal(buffer, launched.terminal, &launched.passed_over) {
                     return;
                 }
+                // Which shell reads the floating terminal's `cd` (ADR 0202).
+                if let Some(hosted) = self.terminals.map.get_mut(buffer) {
+                    hosted.shell = Some(launched.shell.clone());
+                }
                 let dir = (launched.cwd.as_ref())
                     .map_or_else(String::new, |dir| format!(" in {}", dir.display()));
                 // The path only: the environment's values are never shown (ADR 0120).

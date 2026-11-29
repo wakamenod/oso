@@ -1,11 +1,13 @@
 //! A window aside an area of the tree (ADR 0122, step 6b): a review's files pane, split at the
 //! left of a window or of a whole pair, a given number of columns wide, and given back to the
-//! area at its right when it goes; and a pull request's commit list (ADR 0167), split above a
-//! window or a whole pair, a given number of rows tall, and given back to the area below it.
+//! area at its right when it goes; a pull request's commit list (ADR 0167), split above a
+//! window or a whole pair, a given number of rows tall, and given back to the area below it;
+//! and the floating terminal's window (ADR 0202), below the whole tree, a share of its rows.
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
-use super::{FrameLayout, SPLIT_COLUMNS, SPLIT_ROWS, Splits, TooSmall, Way};
+use super::{Child, FrameLayout, Node, Run, SPLIT_COLUMNS, SPLIT_ROWS, Splits, TooSmall, Way};
+use crate::frame::Percent;
 use crate::window::WindowId;
 
 impl Splits {
@@ -44,6 +46,95 @@ impl Splits {
         self.root
             .split(at, way, new, [first, total - first], true, layout);
         Ok(())
+    }
+
+    /// Puts `new` below the whole tree, across its whole width, taking `share` of its rows, a
+    /// modeline included, or fewer as the rest keeps its smallest (ADR 0202). The windows above
+    /// keep their proportions. Refused, as [`Splits::split`] refuses, when the new window would
+    /// keep less than its smallest.
+    pub(crate) fn split_below_all(
+        &mut self,
+        new: WindowId,
+        share: Percent,
+        layout: &FrameLayout,
+    ) -> Result<(), TooSmall> {
+        if self.contains(new) {
+            return Err(TooSmall);
+        }
+        let total = self.root.extent(Way::Down, layout);
+        let wanted = total * usize::from(share.get()) / 100;
+        let rest_least = self.root.least(Way::Down, layout, self.gutter);
+        let second = wanted.min(total.saturating_sub(rest_least));
+        if second < SPLIT_ROWS + 1 {
+            return Err(TooSmall);
+        }
+        let first = total - second;
+        let below = Child {
+            weight: second,
+            node: Node::Window(new),
+            below: true,
+        };
+        match &mut self.root {
+            // A run down the frame takes it as one more child, so that no run holds a run of
+            // its own way; its children's weights, their cells now, make `first` between them.
+            Node::Run(run) if run.way == Way::Down && !run.pair => {
+                run.reset(layout);
+                let above: usize = run.children.iter().map(|child| child.weight).sum();
+                let weight = (second * above).div_ceil(first.max(1)).max(1);
+                run.children.push(Child { weight, ..below });
+            }
+            root => {
+                let above = std::mem::replace(root, Node::Window(new));
+                *root = Node::Run(Run {
+                    way: Way::Down,
+                    children: vec![
+                        Child {
+                            weight: first,
+                            node: above,
+                            below: false,
+                        },
+                        below,
+                    ],
+                    pair: false,
+                });
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `window` is the one [`Splits::split_below_all`] made, still the last of the run
+    /// down the frame and still a window: once split, or moved, it goes as any window does.
+    pub(super) fn is_below_all(&self, window: WindowId) -> bool {
+        let Node::Run(run) = &self.root else {
+            return false;
+        };
+        run.way == Way::Down
+            && !run.pair
+            && (run.children.last())
+                .is_some_and(|child| child.below && child.node.is_unit_of(window))
+    }
+
+    /// Takes the window [`Splits::split_below_all`] made, which [`Splits::is_below_all`] says
+    /// `window` is, out of the tree, its rows going back to the windows above in proportion, as
+    /// they were before it.
+    pub(super) fn remove_below_all(&mut self, window: WindowId, layout: &FrameLayout) -> bool {
+        let Node::Run(run) = &mut self.root else {
+            return false;
+        };
+        debug_assert!(
+            run.children
+                .last()
+                .is_some_and(|child| child.node.is_unit_of(window))
+        );
+        // Their weights, their cells now, share the whole height again.
+        run.reset(layout);
+        run.children.pop();
+        if run.children.len() == 1
+            && let Some(child) = run.children.pop()
+        {
+            self.root = child.node;
+        }
+        true
     }
 
     /// Takes `window` out of the tree as [`Splits::remove`] does, its cells going to the window
