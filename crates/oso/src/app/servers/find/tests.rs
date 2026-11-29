@@ -404,6 +404,28 @@ fn a_helper_is_looked_for_on_path_without_the_project() {
     assert_eq!(on_path("oso-no-such-helper", &env::temp_dir()), None);
 }
 
+/// The project's own copy of a helper is never found, even on `PATH`: with a directory of
+/// this process's `PATH` that holds `sh` taken as the project, what is found is not under it.
+/// No test may set `PATH`, so this takes the one it has.
+#[cfg(unix)]
+#[test]
+fn a_helper_inside_the_project_is_left_out_of_path() {
+    let real = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let Some(dir) = env::var_os("PATH").and_then(|path| {
+        env::split_paths(&path).find(|dir| dir.is_absolute() && dir.join("sh").is_file())
+    }) else {
+        return;
+    };
+    let project = real(&dir);
+    if let Some(found) = on_path("sh", &dir) {
+        assert!(
+            !real(found.parent().unwrap()).starts_with(&project),
+            "{} is the project's",
+            found.display()
+        );
+    }
+}
+
 #[cfg(unix)]
 mod flags {
     use super::*;
