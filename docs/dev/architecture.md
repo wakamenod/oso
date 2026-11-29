@@ -1329,9 +1329,11 @@ Full details are in [`security.md`](security.md).
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read
     (`request/ask.rs`), when point goes to the line by itself (`request/point.rs`), the composer's place
     there (`request/place.rs`) and the head of a tall block (`request/head.rs`). Questions and plans are asked on the session's
-    docked card (`permissions/card.rs`), whose text and questions are
-    `sessions::native::card`'s, from what `sessions::native::wire::card` reads of the call; both are
-    answered there. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
+    docked card (`permissions/card.rs`), whose text is `sessions::native::card`'s and whose questions'
+    answers are `sessions::native::request::questions`', from what `sessions::native::wire::card`
+    reads of the call; both are answered there. The parts that will set a question in the
+    conversation (ADR 0182, R2a: its input read whole by `sessions::native::wire::questions`, its
+    block, its choices in `request/choices.rs`) are made but shown nowhere until R2b. What answers runs only as the person's key is pressed (`dispatch/answers.rs`). A key typed
     in the session's empty composer may answer it: the app judges it just before the dispatcher
     (`card/composer.rs`), which runs the card's command in place of typing it (`dispatch/card.rs`)
     ([ADR 0180](adr/0180-a-permission-card-that-stands-out-and-is-read-as-it-is.md)). A plan's

@@ -1,8 +1,8 @@
-//! Requests' fuzz target (ADR 0182, "Order"): calls made at random, of the tools a block knows and
-//! others, their fields of the wrong types and their texts made of pieces that look like oso's
-//! marks, rows and escapes. Whatever they are, only oso stands in a block's columns 0 and 1 and in
-//! its faces, wrapped too; a change's lines give back both its texts; and a title and a line keep
-//! to their rows.
+//! Calls' fuzz target (ADR 0182, "Order"); questions' is `questions/fuzz_tests.rs`, over the same
+//! pieces. Calls made at random, of the tools a block knows and others, their fields of the wrong
+//! types and their texts made of pieces that look like oso's marks, rows and escapes. Whatever they
+//! are, only oso stands in a block's columns 0 and 1 and in its faces, wrapped too; a change's
+//! lines give back both its texts; and a title and a line keep to their rows.
 //!
 //! Must not depend on: `app`, threads or a process; these tests drive the pure part only.
 //!
@@ -27,6 +27,11 @@ use crate::sessions::native::wire::tools::MAX_INPUT;
 
 /// A text of pieces that are read, or drawn, as something else somewhere.
 fn text() -> impl Strategy<Value = String> {
+    text_of(8)
+}
+
+/// As [`text`], with long texts one time in `rarely` and more.
+pub(super) fn text_of(rarely: u32) -> impl Strategy<Value = String> {
     const PIECES: [&str; 43] = [
         "a",
         "word ",
@@ -73,14 +78,14 @@ fn text() -> impl Strategy<Value = String> {
         "👩\u{200d}👩",
     ];
     prop_oneof![
-        8 => prop::collection::vec(prop::sample::select(&PIECES[..]), 0..14)
+        rarely => prop::collection::vec(prop::sample::select(&PIECES[..]), 0..14)
             .prop_map(|pieces| pieces.concat()),
         1 => ".{0,60}",
         1 => (prop::sample::select(&PIECES[..]), 1usize..3000).prop_map(|(piece, times)| piece.repeat(times)),
     ]
 }
 
-fn value() -> impl Strategy<Value = Value> {
+pub(super) fn value() -> impl Strategy<Value = Value> {
     prop_oneof![
         8 => text().prop_map(Value::String),
         1 => Just(json!(null)),
@@ -154,16 +159,36 @@ fn osos(words: &str) -> bool {
 }
 
 /// The face of the byte `at` of `body`.
-fn face_at(body: &Rendered, at: usize) -> Option<Face> {
+pub(super) fn face_at(body: &Rendered, at: usize) -> Option<Face> {
     let found = body.faces.partition_point(|(range, _)| range.end <= at);
     (body.faces.get(found))
         .filter(|(range, _)| range.contains(&at))
         .map(|(_, face)| *face)
 }
 
+/// What a line of a call's block starts with, in its mark's face, but for a change's.
+const CALL_LEADS: [&str; 5] = ["  ", "    ", "$ ", "", "$"];
+/// And of a question's, its options' numbers among them, alone where a label starts empty.
+const QUESTION_LEADS: [&str; 20] = [
+    "  ", "", "1 ", "2 ", "3 ", "4 ", "5 ", "6 ", "7 ", "8 ", "9 ", "1", "2", "3", "4", "5", "6",
+    "7", "8", "9",
+];
+
 /// Says what of `body` is not as it must be: each line starts with oso's mark, in oso's face or a
 /// changed line's, or is oso's words, and Claude's text is in neither place.
 pub(crate) fn only_oso_stands_first(body: &Rendered) -> Result<(), String> {
+    stands_first(body, &CALL_LEADS)
+}
+
+/// As [`only_oso_stands_first`], of a call's block or a question's.
+pub(crate) fn only_oso_stands_in(block: &Block) -> Result<(), String> {
+    match block.asked() {
+        Some(_) => stands_first(block.body(), &QUESTION_LEADS),
+        None => stands_first(block.body(), &CALL_LEADS),
+    }
+}
+
+fn stands_first(body: &Rendered, leads: &[&str]) -> Result<(), String> {
     let mut at = 0;
     for line in body.text.split_inclusive('\n') {
         let start = at;
@@ -187,9 +212,7 @@ pub(crate) fn only_oso_stands_first(body: &Rendered) -> Result<(), String> {
             }
             Face::RequestBody => {
                 let own = &text[..run];
-                let lead = ["  ", "    ", "$ ", "", "$"]
-                    .into_iter()
-                    .find(|lead| *lead == own);
+                let lead = leads.iter().copied().find(|lead| *lead == own);
                 match lead {
                     Some(lead) if run > 1 || text == own => lead,
                     _ => return wrong("no mark of oso's"),
@@ -277,7 +300,7 @@ fn sides(body: &Rendered) -> [Vec<String>; 2] {
 }
 
 /// Whether the first character of `text` joins a space before it.
-fn joins(text: &str) -> bool {
+pub(super) fn joins(text: &str) -> bool {
     let spaced = format!(" {text}");
     (text_clusters(&spaced, 0).next()).is_some_and(|cluster| cluster.text != " ")
 }
@@ -334,10 +357,38 @@ fn read_back(body: &Rendered) -> Option<Map<String, Value>> {
 }
 
 /// `line` without the space oso put after a carriage return at its end.
-fn unspaced(line: &str) -> &str {
+pub(super) fn unspaced(line: &str) -> &str {
     line.strip_suffix(' ')
         .filter(|line| line.trim_end_matches(' ').ends_with('\r'))
         .unwrap_or(line)
+}
+
+/// Says whether, `block` wrapped in a session's window `columns` wide, a row of it that a line
+/// goes on in starts in oso's two columns.
+pub(super) fn wraps_apart(block: &Block, columns: usize) -> Result<(), String> {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize { rows: 400, columns });
+    let id = editor.add_native_session_buffer("*claude: s*");
+    editor.show(id);
+    editor.set_wraps(id, true);
+    let title = block.title((1, 2), columns);
+    for part in [&title, block.body()] {
+        let end = editor.buffer(id).map_or(0, |buffer| buffer.text().len());
+        editor.replace_native_rows(id, end..end, &part.text, &part.runs());
+    }
+    let len = editor.buffer(id).map_or(0, |buffer| buffer.text().len());
+    if len != title.text.len() + block.body().text.len() {
+        return Err("not all of it was put".to_owned());
+    }
+    let mut screen = Screen::default();
+    editor.screen_of(editor.window().id(), &mut screen);
+    for row in screen.rows().iter().filter(|row| !row.starts_line()) {
+        let indent = screen.drawn(row).start - screen.origin(row);
+        if indent < 2 {
+            return Err(format!("{indent} in {:?}", block.body().text));
+        }
+    }
+    Ok(())
 }
 
 proptest! {
@@ -385,24 +436,7 @@ proptest! {
     /// first.
     #[test]
     fn a_wrapped_row_never_starts_in_osos_columns((tool, input) in call(), columns in 15usize..100) {
-        let block = block(&tool, &input);
-        let mut editor = Editor::default();
-        editor.set_frame_size(FrameSize { rows: 400, columns });
-        let id = editor.add_native_session_buffer("*claude: s*");
-        editor.show(id);
-        editor.set_wraps(id, true);
-        let title = block.title((1, 2), columns);
-        for part in [&title, block.body()] {
-            let end = editor.buffer(id).unwrap().text().len();
-            editor.replace_native_rows(id, end..end, &part.text, &part.runs());
-        }
-        prop_assert_eq!(editor.buffer(id).unwrap().text().len(), title.text.len() + block.body().text.len());
-        let mut screen = Screen::default();
-        editor.screen_of(editor.window().id(), &mut screen);
-        for row in screen.rows().iter().filter(|row| !row.starts_line()) {
-            let indent = screen.drawn(row).start - screen.origin(row);
-            prop_assert!(indent >= 2, "{} in {:?}", indent, block.body().text);
-        }
+        prop_assert_eq!(wraps_apart(&block(&tool, &input), columns), Ok(()));
     }
 
     /// A call's fields can be read back from its block.

@@ -434,7 +434,7 @@ impl App {
                 self.draw_card(key);
                 self.request_redraw();
             }
-            Step::Nothing => self.editor.message("No such option"),
+            Step::Nothing | Step::Unmarked | Step::Blank => self.editor.message("No such option"),
         }
     }
 

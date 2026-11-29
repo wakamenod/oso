@@ -103,7 +103,10 @@ often, so it must rebuild within 2 s.
   never the worker's. A native session's stream (ADR 0165) is read, folded into rows and
   rendered by pure functions (`native`); only `native/wire.rs` and its modules touch its JSON,
   a request's parts among them (`wire/request.rs`, shown by `native/request.rs`: its block, its
-  line and what of it was read, ADR 0182, its changes compared by `review::diff`),
+  line and what of it was read, ADR 0182, its changes compared by `review::diff`; a question's
+  input read whole by `wire/questions.rs`, its blocks made and its answers kept by
+  `request/questions.rs`, over `Block::question`, and its choices' text by `request/choices.rs`,
+  which nothing shows until R2b),
   the control layer's requests and answers included (`wire/control.rs`), the slash
   commands listed (`wire/slash.rs`) and what the status line reads of the answers
   (`wire/status_line.rs`, part 3a), what the stream says of Remote Control (`wire/remote.rs`,

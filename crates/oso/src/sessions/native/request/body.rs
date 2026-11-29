@@ -1,11 +1,11 @@
-//! What a call's block shows under its title (ADR 0182): what runs, why, and every other field, all
-//! of it, a change as a diff.
+//! What a request's block shows under its title (ADR 0182): of a call, what runs, why, and every
+//! other field, all of it, a change as a diff; of a question, its header, its text and each option.
 //!
 //! Must not depend on: the app or the UI; plain functions over what `wire` read. The comparison of a
 //! change alone reads the clock, for the time its caller gives.
 //!
-//! - Columns 0 and 1 are oso's: a line of Claude's has oso's mark there (`$ `, `+ `, `- `) or
-//!   U+0020 twice, and a line that has neither is oso's words, from column 0. A mark of Claude's
+//! - Columns 0 and 1 are oso's: a line of Claude's has oso's mark there (`$ `, `+ `, `- `, an
+//!   option's number) or U+0020 twice, and a line that has neither is oso's words, from column 0. A mark of Claude's
 //!   that would join what is before it goes on `◌`.
 //! - A line starts in [`Face::RequestBody`], or in a changed line's face with its mark, and oso's
 //!   marks and words alone are in the one. Its other text is Claude's, in no face, a changed line's, or the quiet one.
@@ -22,8 +22,10 @@ use std::time::Instant;
 
 use oso_core::display_map::text_clusters;
 
+use super::Places;
 use crate::review::diff::hunks;
 use crate::sessions::native::render::{Face, Rendered};
+use crate::sessions::native::wire::card::Asked;
 use crate::sessions::native::wire::request::{Part, Shown};
 use crate::sessions::native::wire::tools::MAX_INPUT;
 
@@ -132,6 +134,34 @@ pub(super) fn body(
         }
     };
     (body.out, body.count, hidden)
+}
+
+/// The body of the question `asked`: its header, its text, then each option, its number in oso's
+/// columns, its label and its description; where each is; `None` over [`MAX_LINES`], as a question
+/// is shown whole or not asked.
+pub(super) fn question(asked: &Asked) -> Option<(Rendered, Places)> {
+    let mut body = Body::default();
+    if !asked.header.is_empty() {
+        body.text(INDENT, &asked.header, Some(Face::Dim));
+    }
+    body.text(INDENT, &asked.question, None);
+    let question = 0..body.out.text.len();
+    let mut options = Vec::with_capacity(asked.options.len());
+    for (at, (label, description)) in asked.options.iter().enumerate() {
+        let start = body.out.text.len();
+        // At most nine, so that a number is one column.
+        let number = char::from_digit(u32::try_from(at + 1).ok()?, 10)?;
+        body.text(&format!("{number} "), label, None);
+        if !description.is_empty() {
+            body.text(INDENT, description, Some(Face::Dim));
+        }
+        // Past its lines it is not asked: the rest is not walked.
+        if body.left_out > 0 {
+            return None;
+        }
+        options.push(start..body.out.text.len());
+    }
+    (body.left_out == 0).then_some((body.out, Places { question, options }))
 }
 
 /// A body as it is put together.
@@ -395,7 +425,7 @@ fn index(number: u32) -> usize {
 }
 
 /// Whether `text`'s first character would join a space before it, as the display has it.
-fn joins(text: &str) -> bool {
+pub(super) fn joins(text: &str) -> bool {
     let Some(first) = text.chars().next().filter(|c| !c.is_ascii()) else {
         return false;
     };
