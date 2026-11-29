@@ -168,12 +168,19 @@ impl App {
                     self.editor
                         .message(format!("Made je's template directory {shown}"));
                 }
+                // Served now, as no command follows to serve them: the next key would.
                 match file {
-                    Some(file) => self.editor.request_visit(file, oso_core::load::UNASKED),
-                    None => self.editor.request_listing(ListingRequest::Open {
-                        directory,
-                        point: None,
-                    }),
+                    Some(file) => {
+                        self.editor.request_visit(file, oso_core::load::UNASKED);
+                        self.serve_files();
+                    }
+                    None => {
+                        self.editor.request_listing(ListingRequest::Open {
+                            directory,
+                            point: None,
+                        });
+                        self.serve_listings();
+                    }
                 }
             }
         }
