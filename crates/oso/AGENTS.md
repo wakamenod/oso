@@ -66,9 +66,10 @@ often, so it must rebuild within 2 s.
   let agents read (`terminal-allow-agent-read`), never while its program reads a password.
 - `src/app/servers.rs` runs language servers (ADR 0138): one per project root and entry, each
   on `oso-lsp`'s threads, started from an open (`app/starts.rs`), the `lsp-*` commands
-  (`commands/lsp.rs`), trust and the configuration (`config/lsp.rs`, the built-in table and
-  `[lsp]`). Its `Gate` checks `git::TrustedRoot` and finds the program (`servers/find.rs`) on
-  the server's thread. A server's diagnostics go into its buffers, and the message at point
+  (`commands/lsp.rs`), trust and the configuration (`config/lsp.rs`, `[lsp]`, and
+  `config/lsp/builtin.rs`, the built-in table). Its `Gate` (`servers/gate.rs`) checks
+  `git::TrustedRoot`, finds the program and the programs the server runs itself, and looks for
+  the files it takes its flags from (`servers/find.rs`), on the server's thread. A server's diagnostics go into its buffers, and the message at point
   waits 300 ms there (`servers/diagnostics.rs`); its reports of files no buffer holds are kept
   there for `M-g d` and the agent channel's `diagnostics`, in one order
   (`channel::diagnostics::ordered`); `M-g d`'s rows are built on `oso-diagnostics` (`servers/diagnostics/rows.rs`). An answer's several places, and `M-?`'s references, are listed (`servers/xrefs.rs`), their rows built on `oso-xrefs` (`servers/xrefs/rows.rs`), each file's lines read by `grep/preview/lines.rs`. `C-M-i`'s answer opens the completion popup (`servers/complete.rs`, which also asks as the person types, after a trigger character or three identifier characters at rest, and resolves the selected item; the asks themselves and who made them are `servers/asks.rs`'), whose keys are `commands/popup.rs` and `bindings/popup.rs` in the transient layer `dispatch/transient.rs` closes, drawn by `app/draw/float/popup.rs`. A server's description at point (`C-c C-d`) goes to its float from `servers/hover.rs`, drawn by `draw/float/hover.rs`. `C-c C-r`'s code actions are listed and

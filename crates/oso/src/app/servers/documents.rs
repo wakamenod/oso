@@ -108,12 +108,11 @@ fn may_be_sent(buffer: &Buffer) -> bool {
         && !buffer.is_terminal()
 }
 
-/// Whether `buffer` may be opened with `running`'s server: it may be sent, and is in the
-/// server's project and mode. Its URI, if so.
+/// Whether `buffer` may be opened with `running`'s server: it may be sent, is in the server's
+/// project and mode, and is a file the server follows. Its URI, if so.
 fn fits(id: BufferId, buffer: &Buffer, running: &Running) -> Option<String> {
-    let fits = may_be_sent(buffer)
-        && belongs(id, buffer, running)
-        && running.entry.modes.contains(&buffer.mode());
+    let fits =
+        may_be_sent(buffer) && belongs(id, buffer, running) && follows(buffer, &running.entry);
     if !fits {
         return None;
     }
@@ -126,6 +125,14 @@ fn belongs(id: BufferId, buffer: &Buffer, running: &Running) -> bool {
     buffer.project() == Some(running.project) || super::places::joins(id, buffer, running)
 }
 
+/// Whether `entry`'s server follows `buffer`'s mode and file: bash-language-server none of
+/// zsh's (ADR 0192, Q5).
+fn follows(buffer: &Buffer, entry: &crate::config::LspEntry) -> bool {
+    buffer
+        .path()
+        .is_some_and(|path| entry.follows(buffer.mode(), path))
+}
+
 /// Whether the agent opened `buffer`, and the person has not let its open go (ADR 0118): only
 /// its own settling opens it with a server.
 fn the_agents(buffer: &Buffer) -> bool {
@@ -136,9 +143,10 @@ impl App {
     /// The server running for `id`'s project and mode, or that it joined, by its place.
     pub(super) fn running_for(&self, id: BufferId) -> Option<usize> {
         let buffer = self.editor.buffer(id)?;
-        self.servers.running.iter().position(|running| {
-            belongs(id, buffer, running) && running.entry.modes.contains(&buffer.mode())
-        })
+        self.servers
+            .running
+            .iter()
+            .position(|running| belongs(id, buffer, running) && follows(buffer, &running.entry))
     }
 
     /// Whether opening `id` would open it with a server that runs or would start: it fits, and
@@ -285,7 +293,7 @@ impl App {
                     gone.push(id);
                     continue;
                 }
-                if no_longer_fits(buffer, belongs, &running.entry.modes) {
+                if no_longer_fits(buffer, belongs) || !follows(buffer, &running.entry) {
                     gone.push(id);
                     continue;
                 }
@@ -339,14 +347,13 @@ impl App {
 }
 
 /// Whether `buffer`, whose document a server has, no longer fits it: it may hold secrets now,
-/// is read-only for its bytes, or left the server's project, `belongs` false, or modes. Its
-/// size is the server thread's to judge, as it grows and shrinks.
-fn no_longer_fits(buffer: &Buffer, belongs: bool, modes: &[Mode]) -> bool {
+/// is read-only for its bytes, or left the server's project, `belongs` false. Its size is the
+/// server thread's to judge, as it grows and shrinks.
+fn no_longer_fits(buffer: &Buffer, belongs: bool) -> bool {
     buffer.is_secret()
         || matches!(
             buffer.read_only(),
             Some(ReadOnly::InvalidUtf8 | ReadOnly::Binary)
         )
         || !belongs
-        || !modes.contains(&buffer.mode())
 }

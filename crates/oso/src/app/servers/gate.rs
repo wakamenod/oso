@@ -1,0 +1,89 @@
+//! What a language server starts with, and the gate its thread runs before each start (ADR
+//! 0138, Which servers; ADR 0192): the trust, the program, the programs it runs itself and the
+//! files it takes its flags from, with what each project has been told once.
+//!
+//! Must not depend on: the editor or the window system; the gate runs on the server's thread
+//! and looks at files only through `find`.
+
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use oso_lsp::server::{Found, Gate, Start};
+
+use super::find;
+use crate::config::LspEntry;
+use crate::git::TrustedRoot;
+
+/// What the server of `entry` for `root` starts with.
+pub(super) fn start_of(root: &std::path::Path, entry: &LspEntry, number: usize) -> Start {
+    Start {
+        name: entry.name.clone(),
+        number,
+        root: root.to_owned(),
+        inherit: entry.env.clone(),
+        section: entry.section.clone(),
+        options: entry.options.clone(),
+    }
+}
+
+/// The gate the server's thread runs before each start: the trust, then the program, then the
+/// programs it runs itself and the files it takes its flags from, each missing one said once a
+/// project in `said` (ADR 0192).
+pub(super) fn gate(
+    trust: &TrustedRoot,
+    entry: &LspEntry,
+    root: &std::path::Path,
+    said: &Said,
+) -> Gate {
+    let trust = trust.clone();
+    let (helpers, flags_from, options) = (entry.helpers, entry.flags_from, entry.options.clone());
+    let said = said.clone();
+    let how = find::Where {
+        in_project: entry.in_project.clone(),
+        command: entry.command.clone(),
+        also_in: entry.also_in,
+    };
+    let root = root.to_owned();
+    Box::new(move || {
+        trust.check()?;
+        let mut notes = Vec::new();
+        // With no choice left, why each program inside the project was passed over goes with
+        // the reason, so that it reaches `*LSP*` too.
+        let (executable, args) = find::program(&how, &root, &mut notes).map_err(|why| {
+            std::iter::once(why)
+                .chain(notes.iter().cloned())
+                .collect::<Vec<_>>()
+                .join("; ")
+        })?;
+        let (options, mut missing) =
+            find::helpers(helpers, options.as_ref(), |name| find::on_path(name, &root));
+        missing.extend(find::no_flags(flags_from, &root));
+        missing.retain(|line| said.first(&root, line));
+        Ok(Found {
+            executable,
+            args,
+            notes,
+            options,
+            said: missing,
+        })
+    })
+}
+
+/// The lines each project has been told, shared by the gates of every server, so that a line
+/// is said once a project, not at each start.
+#[derive(Debug, Clone, Default)]
+pub(super) struct Said(Arc<Mutex<HashSet<(PathBuf, String)>>>);
+
+impl Said {
+    /// Whether `line` is new to the project at `root`, which it is no longer.
+    fn first(&self, root: &Path, line: &str) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert((root.to_owned(), line.to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests;

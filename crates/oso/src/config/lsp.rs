@@ -9,7 +9,7 @@
 //! here. The program is found when its server starts, on the server's thread.
 
 use oso_core::buffer::Mode;
-use serde_json::{Map, Number, Value, json};
+use serde_json::{Map, Number, Value};
 use toml::Spanned;
 use toml::de::{DeTable, DeValue};
 
@@ -17,6 +17,10 @@ use super::modes::{MODES, server_mode_names};
 use super::problems::{Found, cut, quoted};
 use super::settings::{env_names, switch};
 use super::{table, type_name, unknown};
+
+mod builtin;
+
+use builtin::{builtin, entry};
 
 /// The most entries `[lsp.servers]` takes.
 pub(super) const MAX_SERVERS: usize = 64;
@@ -55,6 +59,63 @@ pub struct Entry {
     /// The section of the settings it asks `workspace/configuration` for.
     pub section: Option<String>,
     pub options: Option<Value>,
+    /// The programs it runs itself, which oso finds and names in its settings (ADR 0192): only
+    /// a built-in entry has them.
+    pub helpers: &'static [Helper],
+    /// The files of its modes it does not follow, by name (ADR 0192, Q5).
+    pub skips: Skips,
+    /// The files under the root it takes its compile flags from: with none there, its start
+    /// says so once a project (ADR 0192, Q7).
+    pub flags_from: &'static [&'static str],
+}
+
+impl Entry {
+    /// Whether it follows a buffer of `mode` visiting `path`.
+    pub fn follows(&self, mode: Mode, path: &std::path::Path) -> bool {
+        self.modes.contains(&mode) && !self.skips.covers(path)
+    }
+}
+
+/// A program a server runs itself, which oso finds as it finds every program (`PATH`, never
+/// the project) and whose absolute path, or `""` when it is not installed, goes in the server's
+/// settings, unless the person's `options` name one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Helper {
+    pub program: &'static str,
+    /// Where its path goes in the settings, as a JSON pointer (`/shfmt/path`).
+    pub setting: &'static str,
+    /// What the server goes without when it is not installed, for the person (`lint`).
+    pub without: &'static str,
+}
+
+/// The files of an entry's modes it does not follow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Skips {
+    Nothing,
+    /// zsh's: `.zsh` files, ignoring ASCII case, and zsh's own start-up files, which Bash's
+    /// mode holds but ShellCheck refuses.
+    Zsh,
+}
+
+/// The names of zsh's start-up files, compared exactly, as `Mode::for_path` does.
+pub(super) const ZSH_NAMES: [&str; 5] = [".zshrc", ".zshenv", ".zprofile", ".zlogin", ".zlogout"];
+
+impl Skips {
+    /// Whether a file at `path` is one of those skipped, by its name alone.
+    pub fn covers(self, path: &std::path::Path) -> bool {
+        match self {
+            Self::Nothing => false,
+            Self::Zsh => {
+                let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+                    return false;
+                };
+                ZSH_NAMES.contains(&name)
+                    || std::path::Path::new(name)
+                        .extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("zsh"))
+            }
+        }
+    }
 }
 
 /// A program in the project's `node_modules/.bin`, run with `args`, when `needs`, a file under
@@ -99,121 +160,13 @@ impl Lsp {
             .iter()
             .find(|entry| entry.modes.contains(&mode))
     }
-}
 
-/// What ruby-lsp takes from oso's environment: the person's Ruby and gems, as chruby, rbenv,
-/// asdf and mise set them (ADR 0192). Never `BUNDLE_GEMFILE`: with it, ruby-lsp would not
-/// compose its own bundle.
-const RUBY_ENV: [&str; 24] = [
-    "GEM_HOME",
-    "GEM_PATH",
-    "GEM_SPEC_CACHE",
-    "BUNDLE_PATH",
-    "BUNDLE_APP_CONFIG",
-    "BUNDLE_USER_HOME",
-    "BUNDLE_USER_CONFIG",
-    "BUNDLE_USER_CACHE",
-    "BUNDLE_WITH",
-    "BUNDLE_WITHOUT",
-    "RUBY_ROOT",
-    "RUBY_ENGINE",
-    "RUBY_VERSION",
-    "RBENV_ROOT",
-    "RBENV_VERSION",
-    "ASDF_DIR",
-    "ASDF_DATA_DIR",
-    "MISE_DATA_DIR",
-    "MISE_CONFIG_DIR",
-    "MISE_CACHE_DIR",
-    "MISE_STATE_DIR",
-    "XDG_DATA_HOME",
-    "XDG_CONFIG_HOME",
-    "XDG_CACHE_HOME",
-];
-
-/// oso's own table (ADR 0138, Q2).
-fn builtin() -> Vec<Entry> {
-    let entry = |name: &str, modes: &[Mode], command: &[&str]| Entry {
-        name: name.to_owned(),
-        modes: modes.to_vec(),
-        in_project: Vec::new(),
-        command: command.iter().map(|word| (*word).to_owned()).collect(),
-        also_in: AlsoIn::Nowhere,
-        env: Vec::new(),
-        section: Some(name.to_owned()),
-        options: None,
-    };
-    vec![
-        Entry {
-            also_in: AlsoIn::CargoBin,
-            // rustup's proxy needs them when they are not the defaults (step 3's Q3).
-            env: vec!["CARGO_HOME".into(), "RUSTUP_HOME".into()],
-            // Its own target directory, so that its checks never wait on `cargo`'s lock.
-            options: Some(json!({"cargo": {"targetDir": true}})),
-            ..entry("rust-analyzer", &[Mode::Rust], &["rust-analyzer"])
-        },
-        Entry {
-            also_in: AlsoIn::GoBin,
-            // The person's Go settings, from oso's own environment: without them gopls's module
-            // loading would ask the public proxy about private modules.
-            env: [
-                "GOPATH",
-                "GOROOT",
-                "GOBIN",
-                "GOFLAGS",
-                "GOPROXY",
-                "GOPRIVATE",
-                "GONOPROXY",
-                "GONOSUMDB",
-                "GOSUMDB",
-                "GOINSECURE",
-                "GOMODCACHE",
-                "GOTOOLCHAIN",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-            options: Some(json!({
-                "usePlaceholders": true,
-                "gofumpt": true,
-                "staticcheck": true,
-                "completeUnimported": true,
-                "matcher": "CaseSensitive",
-            })),
-            ..entry("gopls", &[Mode::Go], &["gopls"])
-        },
-        Entry {
-            // The project's own TypeScript, as the author's set-up runs it: its server before
-            // the native compiler's (ADR 0138, Which servers).
-            in_project: vec![
-                InProject {
-                    program: "typescript-language-server",
-                    args: &["--stdio"],
-                    needs: Some("node_modules/typescript/lib/tsserver.js"),
-                },
-                InProject {
-                    program: "tsc",
-                    args: &["--lsp", "--stdio"],
-                    needs: None,
-                },
-            ],
-            section: None,
-            ..entry(
-                "typescript",
-                &[Mode::TypeScript, Mode::Tsx, Mode::JavaScript],
-                &["tsc", "--lsp", "--stdio"],
-            )
-        },
-        entry("texlab", &[Mode::Latex], &["texlab"]),
-        entry("sourcekit-lsp", &[Mode::Swift], &["sourcekit-lsp"]),
-        entry("taplo", &[Mode::Toml], &["taplo", "lsp", "stdio"]),
-        entry("marksman", &[Mode::Markdown], &["marksman", "server"]),
-        Entry {
-            env: RUBY_ENV.map(str::to_owned).to_vec(),
-            // Its settings come with no section of `workspace/configuration`.
-            section: None,
-            ..entry("ruby-lsp", &[Mode::Ruby], &["ruby-lsp"])
-        },
-    ]
+    /// The server of a buffer of `mode` visiting `path`, if one is on and follows that file:
+    /// the mode's one server, which may skip some of its files (ADR 0192, Q5).
+    pub fn for_file(&self, mode: Mode, path: &std::path::Path) -> Option<&Entry> {
+        self.for_mode(mode)
+            .filter(|entry| entry.follows(mode, path))
+    }
 }
 
 /// The changes one `[lsp.servers.<name>]` names.
@@ -476,16 +429,7 @@ fn apply(mut entries: Vec<Entry>, changes: Vec<Change>, found: &mut Found) -> Ve
         }
         let mut entry = match existing {
             Some(index) => entries[index].clone(),
-            None => Entry {
-                name: change.name.clone(),
-                modes: Vec::new(),
-                command: Vec::new(),
-                in_project: Vec::new(),
-                also_in: AlsoIn::Nowhere,
-                env: Vec::new(),
-                section: Some(change.name.clone()),
-                options: None,
-            },
+            None => entry(&change.name, &[], &[]),
         };
         if let Some(modes) = change.modes {
             entry.modes = modes;
