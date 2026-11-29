@@ -1,0 +1,203 @@
+# 0191. Local tools and services
+
+- Status: Accepted
+- Date: 2026-11-29
+
+## Context
+
+On 2026-11-29 the author chose to port two of their Emacs packages into oso as built-in Rust
+commands, since oso has no scripting ([ADR 0001](0001-no-user-scripting.md)):
+
+- **jejeje.el** drives `je`, a competitive programming CLI: it fetches a contest's samples
+  (`je prepare`), runs a solution against them (`je test --command …`), shows the contest
+  (`je info`, `.je-meta.json`), opens the problem's page, the template directory
+  (`je config template_dir`) and the version (`je -V`).
+- **enghi.el** is the client of enghi, a local wiki and GTD server with a JSON API on
+  `127.0.0.1` (port 7777 by default). enghi has no CLI for pages or captures, only that API.
+  What the author uses every day is two of its commands: a capture of one line to the Inbox,
+  which `claude -p` then tidies in the background, and the task list, a float over the frame
+  that shows the GTD lists and changes a task's status with one key. For a task's details they
+  open its page in the browser.
+
+The author cut everything web: no web view, no form injection for submitting, no browser
+focus channel, no dashboard. What is left needs three things settled before either port
+starts: how oso talks to a local HTTP service, how it runs a person's CLI tools, and what text
+may go to such a service or to Claude.
+
+The forces:
+
+- **oso has no network code** ([ADR 0010](0010-process-and-network-policy.md)), and `deny.toml`
+  bans the HTTP crates by name, `ureq` among them. [ADR 0175](0175-dictation-through-typewhisper.md)
+  already calls a loopback HTTP API, TypeWhisper's, as runs of curl through
+  `oso-platform::process`, with the address and the body on curl's standard input.
+- The UI thread never waits on I/O or processes. Opening a file or project runs nothing.
+- Every process goes through `oso-platform::process`, resolved from user configuration or from
+  `PATH` without the project's directories ([ADR 0137](0137-starting-processes-with-posix-spawn.md)).
+- The system's opener takes only `https` addresses (ADR 0127, step 5a, Q5).
+- A buffer that may hold secrets gives none of its text away
+  ([ADR 0028](0028-secrets-handling.md), [ADR 0044](0044-control-socket-trust-and-secret-buffers.md)).
+- `claude -p` already runs isolated for a space's names and a dictation's fix
+  (`sessions::oneshot`).
+- Neither feature may show or do anything for a person who has not set it up.
+
+The floats both features show (a test run's results, the task list) and the calendar the task
+list's `s` asks a date in are editor UI, and are decided in ADR 0193.
+
+## Decision
+
+### Loopback HTTP goes through curl
+
+- **A call to a local service is a run of curl**, as ADR 0175's are. ADR 0010 and `deny.toml`
+  stay as they are.
+- **The transport moves out of `dictation::api` into a module of its own**, `loopback`, which
+  dictation and enghi share. It keeps ADR 0175's rules:
+  - curl's arguments are only `-q --config -`; the address, the headers, any token and the
+    body are in the configuration on its standard input;
+  - the host is `127.0.0.1`, fixed in the module; only the port comes from configuration;
+  - `noproxy = "*"`, `proto = "=http"`, `max-redirs = 0`, `globoff`, `http1.1`, a `max-time`
+    and a `max-filesize` for each call, the status written after the body;
+  - only `oso-platform::process`'s base variables, no terminal, a session of its own.
+- **A body over a pipe's size is written from a thread of its own** while the answer is read,
+  so a large body blocks neither curl nor the caller. A body is JSON that oso wrote,
+  re-escaped for curl's quoting.
+- **A path's segments and a query's values are percent-encoded** by the module; a path the
+  module is given must start with `/` and hold no `?`, `#`, space or control.
+- **Every call runs on a thread of the feature's**, never on the UI thread, one call at a time
+  for each feature.
+
+### enghi's address
+
+- **`[enghi] url`** takes only `http://127.0.0.1:PORT`, with an optional trailing `/`. Any
+  other host, `localhost` and `[::1]` included, any other scheme, a user part, a path or a
+  query is refused with its line.
+- **With no `[enghi] url`, enghi's commands are not there** (below), and oso calls nothing.
+
+### Opening enghi's pages in the browser
+
+- **The one `http` address oso opens is the configured enghi origin**: `http://127.0.0.1:PORT`
+  with `[enghi] url`'s port, and a path oso builds. Every other address stays `https` only.
+- `oso-platform::process` gains a second entry beside `open_link`, which takes the port and the
+  path, never a whole address, and writes the address itself. The path is one of enghi's
+  routes, built by oso from a number or a percent-encoded name the server gave: the GTD top
+  (`/gtd`), a task's page (`/gtd/clarify/ID`), a project's (`/gtd/project/ID`) or a wiki page
+  (`/wiki/SLUG`).
+- **What opens it:** `RET` on a task or a project in the task list, a task filed as a page
+  with `f` (its new page), and `enghi-browse-gtd` (the GTD top).
+- A task's own URL, from its data, opens only if it is `https`, as any address does.
+
+### A person's CLI tools
+
+- **jejeje is there when `je` is found**: `[jejeje] je` by absolute path, else `je` from `PATH`
+  without the current directory. oso looks once at start and again at each reload of
+  `config.toml`, on a thread; each command looks again, without the project's directories,
+  when it runs. No `[jejeje]` table is needed.
+- **oso never downloads, installs or updates `je`**, as jejeje.el does; it only runs the one
+  installed.
+- **A run command comes from `config.toml` or oso's own defaults only**:
+  `[jejeje.run.<extension>]`, with `compile` and `run` as argument arrays, and `{file}`,
+  `{dir}`, `{stem}` and `{out}` as the only placeholders. oso has defaults for C++, C, Python,
+  Rust, Go, JavaScript and Ruby, which a table replaces. No shell runs them. Nothing in a
+  project (no `.dir-locals.el` equivalent, no `.je-meta.json` field) names a program. A program
+  in the array is resolved by oso, as `je` is, and passed to `je test` by absolute path, so
+  `je`'s own `PATH` lookup does not choose it. A path with a space is refused, as `je` splits
+  its command on spaces.
+- **What a tool writes is shown, never run**: its output is cut (1 MiB a run), its controls,
+  invisible and bidi characters shown as text, and kept out of the log, as a language server's
+  text is ([ADR 0138](0138-language-servers.md)). `NO_COLOR=1` is set, so no escapes come.
+- **A problem's page opens only on the four judges' `https` hosts**, through `open_link`; any
+  other address from `.je-meta.json` is shown and put in the kill ring.
+- **`jejeje-template`** reads `je config template_dir`, and opens the file of the current
+  file's name there, else the directory's listing ([ADR 0134](0134-a-directory-editor.md)). A
+  directory that is not there is made first, as jejeje.el does, and the echo area says so.
+- **`jejeje-version`** shows `je -V`'s first line in the echo area.
+
+### Claude
+
+- **A capture's tidy is a `sessions::oneshot` run**, with the run's isolation unchanged: no
+  tool, no MCP server, no project setting, a new private directory, the input on standard input
+  as one JSON object the system prompt calls data. It runs with `haiku` unless `[enghi]
+  tidy_model` says, and is on unless `[enghi] tidy = false`. Its directory joins `oneshot`'s
+  list, so the sessions list leaves it out, and an exit or a restart stops it.
+- **What comes back is checked before it is sent on**: a title and a note within their caps,
+  their controls dropped, and a URL kept only if it is `http(s)` and appears in the captured
+  line as it was typed. The update carries the version the capture returned, so an item changed
+  meanwhile is left alone.
+
+### Secrets and text from outside
+
+- **No text of a buffer that may hold secrets goes to enghi, to a tool, or to Claude.** A
+  command that would send a region or a line of one is refused, and a prompt opened around
+  such a buffer offers no default from it.
+- **A capture typed while a buffer that may hold secrets is shown goes to enghi but is not
+  tidied**, as a dictation into such a buffer gets no fix (ADR 0175).
+- **What enghi or a tool answers is the person's data, shown as outside text**: cleaned as
+  above, capped per answer (1 MiB, 1000 tasks a list), and never written to the log, which
+  records only a call's route and status.
+
+### Reach and visibility
+
+- **Every command of both features is `Person`** ([ADR 0085](0085-agent-channel-and-oso-mcp.md)):
+  each spawns a process. No tool of the agent channel or of `oso mcp` reaches them.
+- **Until it is set up, a feature is invisible and inert**: its commands are registered, but
+  `M-x`, `where-is` and the key list leave them out, its keys and its menu are unbound, and
+  nothing of it runs. The editor keeps the names to leave out, which the host sets from what it
+  found.
+- **Keys, once set up:** jejeje's menu on `C-c j` (`p` prepare, `t` test, `i` info, `w` the
+  problem's page, `T` template, `V` version). enghi has two keys and no menu: `C-c n c`
+  captures and `C-c n p` opens the task list.
+
+## Steps
+
+Each step is a pull request or a few, and fills in its "as built" here.
+
+1. This ADR.
+2. **`loopback`**: dictation's transport moved out and made general, with no change in what
+   dictation does.
+3. **jejeje**: the setup, `info`, the problem's page, `template`, `version` and the menu
+   (`C-c j`); `test`, its results in a float (ADR 0193); `prepare`.
+4. **enghi, first milestone**: the setup and the opening of its pages; capture and tidy
+   (`C-c n c`); the task list in a float (ADR 0193, `C-c n p`) with its one-key actions, the
+   ones that ask questions, and `s` with the calendar.
+5. **enghi, later**: pages in a buffer saved with `C-c C-c`, the server's version in a second
+   buffer on a conflict, carried over `oso-restart`; search as you type, each kind of result
+   opening; the work log, with code links to the remote's GitHub page, else the path and line;
+   editing projects. No uploads, no capture of a region.
+
+## The author's choices
+
+On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;
+jejeje set up by `je` alone; `je` never downloaded; argument arrays with defaults, no shell;
+the test results in a centred float; `template` and `version` kept; the four judges' hosts
+only; `127.0.0.1` only; `tidy` on with `haiku`; `https` only, but for the configured enghi
+origin. Then: a missing template directory is made, then opened; `je` is looked for at start
+and at each reload; enghi has only `C-c n c` and `C-c n p`, no menu; the browser opens from
+`RET` in the task list, from `f`, and for the GTD top.
+
+## Changes to accepted ADRs
+
+- **[ADR 0127](0127-source-control-and-github.md), "Opening (Q5)":** "`oso_platform::process::open_link`,
+  the system's opener …, takes only an `https` address". `open_link` stays as it is. A second
+  entry beside it opens `http://127.0.0.1:PORT` with the port of `[enghi] url` and a path of
+  enghi's routes that oso builds, and nothing else (above).
+
+## Consequences
+
+- The one rule that keeps sockets out of oso holds, and the two loopback users share one
+  audited transport.
+- Each call costs a process start, a few milliseconds.
+- curl must be installed: `/usr/bin/curl` on macOS and most Linux systems, `curl.exe` on
+  Windows 10 and later, or `[enghi] curl`.
+- `je` installed while oso runs shows up at the next reload of `config.toml` or start.
+- `docs/dev/security.md` gains each rule as its step is built.
+
+## Alternatives considered
+
+- **`ureq` without TLS:** one process fewer per call, but it reverses ADR 0010's mechanical
+  ban for a single local server, and adds `ureq`, `ureq-proto`, `http`, `httparse`, `utf-8` and
+  `base64`, none of which `Cargo.lock` holds.
+- **An HTTP client of oso's own over `std::net`:** no dependency, but socket and parsing code
+  in oso, which is what ADR 0010 keeps out.
+- **A CLI for enghi:** enghi has none for pages or captures, and writing one is outside oso.
+- **Opening any `http` address on the loopback:** a task's or a file's URL could then reach
+  any local service through the browser; only the configured origin and routes oso builds are
+  needed.

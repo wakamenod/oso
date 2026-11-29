@@ -1,6 +1,6 @@
 # 0127. Source control and GitHub
 
-- Status: Accepted, amended by 0168 and 0177; "A message that a secret was yanked into, as
+- Status: Accepted, amended by 0168, 0177 and 0191; "A message that a secret was yanked into, as
   amended" (2026-11-28)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
