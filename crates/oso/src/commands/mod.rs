@@ -368,7 +368,18 @@ mod tests {
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",
         "enghi-capture",
+        "enghi-list-done",
+        "enghi-list-down",
+        "enghi-list-next",
+        "enghi-list-open-page",
+        "enghi-list-open-url",
+        "enghi-list-previous",
+        "enghi-list-reload",
+        "enghi-list-skip",
+        "enghi-list-someday",
+        "enghi-list-up",
         "enghi-status",
+        "enghi-task-list",
         // Emergency copies.
         "emergency-copies-back",
         "emergency-copies-refresh",

@@ -506,7 +506,8 @@ network features.
   slug is used only percent-encoded in a route. The log records a call's route and status,
   nothing it carried or got back. Its commands are `Person`. Another local process on the
   port while enghi is down would answer in its place: its answers are only shown, written out,
-  and `enghi-browse-gtd` would open its page.
+  `enghi-browse-gtd` and the task list's `RET` would open its pages, and the task list's `o`
+  would open an `https` address it gave, which the list shows only once opened.
 - The one `http` address oso opens is a page of the configured enghi origin:
   `oso_platform::process::open_loopback_link` takes the port and a path, and writes
   `http://127.0.0.1:PORT` and the path itself; the path must be `/`-led segments of
@@ -515,7 +516,15 @@ network features.
   `/gtd/project/ID`, `/wiki/SLUG`), an id as its number and a slug encoded as one segment.
   The opener's spawn line logs no such address, only that one argument went, as the path
   holds enghi's ids and names.
-  Every other address still opens only as `https`, through `open_link`.
+  Every other address still opens only as `https`, through `open_link`; a task's or a
+  project's own address from enghi goes through `open_link_unlogged`, which takes the same
+  addresses and keeps them out of the spawn line. The task list (E3) opens a row's page only
+  through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
+  the agent channel does not read (ADR 0193), an action's result, an opened address or why the
+  lists did not come, goes to the echo area withheld from the channel, the dev socket, the log
+  and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that
+  brings lists is under way, and a reload keeps the chosen row on its task, so a key acts on
+  the row it was pressed on; a row read with no version is not changed.
 - `jejeje-test` (step 3, J2) builds the buffer's file and runs `je test` on it, in trusted and
   untrusted projects alike (the author's exception, ADR 0191's "Trust"). Its command comes only
   from `[jejeje.run.EXTENSION]`, oso's own table or what the person types after `C-u`, checked

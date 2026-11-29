@@ -174,6 +174,9 @@ pub enum Mode {
     /// A native session's plan being edited before it is approved, `*plan: NAME*`, shown in
     /// place of its transcript: Claude's plan, then the person's (ADR 0165, part 3d).
     Plan,
+    /// enghi's task list, `*enghi*`, in its float: the GTD lists, which oso writes from what
+    /// enghi answers, with keys of its own (ADR 0191, E3).
+    Enghi,
     /// `*jejeje*`, what `je test` and `je info` wrote, which oso writes and a buffer float shows
     /// (ADR 0191, ADR 0193): `t` runs the test again.
     Jejeje,
@@ -290,6 +293,7 @@ impl Mode {
             Self::Request => "Request",
             Self::Answer => "Answer",
             Self::Todo => "Todo",
+            Self::Enghi => "enghi",
             Self::Plan => "Plan",
             Self::Jejeje => "je",
         }
@@ -356,6 +360,7 @@ impl Mode {
             | Self::Request
             | Self::Answer
             | Self::Todo
+            | Self::Enghi
             | Self::Plan => None,
         };
         given.unwrap_or_default()
@@ -426,6 +431,7 @@ impl Mode {
             | Self::Request
             | Self::Answer
             | Self::Todo
+            | Self::Enghi
             | Self::GitDiscarded
             | Self::Sessions => None,
         }
@@ -586,6 +592,7 @@ mod tests {
         assert!(Mode::Terminal.indent_rules().is_none());
         assert!(Mode::Directory.indent_rules().is_none());
         assert!(Mode::Sessions.indent_rules().is_none());
+        assert!(Mode::Enghi.indent_rules().is_none());
     }
 
     #[test]

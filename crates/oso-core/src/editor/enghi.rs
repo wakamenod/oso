@@ -18,6 +18,8 @@ pub enum EnghiRequest {
     /// if `tidy`: not when a buffer that may hold secrets was shown as it was typed (ADR 0191,
     /// step 4, E2).
     Capture { text: String, tidy: bool },
+    /// Open the task list, or act in it with one of its keys.
+    TaskList(TaskListAct),
 }
 
 impl std::fmt::Debug for EnghiRequest {
@@ -30,8 +32,35 @@ impl std::fmt::Debug for EnghiRequest {
                 .debug_struct("Capture")
                 .field("tidy", tidy)
                 .finish_non_exhaustive(),
+            Self::TaskList(act) => f.debug_tuple("TaskList").field(act).finish(),
         }
     }
+}
+
+/// What a key of enghi's task list asks (ADR 0191, E3): the host keeps the lists and the row
+/// each has chosen, so a key names only what it does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TaskListAct {
+    /// Ask enghi for the lists and show them in a float.
+    Open,
+    /// Choose the row below, or above.
+    Down,
+    Up,
+    /// Show the next list, or the one before.
+    NextList,
+    PreviousList,
+    /// Ask enghi for the lists again.
+    Reload,
+    /// Move the chosen task to Someday.
+    Someday,
+    /// Complete the chosen task, or the chosen project.
+    Done,
+    /// Skip this time of the chosen task, which repeats.
+    Skip,
+    /// Open the chosen task's or project's own address, if it is `https`.
+    OpenUrl,
+    /// Open the chosen task's or project's page of enghi's in the browser.
+    OpenPage,
 }
 
 impl Editor {
@@ -48,8 +77,24 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
-    use super::EnghiRequest;
+    use super::{EnghiRequest, TaskListAct};
     use crate::editor::Editor;
+
+    #[test]
+    fn the_task_list_s_keys_are_asked_in_order() {
+        let mut editor = Editor::default();
+        for act in [TaskListAct::Open, TaskListAct::Down, TaskListAct::Done] {
+            editor.request_enghi(EnghiRequest::TaskList(act));
+        }
+        assert_eq!(
+            editor.take_enghi_requests(),
+            [
+                EnghiRequest::TaskList(TaskListAct::Open),
+                EnghiRequest::TaskList(TaskListAct::Down),
+                EnghiRequest::TaskList(TaskListAct::Done),
+            ]
+        );
+    }
 
     #[test]
     fn requests_are_taken_oldest_first_once() {

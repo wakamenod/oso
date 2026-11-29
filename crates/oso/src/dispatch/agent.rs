@@ -428,6 +428,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Request
         | Mode::Answer
         | Mode::Plan
+        | Mode::Enghi
         | Mode::Sessions => true,
         Mode::Fundamental
         | Mode::SessionMove

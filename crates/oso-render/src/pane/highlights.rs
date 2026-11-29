@@ -44,6 +44,8 @@ impl Face {
             Highlight::CardKey => Self::MenuKey,
             // A request is on the card's background (ADR 0182).
             Highlight::RequestBody => Self::Card,
+            // enghi's chosen row, as a completion's chosen candidate (ADR 0191, E3).
+            Highlight::EnghiCurrent => Self::CompletionSelected,
             Highlight::SessionWorking => Self::SessionWorking,
             Highlight::SessionDone => Self::SessionDone,
             Highlight::SessionQuiet => Self::SessionQuiet,

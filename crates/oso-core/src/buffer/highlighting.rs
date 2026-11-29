@@ -307,6 +307,7 @@ impl Buffer {
             | Mode::Request
             | Mode::Answer
             | Mode::Todo
+            | Mode::Enghi
             | Mode::GitDiscarded
             | Mode::Sessions => false,
         };
@@ -509,6 +510,7 @@ impl Buffer {
                     | Mode::Card
                     | Mode::Request
                     | Mode::Todo
+                    | Mode::Enghi
                     | Mode::Directory
                     | Mode::GitStatus
                     | Mode::GitGraph

@@ -3,9 +3,10 @@
 //! once it is; `enghi-status` goes through curl to `127.0.0.1` and the port, and says the
 //! version, a refusal written out, and a server that is gone. `C-c n c` captures a line at
 //! once and a stand-in `claude` tidies it, the change carrying the version the capture
-//! returned; a capture typed beside a buffer that may hold secrets is not tidied (E2). No test
-//! calls the person's own enghi or a real `claude`, and none opens a page, which would start
-//! the browser.
+//! returned; a capture typed beside a buffer that may hold secrets is not tidied (E2). The task
+//! list (E3) opens in its float, changes a task at the version read and reloads, hides behind a
+//! prompt, and logs no title. No test calls the person's own enghi or a real `claude`, and none
+//! opens a page, which would start the browser: no flow presses `RET` or `o` in the task list.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the address's
 //! checks, the calls, what an answer is taken to say and the opener's path have their own
@@ -23,8 +24,13 @@ use serde_json::{Value, json};
 use super::config::set_mode;
 use super::harness::{App, Scratch};
 
-/// enghi's commands, hidden until it is set up.
-const COMMANDS: [&str; 3] = ["enghi-browse-gtd", "enghi-capture", "enghi-status"];
+/// Some of enghi's commands, hidden until it is set up.
+const COMMANDS: [&str; 4] = [
+    "enghi-browse-gtd",
+    "enghi-capture",
+    "enghi-status",
+    "enghi-task-list",
+];
 
 /// The fake enghi, running until the flow ends.
 struct Fake {
@@ -171,6 +177,139 @@ fn enghi_is_hidden_until_its_url_is_read_and_says_its_status() {
     // Taking the url away hides enghi again.
     replace(&config, "");
     app.wait_for("enghi hidden again", |state| hidden(state, true));
+    // What enghi said stays out of the log.
+    let log = app.stop_and_read_log();
+    assert!(!log.contains("locked"), "a refusal reached the log");
+    assert!(!log.contains("0.3.13"), "the version reached the log");
+}
+
+/// A task as enghi's API gives one.
+fn task(id: u64, title: &str, state: &str, version: u64) -> Value {
+    let created = "2026-11-01 10:00:00";
+    json!({"id": id, "title": title, "state": state, "version": version, "created_at": created})
+}
+
+/// `{"tasks": [...]}`, as a route's answer.
+fn tasks(tasks: &[Value]) -> Value {
+    json!({"status": 200, "body": {"tasks": tasks}})
+}
+
+/// The requests of `method` and `path`, without the query.
+fn asked<'a>(requests: &'a [Value], method: &str, path: &str) -> Vec<&'a Value> {
+    (requests.iter())
+        .filter(|request| request["method"] == method)
+        .filter(|request| {
+            let target = request["path"].as_str().unwrap_or("");
+            target.split('?').next() == Some(path)
+        })
+        .collect()
+}
+
+/// The fake enghi of the task list's flow: an Inbox of two tasks, then, after `m` moved the
+/// first, an Inbox of one and a Someday of it.
+fn task_list_fake(scratch: &Scratch) -> Fake {
+    let read = task(1, "Read the secret plan", "inbox", 3);
+    let water = task(2, "Water the plants", "inbox", 1);
+    let empty = tasks(&[]);
+    // Each load asks the six lists in turn; the second comes after `m` moved the first task.
+    let mut lists = vec![tasks(&[read.clone(), water.clone()])];
+    lists.extend(std::iter::repeat_n(empty.clone(), 5));
+    lists.push(tasks(&[water]));
+    lists.extend(std::iter::repeat_n(empty.clone(), 4));
+    lists.push(tasks(&[task(1, "Read the secret plan", "someday", 4)]));
+    Fake::start(
+        scratch,
+        &json!({"routes": {
+            "GET /api/tasks": lists,
+            "GET /api/projects": [{"status": 200, "body": {"projects": []}}],
+            "GET /api/projects/stalled": [{"status": 200, "body": {"projects": []}}],
+            "PATCH /api/tasks/1": [{"status": 200, "body": task(1, "Read the secret plan", "someday", 4)}],
+        }}),
+    )
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_task_list_shows_in_its_float_changes_a_task_and_reloads() {
+    let scratch = Scratch::new("enghi-tasks");
+    set_mode(scratch.path(), 0o700);
+    let fake = task_list_fake(&scratch);
+    let at = format!("127.0.0.1:{}", fake.port);
+    let config = scratch.write(
+        "config.toml",
+        format!("[enghi]\nurl = \"http://{at}\"\n").as_bytes(),
+    );
+    set_mode(&config, 0o644);
+    let mut app = App::start_with_config(None, scratch.path(), &config);
+    app.wait_until_ready();
+    app.wait_for("enghi shown", |state| hidden(state, false));
+    let before = app.screenshot();
+
+    app.send_keys("C-c n p");
+    let float = json!({"buffer": "*enghi*", "shown": true});
+    let state = app.wait_for("the task list", |state| state["float"] == float);
+    // The float's text is the person's data: the state names the float, never its rows.
+    assert!(!state.to_string().contains("secret plan"), "{state}");
+    let shown = app.screenshot();
+    assert!(
+        shown.differs_in(&before, 0..shown.height) > 0,
+        "the list shows"
+    );
+    let requests = fake.requests();
+    assert_eq!(
+        asked(&requests, "GET", "/api/tasks").len(),
+        6,
+        "{requests:?}"
+    );
+    let first = asked(&requests, "GET", "/api/tasks")[0]["path"].clone();
+    assert_eq!(first, "/api/tasks?state=inbox&limit=1000");
+    assert_eq!(asked(&requests, "GET", "/api/projects").len(), 1);
+    assert_eq!(asked(&requests, "GET", "/api/projects/stalled").len(), 1);
+
+    // `m` moves the chosen task to Someday at the version it was read at, then the lists come
+    // again, the float still shown.
+    app.send_keys("m");
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while asked(&fake.requests(), "GET", "/api/projects/stalled").len() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "no reload: {:?}",
+            fake.requests()
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    let requests = fake.requests();
+    let patch = asked(&requests, "PATCH", "/api/tasks/1");
+    assert_eq!(patch.len(), 1, "{requests:?}");
+    assert_eq!(patch[0]["content_type"], "application/json");
+    let body: Value = serde_json::from_str(patch[0]["body"].as_str().unwrap()).unwrap();
+    assert_eq!(body, json!({"state": "someday", "version": 3}));
+    assert_eq!(app.state()["float"], float);
+
+    // `j`, `TAB` and `S-TAB` move in it and keep it shown.
+    for keys in ["j", "k", "TAB", "S-TAB"] {
+        app.send_keys(keys);
+        assert_eq!(app.state()["float"], float, "{keys}");
+    }
+
+    // A prompt hides it, and it comes back as the prompt closes.
+    app.send_keys("M-x");
+    let state = app.state();
+    assert_eq!(state["float"]["shown"], false);
+    app.send_keys("C-g");
+    assert_eq!(app.state()["float"], float);
+
+    // `q` closes it, and its buffer goes.
+    app.send_keys("q");
+    let state = app.state();
+    assert_eq!(state["float"], Value::Null);
+    let requests = fake.requests().len();
+    drop(fake);
+    // What enghi answered stays out of the log: no title, no page's address.
+    let log = app.stop_and_read_log();
+    assert!(!log.contains("secret plan"), "a title reached the log");
+    assert!(!log.contains("/gtd/"), "a page's address reached the log");
+    assert!(requests >= 17, "{requests}");
 }
 
 /// A stand-in `claude -p` for a tidy, in `scratch`'s `claude` directory: it adds its input to

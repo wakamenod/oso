@@ -173,6 +173,11 @@ are rounded.
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
   back as it was.
+- **enghi's task list** (`C-c n p`, [ADR 0191](adr/0191-local-tools-and-services.md), E3) is
+  such a float, 28 rows at the completion float's place: the last action's result, a tab line
+  with each list's count, 15 rows with `›` on the chosen one (lit as a chosen candidate) and
+  `▶` on a task being worked on, then a rule and the keys. Its height is the same whichever
+  list shows; a shorter frame shows fewer rows, and a narrower one cuts titles.
 - **A date prompt** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
   floats at the completion float's place: its label and answer on the first row, then a month's
   calendar centred under them, the month's name, the weekdays from Sunday and six weeks. Today

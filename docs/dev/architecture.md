@@ -301,6 +301,12 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `enghi-*`, and `C-c n c` is unbound. A capture's tidy (`app/enghi/tidy.rs`) runs the
   person's `claude -p` through `sessions::oneshot` on an `oso-enghi-tidy` thread, in the state
   directory's `enghi-tidy`; its change goes back through `oso-enghi`.
+  The task list (`C-c n p`, step 4, E3) is `*enghi*` in a buffer float
+  ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)): the host keeps the
+  lists and the chosen rows (`app/enghi/list.rs`), writes only the rows shown
+  (`app/enghi/draw.rs`) and carries out each key (`app/enghi/tasks.rs`,
+  `app/enghi/task_list.rs`); the thread brings the lists and makes the changes
+  (`app/enghi/fetch.rs`), and lists the list no longer holds go back to it to be freed.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

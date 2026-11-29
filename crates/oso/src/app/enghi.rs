@@ -17,9 +17,16 @@
 //!   returned. At most [`MAX_TIDIES`] run at once, and an exit or a restart kills them. A tidy's
 //!   words reach the echo area alone, withheld from the dev socket and agents, and never
 //!   `*Messages*` or the log.
+//! - The task list (`task_list`, E3) shows the lists this thread brings in a float, and its
+//!   changes go through this thread too; lists it holds no more are freed here.
 
 mod api;
+mod draw;
+mod fetch;
+mod list;
 mod route;
+mod task_list;
+mod tasks;
 mod tidy;
 
 use std::path::PathBuf;
@@ -30,7 +37,9 @@ use std::time::Duration;
 use oso_core::editor::EnghiRequest;
 
 use api::{Call, Id, Problem};
+use list::Lists;
 use route::Route;
+use tasks::TaskList;
 use tidy::Tidied;
 
 use super::{App, UserEvent, Waker};
@@ -43,12 +52,25 @@ const MAX_TIDIES: usize = 4;
 /// enghi's state in the app.
 #[derive(Default)]
 pub(super) struct Enghi {
-    /// The thread's jobs, once one was sent.
-    jobs: Option<mpsc::Sender<Job>>,
+    /// The thread's work, once some was sent.
+    jobs: Option<mpsc::Sender<Work>>,
     /// The tidies under way.
     tidies: Vec<Tidying>,
     /// The next tidy's number.
     next_tidy: u64,
+    /// The task list, from `C-c n p` until its float closes (ADR 0191, E3).
+    list: Option<TaskList>,
+    /// Jobs that bring lists still under way, whichever list asked: until none is, a change
+    /// waits, as the rows shown may not be what enghi holds.
+    lists_under_way: usize,
+}
+
+/// What the thread is sent.
+enum Work {
+    Job(Job),
+    /// Lists the task list holds no more, freed there rather than on the UI thread: 7000 tasks'
+    /// texts at most.
+    Free(Box<Lists>),
 }
 
 /// A tidy under way.
@@ -73,6 +95,7 @@ pub(super) struct At {
 }
 
 /// What a job does.
+#[derive(PartialEq, Eq)]
 enum Kind {
     /// Say whether enghi runs, and its version.
     Status,
@@ -86,6 +109,12 @@ enum Kind {
         tidied: Tidied,
         typed: String,
     },
+    /// Make a change, if any, then bring the task list's lists.
+    Lists(Option<fetch::Act>),
+    /// Open a task's or a project's page of enghi's, for the task list's result line.
+    ListOpen(Route),
+    /// Open a task's or a project's own address, for the task list's result line.
+    ListUrl(String),
 }
 
 /// Whether a capture is tidied.
@@ -140,6 +169,14 @@ enum Found {
         at: At,
         answer: Result<Option<Tidied>, String>,
     },
+    /// The task list's lists, or why they did not come, and what a change before them came
+    /// to.
+    Lists {
+        lists: Result<Box<Lists>, String>,
+        said: Option<String>,
+    },
+    /// What an action of the task list came to, for its result line.
+    ListSaid(String),
 }
 
 impl std::fmt::Debug for Found {
@@ -149,13 +186,17 @@ impl std::fmt::Debug for Found {
             Self::Said(_) => f.write_str("Said(..)"),
             Self::Captured { .. } => f.write_str("Captured { .. }"),
             Self::Tidied { id, .. } => write!(f, "Tidied {{ id: {id}, .. }}"),
+            Self::Lists { .. } => f.write_str("Lists { .. }"),
+            Self::ListSaid(_) => f.write_str("ListSaid(..)"),
         }
     }
 }
 
 impl App {
-    /// Carries out what commands asked of enghi since the last event.
+    /// Carries out what commands asked of enghi since the last event, once the task list is in
+    /// step with its float.
     pub(super) fn sync_enghi(&mut self) {
+        self.settle_task_list();
         for request in self.editor.take_enghi_requests() {
             let settings = self.configuration.enghi();
             let Some(port) = settings.port() else {
@@ -175,14 +216,23 @@ impl App {
                     };
                     Kind::Capture { text, tidy }
                 }
+                EnghiRequest::TaskList(act) => match self.task_list_key(act) {
+                    Some(kind) => kind,
+                    None => continue,
+                },
             };
+            let settings = self.configuration.enghi();
             let at = At {
                 port,
                 curl: settings.curl(),
                 timeout: settings.timeout(),
             };
+            if matches!(kind, Kind::Lists(_)) {
+                self.enghi.lists_under_way += 1;
+            }
             self.send_enghi(Job { kind, at });
         }
+        self.task_list_drew();
     }
 
     /// Carries out what a thread found.
@@ -202,13 +252,16 @@ impl App {
                 at,
                 answer,
             } => self.enghi_tidied(id, (captured, typed, at), answer),
+            Found::Lists { lists, said } => self.task_lists_done(lists, said),
+            Found::ListSaid(said) => self.task_list_said(said),
         }
         self.request_redraw();
     }
 
     fn enghi_say(&mut self, said: Said) {
         match said {
-            Said::Plain(said) => self.editor.message(said),
+            // Unlogged: it may quote what enghi said (ADR 0191).
+            Said::Plain(said) => self.editor.message_unlogged(said),
             // Its words are the person's and Claude's: in the echo area alone, withheld from
             // the dev socket and agents, and never in `*Messages*`.
             Said::Withheld(said) => self.editor.echo_withheld_text(said),
@@ -326,32 +379,61 @@ impl App {
 
     /// Sends `job` to the thread, starting it if it is not there.
     fn send_enghi(&mut self, job: Job) {
-        let job = match &self.enghi.jobs {
-            Some(jobs) => match jobs.send(job) {
+        self.send_work(Work::Job(job));
+    }
+
+    /// Sends `work` to the thread, starting it if it is not there: not for lists to free.
+    fn send_work(&mut self, work: Work) {
+        let work = match &self.enghi.jobs {
+            Some(jobs) => match jobs.send(work) {
                 Ok(()) => return,
-                Err(mpsc::SendError(job)) => job,
+                Err(mpsc::SendError(work)) => work,
             },
-            None => job,
+            None => work,
+        };
+        let Work::Job(job) = work else {
+            return;
         };
         let (jobs, taken) = mpsc::channel();
         let waker = self.waker.clone();
         let started = thread::Builder::new()
             .name("oso-enghi".into())
-            .spawn(move || work(&taken, &waker));
+            .spawn(move || work_on(&taken, &waker));
         if let Err(e) = started {
             log::error!("cannot start enghi's thread: {e}");
+            if matches!(job.kind, Kind::Lists(_)) {
+                self.enghi.lists_under_way = self.enghi.lists_under_way.saturating_sub(1);
+            }
             return self.editor.message("enghi could not start its thread");
         }
-        let _ = jobs.send(job);
+        let _ = jobs.send(Work::Job(job));
         self.enghi.jobs = Some(jobs);
     }
 }
 
-/// The thread: each job in turn, until the app drops its end.
-fn work(jobs: &mpsc::Receiver<Job>, waker: &Waker) {
-    for job in jobs {
+/// The thread: each job in turn, until the app drops its end. Lists to free are dropped
+/// here.
+fn work_on(jobs: &mpsc::Receiver<Work>, waker: &Waker) {
+    for work in jobs {
+        let job = match work {
+            Work::Job(job) => job,
+            Work::Free(lists) => {
+                drop(lists);
+                continue;
+            }
+        };
         let done = match job.kind {
             Kind::Open(route) => Found::Said(Said::Plain(open(job.at.port, &route))),
+            Kind::ListOpen(route) => Found::ListSaid(open(job.at.port, &route)),
+            Kind::ListUrl(url) => Found::ListSaid(task_list::open_url(&url)),
+            // A change's result is told before its lists come.
+            Kind::Lists(act) => match Curl::at(&job.at.curl, "[enghi] curl") {
+                Ok(mut curl) => task_list::lists(&mut curl, &job.at, act.as_ref(), Some(waker)),
+                Err(e) => Found::Lists {
+                    lists: Err(e),
+                    said: None,
+                },
+            },
             kind => match Curl::at(&job.at.curl, "[enghi] curl") {
                 Ok(mut curl) => call_for(&mut curl, &job.at, kind),
                 Err(e) => Found::Said(Said::Plain(e)),
@@ -389,6 +471,9 @@ fn call_for(transport: &mut dyn Transport, at: &At, kind: Kind) -> Found {
             transport, port, timeout, captured, &tidied, &typed,
         )),
         Kind::Open(route) => Found::Said(Said::Plain(open(port, &route))),
+        Kind::Lists(act) => task_list::lists(transport, at, act.as_ref(), None),
+        Kind::ListOpen(route) => Found::ListSaid(open(port, &route)),
+        Kind::ListUrl(url) => Found::ListSaid(task_list::open_url(&url)),
     }
 }
 

@@ -112,7 +112,8 @@ impl Table {
             | Mode::Card
             | Mode::Request
             | Mode::Answer
-            | Mode::Todo => Self::Fundamental,
+            | Mode::Todo
+            | Mode::Enghi => Self::Fundamental,
         }
     }
 }

@@ -118,6 +118,7 @@ impl Language {
             | Mode::Request
             | Mode::Answer
             | Mode::Todo
+            | Mode::Enghi
             | Mode::GitDiscarded
             | Mode::Sessions => None,
         }

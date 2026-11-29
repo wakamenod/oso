@@ -20,7 +20,7 @@
     not(test),
     expect(
         dead_code,
-        reason = "the capture and the task list make the other calls (ADR 0191, step 4, E2 and E3)"
+        reason = "the capture and the task list's questions make the rest (ADR 0191, E2, E4)"
     )
 )]
 
@@ -318,6 +318,9 @@ pub struct Task {
     pub waiting_for: String,
     pub scheduled_on: String,
     pub created_at: String,
+    /// How it repeats, as enghi's rule says it (empty if it does not), and its area's name.
+    pub recurrence: String,
+    pub area: String,
     /// The version it was read at, which a change carries.
     pub version: u64,
     /// Whether it is being worked on.
@@ -331,6 +334,7 @@ pub struct Project {
     pub title: String,
     pub url: String,
     pub status: String,
+    pub area: String,
     pub version: u64,
     /// How many next actions it has.
     pub next_count: u64,
@@ -392,12 +396,17 @@ pub fn status(value: &Value) -> Result<Status, Problem> {
 ///
 /// When it is not one.
 pub fn task(value: &Value) -> Result<Task, Problem> {
+    task_with(value, true)
+}
+
+/// A task, with its note unless `note` is false.
+fn task_with(value: &Value, note: bool) -> Result<Task, Problem> {
     let object = value.as_object().ok_or(Problem::Unreadable)?;
     let id = id_of(object).ok_or(Problem::Unreadable)?;
     Ok(Task {
         id,
         title: text(object, "title", MAX_TITLE),
-        note: text(object, "note", MAX_NOTE),
+        note: (note.then_some("note")).map_or_else(String::new, |at| text(object, at, MAX_NOTE)),
         url: text(object, "url", MAX_URL),
         state: text(object, "state", MAX_FIELD),
         project: object
@@ -409,20 +418,22 @@ pub fn task(value: &Value) -> Result<Task, Problem> {
         waiting_for: text(object, "waiting_for", MAX_FIELD),
         scheduled_on: text(object, "scheduled_on", MAX_FIELD),
         created_at: text(object, "created_at", MAX_FIELD),
+        recurrence: text(object, "recurrence", MAX_FIELD),
+        area: text(object, "area_name", MAX_FIELD),
         version: whole(object, "version"),
         working: object.get("working").and_then(Value::as_bool) == Some(true),
     })
 }
 
 /// [`Call::Tasks`]'s answer, `{"tasks": [...]}`: at most [`MAX_ITEMS`], what is not a task
-/// left out.
+/// left out, and with no note, which the task list never shows.
 ///
 /// # Errors
 ///
 /// When it holds no list of tasks.
 pub fn tasks(value: &Value) -> Result<Vec<Task>, Problem> {
     Ok(items(value, "tasks")?
-        .filter_map(|item| task(item).ok())
+        .filter_map(|item| task_with(item, false).ok())
         .take(MAX_ITEMS)
         .collect())
 }
@@ -439,6 +450,7 @@ pub fn project(value: &Value) -> Result<Project, Problem> {
         title: text(object, "title", MAX_TITLE),
         url: text(object, "url", MAX_URL),
         status: text(object, "status", MAX_FIELD),
+        area: text(object, "area_name", MAX_FIELD),
         version: whole(object, "version"),
         next_count: whole(object, "next_count"),
     })

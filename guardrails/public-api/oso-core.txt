@@ -65,6 +65,7 @@ pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Directory
+pub oso_core::buffer::Mode::Enghi
 pub oso_core::buffer::Mode::Fundamental
 pub oso_core::buffer::Mode::GitCommit
 pub oso_core::buffer::Mode::GitDiscarded
@@ -1606,6 +1607,7 @@ pub oso_core::editor::EnghiRequest::Capture
 pub oso_core::editor::EnghiRequest::Capture::text: alloc::string::String
 pub oso_core::editor::EnghiRequest::Capture::tidy: bool
 pub oso_core::editor::EnghiRequest::Status
+pub oso_core::editor::EnghiRequest::TaskList(oso_core::editor::TaskListAct)
 impl core::clone::Clone for oso_core::editor::EnghiRequest
 pub fn oso_core::editor::EnghiRequest::clone(&self) -> oso_core::editor::EnghiRequest
 impl core::cmp::Eq for oso_core::editor::EnghiRequest
@@ -2686,6 +2688,27 @@ impl core::fmt::Debug for oso_core::editor::Step
 pub fn oso_core::editor::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Step
 impl core::marker::StructuralPartialEq for oso_core::editor::Step
+pub enum oso_core::editor::TaskListAct
+pub oso_core::editor::TaskListAct::Done
+pub oso_core::editor::TaskListAct::Down
+pub oso_core::editor::TaskListAct::NextList
+pub oso_core::editor::TaskListAct::Open
+pub oso_core::editor::TaskListAct::OpenPage
+pub oso_core::editor::TaskListAct::OpenUrl
+pub oso_core::editor::TaskListAct::PreviousList
+pub oso_core::editor::TaskListAct::Reload
+pub oso_core::editor::TaskListAct::Skip
+pub oso_core::editor::TaskListAct::Someday
+pub oso_core::editor::TaskListAct::Up
+impl core::clone::Clone for oso_core::editor::TaskListAct
+pub fn oso_core::editor::TaskListAct::clone(&self) -> oso_core::editor::TaskListAct
+impl core::cmp::Eq for oso_core::editor::TaskListAct
+impl core::cmp::PartialEq for oso_core::editor::TaskListAct
+pub fn oso_core::editor::TaskListAct::eq(&self, &oso_core::editor::TaskListAct) -> bool
+impl core::fmt::Debug for oso_core::editor::TaskListAct
+pub fn oso_core::editor::TaskListAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::TaskListAct
+impl core::marker::StructuralPartialEq for oso_core::editor::TaskListAct
 pub enum oso_core::editor::TerminalRequest
 pub oso_core::editor::TerminalRequest::Keys(alloc::vec::Vec<oso_core::key::KeyPress>)
 pub oso_core::editor::TerminalRequest::Open
@@ -6965,6 +6988,7 @@ pub oso_core::syntax::Highlight::DiredMark
 pub oso_core::syntax::Highlight::DiredMarked
 pub oso_core::syntax::Highlight::DiredSpecial
 pub oso_core::syntax::Highlight::DiredSymlink
+pub oso_core::syntax::Highlight::EnghiCurrent
 pub oso_core::syntax::Highlight::Function
 pub oso_core::syntax::Highlight::GitBranchLocal
 pub oso_core::syntax::Highlight::GitBranchRemote

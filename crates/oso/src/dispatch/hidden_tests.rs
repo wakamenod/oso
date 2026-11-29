@@ -264,3 +264,22 @@ fn a_users_key_to_a_hidden_menu_opens_nothing() {
     send(&mut dispatcher, &mut editor, "C-h k C-c z");
     assert_eq!(echo(&editor), "C-c z opens a menu");
 }
+
+#[test]
+fn enghi_s_task_list_key_is_undefined_until_enghi_is_set_up() {
+    let mut dispatcher = Dispatcher::new();
+    let mut editor = Editor::with_buffer(Buffer::from_text("notes.txt", "abc\n"));
+    hide(&mut editor, &commands::enghi::HIDDEN);
+    // With enghi hidden, `C-c n` binds nothing, so it is no prefix.
+    send(&mut dispatcher, &mut editor, "C-c n");
+    assert_eq!(echo(&editor), "C-c n is undefined");
+    assert!(editor.take_enghi_requests().is_empty());
+    hide(&mut editor, &[]);
+    send(&mut dispatcher, &mut editor, "C-c n p");
+    assert_eq!(
+        editor.take_enghi_requests(),
+        [oso_core::editor::EnghiRequest::TaskList(
+            oso_core::editor::TaskListAct::Open
+        )]
+    );
+}
