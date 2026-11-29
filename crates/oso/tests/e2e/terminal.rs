@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod float;
 mod mouse;
 mod oso_restart;
 mod quit_idle;

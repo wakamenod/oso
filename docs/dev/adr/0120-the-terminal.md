@@ -1,6 +1,6 @@
 # 0120. The terminal
 
-- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173 and 0183;
+- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183 and 0202;
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29)
 - Date: 2026-11-12
 

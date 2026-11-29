@@ -648,6 +648,8 @@ mod enghi_tests;
 #[cfg(test)]
 mod file_tests;
 #[cfg(test)]
+mod float_terminal_tests;
+#[cfg(test)]
 mod format_tests;
 #[cfg(test)]
 mod global_mark_tests;

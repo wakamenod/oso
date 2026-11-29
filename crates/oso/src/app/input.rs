@@ -272,6 +272,12 @@ impl App {
         // (ADR 0138), the wheel scrolls it, and elsewhere what is under the pointer.
         // A menu hides the float, and the wheel scrolls what is under it.
         let float = !self.dispatcher.menu_open() && over(self.editor.buffer_float_layout(), cell);
+        // Over the floating terminal, the wheel goes to its terminal, as over a tiled one
+        // (ADR 0202).
+        if float && let Some((shown, _)) = self.float_shown() {
+            self.wheel_terminal(shown, (rows, columns), at);
+            return Some((shown, false));
+        }
         if float || over(self.editor.hover_layout(), cell) {
             let moved = rows != 0
                 && if float {
@@ -319,7 +325,10 @@ impl App {
 }
 
 /// Whether `cell`, a row and a column, is in the float `regions` lay out, while one shows.
-fn over(regions: Option<oso_core::frame::FloatRegions>, cell: Option<(usize, usize)>) -> bool {
+pub(in crate::app) fn over(
+    regions: Option<oso_core::frame::FloatRegions>,
+    cell: Option<(usize, usize)>,
+) -> bool {
     regions.zip(cell).is_some_and(|(regions, (row, column))| {
         let cells = regions.outer;
         (cells.row..cells.row + cells.rows).contains(&row)

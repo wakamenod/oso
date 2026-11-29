@@ -56,6 +56,9 @@ pub(crate) struct Hosted {
     /// `Buffer::hosts_session`'s opposite: a carried `claude` whose session did not come back
     /// is neither.
     pub person_shell: bool,
+    /// It is the floating terminal's (ADR 0202), which `terminal` never switches to, and
+    /// whose buffer goes once its program ends.
+    pub float: bool,
     /// Whether the program was last told it has the focus (mode 1004).
     pub focused: Option<bool>,
     /// An agent session's state, reason and age, for its modeline (ADR 0121 step 3).
@@ -88,6 +91,7 @@ impl Hosted {
             ready: false,
             selected: 0,
             person_shell: false,
+            float: false,
             focused: None,
             session_note: String::new(),
             note: String::new(),
@@ -221,6 +225,21 @@ impl Terminals {
         hosted
     }
 
+    /// Adds the floating terminal's, which runs the person's shell but which `terminal` never
+    /// switches to (ADR 0202).
+    pub(crate) fn add_float(&mut self, buffer: BufferId) -> &mut Hosted {
+        let hosted = self.add_shell(buffer);
+        hosted.float = true;
+        hosted
+    }
+
+    /// The floating terminal's buffer, while it has one (ADR 0202).
+    pub(crate) fn float(&self) -> Option<BufferId> {
+        (self.map.iter())
+            .find(|(_, hosted)| hosted.float)
+            .map(|(id, _)| *id)
+    }
+
     /// Starts `buffer`'s terminal over, with an empty screen and no program yet, keeping the
     /// window whose size it takes: a stopped session resumed in its buffer (ADR 0121), so no
     /// shell of the person's.
@@ -303,11 +322,11 @@ impl Terminals {
 
     /// The person's shell terminal still running that was selected last, for `terminal`
     /// (ADR 0120, Q2; ADR 0156): a hosted session's buffer is never one, however recently
-    /// selected.
+    /// selected, nor the floating terminal's (ADR 0202).
     pub(crate) fn last_shell(&self) -> Option<BufferId> {
         self.map
             .iter()
-            .filter(|(_, hosted)| hosted.person_shell && hosted.running())
+            .filter(|(_, hosted)| hosted.person_shell && !hosted.float && hosted.running())
             .max_by_key(|(_, hosted)| hosted.selected)
             .map(|(id, _)| *id)
     }
@@ -522,6 +541,19 @@ mod tests {
         terminals.selected(a, second);
         assert_eq!(terminals.get(a).unwrap().lent_from, None);
         assert_eq!(terminals.last_shell(), Some(a));
+    }
+
+    #[test]
+    fn the_floating_terminal_is_never_the_last_shell() {
+        let (a, b) = ids();
+        let mut terminals = Terminals::default();
+        terminals.add_shell(a);
+        terminals.add_float(b);
+        let window = Editor::default().window().id();
+        terminals.selected(b, window);
+        assert_eq!(terminals.last_shell(), Some(a));
+        assert_eq!(terminals.float(), Some(b));
+        assert!(terminals.get(b).unwrap().person_shell);
     }
 
     #[test]

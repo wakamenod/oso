@@ -21,6 +21,7 @@ pub(super) use adopt::Coming;
 pub(crate) mod carry;
 #[cfg(feature = "dev")]
 mod dev_state;
+pub(crate) mod float;
 mod ime;
 mod input;
 mod mouse;
@@ -48,6 +49,8 @@ pub(super) struct Host {
     /// The machine's name, read once, which tells a program's directory on it from one on
     /// another machine (ADR 0141).
     pub(super) host_name: Option<String>,
+    /// Where the floating terminal shows, for the instance and over a restart (ADR 0202).
+    pub(super) float_at: float::FloatAt,
 }
 
 impl Host {
@@ -62,6 +65,7 @@ impl Host {
             hidden_due: None,
             pointer: mouse::Pointing::default(),
             host_name: oso_platform::host::name(),
+            float_at: float::FloatAt::default(),
         }
     }
 }
@@ -77,6 +81,7 @@ impl App {
             match request {
                 TerminalRequest::Open { new } => self.open_terminal(new),
                 TerminalRequest::Restart => self.restart_asked_for(),
+                TerminalRequest::Float(ask) => self.float_asked(ask),
                 _ => {}
             }
         }
@@ -158,12 +163,10 @@ impl App {
     }
 
     /// The window selected now owns its terminal's size (ADR 0120), and a size lent to it
-    /// becomes its own by the selection (ADR 0169).
+    /// becomes its own by the selection (ADR 0169): the floating terminal's float while it
+    /// shows (ADR 0202).
     fn note_terminal_selected(&mut self) {
-        let (window, buffer) = {
-            let window = self.editor.tiled().0;
-            (window.id(), window.buffer())
-        };
+        let (window, buffer) = self.selected_view();
         if self
             .terminals
             .map
@@ -174,10 +177,35 @@ impl App {
         }
     }
 
-    /// The size, in cells and pixels, of `window`'s text.
+    /// The window keys go to and the buffer it shows, for a terminal's size and focus: the
+    /// floating terminal's float while it shows (ADR 0202), else the tiled window selected,
+    /// also beneath a prompt.
+    pub(super) fn selected_view(&self) -> (oso_core::window::WindowId, BufferId) {
+        self.float_shown().unwrap_or_else(|| {
+            let window = self.editor.tiled().0;
+            (window.id(), window.buffer())
+        })
+    }
+
+    /// Where `window`'s text is: a tiled window's text area, or the floating terminal's float's
+    /// text while it shows (ADR 0202).
+    pub(super) fn terminal_text(
+        &self,
+        window: oso_core::window::WindowId,
+    ) -> Option<oso_core::frame::CellRect> {
+        match self.editor.frame().regions(window) {
+            Some(regions) => Some(regions.text),
+            None => {
+                self.float_shown().filter(|(shown, _)| *shown == window)?;
+                Some(self.editor.buffer_float_layout()?.inner)
+            }
+        }
+    }
+
+    /// The size, in cells and pixels, of `window`'s text: a tiled window's, or the floating
+    /// terminal's float's while it shows (ADR 0202).
     pub(super) fn window_size(&self, window: oso_core::window::WindowId) -> Option<Size> {
-        let regions = self.editor.frame().regions(window)?;
-        let text = regions.text;
+        let text = self.terminal_text(window)?;
         let metrics = self.view.as_ref()?.render_state.cell_metrics();
         let cells = |n: usize| u16::try_from(n).unwrap_or(u16::MAX);
         // Whole pixels, as the grid has them; past `u16` the size only says less.
@@ -229,11 +257,12 @@ impl App {
         }
     }
 
-    /// Tells each program whether its terminal has the focus: shown in the selected window,
-    /// with oso's window focused (mode 1004; the terminal's thread sends only when asked).
+    /// Tells each program whether its terminal has the focus: shown in the selected window, or
+    /// the floating terminal's float (ADR 0202), with oso's window focused (mode 1004; the
+    /// terminal's thread sends only when asked).
     fn focus_terminals(&mut self) {
         let selected = (self.editor.prompt().is_none() && self.terminals.focused)
-            .then(|| self.editor.tiled().0.buffer());
+            .then(|| self.selected_view().1);
         for (id, hosted) in self.terminals.map.iter_mut() {
             let focused = selected == Some(id);
             if hosted.focused != Some(focused)

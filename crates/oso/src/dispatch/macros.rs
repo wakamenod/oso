@@ -55,6 +55,10 @@ pub(super) struct MacroInput {
     held: VecDeque<MacroEvent>,
     /// The key that runs the last macro again, right after `C-x e`.
     repeat: Option<KeyPress>,
+    /// A command asked the host to start a terminal, restart, or show or hide the floating
+    /// terminal, which changes where the next key goes: a replay waits for the host to act
+    /// (ADR 0202).
+    pub(super) host_asked: bool,
 }
 
 impl MacroInput {
@@ -336,6 +340,11 @@ impl Dispatcher {
             effects = effects.union(ran);
             if effects.exit {
                 editor.macro_stop(None);
+                break;
+            }
+            // A terminal started, or the floating terminal shown or hidden, moves where the next
+            // key goes: the host acts first (ADR 0202).
+            if self.macros.host_asked {
                 break;
             }
             if let Some(why) = self.replay_stops(editor) {

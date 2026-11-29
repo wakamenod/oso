@@ -859,8 +859,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   terminal's reading or input), its one argument is a checked string, and the terminal is selected.
   vterm's OSC 51 is denied.
 - The floating terminal's `cd` is the person's typing: the path is quoted, a path with a control
-  character is refused, and nothing is typed unless the shell is in the foreground and its prompt is
-  empty.
+  character is refused, and nothing is typed while a job runs in the foreground, while the program
+  reads a password, or where OSC 133 marks say the prompt holds typed text; without them oso
+  cannot tell, and types (ADR 0202). Showing and hiding the floating terminal sends its program
+  nothing.
 - An agent never types into a terminal, and reads or searches one only where the person allowed it
   for that terminal (`terminal-allow-agent-read`). While the PTY has echo off with line editing on,
   as a password prompt has it, the terminal is treated as secret: the channel waits while it is

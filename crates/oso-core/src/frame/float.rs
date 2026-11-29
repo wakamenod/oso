@@ -151,18 +151,20 @@ impl Percent {
 }
 
 /// How many columns or rows of text a buffer float shows: at most `max`, and at most `share`
-/// of the tiled area's (ADR 0193).
+/// of the tiled area's, but at least `least`, as the floating terminal's 100 columns are
+/// (ADR 0193, ADR 0202). The room the frame leaves caps it all the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Bound {
     pub max: usize,
     pub share: Percent,
+    pub least: usize,
 }
 
 impl Bound {
     /// What it allows of `total`, at least 1.
     fn of(self, total: usize) -> usize {
         let share = total.saturating_mul(usize::from(self.share.get())) / 100;
-        self.max.min(share).max(1)
+        self.max.min(share).max(self.least).max(1)
     }
 }
 
@@ -174,6 +176,12 @@ pub enum FloatPlace {
     Centred { columns: Bound, rows: Bound },
     /// At a completion's float's centre and as wide (ADR 0076), with `rows` rows of text.
     CompletionPlace { rows: usize },
+    /// Centred across the tiled area and at its top, as [`FloatPlace::Centred`] is sized
+    /// (ADR 0202).
+    Top { columns: Bound, rows: Bound },
+    /// Centred across the tiled area and at its bottom, as [`FloatPlace::Centred`] is sized
+    /// (ADR 0202).
+    Bottom { columns: Bound, rows: Bound },
 }
 
 /// The rows a buffer float keeps from the top and the bottom of the tiled area.
@@ -182,11 +190,14 @@ const BUFFER_FLOAT_EDGE_ROWS: usize = 1;
 /// Where a buffer float at `place` goes over the tiled area in `frame` (ADR 0193): its text
 /// with a column of padding at each side, as a completion's float has, and no padding rows.
 /// It never comes closer than 2 columns or 1 row to an edge, nor is it taller than the tiled
-/// area; a small frame gives up rows first. `candidates` and `preview` are empty.
+/// area; a small frame gives up rows first. At the top or the bottom (ADR 0202), it keeps that
+/// one row from its edge. `candidates` and `preview` are empty.
 pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> FloatRegions {
     let text = frame.tiled();
     let (columns, wanted_rows) = match place {
-        FloatPlace::Centred { columns, rows } => {
+        FloatPlace::Centred { columns, rows }
+        | FloatPlace::Top { columns, rows }
+        | FloatPlace::Bottom { columns, rows } => {
             let room = text.columns.saturating_sub(2 * FLOAT_EDGE);
             let room = if room == 0 { text.columns } else { room };
             ((columns.of(text.columns) + 2).min(room), rows.of(text.rows))
@@ -197,14 +208,20 @@ pub(crate) fn buffer_float_regions(frame: &FrameLayout, place: FloatPlace) -> Fl
         ),
     };
     let side = match place {
-        FloatPlace::Centred { .. } => usize::from(columns >= 3),
         FloatPlace::CompletionPlace { .. } => usize::from(columns >= 5),
+        _ => usize::from(columns >= 3),
     };
     let room = text.rows.saturating_sub(2 * BUFFER_FLOAT_EDGE_ROWS);
     let room = if room == 0 { text.rows } else { room };
     let rows = wanted_rows.min(room);
+    let free = text.rows - rows;
+    let above = match place {
+        FloatPlace::Top { .. } => free.min(BUFFER_FLOAT_EDGE_ROWS),
+        FloatPlace::Bottom { .. } => free - free.min(BUFFER_FLOAT_EDGE_ROWS),
+        FloatPlace::Centred { .. } | FloatPlace::CompletionPlace { .. } => free / 2,
+    };
     let outer = CellRect {
-        row: text.row + (text.rows - rows) / 2,
+        row: text.row + above,
         column: text.column + (text.columns - columns) / 2,
         rows,
         columns,

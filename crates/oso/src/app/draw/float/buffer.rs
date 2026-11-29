@@ -1,6 +1,7 @@
 //! A float that shows a buffer (ADR 0193): a completion float's panel, framed, filled with the
 //! text's background and padded by a column at each side, and the buffer's rows in it, with
-//! their highlights and the window's cursor, as the selected window's.
+//! their highlights and the window's cursor, as the selected window's. The floating terminal
+//! (ADR 0202) has the same panel, and its terminal's grid in it, as a tiled window draws one.
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 //!
@@ -12,14 +13,17 @@ use oso_render::{
     Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, Panel, Rules, TextMarks, TextView,
 };
 
+use crate::app::draw::tiled::{Grids, grid};
+
 /// The base of its panes, a range of its own past the description's at point.
 const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 
 /// Adds the buffer float's panes to `list`, if it shows and `menu_shown` is false: its panel
-/// over the tiled panes, and its window's rows as `screen` holds them.
+/// over the tiled panes, and its window's rows as `screen` holds them, or a terminal's grid
+/// from `grids`.
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
-    (screen, menu_shown): (&'a Screen, bool),
+    (screen, grids, menu_shown): (&'a Screen, &Grids<'a>, bool),
     list: &mut Vec<Pane<'a>>,
 ) {
     // A menu hides it, as a prompt does (ADR 0193).
@@ -50,6 +54,19 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         rules: Rules::NONE,
         content: PaneContent::Lines(&[]),
     });
+    if buffer.is_terminal() {
+        list.push(Pane {
+            id: PaneId(BUFFER_FLOAT_PANES + 1),
+            region: regions.inner,
+            layer: Layer::FLOAT_CONTENT,
+            background: None,
+            panel: None,
+            bands: Bands::NONE,
+            rules: Rules::NONE,
+            content: grid(editor, (window, true), grids),
+        });
+        return;
+    }
     let display = buffer.display();
     let cursor = window.cursor_point(&display);
     let view = TextView {

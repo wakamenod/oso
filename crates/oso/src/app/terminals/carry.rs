@@ -349,6 +349,7 @@ impl App {
         state["pid"] = json!(std::process::id());
         state["follows"] = json!(self.handover.follows);
         self.add_natives(&mut state);
+        self.add_float_at(&mut state);
         if let Err(why) = crate::carry::fits(&state) {
             pieces::drop_later(texts);
             return self.export_given_up(exporting, items, why);
@@ -385,6 +386,7 @@ impl App {
                     .get(buffer)
                     .is_some_and(|hosted| hosted.person_shell),
             ),
+            float: (self.terminals.map.get(buffer)).is_some_and(|hosted| hosted.float),
         }
     }
 

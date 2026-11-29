@@ -60,11 +60,13 @@ impl Dispatcher {
             return Some(Effects::default());
         }
         let busy = self.oso_busy(editor);
+        let float = in_float(editor, id);
         let state = self.terminal_keys.entry(id).or_default();
         let routed = route::route(
             State {
                 oso_busy: busy,
                 session,
+                float,
                 ..*state
             },
             key,
@@ -138,6 +140,7 @@ impl Dispatcher {
         let state = State {
             oso_busy: self.oso_busy(editor),
             session,
+            float: in_float(editor, window.buffer()),
             ..state.unwrap_or_default()
         };
         match route::route(state, key) {
@@ -223,7 +226,10 @@ impl Dispatcher {
                 TerminalRequest::PasteLines => {
                     self.send_to_program(editor, selected, ToProgram::PasteLines);
                 }
-                TerminalRequest::Open { .. } | TerminalRequest::Restart => {
+                TerminalRequest::Open { .. }
+                | TerminalRequest::Restart
+                | TerminalRequest::Float(_) => {
+                    self.macros.host_asked = true;
                     editor.request_terminal(request);
                 }
             }
@@ -243,10 +249,18 @@ impl Dispatcher {
     }
 
     /// What waits to go to terminals' programs, each with its terminal, oldest first. What
-    /// commands asked is bound to the selected terminal first.
+    /// commands asked is bound to the selected terminal first. The host acts on the rest of
+    /// what they asked from here on.
     pub fn take_terminal_sends(&mut self, editor: &mut Editor) -> Vec<(BufferId, ToProgram)> {
         self.take_key_requests(editor);
+        self.macros.host_asked = false;
         std::mem::take(&mut self.terminal_sends)
+    }
+
+    /// Whether a command asked the host for something that changes where keys go, which it
+    /// has not taken yet: a replay goes on only once it has (ADR 0202).
+    pub fn host_asked(&self) -> bool {
+        self.macros.host_asked
     }
 
     /// How the terminal `buffer` reads keys.
@@ -276,4 +290,9 @@ impl Dispatcher {
         self.terminal_keys.retain(|id, _| alive(*id));
         self.terminal_sends.retain(|(id, _)| alive(*id));
     }
+}
+
+/// Whether the terminal `id` shows in the floating terminal, which is selected (ADR 0202).
+fn in_float(editor: &Editor, id: BufferId) -> bool {
+    editor.buffer_float() == Some(id) && editor.buffer_float_layout().is_some()
 }

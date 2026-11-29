@@ -1642,9 +1642,22 @@ pub oso_core::editor::FilePreviewRead::Unreadable
 pub oso_core::editor::FilePreviewRead::Withheld
 impl core::fmt::Debug for oso_core::editor::FilePreviewRead
 pub fn oso_core::editor::FilePreviewRead::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum oso_core::editor::FloatAsk
+pub oso_core::editor::FloatAsk::CyclePosition
+pub oso_core::editor::FloatAsk::Toggle
+impl core::clone::Clone for oso_core::editor::FloatAsk
+pub fn oso_core::editor::FloatAsk::clone(&self) -> oso_core::editor::FloatAsk
+impl core::cmp::Eq for oso_core::editor::FloatAsk
+impl core::cmp::PartialEq for oso_core::editor::FloatAsk
+pub fn oso_core::editor::FloatAsk::eq(&self, &oso_core::editor::FloatAsk) -> bool
+impl core::fmt::Debug for oso_core::editor::FloatAsk
+pub fn oso_core::editor::FloatAsk::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::FloatAsk
+impl core::marker::StructuralPartialEq for oso_core::editor::FloatAsk
 pub enum oso_core::editor::FloatRefused
 pub oso_core::editor::FloatRefused::NoBuffer
 pub oso_core::editor::FloatRefused::NotInternal
+pub oso_core::editor::FloatRefused::NotTerminal
 pub oso_core::editor::FloatRefused::Secret
 impl core::clone::Clone for oso_core::editor::FloatRefused
 pub fn oso_core::editor::FloatRefused::clone(&self) -> oso_core::editor::FloatRefused
@@ -2738,6 +2751,7 @@ pub fn oso_core::editor::TaskListAct::fmt(&self, &mut core::fmt::Formatter<'_>) 
 impl core::marker::Copy for oso_core::editor::TaskListAct
 impl core::marker::StructuralPartialEq for oso_core::editor::TaskListAct
 pub enum oso_core::editor::TerminalRequest
+pub oso_core::editor::TerminalRequest::Float(oso_core::editor::FloatAsk)
 pub oso_core::editor::TerminalRequest::Keys(alloc::vec::Vec<oso_core::key::KeyPress>)
 pub oso_core::editor::TerminalRequest::Open
 pub oso_core::editor::TerminalRequest::Open::new: bool
@@ -3333,6 +3347,7 @@ pub fn oso_core::editor::Editor::buffer_float_layout(&self) -> core::option::Opt
 pub fn oso_core::editor::Editor::buffer_float_screen(&self, &mut oso_core::window::Screen)
 pub fn oso_core::editor::Editor::close_buffer_float(&mut self)
 pub fn oso_core::editor::Editor::open_buffer_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
+pub fn oso_core::editor::Editor::open_terminal_float(&mut self, oso_core::buffer::BufferId, oso_core::frame::FloatPlace) -> core::result::Result<(), oso_core::editor::FloatRefused>
 pub fn oso_core::editor::Editor::scroll_buffer_float(&mut self, isize) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
@@ -4714,11 +4729,17 @@ pub fn oso_core::frame::BadTiling::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_core::frame::BadTiling
 impl core::marker::StructuralPartialEq for oso_core::frame::BadTiling
 pub enum oso_core::frame::FloatPlace
+pub oso_core::frame::FloatPlace::Bottom
+pub oso_core::frame::FloatPlace::Bottom::columns: oso_core::frame::Bound
+pub oso_core::frame::FloatPlace::Bottom::rows: oso_core::frame::Bound
 pub oso_core::frame::FloatPlace::Centred
 pub oso_core::frame::FloatPlace::Centred::columns: oso_core::frame::Bound
 pub oso_core::frame::FloatPlace::Centred::rows: oso_core::frame::Bound
 pub oso_core::frame::FloatPlace::CompletionPlace
 pub oso_core::frame::FloatPlace::CompletionPlace::rows: usize
+pub oso_core::frame::FloatPlace::Top
+pub oso_core::frame::FloatPlace::Top::columns: oso_core::frame::Bound
+pub oso_core::frame::FloatPlace::Top::rows: oso_core::frame::Bound
 impl core::clone::Clone for oso_core::frame::FloatPlace
 pub fn oso_core::frame::FloatPlace::clone(&self) -> oso_core::frame::FloatPlace
 impl core::cmp::Eq for oso_core::frame::FloatPlace
@@ -4778,6 +4799,7 @@ pub fn oso_core::frame::Way::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::frame::Way
 impl core::marker::StructuralPartialEq for oso_core::frame::Way
 pub struct oso_core::frame::Bound
+pub oso_core::frame::Bound::least: usize
 pub oso_core::frame::Bound::max: usize
 pub oso_core::frame::Bound::share: oso_core::frame::Percent
 impl core::clone::Clone for oso_core::frame::Bound

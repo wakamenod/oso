@@ -9,7 +9,8 @@ use super::App;
 
 impl App {
     /// Each terminal as the dev socket's state gives it: its buffer, whether a program runs,
-    /// how it reads keys, its size, scroll, modes, cursor and visible rows' text. While its
+    /// how it reads keys, its size, scroll, modes, cursor and visible rows' text, and where the
+    /// floating terminal's shows (ADR 0202). While its
     /// program reads a password the rows are null, as dev tooling withholds the text of any
     /// buffer that may hold secrets (ADR 0044, ADR 0120 Q17).
     pub(in crate::app) fn terminals_state(&self) -> serde_json::Value {
@@ -57,6 +58,8 @@ impl App {
                     },
                     "cursor": { "row": row, "column": column },
                     "pending_paste": hosted.pending_paste.is_some(),
+                    // The floating terminal's place, for its terminal only (ADR 0202).
+                    "float": hosted.float.then(|| self.terminals.float_at.name()),
                     "rows": rows,
                 });
                 (id, value)

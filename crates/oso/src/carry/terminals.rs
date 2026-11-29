@@ -46,6 +46,8 @@ pub struct TerminalState {
     /// Whether it runs the person's shell, which `terminal` may switch to (ADR 0156); `None`
     /// in a state from before, which says only whether it ran a session.
     pub shell: Option<bool>,
+    /// Whether it is the floating terminal's (ADR 0202); false in a state from before.
+    pub float: bool,
 }
 
 impl TerminalState {
@@ -121,6 +123,7 @@ pub fn entry(terminal: &TerminalState) -> Result<Value, String> {
         "char_mode": terminal.char_mode,
         "session": session,
         "shell": terminal.shell,
+        "float": terminal.float,
     }))
 }
 
@@ -207,6 +210,7 @@ fn parse_entry(entry: &Map<String, Value>, items: &mut Items) -> Result<Terminal
             Some(Value::Bool(shell)) => Some(*shell),
             Some(_) => return Err("a terminal's shell is not a boolean".into()),
         },
+        float: switch(entry, "float")?,
     })
 }
 
@@ -383,6 +387,7 @@ mod tests {
                 }),
             }),
             shell,
+            float: false,
         }
     }
 
@@ -449,6 +454,21 @@ mod tests {
         let mut before = entry(&terminal_with(false, Some(false))).unwrap();
         before.as_object_mut().unwrap().remove("shell");
         assert_eq!(parsed(json!([before])).unwrap()[0].shell, None);
+    }
+
+    /// The floating terminal's comes back as its (ADR 0202); a state from before says none is.
+    #[test]
+    fn the_floating_terminal_s_mark_reads_back() {
+        let written = TerminalState {
+            float: true,
+            ..terminal(false)
+        };
+        let mut entry = entry(&written).unwrap();
+        assert_eq!(parsed(json!([entry.clone()])).unwrap(), vec![written]);
+        entry.as_object_mut().unwrap().remove("float");
+        assert!(!parsed(json!([entry.clone()])).unwrap()[0].float);
+        entry["float"] = json!("yes");
+        assert!(parsed(json!([entry])).unwrap_err().contains("float"));
     }
 
     #[test]

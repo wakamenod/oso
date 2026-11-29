@@ -70,7 +70,7 @@ impl App {
             self.oso_holds_input(),
             self.modifiers.contains(Held::SHIFT),
             hosted.grid.modes(),
-            window == self.editor.tiled().0.id(),
+            window == self.selected_view().0,
             self.reads_password(buffer),
         );
         match goes {

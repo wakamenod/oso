@@ -1,5 +1,6 @@
 //! A float that shows a buffer (ADR 0193): a window of its own over the tiled ones, showing
-//! one internal buffer its owner writes, at a place and a size the owner gives.
+//! one internal buffer its owner writes, or the floating terminal (ADR 0202), at a place and a
+//! size the owner gives.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's window; the host's keys and
 //! commands open and close it, and its owner writes its buffer as any internal buffer's.
@@ -7,8 +8,10 @@
 //! - Its window goes after the tiled ones and before the prompts' in [`Editor::windows`], so
 //!   [`Editor::tiled`] is the window beneath it, which the modeline and `get-state` speak of.
 //!   While it shows it is the selected window, so its buffer's keys and motion work there.
-//! - One at a time: opening another replaces it. Never a file's buffer, a terminal's, a
-//!   prompt's, or one that may hold secrets; the agent channel never reads the one it shows.
+//! - One at a time: opening another replaces it. Never a file's buffer, a prompt's, or one
+//!   that may hold secrets; the agent channel never reads the one it shows. A terminal shows
+//!   only through [`Editor::open_terminal_float`], under a terminal's own rules: what it reads
+//!   and withholds is the terminal's, and a password prompt in it keeps it open (ADR 0202).
 //! - Its place and size are fixed from the moment it opens ([`FloatPlace`]): they follow the
 //!   frame, never the text.
 //! - While a prompt, isearch, a jump or query-replace is open it is hidden, and it comes back as
@@ -43,6 +46,8 @@ pub enum FloatRefused {
     NotInternal,
     /// The buffer may hold secrets.
     Secret,
+    /// [`Editor::open_terminal_float`] was given a buffer that is not a terminal's (ADR 0202).
+    NotTerminal,
 }
 
 impl fmt::Display for FloatRefused {
@@ -51,6 +56,7 @@ impl fmt::Display for FloatRefused {
             Self::NoBuffer => "No such buffer",
             Self::NotInternal => "Only an internal buffer shows in a float",
             Self::Secret => "A buffer that may hold secrets shows in no float",
+            Self::NotTerminal => "Only a terminal shows in the floating terminal",
         })
     }
 }
@@ -68,6 +74,8 @@ pub(super) struct BufferFloat {
     /// The buffer's revision when it was last fitted, and whether its cursor was at the end.
     revision: u64,
     at_end: bool,
+    /// It shows a terminal (ADR 0202), which a password prompt does not close.
+    terminal: bool,
 }
 
 impl BufferFloat {
@@ -113,14 +121,49 @@ impl Editor {
         if shown.is_secret() {
             return Err(FloatRefused::Secret);
         }
+        if let Some(shown) = self.buffer_mut(buffer) {
+            shown.withhold_from_agents();
+        }
+        self.open_float(buffer, place, false);
+        Ok(())
+    }
+
+    /// Shows the terminal `buffer` in the buffer float at `place`, the floating terminal
+    /// (ADR 0202), in place of any float open, as [`Editor::open_buffer_float`] shows a
+    /// buffer, and selected unless a prompt or a search is open. Its keys go to the terminal's
+    /// program, as in a tiled window; the host sizes its PTY to the float. Nothing about the
+    /// buffer changes: a terminal's own rules say what agents read of it, and a password prompt
+    /// in it keeps the float open. Opened again at another place, it moves at once.
+    ///
+    /// # Errors
+    ///
+    /// [`FloatRefused::NoBuffer`] for a buffer that is gone, and [`FloatRefused::NotTerminal`]
+    /// for one that is not a terminal's.
+    pub fn open_terminal_float(
+        &mut self,
+        buffer: BufferId,
+        place: FloatPlace,
+    ) -> Result<(), FloatRefused> {
+        let Some(shown) = self.buffer(buffer) else {
+            return Err(FloatRefused::NoBuffer);
+        };
+        if !shown.is_terminal() {
+            return Err(FloatRefused::NotTerminal);
+        }
+        self.open_float(buffer, place, true);
+        Ok(())
+    }
+
+    /// Opens the float on `buffer`, which the caller checked, in place of any open.
+    fn open_float(&mut self, buffer: BufferId, place: FloatPlace, terminal: bool) {
+        let Some(shown) = self.buffer(buffer) else {
+            return;
+        };
         let (len, revision) = (shown.text().len(), shown.revision());
         self.close_buffer_float();
         // It takes the keys, as a prompt does, so what a key opened at point goes.
         self.close_hover();
         self.close_completion_popup();
-        if let Some(shown) = self.buffer_mut(buffer) {
-            shown.withhold_from_agents();
-        }
         let beneath = self.tiled_id();
         let mut window = self.new_window(buffer);
         let id = window.id();
@@ -137,6 +180,7 @@ impl Editor {
             place,
             revision,
             at_end: len == 0,
+            terminal,
         });
         // A prompt open over the tiled window now closes onto the float.
         if let Some(outermost) = self.prompts.first_mut() {
@@ -146,7 +190,6 @@ impl Editor {
             self.selected = at;
         }
         self.follow_window(at);
-        Ok(())
     }
 
     /// Closes the buffer float, if one is open, and selects the tiled window beneath it again
@@ -326,9 +369,9 @@ impl Editor {
     }
 
     /// Brings the buffer float in step after a command or a write, before the selected window
-    /// follows its cursor: it closes once its buffer is gone or may hold secrets, is selected
-    /// again once nothing hides it, and its cursor goes to the end of new text if it was at the
-    /// end before.
+    /// follows its cursor: it closes once its buffer is gone or, but for a terminal's (ADR 0202),
+    /// may hold secrets, is selected again once nothing hides it, and its cursor goes to the end
+    /// of new text if it was at the end before.
     pub(super) fn fit_buffer_float(&mut self) {
         let (Some(float), Some(index)) = (self.buffer_float, self.buffer_float_index()) else {
             self.buffer_float = None;
@@ -336,7 +379,7 @@ impl Editor {
         };
         let Some(buffer) = self
             .buffer(float.buffer)
-            .filter(|buffer| !buffer.is_secret())
+            .filter(|buffer| float.terminal || !buffer.is_secret())
             .filter(|_| self.windows[index].buffer() == float.buffer)
         else {
             self.close_buffer_float();

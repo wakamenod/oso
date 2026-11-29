@@ -45,7 +45,7 @@ impl App {
 
     /// Starts the shell `request` asks for, or keeps it until the configuration's first look,
     /// its buffer shown meanwhile (ADR 0173).
-    fn start_shell(&mut self, request: Request) {
+    pub(super) fn start_shell(&mut self, request: Request) {
         if self.starts_wait() {
             self.request_redraw();
             return self.hold_start(move |app| app.start_held_shell(request));
@@ -150,7 +150,7 @@ impl App {
 
     /// Where a new terminal starts: [`App::buffer_directory`], else the home directory
     /// (ADR 0120, Q18).
-    fn terminal_directory(&self) -> Option<PathBuf> {
+    pub(super) fn terminal_directory(&self) -> Option<PathBuf> {
         self.buffer_directory()
             .or_else(|| self.editor.home().map(std::path::Path::to_path_buf))
     }
@@ -170,7 +170,7 @@ impl App {
         Some(self.editor.default_directory(window.buffer()))
     }
 
-    fn terminal_project(&self) -> Option<PathBuf> {
+    pub(super) fn terminal_project(&self) -> Option<PathBuf> {
         let project = self.editor.current().1.project()?;
         Some(self.editor.project(project)?.root().to_path_buf())
     }

@@ -73,6 +73,9 @@ pub(super) struct Keymaps {
     /// The keys of a float that shows a buffer, below its mode's, in place of the others while
     /// it shows (ADR 0193).
     pub(super) buffer_float: Keymap,
+    /// The floating terminal's keys, below its terminal's, in the same place while it shows
+    /// (ADR 0202).
+    pub(super) terminal_float: Keymap,
     /// The user's keys from `[keys.session]`, above `session` in a session's terminal
     /// (ADR 0132, step 2). Empty without any, and then not a layer.
     pub(super) user_session: Keymap,
@@ -114,6 +117,7 @@ impl Keymaps {
             hover: bindings::hover_keymap(registry),
             hover_commands: bindings::hover_commands(registry),
             buffer_float: bindings::buffer_float_keymap(registry),
+            terminal_float: bindings::terminal_float_keymap(registry),
             session_help: SessionHelp::new(modes.session(), registry),
             modes,
             user_session: Keymap::new(),
@@ -145,6 +149,7 @@ impl Keymaps {
             hover,
             hover_commands: _,
             buffer_float,
+            terminal_float,
             user_session,
             lsp,
             modes,
@@ -168,6 +173,7 @@ impl Keymaps {
             popup_moved,
             hover,
             buffer_float,
+            terminal_float,
             user_session,
             lsp,
         ]
@@ -248,11 +254,16 @@ impl Keymaps {
         }
         let buffer = editor.current().1;
         // A buffer float's mode keys, then its own, and no other: any other key closes it
-        // (ADR 0193).
+        // (ADR 0193). The floating terminal's are its own (ADR 0202).
         if editor.buffer_float_layout().is_some() {
+            let own = if buffer.is_terminal() {
+                &self.terminal_float
+            } else {
+                &self.buffer_float
+            };
             return Layers {
                 major: self.modes.keys(buffer),
-                ..Layers::global(&self.buffer_float)
+                ..Layers::global(own)
             };
         }
         // The user's session keys, or the `lsp` layer's, come after the prefix argument's,

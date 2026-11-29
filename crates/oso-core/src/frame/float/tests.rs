@@ -85,10 +85,12 @@ const RESULTS: FloatPlace = FloatPlace::Centred {
     columns: Bound {
         max: 100,
         share: Percent::new(75),
+        least: 0,
     },
     rows: Bound {
         max: 30,
         share: Percent::new(60),
+        least: 0,
     },
 };
 
@@ -138,10 +140,12 @@ fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
         columns: Bound {
             max: 500,
             share: Percent::new(100),
+            least: 0,
         },
         rows: Bound {
             max: 500,
             share: Percent::new(100),
+            least: 0,
         },
     };
     let regions = buffer_float_regions(&one_window(42, 100), wide);
@@ -157,12 +161,93 @@ fn a_small_frame_gives_up_a_buffer_float_s_rows_and_keeps_it_off_the_edges() {
         columns: Bound {
             max: 100,
             share: Percent::new(0),
+            least: 0,
         },
         rows: Bound {
             max: 30,
             share: Percent::new(0),
+            least: 0,
         },
     };
     let regions = buffer_float_regions(&one_window(42, 100), none);
     assert_eq!((regions.inner.rows, regions.inner.columns), (1, 1));
+}
+
+/// The floating terminal's size (ADR 0202): 62% of each, and at least 100 columns.
+fn terminal_bounds() -> (Bound, Bound) {
+    let share = Percent::new(62);
+    (
+        Bound {
+            max: usize::MAX,
+            share,
+            least: 100,
+        },
+        Bound {
+            max: usize::MAX,
+            share,
+            least: 0,
+        },
+    )
+}
+
+#[test]
+fn the_least_columns_win_over_the_share_but_never_over_the_room() {
+    let (columns, rows) = terminal_bounds();
+    let place = FloatPlace::Centred { columns, rows };
+    // 62% of 200 is 124 columns, more than the least.
+    let regions = buffer_float_regions(&one_window(52, 200), place);
+    assert_eq!((regions.inner.columns, regions.inner.rows), (124, 31));
+    // 62% of 140 is 86, fewer than 100: the least wins, with its padding.
+    let regions = buffer_float_regions(&one_window(52, 140), place);
+    assert_eq!(regions.inner.columns, 100);
+    assert_eq!(regions.outer.columns, 102);
+    // 90 columns leave room for 86 with the edges: the room caps the least.
+    let regions = buffer_float_regions(&one_window(52, 90), place);
+    assert_eq!(regions.outer, rect(regions.outer.row, 2, 31, 86));
+}
+
+#[test]
+fn a_float_at_the_top_or_the_bottom_keeps_a_row_from_its_edge_and_is_centred_across() {
+    let (columns, rows) = terminal_bounds();
+    // 50 text rows: 31 of them, 62%.
+    let frame = one_window(52, 200);
+    let centred = buffer_float_regions(&frame, FloatPlace::Centred { columns, rows });
+    let top = buffer_float_regions(&frame, FloatPlace::Top { columns, rows });
+    let bottom = buffer_float_regions(&frame, FloatPlace::Bottom { columns, rows });
+    assert_eq!(top.outer, rect(1, 37, 31, 126));
+    assert_eq!(centred.outer, rect(9, 37, 31, 126));
+    assert_eq!(bottom.outer, rect(18, 37, 31, 126));
+    assert_eq!(bottom.outer.row + bottom.outer.rows, 49, "a row free below");
+    // The same size at each place, and the same padding.
+    for regions in [top, bottom] {
+        assert_eq!(regions.inner.columns, centred.inner.columns);
+        assert_eq!(regions.inner.column, regions.outer.column + 1);
+    }
+}
+
+#[test]
+fn a_float_at_an_edge_of_a_small_frame_takes_what_rows_there_are() {
+    let tall = Bound {
+        max: 500,
+        share: Percent::new(100),
+        least: 0,
+    };
+    let top = FloatPlace::Top {
+        columns: tall,
+        rows: tall,
+    };
+    let bottom = FloatPlace::Bottom {
+        columns: tall,
+        rows: tall,
+    };
+    // 10 text rows: 8 of them, a row free at each edge, wherever it is.
+    for place in [top, bottom] {
+        let regions = buffer_float_regions(&one_window(12, 100), place);
+        assert_eq!((regions.outer.row, regions.outer.rows), (1, 8));
+    }
+    // 2 text rows: no row stays free.
+    for place in [top, bottom] {
+        let regions = buffer_float_regions(&one_window(4, 100), place);
+        assert_eq!((regions.outer.row, regions.outer.rows), (0, 2));
+    }
 }

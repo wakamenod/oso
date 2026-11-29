@@ -155,6 +155,10 @@ impl App {
     fn terminals_ended(&mut self, ended: Vec<(BufferId, oso_term::End)>) {
         for (id, end) in ended {
             self.editor.set_running(id, false);
+            // The floating terminal's buffer goes with its program (ADR 0202).
+            if self.float_ended(id, &hosted::ended(&end)) {
+                continue;
+            }
             // A hosted session's end, which its modeline says differently (ADR 0121).
             self.session_terminal_ended(id, &end);
         }

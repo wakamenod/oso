@@ -133,6 +133,16 @@ impl App {
     /// A mouse button pressed or released, or the pointer moved. Returns false for a move
     /// that did nothing, after which the event needs no more work.
     pub(in crate::app) fn handle_mouse(&mut self, mouse: Mouse) -> bool {
+        // A press over the floating terminal is its own and reaches nothing beneath it, which
+        // takes no click or drag yet (ADR 0202).
+        if matches!(mouse.action, MouseAction::Press(_))
+            && self.float_shown().is_some()
+            && !self.dispatcher.menu_open()
+            && self.over_buffer_float(mouse.at)
+        {
+            self.person_typed("mouse");
+            return true;
+        }
         if !matches!(mouse.action, MouseAction::Moved) {
             self.person_typed("mouse");
             if matches!(mouse.action, MouseAction::Press(_)) {
@@ -413,12 +423,19 @@ impl App {
         self.request_redraw();
     }
 
+    /// Whether the pointer `at` is over the buffer float's panel, while it shows.
+    fn over_buffer_float(&self, at: Position) -> bool {
+        let cell = (self.view.as_ref())
+            .and_then(|view| view.render_state.pixel_grid().cell_at(at.x, at.y));
+        crate::app::input::over(self.editor.buffer_float_layout(), cell)
+    }
+
     /// The cell of the terminal `buffer`'s screen under `at` in `window`, kept inside its
     /// text and its screen as a drag past them is, and `at` in pixels from the screen's top
     /// left, at least 0: `(row, column, x, y)`.
     pub(super) fn cell_in(&self, window: WindowId, buffer: BufferId, at: Position) -> Option<At> {
         let view = self.view.as_ref()?;
-        let text = self.editor.frame().regions(window)?.text;
+        let text = self.terminal_text(window)?;
         let size = self.terminals.map.get(buffer)?.grid.size()?;
         let metrics = view.render_state.cell_metrics();
         let [left, top] = (view.render_state.pixel_grid()).cell(

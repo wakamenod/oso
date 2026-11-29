@@ -17,10 +17,12 @@ const RESULTS: FloatPlace = FloatPlace::Centred {
     columns: Bound {
         max: 100,
         share: Percent::new(75),
+        least: 0,
     },
     rows: Bound {
         max: 30,
         share: Percent::new(60),
+        least: 0,
     },
 };
 
@@ -394,4 +396,96 @@ fn an_append_leaves_a_buffer_that_is_not_its_owner_s_alone() {
     let before = editor.buffer(messages).unwrap().text().to_string();
     editor.append_internal_text(messages, "forged\n", &[]);
     assert_eq!(editor.buffer(messages).unwrap().text().to_string(), before);
+}
+
+/// The floating terminal's place (ADR 0202): 62% of each, at least 100 columns, at the top.
+const TERMINAL_TOP: FloatPlace = FloatPlace::Top {
+    columns: Bound {
+        max: usize::MAX,
+        share: Percent::new(62),
+        least: 100,
+    },
+    rows: Bound {
+        max: usize::MAX,
+        share: Percent::new(62),
+        least: 0,
+    },
+};
+
+#[test]
+fn only_a_terminal_shows_in_the_floating_terminal_and_a_terminal_in_no_other_float() {
+    let (mut editor, id) = editor_with("passed\n");
+    assert_eq!(
+        editor.open_terminal_float(id, RESULTS),
+        Err(FloatRefused::NotTerminal)
+    );
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    editor.kill_buffer(terminal);
+    assert_eq!(
+        editor.open_terminal_float(terminal, RESULTS),
+        Err(FloatRefused::NoBuffer)
+    );
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    assert_eq!(
+        editor.open_buffer_float(terminal, RESULTS),
+        Err(FloatRefused::NotInternal)
+    );
+    assert_eq!(editor.buffer_float(), None);
+    assert_eq!(
+        FloatRefused::NotTerminal.to_string(),
+        "Only a terminal shows in the floating terminal"
+    );
+}
+
+#[test]
+fn the_floating_terminal_is_selected_and_keeps_its_terminal_s_rules() {
+    let (mut editor, _) = editor_with("");
+    let tiled = editor.window().id();
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    editor.set_agent_reads(terminal, true);
+    editor.open_terminal_float(terminal, RESULTS).unwrap();
+    assert_eq!(editor.buffer_float(), Some(terminal));
+    assert_eq!(editor.current().0.buffer(), terminal);
+    assert!(editor.current().1.is_terminal());
+    assert_eq!(editor.tiled().0.id(), tiled);
+    // What the person let agents read stays as it was.
+    assert!(editor.buffer(terminal).unwrap().agent_reads());
+    // A password prompt keeps it open, as the terminal's rules then withhold its rows.
+    editor.set_echo_off(terminal, true);
+    editor.follow_cursor();
+    assert_eq!(editor.buffer_float(), Some(terminal));
+    assert!(editor.buffer_float_layout().is_some());
+    editor.close_buffer_float();
+    assert_eq!(editor.window().id(), tiled);
+}
+
+#[test]
+fn the_floating_terminal_opened_again_elsewhere_moves_and_keeps_the_window_beneath() {
+    let (mut editor, _) = editor_with("");
+    let tiled = editor.window().id();
+    let terminal = editor.add_terminal_buffer("*float-terminal*");
+    editor.open_terminal_float(terminal, TERMINAL_TOP).unwrap();
+    let top = editor.buffer_float_layout().unwrap();
+    // 40 text rows by 200 columns: 24 rows, 124 columns, a row from the top.
+    assert_eq!(
+        (top.outer.row, top.inner.rows, top.inner.columns),
+        (1, 24, 124)
+    );
+    let FloatPlace::Top { columns, rows } = TERMINAL_TOP else {
+        unreachable!()
+    };
+    editor
+        .open_terminal_float(terminal, FloatPlace::Bottom { columns, rows })
+        .unwrap();
+    let bottom = editor.buffer_float_layout().unwrap();
+    assert_eq!(bottom.outer.row + bottom.outer.rows, 39);
+    assert_eq!(bottom.inner.columns, top.inner.columns);
+    assert_eq!(editor.window().size(), top_view(&top));
+    assert_eq!(editor.tiled().0.id(), tiled);
+    editor.close_buffer_float();
+    assert_eq!(editor.window().id(), tiled);
+}
+
+fn top_view(regions: &crate::frame::FloatRegions) -> ViewSize {
+    ViewSize::new(regions.inner.rows, regions.inner.columns)
 }
