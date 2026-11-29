@@ -19,6 +19,7 @@ mod dictation;
 mod dired;
 mod dired_ops;
 mod editorconfig;
+mod enghi;
 mod files;
 mod git_agent;
 mod git_commit;

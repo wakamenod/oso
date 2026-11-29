@@ -138,6 +138,8 @@ pub struct InForce {
     pub dictation: super::Dictation,
     /// `[jejeje]`, read when `je` is looked for and when a jejeje command runs (ADR 0191).
     pub jejeje: super::Jejeje,
+    /// `[enghi]`, read when enghi's commands are hidden or shown and when one runs (ADR 0191).
+    pub enghi: super::Enghi,
     /// `[terminal]`, as the file gives it: it applies to the next terminal started (ADR 0120).
     pub terminal: super::Terminal,
     /// `[spaces]`: it applies to the next space made (ADR 0136).
@@ -176,6 +178,7 @@ impl InForce {
             sessions: super::settings::Sessions::default(),
             dictation: super::Dictation::default(),
             jejeje: super::Jejeje::default(),
+            enghi: super::Enghi::default(),
             terminal: super::Terminal::default(),
             spaces: super::Spaces::default(),
             lsp: super::Lsp::default(),
@@ -218,6 +221,7 @@ impl InForce {
             sessions: settings.sessions.clone(),
             dictation: settings.dictation.clone(),
             jejeje: settings.jejeje.clone(),
+            enghi: settings.enghi.clone(),
             terminal: settings.terminal.clone(),
             spaces: settings.spaces.clone(),
             lsp: settings.lsp.clone(),
@@ -370,6 +374,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                enghi: crate::config::Enghi::default(),
                 terminal: crate::config::Terminal::default(),
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),
@@ -431,6 +436,7 @@ mod tests {
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
                 jejeje: crate::config::Jejeje::default(),
+                enghi: crate::config::Enghi::default(),
                 terminal: crate::config::Terminal::default(),
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),

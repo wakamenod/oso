@@ -109,6 +109,7 @@ pub enum Method {
     Get,
     Post,
     Put,
+    Patch,
     Delete,
 }
 
@@ -118,6 +119,7 @@ impl Method {
             Self::Get => "GET",
             Self::Post => "POST",
             Self::Put => "PUT",
+            Self::Patch => "PATCH",
             Self::Delete => "DELETE",
         }
     }
@@ -194,10 +196,6 @@ impl Call {
 
 /// `segment` percent-encoded for a path, every byte but letters, digits and `- . _ ~` as `%XX`;
 /// none if it is empty, `.` or `..`, which would not stay one segment of its own.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "enghi's routes use it (ADR 0191, step 4)")
-)]
 pub fn encode_segment(segment: &str) -> Option<String> {
     (!matches!(segment, "" | "." | "..")).then(|| encode(segment))
 }

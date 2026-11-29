@@ -486,6 +486,27 @@ network features.
   in the kill ring; anything else is only shown, written out. `jejeje-template` makes
   `je config template_dir` if it is not there (mode 0700 on Unix), an absolute path of printable
   characters only, and opens a file there by the current file's name, else its listing.
+- enghi, the person's local wiki and GTD server, is called through `loopback`
+  ([ADR 0191](adr/0191-local-tools-and-services.md), step 4): `[enghi] url` takes only
+  `http://127.0.0.1:PORT` with an optional `/`, and any other host (`localhost` and `[::1]`
+  too), scheme, user part, path or query is refused with its line. Without it, enghi's commands
+  are hidden and nothing is called. enghi takes no token. Every write carries a JSON body, so
+  it has the `Content-Type` enghi asks of one, and a change carries the version it was read at.
+  What enghi answers is cut at 1 MiB, each list at 1000 items, each text written out (controls,
+  invisible and bidi characters as escapes) and cut; an id is a positive whole number, and a
+  slug is used only percent-encoded in a route. The log records a call's route and status,
+  nothing it carried or got back. Its commands are `Person`. Another local process on the
+  port while enghi is down would answer in its place: its answers are only shown, written out,
+  and `enghi-browse-gtd` would open its page.
+- The one `http` address oso opens is a page of the configured enghi origin:
+  `oso_platform::process::open_loopback_link` takes the port and a path, and writes
+  `http://127.0.0.1:PORT` and the path itself; the path must be `/`-led segments of
+  letters, digits, `- . _ ~` and `%XX`, none empty, `.` or `..` (nor `%2e`), and the whole at
+  most 2048 bytes. oso builds the path from one of enghi's routes (`/gtd`, `/gtd/clarify/ID`,
+  `/gtd/project/ID`, `/wiki/SLUG`), an id as its number and a slug encoded as one segment.
+  The opener's spawn line logs no such address, only that one argument went, as the path
+  holds enghi's ids and names.
+  Every other address still opens only as `https`, through `open_link`.
 - A dictation's fix (ADR 0175, step 2) sends the dictated text, `[dictation]
   fix_context_lines` lines on each side (3 unless set, at most 20, and at most 4 KiB a side),
   the mode's name and TypeWhisper's dictionary, capped, to Anthropic through the person's

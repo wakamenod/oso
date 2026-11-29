@@ -24,6 +24,7 @@ pub use modes::FONT_LOCK;
 pub use view::TRUNCATE_LINES;
 pub use windows::COMMANDS as WINDOW_COMMANDS;
 mod buffer_float;
+pub(crate) mod enghi;
 mod files;
 pub(crate) mod help;
 mod indent;
@@ -110,6 +111,7 @@ const TABLES: &[&[Command]] = &[
     buffer_float::COMMANDS,
     files::COMMANDS,
     help::COMMANDS,
+    enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,
     jejeje::COMMANDS,
@@ -349,6 +351,9 @@ mod tests {
         "jejeje-browse-problem",
         "jejeje-template",
         "jejeje-version",
+        // curl, through which enghi is called, and the system's opener (ADR 0191).
+        "enghi-browse-gtd",
+        "enghi-status",
         // Emergency copies.
         "emergency-copies-back",
         "emergency-copies-refresh",

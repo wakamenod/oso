@@ -1042,6 +1042,31 @@ compile = ["g++", "-std=gnu++20", "-O2", "-o", "{out}", "{file}"]
 run = ["{out}"]
 ```
 
+## enghi, your wiki and GTD lists
+
+oso is a client of enghi, the local wiki and GTD server, as enghi.el is in Emacs. It is there
+once `[enghi] url` says where enghi runs; until then the commands below are not in `M-x`, and
+oso calls nothing. oso calls enghi through curl, and only on `127.0.0.1`.
+
+- `enghi-status` says whether enghi runs, and its version.
+- `enghi-browse-gtd` opens enghi's GTD top in the browser.
+
+Capturing to the Inbox (`C-c n c`) and the task list (`C-c n p`) come later.
+
+```toml
+[enghi]
+# Where enghi runs: only http://127.0.0.1:PORT.
+url = "http://127.0.0.1:7777"
+# The curl to run, by absolute path; the system's unless set
+# (/usr/bin/curl, or curl.exe in Windows's own directory).
+curl = "/usr/bin/curl"
+# How long a call may take, in seconds: 1 to 60, 10 unless set.
+timeout = 10
+# Whether claude -p tidies a capture, and with which model (with the capture, later).
+tidy = true
+tidy_model = "haiku"
+```
+
 ## Developing beside it
 
 In the repository, run:

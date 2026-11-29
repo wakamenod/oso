@@ -22,6 +22,7 @@ mod checked;
 mod claude_settings;
 mod defaults;
 mod dictation;
+mod enghi;
 mod git;
 mod in_force;
 mod indentation;
@@ -54,6 +55,7 @@ use crate::bindings;
 pub use agent_rules::RulesReport;
 pub use checked::read_checked;
 pub use dictation::Dictation;
+pub use enghi::Enghi;
 pub use git::GitSettings;
 pub use in_force::{AgentStarts, InForce, JUMP_TIMEOUT, Look};
 pub use jejeje::Jejeje;
@@ -241,6 +243,7 @@ fn apply(
             "git" => settings.git = git::git(value, found),
             "dictation" => settings.dictation = dictation::dictation(value, found),
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
+            "enghi" => settings.enghi = enghi::enghi(value, found),
             other => found.at(
                 name.span().start,
                 format_args!("unknown table [{}], skipped", TableName(other)),
@@ -347,6 +350,8 @@ where
 
 #[cfg(test)]
 mod dictation_tests;
+#[cfg(test)]
+mod enghi_tests;
 #[cfg(test)]
 mod jejeje_tests;
 #[cfg(test)]
