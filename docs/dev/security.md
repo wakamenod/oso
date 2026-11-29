@@ -855,7 +855,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     never asks the person about a connection, and answers only `permission`, which the agent
     channel refuses. The bridge connects as MCP's `initialize` comes, before the session's
     first turn; a second process that claims a session's slot, as a command the session runs
-    can, is refused, and the person is told.
+    can, is refused, and the person is told. The slot is bound to the process that first held
+    it while the session's `claude` runs, as the channel's is, below.
   - Only a bridge started with `--permission`, which only a native session's MCP configuration
     gives, lists the tool; the CLI keeps the prompt tool from the model, as measured.
   - The person is asked about the call as the session's own stream has it, by its id and tool,
@@ -1244,6 +1245,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     parent is the `claude` oso started and has not reaped, it runs oso's own program, and no
     other connection holds that session. Such a bridge is outside the channel's cap of 2, one a
     session, and keeps every rate limit. A claim that fails this asks as any connection does.
+  - Each of a session's bridge slots, on the channel and on the sessions' socket, is bound to
+    the process that first held it in this instance of oso, by its id and when it started,
+    until that session's `claude` ends or another starts ([ADR 0121](adr/0121-agent-sessions-and-spaces.md), "A
+    bridge slot is kept for its first process, as amended"). The same bridge connects again
+    after a dropped connection; another process is not let in unasked, and the person is
+    told. Where the system does not say when a process started, as on Windows, no process
+    holds a slot again. The cost: an MCP server that Claude Code itself starts again, as on a
+    reconnect or after it crashed, is a new process, so it asks as any connection, has no
+    session tools and asks no permission until the session is resumed.
 - A hosted session's state comes from rules over its screen, which a model wrote: untrusted
   text ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). No state authorises anything, and
   needs input is set only by a rule that knows a dialog; an unknown prompt is idle. The rules

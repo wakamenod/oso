@@ -84,8 +84,9 @@ fn runs(process: &TuiProcess, started: &impl Fn(u32) -> io::Result<Option<System
     }
 }
 
-/// Whether two reads of a start time are of one start.
-fn same_start(a: SystemTime, b: SystemTime) -> bool {
+/// Whether two reads of a start time are of one start; a session's bridge slot is kept for
+/// its first process by it too (`sessions::bridge::Bound`).
+pub(crate) fn same_start(a: SystemTime, b: SystemTime) -> bool {
     let apart = a.duration_since(b).unwrap_or_else(|e| e.duration());
     apart < SAME_START
 }

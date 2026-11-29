@@ -8,30 +8,32 @@ use oso_platform::control::Peer;
 
 use crate::app::App;
 use crate::channel::Connection;
-use crate::sessions::hosted::Run;
+use crate::sessions::bridge::Starts;
+use crate::sessions::hosted::{Claim, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::worker::SessionKey;
 
 impl App {
     /// Whether the connection of `peer` that claims the session `claim` is that hosted
     /// session's bridge (ADR 0121), answered with `answer`, which says whether the answer
-    /// reached the server: then it holds the session, and its name is given.
+    /// reached the server: then it holds the session. A claimant that would be its bridge
+    /// but for another connection, or another process that held it, is `Held`.
     pub(in crate::app) fn session_bridge(
         &mut self,
         connection: Connection,
         peer: &Peer,
         claim: &str,
-        parent_started: Option<std::time::SystemTime>,
+        starts: Starts,
         answer: impl FnOnce(bool) -> bool,
-    ) -> Option<String> {
+    ) -> Claim {
         let Some(id) = SessionId::parse(claim) else {
             answer(false);
-            return None;
+            return Claim::No;
         };
         self.refresh_running_children();
         self.hosting
             .table
-            .answer_claim(connection, peer, Some(&id), parent_started, answer)
+            .answer_claim(connection, peer, Some(&id), starts, answer)
     }
 
     /// Each running session's `claude` as its terminal, or a native session's stream, has it

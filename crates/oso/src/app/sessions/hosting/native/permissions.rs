@@ -41,7 +41,8 @@ use crate::app::{App, UserEvent};
 use crate::channel::protocol::Op;
 use crate::channel::protocol::permission::{self, Call};
 use crate::channel::{self, Connection, Event, Reply};
-use crate::sessions::hosted::PermissionClaim;
+use crate::sessions::bridge::Starts;
+use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome, Refused, RequestId};
 use crate::sessions::native::card::question;
@@ -192,9 +193,16 @@ impl App {
                     peer,
                     session,
                     parent_started,
+                    started,
                 },
                 Some(reply),
-            ) => self.permission_claim(connection, &peer, (&session, parent_started), reply),
+            ) => {
+                let starts = Starts {
+                    process: started,
+                    parent: parent_started,
+                };
+                self.permission_claim(connection, &peer, (&session, starts), reply);
+            }
             (Event::Op(Op::Permission(call)), Some(reply)) => {
                 self.permission_asked(connection, (call, made), reply);
             }
@@ -213,7 +221,7 @@ impl App {
         &mut self,
         connection: Connection,
         peer: &Peer,
-        (claim, parent_started): (&str, Option<std::time::SystemTime>),
+        (claim, starts): (&str, Starts),
         reply: Sender<Reply>,
     ) {
         let answer = |admitted: bool| reply.send(Ok(Value::Bool(admitted))).is_ok();
@@ -226,17 +234,17 @@ impl App {
             connection,
             peer,
             Some(&id),
-            parent_started,
+            starts,
             answer,
         );
         let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
         match claimed {
-            PermissionClaim::Holds(key) => {
+            Claim::Holds(key) => {
                 if let Some(name) = name(key) {
                     self.agent_log(&format!("session {name}'s bridge may ask permission"));
                 }
             }
-            PermissionClaim::Held(key) => {
+            Claim::Held(key) => {
                 let Some(name) = name(key) else { return };
                 let said = format!(
                     "A second process claimed session {name}'s permission bridge and was refused"
@@ -244,7 +252,7 @@ impl App {
                 self.agent_log(&said);
                 self.editor.message(said);
             }
-            PermissionClaim::No => {}
+            Claim::No => {}
         }
     }
 

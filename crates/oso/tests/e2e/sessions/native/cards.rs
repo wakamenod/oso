@@ -59,7 +59,7 @@ pub(super) fn questions() -> Value {
         },
         {
             "question": "Which colors?",
-            "header": "Colors",
+            "header": "Hue",
             "multiSelect": true,
             "options": [{"label": "Red"}, {"label": "Green"}, {"label": "Blue"}],
         },
@@ -113,6 +113,38 @@ fn note_from_the_composer(app: &mut App) {
         app.send_keys("DEL");
     }
     panic!("the composer's card took no N, typed three times as it took answers");
+}
+
+/// The answered questions are one row, each header and its answer (ADR 0182, "Answered"),
+/// which `TAB` opens on the whole questions, their options and the answers.
+fn answered_row_opens(app: &mut App) {
+    app.send_keys("C-c C-o");
+    let state = app.state();
+    let columns = state["window"]["columns"].as_u64().unwrap_or(0);
+    // The whole row fits: its cut is the unit tests'. The call runs on, as the fake gives no
+    // result.
+    let row = "… ? AskUserQuestion · Size → Large · Hue → Red, Blue";
+    assert!(columns > 52, "a window of {columns} columns cuts {row:?}");
+    app.wait_for("the answered row", |state| {
+        state["buffer"]["name"] == "*claude: proj*"
+            && text(state).lines().any(|line| line.trim_end() == row)
+    });
+    app.send_keys("M-<");
+    app.send_keys("]");
+    app.send_keys("TAB");
+    app.wait_for("the answered row open", |state| {
+        let text = text(state);
+        [
+            row,
+            "       Which size?",
+            "    2  Large",
+            "       Large size",
+        ]
+        .iter()
+        .all(|line| text.contains(line))
+            && text.contains("    →  Large\n")
+            && text.contains("    →  Red, Blue")
+    });
 }
 
 #[test]
@@ -195,6 +227,8 @@ fn a_question_card_answers_in_the_calls_input_and_a_plan_is_denied_with_a_note()
         "{}",
         answers[1]
     );
+
+    answered_row_opens(&mut app);
     let _ = fs::remove_file(flow.scratch.path().join("go"));
     flow.scratch.write("go", b"0");
     let _ = app.exchange("exit", None);

@@ -14,7 +14,9 @@ use oso_platform::control::{Peer, PeerProcess};
 use super::super::{App, UserEvent};
 use super::AGENT_VERBS;
 use crate::channel;
-use crate::channel::Connection;
+use crate::channel::{Connection, Reply};
+use crate::sessions::bridge::Starts;
+use crate::sessions::hosted::Claim;
 
 /// Whether the question about a connection waits: for a prompt to close, for keys `typing`
 /// or a composition, for a jump (ADR 0116), whose keys it would take, for a keyboard
@@ -38,6 +40,42 @@ pub(in crate::app) struct Outsider {
 }
 
 impl App {
+    /// The connection of `peer` claims to be the bridge of the hosted session `session`: it is
+    /// let in unasked if it is, and the server is told. One that would be, but for another
+    /// that holds or held the session, asks as any connection, and the person is told.
+    pub(super) fn agent_claims(
+        &mut self,
+        connection: Connection,
+        peer: &Peer,
+        (session, starts): (&str, Starts),
+        reply: std::sync::mpsc::Sender<Reply>,
+    ) {
+        // An answer that comes after the server stopped waiting is undone: the server treats
+        // the connection as any agent's, which asks the person, and it holds no session.
+        let answer = |bridges: bool| reply.send(Ok(serde_json::Value::Bool(bridges))).is_ok();
+        let claimed = self.session_bridge(connection, peer, session, starts, answer);
+        let name = |key| (self.hosting.table.get(key)).map(|session| session.name.clone());
+        let pid = peer.process.as_ref().map_or(0, PeerProcess::pid);
+        match claimed {
+            Claim::Holds(key) => {
+                self.agent.connected.push(connection);
+                if let Some(name) = name(key) {
+                    self.agent_log(&format!("pid {pid}: let in as session {name}'s bridge"));
+                }
+                self.request_redraw();
+            }
+            Claim::Held(key) => {
+                let Some(name) = name(key) else { return };
+                let said = format!(
+                    "A second process claimed session {name}'s bridge; it asks as any agent"
+                );
+                self.agent_log(&format!("pid {pid}: {said}"));
+                self.editor.message(said);
+            }
+            Claim::No => {}
+        }
+    }
+
     /// What the system said of `connection`, one the person let in, as it came.
     pub(in crate::app) fn outsider(&self, connection: Connection) -> Option<&Outsider> {
         self.agent.outside.get(&connection)

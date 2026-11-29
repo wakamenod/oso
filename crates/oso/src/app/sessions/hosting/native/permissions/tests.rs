@@ -22,6 +22,7 @@ fn tool(name: &str, input: &serde_json::Value) -> Tool {
         approved: None,
         allowed: None,
         waiting: false,
+        answered: None,
     }
 }
 
