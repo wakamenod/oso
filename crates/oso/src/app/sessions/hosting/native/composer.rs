@@ -202,8 +202,9 @@ impl App {
             | NativeAction::Allow
             | NativeAction::Deny
             | NativeAction::Note
-            | NativeAction::Choose(_)
-            | NativeAction::Other
+            | NativeAction::Choice(_)
+            | NativeAction::Mark
+            | NativeAction::Take
             | NativeAction::Page(_)
             | NativeAction::ReadOn(_)
             | NativeAction::Unread

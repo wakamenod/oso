@@ -344,7 +344,8 @@ impl Document {
             | Language::Yaml
             | Language::C
             | Language::Cpp
-            | Language::Ruby => MAX_BYTES,
+            | Language::Ruby
+            | Language::Bash => MAX_BYTES,
         }
     }
 
@@ -410,6 +411,8 @@ mod long_line;
 mod nested;
 
 pub use highlight::Highlighted;
+#[cfg(test)]
+mod bash_tests;
 #[cfg(test)]
 mod c_tests;
 #[cfg(test)]

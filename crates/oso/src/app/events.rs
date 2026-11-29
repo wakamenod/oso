@@ -52,6 +52,8 @@ impl App {
         self.sync_dictation();
         // What commands asked of jejeje (ADR 0191).
         self.sync_jejeje();
+        // What commands asked of enghi (ADR 0191).
+        self.sync_enghi();
         // What the person's events changed is looked at before the agent channel's turn, so
         // that what the channel changes is told apart (ADR 0127).
         self.sync_git(false, false);
@@ -87,17 +89,12 @@ impl App {
     pub(super) fn handle_user_event(&mut self, event_loop: &Loop<'_>, event: UserEvent) {
         self.begin_logging();
         match event {
-            UserEvent::Load(buffer) => {
-                self.load_updated(buffer);
-            }
+            UserEvent::Load(buffer) => self.load_updated(buffer),
             UserEvent::Save(report) => self.save_ended(event_loop, report),
             UserEvent::Watch => self.watch_reported(),
             UserEvent::Configuration => self.configuration_reported(),
-            UserEvent::NoEmergencyCopies(problem) => {
-                // Only this level reaches a terminal with no `RUST_LOG`.
-                log::error!("{}", problem.escape_debug());
-                self.editor.message(problem);
-            }
+            UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
+            UserEvent::NoEmergencyCopies(problem) => self.no_emergency_copies(problem),
             UserEvent::Copies(event) => self.copies_event(event),
             UserEvent::Clipboard(event) => self.clipboard_event(event_loop, event),
             UserEvent::Dictation(generation, event) => self.dictation_event(generation, event),
@@ -106,6 +103,7 @@ impl App {
             UserEvent::PromptHistory(event) => self.prompt_history_event(event),
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
+            UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),
             UserEvent::Wrap(report) => self.wrap_reported(report),
@@ -168,6 +166,13 @@ impl App {
         }
         self.after_event(event_loop);
         self.note_logging();
+    }
+
+    /// Emergency copies could not be kept, for `problem`: said, and logged at the one level
+    /// that reaches a terminal with no `RUST_LOG`.
+    fn no_emergency_copies(&mut self, problem: String) {
+        log::error!("{}", problem.escape_debug());
+        self.editor.message(problem);
     }
 
     /// The event loop is about to wait for the next events.

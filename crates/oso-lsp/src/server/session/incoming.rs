@@ -20,6 +20,7 @@ use crate::protocol::{self, Incoming, Outcome, Published};
 use crate::uri;
 
 use super::super::Diagnosed;
+use super::super::diagnosed::Kind;
 use super::super::documents::Diagnose;
 use super::super::pipes::FRAME_COST;
 use super::run::Run;
@@ -53,10 +54,12 @@ impl Session {
             }
             Err(error) => return Err(format!("sent a message that is not JSON ({error})")),
         };
+        // Told apart, an error keeps only its code and message (ADR 0192, step 4).
+        let retrigger = protocol::retriggered(&value);
         let incoming =
             protocol::classify(value).map_err(|_| "sent a message that is not JSON-RPC")?;
         match incoming {
-            Incoming::Answer { id, outcome } => self.answer(run, id, outcome, now)?,
+            Incoming::Answer { id, outcome } => self.answer(run, (id, outcome, retrigger), now)?,
             Incoming::Stray => self.reporter.log("an answer to no request".into()),
             // While a command it ran waits, its edit is the UI's to answer (step 13b).
             Incoming::Request { id, method, params } if method == "workspace/applyEdit" => {
@@ -74,6 +77,10 @@ impl Session {
                     Err((code, _)) => format!("asked {method}, answered with error {code}"),
                 });
                 run.send(&protocol::answer(&id, answer))?;
+                // Each document is asked about again (ADR 0192, step 4).
+                if method == "workspace/diagnostic/refresh" {
+                    self.pull_all(run, now);
+                }
             }
             Incoming::Unanswerable { method } => self
                 .reporter
@@ -85,12 +92,12 @@ impl Session {
         Ok(())
     }
 
-    /// An answer to request `id`.
+    /// An answer to request `id`; `retrigger` when the server cancelled it and asks for it
+    /// again.
     pub(super) fn answer(
         &mut self,
         run: &mut Run,
-        id: i64,
-        outcome: Outcome,
+        (id, outcome, retrigger): (i64, Outcome, bool),
         now: Instant,
     ) -> Result<(), String> {
         let Some((asked, deadline)) = run.pending.remove(&id) else {
@@ -110,6 +117,8 @@ impl Session {
                 run.resolves = completing.resolves;
                 run.actions.acting = protocol::acting(&result);
                 run.renaming = protocol::renaming(&result);
+                run.pulls.pulling = protocol::pulling(&result);
+                run.formatting = protocol::formatting(&result);
                 self.reporter.completing(completing);
                 self.open_documents(run)?;
                 let name = protocol::server_name(&result)
@@ -130,6 +139,12 @@ impl Session {
             }
             (Asked::Shutdown, _) => run.exit(now),
             (Asked::Ask(ask), outcome) => self.answered(run, (id, ask), outcome, deadline, now),
+            (Asked::Pull(pull), outcome) => {
+                let took = (now + crate::limits::PULL_WAIT)
+                    .saturating_duration_since(deadline)
+                    .as_millis();
+                self.pulled(run, (id, pull), outcome, (retrigger, took, now));
+            }
         }
         Ok(())
     }
@@ -175,36 +190,57 @@ impl Session {
                 .log("a diagnostics report that does not read".into());
             return;
         };
-        // The root as a URI reads back, so that both are in one form: on Windows, the drive
-        // letter upper case and no `\\?\` prefix.
-        let root = uri::from_path(&self.start.root).and_then(|root| uri::to_path(&root));
-        let judged = uri::to_path(&report.uri).filter(|path| {
-            root.as_ref().is_some_and(|root| path.starts_with(root))
-                && !Buffer::name_may_hold_secrets(path)
-        });
-        let Some(path) = judged else {
+        let Some(path) = uri::to_path(&report.uri).filter(|path| self.judged(path)) else {
             run.diagnostics_dropped += 1;
             return;
         };
-        let open = self.deliver_diagnostics(&path, &report, run.encoding);
-        // The paths open, gathered once, and only if the bounds are reached.
-        let documents = &self.documents;
-        let opened = std::cell::OnceCell::new();
-        let gone = self.diagnosed.put(path.clone(), report, |path| {
-            opened.get_or_init(|| documents.paths()).contains(path)
-        });
+        let open = self.deliver_diagnostics(&path, (&report, Kind::Published), run.encoding);
+        self.keep_report(run, (path.clone(), Kind::Published), report);
         if !open {
             self.deliver_file(path, run.encoding);
         }
-        for path in gone {
-            self.forget_file(path);
+    }
+
+    /// Keeps `report`, of `kind`, for the file at `path`, and lets go what the bounds then let
+    /// go: a file's report for the UI too, a pulled one's result id with it.
+    pub(super) fn keep_report(
+        &mut self,
+        run: &mut Run,
+        (path, kind): (PathBuf, Kind),
+        report: Published,
+    ) {
+        // The paths open, gathered once, and only if the bounds are reached.
+        let documents = &self.documents;
+        let opened = std::cell::OnceCell::new();
+        let gone = self.diagnosed.put(kind, path, report, |path| {
+            opened.get_or_init(|| documents.paths()).contains(path)
+        });
+        for (path, kind) in gone {
+            match kind {
+                Kind::Published => self.forget_file(path),
+                Kind::Pulled => {
+                    for document in self.documents.ids_at(&path) {
+                        run.pulls.set_result_id(document, None);
+                    }
+                }
+            }
         }
+    }
+
+    /// Whether a report for the file at `path` is kept: one inside the project, whose name may
+    /// not hold secrets, as a compiler's message can quote the file.
+    pub(super) fn judged(&self, path: &std::path::Path) -> bool {
+        // The root as a URI reads back, so that both are in one form: on Windows, the drive
+        // letter upper case and no `\\?\` prefix.
+        let root = uri::from_path(&self.start.root).and_then(|root| uri::to_path(&root));
+        root.as_ref().is_some_and(|root| path.starts_with(root))
+            && !Buffer::name_may_hold_secrets(path)
     }
 
     /// Hands the UI the report kept for the file at `path`, or an empty one if none is, for a
     /// file no document open with the server holds.
     pub(super) fn deliver_file(&mut self, path: PathBuf, encoding: Encoding) {
-        match self.diagnosed.get(&path) {
+        match self.diagnosed.get(&path, Kind::Published) {
             Some(report) => self.reporter.diagnostics(Diagnosed::File {
                 path,
                 report,
@@ -228,18 +264,22 @@ impl Session {
         });
     }
 
-    /// Hands the UI the set `report` gives the document open at `path`, if one is, and says
-    /// whether one is.
+    /// Hands the UI the set `report`, of `kind`, gives the document open at `path`, with that
+    /// of the other kind's report kept for it, if one is open, and says whether one is.
     pub(super) fn deliver_diagnostics(
         &mut self,
         path: &std::path::Path,
-        report: &Published,
+        (report, kind): (&Published, Kind),
         encoding: Encoding,
     ) -> bool {
-        match self
-            .documents
-            .diagnose(path, report, &self.start.name, encoding)
-        {
+        let other = self.diagnosed.get(path, kind.other());
+        match self.documents.diagnose(
+            path,
+            (report, kind),
+            other.as_deref(),
+            &self.start.name,
+            encoding,
+        ) {
             Diagnose::For {
                 id,
                 revision,

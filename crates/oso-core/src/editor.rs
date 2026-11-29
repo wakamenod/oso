@@ -45,10 +45,12 @@ mod completion;
 mod copies;
 mod crossing;
 mod cursors;
+mod date_prompt;
 mod definitions;
 mod diagnostics;
 mod dictation;
 mod directories;
+mod enghi;
 mod excerpt;
 mod file_preview;
 mod files;
@@ -113,6 +115,7 @@ pub use dictation::{
     DictationContext, DictationMark, DictationPlaced, DictationRequest, DictationSpan,
     DictationTarget,
 };
+pub use enghi::EnghiRequest;
 pub use file_preview::{Excerpt, FilePreviewRead, FilePreviewRequest, PreviewAt};
 pub use files::Looked;
 pub use git::*;
@@ -268,6 +271,9 @@ pub struct Editor {
     /// The float that shows a buffer, open or hidden (ADR 0193). Its window comes after the
     /// tiled ones and before the prompts'.
     buffer_float: Option<buffer_float::BufferFloat>,
+    /// The local time zone's offset from UTC, in seconds east, as the host last read it off the
+    /// UI thread, for what day it is (ADR 0193); `None` until it is read, or where it is not.
+    utc_offset: Option<i32>,
     /// The answers given to prompts, in memory only.
     histories: Histories,
     /// How the last prompt to end ended, until the dispatcher takes it.
@@ -348,6 +354,8 @@ pub struct Editor {
     hidden_commands: Arc<[&'static str]>,
     /// What commands asked of jejeje (ADR 0191).
     jejeje_requests: Vec<JejejeRequest>,
+    /// What commands asked of enghi (ADR 0191).
+    enghi_requests: Vec<EnghiRequest>,
 }
 
 impl Default for Editor {
@@ -410,6 +418,7 @@ impl Editor {
             preedit: None,
             prompts: Vec::new(),
             buffer_float: None,
+            utc_offset: None,
             histories: Histories::default(),
             outcome: None,
             prompt_layout: None,
@@ -456,6 +465,7 @@ impl Editor {
             git: git::Statuses::default(),
             hidden_commands: Arc::new([]),
             jejeje_requests: Vec::new(),
+            enghi_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

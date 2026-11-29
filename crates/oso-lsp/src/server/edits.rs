@@ -61,3 +61,15 @@ impl std::fmt::Debug for ServerEdit {
             .finish()
     }
 }
+
+impl std::fmt::Debug for OpenEdit {
+    /// The document, its revision and the count only: an edit's text may quote what the server
+    /// read.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OpenEdit")
+            .field("document", &self.document)
+            .field("revision", &self.revision)
+            .field("edits", &self.edits.len())
+            .finish()
+    }
+}

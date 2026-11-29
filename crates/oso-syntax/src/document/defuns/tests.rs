@@ -240,6 +240,32 @@ fn ruby_modules_classes_and_methods() {
     assert!(defuns(&document)[3].2.starts_with("def self.bui"));
 }
 
+/// Bash's functions, in both forms, nested too, and with a subshell or a test for a body; a
+/// variable's or an alias's line is none (ADR 0192).
+#[test]
+fn bash_functions() {
+    let text = "#!/bin/bash\nx=1\nalias ll='ls -l'\n\
+                build() {\n  inner() { :; }\n  inner\n}\n\
+                function clean {\n  rm -f out\n}\n\
+                function with_parens() ( cd /tmp )\n\
+                is_set() [[ -n $x ]]\n";
+    let document = highlighted(Language::Bash, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Function, "build"),
+            (Function, "inner"),
+            (Function, "clean"),
+            (Function, "with_parens"),
+            (Function, "is_set"),
+        ])
+    );
+    let (_, _, head) = &defuns(&document)[0];
+    assert_eq!(head, "build() {\n  ");
+    let (_, _, head) = &defuns(&document)[2];
+    assert!(head.starts_with("function cle"), "{head:?}");
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

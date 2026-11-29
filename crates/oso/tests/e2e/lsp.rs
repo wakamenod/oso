@@ -19,10 +19,12 @@ use super::starts::{project, record_line};
 
 /// A configuration whose rust-analyzer is the fake server with `rules`.
 fn config(scratch: &Scratch, rules: &Value) -> PathBuf {
-    let script = scratch.write(
-        "conf/fake-lsp.json",
-        json!({ "rules": rules }).to_string().as_bytes(),
-    );
+    config_of(scratch, &json!({ "rules": rules }))
+}
+
+/// [`config`], with the fake server's whole script.
+fn config_of(scratch: &Scratch, script: &Value) -> PathBuf {
+    let script = scratch.write("conf/fake-lsp.json", script.to_string().as_bytes());
     let toml = format!(
         "[lsp.servers.rust-analyzer]\ncommand = [{:?}, {:?}]\n",
         super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
@@ -737,6 +739,81 @@ fn diagnostics_are_counted_moved_to_and_said_at_point() {
     app.wait_for("main, moved", |state| state["cursor"]["column"] == 5);
     let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
     assert!(modeline.contains("lsp E1 W1  "), "{modeline}");
+}
+
+/// ADR 0192, step 4: a Ruby file in a trusted project starts ruby-lsp, here the fake server
+/// named by `[lsp.servers.ruby-lsp] command`, which publishes nothing and answers pulls only: the
+/// pull as the file opens shows its counts, and typing asks again once it rests, giving back the
+/// last result's id, whose new report replaces the old.
+#[cfg(unix)]
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_ruby_file_s_diagnostics_are_pulled_from_ruby_lsp() {
+    let scratch = Scratch::new("lsp-ruby-pull");
+    set_mode(scratch.path(), 0o700);
+    scratch.write("proj-rb/app.rb", b"def x; end\n");
+    let root = project(&scratch, "proj-rb", &[]);
+    let range = |start: u32, end: u32| json!({"start": {"line": 0, "character": start}, "end": {"line": 0, "character": end}});
+    let rules = json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "diagnosticProvider": {"interFileDependencies": false, "workspaceDiagnostics": false},
+        }}}]},
+        {"method": "textDocument/diagnostic", "nth": 1, "do": [{"reply": {
+            "kind": "full", "resultId": "r1",
+            "items": [{"range": range(0, 3), "severity": 1, "message": "a def"}],
+        }}]},
+        {"method": "textDocument/diagnostic", "do": [{"reply": {
+            "kind": "full", "resultId": "r2",
+            "items": [{"range": range(4, 5), "severity": 2, "message": "a name"}],
+        }}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ]);
+    let script = scratch.write(
+        "conf/fake-lsp.json",
+        json!({"rules": rules, "log_positions": true})
+            .to_string()
+            .as_bytes(),
+    );
+    let toml = format!(
+        "[lsp.servers.ruby-lsp]\ncommand = [{:?}, {:?}]\n",
+        super::harness::bin(env!("CARGO_BIN_EXE_fake-lsp-server")),
+        script.to_str().unwrap(),
+    );
+    let config = scratch.write("conf/config.toml", toml.as_bytes());
+    set_mode(&scratch.path().join("conf"), 0o700);
+    set_mode(&config, 0o644);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app =
+        App::start_with_file_config_and_env(&root.join("app.rb"), scratch.path(), &config, &[]);
+    app.wait_until_ready();
+    let state = modeline_has(&mut app, "the pulled counts", "proj-rb  lsp E1  ");
+    assert!(
+        state["modeline"].as_str().unwrap().contains("Ruby"),
+        "{}",
+        state["modeline"]
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        1,
+    );
+    assert!(log.contains("[ruby-lsp proj-rb] initialized"), "{log}");
+    assert!(log.contains("app.rb id=2 previous=null"), "{log}");
+
+    // Typing asks again once it rests, with the last result's id; the new report replaces it.
+    app.send_keys("C-e x");
+    modeline_has(&mut app, "the counts of the next pull", "proj-rb  lsp W1  ");
+    let log = lsp_log_with(
+        &mut app,
+        "app.rb",
+        "stderr: asked textDocument/diagnostic",
+        2,
+    );
+    assert!(log.contains(r#"previous="r1""#), "{log}");
 }
 
 /// `C-c C-d` shows the server's description in a float at point, `C-v` scrolls it, and the next
@@ -1655,4 +1732,117 @@ fn a_symbol_is_renamed_across_files_after_the_preview() {
     );
     let rows = app.call("get-text", Some(json!({ "start_row": 1, "rows": 1 })));
     assert!(rows.to_string().contains("let value = 1;"), "{rows}");
+}
+
+fn format_rules() -> Value {
+    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
+    let edits = json!([
+        {"range": range(1, 0, 2), "newText": "    "},
+        {"range": range(2, 9, 10), "newText": " = "},
+    ]);
+    json!([
+        {"method": "initialize", "do": [{"reply": {"capabilities": {
+            "positionEncoding": "utf-8",
+            "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+            "documentFormattingProvider": true,
+        }}}]},
+        {"method": "textDocument/formatting", "nth": 1, "do": [{"reply": edits.clone()}]},
+        {"method": "textDocument/formatting", "nth": 2, "do": [{"sleep_ms": 1500}, {"reply": edits}]},
+        {"method": "textDocument/formatting", "nth": 3, "do": [{"hang": true}]},
+        {"method": "shutdown", "do": [{"reply": null}]},
+    ])
+}
+
+/// `M-x lsp-format-buffer` asks with the buffer's indentation and applies the server's edits as
+/// one change to undo, the cursor kept on its character and the buffer left unsaved; a buffer
+/// changed while the server answers is left as it is; and `C-g` stops a format that waits,
+/// telling the server.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
+    let scratch = Scratch::new("lsp-format");
+    set_mode(scratch.path(), 0o700);
+    let root = project(&scratch, "proj-lsp", &["main.rs"]);
+    let text = "fn main() {\n  let a = 1;\n    let b=2;\n}\n";
+    scratch.write("proj-lsp/src/main.rs", text.as_bytes());
+    let script = json!({"rules": format_rules(), "log_positions": true});
+    let config = config_of(&scratch, &script);
+    let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
+    set_mode(&record, 0o600);
+    let mut app = App::start_with_file_config_and_env(
+        &root.join("src/main.rs"),
+        scratch.path(),
+        &config,
+        &[],
+    );
+    app.wait_until_ready();
+    lsp_log_with(&mut app, "main.rs", "] initialized in ", 1);
+    let rows = |app: &mut App| {
+        let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 4 })));
+        (text["rows"].as_array().unwrap().iter())
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    // Past line 2's indentation, wherever `C-a` leaves the cursor: the format widens the
+    // indentation from two columns to four, so the cursor's character moves two to the right.
+    app.send_keys("M-< C-n C-e C-b C-b C-b C-b");
+    let before = app.state();
+    assert_eq!(before["cursor"]["row"], 1, "{before}");
+    let column = before["cursor"]["column"].as_u64().unwrap();
+    assert!(column >= 2, "past the indentation: {before}");
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    let state = app.wait_for("the format applied", |state| {
+        state["echo"].as_str().is_some_and(|echo| {
+            echo.contains("formatted the buffer: 2 edits, unsaved; C-x C-s saves")
+        })
+    });
+    assert_eq!(state["buffer"]["modified"], true, "{state}");
+    assert_eq!(
+        (&state["cursor"]["row"], &state["cursor"]["column"]),
+        (&json!(1), &json!(column + 2)),
+        "on its character still: {state}"
+    );
+    assert_eq!(
+        rows(&mut app),
+        "fn main() {\n    let a = 1;\n    let b = 2;\n}"
+    );
+    let log = lsp_log_with(
+        &mut app,
+        "main.rs",
+        "asked textDocument/formatting tabSize=4 insertSpaces=true",
+        1,
+    );
+    assert!(log.contains("formatted with 2 edits"), "{log}");
+    // One change to undo.
+    app.send_keys("C-z");
+    app.wait_for("the format undone", |state| {
+        state["buffer"]["modified"] == false
+    });
+    assert_eq!(rows(&mut app), "fn main() {\n  let a = 1;\n    let b=2;\n}");
+
+    // Typed into while the server answers: left as it is.
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    app.send_keys("M-> x");
+    app.wait_for("the late format refused", |state| {
+        state["echo"] == "Buffer changed while formatting; format again"
+    });
+    assert_eq!(rows(&mut app), "fn main() {\n  let a = 1;\n    let b=2;\n}");
+    let typed = app.call("get-text", Some(json!({ "start_row": 4, "rows": 1 })));
+    assert_eq!(typed["rows"], json!(["x"]), "{typed}");
+
+    // `C-g` stops one that waits, and the server hears.
+    app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
+    app.wait_for("the format waiting", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.contains("formats\u{2026} (C-g stops)"))
+    });
+    app.send_keys("C-g");
+    app.wait_for("the format stopped", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.ends_with(": format stopped"))
+    });
+    lsp_log_with(&mut app, "main.rs", "stderr: cancel ", 1);
 }

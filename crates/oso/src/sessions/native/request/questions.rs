@@ -14,8 +14,8 @@ use std::collections::VecDeque;
 
 use serde_json::Value;
 
-use super::Block;
 use super::body::MAX_LINES;
+use super::{Block, Request};
 use crate::sessions::native::rows::Answered;
 pub use crate::sessions::native::wire::card::{Asked, MAX_ASKED};
 use crate::sessions::native::wire::card::{MAX_OPTIONS, MAX_QUESTIONS};
@@ -60,6 +60,63 @@ pub fn read(input: Option<&Value>) -> Result<(Questions, Vec<Block>), Unasked> {
         .map(|(at, one)| Block::question(one, (at + 1, of)).ok_or(Unasked::Tall))
         .collect::<Result<Vec<_>, _>>()?;
     Ok((Questions::new(asked), blocks))
+}
+
+/// An `AskUserQuestion` asked as requests, one question at a time (ADR 0182, "Questions"): its
+/// questions and their answers, the block of the one answered now and what of it was read, and the
+/// blocks of those after it. The block shown is always that of the question answered now.
+#[derive(Debug)]
+pub struct Asking {
+    questions: Questions,
+    /// The question answered now: its block, and what of it was read.
+    request: Request,
+    /// The blocks of the questions after it, the next first.
+    later: VecDeque<Block>,
+}
+
+impl Asking {
+    /// `questions`, with a block each, from the first; `None` with no block.
+    pub fn new(questions: Questions, blocks: Vec<Block>) -> Option<Self> {
+        let mut later = VecDeque::from(blocks);
+        let first = later.pop_front()?;
+        Some(Self {
+            questions,
+            request: Request::new(first),
+            later,
+        })
+    }
+
+    /// The questions and their answers.
+    pub fn questions(&self) -> &Questions {
+        &self.questions
+    }
+
+    /// The block of the question answered now, and what of it was read.
+    pub fn request(&self) -> &Request {
+        &self.request
+    }
+
+    pub fn request_mut(&mut self) -> &mut Request {
+        &mut self.request
+    }
+
+    /// Carries `step` out on the questions: as the next question is asked, its block comes in place
+    /// of the one answered, nothing of it read.
+    pub fn step(&mut self, step: impl FnOnce(&mut Questions) -> Step) -> Step {
+        let step = step(&mut self.questions);
+        if step == Step::Next
+            && let Some(next) = self.later.pop_front()
+        {
+            self.request = Request::new(next);
+        }
+        debug_assert!(
+            step == Step::Done
+                || matches!(self.request.block.kind, super::Kind::Question { at, .. }
+                    if at == self.questions.place().0),
+            "the block shown is the question answered now"
+        );
+        step
+    }
 }
 
 /// Where the mark of a question's choices is.
@@ -209,14 +266,6 @@ impl Questions {
         self.picked.len()
     }
 
-    /// The person chose option `number`, from 1.
-    pub fn choose(&mut self, number: u8) -> Step {
-        match usize::from(number).checked_sub(1) {
-            Some(index) => self.choose_index(index),
-            None => Step::Nothing,
-        }
-    }
-
     /// The person chose the option at `index`.
     fn choose_index(&mut self, index: usize) -> Step {
         let Some(asked) = self.current() else {
@@ -240,7 +289,7 @@ impl Questions {
 
     /// `RET`: a question that takes several is answered with those chosen, in the options'
     /// order.
-    pub fn confirm(&mut self) -> Step {
+    fn confirm(&mut self) -> Step {
         let Some(asked) = self.current().filter(|asked| asked.multi) else {
             return Step::Nothing;
         };
@@ -257,7 +306,7 @@ impl Questions {
     }
 
     /// The person answered the question in their own words.
-    pub fn own(&mut self, text: &str) -> Step {
+    fn own(&mut self, text: &str) -> Step {
         let text = text.trim();
         if text.is_empty() || self.current().is_none() {
             return Step::Nothing;
@@ -293,7 +342,7 @@ impl Questions {
             .collect()
     }
 
-    /// What the card and the choices say under 20 cells: which question of how many is answered now.
+    /// What the choices say under 20 cells: which question of how many is answered now.
     pub(crate) fn title(&self) -> String {
         match self.asked.len() {
             0 | 1 => "Claude asks".to_owned(),
@@ -307,6 +356,17 @@ pub const MAX_KEPT: usize = 32;
 /// The most bytes of an own answer it keeps: a longer one is not, rather than cut.
 pub const MAX_KEPT_TEXT: usize = 8 << 10;
 
+/// Where a walk of a session's own answers goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Walked {
+    /// The answer this far back, from 0, the newest.
+    To(usize),
+    /// What the input held before the walk.
+    Before,
+    /// Nowhere: what the echo area says.
+    Edge(&'static str),
+}
+
 /// A session's own answers, the newest first, in memory only: never one that holds a secret.
 #[derive(Debug, Default, Clone)]
 pub struct History {
@@ -317,9 +377,10 @@ impl History {
     /// Keeps `text`, unless it is `secret`, blank, too long or the newest already. Whether it
     /// did.
     pub fn keep(&mut self, text: &str, secret: bool) -> bool {
+        // Measured before it is looked through: an input may be a paste of any size.
         let kept = !secret
-            && !text.trim().is_empty()
             && text.len() <= MAX_KEPT_TEXT
+            && !text.trim().is_empty()
             && self.kept.front().is_none_or(|newest| newest != text);
         if kept {
             self.kept.truncate(MAX_KEPT - 1);
@@ -328,12 +389,32 @@ impl History {
         kept
     }
 
+    /// Where `count` answers on from `from` goes, back if positive, as `M-p` and `M-n` walk it:
+    /// `from` is how far back the walk is, none before it starts.
+    pub fn walk(&self, from: Option<usize>, count: isize) -> Walked {
+        let to = match from {
+            None if count > 0 => count.unsigned_abs() - 1,
+            None => return Walked::Edge("No later own answer"),
+            Some(back) => match back.checked_add_signed(count) {
+                Some(to) => to,
+                // Past the newest, what the input held before the walk.
+                None => return Walked::Before,
+            },
+        };
+        match (to < self.kept.len(), self.kept.is_empty()) {
+            (true, _) => Walked::To(to),
+            (false, true) => Walked::Edge("No own answer given yet"),
+            (false, false) => Walked::Edge("No earlier own answer"),
+        }
+    }
+
     /// The answer `nth` back, from 0, the newest.
     pub fn back(&self, nth: usize) -> Option<&str> {
         self.kept.get(nth).map(String::as_str)
     }
 
     /// How many it keeps.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.kept.len()
     }

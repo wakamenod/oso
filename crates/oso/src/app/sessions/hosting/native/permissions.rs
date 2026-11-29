@@ -10,10 +10,11 @@
 //!   only if the request's input says the same of it: nothing a request says is drawn unless
 //!   the stream says it too, but what only the request carries: an `ExitPlanMode`'s plan, and
 //!   the fields the stream's reading of a call leaves out (a description, an edit's strings, a
-//!   question's text). A call is asked in its session's conversation, by its block and its line
-//!   (ADR 0182, `request`), questions and a plan on the session's card (step 2e-2, `card`); both
-//!   are withheld from agents, and answered only from the window after a quiet moment.
-//! - A call's block is made on the socket's thread, as a change is compared for it.
+//!   question's text). A call and questions are asked in their session's conversation, by a block
+//!   and the line (ADR 0182, `request`), a plan on the session's card (step 2e-2, `card`); all are
+//!   withheld from agents, and answered only from the window after a quiet moment.
+//! - A call's block, and a question's blocks, are made on the socket's thread, as a change is
+//!   compared for a call and questions over their bounds are denied unasked.
 //! - Each session shows one request at a time; while one waits,
 //!   its session is `needs input` with reason `permission`, `question` or `plan`.
 //! - The bridge going, the session ending or the socket stopping denies: nothing runs unless
@@ -46,7 +47,7 @@ use crate::sessions::hosted::Claim;
 use crate::sessions::identity::SessionId;
 use crate::sessions::native::asks::{Ask, Asks, Denied, Look, Made, Outcome, Refused, RequestId};
 use crate::sessions::native::card::question;
-use crate::sessions::native::request::{Block, COMPARE_WITHIN, is_call};
+
 use crate::sessions::native::rows::Tool;
 use crate::sessions::native::wire::tools::decode;
 use crate::sessions::state::{Reason, Target};
@@ -87,7 +88,7 @@ pub(in crate::app) struct Permissions {
     /// Whether a prompt an agent opened is open, and when the last one closed.
     agents_prompt: bool,
     agents_prompt_closed: Option<Instant>,
-    /// What the person writes in the minibuffer for a request, once `N` or `o` asked, and the
+    /// What the person writes in the minibuffer for a request, once `N` asked, and the
     /// call it is of.
     writing: Option<(Writing, String)>,
     /// The plans being edited before they are approved (part 3d).
@@ -320,7 +321,14 @@ impl App {
     /// card.
     fn drop_ask(&mut self, ask: Ask<Sender<Reply>>, stopped: bool) {
         match (ask.shown, ask.request()) {
-            (Some(_), Some(request)) => self.request_gone(ask.key, request.block.tool()),
+            (Some(_), Some(request)) => {
+                // oso's words, or the tool's name as the block's title says it.
+                let what = match ask.asking() {
+                    Some(_) => "Claude's question",
+                    None => request.block.tool(),
+                };
+                self.request_gone(ask.key, what);
+            }
             (Some(_), None) => {
                 self.close_card(ask.key);
                 if stopped {
@@ -405,8 +413,8 @@ impl App {
             if table.get(ask.key).is_none() {
                 return Look::Gone;
             }
-            if ask.made.is_some() {
-                return Look::Call;
+            if !matches!(ask.made, Made::Nothing) {
+                return Look::Made;
             }
             match question(&ask.call.tool_name, ask.call.input.as_ref()) {
                 Some(question) => Look::Found(question),
@@ -439,7 +447,7 @@ impl App {
                         self.tell_tracker(ask.key, Target::Working);
                     }
                     self.say_unreadable(&ask, why);
-                    let _ = ask.reply.send(Ok(permission::deny(denial(why))));
+                    let _ = ask.reply.send(Ok(permission::deny(&denial(why))));
                 }
             }
         }
@@ -448,20 +456,22 @@ impl App {
     /// Says that `ask` was denied unasked, as oso could not read what it asks: on its call's row and
     /// in the echo area, in oso's words.
     fn say_unreadable(&mut self, ask: &Ask<Sender<Reply>>, why: Denied) {
-        if why != Denied::Unreadable {
-            return;
-        }
-        let what = match ask.call.tool_name.as_str() {
-            "ExitPlanMode" => "its plan",
-            "AskUserQuestion" => "its questions",
-            _ => "what it asks",
+        let row = match why {
+            Denied::Unasked(why) => why.words(),
+            Denied::Unreadable => {
+                let what = match ask.call.tool_name.as_str() {
+                    "ExitPlanMode" => "its plan",
+                    "AskUserQuestion" => "its questions",
+                    _ => "what it asks",
+                };
+                format!("oso could not read {what}")
+            }
+            _ => return,
         };
         let name = (self.hosting.table.get(ask.key)).map_or_else(String::new, |s| s.name.clone());
-        self.editor.message(format!(
-            "A request of session {name} was denied: oso could not read {what}"
-        ));
+        self.editor
+            .message(format!("A request of session {name} was denied: {row}"));
         if let Some(native) = self.hosting.natives.map.get_mut(&ask.key) {
-            let row = format!("oso could not read {what}");
             let change = native.rows.denied(&ask.call.tool_use_id, &row);
             super::draw(&mut self.editor, native, change);
         }
@@ -508,15 +518,14 @@ impl App {
     }
 }
 
-/// The block of the call `request` asks about, if it asks about one that has a block. It runs on the
-/// socket's thread, as a change is compared for it.
+/// What is shown of the request `request` makes: a call's block, a question's blocks, or why its
+/// questions are not asked; nothing of a plan. It runs on the socket's thread, as a change is
+/// compared for a call and a question's input may be 64 KiB.
 fn made_of(request: &channel::Request) -> Made {
-    let Event::Op(Op::Permission(call)) = &request.event else {
-        return None;
-    };
-    let (tool, input) = (&call.tool_name, call.input.as_ref());
-    let block = || Block::call(tool, input, Instant::now() + COMPARE_WITHIN);
-    is_call(tool).then(block).map(Box::new)
+    match &request.event {
+        Event::Op(Op::Permission(call)) => Made::of(&call.tool_name, call.input.as_ref()),
+        _ => Made::Nothing,
+    }
 }
 
 /// The state a session waits in while its call is asked about.
@@ -546,16 +555,20 @@ fn says_the_same(tool: &Tool, input: Option<&Value>) -> bool {
 }
 
 /// What the CLI is told of a request denied unasked.
-fn denial(why: Denied) -> &'static str {
-    match why {
+fn denial(why: Denied) -> std::borrow::Cow<'static, str> {
+    let said = match why {
         Denied::NotFound => "Denied: oso found no such call waiting in the session's stream.",
         Denied::NoLonger => "Denied: the call was no longer waiting when oso could ask.",
         Denied::Differs => {
             "Denied: the call oso was asked about is not the one the session's stream shows."
         }
         Denied::Unreadable => "Denied: oso could not read what the call asks the person.",
+        Denied::Unasked(why) => {
+            return format!("Denied: oso did not ask the person, as {}.", why.words()).into();
+        }
         Denied::Gone => "Denied: oso could not ask the person.",
-    }
+    };
+    said.into()
 }
 
 #[cfg(test)]

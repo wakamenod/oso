@@ -429,8 +429,10 @@ Each holds from the step that builds it.
 
 - What R1a says of other platforms' input sources is from the code (R1d, as built).
 - R2 docks the answer input over a draft, whose window must keep its cursor and view: R1d's way to give
-  the composer's place makes a new window, as only an empty composer gives it.
+  the composer's place makes a new window, as only an empty composer gives it. Closed by R2b: the
+  composer's own window shows the input, and its place in the draft is put back.
 - Whether [ADR 0175](0175-dictation-through-typewhisper.md)'s dictation writes in the answer input: R2.
+  Closed: it does, as text alone (Q3 (a), R2b).
 
 ## R1b, as built (2026-11-24)
 
@@ -665,6 +667,85 @@ they land.
 - **Not kept across a restart:** a session's earlier turns, read from its transcript, show the row
   as before, its first question.
 - **No public item.** `rows::Answered` is the row's; the card's `Questions` gives it until R2b.
+
+## R2b, as built (2026-11-29)
+
+Questions leave the card (the author's (a) on Q1 to Q7, 2026-11-29). Plans keep theirs until R3.
+**Point goes to a question by itself in no case** until R2c: `C-c C-j`, `C-x o` or a click.
+
+- **Made on the socket's thread:** an `AskUserQuestion`'s input is read and its blocks made where a
+  call's block is, by one pure function of its tool and input (`asks::Made::of`, which gives
+  `Made::{Call, Questions, Unasked}`), so that ADR 0195's route calls the same function. One over a bound is denied unasked with R2a's words, on its row and in
+  the echo area, and the CLI is told them. `asks::Asked::Questions` holds the questions, the block
+  of the one answered now and what of it was read, and the blocks after it; a step that asks the
+  next puts its block in place of the one answered, so that the block shown is always the question's
+  answered now (one title source, held by a debug assertion and a test).
+- **The line:** `Claude asks   C-c C-j  answers it`, or `Claude asks 2/3`, above the composer,
+  whatever point does; a key of the line on a question goes to the answer input.
+- **Going there:** the answer input, `*answer: NAME*` (`Mode::Answer`), is a withheld draft that
+  wraps, with no highlighting; it is shown in the composer's own window (`set_dock` in the same
+  slot), and the composer docked under the line's buffer, where it shows nowhere, as R1d has it.
+  While it does not show, the answer input is docked under the line's buffer too (in the slot
+  `Strip`), so that no list of buffers names either. Where the composer's window was in the draft,
+  its cursors and its view, is kept as the input takes its place and put back as it goes, as the
+  window is laid out at the input's rows meanwhile; its undo is the buffer's. Whatever gives the
+  composer its place again (`i`, a text oso puts in it, a paste) takes it from the answer input
+  first. A restart carries no answer input, empty or not, and an empty one lets an import go, as
+  an empty composer does; a session that ends kills it, as its composer. It is a draft as the
+  composer is: a panic's emergency copy may hold its text, never one a yank made secret, by the
+  same rule as any buffer's (oso-2 for the author, 2026-11-29).
+- **The choices** are written in the line's buffer, as many option rows as the window that carries
+  the docks leaves the transcript 4, less the composer's padding and the footer, as a card's room is
+  counted. Their title's rows have the band, where a row starts in its highlight; the other rows
+  are on the float's face, as the composer's slot shows the answer input; the marked option's row
+  is painted in the completion's colour where its lead, oso's, starts with `›` (Q7). Point on them
+  goes to the answer input, and a press on an option's row moves the mark there and answers nothing
+  (Q2).
+- **Keys** (`Mode::Answer`, all `Person`): `C-n`, `<down>` `native-request-next-choice`; `C-p`,
+  `<up>` `native-request-previous-choice`, by lines in a text of several and to the options from
+  its first line; `RET` `native-request-take`, a line break on the input; `TAB`
+  `native-request-mark`; `C-c C-c` `native-request-answer`; `C-g` `native-request-answer-clear`;
+  `C-c C-k` `native-request-decline`; `M-p` and `M-n` `native-request-previous-answer` and
+  `-next-answer`; `C-v`, `M-v` scroll the transcript; `C-c C-o` `native-request-leave`. A held `RET`
+  or `TAB`, and a chord, answer once; take, mark, answer and decline are refused from a macro, held
+  input and a held key's repeat (`dispatch/answers.rs`). A move of the mark shows its option's rows,
+  where they are not in view.
+- **The gate** is the line's (`line_since`, extended): take, mark and decline under the whole
+  quiet wait, since point came to the input, since this question's block came and since oso's
+  window came in front, and since the key before; `C-c C-c` not since the key before, but since a
+  composition was committed and since no dictation nor fix was under way, and refused while one is
+  (Q3). Neither takes an answer where the choices are cut, scrolled, wrapped or under 20 cells. Text
+  typed in the answer input before its question's block is 500 ms old is refused, and says so, a
+  key's, text that came with no key and an input method's commit alike.
+- **Reading:** take and mark need the question's bytes and that option's read; giving those marked,
+  every marked one's; an own answer, the question's; declining, nothing. Not read, the transcript
+  shows what is not, and says so. `y` and `C-u y` answer no question, however much of it was read
+  (`Request::allows_call`).
+- **What the input held** goes into the session's history of own answers as its question is
+  answered, goes, or `C-g` clears it, never one a yank made secret, nor one over 8 KiB, measured
+  before it is copied; the next question starts with it empty. **A secret is as in a composer:**
+  an own answer a yank made secret is refused (`C-x k drops it`), oso puts no text from the history
+  in it and empties it never while its request waits, and as the request goes it is made anew. An
+  own answer over 64 KiB, measured before it is copied and again as JSON, is refused, so that four
+  of them and their questions stay within the sessions' socket's line. `M-p` and `M-n` walk the
+  history (`History::walk`), the input's text before the walk coming back past the newest.
+- **Agents:** while the answer input is selected no agent command runs, a look included; a window
+  that shows it counts as the session's, in front ("Point" 8). A space's orchestrator judges a
+  request by its tool, never by its form: questions are neither listed as answerable nor answered
+  by `session_answer`, in either form (ADR 0186's "What stays with the person").
+- **The card's questions go** (Q6): `Card::Questions`, its pages' options, digits and `o` in the
+  card and the composer, `native-card-choose`, `native-card-other`, `native-card-own-text`,
+  `NativeAction::{Choose, Other}`, the card's question reader in `wire/card.rs`.
+- **Public items** (oso-core, as approved): `Mode::Answer`; `NativeAction::{Choice(isize), Mark,
+  Take}`; `Choose(u8)` and `Other` removed. `Mode::Answer` keeps its mode as a composer's does.
+- **Left for R4's renames:** the code that answers every kind is still named after the card
+  (`card::{Answer, By}`, `answer_card`, `note_current_card`), and `card::Question` is a plan's.
+- **Measured** (release, one Mac, a transcript of 10,000 rows; 20, 62, 100 and 400 columns, p98): a
+  question's block put and its first rows wrapped, 61 to 123 µs for 4 questions of 9 options, under
+  2 ms at 2000 lines and up to 3.0 ms at 64 KiB of joined marks; a key's choices made, written in the
+  line's buffer with their faces and laid out, under 30 µs at 20 columns, under 90 µs at 62 and 100,
+  and at 400 columns under 150 µs but for emoji joined, 330 µs. Not measured: the app's whole event
+  path around them (no harness builds the app), and the frame's draw of the choices at 400 cells.
 
 ## Alternatives considered
 

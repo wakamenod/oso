@@ -40,7 +40,7 @@ fn room(transcript: usize, card: usize, around: [bool; 2]) -> usize {
 
 /// The rows a card that grows may take of `carrier`, which carries what is docked under `transcript`
 /// and shows `card` rows of it.
-fn room_of(
+pub(in crate::app::sessions::hosting::native::permissions) fn room_of(
     editor: &Editor,
     transcript: BufferId,
     (id, carrier): (WindowId, &WindowRegions),

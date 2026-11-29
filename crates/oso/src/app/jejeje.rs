@@ -25,7 +25,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oso_core::editor::{JejejeRequest, ListingRequest};
 
@@ -34,8 +34,6 @@ use crate::git::printable;
 
 /// How long one run of `je` may take.
 const RUN_LIMIT: Duration = Duration::from_secs(10);
-/// How long the system's opener is waited for before it is reaped on a thread of its own.
-const OPENER_WAIT: Duration = Duration::from_secs(2);
 /// The most characters of an address or a path said in the echo area or put in the kill ring.
 const MAX_SAID: usize = 2048;
 
@@ -329,29 +327,7 @@ fn browse_problem(run: &Run) -> Done {
 
 /// Opens `url`, a judge's page, with the system's opener; what that came to.
 fn open(url: &str, project: Option<&Path>) -> String {
-    let mut child = match oso_platform::process::open_link(url, project) {
-        Ok(child) => child,
-        Err(e) => return format!("Cannot open {url}: {e}"),
-    };
-    let deadline = Instant::now() + OPENER_WAIT;
-    while Instant::now() < deadline {
-        match child.try_wait() {
-            Ok(Some(status)) if status.success() => return format!("Opened {url}"),
-            Ok(Some(status)) => return format!("The system's opener failed ({status}) for {url}"),
-            Ok(None) => thread::sleep(Duration::from_millis(50)),
-            Err(e) => return format!("Cannot open {url}: {e}"),
-        }
-    }
-    // An opener that waits for the browser is reaped on a thread of its own.
-    let reaped = thread::Builder::new()
-        .name("oso-jejeje-opener".into())
-        .spawn(move || {
-            let _ = child.wait();
-        });
-    if let Err(e) = reaped {
-        log::warn!("cannot wait for the system's opener: {e}");
-    }
-    format!("Opening {url}")
+    super::opener::opened(oso_platform::process::open_link(url, project), url)
 }
 
 #[cfg(test)]

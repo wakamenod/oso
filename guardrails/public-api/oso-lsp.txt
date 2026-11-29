@@ -354,6 +354,19 @@ pub fn oso_lsp::protocol::CompletionList::default() -> oso_lsp::protocol::Comple
 impl core::fmt::Debug for oso_lsp::protocol::CompletionList
 pub fn oso_lsp::protocol::CompletionList::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::protocol::CompletionList
+pub struct oso_lsp::protocol::Formatting
+pub oso_lsp::protocol::Formatting::offers: bool
+impl core::clone::Clone for oso_lsp::protocol::Formatting
+pub fn oso_lsp::protocol::Formatting::clone(&self) -> oso_lsp::protocol::Formatting
+impl core::cmp::Eq for oso_lsp::protocol::Formatting
+impl core::cmp::PartialEq for oso_lsp::protocol::Formatting
+pub fn oso_lsp::protocol::Formatting::eq(&self, &oso_lsp::protocol::Formatting) -> bool
+impl core::default::Default for oso_lsp::protocol::Formatting
+pub fn oso_lsp::protocol::Formatting::default() -> oso_lsp::protocol::Formatting
+impl core::fmt::Debug for oso_lsp::protocol::Formatting
+pub fn oso_lsp::protocol::Formatting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::protocol::Formatting
+impl core::marker::StructuralPartialEq for oso_lsp::protocol::Formatting
 pub struct oso_lsp::protocol::Hover
 pub oso_lsp::protocol::Hover::markdown: bool
 pub oso_lsp::protocol::Hover::text: alloc::string::String
@@ -527,6 +540,7 @@ pub fn oso_lsp::protocol::completing(&serde_json::value::Value) -> oso_lsp::prot
 pub fn oso_lsp::protocol::completion_params(&str, oso_lsp::position::Position, oso_lsp::protocol::Invoked) -> serde_json::value::Value
 pub fn oso_lsp::protocol::execute_command_params(&serde_json::value::Value) -> core::option::Option<(alloc::string::String, serde_json::value::Value)>
 pub fn oso_lsp::protocol::extra_edits(core::option::Option<&serde_json::value::Value>) -> alloc::vec::Vec<oso_lsp::protocol::Extra>
+pub fn oso_lsp::protocol::formatting(&serde_json::value::Value) -> oso_lsp::protocol::Formatting
 pub fn oso_lsp::protocol::hover(&serde_json::value::Value) -> core::option::Option<oso_lsp::protocol::Hover>
 pub fn oso_lsp::protocol::initialize_params(&oso_lsp::protocol::Initialize<'_>) -> serde_json::value::Value
 pub fn oso_lsp::protocol::kind_name(u8) -> &'static str
@@ -558,6 +572,7 @@ pub oso_lsp::server::Answered::ActionResolved(oso_lsp::server::ActionResolved)
 pub oso_lsp::server::Answered::CodeActions(oso_lsp::server::CodeActions)
 pub oso_lsp::server::Answered::Completion(oso_lsp::server::Completions)
 pub oso_lsp::server::Answered::Executed
+pub oso_lsp::server::Answered::Formatted(oso_lsp::server::OpenEdit)
 pub oso_lsp::server::Answered::Hover(core::option::Option<oso_lsp::protocol::Hover>)
 pub oso_lsp::server::Answered::Places(alloc::vec::Vec<oso_lsp::server::Location>)
 pub oso_lsp::server::Answered::Prepared(oso_lsp::server::Prepared)
@@ -573,6 +588,9 @@ pub fn oso_lsp::server::Answered::fmt(&self, &mut core::fmt::Formatter<'_>) -> c
 impl core::marker::StructuralPartialEq for oso_lsp::server::Answered
 pub enum oso_lsp::server::AskContext
 pub oso_lsp::server::AskContext::Completion(oso_lsp::protocol::Invoked)
+pub oso_lsp::server::AskContext::Format
+pub oso_lsp::server::AskContext::Format::spaces: bool
+pub oso_lsp::server::AskContext::Format::tab_size: u32
 pub oso_lsp::server::AskContext::Item
 pub oso_lsp::server::AskContext::Item::answer: u64
 pub oso_lsp::server::AskContext::Item::index: usize
@@ -607,6 +625,7 @@ pub oso_lsp::server::AskKind::CodeAction
 pub oso_lsp::server::AskKind::Completion
 pub oso_lsp::server::AskKind::Definition
 pub oso_lsp::server::AskKind::ExecuteCommand
+pub oso_lsp::server::AskKind::Format
 pub oso_lsp::server::AskKind::Hover
 pub oso_lsp::server::AskKind::PrepareRename
 pub oso_lsp::server::AskKind::References
@@ -864,6 +883,8 @@ pub fn oso_lsp::server::OpenEdit::clone(&self) -> oso_lsp::server::OpenEdit
 impl core::cmp::Eq for oso_lsp::server::OpenEdit
 impl core::cmp::PartialEq for oso_lsp::server::OpenEdit
 pub fn oso_lsp::server::OpenEdit::eq(&self, &oso_lsp::server::OpenEdit) -> bool
+impl core::fmt::Debug for oso_lsp::server::OpenEdit
+pub fn oso_lsp::server::OpenEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_lsp::server::OpenEdit
 pub struct oso_lsp::server::Report
 pub oso_lsp::server::Report::answers: alloc::vec::Vec<oso_lsp::server::Answer>

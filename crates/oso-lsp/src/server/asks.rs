@@ -1,7 +1,8 @@
 //! What the UI asks a server about a document, and what comes back (ADR 0138, Go to definition
 //! and back, step 8): the definitions or references at a byte offset, the completions there
 //! (step 9), the description of what is there (Hover, step 10), the code actions of a range
-//! (step 13), and a rename's check of the place and its edit (step 14).
+//! (step 13), a rename's check of the place and its edit (step 14), and a document's formatting
+//! (ADR 0192, step 5).
 //!
 //! Must not depend on: the session's loop or the pipes; these are the values that cross
 //! between the UI and the session thread.
@@ -10,14 +11,14 @@
 //!   `$/cancelRequest`, and the older gets no answer.
 //! - Each waits at most its kind's wait ([`AskKind::wait`]): a definition or references
 //!   or code actions [`DEFINITION_WAIT`], a completion or a description [`COMPLETION_WAIT`], a
-//!   rename [`RENAME_WAIT`]; a run that ends fails what waits.
+//!   rename [`RENAME_WAIT`], formatting [`FORMAT_WAIT`]; a run that ends fails what waits.
 //! - An answer wakes the UI at once.
 
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::limits::{COMPLETION_WAIT, DEFINITION_WAIT, RENAME_WAIT};
+use crate::limits::{COMPLETION_WAIT, DEFINITION_WAIT, FORMAT_WAIT, RENAME_WAIT};
 use crate::position::{Encoding, Position};
 use crate::protocol::Hover;
 
@@ -47,6 +48,9 @@ pub enum AskKind {
     /// `textDocument/rename` at the place, to the name [`Server::rename`](super::Server::rename)
     /// gives beside the ask (step 14).
     Rename,
+    /// `textDocument/formatting` of the whole document, with the indentation its context gives
+    /// (ADR 0192, step 5).
+    Format,
 }
 
 impl AskKind {
@@ -63,6 +67,7 @@ impl AskKind {
             Self::ExecuteCommand => "workspace/executeCommand",
             Self::PrepareRename => "textDocument/prepareRename",
             Self::Rename => "textDocument/rename",
+            Self::Format => "textDocument/formatting",
         }
     }
 
@@ -77,6 +82,7 @@ impl AskKind {
             | Self::PrepareRename => DEFINITION_WAIT,
             Self::Completion | Self::Resolve | Self::Hover => COMPLETION_WAIT,
             Self::Rename => RENAME_WAIT,
+            Self::Format => FORMAT_WAIT,
         }
     }
 
@@ -92,6 +98,7 @@ impl AskKind {
             Self::ResolveAction => "code action",
             Self::ExecuteCommand => "command",
             Self::PrepareRename | Self::Rename => "rename",
+            Self::Format => "format",
         }
     }
 }
@@ -111,8 +118,9 @@ pub struct Ask {
 
 /// What more an ask says (step 9b): nothing, for definitions and references; why completions
 /// are asked for; for a resolve, which item or action of which answer, by its ask's serial and
-/// its place in the answer; or, for code actions, the range asked about, `offset` the primary
-/// cursor still (step 13). A kind with the wrong context fails.
+/// its place in the answer; for code actions, the range asked about, `offset` the primary
+/// cursor still (step 13); or, for formatting, the buffer's indentation: `tab_size` columns,
+/// made of spaces if `spaces` (ADR 0192, step 5). A kind with the wrong context fails.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AskContext {
     #[default]
@@ -125,6 +133,10 @@ pub enum AskContext {
     Range {
         start: usize,
         end: usize,
+    },
+    Format {
+        tab_size: u32,
+        spaces: bool,
     },
 }
 
@@ -175,6 +187,10 @@ pub enum Answered {
     Prepared(Prepared),
     /// A rename's edit, placed as a code action's is (step 14).
     Renamed(super::ServerEdit),
+    /// A document's formatting (ADR 0192, step 5): the edits of the document asked about, in
+    /// bytes of the revision asked about, in the server's order; none for a document that
+    /// needs none.
+    Formatted(super::OpenEdit),
 }
 
 /// What a rename's check of the place said (step 14): the range it would rename, in bytes of the

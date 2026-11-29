@@ -65,6 +65,52 @@ fn the_built_in_table_needs_no_configuration() {
     assert!(lsp.for_mode(Mode::Fundamental).is_none());
 }
 
+/// ruby-lsp (ADR 0192): its Ruby and gem managers' names, never `BUNDLE_GEMFILE`, with which it
+/// would not compose its own bundle.
+#[test]
+fn ruby_lsp_follows_ruby_with_the_names_of_its_ruby_and_gems() {
+    let (lsp, said) = parsed("");
+    assert!(said.is_empty());
+    let ruby = lsp.for_mode(Mode::Ruby).unwrap();
+    assert_eq!(ruby.name, "ruby-lsp");
+    assert_eq!(ruby.command, ["ruby-lsp"]);
+    assert_eq!(ruby.also_in, super::lsp::AlsoIn::Nowhere);
+    assert_eq!(
+        (ruby.section.as_deref(), ruby.options.as_ref()),
+        (None, None)
+    );
+    assert_eq!(
+        ruby.env,
+        [
+            "GEM_HOME",
+            "GEM_PATH",
+            "GEM_SPEC_CACHE",
+            "BUNDLE_PATH",
+            "BUNDLE_APP_CONFIG",
+            "BUNDLE_USER_HOME",
+            "BUNDLE_USER_CONFIG",
+            "BUNDLE_USER_CACHE",
+            "BUNDLE_WITH",
+            "BUNDLE_WITHOUT",
+            "RUBY_ROOT",
+            "RUBY_ENGINE",
+            "RUBY_VERSION",
+            "RBENV_ROOT",
+            "RBENV_VERSION",
+            "ASDF_DIR",
+            "ASDF_DATA_DIR",
+            "MISE_DATA_DIR",
+            "MISE_CONFIG_DIR",
+            "MISE_CACHE_DIR",
+            "MISE_STATE_DIR",
+            "XDG_DATA_HOME",
+            "XDG_CONFIG_HOME",
+            "XDG_CACHE_HOME",
+        ]
+    );
+    assert!(!ruby.env.iter().any(|name| name == "BUNDLE_GEMFILE"));
+}
+
 #[test]
 fn a_command_of_the_persons_replaces_the_projects_choices() {
     let (lsp, said) = parsed("[lsp.servers.typescript]\ncommand = [\"tsserver-wrapper\"]\n");
@@ -168,6 +214,7 @@ fn bad_values_are_reported_and_left_out() {
             "sourcekit-lsp",
             "taplo",
             "marksman",
+            "ruby-lsp",
             "clangd",
             "bash-language-server"
         ],

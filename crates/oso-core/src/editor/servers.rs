@@ -107,6 +107,11 @@ pub enum ServerRequest {
     ApplyRename,
     /// `lsp-rename-cancel`, its `n`, `q` and `C-g`: drop it (step 14).
     CancelRename,
+    /// `lsp-format-buffer`: ask the buffer's server to format it, and apply the answer
+    /// (ADR 0192, step 5).
+    Format(BufferId),
+    /// `C-g` while a format waits: stop it, and tell the server (ADR 0192, step 5).
+    CancelFormat,
 }
 
 impl Editor {

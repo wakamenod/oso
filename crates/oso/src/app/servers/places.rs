@@ -103,7 +103,8 @@ impl App {
                 | AskKind::ResolveAction
                 | AskKind::ExecuteCommand
                 | AskKind::PrepareRename
-                | AskKind::Rename => return,
+                | AskKind::Rename
+                | AskKind::Format => return,
             };
             self.editor.message(none);
             return;

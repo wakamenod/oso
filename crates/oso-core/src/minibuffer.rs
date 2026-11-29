@@ -17,12 +17,15 @@ use std::fmt;
 use std::ops::Range;
 
 pub use candidates::{BINDING_CLOSE, BINDING_OPEN, CandidateRow, annotation_column, candidate_row};
-pub(crate) use completion::completion_layout;
+#[cfg(test)]
+pub(crate) use completion::CALENDAR_ROWS;
+pub(crate) use completion::{completion_layout, date_layout};
 use cut::rows_of;
 pub use cut::{cells_of, cut_to, fit_message};
 
 use crate::buffer::BufferId;
 use crate::complete::Candidates;
+use crate::date::Date;
 use crate::frame::{CellRect, FloatRegions, FrameLayout, float_regions};
 use crate::rope::Rope;
 use crate::window::WindowId;
@@ -93,6 +96,10 @@ pub enum Kind {
     /// A review comment's draft (ADR 0122): any text, over several rows that wrap, in no
     /// history. `RET` breaks a line; its own key keeps it.
     Draft,
+    /// A date, as `YYYY-MM-DD`, typed as [`crate::date::parse`] reads it or picked on a month's
+    /// calendar under the answer, in no history (ADR 0193). Nothing typed gives `default`;
+    /// `today` is the host's day when it opened, which it keeps.
+    Date { default: Date, today: Date },
 }
 
 /// A question's third answer: the command it runs, confirmed, as `y`'s, and what it does,
@@ -110,7 +117,7 @@ impl Kind {
         match self {
             Self::Number { history } | Self::Text { history } => history,
             Self::Complete { history } => Some(history),
-            Self::Passphrase | Self::Question { .. } | Self::Draft => None,
+            Self::Passphrase | Self::Question { .. } | Self::Draft | Self::Date { .. } => None,
         }
     }
 
@@ -207,6 +214,19 @@ pub struct Prompt {
     /// The history its answers go to in place of its kind's, as one for each project of a
     /// history its kind names (ADR 0114).
     pub(crate) history_key: Option<String>,
+    /// For a date prompt, what its answer was last read as (ADR 0193).
+    pub(crate) date: Option<DateRead>,
+}
+
+/// What a date prompt's answer was last read as (ADR 0193).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct DateRead {
+    /// The day its calendar selects: the last its answer named, or one a key moved to.
+    pub(crate) selected: Date,
+    /// The revision of its buffer that was read.
+    pub(crate) read_at: u64,
+    /// Whether the answer named a date then.
+    pub(crate) named: bool,
 }
 
 impl Prompt {
@@ -256,6 +276,12 @@ impl Prompt {
     /// out what it holds.
     pub fn around_secret(&self) -> bool {
         self.around_secret
+    }
+
+    /// For a date prompt, the day its calendar selects: the last date its answer named, or
+    /// the one a key moved to (ADR 0193).
+    pub fn date(&self) -> Option<Date> {
+        self.date.map(|read| read.selected)
     }
 
     /// Whether the agent channel caused it: its label starts with `Agent: `, after its

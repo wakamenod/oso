@@ -18,6 +18,7 @@ pub(crate) mod send;
 pub(crate) mod work;
 pub(crate) mod write;
 
+use oso_core::date::Date;
 use serde_json::Value;
 
 use crate::git::GhRepo;
@@ -533,20 +534,16 @@ fn seconds(at: &str) -> Option<u64> {
     let n = |from: usize, to: usize| -> Option<u64> { at.get(from..to)?.parse().ok() };
     let (year, month, day) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
     let (hour, minute, second) = (n(11, 13)?, n(14, 16)?, n(17, 19)?);
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) || hour > 23 || minute > 59 {
+    if hour > 23 || minute > 59 {
         return None;
     }
-    // Days from the civil date, as Howard Hinnant's algorithm counts them.
-    let (y, m) = if month <= 2 {
-        (year.checked_sub(1)?, month + 9)
-    } else {
-        (year, month - 3)
-    };
-    let era = y / 400;
-    let of_era = y % 400;
-    let of_year = (153 * m + 2) / 5 + day - 1;
-    let of_era_days = of_era * 365 + of_era / 4 - of_era / 100 + of_year;
-    let days = (era * 146_097 + of_era_days).checked_sub(719_468)?;
+    // A day no month has, such as 31 February, is no time.
+    let date = Date::new(
+        i64::try_from(year).ok()?,
+        u8::try_from(month).ok()?,
+        u8::try_from(day).ok()?,
+    )?;
+    let days = u64::try_from(date.days()).ok()?;
     Some(days * 86_400 + hour * 3600 + minute * 60 + second.min(60))
 }
 

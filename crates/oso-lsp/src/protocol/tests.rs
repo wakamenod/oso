@@ -164,9 +164,11 @@ fn initialize_claims_only_what_the_steps_use() {
                 },
                 "applyEdit": true,
                 "executeCommand": {},
+                "diagnostics": {"refreshSupport": true},
             },
             "textDocument": {
                 "synchronization": {"didSave": true},
+                "diagnostic": {"dynamicRegistration": false, "relatedDocumentSupport": false},
                 "definition": {"linkSupport": true},
                 "references": {},
                 "completion": {
@@ -267,6 +269,8 @@ fn a_servers_requests_get_oso_s_answers() {
         ("workspace/applyEdit", json!({"applied": false})),
         ("window/showDocument", json!({"success": false})),
         ("window/showMessageRequest", Value::Null),
+        // Each document is asked again (ADR 0192, step 4).
+        ("workspace/diagnostic/refresh", Value::Null),
     ] {
         assert_eq!(answer_for(method, &none, section, &options), Ok(expected));
     }

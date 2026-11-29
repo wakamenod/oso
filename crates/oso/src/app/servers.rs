@@ -15,6 +15,7 @@ mod complete;
 mod diagnostics;
 mod documents;
 mod find;
+mod format;
 mod gate;
 mod hover;
 mod places;
@@ -69,8 +70,9 @@ pub(super) struct Servers {
     pending: Option<applying::PendingEdit>,
     /// The action whose edit applied, whose command is asked for at the next sync (13b).
     command_next: Option<actions::Picked>,
-    /// The rename under way, and the generation of its newest preview (step 14).
+    /// The rename and the format under way (step 14, ADR 0192), and the rename's preview's.
     rename: Option<rename::Renaming>,
+    format: Option<format::Formatting>,
     preview_generation: rename::Generation,
     /// What the gates have told each project once, such as a helper not installed (ADR 0192).
     said: gate::Said,
@@ -257,6 +259,8 @@ impl App {
                 ServerRequest::RenameTo(name) => self.rename_to(&name),
                 ServerRequest::ApplyRename => self.apply_rename(),
                 ServerRequest::CancelRename => self.cancel_rename(),
+                ServerRequest::Format(id) => self.lsp_format(id),
+                ServerRequest::CancelFormat => self.cancel_format(),
             }
         }
         // A rename whose prompt closed with no name, or whose preview went (step 14).

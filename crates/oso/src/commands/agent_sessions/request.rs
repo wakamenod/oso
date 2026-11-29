@@ -2,7 +2,10 @@
 //! read, `C-u y` asks to allow it unread, `n` and `C-c C-k` deny it, `N` with a note, `RET` shows
 //! its input, `SPC`, `DEL`, `C-v` and `M-v` page the transcript and `M-<` and `M->` go to its block's
 //! ends, and `C-c C-o` and `C-g` leave it for the transcript. `C-c C-j`, in the transcript and the
-//! composer, goes to the request. Each asks the host, which holds the call and answers its bridge.
+//! composer, goes to the request. A question's answer input: `C-n` and `C-p` move the mark, `RET`
+//! takes the option it is on or gives those `TAB` marked, `C-c C-c` gives the person's own words,
+//! `C-g` clears them, `C-c C-k` declines, and `M-p` and `M-n` walk the own answers given before.
+//! Each asks the host, which holds the call and answers its bridge.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host for the rest.
@@ -90,6 +93,78 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "native-request-next-choice",
+        doc: "Move the mark of a native session's question to its next option, times the count; past the last, to the answer input. In an answer of several lines, a line down.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: next_choice,
+        state: None,
+    },
+    Command {
+        name: "native-request-previous-choice",
+        doc: "Move the mark of a native session's question to its option before, times the count; from the answer input, to the last option. In an answer of several lines, a line up, and from its first line to the options.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: previous_choice,
+        state: None,
+    },
+    Command {
+        name: "native-request-take",
+        doc: "Answer a native session's question with the option the mark is on, once the question and that option were read; in a question that takes several, with those marked. On the answer input, a line break.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: take,
+        state: None,
+    },
+    Command {
+        name: "native-request-mark",
+        doc: "Mark the option the mark is on of a native session's question that takes several, or unmark it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: mark,
+        state: None,
+    },
+    Command {
+        name: "native-request-answer",
+        doc: "Answer a native session's question in your own words, the answer input's text, once the question was read. Options marked are not given.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: answer,
+        state: None,
+    },
+    Command {
+        name: "native-request-answer-clear",
+        doc: "Clear a native session's question's answer input, its text kept in the history of own answers; empty, go to the transcript: the question waits on.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: answer_clear,
+        state: None,
+    },
+    Command {
+        name: "native-request-decline",
+        doc: "Decline to answer a native session's questions.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: decline,
+        state: None,
+    },
+    Command {
+        name: "native-request-previous-answer",
+        doc: "Put the own answer given before, times the count, in a native session's question's answer input, from the session's history of own answers, kept in memory only.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: previous_answer,
+        state: None,
+    },
+    Command {
+        name: "native-request-next-answer",
+        doc: "Put the own answer given after the one shown, times the count, in a native session's question's answer input.",
+        args: ArgSpec::Count,
+        reach: Reach::Person,
+        run: next_answer,
+        state: None,
+    },
+    Command {
         name: "native-session-request",
         doc: "Go to what waits for the person of the native session whose transcript or composer this is: its request's line, or its card.",
         args: ArgSpec::None,
@@ -149,4 +224,40 @@ fn leave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn request(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Request)
+}
+
+fn next_choice(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Choice(args.count()))
+}
+
+fn previous_choice(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Choice(args.count().saturating_neg()))
+}
+
+fn take(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Take)
+}
+
+fn mark(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Mark)
+}
+
+fn answer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Send)
+}
+
+fn answer_clear(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Cancel)
+}
+
+fn decline(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::Deny)
+}
+
+fn previous_answer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::History(args.count()))
+}
+
+fn next_answer(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    at_point(ctx, NativeAction::History(args.count().saturating_neg()))
 }

@@ -445,6 +445,15 @@ network features.
   its controls and bidi and invisible characters written out; one too large to show, or with
   edits that overlap, is refused, not shown in part. The new name is at most 256 bytes with no
   control, and neither it nor an edit's text is logged.
+- Formatting (`M-x lsp-format-buffer`, [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md),
+  step 5) is the person's alone, as its command is `Person`, and is never run by a save: a
+  formatter may run a program. It is the one server edit applied with no preview. Its answer
+  edits only the buffer asked about, at the revision asked about, whole or not at all, never one
+  that may hold secrets or is read-only: at most 65,536 edits and 16 MiB of new text, with no
+  control but a tab or a line feed; bidi and invisible characters pass, shown as T3 shows them.
+  It is one change to undo and leaves the buffer unsaved, so nothing it wrote reaches the disk
+  without the person's save. No edit's text is logged, and the server's error is shown
+  unlogged.
 - A call to a service on this machine is a run of curl, never a socket of oso's own, through
   one module, `loopback` ([ADR 0191](adr/0191-local-tools-and-services.md), from
   [ADR 0175](adr/0175-dictation-through-typewhisper.md)): curl by absolute path, with only
@@ -486,6 +495,27 @@ network features.
   in the kill ring; anything else is only shown, written out. `jejeje-template` makes
   `je config template_dir` if it is not there (mode 0700 on Unix), an absolute path of printable
   characters only, and opens a file there by the current file's name, else its listing.
+- enghi, the person's local wiki and GTD server, is called through `loopback`
+  ([ADR 0191](adr/0191-local-tools-and-services.md), step 4): `[enghi] url` takes only
+  `http://127.0.0.1:PORT` with an optional `/`, and any other host (`localhost` and `[::1]`
+  too), scheme, user part, path or query is refused with its line. Without it, enghi's commands
+  are hidden and nothing is called. enghi takes no token. Every write carries a JSON body, so
+  it has the `Content-Type` enghi asks of one, and a change carries the version it was read at.
+  What enghi answers is cut at 1 MiB, each list at 1000 items, each text written out (controls,
+  invisible and bidi characters as escapes) and cut; an id is a positive whole number, and a
+  slug is used only percent-encoded in a route. The log records a call's route and status,
+  nothing it carried or got back. Its commands are `Person`. Another local process on the
+  port while enghi is down would answer in its place: its answers are only shown, written out,
+  and `enghi-browse-gtd` would open its page.
+- The one `http` address oso opens is a page of the configured enghi origin:
+  `oso_platform::process::open_loopback_link` takes the port and a path, and writes
+  `http://127.0.0.1:PORT` and the path itself; the path must be `/`-led segments of
+  letters, digits, `- . _ ~` and `%XX`, none empty, `.` or `..` (nor `%2e`), and the whole at
+  most 2048 bytes. oso builds the path from one of enghi's routes (`/gtd`, `/gtd/clarify/ID`,
+  `/gtd/project/ID`, `/wiki/SLUG`), an id as its number and a slug encoded as one segment.
+  The opener's spawn line logs no such address, only that one argument went, as the path
+  holds enghi's ids and names.
+  Every other address still opens only as `https`, through `open_link`.
 - A dictation's fix (ADR 0175, step 2) sends the dictated text, `[dictation]
   fix_context_lines` lines on each side (3 unless set, at most 20, and at most 4 KiB a side),
   the mode's name and TypeWhisper's dictionary, capped, to Anthropic through the person's
@@ -945,7 +975,24 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     log.
   - **Only a key pressed now answers** a call, a question or a plan: no macro's, none held back while
     something else went on, no repeat of a held key, and no text an input method commits.
-  - **Questions and plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
+  - **Questions** are asked in the conversation, one at a time, each by its block (ADR 0182, R2b):
+    read whole and made on the socket's thread, and denied unasked, never cut, over 64 KiB of input,
+    2000 lines of a block, 4 questions, 9 options or 8 KiB of a question, or where two questions or
+    two of a question's options are alike, or a label of one that takes several holds `, `; the row
+    and the echo area say why in oso's words. The choices are oso's rows in the line's buffer, Claude's
+    label and description escaped there and cut to the row, and the answer input, `*answer: NAME*`,
+    is the person's draft, withheld from agents, who run no command while it is selected, a look
+    included. An option is taken or marked only once the question and that option's own rows were
+    read, under the whole quiet wait; an own answer only by `C-c C-c` with the mark on the input,
+    once the question was read, 500 ms since the input was selected, since that question's block
+    came, since a composition was committed and since a dictated text settled, never while a
+    dictation or its fix is under way, nor since the key before. Text typed before a block is 500 ms
+    old is refused. `y` and `C-u y` answer no question, however much of it was read. An answer that a
+    yank made secret, or one over 64 KiB, is refused; the history of own answers is in memory only,
+    32 of 8 KiB at most, never one that holds a secret, and a restart carries no answer input.
+    Questions stay the person's whatever form they show in: a space's orchestrator is judged by the
+    tool, never by the form, and answers them neither way (ADR 0186).
+  - **Plans** are asked on the session's card (step 2e-2), withheld from agents: oso's title
     and keys around Claude's text, fenced row by row after `│ ` in a face of its own, each of
     Claude's line feeds a row, a long row broken at the card's width as the display measures
     it, the rows it goes on to fenced `┊ `, so that no text of Claude's runs off the card,
@@ -960,18 +1007,18 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     never from a macro, nor from a window that shows less than all of
     the card from its start, unwrapped, or is under 20 cells wide; a held key answers once, `RET`
     and a plan's chords among them. From the session's composer,
-    `y`, `n`, `N` and a question's `o` and digits answer only while it is empty and selected, with
+    `y`, `n` and `N` answer a plan only while it is empty and selected, with
     one cursor and no composition, under the same gate, measured since it was so, which looks at
     the card's window, and only as a
     key that would be typed: never text an input method commits, a held key's repeat, nor what a
     macro replays. Never a plan's `a`, `A` or `e`. Point moves
     to it only from that session's transcript, or its composer with no draft, at once as it
     appears and never in the middle of a key sequence, a prompt, a search, a composition or a
-    drag. A question's digit chooses only an option whose every row has been on screen. Whatever goes
+    drag. Whatever goes
     wrong, the bridge denies: a call runs only on the person's `y` or answers, an `allow`
     gives the CLI back the input it sent, and only an `AskUserQuestion`'s takes answers, the
     person's alone, and an `ExitPlanMode`'s the person's edit and mode (part 3d, below). A
-    note or an answer holding a yanked secret is refused, as `session-send`'s note is.
+    note holding a yanked secret is refused, as `session-send`'s note is.
   - A plan's card (part 3d) also approves with a mode after it, `acceptEdits` or `auto`, the
     only two the protocol and the bridge carry: an answer naming any other mode, or a plan
     that is not a string within 64 KiB, denies, and only an `ExitPlanMode`'s `allow` takes
@@ -1449,10 +1496,11 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Two, tree-sitter-yaml and tree-sitter-ruby, are built from oso's copies in
-  `patches/`, which bound what their scanners serialize; every file of a copy is hashed in a
-  list a guard test checks, the directory needs approval as dependencies do, and `cargo audit`
-  does not look a patched crate up, so RustSec is checked for them by hand
+  may hold secrets. Three, tree-sitter-yaml, tree-sitter-ruby and tree-sitter-bash, are built
+  from oso's copies in `patches/`: the first two bound what their scanners serialize, and
+  Bash's checks a character class with a call that takes any code point. Every file of a copy
+  is hashed in a list a guard test checks, the directory needs approval as dependencies do,
+  and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
   [ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). A memory error in one ends oso with no emergency save
   ([ADR 0111](adr/0111-tree-sitter-highlighting.md)).

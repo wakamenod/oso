@@ -110,6 +110,11 @@ impl Configuration {
         &self.in_force.jejeje
     }
 
+    /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).
+    pub(super) fn enghi(&self) -> &crate::config::Enghi {
+        &self.in_force.enghi
+    }
+
     /// `[sessions] mode` in force: whether a new session in a trusted project runs native
     /// (ADR 0165): unless `"tui"` opts out (part 4e).
     pub(super) fn native_sessions(&self) -> bool {
@@ -302,8 +307,10 @@ impl App {
             self.editor.message(said);
         }
         self.configuration.troubled = outcome.troubled;
-        // `[jejeje] je` may have changed, or `je` been installed meanwhile (ADR 0191).
+        // `[jejeje] je` may have changed, or `je` been installed meanwhile; `[enghi] url` set
+        // or taken away (ADR 0191).
         self.look_for_je();
+        self.refresh_hidden();
         // The first look lets opens settle, now with the person's `[lsp]`, and what started
         // meanwhile start with the person's settings (ADR 0173).
         if !self.configuration.looked {
@@ -317,12 +324,15 @@ impl App {
     }
 
     /// Hides the commands and menus of each feature not set up, in place of those hidden before
-    /// (ADR 0191): jejeje's while no `je` is found, and in a dev build the stand-ins an
-    /// end-to-end flow names.
+    /// (ADR 0191): jejeje's while no `je` is found, enghi's while no `[enghi] url` is in force,
+    /// and in a dev build the stand-ins an end-to-end flow names.
     pub(super) fn refresh_hidden(&mut self) {
         let mut names: Vec<&'static str> = Vec::new();
         if !self.jejeje.found() {
             names.extend(crate::commands::jejeje::HIDDEN);
+        }
+        if self.configuration.enghi().port().is_none() {
+            names.extend(crate::commands::enghi::HIDDEN);
         }
         #[cfg(feature = "dev")]
         names.extend(self.configuration.dev_hidden.iter().copied());

@@ -1,7 +1,7 @@
 //! A native session's card in the app (ADR 0165, step 2e-2, the author's (a) on Q1
 //! to Q4): `*card: NAME*`, docked between the session's transcript and its composer while
-//! questions or a plan of the session wait for the person, and gone once answered. Another call is
-//! `request`'s (ADR 0182), and both are answered here. The card's text is
+//! a plan of the session waits for the person, and gone once answered. A call and questions are
+//! `request`'s (ADR 0182), and all are answered here. The card's text is
 //! `sessions::native::card`'s; this docks it at its window's width, moves point to it, carries
 //! out its keys and answers the session's bridge.
 //!
@@ -13,7 +13,7 @@
 //! - Point moves to it as it appears, while the person is in that session's transcript or its
 //!   empty composer and in the middle of nothing, or after [`QUIET`] with no key once that
 //!   holds (`focus`, ADR 0180).
-//! - Its answers (`y`, `n`, `N`, a digit, `o`, `RET`, and a plan's `a`, `A`, `e`) count only
+//! - Its answers (`y`, `n`, `N`, `RET`, and a plan's `a`, `A`, `e`) count only
 //!   after [`QUIET`] with no key and since the card became the selected buffer, however point
 //!   came; never from a macro, and never while the card's window shows less than all of it
 //!   (`gate`). Other keys, as `C-c C-o` or `C-x o` to leave it, are any buffer's.
@@ -31,6 +31,7 @@ mod size;
 
 pub(in crate::app) use front::RequestWaits;
 pub(super) use plan::Plans;
+pub(super) use size::room_of;
 
 /// The width what is docked is drawn at while no window shows its session.
 pub(super) const UNSHOWN_WIDTH: usize = size::UNSHOWN.0;
@@ -44,10 +45,10 @@ use oso_core::window::DockSlot;
 
 use crate::app::App;
 use crate::channel::protocol::permission;
-use crate::commands::agent_sessions::{CARD_NOTE, CARD_OWN};
+use crate::commands::agent_sessions::CARD_NOTE;
 use crate::git::printable;
 use crate::sessions::native::asks::Answerer;
-use crate::sessions::native::card::{self, Card, Questions, Shown, Step};
+use crate::sessions::native::card::{self, Shown};
 use crate::sessions::native::rows::Answered;
 use crate::sessions::state::Target;
 use crate::sessions::worker::SessionKey;
@@ -57,18 +58,17 @@ const SETTLES: usize = 4;
 /// What a denial without a note says on its call's row.
 pub(super) const BY_THE_PERSON: &str = "by the person";
 
-/// What the person writes in the minibuffer for a request, as its `N` or `o` asked.
+/// What the person writes in the minibuffer for a request, as its `N` asked.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) enum Writing {
     Note(SessionKey),
-    Own(SessionKey),
 }
 
 impl Writing {
     /// Whose request it is for.
     pub(super) fn session(self) -> SessionKey {
         match self {
-            Self::Note(key) | Self::Own(key) => key,
+            Self::Note(key) => key,
         }
     }
 }
@@ -105,8 +105,8 @@ enum Mark {
 }
 
 /// Where an answer to a request may come from now, and since when: the card, its session's empty
-/// composer (ADR 0180), its plan's edit (part 3d) or a call's line (ADR 0182), whichever is the
-/// selected buffer.
+/// composer (ADR 0180), its plan's edit (part 3d), a call's line or a question's answer input (ADR
+/// 0182), whichever is the selected buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app::sessions::hosting::native) struct Current {
     pub(super) key: SessionKey,
@@ -117,8 +117,8 @@ pub(in crate::app::sessions::hosting::native) struct Current {
 }
 
 impl App {
-    /// After each sync: each request found that is not shown is: a call by its block and its line
-    /// (ADR 0182), questions and a plan on the card, docked
+    /// After each sync: each request found that is not shown is: a call or a question by its block
+    /// and its line (ADR 0182), a plan on the card, docked
     /// under its session's transcript; a shown card whose window's size changed is drawn at
     /// the new one.
     pub(in crate::app::sessions::hosting::native) fn show_asked(&mut self) {
@@ -285,8 +285,6 @@ impl App {
             NativeAction::Allow
                 | NativeAction::Deny
                 | NativeAction::Note
-                | NativeAction::Choose(_)
-                | NativeAction::Other
                 | NativeAction::Page(_)
                 | NativeAction::Open
                 | NativeAction::EditPlan
@@ -295,10 +293,10 @@ impl App {
         if !answers {
             return false;
         }
-        let Some((kind, multi)) = self.card_kind(key) else {
+        if !self.shows_card(key) {
             self.editor.message("Nothing waits for you here");
             return true;
-        };
+        }
         // A page is no answer.
         if let NativeAction::Page(pages) = action {
             self.turn_card(key, pages);
@@ -307,69 +305,33 @@ impl App {
         if !self.card_admits_answer(key, from) {
             return true;
         }
-        let questions = kind == Kind::Questions;
         match action {
-            NativeAction::Allow if questions => {
-                self.editor
-                    .message("Choose an option, or o to answer in your words");
-            }
-            NativeAction::Allow if kind == Kind::Plan => {
-                self.approve_plan_card(key, Approval::Manual)
-            }
-            NativeAction::Approve(approval) if kind == Kind::Plan => {
-                self.approve_plan_card(key, approval);
-            }
-            NativeAction::Allow => {}
-            NativeAction::Approve(_) => self.editor.message("This card holds no plan"),
-            NativeAction::EditPlan if kind == Kind::Plan => self.edit_plan(key),
-            NativeAction::EditPlan => self.editor.message("This card holds no plan"),
+            NativeAction::Allow => self.approve_plan_card(key, Approval::Manual),
+            NativeAction::Approve(approval) => self.approve_plan_card(key, approval),
+            NativeAction::EditPlan => self.edit_plan(key),
             NativeAction::Deny => {
-                let why = match kind {
-                    Kind::Questions => "The person declined to answer in oso.",
-                    Kind::Plan => "The person wants you to keep planning, in oso.",
-                };
+                let why = "The person wants you to keep planning, in oso.";
                 self.answer_card(
                     key,
                     Answer::Deny(why.to_owned(), BY_THE_PERSON.to_owned(), By::Person),
                 );
             }
             NativeAction::Note => self.write_for_card(Writing::Note(key)),
-            NativeAction::Other if questions => self.write_for_card(Writing::Own(key)),
-            NativeAction::Other => self.editor.message("This card asks no question"),
-            NativeAction::Choose(number) if questions && self.turned_to(key, number) => {}
-            NativeAction::Choose(number) if questions => {
-                self.step_questions(key, |questions| questions.choose(number));
-            }
-            NativeAction::Choose(_) => self.editor.message("This card has no options"),
-            // A question that takes several is answered with those chosen; else the whole call.
-            NativeAction::Open if multi => self.step_questions(key, Questions::confirm),
-            NativeAction::Open if questions => {
-                self.editor
-                    .message("Type an option's number, or o to answer in your words");
-            }
             _ => self.toggle_whole(key),
         }
         true
     }
 
-    /// What kind of card session `key` shows, if it shows one, and whether its question takes
-    /// several options.
-    fn card_kind(&self, key: SessionKey) -> Option<(Kind, bool)> {
-        let ask = self.hosting.natives.permissions.asks.shown(key)?;
-        Some(match &ask.question()?.card {
-            Card::Questions(questions) => (
-                Kind::Questions,
-                questions.current().is_some_and(|asked| asked.multi),
-            ),
-            Card::Plan { .. } => (Kind::Plan, false),
-        })
+    /// Whether session `key` shows a card: a plan's.
+    fn shows_card(&self, key: SessionKey) -> bool {
+        let shown = self.hosting.natives.permissions.asks.shown(key);
+        shown.is_some_and(|ask| ask.question().is_some())
     }
 
     /// Opens `writing`'s prompt, whose answer comes back as [`App::card_written`].
     pub(super) fn write_for_card(&mut self, writing: Writing) {
         let command = match writing {
             Writing::Note(_) => CARD_NOTE,
-            Writing::Own(_) => CARD_OWN,
         };
         let shown = self
             .hosting
@@ -385,7 +347,7 @@ impl App {
         }
     }
 
-    /// The person wrote `text` for the request the last `N` or `o` asked about, if it waits still.
+    /// The person wrote `text` for the request the last `N` asked about, if it waits still.
     pub(in crate::app) fn card_written(&mut self, text: &str) {
         let Some((writing, of)) = self.hosting.natives.permissions.writing.take() else {
             return self
@@ -409,35 +371,6 @@ impl App {
                 let said = format!("The person denied this in oso, saying: {note}");
                 self.answer_card(key, Answer::Deny(said, note, By::Person));
             }
-            Writing::Own(key) => self.step_questions(key, |questions| questions.own(text)),
-        }
-    }
-
-    /// Carries `step` out on session `key`'s questions: the card shows the next, or every
-    /// answer goes.
-    fn step_questions(&mut self, key: SessionKey, step: impl FnOnce(&mut Questions) -> Step) {
-        let asks = &mut self.hosting.natives.permissions.asks;
-        let Some(question) = asks.shown_mut(key).and_then(|ask| ask.question_mut()) else {
-            return;
-        };
-        let Card::Questions(questions) = &mut question.card else {
-            return;
-        };
-        let step = step(questions);
-        let answers = match step {
-            Step::Done => questions.answered(),
-            _ => None,
-        };
-        question.stepped(step);
-        match step {
-            Step::Done => {
-                self.answer_card(key, Answer::Answers(answers.unwrap_or_default()));
-            }
-            Step::Next | Step::Toggled => {
-                self.draw_card(key);
-                self.request_redraw();
-            }
-            Step::Nothing | Step::Unmarked | Step::Blank => self.editor.message("No such option"),
         }
     }
 
@@ -554,13 +487,6 @@ fn replied(answer: Answer) -> (serde_json::Value, Option<Mark>, &'static str) {
         }
         Answer::Deny(why, row, _) => (permission::deny(&why), Some(Mark::Denied(row)), "denied"),
     }
-}
-
-/// What kind of card a key acts on.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Questions,
-    Plan,
 }
 
 #[cfg(test)]

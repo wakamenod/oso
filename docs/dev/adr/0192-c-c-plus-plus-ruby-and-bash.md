@@ -501,6 +501,68 @@ gains `amended by 0192`.
   first parse's 5 s or the highlighting limits and stay plain, as the same kinds of text do in
   Rust's grammar.
 
+### Step 2c: Bash
+
+- **tree-sitter-bash 0.25.1 from oso's copy** in `patches/tree-sitter-bash/`: the published
+  `.crate` unpacked unchanged (its sha256 the one crates.io's index gives), then oso's change:
+  two lines of `src/scanner.c`, where a brace range's digits are read, take `iswdigit`, a
+  character class check that also takes code points above 255, as the scanner's other checks
+  do; upstream has not made it. `[patch.crates-io]`, the workspace's `exclude`,
+  `patches/tree-sitter-bash.sha256` under the guard test, and a section in `patches/README.md`.
+  The whole scanner was read: when its stack of heredocs does not fit tree-sitter's buffer it
+  serializes nothing, and the scanner starts again from an empty state.
+- **`Language::Bash`** (public), for `Mode::Bash`, so zsh's files too; `Buffer::can_highlight`
+  allows it.
+- **oso's queries,** `queries/bash/highlights.scm` from upstream's, and
+  `queries/bash/definitions.scm`, oso's own: a `function_definition`, in either form, whatever
+  its body, is a function. Keywords are upstream's, the declaration commands (`declare`,
+  `local`, `readonly`, `typeset`) and `unsetenv`, which the grammar reads as `unset`; `$1`,
+  `$@` and `$?` are variables as `$x` is. A
+  double-quoted string's `"` and text are `String`, so the code in its `$(…)`, `${…}` and `$x`
+  is code, its words and `$` plain. A heredoc's body is a `String` throughout, with its
+  commands and variables drawn over it: the grammar keeps the text before a body's first `$` in
+  no node of its own. In arithmetic the grammar reads a hex number (`$(( 0x1f ))`) as a
+  variable's name; a `#match?` makes it `Constant`, as no variable can be named so. Regular
+  expressions after `=~` stay plain.
+- **Fences** `sh`, `bash`, `shell`, `shellscript` and `zsh`, ignoring ASCII case.
+- **Tests:** the captures, the code in strings and heredocs, options and words plain, comments
+  as one run, line breaks plain, a zsh file, many heredocs on one line up to the 16 KiB line, a
+  heredoc's word from 1 to 4,096 bytes (past what the scanner keeps), 2,000 heredocs one after
+  another, deep `$(` nesting, `{` and `{1..` before characters past U+00FF in a file and in a
+  fence, the parse, the fences and a long fence, the definitions; a seed
+  of Bash and one of Markdown with `sh` and `zsh` fences, and the pieces `$(`, `<<A`, `A` and
+  `bash` appended to the property tests; the atoms `$(`, `"$(`, `${`, `<<A`, `case a in `,
+  `$((` and `[[ a =~ x(` appended to the crafted texts.
+- **Measured** with `syntax_perf`, release, on the author's Mac under the load of other
+  sessions' builds (load average 12–17, the example at `nice -n 19`), so the longest slices
+  read high. Input: 2 MiB of the shell scripts of installed tools (902 files):
+
+  | Input, 2 MiB | Parse | Parse and highlight | In 20 ms slices | After one key | Peak memory |
+  |---|---|---|---|---|---|
+  | Shell scripts | 115–116 ms | 203–214 ms | 11–12, the longest 20.0–20.3 ms | 150–157 ms (7–8 slices, the longest 34–42 ms) | 148 MB |
+
+  **A key costs a whole parse in a large file:** tree-sitter-bash's incremental parse reuses
+  little of a large tree. Parsed alone with tree-sitter, one key in the middle takes 0.16 ms in
+  16 KiB of these scripts, 0.65 ms in 64 KiB, 13 ms in 256 KiB and 92 ms in 2 MiB, as much as
+  a first parse, wherever it falls, and so do 2 MiB of one `echo a b` a line. A later parse's
+  1 s limit holds it, in slices; shell scripts are seldom past a few tens of KiB.
+- **Crafted texts of 2,000,000 bytes,** a few characters a line repeated (`$(`, `"$(`, `${`, `$((`, a
+  backtick, `(`, `{`, `[[`, `<<A`, `case a in`, `if a; then`, `"`, heredocs of `$(`, an
+  unclosed `(` after `=~`), are
+  highlighted, or reach a first parse's 5 s or the highlighting limits and stay plain, as the
+  same kinds of text do in Rust's grammar. Lines of 4,000 heredocs, and heredocs whose word is
+  4 KiB long, parse in under 20 ms.
+- **Compiling the queries,** release, fresh each time, 5 runs: the highlights 1.8–3.8 ms, the
+  definitions 1.2–1.7 ms.
+- **Left as they are:**
+  - A key in a large script costs a whole parse, above. A document whose first parse took
+    over 1 s, crafted text only, fails at its first key under a later parse's limit and stays
+    plain. The slices after a key ran to 34–42 ms under load; how much of it is the parse,
+    `changed_ranges` and freeing the old tree is not measured. A cap of Bash's own in
+    `most_bytes`, or a look at why the grammar reuses so little, is for a later step.
+  - Regular expressions after `=~` stay plain.
+  - Each new test runs in 0.05 s or less in a debug build.
+
 ### Step 3: clangd and bash-language-server
 
 - **Two built-in entries,** as the Decision's table has them: `clangd` for C and C++, run with
@@ -562,3 +624,104 @@ gains `amended by 0192`.
   file visited first starts nothing and is never opened, ShellCheck found past the project's
   own copy, shfmt `""`, said once and not again after `lsp-restart`) and
   `a_cpp_file_starts_clangd_and_no_database_is_said_once`.
+
+### Step 4: pull diagnostics and ruby-lsp
+
+- **`initialize` claims** `textDocument.diagnostic` (no dynamic registration, no related
+  documents) and `workspace.diagnostics.refreshSupport`. A `diagnosticProvider` given as
+  options is read: `interFileDependencies`, and its `identifier`, given back with each pull
+  (one longer than 1 KiB is none). `workspace/diagnostic/refresh` is answered `null`.
+- **When a document is asked:** as its text goes to the server whole (its open, or a whole
+  text after a change that could not be placed), once its edits rest 200 ms (`PULL_REST`, the
+  wait of completion as you type), after a save (every document the server has, with
+  `interFileDependencies`), and after a refresh. One pull a document is in flight: a newer one
+  cancels the older (`$/cancelRequest`); at most 8 are in flight in all (`PULLS_MAX`), the rest
+  waiting, earliest first, for an answer. A pull waits 30 s (`PULL_WAIT`), then is cancelled,
+  and the next edit asks again. The bounds are crate-private constants in `limits`.
+- **The answer:** `full` items are read by the same reader as `publishDiagnostics`' list, with
+  its bounds; its `resultId` (at most 1 KiB, else none) goes back with the next pull while the
+  report is kept. `unchanged` keeps the kept report, now as of the text asked about: placed
+  there again, not mapped from the older text, and taken out of the store whole, with no copy;
+  one of the text it is of already changes nothing. A `ServerCancelled` error with
+  `retriggerRequest: true`, read from the message before it is told apart (an answer keeps only
+  an error's code and message), asks again after the rest, the wait doubling for each such
+  answer in a row up to 5 s (`PULL_RETRY_MAX`), and from the rest again after an edit or a
+  report. Nothing is asked of a server being stopped.
+- **Both models apart:** the session's store keeps each file's published and pulled reports
+  apart, in the same bounds (10,000 reports, 64 MiB). A set for an open document is placed from
+  the report that came, and from the other kind's kept one where that was placed, a report for
+  no version at the version it was placed against when it came; each is mapped forward, and the
+  two are one `Diagnosed::Open` set of at most 2000, the most severe kept. A versioned report
+  lets go only the texts before both. An other report that no longer places (a whole text came
+  between) is left out until its next. Code actions are given the diagnostics of both reports
+  that are of the text asked about. A pulled report is judged as a published one is: outside the
+  project, or for a name that may hold secrets, it is dropped and counted.
+- **A document closed, or kept from the server,** has its pull cancelled, none follows, and its
+  pulled report goes. A pulled report is kept by path, so one is read only for the one
+  document at its path. An `unchanged` answer to a pull that gave no last result's id names no
+  report and is not read; one whose report the store let go while it was asked asks for the
+  whole report again.
+- **Untested here:** the 30 s wait of a pull, which a test against the fake server would wait
+  for; it is the overdue path every ask takes.
+- **No public items:** the readers (`protocol/pulled.rs`) and the pulls (`session/pulls.rs`) are
+  crate-private; `Outcome` is unchanged.
+- **ruby-lsp** is the table's entry for Ruby: `["ruby-lsp"]` on `PATH`, no section and no
+  settings, and the `env` the Decision lists, `BUNDLE_GEMFILE` not among them. `ruby-mode`'s
+  documentation says its server follows it in a trusted project.
+- **Tests:** the readers at and past their bounds, with a fuzz target; the store's two kinds; the
+  two reports as one set, each placed from its own text, the texts kept for the other, the bound
+  of one document; the pulls' rest, cap and cancels; against the fake server
+  (`crates/oso/tests/lsp_server.rs`), a pull after the open, after the rest with the last
+  result's id and after a save, `unchanged` and an empty `full`, a refresh past 8 documents, a
+  server that does both, `ServerCancelled` with and without a retry, the bounds and the secret
+  rule; the entry; and end to end, a `.rb` file's counts from a pull-only `ruby-lsp`, and the
+  next pull after typing.
+
+### Step 5: formatting
+
+- **`lsp-format-buffer`** (`commands/format.rs`), `M-x` only, reach `Person`, in the
+  agent's withheld list, never run by a save. It asks the host with
+  `ServerRequest::Format(BufferId)` for the buffer shown; a buffer that may hold secrets is
+  refused before any ask, and a read-only one by the host (`Buffer is read-only`).
+- **The ask** is `AskKind::Format` with `AskContext::Format { tab_size, spaces }`: with spaces,
+  `tabSize` is a level's columns; with tabs, the tab width, as Eglot sends `tab-width`. The
+  session asks only a server whose `initialize` offered `documentFormattingProvider` (`true` or
+  options; `protocol::formatting`); another is not asked, and the echo area says
+  `clangd does not format`. A format with another context fails. It waits 30 s
+  (`FORMAT_WAIT`).
+- **The answer** (`protocol/formatting.rs`) is read with the workspace edit's reader, its bounds
+  now its own: `null` is no edits; otherwise at most 65,536 edits and 16 MiB of new text, none
+  with a control character but a tab or a line feed, or it is refused whole. The session places
+  it in the text of the revision asked about, positions clamped into the text as every
+  position is; a text that changed since refuses it. It reaches the UI as
+  `Answered::Formatted(OpenEdit)`. `*LSP*` gets the count only: `OpenEdit`'s `Debug` gives the
+  document, the revision and the count.
+- **On the UI thread** (`app/servers/format.rs`), one format at a time, and an answer or a
+  failure counts only if it is the format's own ask. It applies if the buffer is still at the
+  revision asked about, through `Editor::apply_server_edit`: overlapping edits refuse it all,
+  and it is one change for undo, every cursor and mark mapped, the buffer left unsaved
+  (`NAME formatted the buffer: N edits, unsaved; C-x C-s saves`). A buffer changed meanwhile,
+  whether the answer came or the session refused it, says `Buffer changed while formatting;
+  format again`. No edits says `NAME: already formatted`. `C-g` while it waits sends
+  `ServerRequest::CancelFormat` (the dispatcher hears `set_format_waits` as a format starts and
+  ends), which cancels the ask and tells the server; a newer `lsp-format-buffer` does the same.
+  An answer or a failure for a buffer killed meanwhile is dropped, with nothing said.
+- **Not here: `shfmt is not installed`.** It needs step 3's lookup of bash-language-server's
+  helpers, so step 3 adds it; until then an empty answer from a server without shfmt says
+  `already formatted`.
+- **The cost of the largest answer** (author's choice, 2026-11-29, kept at 65,536): applying it
+  is on the UI thread. Measured in release on the author's Mac, one cursor, each line's
+  indentation replaced: 1,000 edits 2.9 ms, 10,000 edits 31 ms, 65,536 edits 222 ms. Not
+  measured: long lines (each edit re-reads its whole chunk of the line), soft-wrapped windows,
+  which rewrap through every edit once each, several windows on the buffer, many cursors and
+  many diagnostics. The time is linear in the edits but large for each, as each rebuilds its
+  chunk of the rope; the edit list is freed on the UI thread. A formatter's usual answer is far
+  smaller; a faster apply, one pass over the chunks the edits touch, is a follow-up.
+- **Tests:** the capability, the parameters, the answer's bounds at and past each, and a fuzz
+  of answers read whole within them or not at all (`protocol/formatting/tests.rs`); against the fake server, which now logs a format's options,
+  the options sent and the edits placed in bytes in the server's order, a server that does not
+  format not asked, a control character, 65,537 edits, a change while it answers and a cancel
+  (`tests/lsp_server.rs`); the command, the secret buffer, `C-g` and the agent through the
+  dispatcher (`dispatch/format_tests.rs`); and end to end, the format applied as one undo
+  with the cursor on its character, the buffer typed into while the server answers, and `C-g`
+  (`tests/e2e/lsp.rs`).
