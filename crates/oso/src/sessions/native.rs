@@ -28,7 +28,9 @@
 //! - `control`: whether a session's CLI speaks the control layer, for which requests, and
 //!   which request an answer is to; `interrupt`: an interrupt from its request to its
 //!   fallback, a signal and a resume (step 2c).
-//! - `shown`: a reply's Markdown as it is drawn, its marks hidden, a line at a time.
+//! - `shown`: a reply's Markdown as it is drawn, its marks hidden, a line at a time; `links`:
+//!   the address or the path written at a column of a reply's line, which `RET` opens (ADR
+//!   0198).
 //! - `markdown`: which replies are highlighted as Markdown, and their runs on their row
 //!   (step 2, part 2g).
 //! - `status`: the status line, model, mode, context, cost and rate limit (part 3a); `usage`:
@@ -54,6 +56,7 @@ pub mod choice;
 pub mod control;
 pub mod footer;
 pub mod interrupt;
+pub mod links;
 pub mod markdown;
 pub mod mode;
 pub mod past;

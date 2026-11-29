@@ -53,7 +53,8 @@ pub fn open_link(url: &str, project: Option<&Path>) -> io::Result<Child> {
 
 /// As [`open_link`], with the address kept out of the spawn line, which says only that one
 /// argument went: for a link that comes from a service's data, as a task's own address in
-/// enghi, which stays out of the log (ADR 0191).
+/// enghi, or from a buffer withheld from agents, as a native session's reply, which stays out
+/// of the log (ADR 0191, ADR 0198).
 ///
 /// # Errors
 ///

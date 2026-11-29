@@ -13,6 +13,7 @@
 //!   line, and nothing next to the link or after it could read as a target; else it follows
 //!   the text in parentheses, or is the text ([`super::signs`]).
 //! - Each kind of mark is matched in one pass over the line: O(line), and a sort of the marks.
+//!   Each link's target is kept as read, which `RET` opens ([`link_target`], ADR 0198).
 
 use std::ops::Range;
 
@@ -22,6 +23,14 @@ use super::signs::{around_link, plain};
 /// The longest run of backticks or asterisks read as a mark.
 const MAX_TICKS: usize = 8;
 const MAX_STARS: usize = 3;
+
+/// The target of the link whose words hold byte `at` of `line`, a line of a reply, as it is
+/// drawn: the one link the marks read there, never another written in it (ADR 0198).
+pub fn link_target(line: &str, at: usize) -> Option<&str> {
+    let mut marks = Marks::default();
+    marks.read(line, 0, None, true);
+    marks.link_at(at).map(|target| &line[target])
+}
 
 /// The marks of a line.
 #[derive(Default)]
@@ -33,6 +42,8 @@ pub(super) struct Marks<'a> {
     may_hide: bool,
     cuts: Vec<Cut>,
     open: Vec<(usize, usize)>,
+    /// Each link read: its words and its target, in the line.
+    links: Vec<(Range<usize>, Range<usize>)>,
 }
 
 /// Bytes of the line not drawn, or drawn as `put`, and the styles that start or end there.
@@ -68,6 +79,7 @@ impl<'a> Marks<'a> {
         (self.line, self.from, self.style, self.may_hide) = (line, from, style, may_hide);
         self.cuts.clear();
         self.open.clear();
+        self.links.clear();
         let bytes = line.as_bytes();
         // The runs of backticks of each length with none after them on the line.
         let mut alone = [false; MAX_TICKS + 1];
@@ -197,6 +209,7 @@ impl<'a> Marks<'a> {
         }
         let target = close + 2..close + 2 + len;
         let end = target.end + 1;
+        self.links.push((open + 1..close, target.clone()));
         let words = if self.same(text, target.clone()) {
             Span::Target
         } else {
@@ -211,6 +224,14 @@ impl<'a> Marks<'a> {
             self.cut(target.end..target.end, "", Some((Span::Target, false)));
         }
         Some(end)
+    }
+
+    /// The target of the link whose words hold byte `at`, as [`Marks::read`] read it.
+    pub(super) fn link_at(&self, at: usize) -> Option<Range<usize>> {
+        let mut links = self.links.iter();
+        links
+            .find(|(words, _)| words.contains(&at))
+            .map(|(_, target)| target.clone())
     }
 
     /// Whether a link's `text` is drawn as its `target` is written.
