@@ -2,7 +2,8 @@
 //! between crates and between modules, external crates confined to their
 //! owner, the file-size ratchet, the ban on `static` items, the ban on
 //! spawning outside one module, where foreign code may be reached, where the control
-//! directory may be used, which one caller each of a service's openers has, the module
+//! directory may be used, which one caller each of a service's openers has, the one caller of a question whose `n`
+//! runs a command, the module
 //! headers, conflict markers in any file, and oso's copies of third-party crates in `patches/`. The rules live in `guardrails/`; the format is described at the top of
 //! each file there.
 //!
@@ -23,6 +24,7 @@ mod markers;
 mod modules;
 mod openers;
 mod patches;
+mod questions;
 mod report;
 mod rules;
 mod sha256;
@@ -152,6 +154,17 @@ fn a_service_s_pages_and_addresses_open_only_from_their_one_caller() {
         .map(|path| (workspace.relative_path(&path), read(&path)))
         .collect();
     assert_none(&openers::problems(&files));
+}
+
+#[test]
+fn only_enghi_s_task_list_asks_a_question_whose_n_runs_a_command() {
+    let workspace = Workspace::current();
+    let files: Vec<(String, String)> = workspace
+        .rust_files()
+        .into_iter()
+        .map(|path| (workspace.relative_path(&path), read(&path)))
+        .collect();
+    assert_none(&questions::problems(&files));
 }
 
 #[test]

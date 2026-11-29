@@ -544,7 +544,8 @@ network features.
   answer, at the version read as the key was pressed. A date is taken only as `YYYY-MM-DD` in
   the years 0001 to 9999; a day enghi gave that is none opens the calendar on today, and a rule
   enghi gave that was cut or written out is not offered back. A question's `n` runs a command
-  only where it was asked with `Editor::ask_with_no`, which only the task list does:
+  only where it was asked with `Editor::ask_with_no`, which only the task list does, as a
+  guard keeps (`tests/architecture/questions.rs`):
   `enghi-list-declined` needs a question's `n`, as `enghi-list-confirmed` needs a `y`, and is
   taken only from the list's own question once it closed. Every other question, the agent
   channel's among them, still runs nothing on `n`.
