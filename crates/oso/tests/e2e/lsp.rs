@@ -480,18 +480,9 @@ fn fake_as(scratch: &Scratch, name: &str, rules: &Value) -> PathBuf {
     config
 }
 
-/// A program file at `path` that is never run, executable.
-fn program_at(scratch: &Scratch, path: &str) -> PathBuf {
-    use std::os::unix::fs::PermissionsExt;
-    let path = scratch.write(path, b"#!/bin/sh\nexit 1\n");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
-    path
-}
-
 /// A trusted shell project with a zsh file and a script, the fake server as
-/// bash-language-server, and a `PATH` with a `shellcheck` of the project's first, then one
-/// outside it: the app visiting `.zshrc`, the root and the `shellcheck` it should find.
-fn shell_project() -> (Scratch, PathBuf, PathBuf, App) {
+/// bash-language-server: the app visiting `.zshrc`, and the root.
+fn shell_project() -> (Scratch, PathBuf, App) {
     let scratch = Scratch::new("lsp-bash");
     set_mode(scratch.path(), 0o700);
     let rules = json!([
@@ -509,36 +500,32 @@ fn shell_project() -> (Scratch, PathBuf, PathBuf, App) {
     scratch.write("proj-sh/.zshrc", b"setopt prompt_subst\n");
     scratch.write("proj-sh/prompt.zsh", b"PS1='%~ '\n");
     let root = project(&scratch, "proj-sh", &[]);
-    // The project's own `shellcheck` comes first on `PATH`, and is left out.
-    program_at(&scratch, "proj-sh/bin/shellcheck");
-    let shellcheck = program_at(&scratch, "tools/shellcheck");
-    let path = std::env::join_paths([
-        root.join("bin"),
-        scratch.path().join("tools"),
-        PathBuf::from("/usr/bin"),
-        PathBuf::from("/bin"),
-    ])
-    .unwrap();
     let record = scratch.write("conf/trusted-projects", record_line(&root).as_bytes());
     set_mode(&record, 0o600);
-    let app = App::start_with_file_config_and_env(
-        &root.join(".zshrc"),
-        scratch.path(),
-        &config,
-        &[("PATH", path.as_os_str())],
-    );
-    (scratch, root, shellcheck, app)
+    let app =
+        App::start_with_file_config_and_env(&root.join(".zshrc"), scratch.path(), &config, &[]);
+    (scratch, root, app)
+}
+
+/// What the app's lookup finds for the helper `name`: `PATH` is passed to no child, so the app
+/// has this process's, and finds the program as this does, the project left out. Its path, or
+/// `""` when it is not installed.
+fn helper_on_path(name: &str, root: &std::path::Path) -> String {
+    oso_platform::process::Executable::from_path(name, Some(root))
+        .map(|found| found.path().to_str().unwrap().to_owned())
+        .unwrap_or_default()
 }
 
 /// ADR 0192, step 3: a zsh file visited first starts nothing; a `.sh` of the project then
-/// starts bash-language-server, which is told ShellCheck's absolute path, found on `PATH` past
-/// the project's own copy, and `""` for shfmt, which is not installed, as `*LSP*` and
-/// `*Messages*` say once; the zsh file, a buffer of the project, is never opened with it.
+/// starts bash-language-server, which is told ShellCheck's and shfmt's absolute paths, as found
+/// on `PATH`, or `""` for one not installed, which `*LSP*` and `*Messages*` say once; the zsh
+/// file, a buffer of the project, is never opened with it. That the project's own copy is
+/// left out is `find`'s unit test: no test may set the app's `PATH`.
 #[cfg(unix)]
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_shell_script_starts_bash_language_server_with_its_helpers_and_zsh_s_files_none() {
-    let (_scratch, root, shellcheck, mut app) = shell_project();
+    let (_scratch, root, mut app) = shell_project();
     app.wait_until_ready();
     let modeline = app.state()["modeline"].as_str().unwrap().to_owned();
     assert!(modeline.contains("Bash"), "{modeline}");
@@ -562,38 +549,43 @@ fn a_shell_script_starts_bash_language_server_with_its_helpers_and_zsh_s_files_n
         .find_map(|line| line.split("stderr: answer: ").nth(1))
         .map(|answer| serde_json::from_str(answer).unwrap())
         .unwrap();
+    let (shellcheck, shfmt) = (
+        helper_on_path("shellcheck", &root),
+        helper_on_path("shfmt", &root),
+    );
     assert_eq!(
         answer["result"],
         json!([{
             "explainshellEndpoint": "",
-            "shellcheckPath": shellcheck.to_str().unwrap(),
-            "shfmt": {"path": ""},
+            "shellcheckPath": shellcheck,
+            "shfmt": {"path": shfmt},
         }]),
         "{log}"
     );
-    assert_eq!(
-        log.matches("shfmt is not installed: no formatting").count(),
-        1,
-        "{log}"
-    );
-    assert!(!log.contains("shellcheck is not installed"), "{log}");
+    let helpers = [
+        ("shellcheck", &shellcheck, "lint"),
+        ("shfmt", &shfmt, "formatting"),
+    ];
+    let said = |log: &str| {
+        for (name, path, without) in helpers {
+            let line = format!("{name} is not installed: no {without}");
+            let count = if path.is_empty() { 1 } else { 0 };
+            assert_eq!(log.matches(line.as_str()).count(), count, "{log}");
+        }
+    };
+    said(&log);
     let log = lsp_log_with(&mut app, "run.sh", "/run.sh v", 1);
     assert!(!log.contains(".zshrc"), "{log}");
     assert!(!log.contains("prompt.zsh"), "{log}");
     let messages = rows_of(&mut app, "*Messages*", "run.sh");
-    assert!(
-        messages.contains("bash-language-server: shfmt is not installed: no formatting"),
-        "{messages}"
-    );
+    for (name, path, without) in helpers {
+        let line = format!("bash-language-server: {name} is not installed: no {without}");
+        assert_eq!(messages.contains(&line), path.is_empty(), "{messages}");
+    }
 
     // Started again, it is told the same, and nothing is said again.
     app.send_keys(&format!("M-x {} RET", super::typing("lsp-restart")));
-    let log = lsp_log_with(&mut app, "run.sh", "stderr: answer: ", 2);
-    assert_eq!(
-        log.matches("shfmt is not installed: no formatting").count(),
-        1,
-        "{log}"
-    );
+    said(&lsp_log_with(&mut app, "run.sh", "stderr: answer: ", 2));
     zsh_files_stay_without_the_server(&mut app);
 }
 

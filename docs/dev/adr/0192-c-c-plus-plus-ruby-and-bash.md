@@ -618,12 +618,16 @@ gains `amended by 0192`.
 - **Tests:** the two entries and that no other has helpers; zsh's files skipped by the built-in
   entry only, and kept by a change of the person's; the helpers found, not found, the person's
   path, an empty one and a value in the way; the flag files at the root, in `build/`, through a
-  link, and a directory or a deeper one not counted; a line said once a project; in `oso-lsp`'s
-  flow, a gate's settings answering `workspace/configuration` and its lines shown; end to end,
+  link, and a directory or a deeper one not counted; a line said once a project; a helper on
+  `PATH` inside the project left out, with a directory of the test's own `PATH` taken as the
+  project; in `oso-lsp`'s flow, a gate's settings answering `workspace/configuration` and its
+  lines shown; end to end,
   `a_shell_script_starts_bash_language_server_with_its_helpers_and_zsh_s_files_none` (a zsh
-  file visited first starts nothing and is never opened, ShellCheck found past the project's
-  own copy, shfmt `""`, said once and not again after `lsp-restart`) and
-  `a_cpp_file_starts_clangd_and_no_database_is_said_once`.
+  file visited first starts nothing and is never opened, ShellCheck's and shfmt's paths as
+  found on the `PATH` the app has, or `""` said once and not again after `lsp-restart`) and
+  `a_cpp_file_starts_clangd_and_no_database_is_said_once`. No test sets the app's `PATH`:
+  `oso-platform::process` passes it to no child, so the flow expects what the same lookup finds
+  on the runner's.
 
 ### Step 4: pull diagnostics and ruby-lsp
 
