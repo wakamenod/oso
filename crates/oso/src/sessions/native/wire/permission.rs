@@ -14,14 +14,6 @@
 //!   unresolved call again for an answer no request waits for that names one (its "orphaned
 //!   permission" path, read in CLI 2.1.332).
 
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "read once the stdio route is switched on (ADR 0195, S2)"
-    )
-)]
-
 use serde_json::{Map, Value};
 
 use crate::channel::protocol::permission::{self, Call};

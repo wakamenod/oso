@@ -1,16 +1,19 @@
-//! The permission requests of native sessions' bridges, from their coming to their answer (ADR
-//! 0165, step 2): each waits until its call is found in its session's stream, is shown, a call in
-//! its session's conversation (ADR 0182), questions there too one at a time, and a plan on its card
-//! (step 2e-2), and is answered there.
+//! The permission requests of native sessions, from their coming to their answer (ADR 0165,
+//! step 2; ADR 0195): each comes on its session's own stream, waits until its call is found
+//! there, is shown, a call in its session's conversation (ADR 0182), questions there too one at
+//! a time, and a plan on its card (step 2e-2), and is answered there.
 //!
-//! Must not depend on: threads, sockets, the editor or the UI; the app finds the calls, shows
-//! them and sends the replies.
+//! Must not depend on: threads, processes, the editor or the UI; the app finds the calls, shows
+//! them and writes the answers.
 //!
-//! - At most one request waits for each connection, and so for each running native session
-//!   (each holds one connection to the sessions' socket, whose server takes one request at a
-//!   time); a second is refused, so the queue stays as long as the sessions are many.
+//! - At most [`MAX_PER_SESSION`] requests wait for each session, as a turn's calls are asked
+//!   together; one more is refused, so the queue stays as long as the sessions are many.
 //! - A call is asked about once: a request for a call that waits already, or that was answered
 //!   lately, is refused.
+//! - The CLI's id of a request is answered once, by the process that gave it: given twice, the
+//!   request it named closes and the id is denied once; given again after, it is not answered
+//!   (ADR 0195). The ids given are kept within [`MAX_GIVEN`]. A cancel of an id takes its
+//!   request out unanswered.
 //! - A request whose call has not shown within [`FIND_WITHIN`] is denied unasked, and so is one
 //!   whose call stopped waiting, as it got its result, before it was asked. One shown whose call
 //!   got its result leaves too, as the CLI stopped waiting for the person's answer.
@@ -25,7 +28,6 @@ use serde_json::Value;
 
 use super::request::questions::{self, Asking, Unasked};
 use super::request::{Block, COMPARE_WITHIN, Request, is_call};
-use crate::channel::Connection;
 use crate::channel::protocol::permission::Call;
 use crate::sessions::worker::SessionKey;
 
@@ -36,23 +38,25 @@ pub const FIND_WITHIN: Duration = Duration::from_secs(2);
 /// How many answered calls are kept, so that a request for one again is refused.
 const MAX_ANSWERED: usize = 64;
 
+/// The most requests that wait for one session.
+pub const MAX_PER_SESSION: usize = 16;
+
+/// The most ids given that are kept, so that one given again is not answered twice.
+pub const MAX_GIVEN: usize = 1024;
+
+/// The process of a native session that asked: its id, while its stream holds it unreaped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Process(pub u32);
+
 /// The requests not answered yet, and the calls answered lately.
-#[derive(Debug)]
-pub struct Asks<R> {
-    waiting: VecDeque<Ask<R>>,
+#[derive(Debug, Default)]
+pub struct Asks {
+    waiting: VecDeque<Ask>,
     answered: VecDeque<Answered>,
+    /// The CLI's ids given lately, with the process that gave each.
+    given: VecDeque<(Process, String)>,
     /// The last [`RequestId`] given.
     last_id: u64,
-}
-
-impl<R> Default for Asks<R> {
-    fn default() -> Self {
-        Self {
-            waiting: VecDeque::new(),
-            answered: VecDeque::new(),
-            last_id: 0,
-        }
-    }
 }
 
 /// Who answered a request (ADR 0186).
@@ -131,14 +135,21 @@ impl Made {
     }
 }
 
-/// One request, and what replies to it.
+/// One request.
 #[derive(Debug)]
-pub struct Ask<R> {
+pub struct Ask {
     /// oso's id of it, given as it is taken.
     pub id: RequestId,
-    pub from: Connection,
+    /// The CLI's id of it, which its answer names (ADR 0195).
+    pub request_id: String,
+    pub from: Process,
     pub key: SessionKey,
     pub call: Call,
+    /// The call's input whole, which an allow gives back.
+    pub input: Value,
+    /// The CLI marks it as needing the person (`requires_user_interaction`): no stand-in
+    /// answers it (ADR 0195, Q5 (a)).
+    pub person_only: bool,
     pub came: Instant,
     /// Its block or blocks, until it is asked.
     pub made: Made,
@@ -146,7 +157,6 @@ pub struct Ask<R> {
     pub asked: Option<Asked>,
     /// When it was shown, once it was.
     pub shown: Option<Instant>,
-    pub reply: R,
 }
 
 /// What the person is asked: one form for one request.
@@ -161,7 +171,7 @@ pub enum Asked {
     Questions(Box<Asking>),
 }
 
-impl<R> Ask<R> {
+impl Ask {
     /// What its card asks, if it has one: a plan.
     pub fn question(&self) -> Option<&Question> {
         match self.asked.as_ref()? {
@@ -232,10 +242,24 @@ pub enum Look {
 /// Why a request is refused as it comes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Refused {
-    /// Its connection has a request waiting already.
-    Twice,
+    /// [`MAX_PER_SESSION`] of its session's wait already.
+    Many,
     /// Its call waits already, or was answered lately.
     Again,
+}
+
+/// What became of a request the CLI gave, as [`Asks::take`] took it.
+#[derive(Debug)]
+pub enum Given {
+    /// It waits.
+    Taken,
+    /// It is refused, for this; it is given back, to be denied.
+    Refused(Refused, Box<Ask>),
+    /// Its id was given before by its process, to the request given back, which leaves: it is
+    /// denied once.
+    Twice(Box<Ask>),
+    /// Its id was given before and answered: nothing more is written.
+    Seen,
 }
 
 /// Why a request is denied unasked.
@@ -252,36 +276,81 @@ pub enum Denied {
 
 /// What [`Asks::look`] came to for a request.
 #[derive(Debug)]
-pub enum Outcome<R> {
+pub enum Outcome {
     /// The call of a request of this session was found: it waits for the person now.
     Found(SessionKey),
     /// The request is denied unasked; whether it had been found.
-    Denied(Box<Ask<R>>, Denied, bool),
+    Denied(Box<Ask>, Denied, bool),
 }
 
-impl<R> Asks<R> {
+impl Asks {
     pub fn is_empty(&self) -> bool {
         self.waiting.is_empty()
     }
 
-    /// Why a request from `from` of session `key` about the call `id` is refused, if it is:
-    /// its connection has one waiting, or its call was asked about.
-    pub fn refuses(&self, from: Connection, key: SessionKey, id: &str) -> Option<Refused> {
-        if self.waiting.iter().any(|waiting| waiting.from == from) {
-            return Some(Refused::Twice);
-        }
+    /// Why a request of session `key` about the call `id` is refused, if it is: its call was
+    /// asked about, or [`MAX_PER_SESSION`] of its session's wait.
+    pub fn refuses(&self, key: SessionKey, id: &str) -> Option<Refused> {
         let again = (self.waiting.iter())
             .any(|waiting| waiting.key == key && waiting.call.tool_use_id == id)
             || self.answered_lately(key, id);
-        again.then_some(Refused::Again)
+        if again {
+            return Some(Refused::Again);
+        }
+        (self.count_waiting(key) >= MAX_PER_SESSION).then_some(Refused::Many)
+    }
+
+    /// How many of session `key`'s requests wait, found or not.
+    pub fn count_waiting(&self, key: SessionKey) -> usize {
+        self.waiting.iter().filter(|ask| ask.key == key).count()
+    }
+
+    /// Notes that process `from` gave the id `request_id`: whether it is the first time, as far
+    /// as the last [`MAX_GIVEN`] go.
+    pub fn given(&mut self, from: Process, request_id: &str) -> bool {
+        if (self.given.iter()).any(|(by, id)| *by == from && id == request_id) {
+            return false;
+        }
+        if self.given.len() == MAX_GIVEN {
+            self.given.pop_front();
+        }
+        self.given.push_back((from, request_id.to_owned()));
+        true
+    }
+
+    /// How many ids given are kept.
+    #[cfg(test)]
+    pub fn given_count(&self) -> usize {
+        self.given.len()
+    }
+
+    /// Takes `ask`, as the CLI gave it: it waits, or is refused, or its id was given before.
+    pub fn take(&mut self, ask: Ask) -> Given {
+        if !self.given(ask.from, &ask.request_id) {
+            let (from, id) = (ask.from, ask.request_id);
+            return match self.cancelled(from, &id) {
+                Some(waiting) => Given::Twice(Box::new(waiting)),
+                None => Given::Seen,
+            };
+        }
+        if let Some(why) = self.refuses(ask.key, &ask.call.tool_use_id) {
+            return Given::Refused(why, Box::new(ask));
+        }
+        self.push(ask);
+        Given::Taken
+    }
+
+    /// The request of process `from` whose id is `request_id`, out of the queue, as the CLI
+    /// cancelled it; `None` if none waits.
+    pub fn cancelled(&mut self, from: Process, request_id: &str) -> Option<Ask> {
+        let at = (self.waiting.iter())
+            .position(|ask| ask.from == from && ask.request_id == request_id)?;
+        self.waiting.remove(at)
     }
 
     /// Takes `ask`, which [`Asks::refuses`] does not refuse, with an id of its own.
-    pub fn push(&mut self, mut ask: Ask<R>) {
-        debug_assert!(
-            self.refuses(ask.from, ask.key, &ask.call.tool_use_id)
-                .is_none()
-        );
+    pub fn push(&mut self, mut ask: Ask) {
+        debug_assert!(self.refuses(ask.key, &ask.call.tool_use_id).is_none());
         self.last_id += 1;
         ask.id = RequestId(self.last_id);
         self.waiting.push_back(ask);
@@ -318,7 +387,7 @@ impl<R> Asks<R> {
     /// Looks for each request's call with `find`, as of `now`: a found call's request waits for
     /// the person, and one denied leaves the queue, a shown one among them whose call no longer
     /// waits.
-    pub fn look(&mut self, now: Instant, mut find: impl FnMut(&Ask<R>) -> Look) -> Vec<Outcome<R>> {
+    pub fn look(&mut self, now: Instant, mut find: impl FnMut(&Ask) -> Look) -> Vec<Outcome> {
         let mut outcomes = Vec::new();
         let mut kept = VecDeque::with_capacity(self.waiting.len());
         for mut ask in self.waiting.drain(..) {
@@ -376,9 +445,9 @@ impl<R> Asks<R> {
 
     /// The requests found that are not shown yet: a session's first waiting request
     /// alone, once found, as they are shown one at a time and in turn, though the session may
-    /// ask on several connections at once (a turn's calls asked together). A later one waits
+    /// ask several at once (a turn's calls asked together). A later one waits
     /// until the one before it is answered.
-    pub fn unshown(&mut self) -> impl Iterator<Item = &mut Ask<R>> {
+    pub fn unshown(&mut self) -> impl Iterator<Item = &mut Ask> {
         let mut first: Vec<SessionKey> = Vec::new();
         (self.waiting.iter_mut()).filter(move |ask| {
             if first.contains(&ask.key) {
@@ -402,7 +471,7 @@ impl<R> Asks<R> {
     }
 
     /// Session `key`'s request that is shown, if one is.
-    pub fn shown(&self, key: SessionKey) -> Option<&Ask<R>> {
+    pub fn shown(&self, key: SessionKey) -> Option<&Ask> {
         (self.waiting.iter()).find(|ask| ask.key == key && ask.shown.is_some())
     }
 
@@ -412,13 +481,13 @@ impl<R> Asks<R> {
     }
 
     /// As [`Asks::shown`], to change it.
-    pub fn shown_mut(&mut self, key: SessionKey) -> Option<&mut Ask<R>> {
+    pub fn shown_mut(&mut self, key: SessionKey) -> Option<&mut Ask> {
         (self.waiting.iter_mut()).find(|ask| ask.key == key && ask.shown.is_some())
     }
 
     /// Session `key`'s request that is shown, answered `by`: out of the queue, and its call
     /// kept as answered.
-    pub fn take_shown(&mut self, key: SessionKey, by: Answerer) -> Option<Ask<R>> {
+    pub fn take_shown(&mut self, key: SessionKey, by: Answerer) -> Option<Ask> {
         let index = (self.waiting.iter()).position(|ask| ask.key == key && ask.shown.is_some())?;
         let ask = self.waiting.remove(index)?;
         if self.answered.len() == MAX_ANSWERED {
@@ -434,7 +503,7 @@ impl<R> Asks<R> {
     }
 
     /// Takes the requests `gone` says are gone out of the queue.
-    pub fn remove_where(&mut self, gone: impl Fn(&Ask<R>) -> bool) -> Vec<Ask<R>> {
+    pub fn remove_where(&mut self, gone: impl Fn(&Ask) -> bool) -> Vec<Ask> {
         if !self.waiting.iter().any(&gone) {
             return Vec::new();
         }

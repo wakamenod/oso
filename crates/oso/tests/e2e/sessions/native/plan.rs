@@ -19,9 +19,9 @@ use super::super::super::worktrees::keys;
 use super::cards::{CARDS_FAKE, ask};
 use super::{Flow, MESSAGE, answer_after_quiet, card, card_saying, in_composer, sent, text};
 
-/// The cards' fake, its bridge asked about three calls: the last two once the flow writes `ask2`.
+/// The cards' fake, asking about three calls, the last two once the flow writes `ask2`.
 fn fake() -> String {
-    CARDS_FAKE.replace("for n in 2 3;", "for n in 2 3 4;")
+    CARDS_FAKE.replace("wanted=2", "wanted=3")
 }
 
 /// The stream: the message replayed, and the three plans' calls, with no input, as the CLI
@@ -97,15 +97,11 @@ fn an_approval_at_once_waits(app: &mut App) {
     app.send_keys("C-d");
 }
 
-/// What the bridge told the fake, as the CLI reads it.
+/// What oso told the fake, as the CLI reads it.
 fn answers(flow: &Flow) -> Vec<Value> {
     flow.wait_for_file("answers")
         .lines()
-        .map(|line| {
-            let answer: Value = serde_json::from_str(line).unwrap();
-            let text = answer["result"]["content"][0]["text"].as_str().unwrap();
-            serde_json::from_str(text).unwrap()
-        })
+        .map(super::said)
         .collect()
 }
 

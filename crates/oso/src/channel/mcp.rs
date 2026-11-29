@@ -22,10 +22,12 @@
 //! - JSON-RPC as MCP uses it: ids are strings or numbers, params are objects, there are no
 //!   batches, and responses the agent sends are ignored.
 //! - Tools: `state`, `text`, `diagnostics` (ADR 0138, step 11), `commands`, `look`, `change`,
-//!   `open` and `cancel` (ADR 0093), and with `--permission`, which only a native session's
-//!   MCP configuration gives, `permission` (ADR 0165, step 2): the session's
-//!   `--permission-prompt-tool`, asked on the sessions' socket, where the person is never asked
-//!   about the connection; it connects there as `initialize` comes.
+//!   `open` and `cancel` (ADR 0093). A native session's MCP configuration gives `--claim`
+//!   (ADR 0195): the bridge connects to the sessions' socket as `initialize` comes, where the
+//!   person is never asked about the connection, to claim the session's slots, and lists no
+//!   permission tool, as the session's requests come on its own stream. `--permission`, which
+//!   adds `permission`, the session's `--permission-prompt-tool` before ADR 0195 (ADR 0165,
+//!   step 2), goes with its code in ADR 0195's S3.
 //!   Looking and changing are
 //!   separate tools, so that the agent's own permission rules can allow one and ask for the
 //!   other.
@@ -119,9 +121,11 @@ impl Line {
 struct Bridge {
     /// The agent channel's line.
     channel: Line,
-    /// The sessions' socket's, once `--permission` gave the bridge its `permission` tool (ADR
-    /// 0165, step 2). A call for it never goes on the channel's.
+    /// The sessions' socket's, once `--claim` or `--permission` gave it (ADR 0165, step 2; ADR
+    /// 0195). A call for it never goes on the channel's.
     permission: Option<Line>,
+    /// `--permission` gave the bridge its `permission` tool, asked on that line.
+    asks: bool,
     interrupt: Arc<Interrupt>,
     /// The hosted session this bridge says it serves, from `OSO_SESSION`, which oso believes
     /// only if it started this bridge's parent as that session (ADR 0121).
@@ -141,6 +145,7 @@ impl Bridge {
         Self {
             channel: Line::new(connect),
             permission: None,
+            asks: false,
             interrupt: Arc::default(),
             session: None,
             moved: None,
@@ -150,6 +155,15 @@ impl Bridge {
     /// The bridge has the `permission` tool, which asks on a connection `connect` makes.
     fn with_permission(mut self, connect: Connect) -> Self {
         self.permission = Some(Line::new(connect));
+        self.asks = true;
+        self
+    }
+
+    /// The bridge claims its session's slots on a connection `connect` makes as `initialize`
+    /// comes, and has no `permission` tool (ADR 0195).
+    fn with_claim(mut self, connect: Connect) -> Self {
+        self.permission = Some(Line::new(connect));
+        self.asks = false;
         self
     }
 
@@ -221,7 +235,7 @@ impl Bridge {
                 Ok(initialize(params))
             }
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools(self.permission.is_some()) })),
+            "tools/list" => Ok(json!({ "tools": tools(self.asks) })),
             "tools/call" => match self.call_tool(&id, params) {
                 Ok(None) => return None,
                 Ok(Some(result)) => Ok(result),
@@ -253,7 +267,7 @@ impl Bridge {
             Some(Value::Object(arguments)) => arguments,
             Some(_) => return Err((-32602, "a tool's arguments are an object".into())),
         };
-        if name == permission::TOOL && self.permission.is_some() {
+        if name == permission::TOOL && self.asks {
             return Ok(self.ask_permission(id, arguments));
         }
         let (method, params) = channel_request(name, arguments).map_err(|why| (-32602, why))?;
@@ -417,7 +431,7 @@ pub fn main_if_requested(core_dumps: Option<String>) -> Option<i32> {
 /// The options, and serving until stdin ends.
 fn run(args: Vec<OsString>) -> i32 {
     let mut pid = None;
-    let mut asks = false;
+    let (mut asks, mut claims) = (false, false);
     #[cfg(feature = "dev")]
     let mut requests: Option<std::path::PathBuf> = None;
     let mut args = args.into_iter();
@@ -427,7 +441,10 @@ fn run(args: Vec<OsString>) -> i32 {
                 Some(n) => pid = Some(n),
                 None => return usage("--pid needs a process ID"),
             },
-            // A native session's bridge, whose `claude` asks the person through it.
+            // A native session's bridge, which claims its session's slots early (ADR 0195).
+            Some("--claim") => claims = true,
+            // A native session's bridge, whose `claude` asks the person through it, until
+            // ADR 0195's S3.
             Some("--permission") => asks = true,
             // The end-to-end flows give requests in a file: a child's stdin is closed.
             #[cfg(feature = "dev")]
@@ -446,12 +463,16 @@ fn run(args: Vec<OsString>) -> i32 {
     let mut bridge =
         Bridge::new(Box::new(move || connect(&mut target, Socket::Agent))).for_session(session);
     // Only the instance `--pid` names hosts the session the bridge asks for.
-    if asks {
+    if asks || claims {
         let Some(pid) = pid else {
-            return usage("--permission needs --pid");
+            return usage("--claim and --permission need --pid");
         };
         let mut target = Target::new(Some(pid));
-        bridge = bridge.with_permission(Box::new(move || connect(&mut target, Socket::Session)));
+        let connect: Connect = Box::new(move || connect(&mut target, Socket::Session));
+        bridge = match asks {
+            true => bridge.with_permission(connect),
+            false => bridge.with_claim(connect),
+        };
     }
     #[cfg(feature = "dev")]
     if let Some(path) = requests {
@@ -474,7 +495,7 @@ fn run(args: Vec<OsString>) -> i32 {
 }
 
 fn usage(why: &str) -> i32 {
-    say(&format!("{why}\nusage: oso mcp [--pid PID [--permission]]"));
+    say(&format!("{why}\nusage: oso mcp [--pid PID [--claim]]"));
     2
 }
 
@@ -525,8 +546,6 @@ fn serve<W: Write>(
 mod connecting;
 mod moving;
 mod permission;
-#[cfg(test)]
-pub(crate) use permission::TOOL as PERMISSION_TOOL;
 mod session_tools;
 mod stdin;
 mod tools;

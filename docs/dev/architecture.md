@@ -1317,7 +1317,7 @@ Full details are in [`security.md`](security.md).
 - **Agent channel:** the one control entry point in release builds, off until the person
   runs `agent-channel-start`, for agents such as Claude Code through `oso mcp`
   ([ADR 0085](adr/0085-agent-channel-and-oso-mcp.md)), beside the sessions' socket, which
-  takes only native sessions' permission questions (below).
+  takes only native sessions' bridges' early claims (below).
   - `crates/oso/src/channel/` serves `<pid>-agent.sock` in the same private directory through
     `oso-platform::control`, which is built in every build. Its methods are `version`, `state`,
     `commands`, `run`, `cancel`, `open`, `text` and `diagnostics` (ADR 0138, step 11), and the session tools' methods
@@ -1327,10 +1327,16 @@ Full details are in [`security.md`](security.md).
   - The same server serves `<pid>-session.sock` (`channel::start_sessions`,
     `server::Policy::Sessions`) while a native session runs or starts
     ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2): only a native
-    session's bridge, by its claim (`sessions/hosted/claims.rs`), and only `permission`
-    (`channel/protocol/permission.rs`), held until the person answers. `oso mcp --permission`
-    lists the tool (`channel/mcp/permission.rs`) and connects as `initialize` comes; the queue
-    of requests is `sessions::native::asks`, each with oso's `RequestId`; which a space's
+    session's bridge, by its claim (`sessions/hosted/claims.rs`), for that claim alone:
+    `oso mcp --claim` connects as `initialize` comes and lists no permission tool
+    ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md)). A native session's
+    requests come on its own stream, as its line names `--permission-prompt-tool=stdio`:
+    `sessions::native::wire::permission` reads a `can_use_tool` and a `control_cancel_request`
+    and writes the answer, which never names `toolUseID`; `sessions/stream.rs`'s reader makes a
+    call's block as it reads it, and its writer keeps a place for answers beside the messages and
+    makes their lines; the answer's body is `channel::protocol::permission::result`'s. The queue
+    of requests is `sessions::native::asks`, each with oso's `RequestId` and the CLI's id, which
+    it answers once, never after a cancel; which a space's
     orchestrator may answer, and how much of one it is listed, is `sessions::native::stand_in`
     ([ADR 0186](adr/0186-a-spaces-orchestrator-answers-its-workers-tool-calls.md)), its
     `request` field `app/sessions/tools/reads.rs`'s, and its `session_answer` the rules of
@@ -1338,7 +1344,7 @@ Full details are in [`security.md`](security.md).
     the person's card does (`Answer::Allow(By)`); and the app finds each request's call in the
     session's rows (`app/sessions/hosting/native/permissions.rs`). A call is asked in the
     conversation ([ADR 0182](adr/0182-a-native-sessions-requests-in-its-conversation.md)):
-    `sessions::native::request` makes its block on the socket's thread, over `review::diff`, and
+    `sessions::native::request` makes its block on the stream's reader thread, over `review::diff`, and
     `permissions/request.rs` puts it in the transcript's tail and docks its line, with what was read
     of it (`request/read.rs`, looked at after each event and as `app/draw.rs` presented a frame), its
     gate (`request/gate.rs`), its keys (`request/keys.rs`), the question before one not read

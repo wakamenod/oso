@@ -14,7 +14,8 @@ use crate::sessions::worker::SessionKey;
 pub(super) const TOLD: &str = "Remote Control connects this session to claude.ai, as \
      remoteControlAtStartup in your Claude Code settings says: its conversation and tool output, \
      earlier ones too, its name, git remotes, branch and directory are sent there and kept, and \
-     whoever holds the account can drive it. native-remote-control turns it off for this session.";
+     whoever holds the account can drive it and answer its calls, questions and plans there. \
+     native-remote-control turns it off for this session.";
 
 impl App {
     /// What Claude Code's settings say of connecting each session at start, as the

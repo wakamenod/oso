@@ -64,7 +64,7 @@ impl App {
             shown: shown.as_ref().map(|shown| Shown {
                 id: shown.id,
                 tool: &shown.tool,
-                card: shown.card,
+                held: shown.held,
                 verdict: shown.verdict,
             }),
             answered,

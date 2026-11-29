@@ -94,7 +94,6 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::mpsc;
     use std::time::Instant;
 
     use oso_core::buffer::{Buffer, Mode};
@@ -104,9 +103,8 @@ mod tests {
     use super::super::plan::tests::editing;
     use super::{NativeSessions, request_waits, waiting_at};
     use crate::app::sessions::hosting::native::markdown::tests::native;
-    use crate::channel::Connection;
     use crate::channel::protocol::permission::Call;
-    use crate::sessions::native::asks::{Ask, Made, RequestId};
+    use crate::sessions::native::asks::{Ask, Made, Process, RequestId};
     use crate::sessions::worker::SessionKey;
 
     const KEY: SessionKey = 7;
@@ -114,21 +112,20 @@ mod tests {
     fn wait(natives: &mut NativeSessions, key: SessionKey, shown: bool) {
         natives.permissions.asks.push(Ask {
             id: RequestId::default(),
-            from: Connection {
-                run: 1,
-                number: key,
-            },
+            request_id: format!("q{key}"),
+            from: Process(1),
             key,
             call: Call {
                 tool_name: "Bash".to_owned(),
                 tool_use_id: "t1".to_owned(),
                 input: None,
             },
+            input: serde_json::json!({}),
+            person_only: false,
             came: Instant::now(),
             made: Made::Nothing,
             asked: None,
             shown: shown.then(Instant::now),
-            reply: mpsc::channel().0,
         });
     }
 

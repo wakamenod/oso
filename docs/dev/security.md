@@ -875,27 +875,48 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   record does not follow, is refused at each write, whatever a project's skill takes its name,
   and an agent's brief held in the composer; a session whose conversation moved anyway, as its
   stream's session id says, neither resumes nor forks while oso runs.
-- A native session's `claude -p` asks the person about a call through its bridge's
-  `permission` tool, named as its `--permission-prompt-tool`
-  ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2):
-  - The bridge asks on the sessions' socket, `<pid>-session.sock`, a second socket a release
-    build listens on without the person's command: from a native session's start until none
-    runs or starts, with the agent channel off or on. It lets in only a connection that a
-    running native session's bridge makes, as ADR 0121's claim judges it, one per session; it
-    never asks the person about a connection, and answers only `permission`, which the agent
-    channel refuses. The bridge connects as MCP's `initialize` comes, before the session's
-    first turn; a second process that claims a session's slot, as a command the session runs
-    can, is refused, and the person is told. The slot is bound to the process that first held
-    it while the session's `claude` runs, as the channel's is, below.
-  - Only a bridge started with `--permission`, which only a native session's MCP configuration
-    gives, lists the tool; the CLI keeps the prompt tool from the model, as measured.
+- A native session's `claude -p` asks the person about a call on its own stream, as its line
+  names `--permission-prompt-tool=stdio`
+  ([ADR 0195](adr/0195-a-native-sessions-requests-over-its-own-stream.md); before it, through its
+  bridge's `permission` tool, [ADR 0165](adr/0165-native-claude-sessions-the-route.md), step 2):
+  - The CLI writes a `can_use_tool` request on its standard output, and oso answers on its
+    standard input, which only oso writes. No line of the stream answers a request: what a
+    model, a tool or a project prints comes inside another line's JSON string. A line can close
+    one, by a cancel of its id: the call does not run, and the session waits until it is
+    interrupted (accepted, Q3 (a)).
+  - An answer names only an id the CLI gave, once, never after the CLI cancelled it, and never
+    carries `toolUseID`, which the CLI's orphaned-permission path would run again for an answer
+    no request waits for (read in CLI 2.1.332; measured in P1 to run nothing without it). An id
+    given twice closes oso's request and is denied once. A request oso cannot read but by its
+    id is denied at once; one of another kind is refused at once; at most 16 of a session's
+    wait, and the ids given are kept within 1,024. The writer keeps 16 places for answers
+    beside the messages, so that a full queue of messages refuses none.
+  - A request the CLI marks `requires_user_interaction` is the person's alone: a space's
+    orchestrator never answers it. One for a tool oso has no place to ask in (all but
+    `AskUserQuestion` and `ExitPlanMode`) is denied unasked, unless the auto mode's classifier
+    handed it over. `permission_suggestions` are not read.
+  - With Remote Control on, whoever holds the person's account answers the session's requests
+    on claude.ai too, its calls, questions and plans; the CLI takes the first answer and
+    withdraws the request here, and the call's row says `answered on claude.ai`.
+  - The sessions' socket, `<pid>-session.sock`, stays for the bridge's early claim alone: a
+    second socket a release build listens on without the person's command, from a native
+    session's start until none runs or starts, with the agent channel off or on. It lets in only
+    a connection that a running native session's bridge makes, as ADR 0121's claim judges it,
+    one per session; it never asks the person about a connection, and takes `version` and the
+    claim alone. The bridge, started with `--claim`, connects as MCP's `initialize` comes,
+    before the session's first turn, and lists no permission tool; a second process that claims
+    a session's slot, as a command the session runs can, is refused, and the person is told.
+    The slot is bound to the process that first held it while the session's `claude` runs, as
+    the channel's is, below. The claim proves only who holds the session's slots: a request is
+    the session's as it comes on the standard output of the process oso started. Neither is a
+    boundary against another process of the same user.
   - The person is asked about the call as the session's own stream has it, by its id and tool,
     and only if the request's input reads to the same target; a request whose call does not
     wait in the stream within 2 s, or that stops waiting before it is asked, is denied unasked,
     and a call is asked about once. What only the request carries is shown from it, marked so
     where it is a plan: a reason, an edit's strings, a question's text, an `ExitPlanMode`'s
-    plan. So a process that passes the claim can show its own text for a waiting call, under
-    that call's tool and target; an allow to it runs only that call (step 2e-2).
+    plan. So the CLI's request can show its own text for a waiting call, under that call's tool
+    and target; an allow to it runs only that call (step 2e-2).
   - **A call** is asked in the session's conversation (ADR 0182): a block, the transcript's last text, of
     all it asks for, and a line of keys docked under the transcript, both withheld from agents, as the
     transcript is. Columns 0 and 1 of the block are oso's, its title names of Claude's side the tool

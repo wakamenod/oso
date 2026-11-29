@@ -15,7 +15,7 @@
 
 use super::quoted;
 use crate::sessions::native::asks::{Answerer, RequestId};
-use crate::sessions::native::stand_in::PersonOnly;
+use crate::sessions::native::stand_in::{Held, PersonOnly};
 
 /// The most characters a deny's reason holds.
 pub const MAX_REASON: usize = crate::channel::protocol::sessions::MAX_REASON_CHARS;
@@ -57,8 +57,9 @@ impl Verdict {
 pub struct Shown<'a> {
     pub id: RequestId,
     pub tool: &'a str,
-    /// It is a question or a plan, on the session's card.
-    pub card: bool,
+    /// Whose it is whatever the rules say: a question's or a plan's, or a call Claude Code
+    /// marks, are the person's alone.
+    pub held: Held,
     /// Whether the orchestrator may allow it, by `stand_in::eligible`, or why only the person may.
     pub verdict: Result<(), PersonOnly>,
 }
@@ -140,8 +141,10 @@ pub fn judge(call: &Answering<'_>) -> Result<(), String> {
     if call.person_answering {
         return Err(PERSON_ANSWERING.into());
     }
-    if shown.card {
-        return Err(PersonOnly::Card.says().into());
+    match shown.held {
+        Held::Card => return Err(PersonOnly::Card.says().into()),
+        Held::Marked => return Err(PersonOnly::Marked.says().into()),
+        Held::Rules => {}
     }
     match (call.verdict, call.reason) {
         (Verdict::Allow, Some(_)) => {

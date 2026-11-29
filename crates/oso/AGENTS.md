@@ -269,10 +269,14 @@ often, so it must rebuild within 2 s.
 - `src/channel/` is the agent channel and `oso mcp` (ADR 0085), in every
   build. It has no dev method, and runs only commands whose reach is `Look`
   or `Change`. Its server also serves the sessions' socket (`Policy::Sessions`, ADR 0165,
-  step 2), which answers only a native session's bridge's `permission`, asked of the person
+  step 2), which takes only a native session's bridge's early claim, `oso mcp --claim`
+  (ADR 0195). A native session's requests come on its own stream (`--permission-prompt-tool=stdio`):
+  `sessions/native/wire/permission.rs` reads them and their cancels and writes the answers, which
+  `sessions/stream.rs`'s writer keeps a place for; they are taken, answered and cancelled in
+  `src/app/sessions/hosting/native/permissions/stdio.rs`, and asked of the person
   by `src/app/sessions/hosting/native/permissions.rs` over `sessions::native::asks`: a call in the
   session's conversation (`permissions/request.rs`, over `sessions::native::request`, whose block is
-  made on the socket's thread; what of it was read in `request/read.rs`, whether a key answers in
+  made on the stream's reader thread; what of it was read in `request/read.rs`, whether a key answers in
   `request/gate.rs`, its keys in `request/keys.rs` and the question before one not read in
   `request/ask.rs`; when point goes to its line in `request/point.rs`, with the input source in
   `app/ime/source.rs`, the composer's place in `request/place.rs`, a tall block's head in

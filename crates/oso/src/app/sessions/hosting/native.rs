@@ -417,9 +417,15 @@ impl App {
         match out {
             Out::Events(events) => {
                 self.native_background(key, &events);
+                // The CLI's requests oso answers unasked, and its cancels, before the rows they
+                // may close: nothing else reads them.
+                let (events, requests) = permissions::split(events);
+                self.native_requests(key, requests);
                 self.native_events(key, events);
             }
             Out::Past(past) => self.native_past(key, *past),
+            // A call's request, with what it shows made on the reader's thread (ADR 0195).
+            Out::Asked(requested) => self.native_asked(key, *requested),
             Out::Ended { status, stderr } => {
                 if self.hosting.natives.remotes.ending.remove(&key) {
                     self.sessions_touched();
@@ -535,7 +541,7 @@ impl App {
         {
             self.request_redraw();
         }
-        // A call the session's bridge asks about may have come.
+        // A call the session asks about may have shown.
         self.sync_permissions();
     }
 

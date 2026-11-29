@@ -3,7 +3,7 @@
 //! a plan of the session waits for the person, and gone once answered. A call and questions are
 //! `request`'s (ADR 0182), and all are answered here. The card's text is
 //! `sessions::native::card`'s; this docks it at its window's width, moves point to it, carries
-//! out its keys and answers the session's bridge.
+//! out its keys and answers the session on its standard input (ADR 0195).
 //!
 //! Must not depend on: key presses or how a frame is drawn; the card's commands ask, and this
 //! carries out.
@@ -374,11 +374,11 @@ impl App {
         }
     }
 
-    /// Answers session `key`'s shown request as `answer` says: its bridge is told, its call's
-    /// row says a denial, and what it shows goes.
+    /// Answers session `key`'s shown request as `answer` says: the CLI is told on the session's
+    /// standard input (ADR 0195), its call's row says a denial, and what it shows goes.
     pub(super) fn answer_card(&mut self, key: SessionKey, answer: Answer) {
         let by = answerer(&answer);
-        let Some(ask) = self.hosting.natives.permissions.asks.take_shown(key, by) else {
+        let Some(mut ask) = self.hosting.natives.permissions.asks.take_shown(key, by) else {
             return;
         };
         let (reply, mark, said) = replied(answer);
@@ -387,8 +387,8 @@ impl App {
             ask.call.tool_name
         ));
         let id = &ask.call.tool_use_id;
-        // A plan approved with a mode is the person's choice of it (part 3b), once the bridge
-        // took the answer.
+        // A plan approved with a mode is the person's choice of it (part 3b), once the answer
+        // went to the writer.
         let chosen = match &mark {
             Some(Mark::Approved(_, after)) => plan::mode_after(*after),
             _ => None,
@@ -404,7 +404,7 @@ impl App {
             super::super::draw(&mut self.editor, native, change);
         }
         self.tell_tracker(key, Target::Working);
-        let sent = ask.reply.send(Ok(reply)).is_ok();
+        let sent = self.answer_ask(&mut ask, &reply);
         if let (true, Some(mode), Some(native)) =
             (sent, chosen, self.hosting.natives.map.get_mut(&key))
         {
@@ -464,8 +464,9 @@ fn answerer(answer: &Answer) -> Answerer {
     }
 }
 
-/// What `answer` tells the bridge, what the call's row says of it, if anything, and what the
-/// agent log says. An allow, whoever gives it, is the one allow with no `updatedPermissions`.
+/// What `answer` tells the CLI, in the form `permission::result` takes, what the call's row
+/// says of it, if anything, and what the agent log says. An allow, whoever gives it, is the one
+/// allow with no `updatedPermissions`.
 fn replied(answer: Answer) -> (serde_json::Value, Option<Mark>, &'static str) {
     match answer {
         Answer::Allow(By::Person) => (permission::allow(), None, "allowed"),

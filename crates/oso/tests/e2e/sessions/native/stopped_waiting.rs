@@ -1,22 +1,21 @@
 //! A native session's question whose call the CLI stops waiting for (ADR 0165, part 2; ADR 0182,
-//! "Gone otherwise"): with a fake `claude -p` that asks through `oso mcp --permission` about an
-//! `AskUserQuestion` its stream shows, then cancels the call, or gives it a result in the
-//! stream, as Claude Code does when it gives up on a tool, before the person answers. Its block,
+//! "Gone otherwise"; ADR 0195): with a fake `claude -p` that asks on its own stream about an
+//! `AskUserQuestion` its stream shows, then withdraws the request, or gives the call a result in
+//! the stream, as Claude Code does when it gives up on a tool, before the person answers. Its block,
 //! its line and its answer input go, the draft of an own answer is kept in the session's history,
 //! and the call's row says why, so that no answer is lost unseen.
 //!
-//! Must not depend on: the app's internals; the queue and the bridge have their own tests.
+//! Must not depend on: the app's internals; the queue and the wire have their own tests.
 
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::super::super::harness::App;
 use super::cards::{ask, questions, stream};
 use super::{Flow, in_composer, joined, sent, text};
 
-/// The fake: as the cards' fake, but its bridge, started in the background, asks about the
-/// first call `asks.jsonl` holds and sends `cancel.jsonl` once the flow writes `cancel`, its
-/// lines going to `bridge.out`; and the fake prints `result.jsonl` on its stream once the flow
-/// writes `result`.
+/// The fake: as the cards' fake, but asks about the first call `asks.jsonl` holds, and prints
+/// `cancel.jsonl` once the flow writes `cancel`, or `result.jsonl` once it writes `result`; what
+/// oso answers goes to `answered`.
 const STOPPING_FAKE: &str = r#"#!/bin/sh
 dir='DIR'
 for a in "$@"; do printf 'arg %s\n' "$a"; done > "$dir/tmp.$$"
@@ -25,17 +24,11 @@ while IFS= read -r first; do
   case "$first" in *'"control_request"'*) ;; *) break ;; esac
 done
 cat "$dir/stream.jsonl"
+READ_ANSWERS
 while [ ! -f "$dir/ask" ]; do sleep 0.1; done
-oso=$(sed -n 's/.*"command":"\([^"]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
-pid=$(sed -n 's/.*"--pid","\([0-9]*\)".*/\1/p' "$dir/run.$$" | head -n 1)
-{
-  printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
-  head -n 1 "$dir/asks.jsonl"
-  while [ ! -f "$dir/cancel" ] && [ ! -f "$dir/go" ]; do sleep 0.1; done
-  [ -f "$dir/cancel" ] && cat "$dir/cancel.jsonl"
-  while [ ! -f "$dir/go" ]; do sleep 0.1; done
-} | "$oso" mcp --pid "$pid" --permission > "$dir/bridge.out" &
-while [ ! -f "$dir/result" ] && [ ! -f "$dir/go" ]; do sleep 0.1; done
+head -n 1 "$dir/asks.jsonl"
+while [ ! -f "$dir/cancel" ] && [ ! -f "$dir/result" ] && [ ! -f "$dir/go" ]; do sleep 0.1; done
+[ -f "$dir/cancel" ] && cat "$dir/cancel.jsonl"
 [ -f "$dir/result" ] && cat "$dir/result.jsonl"
 while [ ! -f "$dir/go" ]; do sleep 0.1; done
 exit "$(cat "$dir/go")"
@@ -101,24 +94,13 @@ fn closed_with_its_row(app: &mut App) {
     });
 }
 
-/// The lines the bridge wrote to the fake, once there are `n`.
-fn bridge_lines(flow: &Flow, n: usize) -> Vec<Value> {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
-    loop {
-        let out =
-            std::fs::read_to_string(flow.scratch.path().join("bridge.out")).unwrap_or_default();
-        let lines: Vec<Value> = (out.lines())
-            .filter_map(|line| serde_json::from_str(line).ok())
-            .collect();
-        if lines.len() >= n {
-            return lines;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "the bridge wrote {out:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+/// What oso answered the fake, half a second after the question closed: nothing, as the CLI
+/// no longer waits (ADR 0195).
+fn answered_nothing(flow: &Flow) {
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let answered =
+        std::fs::read_to_string(flow.scratch.path().join("answered")).unwrap_or_default();
+    assert_eq!(answered, "", "oso wrote no answer");
 }
 
 fn end(flow: &Flow, mut app: App) {
@@ -131,17 +113,14 @@ fn end(flow: &Flow, mut app: App) {
 #[ignore = "opens windows; run with `just e2e`"]
 fn a_question_the_cli_cancels_closes_and_its_row_says_so() {
     let flow = flow("native-card-cancelled");
-    let cancel = json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
-        "params": {"requestId": 2, "reason": "MCP tool idle timeout"}});
+    let cancel = json!({"type": "control_cancel_request", "request_id": "req-2"});
     flow.scratch
         .write("cancel.jsonl", format!("{cancel}\n").as_bytes());
     let mut app = card_shown(&flow);
     flow.scratch.write("cancel", b"");
     closed_with_its_row(&mut app);
-    // The cancelled call is answered nothing: the bridge wrote only `initialize`'s.
-    std::thread::sleep(std::time::Duration::from_millis(500));
-    let lines = bridge_lines(&flow, 1);
-    assert_eq!(lines.len(), 1, "{lines:?}");
+    // The cancelled request is answered nothing.
+    answered_nothing(&flow);
     end(&flow, app);
 }
 
@@ -151,17 +130,14 @@ fn a_question_whose_call_got_its_result_closes_and_its_row_says_so() {
     let flow = flow("native-card-result-first");
     let result = json!({"type": "user", "message": {"content": [{
         "type": "tool_result", "tool_use_id": "q1", "is_error": true,
-        "content": "MCP server \"oso\" tool \"permission\" sent no response or progress for 1800s; aborting.",
+        "content": "The tool use was rejected.",
     }]}});
     flow.scratch
         .write("result.jsonl", format!("{result}\n").as_bytes());
     let mut app = card_shown(&flow);
     flow.scratch.write("result", b"");
     closed_with_its_row(&mut app);
-    // The bridge, still waiting, is told no: nothing runs that the person did not allow.
-    let lines = bridge_lines(&flow, 2);
-    let text = lines[1]["result"]["content"][0]["text"].as_str().unwrap();
-    let answer: Value = serde_json::from_str(text).unwrap();
-    assert_eq!(answer["behavior"], "deny", "{answer}");
+    // The call got its result: the CLI waits for no answer, and is written none.
+    answered_nothing(&flow);
     end(&flow, app);
 }

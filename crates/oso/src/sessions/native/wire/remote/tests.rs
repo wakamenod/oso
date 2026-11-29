@@ -71,10 +71,10 @@ fn the_recorded_lines_read() {
             other => panic!("{other:?}"),
         }
     }
-    // The CLI asks oso for nothing: a cancel of its question closes nothing.
+    // The CLI withdrew its question, answered on claude.ai: the cancel names it (ADR 0195).
     assert_eq!(
         recorded(9),
-        Event::Other("control_cancel_request".to_owned())
+        Event::Cancel(Some("22222222-2222-4222-8222-222222222222".to_owned()))
     );
 }
 

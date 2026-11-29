@@ -12,7 +12,8 @@
 //!   as unreadable. Each text kept is cut to its own limit, so what an event holds is bounded
 //!   whatever the line.
 //! - Of the control protocol, the requests oso writes and the answers to them are `control`'s
-//!   (tier 2, step 2c). A line of Claude Code's transcript of a conversation, read for a
+//!   (tier 2, step 2c), and the CLI's requests, their cancels and oso's answers `permission`'s
+//!   (ADR 0195). A line of Claude Code's transcript of a conversation, read for a
 //!   session's earlier turns, is `transcript`'s (step 5).
 //! - `messages` reads the messages' bodies, `tools` a tool call's input, `card` what a
 //!   permission card shows, `request` what a request's block does (ADR 0182),
@@ -97,6 +98,13 @@ pub enum Event {
     RateLimit(RateLimit),
     /// `control_response`: the CLI's answer to a request oso wrote (step 2c).
     Answer(control::Answer),
+    /// `control_request`: a request of the CLI's, a call that would ask among them (ADR 0195).
+    Request(Box<permission::Request>),
+    /// A `control_request` with no id oso can answer by.
+    RequestUnread,
+    /// `control_cancel_request`: the CLI withdrew its request of that id, `None` for one it
+    /// does not name readably (ADR 0195).
+    Cancel(Option<String>),
     /// `system/bridge_state`: where Remote Control's connection is (ADR 0181).
     Connection(remote::Connection),
     /// `command_lifecycle`: where a message with an id of its own is in the CLI's queue
@@ -321,6 +329,10 @@ pub fn parse(line: &[u8]) -> Event {
         "control_response" => {
             control::answer(&object).map_or_else(|| other(&object), Event::Answer)
         }
+        "control_request" => permission::request(object).map_or(Event::RequestUnread, |request| {
+            Event::Request(Box::new(request))
+        }),
+        "control_cancel_request" => Event::Cancel(permission::cancel(&object)),
         "command_lifecycle" => {
             remote::lifecycle(&object).map_or_else(|| other(&object), Event::Lifecycle)
         }

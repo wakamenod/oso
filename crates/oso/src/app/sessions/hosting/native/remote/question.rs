@@ -95,7 +95,8 @@ impl Report<'_> {
              \n\
              Whoever holds your account can follow it at claude.ai, send it messages, stop it and \
              change its permission mode, to auto too, where calls run without asking you. They may \
-             read its files. Permission questions are answered here alone.\n\
+             read its files, and answer its requests there as you do here: its calls, questions \
+             and plans. The first answer goes.\n\
              \n\
              claude ends and resumes its conversation to connect. claude.ai may go on with a session \
              it lists for this conversation already. Turned off again, it keeps what it has.\n",
@@ -396,7 +397,7 @@ mod tests {
             "Whoever holds your account can",
             "send it messages, stop it and \
              change its permission mode, to auto too",
-            "Permission questions are answered here alone",
+            "answer its requests there as you do here: its calls, questions and plans",
             "Turned off again, it keeps what it has",
         ] {
             assert!(text.contains(said), "{said}:\n{text}");

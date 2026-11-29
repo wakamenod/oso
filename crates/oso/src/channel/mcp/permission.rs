@@ -197,6 +197,39 @@ mod tests {
         assert!(socket.borrow().calls.is_empty());
     }
 
+    /// A native session's bridge since ADR 0195, `--claim`: it connects to the sessions' socket
+    /// as `initialize` comes, to claim the session's slots, and lists and serves no permission
+    /// tool, as the session's requests come on its own stream.
+    #[test]
+    fn a_claiming_bridge_connects_early_and_lists_no_permission() {
+        let (channel, socket) = (Rc::<RefCell<Asked>>::default(), Rc::default());
+        let connects = Rc::new(RefCell::new(0));
+        let counted = {
+            let (socket, connects) = (Rc::clone(&socket), Rc::clone(&connects));
+            Box::new(move || {
+                *connects.borrow_mut() += 1;
+                Ok(Box::new(StandIn(Rc::clone(&socket))) as Box<dyn Link>)
+            }) as Connect
+        };
+        let mut claiming = Bridge::new(connect(&channel))
+            .for_session(Some("s-1".into()))
+            .with_claim(counted);
+        let init = json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} });
+        assert!(respond(&mut claiming, &init)["result"].is_object());
+        assert_eq!(
+            *connects.borrow(),
+            1,
+            "the claim is made as initialize comes"
+        );
+        assert!(!listed(&mut claiming).contains(&"permission".into()));
+        let request = json!({
+            "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+            "params": { "name": "permission", "arguments": bash() },
+        });
+        assert!(respond(&mut claiming, &request)["error"].is_object());
+        assert!(socket.borrow().calls.is_empty(), "nothing is asked there");
+    }
+
     #[test]
     fn an_allow_gives_the_cli_its_own_input_back() {
         let (channel, socket) = (

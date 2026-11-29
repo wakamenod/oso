@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::{MAX_LISTED, PersonOnly, Rules, eligible, listed};
+use super::{Held, MAX_LISTED, PersonOnly, Rules, eligible, listed};
 use crate::channel::protocol::permission::Call;
 use crate::sessions::native::asks::RequestId;
 
@@ -43,7 +43,7 @@ pub(super) fn all() -> Rules {
 }
 
 pub(super) fn judge(tool: &str, input: &Value) -> Result<(), PersonOnly> {
-    eligible(tool, Some(input), false, &directory(), &all())
+    eligible(tool, Some(input), Held::Rules, &directory(), &all())
 }
 
 pub(super) fn bash(command: &str) -> Result<(), PersonOnly> {
@@ -77,23 +77,23 @@ fn every_reason_stays_the_persons() {
     let dir = directory();
     // Off: no tool listed, whatever else holds.
     assert_eq!(
-        eligible("Read", Some(&read), false, &dir, &rules(&[])),
+        eligible("Read", Some(&read), Held::Rules, &dir, &rules(&[])),
         Err(PersonOnly::Off)
     );
     // Tool: not listed.
     assert_eq!(
-        eligible("Write", Some(&read), false, &dir, &rules(&["Read"])),
+        eligible("Write", Some(&read), Held::Rules, &dir, &rules(&["Read"])),
         Err(PersonOnly::Tool)
     );
     // Card: a question or a plan, even of a listed tool.
     let plan = rules(&["ExitPlanMode", "AskUserQuestion"]);
     assert_eq!(
-        eligible("ExitPlanMode", Some(&json!({})), true, &dir, &plan),
+        eligible("ExitPlanMode", Some(&json!({})), Held::Card, &dir, &plan),
         Err(PersonOnly::Card)
     );
     // NotShown: no input, or one over MAX_LISTED.
     assert_eq!(
-        eligible("Read", None, false, &dir, &all()),
+        eligible("Read", None, Held::Rules, &dir, &all()),
         Err(PersonOnly::NotShown)
     );
     let big = json!({ "file_path": under("a.rs"), "content": "x".repeat(MAX_LISTED) });
@@ -132,7 +132,7 @@ fn a_secret_is_judged_before_the_rules_so_its_listing_never_shows_it() {
     let secret = json!({ "file_path": under(".env") });
     for rules in [rules(&[]), rules(&["Edit"])] {
         assert_eq!(
-            eligible("Read", Some(&secret), false, &directory(), &rules),
+            eligible("Read", Some(&secret), Held::Rules, &directory(), &rules),
             Err(PersonOnly::Secret)
         );
     }
@@ -143,7 +143,7 @@ fn mcp_tools_are_never_answerable_even_listed() {
     let rules = rules(&["mcp__oso__open", "mcp__github__merge"]);
     for tool in ["mcp__oso__open", "mcp__github__merge"] {
         assert_eq!(
-            eligible(tool, Some(&json!({})), false, &directory(), &rules),
+            eligible(tool, Some(&json!({})), Held::Rules, &directory(), &rules),
             Err(PersonOnly::Tool),
             "{tool}"
         );
@@ -315,10 +315,13 @@ fn an_input_is_listed_whole_up_to_the_most_and_else_not_at_all() {
 fn the_directory_passed_in_is_taken_as_given() {
     let dir = Path::new(if cfg!(windows) { r"C:\w" } else { "/w" });
     let input = json!({ "file_path": dir.join("a.rs").display().to_string() });
-    assert_eq!(eligible("Read", Some(&input), false, dir, &all()), Ok(()));
+    assert_eq!(
+        eligible("Read", Some(&input), Held::Rules, dir, &all()),
+        Ok(())
+    );
 }
 
-pub(super) fn listing(tool: &str, input: Option<&Value>, card: bool, rules: &Rules) -> Value {
+pub(super) fn listing(tool: &str, input: Option<&Value>, held: Held, rules: &Rules) -> Value {
     let directory = Path::new(if cfg!(windows) { r"C:\w" } else { "/w" });
     let file = directory.join("a.rs").display().to_string();
     let input = input.map(|input| {
@@ -333,14 +336,14 @@ pub(super) fn listing(tool: &str, input: Option<&Value>, card: bool, rules: &Rul
         tool_use_id: "t1".to_owned(),
         input,
     };
-    super::listing(RequestId::default(), &call, card, 12, directory, rules)
+    super::listing(RequestId::default(), &call, held, 12, directory, rules)
 }
 
 #[test]
 fn a_request_is_listed_with_its_input_and_whether_it_is_answerable() {
     let rules = Rules::new(&["Edit".to_owned()], &[]).unwrap();
     let edit = json!({ "file_path": "FILE", "old_string": "a", "new_string": "b" });
-    let listed = listing("Edit", Some(&edit), false, &rules);
+    let listed = listing("Edit", Some(&edit), Held::Rules, &rules);
     assert_eq!(listed["id"], "r0");
     assert_eq!(listed["tool"], "Edit");
     assert_eq!(listed["input"]["old_string"], "a");
@@ -349,7 +352,7 @@ fn a_request_is_listed_with_its_input_and_whether_it_is_answerable() {
     assert_eq!(listed["answerable"], true);
     assert_eq!(listed["person_only"], Value::Null);
     // Off: listed, not answerable, and why.
-    let off = listing("Edit", Some(&edit), false, &Rules::default());
+    let off = listing("Edit", Some(&edit), Held::Rules, &Rules::default());
     assert_eq!(off["input"]["old_string"], "a");
     assert_eq!(off["answerable"], false);
     assert_eq!(off["person_only"], PersonOnly::Off.says());
@@ -363,7 +366,7 @@ fn a_secret_or_a_cards_input_is_listed_as_null() {
         ("Bash", json!({ "command": "cat ~/.ssh/id_rsa" })),
     ] {
         for rules in [&rules, &Rules::default()] {
-            let listed = listing(tool, Some(&input), false, rules);
+            let listed = listing(tool, Some(&input), Held::Rules, rules);
             assert_eq!(listed["input"], Value::Null, "{input}");
             assert_eq!(listed["input_cut"], false);
             assert_eq!(listed["answerable"], false);
@@ -371,7 +374,7 @@ fn a_secret_or_a_cards_input_is_listed_as_null() {
         }
     }
     let plan = json!({ "plan": "the plan" });
-    let listed = listing("ExitPlanMode", Some(&plan), true, &rules);
+    let listed = listing("ExitPlanMode", Some(&plan), Held::Card, &rules);
     assert_eq!(listed["input"], Value::Null);
     assert_eq!(listed["person_only"], PersonOnly::Card.says());
 }
@@ -380,11 +383,11 @@ fn a_secret_or_a_cards_input_is_listed_as_null() {
 fn an_input_past_the_most_is_listed_as_cut() {
     let rules = Rules::new(&["Write".to_owned()], &[]).unwrap();
     let big = json!({ "file_path": "FILE", "content": "x".repeat(MAX_LISTED) });
-    let listed = listing("Write", Some(&big), false, &rules);
+    let listed = listing("Write", Some(&big), Held::Rules, &rules);
     assert_eq!(listed["input"], Value::Null);
     assert_eq!(listed["input_cut"], true);
     assert_eq!(listed["person_only"], PersonOnly::NotShown.says());
-    let absent = listing("Write", None, false, &rules);
+    let absent = listing("Write", None, Held::Rules, &rules);
     assert_eq!(absent["input_cut"], true);
     assert_eq!(absent["person_only"], PersonOnly::NotShown.says());
 }
@@ -442,7 +445,7 @@ fn a_secret_in_any_string_of_the_input_withholds_it() {
     ] {
         assert_eq!(judge(tool, &input), Err(PersonOnly::Secret), "{input}");
     }
-    let listed = listing("Bash", Some(&bad), false, &all());
+    let listed = listing("Bash", Some(&bad), Held::Rules, &all());
     assert_eq!(listed["input"], Value::Null);
 }
 
@@ -477,7 +480,7 @@ fn a_secret_among_the_words_or_keys_of_any_string_withholds_the_input() {
         json!({ "map": { ".env": "x" } }),
     ] {
         assert_eq!(
-            eligible("mcp__x__y", Some(&input), false, &directory(), &rules),
+            eligible("mcp__x__y", Some(&input), Held::Rules, &directory(), &rules),
             Err(PersonOnly::Secret),
             "{input}"
         );
@@ -514,9 +517,27 @@ fn questions_and_plans_are_the_persons_by_their_tool() {
         ("ExitPlanMode", &json!({"plan": "x"})),
     ] {
         assert_eq!(
-            eligible(tool, Some(input), false, &directory(), &everything),
+            eligible(tool, Some(input), Held::Rules, &directory(), &everything),
             Err(PersonOnly::Card),
             "{tool}"
         );
     }
+}
+
+/// A call the CLI marks as needing the person (`requires_user_interaction`) is the person's,
+/// whatever the rules allow, and its listing says so; its input is listed, as a call's
+/// (ADR 0195, Q5 (a)).
+#[test]
+fn a_call_the_cli_marks_as_the_persons_stays_the_persons() {
+    let edit = json!({ "file_path": under("src/main.rs"), "old_string": "a", "new_string": "b" });
+    assert_eq!(judge("Edit", &edit), Ok(()));
+    assert_eq!(
+        eligible("Edit", Some(&edit), Held::Marked, &directory(), &all()),
+        Err(PersonOnly::Marked)
+    );
+    let listed = listing("Edit", Some(&edit), Held::Marked, &all());
+    assert_eq!(listed["answerable"], false);
+    assert_eq!(listed["person_only"], PersonOnly::Marked.says());
+    assert_eq!(listed["input"], edit);
+    assert!(super::shows_summary(Err(PersonOnly::Marked)));
 }

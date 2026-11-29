@@ -17,11 +17,13 @@
 //!   only one of [`PermissionMode`]'s, which names neither mode that skips asking. So is the
 //!   TUI a native session is handed to (part 4d), with the model and effort it held, and only
 //!   it: the caller gives a terminal's line none otherwise. A native session's line names
-//!   [`PERMISSION_TOOL`] as its `--permission-prompt-tool`, so that a call that would ask is
-//!   asked of the person in oso (ADR 0165, step 2), and its bridge is started with
-//!   `--permission`, which lists that tool.
+//!   [`PERMISSION_TOOL`], `stdio`, as its `--permission-prompt-tool`, so that a call that would
+//!   ask is asked on its own stream, of the person in oso or on claude.ai (ADR 0195), and its
+//!   bridge is started with `--claim`, which claims the session's slots as MCP's `initialize`
+//!   comes and lists no permission tool.
 //! - The `oso` server is given [`SERVER_TIMEOUT`] as its `timeout`, so that the CLI does not
-//!   stop a call that waits for the person, a card's or a session tool's, after its idle limit.
+//!   stop a session tool's call that waits for the person after its idle limit. A request on the
+//!   stdio route has no such limit (measured: 31 minutes, ADR 0195's P1).
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -46,9 +48,9 @@ pub const NATIVE: [&str; 7] = [
     "--prompt-suggestions=true",
 ];
 
-/// The tool a native session's `claude` asks permission through: the `oso` server's
-/// `permission`, which only a bridge started with `--permission` lists (ADR 0165, step 2).
-pub const PERMISSION_TOOL: &str = "mcp__oso__permission";
+/// How a native session's `claude` asks permission: on its own standard output, answered on its
+/// standard input (ADR 0195).
+pub const PERMISSION_TOOL: &str = "stdio";
 
 /// The `oso` server's `timeout`, in milliseconds: the most the CLI takes (2^31 − 1, about 24.8
 /// days). The CLI stops a call to a stdio server that sends nothing for 30 minutes, unless the
@@ -136,7 +138,7 @@ impl std::fmt::Display for LineError {
 }
 
 /// The MCP configuration given with `--mcp-config`: one server, `oso`, which is oso's own
-/// executable as `mcp --pid PID`, and `--permission` for a `native` session's, with
+/// executable as `mcp --pid PID`, and `--claim` for a `native` session's, with
 /// [`SESSION_VARIABLE`] set and [`SERVER_TIMEOUT`] as its `timeout`. The person's other MCP
 /// servers still load.
 pub fn mcp_config(
@@ -148,7 +150,7 @@ pub fn mcp_config(
     let command = oso.to_str().ok_or(LineError::NotUtf8)?;
     let mut args = vec!["mcp".to_owned(), "--pid".to_owned(), oso_pid.to_string()];
     if native {
-        args.push("--permission".to_owned());
+        args.push("--claim".to_owned());
     }
     let config = json!({
         "mcpServers": {
@@ -429,8 +431,9 @@ mod tests {
         assert_eq!(args[..7], super::NATIVE.map(str::to_owned));
         assert_eq!(args[7], format!("--session-id={a}"));
         assert!(args.iter().all(|arg| arg != "--" && arg != "go on"));
-        let asks = format!("--permission-prompt-tool={}", super::PERMISSION_TOOL);
-        assert_eq!(args.iter().filter(|arg| **arg == asks).count(), 1);
+        // Its calls are asked on its own stream (ADR 0195).
+        let asks = "--permission-prompt-tool=stdio";
+        assert_eq!(args.iter().filter(|arg| *arg == asks).count(), 1);
         let config = args
             .iter()
             .find_map(|arg| arg.strip_prefix("--mcp-config="))
@@ -439,7 +442,8 @@ mod tests {
         let oso_args = &config["mcpServers"]["oso"]["args"];
         assert_eq!(
             *oso_args,
-            serde_json::json!(["mcp", "--pid", "4242", "--permission"])
+            serde_json::json!(["mcp", "--pid", "4242", "--claim"]),
+            "its bridge claims the session early, and lists no permission tool"
         );
     }
 
@@ -517,21 +521,6 @@ mod tests {
         assert_eq!(sources(true, true), 1);
         assert_eq!(sources(true, false), 0);
         assert_eq!(sources(false, true), 0);
-    }
-
-    #[test]
-    fn the_prompt_tool_is_the_one_the_bridge_lists() {
-        let config = super::mcp_config(Path::new("/o"), 1, &id(1), true).unwrap();
-        let config: serde_json::Value = serde_json::from_str(&config).unwrap();
-        let server = config["mcpServers"]
-            .as_object()
-            .unwrap()
-            .keys()
-            .next()
-            .unwrap()
-            .clone();
-        let tool = crate::channel::mcp::PERMISSION_TOOL;
-        assert_eq!(super::PERMISSION_TOOL, format!("mcp__{server}__{tool}"));
     }
 
     #[test]

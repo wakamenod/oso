@@ -34,7 +34,7 @@ pub(super) struct Asked {
 
 impl Asked {
     /// Whether the call it asked about is the one its session shows.
-    fn waits<R>(&self, asks: &Asks<R>) -> bool {
+    fn waits(&self, asks: &Asks) -> bool {
         (asks.shown(self.key)).is_some_and(|ask| {
             ask.request().is_some() && ask.asking().is_none() && ask.call.tool_use_id == self.of
         })
@@ -176,9 +176,8 @@ mod tests {
     use serde_json::json;
 
     use super::{Asked, question};
-    use crate::channel::Connection;
     use crate::channel::protocol::permission::Call;
-    use crate::sessions::native::asks::{Answerer, Ask, Asks, Look, Made, RequestId};
+    use crate::sessions::native::asks::{Answerer, Ask, Asks, Look, Made, Process, RequestId};
     use crate::sessions::native::request::{Block, Request};
 
     #[test]
@@ -197,21 +196,20 @@ mod tests {
         for (key, id, waits) in [(8, "t1", false), (7, "t1", true), (7, "t2", false)] {
             asks.push(Ask {
                 id: RequestId::default(),
-                from: Connection {
-                    run: 1,
-                    number: key,
-                },
+                request_id: format!("q{key}"),
+                from: Process(1),
                 key,
                 call: Call {
                     tool_name: "Bash".to_owned(),
                     tool_use_id: id.to_owned(),
                     input: None,
                 },
+                input: serde_json::json!({}),
+                person_only: false,
                 came: now,
                 made: Made::Call(Box::new(Block::call("Bash", None, now))),
                 asked: None,
                 shown: None,
-                reply: (),
             });
             asks.look(now, |_| Look::Made);
             for ask in asks.unshown() {

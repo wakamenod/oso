@@ -144,11 +144,7 @@ fn check_answers(flow: &Flow) {
     let answers: Vec<Value> = flow
         .wait_for_file("answers")
         .lines()
-        .map(|line| {
-            let answer: Value = serde_json::from_str(line).unwrap();
-            let text = answer["result"]["content"][0]["text"].as_str().unwrap();
-            serde_json::from_str(text).unwrap()
-        })
+        .map(super::said)
         .collect();
     assert_eq!(answers[0]["behavior"], "allow");
     assert_eq!(

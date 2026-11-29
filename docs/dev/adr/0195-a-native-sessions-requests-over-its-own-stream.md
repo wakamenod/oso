@@ -179,8 +179,8 @@ ADR 0182's R2 goes on as planned. Its blocks are made by the same function on ei
   cancel, no `toolUseID` in any answer, the orchestrator and `requires_user_interaction`, the
   bounds. `just e2e`; the docs.
 - **S3:** the bridge's permission code removed, once S2 has run a while.
-- **Probes, not run yet (Q7 (b)), and run before S2 merges:**
-  - **P1,** with Haiku, flags only, Claude Code's variables cleared, `--strict-mcp-config` and
+- **Probes, run before S2 merges (Q7 (b)):**
+  - **P1,** run on 2026-11-29 ("P1, as measured", below), with Haiku, flags only, Claude Code's variables cleared, `--strict-mcp-config` and
     `disableRemoteControl`: the fields of `can_use_tool` for `Bash`, `Edit`, `AskUserQuestion`
     and `ExitPlanMode` and their order after the call's line; each answer; an answer to an id
     not given, given twice and after a cancel, each running nothing; an interrupt while one
@@ -189,6 +189,84 @@ ADR 0182's R2 goes on as planned. Its blocks are made by the same function on ei
   - **P2,** with Remote Control and the author's phone, at the author's word: the cancel and
     what follows when the phone allows or denies; the phone's view once oso answered first;
     questions and plans on the phone; whether it offers "always allow".
+
+## P1, as measured
+
+On 2026-11-29, CLI 2.1.332, Haiku, flags only, Claude Code's variables cleared,
+`--strict-mcp-config`, `disableRemoteControl`, `--setting-sources=project`,
+`--permission-prompt-tool=stdio`, in empty scratch directories; three processes, each ended by its
+own exit, about $0.07 in all.
+
+1. **The fields.** `Bash` and `Edit`: `tool_name`, `display_name`, `input`, `description`,
+   `permission_suggestions` and `tool_use_id`; `Bash` also `blocked_path`. `AskUserQuestion` and
+   `ExitPlanMode`: `tool_name`, `display_name`, `input`, `tool_use_id` and
+   `requires_user_interaction: true`, with no description and no suggestions. No `title` or
+   `decision_reason` in the default mode. The assistant's line with the call comes first, the
+   `can_use_tool` 20 to 40 ms after it. A `Bash` call the CLI reads as read-only, such as `echo`,
+   does not ask.
+2. **The answers.** An `allow` runs its `updatedInput`, a changed one too; a `deny` gives the call
+   an error result with its message. A question's `answers` come back as the CLI's words
+   ("Your questions have been answered: …"). An `ExitPlanMode`'s edited plan comes back as
+   "Approved Plan (edited by user)", and its `setMode` puts the session in that mode, as a
+   `system/status` says. **The CLI writes back each answer it took, on its standard output, as a
+   `control_response` with the request's own id:** no answer to a request of oso's.
+3. **An answer to an id not given** ran nothing, and the CLI wrote nothing of it.
+4. **An answer given twice** to one id ran nothing the second time, and the CLI wrote nothing of it.
+5. **An answer after a cancel** ran nothing. Neither did an answer to an id not given that named a
+   denied call's `toolUseID`.
+6. **An interrupt while a request waits:** its `control_cancel_request` 15 ms later, then the
+   interrupt's answer, the call's rejection, "[Request interrupted by user for tool use]" and an
+   `error_during_execution` result. The session went on.
+7. **A `Bash` call's shell** holds none of the CLI's standard input and output (macOS).
+8. **A request left waiting as standard input closes:** the CLI fails the call itself ("Tool
+   permission stream closed before response received"), takes one more model turn, and exits 0
+   about 2 s later. `--resume` asks nothing again: the call stays failed.
+9. **A request left 31 minutes** got no cancel and no timeout; its `allow` then ran the call, and
+   the turn ended as usual. The route has no idle limit.
+
+So S2 drops the CLI's echo of an answer (2), needs no `timeout` for the route (9), and interrupts
+a turn under way before it closes a session's input (8).
+
+## S2, as built
+
+- The line names `--permission-prompt-tool=stdio`; its bridge, `oso mcp --claim`, connects to the
+  sessions' socket as `initialize` comes and lists no `permission` tool. `--permission` stays in
+  the bridge until S3.
+- `oso-native-read` reads a `control_request` into an event and makes a call's block or blocks as
+  it reads it, as the sessions' socket's thread did; `oso-native-batch` hands the request on at
+  once, after the events before it. A `control_cancel_request` is an event in its batch.
+- A `control_response` whose id is not one of oso's is no answer: the CLI's echo (P1, 2) and any
+  other is dropped.
+- `oso-native-write` keeps 16 places for answers beside the 16 for messages and oso's requests,
+  so that no message that waits refuses an answer; it makes an answer's line, which leaves out
+  `toolUseID` whatever it is given.
+- `sessions::native::asks` keeps each request's CLI id, its process, its input whole and whether
+  the CLI marks it as the person's. At most 16 of a session's wait: a turn's calls are asked
+  together on one stream, as they were on several connections. The ids given are kept within
+  1,024: an id given twice while it waits closes oso's request and is denied once; given after
+  it was answered, nothing is written. A cancel takes its request out unanswered.
+- An answer goes only to the process that asked, while its stream holds it unreaped. A request
+  whose call got its result, or that the CLI cancelled, is written nothing; one oso could not
+  ask, or whose session went, is denied if the process still runs.
+- A cancel's row says `answered on claude.ai` while the session is marked connected, as a note,
+  not a denial, as the phone may have allowed the call; `denied: Claude Code stopped waiting
+  before you answered` otherwise; and nothing while oso interrupts the session, whose stream says
+  how the call went.
+- `requires_user_interaction`: `stand_in::Held::Marked`, whose reason is
+  `PersonOnly::Marked`, "Claude Code marks this request as needing the person"; the
+  orchestrator is listed the request, input and all, and neither allows nor denies it. A marked
+  request for any other tool than `AskUserQuestion` and `ExitPlanMode` is denied unasked,
+  "oso cannot show this tool's question", unless the classifier handed it over.
+- A request oso cannot read but by its id is denied at once and said in the echo area; another
+  subtype is refused, "oso does not answer SUBTYPE", and logged; one with no id is a row of the
+  session's.
+- A session stopped while a turn is under way is sent an interrupt first (P1, 8).
+- The sessions' socket refuses anything but the claim: "the sessions' socket takes only a
+  bridge's claim".
+- RC-2's report and ADR 0189's first row say that whoever holds the account answers the
+  session's calls, questions and plans there too.
+- The end-to-end fakes write `can_use_tool` on their standard output and read oso's answers on
+  their standard input; one that gives up on a request writes its cancel.
 
 ## Public API
 
