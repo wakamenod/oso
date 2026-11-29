@@ -35,6 +35,12 @@ pub struct Snapshot {
     /// Lines the view is scrolled back from the bottom, 0 at the bottom. While it is not 0,
     /// `rows` and `cursor` are of the lines scrolled to, and output keeps the view on them.
     pub scrolled: usize,
+    /// The live screen's last non-empty rows, as `Terminal::read_live` asked: top first, each
+    /// without trailing spaces and cut at `limits::LIVE_ROW_BYTES_MAX` on a character
+    /// boundary. `Some` only while the view is scrolled back and output, a resize or the view
+    /// leaving the bottom changed what they may be since the last snapshot that carried them.
+    /// At the bottom it is `None`: `rows` are the live screen.
+    pub live: Option<Vec<String>>,
     pub events: Vec<Event>,
     /// Events left out because a snapshot holds at most 256.
     pub dropped_events: u32,
@@ -51,6 +57,7 @@ impl Snapshot {
             foreground_job: false,
             history: 0,
             scrolled: 0,
+            live: None,
             events: Vec::new(),
             dropped_events: 0,
         }
@@ -59,6 +66,7 @@ impl Snapshot {
     /// Empties it for reuse, keeping its rows' allocations in `spare`.
     pub(crate) fn clear(&mut self, spare: &mut Vec<Row>) {
         spare.append(&mut self.rows);
+        self.live = None;
         self.events.clear();
         self.dropped_events = 0;
     }

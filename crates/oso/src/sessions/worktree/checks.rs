@@ -50,15 +50,31 @@ pub struct HostedSession {
     /// The state its screen gives is idle, done or ready for review. A session ready for
     /// review in a worktree checks 2 and 5 let go has its work committed and merged.
     pub settled: bool,
+    /// Its state may be old: its terminal is scrolled back and its live screen could not be
+    /// read (ADR 0121, Q6 as amended).
+    pub stale_screen: bool,
+}
+
+impl HostedSession {
+    /// Its name as check 4's refusal gives it, saying why a stale one's state may be old.
+    pub fn shown(&self) -> String {
+        if self.stale_screen {
+            format!("{} ({})", self.name, crate::sessions::screen::UNREAD)
+        } else {
+            self.name.clone()
+        }
+    }
 }
 
 /// Whether a hosted session that runs is busy, for check 4 (the author's choice, ADR 0121):
 /// unless its screen's state is idle, done or ready for review *and* Claude Code's registry
 /// says `idle` for its process (`registry_idle`). Each half alone can miss a turn or a
 /// background task. Ready for review is settled because checks 2 and 5 refuse its work unless
-/// it is committed and merged ("Merged work is not ready for review, as amended").
+/// it is committed and merged ("Merged work is not ready for review, as amended"). A session
+/// whose screen could not be read is busy whatever its last state, as a check that cannot be
+/// run refuses ("A scrolled-back terminal's state, as amended").
 pub fn busy(session: &HostedSession, registry_idle: bool) -> bool {
-    !(session.settled && registry_idle)
+    !(session.settled && !session.stale_screen && registry_idle)
 }
 
 /// A check that does not hold, by its number in ADR 0121's order.
@@ -379,6 +395,7 @@ mod tests {
             name: "a".to_owned(),
             pid: Some(42),
             settled,
+            stale_screen: false,
         }
     }
 

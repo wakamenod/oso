@@ -36,6 +36,7 @@ fn session(key: u64, name: &str, state: State, dir: &str) -> Entry {
         unasked: false,
         remote: false,
         not_resumed: None,
+        stale_screen: false,
         parent: None,
         dir: Some(PathBuf::from(dir)),
         repo: None,

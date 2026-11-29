@@ -1,10 +1,13 @@
-//! The parts of libghostty-vt's `snapshot.h`, `formatter.h` and `io.h` that oso-term uses to
-//! carry a terminal over a restart (ADR 0120, step 11; ADR 0133), as the release pinned in
-//! `ghostty-vt.lock` declares them: the snapshot's encoder and decoder, the formatter's escape
-//! sequences for a restart across a library change, the writer they write through, and
-//! `ghostty_free`. `manifest_tests` checks the enumerators and the writer against the
-//! library's type manifest; the extras bits are `#define`s it leaves out, and the tests of
-//! `raw::snapshot` check what they restore.
+//! The parts of libghostty-vt's `snapshot.h`, `formatter.h`, `io.h`, `point.h`, `grid_ref.h`
+//! and `selection.h` that oso-term uses to carry a terminal over a restart (ADR 0120, step 11;
+//! ADR 0133) and to read the live screen's rows as text while the view is scrolled back (ADR
+//! 0121, Q6 as amended), as the release pinned in `ghostty-vt.lock` declares them: the
+//! snapshot's encoder and decoder, the formatter's escape sequences for a restart across a
+//! library change and its plain text of a selection, the point, grid reference and selection
+//! that select a row of the active area, the writer they write through, and `ghostty_free`.
+//! `manifest_tests` checks the enumerators, the structs and the writer against the library's
+//! type manifest; the extras bits are `#define`s it leaves out, and the tests of
+//! `raw::snapshot` check what they restore and read.
 //!
 //! Must not depend on: anything in oso; only `raw` calls these.
 
@@ -38,9 +41,61 @@ pub const FORMATTER_OPT_EMIT: c_int = 1;
 pub const FORMATTER_OPT_UNWRAP: c_int = 2;
 pub const FORMATTER_OPT_TRIM: c_int = 3;
 pub const FORMATTER_OPT_EXTRAS: c_int = 5;
+pub const FORMATTER_OPT_SELECTION: c_int = 4;
 
 // `GhosttyFormatterFormat`.
+pub const FORMATTER_FORMAT_PLAIN: c_int = 0;
 pub const FORMATTER_FORMAT_VT: c_int = 1;
+
+// `GhosttyTerminalData`: the library's own size, which a program's DECCOLM may change.
+pub const DATA_COLS: c_int = 1;
+pub const DATA_ROWS: c_int = 2;
+
+// `GhosttyPointTag`.
+/// The active area, where the cursor moves: the live screen, wherever the view is.
+pub const POINT_TAG_ACTIVE: c_int = 0;
+
+/// `GhosttyPointCoordinate`.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PointCoordinate {
+    pub x: u16,
+    pub y: u32,
+}
+
+/// `GhosttyPointValue`: a coordinate, padded to the size the library keeps for its ABI.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub union PointValue {
+    pub coordinate: PointCoordinate,
+    pub padding: [u64; 2],
+}
+
+/// `GhosttyPoint`.
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct Point {
+    pub tag: c_int,
+    pub value: PointValue,
+}
+
+/// `GhosttyGridRef`: a cell in the library's pages, valid until the terminal changes.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct GridRef {
+    pub node: *mut c_void,
+    pub x: u16,
+    pub y: u16,
+}
+
+/// `GhosttySelection`: from `start` to `end`, both included.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct Selection {
+    pub start: GridRef,
+    pub end: GridRef,
+    pub rectangle: bool,
+}
 
 /// `GHOSTTY_FORMATTER_EXTRAS_ALL`: every piece of state the escape sequences can restore.
 pub const FORMATTER_EXTRAS_ALL: u32 = 0xFFF;
@@ -87,4 +142,9 @@ unsafe extern "C" {
     ) -> GResult;
     pub fn ghostty_formatter_format(formatter: Formatter, writer: Writer) -> GResult;
     pub fn ghostty_formatter_free(formatter: Formatter);
+    pub fn ghostty_terminal_grid_ref(
+        terminal: Terminal,
+        point: Point,
+        out_ref: *mut GridRef,
+    ) -> GResult;
 }

@@ -73,8 +73,7 @@ impl Snapshot {
             .partition(|session| {
                 session.settled && session.pid.is_some_and(|p| shell.contains(&p))
             });
-        let names =
-            |sessions: Vec<&HostedSession>| sessions.iter().map(|s| s.name.clone()).collect();
+        let names = |sessions: Vec<&HostedSession>| sessions.iter().map(|s| s.shown()).collect();
         Held {
             unsaved: self.unsaved.iter().filter(|f| f.starts_with(path)).count(),
             unsent: self.briefs.iter().any(|b| b.starts_with(path)),
@@ -517,6 +516,7 @@ mod tests {
             name: name.to_owned(),
             pid: Some(pid),
             settled,
+            stale_screen: false,
         }
     }
 
@@ -541,6 +541,30 @@ mod tests {
         assert!(held.shell.is_empty());
         let elsewhere = snapshot.held(&PathBuf::from("/r/.claude/worktrees/v"), (&idle, &none));
         assert!(elsewhere.busy.is_empty());
+    }
+
+    /// A session whose screen could not be read is busy even when its last state was settled,
+    /// and the refusal says why its state may be old (ADR 0121, Q6 as amended).
+    #[test]
+    fn a_stale_session_is_busy_and_named_with_why_its_state_may_be_old() {
+        let stale = HostedSession {
+            stale_screen: true,
+            ..session("r2b", 1, true)
+        };
+        let snapshot = Snapshot {
+            sessions: vec![stale],
+            ..Snapshot::default()
+        };
+        let idle: HashSet<u32> = [1].into();
+        let held = snapshot.held(
+            &PathBuf::from("/r/.claude/worktrees/w"),
+            (&idle, &HashSet::new()),
+        );
+        assert_eq!(
+            Check::Busy(held.busy).why(),
+            "session r2b (its terminal is scrolled back and its screen could not be read) in it \
+             is busy"
+        );
     }
 
     /// A session settled on screen whose registry says `shell` is named apart, so that the

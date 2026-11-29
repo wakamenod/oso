@@ -9,6 +9,7 @@
 mod alerts;
 #[cfg(feature = "dev")]
 mod dev_state;
+mod feeding;
 mod images;
 mod pane;
 mod placing;
@@ -26,14 +27,13 @@ use oso_core::complete::Candidate;
 use oso_core::editor::SessionMarks;
 use oso_core::minibuffer::PromptId;
 
-use super::feed::{self, Feed, Now};
+use super::feed::Feed;
 use crate::app::App;
 use crate::commands::agent_sessions::{SESSIONS_LIST, SPACES_LIST};
 use crate::sessions::attention::Attention;
 use crate::sessions::hosted::{Hosted, Run};
 use crate::sessions::identity::SessionId;
 use crate::sessions::list::{Entry, Key, List};
-use crate::sessions::screen::Evidence;
 use crate::sessions::spaces::Spaces;
 use crate::sessions::state::{Change, State};
 use crate::sessions::worker::SessionKey;
@@ -102,55 +102,6 @@ impl Watch {
 }
 
 impl App {
-    /// Sends each hosted session's screen that changed to the worker, as the feed paces them
-    /// (ADR 0121, Q6). Runs after snapshots are merged, and when a change that waited is due.
-    pub(in crate::app) fn feed_sessions(&mut self) {
-        let Some(worker) = &self.sessions else {
-            return;
-        };
-        let now = Instant::now();
-        // By the table, whose sessions each name their buffer: one lookup each.
-        for session in self.hosting.table().iter() {
-            let Some(terminal) = session.buffer.and_then(|id| self.terminals.map.get(id)) else {
-                continue;
-            };
-            let progress = terminal.progress.and_then(feed::progress);
-            let screen = Now {
-                generation: terminal.grid.generation(),
-                title: &terminal.title,
-                progress,
-                scrolled: terminal.grid.scrolled(),
-            };
-            if self.watch.feed.look(session.key, screen, now) {
-                // While its program reads a password, no row leaves the UI thread: the worker
-                // hears only that, and holds the state (ADR 0120, Q17; ADR 0121).
-                let secret = session.buffer.and_then(|id| self.editor.buffer(id));
-                let evidence = if secret.is_some_and(crate::app::terminals::reads_a_password) {
-                    Evidence::echo_off(&terminal.title, progress)
-                } else {
-                    let rows = terminal.grid.row_texts();
-                    Evidence::new(rows.iter().map(String::as_str), &terminal.title, progress)
-                };
-                worker.send_screen(session.key, evidence);
-            }
-        }
-        // A change still due was of a session or terminal that went: it is forgotten, so
-        // that the loop does not wake for it again and again.
-        if self.watch.feed.due().is_some_and(|due| due <= now) {
-            let live: std::collections::HashSet<SessionKey> = self
-                .hosting
-                .table()
-                .iter()
-                .filter(|s| {
-                    s.buffer
-                        .is_some_and(|id| self.terminals.map.get(id).is_some())
-                })
-                .map(|s| s.key)
-                .collect();
-            self.watch.feed.keep(|key| live.contains(&key));
-        }
-    }
-
     /// When a session's moment comes next: a screen change that waited for the feed's pace,
     /// a notice or a blink of the marks, or the person's look at a session.
     pub(in crate::app) fn sessions_deadline(&self) -> Option<Instant> {
@@ -387,6 +338,7 @@ impl App {
                 unasked: false,
                 remote: false,
                 not_resumed: None,
+                stale_screen: false,
                 parent: None,
                 dir: external.place.clone(),
                 repo: external.repo.clone(),
@@ -453,6 +405,7 @@ impl App {
                     remote: self.hosting.natives.remote_mark(session.key).is_some(),
                     not_resumed: (self.hosting.natives.left_stopped_why(session.key))
                         .map(str::to_owned),
+                    stale_screen: self.stale_screen(session),
                     parent,
                     dir: Some(session.directory.clone()),
                     repo: None,

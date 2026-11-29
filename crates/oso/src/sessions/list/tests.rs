@@ -30,6 +30,7 @@ pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry
         unasked: false,
         remote: false,
         not_resumed: None,
+        stale_screen: false,
         parent: None,
         dir: Some(PathBuf::from("/w/oso")),
         repo: None,

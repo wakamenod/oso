@@ -1,10 +1,9 @@
-//! `*Spaces*` (ADR 0121, Q6, step 3): the sessions grouped by state, in the taxonomy's order,
-//! or by space; pinned ones first in a group; sessions nested under the session that started
-//! them; archived ones in a last group, folded. Rendered to the window's width, so wrapping
-//! never applies, with a map from each line to what it shows. A session takes one line at
-//! any width (ADR 0131): its mark, its name cut in the middle, its place where there is room,
-//! and its age at the right edge. Only a session that needs input or failed, or did not resume,
-//! or has nested sessions that need input, takes a second line, its reason.
+//! `*Spaces*` (ADR 0121, Q6, step 3): sessions grouped by state, in the taxonomy's order, or by
+//! space; pinned first in a group; nested under the session that started them; archived last,
+//! folded. Rendered to the window's width, with a map from each line to what it shows. A session
+//! takes one line at any width (ADR 0131): its mark, its name cut in the middle, its place where
+//! there is room, its age at the right edge; and a second, its reason, only where it needs input,
+//! failed, did not resume, has nested sessions that need input, or may show an old state.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data in, text out, so
 //! that the board ADR 0126 plans is a second renderer of the same model.
@@ -96,6 +95,8 @@ pub struct Entry {
     pub remote: bool,
     /// Why its last resume was refused (ADR 0165), under it while it is stopped.
     pub not_resumed: Option<String>,
+    /// Its state may be old: scrolled back, its live screen unread (ADR 0121, Q6 as amended).
+    pub stale_screen: bool,
     /// The session that started it.
     pub parent: Option<Key>,
     /// The directory it runs in, as the tree places it (ADR 0131): a hosted session's own, an
@@ -599,5 +600,7 @@ pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, spac
 
 #[cfg(test)]
 mod remote_tests;
+#[cfg(test)]
+mod stale_tests;
 #[cfg(test)]
 mod tests;

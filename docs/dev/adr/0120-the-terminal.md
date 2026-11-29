@@ -1,6 +1,7 @@
 # 0120. The terminal
 
-- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173 and 0183
+- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173 and 0183;
+  0121's "A scrolled-back terminal's state, as amended" (2026-11-29)
 - Date: 2026-11-12
 
 ## Context
@@ -442,7 +443,11 @@ Commands built on the seam start a process, so they are `Person`.
 
 `oso-term` gives the tip crate, in-process and off the UI thread where it reads the grid:
 
-- rows of the screen and the scrollback as text, by range or the last N non-empty;
+- rows of the screen and the scrollback as text, by range or the last N non-empty; and, while the
+  view is scrolled back, the live screen's last N non-empty rows as text, read apart from the view
+  and carried by the snapshots that follow output, a resize or the view leaving the bottom
+  (`Terminal::read_live` and `Snapshot::live`, at most 40 rows of 1 KiB; ADR 0121's "A
+  scrolled-back terminal's state, as amended");
 - the title, OSC 9;4 progress, OSC 7's directory and OSC 133's marks, each with when it last changed;
 - bell and notification events, and whether the terminal is shown and selected;
 - the foreground process group and its program's name, so a host can tell when the program changes;

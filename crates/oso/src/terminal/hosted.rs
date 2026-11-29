@@ -68,6 +68,9 @@ pub(crate) struct Hosted {
     pub noted: Marks,
     /// What was typed or pasted while the shell is found, sent once it starts.
     pub waiting: Vec<ToProgram>,
+    /// Its terminal was asked for the live screen's rows while scrolled back, as a hosted
+    /// session's is (ADR 0121, Q6 as amended); a terminal installed again is asked again.
+    pub live_asked: bool,
 }
 
 impl Hosted {
@@ -91,6 +94,7 @@ impl Hosted {
             note_stale: false,
             noted: Marks::default(),
             waiting: Vec::new(),
+            live_asked: false,
         }
     }
 
@@ -111,6 +115,7 @@ impl Hosted {
     pub(crate) fn install(&mut self, terminal: Terminal) {
         self.terminal = Some(terminal);
         self.ready = true;
+        self.live_asked = false;
     }
 
     /// The snapshot its thread has ready, if `ready` says one may be. `ready` is cleared once

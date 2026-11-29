@@ -36,11 +36,11 @@ exit "$(cat "$dir/go")"
 "#;
 
 const PERMISSION: &str = include_str!("../../../src/sessions/screens/permission-bash.txt");
-const WORKING: &str = include_str!("../../../src/sessions/screens/working.txt");
-const DONE: &str = include_str!("../../../src/sessions/screens/done.txt");
+pub(super) const WORKING: &str = include_str!("../../../src/sessions/screens/working.txt");
+pub(super) const DONE: &str = include_str!("../../../src/sessions/screens/done.txt");
 
 /// A flow with this file's fake in place of step 1's.
-fn flow(test: &str) -> Flow {
+pub(super) fn flow(test: &str) -> Flow {
     let flow = Flow::new(test);
     let fake = FAKE.replace("DIR", &flow.scratch.path().display().to_string());
     fs::write(flow.path("fake-claude"), fake).unwrap();
@@ -48,19 +48,19 @@ fn flow(test: &str) -> Flow {
 }
 
 /// Has the fake print `screen`.
-fn print(flow: &Flow, screen: &str) {
+pub(super) fn print(flow: &Flow, screen: &str) {
     let staged = flow.path("screen.new");
     fs::write(&staged, screen).unwrap();
     fs::rename(staged, flow.path("screen")).unwrap();
 }
 
 /// The `sessions` part of the dev state.
-fn sessions(state: &Value) -> &Value {
+pub(super) fn sessions(state: &Value) -> &Value {
     &state["sessions"]
 }
 
 /// The state of the session called `name`, as the list says it.
-fn state_of(state: &Value, name: &str) -> Option<String> {
+pub(super) fn state_of(state: &Value, name: &str) -> Option<String> {
     sessions(state)["sessions"]
         .as_array()?
         .iter()
@@ -74,7 +74,7 @@ fn modeline(state: &Value) -> String {
 }
 
 /// Starts a session and waits for its fake.
-fn start(flow: &Flow) -> App {
+pub(super) fn start(flow: &Flow) -> App {
     let mut app = flow.start();
     app.run_command("claude", None).unwrap();
     app.wait_for("the fake", |state| {

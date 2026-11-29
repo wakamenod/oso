@@ -1,6 +1,7 @@
 //! The terminal engine behind a trait (ADR 0120): it parses a program's output into a grid,
 //! fills snapshots from the rows that changed, encodes keys against the program's modes,
-//! moves the view over the scrollback, and reports what the output asks of oso as effects,
+//! moves the view over the scrollback, reads the live screen's rows as text wherever the view
+//! is, and reports what the output asks of oso as effects,
 //! which the policy judges. libghostty-vt is the one engine; the trait keeps another
 //! possible, such as one in a helper process.
 //!
@@ -54,6 +55,12 @@ pub(crate) trait Engine {
 
     /// The modes as the program has them now, not as the last snapshot read them.
     fn modes(&self) -> Modes;
+
+    /// The live screen's last `most` non-empty rows as text into `out`, emptied first, top
+    /// first, wherever the view is scrolled: each without trailing spaces and at most
+    /// `limits::LIVE_ROW_BYTES_MAX` bytes. False if the engine could not read them; `out` is
+    /// then empty.
+    fn live_rows(&mut self, most: usize, out: &mut Vec<String>) -> bool;
 
     /// Moves the effects raised since the last call into `out`.
     fn take_effects(&mut self, out: &mut Vec<Effect>);

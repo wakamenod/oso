@@ -249,6 +249,11 @@ impl App {
             "external": false,
             "you": caller.map(|caller| &caller.id) == Some(&session.id),
         });
+        // Its state may be old: its terminal is scrolled back and its live screen could not be
+        // read (ADR 0121, Q6 as amended).
+        if self.stale_screen(session) {
+            listed["stale"] = json!("scrolled back");
+        }
         let orchestrator = (caller.filter(|caller| caller.orchestrator()))
             .and_then(|caller| Some((caller.key, &caller.space.as_ref()?.id)));
         let in_space = |space: &SpaceId| self.session_in_space(session, space);
