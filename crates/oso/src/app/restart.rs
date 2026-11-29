@@ -17,6 +17,8 @@ use super::idle_quit::IdleClock;
 use super::shell::Loop;
 use super::{App, UserEvent};
 use crate::carry::natives::NativeResume;
+use oso_core::buffer::BufferId;
+
 use crate::carry::{self, Asked, Passed};
 use crate::sessions::worker::SessionKey;
 
@@ -48,6 +50,10 @@ pub(super) struct Restart {
     /// The native sessions this instance ended for the restart under way, which the state
     /// resumes in the new instance, or which resume here if it stays (part 4c).
     ended: Vec<(SessionKey, NativeResume)>,
+    /// The native sessions that had background work when `oso-restart` ran, which its
+    /// question named: work in another, once it waited, stops it (part 4b, amended
+    /// 2026-11-29).
+    agreed: Vec<BufferId>,
 }
 
 /// A restart that waits for the native sessions it ended to end, before its thread starts.
@@ -203,7 +209,13 @@ impl App {
             self.request_redraw();
             return;
         }
+        // Once it waited, a session may have left work running that no question named.
+        if self.background_since_asked() {
+            self.request_redraw();
+            return;
+        }
         self.editor.set_restart_when_idle(false);
+        self.restart.agreed.clear();
         self.restart.channel_was_on = self.agent_channel_on();
         // An agent must not see or steer the restart (ADR 0133, T-agent).
         self.stop_agent_channel();

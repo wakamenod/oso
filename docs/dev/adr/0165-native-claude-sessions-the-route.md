@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" (2026-11-29)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29)
 - Date: 2026-11-21
 
 ## Context
@@ -2067,6 +2067,44 @@ The author's (a) on Q4-1: the restart waits without asking, and `C-g` cancels it
   `deliver` restarts both holds. End to end (`sessions::native::restart_wait`): a message
   queued while a restart waits goes, and the restart follows its turn; one queued while an
   exit waits goes, and the exit follows.
+- **Amended 2026-11-29: `oso-restart` asks about background work.** A restart ends each
+  native session's `claude -p` (part 4c) and what is left of its group, so a shell, an
+  agent or a `Monitor` its tools left running in the background ends with it, and
+  `--resume` brings back the conversation alone. The author chose ("C: warn of background
+  work", through the orchestrator):
+  - **What oso knows.** The stream lists the background tasks as they change, in
+    `system/background_tasks_changed` (`tasks`, read in CLI 2.1.330 and 2.1.332, fixture
+    `2.1.332/background.jsonl`): a background shell and a `Monitor` are listed from their
+    `task_started` until their `task_updated`'s end, and a foreground subagent never is.
+    `wire` keeps only the count (`Event::Background`), and the host notes whether it is
+    more than none on the session's buffer (`Editor::set_session_background`), which the end
+    of the process clears. It makes nothing busy: no exit or restart waits for background
+    work, which may not end.
+  - **The question.** `oso-restart` asks first, as it does while git runs: "background work
+    runs in *claude: a*, *claude: b*; restart anyway? (y or n)", naming up to three buffers
+    and counting the rest, and quoting nothing a task says. With git running too, one
+    question: "git runs in …, and background work in …; restart anyway?". `y` goes on, into
+    the wait as before; `n` keeps everything as it is.
+  - **While it waits.** A turn that runs meanwhile may leave work in the background. The
+    sessions that had some when `oso-restart` ran are what the person agreed to; once the
+    wait is over, work in another stops the restart, as no question opens from a background
+    event (ADR 0072): "oso-restart: background work started in *claude: x* while it waited;
+    everything stays here". `oso-restart` again asks.
+  - **A terminal's session** is carried with its terminal (ADR 0133), its program and the
+    work it left running on, so it is never asked about.
+  - **An agent** cannot start a restart: `oso-restart` is `Person`, and the agent channel is
+    off while one goes on.
+  - **New public items:** `oso-core`'s `Editor::{set_session_background,
+    background_sessions}`, approved by the author through the orchestrator.
+  - **Tests.** The count read from the recording and from lines of other shapes
+    (`sessions::native`); the flag, cleared by the end, and listing only native sessions
+    (`oso-core`'s `editor::sessions::native`); the question, alone and with git's
+    (`commands::restart`); the sessions not agreed to and the echo (`restart::wait`).
+  - **Not done:** an exit (`C-x C-c`) does not name background work; it ends every process,
+    and its question names turns under way. A session whose work started between the
+    question and its `y` is counted as agreed to. The app's own wiring has no test beside
+    the end-to-end flows, as the app has no harness of its own, and no end-to-end flow
+    covers the question, as the stand-in `claude` lists no background work.
 
 ### Part 4c: `oso-restart` resumes native sessions in place
 

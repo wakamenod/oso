@@ -245,21 +245,6 @@ impl Rows {
         self.push(Kind::Note(text.to_owned()), 0, false)
     }
 
-    /// Turns the row at `index` between folded and not, or with `slot` that call of the row
-    /// when the row is open and holds several. Rows of one line do not fold.
-    pub fn toggle(&mut self, index: usize, slot: Option<usize>) -> Option<RowChange> {
-        let row = self.rows.get_mut(index)?;
-        match (&mut row.kind, slot) {
-            (Kind::Tools(tools), Some(slot)) if tools.len() > 1 && !row.folded => {
-                let tool = tools.get_mut(slot)?;
-                tool.folded = !tool.folded;
-            }
-            (Kind::Tools(_) | Kind::Thinking { .. }, _) => row.folded = !row.folded,
-            _ => return None,
-        }
-        Some(RowChange::Changed(index))
-    }
-
     /// Folds `event` in, and says which rows changed: once each, in their order.
     pub fn apply(&mut self, event: Event) -> Vec<RowChange> {
         let mut changes = match event {
@@ -290,6 +275,7 @@ impl Rows {
             Event::Result(result) => self.result(result),
             Event::Unreadable { bytes } => vec![self.push(Kind::Unreadable(bytes), 0, false)],
             Event::Init(_)
+            | Event::Background { .. }
             | Event::RateLimit(_)
             | Event::Status { .. }
             | Event::Answer(_)

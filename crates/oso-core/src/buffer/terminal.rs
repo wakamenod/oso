@@ -53,7 +53,7 @@ impl Buffer {
     pub(crate) fn set_running(&mut self, running: bool) {
         self.running = running;
         if !running {
-            (self.job, self.turn) = (false, false);
+            (self.job, self.turn, self.background) = (false, false, false);
         }
     }
 
@@ -73,6 +73,16 @@ impl Buffer {
 
     pub(crate) fn set_turn(&mut self, turn: bool) {
         self.turn = turn;
+    }
+
+    /// Whether a native session's process runs background work, as the host last said: never
+    /// once it ended.
+    pub(crate) fn has_background_work(&self) -> bool {
+        self.running && self.background
+    }
+
+    pub(crate) fn set_background(&mut self, background: bool) {
+        self.background = background;
     }
 
     pub(crate) fn set_mode_note(&mut self, note: String) {
