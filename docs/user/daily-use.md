@@ -111,8 +111,14 @@ A git worktree is trusted while its main repository is. `M-x untrust-project` ta
 In a trusted project, visiting a file starts its language server for the project, if it is
 installed: rust-analyzer (found on `PATH` or in `~/.cargo/bin`), gopls (or in `~/go/bin`), the
 project's own TypeScript server in `node_modules`, or `tsc --lsp`, texlab, sourcekit-lsp, taplo,
-marksman and ruby-lsp. One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into
-the project and installs its own gems there with Bundler, which can reach rubygems.org. The modeline says `lsp` after the project's name: dim while it starts,
+marksman, ruby-lsp, clangd for C and C++, and bash-language-server for shell scripts but zsh's.
+One that is not installed is said once. ruby-lsp writes `.ruby-lsp/` into the project and
+installs its own gems there with Bundler, which can reach rubygems.org. bash-language-server
+runs ShellCheck and shfmt when they are on `PATH`, and oso says once a project which one is not
+installed. clangd reads the project's `compile_commands.json` (CMake writes one with
+`-DCMAKE_EXPORT_COMPILE_COMMANDS=ON`), at the root or in `build/`, or its `compile_flags.txt`;
+without one it guesses the flags, which oso says once a project. The modeline says `lsp` after
+the project's name: dim while it starts,
 `lsp 34%` while it indexes, `lsp!` if it stopped after crashing three times. `*LSP*` says what
 the servers did. `M-x lsp-restart` starts the buffer's server again, `M-x lsp-shutdown` stops it
 until `M-x lsp-start`, and untrusting the project stops it. In a buffer a server follows,

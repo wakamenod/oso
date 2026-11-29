@@ -60,7 +60,7 @@ pub use git::GitSettings;
 pub use in_force::{AgentStarts, InForce, JUMP_TIMEOUT, Look};
 pub(crate) use jejeje::typed_run;
 pub use jejeje::{Jejeje, RunCommand};
-pub use lsp::{AlsoIn, Entry as LspEntry, InProject, Lsp, StartWhen};
+pub use lsp::{AlsoIn, Entry as LspEntry, Helper, InProject, Lsp, StartWhen};
 pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};
 pub use paths::expand;

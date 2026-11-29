@@ -211,9 +211,9 @@ impl Session {
                 return Next::NotStarted;
             }
         };
-        for note in found.notes {
-            self.reporter.log(note);
-        }
+        self.reporter.found(found.notes, found.said);
+        // A gate that completes the settings does so at each start, so each run has its own.
+        self.start.options = found.options.or(self.start.options.take());
         let run = match self.spawn(&found.executable, &found.args) {
             Ok(run) => run,
             Err(error) => {

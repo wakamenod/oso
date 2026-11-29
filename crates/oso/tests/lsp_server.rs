@@ -97,6 +97,8 @@ fn open() -> Gate {
             executable: fake(),
             args: vec!["script.json".into()],
             notes: Vec::new(),
+            options: None,
+            said: Vec::new(),
         })
     })
 }
@@ -369,6 +371,56 @@ fn progress_is_reported() {
     seen.until(LIMIT, |seen| seen.state() == Some(State::Ended));
 }
 
+/// ADR 0192, step 3: the settings a gate found are the run's, in place of the start's, both
+/// in `initialize` and in answer to `workspace/configuration`; what it says reaches `*LSP*` and
+/// the person, as oso's own words.
+#[test]
+fn a_gate_s_settings_are_the_run_s_and_what_it_says_is_shown() {
+    let mut seen = started(
+        "found-settings",
+        &script(
+            json!([]),
+            json!([{"method": "initialized", "do": [
+                {"request": {"method": "workspace/configuration", "params": {"items": [
+                    {"section": "fake.inner"}, {"section": "fake.answer"}
+                ]}}},
+            ]}]),
+        ),
+        Box::new(|| {
+            Ok(Found {
+                executable: fake(),
+                args: vec!["script.json".into()],
+                notes: vec!["a note".into()],
+                options: Some(json!({"answer": 7, "inner": {"x": "found"}})),
+                said: vec!["shellcheck is not installed: no lint".into()],
+            })
+        }),
+    );
+    seen.until(LIMIT, |seen| seen.logged("stderr: answer: "));
+    let answer: Value = seen
+        .log
+        .iter()
+        .find_map(|line| line.strip_prefix("stderr: answer: "))
+        .map(|answer| serde_json::from_str(answer).unwrap())
+        .unwrap();
+    assert_eq!(answer["result"], json!([{"x": "found"}, 7]));
+    assert!(seen.logged("a note"), "{:?}", seen.log);
+    assert!(
+        seen.logged("shellcheck is not installed: no lint"),
+        "{:?}",
+        seen.log
+    );
+    assert_eq!(
+        seen.shown,
+        [(
+            Severity::Info,
+            "shellcheck is not installed: no lint".to_owned()
+        )]
+    );
+    seen.server.shut_down();
+    seen.until(LIMIT, |seen| seen.state() == Some(State::Ended));
+}
+
 #[test]
 fn a_closed_gate_starts_nothing() {
     let mut seen = started(
@@ -484,6 +536,8 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
                 executable: Executable::absolute("/bin/sh").unwrap(),
                 args: vec!["-c".into(), shell.clone().into()],
                 notes: Vec::new(),
+                options: None,
+                said: Vec::new(),
             })
         }),
         Box::new(move || {
