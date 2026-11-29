@@ -1556,8 +1556,13 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    // On the `a` of line 2.
-    app.send_keys("M-< C-n C-a C-f C-f C-f C-f C-f C-f");
+    // Past line 2's indentation, wherever `C-a` leaves the cursor: the format widens the
+    // indentation from two columns to four, so the cursor's character moves two to the right.
+    app.send_keys("M-< C-n C-e C-b C-b C-b C-b");
+    let before = app.state();
+    assert_eq!(before["cursor"]["row"], 1, "{before}");
+    let column = before["cursor"]["column"].as_u64().unwrap();
+    assert!(column >= 2, "past the indentation: {before}");
     app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
     let state = app.wait_for("the format applied", |state| {
         state["echo"].as_str().is_some_and(|echo| {
@@ -1567,8 +1572,8 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     assert_eq!(state["buffer"]["modified"], true, "{state}");
     assert_eq!(
         (&state["cursor"]["row"], &state["cursor"]["column"]),
-        (&json!(1), &json!(8)),
-        "on the `a` still: {state}"
+        (&json!(1), &json!(column + 2)),
+        "on its character still: {state}"
     );
     assert_eq!(
         rows(&mut app),
@@ -1594,10 +1599,9 @@ fn the_buffer_is_formatted_whole_as_one_change_or_left_as_it_is() {
     app.wait_for("the late format refused", |state| {
         state["echo"] == "Buffer changed while formatting; format again"
     });
-    assert_eq!(
-        rows(&mut app),
-        "fn main() {\n  let a = 1;\n    let b=2;\n}\nx"
-    );
+    assert_eq!(rows(&mut app), "fn main() {\n  let a = 1;\n    let b=2;\n}");
+    let typed = app.call("get-text", Some(json!({ "start_row": 4, "rows": 1 })));
+    assert_eq!(typed["rows"], json!(["x"]), "{typed}");
 
     // `C-g` stops one that waits, and the server hears.
     app.send_keys(&format!("M-x {} RET", super::typing("lsp-format-buffer")));
