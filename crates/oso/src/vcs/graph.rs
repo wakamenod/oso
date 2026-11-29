@@ -250,8 +250,7 @@ pub(crate) fn labels(refs: &[u8]) -> Vec<Label> {
 /// `time`, seconds since 1970, as `YYYY-MM-DD` at `offset` seconds east of UTC (Q3).
 pub(crate) fn date(time: i64, offset: i32) -> String {
     let local = time.saturating_add(i64::from(offset));
-    let (year, month, day) = crate::dired::civil_from_days(local.div_euclid(86_400));
-    format!("{year:04}-{month:02}-{day:02}")
+    oso_core::date::Date::from_days(local.div_euclid(86_400)).to_string()
 }
 
 #[cfg(test)]

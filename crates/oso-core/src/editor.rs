@@ -45,6 +45,7 @@ mod completion;
 mod copies;
 mod crossing;
 mod cursors;
+mod date_prompt;
 mod definitions;
 mod diagnostics;
 mod dictation;
@@ -268,6 +269,9 @@ pub struct Editor {
     /// The float that shows a buffer, open or hidden (ADR 0193). Its window comes after the
     /// tiled ones and before the prompts'.
     buffer_float: Option<buffer_float::BufferFloat>,
+    /// The local time zone's offset from UTC, in seconds east, as the host last read it off the
+    /// UI thread, for what day it is (ADR 0193); `None` until it is read, or where it is not.
+    utc_offset: Option<i32>,
     /// The answers given to prompts, in memory only.
     histories: Histories,
     /// How the last prompt to end ended, until the dispatcher takes it.
@@ -410,6 +414,7 @@ impl Editor {
             preedit: None,
             prompts: Vec::new(),
             buffer_float: None,
+            utc_offset: None,
             histories: Histories::default(),
             outcome: None,
             prompt_layout: None,

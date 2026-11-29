@@ -11,6 +11,7 @@ mod agent;
 pub(crate) mod agent_sessions;
 mod aids;
 mod buffers;
+pub(crate) mod calendar;
 mod complete;
 mod cursors;
 mod defun;
@@ -97,6 +98,7 @@ pub(super) fn minor_mode_said(mode: &str, on: bool) -> String {
 const TABLES: &[&[Command]] = &[
     aids::COMMANDS,
     agent::COMMANDS,
+    calendar::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
     defun::COMMANDS,
@@ -333,6 +335,13 @@ mod tests {
         "previous-completion",
         "scroll-completions-down",
         "scroll-completions-up",
+        // A date prompt's calendar, which writes into the person's answer (ADR 0193).
+        "calendar-backward-day",
+        "calendar-backward-month",
+        "calendar-backward-week",
+        "calendar-forward-day",
+        "calendar-forward-month",
+        "calendar-forward-week",
         "next-history-element",
         "previous-history-element",
         "project-find-file",
@@ -808,7 +817,12 @@ mod tests {
         let mut expected = PERSON.to_vec();
         expected.extend(QUERY_REPLACE);
         #[cfg(feature = "dev")]
-        expected.extend(["dev-buffer-float", "dev-panic", "dev-read-passphrase"]);
+        expected.extend([
+            "dev-buffer-float",
+            "dev-panic",
+            "dev-read-date",
+            "dev-read-passphrase",
+        ]);
         expected.sort_unstable();
         assert_eq!(person, expected);
     }

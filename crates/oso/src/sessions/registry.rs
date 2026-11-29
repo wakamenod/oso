@@ -21,6 +21,7 @@ use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use oso_core::date::Date;
 use oso_platform::file_meta;
 use oso_platform::privacy::is_this_users;
 use serde_json::Value;
@@ -441,20 +442,10 @@ fn parse_ctime(text: &str) -> Option<SystemTime> {
     if clock.next().is_some() {
         return None;
     }
-    let days = days_from_civil(year, i64::try_from(month).ok()?, day);
+    let date = Date::new(year, u8::try_from(month).ok()?, u8::try_from(day).ok()?)?;
+    let days = date.days();
     let seconds = u64::try_from(days * 86_400 + hour * 3600 + minute * 60 + second).ok()?;
     Some(UNIX_EPOCH + Duration::from_secs(seconds))
-}
-
-/// Days from 1970-01-01 to the date, in the proleptic Gregorian calendar (Howard Hinnant's
-/// `days_from_civil`).
-fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
-    let year = if month <= 2 { year - 1 } else { year };
-    let era = year.div_euclid(400);
-    let year_of_era = year - era * 400;
-    let day_of_year = (153 * (month + if month > 2 { -3 } else { 9 }) + 2) / 5 + day - 1;
-    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
-    era * 146_097 + day_of_era - 719_468
 }
 
 // Hosted sessions run on Unix only (ADR 0120): the paths these tests use are Unix ones.
@@ -529,18 +520,10 @@ mod tests {
         let seconds = time.duration_since(UNIX_EPOCH).unwrap().as_secs();
         let (days, rest) = (seconds / 86_400, seconds % 86_400);
         let days = i64::try_from(days).unwrap();
-        // Hinnant's civil_from_days.
-        let z = days + 719_468;
-        let era = z.div_euclid(146_097);
-        let doe = z - era * 146_097;
-        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-        let mp = (5 * doy + 2) / 153;
-        let day = doy - (153 * mp + 2) / 5 + 1;
-        let month = if mp < 10 { mp + 3 } else { mp - 9 };
-        let year = yoe + era * 400 + i64::from(month <= 2);
+        let date = oso_core::date::Date::from_days(days);
+        let (year, month, day) = (date.year(), usize::from(date.month()), date.day());
         let weekday = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"][(days % 7) as usize];
-        let month = super::MONTHS[(month - 1) as usize];
+        let month = super::MONTHS[month - 1];
         format!(
             "{weekday} {month} {day:>2} {:02}:{:02}:{:02} {year}",
             rest / 3600,

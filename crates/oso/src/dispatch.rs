@@ -624,6 +624,8 @@ mod composer_tests;
 #[cfg(test)]
 mod cursor_tests;
 #[cfg(test)]
+mod date_prompt_tests;
+#[cfg(test)]
 mod defun_tests;
 #[cfg(test)]
 mod dictation_tests;

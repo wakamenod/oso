@@ -109,7 +109,9 @@ impl Editor {
             completion: None,
             regexp: false,
             history_key: None,
+            date: None,
         });
+        self.start_date_read();
         self.relayout_prompt();
         Ok(id)
     }
@@ -244,6 +246,9 @@ impl Editor {
         } else {
             None
         };
+        if let Some(date) = self.date_answer() {
+            return date.and_then(|date| self.give_answer_recording(date.to_string(), None));
+        }
         let Some(prompt) = self.prompts.last().filter(|p| !p.kind.is_question()) else {
             return Err(PromptError::NoPrompt);
         };
@@ -470,6 +475,10 @@ impl Editor {
                 // A draft's answer grows with its text (ADR 0122).
                 None if prompt.kind == Kind::Draft => {
                     self.draft_prompt_layout(&prompt.label, message)
+                }
+                // A date prompt floats at a completion's place, its calendar below (ADR 0193).
+                None if matches!(prompt.kind, Kind::Date { .. }) => {
+                    minibuffer::date_layout(&self.frame, &prompt.label, message)
                 }
                 None => minibuffer::layout(&self.frame, &prompt.label, prompt.kind, message),
             }

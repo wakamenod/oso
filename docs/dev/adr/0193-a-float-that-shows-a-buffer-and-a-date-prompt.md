@@ -136,6 +136,51 @@ Approved on 2026-11-29, through the orchestrator, with the public items `FloatPl
   only at the end.
 - A dev command, `dev-buffer-float`, opens it on a stand-in buffer for the end-to-end flows.
 
+## Step 2 as built
+
+Approved on 2026-11-29, through the orchestrator, with the public items `date::Date` (`new`,
+`year`, `month`, `day`, `from_days`, `days`, `weekday`, `add_months`, shown as `YYYY-MM-DD`),
+`date::parse`, `date::month_grid`, `minibuffer::Kind::Date`, `Prompt::date`,
+`Editor::open_date_prompt`, `move_date`, `utc_offset` and `set_utc_offset`, `ArgSpec::Date`, and
+the faces `CalendarToday`, `CalendarDefault` and `CalendarSelected`:
+
+- **A month and a day that have passed this year are next year's**, as `org-read-date` prefers
+  the future: on 2026-11-29, `12-3` is 2026-12-03 and `1-15` is 2027-01-15. This replaces the
+  "that day this year" of the decision above, by the author's choice. A day alone is this month's,
+  or next month's once it has passed.
+- **A weekday's name is the first such day on or after the default**, as Org's; a name is whole
+  or its first three letters, of any case.
+- **Counts:** `+3`, `+0`, `+1y` are taken as Org takes them, a count with no unit being days, all
+  from today. `++3d`, from the default, is not.
+- **An impossible date**, such as `2026-02-30`, names none, and the prompt says `Not a date`; Org
+  would roll it over.
+- **Only the years 0001 to 9999** are read and given, so that the answer always has four
+  digits; the calendar's keys stop at their first and last days. A month on from a longer
+  month's last day is the shorter month's last, as Emacs's `calendar-forward-month` moves.
+- **Days count from 1970-01-01** over any `i64`, in `i64` arithmetic within some 3e9 years and
+  `i128` past it, so the listing's dates and the other copies of the conversion (`dired::rows`,
+  `sessions::registry`, `sessions::images`, `vcs::graph`, `vcs::pr`) show what they showed.
+  Only the two parsers change: a session's `procStart` and a pull request's time on a day no
+  month has, such as 31 November, are read as no time, where the old copies rolled it over.
+- **The answer is read once each command ends**, with a completion's match, and only once it
+  changed; one longer than 32 bytes names no date and is not read.
+- **The calendar** is eight rows centred under the answer, in the candidates' place: the month's
+  name, the weekdays and six weeks, so it keeps one height. Today is in the info's blue, the
+  default in the warning's amber, and the selected day's number on the panel's selected bar, as
+  a list's selected row; where days coincide, the selected one wins. The three faces are in
+  `oso-render`'s theme, where every face is.
+- **The keys** run `calendar-forward-day`, `calendar-backward-day`, `calendar-forward-week`,
+  `calendar-backward-week`, `calendar-forward-month` and `calendar-backward-month`, as Emacs's
+  calendar names them, each with a count and each `Person`'s; the date keymap is the
+  minibuffer's with them over it.
+- **Today** is read as the prompt opens, from the clock and the local offset. `oso-utc-offset`
+  reads the offset off the UI thread at start and once a minute, as reading it may read the time
+  zone's file; until its first reading, today is UTC's, as a listing's dates are.
+- `ArgSpec::Date` opens one on today for a command, as enghi's `s` will; the agent channel never
+  runs such a command. A dev command, `dev-read-date` on `<f33>`, opens one for the end-to-end
+  flows and echoes `Date: YYYY-MM-DD`. The dev state's prompt has `"date": {"selected", "today",
+  "default"}`.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: a separate ADR for these; any other key closes the

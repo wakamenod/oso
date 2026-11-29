@@ -173,6 +173,15 @@ are rounded.
   `M-v` and `DEL` scroll it, and any other key, or a press of the mouse, closes it and acts
   beneath. The wheel over it scrolls it. A prompt, isearch or a menu hides it, and it comes
   back as it was.
+- **A date prompt** ([ADR 0193](adr/0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
+  floats at the completion float's place: its label and answer on the first row, then a month's
+  calendar centred under them, the month's name, the weekdays from Sunday and six weeks. Today
+  is in the info's blue, the default in the warning's amber, and the selected day on the
+  selected row's bar. The calendar follows what is typed (`2026-12-03`, `12-3`, `3`, `+3d`,
+  `-1w`, `+1m`, `fri`, `.`, nothing for the default); input that names no date says
+  `Not a date` and keeps it. `S-<left>` and `S-<right>` move a day, `S-<up>` and `S-<down>` a
+  week, `M-S-<left>`, `M-S-<right>`, `<` and `>` a month, each writing the date into the
+  answer. `RET` gives `YYYY-MM-DD`; there is no history.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
 - **Preview inside the popup.** For commands with a preview, such as buffer
