@@ -11,7 +11,8 @@
 //!   the CLI back the input it sent, unchanged, as `updatedInput`, but for an
 //!   `AskUserQuestion`'s, which takes the person's `answers` (step 2e-2), and an
 //!   `ExitPlanMode`'s, which takes the person's edit of the plan, with the session's mode after
-//!   it as a `setMode` in `updatedPermissions` (part 3d). Nothing else ever sets a mode.
+//!   it as a `setMode` in `updatedPermissions` (part 3d). Nothing else ever sets a mode. The
+//!   result is [`permission::result`]'s, as the stdio route's is (ADR 0195).
 //! - Whatever goes wrong, the CLI is told `deny` with why: a call never runs unless the person
 //!   said `y`, or the space's orchestrator the person let answer that tool allowed it, once,
 //!   with `session_answer` (ADR 0186).
@@ -88,53 +89,12 @@ impl Bridge {
             params["input"] = input.clone();
         }
         let answer = self.call(id, Which::SessionSocket, "permission", params)?;
-        Ok(match answer.get("behavior").and_then(Value::as_str) {
-            Some("allow") if tool_name_kept == "ExitPlanMode" => planned(input, &answer),
-            Some("allow") => {
-                json!({ "behavior": "allow", "updatedInput": answered(input, &tool_name_kept, &answer) })
-            }
-            Some("deny") => {
-                permission::deny(answer.get("message").and_then(Value::as_str).unwrap_or(""))
-            }
-            _ => permission::deny(&format!("{NOT_ASKED}: oso's answer was unreadable")),
-        })
+        Ok(
+            permission::result(input, &tool_name_kept, &answer).unwrap_or_else(|()| {
+                permission::deny(&format!("{NOT_ASKED}: oso's answer was unreadable"))
+            }),
+        )
     }
-}
-
-/// The input an `allow` gives back: the call's own, with the person's answers put in an
-/// `AskUserQuestion`'s (step 2e-2). Answers for any other tool change nothing.
-fn answered(mut input: Value, tool_name: &str, answer: &Value) -> Value {
-    if tool_name == "AskUserQuestion"
-        && let Some(object) = input.as_object_mut()
-    {
-        // Only the person's: answers the model put in its own input never pass.
-        match permission::answers(answer) {
-            Some(answers) => object.insert("answers".to_owned(), Value::Object(answers)),
-            None => object.remove("answers"),
-        };
-    }
-    input
-}
-
-/// An `ExitPlanMode`'s `allow` (part 3d): the call's input with the person's edit of the plan
-/// in place of Claude's, and the session's mode after it as a `setMode`, as the CLI takes them
-/// (measured, CLI 2.1.330). An answer that carries either unreadably denies.
-fn planned(mut input: Value, answer: &Value) -> Value {
-    let Ok((plan, mode)) = permission::plan_answer(answer) else {
-        return permission::deny(&format!("{NOT_ASKED}: oso's answer was unreadable"));
-    };
-    if let (Some(plan), Some(object)) = (plan, input.as_object_mut()) {
-        object.insert("plan".to_owned(), Value::String(plan));
-    }
-    let mut allowed = json!({ "behavior": "allow", "updatedInput": input });
-    if let Some(mode) = mode {
-        allowed["updatedPermissions"] = json!([{
-            "type": "setMode",
-            "mode": mode.name(),
-            "destination": "session",
-        }]);
-    }
-    allowed
 }
 
 #[cfg(test)]
