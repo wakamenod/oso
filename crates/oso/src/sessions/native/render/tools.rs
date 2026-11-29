@@ -12,13 +12,17 @@
 //! - A change shows at most [`MAX_DIFF_SHOWN`] lines, each cut at [`MAX_DIFF_LINE`] bytes, and
 //!   a result at most [`RESULT_LINES`]; either at most [`MAX_SHOWN_RESULT`] bytes of text.
 //!   `RET` shows it whole. Only what is shown is walked, and a change's hunks counted.
+//! - Answered questions are one line, cut to the row's width, which `TAB` opens on all that was
+//!   asked and answered (ADR 0182, "Answered").
 
 use std::path::Path;
 
 use oso_core::editor::Approval;
 
-use super::{Face, GUIDE, Icon, MAX_TARGET, Rendered, capped, one_line, target};
-use crate::sessions::native::rows::{Tool, ToolState};
+use oso_core::minibuffer::{cells_of, cut_to as cut_to_cells};
+
+use super::{Face, GUIDE, Icon, MAX_TARGET, Rendered, blank_mark, capped, one_line, target};
+use crate::sessions::native::rows::{Answered, Tool, ToolState};
 use crate::sessions::native::wire::{Hunk, MAX_TEXT, ToolResult};
 
 /// The most lines of a result a row shows, its first.
@@ -30,19 +34,22 @@ pub(in crate::sessions::native) const MAX_DIFF_SHOWN: usize = 40;
 /// The most of a change's line a row shows, in bytes.
 pub(in crate::sessions::native) const MAX_DIFF_LINE: usize = 1 << 10;
 
-/// One call: its line, then, unfolded, its input and its result.
+/// One call: its line, then, unfolded, its input and its result. Of answered questions, the
+/// line is cut to `width` cells.
 pub(super) fn tool_row(
     out: &mut Rendered,
     tool: &Tool,
     folded: bool,
     indent: &str,
-    directory: &Path,
+    (directory, width): (&Path, usize),
 ) {
+    let answered = (tool.answered.as_deref()).filter(|answered| !answered.is_empty());
     let opens = tool
         .result
         .as_ref()
         .is_some_and(|result| !result.text.is_empty() || !result.patch.is_empty())
-        || shown_input(tool).is_some();
+        || shown_input(tool).is_some()
+        || answered.is_some();
     let (mark, face) = match (&tool.state, opens, folded) {
         // The person's turn, not the call's.
         (ToolState::Running, ..) if tool.waiting => ("… ", Face::Dim),
@@ -52,31 +59,105 @@ pub(super) fn tool_row(
         (_, true, true) => ("▸ ", Face::Dim),
         (_, true, false) => ("▾ ", Face::Dim),
     };
+    let start = out.text.len();
     head(out, indent, (mark, face), &tool.name);
-    let target = target(tool, directory);
-    if !target.is_empty() {
-        out.put(" · ", Some(Face::Dim));
-        out.put(&squeezed(&target), Some(Face::Dim));
-    }
+    let mut after: Vec<(String, Option<Face>)> = Vec::new();
     if tool.input.cut {
-        out.put(" · input cut", Some(Face::Error));
+        after.push((" · input cut".to_owned(), Some(Face::Error)));
     }
     if tool.apart {
-        out.put(" · outside the project", Some(Face::Error));
+        after.push((" · outside the project".to_owned(), Some(Face::Error)));
     }
     let progress = tool
         .progress
         .as_deref()
         .filter(|_| tool.state == ToolState::Running && !tool.waiting && tool.approved.is_none());
     if let Some(progress) = progress {
-        out.put(" · ", Some(Face::Dim));
-        out.put(&squeezed(&one_line(progress)), Some(Face::Dim));
+        after.push((" · ".to_owned(), Some(Face::Dim)));
+        after.push((squeezed(&one_line(progress)), Some(Face::Dim)));
     }
-    let (suffix, face) = suffix(tool, folded);
-    out.put(&suffix, face);
+    after.push(suffix(tool, folded));
+    if let Some(answered) = answered {
+        let taken = cells_of(&out.text[start..])
+            + (after.iter())
+                .map(|(text, _)| cells_of(text))
+                .sum::<usize>();
+        // ` · ` and at least a character and `…`.
+        let room = width.saturating_sub(taken + 3);
+        if room >= 2 {
+            let said = folded_answers(answered);
+            let (kept, cut) = cut_to_cells(&said, room);
+            out.put(" · ", Some(Face::Dim));
+            out.put(&format!("{kept}{cut}"), Some(Face::Dim));
+        }
+        out.fitted = true;
+    } else {
+        let target = target(tool, directory);
+        if !target.is_empty() {
+            out.put(" · ", Some(Face::Dim));
+            out.put(&squeezed(&target), Some(Face::Dim));
+        }
+    }
+    for (text, face) in &after {
+        out.put(text, *face);
+    }
     out.put("\n", None);
     if !folded {
         call_body(out, tool, &format!("{indent}    "));
+    }
+}
+
+/// Answered questions on one line (ADR 0182, "Answered"; the author's (a) on Q5): each
+/// question's header, or the start of its text where it has none, and its answer, joined:
+/// `Scope → The whole workspace · Lang → Rust`. Each part as a row's line shows text.
+fn folded_answers(answered: &[Answered]) -> String {
+    let said = |text: &str| squeezed(&one_line(text)).trim().to_owned();
+    let parts: Vec<String> = (answered.iter())
+        .map(|asked| {
+            let header = said(&asked.header);
+            let name = if header.is_empty() {
+                said(&asked.question)
+            } else {
+                header
+            };
+            format!("{name} → {}", said(&asked.answer))
+        })
+        .collect();
+    parts.join(" · ")
+}
+
+/// Answered questions opened: each one's header, its whole text, its options, numbered, and
+/// the answer after `→`. oso's numbers and marks stand after `body`; Claude's and the person's
+/// words three columns further in, never in theirs.
+fn answered_body(out: &mut Rendered, answered: &[Answered], body: &str) {
+    let words = format!("{body}   ");
+    for asked in answered {
+        if !asked.header.trim().is_empty() {
+            out.lines(&asked.header, &words, Some(Face::Dim), Some(Face::Dim));
+        }
+        out.lines(&asked.question, &words, Some(Face::Dim), Some(Face::Dim));
+        for (number, (label, about)) in asked.options.iter().enumerate() {
+            marked(out, (body, &format!("{}  ", number + 1)), label, &words);
+            if !about.is_empty() {
+                out.lines(about, &words, Some(Face::Dim), Some(Face::Dim));
+            }
+        }
+        marked(out, (body, "→  "), &asked.answer, &words);
+    }
+}
+
+/// `text` after oso's `mark`, its first line on the mark's, the others after `words`.
+fn marked(out: &mut Rendered, (body, mark): (&str, &str), text: &str, words: &str) {
+    let mut lines = text.lines();
+    let first = lines.next().unwrap_or_default();
+    out.put(body, Some(Face::Dim));
+    out.put(blank_mark(mark, first.is_empty()), None);
+    out.put(first, Some(Face::Dim));
+    out.put("\n", None);
+    for line in lines {
+        out.put(blank_mark(words, line.is_empty()), Some(Face::Dim));
+        out.put(line, Some(Face::Dim));
+        out.put("\n", None);
     }
 }
 
@@ -105,12 +186,18 @@ fn badge(name: &str) -> (&'static str, Icon) {
     }
 }
 
-/// An unfolded call's input and result, each line after `body`.
+/// An unfolded call's input and result, each line after `body`. Of answered questions, what
+/// was asked and answered, and the result only if it failed, as it says the answers again.
 fn call_body(out: &mut Rendered, tool: &Tool, body: &str) {
+    let answered = (tool.answered.as_deref()).filter(|answered| !answered.is_empty());
+    if let Some(answered) = answered {
+        answered_body(out, answered, body);
+    }
     if let Some(input) = shown_input(tool) {
         out.lines(&input, body, Some(Face::Dim), Some(Face::Dim));
     }
-    let Some(result) = &tool.result else {
+    let Some(result) = (tool.result.as_ref()).filter(|result| answered.is_none() || result.error)
+    else {
         return;
     };
     if !result.patch.is_empty() {
@@ -132,7 +219,7 @@ pub(super) fn group_row(
     tools: &[Tool],
     folded: bool,
     indent: &str,
-    directory: &Path,
+    (directory, width): (&Path, usize),
 ) {
     let count = |is: fn(&Tool) -> bool| tools.iter().filter(|tool| is(tool)).count();
     let running = count(|t| matches!(t.state, ToolState::Streaming | ToolState::Running));
@@ -188,7 +275,7 @@ pub(super) fn group_row(
     let inner = format!("{indent}{GUIDE}");
     for (slot, tool) in tools.iter().enumerate() {
         let start = out.text.len();
-        tool_row(out, tool, tool.folded, &inner, directory);
+        tool_row(out, tool, tool.folded, &inner, (directory, width));
         out.calls.push((slot, start..out.text.len()));
     }
 }

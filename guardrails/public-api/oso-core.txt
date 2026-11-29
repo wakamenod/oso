@@ -3086,8 +3086,10 @@ pub fn oso_core::editor::Editor::take_listing_requests(&mut self) -> alloc::vec:
 pub fn oso_core::editor::Editor::take_operation_stop(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_native_session_buffer(&mut self, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::background_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::busy_native_sessions(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::replace_native_rows(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
+pub fn oso_core::editor::Editor::set_session_background(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
 pub fn oso_core::editor::Editor::project(&self, oso_core::project::ProjectId) -> core::option::Option<&oso_core::project::Project>

@@ -412,6 +412,11 @@ to its program), and the busy state kept as a session's turn and a terminal's jo
   session's, so `C-x C-c` names it among the turns, offers `w`, and counts the terminals that
   end apart from it. An idle native session holds nothing: Claude Code keeps its
   conversation.
+- **Background work** (ADR 0165, part 4b, amended 2026-11-29). A native session's background
+  work, a shell, an agent or a `Monitor` its tools left running, makes it busy for neither
+  the exit nor the restart. `oso-restart` asks about it, as its process ends with this
+  instance; a terminal's session is carried with its program, and keeps its own. `C-x C-c`
+  does not name it.
 - **Tests.** A job in the foreground and a shell at its prompt (`oso-term`); a session busy by
   its turn and another terminal by its job, and the third key's place and label (`oso-core`);
   the question's text, `w`, `C-g` and a second `C-x C-c` (`commands::session`); `C-x C-c w` by

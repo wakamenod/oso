@@ -411,7 +411,10 @@ impl App {
     /// What native session `key`'s stream read.
     pub(in crate::app) fn native_reported(&mut self, key: SessionKey, out: Out) {
         match out {
-            Out::Events(events) => self.native_events(key, events),
+            Out::Events(events) => {
+                self.native_background(key, &events);
+                self.native_events(key, events);
+            }
             Out::Past(past) => self.native_past(key, *past),
             Out::Ended { status, stderr } => {
                 if self.hosting.natives.remotes.ending.remove(&key) {
@@ -530,6 +533,19 @@ impl App {
         }
         // A call the session's bridge asks about may have come.
         self.sync_permissions();
+    }
+
+    /// Notes on native session `key`'s buffer whether `events` last listed background work, for
+    /// `oso-restart`'s question (ADR 0165, part 4b). O(events).
+    fn native_background(&mut self, key: SessionKey, events: &[Event]) {
+        let last = (events.iter().rev()).find_map(|event| match event {
+            Event::Background { tasks } => Some(*tasks > 0),
+            _ => None,
+        });
+        if let (Some(background), Some(native)) = (last, self.hosting.natives.map.get(&key)) {
+            self.editor
+                .set_session_background(native.buffer, background);
+        }
     }
 
     /// Gives the sessions worker `target` for native session `key`, as its stream says it.

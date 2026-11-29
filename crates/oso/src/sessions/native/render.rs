@@ -116,6 +116,9 @@ pub struct Rendered {
     /// about what they took to draw, in cells.
     pub tables: Vec<Range<usize>>,
     pub cells: usize,
+    /// A line of it is cut to the width it was drawn for, so that another width draws it again:
+    /// an answered question's (ADR 0182).
+    pub fitted: bool,
 }
 
 impl Rendered {
@@ -218,8 +221,8 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             }
         }
         Kind::Tools(tools) => match tools.as_slice() {
-            [tool] => tools::tool_row(&mut out, tool, row.folded, &indent, directory),
-            _ => tools::group_row(&mut out, tools, row.folded, &indent, directory),
+            [tool] => tools::tool_row(&mut out, tool, row.folded, &indent, (directory, width)),
+            _ => tools::group_row(&mut out, tools, row.folded, &indent, (directory, width)),
         },
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
         Kind::Compacted { pre, post } => {

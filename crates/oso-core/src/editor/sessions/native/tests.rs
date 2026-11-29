@@ -118,3 +118,32 @@ fn a_native_session_takes_the_session_flags() {
     editor.set_running(id, false);
     assert_eq!(editor.busy_native_sessions().count(), 0);
 }
+
+#[test]
+fn a_running_native_session_with_background_work_is_listed_until_it_ends() {
+    let mut editor = Editor::default();
+    let first = editor.add_native_session_buffer("*claude: a*");
+    let second = editor.add_native_session_buffer("*claude: b*");
+    let shell = editor.add_terminal_buffer("*terminal*");
+    for id in [first, second, shell] {
+        editor.set_running(id, true);
+        editor.set_session_background(id, true);
+    }
+    // A terminal's session is carried over a restart, its work running on: never listed.
+    assert_eq!(
+        editor.background_sessions().collect::<Vec<_>>(),
+        vec![first, second]
+    );
+    // Not busy by it: an exit or a restart that waits does not wait for it.
+    assert_eq!(editor.busy_native_sessions().count(), 0);
+    editor.set_session_background(second, false);
+    assert_eq!(
+        editor.background_sessions().collect::<Vec<_>>(),
+        vec![first]
+    );
+    // Its process ended, and its background work with it.
+    editor.set_running(first, false);
+    assert_eq!(editor.background_sessions().count(), 0);
+    editor.set_running(first, true);
+    assert_eq!(editor.background_sessions().count(), 0);
+}
