@@ -246,6 +246,8 @@ pub enum Missing {
 #[derive(Default, PartialEq)]
 pub struct Past {
     pub said: Vec<Said>,
+    /// When each of `said`'s lines was written, in milliseconds since the epoch, where it says.
+    pub at: Vec<Option<u64>>,
     /// Where they start: what the rows hold, if anything, is before them.
     pub since: Since,
     /// They were asked after the rows' messages: rows that hold the conversation already say

@@ -197,7 +197,7 @@ impl App {
             }
             // `native_key` makes it `Open` first (ADR 0198).
             NativeAction::Visit(_)
-            | NativeAction::Toggle
+            | NativeAction::Toggle { .. }
             | NativeAction::CopyMarkdown
             | NativeAction::Prompt(_)
             | NativeAction::Tool(_)

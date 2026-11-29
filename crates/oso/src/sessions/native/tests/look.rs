@@ -141,12 +141,12 @@ fn a_call_that_waits_for_the_person_says_so() {
     let input = serde_json::json!({"command": "ls"});
     read(&mut rows, &call("m", "t", "Bash", &input));
     assert_eq!(shown(&rows), "… $ Bash · ls\n");
-    assert_eq!(rows.waits("t", true), Some(RowChange::Changed(0)));
-    assert_eq!(rows.waits("t", true), None, "said already");
+    assert_eq!(rows.waits("t", true), [RowChange::Changed(0)]);
+    assert_eq!(rows.waits("t", true), [], "said already");
     assert_eq!(shown(&rows), "… $ Bash · ls · waiting for you\n");
-    assert_eq!(rows.waits("t", false), Some(RowChange::Changed(0)));
+    assert_eq!(rows.waits("t", false), [RowChange::Changed(0)]);
     assert_eq!(shown(&rows), "… $ Bash · ls\n");
-    assert_eq!(rows.waits("none", true), None);
+    assert_eq!(rows.waits("none", true), []);
     rows.waits("t", true);
     rows.denied("t", "no");
     assert_eq!(shown(&rows), "✗ $ Bash · ls · denied: no\n");
@@ -188,12 +188,14 @@ fn a_blank_line_sets_each_block_apart() {
         &mut rows,
         r#"{"type":"user","isReplay":true,"message":{"content":"Next"}}"#,
     );
+    // Its turn open (ADR 0200).
+    rows.toggle_turns();
     let text: String = (rows.rows().iter())
         .map(|row| render(row, Path::new("/w"), 30).text)
         .collect();
     assert_eq!(
         text,
-        "〉 Go\n\n   now\n\n▸ Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉 Next\n"
+        "〉 Go\n\n   now\n\n▾ Worked 41.2 s · 2 tools\n\n▸ Thinking\n\n  One\n  ▸ $ Bash · two\n\n· $ Bash · unfinished\n· ✎ Edit · unfinished\n              41.2 s · $0.2134\n\n〉 Next\n"
     );
     // A width it does not fit leaves two columns before it.
     let narrow = render(&rows.rows()[5], Path::new("/w"), 4).text;

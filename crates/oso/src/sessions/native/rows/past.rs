@@ -47,9 +47,40 @@ impl Rows {
     /// Folds in `said`, a session's earlier turns, oldest first, and says which rows changed:
     /// once each, in their order.
     /// `first` says whether the conversation's first message is among them.
-    pub fn past(&mut self, said: Vec<Said>, mut first: bool) -> Vec<RowChange> {
+    #[cfg(test)]
+    pub fn past(&mut self, said: Vec<Said>, first: bool) -> Vec<RowChange> {
+        self.past_at(said, &[], first)
+    }
+
+    /// As [`Rows::past`], `at` saying when each line was written, in milliseconds since the
+    /// epoch, where its transcript says: each turn folds once the next starts, the last once all
+    /// are in, its line saying how long it took by them (ADR 0200).
+    pub fn past_at(
+        &mut self,
+        said: Vec<Said>,
+        at: &[Option<u64>],
+        mut first: bool,
+    ) -> Vec<RowChange> {
         let mut changes = Changes::default();
-        for said in said {
+        // A turn the rows hold whose result never came stays open.
+        self.turn_from = self.rows.len();
+        // When the turn under way started, and its newest line was written.
+        let (mut started, mut newest) = (None, None);
+        for (index, said) in said.into_iter().enumerate() {
+            let written = at.get(index).copied().flatten();
+            if matches!(
+                said,
+                Said::Prompt { .. } | Said::Remote { .. } | Said::Note { .. }
+            ) {
+                let from = std::mem::replace(&mut self.turn_from, self.rows.len());
+                let took = took(started, newest);
+                for change in self.fold_turn(from, self.rows.len(), took) {
+                    changes.add(change);
+                }
+                started = written;
+            }
+            started = started.or(written);
+            newest = written.or(newest);
             let changed = match said {
                 Said::Prompt { text, uuid } => {
                     self.keep(uuid, true);
@@ -87,6 +118,10 @@ impl Rows {
         for change in self.unfinish_turn() {
             changes.add(change);
         }
+        let from = std::mem::replace(&mut self.turn_from, self.rows.len());
+        for change in self.fold_turn(from, self.rows.len(), took(started, newest)) {
+            changes.add(change);
+        }
         changes.into_iter().collect()
     }
 
@@ -117,4 +152,10 @@ impl Rows {
         };
         Some(self.push(kind, 0, false))
     }
+}
+
+/// How long a turn took, from when its first line was written to its newest: none unless both
+/// are known, the newest not before the first.
+fn took(started: Option<u64>, newest: Option<u64>) -> Option<u64> {
+    newest?.checked_sub(started?)
 }

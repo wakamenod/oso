@@ -5,6 +5,8 @@
 //! Must not depend on: key presses or how a frame is drawn; the rows and the tail say what stands
 //! where.
 
+use std::ops::Range;
+
 use oso_core::buffer::Buffer;
 use oso_core::editor::Editor;
 
@@ -14,57 +16,129 @@ use crate::sessions::native::rows::RowChange;
 use crate::sessions::native::tail::{Part, Run};
 
 /// Draws each of `changes` in the session's buffer, in their rows' order, where `Placed` says
-/// each row is. Whether the messages being sent were drawn too, as without a row that changed.
+/// each row is: rows that changed one after another in one change of the buffer, as a turn that
+/// folds or opens (ADR 0200). Whether the messages being sent were drawn too, as without a row
+/// that changed.
 pub(super) fn draw(
     editor: &mut Editor,
     native: &mut Native,
     changes: impl IntoIterator<Item = RowChange>,
 ) -> bool {
-    let mut changes = changes.into_iter().peekable();
-    if changes.peek().is_some() {
+    let changes: Vec<RowChange> = changes.into_iter().collect();
+    if !changes.is_empty() {
         sending::before_rows(editor, native);
     }
-    for change in changes {
-        let at = change.row();
-        let Some(row) = native.rows.rows().get(at) else {
-            continue;
+    let mut at = 0;
+    while let Some(&change) = changes.get(at) {
+        let first = change.row();
+        let run = (changes[at..].iter().enumerate())
+            .take_while(|(next, change)| **change == RowChange::Changed(first + next))
+            .count();
+        let drawn = if run > 1 {
+            draw_run(editor, native, first..first + run)
+        } else {
+            draw_one(editor, native, change)
         };
-        let Some(text) = editor.buffer(native.buffer).map(Buffer::text) else {
+        if !drawn {
             return false;
-        };
-        let range = native.placed.range(change, |start, lines| {
-            let first = text.offset_to_point(start).row;
-            text.line_start(first + lines)
-        });
-        let Some(range) = range else {
-            continue;
-        };
-        let rendered = match change {
-            RowChange::Grew { at, .. } => render::tail(row, at, native.rows.width()),
-            RowChange::Added(_) | RowChange::Changed(_) => {
-                render::render(row, native.rows.directory(), native.rows.width())
-            }
-        };
-        let grew = matches!(change, RowChange::Grew { .. });
-        if !grew {
-            if rendered.calls.is_empty() {
-                native.calls.remove(&at);
-            } else {
-                native.calls.insert(at, rendered.calls.clone());
-            }
         }
-        (native.widths).drawn(at, row, &rendered, grew, native.rows.width());
-        let runs = rendered.runs();
-        // Drawn again: a whole reply is highlighted again (part 2g).
-        native.markdown.drawn(at);
-        editor.replace_native_rows(native.buffer, range.clone(), &rendered.text, &runs);
-        native.placed.put(at, range, rendered.text.len());
-        debug_assert_eq!(
-            editor.buffer(native.buffer).map(|b| b.text().len()),
-            Some(native.placed.end() + native.tail.len())
-        );
+        at += run.max(1);
     }
     sending::sync(editor, native)
+}
+
+/// Draws `change` where its row is. Whether the buffer is there.
+fn draw_one(editor: &mut Editor, native: &mut Native, change: RowChange) -> bool {
+    let at = change.row();
+    let Some(row) = native.rows.rows().get(at) else {
+        return true;
+    };
+    // A folded row draws nothing, from any line (ADR 0200).
+    let change = match change {
+        RowChange::Grew { .. } if row.hidden => RowChange::Changed(at),
+        change => change,
+    };
+    let Some(text) = editor.buffer(native.buffer).map(Buffer::text) else {
+        return false;
+    };
+    let range = native.placed.range(change, |start, lines| {
+        let first = text.offset_to_point(start).row;
+        text.line_start(first + lines)
+    });
+    let Some(range) = range else {
+        return true;
+    };
+    let grew = matches!(change, RowChange::Grew { .. });
+    let rendered = match change {
+        RowChange::Grew { at, .. } => render::tail(row, at, native.rows.width()),
+        RowChange::Added(_) | RowChange::Changed(_) => {
+            render::render(row, native.rows.directory(), native.rows.width())
+        }
+    };
+    kept_drawn(native, at, &rendered, grew);
+    let runs = rendered.runs();
+    editor.replace_native_rows(native.buffer, range.clone(), &rendered.text, &runs);
+    native.placed.put(at, range, rendered.text.len());
+    debug_assert_eq!(
+        editor.buffer(native.buffer).map(|b| b.text().len()),
+        Some(native.placed.end() + native.tail.len())
+    );
+    true
+}
+
+/// Draws rows `rows`, each of which changed, in one change of the buffer. Whether the buffer is
+/// there.
+fn draw_run(editor: &mut Editor, native: &mut Native, rows: Range<usize>) -> bool {
+    if editor.buffer(native.buffer).is_none() {
+        return false;
+    }
+    let last = native
+        .placed
+        .range(RowChange::Changed(rows.end - 1), |_, _| 0);
+    let (Some(last), true) = (last, rows.end <= native.rows.rows().len()) else {
+        // Not all drawn: each where it is.
+        return rows
+            .map(RowChange::Changed)
+            .all(|change| draw_one(editor, native, change));
+    };
+    let range = native.placed.start(rows.start)..last.end;
+    let (mut text, mut runs, mut lengths) = (String::new(), Vec::new(), Vec::new());
+    for at in rows.clone() {
+        let row = &native.rows.rows()[at];
+        let rendered = render::render(row, native.rows.directory(), native.rows.width());
+        kept_drawn(native, at, &rendered, false);
+        let row_runs = rendered.runs();
+        // Each row's runs end at its last face: the rest of it is plain.
+        let covered: usize = row_runs.iter().map(|(length, _)| length).sum();
+        runs.extend(row_runs);
+        if rendered.text.len() > covered {
+            runs.push((rendered.text.len() - covered, None));
+        }
+        text.push_str(&rendered.text);
+        lengths.push(rendered.text.len());
+    }
+    editor.replace_native_rows(native.buffer, range.clone(), &text, &runs);
+    native.placed.put_run(rows.start, range, &lengths);
+    debug_assert_eq!(
+        editor.buffer(native.buffer).map(|b| b.text().len()),
+        Some(native.placed.end() + native.tail.len())
+    );
+    true
+}
+
+/// Keeps what drawing row `at` as `rendered` says: its calls' places, what its width changes,
+/// and that a whole reply is to be highlighted again (part 2g).
+fn kept_drawn(native: &mut Native, at: usize, rendered: &render::Rendered, grew: bool) {
+    if !grew {
+        if rendered.calls.is_empty() {
+            native.calls.remove(&at);
+        } else {
+            native.calls.insert(at, rendered.calls.clone());
+        }
+    }
+    let row = &native.rows.rows()[at];
+    (native.widths).drawn(at, row, rendered, grew, native.rows.width());
+    native.markdown.drawn(at);
 }
 
 /// Puts `text`, in `runs`, as `part` of what stands after the session's rows. Whether it changed.
@@ -87,4 +161,71 @@ pub(super) fn put_tail(
         Some(start + native.tail.len())
     );
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::editor::Editor;
+    use serde_json::json;
+
+    use super::super::Native;
+    use super::super::markdown::tests::native;
+    use super::draw;
+    use crate::sessions::native::render::render;
+    use crate::sessions::native::wire::parse;
+
+    /// What the rows render to, one after another, and what the buffer holds of them.
+    fn both(editor: &Editor, native: &Native) -> (String, String) {
+        let rows = native.rows.rows().iter();
+        let whole = rows.map(|row| render(row, native.rows.directory(), native.rows.width()).text);
+        let text = editor.buffer(native.buffer).unwrap().text().to_string();
+        (whole.collect(), text[..native.placed.end()].to_owned())
+    }
+
+    #[test]
+    fn a_turn_that_folds_or_opens_is_drawn_in_one_change_as_its_rows_render() {
+        let mut editor = Editor::default();
+        let mut native = native(editor.add_native_session_buffer("*claude: a*"));
+        let _ = native.rows.sent("Go");
+        let mut lines =
+            vec![json!({"type": "user", "isReplay": true, "message": {"content": "Go"}})];
+        for id in ["a", "b", "c"] {
+            lines.push(
+                json!({"type": "assistant", "message": {"id": id, "content": [
+                    {"type": "text", "text": format!("On {id}.")},
+                    {"type": "tool_use", "id": id, "name": "Bash", "input": {"command": "ls"}},
+                ]}}),
+            );
+            lines.push(json!({"type": "user", "message": {"content": [
+                {"type": "tool_result", "tool_use_id": id, "content": "ok"},
+            ]}}));
+        }
+        lines.push(
+            json!({"type": "assistant", "message": {"id": "d", "content": [
+                {"type": "text", "text": "Done."},
+            ]}}),
+        );
+        lines.push(json!({"type": "result", "subtype": "success", "duration_ms": 3000}));
+        for line in lines {
+            let changes = native.rows.apply(parse(line.to_string().as_bytes()));
+            draw(&mut editor, &mut native, changes);
+        }
+        let (whole, drawn) = both(&editor, &native);
+        assert_eq!(drawn, whole);
+        assert!(
+            drawn.contains("▸ Worked 3.0 s · 3 tools (Bash 3)\n\n  Done."),
+            "{drawn}"
+        );
+        assert!(!drawn.contains("On a."), "{drawn}");
+        let changes = native.rows.toggle_turn(0);
+        draw(&mut editor, &mut native, changes);
+        let (whole, drawn) = both(&editor, &native);
+        assert_eq!(drawn, whole);
+        assert!(drawn.contains("On a."), "{drawn}");
+        let changes = native.rows.toggle_turns();
+        draw(&mut editor, &mut native, changes);
+        let (whole, drawn) = both(&editor, &native);
+        assert_eq!(drawn, whole);
+        assert!(!drawn.contains("On a."), "{drawn}");
+    }
 }

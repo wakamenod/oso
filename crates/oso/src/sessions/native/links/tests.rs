@@ -22,6 +22,8 @@ fn reply(text: &str) -> Row {
         depth: 0,
         folded: false,
         gap: true,
+        hidden: false,
+        worked: None,
     }
 }
 

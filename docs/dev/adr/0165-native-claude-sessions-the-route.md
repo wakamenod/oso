@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29)
 - Date: 2026-11-21
 
 ## Context

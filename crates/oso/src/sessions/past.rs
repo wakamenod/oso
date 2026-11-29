@@ -164,7 +164,11 @@ fn read_chosen(projects: &Path, ask: &PastAsk, directory: &Path, deadline: Insta
             return Past::missing(Missing::NotRead);
         }
         match transcript::said(&line, shown.shows) {
-            Ok(said) => past.said.extend(said),
+            Ok(Some(said)) => {
+                past.said.push(said);
+                past.at.push(transcript::written(&line));
+            }
+            Ok(None) => {}
             Err(transcript::Unreadable) => past.unreadable += 1,
         }
     }

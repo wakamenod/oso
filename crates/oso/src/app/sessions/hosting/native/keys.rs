@@ -1,8 +1,8 @@
 //! A native session's buffer's keys carried out (ADR 0165, ADR 0130's design): `TAB` folds the
-//! row at point, or the call of an open row of several that point is on, `RET` opens what a
-//! reply writes at point (`visit`, ADR 0198) or shows a call's whole result in
-//! `*result: NAME*`, `w` copies a reply's Markdown, and `n`/`p`, `]`/`[` move to the start of a
-//! prompt's row or a tool row. The composer's keys and the queue's (step 2) go to `composer` first: from
+//! row at point, or the call of an open row of several that point is on, or a finished turn on
+//! its line, `C-u TAB` every finished turn (ADR 0200), `RET` opens what a reply writes at point
+//! (`visit`, ADR 0198) or shows a call's whole result in `*result: NAME*`, `w` copies a reply's
+//! Markdown, and `n`/`p`, `]`/`[` move to the start of a prompt's row or a tool row. The composer's keys and the queue's (step 2) go to `composer` first: from
 //! the composer, for the session it is docked under; from the transcript, at point's line. A
 //! plan's edit's keys (part 3d) and a card's (step 2e-2) go to `permissions` first.
 //!
@@ -152,7 +152,7 @@ impl App {
             return;
         }
         match action {
-            NativeAction::Toggle => self.native_toggle(key, offset),
+            NativeAction::Toggle { all } => self.native_toggle(key, offset, all),
             NativeAction::Open => self.native_result(key, offset),
             NativeAction::CopyMarkdown => self.native_copy(key, offset),
             NativeAction::Prompt(count) => self.native_move(key, offset, count, Wanted::Prompt),
@@ -162,11 +162,22 @@ impl App {
         }
     }
 
-    /// Folds or unfolds the row, or the call, at `offset`, and puts point at its start.
-    fn native_toggle(&mut self, key: SessionKey, offset: usize) {
+    /// Folds or unfolds the row, or the call, at `offset`, or the finished turn whose line it is
+    /// on, and puts point at its start; with `all`, every finished turn (ADR 0200).
+    fn native_toggle(&mut self, key: SessionKey, offset: usize, all: bool) {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
+        if all {
+            return self.native_toggle_turns(key, offset);
+        }
+        if let Some(row) = on_worked(&self.editor, native, offset) {
+            let changes = native.rows.toggle_turn(row);
+            let buffer = native.buffer;
+            draw(&mut self.editor, native, changes);
+            let line = worked_line(&self.editor, native, row);
+            return self.native_point(buffer, line.unwrap_or(offset));
+        }
         let Some((row, slot, start)) = at(native, offset) else {
             return self.editor.message("Nothing folds here");
         };
@@ -178,6 +189,37 @@ impl App {
         self.native_point(buffer, start);
     }
 
+    /// Opens every finished turn of session `key`, or with none folded folds them all, and keeps
+    /// point on the row it was in, or on the line of the turn that folded it.
+    fn native_toggle_turns(&mut self, key: SessionKey, offset: usize) {
+        let Some(native) = self.hosting.natives.map.get_mut(&key) else {
+            return;
+        };
+        let row = native.placed.row_at(offset);
+        let within = row.map(|row| offset - native.placed.start(row));
+        let changes = native.rows.toggle_turns();
+        if changes.is_empty() {
+            return self.editor.message("No finished turn folds here");
+        }
+        let buffer = native.buffer;
+        draw(&mut self.editor, native, changes);
+        let (Some(row), Some(within)) = (row, within) else {
+            return;
+        };
+        let place = match native.rows.turn_of(row) {
+            Some(anchor) if native.rows.rows()[row].hidden => {
+                worked_line(&self.editor, native, anchor)
+            }
+            _ => {
+                let (start, end) = (native.placed.start(row), native.placed.start(row + 1));
+                Some((start + within).min(end))
+            }
+        };
+        if let Some(place) = place {
+            self.native_point(buffer, place);
+        }
+    }
+
     /// Shows the whole result of the call at `offset` in session `key`'s `*result: NAME*`.
     fn native_result(&mut self, key: SessionKey, offset: usize) {
         let Some(name) = self.hosting.table.get(key).map(|s| s.name.clone()) else {
@@ -186,6 +228,9 @@ impl App {
         let Some(native) = self.hosting.natives.map.get_mut(&key) else {
             return;
         };
+        if on_worked(&self.editor, native, offset).is_some() {
+            return self.editor.message("TAB opens the turn");
+        }
         let Some((row, slot, _)) = at(native, offset) else {
             return self.editor.message("No tool call here");
         };
@@ -248,18 +293,22 @@ impl App {
         let Some(native) = self.hosting.natives.map.get(&key) else {
             return;
         };
-        let point = point::point(native.rows.rows(), &native.placed, offset);
-        let Some(row) = point::step(native.rows.rows(), point, count, wanted) else {
+        let worked = |row| worked_line(&self.editor, native, row);
+        let stop = point::step(
+            native.rows.rows(),
+            &native.placed,
+            (offset, count),
+            wanted,
+            worked,
+        );
+        let Some(start) = stop else {
             let (what, way) = match wanted {
                 Wanted::Prompt => ("message", if count < 0 { "earlier" } else { "later" }),
                 Wanted::Tools => ("tool row", if count < 0 { "earlier" } else { "later" }),
             };
             return self.editor.message(format!("No {way} {what}"));
         };
-        let (buffer, start) = (
-            native.buffer,
-            point::first_line(native.rows.rows(), &native.placed, row),
-        );
+        let buffer = native.buffer;
         self.native_point(buffer, start);
     }
 
@@ -278,6 +327,22 @@ impl App {
         selections.move_primary(offset);
         self.editor.follow_cursor();
     }
+}
+
+/// Where the line of the finished turn that row `row` ends starts, if it ends one: the row's
+/// last line.
+fn worked_line(editor: &Editor, native: &Native, row: usize) -> Option<usize> {
+    native.rows.rows().get(row)?.worked.as_ref()?;
+    let text = editor.buffer(native.buffer)?.text();
+    let end = native.placed.start(row + 1).checked_sub(1)?;
+    Some(text.line_start(text.offset_to_point(end).row))
+}
+
+/// The row whose finished turn's line `offset` is on, if it is on one.
+fn on_worked(editor: &Editor, native: &Native, offset: usize) -> Option<usize> {
+    let row = native.placed.row_at(offset)?;
+    let line = worked_line(editor, native, row)?;
+    (offset >= line).then_some(row)
 }
 
 /// The row at `offset`, the call of an open row of several that it is on, and where that

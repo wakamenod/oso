@@ -110,7 +110,7 @@ impl App {
         let notes = past.after();
         // Whether the conversation's first message is among them.
         let first = !past.cut && !matches!(past.since, Since::After { .. });
-        let changes = native.rows.past(past.said, first);
+        let changes = native.rows.past_at(past.said, &past.at, first);
         for note in notes.iter().chain(&waiting) {
             native.rows.note(note);
         }

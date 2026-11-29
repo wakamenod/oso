@@ -859,7 +859,10 @@ each tool call one row: `▸` folded, `▾` open, `·` with nothing to open, `�
 asks), `✗` failed or denied. A subagent's rows, and the calls of an opened row of several, have
 a `│` at the left. Only oso's marks stand in the first two columns, so nothing Claude writes passes
 for one. An edit shows open, its first 40 lines numbered, and an open result its first
-12 lines; each turn's time and cost is at the right. Questions you answered are one row, each
+12 lines; each turn's time and cost is at the right. Once a turn ends, all it did between your
+message and its last reply folds to one line, `▸ Worked 2 min 14 s · 7 tools (Bash 3, Read 2, …)`:
+`TAB` on that line opens the turn, and `C-u TAB` opens every turn, or folds them all again; a
+search does not look into a folded turn. Questions you answered are one row, each
 question's header and your answer (`Scope → The whole workspace · Lang → Rust`), cut at the
 window's edge; `TAB` opens it on the whole questions, their options and your answers. In the
 session's buffer, `TAB` folds
@@ -867,7 +870,7 @@ or unfolds the row at point, `RET` on an address in a reply opens it in your bro
 `http` one is copied) and on a file's path opens the file in the next window, at the line written
 after it, and elsewhere shows a tool call's whole result in `*result: NAME*`, which agents cannot
 read, `w` copies a reply as the Markdown Claude wrote, `n` and `p` move between
-your messages, and `]` and `[` between tool rows. Replies show without their Markdown's marks,
+your messages, and `]` and `[` between tool rows and the lines of folded turns. Replies show without their Markdown's marks,
 and a table as a box as wide as the window lets it, at most 100 columns, once its last row came (one
 with too many columns for the window stays as written);
 `M-w` copies what shows.

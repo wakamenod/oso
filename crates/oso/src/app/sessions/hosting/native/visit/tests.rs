@@ -222,6 +222,8 @@ fn the_calls_paths_come_newest_first_each_once() {
         depth: 0,
         folded: false,
         gap: false,
+        hidden: false,
+        worked: None,
     };
     let rows = [
         row(vec![tool("/a"), tool("/b")]),
