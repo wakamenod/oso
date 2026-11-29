@@ -22,7 +22,7 @@ use oso_core::buffer::BufferId;
 use oso_core::command::Reach;
 use oso_core::editor::AgentChannel;
 use oso_core::minibuffer::PromptId;
-use oso_platform::control::{Peer, PeerProcess};
+use oso_platform::control::Peer;
 
 mod admit;
 mod open;
@@ -39,6 +39,7 @@ use super::shell::Loop;
 use crate::channel::protocol::{Arg, Op};
 use crate::channel::{self, Connection, Event, Reply};
 use crate::dispatch::Given;
+use crate::sessions::bridge::Starts;
 
 /// How long a question the channel caused takes no answer after the last key.
 pub const QUIET: Duration = Duration::from_millis(500);
@@ -246,9 +247,14 @@ impl App {
                 peer,
                 session,
                 parent_started,
+                started,
             } => {
                 if let Some(reply) = reply {
-                    self.agent_claims(connection, &peer, (&session, parent_started), reply);
+                    let starts = Starts {
+                        process: started,
+                        parent: parent_started,
+                    };
+                    self.agent_claims(connection, &peer, (&session, starts), reply);
                 }
             }
             Event::Gone => self.agent_gone(connection),
@@ -365,26 +371,6 @@ impl App {
             self.agent_log("an agent left");
         }
         self.request_redraw();
-    }
-
-    /// The connection of `peer` claims to be the bridge of the hosted session `session`: it is
-    /// let in unasked if it is, and the server is told.
-    fn agent_claims(
-        &mut self,
-        connection: Connection,
-        peer: &Peer,
-        (session, parent_started): (&str, Option<std::time::SystemTime>),
-        reply: std::sync::mpsc::Sender<Reply>,
-    ) {
-        // An answer that comes after the server stopped waiting is undone: the server treats
-        // the connection as any agent's, which asks the person, and it holds no session.
-        let answer = |bridges: bool| reply.send(Ok(serde_json::Value::Bool(bridges))).is_ok();
-        if let Some(name) = self.session_bridge(connection, peer, session, parent_started, answer) {
-            self.agent.connected.push(connection);
-            let pid = peer.process.as_ref().map_or(0, PeerProcess::pid);
-            self.agent_log(&format!("pid {pid}: let in as session {name}'s bridge"));
-            self.request_redraw();
-        }
     }
 
     /// Answers a request of a connection the person let in.

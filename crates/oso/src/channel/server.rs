@@ -117,6 +117,9 @@ pub enum Event {
         /// When the peer's parent started, as the system says, read here, off the UI
         /// thread: a carried session's `claude` must match it (ADR 0120, step 11).
         parent_started: Option<std::time::SystemTime>,
+        /// When the peer itself started, read as `parent_started` is: a session's bridge slot
+        /// is kept for the process that first held it.
+        started: Option<std::time::SystemTime>,
     },
     /// A request from a connection the person let in.
     Op(Op),

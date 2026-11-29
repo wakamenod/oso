@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29)
 - Date: 2026-11-21
 
 ## Context
@@ -573,6 +573,10 @@ check's change.
   it. The bridge connects to the sessions' socket as MCP's `initialize` comes, before the
   session's first turn, so that a command the session runs, whose parent is the session's
   `claude` too, cannot take the slot first; a second claimant is refused, and the person told.
+  Amended on 2026-11-29: the slot is bound to the process that first held it while the
+  session's `claude` runs, so one that claims it after that connection dropped is refused
+  too, and only the same bridge connects again (ADR 0121, "A bridge slot is kept for its
+  first process, as amended").
   The bridge sends the tool's name, the call's id and its input, if that is at most 64 KiB as
   JSON, and gives the CLI back the input it sent, unchanged, as `updatedInput` on an `allow`
   (but an `AskUserQuestion`'s, which takes the person's answers, part 2e-2, and an
