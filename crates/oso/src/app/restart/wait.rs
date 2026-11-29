@@ -16,6 +16,8 @@
 
 use std::time::Instant;
 
+use oso_core::buffer::BufferId;
+
 use super::super::App;
 use super::super::idle_quit::IdleClock;
 use super::super::shell::Loop;
@@ -35,6 +37,27 @@ impl App {
         let named = crate::commands::session::names(&self.editor, &holding);
         self.editor
             .message(waiting_for(&named, self.others_starting()));
+        true
+    }
+
+    /// `oso-restart` ran, its question answered: what has background work now is what the
+    /// person agreed to end (part 4b, amended 2026-11-29).
+    pub(in crate::app) fn restart_asked_for(&mut self) {
+        self.restart.agreed = self.editor.background_sessions().collect();
+        self.begin_restart();
+    }
+
+    /// Whether background work started, while the restart waited, in a native session the
+    /// person was not asked about: if it did, the restart stops and the echo area names them.
+    pub(super) fn background_since_asked(&mut self) -> bool {
+        let new = unagreed(&self.restart.agreed, self.editor.background_sessions());
+        if new.is_empty() {
+            return false;
+        }
+        let named = crate::commands::session::names(&self.editor, &new);
+        self.editor.set_restart_when_idle(false);
+        self.restart.agreed.clear();
+        self.editor.message(started_while_waiting(&named));
         true
     }
 
@@ -95,6 +118,23 @@ impl App {
     }
 }
 
+/// The native sessions with background work `now` that had none when `oso-restart` ran, as
+/// `agreed` lists those, whose work its question named (ADR 0165, part 4b, amended
+/// 2026-11-29). O(agreed × now), both a handful.
+fn unagreed(agreed: &[BufferId], now: impl IntoIterator<Item = BufferId>) -> Vec<BufferId> {
+    (now.into_iter())
+        .filter(|id| !agreed.contains(id))
+        .collect()
+}
+
+/// What the echo area says when background work started, in the buffers `named`, while the
+/// restart waited: no question opens from a background event (ADR 0072).
+fn started_while_waiting(named: &str) -> String {
+    format!(
+        "oso-restart: background work started in {named} while it waited; everything stays here"
+    )
+}
+
 /// Whether the restart that waits is due at `now`, as `clock` has it, with something `held`
 /// or not. Due while it is `deferred`, the clock starts again: it is tried once more after a
 /// whole hold.
@@ -125,7 +165,7 @@ mod tests {
     use oso_core::buffer::BufferId;
     use oso_core::editor::Editor;
 
-    use super::{IdleClock, due_now, waiting_for};
+    use super::{IdleClock, due_now, started_while_waiting, unagreed, waiting_for};
     use crate::commands::session::names;
 
     fn sessions(count: usize) -> (Editor, Vec<BufferId>) {
@@ -182,5 +222,22 @@ mod tests {
         assert!(!due_now(&mut clock, false, false, later + hold));
         assert!(due_now(&mut clock, false, false, later + hold + hold));
         assert_eq!(clock.next_wake(), None, "tried once");
+    }
+
+    #[test]
+    fn background_work_the_person_was_not_asked_about_refuses_the_restart() {
+        let (editor, ids) = sessions(3);
+        // As asked: nothing new.
+        assert!(unagreed(&ids[..2], ids[..2].iter().copied()).is_empty());
+        // One ended meanwhile: nothing new either.
+        assert!(unagreed(&ids[..2], ids[..1].iter().copied()).is_empty());
+        // Work started in a session that had none when `oso-restart` ran.
+        let new = unagreed(&ids[..1], ids.iter().copied());
+        assert_eq!(new, ids[1..]);
+        assert_eq!(
+            started_while_waiting(&names(&editor, &new)),
+            "oso-restart: background work started in *claude: s1*, *claude: s2* while it \
+             waited; everything stays here"
+        );
     }
 }

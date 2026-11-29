@@ -208,6 +208,28 @@ impl Editor {
             .filter(|(_, buffer)| buffer.is_native_session() && buffer.is_busy())
             .map(|(id, _)| *id)
     }
+
+    /// Notes whether the native session shown in buffer `id` runs background work, such as a
+    /// shell, an agent or a watch its tools left running, as its stream lists it: ending its
+    /// process ends that work, which `oso-restart` asks about first (ADR 0165, part 4b). It
+    /// does not make the buffer busy. Nothing happens to another buffer.
+    pub fn set_session_background(&mut self, id: BufferId, background: bool) {
+        if let Some(buffer) = self
+            .buffer_mut(id)
+            .filter(|buffer| buffer.is_native_session())
+        {
+            buffer.set_background(background);
+        }
+    }
+
+    /// The native session buffers whose process runs and runs background work, in the order
+    /// they were made.
+    pub fn background_sessions(&self) -> impl Iterator<Item = BufferId> + '_ {
+        self.buffers
+            .iter()
+            .filter(|(_, buffer)| buffer.is_native_session() && buffer.has_background_work())
+            .map(|(id, _)| *id)
+    }
 }
 
 /// Whether the session flags of a terminal (ADR 0121, 0132, 0133) apply to `buffer`: a
