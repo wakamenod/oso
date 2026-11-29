@@ -1,18 +1,22 @@
 //! What the commands of ADR 0121 step 3 ask, carried out: `*Spaces*` and its rows, showing a
 //! session (in its space, Q2), spaces and zoom, a live explain, and a stop that asks first
 //! while a session works or needs input (Q8); and step 5's sends and message follows, in
-//! `sending`; and a native session's buffer's keys (ADR 0165), carried out in `hosting`. The
-//! question is the host's, as only the app knows a session's state.
+//! `sending`; and a native session's buffer's keys (ADR 0165), carried out in `hosting`; and
+//! spaces off and on (ADR 0194), in `on_off`. The question is the host's, as only the app
+//! knows a session's state.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
+
+pub(super) mod on_off;
 
 use std::path::Path;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::{Editor, RowAction, SessionRequest};
+use oso_core::editor::{Editor, RowAction, SessionRequest, SpaceRequest};
 use oso_core::project::same_place;
 
 use crate::app::App;
+use crate::commands::agent_sessions::SPACES_OFF;
 use crate::sessions::list::{Key, Line};
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::{Refused, Zoom};
@@ -22,13 +26,36 @@ use crate::sessions::worker::{Job, SessionKey};
 /// What a refused space switch or zoom says.
 const PROMPT_OPEN: &str = "Close the prompt first";
 
+/// Whether `request` needs spaces on (ADR 0194): `*Spaces*` and its rows, a space switch, and
+/// the space commands but `space-confirm`, which answers a question oso already asked.
+fn needs_spaces(request: &SessionRequest) -> bool {
+    match request {
+        SessionRequest::ShowList
+        | SessionRequest::Space(_)
+        | SessionRequest::Row { .. }
+        | SessionRequest::Regroup
+        | SessionRequest::CycleFolds
+        | SessionRequest::PaneWidth(_)
+        | SessionRequest::Refresh => true,
+        SessionRequest::Spaces(request) => !matches!(request, SpaceRequest::Confirmed),
+        _ => false,
+    }
+}
+
 impl App {
     /// Carries out `request`, one of step 3's. Returns it back if it is not one.
     pub(in crate::app) fn session_request(
         &mut self,
         request: SessionRequest,
     ) -> Option<SessionRequest> {
+        // What needs spaces says so while they are off (ADR 0194); the commands refuse before
+        // their prompts, and this holds for any other way in.
+        if self.watch.spaces.is_off() && needs_spaces(&request) {
+            self.editor.message(SPACES_OFF);
+            return None;
+        }
         match request {
+            SessionRequest::SpacesMode(on) => self.set_spaces(on),
             SessionRequest::ShowList => self.toggle_sessions_list(),
             // `session-search`'s rows and views (ADR 0145).
             SessionRequest::GoToConversation { session, .. } => self.go_to_conversation(&session),
@@ -207,10 +234,26 @@ impl App {
         }
     }
 
-    /// Switches to space `at`, keeping the file buffer shown last in the space left.
+    /// Switches to space `at`, keeping the file buffer shown last in the space left. Nothing
+    /// while spaces are off (ADR 0194): what asked shows its buffer in the frame's tree.
     pub(in crate::app) fn enter_space(&mut self, at: usize) {
+        if self.watch.spaces.is_off() {
+            return;
+        }
         // The review layout leaving the frame keeps its state (ADR 0184).
         self.keep_review_layout_state();
+        self.note_space_left();
+        if self.watch.spaces.enter(&mut self.editor, at) == Err(Refused) {
+            self.editor.message(PROMPT_OPEN);
+        }
+        // The modeline names the space in front (ADR 0159), and the space prompts' lists are its
+        // or begin with it.
+        self.sessions_touched();
+    }
+
+    /// The space in front, as the frame's tree leaves it, keeps the session or the file buffer
+    /// the tree's window shows, for its next first entry.
+    pub(super) fn note_space_left(&mut self) {
         let shown = tree_buffer(&mut self.editor);
         let is_session = self.hosting.table().by_buffer(shown).is_some();
         if let Some(from) = self.watch.spaces.current() {
@@ -221,12 +264,6 @@ impl App {
             };
             self.watch.spaces.showed(from, session, file);
         }
-        if self.watch.spaces.enter(&mut self.editor, at) == Err(Refused) {
-            self.editor.message(PROMPT_OPEN);
-        }
-        // The modeline names the space in front (ADR 0159), and the space prompts' lists are its
-        // or begin with it.
-        self.sessions_touched();
     }
 
     /// `RET` on the row of the worktree at `path` (ADR 0131, step 2b): the session there, in

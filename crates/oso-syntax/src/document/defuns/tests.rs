@@ -216,6 +216,30 @@ fn cpp_namespaces_classes_and_methods() {
     assert!(defuns(&document)[6].2.starts_with("void app::"));
 }
 
+/// Ruby's methods, `def self.x` among them, classes and modules nest; of `A::B` the name is
+/// `B`, and a `class << self` is no defun of its own (ADR 0192).
+#[test]
+fn ruby_modules_classes_and_methods() {
+    let text = "module Shop\n  class Cart < Base\n    def initialize; end\n\n    \
+                def self.build = new\n\n    class << self\n      def make; end\n    end\n  \
+                end\nend\n\nclass Shop::Item\nend\n\ndef main\nend\n";
+    let document = highlighted(Language::Ruby, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Module, "Shop"),
+            (Type, "Cart"),
+            (Method, "initialize"),
+            (Method, "build"),
+            (Method, "make"),
+            (Type, "Item"),
+            (Method, "main"),
+        ])
+    );
+    assert!(defuns(&document)[1].2.starts_with("class Cart"));
+    assert!(defuns(&document)[3].2.starts_with("def self.bui"));
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

@@ -1,5 +1,5 @@
 //! `*Spaces*` in the side window (ADR 0121, Q1): shown on its own while oso has a session
-//! that is not archived, until the person hides it; rendered to the side window's width only
+//! that is not archived and spaces are on (ADR 0194), until the person hides it; rendered to the side window's width only
 //! while it is shown, with point kept on the row it was on.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
@@ -38,6 +38,8 @@ pub(super) struct View {
     pub(super) shown: bool,
     /// The person hid it: it is not shown again on its own while this oso runs.
     pub(super) hidden: bool,
+    /// What it was as spaces went off, for when they come on (ADR 0194).
+    pub(super) left: super::requests::on_off::PaneLeft,
     /// The text it was last given, so that the same text is not set again.
     text: String,
     /// The highlights it was last given, so that a blink's beat sets its faces alone.
@@ -162,9 +164,9 @@ impl App {
         self.watch.stale = true;
     }
 
-    /// Shows the side window on its own while a session is not archived, unless the person
-    /// hid it (Q1), and renders `*Spaces*` while it is shown. Returns whether what shows
-    /// changed.
+    /// Shows the side window on its own while a session is not archived and spaces are on,
+    /// unless the person hid it (Q1), and renders `*Spaces*` while it is shown. Returns whether
+    /// what shows changed.
     pub(super) fn show_sessions_list(&mut self, entries: &[Entry], now: Instant) -> bool {
         let mut changed = false;
         if self.watch.view.shown && !self.sessions_list_shown() {
@@ -175,7 +177,8 @@ impl App {
         let any = entries
             .iter()
             .any(|entry| matches!(entry.key, Key::Hosted(_)) && !entry.archived);
-        if any && !self.watch.view.hidden && self.editor.side_window().is_none() {
+        let on = !self.watch.spaces.is_off();
+        if any && on && !self.watch.view.hidden && self.editor.side_window().is_none() {
             let buffer = self.sessions_buffer();
             self.editor.show_side_window(buffer, self.pane_columns());
             self.watch.view.shown = true;

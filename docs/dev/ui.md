@@ -1005,7 +1005,7 @@ As Emacs's motion by balanced expressions
   the mark a sexp on and shows the region; again, or while the region shows, it moves the mark
   on. `C-M-t` drags the sexp before point past the next; `C-u 0 C-M-t` swaps the sexps at point
   and the mark.
-- Strings and comments are as the highlighting says; with none (Swift, LaTeX, C, C++, Ruby,
+- Strings and comments are as the highlighting says; with none (Swift, LaTeX, C, C++,
   Bash, Fundamental, a buffer that may hold secrets, past 2 MiB, or before the first report), each line is read on
   its own.
 - The echo area says Emacs's words: "Containing expression ends prematurely", "Unbalanced
@@ -1159,14 +1159,15 @@ step 3):
 - `C-M-l` (`reposition-window`) scrolls so that the defun point is in starts at the window's
   top, its comment with it, unless point would then be below the window: then point's line is
   at the bottom.
-- With no highlights (Swift, LaTeX, C, C++, Ruby, Bash, Fundamental, a buffer past 2 MiB or
+- With no highlights (Swift, LaTeX, C, C++, Bash, Fundamental, a buffer past 2 MiB or
   before the first report), a head inside a string or a block comment that spans lines is taken as one. A
   defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C and C++ the highlighter's definitions query finds
-  the defuns once a buffer is highlighted whole (step 7): a class's methods with no keyword, an
-  `impl`'s items, functions held in variables, C's functions and types with a body, and C++'s
-  namespaces, classes and methods, named in full when defined as `Box::run` (ADR 0192). The keys go by those, and stop where the lines
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++ and Ruby the highlighter's definitions query
+  finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
+  keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
+  C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
+  `def self.x` (ADR 0192). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the text around the selected one beside it, as `C-.` lists the marks. In the languages above a
@@ -1331,11 +1332,11 @@ which refuse an internal buffer. Go, TypeScript, TSX and JavaScript are highligh
 0147), and HTML, CSS, JSON and YAML (ADR 0157): an HTML page's `<script>` is JavaScript, or
 JSON when its `type` says so, and its `<style>` CSS, up to 16 KiB an element. C (`.c`) and
 C++ (`.cpp`, `.cc`, `.h` and the like) are highlighted too (ADR 0192), and so is their code in
-Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`. LaTeX and Swift
-have no highlighting yet: they are
-there for their language servers (ADR 0138). Ruby (`.rb`, `Gemfile`, `Rakefile` and the like)
-and Bash (`.sh`, `.bashrc`, and zsh's files) have modes, and their grammars come next (ADR
-0192). Setting a mode again, the same one too, gives a
+Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`; and Ruby (`.rb`,
+`Gemfile`, `Rakefile` and the like), a string's `#{…}` drawn as code, in fences tagged `rb` or
+`ruby`. LaTeX and Swift have no highlighting yet: they are
+there for their language servers (ADR 0138). Bash (`.sh`, `.bashrc`, and zsh's files) has a
+mode, and its grammar comes next (ADR 0192). Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 2 MiB, or with a line longer than
 16 KiB (minified or generated code), stays plain (ADR 0147). The modeline names
 the mode.

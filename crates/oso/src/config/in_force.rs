@@ -48,6 +48,10 @@ pub struct Changes {
     /// What to say of `[sessions] agents_start_without_asking`: not applied, or applying from
     /// the next start.
     pub agent_starts_later: Option<String>,
+    /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
+    pub spaces_off: bool,
+    /// What to say of a changed `[spaces] enabled`, which applies from the next start.
+    pub spaces_later: Option<String>,
 }
 
 /// Whether sessions oso hosts may start sessions without asking, and how many each, as
@@ -132,6 +136,8 @@ pub struct InForce {
     pub sessions: super::settings::Sessions,
     /// `[dictation]`, read when a dictation starts (ADR 0175).
     pub dictation: super::Dictation,
+    /// `[jejeje]`, read when `je` is looked for and when a jejeje command runs (ADR 0191).
+    pub jejeje: super::Jejeje,
     /// `[terminal]`, as the file gives it: it applies to the next terminal started (ADR 0120).
     pub terminal: super::Terminal,
     /// `[spaces]`: it applies to the next space made (ADR 0136).
@@ -169,6 +175,7 @@ impl InForce {
             }),
             sessions: super::settings::Sessions::default(),
             dictation: super::Dictation::default(),
+            jejeje: super::Jejeje::default(),
             terminal: super::Terminal::default(),
             spaces: super::Spaces::default(),
             lsp: super::Lsp::default(),
@@ -210,6 +217,7 @@ impl InForce {
             }),
             sessions: settings.sessions.clone(),
             dictation: settings.dictation.clone(),
+            jejeje: settings.jejeje.clone(),
             terminal: settings.terminal.clone(),
             spaces: settings.spaces.clone(),
             lsp: settings.lsp.clone(),
@@ -245,6 +253,16 @@ impl InForce {
             })
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
+        // The state at oso's start; a later change never switches the frame under the person,
+        // and a restart's state carries its own (ADR 0194).
+        let enabled = self.spaces.enabled();
+        let spaces_off = look.launch && !look.handed_over && !enabled;
+        let spaces_later = (!look.launch && enabled != before.spaces.enabled()).then(|| {
+            format!(
+                "{name}: [spaces] enabled = {enabled} applies from the next start; \
+                 C-c t s switches spaces now"
+            )
+        });
         Changes {
             aids,
             electric_indent,
@@ -254,6 +272,8 @@ impl InForce {
             later,
             agent_starts,
             agent_starts_later,
+            spaces_off,
+            spaces_later,
         }
     }
 
@@ -349,6 +369,7 @@ mod tests {
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
+                jejeje: crate::config::Jejeje::default(),
                 terminal: crate::config::Terminal::default(),
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),
@@ -409,6 +430,7 @@ mod tests {
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
                 sessions: crate::config::settings::Sessions::default(),
                 dictation: crate::config::Dictation::default(),
+                jejeje: crate::config::Jejeje::default(),
                 terminal: crate::config::Terminal::default(),
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),
@@ -444,6 +466,8 @@ mod tests {
             later: None,
             agent_starts: None,
             agent_starts_later: None,
+            spaces_off: false,
+            spaces_later: None,
         };
         assert_eq!(changes(&compiled, &compiled, LATER), none);
         let off = Some(AgentStarts {
@@ -627,6 +651,41 @@ mod tests {
             None,
             "the handoff's wins"
         );
+    }
+
+    #[test]
+    fn spaces_start_off_only_from_the_launch_and_a_later_change_waits_for_the_next_start() {
+        let on = InForce::compiled(THEMES);
+        let mut off = on.clone();
+        off.spaces.enabled = Some(false);
+        let launch = changes(&off, &on, LAUNCH);
+        assert!(launch.spaces_off);
+        assert_eq!(launch.spaces_later, None);
+        assert!(!changes(&on, &on, LAUNCH).spaces_off, "on by default");
+        let later = changes(&off, &on, LATER);
+        assert!(!later.spaces_off, "never switched by a reload");
+        assert_eq!(
+            later.spaces_later.as_deref(),
+            Some(
+                "config.toml: [spaces] enabled = false applies from the next start; C-c t s \
+                 switches spaces now"
+            )
+        );
+        assert_eq!(changes(&off, &off, LATER).spaces_later, None);
+    }
+
+    #[test]
+    fn a_restarts_handoff_before_the_launchs_look_keeps_the_spaces_it_carried() {
+        let on = InForce::compiled(THEMES);
+        let mut off = on.clone();
+        off.spaces.enabled = Some(false);
+        let handed = Look {
+            handed_over: true,
+            ..LAUNCH
+        };
+        let look = changes(&off, &on, handed);
+        assert!(!look.spaces_off, "the state's spaces stand");
+        assert_eq!(look.spaces_later, None);
     }
 
     #[test]

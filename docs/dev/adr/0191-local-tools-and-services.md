@@ -194,6 +194,48 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   menu's head or a macro is refused with "not set up", and the dev socket's `run-command` and
   the agent channel refuse it as no command of that name, and `commands` leaves it out.
 
+## jejeje's base (step 3, J1), as built
+
+- **Commands:** `jejeje-browse-problem`, `jejeje-template` and `jejeje-version`, `Person`,
+  ask the host through `oso_core::editor::JejejeRequest` (`Editor::request_jejeje`,
+  `Editor::take_jejeje_requests`), each naming the buffer it ran in; the author approved the
+  three. The host (`app/jejeje.rs`) reads from the buffer its directory, its file's name and its
+  project's root, and hands them to its thread, `oso-jejeje`, which runs one job at a time.
+- **Finding `je`** (`app/jejeje/je.rs`): a look at start (as soon as there is no file, else at
+  the first look at it) and at each look at `config.toml` that brings something new, and again
+  by each command, with the buffer's project left out of `PATH`. On Windows only an `.exe`.
+  `jejeje-*` and the `jejeje` menu are hidden from the start until a look finds `je`, beside a
+  dev build's stand-ins (`App::refresh_hidden`).
+- **Runs:** `je -V` and `je config template_dir`, through the git runner's bounded reads: the
+  base variables and `NO_COLOR=1`, input closed, the home directory as the working directory
+  (not oso's own, which may be a project's), a session of its own, 10 s, at most 1 MiB of
+  output, standard error's start in a failure. The echo area shows the first line, written out
+  as git's run text is (`git::printable`).
+- **`.je-meta.json`** (`app/jejeje/meta.rs`): from the buffer's directory up, a regular file
+  of this user's, opened without waiting and not through a link at its name (a project's link
+  could lead to a file outside it), at most 256 KiB; `url` and each task's `id` and `url` are
+  read. The task is the directory's name, told apart from case; without it, the contest's page.
+  A judge's page is `https://` and one of the four hosts as written, no user part or port, and
+  only `open_link`'s plain characters. Another `http(s)` address of those characters goes to
+  the kill ring and the echo area; anything else to the echo area alone, written out, so that
+  what is pasted from the kill ring is never a command.
+- **`jejeje-template`:** the value after `=` on `je config template_dir`'s first line, or the
+  line, `~/` taken as home; an absolute path of printable characters only. A missing directory
+  is made (0700 on Unix) and the echo area says so; then the file of the buffer's file name
+  there, if it is a regular file, else the directory's listing.
+- **`[jejeje]`** (`config/jejeje.rs`): `je`, `tle` (0.1 to 60 s, 2 unless set) and
+  `[jejeje.run.<extension>]` with `compile` and `run`, parsed now for `jejeje-test` (J2):
+  extensions of lower-case letters and digits, at most 64 tables; words with no control, only
+  the four placeholders in braces, the program a plain name, an absolute path or `{out}`, and no
+  space in `run`. oso's own: `cpp`, `cc`, `cxx` (g++), `c` (gcc), `rs` (rustc), `go` (go build),
+  `py` (python3), `js` (node), `rb` (ruby).
+- **Trust:** jejeje's commands run in any project, trusted or not, `je test` and `je prepare`
+  to come too: the author's exception to "an external tool runs only in a trusted project",
+  2026-11-29, as `je` gets only oso's fixed arguments, the project is left out of `PATH`, its
+  working directory is the home directory, and only the four judges' pages open.
+- **The menu** on `C-c j` has `w`, `T` and `V`; `p`, `t` and `i` come with their commands
+  (J2, J3), as the built-in menus leave out a head whose command is not there.
+
 ## The author's choices
 
 On 2026-11-29, through the orchestrator: curl over a new HTTP crate; hidden until set up;

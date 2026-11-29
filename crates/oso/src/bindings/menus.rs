@@ -17,11 +17,16 @@ use crate::commands::agent_sessions::{ARCHIVE_LABEL, PIN_LABEL, agents_menu};
 mod vcs;
 
 /// The keys bound to built-in menus in the default global keymap, as `(keys, menu)`: the
-/// toggles (ADR 0117, Q25) and the Agents menu (ADR 0143); the rest are reached from another
+/// toggles (ADR 0117, Q25), the Agents menu (ADR 0143) and jejeje's, bound only once `je` is
+/// found (ADR 0191); the rest are reached from another
 /// menu, with `M-x open-menu` or a key in `config.toml`. The review menu is the agents menu's
 /// `V`, and opens from `review-layout`, its `v`, with `C-u`, or while no review was left or
 /// saved (ADR 0184).
-pub const MENU_KEYS: &[(&str, &str)] = &[("C-c t", "toggles"), ("C-c a", "agents")];
+pub const MENU_KEYS: &[(&str, &str)] = &[
+    ("C-c t", "toggles"),
+    ("C-c a", "agents"),
+    ("C-c j", "jejeje"),
+];
 
 /// One head of a built-in menu: its keys, command (or switch's or menu's name), label, whether
 /// it stays, a fixed count, and whether it flips a switch or opens a menu rather than run a
@@ -105,8 +110,8 @@ const THEME_LABEL: &str = "theme";
 /// closes the menu. A test keeps it in step with the renderer's themes.
 const THEME_NOTE_CELLS: usize = 5;
 
-/// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair, and
-/// whitespace cleanup. Each toggling command has a `state`, so its head shows `[x]` or `[ ]`.
+/// The toggles: the visual aids, line numbers, truncation, highlighting, the theme pair,
+/// whitespace cleanup, and spaces (ADR 0194). Each toggling command has a `state`, so its head shows `[x]` or `[ ]`.
 const TOGGLES: BuiltInMenu = BuiltInMenu {
     name: "toggles",
     title: "Toggles",
@@ -134,6 +139,8 @@ const TOGGLES: BuiltInMenu = BuiltInMenu {
             ],
         ),
         ("Theme", &[exit("T", "toggle-theme", THEME_LABEL)]),
+        // Spaces off and on (ADR 0194).
+        ("Spaces", &[exit("s", "spaces-mode", "spaces")]),
     ],
     describe: Some(describe_toggles),
 };
@@ -377,8 +384,29 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
     describe: Some(agents_menu),
 };
 
+/// jejeje's (ADR 0191), on `C-c j` once `je` is found: the problem's page, the template and
+/// the version. `p` (prepare), `t` (test) and `i` (info) come with their commands.
+const JEJEJE: BuiltInMenu = BuiltInMenu {
+    name: "jejeje",
+    title: "jejeje",
+    groups: &[
+        (
+            "Problem",
+            &[exit("w", "jejeje-browse-problem", "problem's page")],
+        ),
+        (
+            "je",
+            &[
+                exit("T", "jejeje-template", "template"),
+                exit("V", "jejeje-version", "version"),
+            ],
+        ),
+    ],
+    describe: None,
+};
+
 /// The built-in menus, in the order their ids are given.
-const BUILT_IN: [&BuiltInMenu; 17] = [
+const BUILT_IN: [&BuiltInMenu; 18] = [
     &TOGGLES,
     &WINDOWS,
     &JUMPS,
@@ -396,6 +424,7 @@ const BUILT_IN: [&BuiltInMenu; 17] = [
     &vcs::PULL_REQUEST_MERGE,
     &AGENTS,
     &REVIEW_START,
+    &JEJEJE,
 ];
 
 /// The built-in menus over the commands in `registry`. A head whose command `registry` lacks is

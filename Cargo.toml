@@ -2,7 +2,7 @@
 members = ["crates/*"]
 # Third-party crates oso builds from its own patched copy (`[patch.crates-io]`, below); not
 # members, so they keep their own manifests and are not linted, formatted or tested here.
-exclude = ["patches/tree-sitter-yaml"]
+exclude = ["patches/tree-sitter-ruby", "patches/tree-sitter-yaml"]
 resolver = "3"
 
 [workspace.package]
@@ -94,6 +94,9 @@ tree-sitter-yaml = "=0.7.2"
 tree-sitter-c = "=0.24.2"
 # ADR 0192. Its external scanner keeps a raw string's delimiter, at most 16 characters.
 tree-sitter-cpp = "=0.23.4"
+# ADR 0192. Its external scanner keeps stacks of literals and heredocs. Built from oso's copy in
+# `patches/` (see `[patch.crates-io]`).
+tree-sitter-ruby = "=0.23.1"
 
 # Dev-only (the `dev` features, ADR 0016). Release builds never contain them.
 # Deflate for screenshot PNGs. Pure Rust, forbids `unsafe`.
@@ -134,7 +137,8 @@ debug = false
 lto = true
 codegen-units = 1
 
-# A crate oso builds from its own copy: the released crate unpacked, with oso's change on top
-# (ADR 0157, `patches/README.md`). Remove the entry once a release carries the change.
+# Crates oso builds from its own copy: the released crate unpacked, with oso's change on top
+# (ADR 0157, ADR 0192, `patches/README.md`). Remove an entry once a release carries its change.
 [patch.crates-io]
+tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
 tree-sitter-yaml = { path = "patches/tree-sitter-yaml" }

@@ -25,8 +25,9 @@ use crate::language::Language;
 /// one, so that an edit spans chunks, Go's fence and a token of it, TSX's fence, a tag and a
 /// template's code, and HTML's elements of embedded code, a `type` that changes their language,
 /// YAML's item and key, and HTML's fence, C++'s template and raw string, C's directive and the
-/// C++ fence. New pieces go at the end, as do new seeds, so that each keeps its index.
-const PIECES: [&str; 38] = [
+/// C++ fence, and Ruby's interpolation, heredoc, its word again, a block's end and Ruby's fence.
+/// New pieces go at the end, as do new seeds, so that each keeps its index.
+const PIECES: [&str; 43] = [
     "fn ",
     "{",
     "}",
@@ -65,6 +66,11 @@ const PIECES: [&str; 38] = [
     "R\"(",
     "::",
     "cpp\n",
+    "#{",
+    "<<~A ",
+    "\nA\n",
+    "end\n",
+    "ruby\n",
 ];
 
 /// One edit as drawn: where it starts, as a fraction of the text in ten-thousandths, how many
@@ -72,7 +78,7 @@ const PIECES: [&str; 38] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 17] = [
+pub(super) const SEEDS: [(Language, &str, usize); 19] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -156,6 +162,16 @@ pub(super) const SEEDS: [(Language, &str, usize); 17] = [
     (
         Language::Markdown,
         "Text.\n\n```c\nint x = 1; /* c */\n```\n\n```cpp\nnamespace n { auto s = R\"(y)\"; }\n```\n",
+        40,
+    ),
+    (
+        Language::Ruby,
+        "class C < B # 日本\n  def f(x) = \"a #{x.y(1)} b\" + <<~A + %w[c d].join\n    t #{:s}\n  A\n  @v ||= {k: /r/}\nend\n",
+        40,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```ruby\ndef f = \"#{1}\"\n```\n\n- item\n\n  ```rb\n  x = <<~A\n    y\n  A\n  ```\n",
         40,
     ),
 ];

@@ -457,3 +457,46 @@ gains `amended by 0192`.
   - C++'s scanner keeps a raw string's delimiter in `wchar_t`, 16 bits on Windows: there a
     delimiter with a character past U+FFFF never closes, and the rest of the file is a string.
     Colour only; upstream's.
+
+### Step 2b: Ruby
+
+- **tree-sitter-ruby 0.23.1 from oso's copy** in `patches/tree-sitter-ruby/`: the published
+  `.crate` unpacked unchanged (its sha256 the one crates.io's index gives), then upstream's
+  commit `ad907a69`, its change to `src/scanner.c` only, bounding what the scanner serializes;
+  `[patch.crates-io]`, the workspace's `exclude`, `patches/tree-sitter-ruby.sha256` under the
+  guard test, and a section in `patches/README.md`. RustSec lists nothing for it.
+- **`Language::Ruby`** (public), `Buffer::can_highlight` takes `Mode::Ruby`, fences `rb` and
+  `ruby`, and `syntax_perf` takes `ruby`.
+- **The query,** as the Decision has it, and where it had to choose:
+  - `private`, `protected`, `public`, `private_constant` and `module_function` are `Keyword`,
+    with arguments too (`private def x`).
+  - An all-caps constant needs two characters: `C` names a class, so it is a `Type`.
+  - A string's, a regular expression's, a backtick command's and a word array's delimiters are
+    `String` with their text, a delimited symbol's `Constant`, and an interpolation's `#{` and
+    `}` plain, as JavaScript's `${` and `}` are. A word array is a run a word, so `C-M-f` takes
+    `%w[a` as one sexp.
+  - `alias`'s names are `Function`, as a method's are; `__FILE__`, `__LINE__` and
+    `__ENCODING__`, which the grammar parses as names, `Constant`.
+- **The definitions query,** from upstream's tags query: `def` and `def self.x` are methods,
+  `class` a type and `module` a module; of `A::B` the name is `B`. A `class << self` is none of
+  its own, and `alias` none.
+- **Tests:** captures, the code in `#{…}` (strings, regular expressions, commands, symbols,
+  heredocs), heredocs, a long heredoc word fresh and after edits inside it, comments as one
+  run, line breaks plain, a parse, a fence, the definitions; the property tests gain a Ruby
+  seed, a Markdown seed with Ruby fences and Ruby's pieces; the crafted tests gain `#{"`, `%w(`,
+  `<<A ` and `do |x|`, and heredocs at every length around what the scanner keeps, one and two
+  at once, a few and many open, and as many as a 16 KiB line opens.
+- **Measured** with `syntax_perf`, release, on the author's Mac, with other sessions building.
+  Input: 2 MiB of Rails' `activerecord/lib` and `actionpack/lib`:
+
+  | Input, 2 MiB | Parse | Parse and highlight | In 20 ms slices | After one key | Peak memory |
+  |---|---|---|---|---|---|
+  | Ruby, Rails | 108 ms | 205 ms | 10, the longest 20.0 ms | 1.3 ms | 141 MB |
+  | Rust (oso-core, for comparison) | 92 ms | 224 ms | 12, the longest 20.0 ms | 4.3 ms | 166 MB |
+
+  "After one key" is in one call, and one slice. A string, a regular expression or a heredoc
+  left open at the top of the same text costs 3–6 ms a key, a word array 134 ms. Crafted texts of
+  2 MiB, a few characters repeated (`"#{`, `%w(`, `x do |y|`, `(`, `{`, long method chains,
+  nested `module`, `class` and `def`, heredocs many to a line), are highlighted, or reach a
+  first parse's 5 s or the highlighting limits and stay plain, as the same kinds of text do in
+  Rust's grammar.

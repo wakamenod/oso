@@ -28,7 +28,7 @@ fn main() {
     let Some((language, fenced)) = args.next().as_deref().and_then(language) else {
         return eprintln!(
             "usage: syntax_perf \
-             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp FILE..."
+             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby FILE..."
         );
     };
     let mut text = String::new();
@@ -144,6 +144,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "yaml" => (Language::Yaml, false),
         "c" => (Language::C, false),
         "cpp" => (Language::Cpp, false),
+        "ruby" => (Language::Ruby, false),
         _ => return None,
     })
 }

@@ -350,7 +350,7 @@ fn a_key_opens_a_menu_the_file_or_the_defaults_define() {
         "C-c t" = { menu = "toggles" }
         "C-c w" = { menu = "windows" }
         "C-c n" = { menu = "nowhere" }
-        "C-c j" = { menu = "jumps" }
+        "C-c q" = { menu = "jumps" }
         "C-c x" = { open = "toggles" }
         "C-c y" = { menu = 3 }
 
@@ -372,12 +372,12 @@ fn a_key_opens_a_menu_the_file_or_the_defaults_define() {
         Some(Binding::Menu(menus.lookup("windows").unwrap()))
     );
     assert_eq!(bound("C-c n"), None);
-    assert_eq!(bound("C-c j"), None);
+    assert_eq!(bound("C-c q"), None);
     assert_eq!(
         messages(&loaded),
         [
             "5:19: \"C-c n\": no menu is named \"nowhere\"",
-            "6:19: \"C-c j\": no menu is named \"jumps\"",
+            "6:19: \"C-c q\": no menu is named \"jumps\"",
             "7:19: \"C-c x\": a key's table is { menu = \"name\" }, which opens that menu",
             "8:19: \"C-c y\": a menu is named with a string",
         ]

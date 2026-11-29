@@ -25,6 +25,7 @@ mod dictation;
 mod git;
 mod in_force;
 mod indentation;
+mod jejeje;
 mod keys;
 mod lsp;
 mod menus;
@@ -55,6 +56,7 @@ pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use git::GitSettings;
 pub use in_force::{AgentStarts, InForce, JUMP_TIMEOUT, Look};
+pub use jejeje::Jejeje;
 pub use lsp::{AlsoIn, Entry as LspEntry, InProject, Lsp, StartWhen};
 pub use modes::{MODE_COUNT, MODES};
 pub use outcome::{group_writes_note, outcome};
@@ -238,6 +240,7 @@ fn apply(
             "lsp" => settings.lsp = lsp::lsp(value, found),
             "git" => settings.git = git::git(value, found),
             "dictation" => settings.dictation = dictation::dictation(value, found),
+            "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             other => found.at(
                 name.span().start,
                 format_args!("unknown table [{}], skipped", TableName(other)),
@@ -344,6 +347,8 @@ where
 
 #[cfg(test)]
 mod dictation_tests;
+#[cfg(test)]
+mod jejeje_tests;
 #[cfg(test)]
 mod jump_tests;
 #[cfg(test)]

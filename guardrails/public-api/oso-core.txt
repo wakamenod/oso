@@ -1806,6 +1806,22 @@ impl core::fmt::Debug for oso_core::editor::IssueAct
 pub fn oso_core::editor::IssueAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::IssueAct
 impl core::marker::StructuralPartialEq for oso_core::editor::IssueAct
+pub enum oso_core::editor::JejejeRequest
+pub oso_core::editor::JejejeRequest::BrowseProblem
+pub oso_core::editor::JejejeRequest::BrowseProblem::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Template
+pub oso_core::editor::JejejeRequest::Template::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::JejejeRequest::Version
+pub oso_core::editor::JejejeRequest::Version::buffer: oso_core::buffer::BufferId
+impl core::clone::Clone for oso_core::editor::JejejeRequest
+pub fn oso_core::editor::JejejeRequest::clone(&self) -> oso_core::editor::JejejeRequest
+impl core::cmp::Eq for oso_core::editor::JejejeRequest
+impl core::cmp::PartialEq for oso_core::editor::JejejeRequest
+pub fn oso_core::editor::JejejeRequest::eq(&self, &oso_core::editor::JejejeRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::JejejeRequest
+pub fn oso_core::editor::JejejeRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::JejejeRequest
+impl core::marker::StructuralPartialEq for oso_core::editor::JejejeRequest
 pub enum oso_core::editor::JumpActionError
 pub oso_core::editor::JumpActionError::Cursor(oso_core::editor::CursorError)
 pub oso_core::editor::JumpActionError::Edit(oso_core::buffer::EditError)
@@ -2521,6 +2537,7 @@ pub oso_core::editor::SessionRequest::SendBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::ShowList
 pub oso_core::editor::SessionRequest::Space(alloc::string::String)
 pub oso_core::editor::SessionRequest::Spaces(oso_core::editor::SpaceRequest)
+pub oso_core::editor::SessionRequest::SpacesMode(core::option::Option<bool>)
 pub oso_core::editor::SessionRequest::Start
 pub oso_core::editor::SessionRequest::Start::directory: core::option::Option<std::path::PathBuf>
 pub oso_core::editor::SessionRequest::Start::name: core::option::Option<alloc::string::String>
@@ -3042,7 +3059,6 @@ impl core::marker::StructuralPartialEq for oso_core::editor::EditApplied
 pub struct oso_core::editor::Editor
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_buffer(&mut self, oso_core::buffer::Buffer) -> oso_core::buffer::BufferId
-pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
 pub fn oso_core::editor::Editor::buffer(&self, oso_core::buffer::BufferId) -> core::option::Option<&oso_core::buffer::Buffer>
 pub fn oso_core::editor::Editor::buffer_mut(&mut self, oso_core::buffer::BufferId) -> core::option::Option<&mut oso_core::buffer::Buffer>
 pub fn oso_core::editor::Editor::buffers(&self) -> impl core::iter::traits::iterator::Iterator<Item = (oso_core::buffer::BufferId, &oso_core::buffer::Buffer)>
@@ -3202,6 +3218,8 @@ pub fn oso_core::editor::Editor::walk_history(&mut self, bool) -> core::result::
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::answer_question_third(&mut self) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::ask_with_third(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2], oso_core::minibuffer::Third) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_server_edit(&mut self, alloc::vec::Vec<oso_core::editor::BufferEdit>) -> core::result::Result<oso_core::editor::EditApplied, &'static str>
 impl oso_core::editor::Editor
@@ -3634,6 +3652,8 @@ pub fn oso_core::editor::Editor::request_session(&mut self, oso_core::editor::Se
 pub fn oso_core::editor::Editor::set_front_space(&mut self, &str)
 pub fn oso_core::editor::Editor::set_listed(&mut self, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>)
 pub fn oso_core::editor::Editor::set_session_marks(&mut self, oso_core::editor::SessionMarks)
+pub fn oso_core::editor::Editor::set_spaces_on(&mut self, bool)
+pub fn oso_core::editor::Editor::spaces_on(&self) -> bool
 pub fn oso_core::editor::Editor::take_session_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::SessionRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::listed_view(&self) -> core::option::Option<oso_core::editor::ListedView<'_>>
@@ -3725,6 +3745,9 @@ pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::Rep
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
+pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::review_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::ReviewCells)
 impl oso_core::editor::Editor

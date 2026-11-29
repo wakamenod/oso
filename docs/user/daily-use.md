@@ -417,6 +417,22 @@ against the code, merges and ranks them, and tells you what holds and what it dr
 ask it about code under review, it reads the code first and cites `file:line`, and says when an
 answer is the implementer's.
 
+### Spaces off
+
+`C-c t s` (`spaces-mode`) turns spaces off, and on again, at once. Off, `*Spaces*` is hidden and
+the frame shows windows of its own, `*scratch*` alone the first time: oso is used like plain
+Emacs, with files, windows and buffers and no space in front. On again, the spaces' windows come
+back exactly as you left them, and `*Spaces*` with them unless you had hidden it; off again, the
+plain windows do. Each side keeps its own zoom and review layout, and buffers are the same on
+both.
+
+Sessions run on while spaces are off, and agents' tools work as before. `C-c a b`, `n` and `d`
+show a session in the windows you are in, and a session you start comes up there too; it joins
+a space as usual and is listed there once spaces are on. `C-c a s`, `C-c a j`, `C-c a O` and the
+space menu say that spaces are off. Set `[spaces] enabled = false` in `config.toml` to start oso
+with spaces off; a change of it applies at the next start. `oso-restart` keeps whether spaces
+are off; a quit forgets it.
+
 ### Send work to a session
 
 Select a region and press `C-c a m`, then pick the session. The region goes as its path, its
@@ -1007,6 +1023,38 @@ fix_effort = "low"
 fix_context_lines = 3
 # The least confidence a fix is made with: low, medium or high, medium unless set.
 fix_min_confidence = "low"
+```
+
+## Competitive programming with je
+
+oso drives `je`, a competitive programming CLI, as the jejeje package does in
+Emacs. It is there once oso finds `je`: `[jejeje] je` by absolute path, else `je` on your `PATH`.
+oso looks at start and each time `config.toml` changes; until it finds one, the commands below
+are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
+
+- `C-c j` opens the jejeje menu: `w` the problem's page, `T` the template, `V` the version.
+  `p` (prepare), `t` (test) and `i` (info) come later.
+- `w` (`jejeje-browse-problem`) reads the `.je-meta.json` that `je prepare` wrote, in the
+  buffer's directory or one above, and opens the page of the task named as the directory is
+  (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;
+  any other address is shown and put in the kill ring.
+- `T` (`jejeje-template`) opens `je config template_dir`: the file named as the current one,
+  else the directory's listing. A directory that is not there is made first.
+- `V` (`jejeje-version`) shows `je -V`.
+
+```toml
+[jejeje]
+# The je to run, by absolute path; else je on PATH.
+je = "/usr/local/bin/je"
+# A test's time limit, in seconds: 0.1 to 60, 2 unless set.
+tle = 2.0
+
+# How a solution is built and run, by its extension: argument arrays, no shell.
+# oso has its own for cpp, cc, cxx, c, py, rs, go, js and rb; a table replaces one.
+# {file}, {dir}, {stem} and {out} are the only placeholders, and no word of run holds a space.
+[jejeje.run.cpp]
+compile = ["g++", "-std=gnu++20", "-O2", "-o", "{out}", "{file}"]
+run = ["{out}"]
 ```
 
 ## Developing beside it

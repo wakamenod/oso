@@ -51,6 +51,8 @@ pub struct Settings {
     pub git: super::git::GitSettings,
     /// `[dictation]` (ADR 0175).
     pub dictation: super::dictation::Dictation,
+    /// `[jejeje]` (ADR 0191).
+    pub jejeje: super::jejeje::Jejeje,
 }
 
 /// `[sessions]`: how a hosted session's `claude` starts (ADR 0121).

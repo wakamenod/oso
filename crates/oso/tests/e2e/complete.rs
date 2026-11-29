@@ -83,8 +83,8 @@ fn a_command_m_x_runs_that_reads_opens_its_prompt_after() {
 }
 
 /// What the host hides until its feature is set up is not in `M-x`, and its default keys are
-/// unbound, a prefix that binds nothing else too (ADR 0191). No feature hides anything yet, so a
-/// dev build hides the stand-ins that `OSO_DEV_HIDDEN_COMMANDS` names.
+/// unbound, a prefix that binds nothing else too (ADR 0191). A dev build hides the stand-ins that
+/// `OSO_DEV_HIDDEN_COMMANDS` names, beside jejeje's while no `je` is found.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn m_x_and_the_keys_leave_out_a_hidden_command() {
@@ -106,7 +106,7 @@ fn m_x_and_the_keys_leave_out_a_hidden_command() {
             .as_array()
             .cloned()
             .unwrap_or_default();
-        names.len() == HIDDEN.len() && HIDDEN.iter().all(|name| names.contains(&json!(name)))
+        HIDDEN.iter().all(|name| names.contains(&json!(name)))
     });
 
     app.send_keys("M-x");

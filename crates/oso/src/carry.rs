@@ -180,7 +180,7 @@ pub fn export(
     let room = MAX_CARRIED.saturating_sub(items.iter().map(Item::len).sum::<usize>() + reserved);
     let kills = kills_state(editor, room, &mut items);
     let (windows, selected) = windows_state(editor, restores);
-    let state = json!({
+    let mut state = json!({
         "version": STATE_VERSION,
         "generation": generation(editor),
         "export": number,
@@ -214,7 +214,10 @@ pub fn export(
         "kills": kills,
         "histories": histories,
     });
-    let mut state = state;
+    // Said only while off: an instance from before reads the same state (ADR 0194).
+    if !editor.spaces_on() {
+        state["spaces"] = json!("off");
+    }
     add_reviews(editor, &mut state, reviews);
     fits(&state)?;
     Ok((state, Exported::new(number, items)))

@@ -77,11 +77,12 @@ those two depends on another workspace crate. Only `oso-render` uses wgpu, only
 `oso-platform`, and only the tip crate uses it. It alone links libghostty-vt, which Zig 0.17
 builds from the release `crates/oso-term/ghostty-vt.lock` pins, with oso's patch in
 `crates/oso-term/patches/` applied and checked: run `just ghostty-vt` once to
-fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. One grammar,
-tree-sitter-yaml, is built from oso's copy in `patches/` through `[patch.crates-io]`: the
-published crate with one line changed, each file's SHA-256 listed beside it and checked by
-`crates/oso/tests/architecture`, and the directory gated as dependencies are
-([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)). All of its `unsafe` is in
+fetch and check its tarballs, with Zig 0.17, minisign and `patch` installed. Two grammars,
+tree-sitter-yaml and tree-sitter-ruby, are built from oso's copies in `patches/` through
+`[patch.crates-io]`: each the published crate with its scanner changed, each file's SHA-256
+listed beside it and checked by `crates/oso/tests/architecture`, and the directory gated as
+dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
+[ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)). All of its `unsafe` is in
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
 tip crate uses it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
@@ -278,6 +279,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`app/dictation/log_view.rs`). While the text is due, the dispatcher holds an `M-v`
   (`dispatch/paste_guard.rs`) and drops it when the clipboard's types-only look finds
   TypeWhisper's marker, as TypeWhisper pastes the same text itself with Command-V.
+- **jejeje** (`app/jejeje.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 3)
+  drives `je`, the person's competitive programming CLI. Its thread, `oso-jejeje`, looks for
+  `je` (`app/jejeje/je.rs`) at start and at each new look at `config.toml`, and the host hides
+  `jejeje-*` and the `C-c j` menu until one is found (the editor's hidden names). The commands
+  (`commands/jejeje.rs`) ask the host through the editor's `JejejeRequest`; the thread runs
+  `je`, bounded, reads `.je-meta.json` from the buffer's directory up (`app/jejeje/meta.rs`),
+  and opens only a judge's `https` page. `[jejeje]` is `config/jejeje.rs`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved
@@ -814,7 +822,7 @@ The UI thread never blocks on I/O or parsing:
   reports replace it, mapped through the edits made since. Colour is applied when glyph
   instances are built, so a highlight never reshapes a row, and a report draws a frame only
   if a window shows runs it changed. Markdown's inline text and its fenced Rust, TOML, Go,
-  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C and C++, and HTML's `<script>` and
+  JavaScript, TypeScript, TSX, HTML, CSS, JSON, YAML, C, C++ and Ruby, and HTML's `<script>` and
   `<style>` as JavaScript, JSON or CSS, are parsed again, with their own grammars, wherever the
   worker highlights; a fence's or an element's grammar's query is compiled at the first one of it
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md),

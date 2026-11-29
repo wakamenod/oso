@@ -269,6 +269,8 @@ impl App {
         if let Some(aids) = state.visual_aids {
             self.editor.set_visual_aids(aids);
         }
+        // Before the windows, so that no space adopts them while spaces are off (ADR 0194).
+        self.take_carried_spaces(state.spaces_off);
         let selected = state.windows.selected;
         let ids = self.take_windows(named, state.windows);
         // Before its keys, which were typed there (ADR 0165, part 4c-2).

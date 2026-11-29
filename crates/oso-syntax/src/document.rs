@@ -343,7 +343,8 @@ impl Document {
             | Language::Json
             | Language::Yaml
             | Language::C
-            | Language::Cpp => MAX_BYTES,
+            | Language::Cpp
+            | Language::Ruby => MAX_BYTES,
         }
     }
 
@@ -423,6 +424,8 @@ mod highlight_properties;
 mod highlight_tests;
 #[cfg(test)]
 mod properties;
+#[cfg(test)]
+mod ruby_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

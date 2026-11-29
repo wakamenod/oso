@@ -161,7 +161,7 @@ impl App {
 }
 
 /// The `*scratch*` buffer, made again if it was killed.
-fn scratch(editor: &mut Editor) -> BufferId {
+pub(in crate::app) fn scratch(editor: &mut Editor) -> BufferId {
     let found = editor
         .buffers()
         .find(|(_, buffer)| buffer.name() == SCRATCH && buffer.path().is_none());

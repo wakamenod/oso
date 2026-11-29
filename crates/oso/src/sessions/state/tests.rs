@@ -267,3 +267,20 @@ fn a_streams_verdicts_count_at_once() {
     let change = tracker.verdict(SIGN, start + ms(20)).unwrap();
     assert!(change.turn_ended, "a turn's result ends it at once");
 }
+
+/// A stream's start tells idle once, from its start; a terminal's start waits for its screen.
+#[test]
+fn a_streams_start_tells_idle_once_and_a_terminals_does_not() {
+    let start = Instant::now();
+    let mut stream = Tracker::stream(start);
+    let begun = stream.begun().unwrap();
+    assert_eq!(
+        (begun.state, begun.since, begun.turn_ended),
+        (State::Idle, start, false)
+    );
+    assert_eq!(stream.begun(), None);
+    // Its first result after the start tells nothing more.
+    assert_eq!(stream.verdict(SIGN, start + ms(5)), None);
+    let mut terminal = Tracker::new(start);
+    assert_eq!(terminal.begun(), None);
+}
