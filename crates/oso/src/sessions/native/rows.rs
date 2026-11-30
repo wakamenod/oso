@@ -30,7 +30,9 @@
 //!   replayed it as one that came through oso (ADR 0181), or as a listed slash command, never
 //!   replayed (step 2d). Any other replay is a note, or nothing when a command or hook wrapped
 //!   it, so no text from elsewhere is shown as the person's words. What an agent's tool started
-//!   the session with, which oso sent too, is a brief ([`Rows::sent_brief`]).
+//!   the session with, which oso sent too, is a brief ([`Rows::sent_brief`]). A message from
+//!   another session, as its line's `origin` says, is a row of its own that starts a turn,
+//!   though the CLI marks it as its own (ADR 0200).
 //! - Rows are kept for the session's life; each holds at most what `wire`'s limits let in.
 //! - A session's earlier turns, read from its transcript at its start, are folded in by
 //!   `past` before anything its process says, and the ids of its newest messages are kept so
@@ -40,10 +42,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use super::shown::{self, LineStart};
-use super::wire::remote::Came;
 use super::wire::{
     Assistant, Block, BlockKind, Event, PartKind, Partial, Task, ToolInput, ToolResult, TurnResult,
-    User,
 };
 
 mod calls;
@@ -108,6 +108,9 @@ pub enum Kind {
     Tools(Vec<Tool>),
     /// A line from the CLI that is not the person's: a command's output, a message from afar.
     Note(String),
+    /// A message from another session, which starts a turn (ADR 0200): the name it gave
+    /// itself, if any, and what it says. Folded, it shows one line.
+    Peer { from: Option<String>, body: String },
     /// The conversation was compacted, from and to so many tokens.
     Compacted { pre: Option<u64>, post: Option<u64> },
     /// A turn ended.
@@ -185,6 +188,9 @@ pub struct Rows {
     turn_from: usize,
     /// The rows whose turn after them folds, in their order (ADR 0200).
     anchors: Vec<usize>,
+    /// The messages from another session that came while the turn under way ran, in their
+    /// order: each starts a turn of its own, which folds with the turn's result (ADR 0200).
+    splits: Vec<usize>,
 }
 
 /// A block that started: its message's id, its index, its row and its place in the row; for
@@ -213,6 +219,7 @@ impl Rows {
             width: UNSHOWN_WIDTH,
             turn_from: 0,
             anchors: Vec::new(),
+            splits: Vec::new(),
         }
     }
 
@@ -494,47 +501,6 @@ impl Rows {
         }
     }
 
-    fn user(&mut self, mut message: User) -> Vec<RowChange> {
-        self.keep(message.uuid.take(), message.parent.is_none());
-        let mut changes = Vec::new();
-        for mut result in message.results {
-            let id = result.tool_use_id.clone();
-            let mut changed = false;
-            changes.extend(self.update_call(&id, |tool| {
-                if !matches!(tool.state, ToolState::Denied(_)) {
-                    tool.state = if result.error {
-                        ToolState::Failed
-                    } else {
-                        ToolState::Done
-                    };
-                }
-                if !EDITS.contains(&tool.name.as_str()) {
-                    result.patch.clear();
-                    result.changed = (0, 0);
-                }
-                changed |= !result.error && !result.patch.is_empty();
-                tool.result = Some(result);
-            }));
-            // A change shows open: the person sees what was changed without a key.
-            if let Some(&(row, _)) = self.calls.get(&id).filter(|_| changed) {
-                self.rows[row].folded = false;
-            }
-        }
-        // A subagent's prompt is its tool call's input, shown there.
-        if message.parent.is_some() || message.synthetic || !message.replay {
-            return changes;
-        }
-        if let Some(text) = message.text {
-            changes.extend(match message.came {
-                Came::AsSaid => self.replayed(text),
-                // Not oso's, whatever its text: what oso sent still waits for its own replay.
-                Came::Elsewhere => self.not_sent(text).into_iter().collect(),
-                Came::Remote => vec![self.remote(&text)],
-            });
-        }
-        changes
-    }
-
     /// A turn ended: what still streams or runs is closed, and the result is a row. The calls
     /// stay known by their ids, so a late result or task still finds its call.
     fn result(&mut self, result: TurnResult) -> Vec<RowChange> {
@@ -555,7 +521,7 @@ impl Rows {
         self.sending_turn_ended();
         // What the turn did folds to one line, before its result (ADR 0200).
         let from = std::mem::replace(&mut self.turn_from, self.rows.len() + 1);
-        changes.extend(self.fold_turn(from, self.rows.len(), result.millis));
+        changes.extend(self.fold_split_turn(from, self.rows.len(), result.millis));
         changes.push(self.push(Kind::Result(result), 0, false));
         changes
     }

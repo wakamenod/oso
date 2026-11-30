@@ -7,11 +7,24 @@
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId};
+use oso_core::editor::Editor;
 use oso_term::Event;
 
 use super::super::App;
 use super::{HIDDEN_PACE, reads_a_password};
 use crate::terminal::{directory, hosted};
+
+/// Whether a window shows the terminal `buffer`: a tiled one, or the floating terminal's float
+/// while it shows (ADR 0202), which no tiled window's regions hold.
+fn shown(editor: &Editor, buffer: BufferId) -> bool {
+    let tiled = (editor.frame().windows().iter()).any(|(id, _)| {
+        editor
+            .window_by_id(*id)
+            .is_some_and(|w| w.buffer() == buffer)
+    });
+    let float = editor.buffer_float_layout().is_some() && editor.buffer_float() == Some(buffer);
+    tiled || float
+}
 
 impl App {
     /// A terminal's thread has a snapshot ready: the next frame takes it. A terminal no window
@@ -26,15 +39,11 @@ impl App {
         }
     }
 
-    /// Has terminal `buffer`'s snapshot taken soon: by the next frame if a window shows it,
-    /// else within [`HIDDEN_PACE`].
+    /// Has terminal `buffer`'s snapshot taken soon: by the next frame if a window shows it, the
+    /// floating terminal's float while it shows included (ADR 0202), else within
+    /// [`HIDDEN_PACE`].
     pub(in crate::app) fn take_terminal_soon(&mut self, buffer: BufferId) {
-        let shown = (self.editor.frame().windows().iter()).any(|(id, _)| {
-            self.editor
-                .window_by_id(*id)
-                .is_some_and(|w| w.buffer() == buffer)
-        });
-        if shown {
+        if shown(&self.editor, buffer) {
             self.request_redraw();
         } else {
             // Its end, or its title, is taken within a moment though no frame comes.
@@ -205,4 +214,52 @@ fn flags(snapshot: &oso_term::Snapshot, buffer: Option<&Buffer>) -> (bool, Optio
     let job =
         (!buffer.is_some_and(Buffer::hosts_session)).then_some(snapshot.foreground_job && !ends);
     (snapshot.echo_off && !ends, job)
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::buffer::Buffer;
+    use oso_core::editor::Editor;
+    use oso_core::frame::{Bound, FloatPlace, FrameSize, Percent};
+
+    use super::shown;
+
+    const CENTRE: FloatPlace = FloatPlace::Centred {
+        columns: Bound {
+            max: usize::MAX,
+            share: Percent::new(62),
+            least: 100,
+        },
+        rows: Bound {
+            max: usize::MAX,
+            share: Percent::new(62),
+            least: 0,
+        },
+    };
+
+    #[test]
+    fn the_floating_terminal_counts_as_shown_while_its_float_shows() {
+        let mut editor = Editor::with_buffer(Buffer::from_text("main.rs", ""));
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let terminal = editor.add_terminal_buffer("*float-terminal*");
+        assert!(!shown(&editor, terminal), "hidden");
+        editor.open_terminal_float(terminal, CENTRE).unwrap();
+        assert!(shown(&editor, terminal), "in the float");
+        let file = editor.tiled().0.buffer();
+        assert!(shown(&editor, file), "the window beneath");
+        editor.close_buffer_float();
+        assert!(!shown(&editor, terminal), "hidden again");
+    }
+
+    #[test]
+    fn a_terminal_in_a_tiled_window_counts_as_shown() {
+        let mut editor = Editor::default();
+        let terminal = editor.add_terminal_buffer("*terminal*");
+        assert!(!shown(&editor, terminal));
+        editor.show(terminal);
+        assert!(shown(&editor, terminal));
+    }
 }

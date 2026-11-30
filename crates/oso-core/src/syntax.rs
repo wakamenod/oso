@@ -119,7 +119,7 @@ pub enum Highlight {
     SessionPrompt,
     /// What a line of the person's starts with, such as `〉`, which its band is drawn by.
     SessionPromptMark,
-    /// What an agent wrote to start a native session.
+    /// What an agent wrote to start a native session, or another session's message to it, open.
     SessionBrief,
     /// What a line of it starts with, and who it is from, which its band is drawn by.
     SessionBriefMark,

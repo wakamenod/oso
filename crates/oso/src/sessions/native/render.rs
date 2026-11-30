@@ -20,6 +20,8 @@
 //! - Paths under the session's directory are shown relative to it.
 //! - A row in a finished turn folded to one line shows nothing; that line ends the row before
 //!   the turn's rows ([`worked`], ADR 0200).
+//! - A message from another session is one dim line that names it, open its words three columns
+//!   in on a brief's band (`peer`, ADR 0200).
 
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -27,6 +29,7 @@ use std::path::Path;
 
 use oso_core::minibuffer::cells_of;
 
+mod peer;
 mod queued;
 mod reply;
 mod runs;
@@ -63,9 +66,10 @@ pub enum Face {
     PromptMark,
     /// What the person said.
     Said,
-    /// What the lines of an agent's brief start with, and who it is from.
+    /// What the lines of an agent's brief start with, and who it is from; also the name of
+    /// another session a message is from, and its lines' start (ADR 0200).
     BriefMark,
-    /// What an agent wrote to start the session.
+    /// What an agent wrote to start the session, or another session's message, open.
     Brief,
     /// The marks before a row, and what is said less loudly.
     Dim,
@@ -232,15 +236,10 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
             _ => tools::group_row(&mut out, tools, row.folded, &indent, (directory, width)),
         },
         Kind::Note(text) => out.lines(text, &follow, Some(Face::Dim), Some(Face::Dim)),
-        Kind::Compacted { pre, post } => {
-            let counts = match (pre, post) {
-                (Some(pre), Some(post)) => {
-                    format!(" · {} → {} tokens", tokens(*pre), tokens(*post))
-                }
-                _ => String::new(),
-            };
-            out.put(&format!("── compacted{counts} ──\n"), Some(Face::Dim));
+        Kind::Peer { from, body } => {
+            peer::peer_row(&mut out, (from.as_deref(), body), row.folded, width);
         }
+        Kind::Compacted { pre, post } => compacted(&mut out, *pre, *post),
         Kind::Result(result) => {
             let failed = result.error && !interrupted(result);
             let face = if failed { Face::Error } else { Face::Dim };
@@ -261,6 +260,15 @@ pub fn render(row: &Row, directory: &Path, width: usize) -> Rendered {
         worked::worked_line(&mut out, turn, after_blank, width);
     }
     out
+}
+
+/// A compaction's line, from and to so many tokens where it says.
+fn compacted(out: &mut Rendered, pre: Option<u64>, post: Option<u64>) {
+    let counts = match (pre, post) {
+        (Some(pre), Some(post)) => format!(" · {} → {} tokens", tokens(pre), tokens(post)),
+        _ => String::new(),
+    };
+    out.put(&format!("── compacted{counts} ──\n"), Some(Face::Dim));
 }
 
 /// A turn's result line: how long it took and what it cost, or how it failed.

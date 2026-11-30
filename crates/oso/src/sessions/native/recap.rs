@@ -34,7 +34,7 @@ pub fn last_reply(rows: &[Row]) -> Option<&str> {
     let mut ended = false;
     for row in rows.iter().rev().take(MAX_ROWS) {
         match &row.kind {
-            Kind::Prompt(_) | Kind::Brief { .. } => return None,
+            Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. } => return None,
             Kind::Result(_) if ended => return None,
             Kind::Result(_) => ended = true,
             Kind::Reply { text, .. } if row.depth == 0 && !head(text).trim().is_empty() => {
@@ -48,8 +48,9 @@ pub fn last_reply(rows: &[Row]) -> Option<&str> {
 
 /// The first sentence of `reply`: up to its first `.`, `!` or `?` that whitespace or the end
 /// follows, or `。`, `！` or `？`, or the end of its first line with text, a Markdown heading's,
-/// list item's or quote's mark left out.
-fn first_sentence(reply: &str) -> &str {
+/// list item's or quote's mark left out. It is a part of `reply` itself, or empty: a message from
+/// another session's folded row (`render::peer`) finds what follows it by where it is.
+pub(super) fn first_sentence(reply: &str) -> &str {
     let Some(line) = head(reply)
         .lines()
         .map(str::trim)

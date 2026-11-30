@@ -4,8 +4,10 @@
 //! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
 //!
 //! - A message the transcript marks as the person's is a prompt, or the brief an agent's tool
-//!   started the session with, the first one only; a message from another session a note; any other is what its replay would show: a command's output a note, a
-//!   wrapped one nothing. One from claude.ai is a note that says so (ADR 0181).
+//!   started the session with, the first one only; a message from another session its own row
+//!   that starts a turn, also one queued while a turn ran (ADR 0200); any other is what its
+//!   replay would show: a command's output a note, a wrapped one nothing. One from claude.ai is
+//!   a note that says so (ADR 0181).
 //! - Replies, thinking and tool calls are rows as they are live, folded and grouped by the
 //!   same rules. A call whose result the transcript does not hold is unfinished.
 //! - No turn has a result row: the transcript keeps none.
@@ -70,17 +72,23 @@ impl Rows {
             let written = at.get(index).copied().flatten();
             if matches!(
                 said,
-                Said::Prompt { .. } | Said::Remote { .. } | Said::Note { .. }
+                Said::Prompt { .. } | Said::Remote { .. } | Said::Peer { .. }
             ) {
                 let from = std::mem::replace(&mut self.turn_from, self.rows.len());
                 let took = took(started, newest);
                 for change in self.fold_turn(from, self.rows.len(), took) {
                     changes.add(change);
                 }
-                started = written;
+                // A message from another session says when it was sent, which may be before
+                // the turn it came into ended: its part starts once the line before was written.
+                started = match said {
+                    Said::Peer { .. } => written.max(newest),
+                    _ => written,
+                };
             }
             started = started.or(written);
-            newest = written.or(newest);
+            // The newest, as a queued message says when it was sent.
+            newest = newest.max(written);
             let changed = match said {
                 Said::Prompt { text, uuid } => {
                     self.keep(uuid, true);
@@ -93,9 +101,9 @@ impl Rows {
                     self.keep(uuid, true);
                     vec![self.remote(&text)]
                 }
-                Said::Note { text, uuid } => {
+                Said::Peer { peer, uuid } => {
                     self.keep(uuid, true);
-                    vec![self.note(&text)]
+                    vec![self.peer(peer)]
                 }
                 Said::User(mut message) => {
                     let text = (message.text.take())

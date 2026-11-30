@@ -11,14 +11,15 @@ const MOST_PLACED_CHARS: usize = 4096;
 
 impl App {
     /// The selected terminal's cursor cell in physical pixels, within its window's text, for
-    /// the input method's candidate window.
+    /// the input method's candidate window: the floating terminal's float's text while it shows
+    /// (ADR 0202), which no tiled window's regions hold.
     pub(in crate::app) fn terminal_cursor_area(
         &self,
         grid: oso_core::frame::PixelGrid,
     ) -> Option<oso_core::frame::PixelRect> {
         let window = self.editor.window();
         let hosted = self.terminals.map.get(window.buffer())?;
-        let text = self.editor.frame().regions(window.id())?.text;
+        let text = self.terminal_text(window.id())?;
         let (row, column) = hosted.grid.cursor_cell();
         let (row, column) = (usize::from(row), usize::from(column));
         (row < text.rows && column < text.columns).then(|| {
