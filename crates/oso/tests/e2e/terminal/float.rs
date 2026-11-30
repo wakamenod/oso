@@ -183,3 +183,45 @@ fn c_tilde_cds_to_the_buffer_s_directory_and_c_m_backtick_shows_it_below() {
     app.send_keys("C-M-`");
     assert_eq!(app.state()["windows"].as_array().map(Vec::len), before);
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_input_method_composes_at_the_floating_terminal_s_cursor_and_commits_into_its_program() {
+    let (_scratch, mut app) = start("terminal-float-ime");
+    app.visual_aids_off();
+    let beneath = app.wait_for("the IME on beneath", |state| {
+        state["ime"]["allowed"] == true && !state["ime"]["area"].is_null()
+    });
+    let beneath = beneath["ime"]["area"].clone();
+    show_float(&mut app);
+    // The candidate window goes to the float's terminal's cursor, not the window beneath's.
+    let state = app.wait_for("the IME at the float's cursor", |state| {
+        state["ime"]["allowed"] == true && state["ime"]["area"] != beneath
+    });
+    let area = &state["ime"]["area"];
+    let top = area["y"].as_f64().expect("a cursor area");
+    let bottom = top + area["height"].as_f64().expect("its height");
+    assert!(
+        top > beneath["y"].as_f64().expect("the area beneath"),
+        "below the window beneath's first row"
+    );
+    let (top, bottom) = (top as u32, bottom.ceil() as u32);
+    let before = app.screenshot();
+    app.try_call("ime", Some(json!({ "preedit": "にほ", "range": [6, 6] })))
+        .unwrap();
+    app.wait_for("the preedit", |state| state["ime"]["preedit"] == "にほ");
+    let composing = app.screenshot();
+    // The preedit is drawn on the row the candidate window was given.
+    let changed = composing.differs_in(&before, top..bottom);
+    assert!(changed > 0, "nothing drawn on the cursor's row");
+    // Its commits go to the program, and the float stays.
+    app.try_call("ime", Some(json!({ "commit": "日本" })))
+        .unwrap();
+    app.try_call("ime", Some(json!({ "commit": "語" })))
+        .unwrap();
+    let state = app.state();
+    assert_eq!(state["float"]["shown"], true, "the text kept it");
+    app.send_keys("RET");
+    wait_for_row(&mut app, "日本語");
+    assert_eq!(app.state()["float"]["shown"], true);
+}
