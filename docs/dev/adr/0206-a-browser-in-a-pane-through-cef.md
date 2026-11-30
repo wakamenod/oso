@@ -740,9 +740,15 @@ Other risks:
 - The signature check and `dlopen` read the bundle at two moments. Whoever could swap the
   framework in between can already write `oso.app`; with a Developer ID, library validation
   also refuses another signer at `dlopen` itself.
-- Both `oso-platform` modules sit behind its own `browser` feature, which `oso-browser` turns
-  on; without `oso`'s `browser` feature neither is built, and the Security framework is not
-  linked.
+- Both `oso-platform` modules sit behind its own `browser` feature. As first built,
+  `oso-browser` asked for it unconditionally, so a build of the whole workspace (`just install`,
+  and the release build `just release-safety` checks) turned it on for oso too, as Cargo unifies
+  the features of crates built together, and linked the Security framework into an oso built
+  without the browser. Now `oso-browser` has a `browser` feature of its own that alone turns on
+  oso-platform's, and only `oso`'s `browser` feature turns that on; without it, `oso-browser`
+  builds only its types and `Framework::load` says it is unsupported. `just release-safety`
+  checks that the release build enables neither feature and links no Security framework, after
+  checking that a build with `oso`'s feature does both.
 - Checked by hand, outside `just`: 158.0.6's framework, signed ad hoc, loads in 0.14 s with
   its files in the page cache (the signature check, `dlopen` and the hash); 156.0.32's is
   refused, as it does not serve 15800.

@@ -36,7 +36,7 @@ dev = []
 # On macOS only, for CEF's framework and a browser in a pane (ADR 0206): loading a library
 # by its path, checking that code is signed as this app is, and the window layer's
 # `NSApplication` subclass, child views, the keys oso takes first and the message pump.
-# Enabled only by `oso/browser`, through `oso-browser`.
+# Enabled only by `oso/browser`, through `oso-browser/browser`.
 browser = []
 
 [lints]
