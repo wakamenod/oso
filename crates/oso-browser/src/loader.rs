@@ -18,7 +18,11 @@ pub const API_VERSION: i32 = 15800;
 
 /// The name of the framework's library inside its bundle.
 #[cfg(all(target_os = "macos", feature = "browser"))]
-const LIBRARY: &str = "Chromium Embedded Framework";
+pub(crate) const LIBRARY: &str = "Chromium Embedded Framework";
+
+/// The name of the framework's bundle in `oso.app/Contents/Frameworks`.
+#[cfg(all(target_os = "macos", feature = "browser"))]
+pub(crate) const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
 
 /// CEF's framework, loaded into this process for good and checked.
 #[derive(Debug)]
@@ -107,7 +111,7 @@ type ApiHash = unsafe extern "C" fn(version: i32, entry: i32) -> *const std::ffi
 
 /// Whether `library` serves oso's API version with the hash these bindings were made for.
 #[cfg(all(target_os = "macos", feature = "browser"))]
-fn check_api(library: &oso_platform::library::Library) -> Result<(), LoadError> {
+pub(crate) fn check_api(library: &oso_platform::library::Library) -> Result<(), LoadError> {
     use std::ffi::CStr;
 
     let symbol = library.symbol(c"cef_api_hash").ok_or(LoadError::NotCef)?;

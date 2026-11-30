@@ -15,3 +15,4 @@ pub fn oso_browser::Framework::load(&std::path::Path) -> core::result::Result<Se
 impl core::fmt::Debug for oso_browser::Framework
 pub fn oso_browser::Framework::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32
+pub fn oso_browser::run_helper() -> i32

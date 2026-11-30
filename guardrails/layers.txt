@@ -15,7 +15,8 @@
 # ADR (ADR 0038). Edits need the author's approval.
 
 [workspace]
-oso
+# `oso-browser-helper` is the executable of the browser's helper apps (ADR 0206).
+oso oso-browser-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
 # (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206).
 oso-render oso-syntax oso-term oso-lsp oso-browser
@@ -119,11 +120,16 @@ event limits
 [oso-browser]
 # The checks and loading of CEF's framework, over CEF's C API, generated for the pinned API
 # version (ADR 0206). `update` fetches and verifies new builds, needing only the pinned API
-# version from `loader` (ADR 0206, step B7).
+# version from `loader` (ADR 0206, step B7). `helper` is a helper process's life: the sandbox,
+# then the framework.
 crate
-update
+helper update
 loader
 capi
+
+[oso-browser-helper]
+# Only `main`, which runs `oso_browser::run_helper` (ADR 0206).
+crate
 
 [oso-lsp]
 # The client's parts, each over the bounds in `limits` (ADR 0138): a server's threads
