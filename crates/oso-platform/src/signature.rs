@@ -1,13 +1,16 @@
 //! Whether code on disk is signed as this app is, for CEF's framework before oso loads it
 //! (ADR 0206): a valid signature, checked strictly with its nested code and every
 //! architecture, made by the certificate that signed this process. An app signed ad hoc has no
-//! certificate, so for it the signature need only be valid.
+//! certificate, so for it the signature need only be valid. Also a file's SHA-256, for a
+//! download the browser's updater checks against its list before unpacking it.
 //!
 //! Must not depend on: `clipboard`, `control`, `file_meta`, `privacy`, `process`, `text` or
 //! `window`.
 
 use std::ffi::{c_long, c_uchar, c_void};
 use std::fmt;
+use std::fs::File;
+use std::io::{self, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 use std::ptr::{self, NonNull};
@@ -74,7 +77,21 @@ unsafe extern "C" {
         directory: u8,
     ) -> *const c_void;
     fn CC_SHA1(data: *const c_void, length: u32, digest: *mut c_uchar) -> *mut c_uchar;
+    fn CC_SHA256_Init(context: *mut Sha256Context) -> i32;
+    fn CC_SHA256_Update(context: *mut Sha256Context, data: *const c_void, length: u32) -> i32;
+    fn CC_SHA256_Final(digest: *mut c_uchar, context: *mut Sha256Context) -> i32;
 }
+
+/// CommonCrypto's `CC_SHA256_CTX`: its fields are `CC_LONG`, 32 bits.
+#[repr(C)]
+struct Sha256Context {
+    count: [u32; 2],
+    hash: [u32; 8],
+    wbuf: [u32; 16],
+}
+
+/// How much of a file [`file_sha256`] reads at once.
+const SHA256_CHUNK: usize = 1 << 20;
 
 /// Why code is not signed as this app is.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -141,6 +158,39 @@ pub fn check_signed_like_this_app(path: &Path) -> Result<(), SignatureError> {
         REQUIREMENT_FAILED => Err(SignatureError::OtherSigner),
         status => Err(SignatureError::Invalid(status)),
     }
+}
+
+/// The SHA-256 of the file at `path`, read whole. A download of hundreds of megabytes takes
+/// a second or so, so never on the UI thread.
+///
+/// # Errors
+///
+/// If the file cannot be opened or read.
+pub fn file_sha256(path: &Path) -> io::Result<[u8; 32]> {
+    let mut file = File::open(path)?;
+    let mut context = Sha256Context {
+        count: [0; 2],
+        hash: [0; 8],
+        wbuf: [0; 16],
+    };
+    // SAFETY: `context` is a live `CC_SHA256_CTX` that the call initializes.
+    unsafe { CC_SHA256_Init(&raw mut context) };
+    let mut chunk = vec![0_u8; SHA256_CHUNK];
+    loop {
+        let read = match file.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(read) => read,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        };
+        let length = u32::try_from(read).map_err(|_| io::Error::other("a read too long"))?;
+        // SAFETY: `context` was initialized above, and `chunk` holds `read` bytes.
+        unsafe { CC_SHA256_Update(&raw mut context, chunk.as_ptr().cast(), length) };
+    }
+    let mut digest = [0_u8; 32];
+    // SAFETY: `digest` holds the 32 bytes SHA-256 writes, and `context` was initialized above.
+    unsafe { CC_SHA256_Final(digest.as_mut_ptr(), &raw mut context) };
+    Ok(digest)
 }
 
 /// The SHA-1 of the certificate that signed this process, or `None` if it is signed ad hoc.
@@ -223,7 +273,42 @@ impl Drop for Cf {
 mod tests {
     use std::path::Path;
 
-    use super::{SignatureError, check_signed_like_this_app, requirement, requirement_text};
+    use super::{
+        SignatureError, check_signed_like_this_app, file_sha256, requirement, requirement_text,
+    };
+
+    #[test]
+    fn a_files_sha256_is_the_standard_one_across_chunks() {
+        let dir = std::env::temp_dir().join(format!("ososha-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let empty = dir.join("empty");
+        std::fs::write(&empty, b"").unwrap();
+        // FIPS 180-2's "one million a", in one read; then a file over two reads' worth.
+        let million = dir.join("million");
+        std::fs::write(&million, vec![b'a'; 1_000_000]).unwrap();
+        let hex = |digest: [u8; 32]| -> String {
+            digest.iter().map(|byte| format!("{byte:02x}")).collect()
+        };
+        let empty_hash = hex(file_sha256(&empty).unwrap());
+        let million_hash = hex(file_sha256(&million).unwrap());
+        let big = dir.join("big");
+        std::fs::write(&big, vec![b'a'; (1 << 20) * 2 + 3]).unwrap();
+        let big_hash = file_sha256(&big);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            empty_hash,
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            million_hash,
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+        );
+        assert_eq!(
+            hex(big_hash.unwrap()),
+            "94444f79251aaf2956ac6d46ef04f4e1cb8aa188d97f21fecd00e068e2b235b2"
+        );
+        assert!(file_sha256(std::path::Path::new("/nonexistent/oso/file")).is_err());
+    }
 
     #[test]
     fn a_requirement_names_the_leaf_by_its_hash() {

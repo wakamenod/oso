@@ -54,6 +54,9 @@ impl App {
         self.sync_jejeje();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
+        // What commands asked of the browser's updater (ADR 0206).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.sync_browser_update();
         // What the person's events changed is looked at before the agent channel's turn, so
         // that what the channel changes is told apart (ADR 0127).
         self.sync_git(false, false);
@@ -94,6 +97,8 @@ impl App {
             UserEvent::Watch => self.watch_reported(),
             UserEvent::Configuration => self.configuration_reported(),
             UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            UserEvent::BrowserUpdate(checked) => self.browser_update_checked(&checked),
             UserEvent::NoEmergencyCopies(problem) => self.no_emergency_copies(problem),
             UserEvent::Copies(event) => self.copies_event(event),
             UserEvent::Clipboard(event) => self.clipboard_event(event_loop, event),
@@ -133,10 +138,7 @@ impl App {
             UserEvent::Trust => self.trust_reported(),
             #[cfg(feature = "dev")]
             UserEvent::Control(request) => self.handle_control(event_loop, request),
-            UserEvent::Agent(request) => {
-                self.gits.by_agent = true;
-                self.handle_agent(event_loop, request);
-            }
+            UserEvent::Agent(request) => self.handle_agent(event_loop, request),
             UserEvent::AgentStarted(started) => self.agent_started(started),
             UserEvent::SessionSocket(request) => self.handle_session_socket(request),
             UserEvent::SessionSocketStarted(started) => self.sessions_socket_started(started),

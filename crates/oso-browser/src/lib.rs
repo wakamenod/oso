@@ -6,10 +6,13 @@
 //!
 //! Must not depend on: `oso`, `oso-render`, `oso-syntax`, `oso-term` or `oso-lsp`.
 //!
-//! Nothing here touches CEF until [`Framework::load`] is called, off the UI thread.
+//! Nothing here touches CEF until [`Framework::load`] is called, off the UI thread. `update`
+//! fetches and verifies new CEF builds, on a worker thread the tip crate runs.
 
 #[cfg(all(target_os = "macos", feature = "browser"))]
 mod capi;
 mod loader;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub mod update;
 
 pub use loader::{API_VERSION, Framework, LoadError};

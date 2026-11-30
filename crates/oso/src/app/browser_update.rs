@@ -1,0 +1,218 @@
+//! The browser's updater (ADR 0206, step B7) on a thread of its own, `oso-browser-update`: about
+//! once a day, and when `browser-update-check` asks, it runs `oso_browser::update::check` on
+//! `browser/` under the state directory, and sends what it found to the UI thread, which says
+//! it in `*Messages*`. Never on the UI thread: a check waits for curl and tar for minutes.
+//!
+//! Must not depend on: other editor state than the command's ask, `[browser] update` and the
+//! messages; the thread only checks and sends.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::time::{Duration, SystemTime};
+
+use oso_browser::update::{self, Report};
+
+use super::{App, UserEvent, Waker};
+
+/// How long after start the first look waits, to keep off the start's work.
+const FIRST_WAIT: Duration = Duration::from_secs(5 * 60);
+/// How often the thread wakes to see whether a check is due.
+const WAKE: Duration = Duration::from_secs(3600);
+/// How long after a check that read the list the next one is due.
+const DAILY: Duration = Duration::from_secs(24 * 3600);
+/// How long after a check that failed the next one is due.
+const RETRY: Duration = Duration::from_secs(3 * 3600);
+/// After how many days a build left behind is said louder (ADR 0206).
+const LOUDER_AFTER_DAYS: u64 = 7;
+/// The file whose time says when a check last read the list, in `browser/`.
+const STAMP: &str = "last-check";
+
+/// What a check found, sent to the UI thread.
+#[derive(Debug)]
+pub struct Checked {
+    /// Whether `browser-update-check` asked for it.
+    asked: bool,
+    result: Result<Report, String>,
+}
+
+/// The updater's thread, as the UI thread holds it.
+pub(super) struct BrowserUpdates {
+    asks: mpsc::Sender<()>,
+    /// Whether the daily look is on, as `[browser] update` says.
+    daily: Arc<AtomicBool>,
+}
+
+/// Starts the updater's thread, which ends once the event loop is gone. `None` if it could
+/// not start, which the log says.
+pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
+    let (asks, asked) = mpsc::channel();
+    let daily = Arc::new(AtomicBool::new(true));
+    let (waker, on) = (waker.clone(), Arc::clone(&daily));
+    let started = std::thread::Builder::new()
+        .name("oso-browser-update".into())
+        .spawn(move || run(&asked, &on, &waker));
+    match started {
+        Ok(_) => Some(BrowserUpdates { asks, daily }),
+        Err(e) => {
+            log::warn!("the browser's updater did not start: {e}");
+            None
+        }
+    }
+}
+
+/// The thread: waits for an ask or a wake, and checks when asked or due.
+fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
+    let browser = oso_platform::privacy::state_dir().map(|dir| dir.join("browser"));
+    let mut failed_at = None;
+    let mut wait = FIRST_WAIT;
+    loop {
+        let asked = match asks.recv_timeout(wait) {
+            Ok(()) => true,
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => return,
+        };
+        wait = WAKE;
+        let now = SystemTime::now();
+        let checked_at = browser.as_deref().and_then(stamp);
+        let wanted = daily.load(Ordering::Relaxed) && due(checked_at, failed_at, now);
+        if !(asked || wanted) {
+            continue;
+        }
+        let result = check(browser.as_deref(), now);
+        // Asks that came during the check are answered by it.
+        while asks.try_recv().is_ok() {}
+        failed_at = result.is_err().then_some(now);
+        if !waker.send(UserEvent::BrowserUpdate(Checked { asked, result })) {
+            return;
+        }
+    }
+}
+
+/// Runs a check in `browser`, and marks the time once it read the list.
+fn check(browser: Option<&Path>, now: SystemTime) -> Result<Report, String> {
+    let browser = browser.ok_or("oso has no state directory")?;
+    let report = update::check(browser, now).map_err(|e| e.to_string())?;
+    if let Err(e) = fs::write(browser.join(STAMP), "") {
+        log::warn!("the browser's updater could not mark its check: {e}");
+    }
+    Ok(report)
+}
+
+/// When a check last read the list, by its stamp's time.
+fn stamp(browser: &Path) -> Option<SystemTime> {
+    let path: PathBuf = browser.join(STAMP);
+    fs::symlink_metadata(path).ok()?.modified().ok()
+}
+
+/// Whether a check is due at `now`: a day after the last that read the list, but not within
+/// [`RETRY`] of one that failed. A time ahead of `now`, as after the clock went back, makes
+/// one due.
+fn due(checked_at: Option<SystemTime>, failed_at: Option<SystemTime>, now: SystemTime) -> bool {
+    let since = |at: Option<SystemTime>| at.map(|at| now.duration_since(at).unwrap_or(DAILY));
+    let retry_waits = since(failed_at).is_some_and(|since| since < RETRY);
+    let daily_due = since(checked_at).is_none_or(|since| since >= DAILY);
+    !retry_waits && daily_due
+}
+
+/// What the UI says of `checked`: each line, and whether it goes to the echo area as well as
+/// `*Messages*`.
+fn said(checked: &Checked) -> Vec<(bool, String)> {
+    let report = match &checked.result {
+        Ok(report) => report,
+        Err(why) => {
+            return vec![(
+                checked.asked,
+                format!("Browser: looking for a CEF update failed: {why}"),
+            )];
+        }
+    };
+    let mut said = Vec::new();
+    if report.broken_lines > 0 {
+        said.push((
+            false,
+            format!(
+                "Browser: {} lines of the CEF builds list were not understood and were skipped",
+                report.broken_lines
+            ),
+        ));
+    }
+    if let Some(why) = &report.failed {
+        said.push((true, format!("Browser: a CEF update failed: {why}")));
+    }
+    if let Some(version) = &report.fetched {
+        said.push((
+            true,
+            format!("Browser: CEF {version} was downloaded and verified; it waits to be installed"),
+        ));
+    }
+    if let (Some(kept), Some((newest, days))) = (&report.kept, &report.behind) {
+        let louder = *days >= LOUDER_AFTER_DAYS;
+        said.push((
+            louder,
+            if louder {
+                format!(
+                    "Browser: CEF {kept} has been behind for {days} days, and gets no more of Chromium's fixes; CEF {newest} has them"
+                )
+            } else {
+                format!("Browser: CEF {newest} is newer than {kept}")
+            },
+        ));
+    }
+    if let Some(version) = &report.beyond {
+        said.push((
+            false,
+            format!(
+                "Browser: the newest CEF, {version}, no longer serves the API version this oso was built for ({}); update oso to keep getting CEF's fixes",
+                oso_browser::API_VERSION
+            ),
+        ));
+    }
+    if checked.asked && said.is_empty() {
+        said.push((
+            true,
+            match &report.kept {
+                Some(kept) => format!("Browser: CEF {kept} is the newest build for this oso"),
+                None => "Browser: no CEF build serves this oso yet".to_owned(),
+            },
+        ));
+    }
+    said
+}
+
+impl App {
+    /// After each event: asks the updater for a check if a command did, and tells it whether
+    /// `[browser] update` keeps the daily look on.
+    pub(super) fn sync_browser_update(&mut self) {
+        let asked = self.editor.take_browser_update_check();
+        let Some(updates) = &self.browser_updates else {
+            if asked {
+                self.editor
+                    .message("Browser: the updater is not running; the log says why");
+            }
+            return;
+        };
+        let daily = self.configuration.browser_daily_check();
+        updates.daily.store(daily, Ordering::Relaxed);
+        if asked && updates.asks.send(()).is_err() {
+            self.editor.message("Browser: the updater has stopped");
+        }
+    }
+
+    /// The updater's thread found `checked`.
+    pub(super) fn browser_update_checked(&mut self, checked: &Checked) {
+        for (loud, text) in said(checked) {
+            if loud {
+                self.editor.message(text);
+            } else {
+                self.editor.note(text);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "browser_update_tests.rs"]
+mod tests;

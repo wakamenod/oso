@@ -1,0 +1,108 @@
+//! The tests of when the updater checks and what the UI says of a check.
+//!
+//! Must not depend on: the network or the state directory; these run on values alone.
+
+use std::time::{Duration, SystemTime};
+
+use oso_browser::update::Report;
+
+use super::{Checked, DAILY, RETRY, due, said};
+
+fn at(hours: u64) -> SystemTime {
+    SystemTime::UNIX_EPOCH + Duration::from_secs(1_800_000_000 + hours * 3600)
+}
+
+#[test]
+fn a_check_is_due_daily_and_retried_after_a_failure_only_later() {
+    assert_eq!(DAILY, Duration::from_secs(24 * 3600));
+    assert_eq!(RETRY, Duration::from_secs(3 * 3600));
+    // Never checked: due.
+    assert!(due(None, None, at(0)));
+    assert!(!due(Some(at(0)), None, at(23)));
+    assert!(due(Some(at(0)), None, at(24)));
+    // A failure waits 3 hours, whatever the last good check.
+    assert!(!due(None, Some(at(10)), at(12)));
+    assert!(due(None, Some(at(10)), at(13)));
+    assert!(!due(Some(at(0)), Some(at(25)), at(26)));
+    // A stamp ahead of the clock does not stop checks.
+    assert!(due(Some(at(30)), None, at(1)));
+}
+
+fn checked(asked: bool, report: Report) -> Checked {
+    Checked {
+        asked,
+        result: Ok(report),
+    }
+}
+
+#[test]
+fn nothing_new_is_said_only_when_asked() {
+    let kept = Report {
+        kept: Some("158.0.6+g23f1736+chromium-158.0.8127.89".to_owned()),
+        ..Report::default()
+    };
+    assert_eq!(said(&checked(false, kept.clone())), []);
+    assert_eq!(
+        said(&checked(true, kept)),
+        [(
+            true,
+            "Browser: CEF 158.0.6+g23f1736+chromium-158.0.8127.89 is the newest build for this oso"
+                .to_owned()
+        )]
+    );
+    assert_eq!(
+        said(&checked(true, Report::default())),
+        [(true, "Browser: no CEF build serves this oso yet".to_owned())]
+    );
+}
+
+#[test]
+fn a_failure_goes_to_the_echo_area_only_when_asked() {
+    let failed = |asked| Checked {
+        asked,
+        result: Err("fetching failed: it took too long".to_owned()),
+    };
+    let text = "Browser: looking for a CEF update failed: fetching failed: it took too long";
+    assert_eq!(said(&failed(false)), [(false, text.to_owned())]);
+    assert_eq!(said(&failed(true)), [(true, text.to_owned())]);
+}
+
+#[test]
+fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
+    let report = Report {
+        fetched: Some("158.0.9".to_owned()),
+        kept: Some("158.0.6".to_owned()),
+        behind: Some(("158.0.10".to_owned(), 6)),
+        beyond: Some("160.0.1".to_owned()),
+        failed: Some("the build was refused".to_owned()),
+        broken_lines: 2,
+    };
+    let lines = said(&checked(false, report.clone()));
+    let louds: Vec<bool> = lines.iter().map(|(loud, _)| *loud).collect();
+    assert_eq!(louds, [false, true, true, false, false]);
+    let all: Vec<&str> = lines.iter().map(|(_, text)| text.as_str()).collect();
+    assert_eq!(
+        all,
+        [
+            "Browser: 2 lines of the CEF builds list were not understood and were skipped",
+            "Browser: a CEF update failed: the build was refused",
+            "Browser: CEF 158.0.9 was downloaded and verified; it waits to be installed",
+            "Browser: CEF 158.0.10 is newer than 158.0.6",
+            "Browser: the newest CEF, 160.0.1, no longer serves the API version this oso was built for (15800); update oso to keep getting CEF's fixes",
+        ]
+    );
+    // From the seventh day, louder.
+    let later = Report {
+        behind: Some(("158.0.10".to_owned(), 7)),
+        ..report
+    };
+    let lines = said(&checked(false, later));
+    assert_eq!(
+        lines[3],
+        (
+            true,
+            "Browser: CEF 158.0.6 has been behind for 7 days, and gets no more of Chromium's fixes; CEF 158.0.10 has them"
+                .to_owned()
+        )
+    );
+}

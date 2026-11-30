@@ -780,3 +780,75 @@ Built in `oso-platform::window`, behind `oso-platform`'s `browser` feature, with
   as dropping it does, act at once, so that `Handler::exiting` can take a page's view out
   before pumping for `OnBeforeClose`. `Window::focus_oso` gives the keyboard back, and
   `Window::child_has_focus` says where it is.
+
+### B7a. Fetching and verifying a build
+
+The first half of B7, in `oso-browser`'s `update` module, behind the feature and on Apple silicon
+only (the builds it fetches are `macosarm64`), with the host's thread in the tip crate's
+`app/browser_update.rs`. The question "Install CEF <version> and restart?" and its notice are
+B7b's, with installing; the age warnings below are here, as the check already knows what they
+need.
+
+- **When:** a thread of its own, `oso-browser-update`, wakes 5 minutes after start and then every
+  hour. It checks when the last check that read the list is a day old, by the time of
+  `browser/last-check`, and not within 3 hours of one that failed; and at once when
+  `browser-update-check` (`Person`, as it starts `curl` and `tar`) asks. `[browser] update =
+  "off"` in `config.toml` stops the daily look, from the thread's next wake; the command still
+  checks. A test's app starts no thread.
+- **One at a time:** a check holds a lock on `browser/lock`; while another instance holds it,
+  the check says so and does nothing.
+- **Bounded runs:** curl and tar run in a session of their own, with no input and their output
+  thrown away (their exit code says why they failed; tar's messages would quote the archive's
+  names), and are killed with their group once they pass their time, or once what they wrote
+  passes its size, which the worker looks at five times a second: a program's own limit does not
+  always hold (curl's `--max-filesize` on a body of no length, before curl 8.4).
+- **curl:** `/usr/bin/curl -q --proto =https --proto-redir =https --tlsv1.2 --fail --silent
+  --connect-timeout 20 --max-time T --max-filesize N --output <file> --url <address>`, with no
+  redirect followed and no `.curlrc` read. The list comes from
+  `https://raw.githubusercontent.com/wakamenod/oso/cef-builds/cef-builds.txt`, at most 1 MiB in
+  60 s; a build from the address its line gives, which must be the one made from its version on
+  `cef-builds.spotifycdn.com`, at most the list's size in 15 minutes.
+- **The list:** each `cef` line is checked against the format (9 fields, the version's shape,
+  the address, a size up to 400 MiB, a lowercase SHA-256, both dates); a broken line is
+  skipped and counted, other kinds are skipped. The builds tried are those newer than the
+  newest kept whose API range holds 15800 and that `cef/bad` does not name, newest first by
+  version, CEF's three numbers then Chromium's four: if one fails to verify, the next is tried,
+  two at most a check, so that a newer build that never verifies does not hold back the one
+  before it.
+- **Verifying:** in `browser/fetch-<random>/`, a new private directory: the size and the
+  SHA-256 (CommonCrypto, through `oso_platform::signature::file_sha256`) against the list; then
+  `/usr/bin/tar -x -j --no-same-owner --no-same-permissions --no-xattrs --no-acls --no-fflags
+  --no-mac-metadata` takes out `cef_binary_<version>_macosarm64_minimal/Release/Chromium
+  Embedded Framework.framework` alone, bsdtar refusing absolute names, `..` and writing through
+  a link, within 10 minutes and 2 GiB; then a walk refuses anything but directories their owner
+  may change, files with one name, and relative links whose `..` steps all come first and never
+  leave the framework, past 20,000 entries, 2 GiB or a depth of 32. A name it reports is
+  escaped. `libcef_sandbox.dylib` is in the framework's `Libraries/`, so nothing else is
+  taken. What was taken out is only checked, then removed.
+- **On disk,** as agreed with B1b: what is signed must be shown to come from a tarball whose
+  SHA-256 and size the list gives, and a record of each file's hash would not show it, as the
+  same user could rewrite it. So `browser/cef/<version>/` holds the tarball as fetched
+  (`cef_binary_<version>_macosarm64_minimal.tar.bz2`), `source.sha256` (`<sha256>  <tarball's
+  name>`), `entry` (the list's line, to show, not to trust) and `pending`, empty, which says the
+  build waits to be installed; `just cef-unpack` keeps the same, without `pending`. Installing
+  fetches the list again, checks a copy of the tarball against it, and takes the framework out
+  of that copy afresh. A build is made in the work directory and renamed into `cef/`; a failure
+  removes what it left and says why.
+- **Pruning:** of the directories in `cef/` named as a version and holding its tarball, the
+  two newest not in `bad` stay; the others are renamed to `browser/gone-<random>/` and then
+  deleted, so that a copy from `cef/` never meets one half deleted. Anything else in `cef/` is
+  left alone. A work directory left by an instance that ended is removed once 2 hours old.
+  Removing makes each directory inside its owner's to change first, and follows no link.
+- **What the person is told,** from what the check reports: a verified build (echo area and
+  `*Messages*`); a failure with the chosen build (both); a failure before the list was read
+  (`*Messages*`, both when asked); when the newest stable build no longer serves 15800, that oso
+  itself needs updating (`*Messages*`); when the newest build kept is no longer the newest of
+  those serving 15800, which build is newer (`*Messages*`), and louder from the 7th day after the
+  first newer one was listed (by its `listed` date), as Chromium's fixes for an older build stop;
+  and, when asked, that nothing is new. Until installing (B7b) says which build `oso.app`
+  holds, the newest kept stands for it. The earlier "21 days" of a summary was never this
+  ADR's.
+- **Checked by hand,** into a new state directory under `~/Library/Caches`, removed
+  afterwards: from the real list of three builds, 158.0.6 was chosen, fetched (141 MB),
+  verified and unpacked in 26 s, its framework the same, file for file, as B0's by hand; a
+  second check read only the list, in 0.06 s, and fetched nothing.

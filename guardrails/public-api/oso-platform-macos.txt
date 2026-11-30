@@ -588,6 +588,7 @@ impl core::fmt::Display for oso_platform::signature::SignatureError
 pub fn oso_platform::signature::SignatureError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::signature::SignatureError
 pub fn oso_platform::signature::check_signed_like_this_app(&std::path::Path) -> core::result::Result<(), oso_platform::signature::SignatureError>
+pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error::Result<[u8; 32]>
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold

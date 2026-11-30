@@ -150,6 +150,9 @@ pub struct InForce {
     pub lsp: super::Lsp,
     /// `[git]`: it applies to the next commit (ADR 0127, step 1b).
     pub git: super::GitSettings,
+    /// `[browser] update`: whether the CEF updater looks about once a day (ADR 0206). Read at
+    /// each of its wakes, so that turning it off applies from the next.
+    pub browser_daily_check: bool,
 }
 
 impl InForce {
@@ -186,6 +189,7 @@ impl InForce {
             spaces: super::Spaces::default(),
             lsp: super::Lsp::default(),
             git: super::GitSettings::default(),
+            browser_daily_check: true,
         }
     }
 
@@ -230,6 +234,10 @@ impl InForce {
             spaces: settings.spaces.clone(),
             lsp: settings.lsp.clone(),
             git: settings.git.clone(),
+            browser_daily_check: settings
+                .browser
+                .update
+                .unwrap_or(compiled.browser_daily_check),
         }
     }
 
@@ -384,6 +392,7 @@ mod tests {
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),
                 git: crate::config::GitSettings::default(),
+                browser_daily_check: true,
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -447,6 +456,7 @@ mod tests {
                 spaces: crate::config::Spaces::default(),
                 lsp: crate::config::Lsp::default(),
                 git: crate::config::GitSettings::default(),
+                browser_daily_check: true,
             }
         );
     }

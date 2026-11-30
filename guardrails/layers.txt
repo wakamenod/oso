@@ -50,7 +50,7 @@ privacy
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
 file_meta random host thread_time
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
-# is, for CEF's framework (ADR 0206).
+# is, for CEF's framework, and hashes a CEF download (ADR 0206).
 library signature
 
 [oso-render]
@@ -118,8 +118,10 @@ event limits
 
 [oso-browser]
 # The checks and loading of CEF's framework, over CEF's C API, generated for the pinned API
-# version (ADR 0206).
+# version (ADR 0206). `update` fetches and verifies new builds, needing only the pinned API
+# version from `loader` (ADR 0206, step B7).
 crate
+update
 loader
 capi
 

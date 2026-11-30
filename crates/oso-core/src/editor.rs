@@ -39,6 +39,7 @@ use std::sync::atomic::AtomicU64;
 mod agent;
 mod aids;
 mod apply;
+mod browser;
 mod buffer_float;
 mod click;
 mod completion;
@@ -359,6 +360,8 @@ pub struct Editor {
     jejeje_requests: Vec<JejejeRequest>,
     /// What commands asked of enghi (ADR 0191).
     enghi_requests: Vec<EnghiRequest>,
+    /// Whether a command asked to look for a new CEF build now (ADR 0206).
+    browser_update_check: bool,
 }
 
 impl Default for Editor {
@@ -470,6 +473,7 @@ impl Editor {
             hidden_commands: Arc::new([]),
             jejeje_requests: Vec::new(),
             enghi_requests: Vec::new(),
+            browser_update_check: false,
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

@@ -18,6 +18,7 @@
 //!   Unknown tables and names are skipped too, so a file written for a newer oso still loads.
 
 mod agent_rules;
+mod browser;
 mod checked;
 mod claude_settings;
 mod defaults;
@@ -54,6 +55,7 @@ use toml::de::{DeTable, DeValue};
 use crate::bindings;
 
 pub use agent_rules::RulesReport;
+pub use browser::Browser;
 pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;
@@ -248,6 +250,7 @@ fn apply(
             "jejeje" => settings.jejeje = jejeje::jejeje(value, found),
             "enghi" => settings.enghi = enghi::enghi(value, found),
             "projects" => settings.projects = projects::projects(value, found),
+            "browser" => settings.browser = browser::browser(value, found),
             other => found.at(
                 name.span().start,
                 format_args!("unknown table [{}], skipped", TableName(other)),

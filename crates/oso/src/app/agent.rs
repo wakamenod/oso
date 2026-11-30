@@ -209,8 +209,10 @@ impl App {
         }
     }
 
-    /// A connection of the agent channel brought something.
+    /// A connection of the agent channel brought something. What git sees change until the
+    /// event ends is the agent's.
     pub(super) fn handle_agent(&mut self, event_loop: &Loop<'_>, request: channel::Request) {
+        self.gits.by_agent = true;
         let channel::Request {
             connection,
             event,

@@ -3923,6 +3923,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_browser_update_check(&mut self)
+pub fn oso_core::editor::Editor::take_browser_update_check(&mut self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor

@@ -10,6 +10,8 @@
 mod agent;
 pub(crate) mod agent_sessions;
 mod aids;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod browser;
 mod buffers;
 pub(crate) mod calendar;
 mod complete;
@@ -101,6 +103,8 @@ pub(super) fn minor_mode_said(mode: &str, on: bool) -> String {
 const TABLES: &[&[Command]] = &[
     aids::COMMANDS,
     agent::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::COMMANDS,
     calendar::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
@@ -889,6 +893,9 @@ mod tests {
             "dev-read-date",
             "dev-read-passphrase",
         ]);
+        // It starts curl and tar (ADR 0206).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        expected.push("browser-update-check");
         expected.sort_unstable();
         assert_eq!(person, expected);
     }
