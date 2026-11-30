@@ -1,0 +1,4 @@
+# oso's CEF builds list, format 1: packaging/cef/README.md on main.
+cef 158.0.6+g23f1736+chromium-158.0.8127.89 13300 15800 https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_macosarm64_minimal.tar.bz2 140851604 53f687e1a662820c352ceb884e342ddcf5ff1610bc166c4ae09f1e0cbb278d9d 2026-11-25T05:31:04Z 2026-11-30T14:02:40Z
+cef 156.0.32+g3d1f4ab+chromium-156.0.8078.109 13300 15600 https://cef-builds.spotifycdn.com/cef_binary_156.0.32%2Bg3d1f4ab%2Bchromium-156.0.8078.109_macosarm64_minimal.tar.bz2 134988518 43848b43b76f4d27a177be18576e8cd94db5efa87009a6b7b07c6a4be91e15f9 2026-11-24T05:31:54Z 2026-11-30T14:02:56Z
+cef 158.0.3+g8c29be2+chromium-158.0.8127.18 13300 15800 https://cef-builds.spotifycdn.com/cef_binary_158.0.3%2Bg8c29be2%2Bchromium-158.0.8127.18_macosarm64_minimal.tar.bz2 140226159 eb4877f894615c0f1b806b699c74d19c476696f7716daee22811b883a9e8441f 2026-11-20T05:16:29Z 2026-11-30T14:03:13Z
