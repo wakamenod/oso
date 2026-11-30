@@ -1,6 +1,6 @@
 # 0206. A browser in a pane, through CEF
 
-- Status: Proposed
+- Status: Accepted (the author, 2026-11-30, through the orchestrator)
 - Date: 2026-11-30
 
 ## Context
@@ -51,7 +51,7 @@ The probe (`cef-probe`, CEF 158.0.6, the official prebuilt build, macOS arm64):
     read the probe's app under `~/Library/Caches` to check its signature ("Failed to grab code
     signature … status 100001", the kernel logging a sandbox `deny file-read-data`), and
     called the browser unsupported. The icon and menu came from the extension signed in on
-    its own. See E1.
+    its own. See E1: from `~/Applications`, it pairs.
 - **Size:** about 350 MB as an app, about 110 MB as xz. Seven things are signed: the framework,
   five helpers and the app. A production build uses `libcef_sandbox`.
 - **Floats:** oso's floats ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
@@ -380,11 +380,11 @@ app by its path and bundle id.
 - 1Password's browser helper is sandboxed and checks the browser's signature by reading its
   app: it may read `/Applications` and `~/Applications` (where `oso.app` is,
   [ADR 0187](0187-oso-starts-as-a-macos-app.md)), not other places. A browser it accepts needs
-  a signature it trusts; a Developer ID is expected to do, a local certificate or ad hoc to be
-  refused, which loses the desktop app's pairing, not the extension. The author's E1 run
-  checks the Developer ID case, without `disable-library-validation`, in `~/Applications`.
-- Whether notarization is needed for 1Password is that run's too. A distribution with CEF to
-  others is left for later.
+  a signature it trusts. A Developer ID one does, without notarization and without
+  `disable-library-validation` (E1). A local certificate or ad hoc is expected to be refused,
+  which loses the desktop app's pairing, not the extension.
+- Notarization is not needed for 1Password (E1). A distribution with CEF to others is left for
+  later.
 - **Size:** the framework is about 350 MB; the bundle with it, the bundle kept for rollback (its
   signed framework is rewritten, so it shares little), and a verified download come to about
   1 GB.
@@ -449,8 +449,7 @@ app by its path and bundle id.
 One session builds them in order, one pull request at a time, each merged before the next
 starts, all behind the feature. The counts are estimates.
 
-- **B0. Experiments** (no pull request, done on 2026-11-30 but for the windowed E1): E1, E2,
-  E3 and E9 below. Their results are in this ADR.
+- **B0. Experiments** (no pull request, done on 2026-11-30): E1, E2, E3 and E9 below. Their results are in this ADR.
 - **B1. The ground** (4): `oso-browser` with the bindings, `dlopen` and the checks, and the
   feature with its `cargo check`; `oso-browser-helper`, the two helper apps and the framework in
   `oso.app` with the entitlements of the table, from a build fetched by hand into `cef/`, for
@@ -596,7 +595,7 @@ and a WebAssembly module, and reports through the page's title. Builds 158.0.6, 
 156.0.32 from Spotify's index, each matching its SHA-1. All signatures ad hoc, with the hardened
 runtime; a mock keychain; no key events.
 
-- **E1. Entitlements: done without a window.**
+- **E1. Entitlements: done, without a window and with one.**
   - No entitlements: `dlopen` is refused, "mapping process and mapped file (non-platform) have
     different Team IDs", though both are ad hoc.
   - The smallest set with which the page ran, the sandbox on: `disable-library-validation` on
@@ -623,8 +622,12 @@ runtime; a mock keychain; no key events.
     payload but for the key added to `manifest.json`.
   - Its first runs, with the app under `~/Library/Caches`: the signature was a Developer ID
     one, the page loaded, and the native host started at each load, but 1Password refused the
-    browser, as it had refused the probe (above): its sandbox could not read the app. The next
-    run puts the app in `~/Applications`. To do: that run's result.
+    browser, as it had refused the probe (above): its sandbox could not read the app.
+  - Its fifth run, with the app in `~/Applications/`, signed with the Developer ID and not
+    notarized, without `disable-library-validation`: 1Password paired. The extension used the
+    desktop app's unlock with no sign-in of its own, the items showed in the field, and the
+    login worked. The page showed, and the run closed cleanly (`CefShutdown` 48 ms). So the
+    table's Developer ID column is enough for 1Password, and notarization is not needed for it.
   - The windowed stand-in first pumped CEF from a loop of its own (`CefDoMessageLoopWork`
     without `external_message_pump`); the author saw pages painted late, or only on an
     event. With `cef_run_message_loop` it closed in 2 s. Closing needs care: `DoClose` returns
@@ -667,7 +670,8 @@ runtime; a mock keychain; no key events.
   author runs it, as it uses their keychain.
 - **E10. On disk.** Does a download get the quarantine attribute? How does the cookie key
   behave with a Developer ID signature: one Keychain question, or none?
-- **E11. 1Password.** Filling and saving; a page opened before unlocking, after a reload. Its
+- **E11. 1Password.** Filling works (E1); saving, and a page opened before unlocking, after a
+  reload, are left. Its
   log, under 1Password's group container, says why a browser is refused; a session reads it
   only with the orchestrator's leave, and nothing else there.
 
