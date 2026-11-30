@@ -133,7 +133,7 @@ pub struct SpaceStart {
     /// worker in a repository gets none of them (ADR 0136, step 4b).
     pub in_space_directory: bool,
     /// The space directory's identity when oso made it.
-    pub made: Option<(u64, u64)>,
+    pub made: Option<oso_core::project::DirIdentity>,
     /// Every repository of the space, which the directory must be inside none of.
     pub members: Vec<crate::sessions::spaces::Member>,
     /// The trusted ones, given with `--add-dir` while each is still the one recorded.

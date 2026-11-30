@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use oso_core::complete::Candidate;
 use oso_core::editor::{ReviewStart, ScopeKind};
 use oso_core::minibuffer::PromptId;
-use oso_core::project::{Found, ProjectId, RootIdentity, same_place};
+use oso_core::project::{DirIdentity, Found, ProjectId, RootIdentity, same_place};
 
 use super::super::{App, UserEvent};
 use super::{RESTRICTED, ReviewEvent, state};
@@ -70,7 +70,7 @@ pub(in crate::app) struct Starting {
 /// project once found.
 struct Chosen {
     root: PathBuf,
-    identity: Option<(u64, u64)>,
+    identity: Option<DirIdentity>,
     project: Option<ProjectId>,
 }
 
@@ -337,7 +337,7 @@ impl App {
 
     /// Goes on from `root`'s project: at once if a start found it before, it is still trusted
     /// and its root is still the directory `identity` names, else once the detector finds it.
-    fn find_review_root(&mut self, root: PathBuf, identity: Option<(u64, u64)>, then: Then) {
+    fn find_review_root(&mut self, root: PathBuf, identity: Option<DirIdentity>, then: Then) {
         let editor = &self.editor;
         let known = (self.reviews.starting.known.iter())
             .find(|(known, _)| *known == root)
@@ -525,8 +525,8 @@ impl App {
 }
 
 /// Whether `found` is the repository at `root` with `identity`, or a worktree whose claim was
-/// checked against it: by device and inode where both are known, else by path.
-fn belongs(found: &Found, root: &Path, identity: Option<(u64, u64)>) -> bool {
+/// checked against it: by its identity where both are known, else by path.
+fn belongs(found: &Found, root: &Path, identity: Option<DirIdentity>) -> bool {
     let same = |known: &RootIdentity| match (known.identity, identity) {
         (Some(a), Some(b)) => a == b,
         _ => same_place(&known.path, root),
@@ -599,7 +599,7 @@ fn worktrees_of(root: &Path, listed: &[PathBuf], held: &[PathBuf]) -> Vec<PathBu
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use oso_core::project::{Found, RootIdentity};
+    use oso_core::project::{DirIdentity, Found, RootIdentity};
 
     use super::{belongs, default_repository, worktrees_of};
 
@@ -654,7 +654,7 @@ mod tests {
         assert_eq!(worktrees_of(root, &[], &[]), [PathBuf::from("/w/front")]);
     }
 
-    fn root(path: &str, identity: Option<(u64, u64)>) -> RootIdentity {
+    fn root(path: &str, identity: Option<DirIdentity>) -> RootIdentity {
         RootIdentity {
             path: PathBuf::from(path),
             identity,
@@ -665,7 +665,7 @@ mod tests {
     fn a_root_found_belongs_to_the_repository_as_itself_or_its_checked_worktree() {
         let main = Path::new("/w/front");
         let at = |path: &str, inode: u64, checked: Option<RootIdentity>| Found {
-            root: root(path, Some((1, inode))),
+            root: root(path, Some(DirIdentity::Device { device: 1, inode })),
             worktree_of: checked.as_ref().map(|main| main.path.clone()),
             checked_main: checked,
         };
@@ -673,15 +673,58 @@ mod tests {
         assert!(belongs(
             &at("/private/w/front", 7, None),
             main,
-            Some((1, 7))
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7
+            })
         ));
-        assert!(!belongs(&at("/w/front", 8, None), main, Some((1, 7))));
-        let checked = Some(root("/w/front", Some((1, 7))));
-        assert!(belongs(&at("/w/front-wt", 9, checked), main, Some((1, 7))));
+        assert!(!belongs(
+            &at("/w/front", 8, None),
+            main,
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7
+            })
+        ));
+        let checked = Some(root(
+            "/w/front",
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
+        ));
+        assert!(belongs(
+            &at("/w/front-wt", 9, checked),
+            main,
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7
+            })
+        ));
         // A worktree of another repository, or one whose claim was not checked, is not its.
-        let other = Some(root("/w/back", Some((1, 3))));
-        assert!(!belongs(&at("/w/back-wt", 9, other), main, Some((1, 7))));
-        assert!(!belongs(&at("/w/front-wt", 9, None), main, Some((1, 7))));
+        let other = Some(root(
+            "/w/back",
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 3,
+            }),
+        ));
+        assert!(!belongs(
+            &at("/w/back-wt", 9, other),
+            main,
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7
+            })
+        ));
+        assert!(!belongs(
+            &at("/w/front-wt", 9, None),
+            main,
+            Some(DirIdentity::Device {
+                device: 1,
+                inode: 7
+            })
+        ));
         // By path where an identity is missing.
         assert!(belongs(&at("/w/front", 8, None), main, None));
     }

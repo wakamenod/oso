@@ -33,7 +33,10 @@ fn found(path: &Path) -> Found {
     Found {
         root: RootIdentity {
             path: path.to_path_buf(),
-            identity: cfg!(unix).then_some((1, 7)),
+            identity: cfg!(unix).then_some(crate::project::DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
         },
         worktree_of: None,
         checked_main: None,

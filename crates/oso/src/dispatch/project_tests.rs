@@ -34,7 +34,10 @@ pub(super) fn in_oso(record: Option<&str>) -> (Dispatcher, Editor) {
     let found = Found {
         root: RootIdentity {
             path: PathBuf::from("/home/me/src/oso"),
-            identity: cfg!(unix).then_some((1, 7)),
+            identity: cfg!(unix).then_some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
         },
         worktree_of: None,
         checked_main: None,
@@ -100,7 +103,10 @@ fn trust_project_asks_naming_the_root_and_y_trusts_it() {
     assert_eq!(echo(&editor), "Trusted ~/src/oso");
     let root = RootIdentity {
         path: PathBuf::from("/home/me/src/oso"),
-        identity: Some((1, 7)),
+        identity: Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 7,
+        }),
     };
     assert_eq!(editor.take_trust_changes(), [TrustChange::Trust(root)]);
     m_x(&mut d, &mut editor, "trust-project", "");
@@ -161,7 +167,10 @@ fn a_yes_after_the_buffer_changed_project_asks_again_naming_the_new_root() {
     let found = Found {
         root: RootIdentity {
             path: PathBuf::from("/home/me/src/other"),
-            identity: Some((1, 9)),
+            identity: Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 9,
+            }),
         },
         worktree_of: None,
         checked_main: None,

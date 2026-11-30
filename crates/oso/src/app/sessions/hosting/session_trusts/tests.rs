@@ -58,21 +58,19 @@ impl Scratch {
 fn at(path: &Path) -> RootIdentity {
     RootIdentity {
         path: path.to_owned(),
-        identity: crate::git::identity(&std::fs::symlink_metadata(path).unwrap()),
+        identity: crate::git::dir_identity(path, &std::fs::symlink_metadata(path).unwrap()),
     }
 }
 
 /// A record that holds `roots`, as `trust-project` writes it.
 fn record(roots: &[&RootIdentity]) -> TrustList {
-    let lines: String = roots
-        .iter()
-        .map(|root| match root.identity {
-            Some((dev, ino)) => format!("{}\tdev={dev} ino={ino}\n", root.path.display()),
-            None => format!("{}\n", root.path.display()),
-        })
-        .collect();
-    let (list, skipped) = TrustList::parse(&lines);
-    assert_eq!(skipped, 0, "{lines:?}");
+    let mut list = TrustList::default();
+    for root in roots {
+        let trust = oso_core::project::TrustChange::Trust((*root).clone());
+        list = list.apply(&trust).unwrap();
+    }
+    let (read, skipped) = TrustList::parse(&list.format());
+    assert_eq!((&read, skipped), (&list, 0));
     list
 }
 
@@ -431,7 +429,20 @@ fn a_worktree_made_under_a_transcripts_trust_is_the_records_to_keep_or_take_back
     // Untrusted, or the main repository another directory: no worktree, no start, taken back.
     let stale = RootIdentity {
         path: main.path.clone(),
-        identity: main.identity.map(|(dev, ino)| (dev, ino + 1)),
+        identity: main.identity.map(|identity| match identity {
+            oso_core::project::DirIdentity::Device { device, inode } => {
+                oso_core::project::DirIdentity::Device {
+                    device,
+                    inode: inode + 1,
+                }
+            }
+            oso_core::project::DirIdentity::Volume { volume, inode } => {
+                oso_core::project::DirIdentity::Volume {
+                    volume,
+                    inode: inode + 1,
+                }
+            }
+        }),
     };
     let lists = [Some(TrustList::default()), Some(record(&[&stale])), None];
     for list in lists {

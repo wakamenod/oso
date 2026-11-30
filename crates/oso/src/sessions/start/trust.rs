@@ -323,7 +323,7 @@ impl Listed {
         if !metadata.is_dir() {
             return None;
         }
-        let identity = crate::git::identity(&metadata);
+        let identity = crate::git::dir_identity(&self.root, &metadata);
         TrustedRoot::of_member(&self.list, &self.root, identity)
             .map(|root| root.revoked_by(Arc::clone(&self.revoked)))
     }
@@ -394,7 +394,7 @@ impl Claimed {
 #[derive(Debug)]
 pub(super) struct Admitted {
     claimed: Claimed,
-    identity: Option<(u64, u64)>,
+    identity: Option<oso_core::project::DirIdentity>,
 }
 
 impl Admitted {

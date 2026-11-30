@@ -1,6 +1,7 @@
 //! The record of trusted projects, `trusted-projects` beside `config.toml` (ADR 0114): a thread
 //! of its own, `oso-trust`, reads it at start, once a second when it changed and when asked, as
-//! `watch` reads the configuration, and makes what a person changed in it. A change is made in
+//! `watch` reads the configuration, and makes what a person changed in it, and ADR 0204's
+//! one migration of its lines (`migrate`). A change is made in
 //! the file as it is then, read again, so that a line written by hand since stays. Reads and
 //! writes take turns on the one thread, and each write is read back and reported, so the editor
 //! always ends up holding what the file says.
@@ -14,6 +15,7 @@
 //! dotfiles setup makes, is read where it leads but never written: that would put a file in the
 //! link's place.
 
+use std::collections::HashSet;
 use std::fs;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Write as _};
@@ -23,7 +25,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use oso_core::project::{TrustChange, TrustList};
+use oso_core::project::{RootIdentity, TrustChange, TrustList};
 use oso_platform::file_meta::create_private;
 use oso_platform::privacy::{self, Writers};
 
@@ -74,7 +76,8 @@ struct Shared {
 struct State {
     /// What the looks found, until it is taken.
     look: Option<TrustLook>,
-    /// What a person changed, the oldest first, until the thread takes it to make in the file.
+    /// What a person changed, and ADR 0204's migrations (`migrate`), the oldest first, until
+    /// the thread takes it to make in the file.
     changes: Vec<TrustChange>,
     /// Whether the thread is making changes it took.
     making: bool,
@@ -82,6 +85,9 @@ struct State {
     wake: Option<Box<dyn Fn() + Send>>,
     poked: bool,
     stopped: bool,
+    /// How many of ADR 0204's looks for lines to migrate answered, which the thread waits for
+    /// a little before it hands over what it read (`migrate`).
+    rekeys_answered: u64,
 }
 
 /// What the thread last said, to say it again only when it changes.
@@ -179,7 +185,7 @@ impl Drop for TrustFile {
 }
 
 /// The thread. A panic anywhere on it trusts nothing, is said, and ends it.
-fn run(file: &Path, shared: &Shared) {
+fn run(file: &Path, shared: &Arc<Shared>) {
     if catch_unwind(AssertUnwindSafe(|| watch(file, shared))).is_err() {
         let failed = TrustLook {
             record: Some(Record::Refused),
@@ -193,23 +199,46 @@ fn run(file: &Path, shared: &Shared) {
 
 /// Reads `file` whenever it is found changed or a look is asked for, and says what is new;
 /// makes the changes it is given, and reads the file back.
-fn watch(file: &Path, shared: &Shared) {
+fn watch(file: &Path, shared: &Arc<Shared>) {
     let mut seen: Option<Seen> = None;
+    let mut looked: HashSet<RootIdentity> = HashSet::new();
     let mut said: Option<Said> = None;
     let mut poked = false;
     let mut changes: Vec<TrustChange> = Vec::new();
     loop {
         let mut notes = Vec::new();
         let wrote = !changes.is_empty();
+        // A migration no person asked for is not said when it cannot be made, as for a file
+        // that is a link, which is never written: its lines stay as they are.
+        let migrations =
+            (changes.iter()).all(|change| matches!(change, TrustChange::Migrate { .. }));
         if wrote && let Err(why) = make(file, &std::mem::take(&mut changes)) {
-            notes.push(format!(
-                "{TRUST_FILE_NAME} was not changed, and still says what it said: {why}"
-            ));
+            if migrations {
+                log::info!("{TRUST_FILE_NAME}: the migration of its lines was not made: {why}");
+            } else {
+                notes.push(format!(
+                    "{TRUST_FILE_NAME} was not changed, and still says what it said: {why}"
+                ));
+            }
         }
         let now = look(file);
         let refused = matches!(said, Some(Said::Refused(..)));
         if wrote || (poked && refused) || seen.as_ref() != Some(&now) {
             let (list, saying, note) = read_list(file, &now);
+            // Migrated lines are made before the record is handed over, when the look answers
+            // in time, so that no root is untrusted for a moment (ADR 0204).
+            if let Some(list) = &list
+                && migrate::migrate_apart(list, &mut looked, shared)
+            {
+                let mut state = shared.lock();
+                if !state.changes.is_empty() {
+                    changes = std::mem::take(&mut state.changes);
+                    state.making = true;
+                    drop(state);
+                    deliver_notes_if_any(shared, notes);
+                    continue;
+                }
+            }
             seen = Some(now);
             let new = said.as_ref() != Some(&saying);
             if new {
@@ -285,6 +314,13 @@ fn read_list(file: &Path, now: &Seen) -> (Option<TrustList>, Said, Option<String
         }
         Err(Unread::Missing) => (Some(TrustList::default()), Said::Missing, None),
         Err(Unread::Refused(why)) => refused(why),
+    }
+}
+
+/// Hands the app `notes`, if there are any.
+fn deliver_notes_if_any(shared: &Shared, notes: Vec<String>) {
+    if !notes.is_empty() {
+        deliver_notes(shared, notes);
     }
 }
 
@@ -451,5 +487,6 @@ fn remove_stale_parts(directory: &Path) {
     }
 }
 
+mod migrate;
 #[cfg(test)]
 mod tests;

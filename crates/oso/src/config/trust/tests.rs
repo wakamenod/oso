@@ -50,7 +50,10 @@ fn next(watch: &TrustFile, wakes: &mpsc::Receiver<()>) -> TrustLook {
 fn root(scratch: &Scratch, name: &str) -> RootIdentity {
     RootIdentity {
         path: scratch.path().join(name),
-        identity: cfg!(unix).then_some((1, 2)),
+        identity: cfg!(unix).then_some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
     }
 }
 
@@ -319,4 +322,51 @@ fn a_part_file_a_crash_left_goes_and_one_being_written_stays() {
     assert!(matches!(written, super::Written::Replaced));
     assert!(!stale.exists());
     assert!(fresh.exists());
+}
+
+/// ADR 0204: a line of a device and inode that macOS numbered otherwise since, as after a
+/// restart of the machine, is written with the volume's identity before the record is handed
+/// over, once; one of a directory made again in its place is left as it was, and trusts nothing.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_line_of_a_device_is_migrated_before_it_is_handed_over() {
+    use std::os::unix::fs::MetadataExt;
+
+    use oso_core::project::DirIdentity;
+    let scratch = scratch("trust-lasting");
+    let (kept, again) = (scratch.path().join("kept"), scratch.path().join("again"));
+    fs::create_dir(&kept).unwrap();
+    fs::create_dir(&again).unwrap();
+    let before = |path: &Path| {
+        let meta = fs::symlink_metadata(path).unwrap();
+        RootIdentity {
+            path: path.to_owned(),
+            identity: Some(DirIdentity::Device {
+                device: meta.dev() + 2,
+                inode: meta.ino(),
+            }),
+        }
+    };
+    let (kept_before, again_before) = (before(&kept), before(&again));
+    fs::remove_dir(&again).unwrap();
+    fs::create_dir(&again).unwrap();
+    let text = trusting(&[kept_before, again_before.clone()]).format();
+    let file = scratch.file(TRUST_FILE_NAME, text.as_bytes());
+    let (watch, wakes) = watch(&file);
+    let look = next(&watch, &wakes);
+    let Some(Record::Read(list)) = look.record else {
+        panic!("{look:?}");
+    };
+    let now = |path: &Path| RootIdentity {
+        path: path.to_owned(),
+        identity: crate::git::dir_identity(path, &fs::symlink_metadata(path).unwrap()),
+    };
+    assert!(list.trusts(&now(&kept)), "{list:?}");
+    assert!(matches!(
+        now(&kept).identity,
+        Some(DirIdentity::Volume { .. })
+    ));
+    assert!(!list.trusts(&now(&again)));
+    assert_eq!(list.roots()[1], again_before, "left as it was");
+    assert_eq!(fs::read_to_string(&file).unwrap(), list.format());
 }

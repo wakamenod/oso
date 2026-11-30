@@ -78,7 +78,7 @@ pub enum Standing<'a> {
 pub struct SpaceGate {
     directory: PathBuf,
     /// The directory's identity when oso made it, as the space's checks compare it.
-    made: Option<(u64, u64)>,
+    made: Option<oso_core::project::DirIdentity>,
     revoked: Arc<AtomicBool>,
 }
 
@@ -115,8 +115,8 @@ pub enum ByGate {
     /// None: the order is judged by its project's trust alone.
     #[default]
     No,
-    /// The space's gate.
-    Gate(SpaceGate),
+    /// The space's gate, boxed so that a native order stays near a terminal's in size.
+    Gate(Box<SpaceGate>),
     /// Judged while starts wait for the configuration: the UI holds such an order until they
     /// do not, and judges it again, so this refuses.
     Waits,
@@ -175,7 +175,7 @@ pub(super) fn settle(order: &mut Order) -> Result<Option<SpaceGate>, String> {
     };
     let gate = match std::mem::take(&mut native.gate) {
         ByGate::No => return Ok(None),
-        ByGate::Gate(gate) => gate,
+        ByGate::Gate(gate) => *gate,
         ByGate::Waits => {
             return Err(
                 "The session did not start: its space's directory is not judged yet".into(),

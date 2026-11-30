@@ -350,12 +350,27 @@ fn c_c_p_p_lists_the_projects_under_the_search_path_and_ret_opens_dired_at_the_r
     assert_eq!(walked(&mut app, 3).len(), 3);
 }
 
-/// The record's line for `root`, by its path and its directory's device and inode.
+/// The record's line for `root`, as `trust-project` writes it: by its path and its directory's
+/// volume UUID and inode where the system gives them (macOS), else its device and inode
+/// (ADR 0204).
 fn record_line(root: &Path) -> String {
+    use std::fmt::Write as _;
     use std::os::unix::fs::MetadataExt;
     let meta = std::fs::metadata(root).expect("the scratch project");
     let path = root.to_str().expect("a UTF-8 scratch path");
-    format!("{path}\tdev={} ino={}", meta.dev(), meta.ino())
+    match oso_platform::file_meta::volume_identity(root).expect("a look at the volume") {
+        Some((volume, inode)) => {
+            let mut uuid = String::new();
+            for (at, byte) in volume.iter().enumerate() {
+                if [4, 6, 8, 10].contains(&at) {
+                    uuid.push('-');
+                }
+                let _ = write!(uuid, "{byte:02x}");
+            }
+            format!("{path}\tvol={uuid} ino={inode}")
+        }
+        None => format!("{path}\tdev={} ino={}", meta.dev(), meta.ino()),
+    }
 }
 
 /// Waits until the record, if there is one, holds `line` or not, as `held` says.

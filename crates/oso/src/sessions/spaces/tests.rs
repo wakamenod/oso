@@ -469,7 +469,10 @@ fn only_a_session_in_the_directory_oso_makes_for_the_space_is_its_orchestrator()
     // No directory yet, or one not made by oso: no orchestrator.
     assert!(!stored.orchestrated_from(root, &place));
     stored.directory = Some(place.clone());
-    stored.directory_identity = Some((1, 2));
+    stored.directory_identity = Some(oso_core::project::DirIdentity::Device {
+        device: 1,
+        inode: 2,
+    });
     assert!(stored.orchestrated_from(root, &place));
     // A session elsewhere, as a worker naming itself in a forged record, is none.
     assert!(!stored.orchestrated_from(root, Path::new("/r/.claude/worktrees/x")));
@@ -483,7 +486,10 @@ fn only_a_session_in_the_directory_oso_makes_for_the_space_is_its_orchestrator()
             !stored.orchestrated_from(root, &place),
             "made by oso, with its identity"
         );
-        stored.directory_identity = Some((1, 2));
+        stored.directory_identity = Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        });
     }
     stored.archived = true;
     assert!(
@@ -502,7 +508,13 @@ fn a_renamed_space_keeps_its_orchestrator_in_the_directory_it_was_made_with() {
     spaces.set_directory(
         at,
         place.clone(),
-        Some((1, 2)),
+        (
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            None,
+        ),
         ("oso-2", "oso-2"),
         &none,
         2,
@@ -525,7 +537,10 @@ fn a_renamed_space_keeps_its_orchestrator_in_the_directory_it_was_made_with() {
 fn a_space_directory_off_the_root_makes_no_orchestrator_whatever_the_name() {
     let root = Path::new("/home/u/spaces");
     let mut stored = Stored::of_repository(id(1), "x".into(), Member::at(Path::new("/r")), 1);
-    stored.directory_identity = Some((1, 2));
+    stored.directory_identity = Some(oso_core::project::DirIdentity::Device {
+        device: 1,
+        inode: 2,
+    });
     // Forged records: a worktree, a directory below a space's, one under another root, the
     // root itself, and names that are no slug.
     for dir in [

@@ -294,7 +294,7 @@ mod tests {
         Found {
             root: RootIdentity {
                 path: PathBuf::from(path),
-                identity: Some((1, inode)),
+                identity: Some(crate::project::DirIdentity::Device { device: 1, inode }),
             },
             worktree_of: None,
             checked_main: None,

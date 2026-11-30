@@ -140,8 +140,20 @@ network features.
   walker's crates write only warnings
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
 - Trust is stored in `trusted-projects` in oso's configuration directory, by
-  the root's path, device and inode (the path alone on Windows), never inside
-  the repository. A dev build given `--config FILE` uses the one beside that
+  the root's path and identity, never inside the repository: on macOS its
+  volume's UUID and its inode, which a restart of the machine keeps, else its
+  device and inode, and the path alone on Windows
+  ([ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)), only on
+  APFS, which never gives an inode twice. A line of a device and inode written
+  before that is migrated once, on a thread of its own, when the directory at
+  its path is a directory, no link, of the same inode, on an APFS volume, and
+  either on the same device still or on its parent's device (no mount point)
+  on the volume that holds the home directory; only while the file still has
+  that very line, and never for a path of another machine's share or the
+  automounter's. One that does not qualify stays as it was and trusts nothing.
+  A directory the look cannot open keeps its device and inode, never no
+  identity. The spaces' and sessions' records keep their directories'
+  identities so too, and are migrated the same way at recall. A dev build given `--config FILE` uses the one beside that
   file, and `--no-config` reads none, so nothing is trusted.
 - The file is read on a thread of its own, `oso-trust`, with
   `config.toml`'s checks, at start, once a second when it changed, and when oso
@@ -1334,7 +1346,7 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     repository's main checkout to its own space, under every check of `space-add-repo`, the
     path also naming it with no link or `..` on the way, and looked at again at the person's
     `y`. It asks as a start does, past no start limit (only the rate below and 16 members), and goes without asking only for a trusted
-    repository oso knew before the call, by device and inode; one oso does not trust always
+    repository oso knew before the call, by its identity; one oso does not trust always
     asks and joins restricted. A running orchestrator reads it once oso has typed and sent its own
     `/add-dir` there, or, run natively, resumed it with the repository, with no question, each
     judged again at each event until the session is idle and its input box empty

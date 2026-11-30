@@ -34,7 +34,7 @@ fn recall(directory: Option<&Path>) -> Out {
         .unwrap_or_default();
     let kept = directory.map_or(Kept::Read(Vec::new()), spaces::record::read);
     let (migrated, readable) = (kept == Kept::Missing, kept != Kept::Refused);
-    let spaces = match kept {
+    let mut spaces = match kept {
         Kept::Read(spaces) => spaces,
         Kept::Refused => Vec::new(),
         Kept::Missing => {
@@ -42,6 +42,11 @@ fn recall(directory: Option<&Path>) -> Out {
             spaces::migrate::from_sessions(&mut sessions, &mut ids, spaces::stored::now_ms())
         }
     };
+    if let Some(directory) = directory
+        && readable
+    {
+        super::rekey_recalled(directory, &mut spaces, &mut sessions);
+    }
     // What a worktree removal left behind under the spaces' repositories (ADR 0121).
     // Only the repositories a session is under are looked at, on a thread of their own.
     let roots = spaces.iter().flat_map(|space| &space.members);

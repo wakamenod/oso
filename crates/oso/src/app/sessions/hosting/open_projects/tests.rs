@@ -26,7 +26,10 @@ pub(in crate::app::sessions::hosting) fn abs(path: &str) -> PathBuf {
 fn root(path: &str) -> RootIdentity {
     RootIdentity {
         path: abs(path),
-        identity: cfg!(unix).then_some((1, 7)),
+        identity: cfg!(unix).then_some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 7,
+        }),
     }
 }
 

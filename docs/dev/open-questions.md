@@ -475,6 +475,12 @@ item notes when it must be settled.
 
 ## Later
 
+- A directory's identity that a restart keeps on Linux and Windows
+  ([ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)): Linux's `st_dev` can
+  change at boot too (btrfs subvolumes, device-mapper, NVMe order), where `statfs`'s `f_fsid`
+  derived from the file system's UUID (ext4, btrfs) and `statx`'s birth time (ext4 reuses
+  inodes) could serve; Windows keeps the path alone, where its volume serial number and 128-bit
+  file ID (`FileIdInfo`) would need `windows-sys`.
 - The review layout's toggle: another ratio, or the slot below the review so that two panes
   side by side get the frame's width; and carrying the trees kept behind a frame's (a space's
   other trees, a zoom, the review layout's tree from before, and the side of the spaces switch

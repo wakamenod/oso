@@ -78,10 +78,17 @@ fn what_is_written_is_read_back_and_no_file_is_none() {
     full.issue = "#123".into();
     full.members.push(Member {
         root: PathBuf::from("/src/front"),
-        identity: Some((7, 42)),
+        identity: Some(oso_core::project::DirIdentity::Device {
+            device: 7,
+            inode: 42,
+        }),
+        device: None,
     });
     full.directory = Some(PathBuf::from("/home/me/spaces/space-1"));
-    full.directory_identity = Some((7, 43));
+    full.directory_identity = Some(oso_core::project::DirIdentity::Device {
+        device: 7,
+        inode: 43,
+    });
     full.archived = true;
     full.orchestrator = Some(SessionId::from_random([3; 16]));
     full.earlier = vec![SessionId::from_random([4; 16])];
@@ -146,6 +153,73 @@ fn a_description_is_also_written_as_a_title_an_older_build_reads() {
         id(3).as_str()
     );
     assert_eq!(parse_line(forged.as_bytes()).unwrap().display, "ab");
+}
+
+/// ADR 0204: a volume's identity is written under its own key and, with the device it was read
+/// on, as the device and inode a build before ADR 0204 reads, which counts no more where both
+/// are; a line such a build wrote reads as it did.
+#[test]
+fn a_volumes_identity_is_also_written_as_the_device_and_inode_an_older_build_reads() {
+    use oso_core::project::DirIdentity;
+    let uuid: [u8; 16] = std::array::from_fn(|at| u8::try_from(at).unwrap());
+    let on_volume = |inode| DirIdentity::Volume {
+        volume: uuid,
+        inode,
+    };
+    let mut space = space(1);
+    space.members.push(Member {
+        root: PathBuf::from("/src/front"),
+        identity: Some(on_volume(42)),
+        device: Some(16_777_232),
+    });
+    space.members.push(Member {
+        root: PathBuf::from("/src/back"),
+        identity: Some(on_volume(44)),
+        device: None,
+    });
+    space.directory = Some(PathBuf::from("/home/me/spaces/space-1"));
+    space.directory_identity = Some(on_volume(43));
+    space.directory_device = Some(16_777_232);
+    let written = line(&space).unwrap();
+    let value: serde_json::Value = serde_json::from_str(&written).unwrap();
+    let volume = serde_json::json!({"uuid": "00010203-0405-0607-0809-0a0b0c0d0e0f", "inode": 43});
+    assert_eq!(value["directory_volume"], volume);
+    assert_eq!(
+        value["directory_identity"],
+        serde_json::json!([16_777_232, 43])
+    );
+    let front = &value["members"][1];
+    assert_eq!(front["identity"], serde_json::json!([16_777_232, 42]));
+    assert_eq!(front["volume"]["inode"], 42);
+    assert!(
+        value["members"][2].get("identity").is_none(),
+        "no device known"
+    );
+    assert_eq!(parse_line(written.as_bytes()), Some(space.clone()));
+    // What a build before ADR 0204 writes back of it: the device and inode alone.
+    let mut old = value.clone();
+    old.as_object_mut().unwrap().remove("directory_volume");
+    let parsed = parse_line(old.to_string().as_bytes()).unwrap();
+    let device = DirIdentity::Device {
+        device: 16_777_232,
+        inode: 43,
+    };
+    assert_eq!(
+        (parsed.directory_identity, parsed.directory_device),
+        (Some(device), None)
+    );
+    // A volume of another shape is no space.
+    for bad in [
+        serde_json::json!({"uuid": "00010203-0405-0607-0809-0a0b0c0d0e0f"}),
+        serde_json::json!({"uuid": "00010203", "inode": 43}),
+        serde_json::json!({"uuid": "00010203-0405-0607-0809-0a0b0c0d0e0f", "inode": -1}),
+        serde_json::json!({"uuid": "00010203-0405-0607-0809-0a0b0c0d0e0f", "inode": 1, "x": 1}),
+        serde_json::json!([1, 2]),
+    ] {
+        let mut forged = value.clone();
+        forged["directory_volume"] = bad.clone();
+        assert_eq!(parse_line(forged.to_string().as_bytes()), None, "{bad}");
+    }
 }
 
 #[test]
@@ -251,6 +325,7 @@ fn made_line() -> impl Strategy<Value = String> {
         "members",
         "directory",
         "directory_identity",
+        "directory_volume",
         "archived",
         "orchestrator",
         "earlier",

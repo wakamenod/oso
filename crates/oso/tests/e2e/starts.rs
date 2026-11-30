@@ -23,7 +23,9 @@ use super::harness::{App, Scratch};
 /// How long the channel waits after the person's last key, and a moment more.
 const AFTER_TYPING: Duration = Duration::from_millis(1200);
 
-/// The line of the record of trusted projects that trusts `root`.
+/// The line of the record of trusted projects that trusts `root`, as a build before ADR 0204
+/// wrote it: by its device and inode, which oso migrates once as it reads the record, so the
+/// tests that start from it run through that migration too.
 #[cfg(unix)]
 pub(super) fn record_line(root: &Path) -> String {
     use std::os::unix::fs::MetadataExt;

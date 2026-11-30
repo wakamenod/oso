@@ -9,8 +9,9 @@
 //!   and root, as `config.toml`'s directories are (ADR 0108). A shared one is refused, never
 //!   repaired: another user could have put hooks or a `CLAUDE.md` there.
 //! - The space's directory is mode `0700`, the person's own, not a link, as
-//!   [`PrivateDir`] has it, with the device and inode it had when it was made: one moved away,
-//!   or another put in its place, is refused, as Claude Code keys its memory by the path.
+//!   [`PrivateDir`] has it, with the identity it had when it was made (its volume and inode on
+//!   macOS, else its device and inode, ADR 0204): one moved away, or another put in its place,
+//!   is refused, as Claude Code keys its memory by the path.
 //! - No directory from the space's own up holds `.git`, and none above it holds a
 //!   `CLAUDE.md`, `CLAUDE.local.md` or `.claude` another user owns: Claude Code reads
 //!   `CLAUDE.md` from every directory above where it starts. The directory is inside none of
@@ -22,6 +23,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use oso_core::project::DirIdentity;
 use oso_platform::privacy::{PrivateDir, Writers, who_can_change};
 
 use super::stored::{Member, same, slug};
@@ -105,7 +107,8 @@ pub fn made_under(root: &Path, dir: &Path) -> bool {
 }
 
 /// Makes the directory of a space called `name` under `root`, and `root` if missing, both
-/// private, for a space of `members`. Gives its path and identity.
+/// private, for a space of `members`. Gives its path, its identity and the device that was read
+/// on, as [`device_of`] has it.
 ///
 /// # Errors
 ///
@@ -114,7 +117,7 @@ pub fn make(
     root: &Path,
     name: &str,
     members: &[Member],
-) -> Result<(PathBuf, Option<(u64, u64)>), Refusal> {
+) -> Result<(PathBuf, Option<DirIdentity>, Option<u64>), Refusal> {
     let path = place(root, name);
     usable(&path, members)?;
     if root.exists() {
@@ -142,9 +145,15 @@ pub fn make(
         Err(e) => return Err(Refusal::Refused(path, e)),
     }
     let meta = fs::symlink_metadata(&path).map_err(|e| Refusal::Refused(path.clone(), e))?;
+    let made = identity(&path, &meta);
+    if made.is_none() && cfg!(unix) {
+        let unread = io::Error::other("its identity could not be read");
+        return Err(Refusal::Refused(path, unread));
+    }
     unshared(root)?;
     usable(&path, members)?;
-    Ok((path, identity(&meta)))
+    let device = device_of(made, &meta);
+    Ok((path, made, device))
 }
 
 /// Checks the directory at `path`, made with `made` as its identity, for a space of
@@ -153,7 +162,7 @@ pub fn make(
 /// # Errors
 ///
 /// A [`Refusal`].
-pub fn check(path: &Path, made: Option<(u64, u64)>, members: &[Member]) -> Result<(), Refusal> {
+pub fn check(path: &Path, made: Option<DirIdentity>, members: &[Member]) -> Result<(), Refusal> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -161,9 +170,13 @@ pub fn check(path: &Path, made: Option<(u64, u64)>, members: &[Member]) -> Resul
         }
         Err(e) => return Err(Refusal::Refused(path.to_owned(), e)),
     };
-    // Where the system has identities, one must have been kept when it was made.
-    let unknown = made.is_none() && identity(&meta).is_some();
-    if !meta.is_dir() || unknown || identity(&meta) != made {
+    // Where the system has identities, one must have been kept when it was made, and is
+    // compared in the kind it was kept in (ADR 0204).
+    let same = match made {
+        Some(made) => crate::git::is_kept(made, path, &meta),
+        None => !cfg!(unix),
+    };
+    if !meta.is_dir() || !same {
         return Err(Refusal::Replaced(path.to_owned()));
     }
     let root = path.parent().unwrap_or(path);
@@ -229,18 +242,35 @@ fn present(path: &Path) -> Result<Option<fs::Metadata>, Refusal> {
     }
 }
 
-/// A directory's device and inode, where the system has them.
-pub fn identity(meta: &fs::Metadata) -> Option<(u64, u64)> {
+/// What knows the directory at `path`, which `meta` describes, again (ADR 0204), where the
+/// system has an identity; on Windows, where `std` keeps one unstable, the path alone counts
+/// (ADR 0114).
+pub fn identity(path: &Path, meta: &fs::Metadata) -> Option<DirIdentity> {
+    crate::git::dir_identity(path, meta)
+}
+
+/// The device a volume's `identity` was read on, from `meta`, for the records' builds before
+/// ADR 0204: none for a device's identity, which holds it, nor where there is none.
+pub fn device_of(identity: Option<DirIdentity>, meta: &fs::Metadata) -> Option<u64> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        Some((meta.dev(), meta.ino()))
+        matches!(identity, Some(DirIdentity::Volume { .. })).then(|| meta.dev())
     }
-    // `std` keeps a file's identity unstable here, so the path alone counts (ADR 0114).
     #[cfg(not(unix))]
     {
-        let _ = meta;
+        let _ = (identity, meta);
         None
+    }
+}
+
+/// The repository whose root is at `root`, which `meta` describes, with its identity.
+pub fn member(root: PathBuf, meta: &fs::Metadata) -> Member {
+    let identity = identity(&root, meta);
+    Member {
+        device: device_of(identity, meta),
+        identity,
+        root,
     }
 }
 

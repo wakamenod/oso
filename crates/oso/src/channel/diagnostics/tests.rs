@@ -68,7 +68,10 @@ fn in_project(editor: &mut Editor, id: BufferId) {
     let found = Found {
         root: RootIdentity {
             path: PathBuf::from("/w/oso"),
-            identity: cfg!(unix).then_some((1, 7)),
+            identity: cfg!(unix).then_some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
         },
         worktree_of: None,
         checked_main: None,

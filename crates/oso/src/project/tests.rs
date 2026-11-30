@@ -124,14 +124,30 @@ fn the_home_directory_is_never_a_project_nor_what_is_above_it() {
 
 #[cfg(unix)]
 #[test]
-fn the_root_carries_its_device_and_inode() {
+fn the_root_carries_its_identity() {
     use std::os::unix::fs::MetadataExt;
     let scratch = Scratch::new("identity");
     let root = scratch.dir("p");
     scratch.dir("p/.git");
     let metadata = fs::metadata(&root).unwrap();
     let found = detect(&root.join("a"), None, &[]).unwrap();
-    assert_eq!(found.root.identity, Some((metadata.dev(), metadata.ino())));
+    let identity = found.root.identity.expect("an identity");
+    assert_eq!(
+        found.root.identity,
+        crate::git::dir_identity(&root, &metadata)
+    );
+    // A volume's on macOS, which a restart of the machine keeps (ADR 0204).
+    let on_volume = match identity {
+        oso_core::project::DirIdentity::Volume { inode, .. } => {
+            assert_eq!(inode, metadata.ino());
+            true
+        }
+        oso_core::project::DirIdentity::Device { device, inode } => {
+            assert_eq!((device, inode), (metadata.dev(), metadata.ino()));
+            false
+        }
+    };
+    assert_eq!(on_volume, cfg!(target_os = "macos"));
 }
 
 #[test]
@@ -229,9 +245,9 @@ fn a_worktree_belongs_with_a_trusted_main_repository_that_records_it() {
     assert_eq!(checked.path, main);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::MetadataExt;
         let metadata = fs::metadata(&main).unwrap();
-        assert_eq!(checked.identity, Some((metadata.dev(), metadata.ino())));
+        assert_eq!(checked.identity, crate::git::dir_identity(&main, &metadata));
+        assert!(checked.identity.is_some());
     }
     let other = scratch.dir("other");
     let found = detect(&worktree.join("a.rs"), None, &[other]).unwrap();

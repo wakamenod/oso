@@ -328,6 +328,7 @@ pub fn oso_platform::file_meta::path_of_opened(&std::fs::File) -> std::io::error
 pub fn oso_platform::file_meta::seal(&std::fs::File) -> std::io::error::Result<()>
 pub fn oso_platform::file_meta::user_name(u32) -> core::option::Option<alloc::string::String>
 pub fn oso_platform::file_meta::utc_offset_at(std::time::SystemTime) -> core::option::Option<i32>
+pub fn oso_platform::file_meta::volume_identity(&std::path::Path) -> std::io::error::Result<core::option::Option<([u8; 16], u64)>>
 pub mod oso_platform::host
 pub fn oso_platform::host::name() -> core::option::Option<alloc::string::String>
 pub mod oso_platform::notify

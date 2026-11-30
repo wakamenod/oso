@@ -33,7 +33,10 @@ fn in_project() -> Editor {
     let found = Found {
         root: RootIdentity {
             path: PathBuf::from("/w/oso"),
-            identity: Some((1, 7)),
+            identity: Some(crate::project::DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
         },
         worktree_of: None,
         checked_main: None,

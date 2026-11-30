@@ -431,22 +431,14 @@ fn device_of(metadata: &Metadata) -> Option<u64> {
     }
 }
 
+/// The project of the root at `root`, which `metadata` describes, known by its identity as
+/// `trusted-projects` keeps one (ADR 0204); on Windows, where `std` keeps a file's identity
+/// unstable, by the path alone (ADR 0114).
 fn found(root: &Path, metadata: &Metadata, worktree_of: Option<PathBuf>) -> Found {
-    #[cfg(unix)]
-    let identity = {
-        use std::os::unix::fs::MetadataExt;
-        Some((metadata.dev(), metadata.ino()))
-    };
-    // `std` keeps a file's identity unstable here, so the path alone is recorded (ADR 0114).
-    #[cfg(not(unix))]
-    let identity = {
-        let _ = metadata;
-        None
-    };
     Found {
         root: RootIdentity {
             path: root.to_path_buf(),
-            identity,
+            identity: crate::git::dir_identity(root, metadata),
         },
         worktree_of,
         checked_main: None,

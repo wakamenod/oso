@@ -716,7 +716,10 @@ mod tests {
         let found = crate::project::Found {
             root: crate::project::RootIdentity {
                 path: PathBuf::from("/work/some-project"),
-                identity: Some((1, 2)),
+                identity: Some(crate::project::DirIdentity::Device {
+                    device: 1,
+                    inode: 2,
+                }),
             },
             worktree_of: None,
             checked_main: None,
@@ -965,7 +968,10 @@ mod tests {
         let found = crate::project::Found {
             root: crate::project::RootIdentity {
                 path: PathBuf::from("/work/oso"),
-                identity: Some((1, 2)),
+                identity: Some(crate::project::DirIdentity::Device {
+                    device: 1,
+                    inode: 2,
+                }),
             },
             worktree_of: None,
             checked_main: None,
@@ -984,7 +990,10 @@ mod tests {
         let found = crate::project::Found {
             root: crate::project::RootIdentity {
                 path: PathBuf::from(root),
-                identity: Some((1, 2)),
+                identity: Some(crate::project::DirIdentity::Device {
+                    device: 1,
+                    inode: 2,
+                }),
             },
             worktree_of: None,
             checked_main: None,

@@ -104,13 +104,16 @@ fn a_worktree_whose_main_repository_is_not_trusted_makes_nothing() {
     assert!(s.root.join(".claude/worktrees/next").is_dir());
 }
 
-/// The record of trusted projects that holds `root` alone.
+/// The record of trusted projects that holds `root` alone, as `trust-project` writes it.
 fn record(root: &Path) -> TrustList {
-    let line = match crate::git::identity(&fs::symlink_metadata(root).unwrap()) {
-        Some((dev, ino)) => format!("{}\tdev={dev} ino={ino}\n", root.display()),
-        None => format!("{}\n", root.display()),
+    let root = oso_core::project::RootIdentity {
+        path: root.to_owned(),
+        identity: crate::git::dir_identity(root, &fs::symlink_metadata(root).unwrap()),
     };
-    TrustList::parse(&line).0
+    let list = TrustList::default()
+        .apply(&oso_core::project::TrustChange::Trust(root))
+        .unwrap();
+    TrustList::parse(&list.format()).0
 }
 
 #[test]
