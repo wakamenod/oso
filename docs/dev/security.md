@@ -1802,8 +1802,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
 - **Entitlements.** The hardened runtime is on everywhere. A Developer ID install has only
   `allow-jit`, on the renderer helper, and library validation stays on. A local-certificate or
   ad-hoc install also has `disable-library-validation` on oso and both helpers, so it could
-  `dlopen` a library of another signer. It loads only the framework in its own bundle, after
-  checking its signature. `just install` checks that exact set for each Mach-O, and builds
+  `dlopen` a library of another signer. oso loads only the framework in its own bundle, after
+  checking its signature. The helpers load the framework of the bundle they run from, found from
+  their own path with its links resolved, without checking its signature, which would hash it in
+  every helper. `just install` checks that exact set for each Mach-O, and builds
   without the feature keep none.
 - **1Password's desktop app.** 1Password's browser helper is sandboxed. It checks the
   browser's signature by reading its app, and it may read only `/Applications` and

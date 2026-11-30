@@ -852,3 +852,91 @@ need.
   afterwards: from the real list of three builds, 158.0.6 was chosen, fetched (141 MB),
   verified and unpacked in 26 s, its framework the same, file for file, as B0's by hand; a
   second check read only the list, in 0.06 s, and fetched nothing.
+
+### B1b. The helper and CEF inside `oso.app`
+
+- **The helper's life** is `oso_browser::run_helper`, in `oso-browser`'s `helper` module. It
+  finds the framework as the fourth parent of its own executable, its links resolved
+  (`…/oso.app/Contents/Frameworks`), refusing a path that is not absolute or holds `.` or
+  `..`, or whose parents are not `MacOS`, `Contents`, an `.app` and `Frameworks`. It
+  loads the framework's `Libraries/libcef_sandbox.dylib` and starts the sandbox with
+  `cef_sandbox_initialize` before anything of CEF's is loaded (E2); then loads the
+  framework's library, checks `cef_api_hash` as `Framework::load` does (the same function),
+  and runs `cef_execute_process` with no app.
+  `cef_sandbox_destroy` follows when CEF's process returns. It does not check the framework's
+  signature, which would hash 355 MB in every helper: the framework is in oso's sealed bundle,
+  the main process checks it before it starts CEF, and a Developer ID install has library
+  validation too. A helper has no logger, so a failure is told by its exit code: 90 no browser
+  in this build, 91 not inside a helper app in `Contents/Frameworks`, 92 an argument with a
+  NUL byte, 93 no `libcef_sandbox`, 94 the sandbox did not start, 95 the framework not
+  loaded, 96 another API version or hash, 97 no process type in the arguments. A helper run by
+  hand with no arguments ends with 97, past the sandbox, the framework and the hash check.
+- **`oso-browser-helper`** is a bin crate whose `main` exits with `run_helper()`. Its
+  `oso-browser` dependency is optional behind its own `browser` feature, and the binary has
+  `required-features = ["browser"]`, so a build of the workspace neither makes it nor turns
+  oso-browser's feature on for oso. Building `oso-platform` in, it links the system frameworks
+  oso does (AppKit, Security and others) though it calls none of them; CEF's framework links
+  AppKit anyway.
+- **The bundle:** `packaging/macos/browser-bundle.sh` holds the steps; `OSO_BROWSER=1 just
+  install`, `just dev-bundle` and `just cef-unpack` call it. In `Contents/Frameworks`: `oso
+  Helper.app` and `oso Helper (Renderer).app` (ids `io.github.wakamenod.oso.helper` and
+  `….helper.renderer`, `LSUIElement`, from `packaging/macos/Helper-Info.plist`), each with the
+  helper binary under its own name, and the framework, copied with `ditto`. They are signed
+  from the inside out, the hardened runtime on and no timestamp: the framework's
+  `Libraries/*.dylib`, the framework, both helpers, then the app, without `--deep`. The kind of
+  signature is ad hoc for `-`, else read from the framework once signed (`Authority=Developer ID
+  Application:` or not), and picks the entitlements of the table from
+  `packaging/macos/entitlements-{dlv,jit,jit-dlv}.plist`. The install's check of the
+  entitlements becomes, with the browser, a check of every Mach-O, the framework's libraries
+  included, against the table, and of the hardened runtime on each; a Mach-O in the bundle
+  that was not signed there fails it, and so does a signature whose entitlements cannot be
+  read.
+- **What is kept in `cef/`,** replacing the layout first agreed with the updater (the
+  framework extracted, with `source.sha256`): `cef/<version>/`, mode 0700, holds the tarball as
+  it was fetched, `<dist>.tar.bz2` with `<dist>` = `cef_binary_<version>_macosarm64_minimal`, and
+  `source.sha256` (`<sha256>  <dist>.tar.bz2`); the updater adds `entry`, its line of the list,
+  and `pending`. Nothing extracted is kept. The author decided that whatever an install signs
+  must be shown to come from a tarball whose size and SHA-256 are in the builds list, since a
+  process of the same user can write anything in the state directory, `entry` and
+  `source.sha256` included.
+- **The trust anchor is the builds list,** fetched afresh by each install from the
+  `cef-builds` branch on GitHub, over HTTPS, with the updater's rules: `/usr/bin/curl` with
+  `--proto =https`, `--proto-redir =https`, `--fail`, at most 1 MiB in 60 s, into a new empty
+  directory. It is the `just` recipe that runs `curl`, not oso, so oso still has no network
+  code of its own. The list must be printable ASCII, and every entry must match its format.
+  Without the list, as with no network, the install refuses before it signs anything, and
+  says why.
+- **`OSO_BROWSER=1 just install`** builds only `oso` and `oso-browser-helper`, with both
+  `browser` features, so no other crate's features unify with them. It takes the newest
+  version directory (`sort -V`) under the state directory's `browser/cef/` (`$OSO_STATE_DIR`
+  when absolute, as oso reads it) that holds its tarball and is not in `cef/bad`, ignoring
+  `pending`. With none, it installs the helpers without a framework and says so. With one, it
+  needs exactly one line of the list for that version, whose address names that tarball and
+  whose API versions hold oso's; it copies the tarball into the install's stage, checks the
+  copy's size and SHA-256 against that line, and extracts from the copy only, so nothing it did
+  not check is signed. Anything that does not match is refused, with the reason, and there is
+  no falling back to an older version. When the list has a newer build that serves oso's API
+  version, the install says so: a note at install time only, apart from the warnings oso itself
+  gives about an old build (7 days, under "The API version"). `Contents/Frameworks` is swapped
+  in through an aside name, as `Resources` is; an install without the browser removes one a
+  browser install left, and is otherwise as before.
+- **Extracting,** at an install and at `just cef-unpack`, takes from the tarball only
+  `*/Release/Chromium Embedded Framework.framework`, without owners, extended attributes, ACLs
+  or flags. bsdtar strips a leading `/`, refuses `..` and does not extract through a link; then
+  any link, special file or file with other names is refused, and the top directory must be
+  `<dist>` alone, holding the framework's library and `Libraries/libcef_sandbox.dylib`.
+- **`just cef-unpack TARBALL SHA256`** stays, for a build fetched by hand: it takes a tarball
+  named `<dist>.tar.bz2`, copies it into a new directory under `cef/`, checks the copy's SHA-256
+  against the one given, extracts it once to check it as above and discards what it extracted,
+  writes `source.sha256`, and renames the directory to `cef/<version>/`, refusing one that is
+  there. `browser/` and `cef/` are made mode 0700. 158.0.6's tarball takes about 6 s; an install
+  checks it against the list as any other.
+- **`just dev-bundle`** builds `oso` with `dev` and `browser`, and the helper, into
+  `target/dev-bundle/oso.app`, signed ad hoc. Only when the newest version kept is another than
+  the one it last put there (`target/dev-bundle/cef-version`) does it check it against the list
+  as an install does, extract it and sign the framework again: 9 s then, 0.8 s otherwise.
+- **No `NSPrincipalClass`,** where "The crates" (`oso-platform::window`) and the change to
+  ADR 0187 name one: B1c's `window::run` makes `OsoApplication` the shared application before
+  anything else asks for it, so the key is not needed, and a build without the browser has no
+  such class to name. `oso.app`'s `Info.plist` stays as ADR 0187 has it, and
+  `Contents/Frameworks/` holds CEF and the two helpers.

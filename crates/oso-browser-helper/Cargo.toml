@@ -1,0 +1,25 @@
+[package]
+name = "oso-browser-helper"
+description = "The executable of oso's browser helper apps (ADR 0206): starts CEF's sandbox and runs the process CEF asks for"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+oso-browser = { workspace = true, optional = true }
+
+[features]
+# Builds the helper (ADR 0206). Off by default, and `required-features` below, so a build of the
+# whole workspace neither makes the helper nor turns on oso-browser's feature, which Cargo would
+# unify for oso too. `OSO_BROWSER=1 just install` and `just dev-bundle` ask for it.
+browser = ["dep:oso-browser", "oso-browser/browser"]
+
+[[bin]]
+name = "oso-browser-helper"
+path = "src/main.rs"
+required-features = ["browser"]
+
+[lints]
+workspace = true

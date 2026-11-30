@@ -1,0 +1,400 @@
+#!/usr/bin/env bash
+# The browser's part of oso.app (ADR 0206): CEF's framework and the two helper apps in
+# Contents/Frameworks, signed from the inside out with the entitlements of ADR 0206's table.
+# `just install` with OSO_BROWSER=1, `just dev-bundle` and `just cef-unpack` call it:
+#
+#   browser-bundle.sh unpack TARBALL SHA256
+#       Checks TARBALL's SHA-256 and that it holds a framework as `verified` takes it, and keeps
+#       it as browser/cef/<version>/<dist>.tar.bz2 under oso's state directory, with
+#       source.sha256. Nothing extracted is kept.
+#   browser-bundle.sh newest
+#       Prints the newest version directory under the state directory's browser/cef/ that holds
+#       its tarball and is not named in cef/bad, or nothing.
+#   browser-bundle.sh verified CEF_DIR WORK
+#       Fetches the builds list afresh, copies CEF_DIR's tarball into the new directory WORK,
+#       checks the copy's size and SHA-256 against the list's line for its version, extracts the
+#       framework from the copy only, and prints the framework's path. Refuses on any mismatch.
+#   browser-bundle.sh assemble APP HELPER VERSION [FRAMEWORK]
+#       Puts the two helper apps, made of the executable HELPER, into APP's Contents/Frameworks,
+#       and FRAMEWORK, as `verified` printed it, beside them when given.
+#   browser-bundle.sh sign APP IDENTITY [keep-framework]
+#       Signs APP from the inside out with IDENTITY (`-` for ad hoc), the framework too unless
+#       told to keep its signature, and prints the kind: ad-hoc, local or developer-id.
+#   browser-bundle.sh check APP
+#       Fails unless every Mach-O in APP has the hardened runtime and exactly the entitlements
+#       of the table for APP's kind of signature.
+#
+# The state directory is oso's (ADR 0146): $OSO_STATE_DIR when it is an absolute path, else
+# ~/Library/Application Support/oso. Nothing in it is trusted when signing: what is signed comes
+# from a copy of a tarball whose size and SHA-256 the builds list, fetched afresh, gives.
+#
+# The identity's name is never printed: a Developer ID's holds the person's name and Team ID.
+set -euo pipefail
+
+framework_name="Chromium Embedded Framework.framework"
+helpers=("oso Helper" "oso Helper (Renderer)")
+id=io.github.wakamenod.oso
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The builds list (packaging/cef/README.md), the trust anchor of what an install signs, and the
+# rules its fetch shares with oso's updater: HTTPS only, no redirect elsewhere, 1 MiB, 60 s.
+list_url=https://raw.githubusercontent.com/wakamenod/oso/cef-builds/cef-builds.txt
+# A CEF version as Spotify's index and the builds list name it (packaging/cef/list.py).
+version_re='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
+
+time_re='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+# An entry of the list, format 1, as list.py and the workflow check it.
+line_re="^cef ($version_re) ([0-9]{5}) ([0-9]{5}) (https://cef-builds\\.spotifycdn\\.com/[A-Za-z0-9._%-]+\\.tar\\.bz2) ([0-9]{1,9}) ([0-9a-f]{64}) $time_re $time_re\$"
+
+# oso's state directory, as `oso_platform::privacy::state_dir` finds it on macOS.
+state_dir() {
+    case "${OSO_STATE_DIR:-}" in
+        /*) echo "$OSO_STATE_DIR" ;;
+        *) echo "$HOME/Library/Application Support/oso" ;;
+    esac
+}
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+# Makes `dir` mode 0700 if missing; refuses a link or anything but a directory.
+private_dir() {
+    local dir=$1
+    [ ! -L "$dir" ] || die "$dir is a symbolic link"
+    [ -e "$dir" ] || mkdir -m 700 "$dir"
+    [ -d "$dir" ] || die "$dir is not a directory"
+    chmod 700 "$dir"
+}
+
+# Fails if anything under `dir` is not a plain file or directory, or is a file with other names.
+plain_tree() {
+    local dir=$1 odd
+    odd=$(find "$dir" \( ! -type f ! -type d \) -o \( -type f -links +1 \))
+    [ -z "$odd" ] || die "$dir holds links or special files: $odd"
+}
+
+# The distribution's name for `version`, which names its tarball and its top directory.
+dist_of() {
+    echo "cef_binary_$1_macosarm64_minimal"
+}
+
+# Extracts the framework from the tarball `source` into the new directory `out`, refusing
+# anything but plain files and directories, and prints the framework's path. The top directory
+# must be `dist`.
+extract() {
+    local source=$1 out=$2 dist=$3
+    mkdir "$out"
+    # Only the framework. bsdtar strips leading slashes, refuses `..` and does not extract
+    # through a link; `plain_tree` then refuses any link at all.
+    tar -xjf "$source" -C "$out" --no-same-owner --no-xattrs --no-acls --no-fflags \
+        --no-mac-metadata --include="*/Release/$framework_name" \
+        --include="*/Release/$framework_name/*"
+    plain_tree "$out"
+    local tops=("$out"/*)
+    [ "${#tops[@]}" -eq 1 ] && [ "${tops[0]}" = "$out/$dist" ] \
+        || die "the tarball does not hold the framework under $dist/ alone"
+    local framework="$out/$dist/Release/$framework_name"
+    [ -d "$framework" ] || die "the tarball has no $dist/Release/$framework_name"
+    [ -f "$framework/Chromium Embedded Framework" ] || die "the framework has no library"
+    [ -f "$framework/Libraries/libcef_sandbox.dylib" ] \
+        || die "the framework has no Libraries/libcef_sandbox.dylib"
+    echo "$framework"
+}
+
+unpack() {
+    local tarball=$1 sha=$2 state
+    state=$(state_dir)
+    [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || die "the SHA-256 is not 64 lowercase hex digits"
+    [ -f "$tarball" ] || die "$tarball is not a file"
+    [ -d "$state" ] || die "the state directory $state does not exist"
+    local name
+    name=$(basename "$tarball")
+    [[ "$name" =~ ^cef_binary_($version_re)_macosarm64_minimal\.tar\.bz2$ ]] \
+        || die "$name is not named cef_binary_<version>_macosarm64_minimal.tar.bz2"
+    local version=${BASH_REMATCH[1]}
+    private_dir "$state/browser"
+    private_dir "$state/browser/cef"
+    local cef=$state/browser/cef work found
+    [ ! -e "$cef/$version" ] || die "$cef/$version is there already"
+    work=$(mktemp -d "$cef/.unpack.XXXXXX")
+    trap 'rm -rf "$work"' EXIT
+    mkdir -m 700 "$work/v"
+    # The copy is what is hashed, checked and kept, so the file cannot change in between.
+    cp "$tarball" "$work/v/$name"
+    found=$(shasum -a 256 "$work/v/$name")
+    found=${found%% *}
+    [ "$found" = "$sha" ] || die "$tarball has the SHA-256 $found, not the one given"
+    extract "$work/v/$name" "$work/x" "$(dist_of "$version")" >/dev/null
+    printf '%s  %s\n' "$sha" "$name" > "$work/v/source.sha256"
+    mv -n "$work/v" "$cef/$version"
+    # Had a directory of that name appeared meanwhile, `mv` would have moved into it.
+    [ ! -e "$work/v" ] && [ ! -L "$cef/$version" ] && [ -f "$cef/$version/source.sha256" ] \
+        || die "$cef/$version appeared meanwhile"
+    rm -rf "$work"
+    trap - EXIT
+    echo "kept CEF $version in $cef/$version; an install checks it against the builds list"
+}
+
+newest() {
+    local cef bad="" dir name
+    cef=$(state_dir)/browser/cef
+    [ -d "$cef" ] || return 0
+    [ ! -f "$cef/bad" ] || bad=$(cat "$cef/bad")
+    local names=()
+    for dir in "$cef"/*/; do
+        dir=${dir%/}
+        name=$(basename "$dir")
+        [[ "$name" =~ ^$version_re$ ]] || continue
+        local tarball
+        tarball="$dir/$(dist_of "$name").tar.bz2"
+        [ ! -L "$dir" ] && [ -f "$tarball" ] && [ ! -L "$tarball" ] || continue
+        if [ -n "$bad" ] && grep -qxF -- "$name" <<< "$bad"; then continue; fi
+        names+=("$name")
+    done
+    [ "${#names[@]}" -gt 0 ] || return 0
+    name=$(printf '%s\n' "${names[@]}" | sort -V | tail -n 1)
+    echo "$cef/$name"
+}
+
+# The CEF API version oso is built for, from oso-browser's source.
+api_version() {
+    local source=$here/../../crates/oso-browser/src/loader.rs found
+    found=$(sed -n 's/^pub const API_VERSION: i32 = \([0-9]\{5\}\);$/\1/p' "$source")
+    [[ "$found" =~ ^[0-9]{5}$ ]] || die "no API_VERSION in $source"
+    echo "$found"
+}
+
+# Fetches the builds list into the new directory `work`, and prints its path.
+fetch_list() {
+    local work=$1
+    mkdir "$work/list"
+    /usr/bin/curl -q --proto =https --proto-redir =https --tlsv1.2 --fail --silent --show-error \
+        --connect-timeout 20 --max-time 60 --max-filesize 1048576 \
+        --output "$work/list/cef-builds.txt" --url "$list_url" \
+        || die "the builds list could not be fetched from $list_url, so nothing is signed"
+    local size
+    size=$(stat -f %z "$work/list/cef-builds.txt")
+    [ "$size" -le 1048576 ] || die "the builds list is larger than 1 MiB"
+    if LC_ALL=C grep -q '[^ -~]' "$work/list/cef-builds.txt"; then
+        die "the builds list holds characters other than printable ASCII"
+    fi
+    echo "$work/list/cef-builds.txt"
+}
+
+verified() {
+    local cef=$1 work=$2 version
+    version=$(basename "$cef")
+    [[ "$version" =~ ^$version_re$ ]] || die "$cef is not named as a CEF version"
+    [ ! -e "$work" ] || die "$work is there already"
+    mkdir -m 700 "$work"
+    local api list dist line found=() newer=""
+    api=$(api_version)
+    list=$(fetch_list "$work")
+    dist=$(dist_of "$version")
+    while IFS= read -r line; do
+        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
+        [[ "$line" =~ $line_re ]] || die "the builds list has a line not in its format: $line"
+        if [ "${BASH_REMATCH[1]}" = "$version" ]; then found+=("$line"); fi
+        if [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ]; then
+            newer=$(printf '%s\n%s\n' "$newer" "${BASH_REMATCH[1]}")
+        fi
+    done < "$list"
+    [ "${#found[@]}" -eq 1 ] \
+        || die "the builds list has ${#found[@]} lines for CEF $version, not one, so it is not signed"
+    [[ "${found[0]}" =~ $line_re ]]
+    local min=${BASH_REMATCH[2]} last=${BASH_REMATCH[3]} address=${BASH_REMATCH[4]}
+    local size=${BASH_REMATCH[5]} sha=${BASH_REMATCH[6]}
+    [ "$address" = "https://cef-builds.spotifycdn.com/${dist//+/%2B}.tar.bz2" ] \
+        || die "the builds list's address for CEF $version is not its tarball's"
+    [ "$min" -le "$api" ] && [ "$api" -le "$last" ] \
+        || die "CEF $version serves API versions $min to $last, not oso's $api"
+    # The copy is what is checked and extracted, so the kept tarball cannot change in between.
+    [ ! -L "$cef/$dist.tar.bz2" ] && [ -f "$cef/$dist.tar.bz2" ] || die "$cef holds no $dist.tar.bz2"
+    cp "$cef/$dist.tar.bz2" "$work/source.tar.bz2"
+    local have
+    have=$(stat -f %z "$work/source.tar.bz2")
+    [ "$have" = "$size" ] \
+        || die "CEF $version's tarball has $have bytes, not the $size of the builds list, so it is not signed"
+    have=$(shasum -a 256 "$work/source.tar.bz2")
+    have=${have%% *}
+    [ "$have" = "$sha" ] \
+        || die "CEF $version's tarball has the SHA-256 $have, not the builds list's, so it is not signed"
+    # Only at an install: oso's own warning about an old build (ADR 0206, 7 days) is apart.
+    newer=$(sed '/^$/d' <<< "$newer" | sort -V | tail -n 1)
+    if [ -n "$newer" ] && [ "$newer" != "$version" ] \
+        && [ "$(printf '%s\n%s\n' "$newer" "$version" | sort -V | tail -n 1)" = "$newer" ]; then
+        echo "warning: the builds list has CEF $newer for API version $api, newer than $version" >&2
+    fi
+    echo "CEF $version matches the builds list: $size bytes, SHA-256 $sha" >&2
+    extract "$work/source.tar.bz2" "$work/x" "$dist"
+}
+
+assemble() {
+    local app=$1 helper=$2 version=$3 framework=${4:-}
+    [ -d "$app/Contents" ] || die "$app has no Contents"
+    [ -f "$helper" ] || die "no helper executable at $helper"
+    local frameworks=$app/Contents/Frameworks name suffix
+    mkdir -p "$frameworks"
+    for name in "${helpers[@]}"; do
+        suffix=$(tr -d ' ()' <<< "${name#oso Helper}" | tr '[:upper:]' '[:lower:]')
+        rm -rf "${frameworks:?}/$name.app"
+        mkdir -p "$frameworks/$name.app/Contents/MacOS"
+        cp "$helper" "$frameworks/$name.app/Contents/MacOS/$name"
+        chmod 755 "$frameworks/$name.app/Contents/MacOS/$name"
+        sed -e "s/@NAME@/$name/g" -e "s/@ID@/$id.helper${suffix:+.$suffix}/g" \
+            -e "s/@VERSION@/$version/g" "$here/Helper-Info.plist" \
+            > "$frameworks/$name.app/Contents/Info.plist"
+        plutil -lint -s "$frameworks/$name.app/Contents/Info.plist"
+    done
+    if [ -n "$framework" ]; then
+        [ "$(basename "$framework")" = "$framework_name" ] && [ ! -L "$framework" ] \
+            && [ -d "$framework" ] || die "$framework is no framework"
+        plain_tree "$framework"
+        rm -rf "${frameworks:?}/$framework_name"
+        ditto "$framework" "$frameworks/$framework_name"
+    fi
+}
+
+# The kind of signature `path` has: ad-hoc, developer-id or local.
+kind_of() {
+    local details
+    details=$(codesign --display --verbose=2 "$1" 2>&1)
+    if grep -q '^Signature=adhoc' <<< "$details"; then
+        echo ad-hoc
+    elif grep -q '^Authority=Developer ID Application:' <<< "$details"; then
+        echo developer-id
+    else
+        echo local
+    fi
+}
+
+# The entitlements file for `what` (app, helper or renderer) and `kind`, or nothing for none.
+entitlements_of() {
+    case "$1:$2" in
+        app:developer-id | helper:developer-id) ;;
+        renderer:developer-id) echo "$here/entitlements-jit.plist" ;;
+        app:* | helper:*) echo "$here/entitlements-dlv.plist" ;;
+        renderer:*) echo "$here/entitlements-jit-dlv.plist" ;;
+    esac
+}
+
+sign() {
+    local app=$1 identity=$2 keep=${3:-}
+    local frameworks=$app/Contents/Frameworks
+    local framework=$frameworks/$framework_name
+    local opts=(--force --sign "$identity" --options runtime --timestamp=none)
+    local kind="" lib
+    [ "$identity" != - ] || kind=ad-hoc
+    if [ -d "$framework" ] && [ "$keep" != keep-framework ]; then
+        for lib in "$framework"/Libraries/*.dylib; do
+            codesign "${opts[@]}" "$lib"
+        done
+        codesign "${opts[@]}" "$framework"
+        [ -n "$kind" ] || kind=$(kind_of "$framework")
+    elif [ -z "$kind" ] && [ -d "$framework" ]; then
+        kind=$(kind_of "$framework")
+    elif [ -z "$kind" ]; then
+        # No framework to read the kind from: sign the first helper plainly, read it, and sign
+        # it again below with its entitlements.
+        codesign "${opts[@]}" "$frameworks/${helpers[0]}.app"
+        kind=$(kind_of "$frameworks/${helpers[0]}.app")
+    fi
+    local name what ents
+    for name in "${helpers[@]}"; do
+        what=helper
+        [ "$name" = "${helpers[0]}" ] || what=renderer
+        ents=$(entitlements_of "$what" "$kind")
+        codesign "${opts[@]}" ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
+    done
+    ents=$(entitlements_of app "$kind")
+    codesign "${opts[@]}" --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
+    echo "$kind"
+}
+
+# The entitlements `path` is signed with, one `"key":value` a line, sorted. Fails, rather
+# than saying none, when they cannot be read.
+entitlements_in() {
+    local xml json
+    xml=$(codesign --display --entitlements - --xml "$1" 2>/dev/null) || return 1
+    [ -n "$xml" ] || return 0
+    json=$(plutil -convert json -o - - <<< "$xml") || return 1
+    tr -d '{}' <<< "$json" | tr ',' '\n' | sort
+}
+
+# The same lines for an entitlements file, or nothing.
+entitlements_expected() {
+    local json
+    [ -n "$1" ] || return 0
+    json=$(plutil -convert json -o - "$1") || return 1
+    tr -d '{}' <<< "$json" | tr ',' '\n' | sort
+}
+
+# Fails unless `path` has the hardened runtime and exactly the entitlements of `file`.
+check_one() {
+    local path=$1 file=$2 details
+    details=$(codesign --display --verbose=1 "$path" 2>&1)
+    grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
+        || die "$path has no hardened runtime"
+    local want=none found expected
+    [ -z "$file" ] || want="those of $(basename "$file")"
+    found=$(entitlements_in "$path") || die "the entitlements of $path could not be read"
+    expected=$(entitlements_expected "$file") || die "$file could not be read"
+    [ "$found" = "$expected" ] || die "$path is not signed with $want as entitlements"
+}
+
+# Every Mach-O file under `dir`, by its magic number, one a line, sorted.
+mach_os() {
+    local dir=$1 file magic
+    while IFS= read -r -d '' file; do
+        magic=$(head -c 4 "$file" | xxd -p)
+        case "$magic" in
+            cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca) echo "$file" ;;
+        esac
+    done < <(find "$dir" -type f -print0)
+}
+
+check() {
+    local app=$1 kind name what lib
+    local frameworks=$app/Contents/Frameworks
+    local framework=$frameworks/$framework_name
+    # Only the Mach-Os signed here, each checked below: nothing else of CEF's runs unchecked.
+    local signed=("$app/Contents/MacOS/oso")
+    for name in "${helpers[@]}"; do
+        signed+=("$frameworks/$name.app/Contents/MacOS/$name")
+    done
+    if [ -d "$framework" ]; then
+        signed+=("$framework/Chromium Embedded Framework" "$framework"/Libraries/*.dylib)
+    fi
+    local found expected
+    found=$(mach_os "$app" | sort)
+    expected=$(printf '%s\n' "${signed[@]}" | sort)
+    [ "$found" = "$expected" ] || die "$app holds Mach-O files that are not signed and checked here:
+$(comm -23 <(echo "$found") <(echo "$expected"))"
+    kind=$(kind_of "$app")
+    check_one "$app" "$(entitlements_of app "$kind")"
+    for name in "${helpers[@]}"; do
+        what=helper
+        [ "$name" = "${helpers[0]}" ] || what=renderer
+        [ -d "$frameworks/$name.app" ] || die "$app has no $name.app"
+        check_one "$frameworks/$name.app" "$(entitlements_of "$what" "$kind")"
+    done
+    if [ -d "$framework" ]; then
+        check_one "$framework" ""
+        for lib in "$framework"/Libraries/*.dylib; do
+            check_one "$lib" ""
+        done
+    fi
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command:$#" in
+    unpack:2) unpack "$@" ;;
+    newest:0) newest ;;
+    verified:2) verified "$@" ;;
+    assemble:3 | assemble:4) assemble "$@" ;;
+    sign:2 | sign:3) sign "$@" ;;
+    check:1) check "$@" ;;
+    *) die "usage: see the comment at the top of $0" ;;
+esac

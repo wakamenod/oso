@@ -1421,6 +1421,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "oso-browser-helper"
+version = "0.1.0"
+dependencies = [
+ "oso-browser",
+]
+
+[[package]]
 name = "oso-core"
 version = "0.1.0"
 dependencies = [

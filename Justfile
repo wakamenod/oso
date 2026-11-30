@@ -46,6 +46,9 @@ release:
 # The copy is renamed into place, so a running oso keeps the binary it started with
 # (docs/user/daily-use.md). Shell profiles are left alone. On macOS the binary goes into
 # `app`, by default ~/Applications/oso.app, signed, and `dir`/oso links to it (ADR 0187).
+# With OSO_BROWSER=1, on macOS, it builds the browser too, and puts its helpers and the newest
+# CEF kept in the state directory into the bundle, extracted afresh from a copy of its tarball
+# once the builds list, fetched now, has its size and SHA-256 (ADR 0206).
 # Build the release binary as `just release` does and install it in `dir`, on macOS as `app`
 install dir="" app="":
     #!/usr/bin/env bash
@@ -89,6 +92,13 @@ install dir="" app="":
     elif [ -n "$app" ]; then
         echo "error: an app bundle is macOS only"; exit 1
     fi
+    browser="${OSO_BROWSER:-}"
+    case "$os:$browser" in
+        *:) ;;
+        Darwin:1) ;;
+        Darwin:*) echo "error: OSO_BROWSER is 1 or unset"; exit 1;;
+        *) echo "error: the browser is macOS only (ADR 0206)"; exit 1;;
+    esac
     # The tarballs and the Zig that oso-term's build script needs (ADR 0120); it says the same,
     # but only after a long build.
     lock=crates/oso-term/ghostty-vt.lock
@@ -104,8 +114,19 @@ install dir="" app="":
     command -v "$zig" >/dev/null || {
         echo "error: needs Zig $(field zig) on PATH, or set ZIG (ADR 0120)"; exit 1;
     }
-    bin=$(cargo build --locked --workspace --release --message-format=json-render-diagnostics \
-        | sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' | tail -n 1)
+    if [ -n "$browser" ]; then
+        # Only these two crates, so that no other crate's feature unifies with the browser's.
+        built=$(cargo build --locked --release -p oso -p oso-browser-helper \
+            --features oso/browser,oso-browser-helper/browser --message-format=json-render-diagnostics)
+        helper=$(sed -n 's|.*"executable":"\([^"]*/oso-browser-helper\)".*|\1|p' <<< "$built" | tail -n 1)
+        [ -f "$helper" ] || { echo "error: cargo reported no oso-browser-helper binary"; exit 1; }
+        bin=$(sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' <<< "$built" | tail -n 1)
+        unset built
+        cef=$(packaging/macos/browser-bundle.sh newest)
+    else
+        bin=$(cargo build --locked --workspace --release --message-format=json-render-diagnostics \
+            | sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' | tail -n 1)
+    fi
     [ -f "$bin" ] || { echo "error: cargo reported no oso binary"; exit 1; }
     commit=$(git describe --always --dirty 2>/dev/null || echo unknown)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
@@ -144,28 +165,45 @@ install dir="" app="":
             fi
         done
         iconutil -c icns "$set" -o "$new/Contents/Resources/oso.icns"
+        if [ -n "$browser" ]; then
+            framework=""
+            if [ -n "$cef" ]; then
+                framework=$(packaging/macos/browser-bundle.sh verified "$cef" "$stage/cef")
+            fi
+            packaging/macos/browser-bundle.sh assemble "$new" "$helper" "$crate" ${framework:+"$framework"}
+        fi
         # Extended attributes, such as Finder information, make codesign refuse the bundle.
         xattr -cr "$new"
         # The hardened runtime with no entitlements, whatever signs it (ADR 0205). No timestamp:
-        # an install is not notarized, and signs offline.
-        codesign --force --sign "$identity" --identifier io.github.wakamenod.oso \
-            --options runtime --timestamp=none "$new"
+        # an install is not notarized, and signs offline. With the browser, the bundle is signed
+        # from the inside out, each Mach-O with the entitlements of ADR 0206's table.
+        if [ -n "$browser" ]; then
+            packaging/macos/browser-bundle.sh sign "$new" "$identity" >/dev/null
+        else
+            codesign --force --sign "$identity" --identifier io.github.wakamenod.oso \
+                --options runtime --timestamp=none "$new"
+        fi
         codesign --verify --strict "$new"
         details=$(codesign --display --verbose=1 "$new" 2>&1)
         grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
             || { echo "error: the signature has no hardened runtime"; exit 1; }
-        [ -z "$(codesign --display --entitlements - "$new" 2>/dev/null)" ] \
-            || { echo "error: the signature has entitlements"; exit 1; }
+        if [ -n "$browser" ]; then
+            packaging/macos/browser-bundle.sh check "$new"
+        else
+            [ -z "$(codesign --display --entitlements - "$new" 2>/dev/null)" ] \
+                || { echo "error: the signature has entitlements"; exit 1; }
+        fi
         # Part by part, so a running oso keeps its binary (the old file stays while it runs)
         # and the Dock keeps the bundle's path. Directories are swapped through an aside name,
-        # since `mv` onto a directory would move into it.
+        # since `mv` onto a directory would move into it. A bundle without the browser has no
+        # Frameworks, so one left by a browser install goes.
         mkdir -p "$app/Contents/MacOS"
         mv -f "$new/Contents/MacOS/oso" "$app/Contents/MacOS/oso"
         mv -f "$new/Contents/Info.plist" "$app/Contents/Info.plist"
-        for part in Resources _CodeSignature; do
+        for part in Resources Frameworks _CodeSignature; do
             rm -rf "$app/Contents/.$part.old"
             [ ! -e "$app/Contents/$part" ] || mv "$app/Contents/$part" "$app/Contents/.$part.old"
-            mv "$new/Contents/$part" "$app/Contents/$part"
+            [ ! -e "$new/Contents/$part" ] || mv "$new/Contents/$part" "$app/Contents/$part"
             rm -rf "$app/Contents/.$part.old"
         done
         rm -rf "$stage"
@@ -194,6 +232,11 @@ install dir="" app="":
         fi
         unset details
         echo "installed oso $crate ($commit) as $app, signed $signed, linked from $dir/oso"
+        if [ -n "$browser" ] && [ -n "$cef" ]; then
+            echo "with the browser and CEF $(basename "$cef")"
+        elif [ -n "$browser" ]; then
+            echo "with the browser but no CEF: the browser says it needs one; \`just cef-unpack\` puts one where this takes it"
+        fi
     else
         tmp=$(mktemp "$dir/.oso.install.XXXXXX")
         trap 'rm -f "$tmp"' EXIT
@@ -207,6 +250,67 @@ install dir="" app="":
         *":$dir:"*) ;;
         *) echo "note: $dir is not on PATH; add it there, or run $dir/oso";;
     esac
+
+# A CEF build fetched by hand, from Spotify's index, until oso's updater fetches them (ADR 0206).
+# An install checks it again against the builds list before it signs anything from it.
+# Check a CEF tarball against its SHA-256 and keep it where `OSO_BROWSER=1 just install` takes it
+[positional-arguments]
+cef-unpack tarball sha256:
+    packaging/macos/browser-bundle.sh unpack "$1" "$2"
+
+# A bare binary has no bundle for Chromium's sandbox to read (ADR 0206, E2), so a dev build with
+# the browser runs from this one. CEF's framework, some 355 MB, is checked against the builds
+# list, extracted and signed again only when the newest kept is another.
+# Build a dev oso with the browser as target/dev-bundle/oso.app, signed ad hoc, with the newest CEF
+dev-bundle:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "$(uname -s)" = Darwin ] || { echo "error: the browser is macOS only (ADR 0206)"; exit 1; }
+    built=$(cargo build --locked -p oso -p oso-browser-helper \
+        --features oso/dev,oso/browser,oso-browser-helper/browser --message-format=json-render-diagnostics)
+    bin=$(sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' <<< "$built" | tail -n 1)
+    helper=$(sed -n 's|.*"executable":"\([^"]*/oso-browser-helper\)".*|\1|p' <<< "$built" | tail -n 1)
+    unset built
+    [ -f "$bin" ] && [ -f "$helper" ] || { echo "error: cargo reported no oso or no helper binary"; exit 1; }
+    crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
+    cef=$(packaging/macos/browser-bundle.sh newest)
+    want=""
+    [ -z "$cef" ] || want=$(basename "$cef")
+    out=target/dev-bundle
+    app=$out/oso.app
+    framework="$app/Contents/Frameworks/Chromium Embedded Framework.framework"
+    mkdir -p "$app/Contents/MacOS"
+    have=""
+    [ ! -f "$out/cef-version" ] || have=$(cat "$out/cef-version")
+    keep=""
+    if [ "$have" = "$want" ] && { [ -z "$want" ] || [ -d "$framework" ]; }; then
+        keep=keep-framework
+        packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate"
+    else
+        rm -f "$out/cef-version"
+        rm -rf "$framework" "$out/cef-work"
+        verified=""
+        if [ -n "$cef" ]; then
+            verified=$(packaging/macos/browser-bundle.sh verified "$cef" "$out/cef-work")
+        fi
+        packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" ${verified:+"$verified"}
+        rm -rf "$out/cef-work"
+    fi
+    tmp=$(mktemp "$app/Contents/MacOS/.oso.XXXXXX")
+    cp "$bin" "$tmp"
+    chmod 755 "$tmp"
+    mv -f "$tmp" "$app/Contents/MacOS/oso"
+    sed "s/@VERSION@/$crate/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
+    xattr -cr "$app"
+    packaging/macos/browser-bundle.sh sign "$app" - $keep >/dev/null
+    codesign --verify --strict "$app"
+    packaging/macos/browser-bundle.sh check "$app"
+    printf '%s\n' "$want" > "$out/cef-version"
+    if [ -n "$want" ]; then
+        echo "built $app with CEF $want"
+    else
+        echo "built $app without CEF: run \`just cef-unpack\` first"
+    fi
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 # Run
@@ -427,6 +531,14 @@ release-safety:
             echo "error: the release build makes $fake (above)"; fail=1
         fi
     done
+    # The browser's helper is made only with its own `browser` feature (ADR 0206): a build with it
+    # makes the helper, and the release build makes no such executable.
+    helper_executables=$(executables -p oso-browser-helper --features oso-browser-helper/browser)
+    grep -q '/oso-browser-helper$' <<<"$helper_executables" \
+        || { echo "error: the browser build made no oso-browser-helper; fix this check"; exit 1; }
+    if grep '/oso-browser-helper$' <<<"$release_executables"; then
+        echo "error: the release build makes oso-browser-helper (above)"; fail=1
+    fi
 
     if [ "$fail" -eq 0 ]; then echo "release safety: ok ($release_bin)"; fi
     exit "$fail"
