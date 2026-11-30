@@ -1490,6 +1490,10 @@ impl core::marker::StructuralPartialEq for oso_core::editor::BranchAction
 pub enum oso_core::editor::BrowserRequest
 pub oso_core::editor::BrowserRequest::DevClose
 pub oso_core::editor::BrowserRequest::DevOpen(alloc::string::String)
+pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
+pub oso_core::editor::BrowserRequest::InstallQuestion
+pub oso_core::editor::BrowserRequest::RollBack
+pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
 pub fn oso_core::editor::BrowserRequest::clone(&self) -> oso_core::editor::BrowserRequest
 impl core::cmp::Eq for oso_core::editor::BrowserRequest
@@ -3939,9 +3943,7 @@ pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_browser(&mut self, oso_core::editor::BrowserRequest)
-pub fn oso_core::editor::Editor::request_browser_update_check(&mut self)
 pub fn oso_core::editor::Editor::take_browser_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::BrowserRequest>
-pub fn oso_core::editor::Editor::take_browser_update_check(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
