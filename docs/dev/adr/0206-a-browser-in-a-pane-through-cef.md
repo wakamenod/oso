@@ -940,3 +940,133 @@ need.
   anything else asks for it, so the key is not needed, and a build without the browser has no
   such class to name. `oso.app`'s `Info.plist` stays as ADR 0187 has it, and
   `Contents/Frameworks/` holds CEF and the two helpers.
+
+### B1d. The first page inside oso
+
+- **`oso-browser`** gains `runtime` (`Framework::initialize`, `Cef`), over `handlers` (the
+  objects CEF calls back), `strings` (CEF's UTF-16 strings) and `table` (the framework's
+  functions, found with `dlsym`). `Settings` holds only paths: `oso.app`, the profile
+  (`browser/profile/`, both CEF's root cache path and cache path) and the log
+  (`browser/log/cef.log`, at warning level). The rest is fixed inside: the sandbox on, an
+  external message pump, no remote debugging port, the helpers of `oso.app`, and
+  `command_line_args_disabled`, so CEF reads none of oso's own arguments; the browser process
+  is given its program alone. `Cef` is neither `Send` nor `Sync`, and `Framework::initialize`
+  is an `unsafe fn`: it must run on the main thread, with oso's `NSApp`, once per process.
+  `Cef::shutdown` gives the `Cef` back while a page is still open.
+- **Handler objects** are made once and live for good, as CEF starts once per process, so they
+  count no references; a structure CEF hands oso in a callback comes with a reference, which oso
+  gives back. CEF starting once is kept by the host, which never goes back from failed or ended
+  to loading: a `static` guard would be global state, which the architecture test refuses.
+- **The switches:** `OnBeforeCommandLineProcessing` drops from the browser process every switch
+  not on oso's list, which holds those CEF writes from oso's settings and oso's own:
+  `--use-mock-keychain`, `--disable-component-update`, and `MediaRouter` and
+  `DialMediaRouteProvider` added to `--disable-features`, as the media router looks for devices
+  on the local network, which macOS asks the person about. Each dropped name is logged. With
+  158.0.6 the only one dropped was `--disable-signin-promo-on-avatar-pill-for-testing`.
+- **The mock keychain** keeps CEF from writing a key into the person's keychain while a check
+  runs, so until the cookie key's step (E10) the profile's cookies are encrypted with CEF's
+  fixed key. Only the dev commands open pages so far; which key the profile uses is to be
+  decided before B2.
+- **Starting:** the first `browser-dev-open` starts a thread, `oso-browser-load`, which finds
+  `oso.app` from its own executable (a bare binary has no browser and says so), opens
+  `browser/`, `profile/` and `log/` as `PrivateDir`s, as the updater opens `browser/`, and runs
+  `Framework::load`, which keeps the bundle it checked: `initialize` refuses a framework other
+  than `oso.app`'s. The UI thread then starts the pump and calls `CefInitialize` from
+  `before_waiting`, when no event waits, and opens the page that waited; the echo area says
+  "Starting the browser…" meanwhile. While a restart holds, going or still taking over, CEF
+  does not start, also when it was loaded before. B7b's look at a bundle on trial goes in that
+  thread, before the load (agreed with B7b).
+- **The pump:** B1c's `Pump`, its fallback 1/30 s while CEF runs; once CEF has ended it is
+  stopped at the next `before_waiting`. `OnScheduleMessagePumpWork` asks it from any thread. Its
+  work calls `CefDoMessageLoopWork`, then takes out the views of pages whose `DoClose` came; a
+  dev build counts each call's time, and logs the counts, with the calls per second, when the
+  pages close and when CEF ends. `create_browser_sync`'s time is logged too.
+- **A page** is a child view over the selected window's text, in pixels, and CEF's view inside
+  it at the same size in points; it follows the window's size after each event, and closes
+  when its window goes. It never has the keyboard: while a page would, the host claims every
+  key (`Handler::claims_key`), as keys for pages are B3's. Popups are refused; until B4's
+  prompts, a page's JavaScript dialogs are suppressed, a question before it is left is
+  answered "leave", and a file chooser is cancelled, so that CEF opens none of its native
+  dialogs, which would run in a nested run loop over oso's window. A null browser from CEF is
+  ignored.
+- **Closing a page:** `CloseBrowser` without asking the page's scripts; `DoClose` returns true,
+  unlike E1, where the browser was a window of its own: here it is a child view, and false would
+  have CEF ask oso's window to close. oso takes the view out, and `OnBeforeClose` follows once
+  CEF's view is freed. B1c's `ChildView::drop` now frees the view inside an autorelease pool
+  of its own: during `Handler::exiting` no run loop drains the pool around it, and the view,
+  and with it CEF's, stayed alive, so the pages did not close within the limit.
+- **Ending, on exit:** every page is closed, then `CefDoMessageLoopWork` is called directly,
+  with a 2 ms sleep between calls, until every `OnBeforeClose` has come, at most 1 s, then
+  `CefShutdown`. Past 1 s, `CefShutdown` is not called, as CEF stops when shut down with a
+  browser open, and the process ends; its helpers follow it. A `CefShutdown` that never
+  returned would hold the exit: oso has no watchdog on its own exit (only `oso dev`'s
+  supervisor has one), so the person would force it to quit. Not seen.
+- **Ending, before an `oso-restart`:** in `start_the_restart`, before the restart's thread
+  starts and after the native sessions have ended, every page is asked to close, and the
+  restart waits, as it waits for the native sessions, with no wait on the UI thread: the pump
+  goes on, and once the last `OnBeforeClose` has come, the restart's checks run again,
+  `CefShutdown` is called and the thread starts. The new instance then finds the profile free,
+  and a bundle B7b swaps in starts no helper of this one. If a page has not closed in 1 s,
+  `CefShutdown` is not called, the restart stays ("the browser's pages did not close"), and
+  the browser runs on. After `CefShutdown`, a restart that stays leaves the browser off in
+  this instance, which says so, until oso restarts: a restart can still stay after it, when its
+  thread does not start, the new instance stays, or the exit is refused. With the dev commands
+  only, that costs little; for B2's page buffers, open: call `CefShutdown` later, at the last
+  point before the new instance or B7b's swap touches the profile or the bundle, or say what a
+  page buffer shows while the browser is off. A new instance refuses to load CEF while it
+  still takes over. `CefShutdown` itself cannot be bounded on the main thread; its time is
+  logged before and after.
+- **Another process on the same profile** (E7): CEF refuses to start in it with exit code 24
+  and tells the first, whose default answer opened two windows of Chromium's own in that
+  first oso, and shutting that oso down with them open stopped it. `OnAlreadyRunningAppRelaunch`
+  now does nothing, and the second oso says "another oso runs the browser on this state
+  directory's profile".
+- **A renderer that dies** is said in the echo area and the log; the page stays, blank, and oso
+  goes on.
+- **What CEF spawns** goes to the log as a spawn line, `oso-process-spawn: CEF starts its
+  "<type>" helper "<path>"`. Renderers ran from `oso Helper (Renderer)`, the GPU process and the
+  utilities from `oso Helper`.
+- **The dev commands,** in builds with `dev` and `browser` only, both `Person`:
+  `browser-dev-open` reads an address, `http:` or `https:` with `://`, `data:` or
+  `about:blank` (this is the dev command's rule, not B4's), and `browser-dev-close`; the host
+  checks the address again before it opens one. `just release-safety` checks on Apple silicon
+  that a dev browser build has `browser-dev-open` and a release build with the browser does
+  not: it failed with the commands' `dev` gate taken out, and passed with it. oso-core has `BrowserRequest` and `Editor::request_browser` and
+  `take_browser_requests`, which B7b extends.
+- **The helper's signature:** not checked before it loads `libcef_sandbox`: checking that small
+  library alone would not cover the framework loaded after it, and checking the framework is the
+  per-helper hash B1b refused. oso's own process loads only the framework `Framework::load`
+  checked; it gives the helpers' paths to CEF and loads nothing from where they are.
+
+Checked in the app on 2026-12-01, with `just dev-bundle` (ad hoc, 158.0.6) and a scratch state
+directory, through the dev socket, without key events; about ten starts, and one page from the
+network:
+
+- The author looked at the window: a page showed over the window's text, the modeline and the
+  echo line stayed oso's, and an animated page drew without stalls.
+- E9: `Framework::load` took 124 to 144 ms with the framework cached, and 1.24 to 1.34 s for a
+  framework just copied by `just dev-bundle`, on the loading thread; `CefInitialize` took 36
+  to 58 ms (8 starts), once, on the UI thread with no event waiting.
+- Ending: pages closed in 0.8 to 5.4 ms; `CefShutdown` took 22 to 52 ms, on exit and before an
+  `oso-restart`, after which the new instance started CEF on the same profile and opened a
+  page. No helper was left after any exit.
+- E7: after `kill -9` of oso with a page open, its five helpers had all ended within 0.03 s.
+- A renderer killed: oso went on and said why. No framework in `oso.app`, and 156.0.32's
+  framework (validly signed, without API version 15800): the browser said why and stayed off,
+  and oso went on.
+- E4: key latency as the dev socket measures it, from the key's arrival to its frame, was
+  p50 1.2 to 1.35 ms and p99 1.41 to 1.47 ms with a still page and with an animated one, as
+  without one. One `CefDoMessageLoopWork` took p50 7 to 24 µs and p90 20 to 46 µs, but about 1
+  in 100 calls took 10.0 ms, exactly (max 14.6 ms), whatever the page: that is, as read in
+  CEF's source and not profiled, the time slice of its external pump (`MessagePumpExternal`),
+  which runs CEF's tasks for up to 10 ms a call. It processes no event of AppKit's, so a key
+  that comes meanwhile waits in AppKit's queue rather than being lost; one that comes inside a
+  nested run loop of CEF's, such as a native dialog's (B4), would reach the window layer while
+  the pump's work runs, which drops keys then. A key that waits for such a call is left out of
+  the dev socket's numbers, so key-to-photon's p99 may pass 8 ms while CEF runs. Open, to be
+  measured with real key events and decided before B2, whose page buffers open pages outside
+  dev builds: when the pump runs relative to input (for example, not between a key and its
+  frame), and how often it runs with no page.
+- Unverified still: why Chromium's check of its own signature logs -67030 once at start (from
+  outside, the process and the bundle are valid, strict included), and whether a PAC script
+  needs `allow-jit` in a utility process (no PAC was at hand).

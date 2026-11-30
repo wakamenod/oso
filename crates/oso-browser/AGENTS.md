@@ -2,8 +2,10 @@
 
 The browser in a pane (ADR 0206): CEF's C API for the one API version oso pins, and loading
 CEF's framework with the checks before it, and `update`, which fetches and verifies new CEF
-builds with `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process`. Later steps add
-the handlers, the pump, the browsers' life and CDP.
+builds with `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process`, and `runtime`,
+which starts CEF over a loaded framework, gives it time when the window layer's pump asks,
+opens and closes its pages and ends it, with the objects CEF calls back in `handlers`. Later
+steps add CDP.
 
 - May depend on `oso-platform` only; only the tip crate depends on it, through its `browser`
   feature, on macOS. Module layers are in `guardrails/layers.txt` (`[oso-browser]`).
@@ -14,6 +16,9 @@ the handlers, the pump, the browsers' life and CDP.
 - CEF is called through function pointers found with `dlsym`, never through an `extern` block
   or a linked library (the architecture test keeps `extern` blocks in `oso-platform`).
   `oso-platform::library` loads it and `oso-platform::signature` checks it first.
+- The objects oso hands CEF live for good and count no references; a structure CEF hands oso
+  in a callback comes with a reference, which oso gives back (`handlers::give_back`). CEF runs
+  on the main thread: `Cef` is neither `Send` nor `Sync`.
 - Every `unsafe` block holds one operation and its `// SAFETY:` comment. No `unwrap` or
   `expect` outside tests: what CEF hands back is checked, not trusted.
 - Anything `pub` is in the API snapshot (`just public-api`).

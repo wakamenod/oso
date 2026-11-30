@@ -19,6 +19,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
+use std::mem::ManuallyDrop;
 use std::ptr::{self, NonNull};
 use std::time::{Duration, Instant};
 
@@ -109,7 +110,7 @@ impl Window {
         oso.addSubview(&view);
         ChildView {
             state: self.state,
-            view,
+            view: ManuallyDrop::new(view),
         }
     }
 
@@ -131,13 +132,14 @@ impl Window {
 /// area. Dropping it takes it out of the window.
 pub struct ChildView {
     state: &'static State,
-    view: Retained<NSView>,
+    /// Released in `drop`, inside an autorelease pool of its own.
+    view: ManuallyDrop<Retained<NSView>>,
 }
 
 impl ChildView {
     /// The view, an `NSView *`, for what puts its own views in it. It lives as long as this.
     pub fn view_ptr(&self) -> NonNull<c_void> {
-        NonNull::from(&*self.view).cast()
+        NonNull::from(&**self.view).cast()
     }
 
     /// Places the view, and sizes every view inside it to fill it.
@@ -172,16 +174,23 @@ impl ChildView {
 }
 
 impl Drop for ChildView {
+    /// Takes the view out and lets it go at once, with the views inside it, also where no run
+    /// loop turns to drain the pool around it, as during `Handler::exiting`: an embedded
+    /// browser learns its view has gone only once that view is freed.
     fn drop(&mut self) {
-        // The keyboard goes back to oso first, so that no view outside the window keeps it.
-        if let Some((window, oso, _)) = self.state.window.get()
-            && let Some(responder) = window.firstResponder()
-            && let Some(responder) = responder.downcast_ref::<NSView>()
-            && (ptr::eq(responder, &*self.view) || responder.isDescendantOf(&self.view))
-        {
-            window.makeFirstResponder(Some(oso));
-        }
-        self.view.removeFromSuperview();
+        autoreleasepool(|_| {
+            // The keyboard goes back to oso first, so that no view outside the window keeps it.
+            if let Some((window, oso, _)) = self.state.window.get()
+                && let Some(responder) = window.firstResponder()
+                && let Some(responder) = responder.downcast_ref::<NSView>()
+                && (ptr::eq(responder, &**self.view) || responder.isDescendantOf(&self.view))
+            {
+                window.makeFirstResponder(Some(oso));
+            }
+            self.view.removeFromSuperview();
+            // SAFETY: `drop` runs once, and nothing uses the view after this.
+            unsafe { ManuallyDrop::drop(&mut self.view) };
+        });
     }
 }
 

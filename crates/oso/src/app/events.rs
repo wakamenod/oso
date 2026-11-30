@@ -56,7 +56,11 @@ impl App {
         self.sync_enghi();
         // What commands asked of the browser's updater (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        self.sync_browser_update();
+        {
+            self.sync_browser_update();
+            // And of the browser itself, and its pages' places after a resize (ADR 0206).
+            self.sync_browser();
+        }
         // What the person's events changed is looked at before the agent channel's turn, so
         // that what the channel changes is told apart (ADR 0127).
         self.sync_git(false, false);
@@ -98,7 +102,7 @@ impl App {
             UserEvent::Configuration => self.configuration_reported(),
             UserEvent::UtcOffset(offset) => self.editor.set_utc_offset(offset),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            UserEvent::BrowserUpdate(checked) => self.browser_update_checked(&checked),
+            UserEvent::Browser(told) => self.browser_told(told),
             UserEvent::NoEmergencyCopies(problem) => self.no_emergency_copies(problem),
             UserEvent::Copies(event) => self.copies_event(event),
             UserEvent::Clipboard(event) => self.clipboard_event(event_loop, event),
@@ -212,6 +216,9 @@ impl App {
         self.start_preview_read();
         // A list built here after a listing ends a wait with no report.
         self.run_held_completion(event_loop);
+        // CEF starts here, when no event waits (ADR 0206, E9).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.start_browser_when_idle(event_loop);
         self.take_hidden_snapshots();
         self.handover_due();
         self.sessions_due();

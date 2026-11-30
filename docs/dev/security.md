@@ -1734,8 +1734,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   ad-hoc install), loads it, and calls `cef_api_hash` before anything else, refusing a hash
   other than the one oso was built for. A failure says why in `*Messages*`, and the browser
   stays off.
-- **The sandbox.** CEF's sandbox is always on, and there is no remote debugging port. oso drops
-  every command-line switch not on its own list, among them `--no-sandbox`,
+- **The sandbox.** CEF's sandbox is always on, and there is no remote debugging port. CEF reads
+  none of oso's own arguments, and oso drops every switch of the browser process not on its own
+  list, among them `--no-sandbox`,
   `--remote-debugging-port` and a `--load-extension` of anything but oso's. No oso code runs in
   a renderer: oso acts in a page only through CDP from the browser process, with a cap on each
   answer's size and a fuzz target for the answers it parses.
@@ -1749,7 +1750,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   location, notifications, screen capture, USB, MIDI and clipboard reads are refused without
   asking, so the bundle needs no usage-description key. JavaScript dialogs and HTTP
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
-  person answers. A pop-up becomes a page buffer, never a native window.
+  person answers; until those prompts (B4), the dialogs are suppressed and a file chooser is
+  cancelled, so CEF shows none of its own. A pop-up becomes a page buffer, never a native
+  window.
 - **Downloads** are never opened by oso. *Proposed* (Q5, before B4): they go to
   `~/Downloads` with the quarantine attribute, and a name that is taken gets a number.
 - **A page's text in oso** is untrusted: bidi and invisible characters show as elsewhere (T3),
@@ -1757,7 +1760,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   host whose name mixes scripts in its ASCII form.
 - **The profile.** `browser/` under the state directory is mode 0700, so a check with a scratch
   state directory never touches the person's profile, and the history file is 0600. CEF
-  encrypts cookies with its key in a Keychain item (Q2). *Proposed* (Q3, before B4): CEF's
+  encrypts cookies with its key in a Keychain item (Q2); until that step, which is due before
+  page buffers (B2), it runs with CEF's mock keychain, so as not to write to the person's
+  keychain while only dev builds open pages. *Proposed* (Q3, before B4): CEF's
   password manager and form autofill off, and 1Password the only store.
 - **Extensions.** *Proposed* (Q12, before B5): only uBlock Origin Lite and 1Password, installed
   by oso's updater from the list, with each file's SHA-256 recorded and checked before loading,
@@ -1802,8 +1807,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
 - **Entitlements.** The hardened runtime is on everywhere. A Developer ID install has only
   `allow-jit`, on the renderer helper, and library validation stays on. A local-certificate or
   ad-hoc install also has `disable-library-validation` on oso and both helpers, so it could
-  `dlopen` a library of another signer. oso loads only the framework in its own bundle, after
-  checking its signature. The helpers load the framework of the bundle they run from, found from
+  `dlopen` a library of another signer. oso's own process loads only the framework in its own
+  bundle, after checking its signature: the helpers' paths are only given to CEF, which starts
+  them, and nothing is loaded from where they are. The helpers load the framework of the bundle
+  they run from, found from
   their own path with its links resolved, without checking its signature, which would hash it in
   every helper. `just install` checks that exact set for each Mach-O, and builds
   without the feature keep none.

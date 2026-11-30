@@ -15,6 +15,8 @@ use oso_core::window::WindowId;
 
 mod agent;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod browser;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser_update;
 mod clipboard;
 mod completions;
@@ -232,9 +234,9 @@ pub enum UserEvent {
     /// The file this instance's binary came from has changed (ADR 0133, step 4).
     #[cfg_attr(not(unix), allow(dead_code, reason = "oso-restart runs on Unix only"))]
     BinaryChanged(crate::carry::notice::Found),
-    /// The browser's updater looked for a new CEF build (ADR 0206, step B7).
+    /// The browser's updater, loading or CEF told something (ADR 0206).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    BrowserUpdate(browser_update::Checked),
+    Browser(browser::Told),
 }
 
 /// Top-level application state.
@@ -387,9 +389,9 @@ pub struct App {
     handover: handover::Handover,
     /// `oso-restart`: what it starts, and the restart under way (ADR 0133).
     restart: restart::Restart,
-    /// The browser's updater, if its thread started (ADR 0206, step B7).
+    /// The browser: its updater, if its thread started (ADR 0206, step B7), and CEF (B1d).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    browser_updates: Option<browser_update::BrowserUpdates>,
+    browser: browser::Browser,
 }
 
 /// The home directory as the environment names it, if absolute (`oso_platform::privacy::home`).
@@ -511,7 +513,7 @@ impl App {
             handover: handover::Handover::default(),
             restart: restart::Restart::default(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-            browser_updates,
+            browser: browser::Browser::new(browser_updates),
         }
     }
 

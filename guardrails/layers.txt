@@ -121,9 +121,14 @@ event limits
 # The checks and loading of CEF's framework, over CEF's C API, generated for the pinned API
 # version (ADR 0206). `update` fetches and verifies new builds, needing only the pinned API
 # version from `loader` (ADR 0206, step B7). `helper` is a helper process's life: the sandbox,
-# then the framework.
+# then the framework. `runtime` starts CEF, pumps it, opens and closes its pages and ends it
+# (B1d), over `handlers`, the objects CEF calls back, `strings`, CEF's strings, and `table`,
+# the framework's functions found with `dlsym`.
 crate
-helper update
+helper update runtime
+handlers
+strings
+table
 loader
 capi
 

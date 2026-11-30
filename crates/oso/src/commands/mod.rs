@@ -12,6 +12,8 @@ pub(crate) mod agent_sessions;
 mod aids;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 mod browser;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(crate) use browser::dev_address as browser_dev_address;
 mod buffers;
 pub(crate) mod calendar;
 mod complete;
@@ -105,6 +107,8 @@ const TABLES: &[&[Command]] = &[
     agent::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::COMMANDS,
+    #[cfg(all(feature = "browser", feature = "dev", target_os = "macos", target_arch = "aarch64"))]
+    browser::DEV_COMMANDS,
     calendar::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
@@ -896,6 +900,14 @@ mod tests {
         // It starts curl and tar (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.push("browser-update-check");
+        // They load CEF, which starts helpers and reaches the network (ADR 0206, B1d).
+        #[cfg(all(
+            feature = "browser",
+            feature = "dev",
+            target_os = "macos",
+            target_arch = "aarch64"
+        ))]
+        expected.extend(["browser-dev-close", "browser-dev-open"]);
         expected.sort_unstable();
         assert_eq!(person, expected);
     }
