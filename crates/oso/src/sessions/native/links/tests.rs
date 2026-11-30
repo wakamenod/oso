@@ -6,8 +6,10 @@
 use proptest::prelude::*;
 
 use super::{Found, MAX_LINE, in_line, in_reply};
-use crate::sessions::native::render::render;
+use crate::sessions::native::marks::{MAX_SPANS, Opens, spans};
+use crate::sessions::native::render::{Face, render};
 use crate::sessions::native::rows::{Kind, Row};
+use crate::sessions::native::shown::Style;
 
 /// A width no line of these tests needs.
 const WIDE: usize = 98;
@@ -194,7 +196,139 @@ fn a_long_line_is_not_read() {
     assert_eq!(in_line(&line, 3), None);
 }
 
+/// Each span of `line`, as written, and whether it is an address.
+fn all_spans(line: &str) -> Vec<(&str, bool)> {
+    let mut found = Vec::new();
+    spans(line, |range, opens| {
+        found.push((&line[range], opens == Opens::Address));
+    });
+    found
+}
+
+#[test]
+fn a_line_s_spans_are_its_addresses_and_paths_in_order() {
+    let line =
+        "See src/a.rs:3:2, https://x.example/a.rs and ~/b/c.md#L4-L9; e.g v1.2 and/or a@b.c.";
+    assert_eq!(
+        all_spans(line),
+        [
+            ("src/a.rs:3:2", false),
+            ("https://x.example/a.rs", true),
+            ("~/b/c.md#L4-L9", false),
+        ]
+    );
+    // Many addresses and words in a line cost a pass over it, and past the first ones are
+    // prose: `RET` opens none of them, as none is marked.
+    let crafted = "http://a b/c/d ".repeat(MAX_LINE / 16);
+    assert_eq!(all_spans(&crafted).len(), MAX_SPANS);
+    let last = crafted.rfind("b/c/d").unwrap();
+    assert_eq!(in_line(&crafted, last), None);
+    assert_eq!(in_line(&crafted, 0), address("http://a"));
+    assert!(all_spans(&format!("{crafted}{}", "x".repeat(MAX_LINE))).is_empty());
+}
+
+/// The marks `render` gives reply `text`'s drawn lines: each marked stretch, and whether it is
+/// in an address's look rather than a path's.
+fn marks(text: &str) -> Vec<(String, bool)> {
+    let drawn = render(&reply(text), std::path::Path::new("/s"), WIDE);
+    let faces = drawn.faces.iter();
+    faces
+        .filter_map(|(range, face)| match face {
+            Face::Reply(Style::Link) => Some((drawn.text[range.clone()].to_owned(), false)),
+            Face::Reply(Style::Target) => Some((drawn.text[range.clone()].to_owned(), true)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_reply_marks_what_ret_opens() {
+    let mark = |text: &str, address| (text.to_owned(), address);
+    // A path in a link's words' look, with its line; an address in a target's, as no line is
+    // under one; inline code's path but not its address.
+    assert_eq!(
+        marks("See src/a.rs:3, https://x.example, `b/c.rs` and `https://q.example`.\n"),
+        [
+            mark("src/a.rs:3", false),
+            mark("https://x.example", true),
+            mark("b/c.rs", false),
+        ]
+    );
+    // Strong text's path is marked where it is, and a fence's code holds none.
+    assert_eq!(
+        marks("A **src/b.rs** here.\n\n```sh\ncat src/main.rs\n```\n"),
+        [mark("src/b.rs", false)]
+    );
+    // A link keeps its own look, its words and the target it shows.
+    assert_eq!(
+        marks("Read [the docs](https://docs.example/a) and [src/c.rs](src/c.rs).\n"),
+        [
+            mark("the docs", false),
+            mark("https://docs.example/a", true),
+            mark("src/c.rs", true),
+        ]
+    );
+}
+
+/// A reply's text of pieces that may hold or end a path or an address, or be code.
+fn pieces() -> impl Strategy<Value = String> {
+    let piece = prop::sample::select(vec![
+        "src/a.rs",
+        "a.rs:3",
+        ":4",
+        "#L2",
+        "https://x.y/z",
+        "http://a",
+        "`",
+        "**",
+        "*",
+        "~/f",
+        "../g.txt",
+        "b/c/d",
+        "a@b.c",
+        "word",
+        "x.",
+        ".",
+        ",",
+        " ",
+        "\n",
+        "\n\n",
+        "```\n",
+        "(",
+        ")",
+        "- ",
+        "# ",
+        "| a | b/c.rs |\n|---|---|\n",
+        "_",
+        "も",
+    ]);
+    prop::collection::vec(piece, 0..40).prop_map(|pieces| pieces.concat())
+}
+
 proptest! {
+    /// Over any reply with no link, a byte is marked exactly where `RET` opens something: the
+    /// mark and the key read the line with the same parser and the same rule.
+    #[test]
+    fn the_mark_is_where_ret_opens(text in pieces()) {
+        let row = reply(&text);
+        let drawn = render(&row, std::path::Path::new("/s"), WIDE);
+        let mut marked = vec![false; drawn.text.len()];
+        for (range, face) in &drawn.faces {
+            if matches!(face, Face::Reply(Style::Link | Style::Target)) {
+                marked[range.clone()].fill(true);
+            }
+        }
+        let mut start = 0;
+        for (number, line) in drawn.text.split_inclusive('\n').enumerate() {
+            let line = line.strip_suffix('\n').unwrap_or(line);
+            for (column, _) in line.char_indices() {
+                let opens = in_reply(&row, number, line, column, WIDE).is_some();
+                prop_assert_eq!(opens, marked[start + column], "line {:?} at {}", line, column);
+            }
+            start += line.len() + 1;
+        }
+    }
+
     /// Any line and column: no panic, and what is found is in the line.
     #[test]
     fn any_line_finds_what_it_holds(line in "[ -~、。（）ａ-ｚ]{0,80}", column in 0usize..90) {

@@ -58,6 +58,7 @@ pub mod footer;
 pub mod interrupt;
 pub mod links;
 pub mod markdown;
+pub mod marks;
 pub mod mode;
 pub mod past;
 pub mod placed;

@@ -1592,7 +1592,8 @@ a switch made with its command stands until that setting changes in the file
   first message (step 2); a session stopped or killed before it was given one leaves nothing
   to resume, and goes (one that failed, or holds a draft, stays, saying why). Its state comes from its stream. In its buffer, `TAB` folds or unfolds
   the row at point (a call of an open row of several on its own), `RET` opens the address or
-  the file a reply writes at point (ADR 0198), or else shows a call's whole result read-only in
+  the file a reply writes at point (ADR 0198, ADR 0207), a path underlined and an address in a link's
+  colour, offering in a prompt the files a short path may be when several are, or else shows a call's whole result read-only in
   `*result: NAME*`, withheld from agents, `w` copies a reply as the
   Markdown Claude wrote, `n`/`p` move between the person's
   messages and `]`/`[` between tool rows; session mode's `C-c` keys work there too, but

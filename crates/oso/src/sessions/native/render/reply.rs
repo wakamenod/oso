@@ -4,6 +4,7 @@
 //! Must not depend on: the theme, the UI or files.
 
 use super::{Face, GUIDE, Rendered, blank_mark};
+use crate::sessions::native::marks::Marker;
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::native::shown::{self, LineStart, Piece};
 use crate::sessions::native::wire::MAX_TEXT;
@@ -32,8 +33,9 @@ pub fn tail(row: &Row, at: LineStart, width: usize) -> Rendered {
     }
     let streams = *streaming && !*cut;
     let (mut number, mut last) = (at.lines + usize::from(at.lines == 0 && row.gap), None);
+    let mut marker = Marker::default();
     let end = reply_lines(row, text, at, streams, width, |mark, pieces, table| {
-        out.reply_line(mark, pieces);
+        out.reply_line(mark, pieces, &mut marker);
         if table.is_some() {
             out.table_line(number, table != last);
         }
@@ -70,9 +72,10 @@ pub fn tables(row: &Row, width: usize) -> Rendered {
     let indent = reply_indent(row);
     let (at, width) = (LineStart::default(), shown::table_width(row.depth, width));
     let (mut number, mut last) = (usize::from(row.gap), None);
+    let mut marker = Marker::default();
     let end = shown::walk_tables(text, at, *streaming && !*cut, width, |pieces, table| {
         if table.is_some() {
-            out.reply_line(&indent, pieces);
+            out.reply_line(&indent, pieces, &mut marker);
             out.table_line(number, table != last);
         }
         last = table;
@@ -83,13 +86,42 @@ pub fn tables(row: &Row, width: usize) -> Rendered {
 }
 
 impl Rendered {
-    /// A reply's line, after `mark`.
-    fn reply_line(&mut self, mark: &str, pieces: &[Piece<'_>]) {
+    /// A reply's line, after `mark`: each address and path in it that `RET` opens marked, as
+    /// `marker` finds them (ADR 0207).
+    fn reply_line(&mut self, mark: &str, pieces: &[Piece<'_>], marker: &mut Marker) {
+        let line = self.text.len();
         self.put(mark, Some(Face::Dim));
         for piece in pieces {
-            self.put(piece.text, piece.style.map(Face::Reply));
+            self.text.push_str(piece.text);
+        }
+        let mut marks = marker
+            .line(&self.text[line..], mark.len(), pieces)
+            .iter()
+            .peekable();
+        let mut at = line + mark.len();
+        for piece in pieces {
+            let (start, end) = (at, at + piece.text.len());
+            at = end;
+            let own = piece.style.map(Face::Reply);
+            let mut from = start;
+            while let Some((range, style)) = marks.next_if(|(range, _)| line + range.start < end) {
+                let range = line + range.start..line + range.end;
+                self.face(from..range.start, own);
+                self.face(range.clone(), Some(Face::Reply(*style)));
+                from = range.end;
+            }
+            self.face(from..end, own);
         }
         self.put("\n", None);
+    }
+
+    /// `face` on `range` of its text, if any and the range is not empty.
+    fn face(&mut self, range: std::ops::Range<usize>, face: Option<Face>) {
+        if let Some(face) = face
+            && range.start < range.end
+        {
+            self.faces.push((range, face));
+        }
     }
 
     /// The row's line `number` is a table's, its first line if `first`.

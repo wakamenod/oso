@@ -982,8 +982,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   a file or directory is there, as `C-x C-f` would, outside the session's directory too (the
   echo area says so); it is looked for off the UI thread, at most four looks at once, and a path
   on another computer, an automounter's (`/net`, macOS's `/Network`) or a device's, a Windows
-  device's name among them, is never looked at. What the echo area says of it is withheld from
-  the log, `*Messages*` and the channel.
+  device's name among them, is never looked at, nor reached through a link: each link on the
+  way is read by its words and judged before it is followed (ADR 0207). A short path is matched,
+  off the UI thread too, against the session's calls' paths, the files oso visits and the
+  project's files as `project-find-file` walks them, within its limits, no link among them and
+  never a root that holds the home directory; the machine is never searched and nothing is
+  spawned. Several are offered in a prompt that keeps no history, and only if no key came since
+  the `RET`, so nothing typed meanwhile picks one. What the echo area says of it is withheld
+  from the log, `*Messages*` and the channel. The marks are drawn by shape alone: an address in
+  a link's colour with no line under it (ADR 0165), and only where `RET` opens.
 - A native session's control layer (ADR 0165, step 2c) writes only `initialize`,
   `interrupt`, `get_usage` (part 3a) and `set_permission_mode` (part 3b), and reads of an
   answer only its id, its success, its error, cut to 256 bytes and logged escaped,

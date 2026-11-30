@@ -22,6 +22,9 @@ use oso_core::editor::{NativeAction, SessionRequest};
 /// `y` to the question before Remote Control is turned on.
 pub const REMOTE_CONFIRMED: &str = "native-remote-control-confirmed";
 
+/// The command whose prompt offers the files a path written in a reply may name (ADR 0198).
+pub const VISIT_PICK: &str = "native-session-visit-pick";
+
 /// The commands of a native session's buffer.
 pub const COMMANDS: &[Command] = &[
     Command {
@@ -42,10 +45,18 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-visit",
-        doc: "Open the address or the file written in the reply at point of a native session's buffer, else show the whole result of the tool call at point.\n\nAn `https` address opens in the browser and stays out of the log; an `http` one is copied. A file opens in the next window, at the line and column written after it, relative to the session's directory, its repository's root or a file the session worked on, and only if it is there.",
+        doc: "Open the address or the file written in the reply at point of a native session's buffer, else show the whole result of the tool call at point.\n\nAn `https` address opens in the browser and stays out of the log; an `http` one is copied. A file opens in the next window, at the line and column written after it, relative to the session's directory or its repository's root, else as the end of a file the session worked on, oso visits or the project holds, and only if it is there; when several are, a prompt offers them, and the one picked opens at once next time. What opens is underlined, or for an address in a link's colour.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: visit,
+        state: None,
+    },
+    Command {
+        name: VISIT_PICK,
+        doc: "Open the file picked among those a path written in a native session's reply may name.\n\n`RET` on such a path offers them in a prompt whose answer runs this, when several match, and the one picked opens at once next time. Run otherwise, it opens nothing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: visit_pick,
         state: None,
     },
     Command {
@@ -171,6 +182,19 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::Visit(column))
 }
 
+/// The file picked in the prompt the host opened for a path with several matches: nothing,
+/// run otherwise, as only that prompt gives an answer.
+fn visit_pick(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::not_in_prompt(ctx)?;
+    let picked = match ctx.answer() {
+        Some(picked) if !picked.is_empty() => picked.to_owned(),
+        _ => return Err(CommandError::new("No file picked")),
+    };
+    ctx.editor
+        .request_session(SessionRequest::VisitPick(picked));
+    Ok(())
+}
+
 fn copy_markdown(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     at_point(ctx, NativeAction::CopyMarkdown)
 }
@@ -266,6 +290,30 @@ mod tests {
                 at(NativeAction::CopyMarkdown)
             ]
         );
+    }
+
+    #[test]
+    fn a_pick_asks_the_host_only_with_the_prompt_s_answer() {
+        let mut editor = Editor::default();
+        let registry = crate::commands::registry();
+        let id = registry.lookup(super::VISIT_PICK).unwrap();
+        let invocation = Invocation {
+            answer: Some("src/a.rs"),
+            ..Invocation::default()
+        };
+        let mut ctx = Ctx::invoked(&mut editor, invocation);
+        registry.execute(id, &mut ctx, Args::NONE).unwrap();
+        assert_eq!(
+            editor.take_session_requests(),
+            [SessionRequest::VisitPick("src/a.rs".to_owned())]
+        );
+        // Run otherwise, as from `M-x`, it has no answer and asks nothing.
+        let refused = run(&mut editor, super::VISIT_PICK, Args::NONE);
+        assert_eq!(
+            refused,
+            Err("native-session-visit-pick: No file picked".to_owned())
+        );
+        assert!(editor.take_session_requests().is_empty());
     }
 
     #[test]

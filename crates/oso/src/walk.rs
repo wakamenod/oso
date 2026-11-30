@@ -1,5 +1,6 @@
 //! Walking a project's files for `project-find-file` and `project-search` (ADR 0114), the
-//! first on a thread of its own, `oso-walk`, matching ignore files as ripgrep does.
+//! first on a thread of its own, `oso-walk`, and for `RET` on a path a native session's reply
+//! writes, on its look's (ADR 0207), matching ignore files as ripgrep does.
 //!
 //! Must not depend on: `app`, winit or the UI thread; this touches the file system, and the
 //! caller supplies the wake-up.

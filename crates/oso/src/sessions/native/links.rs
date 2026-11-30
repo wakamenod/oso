@@ -4,28 +4,20 @@
 //!
 //! Must not depend on: files, threads or the editor; what a path names is the host's to find.
 //!
-//! - Only a reply's lines are looked at, and only the one point is on, when the key comes:
-//!   drawing a reply costs what it did. A fence's code holds no link; inline code holds paths
-//!   but no address, which it shows rather than offers.
-//! - An address is `https://` or `http://`, after no letter or digit, and a letter or digit, up
-//!   to a space, a control character, a quote, a backtick, `<`, `>`, `、`, `。`, `「`, `」`, `（`
-//!   or `）`, less any of `. , ; : ! ? ] *` at its end and a `)` there while it holds no `(`.
-//! - A path is a run of ASCII letters, digits and `_ . ~ / @ + -` that ends in a name of at
-//!   least four bytes with an extension, starts with `/`, `~/`, `./` or `../`, or has two slashes; not one with `//`, a
-//!   mail address, nor what follows a `:`. `:L`, `:L:C`, `#LL` and `#LL-LM` after it give the
-//!   line and the column.
+//! - Only a reply's lines are looked at, the one point is on when the key comes, read by
+//!   `marks` as the mark it is drawn with is (ADR 0207): a byte is marked exactly where `RET`
+//!   opens something, but in a link's words, which keep their own look and open their target.
 //! - A link's words give its target, the one `shown` read for them on their line.
-//! - O(line), and lines past [`MAX_LINE`] bytes are not read; finding which piece point is on
-//!   walks the whole reply once per key, as drawing it whole does: at most `wire`'s 1 MiB.
+//! - Lines past [`MAX_LINE`] bytes are not read; finding which piece point is on walks the
+//!   whole reply once per key, as drawing it whole does: at most `wire`'s 1 MiB.
 
 use std::ops::Range;
 
+pub use super::marks::MAX_LINE;
+use super::marks::{Opens, is_path, piece_opens, spans, suffix};
 use super::render::reply_lines;
 use super::rows::{Kind, Row};
 use super::shown::{self, LineStart, Style};
-
-/// The longest line read, in bytes, as `shown`'s marks.
-pub const MAX_LINE: usize = 16 << 10;
 
 /// What `RET` found to open.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,20 +54,21 @@ pub fn in_reply(row: &Row, line: usize, drawn: &str, column: usize, width: usize
     if walked.text != drawn {
         return in_line(drawn, column);
     }
+    // A line of a fence's code opens nothing, as `marks` marks nothing there.
+    if walked.pieces.iter().any(|piece| piece.code) {
+        return None;
+    }
     let piece = walked.pieces.iter().find(|p| p.range.contains(&column));
     match piece {
-        // A fence's code is code, whatever it names.
-        Some(piece) if piece.code => None,
         Some(Placed {
             style: Some(Style::Link),
             from: Some(from),
             ..
         }) => target(text, *from).or_else(|| in_line(drawn, column)),
-        Some(Placed {
-            style: Some(Style::Code | Style::StrongCode),
-            ..
-        }) => in_line(drawn, column).filter(|found| matches!(found, Found::Path { .. })),
-        _ => in_line(drawn, column),
+        Some(piece) => span_at(drawn, column)
+            .filter(|(_, opens)| piece_opens(piece.style, piece.code, *opens))
+            .map(|(range, opens)| written(drawn, range, opens)),
+        None => in_line(drawn, column),
     }
 }
 
@@ -154,148 +147,34 @@ pub fn in_line(line: &str, column: usize) -> Option<Found> {
     if line.len() > MAX_LINE || column >= line.len() {
         return None;
     }
-    let addresses = addresses(line);
-    if let Some(range) = addresses.iter().find(|range| range.contains(&column)) {
-        return Some(Found::Address(line[range.clone()].to_owned()));
-    }
-    let bytes = line.as_bytes();
-    let mut at = 0;
-    while at <= column && at < bytes.len() {
-        if !path_byte(bytes[at]) {
-            at += 1;
-            continue;
-        }
-        let start = at;
-        let end = bytes[start..]
-            .iter()
-            .position(|b| !path_byte(*b))
-            .map_or(bytes.len(), |run| start + run);
-        at = end;
-        if addresses
-            .iter()
-            .any(|range| range.start < end && start < range.end)
-        {
-            continue;
-        }
-        // The full stop that ends a sentence is not the file's.
-        let mut token_end = end;
-        while token_end > start && bytes[token_end - 1] == b'.' {
-            token_end -= 1;
-        }
-        let token = &line[start..token_end];
-        // After a colon is a scheme's rest or a line's number.
-        if start > 0 && bytes[start - 1] == b':' || !is_path(token) {
-            continue;
-        }
-        let (line_number, column_number, taken) = suffix(&line[token_end..]);
-        if (start..token_end + taken).contains(&column) {
-            return Some(Found::Path {
-                path: token.to_owned(),
-                line: line_number,
-                column: column_number,
-            });
-        }
-    }
-    None
+    span_at(line, column).map(|(range, opens)| written(line, range, opens))
 }
 
-/// Each web address of `line`, as [`in_line`] reads it.
-fn addresses(line: &str) -> Vec<Range<usize>> {
-    let mut found = Vec::new();
-    let mut at = 0;
-    while let Some(index) = line[at..].find("http") {
-        let start = at + index;
-        at = start + 4;
-        let rest = &line[start..];
-        let scheme = if rest.starts_with("https://") {
-            8
-        } else if rest.starts_with("http://") {
-            7
-        } else {
-            continue;
-        };
-        let before = line[..start].chars().next_back();
-        if before.is_some_and(|c| c.is_alphanumeric()) {
-            continue;
+/// The span of `line` that holds byte `column`, and what it opens.
+fn span_at(line: &str, column: usize) -> Option<(Range<usize>, Opens)> {
+    let mut found = None;
+    spans(line, |range, opens| {
+        if found.is_none() && range.contains(&column) {
+            found = Some((range, opens));
         }
-        if !rest[scheme..]
-            .bytes()
-            .next()
-            .is_some_and(|b| b.is_ascii_alphanumeric())
-        {
-            continue;
-        }
-        let len = rest
-            .char_indices()
-            .find(|(_, c)| {
-                c.is_whitespace()
-                    || c.is_control()
-                    || matches!(
-                        c,
-                        '"' | '\'' | '`' | '<' | '>' | '、' | '。' | '「' | '」' | '（' | '）'
-                    )
-            })
-            .map_or(rest.len(), |(index, _)| index);
-        let end = start + trimmed(&rest[..len]);
-        found.push(start..end);
-        at = end.max(at);
-    }
+    });
     found
 }
 
-/// How much of `address` is the address: less the stops that end a sentence after it, and a
-/// `)` with no `(` in it.
-fn trimmed(address: &str) -> usize {
-    let paired = address.contains('(');
-    let mut end = address.len();
-    while let Some(&last) = address.as_bytes()[..end].last() {
-        let stop = matches!(last, b'.' | b',' | b';' | b':' | b'!' | b'?' | b']' | b'*')
-            || last == b')' && !paired;
-        if !stop {
-            break;
-        }
-        end -= 1;
+/// What `opens`, the span `range` of `line`, names, as written.
+fn written(line: &str, range: Range<usize>, opens: Opens) -> Found {
+    match opens {
+        Opens::Address => Found::Address(line[range].to_owned()),
+        Opens::Path {
+            end,
+            line: at,
+            column,
+        } => Found::Path {
+            path: line[range.start..end].to_owned(),
+            line: at,
+            column,
+        },
     }
-    end
-}
-
-/// Whether `b` may be in a path [`in_line`] reads.
-fn path_byte(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || b"_.~/@+-".contains(&b)
-}
-
-/// The line and column written at the start of `rest`, and how many bytes they take: `:L`,
-/// `:L:C`, `#LL` or `#LL-LM`, `#LL-M`.
-fn suffix(rest: &str) -> (Option<usize>, Option<usize>, usize) {
-    let number = |text: &str| {
-        let digits = text.bytes().take_while(u8::is_ascii_digit).count();
-        let value = text[..digits].parse::<usize>().ok().filter(|n| *n > 0);
-        value.map(|value| (value, digits))
-    };
-    if let Some(after) = rest.strip_prefix(':') {
-        let Some((line, digits)) = number(after) else {
-            return (None, None, 0);
-        };
-        let taken = 1 + digits;
-        if let Some((column, more)) = after[digits..].strip_prefix(':').and_then(number) {
-            return (Some(line), Some(column), taken + 1 + more);
-        }
-        return (Some(line), None, taken);
-    }
-    if let Some(after) = rest.strip_prefix("#L") {
-        let Some((line, digits)) = number(after) else {
-            return (None, None, 0);
-        };
-        let mut taken = 2 + digits;
-        if let Some(range) = after[digits..].strip_prefix('-') {
-            let range = range.strip_prefix('L').map_or((range, 1), |r| (r, 2));
-            if let Some((_, more)) = number(range.0) {
-                taken += range.1 + more;
-            }
-        }
-        return (Some(line), None, taken);
-    }
-    (None, None, 0)
 }
 
 /// `written`, a link's target, as its path and the line and column after it.
@@ -307,48 +186,6 @@ fn suffixed(written: &str) -> (&str, Option<usize>, Option<usize>) {
     } else {
         (written, None, None)
     }
-}
-
-/// Whether `token`, a run of path bytes, is shaped like a path: prose is left alone, so
-/// `and/or`, `e.g`, `v1.2` and a mail address are not.
-fn is_path(token: &str) -> bool {
-    if token.is_empty()
-        || !token.bytes().all(path_byte)
-        || !token.bytes().any(|b| b.is_ascii_alphabetic())
-        || token.contains("//")
-    {
-        return false;
-    }
-    let slashes = token.bytes().filter(|b| *b == b'/').count();
-    if token.contains('@') && slashes == 0 {
-        return false;
-    }
-    let name = token.rsplit('/').next().unwrap_or(token);
-    let rooted = ["/", "~/", "./", "../"]
-        .iter()
-        .any(|p| token.starts_with(p));
-    rooted || slashes >= 2 || named(name)
-}
-
-/// Whether `name` is at least four bytes and ends in an extension: a letter or digit, `_` or
-/// `-`, a `.`, a letter and at most nine letters or digits.
-fn named(name: &str) -> bool {
-    let Some(dot) = name.rfind('.') else {
-        return false;
-    };
-    let extension = &name[dot + 1..];
-    let before = dot
-        .checked_sub(1)
-        .map(|at| name.as_bytes()[at])
-        .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
-    name.len() >= 4
-        && before
-        && extension
-            .bytes()
-            .next()
-            .is_some_and(|b| b.is_ascii_alphabetic())
-        && extension.len() <= 10
-        && extension.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
 #[cfg(test)]

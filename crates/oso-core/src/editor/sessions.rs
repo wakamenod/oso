@@ -177,6 +177,9 @@ pub enum SessionRequest {
     /// Give the session whose rename the host asked about last this name (`session-rename-to`,
     /// the answer to `session-rename`'s prompt, ADR 0155).
     RenameTo(String),
+    /// Open the file picked among those a path written in a native session's reply may name,
+    /// as the prompt the host opened for it shows it (`native-session-visit-pick`, ADR 0198).
+    VisitPick(String),
     /// Group `*Spaces*` by state, or by space.
     Regroup,
     /// Fold `*Spaces*` to its spaces, then open it down to its worktrees, then everything, in
