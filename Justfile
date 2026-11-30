@@ -389,6 +389,27 @@ release-safety:
         fi
     done
 
+    # The browser (ADR 0206) is in no build without oso's `browser` feature. Building the whole
+    # workspace builds oso-browser too, and must not turn its feature or oso-platform's on for
+    # oso through Cargo's unification, nor link the Security framework that checks CEF.
+    browser_feature='^oso-(browser|platform) v.*\[([^]]*,)?browser(,[^]]*)?\]$'
+    browser_tree=$(tree --features oso/browser)
+    grep -Eq "$browser_feature" <<<"$browser_tree" \
+        || { echo "error: the browser tree shows no browser feature; fix this check"; exit 1; }
+    if grep -E "$browser_feature" <<<"$release_tree"; then
+        echo "error: the release build enables the browser's feature (above)"; fail=1
+    fi
+    if [ "$(uname -s)" = Darwin ]; then
+        browser_links=$(otool -L "$(oso_bin -p oso --features browser)")
+        grep -q '/Security\.framework/' <<<"$browser_links" \
+            || { echo "error: the browser build links no Security framework; fix this check"; exit 1; }
+        release_links=$(otool -L "$release_bin")
+        if grep -q '/Security\.framework/' <<<"$release_links"; then
+            echo "error: the release binary links the Security framework, which only the browser needs"
+            fail=1
+        fi
+    fi
+
     # The fake language server, the fake TypeWhisper, the fake enghi and the fake je are
     # binaries of dev builds only (ADR 0138, step 3; ADR 0175; ADR 0191): a dev build makes them,
     # and the release build makes no such executable.

@@ -9,7 +9,7 @@ use std::fmt;
 use std::io;
 use std::path::Path;
 
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "browser"))]
 use oso_platform::signature::SignatureError;
 
 /// The CEF API version oso is built for (ADR 0206, Q7). A framework serves a range of API
@@ -17,13 +17,13 @@ use oso_platform::signature::SignatureError;
 pub const API_VERSION: i32 = 15800;
 
 /// The name of the framework's library inside its bundle.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "browser"))]
 const LIBRARY: &str = "Chromium Embedded Framework";
 
 /// CEF's framework, loaded into this process for good and checked.
 #[derive(Debug)]
 pub struct Framework {
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "browser"))]
     #[expect(
         dead_code,
         reason = "B1d's initialize finds CEF's functions through it"
@@ -35,7 +35,7 @@ pub struct Framework {
 #[derive(Debug)]
 pub enum LoadError {
     /// Its signature is not oso's (or not valid, for an ad-hoc oso).
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "browser"))]
     Signature(SignatureError),
     /// The system's loader refused it.
     Open(io::Error),
@@ -50,7 +50,7 @@ pub enum LoadError {
 impl fmt::Display for LoadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            #[cfg(target_os = "macos")]
+            #[cfg(all(target_os = "macos", feature = "browser"))]
             Self::Signature(error) => write!(f, "CEF's framework is not signed as oso is: {error}"),
             Self::Open(error) => write!(f, "CEF's framework could not be loaded: {error}"),
             Self::NotCef => f.write_str("the framework has no cef_api_hash"),
@@ -79,7 +79,7 @@ impl Framework {
     /// # Errors
     ///
     /// What failed, as a [`LoadError`]; [`LoadError::Unsupported`] off macOS.
-    #[cfg(target_os = "macos")]
+    #[cfg(all(target_os = "macos", feature = "browser"))]
     pub fn load(bundle: &Path) -> Result<Self, LoadError> {
         use oso_platform::library::Library;
 
@@ -90,23 +90,23 @@ impl Framework {
         Ok(Self { library })
     }
 
-    /// Off macOS there is no browser (ADR 0206, Q8).
+    /// Off macOS, or without the `browser` feature, there is no browser (ADR 0206, Q8).
     ///
     /// # Errors
     ///
     /// Always [`LoadError::Unsupported`].
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(all(target_os = "macos", feature = "browser")))]
     pub fn load(_bundle: &Path) -> Result<Self, LoadError> {
         Err(LoadError::Unsupported)
     }
 }
 
 /// `const char* cef_api_hash(int version, int entry)`, from `include/cef_api_hash.h`.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "browser"))]
 type ApiHash = unsafe extern "C" fn(version: i32, entry: i32) -> *const std::ffi::c_char;
 
 /// Whether `library` serves oso's API version with the hash these bindings were made for.
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", feature = "browser"))]
 fn check_api(library: &oso_platform::library::Library) -> Result<(), LoadError> {
     use std::ffi::CStr;
 
@@ -133,7 +133,7 @@ fn check_api(library: &oso_platform::library::Library) -> Result<(), LoadError> 
     }
 }
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, target_os = "macos", feature = "browser"))]
 mod tests {
     use std::path::{Path, PathBuf};
 

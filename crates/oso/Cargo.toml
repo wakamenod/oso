@@ -53,7 +53,7 @@ dev = ["dep:miniz_oxide", "oso-platform/dev", "oso-render/dev"]
 
 # A browser in a pane, through CEF (ADR 0206). Off by default; CI and `just e2e` never load CEF.
 # Nothing of CEF is touched until the first page opens.
-browser = ["dep:oso-browser"]
+browser = ["dep:oso-browser", "oso-browser/browser"]
 
 # The benchmark harness, which drives the app over the control socket
 # (ADR 0025, ADR 0046).

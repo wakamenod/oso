@@ -8,9 +8,14 @@ publish.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-# Loading the framework by its path and checking its signature, behind oso-platform's own
-# `browser` feature (ADR 0206).
-oso-platform = { workspace = true, features = ["browser"] }
+oso-platform.workspace = true
+
+[features]
+# CEF's bindings, loading its framework, and oso-platform's `library` and `signature` (ADR 0206).
+# Only `oso/browser` turns it on: were it on by default, or oso-platform's feature asked for
+# here unconditionally, a build of the whole workspace would turn oso-platform's on for oso too,
+# as Cargo unifies the features of crates built together.
+browser = ["oso-platform/browser"]
 
 [lints]
 workspace = true
