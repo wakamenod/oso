@@ -46,9 +46,10 @@ crates/
 │                   life, each server's threads and every bound; only the
 │                   tip crate uses it (ADR 0138)
 ├── oso-browser/    the browser in a pane: CEF's C API, generated for one
-│                   API version, and loading CEF's framework after its
-│                   checks; only the tip crate uses it, with its `browser`
-│                   feature, on macOS (ADR 0206)
+│                   API version, loading CEF's framework after its checks,
+│                   and fetching and verifying new builds; only the tip
+│                   crate uses it, with its `browser` feature, on macOS
+│                   (ADR 0206)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -324,6 +325,14 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   change, a few calls in order (`app/enghi/changes.rs`). `s` and a project's `m` (E5,
   `app/enghi/asking/dates.rs`) open the date prompt in the same chain, and a question's `n`
   comes back as `enghi-list-declined`.
+- **The CEF updater** (`app/browser_update.rs`, [ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md),
+  step B7a), with the `browser` feature on Apple silicon only, runs `oso_browser::update::check` on a
+  thread of its own, `oso-browser-update`, about once a day unless `[browser] update`
+  (`config/browser.rs`) is `"off"`, and when `browser-update-check` (`commands/browser.rs`) asks
+  through the editor. The check takes `browser/lock` under the state directory, starts
+  `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process` with fixed arguments and
+  bounds, and keeps a verified build in `browser/cef/<version>/`; the UI thread says what it
+  found in `*Messages*`.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

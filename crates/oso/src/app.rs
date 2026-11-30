@@ -14,6 +14,8 @@ use oso_core::editor::{Editor, Status};
 use oso_core::window::WindowId;
 
 mod agent;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod browser_update;
 mod clipboard;
 mod completions;
 mod configuration;
@@ -230,6 +232,9 @@ pub enum UserEvent {
     /// The file this instance's binary came from has changed (ADR 0133, step 4).
     #[cfg_attr(not(unix), allow(dead_code, reason = "oso-restart runs on Unix only"))]
     BinaryChanged(crate::carry::notice::Found),
+    /// The browser's updater looked for a new CEF build (ADR 0206, step B7).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    BrowserUpdate(browser_update::Checked),
 }
 
 /// Top-level application state.
@@ -382,6 +387,9 @@ pub struct App {
     handover: handover::Handover,
     /// `oso-restart`: what it starts, and the restart under way (ADR 0133).
     restart: restart::Restart,
+    /// The browser's updater, if its thread started (ADR 0206, step B7).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser_updates: Option<browser_update::BrowserUpdates>,
 }
 
 /// The home directory as the environment names it, if absolute (`oso_platform::privacy::home`).
@@ -420,6 +428,12 @@ impl App {
         let scanner = project_lists::scanner(&waker);
         let (grep, previewer) = (greps::grep(&waker), greps::previewer(&waker));
         let sessions = sessions::worker(&waker, theme_directory.as_deref());
+        // The browser's updater (ADR 0206), never from a test's app, which must not reach the
+        // network.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let browser_updates = (!cfg!(test))
+            .then(|| browser_update::start(&waker))
+            .flatten();
         let mut editor = starting_editor();
         let themes = configuration::theme_names();
         let configuration = configuration::Configuration::new(&themes);
@@ -496,6 +510,8 @@ impl App {
             remote_questions: Vec::new(),
             handover: handover::Handover::default(),
             restart: restart::Restart::default(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            browser_updates,
         }
     }
 

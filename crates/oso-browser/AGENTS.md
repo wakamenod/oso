@@ -1,8 +1,9 @@
 # oso-browser
 
 The browser in a pane (ADR 0206): CEF's C API for the one API version oso pins, and loading
-CEF's framework with the checks before it. Later steps add the handlers, the pump, the
-browsers' life and CDP.
+CEF's framework with the checks before it, and `update`, which fetches and verifies new CEF
+builds with `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process`. Later steps add
+the handlers, the pump, the browsers' life and CDP.
 
 - May depend on `oso-platform` only; only the tip crate depends on it, through its `browser`
   feature, on macOS. Module layers are in `guardrails/layers.txt` (`[oso-browser]`).

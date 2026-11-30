@@ -1,0 +1,49 @@
+pub mod oso_browser
+pub mod oso_browser::update
+pub enum oso_browser::update::UpdateError
+pub oso_browser::update::UpdateError::Busy
+pub oso_browser::update::UpdateError::Fetch(alloc::string::String)
+pub oso_browser::update::UpdateError::List(alloc::string::String)
+pub oso_browser::update::UpdateError::State(std::io::error::Error)
+pub oso_browser::update::UpdateError::Unpack(alloc::string::String)
+pub oso_browser::update::UpdateError::Verify(alloc::string::String)
+impl core::error::Error for oso_browser::update::UpdateError
+impl core::fmt::Debug for oso_browser::update::UpdateError
+pub fn oso_browser::update::UpdateError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_browser::update::UpdateError
+pub fn oso_browser::update::UpdateError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::update::Report
+pub oso_browser::update::Report::behind: core::option::Option<(alloc::string::String, u64)>
+pub oso_browser::update::Report::beyond: core::option::Option<alloc::string::String>
+pub oso_browser::update::Report::broken_lines: usize
+pub oso_browser::update::Report::failed: core::option::Option<alloc::string::String>
+pub oso_browser::update::Report::fetched: core::option::Option<alloc::string::String>
+pub oso_browser::update::Report::kept: core::option::Option<alloc::string::String>
+impl core::clone::Clone for oso_browser::update::Report
+pub fn oso_browser::update::Report::clone(&self) -> oso_browser::update::Report
+impl core::cmp::Eq for oso_browser::update::Report
+impl core::cmp::PartialEq for oso_browser::update::Report
+pub fn oso_browser::update::Report::eq(&self, &oso_browser::update::Report) -> bool
+impl core::default::Default for oso_browser::update::Report
+pub fn oso_browser::update::Report::default() -> oso_browser::update::Report
+impl core::fmt::Debug for oso_browser::update::Report
+pub fn oso_browser::update::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::update::Report
+pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
+pub enum oso_browser::LoadError
+pub oso_browser::LoadError::NotCef
+pub oso_browser::LoadError::Open(std::io::error::Error)
+pub oso_browser::LoadError::OtherApi(core::option::Option<alloc::string::String>)
+pub oso_browser::LoadError::Signature(oso_platform::signature::SignatureError)
+pub oso_browser::LoadError::Unsupported
+impl core::error::Error for oso_browser::LoadError
+impl core::fmt::Debug for oso_browser::LoadError
+pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_browser::LoadError
+pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::Framework
+impl oso_browser::Framework
+pub fn oso_browser::Framework::load(&std::path::Path) -> core::result::Result<Self, oso_browser::LoadError>
+impl core::fmt::Debug for oso_browser::Framework
+pub fn oso_browser::Framework::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const oso_browser::API_VERSION: i32
