@@ -457,7 +457,7 @@ impl Driver {
                 }
             }
             Request::Scroll(scroll) => self.engine.scroll(scroll),
-            Request::Copy(_) => copy::check(&self.engine.copy(copy::MAX)),
+            Request::Copy(_, region) => copy::check(&self.engine.copy(copy::MAX, region)),
             _ => {}
         }
     }

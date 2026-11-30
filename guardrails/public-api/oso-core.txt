@@ -308,6 +308,8 @@ pub fn oso_core::buffer::Buffer::waits(&self) -> oso_core::buffer::Starts
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::changed_on_disk(&self) -> bool
 impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::copy_marks(&self) -> core::option::Option<&oso_core::buffer::CopyMarks>
+impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::diagnostics(&self) -> core::option::Option<&oso_core::diagnostic::Diagnostics>
 pub fn oso_core::buffer::Buffer::take_diagnostics(&mut self, u64, oso_core::diagnostic::Diagnostics) -> bool
 impl oso_core::buffer::Buffer
@@ -356,6 +358,18 @@ impl core::hash::Hash for oso_core::buffer::ContentId
 pub fn oso_core::buffer::ContentId::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::ContentId
 impl core::marker::StructuralPartialEq for oso_core::buffer::ContentId
+pub struct oso_core::buffer::CopyMarks
+pub oso_core::buffer::CopyMarks::prompts: alloc::vec::Vec<usize>
+impl core::clone::Clone for oso_core::buffer::CopyMarks
+pub fn oso_core::buffer::CopyMarks::clone(&self) -> oso_core::buffer::CopyMarks
+impl core::cmp::Eq for oso_core::buffer::CopyMarks
+impl core::cmp::PartialEq for oso_core::buffer::CopyMarks
+pub fn oso_core::buffer::CopyMarks::eq(&self, &oso_core::buffer::CopyMarks) -> bool
+impl core::default::Default for oso_core::buffer::CopyMarks
+pub fn oso_core::buffer::CopyMarks::default() -> oso_core::buffer::CopyMarks
+impl core::fmt::Debug for oso_core::buffer::CopyMarks
+pub fn oso_core::buffer::CopyMarks::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::buffer::CopyMarks
 pub struct oso_core::buffer::FileFacts
 pub oso_core::buffer::FileFacts::baseline: core::option::Option<oso_core::buffer::Baseline>
 pub oso_core::buffer::FileFacts::changed_on_disk: bool
@@ -1513,6 +1527,19 @@ impl core::fmt::Debug for oso_core::editor::CommitKind
 pub fn oso_core::editor::CommitKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::CommitKind
 impl core::marker::StructuralPartialEq for oso_core::editor::CommitKind
+pub enum oso_core::editor::CopyAt
+pub oso_core::editor::CopyAt::Cursor
+pub oso_core::editor::CopyAt::Mark
+pub oso_core::editor::CopyAt::PreviousPrompt
+impl core::clone::Clone for oso_core::editor::CopyAt
+pub fn oso_core::editor::CopyAt::clone(&self) -> oso_core::editor::CopyAt
+impl core::cmp::Eq for oso_core::editor::CopyAt
+impl core::cmp::PartialEq for oso_core::editor::CopyAt
+pub fn oso_core::editor::CopyAt::eq(&self, &oso_core::editor::CopyAt) -> bool
+impl core::fmt::Debug for oso_core::editor::CopyAt
+pub fn oso_core::editor::CopyAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::CopyAt
+impl core::marker::StructuralPartialEq for oso_core::editor::CopyAt
 pub enum oso_core::editor::Count
 pub oso_core::editor::Count::Failed
 pub oso_core::editor::Count::Files(usize)
@@ -2756,6 +2783,7 @@ impl core::marker::Copy for oso_core::editor::TaskListAct
 impl core::marker::StructuralPartialEq for oso_core::editor::TaskListAct
 pub enum oso_core::editor::TerminalRequest
 pub oso_core::editor::TerminalRequest::CopyMode
+pub oso_core::editor::TerminalRequest::CopyMode::at: oso_core::editor::CopyAt
 pub oso_core::editor::TerminalRequest::Float(oso_core::editor::FloatAsk)
 pub oso_core::editor::TerminalRequest::Keys(alloc::vec::Vec<oso_core::key::KeyPress>)
 pub oso_core::editor::TerminalRequest::LeaveCopyMode
@@ -3296,6 +3324,7 @@ pub fn oso_core::editor::Editor::rename_terminal_buffer(&mut self, oso_core::buf
 pub fn oso_core::editor::Editor::request_terminal(&mut self, oso_core::editor::TerminalRequest)
 pub fn oso_core::editor::Editor::running_terminals(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
 pub fn oso_core::editor::Editor::set_agent_reads(&mut self, oso_core::buffer::BufferId, bool)
+pub fn oso_core::editor::Editor::set_copy_marks(&mut self, oso_core::buffer::BufferId, oso_core::buffer::CopyMarks)
 pub fn oso_core::editor::Editor::set_echo_off(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_hosts_session(&mut self, oso_core::buffer::BufferId, bool)
 pub fn oso_core::editor::Editor::set_mode_note(&mut self, oso_core::buffer::BufferId, alloc::string::String)

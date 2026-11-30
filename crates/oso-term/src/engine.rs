@@ -15,7 +15,7 @@ use oso_platform::process::pty::Size;
 use crate::event::Progress;
 use crate::limits;
 use crate::snapshot::{Button, Pointer};
-use crate::snapshot::{Copied, Modes, Palette, Row, Scroll, Snapshot};
+use crate::snapshot::{Copied, Modes, Palette, Row, ScreenCell, Scroll, Snapshot};
 
 #[cfg(unix)]
 pub(crate) mod ghostty;
@@ -64,9 +64,9 @@ pub(crate) trait Engine {
     fn live_rows(&mut self, most: usize, out: &mut Vec<String>) -> bool;
 
     /// The screen in use and its scrollback as copy mode reads them, at most `max` bytes, the
-    /// oldest rows left out first, with `ask` 0 for the caller to set. An empty copy with no
-    /// cursor if the engine could not read them.
-    fn copy(&mut self, max: usize) -> Copied;
+    /// oldest rows left out first, with `region`'s cells placed and `ask` 0 for the caller to
+    /// set. An empty copy with no cursor if the engine could not read them.
+    fn copy(&mut self, max: usize, region: Option<[ScreenCell; 2]>) -> Copied;
 
     /// Moves the effects raised since the last call into `out`.
     fn take_effects(&mut self, out: &mut Vec<Effect>);

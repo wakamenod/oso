@@ -1,8 +1,8 @@
 //! The mouse in terminals (ADR 0120, step 4b-2): a click selects any window, and the first on
 //! a terminal only selects it, while one on a text buffer's text also moves point (ADR 0183);
-//! a drag selects cells and the release copies them to the kill ring; a program that asked for
-//! reports gets them, in SGR here, unless Shift is held; and a copy while the program reads a
-//! password is a secret. Each flow runs under the shell the system has as `/bin/sh` (dash on
+//! a drag selects cells and the release enters copy mode with them as the region, as ghostel's
+//! (ADR 0203); a program that asked for reports gets them, in SGR here, unless Shift is held;
+//! and a drag while the program reads a password shows its copy too. Each flow runs under the shell the system has as `/bin/sh` (dash on
 //! Linux CI, bash on macOS).
 //!
 //! Must not depend on: the app's internals; the routing, the encoder and the selection's text
@@ -56,6 +56,17 @@ fn drag(app: &mut App, from: Value, to: Value, shift: bool) {
 
 fn newest_kill(state: &Value) -> Value {
     state["kill_ring"]["newest"]["pieces"].clone()
+}
+
+const COPY: &str = "*terminal* (copy)";
+
+/// The copy a drag entered, then `M-w`, which copies its region and goes back.
+fn copy_the_region(app: &mut App) {
+    app.wait_for("the drag's copy", |state| state["buffer"]["name"] == COPY);
+    app.send_keys("M-w");
+    app.wait_for("the terminal again", |state| {
+        state["buffer"]["name"] == "*terminal*"
+    });
 }
 
 #[test]
@@ -117,7 +128,7 @@ fn a_click_selects_any_window_and_moves_point_only_in_text() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_drag_selects_cells_and_the_release_copies_them() {
+fn a_drag_enters_copy_mode_with_its_cells_as_the_region() {
     let (_scratch, mut app) = start("terminal-mouse-drag");
     open_terminal(&mut app);
     type_line(&mut app, "echo mouse-copy-test");
@@ -126,12 +137,13 @@ fn a_drag_selects_cells_and_the_release_copies_them() {
     let from = frame_cell(&state, row, 0);
     let to = frame_cell(&state, row, 14);
     drag(&mut app, from.clone(), to, false);
-    let state = app.state();
-    assert_eq!(newest_kill(&state), json!(["mouse-copy-test"]));
-    // A click alone copies nothing more.
+    copy_the_region(&mut app);
+    assert_eq!(newest_kill(&app.state()), json!(["mouse-copy-test"]));
+    // A click alone enters nothing.
     mouse(&mut app, json!({ "press": "left", "at": from }));
     mouse(&mut app, json!({ "release": "left", "at": from }));
-    assert_eq!(newest_kill(&app.state()), json!(["mouse-copy-test"]));
+    let state = app.state();
+    assert_eq!(state["buffer"]["name"], "*terminal*");
 }
 
 #[test]
@@ -165,6 +177,7 @@ fn a_program_that_asks_gets_sgr_reports_and_shift_selects_instead() {
         frame_cell(&state, row, 4),
         true,
     );
+    copy_the_region(&mut app);
     assert_eq!(newest_kill(&app.state()), json!(["shift"]));
     app.send_keys("C-c C-c");
     type_line(
@@ -176,7 +189,7 @@ fn a_program_that_asks_gets_sgr_reports_and_shift_selects_instead() {
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
-fn a_copy_while_a_password_is_read_is_a_secret() {
+fn a_drag_while_a_password_is_read_copies_what_the_screen_shows() {
     let (_scratch, mut app) = start("terminal-mouse-secret");
     open_terminal(&mut app);
     type_line(
@@ -195,13 +208,16 @@ fn a_copy_while_a_password_is_read_is_a_secret() {
         frame_cell(&state, row, 6),
         false,
     );
+    // The copy holds the screen, where what is typed at the prompt never shows.
+    copy_the_region(&mut app);
     type_line(&mut app, "hunter2");
     let state = app.wait_for("the prompt's end", |state| {
         rows(state).iter().any(|row| row.trim_start() == "pw-done") && !echo_off(state)
     });
-    assert!(
-        newest_kill(&state).is_null(),
-        "the copy is secret, so left out: {}",
+    assert_eq!(
+        newest_kill(&state),
+        json!(["visible"]),
+        "{}",
         state["kill_ring"]
     );
 }

@@ -114,6 +114,26 @@ fn live_row_declarations_match_the_manifest() {
             ("TOTAL_ROWS", s::DATA_TOTAL_ROWS),
         ],
     );
+    check_enum(
+        &t,
+        "GhosttyRowData",
+        &[("SEMANTIC_PROMPT", s::ROW_DATA_SEMANTIC_PROMPT)],
+    );
+    check_enum(
+        &t,
+        "GhosttyRowSemanticPrompt",
+        &[("PROMPT", s::ROW_SEMANTIC_PROMPT)],
+    );
+    check_enum(
+        &t,
+        "GhosttyCellData",
+        &[("SEMANTIC_CONTENT", s::CELL_DATA_SEMANTIC_CONTENT)],
+    );
+    check_enum(
+        &t,
+        "GhosttyCellSemanticContent",
+        &[("PROMPT", s::CELL_SEMANTIC_PROMPT)],
+    );
     check_struct::<s::PointCoordinate>(
         &t,
         "GhosttyPointCoordinate",

@@ -105,7 +105,7 @@ impl Selection {
     }
 
     /// The first and last cells, in reading order.
-    fn ends(&self) -> (Spot, Spot) {
+    pub(crate) fn ends(&self) -> (Spot, Spot) {
         if self.anchor <= self.head {
             (self.anchor, self.head)
         } else {

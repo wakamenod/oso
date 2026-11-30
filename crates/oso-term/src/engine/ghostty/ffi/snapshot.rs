@@ -15,7 +15,7 @@
 
 use std::ffi::{c_int, c_void};
 
-use super::{Allocator, GResult, Opaque, Row, Terminal};
+use super::{Allocator, Cell, GResult, Opaque, Row, Terminal};
 
 /// `GhosttySnapshotDecoder`.
 pub type SnapshotDecoder = *mut Opaque;
@@ -63,6 +63,14 @@ pub const DATA_TOTAL_ROWS: c_int = 14;
 pub const POINT_TAG_ACTIVE: c_int = 0;
 /// The whole screen in use, its scrollback above its active area: row 0 is the oldest kept.
 pub const POINT_TAG_SCREEN: c_int = 2;
+
+// `GhosttyRowData`'s OSC 133 prompt on a row, and `GhosttyRowSemanticPrompt`'s primary prompt's
+// row; `GhosttyCellData`'s OSC 133 part a cell is in, and `GhosttyCellSemanticContent`'s
+// prompt's own cell: copy mode's prompts (ADR 0203).
+pub const ROW_DATA_SEMANTIC_PROMPT: c_int = 6;
+pub const ROW_SEMANTIC_PROMPT: c_int = 1;
+pub const CELL_DATA_SEMANTIC_CONTENT: c_int = 9;
+pub const CELL_SEMANTIC_PROMPT: c_int = 2;
 
 /// `GhosttyPointCoordinate`.
 #[repr(C)]
@@ -157,4 +165,5 @@ unsafe extern "C" {
         out_ref: *mut GridRef,
     ) -> GResult;
     pub fn ghostty_grid_ref_row(grid_ref: *const GridRef, out_row: *mut Row) -> GResult;
+    pub fn ghostty_grid_ref_cell(grid_ref: *const GridRef, out_cell: *mut Cell) -> GResult;
 }

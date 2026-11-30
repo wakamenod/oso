@@ -170,6 +170,12 @@ impl Grid {
         self.mark()
     }
 
+    /// The selection's first and last cells, in reading order, if it holds any.
+    pub(crate) fn selection_ends(&self) -> Option<(Spot, Spot)> {
+        let selection = self.selection.as_ref().filter(|s| !s.is_empty())?;
+        Some(selection.ends())
+    }
+
     /// Drops the selection. Returns whether one was drawn.
     pub(crate) fn clear_selection(&mut self) -> bool {
         self.selection.take().is_some() && self.mark()
@@ -177,7 +183,9 @@ impl Grid {
 
     /// The selected cells' text: rows joined by line breaks, but for a row that soft-wraps
     /// into the next, and each row's trailing blanks dropped unless it wraps. Lines scrolled
-    /// out of sight are left out. `None` with nothing selected.
+    /// out of sight are left out. `None` with nothing selected. A drag's release enters copy
+    /// mode with the cells as its region (ADR 0203), so only the tests read what it holds.
+    #[cfg(test)]
     pub(crate) fn selection_text(&self) -> Option<String> {
         let selection = self.selection.as_ref().filter(|s| !s.is_empty())?;
         let (top, width) = (self.top(), self.width());

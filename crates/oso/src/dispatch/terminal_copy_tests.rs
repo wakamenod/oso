@@ -5,8 +5,9 @@
 //! Must not depend on: `app`, winit or the terminal's thread; the host's part is the
 //! requests the editor holds.
 
+use oso_core::buffer::CopyMarks;
 use oso_core::buffer::Mode;
-use oso_core::editor::{Editor, TerminalRequest};
+use oso_core::editor::{CopyAt, Editor, TerminalRequest};
 use oso_core::window::ViewSize;
 
 use super::Dispatcher;
@@ -40,7 +41,7 @@ fn c_c_c_t_asks_for_copy_mode_and_sends_nothing() {
         assert!(sent(&mut dispatcher, &mut editor).is_empty());
         assert_eq!(
             copy_asks(&mut dispatcher, &mut editor),
-            [TerminalRequest::CopyMode]
+            [TerminalRequest::CopyMode { at: CopyAt::Cursor }]
         );
     }
 }
@@ -101,4 +102,73 @@ fn m_w_with_no_region_copies_nothing_and_goes_back() {
         [TerminalRequest::LeaveCopyMode { keys: Vec::new() }]
     );
     assert!(editor.kill_ring().get(0).is_none());
+}
+
+/// `C-SPC` in semi-char mode is copy mode with the mark set, and `C-c M-p` copy mode at the
+/// prompt before, as ghostel's; `C-c M-n` has no prompt after the cursor; char mode sends
+/// `C-SPC` (ADR 0203).
+#[test]
+fn c_spc_and_c_c_m_p_enter_copy_mode_where_they_say() {
+    let (mut dispatcher, mut editor) = in_terminal();
+    send(&mut dispatcher, &mut editor, "C-SPC");
+    send(&mut dispatcher, &mut editor, "C-c M-p");
+    send(&mut dispatcher, &mut editor, "C-c M-n");
+    assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    assert_eq!(
+        copy_asks(&mut dispatcher, &mut editor),
+        [
+            TerminalRequest::CopyMode { at: CopyAt::Mark },
+            TerminalRequest::CopyMode {
+                at: CopyAt::PreviousPrompt
+            },
+        ]
+    );
+    assert!(
+        echo(&editor).contains("No prompt comes after"),
+        "{}",
+        echo(&editor)
+    );
+    send(&mut dispatcher, &mut editor, "C-c M-d C-SPC");
+    assert_eq!(
+        sent(&mut dispatcher, &mut editor),
+        super::terminal_tests::keys("C-SPC")
+    );
+}
+
+/// In a copy, `C-a` goes to a prompt's input on its line, else to the line's start, and
+/// `C-c M-p` and `C-c M-n` go between prompts' inputs; `M->` is the text's end.
+#[test]
+fn a_copy_moves_by_its_prompts() {
+    let (mut dispatcher, mut editor) = in_copy("$ ls\nout\n$ pwd\nout");
+    let copy = editor.window().buffer();
+    editor.set_copy_marks(
+        copy,
+        CopyMarks {
+            prompts: vec![2, 11],
+        },
+    );
+    let point = |editor: &Editor| editor.window().selections.primary().cursor;
+    send(&mut dispatcher, &mut editor, "C-e C-a");
+    assert_eq!(point(&editor), 2, "the input, past `$ `");
+    send(&mut dispatcher, &mut editor, "C-n C-e C-a");
+    assert_eq!(point(&editor), 5, "a line with no prompt: its start");
+    send(&mut dispatcher, &mut editor, "C-c M-n");
+    assert_eq!(point(&editor), 11);
+    send(&mut dispatcher, &mut editor, "C-c M-n");
+    assert!(
+        echo(&editor).contains("No more prompts"),
+        "{}",
+        echo(&editor)
+    );
+    send(&mut dispatcher, &mut editor, "C-c M-p");
+    assert_eq!(point(&editor), 2);
+    send(&mut dispatcher, &mut editor, "M->");
+    assert_eq!(point(&editor), 18);
+    assert!(copy_asks(&mut dispatcher, &mut editor).is_empty());
+}
+
+fn echo(editor: &Editor) -> String {
+    let mut status = oso_core::editor::Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    status.echo
 }

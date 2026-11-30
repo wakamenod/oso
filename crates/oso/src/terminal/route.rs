@@ -98,8 +98,8 @@ fn is_c_m_p(key: KeyPress) -> bool {
 }
 
 /// The keys semi-char mode keeps for oso: `C-x` and `M-x`, the `C-c` prefix, `C-q`, which sends
-/// the next key as it is, `C-y`, which pastes, `` C-` ``, `C-~` and ``C-M-` ``, the floating
-/// terminal's (ADR 0202), and
+/// the next key as it is, `C-y`, which pastes, `C-SPC`, which marks in the terminal's copy
+/// (ADR 0203), `` C-` ``, `C-~` and ``C-M-` ``, the floating terminal's (ADR 0202), and
 /// any key with Super, which few programs read, so that a key the user binds with Super, or a
 /// keyboard's Hyper, works in a terminal too (ADR 0143).
 fn oso_keeps(key: KeyPress) -> bool {
@@ -115,10 +115,12 @@ fn oso_keeps(key: KeyPress) -> bool {
             key: Key::Char('x'),
         };
     let sup = key.modifiers.contains(Modifiers::SUPER);
+    // `C-SPC` marks in a copy of the terminal, as ghostel's (ADR 0203); `C-@` still sends NUL.
+    let mark = control(' ');
     let float = key == C_BACKTICK
         || control('~')
         || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
-    control('x') || control('c') || control('q') || control('y') || float || meta_x || sup
+    control('x') || control('c') || control('q') || control('y') || float || meta_x || sup || mark
 }
 
 /// Where `key` goes. The caller clears `quoted` once a key was routed.

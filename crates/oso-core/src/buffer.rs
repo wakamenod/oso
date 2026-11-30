@@ -44,6 +44,7 @@ mod recovery;
 mod reload;
 mod server;
 pub(crate) use reload::Noticed;
+mod copy_marks;
 mod sliced;
 mod splice;
 mod starts;
@@ -55,6 +56,7 @@ pub(crate) use trim::{Reads, TooLong, Trim, TrimRules, as_spans, trailing_whites
 pub use crate::secret::Verdict;
 pub use baseline::{Baseline, DiskState, FileStamp};
 pub use carried::FileFacts;
+pub use copy_marks::CopyMarks;
 #[cfg(test)]
 pub(crate) use crossing::SeenGroup;
 pub(crate) use crossing::StagedCrossing;
@@ -243,6 +245,8 @@ pub struct Buffer {
     notes: terminal::Notes,
     /// Whether the person let the agent channel read this terminal (ADR 0120, Q16).
     agent_reads: bool,
+    /// What a terminal's copy marks in its text (ADR 0203).
+    copy_marks: Option<Box<CopyMarks>>,
     /// Its terminal hosts an agent session, so session mode's keys apply (ADR 0132).
     session: bool,
     /// The directory that session runs in, whose project the buffer is in, once asked.
@@ -322,6 +326,7 @@ impl Buffer {
             background: false,
             notes: terminal::Notes::default(),
             agent_reads: false,
+            copy_marks: None,
             session: false,
             session_directory: None,
             agent_pending: false,

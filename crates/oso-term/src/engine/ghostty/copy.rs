@@ -1,13 +1,14 @@
 //! Copy mode's read of a terminal (ADR 0203): the whole screen in use, its scrollback's rows
 //! and its active area's, read from the bottom up in blocks of rows until the bound, then
-//! joined into logical lines by each row's soft wrap, with where the view's first row and the
-//! cursor stand in them. It runs on the terminal's thread, between reads.
+//! joined into logical lines by each row's soft wrap, with where the view's first row, the
+//! cursor, a region's cells and each prompt's input (OSC 133) stand in them. It runs on the
+//! terminal's thread, between reads.
 //!
 //! Must not depend on: the policy or the thread. This file is safe code over `raw`.
 
 use super::raw::Vt;
 use super::raw::screen::ScreenReader;
-use crate::snapshot::{Copied, Place};
+use crate::snapshot::{Copied, Place, ScreenCell};
 
 /// Rows formatted at once. Each format walks the library's pages to its selection, so a read
 /// takes a format a block, not one a row.
@@ -20,46 +21,80 @@ struct Read {
     wrapped: bool,
 }
 
+/// The most prompts a copy marks, the newest: each costs a few reads of its row's cells.
+const PROMPTS_MAX: usize = 1000;
+
 /// The screen in use and its scrollback as copy mode reads them, at most `max` bytes, with
-/// the view's first row at `view_top`, a row of the whole screen. A read the library refuses
-/// gives an empty copy with no cursor.
-pub(super) fn copy(vt: &Vt, max: usize, view_top: usize) -> Copied {
-    read(vt, max, view_top).unwrap_or_default()
+/// the view's first row at `view_top`, a row of the whole screen, and `region`'s cells placed.
+/// A read the library refuses gives an empty copy with no cursor.
+pub(super) fn copy(
+    vt: &Vt,
+    max: usize,
+    view_top: usize,
+    region: Option<[ScreenCell; 2]>,
+) -> Copied {
+    read(vt, max, view_top, region).unwrap_or_default()
 }
 
-fn read(vt: &Vt, max: usize, view_top: usize) -> Option<Copied> {
+fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -> Option<Copied> {
     let total = u32::try_from(vt.total_rows()).ok()?;
     let mut reader = vt.screen_reader()?;
     let (kept, mut rows) = rows_from_the_bottom(&mut reader, total, max)?;
+    let mut prompted = Vec::new();
     for (y, row) in (kept..).zip(rows.iter_mut()) {
         // A row the library cannot say of ends its line, as an unwrapped row does.
-        row.wrapped = reader.wrapped(y).unwrap_or(false);
+        let marks = reader.row_marks(y).unwrap_or_default();
+        row.wrapped = marks.wrapped;
+        if marks.prompt {
+            prompted.push(y);
+        }
     }
-    let (_, active_rows) = vt.library_size();
+    let joined = join(&rows);
+    let (columns, active_rows) = vt.library_size();
+    let skip = prompted.len().saturating_sub(PROMPTS_MAX);
+    let inputs: Vec<(u32, u16)> = (prompted[skip..].iter())
+        .map(|&y| (y, reader.prompt_cells(y, columns)))
+        .collect();
+    // Where a cell stands in the copy: before its character, from its row's start.
+    let mut place = |y: u32, column: u16| {
+        let at = usize::try_from(y.checked_sub(kept)?).ok()?;
+        let row = rows.get(at)?;
+        // What stands before the cell; a row's cells at most hold its whole text.
+        let (before, fit) = reader.cells(y, column, row.text.len())?;
+        let byte = if fit { before.len() } else { row.text.len() };
+        joined.at(at, byte)
+    };
     let history = total.saturating_sub(u32::from(active_rows));
     let (x, y) = vt.cursor_cell();
-    let cursor_row = history.saturating_add(u32::from(y));
-    let cursor = cursor_row.checked_sub(kept).and_then(|at| {
-        let at = usize::try_from(at).ok()?;
-        let row = rows.get(at)?;
-        // What stands before the cursor's cell; a row's cells at most hold its whole text.
-        let (before, fit) = reader.cells(cursor_row, x, row.text.len())?;
-        let before = String::from_utf8_lossy(before);
-        let byte = if fit { before.len() } else { row.text.len() };
-        Some((at, byte))
+    let cursor = place(history.saturating_add(u32::from(y)), x);
+    let region = region.and_then(|cells| {
+        let [from, to] = if cells[0] <= cells[1] {
+            cells
+        } else {
+            [cells[1], cells[0]]
+        };
+        let row = |cell: ScreenCell| u32::try_from(cell.row).ok();
+        let start = place(row(from)?, from.column)?;
+        let end = place(row(to)?, to.column.saturating_add(1).min(columns))?;
+        Some([start, end])
     });
+    let prompts = (inputs.iter())
+        .filter_map(|&(y, column)| place(y, column))
+        .collect();
     let top = u32::try_from(view_top)
         .ok()
         .and_then(|top| top.checked_sub(kept))
         .and_then(|top| usize::try_from(top).ok())
         .unwrap_or(0);
-    let (text, view_top, cursor) = join(&rows, top, cursor);
+    let view_top = joined.at(top, 0).unwrap_or_default();
     Some(Copied {
         ask: 0,
-        text,
+        text: joined.text,
         view_top,
         cursor,
         cut: usize::try_from(kept).unwrap_or(usize::MAX),
+        region,
+        prompts,
     })
 }
 
@@ -124,16 +159,19 @@ fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     read
 }
 
+/// The rows as logical lines, and where each row starts in them.
+struct Joined {
+    text: String,
+    /// Where each line starts in `text`.
+    lines: Vec<usize>,
+    /// Where each row starts, as a place.
+    starts: Vec<Place>,
+}
+
 /// The rows joined into logical lines: a wrapped row's next row goes on its line, each line's
-/// trailing spaces are dropped, and blank lines at the end go. Also where row `view_top` starts
-/// and where `cursor`, a row and a byte in it, stands, each within its line's text.
-fn join(
-    rows: &[Read],
-    view_top: usize,
-    cursor: Option<(usize, usize)>,
-) -> (String, Place, Option<Place>) {
+/// trailing spaces are dropped, and blank lines at the end go.
+fn join(rows: &[Read]) -> Joined {
     let mut text = String::new();
-    // Where each line starts in `text`, and where each row starts as a place.
     let mut lines: Vec<usize> = vec![0];
     let mut starts: Vec<Place> = Vec::with_capacity(rows.len());
     for (index, row) in rows.iter().enumerate() {
@@ -157,31 +195,37 @@ fn join(
     let kept = text.trim_end_matches('\n').len();
     text.truncate(kept);
     lines.retain(|&start| start <= text.len());
-    let place = |line: usize, byte: usize| {
-        let last = lines.len() - 1;
+    Joined {
+        text,
+        lines,
+        starts,
+    }
+}
+
+impl Joined {
+    /// Where byte `byte` of row `row` stands, within its line's text and on a character's
+    /// boundary; a place on a blank line that went is the end of the text.
+    fn at(&self, row: usize, byte: usize) -> Option<Place> {
+        let start = self.starts.get(row)?;
+        Some(self.place(start.line, start.byte + byte))
+    }
+
+    fn place(&self, line: usize, byte: usize) -> Place {
+        let last = self.lines.len() - 1;
         if line > last {
-            // A blank line that went: the end of the text.
             return Place {
                 line: last,
-                byte: text.len() - lines[last],
+                byte: self.text.len() - self.lines[last],
             };
         }
-        let start = lines[line];
-        let end = lines.get(line + 1).map_or(text.len(), |next| next - 1);
+        let start = self.lines[line];
+        let end = (self.lines.get(line + 1)).map_or(self.text.len(), |next| next - 1);
         let mut byte = byte.min(end - start);
-        while !text.is_char_boundary(start + byte) {
+        while !self.text.is_char_boundary(start + byte) {
             byte -= 1;
         }
         Place { line, byte }
-    };
-    let at = |row: usize, byte: usize| {
-        starts
-            .get(row)
-            .map(|start| place(start.line, start.byte + byte))
-    };
-    let view_top = at(view_top, 0).unwrap_or_default();
-    let cursor = cursor.and_then(|(row, byte)| at(row, byte));
-    (text, view_top, cursor)
+    }
 }
 
 #[cfg(test)]
@@ -204,15 +248,15 @@ mod tests {
             row("", false),
             row("$ ", false),
         ];
-        let (text, top, cursor) = join(&rows, 1, Some((3, 2)));
-        assert_eq!(text, "hello world\n\n$");
+        let joined = join(&rows);
+        assert_eq!(joined.text, "hello world\n\n$");
         assert_eq!(
-            top,
-            Place { line: 0, byte: 6 },
+            joined.at(1, 0),
+            Some(Place { line: 0, byte: 6 }),
             "row 1 starts after the wrap"
         );
         assert_eq!(
-            cursor,
+            joined.at(3, 2),
             Some(Place { line: 2, byte: 1 }),
             "past the line's end"
         );
@@ -221,25 +265,22 @@ mod tests {
     #[test]
     fn blank_lines_at_the_end_go_and_places_there_come_back_to_the_end() {
         let rows = [row("a", false), row("", false), row("   ", false)];
-        let (text, top, cursor) = join(&rows, 2, Some((2, 0)));
-        assert_eq!(text, "a");
-        assert_eq!(top, Place { line: 0, byte: 1 });
-        assert_eq!(cursor, Some(Place { line: 0, byte: 1 }));
+        let joined = join(&rows);
+        assert_eq!(joined.text, "a");
+        assert_eq!(joined.at(2, 0), Some(Place { line: 0, byte: 1 }));
     }
 
     #[test]
     fn a_place_never_falls_inside_a_character() {
-        let rows = [row("日本", false)];
-        let (_, _, cursor) = join(&rows, 0, Some((0, 4)));
-        assert_eq!(cursor, Some(Place { line: 0, byte: 3 }));
+        let joined = join(&[row("日本", false)]);
+        assert_eq!(joined.at(0, 4), Some(Place { line: 0, byte: 3 }));
     }
 
     #[test]
     fn nothing_read_is_an_empty_copy() {
-        assert_eq!(
-            join(&[], 0, Some((0, 0))),
-            (String::new(), Place::default(), None)
-        );
+        let joined = join(&[]);
+        assert_eq!(joined.text, "");
+        assert_eq!(joined.at(0, 0), None);
     }
 
     #[test]
@@ -258,7 +299,7 @@ mod engine_tests {
     use crate::engine::Engine;
     use crate::engine::ghostty::Ghostty;
     use crate::engine::ghostty::tests::XTVERSION;
-    use crate::snapshot::{Place, Scroll};
+    use crate::snapshot::{Place, ScreenCell, Scroll};
 
     fn engine(columns: u16, rows: u16, scrollback: usize) -> Ghostty {
         let size = Size {
@@ -277,7 +318,7 @@ mod engine_tests {
             engine.feed(format!("line {n}\r\n").as_bytes());
         }
         engine.feed(b"> ab");
-        let copied = engine.copy(usize::MAX);
+        let copied = engine.copy(usize::MAX, None);
         let want: Vec<String> = (0..30)
             .map(|n| format!("line {n}"))
             .chain(["> ab".to_owned()])
@@ -288,7 +329,7 @@ mod engine_tests {
         assert_eq!(copied.cursor, Some(Place { line: 30, byte: 4 }));
 
         engine.scroll(Scroll::Lines(-5));
-        let copied = engine.copy(usize::MAX);
+        let copied = engine.copy(usize::MAX, None);
         assert_eq!(
             copied.view_top,
             Place { line: 22, byte: 0 },
@@ -301,7 +342,7 @@ mod engine_tests {
     fn a_soft_wrapped_line_is_one_line_with_the_space_at_its_wrap() {
         let mut engine = engine(5, 4, 100);
         engine.feed(b"abcd efghij\r\nnext   \r\n");
-        let copied = engine.copy(usize::MAX);
+        let copied = engine.copy(usize::MAX, None);
         assert_eq!(copied.text, "abcd efghij\nnext");
         assert_eq!(copied.cursor, Some(Place { line: 1, byte: 4 }));
     }
@@ -311,7 +352,7 @@ mod engine_tests {
         let mut engine = engine(20, 3, 0);
         engine.feed("日本 e\u{301}x".as_bytes());
         engine.feed(b"\x1b[D");
-        let copied = engine.copy(usize::MAX);
+        let copied = engine.copy(usize::MAX, None);
         assert_eq!(copied.text, "日本 e\u{301}x");
         let at = copied.cursor.expect("a cursor");
         assert_eq!(&copied.text[..at.byte], "日本 e\u{301}", "before the x");
@@ -323,7 +364,7 @@ mod engine_tests {
         for n in 0..500 {
             engine.feed(format!("row {n:03}\r\n").as_bytes());
         }
-        let copied = engine.copy(2000);
+        let copied = engine.copy(2000, None);
         assert!(copied.text.len() <= 2000);
         assert!(copied.cut > 0);
         assert!(copied.text.ends_with("row 499"), "{:?}", &copied.text);
@@ -339,13 +380,56 @@ mod engine_tests {
             engine.feed(format!("shell {n}\r\n").as_bytes());
         }
         engine.feed(b"\x1b[?1049h\x1b[Hfull screen");
-        let copied = engine.copy(usize::MAX);
+        let copied = engine.copy(usize::MAX, None);
         assert_eq!(copied.text, "full screen");
         assert_eq!(copied.view_top, Place::default());
     }
 
+    #[test]
+    fn a_region_s_cells_are_placed_in_either_order_its_last_character_in() {
+        let mut engine = engine(10, 4, 100);
+        engine.feed("abcd efghij\r\n日本語\r\n".as_bytes());
+        // Rows: `abcd efghi` wrapping into `j`, then `日本語`; from `b` to the second wide
+        // character, given end first.
+        let from = ScreenCell { row: 0, column: 1 };
+        let to = ScreenCell { row: 2, column: 2 };
+        let copied = engine.copy(usize::MAX, Some([to, from]));
+        assert_eq!(copied.text, "abcd efghij\n日本語");
+        let [start, end] = copied.region.expect("a region");
+        assert_eq!(start, Place { line: 0, byte: 1 });
+        assert_eq!(
+            end,
+            Place { line: 1, byte: 6 },
+            "past `本`, the cell's character"
+        );
+        let past = ScreenCell { row: 99, column: 0 };
+        assert_eq!(engine.copy(usize::MAX, Some([from, past])).region, None);
+    }
+
+    #[test]
+    fn each_prompt_s_input_is_placed_past_the_prompt() {
+        let mut engine = engine(20, 4, 100);
+        for command in ["ls", "pwd"] {
+            engine.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07");
+            engine.feed(format!("{command}\r\n\x1b]133;C\x07out\r\n").as_bytes());
+        }
+        engine.feed(b"\x1b]133;A\x07$ \x1b]133;B\x07");
+        let copied = engine.copy(usize::MAX, None);
+        assert_eq!(copied.text, "$ ls\nout\n$ pwd\nout\n$");
+        assert_eq!(
+            copied.prompts,
+            [
+                Place { line: 0, byte: 2 },
+                Place { line: 2, byte: 2 },
+                Place { line: 4, byte: 1 },
+            ],
+            "the last, with no input, at its line's end"
+        );
+    }
+
     /// Copy mode's read of 10,000 lines of 200 columns on this machine (ADR 0203's budget is a
-    /// first screen within 50 ms, of which this is the terminal thread's part):
+    /// first screen within 50 ms, of which this is the terminal thread's part), a prompt every
+    /// tenth line, so that the newest 1000 prompts are read too:
     /// `cargo test --release -p oso-term --lib measure_copy -- --ignored --nocapture`.
     #[test]
     #[ignore = "a measurement, not a check"]
@@ -355,13 +439,18 @@ mod engine_tests {
         for (lines, columns) in [(10_000, 200), (100_000, 200), (10_000, 1000)] {
             let mut engine = engine(columns, 50, lines);
             let line: String = "x".repeat(usize::from(columns) - 1);
-            for _ in 0..lines + 50 {
+            for n in 0..lines + 50 {
+                // A prompt every tenth line, OSC 133's, with a long prompt of 40 cells.
+                if n % 10 == 0 {
+                    let prompt = "p".repeat(40);
+                    engine.feed(format!("\x1b]133;A\x07{prompt}\x1b]133;B\x07").as_bytes());
+                }
                 engine.feed(format!("{line}\r\n").as_bytes());
             }
             let mut times = Vec::new();
             for _ in 0..5 {
                 let started = Instant::now();
-                let copied = engine.copy(crate::limits::COPY_BYTES_MAX);
+                let copied = engine.copy(crate::limits::COPY_BYTES_MAX, None);
                 times.push(started.elapsed());
                 assert!(!copied.text.is_empty());
             }

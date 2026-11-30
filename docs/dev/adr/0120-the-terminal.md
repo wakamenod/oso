@@ -308,8 +308,10 @@ The author chose both.
   - `M-p` and `M-n`, which send `C-p` and `C-n`. `C-q M-p` sends `M-p`;
   - `` C-` `` and `C-~`, and `C-M-p` while the floating terminal shows.
 - *Amended by [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md): the `C-c` prefix
-  has `C-c C-t` copy mode, `C-c C-j` semi-char mode and `C-c M-d` char mode, as ghostel's, and
-  char mode leaves on `M-RET` and sends `C-c` at once.*
+  has `C-c C-t` copy mode, `C-c C-j` semi-char mode, `C-c M-d` char mode and `C-c M-p` and
+  `C-c M-n` between prompts, as ghostel's; `C-SPC` enters copy mode with the mark set; char mode
+  leaves on `M-RET` and sends `C-c` at once; and a mouse drag, released, enters copy mode with
+  its cells as the region, copying nothing itself.*
 - **Char mode** sends every key except `C-c C-k`, which leaves it, and `` C-` ``, so the floating
   terminal can always hide. Line mode is not built.
 - **The encoder** writes the xterm forms and, once a program pushes kitty keyboard flags, the kitty

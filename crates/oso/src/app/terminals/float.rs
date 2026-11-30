@@ -225,7 +225,7 @@ impl App {
 
     /// Shows the floating terminal `id` in the float, where it shows now, which owns its PTY's
     /// size from now on. Returns the float's window.
-    fn show_float(&mut self, id: BufferId) -> Option<WindowId> {
+    pub(super) fn show_float(&mut self, id: BufferId) -> Option<WindowId> {
         if let Err(refused) = self
             .editor
             .open_terminal_float(id, self.terminals.float_at.place())

@@ -241,6 +241,8 @@ pub struct oso_term::Copied
 pub oso_term::Copied::ask: u64
 pub oso_term::Copied::cursor: core::option::Option<oso_term::Place>
 pub oso_term::Copied::cut: usize
+pub oso_term::Copied::prompts: alloc::vec::Vec<oso_term::Place>
+pub oso_term::Copied::region: core::option::Option<[oso_term::Place; 2]>
 pub oso_term::Copied::text: alloc::string::String
 pub oso_term::Copied::view_top: oso_term::Place
 impl core::clone::Clone for oso_term::Copied
@@ -388,6 +390,24 @@ pub fn oso_term::Row::default() -> oso_term::Row
 impl core::fmt::Debug for oso_term::Row
 pub fn oso_term::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_term::Row
+pub struct oso_term::ScreenCell
+pub oso_term::ScreenCell::column: u16
+pub oso_term::ScreenCell::row: usize
+impl core::clone::Clone for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::clone(&self) -> oso_term::ScreenCell
+impl core::cmp::Eq for oso_term::ScreenCell
+impl core::cmp::Ord for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::cmp(&self, &oso_term::ScreenCell) -> core::cmp::Ordering
+impl core::cmp::PartialEq for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::eq(&self, &oso_term::ScreenCell) -> bool
+impl core::cmp::PartialOrd for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::partial_cmp(&self, &oso_term::ScreenCell) -> core::option::Option<core::cmp::Ordering>
+impl core::default::Default for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::default() -> oso_term::ScreenCell
+impl core::fmt::Debug for oso_term::ScreenCell
+pub fn oso_term::ScreenCell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_term::ScreenCell
+impl core::marker::StructuralPartialEq for oso_term::ScreenCell
 pub struct oso_term::Snapshot
 pub oso_term::Snapshot::copied: core::option::Option<alloc::boxed::Box<oso_term::Copied>>
 pub oso_term::Snapshot::cursor: oso_term::Cursor
@@ -432,7 +452,7 @@ impl oso_term::Terminal
 pub fn oso_term::Terminal::hang_up(&self)
 pub fn oso_term::Terminal::paste(&self, alloc::string::String, bool) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::pid(&self) -> core::option::Option<u32>
-pub fn oso_term::Terminal::read_copy(&self, u64)
+pub fn oso_term::Terminal::read_copy(&self, u64, core::option::Option<[oso_term::ScreenCell; 2]>)
 pub fn oso_term::Terminal::read_live(&self, u16)
 pub fn oso_term::Terminal::recycle(&self, oso_term::Snapshot)
 pub fn oso_term::Terminal::resize(&self, oso_platform::process::pty::Size)

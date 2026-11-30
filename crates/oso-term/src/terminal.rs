@@ -28,7 +28,7 @@ use oso_platform::process::pty::{self, Size, Waker};
 use crate::input;
 use crate::limits;
 use crate::snapshot::Pointer;
-use crate::snapshot::{Palette, Scroll, Snapshot};
+use crate::snapshot::{Palette, ScreenCell, Scroll, Snapshot};
 
 /// What a terminal starts: its child, as `oso_platform::process::spawn` takes it, and the
 /// terminal's size, scrollback and colors.
@@ -72,8 +72,9 @@ enum Request {
     Palette(Palette),
     /// Read the live screen's last rows while the view is scrolled back: this many, 0 for none.
     Live(u16),
-    /// Read the screen and the scrollback as text for copy mode, answering this ask.
-    Copy(u64),
+    /// Read the screen and the scrollback as text for copy mode, answering this ask, with a
+    /// region's cells placed.
+    Copy(u64, Option<[ScreenCell; 2]>),
     Recycle(Snapshot),
     HangUp,
     /// a restart (ADR 0120, step 11; ADR 0133): see `handoff`.
@@ -293,10 +294,11 @@ impl Terminal {
 
     /// Reads the screen in use and its scrollback as text for copy mode (ADR 0203), on the
     /// terminal's thread between reads: the next snapshot it sends carries them as
-    /// `Snapshot::copied`, with `ask`. At most `limits::COPY_BYTES_MAX` bytes. The program
-    /// keeps running and its output keeps coming in snapshots.
-    pub fn read_copy(&self, ask: u64) {
-        self.request(Request::Copy(ask));
+    /// `Snapshot::copied`, with `ask`, and where `region`'s two cells stand in it, as a mouse
+    /// drag selected them. At most `limits::COPY_BYTES_MAX` bytes. The program keeps running
+    /// and its output keeps coming in snapshots.
+    pub fn read_copy(&self, ask: u64, region: Option<[ScreenCell; 2]>) {
+        self.request(Request::Copy(ask, region));
     }
 
     fn input(&self, input: Input) -> Result<(), QueueFull> {
