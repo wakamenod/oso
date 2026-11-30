@@ -274,9 +274,9 @@ impl Vt {
 }
 
 /// Copy mode's reader of the whole screen in use (ADR 0203): one formatter, made once and
-/// freed with the reader, that writes plain text with each row its own line and its spaces
-/// not trimmed, so that a soft-wrapped row keeps a space it ends with. Blank cells at a row's
-/// end are not written. Its reads borrow the
+/// freed with the reader, that writes the VT text, styles as SGR sequences and nothing else of
+/// the terminal's state, with each row its own line and its spaces not trimmed, so that a
+/// soft-wrapped row keeps a space it ends with. Blank cells at a row's end are not written. Its reads borrow the
 /// terminal, so nothing changes it meanwhile.
 pub struct ScreenReader<'a> {
     vt: &'a Vt,
@@ -305,17 +305,21 @@ impl Vt {
                 over: false,
             },
         };
-        let emit = ffi::FORMATTER_FORMAT_PLAIN;
+        // The VT text, its styles as SGR sequences, which copy mode reads its colors from,
+        // with none of the terminal's other state.
+        let emit = ffi::FORMATTER_FORMAT_VT;
+        let extras = ffi::FORMATTER_EXTRAS_NONE;
         let off = false;
-        let settings: [(c_int, *const c_void); 3] = [
+        let settings: [(c_int, *const c_void); 4] = [
             (ffi::FORMATTER_OPT_EMIT, (&raw const emit).cast()),
+            (ffi::FORMATTER_OPT_EXTRAS, (&raw const extras).cast()),
             (ffi::FORMATTER_OPT_TRIM, (&raw const off).cast()),
             (ffi::FORMATTER_OPT_UNWRAP, (&raw const off).cast()),
         ];
         let set = settings.into_iter().all(|(option, value)| {
             // SAFETY: the formatter is live; each value points to a live local of the
-            // option's type in formatter.h (`GhosttyFormatterFormat`, `bool`), which the
-            // library copies.
+            // option's type in formatter.h (`GhosttyFormatterFormat`, `uint32_t`, `bool`),
+            // which the library copies.
             unsafe { ffi::ghostty_formatter_set(formatter, option, value) == ffi::SUCCESS }
         });
         set.then_some(reader)
@@ -354,7 +358,7 @@ impl Vt {
 }
 
 impl ScreenReader<'_> {
-    /// The plain text of the whole screen's rows `top` to `bottom`, both included, each row a
+    /// The VT text of the whole screen's rows `top` to `bottom`, both included, each row a
     /// line with its spaces kept, at most `max` bytes: the text and whether it all fit, or
     /// `None` if the library refused. Blank rows at its end leave no line.
     pub fn rows(&mut self, top: u32, bottom: u32, max: usize) -> Option<(&[u8], bool)> {
@@ -371,8 +375,8 @@ impl ScreenReader<'_> {
         Some((&self.text.bytes, fit))
     }
 
-    /// The plain text of row `y`'s first `cells` cells, as `rows` gives it: what stands before
-    /// a cursor in column `cells`.
+    /// The VT text of row `y`'s first `cells` cells, as `rows` gives it: what stands before a
+    /// cursor in column `cells`.
     pub fn cells(&mut self, y: u32, cells: u16, max: usize) -> Option<(&[u8], bool)> {
         let Some(last) = cells.checked_sub(1) else {
             self.text.bytes.clear();

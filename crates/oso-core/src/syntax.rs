@@ -220,4 +220,7 @@ pub enum Highlight {
     JejejeSkip,
     /// What is said quietly: oso's lines, and the labels of a wrong answer's blocks.
     JejejeDetail,
+    /// One of a terminal's 16 colors, 0 to 15, in a terminal's copy (ADR 0203, step 3): drawn in
+    /// the theme's `terminal-color-N`. Only the host gives these; no parser does.
+    Terminal(u8),
 }

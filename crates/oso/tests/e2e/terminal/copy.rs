@@ -214,3 +214,32 @@ fn the_floating_terminal_s_copy_shows_beneath_it_and_it_comes_back() {
         "the window beneath shows what it showed"
     );
 }
+
+/// The copy has the terminal's foreground colors (ADR 0203, step 3): the same command, once
+/// printing plain text and once red, gives copies drawn alike but for the red, on macOS, which
+/// alone draws text so far (ADR 0036).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_copy_of_colored_output_is_drawn_in_its_colors() {
+    let (_scratch, mut app) = start("terminal-copy-colors");
+    app.visual_aids_off();
+    open_terminal(&mut app);
+    let mut copies = Vec::new();
+    for text in [r"C='same-line\n'", r"C='\033[31msame-line\033[0m\n'"] {
+        type_line(&mut app, text);
+        type_line(&mut app, "clear; printf \"$C\"");
+        // `clear` takes the command line away too: the line is the screen's first.
+        app.wait_for("the line", |state| {
+            rows(state).first().is_some_and(|row| row == "same-line")
+        });
+        let state = enter(&mut app);
+        assert_eq!(state["buffer"]["highlighted"], true);
+        copies.push(cfg!(target_os = "macos").then(|| app.screenshot()));
+        app.send_keys("q");
+        back(&mut app);
+    }
+    if let [Some(plain), Some(red)] = &copies[..] {
+        let text = 0..plain.height / 2;
+        assert!(red.differs_in(plain, text) > 0, "the red is drawn");
+    }
+}

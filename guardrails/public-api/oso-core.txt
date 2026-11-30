@@ -7187,6 +7187,7 @@ pub oso_core::syntax::Highlight::SessionThinking
 pub oso_core::syntax::Highlight::SessionTool
 pub oso_core::syntax::Highlight::SessionWorking
 pub oso_core::syntax::Highlight::String
+pub oso_core::syntax::Highlight::Terminal(u8)
 pub oso_core::syntax::Highlight::Type
 impl core::clone::Clone for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::clone(&self) -> oso_core::syntax::Highlight

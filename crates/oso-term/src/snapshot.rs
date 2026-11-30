@@ -73,6 +73,10 @@ pub struct Copied {
     /// Where each prompt's input starts, past the prompt's own characters, oldest first, as
     /// OSC 133 marks them: at most the newest 1000.
     pub prompts: Vec<Place>,
+    /// The text's foreground colors other than the default, as byte ranges of `text` in order,
+    /// each one of the 16 colors of the theme, 0 to 15: a color of the 256 or a true color as
+    /// the one of xterm's 16 nearest it (ADR 0203, step 3).
+    pub colors: Vec<(Range<usize>, u8)>,
 }
 
 /// A cell of the whole screen in use: its row, 0 the oldest the scrollback keeps, and its

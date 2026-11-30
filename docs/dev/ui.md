@@ -1293,7 +1293,8 @@ step 3):
 - **Copy mode** (`C-c C-t`, [ADR 0203](adr/0203-terminal-copy-mode-as-the-authors-ghostel.md))
   freezes the screen and scrollback into `NAME (copy)`, read-only, shown in the terminal's
   place, with the modeline's mode `Copy`: soft-wrapped rows joined into their line, trailing
-  spaces dropped, at most 64 MiB of the newest rows (the echo area says how many older ones were
+  spaces dropped, the text in the terminal's foreground colors as the theme's 16 (a color of the
+  256 or a true color as the nearest of them; no background), at most 64 MiB of the newest rows (the echo area says how many older ones were
   left out). The point is at the terminal's cursor if the view showed it, else at the view's
   top. Every text command works there. `q`, `C-g`, `C-c C-t` and `C-c C-j` go back to the live
   terminal at its bottom; `M-w` and `C-w` copy the region and go back; `RET` and a typed
