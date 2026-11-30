@@ -1397,6 +1397,7 @@ dependencies = [
  "insta",
  "log",
  "miniz_oxide",
+ "oso-browser",
  "oso-core",
  "oso-lsp",
  "oso-platform",
@@ -1410,6 +1411,13 @@ dependencies = [
  "similar 3.2.1",
  "toml",
  "winit",
+]
+
+[[package]]
+name = "oso-browser"
+version = "0.1.0"
+dependencies = [
+ "oso-platform",
 ]
 
 [[package]]

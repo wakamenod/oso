@@ -718,3 +718,28 @@ Other risks:
 - **Building Chromium or CEF ourselves:** hours per build, and every security update would be
   oso's to build.
 - **Servo:** not yet able to run the sites the author uses.
+
+## As built
+
+### B1a. The bindings and loading
+
+- `oso-browser` holds CEF's C API as 99 generated files under `src/capi/`, one module per
+  header, the largest split in parts to keep each file under the 600-line limit (`types` in
+  four; `browser`, `v8` and `values` in two), from 158.0.6's headers
+  with `CEF_API_VERSION=15800` and bindgen 0.73.2, by `capi/generate.py`. Functions are left
+  out: an `extern` block would break the rule that keeps them in `oso-platform`, so CEF's
+  functions are found with `dlsym` and called through pointers. bindgen's own checks of each
+  struct's size, alignment and field offsets are kept. A test checks that the bindings were
+  generated for `API_VERSION`.
+- `Framework::load` checks the bundle's signature (`oso_platform::signature`), loads the
+  library (`oso_platform::library`), then calls `cef_api_hash(15800, 0)` first and compares
+  it with the hash from the headers. Off macOS it says the browser is unsupported.
+- The signature check and `dlopen` read the bundle at two moments. Whoever could swap the
+  framework in between can already write `oso.app`; with a Developer ID, library validation
+  also refuses another signer at `dlopen` itself.
+- Both `oso-platform` modules sit behind its own `browser` feature, which `oso-browser` turns
+  on; without `oso`'s `browser` feature neither is built, and the Security framework is not
+  linked.
+- Checked by hand, outside `just`: 158.0.6's framework, signed ad hoc, loads in 0.14 s with
+  its files in the page cache (the signature check, `dlopen` and the hash); 156.0.32's is
+  refused, as it does not serve 15800.
