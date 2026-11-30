@@ -1166,3 +1166,43 @@ network:
   `/usr/bin/true`, signed ad hoc with the real `codesign`: staging, the refusals, the swap and its
   undo, trying, the rollback at start and by hand, and a stale note.
 
+
+### B2, before the pages: the pump's 10 ms calls
+
+B1d measured about one `CefDoMessageLoopWork` in a hundred taking 10.0 ms. Before page buffers
+open pages outside dev builds, the author asked for them to be fixed, or, failing that, written
+down as a limit that holds only while a page shows.
+
+- **Why:** each call runs `base::RunLoop::RunUntilIdle` over CEF's `MessagePumpExternal`
+  (`libcef/browser/browser_message_loop.cc`), whose `Run` works until the next task is more
+  than its time slice, 10 ms, past the call's start. Its `Quit` does nothing, so running out of
+  work does not end the call. With no task at all, it counts the next as due now, so a call
+  with nothing to do works on, doing nothing, for the whole 10 ms; with a task due within 10 ms,
+  it works until that task has run, and on to the next, again up to 10 ms. `sample` of oso's
+  main thread with an animated page showed those calls on the CPU, mostly reading the clock,
+  never waiting.
+- **The far task:** once CEF has started, oso posts a task of its own to the main thread an hour
+  ahead, which posts itself again when it runs (`handlers::far`). With it, CEF always has a next
+  task more than 10 ms away, and a call with nothing to do ends at once.
+- **The fallback only while a page is open:** the pump no longer runs on a fallback of its own.
+  While a page is open, the engine asks for a call within 1/30 s after each one; with none, CEF
+  is called only when it asks. CEF's asked delays, whole milliseconds cut down from its next
+  task's time, are made a millisecond longer, so that a call does not come before that task
+  is due and wait for it.
+- **Measured** with `just dev-bundle` (CEF 158.0.6) and a scratch state directory, an animated
+  `data:` page, calls counted apart by why they came (dev builds log both):
+
+  | | asked by CEF | the fallback |
+  |---|---|---|
+  | Before, page shown, 46 s | 7899 calls, p99 124 µs, 33 over 8 ms | 122 calls, 1 over 8 ms |
+  | After, page shown, 46 s | 10931 calls, p99 102 µs, 24 over 8 ms | 121 calls, 4 over 8 ms |
+  | Before, no page, 30 s | 11 calls, 2 of 10 ms | 880 calls, 7 of 10 ms |
+  | After, no page, 38 s | 9 calls, max 1.1 ms | none |
+
+  With no page, oso's main thread waited in the run loop for 99.9% of `sample`'s 30 s.
+- **The limit:** while a page shows, CEF still holds the main thread for up to 10 ms about once
+  a second (28 calls in 35 s of an animated page; 0.2% of calls), as it works towards a task
+  due within its slice. oso cannot shorten CEF's slice or end its loop from outside. A key that
+  comes meanwhile waits in AppKit's queue and is not lost, so key-to-photon may pass the 8 ms
+  budget then, while a page shows. With no page open, CEF holds the main thread for no more
+  than about a millisecond.

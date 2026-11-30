@@ -33,7 +33,8 @@ use super::browser_update::{BrowserInstall, BrowserUpdates, Checked, InstallEven
 pub(super) use ending::CLOSE_LIMIT;
 pub(super) use start::Loaded;
 
-/// The longest the pump waits between calls while CEF runs, as cefclient does (ADR 0206).
+/// The longest the pump waits between calls while a page is open, as cefclient does (ADR 0206).
+/// With no page, CEF is called only when it asks (B2): a call can hold the main thread 10 ms.
 const PUMP_FALLBACK: Duration = Duration::from_millis(1000 / 30);
 
 /// What a thread tells the UI thread of the browser.
@@ -119,10 +120,20 @@ impl Engine {
         let Some(cef) = &self.cef else {
             return;
         };
+        let call = self.times.starting();
         let started = std::time::Instant::now();
         cef.do_work();
-        self.times.record(started.elapsed());
+        self.times.record(&call, started.elapsed());
         self.take_out_closing();
+        self.keep_going();
+    }
+
+    /// While a page is open, the pump runs again within [`PUMP_FALLBACK`] even if CEF asks
+    /// nothing; with none, only when CEF asks.
+    fn keep_going(&self) {
+        if let Some(pump) = self.pump.as_ref().filter(|_| !self.pages.is_empty()) {
+            pump.schedule(PUMP_FALLBACK);
+        }
     }
 
     /// Drops the views of the pages CEF closes, which takes them out of the window: their
@@ -257,6 +268,7 @@ impl App {
             frame,
             closing: false,
         });
+        engine.keep_going();
     }
 
     /// Closes every page: CEF says each closing, and its view goes then.

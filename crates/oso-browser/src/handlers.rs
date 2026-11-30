@@ -14,8 +14,11 @@
 //! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4 makes them
 //!   page buffers. So are a page's dialogs (`dialogs`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
+//! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
+//!   call of the pump with nothing to do ends at once (`far`, B2).
 
 mod dialogs;
+pub(crate) mod far;
 mod process;
 
 use std::ffi::c_int;
@@ -29,7 +32,8 @@ use crate::capi::{
     _cef_frame_t, _cef_jsdialog_handler_t, _cef_life_span_handler_t, _cef_request_handler_t,
     _cef_window_info_t, cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t,
     cef_dialog_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t, cef_popup_features_t,
-    cef_request_handler_t, cef_string_t, cef_termination_status_t, cef_window_open_disposition_t,
+    cef_request_handler_t, cef_string_t, cef_task_t, cef_termination_status_t,
+    cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
 use crate::table::Table;
@@ -104,6 +108,8 @@ unsafe impl Send for Browser {}
 pub(crate) struct Handlers {
     pub(crate) app: *mut cef_app_t,
     pub(crate) client: *mut cef_client_t,
+    /// The task that keeps the pump from waiting (`far`), posted once CEF has started.
+    pub(crate) far: *mut cef_task_t,
 }
 
 /// The client's handlers, which it gives CEF when asked.
@@ -164,6 +170,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
     Handlers {
         app: process::make(hooks),
         client,
+        far: far::make(&hooks.table),
     }
 }
 
@@ -422,9 +429,10 @@ mod reference_tests {
 
     use super::{Browser, Hooks, PageId, Pages, data, do_close, on_before_close};
     use crate::capi::{
-        _cef_life_span_handler_t, cef_app_t, cef_base_ref_counted_t, cef_browser_settings_t,
-        cef_browser_t, cef_client_t, cef_dictionary_value_t, cef_main_args_t,
-        cef_request_context_t, cef_settings_t, cef_string_map_t, cef_string_t, cef_window_info_t,
+        _cef_life_span_handler_t, TID_UI, cef_app_t, cef_base_ref_counted_t,
+        cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dictionary_value_t,
+        cef_main_args_t, cef_request_context_t, cef_settings_t, cef_string_map_t, cef_string_t,
+        cef_task_t, cef_thread_id_t, cef_window_info_t,
     };
     use crate::strings::CefText;
     use crate::table::Table;
@@ -493,6 +501,15 @@ mod reference_tests {
     }
     unsafe extern "C" fn map_free(_: cef_string_map_t) {}
 
+    /// Takes only a task on the main thread, an hour ahead.
+    unsafe extern "C" fn post_delayed(
+        thread: cef_thread_id_t,
+        task: *mut cef_task_t,
+        ms: i64,
+    ) -> c_int {
+        c_int::from(thread == TID_UI && !task.is_null() && ms == super::far::FAR_MS)
+    }
+
     /// Hooks over a table of stand-ins, which the tests below never reach.
     fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
         let table = Table {
@@ -501,6 +518,7 @@ mod reference_tests {
             do_message_loop_work: none,
             get_exit_code: zero,
             create_browser_sync: create,
+            post_delayed_task: post_delayed,
             string_userfree_free: string,
             string_map_alloc: map,
             string_map_size: map_size,
@@ -515,6 +533,16 @@ mod reference_tests {
             renderer: CefText::new("renderer"),
             pages: Mutex::new(Pages::default()),
         }))
+    }
+
+    #[test]
+    fn the_far_task_waits_an_hour_on_the_main_thread() {
+        let hooks = hooks(Arc::default());
+        let task = super::make(hooks).far;
+        // SAFETY: the stand-in table takes the task; `task` is the one `make` made.
+        assert!(unsafe { super::far::post(&hooks.table, task) });
+        // SAFETY: as CEF runs it: the task `make` made, which posts itself again.
+        unsafe { ((*task).execute.unwrap())(task) };
     }
 
     fn life_span(hooks: &'static Hooks) -> *mut _cef_life_span_handler_t {
