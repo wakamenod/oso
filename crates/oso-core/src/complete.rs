@@ -37,6 +37,7 @@ mod job;
 mod merge;
 pub(crate) mod path;
 mod query;
+mod rare;
 
 /// The most candidate rows a prompt shows, until configuration sets it (ADR 0026).
 pub const ROWS: usize = 18;
@@ -53,9 +54,8 @@ pub struct Candidate {
     annotation: Box<str>,
     folded: Folded,
     folded_annotation: Folded,
-    /// Its text with each kana and combining sound mark composed, for a migemo component,
-    /// only where it holds such a mark, as names of files on macOS may (ADR 0116).
-    composed: Option<Box<Folded>>,
+    /// What few candidates have, boxed so that the rest stay small ([`rare::Rare`]).
+    rare: Option<Box<rare::Rare>>,
     /// It shows only while nothing is typed, as a secret kill does (ADR 0091).
     hidden_by_input: bool,
     mark: Option<char>,
@@ -73,7 +73,7 @@ impl Candidate {
         Self {
             folded: Folded::of(&text),
             folded_annotation: Folded::of(&annotation),
-            composed: Folded::composed(&text).map(Box::new),
+            rare: Folded::composed(&text).map(rare::Rare::composed),
             text,
             binding: binding.into(),
             annotation,
@@ -96,7 +96,7 @@ impl Candidate {
             annotation: annotation.into(),
             folded: unfolded(),
             folded_annotation: unfolded(),
-            composed: None,
+            rare: None,
             hidden_by_input: false,
             mark: None,
         }
@@ -126,7 +126,7 @@ impl Candidate {
             annotation: self.annotation.clone(),
             folded: self.folded.clone(),
             folded_annotation: self.folded_annotation.clone(),
-            composed: self.composed.clone(),
+            rare: self.rare.as_ref().map(|rare| Box::new(rare.duplicate())),
             hidden_by_input: self.hidden_by_input,
             mark: self.mark,
         }
@@ -598,6 +598,8 @@ impl fmt::Debug for Candidates {
     }
 }
 
+#[cfg(test)]
+mod alias_tests;
 #[cfg(test)]
 mod migemo_tests;
 #[cfg(test)]

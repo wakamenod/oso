@@ -92,6 +92,30 @@ fn the_switch_floats_complete_over_what_the_host_listed() {
     );
 }
 
+/// A row reads as `*Spaces*` names the session, and its buffer's name, typed whole or from the
+/// prompt's history, picks it too, as ADR 0136 says: the answer is the row's text, which the
+/// host knows the session by.
+#[test]
+fn a_session_s_buffer_name_picks_its_row() {
+    let (mut d, mut editor) = (Dispatcher::new(), editor());
+    let sessions: Arc<[Candidate]> = Arc::from([
+        Candidate::new("api", "", "working · web").also_matching("*claude: api*"),
+        Candidate::new("proj", "", "idle · oso").also_matching("*claude: proj*"),
+    ]);
+    editor.set_listed("sessions", sessions);
+    send(&mut d, &mut editor, "C-c a b");
+    send(&mut d, &mut editor, "* c l a u d e : SPC p r o j * RET");
+    assert!(editor.prompt().is_none(), "taken, not `No match`");
+    assert_eq!(
+        editor.take_session_requests(),
+        [SessionRequest::Switch("proj".to_owned())]
+    );
+    send(&mut d, &mut editor, "C-c a b");
+    send(&mut d, &mut editor, "n o t - t h e r e RET");
+    let prompt = editor.prompt().expect("still open");
+    assert_eq!(prompt.message(), Some("No match"));
+}
+
 #[test]
 fn the_space_session_switch_floats_complete_over_the_space_in_fronts_sessions_in_given_order() {
     let (mut d, mut editor) = (Dispatcher::new(), editor());

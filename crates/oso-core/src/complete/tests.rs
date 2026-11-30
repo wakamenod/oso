@@ -583,7 +583,7 @@ fn a_mark_makes_a_candidate_no_larger() {
         std::mem::size_of::<Candidate>(),
         std::mem::size_of::<Box<str>>() * 3
             + std::mem::size_of::<super::Folded>() * 2
-            + std::mem::size_of::<Option<Box<super::Folded>>>()
+            + std::mem::size_of::<Option<Box<super::rare::Rare>>>()
             + 8
     );
 }

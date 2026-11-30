@@ -946,6 +946,11 @@ author wanted to pick from the space in front's alone.
   for, earlier lists' too while their sessions are kept, as a prompt shows the list it opened
   with while a title moves on; an answer it does not know, such as a buffer's name from the
   prompt's history, is looked up among the session buffers' names as before.
+  - *As fixed after #659 (2026-11-30):* a row's buffer's name is matched as well as its text,
+    though never drawn (`Candidate::also_matching`), so a buffer's name typed whole or from the
+    prompt's history picks its row; the prompt, which takes only a row, had said `No match` to
+    it. A buffer's name typed whole is an exact match and shows first, so `*claude: proj*` picks
+    proj's row over proj-2's, whose name it also matches. A typo still gets `No match`.
 - **Built:** `List::tree_names` calls each session as the tree does; `switching::texts` tells
   rows apart and `Named` keeps what they stand for, `App::switched_to` looks an answer up. The
   mark is `Candidate::with_mark(self, mark: char) -> Self` and

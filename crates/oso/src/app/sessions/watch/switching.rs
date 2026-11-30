@@ -102,7 +102,7 @@ impl App {
         let texts = texts(&called);
         let mut named = Vec::with_capacity(listed.len());
         let mut rows = Vec::with_capacity(listed.len());
-        for ((entry, called, key, buffer, _), text) in listed.iter().zip(texts) {
+        for ((entry, called, key, buffer, buffer_name), text) in listed.iter().zip(texts) {
             // Its name where the text does not say it, and its tag, then its branch and what
             // it says.
             let mut tail = String::new();
@@ -121,9 +121,12 @@ impl App {
                 here: front.is_some() && entry.space_id == front,
                 selected: Some(*buffer) == selected,
                 rank: rank.get(buffer).copied().unwrap_or(usize::MAX),
-                every: Candidate::new(text.as_str(), "", every).with_mark(mark(state)),
+                // Its buffer's name, typed or from the prompt's history, still picks it.
+                every: (Candidate::new(text.as_str(), "", every).with_mark(mark(state)))
+                    .also_matching(*buffer_name),
                 front: (Candidate::new(text.as_str(), "", format!("{state}{tail}")))
-                    .with_mark(mark(state)),
+                    .with_mark(mark(state))
+                    .also_matching(*buffer_name),
             });
             named.push((text.into_boxed_str(), *key));
         }

@@ -240,7 +240,7 @@ impl Component {
         };
         let pattern = &*self.pattern;
         let Some(out) = out else {
-            let composed = candidate.composed.as_ref().and_then(|c| c.text.as_deref());
+            let composed = candidate.composed().and_then(|c| c.text.as_deref());
             return self.hits(text, haystack, composed) != self.not;
         };
         let mut out = Some(out).filter(|_| !self.not && !self.annotation);
@@ -477,7 +477,8 @@ impl Query {
     /// they were in `before`: where this query [`narrows`](Query::narrows) `before`, the others
     /// still match.
     pub(crate) fn matches_after(&self, candidate: &Candidate, before: &Query) -> bool {
-        if self.too_long || self.ignore_case != before.ignore_case {
+        // One `before` matched by its alias may match the components kept by it alone.
+        if self.too_long || self.ignore_case != before.ignore_case || candidate.alias().is_some() {
             return self.matches(candidate);
         }
         self.components
@@ -508,13 +509,14 @@ impl Query {
             .collect()
     }
 
-    /// Whether `candidate` matches every component.
+    /// Whether `candidate` matches every component, or its alias does (ADR 0136).
     pub(crate) fn matches(&self, candidate: &Candidate) -> bool {
-        !self.too_long
-            && self
-                .components
+        let all = |candidate: &Candidate| {
+            self.components
                 .iter()
                 .all(|component| component.matches(candidate, self.ignore_case, None))
+        };
+        !self.too_long && (all(candidate) || candidate.alias().is_some_and(all))
     }
 
     /// Where the components matched `candidate`'s text, in its byte offsets, sorted and
