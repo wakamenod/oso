@@ -63,6 +63,23 @@ const LISTED_POLL: Duration = Duration::from_millis(100);
 /// How much of an instance's log to keep: the end of it.
 const LOG_BYTES: usize = 64 * 1024;
 
+/// The launchd label of the AutoFill helper that AppKit starts for an instance once its
+/// window has the focus. An instance that quits while the helper is still starting leaves
+/// WindowServer with more Mach ports than one that waits for it: about 0.5 against 0.1 a
+/// launch, measured on macOS 26. Thousands of launches a day, for weeks, ran WindowServer out
+/// of ports, so an instance is let quit only once its helper has started.
+#[cfg(target_os = "macos")]
+const AUTOFILL_HELPER: &str = "com.apple.SafariPlatformSupport.Helper";
+
+/// How long after its launch an instance may still start the AutoFill helper. AppKit has
+/// started it within 0.4 s of the app's check-in.
+#[cfg(target_os = "macos")]
+const AUTOFILL_START: Duration = Duration::from_secs(1);
+
+/// The longest one wait for the AutoFill helper takes, whatever it does.
+#[cfg(target_os = "macos")]
+const AUTOFILL_TIMEOUT: Duration = Duration::from_secs(2);
+
 /// What an instance needs beyond the base set of `oso_platform::process`: its
 /// log filter, and how to reach the display and the control directory. The same
 /// as for `oso dev`, whose code a test cannot import.
@@ -310,6 +327,8 @@ impl App {
                 pid,
                 log: Arc::new(Mutex::new(Vec::new())),
                 log_reader: None,
+                started: Instant::now(),
+                helper_awaited: false,
             },
         };
         assert_eq!(app.call("version", None)["pid"], pid);
@@ -339,7 +358,8 @@ impl App {
     /// quit Apple event with no reason, which oso's own layer takes as a person's (ADR 0084).
     /// Returns what osascript said when it could not send it.
     #[cfg(target_os = "macos")]
-    pub fn ask_to_quit(&self) -> Result<(), String> {
+    pub fn ask_to_quit(&mut self) -> Result<(), String> {
+        self.process.let_the_autofill_helper_start();
         self.run_for_this_instance("app.terminate;")
     }
 
@@ -397,7 +417,8 @@ impl App {
     /// it can never reach the login window or another app, where a logout reason could end
     /// the session. Returns what osascript said when it could not send it.
     #[cfg(target_os = "macos")]
-    pub fn ask_to_quit_for_logout(&self) -> Result<(), String> {
+    pub fn ask_to_quit_for_logout(&mut self) -> Result<(), String> {
+        self.process.let_the_autofill_helper_start();
         // 'aevt' 'quit' to `pid` alone, with the reason 'why?' = 'logo' as an attribute, as
         // the system sends it, and no reply awaited.
         self.run_for_this_instance(
@@ -419,6 +440,9 @@ impl App {
     /// Sends one request and returns the whole response line. An `Err` means
     /// no response came: the instance hung up, or took too long.
     pub fn exchange(&mut self, method: &str, params: Option<Value>) -> Result<String, String> {
+        if may_quit(method, params.as_ref()) {
+            self.process.let_the_autofill_helper_start();
+        }
         let id = self.next_id;
         self.next_id += 1;
         let mut request = json!({ "id": id, "method": method });
@@ -809,6 +833,7 @@ impl Drop for App {
     /// Asks the instance to exit, so that it removes its socket and screenshots.
     /// `Process` kills it if it has not by the end of this.
     fn drop(&mut self) {
+        self.process.let_the_autofill_helper_start();
         let _ = writeln!(self.writer, r#"{{"method":"exit"}}"#);
         let started = Instant::now();
         while started.elapsed() < EXIT_TIMEOUT && !self.process.exited() {
@@ -829,6 +854,10 @@ struct Process {
     pid: u32,
     log: Arc<Mutex<Vec<u8>>>,
     log_reader: Option<JoinHandle<()>>,
+    /// When the harness started it or first reached it.
+    started: Instant,
+    /// Whether [`Process::let_the_autofill_helper_start`] has waited already.
+    helper_awaited: bool,
 }
 
 impl Process {
@@ -871,8 +900,39 @@ impl Process {
             child: Some(child),
             log,
             log_reader: Some(log_reader),
+            started: Instant::now(),
+            helper_awaited: false,
         }
     }
+
+    /// Waits, before the instance is asked to quit, until the AutoFill helper AppKit started
+    /// for it has signalled that it is ready, or until it is clear that none is coming: the
+    /// instance is past [`AUTOFILL_START`] with no helper. Takes [`AUTOFILL_TIMEOUT`] at most,
+    /// and nothing after the first time.
+    #[cfg(target_os = "macos")]
+    fn let_the_autofill_helper_start(&mut self) {
+        if std::mem::replace(&mut self.helper_awaited, true) {
+            return;
+        }
+        let started = Instant::now();
+        while started.elapsed() < AUTOFILL_TIMEOUT {
+            // Fails once the instance is gone.
+            let Ok(services) = output_of("launchctl", &["print", &format!("pid/{}", self.pid)])
+            else {
+                return;
+            };
+            match autofill_helper(&services) {
+                Some(helper) if helper_is_ready(helper) => return,
+                Some(_) => {}
+                None if self.started.elapsed() >= AUTOFILL_START => return,
+                None => {}
+            }
+            thread::sleep(POLL);
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn let_the_autofill_helper_start(&mut self) {}
 
     /// Whether it has exited.
     fn exited(&mut self) -> bool {
@@ -1103,6 +1163,53 @@ fn kill(pid: u32) {
         args_logged: true,
     })
     .and_then(|mut child| child.wait());
+}
+
+/// Whether a request may end the instance: `exit`, or the keys and command that quit, which
+/// may also only ask first.
+fn may_quit(method: &str, params: Option<&Value>) -> bool {
+    let param = |name: &str| {
+        params
+            .and_then(|params| params[name].as_str())
+            .unwrap_or_default()
+    };
+    match method {
+        "exit" => true,
+        "send-keys" => param("keys").contains("C-x C-c"),
+        "run-command" => param("name") == "save-buffers-kill-terminal",
+        _ => false,
+    }
+}
+
+/// The process ID of the running AutoFill helper in what `launchctl print pid/<instance>`
+/// printed: the line of its `services` block that names it starts with the ID.
+#[cfg(target_os = "macos")]
+fn autofill_helper(printed: &str) -> Option<u32> {
+    printed
+        .lines()
+        .skip_while(|line| line.trim() != "services = {")
+        .take_while(|line| line.trim() != "}")
+        .find_map(|line| {
+            let mut words = line.split_whitespace();
+            let pid = words.next()?.parse().ok().filter(|&pid: &u32| pid > 0)?;
+            (words.last()? == AUTOFILL_HELPER).then_some(pid)
+        })
+}
+
+/// Whether the helper `pid` has told LaunchServices that it is ready, which it does once it
+/// has its WindowServer connection.
+#[cfg(target_os = "macos")]
+fn helper_is_ready(pid: u32) -> bool {
+    output_of(
+        "lsappinfo",
+        &[
+            "info",
+            "-only",
+            "LSApplicationHasSignalledItIsReady",
+            &pid.to_string(),
+        ],
+    )
+    .is_ok_and(|said| said.contains("=true"))
 }
 
 /// Whether a process with this ID exists, as `ps` sees it.
@@ -1383,4 +1490,29 @@ fn a_report_writes_the_time_as_the_log_does_and_names_no_directory() {
         tidy_paths(&text, Some(&scratch)),
         "<scratch>/fake-claude <temp>/other <scratch>"
     );
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_autofill_helper_is_read_from_the_services_block_only() {
+    let printed = "pid/123 = {
+\tendpoints = {
+\t\t       0    A   D   com.apple.SafariPlatformSupport.Helper
+\t\t 0xf8ffb    M   A   com.apple.SafariPlatformSupport.Helper
+\t}
+
+\tservices = {
+\t\t   31351      - \tcom.apple.SafariPlatformSupport.Helper
+\t\t   31352      - \tcom.apple.DictionaryServiceHelper
+\t}
+}";
+    assert_eq!(autofill_helper(printed), Some(31351));
+    let starting = printed.replace(
+        "   31351      - \tcom.apple.SafariPlatformSupport.Helper\n",
+        "",
+    );
+    assert_eq!(autofill_helper(&starting), None);
+    assert!(may_quit("exit", None));
+    assert!(may_quit("send-keys", Some(&json!({ "keys": "C-x C-c" }))));
+    assert!(!may_quit("send-keys", Some(&json!({ "keys": "C-x C-s" }))));
 }
