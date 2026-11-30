@@ -102,6 +102,11 @@ mod tests {
         spaces.set_first_shown(two, None, Some(file));
         spaces.enter(&mut editor, two).unwrap();
         assert_eq!(shown(&editor), ["two.rs"]);
+        assert_eq!(
+            editor.shown(editor.window()).name(),
+            "two.rs",
+            "without a session, the file's window"
+        );
     }
 
     /// After a restart only the front space's windows come back, and no space has a last session

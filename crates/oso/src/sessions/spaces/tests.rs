@@ -84,6 +84,11 @@ fn each_space_keeps_its_tree_and_a_first_entry_shows_its_last_buffers() {
     spaces.showed(two, Some(session), Some(file));
     spaces.enter(&mut editor, two).unwrap();
     assert_eq!(shown(&editor), ["b.rs", "*claude: two*"], "side by side");
+    assert_eq!(
+        editor.shown(editor.window()).name(),
+        "*claude: two*",
+        "the session's window selected"
+    );
     editor.split_window(Way::Down, false).unwrap();
     assert_eq!(ids(&editor).len(), 3);
     spaces.enter(&mut editor, one).unwrap();

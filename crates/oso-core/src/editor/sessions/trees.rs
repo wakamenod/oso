@@ -55,6 +55,18 @@ impl WindowTree {
                 .map(Window::buffer)
         })
     }
+
+    /// Makes its first window in the tree's order that shows `buffer` the one selected last, so
+    /// that [`Editor::swap_window_tree`] selects it. Nothing where no window shows it.
+    pub fn select_showing(&mut self, buffer: BufferId) {
+        let showing = self.splits.iter().find(|&id| {
+            (self.windows.iter()).any(|window| window.id() == id && window.buffer() == buffer)
+        });
+        if let Some(id) = showing {
+            self.recent.retain(|&other| other != id);
+            self.recent.insert(0, id);
+        }
+    }
 }
 
 impl Editor {

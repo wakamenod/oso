@@ -281,6 +281,34 @@ fn of_two_windows_on_the_session_the_one_selected_last_carries_the_docks() {
 }
 
 #[test]
+fn down_from_a_sessions_last_dock_goes_to_the_window_under_it_and_up_comes_back() {
+    use crate::frame::Side;
+    let (mut editor, host, _) = native(40, 80);
+    let session = editor.window().id();
+    let below = editor.split_window(Way::Down, false).unwrap();
+    let notes = editor.add_buffer(Buffer::from_text("notes", "n\n"));
+    editor.select_window(below);
+    editor.show(notes);
+    editor.select_window(session);
+    let strip = editor.dock_window(host, DockSlot::Strip).unwrap();
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    // Down: the host, its docks top to bottom, then the window under its modeline.
+    for to in [strip, composer, below] {
+        editor.windmove(Side::Down).unwrap();
+        assert_eq!(editor.window().id(), to);
+    }
+    assert!(editor.windmove(Side::Down).is_err(), "nothing under it");
+    // Up from it is the session's host, as from any window under one.
+    editor.windmove(Side::Up).unwrap();
+    assert_eq!(editor.window().id(), session);
+    // With the composer alone docked, down from it leaves too, never staying.
+    editor.set_dock(host, DockSlot::Strip, None);
+    editor.select_window(composer);
+    editor.windmove(Side::Down).unwrap();
+    assert_eq!(editor.window().id(), below);
+}
+
+#[test]
 fn a_dock_on_a_buffer_that_may_hold_secrets_counts_as_shown() {
     let (mut editor, host, _) = docked(30, "");
     let secret = editor.add_buffer(crate::editor::test_buffers::secret_buffer());

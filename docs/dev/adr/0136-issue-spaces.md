@@ -902,6 +902,8 @@ frame's tree as it was. Nothing of the space showed, and the space left lost its
   tree.
 - **Not the orchestrator first:** the session shown last is the one the person was at; this
   replaces "it shows the orchestrator's session".
+- **The session's window is selected,** the author's choice on 2026-11-30: the file's only where
+  there is no session. Before, the first of the two, the file's, was.
 - **Built:** `App::enter_space` fills them before `Spaces::enter`, when `Spaces::is_first_entry`
   says the entry builds the tree from them; `Spaces::set_first_shown` sets both, either none, as
   `Spaces::showed` keeps what it is not given; `spaces::first::first_session` picks by the
