@@ -746,3 +746,31 @@ Other risks:
 - Checked by hand, outside `just`: 158.0.6's framework, signed ad hoc, loads in 0.14 s with
   its files in the page cache (the signature check, `dlopen` and the hash); 156.0.32's is
   refused, as it does not serve 15800.
+
+### B1c. The window layer
+
+Built in `oso-platform::window`, behind `oso-platform`'s `browser` feature, with no CEF type:
+
+- **The app's class:** `OsoApplication`, a private `NSApplication` subclass with
+  `isHandlingSendEvent` and `setHandlingSendEvent:`, its `sendEvent:` marking itself handling
+  around `[super sendEvent:]` and putting back what was there. It conforms to `CrAppProtocol`,
+  `CrAppControlProtocol` and `CefAppProtocol`, which oso registers by name before CEF is
+  loaded; the runtime then gives CEF's references to them these. oso never calls
+  `NSApplicationMain`, so `NSPrincipalClass` does not make the class: `window::run` asks the
+  subclass for the shared application before anything else does, in a bundle and in a bare
+  binary alike. The `Info.plist` key waits for B1b's bundle, in builds with the feature only.
+- **Keys:** while a view inside a child view has the keyboard, the app's `sendEvent:` asks the
+  handler first (`Handler::claims_key`, false by default). A key it claims takes oso's own
+  path, the input method included, and the page never sees it. A change of the modifiers is
+  noted for oso and still goes to the page.
+- **The pump:** `Control::start_pump(fallback, work)` gives a `Pump`, which any thread asks
+  with `schedule(delay)`. A run-loop timer in the common modes runs `work` at the earliest
+  time asked, and at the latest `fallback` after it last ran. `work` never runs inside the
+  handler or inside itself: a run due then comes once it returns. None runs after
+  `Handler::exiting`; `Control::stop_pump` stops it before then.
+- **Child views:** `Window::add_child_view` gives a `ChildView`, a subview of oso's view
+  whose `view_ptr` is the `parent_view`. `set_frame` takes pixels from the top left and sizes
+  the views inside to fill it; `set_hidden`, `focus` (to the first view inside), and `remove`,
+  as dropping it does, act at once, so that `Handler::exiting` can take a page's view out
+  before pumping for `OnBeforeClose`. `Window::focus_oso` gives the keyboard back, and
+  `Window::child_has_focus` says where it is.

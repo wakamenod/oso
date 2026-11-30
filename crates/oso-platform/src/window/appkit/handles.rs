@@ -90,7 +90,7 @@ impl Control {
 
 /// The OS window, on the main thread. Sizes and places are physical pixels.
 pub struct Window {
-    state: &'static State,
+    pub(super) state: &'static State,
 }
 
 impl Window {

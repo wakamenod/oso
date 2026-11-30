@@ -11,8 +11,12 @@
 //! - A panic in the handler stops the loop, and no handler method runs again; `run` then
 //!   resumes it. The panic hook has written what is at risk by then (ADR 0062).
 
+#[cfg(feature = "browser")]
+mod app;
 mod delegates;
 mod diverted;
+#[cfg(feature = "browser")]
+mod embed;
 mod gate;
 mod handles;
 mod input_client;
@@ -20,6 +24,8 @@ mod input_source;
 mod key_text;
 mod keys;
 mod pointer;
+#[cfg(feature = "browser")]
+mod pump;
 mod quit;
 mod runloop;
 mod secure;
@@ -37,18 +43,20 @@ use std::time::Instant;
 use objc2::exception;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2_app_kit::{
-    NSApplication, NSEvent, NSEventModifierFlags, NSEventType, NSRequestUserAttentionType,
-    NSScreen, NSWindow, NSWindowOcclusionState,
-};
+use objc2_app_kit::{NSApplication, NSRequestUserAttentionType, NSWindow};
 use objc2_foundation::{
     MainThreadMarker, NSDictionary, NSNumber, NSPoint, NSSize, NSString, NSUserDefaults,
 };
 
 use super::{Event, Handler, MouseAction, QuitAnswer, QuitReason};
 use delegates::{AppDelegate, WindowDelegate};
+#[cfg(feature = "browser")]
+pub use embed::ChildView;
 pub use handles::{Control, RenderTarget, Waker, Window};
+#[cfg(feature = "browser")]
+pub use pump::Pump;
 use runloop::Hooks;
+use size::primary_screen_height;
 use view::OsoView;
 
 /// The window's first size, in points, as winit's default.
@@ -59,12 +67,18 @@ const FIRST_SIZE: NSSize = NSSize::new(800.0, 600.0);
 /// a quit from the system ends the process inside AppKit, after [`Handler::exiting`].
 pub fn run<T: 'static, H: Handler<T> + 'static>(start: impl FnOnce(Waker<T>) -> H) {
     let mtm = MainThreadMarker::new().expect("the window layer runs on the main thread");
+    // With a browser, oso's subclass is the app's class (ADR 0206), so it must come first.
+    #[cfg(feature = "browser")]
+    let app = app::shared(mtm);
+    #[cfg(not(feature = "browser"))]
     let app = NSApplication::sharedApplication(mtm);
     // No windows in tabs, and held letters repeat (ADR 0070).
     NSWindow::setAllowsAutomaticWindowTabbing(false, mtm);
     hold_letters_to_repeat();
 
     let state: &'static State = Box::leak(Box::new(State::new(mtm)));
+    #[cfg(feature = "browser")]
+    app::attach(&app, state);
     let hooks = state.hooks.get_or_init(|| Hooks::install(state));
     let (sender, receiver) = mpsc::channel();
     let wake = Arc::clone(&hooks.wake);
@@ -115,6 +129,12 @@ enum Delivery<'a> {
     /// The OS asks to end; the answer goes in `State::quit_answer`.
     Quit(QuitReason),
     Exiting,
+    /// The pump's work is due (ADR 0206).
+    #[cfg(feature = "browser")]
+    Pump,
+    /// Whether oso takes a key a child view has the keyboard for; the answer goes in the state.
+    #[cfg(feature = "browser")]
+    ClaimKey(super::Held, super::KeyInput<'a>),
 }
 
 trait Dispatch {
@@ -143,6 +163,13 @@ impl<T, H: Handler<T>> Dispatch for Adapter<T, H> {
                 control.state.quit_answer.set(Some(answer));
             }
             Delivery::Exiting => self.handler.exiting(),
+            #[cfg(feature = "browser")]
+            Delivery::Pump => control.state.embed.run_work(control),
+            #[cfg(feature = "browser")]
+            Delivery::ClaimKey(held, key) => {
+                let claimed = self.handler.claims_key(control, held, &key);
+                control.state.embed.claimed.set(claimed);
+            }
         }
     }
 }
@@ -224,6 +251,9 @@ struct State {
     quit_answer: Cell<Option<QuitAnswer>>,
     /// AppKit holds an end for the app's answer (`NSTerminateLater`).
     quit_held: Cell<bool>,
+    /// Child views, the pump and the keys oso takes first (ADR 0206).
+    #[cfg(feature = "browser")]
+    embed: embed::Embed,
 }
 
 impl State {
@@ -253,6 +283,8 @@ impl State {
             notice_refused: Cell::new(false),
             quit_answer: Cell::new(None),
             quit_held: Cell::new(false),
+            #[cfg(feature = "browser")]
+            embed: embed::Embed::default(),
         }
     }
 
@@ -332,6 +364,12 @@ impl State {
                 self.users_waiting.set(true);
                 return;
             }
+            // Owed until the handler returns, as the pump's work never runs inside it.
+            #[cfg(feature = "browser")]
+            Delivery::Pump => {
+                self.embed.owe_work();
+                return;
+            }
             _ => {
                 log::debug!("an event came while the handler ran, and was dropped");
                 return;
@@ -370,6 +408,8 @@ impl State {
         {
             hooks.wake.signal();
         }
+        #[cfg(feature = "browser")]
+        self.embed.pay_owed_work();
         if self.exit_waiting.take() {
             self.exiting();
         }
@@ -429,31 +469,6 @@ impl State {
             Request::PointerMotion(wanted) => window.setAcceptsMouseMovedEvents(wanted),
             // Answered above, with or without a window.
             Request::AnswerQuit(_) | Request::AsciiInput(_) => {}
-        }
-    }
-
-    /// Stops the loop at the end of the current event, and posts one so that it comes at
-    /// once.
-    fn stop(&self) {
-        let app = NSApplication::sharedApplication(self.mtm);
-        // No more user events reach a handler that will not run again.
-        if let Some(hooks) = self.hooks.get() {
-            hooks.wake.close();
-        }
-        app.stop(None);
-        let event = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
-            NSEventType::ApplicationDefined,
-            NSPoint::new(0.0, 0.0),
-            NSEventModifierFlags::empty(),
-            0.0,
-            0,
-            None,
-            0,
-            0,
-            0,
-        );
-        if let Some(event) = event {
-            app.postEvent_atStart(&event, true);
         }
     }
 
@@ -554,45 +569,4 @@ impl State {
         };
         hooks.wake_at(wake);
     }
-
-    /// A frame owed to a hidden window: drawn now if the window is visible, and otherwise
-    /// looked at again soon. The window is read only while one is owed.
-    fn check_hidden_frame(&self) -> Option<Instant> {
-        let mut frame = self.hidden_frame.get();
-        if !frame.owed() {
-            return None;
-        }
-        let visible = self.window.get().is_some_and(|(window, _, _)| {
-            window
-                .occlusionState()
-                .contains(NSWindowOcclusionState::Visible)
-        });
-        let check = frame.check(visible, Instant::now());
-        self.hidden_frame.set(frame);
-        match check {
-            gate::HiddenCheck::Draw => {
-                self.redraw.set(true);
-                None
-            }
-            gate::HiddenCheck::LookAgain(at) => Some(at),
-            gate::HiddenCheck::Nothing => None,
-        }
-    }
-}
-
-/// A length in points times the scale, as whole pixels.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "a window's size is far inside u32, and never negative"
-)]
-pub(super) fn pixels(length: f64) -> u32 {
-    length.round().max(0.0) as u32
-}
-
-/// The height of the screen with the menu bar, in points, which places are measured from.
-pub(super) fn primary_screen_height(mtm: MainThreadMarker) -> f64 {
-    NSScreen::screens(mtm)
-        .firstObject()
-        .map_or(0.0, |screen| screen.frame().size.height)
 }

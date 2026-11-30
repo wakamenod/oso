@@ -39,7 +39,7 @@ use super::{diverted, input_client, key_text};
 use crate::window::MouseAction::{Moved, Press, Release};
 use crate::window::MouseButton::{Middle, Right};
 use crate::window::utf16;
-use crate::window::{Event, Held, ImeEvent, KeyInput, SystemKey};
+use crate::window::{Event, Held, ImeEvent};
 
 /// The key `keyDown:` is handling while the input method has it, and whether the input
 /// method gave it back to oso as a key.
@@ -449,7 +449,7 @@ impl OsoView {
     }
 
     /// Tells the handler of a change of modifiers, once.
-    fn note_modifiers(&self, held: Held) {
+    pub(super) fn note_modifiers(&self, held: Held) {
         if self.ivars().held.replace(held) != held {
             self.ivars()
                 .state
@@ -463,7 +463,7 @@ impl OsoView {
     }
 
     /// Decides where a key goes: to oso, or to the input method first.
-    fn route_key(&self, event: &NSEvent) {
+    pub(super) fn route_key(&self, event: &NSEvent) {
         self.ivars().routed.set(Some(diverted::stamp(event)));
         self.ivars().muted.set(false);
         let held = keys::held(event.modifierFlags());
@@ -520,21 +520,8 @@ impl OsoView {
 
     /// Gives the handler the key `event` is, by the names oso uses.
     fn deliver_key(&self, event: &NSEvent) {
-        let named = keys::named(event.keyCode());
         autoreleasepool(|pool| {
-            // A named key needs neither text.
-            let (key, base) = match named {
-                Some(named) => (SystemKey::Named(named), SystemKey::Named(named)),
-                None => {
-                    let (key, base) = key_text::key_texts(event, pool);
-                    (key_text::system_key(key), key_text::system_key(base))
-                }
-            };
-            let input = KeyInput {
-                key,
-                base,
-                repeat: event.isARepeat(),
-            };
+            let input = key_text::key_input(event, pool);
             self.ivars()
                 .state
                 .deliver(Delivery::Window(Event::Key(input)));

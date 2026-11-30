@@ -17,6 +17,8 @@ use std::ops::{BitOr, Range};
 mod appkit;
 #[cfg(target_os = "macos")]
 mod utf16;
+#[cfg(all(target_os = "macos", feature = "browser"))]
+pub use appkit::{ChildView, Pump};
 #[cfg(target_os = "macos")]
 pub use appkit::{Control, RenderTarget, Waker, Window, run};
 
@@ -243,6 +245,14 @@ pub trait Handler<T> {
     fn quit_requested(&mut self, control: &Control, reason: QuitReason) -> QuitAnswer;
     /// The loop is ending, on every exit: the last call.
     fn exiting(&mut self);
+    /// A key pressed while a child view has the keyboard, asked before the child sees it
+    /// (ADR 0206): true takes it for oso, where it comes as [`Event::Key`], and false leaves
+    /// it to the child. `held` is what was held with it.
+    #[cfg(feature = "browser")]
+    fn claims_key(&mut self, control: &Control, held: Held, key: &KeyInput<'_>) -> bool {
+        let _ = (control, held, key);
+        false
+    }
 }
 
 #[cfg(test)]
