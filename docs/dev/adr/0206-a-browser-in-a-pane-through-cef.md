@@ -1,0 +1,582 @@
+# 0206. A browser in a pane, through CEF
+
+- Status: Proposed
+- Date: 2026-11-30
+
+## Context
+
+The author decided that oso gets a web browser. They want:
+
+- no second app in the Dock, and no strip of tabs: a page is an oso buffer;
+- ads blocked, and 1Password;
+- link hints, as Vimium's;
+- agents that drive the browser;
+- a page's text taken into an oso buffer.
+
+They chose the means: **CEF's official embedding**, a browser made with a `parent_view`, which
+on macOS is the Alloy style, shown in a pane of oso's window. CEF's Chrome style (a CEF Views
+window, or moving its view into another window) is not used: a probe showed it can neither be
+embedded nor shown there.
+
+They also chose to keep CEF outside oso: behind a Cargo feature, off by default; loaded with
+`dlopen` when the browser is first used; fetched apart from oso and signed again with the
+author's Developer ID ([ADR 0205](0205-developer-id-signing-and-notarization.md)); updated by
+fetching a new CEF in the background, side by side, used from the next `oso-restart`. CEF
+can be initialized once per process, hence the restart. CEF follows Chromium's stable fixes by
+a few days; updates every one to two weeks, and a major one every four weeks, are to run
+automatically. Sites the author does not trust stay in Brave, so that CEF's lag behind
+Chromium matters less.
+
+### What the probe found
+
+The probe (`cef-probe`, CEF 158.0.6, the official prebuilt build, macOS arm64):
+
+- **Embedding:** a page shows in a given `NSView` of a window of the probe's own. It follows
+  resizes, a hide and a show swap two pages, and the Dock shows one icon (the five helpers are
+  `LSUIElement`).
+- **Keys:** the app gets a key first, in `NSApp sendEvent:` (`C-x`) or in
+  `CefKeyboardHandler::OnPreKeyEvent` (`M-j`); the rest go to the page, where `C-a` and `C-e`
+  work in a text field. The input method was not checked by eye.
+- **CDP without a port:** `ExecuteDevToolsMethod` and `SendDevToolsMessage` give
+  `innerText`, the DOM, clicks, screenshots and `Target.getTargets`. No port is opened.
+- **Extensions:** `--load-extension` (unpacked) runs uBlock Origin Lite's blocking, content
+  scripts and native messaging. `tabs.query` finds nothing, as Alloy's browsers are not
+  Chrome's tabs, and `chrome://extensions` does not open.
+- **1Password,** with the probe signed by the author's Developer ID and not notarized: "Add
+  Browser" took it, and it reached the desktop app. A field showed 1Password's icon and menu
+  without signing in to the extension. Filling and saving were not checked. A page opened
+  before the extension was unlocked has no extension.
+- **Size:** about 350 MB as an app, about 110 MB as xz. Seven things are signed: the framework,
+  five helpers and the app. A production build uses `libcef_sandbox`.
+- **Floats:** oso's floats ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
+  cannot be drawn over a native view.
+
+### What CEF is
+
+- A browser process (oso) and helpers it starts itself: renderers (sandboxed), the GPU process,
+  a network service, utilities. On macOS they are five helper apps, `oso Helper`,
+  `oso Helper (Renderer)`, `(GPU)`, `(Plugin)` and `(Alerts)`.
+- On macOS, CEF's message loop runs on the main thread: `multi_threaded_message_loop` is not
+  supported, so the embedder pumps it (`external_message_pump` with `CefDoMessageLoopWork`, as
+  cefclient's `MainMessageLoopExternalPumpMac`). `NSApp` must conform to `CefAppProtocol`
+  (`isHandlingSendEvent`, `setHandlingSendEvent:`).
+- `CefInitialize` runs once per process, on the main thread; a profile directory is locked to
+  one process at a time.
+- CEF's builds have no Safe Browsing, no component updater, no proprietary codecs (H.264, AAC)
+  and no Widevine.
+- CEF's C API is versioned by an API hash; whether a client built for one version runs on a
+  later framework is not yet known for oso's use (see [Unknowns](#unknowns-and-the-experiments)).
+
+### What it meets in oso
+
+- [ADR 0010](0010-process-and-network-policy.md): no network code in oso, network only in
+  children the person starts, and only `oso-platform::process` spawns. CEF does network for
+  pages, and spawns its helpers and native messaging hosts itself.
+- [ADR 0009](0009-project-trust.md): opening a file or a project executes nothing.
+- [ADR 0085](0085-agent-channel-and-oso-mcp.md): its threat model says "not a remote
+  attacker, since oso has no network code". A page is a remote attacker's text, and an agent
+  that reads one can be steered by it.
+- [ADR 0120](0120-the-terminal.md): a terminal is a view of its own, with keys oso keeps and
+  the rest sent on; a page is the second such view.
+- [ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md) and the other floats:
+  drawn by oso in its one Metal layer, under a native view.
+- [ADR 0187](0187-oso-starts-as-a-macos-app.md) and [ADR 0205](0205-developer-id-signing-and-notarization.md):
+  one Mach-O in the bundle, the hardened runtime, and no entitlements.
+- [ADR 0133](0133-keeping-terminals-over-an-update.md): what an `oso-restart` carries.
+- [ADR 0070](0070-windowing-and-input-without-winit.md) and [ADR 0196](0196-a-macos-window-without-a-title-bar.md):
+  oso's own AppKit window layer, which calls `NSApplication::sharedApplication`.
+- [ADR 0038](0038-architecture-guardrails.md): a new crate needs an ADR; this is it.
+
+## Decision
+
+This is the whole plan. Each step below is built and reported as one or a few pull requests,
+in order, one at a time, and each says in an "As built" section what it turned out to be.
+Questions marked **Q** wait for the author; the text gives the recommended answer.
+
+### Scope (Q8)
+
+- macOS on Apple silicon only. Linux and Windows get no browser until an ADR of their own.
+- A Cargo feature, `browser`, off by default. CI and `just e2e` never load CEF. The feature
+  compiles without CEF (the bindings are Rust source, below), so `just ci` checks it compiles
+  (`cargo check --features browser`); that needs a change to the `Justfile`, asked first.
+- Without the feature, nothing of this is in the binary; with it, nothing of CEF is touched
+  until the first browser command.
+
+### The crates
+
+- **`oso-browser`,** a new library crate beside `oso-term` and `oso-lsp`, used only by the tip
+  crate:
+  - CEF's C API as Rust declarations, generated once from the pinned version's headers and
+    committed, with a test that the API hash they were made from is the pinned one. No
+    `build.rs` downloads or links anything.
+  - Loading: `dlopen` of the framework, the checks before it (below), and the function table.
+  - Ref-counted handler objects for the few interfaces oso implements (app, client, life span,
+    load, display, keyboard, focus, request, download, permission, dialog, DevTools observer).
+  - The pump, the browsers' life, and CDP over `ExecuteDevToolsMethod` and
+    `SendDevToolsMessage`, with a message id per call and a cap on each answer's size.
+  - `unsafe` with a `// SAFETY:` comment each, a fuzz target for the CDP answers it parses,
+    and an `AGENTS.md`.
+- **`oso-browser-helper`,** a new binary crate: the helpers' executable. It loads the framework
+  through `libcef_sandbox`'s loader, starts the sandbox, and calls `cef_execute_process` with no
+  app of its own. No oso code runs in a renderer: everything oso does in a page goes through CDP
+  from the browser process. It depends on no CEF version but through the API hash, so the five
+  helper apps are part of `oso.app` (`Contents/Frameworks/oso Helper*.app`), built and signed
+  by `just install` with oso, and a CEF update replaces only the framework.
+- **`oso-platform::window`** gets, behind the feature: an `NSApplication` subclass that
+  conforms to `CefAppProtocol` and is the bundle's `NSPrincipalClass`; a child view placed at a
+  rectangle of oso's view, shown and hidden; and a hook in `sendEvent:` that gives oso the keys
+  it keeps before the page's view sees them. The pump's timer joins the run loop's hooks
+  (`runloop.rs`).
+- **The tip crate** gets a `browser` module: page buffers, commands, keys, link hints, the text
+  of a page, the agent's commands.
+- `guardrails/layers.txt` gets both crates in `[workspace]`, and `oso-browser`'s modules; asked
+  first, as the file is protected.
+
+### Where CEF lives
+
+- `browser/` under oso's state directory (`oso_platform::privacy::state_dir()`, which
+  `OSO_STATE_DIR` moves, [ADR 0146](0146-a-state-directory-of-its-own-for-checks.md)), mode 0700:
+  - `cef/<version>/`: Spotify's framework and `libcef_sandbox`, as downloaded, and a record
+    of each file's SHA-256 made when it was installed; `current`, `pending`, `trying` and `bad`
+    name versions.
+  - `extensions/<name>-<version>/`: the extensions, with the same kind of record.
+  - `profile/`: the person's profile (Q2).
+  - `log/`: CEF's log, at warning level.
+- So a verify or dev instance with a scratch state directory never touches the author's profile.
+- **Checks before `dlopen`,** off the UI thread: every file of the version's directory has the
+  SHA-256 its record gives, with no file more or less, and the framework's version is one the
+  list gave with oso's API hash (Q7). After `dlopen`, `cef_api_hash` must give that hash
+  before anything else is called. A failure says why in `*Messages*` and the browser stays off.
+  SHA-256 comes from CommonCrypto in `libSystem`, through `oso-platform`; no crate is added.
+- **Loading:** the checks and `dlopen` run on a worker thread; `CefInitialize` then runs on the
+  main thread. How long both take is measured (experiment E9); a page buffer shows "Starting
+  the browser…" until then.
+- **Settings oso fixes:** `external_message_pump`, the sandbox on, `root_cache_path` and
+  `cache_path` in `profile/`, the framework and helper paths in `cef/<version>/`, no remote
+  debugging port, and a fixed list of command-line switches. `OnBeforeCommandLineProcessing`
+  drops any switch not on oso's list (`--remote-debugging-port`, `--no-sandbox`,
+  `--load-extension` of anything but oso's).
+- **The pump:** `OnScheduleMessagePumpWork(delay)` may come from any thread; it signals the
+  window layer's wake source, and a run-loop timer on the main thread calls
+  `CefDoMessageLoopWork` at the asked time, and at least every 1/30 s while work is pending, as
+  cefclient does. Its time per call is counted against the frame budget.
+- **Ending:** on exit, every browser is closed and oso waits for their `OnBeforeClose`, at most
+  1 s, then `CefShutdown`. An `oso-restart` waits for that before the new instance may load
+  CEF, as the profile is locked to one process; the new instance loads it only for its first
+  page anyway.
+- CEF's own spawns are logged: `OnBeforeChildProcessLaunch` writes the helper's type and path
+  to the spawn log, as `oso-platform::process` does for its own.
+
+### Pages
+
+- **A page is a buffer of a new kind,** as a terminal's is: one `CefBrowser` per page buffer.
+  `C-x b`, `C-x k` and the buffer list treat it as any buffer; there is no strip of tabs.
+- **Its view** is a child of oso's view at the window's text area, under oso's modeline, and
+  follows the window's size. A page in no window is hidden (`WasHidden`), so it stops drawing.
+- **One window at a time.** A second window showing the same page shows its last snapshot,
+  dimmed, with a line saying it shows elsewhere.
+- **Hidden pages are discarded** past a count (8 by default, in `config.toml`): the browser
+  closes, the buffer keeps its address and title, and the page loads again when shown.
+- **The modeline** shows the title, the host (an internationalized name shown in its ASCII
+  form when it mixes scripts, T3), loading, and whether the connection is secure.
+- **An `oso-restart` carries a page as its address and title** (ADR 0133); it loads when first
+  shown. Nothing else of a page is carried.
+- **Floats over a page (Q10):** while a prompt, a menu, a completion or a buffer float overlaps
+  a page, the page's view is hidden and its snapshot (CDP `Page.captureScreenshot`) drawn in its
+  place by oso, under the float. Until the snapshot arrives, the pane shows the last one, or the
+  page's background colour. E6 measures how long a snapshot takes.
+
+### Keys, the mouse and focus
+
+- **oso keeps a list of keys,** as a terminal does (ADR 0120): `C-x`, `M-x`, `C-c`, `C-g`,
+  `C-u`, `C-h` and the window keys, in `config.toml`. The window layer takes them in
+  `sendEvent:` before the page; `OnPreKeyEvent` takes those that come through CEF's own
+  routing. `C-q` sends the next key to the page as it is.
+- **When the page's focus is not in a text field,** oso's page keys work: link hints and
+  moving between pages (Q11). In a text field every key but oso's list goes to the page.
+- **The input method** is the page view's own: it is the first responder while the page has
+  focus. E5 checks Japanese input with the author's keys.
+- **The mouse** goes to the page's view as AppKit sends it. A click in a page selects its oso
+  window (`OnGotFocus`), as a click moves point elsewhere ([ADR 0183](0183-a-click-moves-point.md)).
+- Secure input in a password field is Chromium's own.
+
+### Browsing
+
+- **Addresses:** a command reads an address or words to search for, with history as its
+  completion; words go to a search engine named in `config.toml`. Back, forward, reload and
+  stop are commands.
+- **History** is a file in `browser/`, mode 0600: address, title and time. The agent's pages
+  (below) are not recorded.
+- **Link hints:** a script in an isolated world (CDP `Page.createIsolatedWorld`) finds the
+  clickable elements in view and draws labels in a closed shadow root; oso reads the typed
+  letters through `OnPreKeyEvent` and clicks the element with CDP's `Input.dispatchMouseEvent`
+  at its centre, or focuses a field. Page scripts cannot reach the isolated world, only see the
+  labels.
+- **A page as text:** a command takes the main frame's `innerText` (an isolated world) into a
+  read-only internal buffer `*Page: <title>*`, with links as numbered notes. It is untrusted
+  text: bidi and invisible characters show as elsewhere (T3), and it is cut at 4 MiB with a
+  note. Nothing is saved unless the person saves it.
+- **Downloads (Q5):** to `~/Downloads`, with the quarantine attribute (E10 checks CEF sets
+  it), never opened by oso. A name that is taken gets a number.
+- **Pop-ups:** a new window from a page (`OnBeforePopup`) becomes a page buffer, shown in the
+  other window; never a native window. Pop-ups without a gesture stay blocked, as Chromium
+  blocks them.
+- **Questions from pages:** JavaScript dialogs and HTTP authentication become oso prompts,
+  marked as the page's. Camera, microphone, location, notifications, screen capture, USB, MIDI
+  and clipboard reads are refused without asking, so no entitlement or usage text is needed.
+  A file chooser is an oso prompt the person answers; an agent's page never gets one.
+- **Certificate errors** are refused, with no way past them in oso.
+- **Other schemes** (`mailto:`, an app's scheme) are refused, and the echo area says which.
+- **Brave:** a command opens the page's address in Brave through `oso-platform::process`
+  (`Person`). Which sites oso's browser opens at all is Q6.
+
+### Credentials (Q3)
+
+- CEF's password manager and form autofill are off. 1Password is the only store.
+- Cookies and site data stay in `profile/` (Q2).
+
+### Extensions (Q12)
+
+- Only extensions oso's updater installed in `extensions/`, from the same list as CEF and with
+  their files' SHA-256 recorded, are loaded, unpacked, with `--load-extension`. oso checks the
+  hashes before loading, off the UI thread.
+- **uBlock Origin Lite,** from its GitHub releases. **1Password,** from its Chrome Web Store
+  package; the list job checks its CRX3 signature before it lists it.
+- **1Password's native messaging host** is the one process CEF starts that is not a helper. oso
+  writes its manifest into the profile, pointing at the host in `/Applications/1Password.app`,
+  only when `config.toml` turns 1Password on, and writes no other manifest.
+- An extension's own pages (`chrome-extension://`) may open in a page buffer; there is no
+  extensions page.
+
+### The agent (Q4)
+
+- **The agent's pages are its own:** a separate request context in memory, with no cookies, no
+  history and no extensions of the person's. They are page buffers marked as the agent's in the
+  modeline.
+- **The agent opens only addresses whose site is on its list** in `config.toml`; a redirect or
+  a link off the list stops the load and tells the agent.
+- **New commands on the agent channel**, with their reach (ADR 0085):
+  - `browser_open` (`Change`): an address on the list, in a new or the agent's page.
+  - `browser_text`, `browser_tree` (`Look`): the text of an agent's page, or its accessibility
+    tree, fenced as untrusted text, capped.
+  - `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot` (`Change`, on the
+    agent's pages): by a node the tree named, never by a script.
+  - No command runs a script, uploads a file, downloads, or answers a page's question.
+- **The person's pages are not the agent's.** A `Person` command lends one page to the agent;
+  the loan ends when the page navigates to another site, or with a command.
+- Every agent act is a line in `*Browser log*`, with the page and the address.
+
+### Updates and signing (Q7, Q9)
+
+Updates are the person's own responsibility for now, by the author's choice (Q9): oso finds,
+fetches and installs them, and asks for a restart.
+
+**The list.** A scheduled workflow in oso's repository, once a day:
+
+1. reads Spotify's build index for the stable macOS arm64 builds, in a new empty directory;
+2. downloads each new minimal distribution, and checks it against the index's SHA-1;
+3. reads its CEF and Chromium versions and its API hash from its headers;
+4. fetches uBlock Origin Lite's newest release and 1Password's Chrome Web Store package, and
+   checks the package's CRX3 signature;
+5. appends to a list on a branch of its own, one line per build or extension, as plain text:
+   the kind, the version, the API hash, the address, the size, the SHA-256, and the dates the
+   build appeared in the index and was listed.
+
+The dates are kept so that CEF's lag behind Chrome's stable releases can be measured. Building
+CEF ourselves is revisited only if that lag proves too large, or if H.264 or DRM is wanted (Q13).
+The workflow and its token are protected items, asked at their pull request.
+
+**oso's updater,** in builds with the feature, on a worker thread:
+
+- About once a day, and when the person asks, it fetches the list with `/usr/bin/curl`, started
+  through `oso-platform::process` with fixed arguments: `--proto =https`, `--fail`, a size
+  limit and a time limit, its output in a new empty directory. It reaches two hosts only: the
+  list's on GitHub and Spotify's for the builds; extensions come from the addresses the list
+  gives, on hosts the updater names. `config.toml` can turn it off.
+- It installs only the newest build whose API hash is oso's (Q7). A newer build with another
+  hash makes `*Messages*` say once that oso itself needs updating, louder once the build it has
+  is no longer the newest of its API hash for 7 days, as Chromium's fixes for an older major
+  stop. If E3 shows that a later framework serves an earlier client's API version, this widens
+  to any build that serves oso's.
+- Install: the download, by `curl`, into a new empty directory under `browser/`; its size and
+  SHA-256 against the list; `/usr/bin/tar` extracts only the framework and `libcef_sandbox`,
+  and a walk refuses links that leave the directory; each file's SHA-256 is recorded; the
+  directory is renamed to `cef/<version>/` and `pending` names it. A failure removes the
+  directory and says why.
+- When `pending` is written, `*Messages*` and a notice (ADR 0121's) ask the person to restart.
+  Nothing restarts on its own.
+- **The switch and rollback.** At the first load after a restart, a valid `pending` becomes
+  `trying`; once `CefInitialize` succeeds, it becomes `current`. If an instance starts and finds
+  `trying` still set, the load before it did not finish: it goes back to the version before,
+  marks the tried one `bad`, which is never installed again, and says so. A command goes back by
+  hand. The current and the one before are kept; older ones are removed.
+- `*Messages*` warns once a day when the current build appeared more than 21 days ago, from the
+  list's date.
+
+**Signing (the author's choice 2(A)).** The framework stays as Spotify built it; nothing signs
+it again.
+
+- In builds with the feature, oso's binary and the five helpers have
+  `com.apple.security.cs.disable-library-validation`, so that they can load a framework that
+  is not signed by oso's Team ID. Builds without the feature keep no entitlements
+  ([ADR 0205](0205-developer-id-signing-and-notarization.md)).
+- The renderer and GPU helpers also have `com.apple.security.cs.allow-jit` for V8, and each
+  helper and oso's binary what E1 shows it needs at least, and nothing more. `just install`'s
+  check of the entitlements becomes a check against that exact set per Mach-O.
+- The hardened runtime stays on everywhere: `DYLD_*` variables are still ignored, and no
+  debugger attaches. What is lost is the system's check that what oso `dlopen`s was signed by
+  its Team ID; the SHA-256 check before loading takes its place against a broken or swapped
+  install, though not against a process of the same user, which could rewrite the records too.
+- 1Password checks oso's signature, which is still the author's Developer ID from
+  `just install`. Whether it accepts a browser with `disable-library-validation` is E1's.
+- A local or ad-hoc install also runs the browser, as nothing needs the Team ID; only 1Password
+  needs the Developer ID.
+- Notarization is not needed on the author's Macs (1Password took the probe without). A
+  distribution with CEF to others is left for later.
+
+### Security, in sum (a new threat, T11)
+
+- Pages run in CEF's sandboxed renderers, days behind Chromium's fixes and without Safe
+  Browsing. What limits the harm: the site rule of Q6, updates within days and the age warning,
+  the sandbox always on, no debugging port, certificate errors refused, other schemes refused,
+  permissions refused, downloads never opened, extensions only from the list, the agent in a
+  context of its own.
+- `docs/dev/security.md` gets T11, "Web content", and its third principle and its "out of
+  scope: any network features" change as below.
+
+## Changes to accepted ADRs
+
+- [ADR 0010](0010-process-and-network-policy.md), "No network code in oso. … Network access
+  happens only in child processes the user starts, such as `git push`." Now: oso's own code
+  still has none, and `cargo-deny` still bans networking crates. In builds with the `browser`
+  feature, two more things reach the network: CEF, loaded at run time and not a crate, for the
+  pages the person opens and the agent's pages on its list; and `/usr/bin/curl`, which oso
+  starts on its own about once a day, with fixed arguments, to the list's host and Spotify's,
+  and to the extensions' addresses the list gives.
+- [ADR 0010](0010-process-and-network-policy.md) and [ADR 0047](0047-process-spawning-and-restart-handoff.md),
+  "only `oso-platform::process` may spawn": CEF starts its helpers and 1Password's native
+  messaging host itself. oso fixes their paths, writes the only host manifest, and logs each
+  launch.
+- [ADR 0085](0085-agent-channel-and-oso-mcp.md), the threat model: a remote attacker's text
+  now reaches oso through pages. The new commands' reaches are above.
+- [ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md) and the other floats: over
+  a page, a float is drawn over the page's snapshot.
+- [ADR 0205](0205-developer-id-signing-and-notarization.md), "No entitlements. … Adding one
+  needs an amendment of this ADR." Now: builds without the feature keep none. Builds with it
+  give oso's binary and the five helpers `disable-library-validation`, the renderer and GPU
+  helpers `allow-jit`, and each what E1 shows it needs at least; the install checks that exact
+  set per Mach-O.
+- [ADR 0205](0205-developer-id-signing-and-notarization.md), "The bundle is signed once, as a
+  whole, without `--deep`, as it holds one Mach-O." Now: with the feature, the bundle holds six,
+  oso and the five helper apps in `Contents/Frameworks/`, signed from the inside out as that
+  ADR foresaw. CEF's framework is not in the bundle and is not signed by oso's install.
+- [ADR 0205](0205-developer-id-signing-and-notarization.md), its consequence "No library can be
+  injected into an installed oso": with the feature, `DYLD_*` injection is still refused, but
+  oso may `dlopen` a library of another signer; it loads only CEF's, after its SHA-256 check.
+- [ADR 0187](0187-oso-starts-as-a-macos-app.md), the bundle: `Info.plist` names oso's
+  `NSApplication` subclass as `NSPrincipalClass`. Still no usage-description keys.
+- [ADR 0133](0133-keeping-terminals-over-an-update.md): a restart carries page buffers as
+  addresses, and waits for CEF to end before the new instance loads it.
+- [ADR 0009](0009-project-trust.md): unchanged. Opening a file or a project never loads CEF or
+  a page; an `.html` file opens as text, and showing it in the browser is a command.
+
+## Steps
+
+One session builds them in order, one pull request at a time, each merged before the next
+starts, all behind the feature. The counts are estimates.
+
+- **B0. Experiments** (no pull request): E1, E2, E3 and E9 below, as they decide the layout
+  and the signing. Their results go into this ADR before B1.
+- **B1. The ground** (4): `oso-browser` with the bindings, `dlopen` and the checks, and the
+  feature with its `cargo check`; `oso-browser-helper`, the helper apps in `oso.app` with their
+  entitlements, and installing a CEF directory from a build fetched by hand; the
+  `NSApplication` subclass and the pump in the window layer; initialize and shut down, the
+  ordering over a restart, a dev command that opens one page.
+- **B2. Showing pages** (3): the page buffer and its view at the pane; resize, hide, show and
+  discard; the modeline, the second window's snapshot, carrying over a restart.
+- **B3. Input** (3): the kept keys and `C-q`; the mouse, focus and the selected window, and the
+  input method (E5); floats over a page (E6).
+- **B4. Browsing** (5): addresses, search, back, forward, reload and history; link hints; a
+  page as text; downloads, pop-ups, dialogs, permissions, certificate errors and other schemes;
+  Brave and the site rule.
+- **B5. Extensions** (2): the extension manifest and uBlock Origin Lite; 1Password and its
+  host (E11).
+- **B6. The agent** (3): the agent's context and the `Look` commands; the `Change` commands,
+  the list and the log; lending a page.
+- **B7. Updates** (3): the list's workflow; oso's updater (the daily check, `curl`, the
+  install and the notice); `pending`, `trying`, `current` and `bad`, the rollback and the age
+  warnings.
+
+About 23 pull requests. B1 installs a CEF directory from a build fetched by hand, with the same
+checks the updater uses; B7 adds the fetching.
+
+## Questions
+
+Before B1:
+
+- **Q1. The network rule.** (a) Amend ADR 0010 as above: oso's code has no network code, CEF
+  does under the feature. **Recommended.** (b) Keep ADR 0010 whole: the browser could then not
+  be in oso.
+- **Q2. The profile and cookies.** Where: `browser/profile/` under the state directory, 0700.
+  Encryption: (a) CEF's own, with its key in a Keychain item that oso's signed build creates on
+  first use. **Recommended.** (b) A mock keychain: cookies unencrypted, protected only by the
+  file's mode. (c) No cookies kept past quitting.
+- **Q7. Pinning CEF.** (a) The repository pins a CEF version and its API hash; oso refuses a
+  framework of another hash; an update that changes the hash rebuilds oso as well.
+  **Recommended**, until E3 shows whether a later framework runs a client built for an earlier
+  one. (b) Any stable version, unchecked.
+- **Q8. Platforms.** (a) macOS on Apple silicon only. **Recommended.** (b) Linux and Windows
+  in this plan too.
+- **Q9. Who runs updates.** (a) A weekly launchd job on the author's Mac runs the tool and
+  signs, after the author allows `codesign` to use the key once. **Recommended**, as the author
+  wants it automatic. (b) A scheduled CI job only notices a new CEF and opens an issue; the
+  author runs one command. (c) By hand.
+
+### The author's answers before B1
+
+On 2026-11-30, through the orchestrator:
+
+- **Q1:** (a), amend ADR 0010.
+- **Q2:** (a), CEF's cookie encryption, its key in the Keychain.
+- **Q7:** (a), pin the version and the API hash.
+- **Q8:** (a), macOS on Apple silicon only.
+- **Q9:** none of the three. In the author's words: "当面は使う側の責任とするので、osoが1日1回とかチェックして新しいのが出てたら裏でダウンロード、インストールし、終わったら再起動かけるように促すようにして"
+  — oso itself checks about once a day; when there is a new build it downloads and installs
+  it in the background, and once that is done it asks the person to restart. Updates are the
+  user's responsibility for now.
+
+This answer to Q9 changes "Updates and signing" above: oso itself reaches the network for the
+check and the download, and an install in the background cannot sign with the author's
+Developer ID. Four points follow from it and go to the author before B0: how wide ADR 0010's
+amendment is and what does the network; how a framework oso did not sign passes library
+validation; whether an automatic install crosses an API hash; and how a download is verified
+and rolled back. Their answers will replace that section.
+
+The author's answers on those points, on 2026-11-30, through the orchestrator:
+
+- **What reaches the network:** `/usr/bin/curl`, started through `oso-platform::process` with
+  fixed arguments, about once a day, to fixed hosts only. oso keeps no network code of its own;
+  ADR 0010's amendment names these runs besides CEF's own network for pages.
+- **Pinning against updating:** only a build with the API hash oso was built for is installed
+  on its own. A build with another hash makes oso say that oso itself needs updating. If E3
+  shows a later framework serves an earlier client's API version, this widens to installing
+  any build that serves oso's API version.
+- **Verifying a download:** against a list in oso's repository. A scheduled CI job reads
+  Spotify's build index, downloads the build, checks the index's SHA-1, and writes the version,
+  address, SHA-256, size and API hash as lines of text to a branch of their own. oso fetches the
+  list and the build, and installs only what matches. The workflow under `.github/` and its
+  token are protected and are asked at their pull request. A version that fails on its first
+  load is rolled back to the one before, and never installed again.
+- **Signing and library validation:** Spotify's builds as they are, with
+  `disable-library-validation` only on oso and the helpers of builds with the feature, and the
+  SHA-256 check against the list before loading. The author asked whether building CEF
+  themselves would help; most of the lag is CEF's own branch catching up with Chrome, so it
+  would gain hours, or a day or more only by moving Chromium ahead of CEF at hours of building
+  each week. Not now: the list records when each build appears, and building is revisited if
+  the lag proves too large, or if H.264 or DRM is wanted.
+
+"Updates and signing" above is written from these answers.
+
+Before the step that needs them:
+
+- **Q3. Credentials (B4).** (a) Only 1Password; CEF's password manager and autofill off.
+  **Recommended.** (b) Also CEF's own password store.
+- **Q4. The agent (B6).** (a) Its own pages only, in a context of its own, on a list of sites,
+  reading, clicking and typing, no scripts, uploads or downloads, every act logged; a person's
+  page only when lent. **Recommended.** (b) Also the person's pages on listed sites. (c) No
+  limit.
+- **Q5. Downloads (B4).** (a) `~/Downloads`, a number for a taken name, quarantined, never
+  opened. **Recommended.** (b) Ask where, each time.
+- **Q6. Which sites (B4).** (a) The first time a site (its registrable domain) is opened, a
+  question: oso, Brave, or always oso; remembered in `config.toml`. **Recommended.** (b) Every
+  site in oso, with a list that goes to Brave. (c) Every site, no list.
+- **Q10. Floats over a page (B3).** (a) The page's snapshot under the float. **Recommended**
+  to start; E6 measures it. (b) A second, transparent layer over the page for floats only,
+  which is more work in `oso-render`.
+- **Q11. Page keys (B3).** Outside a text field: `f` link hints, `F` hints into a new page,
+  `l` and `r` back and forward, `g` reload, `&` open in Brave, `w` copy the address, as eww and
+  Vimium name them. **Recommended**; the author may change them before B3.
+- **Q12. Extensions (B5).** (a) uBlock Origin Lite and 1Password only. **Recommended.** (b)
+  Others the person lists.
+- **Q13. Codecs (B4).** (a) Accept no H.264 and no DRM; such sites go to Brave.
+  **Recommended.** (b) Build CEF with them, which means building Chromium.
+
+## Unknowns and the experiments
+
+Each is small and timed, in a new empty scratch directory, with what was downloaded treated as
+untrusted. A window is shown only after the orchestrator gives a window slot; no real key
+events are sent. The author's keychain and signing identity are not touched by a session:
+where a signature by the Developer ID is needed, the session prepares the step and the author
+runs it.
+
+- **E1. `disable-library-validation`.** A stand-in main and its five helpers, signed ad hoc
+  with the hardened runtime, load Spotify's framework as downloaded:
+  - with no entitlements: refused, as expected?
+  - with `disable-library-validation` alone, then adding `allow-jit` and the others one at a
+    time: the smallest set for the main and for each helper with which a page loads and runs
+    JavaScript (checked through CDP), with the sandbox on;
+  - first without a window (windowless rendering, an app that can never become active), then
+    once with a window, in a window slot, as the GPU process differs.
+  - Then a script for the author signs the same stand-in with their Developer ID and that set,
+    and they add it to 1Password with "Add Browser": does 1Password accept a browser with
+    `disable-library-validation`?
+- **E2. The framework outside the bundle.** The helpers in the stand-in's
+  `Contents/Frameworks/`, the framework in a version directory elsewhere, given by
+  `framework_dir_path`: does it start, do the helpers find it, and, in the window slot, is the
+  Dock icon still one?
+- **E3. Versions.** A client built for one CEF version against the framework of another (two
+  builds from the index, of different majors and of one major): what `cef_api_hash` gives,
+  whether it is refused, and what CEF's API versioning promises. Decides whether Q7 widens.
+- **E4. The pump in oso's run loop.** With a busy page (an animation, a long page scrolling),
+  the time per `CefDoMessageLoopWork` and oso's key-to-photon p99 (8 ms budget).
+- **E5. The input method.** Japanese input in a page's field with the author's 英数 and かな;
+  the author checks by eye, as the probe could not.
+- **E6. Snapshots.** How long `Page.captureScreenshot` takes for a full pane, and how a float
+  looks over it; if too slow, a prototype of Q10 (b).
+- **E7. Restarts and leftovers.** A `kill -9` of the main: do the helpers end, and how soon? A
+  second process on the same profile: what error? Mach ports and WindowServer connections over
+  20 starts and quits, with the method the `windowserver-ports` session finds.
+- **E8. Memory.** All processes' memory for 1, 5 and 10 pages, and after discarding.
+- **E9. Starting.** The time of the SHA-256 check of a version directory, `dlopen` and
+  `CefInitialize`, first and again; whether `dlopen` off the main thread is sound.
+- **E10. On disk.** Does a download get the quarantine attribute? How does the cookie key
+  behave with a Developer ID signature: one Keychain question, or none?
+- **E11. 1Password.** Filling and saving; a page opened before unlocking, after a reload.
+
+Other risks:
+
+- **CEF's lag and lack of Safe Browsing** remain; Q6 and the updates make them smaller, not
+  gone.
+- **Size:** about 350 MB per version on disk, two kept.
+- **The `NSApplication` subclass** changes the class of every oso's `NSApp` built with the
+  feature; the window layer's tests run with it in B1.
+- **Debugging:** an installed oso with the hardened runtime cannot be attached to, nor its
+  helpers; debugging the browser uses a dev build.
+- **`disable-library-validation`** is the one protection given up, for builds with the
+  feature; the SHA-256 check stands in for it only against broken or swapped installs.
+
+## Consequences
+
+- oso can show web pages in its own panes, with its keys, its buffers and its agent channel,
+  and without a second app.
+- Builds without the feature are unchanged in size and in what they do.
+- oso's "no network" becomes "no network code of oso's own"; its security now depends on
+  keeping CEF current, which the daily updater and the age warnings make a routine, and which is
+  the person's own responsibility for now.
+- A browser build costs about 350 MB per kept version, and `disable-library-validation` on oso
+  and its helpers. 1Password needs the author's Developer ID; the browser alone does not.
+
+## Alternatives considered
+
+- **CEF's Chrome style** (a CEF Views window, or moving its view into oso's window): the probe
+  could neither embed nor show it.
+- **CEF's windowless rendering** into oso's Metal layer: floats would draw over pages, but the
+  input method, scrolling and speed are known weak points of windowless mode, and the author
+  chose `parent_view`. It stays the fallback for Q10.
+- **`WKWebView`:** small, updated with the system, but no Chrome extensions (no uBlock Origin
+  Lite, no 1Password) and no CDP.
+- **Driving an external Chrome through CDP:** a port, a second app in the Dock, and windows
+  oso does not own.
+- **Building Chromium or CEF ourselves:** hours per build, and every security update would be
+  oso's to build.
+- **Servo:** not yet able to run the sites the author uses.
