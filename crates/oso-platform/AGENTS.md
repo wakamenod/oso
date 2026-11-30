@@ -29,7 +29,9 @@ session's (ADR 0121). `host` gives the machine's name, for a terminal's OSC 7 di
 (ADR 0141). `thread_time` gives the CPU time the calling thread has run, which the syntax
 worker's time limits are measured in (ADR 0172). `window` holds the window layer's
 events, which the tip crate's winit adapter builds too, and on macOS the window system itself, in `window/appkit/`
-(ADR 0070).
+(ADR 0070). With the `browser` feature, on macOS, `library` loads a library by its absolute
+path for good, and `signature` checks that code is validly signed by the certificate that
+signed this process, for CEF's framework (ADR 0206).
 
 - Depends on no workspace crate. It is the only crate that may use OS
   bindings (`objc2*`, `core-foundation*`, `libc`, `windows*`, ...).

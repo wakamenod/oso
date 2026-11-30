@@ -1,0 +1,16 @@
+[package]
+name = "oso-browser"
+description = "oso's browser in a pane (ADR 0206): CEF's C API, loading its framework and the checks before it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Loading the framework by its path and checking its signature, behind oso-platform's own
+# `browser` feature (ADR 0206).
+oso-platform = { workspace = true, features = ["browser"] }
+
+[lints]
+workspace = true

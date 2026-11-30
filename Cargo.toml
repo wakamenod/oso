@@ -23,6 +23,7 @@ oso-platform = { path = "crates/oso-platform" }
 oso-syntax = { path = "crates/oso-syntax" }
 oso-term = { path = "crates/oso-term" }
 oso-lsp = { path = "crates/oso-lsp" }
+oso-browser = { path = "crates/oso-browser" }
 
 winit = "0.30"
 # Backends are enabled per OS in crates/oso-render (ADR 0003): no GL and no

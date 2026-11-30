@@ -16,9 +16,9 @@
 
 [workspace]
 oso
-# `oso-term` holds the terminal model (ADR 0120), and `oso-lsp` the language server client
-# (ADR 0138).
-oso-render oso-syntax oso-term oso-lsp
+# `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
+# (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206).
+oso-render oso-syntax oso-term oso-lsp oso-browser
 oso-core oso-platform
 
 [oso-core]
@@ -49,6 +49,9 @@ privacy
 # `host` gives the machine's name, for a terminal's OSC 7 directory (ADR 0141).
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
 file_meta random host thread_time
+# `library` loads a library by its path, and `signature` checks that code is signed as this app
+# is, for CEF's framework (ADR 0206).
+library signature
 
 [oso-render]
 capture
@@ -112,6 +115,13 @@ policy input
 engine
 snapshot
 event limits
+
+[oso-browser]
+# The checks and loading of CEF's framework, over CEF's C API, generated for the pinned API
+# version (ADR 0206).
+crate
+loader
+capi
 
 [oso-lsp]
 # The client's parts, each over the bounds in `limits` (ADR 0138): a server's threads

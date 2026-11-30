@@ -45,6 +45,10 @@ crates/
 │                   `file:` URIs, positions, the protocol of a server's
 │                   life, each server's threads and every bound; only the
 │                   tip crate uses it (ADR 0138)
+├── oso-browser/    the browser in a pane: CEF's C API, generated for one
+│                   API version, and loading CEF's framework after its
+│                   checks; only the tip crate uses it, with its `browser`
+│                   feature, on macOS (ADR 0206)
 └── oso-platform/   OS abstractions: the text-system trait and its
                     shaping/rasterizing backends, the window layer,
                     clipboard, filesystem and paths (the home
@@ -86,7 +90,11 @@ dependencies are ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
 `engine/ghostty`'s `ffi` and `raw`. `oso-lsp` depends on `oso-core` and `oso-platform`, and only the
 tip crate uses it ([ADR 0138](adr/0138-language-servers.md)): `app/servers.rs` starts one
 server per project root and entry, and the fake server the tests run against is a binary of
-dev builds only. These rules, and the allowed layers of
+dev builds only. `oso-browser` depends on `oso-platform` only, and only the tip crate uses it,
+with its `browser` feature, on macOS ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
+It calls CEF through function pointers that `oso_platform::library` finds with `dlsym`, after
+`oso_platform::signature` has checked the framework; it has no `extern` block and links
+nothing. These rules, and the allowed layers of
 modules inside each crate, are listed in
 [`guardrails/layers.txt`](../../guardrails/layers.txt) and enforced by
 `crates/oso/tests/architecture`

@@ -33,6 +33,9 @@ raw-window-handle.workspace = true
 # (ADR 0120) and the control sockets' transport (ADR 0085) are in every build. Enabled
 # only by `oso/dev`.
 dev = []
+# Loading a library by its path, and checking that code is signed as this app is, for CEF's
+# framework (ADR 0206), on macOS only. Enabled only by `oso/browser`, through `oso-browser`.
+browser = []
 
 [lints]
 workspace = true

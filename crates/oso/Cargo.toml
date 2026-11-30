@@ -32,6 +32,11 @@ ignore.workspace = true
 regex = { version = "1.12.4", default-features = false, features = ["std", "unicode-case", "unicode-perl", "unicode-gencat", "perf"] }
 miniz_oxide = { workspace = true, optional = true }
 
+# The browser in a pane, through CEF (ADR 0206), on macOS only and only with the `browser`
+# feature.
+[target.'cfg(target_os = "macos")'.dependencies]
+oso-browser = { workspace = true, optional = true }
+
 # The window system on Windows and Linux; macOS has oso's own (ADR 0070, stage 3).
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 winit.workspace = true
@@ -45,6 +50,10 @@ proptest.workspace = true
 # read (ADR 0016, ADR 0023, ADR 0046).
 # Never a default feature. CI checks that release builds contain none of it.
 dev = ["dep:miniz_oxide", "oso-platform/dev", "oso-render/dev"]
+
+# A browser in a pane, through CEF (ADR 0206). Off by default; CI and `just e2e` never load CEF.
+# Nothing of CEF is touched until the first page opens.
+browser = ["dep:oso-browser"]
 
 # The benchmark harness, which drives the app over the control socket
 # (ADR 0025, ADR 0046).
