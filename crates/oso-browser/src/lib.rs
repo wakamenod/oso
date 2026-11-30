@@ -9,14 +9,28 @@
 //!
 //! Nothing here touches CEF until [`Framework::load`] is called, off the UI thread, or a
 //! helper calls [`run_helper`]. `update` fetches and verifies new CEF builds, on a worker
-//! thread the tip crate runs.
+//! thread the tip crate runs. `runtime` starts CEF on the main thread over a loaded framework
+//! ([`Framework::initialize`]), gives it time and opens its pages, with `handlers`, the objects
+//! CEF calls back, `strings`, CEF's strings, and `table`, the framework's functions.
 
 #[cfg(all(target_os = "macos", feature = "browser"))]
 mod capi;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+mod handlers;
 mod helper;
 mod loader;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+mod runtime;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+mod strings;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+mod table;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub mod update;
 
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub use handlers::{Event, PageId};
 pub use helper::run_helper;
 pub use loader::{API_VERSION, Framework, LoadError};
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub use runtime::{Cef, InitError, Settings};

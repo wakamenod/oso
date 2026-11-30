@@ -107,6 +107,7 @@ mod yank_pop;
 pub use crate::search::{SearchJob, SearchReport};
 pub use agent::AgentChannel;
 pub use aids::{ViewSample, VisualAids};
+pub use browser::BrowserRequest;
 pub use buffer_float::FloatRefused;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;
@@ -362,6 +363,8 @@ pub struct Editor {
     enghi_requests: Vec<EnghiRequest>,
     /// Whether a command asked to look for a new CEF build now (ADR 0206).
     browser_update_check: bool,
+    /// What browser commands asked of the host (ADR 0206), in order.
+    browser_requests: Vec<BrowserRequest>,
 }
 
 impl Default for Editor {
@@ -474,6 +477,7 @@ impl Editor {
             jejeje_requests: Vec::new(),
             enghi_requests: Vec::new(),
             browser_update_check: false,
+            browser_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

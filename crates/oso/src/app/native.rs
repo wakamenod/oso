@@ -81,12 +81,35 @@ impl Loop<'_> {
     pub(super) fn open_window(&self) -> Window {
         Window(self.0.open_window(TITLE))
     }
+
+    /// Starts the message pump for the browser: `work` runs when the pump is asked, and at the
+    /// latest `fallback` after it last ran (ADR 0206).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn start_pump(
+        &self,
+        fallback: std::time::Duration,
+        mut work: impl FnMut() + 'static,
+    ) -> platform::Pump {
+        self.0.start_pump(fallback, move |_| work())
+    }
+
+    /// Stops the browser's message pump.
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn stop_pump(&self) {
+        self.0.stop_pump();
+    }
 }
 
 /// The OS window. Sizes and places are physical pixels.
 pub(super) struct Window(platform::Window);
 
 impl Window {
+    /// A view in the window for a browser's page (ADR 0206).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn add_child_view(&self) -> platform::ChildView {
+        self.0.add_child_view()
+    }
+
     /// Sets up the renderer for this window, `width` x `height` pixels, drawing text
     /// with `text_system`.
     pub(super) fn start_renderer(
@@ -250,6 +273,18 @@ impl Handler<UserEvent> for App {
     /// OS's request to end was answered yes.
     fn exiting(&mut self) {
         self.ending();
+    }
+
+    /// Every key is oso's while a page would have the keyboard: the keys a page gets are
+    /// B3's (ADR 0206).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    fn claims_key(
+        &mut self,
+        _: &Control,
+        _: oso_platform::window::Held,
+        _: &oso_platform::window::KeyInput<'_>,
+    ) -> bool {
+        true
     }
 }
 

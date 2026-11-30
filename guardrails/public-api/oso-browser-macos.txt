@@ -30,6 +30,27 @@ impl core::fmt::Debug for oso_browser::update::Report
 pub fn oso_browser::update::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_browser::update::Report
 pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
+pub enum oso_browser::Event
+pub oso_browser::Event::Closed(oso_browser::PageId)
+pub oso_browser::Event::RendererGone
+pub oso_browser::Event::RendererGone::code: i32
+pub oso_browser::Event::RendererGone::page: oso_browser::PageId
+pub oso_browser::Event::RendererGone::why: &'static str
+pub oso_browser::Event::Spawned
+pub oso_browser::Event::Spawned::kind: alloc::string::String
+pub oso_browser::Event::Spawned::program: std::path::PathBuf
+pub oso_browser::Event::SwitchDropped(alloc::string::String)
+impl core::fmt::Debug for oso_browser::Event
+pub fn oso_browser::Event::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum oso_browser::InitError
+pub oso_browser::InitError::Functions
+pub oso_browser::InitError::Path(std::path::PathBuf)
+pub oso_browser::InitError::Refused(i32)
+impl core::error::Error for oso_browser::InitError
+impl core::fmt::Debug for oso_browser::InitError
+pub fn oso_browser::InitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_browser::InitError
+pub fn oso_browser::InitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_browser::LoadError
 pub oso_browser::LoadError::NotCef
 pub oso_browser::LoadError::Open(std::io::error::Error)
@@ -41,10 +62,40 @@ impl core::fmt::Debug for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::Cef
+impl oso_browser::Cef
+pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
+pub fn oso_browser::Cef::do_work(&self)
+pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
+pub fn oso_browser::Cef::open_pages(&self) -> usize
+pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
 pub struct oso_browser::Framework
+impl oso_browser::Framework
+pub unsafe fn oso_browser::Framework::initialize(self, &oso_browser::Settings, impl core::ops::function::Fn(core::time::Duration) + core::marker::Send + core::marker::Sync + 'static, impl core::ops::function::Fn(oso_browser::Event) + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<oso_browser::Cef, oso_browser::InitError>
 impl oso_browser::Framework
 pub fn oso_browser::Framework::load(&std::path::Path) -> core::result::Result<Self, oso_browser::LoadError>
 impl core::fmt::Debug for oso_browser::Framework
 pub fn oso_browser::Framework::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::PageId(_)
+impl core::clone::Clone for oso_browser::PageId
+pub fn oso_browser::PageId::clone(&self) -> oso_browser::PageId
+impl core::cmp::Eq for oso_browser::PageId
+impl core::cmp::PartialEq for oso_browser::PageId
+pub fn oso_browser::PageId::eq(&self, &oso_browser::PageId) -> bool
+impl core::fmt::Debug for oso_browser::PageId
+pub fn oso_browser::PageId::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_browser::PageId
+pub fn oso_browser::PageId::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_browser::PageId
+impl core::marker::StructuralPartialEq for oso_browser::PageId
+pub struct oso_browser::Settings
+pub oso_browser::Settings::app: std::path::PathBuf
+pub oso_browser::Settings::log_file: std::path::PathBuf
+pub oso_browser::Settings::profile: std::path::PathBuf
+impl core::clone::Clone for oso_browser::Settings
+pub fn oso_browser::Settings::clone(&self) -> oso_browser::Settings
+impl core::fmt::Debug for oso_browser::Settings
+pub fn oso_browser::Settings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32
 pub fn oso_browser::run_helper() -> i32

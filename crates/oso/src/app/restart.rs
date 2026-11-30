@@ -54,6 +54,10 @@ pub(super) struct Restart {
     /// question named: work in another, once it waited, stops it (part 4b, amended
     /// 2026-11-29).
     agreed: Vec<BufferId>,
+    /// A restart that waits for the browser's pages to close, by when, and what it starts then
+    /// (ADR 0206).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser_ending: Option<(Instant, carry::going::Start)>,
 }
 
 /// A restart that waits for the native sessions it ended to end, before its thread starts.
@@ -165,6 +169,10 @@ impl App {
     /// Whether this instance is going: a restart under way here, ending the native sessions
     /// first or not. Nothing resumes then (ADR 0165, part 4c).
     pub(in crate::app) fn restart_going(&self) -> bool {
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if self.restart.browser_ending.is_some() {
+            return true;
+        }
         self.restart.under_way || self.restart.ending.is_some()
     }
 
@@ -276,6 +284,21 @@ impl App {
     /// Before the loop waits: a restart whose native sessions have not all ended in
     /// [`ENDING_TIME`] stays here.
     pub(in crate::app) fn restart_ending_due(&mut self) {
+        // The browser's pages that have not closed hold the restart, and the browser runs on.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if self
+            .restart
+            .browser_ending
+            .as_ref()
+            .is_some_and(|(by, _)| Instant::now() >= *by)
+        {
+            self.restart.browser_ending = None;
+            self.restart_stays(format!(
+                "the browser's pages did not close in {} s",
+                super::browser::CLOSE_LIMIT.as_secs()
+            ));
+            self.request_redraw();
+        }
         let Some(ending) = &self.restart.ending else {
             return;
         };
@@ -300,7 +323,32 @@ impl App {
 
     /// When the loop wakes for a restart's native sessions to have ended.
     pub(in crate::app) fn restart_ending_deadline(&self) -> Option<Instant> {
-        self.restart.ending.as_ref().map(|ending| ending.by)
+        let natives = self.restart.ending.as_ref().map(|ending| ending.by);
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if let Some((browser, _)) = &self.restart.browser_ending {
+            return Some(natives.map_or(*browser, |natives| natives.min(*browser)));
+        }
+        natives
+    }
+
+    /// The browser told that a page closed: once every page has, the restart that waited for
+    /// them goes on, its checks run again, as the person may have written meanwhile (ADR 0206).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn browser_closed_for_restart(&mut self) {
+        if self.restart.browser_ending.is_none() || !self.browser_pages_closed() {
+            return;
+        }
+        let Some((_, start)) = self.restart.browser_ending.take() else {
+            return;
+        };
+        if self.leaving.is_under_way() {
+            return;
+        }
+        match self.check_handover(true, true).map(drop) {
+            Ok(()) => self.start_the_restart(start),
+            Err(why) => self.restart_stays(why),
+        }
+        self.request_redraw();
     }
 
     /// The native sessions the state resumes in the new instance: those ended for this
@@ -321,6 +369,14 @@ impl App {
 
     /// Starts the restart's thread.
     fn start_the_restart(&mut self, start: carry::going::Start) {
+        // CEF ends here first: the new instance loads it on the same profile, and a bundle the
+        // restart swaps in must start no helper of this one (ADR 0206).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if !self.end_browser_for_restart() {
+            let by = Instant::now() + super::browser::CLOSE_LIMIT;
+            self.restart.browser_ending = Some((by, start));
+            return;
+        }
         // Nothing of a buffer float is carried (ADR 0193).
         if self.editor.buffer_float().is_some() {
             self.editor.close_buffer_float();

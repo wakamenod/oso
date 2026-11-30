@@ -85,7 +85,10 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
         // Asks that came during the check are answered by it.
         while asks.try_recv().is_ok() {}
         failed_at = result.is_err().then_some(now);
-        if !waker.send(UserEvent::BrowserUpdate(Checked { asked, result })) {
+        if !waker.send(UserEvent::Browser(super::browser::Told::Update(Checked {
+            asked,
+            result,
+        }))) {
             return;
         }
     }
@@ -187,7 +190,7 @@ impl App {
     /// `[browser] update` keeps the daily look on.
     pub(super) fn sync_browser_update(&mut self) {
         let asked = self.editor.take_browser_update_check();
-        let Some(updates) = &self.browser_updates else {
+        let Some(updates) = &self.browser.updates else {
             if asked {
                 self.editor
                     .message("Browser: the updater is not running; the log says why");

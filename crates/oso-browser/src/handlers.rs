@@ -1,0 +1,563 @@
+//! The objects oso hands CEF (ADR 0206, "The crates"): its app, the browser process's handler,
+//! and one client for every page with its life span and request handlers. Each is made once,
+//! when CEF starts, and lives as long as the process, as CEF can start only once in it; so
+//! counting their references is not needed, and they count none. What CEF hands oso in a
+//! callback comes with a reference of its own, which oso gives back before it returns.
+//!
+//! Must not depend on: `runtime`, which starts CEF with these.
+//!
+//! - A page's browser, as `create_browser_sync` gives it, is kept with its id until
+//!   `OnBeforeClose`, which gives its reference back.
+//! - `DoClose` answers that oso closes the page itself (ADR 0206, B1d): a page is a child view
+//!   in oso's window, so CEF must not ask that window to close, as it would for a browser that
+//!   is its own window (E1). oso takes the page's view out, and `OnBeforeClose` follows.
+//! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4 makes them
+//!   page buffers. So are a page's dialogs (`dialogs`).
+//! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
+
+mod dialogs;
+mod process;
+
+use std::ffi::c_int;
+use std::path::PathBuf;
+use std::ptr::NonNull;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use crate::capi::{
+    _cef_browser_settings_t, _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t,
+    _cef_frame_t, _cef_jsdialog_handler_t, _cef_life_span_handler_t, _cef_request_handler_t,
+    _cef_window_info_t, cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t,
+    cef_dialog_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t, cef_popup_features_t,
+    cef_request_handler_t, cef_string_t, cef_termination_status_t, cef_window_open_disposition_t,
+};
+use crate::strings::CefText;
+use crate::table::Table;
+
+/// A page: one browser of CEF's, by the id CEF gave it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct PageId(pub(crate) c_int);
+
+/// What CEF told, as oso hears it. `Spawned` comes from CEF's launcher thread, the others
+/// from the main thread while CEF works.
+#[derive(Debug)]
+pub enum Event {
+    /// The page has closed (`OnBeforeClose`): CEF holds nothing of it any more.
+    Closed(PageId),
+    /// The page's renderer ended (`OnRenderProcessTerminated`), and why. The browser process,
+    /// and oso, go on.
+    RendererGone {
+        page: PageId,
+        why: &'static str,
+        code: i32,
+    },
+    /// CEF starts a helper (`OnBeforeChildProcessLaunch`): its `--type` and its program, which
+    /// is the Renderer helper for a renderer.
+    Spawned { kind: String, program: PathBuf },
+    /// A switch CEF's command line had that is not on oso's list, which was dropped.
+    SwitchDropped(String),
+}
+
+/// What the handlers share with `runtime`, made once and never freed.
+pub(crate) struct Hooks {
+    pub(crate) table: Table,
+    /// Asks the main thread's pump to call `cef_do_message_loop_work` after the delay, from
+    /// any thread.
+    pub(crate) schedule: Box<dyn Fn(Duration) + Send + Sync>,
+    /// Tells oso what happened, from any thread.
+    pub(crate) events: Box<dyn Fn(Event) + Send + Sync>,
+    /// The Renderer helper's program, for renderers (E1).
+    pub(crate) renderer: CefText,
+    pub(crate) pages: Mutex<Pages>,
+}
+
+// `Hooks` is read from CEF's other threads too, through a shared reference.
+const _: () = {
+    const fn shared<T: Sync>() {}
+    shared::<Hooks>();
+};
+
+impl Hooks {
+    pub(crate) fn pages(&self) -> MutexGuard<'_, Pages> {
+        self.pages.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The pages open, on the main thread only.
+#[derive(Default)]
+pub(crate) struct Pages {
+    /// Each page's browser, with the reference `create_browser_sync` gave.
+    pub(crate) open: Vec<(PageId, Browser)>,
+    /// Pages whose `DoClose` came: their views are oso's to take out.
+    pub(crate) closing: Vec<PageId>,
+}
+
+/// A browser of CEF's, with a reference oso holds.
+pub(crate) struct Browser(pub(crate) NonNull<cef_browser_t>);
+
+// SAFETY: a `Browser` is only used on the main thread, by `runtime` and by the life span
+// handler CEF calls there; it sits in a `Mutex` only because `Hooks` is shared with CEF's other
+// threads, which never touch the pages.
+unsafe impl Send for Browser {}
+
+/// The objects CEF is given.
+pub(crate) struct Handlers {
+    pub(crate) app: *mut cef_app_t,
+    pub(crate) client: *mut cef_client_t,
+}
+
+/// The client's handlers, which it gives CEF when asked.
+struct ClientData {
+    life: *mut cef_life_span_handler_t,
+    request: *mut cef_request_handler_t,
+    jsdialog: *mut cef_jsdialog_handler_t,
+    dialog: *mut cef_dialog_handler_t,
+}
+
+/// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
+#[repr(C)]
+struct Object<C, D> {
+    cef: C,
+    data: D,
+}
+
+/// Makes oso's objects over `hooks`, for good.
+pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
+    let life = leak(
+        cef_life_span_handler_t {
+            base: base::<cef_life_span_handler_t>(),
+            on_before_popup: Some(on_before_popup),
+            on_before_popup_aborted: None,
+            on_before_dev_tools_popup: None,
+            on_after_created: Some(on_after_created),
+            do_close: Some(do_close),
+            on_before_close: Some(on_before_close),
+        },
+        hooks,
+    );
+    let request = leak(
+        cef_request_handler_t {
+            base: base::<cef_request_handler_t>(),
+            on_render_process_terminated: Some(on_render_process_terminated),
+            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
+            ..unsafe { std::mem::zeroed() }
+        },
+        hooks,
+    );
+    let client = leak(
+        cef_client_t {
+            base: base::<cef_client_t>(),
+            get_life_span_handler: Some(get_life_span_handler),
+            get_request_handler: Some(get_request_handler),
+            get_jsdialog_handler: Some(get_jsdialog_handler),
+            get_dialog_handler: Some(get_dialog_handler),
+            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
+            ..unsafe { std::mem::zeroed() }
+        },
+        ClientData {
+            life,
+            request,
+            jsdialog: dialogs::make_jsdialog(),
+            dialog: dialogs::make_dialog(),
+        },
+    );
+    Handlers {
+        app: process::make(hooks),
+        client,
+    }
+}
+
+/// Makes an object for good, and gives CEF's structure in it.
+fn leak<C: 'static, D: 'static>(cef: C, data: D) -> *mut C {
+    let object: &'static mut Object<C, D> = Box::leak(Box::new(Object { cef, data }));
+    // CEF's structure is the object's first field, of a `repr(C)` struct.
+    std::ptr::from_mut(object).cast()
+}
+
+/// What oso keeps with the object whose CEF structure is `this`.
+///
+/// # Safety
+///
+/// `this` is the structure of an `Object<C, D>` that `leak` made with this `D`.
+unsafe fn data<'a, C, D>(this: *mut C) -> &'a D {
+    // SAFETY: the caller's promise; objects are never freed.
+    unsafe { &(*this.cast::<Object<C, D>>()).data }
+}
+
+/// The counting of references of an object that lives for good.
+fn base<C>() -> cef_base_ref_counted_t {
+    cef_base_ref_counted_t {
+        size: size_of::<C>(),
+        add_ref: Some(add_ref),
+        release: Some(release),
+        has_one_ref: Some(has_one_ref),
+        has_at_least_one_ref: Some(has_at_least_one_ref),
+    }
+}
+
+unsafe extern "C" fn add_ref(_: *mut cef_base_ref_counted_t) {}
+
+/// Never the last reference: the object stays.
+unsafe extern "C" fn release(_: *mut cef_base_ref_counted_t) -> c_int {
+    0
+}
+
+unsafe extern "C" fn has_one_ref(_: *mut cef_base_ref_counted_t) -> c_int {
+    1
+}
+
+unsafe extern "C" fn has_at_least_one_ref(_: *mut cef_base_ref_counted_t) -> c_int {
+    1
+}
+
+/// Gives back the reference a structure of CEF's came with.
+///
+/// # Safety
+///
+/// `object` is null or a ref-counted structure of CEF's whose reference the caller holds and
+/// does not use again.
+pub(crate) unsafe fn give_back<T>(object: *mut T) {
+    let base = object.cast::<cef_base_ref_counted_t>();
+    // SAFETY: the caller's promise: a valid structure, whose first field is its base.
+    if let Some(release) = unsafe { base.as_ref() }.and_then(|base| base.release) {
+        // SAFETY: the reference is the caller's, given back once.
+        unsafe { release(base) };
+    }
+}
+
+/// The id of `browser`, none if CEF handed a null one.
+///
+/// # Safety
+///
+/// `browser` is null or a valid `cef_browser_t`.
+pub(crate) unsafe fn id_of(browser: *mut cef_browser_t) -> Option<PageId> {
+    // SAFETY: the caller's promise.
+    let get = unsafe { browser.as_ref() }?.get_identifier?;
+    // SAFETY: as above; the function takes the browser itself.
+    Some(PageId(unsafe { get(browser) }))
+}
+
+unsafe extern "C" fn get_life_span_handler(
+    this: *mut _cef_client_t,
+) -> *mut _cef_life_span_handler_t {
+    // SAFETY: CEF calls it on the client `make` made, with this data.
+    unsafe { data::<_, ClientData>(this) }.life
+}
+
+unsafe extern "C" fn get_request_handler(this: *mut _cef_client_t) -> *mut _cef_request_handler_t {
+    // SAFETY: as above.
+    unsafe { data::<_, ClientData>(this) }.request
+}
+
+unsafe extern "C" fn get_jsdialog_handler(
+    this: *mut _cef_client_t,
+) -> *mut _cef_jsdialog_handler_t {
+    // SAFETY: as above.
+    unsafe { data::<_, ClientData>(this) }.jsdialog
+}
+
+unsafe extern "C" fn get_dialog_handler(this: *mut _cef_client_t) -> *mut _cef_dialog_handler_t {
+    // SAFETY: as above.
+    unsafe { data::<_, ClientData>(this) }.dialog
+}
+
+unsafe extern "C" fn on_before_popup(
+    _: *mut _cef_life_span_handler_t,
+    browser: *mut cef_browser_t,
+    frame: *mut _cef_frame_t,
+    _: c_int,
+    _: *const cef_string_t,
+    _: *const cef_string_t,
+    _: cef_window_open_disposition_t,
+    _: c_int,
+    _: *const cef_popup_features_t,
+    _: *mut _cef_window_info_t,
+    _: *mut *mut _cef_client_t,
+    _: *mut _cef_browser_settings_t,
+    _: *mut *mut _cef_dictionary_value_t,
+    _: *mut c_int,
+) -> c_int {
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // True cancels the popup.
+    1
+}
+
+unsafe extern "C" fn on_after_created(
+    _: *mut _cef_life_span_handler_t,
+    browser: *mut cef_browser_t,
+) {
+    // The page is kept from `create_browser_sync`, which gave a reference of its own.
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+}
+
+unsafe extern "C" fn do_close(
+    this: *mut _cef_life_span_handler_t,
+    browser: *mut cef_browser_t,
+) -> c_int {
+    // SAFETY: CEF calls it on the handler `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: null or a valid browser, whose reference is given back after.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    let Some(page) = page else {
+        return 1;
+    };
+    let mut pages = hooks.pages();
+    if !pages.closing.contains(&page) {
+        pages.closing.push(page);
+    }
+    // oso takes the page's view out of its window itself.
+    1
+}
+
+unsafe extern "C" fn on_before_close(
+    this: *mut _cef_life_span_handler_t,
+    browser: *mut cef_browser_t,
+) {
+    // SAFETY: as in `do_close`.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: as in `do_close`.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    let Some(page) = page else {
+        return;
+    };
+    let kept = {
+        let mut pages = hooks.pages();
+        pages.closing.retain(|closing| *closing != page);
+        let at = pages.open.iter().position(|(open, _)| *open == page);
+        at.map(|at| pages.open.remove(at).1)
+    };
+    if let Some(kept) = kept {
+        // SAFETY: the reference `create_browser_sync` gave, kept until now and used no more.
+        unsafe { give_back(kept.0.as_ptr()) };
+    }
+    (hooks.events)(Event::Closed(page));
+}
+
+unsafe extern "C" fn on_render_process_terminated(
+    this: *mut _cef_request_handler_t,
+    browser: *mut cef_browser_t,
+    status: cef_termination_status_t,
+    code: c_int,
+    _: *const cef_string_t,
+) {
+    // SAFETY: as in `do_close`.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: as in `do_close`.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    let Some(page) = page else {
+        return;
+    };
+    (hooks.events)(Event::RendererGone {
+        page,
+        why: termination(status),
+        code,
+    });
+}
+
+/// Why a renderer ended, in words.
+fn termination(status: cef_termination_status_t) -> &'static str {
+    use crate::capi::{
+        TS_ABNORMAL_TERMINATION, TS_EVICTED_FOR_MEMORY, TS_INTEGRITY_FAILURE, TS_LAUNCH_FAILED,
+        TS_PROCESS_CRASHED, TS_PROCESS_OOM, TS_PROCESS_WAS_KILLED,
+    };
+    match status {
+        TS_ABNORMAL_TERMINATION => "it ended abnormally",
+        TS_PROCESS_WAS_KILLED => "it was killed",
+        TS_PROCESS_CRASHED => "it crashed",
+        TS_PROCESS_OOM => "it ran out of memory",
+        TS_LAUNCH_FAILED => "it did not start",
+        TS_INTEGRITY_FAILURE => "its code failed an integrity check",
+        TS_EVICTED_FOR_MEMORY => "it was ended to free memory",
+        _ => "for a reason CEF did not name",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::c_int;
+
+    use super::{base, leak, termination};
+    use crate::capi::{TS_PROCESS_CRASHED, cef_base_ref_counted_t, cef_life_span_handler_t};
+
+    #[test]
+    fn an_object_lives_however_it_is_counted() {
+        let base = base::<cef_life_span_handler_t>();
+        assert_eq!(base.size, size_of::<cef_life_span_handler_t>());
+        let object = leak(base, 7_u8).cast::<cef_base_ref_counted_t>();
+        // SAFETY: `object` is a base made above, which lives for good.
+        unsafe {
+            let base = &*object;
+            (base.add_ref.unwrap())(object);
+            let last: c_int = (base.release.unwrap())(object);
+            assert_eq!(last, 0);
+            assert_eq!((base.release.unwrap())(object), 0);
+            assert_eq!((base.has_at_least_one_ref.unwrap())(object), 1);
+        }
+    }
+
+    #[test]
+    fn a_renderer_s_end_is_said() {
+        assert_eq!(termination(TS_PROCESS_CRASHED), "it crashed");
+        assert_eq!(termination(99), "for a reason CEF did not name");
+    }
+}
+
+/// The references a callback gives back, over a stand-in for CEF's browser.
+#[cfg(test)]
+mod reference_tests {
+    use std::cell::Cell;
+    use std::ffi::{c_int, c_void};
+    use std::ptr::NonNull;
+    use std::sync::{Arc, Mutex};
+
+    use super::{Browser, Hooks, PageId, Pages, data, do_close, on_before_close};
+    use crate::capi::{
+        _cef_life_span_handler_t, cef_app_t, cef_base_ref_counted_t, cef_browser_settings_t,
+        cef_browser_t, cef_client_t, cef_dictionary_value_t, cef_main_args_t,
+        cef_request_context_t, cef_settings_t, cef_string_map_t, cef_string_t, cef_window_info_t,
+    };
+    use crate::strings::CefText;
+    use crate::table::Table;
+
+    /// CEF's browser first, then how often its reference was given back.
+    #[repr(C)]
+    struct FakeBrowser {
+        cef: cef_browser_t,
+        released: Cell<usize>,
+    }
+
+    unsafe extern "C" fn release(base: *mut cef_base_ref_counted_t) -> c_int {
+        // SAFETY: only fake browsers, whose first field is the base, are counted here.
+        let fake = unsafe { &*base.cast::<FakeBrowser>() };
+        fake.released.set(fake.released.get() + 1);
+        0
+    }
+
+    unsafe extern "C" fn identifier(_: *mut cef_browser_t) -> c_int {
+        7
+    }
+
+    fn fake_browser() -> Box<FakeBrowser> {
+        // SAFETY: all zeros is valid for CEF's structure.
+        let mut cef: cef_browser_t = unsafe { std::mem::zeroed() };
+        cef.base.size = size_of::<cef_browser_t>();
+        cef.base.release = Some(release);
+        cef.get_identifier = Some(identifier);
+        Box::new(FakeBrowser {
+            cef,
+            released: Cell::new(0),
+        })
+    }
+
+    unsafe extern "C" fn none() {}
+    unsafe extern "C" fn zero() -> c_int {
+        0
+    }
+    unsafe extern "C" fn initialize(
+        _: *const cef_main_args_t,
+        _: *const cef_settings_t,
+        _: *mut cef_app_t,
+        _: *mut c_void,
+    ) -> c_int {
+        0
+    }
+    unsafe extern "C" fn create(
+        _: *const cef_window_info_t,
+        _: *mut cef_client_t,
+        _: *const cef_string_t,
+        _: *const cef_browser_settings_t,
+        _: *mut cef_dictionary_value_t,
+        _: *mut cef_request_context_t,
+    ) -> *mut cef_browser_t {
+        std::ptr::null_mut()
+    }
+    unsafe extern "C" fn string(_: *mut cef_string_t) {}
+    unsafe extern "C" fn map() -> cef_string_map_t {
+        std::ptr::null_mut()
+    }
+    unsafe extern "C" fn map_size(_: cef_string_map_t) -> usize {
+        0
+    }
+    unsafe extern "C" fn map_key(_: cef_string_map_t, _: usize, _: *mut cef_string_t) -> c_int {
+        0
+    }
+    unsafe extern "C" fn map_free(_: cef_string_map_t) {}
+
+    /// Hooks over a table of stand-ins, which the tests below never reach.
+    fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
+        let table = Table {
+            initialize,
+            shutdown: none,
+            do_message_loop_work: none,
+            get_exit_code: zero,
+            create_browser_sync: create,
+            string_userfree_free: string,
+            string_map_alloc: map,
+            string_map_size: map_size,
+            string_map_key: map_key,
+            string_map_free: map_free,
+            string_clear: string,
+        };
+        Box::leak(Box::new(Hooks {
+            table,
+            schedule: Box::new(|_| {}),
+            events: Box::new(move |event| told.lock().unwrap().push(format!("{event:?}"))),
+            renderer: CefText::new("renderer"),
+            pages: Mutex::new(Pages::default()),
+        }))
+    }
+
+    fn life_span(hooks: &'static Hooks) -> *mut _cef_life_span_handler_t {
+        let handlers = super::make(hooks);
+        let client: *mut cef_client_t = handlers.client;
+        // SAFETY: `make` made the client with its handlers, for good.
+        unsafe { data::<_, super::ClientData>(client) }.life
+    }
+
+    #[test]
+    fn a_closing_page_gives_back_each_reference_once() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let hooks = hooks(Arc::clone(&told));
+        let life = life_span(hooks);
+        let fake = fake_browser();
+        let browser = NonNull::from(&fake.cef);
+        // As `create_browser_sync` gave it, kept with the page.
+        hooks.pages().open.push((PageId(7), Browser(browser)));
+
+        // SAFETY: the handler and a browser with a reference for the call.
+        assert_eq!(unsafe { do_close(life, browser.as_ptr()) }, 1);
+        assert_eq!(fake.released.get(), 1);
+        assert_eq!(hooks.pages().closing, [PageId(7)]);
+
+        // SAFETY: as above.
+        unsafe { on_before_close(life, browser.as_ptr()) };
+        // The call's reference and the page's, each once.
+        assert_eq!(fake.released.get(), 3);
+        assert!(hooks.pages().open.is_empty());
+        assert!(hooks.pages().closing.is_empty());
+        assert_eq!(*told.lock().unwrap(), ["Closed(PageId(7))"]);
+    }
+
+    #[test]
+    fn a_null_browser_is_ignored() {
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let life = life_span(hooks(Arc::clone(&told)));
+        // SAFETY: CEF may hand a null browser; nothing is read from it.
+        unsafe {
+            assert_eq!(do_close(life, std::ptr::null_mut()), 1);
+        }
+        // SAFETY: as above.
+        unsafe { on_before_close(life, std::ptr::null_mut()) };
+        assert!(told.lock().unwrap().is_empty());
+    }
+}

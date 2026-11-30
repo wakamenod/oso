@@ -47,6 +47,7 @@ crates/
 │                   tip crate uses it (ADR 0138)
 ├── oso-browser/    the browser in a pane: CEF's C API, generated for one
 │                   API version, loading CEF's framework after its checks,
+│                   starting, pumping and ending CEF and its pages,
 │                   fetching and verifying new builds, and the helper
 │                   processes' life; only the tip crate and the helper
 │                   use it, with their `browser` features, on macOS
@@ -341,6 +342,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process` with fixed arguments and
   bounds, and keeps a verified build in `browser/cef/<version>/`; the UI thread says what it
   found in `*Messages*`.
+- **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, step B1d), with the same
+  feature: the first page asked for starts `oso-browser-load`, which checks and loads the
+  framework of `oso.app`; the UI thread starts CEF in `before_waiting`, when no event waits, and
+  B1c's pump gives it time. A page is a child view over a window's text. On exit, the pages
+  close and CEF ends in `Handler::exiting`, given time there, at most 1 s; before an
+  `oso-restart`, they close as the pump goes on, and CEF ends before the restart's thread
+  starts. No CEF starts while a restart holds.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

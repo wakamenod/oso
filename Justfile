@@ -513,6 +513,17 @@ release-safety:
             echo "error: the release binary links the Security framework, which only the browser needs"
             fail=1
         fi
+        # The browser's dev commands (ADR 0206, B1d), on Apple silicon only, as the browser is.
+        if [ "$(uname -m)" = arm64 ]; then
+            browser_dev_bin=$(oso_bin -p oso --features dev,browser)
+            grep -qaF browser-dev-open "$browser_dev_bin" \
+                || { echo "error: no dev browser binary with browser-dev-open; fix this check"; exit 1; }
+            browser_release_bin=$(oso_bin -p oso --release --features browser)
+            if grep -qaF browser-dev-open "$browser_release_bin"; then
+                echo "error: the release browser binary contains the dev marker browser-dev-open"
+                fail=1
+            fi
+        fi
     fi
 
     # The fake language server, the fake TypeWhisper, the fake enghi and the fake je are

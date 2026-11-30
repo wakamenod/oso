@@ -1,0 +1,285 @@
+//! oso's app for CEF, and its browser process's handler (ADR 0206, "Settings oso fixes"): the
+//! browser process's command line holds only switches on oso's list, the pump is asked for
+//! work when CEF wants it, every helper CEF starts is told to oso, renderers from the Renderer
+//! helper (E1), and another process's start on the same profile opens nothing here.
+//!
+//! Must not depend on: `runtime`; this is one of the objects it starts CEF with.
+
+use std::ffi::c_int;
+use std::path::PathBuf;
+use std::time::Duration;
+
+use super::{Event, Hooks, data, give_back, leak};
+use crate::capi::{
+    _cef_app_t, _cef_browser_process_handler_t, cef_app_t, cef_browser_process_handler_t,
+    cef_command_line_t, cef_string_t,
+};
+use crate::strings::{self, CefText};
+
+/// The switches the browser process's command line may hold: those CEF writes from the
+/// settings oso fixes, and those oso adds. CEF reads none from oso's own arguments
+/// (`command_line_args_disabled`), so any other came from somewhere oso does not know, such as
+/// `--remote-debugging-port`, `--no-sandbox` or `--load-extension`, and is dropped.
+const ALLOWED: &[&str] = &[
+    "browser-subprocess-path",
+    "framework-dir-path",
+    "main-bundle-path",
+    "user-data-dir",
+    "disk-cache-dir",
+    "log-file",
+    "log-severity",
+    "lang",
+    "resources-dir-path",
+    "locales-dir-path",
+    "enable-features",
+    "disable-features",
+    "use-mock-keychain",
+    "disable-component-update",
+];
+
+/// The switches oso adds, without a value. The mock keychain keeps CEF from writing a key to
+/// the person's keychain while the profile's own key waits for its step (ADR 0206, E10);
+/// component updates would fetch code oso has not checked.
+const ADDED: &[&str] = &["use-mock-keychain", "disable-component-update"];
+
+/// Features oso turns off: the media router looks for devices on the local network, which
+/// macOS asks the person about.
+const DISABLED_FEATURES: &str = "MediaRouter,DialMediaRouteProvider";
+
+/// Makes the app and its browser process's handler, for good.
+pub(super) fn make(hooks: &'static Hooks) -> *mut cef_app_t {
+    let process = leak(
+        cef_browser_process_handler_t {
+            base: super::base::<cef_browser_process_handler_t>(),
+            on_before_child_process_launch: Some(on_before_child_process_launch),
+            on_schedule_message_pump_work: Some(on_schedule_message_pump_work),
+            on_already_running_app_relaunch: Some(on_already_running_app_relaunch),
+            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
+            ..unsafe { std::mem::zeroed() }
+        },
+        hooks,
+    );
+    leak(
+        cef_app_t {
+            base: super::base::<cef_app_t>(),
+            on_before_command_line_processing: Some(on_before_command_line_processing),
+            get_browser_process_handler: Some(get_browser_process_handler),
+            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
+            ..unsafe { std::mem::zeroed() }
+        },
+        (hooks, process),
+    )
+}
+
+type AppData = (&'static Hooks, *mut cef_browser_process_handler_t);
+
+unsafe extern "C" fn get_browser_process_handler(
+    this: *mut _cef_app_t,
+) -> *mut _cef_browser_process_handler_t {
+    // SAFETY: CEF calls it on the app `make` made, with this data.
+    let (_, process) = unsafe { data::<_, AppData>(this) };
+    *process
+}
+
+unsafe extern "C" fn on_before_command_line_processing(
+    this: *mut _cef_app_t,
+    process_type: *const cef_string_t,
+    line: *mut cef_command_line_t,
+) {
+    // SAFETY: as above.
+    let (hooks, _) = unsafe { data::<_, AppData>(this) };
+    // SAFETY: CEF's string, valid for the call.
+    let browser_process = unsafe { strings::units(process_type) }.is_empty();
+    if browser_process && !line.is_null() {
+        // SAFETY: a valid command line, for the call.
+        unsafe { keep_only_oso_s(hooks, line) };
+    }
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(line) };
+}
+
+/// Drops every switch not on oso's list from `line`, telling oso each, then adds oso's.
+///
+/// # Safety
+///
+/// `line` is a valid command line of CEF's, for the call.
+unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
+    let table = &hooks.table;
+    // SAFETY: the caller's promise.
+    let methods = unsafe { &*line };
+    let (Some(get_switches), Some(remove), Some(append), Some(append_value), Some(get_value)) = (
+        methods.get_switches,
+        methods.remove_switch,
+        methods.append_switch,
+        methods.append_switch_with_value,
+        methods.get_switch_value,
+    ) else {
+        return;
+    };
+    // SAFETY: a plain allocation, freed below.
+    let map = unsafe { (table.string_map_alloc)() };
+    if map.is_null() {
+        return;
+    }
+    // SAFETY: `map` is a valid map, filled with copies.
+    unsafe { get_switches(line, map) };
+    let mut dropped = Vec::new();
+    // SAFETY: `map` is valid.
+    let count = unsafe { (table.string_map_size)(map) };
+    for index in 0..count {
+        // SAFETY: all zeros is an empty string.
+        let mut key: cef_string_t = unsafe { std::mem::zeroed() };
+        // SAFETY: `index` is below the map's size; `key` gets a copy, cleared below.
+        if unsafe { (table.string_map_key)(map, index, &raw mut key) } == 0 {
+            continue;
+        }
+        // SAFETY: `key` holds CEF's copy, read before it is cleared.
+        let name = unsafe { strings::read(&raw const key) };
+        // SAFETY: `key`'s copy is freed once.
+        unsafe { (table.string_clear)(&raw mut key) };
+        if !kept(&name) {
+            dropped.push(name);
+        }
+    }
+    // SAFETY: `map` came from `string_map_alloc` and is freed once.
+    unsafe { (table.string_map_free)(map) };
+    for name in dropped {
+        let cef = CefText::new(&name);
+        // SAFETY: `cef` lives over the call, which copies it.
+        unsafe { remove(line, &cef.as_cef()) };
+        (hooks.events)(Event::SwitchDropped(name));
+    }
+    for name in ADDED {
+        let cef = CefText::new(name);
+        // SAFETY: as above.
+        unsafe { append(line, &cef.as_cef()) };
+    }
+    let name = CefText::new("disable-features");
+    // SAFETY: as above; CEF gives a string to be freed by its taker.
+    let before = unsafe { strings::take(table, get_value(line, &name.as_cef())) };
+    let value = if before.is_empty() {
+        DISABLED_FEATURES.to_owned()
+    } else {
+        format!("{before},{DISABLED_FEATURES}")
+    };
+    let value = CefText::new(&value);
+    // SAFETY: as above.
+    unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+}
+
+unsafe extern "C" fn on_before_child_process_launch(
+    this: *mut _cef_browser_process_handler_t,
+    line: *mut cef_command_line_t,
+) {
+    // SAFETY: CEF calls it on the handler `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    if !line.is_null() {
+        // SAFETY: a valid command line, for the call.
+        let spawned = unsafe { program_for(hooks, line) };
+        (hooks.events)(spawned);
+    }
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(line) };
+}
+
+/// Moves a renderer to the Renderer helper, and says what CEF starts.
+///
+/// # Safety
+///
+/// `line` is a valid command line of CEF's, for the call.
+unsafe fn program_for(hooks: &Hooks, line: *mut cef_command_line_t) -> Event {
+    let table = &hooks.table;
+    // SAFETY: the caller's promise.
+    let methods = unsafe { &*line };
+    let kind = methods.get_switch_value.map_or_else(String::new, |get| {
+        let name = CefText::new("type");
+        // SAFETY: `name` lives over the call; CEF gives a string to be freed by its taker.
+        unsafe { strings::take(table, get(line, &name.as_cef())) }
+    });
+    if kind == "renderer"
+        && let Some(set) = methods.set_program
+    {
+        // SAFETY: the program's text lives in the hooks, for good; CEF copies it.
+        unsafe { set(line, &hooks.renderer.as_cef()) };
+    }
+    let program = methods.get_program.map_or_else(String::new, |get| {
+        // SAFETY: as above.
+        unsafe { strings::take(table, get(line)) }
+    });
+    Event::Spawned {
+        kind,
+        program: PathBuf::from(program),
+    }
+}
+
+/// Another process started CEF on this profile, which CEF refused, and told this one: nothing
+/// is done. CEF's default would open a window of its own, outside oso's (ADR 0206, B1d, E7).
+unsafe extern "C" fn on_already_running_app_relaunch(
+    _: *mut _cef_browser_process_handler_t,
+    line: *mut cef_command_line_t,
+    _: *const cef_string_t,
+) -> c_int {
+    // SAFETY: CEF gave it with a reference, which nothing else uses.
+    unsafe { give_back(line) };
+    // True: handled, so CEF opens nothing.
+    1
+}
+
+unsafe extern "C" fn on_schedule_message_pump_work(
+    this: *mut _cef_browser_process_handler_t,
+    delay_ms: i64,
+) {
+    // SAFETY: as in `on_before_child_process_launch`.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    (hooks.schedule)(delay(delay_ms));
+}
+
+/// Whether the browser process's command line keeps the switch `name`.
+fn kept(name: &str) -> bool {
+    ALLOWED.contains(&name)
+}
+
+/// The delay CEF asks for, none if it is not positive.
+fn delay(ms: i64) -> Duration {
+    Duration::from_millis(u64::try_from(ms).unwrap_or(0))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{ADDED, delay, kept};
+
+    #[test]
+    fn oso_s_own_switches_are_allowed_and_the_dangerous_are_not() {
+        for added in ADDED {
+            assert!(kept(added), "{added}");
+        }
+        for allowed in [
+            "user-data-dir",
+            "log-file",
+            "browser-subprocess-path",
+            "disable-features",
+        ] {
+            assert!(kept(allowed), "{allowed}");
+        }
+        for danger in [
+            "remote-debugging-port",
+            "remote-debugging-pipe",
+            "remote-allow-origins",
+            "no-sandbox",
+            "load-extension",
+            "disable-web-security",
+            "single-process",
+        ] {
+            assert!(!kept(danger), "{danger}");
+        }
+    }
+
+    #[test]
+    fn a_delay_below_zero_is_none() {
+        assert_eq!(delay(-5), Duration::ZERO);
+        assert_eq!(delay(0), Duration::ZERO);
+        assert_eq!(delay(33), Duration::from_millis(33));
+    }
+}

@@ -28,11 +28,18 @@ pub(crate) const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
 #[derive(Debug)]
 pub struct Framework {
     #[cfg(all(target_os = "macos", feature = "browser"))]
-    #[expect(
-        dead_code,
-        reason = "B1d's initialize finds CEF's functions through it"
+    #[cfg_attr(
+        not(target_arch = "aarch64"),
+        allow(dead_code, reason = "CEF runs on Apple silicon only (ADR 0206, Q8)")
     )]
-    library: oso_platform::library::Library,
+    pub(crate) library: oso_platform::library::Library,
+    /// The bundle checked and loaded, the one CEF is then told to use.
+    #[cfg(all(target_os = "macos", feature = "browser"))]
+    #[cfg_attr(
+        not(target_arch = "aarch64"),
+        allow(dead_code, reason = "CEF runs on Apple silicon only (ADR 0206, Q8)")
+    )]
+    pub(crate) bundle: std::path::PathBuf,
 }
 
 /// Why the framework was not loaded.
@@ -91,7 +98,10 @@ impl Framework {
             .map_err(LoadError::Signature)?;
         let library = Library::open(&bundle.join(LIBRARY)).map_err(LoadError::Open)?;
         check_api(&library)?;
-        Ok(Self { library })
+        Ok(Self {
+            library,
+            bundle: bundle.to_owned(),
+        })
     }
 
     /// Off macOS, or without the `browser` feature, there is no browser (ADR 0206, Q8).
