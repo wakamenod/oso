@@ -67,6 +67,7 @@ fn screen(lines: &[(&str, bool)], history: usize) -> Snapshot {
         live: None,
         events: Vec::new(),
         dropped_events: 0,
+        copied: None,
     };
     snapshot.history = history;
     snapshot

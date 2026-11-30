@@ -1,6 +1,6 @@
 //! Keys in a terminal (ADR 0120, Q12): before any keymap, a key the terminal's mode does not
 //! keep for oso goes to its program, through the host. Each terminal's mode, and whether a
-//! `C-q` or char mode's `C-c` waits, is held here, as key-reading state.
+//! `C-q` waits, is held here, as key-reading state.
 //!
 //! Must not depend on: `app` or the terminal's thread. What goes to a program waits here, each
 //! send bound to the terminal it was meant for, until the host takes it after the event, so that
@@ -73,7 +73,6 @@ impl Dispatcher {
         );
         if routed != Route::Oso {
             state.quoted = false;
-            state.held_c_c = false;
         }
         match routed {
             Route::Oso => None,
@@ -81,10 +80,6 @@ impl Dispatcher {
                 if self.send_to_program(editor, id, ToProgram::Keys(keys)) {
                     self.lossage_sent(key);
                 }
-                Some(Effects::default())
-            }
-            Route::Hold => {
-                state.held_c_c = true;
                 Some(Effects::default())
             }
             Route::SuspendKept => {
@@ -146,7 +141,6 @@ impl Dispatcher {
         match route::route(state, key) {
             Route::Oso => None,
             Route::Send(_) => Some(SENT),
-            Route::Hold => Some("is held, to go to the terminal's program with the next key"),
             Route::SuspendKept => Some("is kept from the session's program"),
             Route::LeaveCharMode => Some("leaves char mode"),
         }
@@ -176,8 +170,8 @@ impl Dispatcher {
     }
 
     /// Sends `text`, an input method's commit or a key's several characters, to the selected
-    /// terminal's program, as a key would go: not while something of oso's is open, and after
-    /// a `C-c` char mode held. Control characters but tab are dropped, as a paste drops them,
+    /// terminal's program, as a key would go: not while something of oso's is open. Control
+    /// characters but tab are dropped, as a paste drops them,
     /// so typed text never carries a sequence of its own. Returns whether it went there; the
     /// caller has held it while `!`, an undo or a macro's replay runs, as it holds keys.
     pub(super) fn text_to_terminal(&mut self, editor: &mut Editor, text: &str) -> bool {
@@ -187,12 +181,7 @@ impl Dispatcher {
             return false;
         }
         let id = window.buffer();
-        let state = self.terminal_keys.entry(id).or_default();
-        let held_c_c = std::mem::take(&mut state.held_c_c);
-        state.quoted = false;
-        if held_c_c && !self.send_to_program(editor, id, ToProgram::Keys(vec![route::C_C])) {
-            return true;
-        }
+        self.terminal_keys.entry(id).or_default().quoted = false;
         let clean: String = text
             .chars()
             .filter(|c| *c == '\t' || !c.is_control())
@@ -203,7 +192,7 @@ impl Dispatcher {
         true
     }
 
-    /// Binds what commands asked of the selected terminal to it, at once: `C-q` and `C-c C-k`
+    /// Binds what commands asked of the selected terminal to it, at once: `C-q` and `C-c M-d`
     /// change how the very next key is read, from the same batch of the dev socket or a
     /// macro's replay, and keys or a paste go to the terminal the command ran in, whatever is
     /// selected when the host acts. Starting a terminal, and a restart, stay for the host.
@@ -228,7 +217,9 @@ impl Dispatcher {
                 }
                 TerminalRequest::Open { .. }
                 | TerminalRequest::Restart
-                | TerminalRequest::Float(_) => {
+                | TerminalRequest::Float(_)
+                | TerminalRequest::CopyMode
+                | TerminalRequest::LeaveCopyMode { .. } => {
                     self.macros.host_asked = true;
                     editor.request_terminal(request);
                 }
@@ -246,6 +237,18 @@ impl Dispatcher {
         self.macro_typed_into(editor, id);
         self.terminal_sends.push((id, send));
         true
+    }
+
+    /// Queues `keys` for the terminal `id`'s program, as keys typed there go: a replay stops
+    /// before a password prompt and a recording notes the terminal. For the key that left copy
+    /// mode (ADR 0203), sent once its terminal shows again. Returns whether they were queued.
+    pub(crate) fn send_keys_to(
+        &mut self,
+        editor: &mut Editor,
+        id: BufferId,
+        keys: Vec<KeyPress>,
+    ) -> bool {
+        self.send_to_program(editor, id, ToProgram::Keys(keys))
     }
 
     /// What waits to go to terminals' programs, each with its terminal, oldest first. What
@@ -270,14 +273,13 @@ impl Dispatcher {
             .map_or(Input::SemiChar, |state| state.input)
     }
 
-    /// Switches the terminal `buffer` between semi-char and char mode (`C-c C-k`).
+    /// Switches the terminal `buffer` between semi-char and char mode (`C-c M-d`).
     pub fn toggle_char_mode(&mut self, buffer: BufferId) {
         let state = self.terminal_keys.entry(buffer).or_default();
         state.input = match state.input {
             Input::SemiChar => Input::Char,
             Input::Char => Input::SemiChar,
         };
-        state.held_c_c = false;
     }
 
     /// Sends the next key in the terminal `buffer` to its program as it is (`C-q`).

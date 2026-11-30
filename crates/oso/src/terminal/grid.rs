@@ -517,6 +517,7 @@ mod tests {
             events: Vec::new(),
             live: None,
             dropped_events: 0,
+            copied: None,
         }
     }
 

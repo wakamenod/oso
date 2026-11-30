@@ -1,0 +1,104 @@
+//! Copy mode's keys through the dispatcher (ADR 0203): `C-c C-t` asks the host for a terminal's
+//! copy, and in the copy, ghostel's keys go back to the terminal, a typed key and `RET` with
+//! it, while every other key moves, marks and copies there.
+//!
+//! Must not depend on: `app`, winit or the terminal's thread; the host's part is the
+//! requests the editor holds.
+
+use oso_core::buffer::Mode;
+use oso_core::editor::{Editor, TerminalRequest};
+use oso_core::window::ViewSize;
+
+use super::Dispatcher;
+use super::terminal_tests::{in_session, in_terminal, send, sent};
+
+/// What the host is asked to do with copy mode (ADR 0203), the only requests left for it.
+fn copy_asks(dispatcher: &mut Dispatcher, editor: &mut Editor) -> Vec<TerminalRequest> {
+    let _ = dispatcher.take_terminal_sends(editor);
+    editor.take_terminal_requests()
+}
+
+/// A terminal's copy shown, with `text`, the point at its start.
+fn in_copy(text: &str) -> (Dispatcher, Editor) {
+    let mut editor = Editor::default();
+    editor.set_view_size(ViewSize::new(10, 40));
+    let terminal = editor.add_terminal_buffer("*terminal*");
+    editor.show(terminal);
+    let copy = editor.add_internal_buffer("*terminal* (copy)", Mode::TerminalCopy);
+    editor.set_internal_text(copy, text);
+    let window = editor.window().id();
+    editor.show_in(window, copy);
+    (Dispatcher::new(), editor)
+}
+
+/// `C-c C-t`, ghostel's key, asks for copy mode in a terminal and in a session's terminal,
+/// whose session mode left the key to it.
+#[test]
+fn c_c_c_t_asks_for_copy_mode_and_sends_nothing() {
+    for (mut dispatcher, mut editor) in [in_terminal(), in_session()] {
+        send(&mut dispatcher, &mut editor, "C-c C-t");
+        assert!(sent(&mut dispatcher, &mut editor).is_empty());
+        assert_eq!(
+            copy_asks(&mut dispatcher, &mut editor),
+            [TerminalRequest::CopyMode]
+        );
+    }
+}
+
+/// ghostel's fast exit: `q`, `C-g`, `C-c C-t` and `C-c C-j` go back with nothing sent, a typed
+/// character and `RET` go back and are sent.
+#[test]
+fn a_copy_goes_back_on_its_keys_and_sends_the_key_typed() {
+    let leave = |keys: &str| TerminalRequest::LeaveCopyMode {
+        keys: super::terminal_tests::keys(keys),
+    };
+    for (typed, asked) in [
+        ("q", TerminalRequest::LeaveCopyMode { keys: Vec::new() }),
+        ("C-g", TerminalRequest::LeaveCopyMode { keys: Vec::new() }),
+        (
+            "C-c C-t",
+            TerminalRequest::LeaveCopyMode { keys: Vec::new() },
+        ),
+        (
+            "C-c C-j",
+            TerminalRequest::LeaveCopyMode { keys: Vec::new() },
+        ),
+        ("a", leave("a")),
+        ("RET", leave("RET")),
+    ] {
+        let (mut dispatcher, mut editor) = in_copy("one\ntwo");
+        send(&mut dispatcher, &mut editor, typed);
+        assert_eq!(copy_asks(&mut dispatcher, &mut editor), [asked], "{typed}");
+    }
+}
+
+/// Every other key moves, searches and marks in the copy, which no key changes.
+#[test]
+fn a_copy_moves_marks_and_copies_with_m_w() {
+    let (mut dispatcher, mut editor) = in_copy("one\ntwo three");
+    send(&mut dispatcher, &mut editor, "C-n C-SPC M-f");
+    assert!(copy_asks(&mut dispatcher, &mut editor).is_empty());
+    send(&mut dispatcher, &mut editor, "M-w");
+    assert_eq!(
+        copy_asks(&mut dispatcher, &mut editor),
+        [TerminalRequest::LeaveCopyMode { keys: Vec::new() }]
+    );
+    let newest = editor
+        .kill_ring()
+        .get(0)
+        .map(oso_core::kill::KillEntry::joined);
+    assert_eq!(newest.as_deref(), Some("two"));
+    assert_eq!(editor.current().1.text().to_string(), "one\ntwo three");
+}
+
+/// `M-w` with no region only goes back, as ghostel's does.
+#[test]
+fn m_w_with_no_region_copies_nothing_and_goes_back() {
+    let (mut dispatcher, mut editor) = in_copy("one");
+    send(&mut dispatcher, &mut editor, "M-w");
+    assert_eq!(
+        copy_asks(&mut dispatcher, &mut editor),
+        [TerminalRequest::LeaveCopyMode { keys: Vec::new() }]
+    );
+    assert!(editor.kill_ring().get(0).is_none());
+}

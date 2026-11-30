@@ -72,6 +72,8 @@ enum Request {
     Palette(Palette),
     /// Read the live screen's last rows while the view is scrolled back: this many, 0 for none.
     Live(u16),
+    /// Read the screen and the scrollback as text for copy mode, answering this ask.
+    Copy(u64),
     Recycle(Snapshot),
     HangUp,
     /// a restart (ADR 0120, step 11; ADR 0133): see `handoff`.
@@ -287,6 +289,14 @@ impl Terminal {
     /// (`Snapshot::live`). 0, the default, stops it. At most `limits::LIVE_ROWS_MAX`.
     pub fn read_live(&self, rows: u16) {
         self.request(Request::Live(rows));
+    }
+
+    /// Reads the screen in use and its scrollback as text for copy mode (ADR 0203), on the
+    /// terminal's thread between reads: the next snapshot it sends carries them as
+    /// `Snapshot::copied`, with `ask`. At most `limits::COPY_BYTES_MAX` bytes. The program
+    /// keeps running and its output keeps coming in snapshots.
+    pub fn read_copy(&self, ask: u64) {
+        self.request(Request::Copy(ask));
     }
 
     fn input(&self, input: Input) -> Result<(), QueueFull> {

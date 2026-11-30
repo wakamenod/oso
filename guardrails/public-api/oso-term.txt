@@ -1,5 +1,6 @@
 pub mod oso_term
 pub mod oso_term::limits
+pub const oso_term::limits::COPY_BYTES_MAX: usize
 pub const oso_term::limits::INPUT_QUEUE_MAX: usize
 pub const oso_term::limits::LIVE_ROWS_MAX: u16
 pub const oso_term::limits::LIVE_ROW_BYTES_MAX: usize
@@ -236,6 +237,22 @@ impl core::fmt::Debug for oso_term::Cell
 pub fn oso_term::Cell::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_term::Cell
 impl core::marker::StructuralPartialEq for oso_term::Cell
+pub struct oso_term::Copied
+pub oso_term::Copied::ask: u64
+pub oso_term::Copied::cursor: core::option::Option<oso_term::Place>
+pub oso_term::Copied::cut: usize
+pub oso_term::Copied::text: alloc::string::String
+pub oso_term::Copied::view_top: oso_term::Place
+impl core::clone::Clone for oso_term::Copied
+pub fn oso_term::Copied::clone(&self) -> oso_term::Copied
+impl core::cmp::Eq for oso_term::Copied
+impl core::cmp::PartialEq for oso_term::Copied
+pub fn oso_term::Copied::eq(&self, &oso_term::Copied) -> bool
+impl core::default::Default for oso_term::Copied
+pub fn oso_term::Copied::default() -> oso_term::Copied
+impl core::fmt::Debug for oso_term::Copied
+pub fn oso_term::Copied::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_term::Copied
 pub struct oso_term::Cursor
 pub oso_term::Cursor::blinking: bool
 pub oso_term::Cursor::column: u16
@@ -297,6 +314,20 @@ impl core::fmt::Debug for oso_term::Palette
 pub fn oso_term::Palette::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_term::Palette
 impl core::marker::StructuralPartialEq for oso_term::Palette
+pub struct oso_term::Place
+pub oso_term::Place::byte: usize
+pub oso_term::Place::line: usize
+impl core::clone::Clone for oso_term::Place
+pub fn oso_term::Place::clone(&self) -> oso_term::Place
+impl core::cmp::Eq for oso_term::Place
+impl core::cmp::PartialEq for oso_term::Place
+pub fn oso_term::Place::eq(&self, &oso_term::Place) -> bool
+impl core::default::Default for oso_term::Place
+pub fn oso_term::Place::default() -> oso_term::Place
+impl core::fmt::Debug for oso_term::Place
+pub fn oso_term::Place::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_term::Place
+impl core::marker::StructuralPartialEq for oso_term::Place
 pub struct oso_term::Pointer
 pub oso_term::Pointer::action: oso_term::PointerAction
 pub oso_term::Pointer::column: u16
@@ -358,6 +389,7 @@ impl core::fmt::Debug for oso_term::Row
 pub fn oso_term::Row::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_term::Row
 pub struct oso_term::Snapshot
+pub oso_term::Snapshot::copied: core::option::Option<alloc::boxed::Box<oso_term::Copied>>
 pub oso_term::Snapshot::cursor: oso_term::Cursor
 pub oso_term::Snapshot::dropped_events: u32
 pub oso_term::Snapshot::echo_off: bool
@@ -400,6 +432,7 @@ impl oso_term::Terminal
 pub fn oso_term::Terminal::hang_up(&self)
 pub fn oso_term::Terminal::paste(&self, alloc::string::String, bool) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::pid(&self) -> core::option::Option<u32>
+pub fn oso_term::Terminal::read_copy(&self, u64)
 pub fn oso_term::Terminal::read_live(&self, u16)
 pub fn oso_term::Terminal::recycle(&self, oso_term::Snapshot)
 pub fn oso_term::Terminal::resize(&self, oso_platform::process::pty::Size)

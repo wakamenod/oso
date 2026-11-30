@@ -1,6 +1,6 @@
 //! A terminal's snapshots in the app (ADR 0120): the next frame takes a ready one, a terminal
 //! no window shows is looked at a few times a second, and each snapshot's rows, password
-//! verdict and events go where they belong.
+//! verdict and events go where they belong, and a copy it read for copy mode to `copy`.
 //!
 //! Must not depend on: how a frame is drawn.
 
@@ -84,6 +84,7 @@ impl App {
         let mut secret = Vec::new();
         let mut reported = Vec::new();
         let mut moved = Vec::new();
+        let mut copied = Vec::new();
         let mut again = false;
         let host = self.terminals.host_name.as_deref();
         for (id, hosted) in self.terminals.map.iter_mut() {
@@ -94,6 +95,9 @@ impl App {
             // looks again, so that this one takes one only.
             again = true;
             hosted.grid.merge(&mut snapshot);
+            if let Some(read) = snapshot.copied.take() {
+                copied.push((id, read));
+            }
             let buffer = self.editor.buffer(id);
             let (echo_off, job) = flags(&snapshot, buffer);
             reported.push((id, echo_off, job));
@@ -132,6 +136,9 @@ impl App {
         }
         for (id, directory) in moved {
             self.editor.set_reported_directory(id, directory);
+        }
+        for (id, read) in copied {
+            self.copy_read(id, *read);
         }
         self.terminals_ended(ended);
         // A password prompt is a secret from the snapshot on: secure input, the log and the

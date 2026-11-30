@@ -659,6 +659,10 @@ mod tests {
         // (ADR 0120, Q16).
         "terminal-allow-agent-read",
         "terminal-char-mode",
+        "terminal-copy-mode",
+        "terminal-copy-mode-copy",
+        "terminal-copy-mode-exit",
+        "terminal-copy-mode-exit-and-send",
         "terminal-deny-agent-read",
         // The floating terminal starts a shell and takes the person's keys (ADR 0202).
         "terminal-float-cycle-position",
@@ -668,6 +672,7 @@ mod tests {
         "terminal-paste-lines",
         "terminal-send-interrupt",
         "terminal-send-next-key",
+        "terminal-semi-char-mode",
         "terminal-yank",
         // A git status runs git, which stages and unstages, and visits a file (ADR 0127).
         "git-refresh",

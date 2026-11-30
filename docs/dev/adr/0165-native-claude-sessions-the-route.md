@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30); part 4d-2's `C-c C-t` in a TUI session's terminal is copy mode's, by 0203 (2026-11-30)
 - Date: 2026-11-21
 
 ## Context
@@ -2265,7 +2265,7 @@ The author's (a) on Q4-5 to Q4-8 of 2026-11-23, through the space's orchestrator
 - **`session-switch-mode`** (`Person`): `C-c a t`, the Agents menu's new head `t`, in its
   "Session" group (Q4-8 (a)), which ADR 0143 had kept for ADR 0129's dictation; from the
   transcript or its composer, whose `C-c C-t` stays the to-do strip's (part 3e). A TUI
-  session's terminal has `C-c C-t` (part 4d-2).
+  session's terminal had `C-c C-t` too (part 4d-2), until ADR 0203 gave it to copy mode.
 - **When.** A native session switches while it is idle, done or stopped. It is refused while
   its process starts, a turn is under way, it is being interrupted (step 2c), its permission
   mode is being changed (part 3b), it asks the person (a card, a plan's edit among them), or
@@ -2347,8 +2347,9 @@ The author's (a) on Q4-5 to Q4-8 of 2026-11-23, through the space's orchestrator
 The author's (a) on Q4-6 and Q4-8 of 2026-11-23, through the space's orchestrator: the other way
 of "One session, and the TUI as a hand-off" (Q3).
 
-- **`session-switch-mode`** in a TUI session's terminal: `C-c C-t` there (session mode's key,
-  as the Agents menu's head `t` is `C-c a t`), or `C-c a t`. A native session's transcript and
+- **`session-switch-mode`** in a TUI session's terminal: `C-c a t` (as amended by
+  [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md), whose copy mode takes `C-c C-t`
+  there; before, session mode's `C-c C-t` too). A native session's transcript and
   composer keep `C-c C-t` for the to-do strip (part 3e): session mode's `C-c C-t` is not bound
   there (`NOT_NATIVE`).
 - **When.** While the TUI's screen says it is idle, done or ready for review (ADR 0121's

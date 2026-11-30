@@ -1,7 +1,9 @@
 //! What a buffer knows of the agent channel (ADR 0085): whether the channel opened it, so
 //! that the channel saves it only once the person agrees, and whether a path's name says
 //! the file may hold secrets, which the channel refuses to open, a review judges the names its
-//! files go by with, and a review's side is opened for highlighting under (ADR 0122).
+//! files go by with, and a review's side is opened for highlighting under (ADR 0122); and
+//! whether the channel may read its text at all, which a terminal's copy has from its terminal
+//! (ADR 0203).
 //!
 //! Must not depend on: the editor or the host's channel.
 
@@ -23,6 +25,27 @@ impl Buffer {
     /// side (ADR 0122), is opened for highlighting with this verdict.
     pub fn judge_name(path: &Path) -> Verdict {
         crate::secret::judge_name(path)
+    }
+
+    /// Keeps the text from the agent channel from now on: for a buffer that shows what only the
+    /// person may read, such as a hosted session's screen in `*Session explain*` (ADR 0121).
+    /// Unlike a secret, it changes nothing else: the channel still acts while it is shown, and
+    /// the person's kills, emergency copies, secure input and the modeline are as they were.
+    pub fn withhold_from_agents(&mut self) {
+        self.withheld_from_agents = true;
+    }
+
+    /// Keeps the text from the agent channel, or lets it read it again: for a buffer whose
+    /// readability follows another's, as a terminal's copy follows its terminal's (ADR 0203).
+    /// [`Self::withhold_from_agents`] is for a buffer that is the person's for good.
+    pub fn set_withheld_from_agents(&mut self, withheld: bool) {
+        self.withheld_from_agents = withheld;
+    }
+
+    /// Whether the agent channel may not read the text, though it may hold no secret: see
+    /// [`Self::withhold_from_agents`]. The channel checks [`Self::is_secret`] as well.
+    pub fn withheld_from_agents(&self) -> bool {
+        self.withheld_from_agents
     }
 
     /// Notes that the agent channel opened it.

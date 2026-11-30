@@ -1,6 +1,6 @@
 # 0120. The terminal
 
-- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183 and 0202;
+- Status: Accepted, amended by 0132, 0133, 0137, 0141, 0143, 0154, 0156, 0169, 0173, 0183, 0202 and 0203;
   0121's "A scrolled-back terminal's state, as amended" (2026-11-29)
 - Date: 2026-11-12
 
@@ -258,6 +258,10 @@ As popterm, with oso's floats ([ADR 0072](0072-floating-windows-the-minibuffer-a
 
 ### Copy mode and the live search (Q14)
 
+*Amended by [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md): copy mode is on
+`C-c C-t` with ghostel's keys, the live search below is dropped (`C-s` will enter copy mode and
+search there), and on the alternate screen the copy holds that screen only.*
+
 The author chose both.
 
 - **`C-s` searches the live terminal in place,** as isearch does in a buffer
@@ -303,6 +307,9 @@ The author chose both.
     nothing;
   - `M-p` and `M-n`, which send `C-p` and `C-n`. `C-q M-p` sends `M-p`;
   - `` C-` `` and `C-~`, and `C-M-p` while the floating terminal shows.
+- *Amended by [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md): the `C-c` prefix
+  has `C-c C-t` copy mode, `C-c C-j` semi-char mode and `C-c M-d` char mode, as ghostel's, and
+  char mode leaves on `M-RET` and sends `C-c` at once.*
 - **Char mode** sends every key except `C-c C-k`, which leaves it, and `` C-` ``, so the floating
   terminal can always hide. Line mode is not built.
 - **The encoder** writes the xterm forms and, once a program pushes kitty keyboard flags, the kitty

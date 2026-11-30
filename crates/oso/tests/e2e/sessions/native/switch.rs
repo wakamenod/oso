@@ -321,12 +321,12 @@ pub(super) fn taken_back(app: &mut super::super::super::harness::App) {
     app.wait_for("the transcript taken back", back_natively);
 }
 
-/// `C-c C-t` in the TUI's terminal, again until the tracker has judged the TUI's screen: until
+/// `C-c a t` in the TUI's terminal (its `C-c C-t` is copy mode's, ADR 0203), again until the tracker has judged the TUI's screen: until
 /// then its state is not known, and the switch says so.
 pub(super) fn switch_back(app: &mut super::super::super::harness::App) {
     let started = Instant::now();
     loop {
-        app.send_keys("C-c C-t");
+        app.send_keys("C-c a t");
         let state = app.wait_for("the switch's answer", |state| {
             state["echo"].as_str().is_some_and(|echo| {
                 echo.contains("comes back natively") || echo.contains("not known yet")
@@ -413,7 +413,7 @@ fn a_tui_stopped_before_its_claude_ended_is_taken_back_only_once_it_is_gone() {
             "the TUI ended already"
         );
     }
-    app.send_keys("C-c C-t");
+    app.send_keys("C-c a t");
     let native = args(&flow, 3);
     assert_eq!(flag(&native, "resume"), Some(id.as_str()), "{native:?}");
     // Never two writers: the native `claude -p` started once the TUI's had exited.

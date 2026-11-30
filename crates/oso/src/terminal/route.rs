@@ -1,7 +1,7 @@
 //! Which keys in a terminal are oso's and which go to its program (ADR 0120, Q12): semi-char
 //! mode keeps `C-x`, `M-x`, the `C-c` prefix, `C-q`, `C-y`, `` C-` ``, `C-~`, ``C-M-` `` and every
-//! Super key (ADR 0143, ADR 0202); char mode keeps only `C-c C-k`, which leaves it, `C-c C-c`, which sends
-//! one `C-c` there too, and `` C-` ``, so that the floating terminal always hides. While the
+//! Super key (ADR 0143, ADR 0202); char mode, as ghostel's, keeps only `M-RET`, which leaves it,
+//! and `` C-` ``, so that the floating terminal always hides (ADR 0203). While the
 //! floating terminal shows, `C-M-p` in it is oso's in either mode, which moves it (ADR 0202).
 //! Anything of oso's that is open, a prompt or a key sequence, takes every key.
 //! In a session's terminal, semi-char mode also keeps `C-z` from the program, which would
@@ -9,7 +9,7 @@
 //!
 //! Must not depend on: `app`, `dispatch` or the terminal's thread; this is a pure decision.
 
-use oso_core::key::{Key, KeyPress, Modifiers};
+use oso_core::key::{Key, KeyPress, Modifiers, NamedKey};
 
 /// How a terminal reads keys.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub(crate) enum Input {
     /// Every key goes to the program but oso's few (the default).
     #[default]
     SemiChar,
-    /// Every key goes to the program but `C-c C-k`.
+    /// Every key goes to the program but `M-RET`.
     Char,
 }
 
@@ -39,9 +39,7 @@ pub(crate) enum Route {
     Oso,
     /// Sent to the program, in this order.
     Send(Vec<KeyPress>),
-    /// Held until the next key: char mode's `C-c`.
-    Hold,
-    /// Char mode's `C-c C-k`: back to semi-char mode.
+    /// Char mode's `M-RET`: back to semi-char mode.
     LeaveCharMode,
     /// `C-z` in a session's terminal, kept from its program (ADR 0132, Q7): Claude Code would
     /// suspend itself, and as its process group has no shell, nothing would resume it.
@@ -57,8 +55,6 @@ pub(crate) struct State {
     pub oso_busy: bool,
     /// `C-q` came: the next key goes to the program as it is.
     pub quoted: bool,
-    /// Char mode's `C-c` came, and waits for the next key.
-    pub held_c_c: bool,
     /// The terminal hosts an agent session (ADR 0132).
     pub session: bool,
     /// The terminal shows in the floating terminal, which is selected (ADR 0202).
@@ -71,10 +67,17 @@ pub(crate) const C_C: KeyPress = KeyPress {
     key: Key::Char('c'),
 };
 
-/// `C-k`, which after `C-c` leaves char mode, and switches it in semi-char mode.
-pub(crate) const C_K: KeyPress = KeyPress {
-    modifiers: Modifiers::CONTROL,
-    key: Key::Char('k'),
+/// `M-d`, which after `C-c` switches semi-char mode to char mode, as ghostel's `C-c M-d`
+/// (ADR 0203).
+pub(crate) const M_D: KeyPress = KeyPress {
+    modifiers: Modifiers::META,
+    key: Key::Char('d'),
+};
+
+/// `M-RET`, which leaves char mode, as ghostel's (ADR 0203).
+const M_RET: KeyPress = KeyPress {
+    modifiers: Modifiers::META,
+    key: Key::Named(NamedKey::Return),
 };
 
 /// `C-z`.
@@ -118,7 +121,7 @@ fn oso_keeps(key: KeyPress) -> bool {
     control('x') || control('c') || control('q') || control('y') || float || meta_x || sup
 }
 
-/// Where `key` goes. The caller clears `quoted` and `held_c_c` once a key was routed.
+/// Where `key` goes. The caller clears `quoted` once a key was routed.
 pub(crate) fn route(state: State, key: KeyPress) -> Route {
     if state.oso_busy {
         return Route::Oso;
@@ -126,24 +129,14 @@ pub(crate) fn route(state: State, key: KeyPress) -> Route {
     if state.quoted {
         return Route::Send(vec![key]);
     }
-    if state.float && is_c_m_p(key) && !state.held_c_c {
+    if state.float && is_c_m_p(key) {
         return Route::Oso;
     }
     match state.input {
         Input::SemiChar if oso_keeps(key) => Route::Oso,
         Input::SemiChar if state.session && key == C_Z => Route::SuspendKept,
         Input::SemiChar => Route::Send(vec![key]),
-        Input::Char if state.held_c_c => {
-            if key == C_K {
-                Route::LeaveCharMode
-            } else if key == C_C {
-                // `C-c C-c` sends one `C-c`, as in semi-char mode and Emacs's term.
-                Route::Send(vec![C_C])
-            } else {
-                Route::Send(vec![C_C, key])
-            }
-        }
-        Input::Char if key == C_C => Route::Hold,
+        Input::Char if key == M_RET => Route::LeaveCharMode,
         Input::Char if key == C_BACKTICK => Route::Oso,
         Input::Char => Route::Send(vec![key]),
     }
@@ -153,7 +146,7 @@ pub(crate) fn route(state: State, key: KeyPress) -> Route {
 mod tests {
     use oso_core::key::KeyPress;
 
-    use super::{C_C, Input, Route, State, route};
+    use super::{Input, Route, State, route};
 
     fn key(name: &str) -> KeyPress {
         name.parse().unwrap()
@@ -214,16 +207,6 @@ mod tests {
                 assert_eq!(route(quoted, key(name)), Route::Send(vec![key(name)]));
             }
         }
-        // After char mode's `C-c`, `C-M-p` goes with it, as any key does.
-        let held = State {
-            float: true,
-            held_c_c: true,
-            ..char_mode()
-        };
-        assert_eq!(
-            route(held, key("C-M-p")),
-            Route::Send(vec![C_C, key("C-M-p")])
-        );
     }
 
     #[test]
@@ -309,21 +292,21 @@ mod tests {
     }
 
     #[test]
-    fn char_mode_sends_every_key_but_c_c_c_k() {
-        for name in ["C-x", "M-x", "C-q", "C-y", "a", "C-g", "s-a", "C-M-s-A"] {
+    fn char_mode_sends_every_key_but_m_ret_as_ghostel_s() {
+        for name in [
+            "C-x", "M-x", "C-c", "C-q", "C-y", "a", "C-g", "s-a", "C-M-s-A", "C-k", "RET",
+        ] {
             assert_eq!(
                 route(char_mode(), key(name)),
                 Route::Send(vec![key(name)]),
                 "{name}"
             );
         }
-        assert_eq!(route(char_mode(), C_C), Route::Hold);
-        let held = State {
-            held_c_c: true,
-            ..char_mode()
-        };
-        assert_eq!(route(held, key("C-k")), Route::LeaveCharMode);
-        assert_eq!(route(held, C_C), Route::Send(vec![C_C]));
-        assert_eq!(route(held, key("a")), Route::Send(vec![C_C, key("a")]));
+        assert_eq!(route(char_mode(), key("M-RET")), Route::LeaveCharMode);
+        assert_eq!(
+            route(semi(), key("M-RET")),
+            Route::Send(vec![key("M-RET")]),
+            "semi-char mode sends it"
+        );
     }
 }

@@ -54,13 +54,13 @@ impl Dispatcher {
     /// (ADR 0132). They wait for a pending prefix key as [`Dispatcher::set_user_keymap`]'s do,
     /// and the keymap this replaces now is returned in the same way.
     ///
-    /// Keys that would take `C-c C-c` or `C-c C-k` from the terminal are not put in, as the
+    /// Keys that would take `C-c C-c` or `C-c M-d` from the terminal are not put in, as the
     /// configuration refuses them: `C-c` would no longer reach the program, or char mode
-    /// would not switch. The default line is said then.
+    /// would not start. The default line is said then.
     pub fn set_session_keys(&mut self, keys: Keymap, help: Option<String>) -> Option<Keymap> {
         let takes = |key| keys.lookup(&[route::C_C, key]).is_some();
-        let (keys, help) = if takes(route::C_C) || takes(route::C_K) {
-            log::warn!("session keys that bind C-c C-c or C-c C-k were not put in");
+        let (keys, help) = if takes(route::C_C) || takes(route::M_D) {
+            log::warn!("session keys that bind C-c C-c or C-c M-d were not put in");
             (Keymap::new(), None)
         } else {
             (keys, help)

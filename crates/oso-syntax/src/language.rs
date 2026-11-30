@@ -98,6 +98,7 @@ impl Language {
             | Mode::ReviewFiles
             | Mode::ReviewCommits
             | Mode::Terminal
+            | Mode::TerminalCopy
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph

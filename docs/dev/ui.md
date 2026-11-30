@@ -372,7 +372,7 @@ are rounded.
 ```
 
 - `consult-line`, on `M-s l` and the `search` menu's `l`, opens the centred float, `Go to line:`,
-  over the buffer the window shows. In a terminal it says to search in copy mode, `C-c C-j`.
+  over the buffer the window shows. In a terminal it says to search in copy mode, `C-c C-t`.
 - What is typed is read as `project-search` reads it: parts in any order, `=` and `!`, an
   expression where one reads, smart case, and romaji also matching its kana. Every key searches,
   one character too; with nothing typed, or only `!` parts, every line that is not empty is
@@ -1283,12 +1283,24 @@ step 3):
   them; the next key sent to the program goes back to the bottom.
 - **Semi-char mode**, the default, sends every key to the program but `C-x` and `M-x`, the
   `C-c` prefix, `C-q`, `C-y` and every key with Super (ADR 0143), and every key while a prompt, a
-  search or a key sequence of oso's is open. `C-c C-c` sends `C-c`; `C-c C-k` switches to char
-  mode; `C-c a` opens the Agents menu; `C-c` and any other key sends both, the global and the user's `C-c` bindings among them: in a terminal, `C-c` is the
+  search or a key sequence of oso's is open. `C-c C-c` sends `C-c`; `C-c C-t` is copy mode and
+  `C-c M-d` switches to char mode, as ghostel's
+  ([ADR 0203](adr/0203-terminal-copy-mode-as-the-authors-ghostel.md)); `C-c a` opens the Agents menu; `C-c` and any other key sends both, the global and the user's `C-c` bindings among them: in a terminal, `C-c` is the
   terminal's. `C-q` sends the next key as it is, oso's own among them. Text the input method
   commits goes as a key does.
-- **Char mode** sends every key but `C-c C-k`, which comes back to semi-char mode; `C-c C-c`
-  sends one `C-c` there too, and `C-c` with any other key sends both.
+- **Char mode** sends every key as it is, `C-c` among them, but `M-RET`, which comes back to
+  semi-char mode, and `` C-` ``.
+- **Copy mode** (`C-c C-t`, [ADR 0203](adr/0203-terminal-copy-mode-as-the-authors-ghostel.md))
+  freezes the screen and scrollback into `NAME (copy)`, read-only, shown in the terminal's
+  place, with the modeline's mode `Copy`: soft-wrapped rows joined into their line, trailing
+  spaces dropped, at most 64 MiB of the newest rows (the echo area says how many older ones were
+  left out). The point is at the terminal's cursor if the view showed it, else at the view's
+  top. Every text command works there. `q`, `C-g`, `C-c C-t` and `C-c C-j` go back to the live
+  terminal at its bottom; `M-w` and `C-w` copy the region and go back; `RET` and a typed
+  character go back and are sent. The program keeps running meanwhile. On a full-screen
+  program's alternate screen, the copy holds that screen only. Agents read the copy only while
+  they may read its terminal and its program reads no password. Not in the floating terminal
+  yet.
 - Keys are encoded on the terminal's thread against the program's modes, in xterm's forms, or
   the kitty keyboard protocol's once the program pushes it, so `S-RET` reaches a program that
   reads it. `M-` is sent as Alt, with an `ESC` before the key.

@@ -1,0 +1,193 @@
+# 0203. Terminal copy mode, as the author's ghostel
+
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); step 1 built
+- Date: 2026-11-30
+
+## Context
+
+[ADR 0120](0120-the-terminal.md) designs a copy mode (Q14, step 6, not built): `C-c C-j` freezes
+a terminal's screen and scrollback into a read-only internal buffer, built on the terminal's
+thread and shown at the same place, where every text command works; `q` or `C-c C-k` returns to
+the live terminal, which kept running. Beside it, ADR 0120 designs a live search, `C-s` on the
+terminal's thread (step 5, not built either).
+
+The author uses ghostel in Emacs, and asked that oso's copy mode have ghostel's keys and
+commands. ghostel's copy mode, as its 2026-11-16 release has it, differs from ADR 0120's:
+
+- **Its key is `C-c C-t`,** which toggles it. `C-c C-j` is ghostel's way back to semi-char mode,
+  from copy mode among others; `C-c M-d` enters char mode and `M-RET` leaves it.
+- **It leaves fast** (`ghostel-readonly-fast-exit`, on by default and in the author's setup):
+  `q` and `C-g` go back; a key that types a character, and `RET`, go back and send it to the
+  program; `M-w` and `C-w` copy the region and go back.
+- **Leaving** drops the region, and shows the live screen at its bottom, in the mode it came from.
+- **What it copies** has soft-wrapped rows joined and trailing whitespace dropped.
+- **Output goes on meanwhile:** ghostel stops redrawing, not reading, and shows what came once
+  it is left. Its buffer always holds the whole scrollback, so there is nothing to build.
+- It is also entered on its own: by the mark becoming active in semi-char mode, a mouse
+  selection, point leaving the cursor (isearch, consult-line, avy), and prompt and link motion.
+  The author's semi-char `C-s` is `consult-line`, so their search in a terminal lands in copy mode.
+
+The plan sent to the author on 2026-11-30 compared the two and put questions; the author
+answered, through the orchestrator:
+
+- Q1 (a): this ADR amends ADR 0120.
+- Q2 (b): char mode takes ghostel's keys alone, `C-c M-d` and `M-RET`; `C-c C-k` goes. That
+  changes what the author chose on 2026-11-13 (ADR 0120, step 4a), as this ADR says below.
+- Q3 (a): a key that types a character, and `RET`, leave and are sent.
+- Q4 (b): a mouse drag enters copy mode with its cells as the region, as ghostel's does (step 2).
+- Q5 (a): text only first; colors in a later step.
+- Q6 (a): no ghostel "Emacs mode" (read-only with output streaming).
+- Q7 (a): `C-s` in a terminal will be copy mode and isearch, or `M-s l`; ADR 0120's live search
+  on the terminal's thread is dropped.
+- Q8 (a): at most 64 MiB of text; past it the oldest rows are left out and the echo area says so.
+- Q-A (a): `TerminalRequest::CopyMode` and `TerminalRequest::LeaveCopyMode`.
+- Q-B (b): the copy follows its terminal for the agent channel, as ADR 0120 has it, also when
+  the person's leave changes later.
+- Q-C (a): the copy's name is its terminal's with ` (copy)`; the modeline's mode says `Copy`.
+- A session's terminal (b): `C-c C-t` is copy mode there too, and `session-switch-mode` keeps
+  `C-c a t` only.
+- The author also approved, as proposed: the notice in the echo area, not in the text; char
+  mode sending `C-c` at once; the alternate screen copied alone.
+
+They approved the public items below.
+
+## Decision
+
+### Entering and leaving
+
+- **`C-c C-t` (`terminal-copy-mode`) freezes the selected terminal's screen and scrollback into
+  its copy,** a read-only internal buffer, `NAME (copy)` in `Mode::TerminalCopy`, shown in the
+  terminal's window in its place. In a session's terminal too. The point goes to the terminal's
+  cursor while the cursor is among the rows the view showed, else to the view's first row; the
+  window's first row is the line the terminal's view showed first.
+- **In the copy, every text command works:** motion, isearch and migemo, `M-s l`, jumps (`M-j`),
+  the mark and the region. Nothing edits it.
+- **Its own keys, as ghostel's with its fast exit:**
+  - `q`, `C-g`, `C-c C-t` and `C-c C-j` (`terminal-copy-mode-exit`) go back.
+  - `M-w` and `C-w` (`terminal-copy-mode-copy`) copy the region to the kill ring and the
+    clipboard, if one is active, and go back.
+  - `RET` and every key that types a character (`terminal-copy-mode-exit-and-send`) go back and
+    send it to the program, as typed there: a replay stops before a password prompt and a
+    recording notes the terminal (ADR 0120, Q17).
+- **Going back** shows the terminal again in the window the copy showed in, at the bottom of its
+  view, and drops the copy, freed off the UI thread. Its region goes with it. Killing the copy
+  with `C-x k` drops it the same way, and the terminal stays where it was.
+- **`C-c C-j` (`terminal-semi-char-mode`)** goes back from a copy; in a terminal in semi-char
+  mode it changes nothing.
+
+### What the copy holds
+
+- **The screen in use and its scrollback as logical lines:** soft-wrapped rows joined into the
+  line they continue, a space at the wrap kept, trailing spaces dropped from each line, and no
+  blank lines at the end. No colors yet (Q5).
+- **At most 64 MiB** (`limits::COPY_BYTES_MAX`), each row counting its text and a line feed:
+  past it the oldest rows are left out and the echo area says how many (Q8).
+- **On the alternate screen,** a full-screen program's, the copy holds that screen only: the
+  library formats the screen in use. ADR 0120's "Copy mode reaches the rest" does not hold.
+- **Long lines wrap** in the copy's window as any buffer's do (ADR 0100), at spaces: a line the
+  terminal wrapped at a column may break at another there.
+
+### How it is built
+
+- **The terminal's thread reads it,** between reads, when the UI asks (`Terminal::read_copy`):
+  one formatter, plain text, each row a line with its spaces kept, read a block of 64 rows at a
+  time from the bottom, each row's soft wrap from its grid reference, and the cursor's cell
+  formatted for the bytes before it. The answer rides the next snapshot (`Snapshot::copied`).
+  The program keeps running, and its output keeps coming in snapshots.
+- **`oso-terminal-copy` builds the buffer's text** from it, off the UI thread, which puts it in
+  at O(1) (`Editor::set_internal_reloaded`).
+- Keys typed in the few milliseconds before the copy shows still go to the program.
+- Nothing of the copy reaches a log, the disk, an emergency copy or a restart: it is an internal
+  buffer, and a restart does not carry it.
+
+### The agent channel
+
+- **The copy follows its terminal** (Q-B): withheld from the channel unless the person let
+  agents read the terminal (`terminal-allow-agent-read`) and its program reads no password, and
+  withheld once the terminal goes. The host sets it after each event
+  (`Buffer::set_withheld_from_agents`), so a leave given or taken back later reaches the copy too.
+- Every copy mode command is `Person`: it switches how a terminal is shown, or sends a key.
+
+### Char mode, as ghostel's
+
+- **`C-c M-d` (`terminal-char-mode`) enters char mode, and `M-RET` leaves it.** In char mode
+  every key goes to the program as it is but `M-RET` and `` C-` `` (ADR 0202): `C-c` too, at
+  once, with no `C-c` held for the next key. `C-c C-k` is no key of oso's in a terminal any more:
+  in semi-char mode it sends `C-c C-k`, as any `C-c` key a terminal does not bind.
+- `[keys.session]` refuses `C-c M-d` in place of `C-c C-k`, as how char mode starts.
+
+### Search in a terminal (Q7)
+
+- **`C-s` in a terminal will enter copy mode and search there,** with isearch or `M-s l`, as the
+  author's ghostel does with consult-line. ADR 0120's live search on the terminal's thread, and
+  its budget, are dropped. That step is not built here.
+
+### Public items
+
+- `oso-term`: `Terminal::read_copy(&self, ask: u64)`; `Copied { ask, text, view_top, cursor,
+  cut }` and `Place { line, byte }`; `Snapshot::copied: Option<Box<Copied>>`;
+  `limits::COPY_BYTES_MAX`.
+- `oso-core`: `Mode::TerminalCopy`; `TerminalRequest::CopyMode` and
+  `TerminalRequest::LeaveCopyMode { keys: Vec<KeyPress> }`;
+  `Buffer::set_withheld_from_agents(&mut self, withheld: bool)`.
+
+## Changes to accepted ADRs
+
+- **[ADR 0120](0120-the-terminal.md):**
+  - "Copy mode and the live search (Q14)": copy mode is this ADR's, on `C-c C-t`, left as
+    above; the live search goes (Q7). The alternate screen's copy holds that screen only.
+  - "Input": `C-c C-t` is copy mode, `C-c C-j` semi-char mode and `C-c M-d` char mode in the
+    `C-c` prefix, in place of `C-c C-j` copy mode and `C-c C-k` char mode; `C-s` enters copy mode
+    and searches (a later step). "Char mode sends every key except `C-c C-k`" becomes "except
+    `M-RET`", and its `C-c C-c` sending one `C-c` goes: char mode sends `C-c` at once.
+  - "Steps": step 5's live search goes; its `C-k` copy and `M-p` and `M-n` stay. Step 6's copy
+    mode is this ADR's.
+  - "Cost": the live search's row goes; copy mode's stays.
+- **[ADR 0132](0132-a-session-mode-for-hosted-sessions.md) and
+  [ADR 0143](0143-agent-keys-on-c-c-a-and-an-agents-menu.md):** in a session's terminal, the
+  terminal keeps `C-c C-t` for copy mode, `C-c C-j` and `C-c M-d`; `C-c C-k` is not the
+  terminal's any more, and `[keys.session]` refuses `C-c M-d` in its place.
+- **[ADR 0165](0165-native-claude-sessions-the-route.md), part 4d-2:** a TUI session's terminal
+  no longer has `C-c C-t` for `session-switch-mode`; it is `C-c a t`, as in a native session's
+  buffer. A native session's `C-c C-t` stays its to-do strip's.
+
+## Steps
+
+1. **Copy mode in a window:** the read on the terminal's thread, the bound, the copy's buffer,
+   its keys, going back, the agent channel's following, ghostel's char mode keys and session
+   mode's `C-c C-t`; unit tests, the fuzz target's copy requests, end-to-end flows. In the
+   floating terminal it says it is not there yet.
+2. **ghostel's finish:** `C-a` to a prompt's input, `C-e` before trailing blanks and `M->` to the
+   cursor in a copy; `C-SPC` in semi-char mode and a mouse drag entering copy mode (Q4);
+   OSC 133's prompts in the copy and moving between them (`C-c M-n`, `C-c M-p`); copy mode in the
+   floating terminal.
+3. **Colors** in the copy (Q5).
+4. **`C-s` in a terminal** (Q7).
+
+## Consequences
+
+- The author's ghostel keys work in oso's terminals, sessions' among them.
+- `C-c C-k` in a terminal reaches the program, which it did not before; a person used to it for
+  char mode gets `C-c C-k` sent instead.
+- A copy costs its text twice while it shows, the thread's string and the buffer's rope, at most
+  64 MiB each, and nothing once it is left.
+- `session-switch-mode` loses its key in a TUI session's terminal.
+
+## Alternatives considered
+
+- **ADR 0120's keys (`C-c C-j`, `q` and `C-c C-k`):** not the author's ghostel.
+- **Holding the terminal's rows in a buffer at all times, as ghostel does:** every snapshot would
+  edit a buffer of up to 100,000 lines on the UI thread, against ADR 0120's Q4.
+- **Copying the screen's rows as they are, one a line:** a search or a copy would break at each
+  soft wrap, and `M-w` would need a filter to join them.
+- **The copy withheld from agents always:** simpler, but not what ADR 0120 says (Q-B).
+- **Keeping `C-c C-t` for `session-switch-mode` in a session's terminal:** the author chose copy
+  mode everywhere.
+
+## As built
+
+### Step 1
+
+- The read's cost on the terminal's thread, a release build on an M-series Mac
+  (`measure_copy` in `engine/ghostty/copy.rs`): 10,000 lines of 200 columns in 5.1 ms (worst
+  6.3 ms); 100,000 lines of 200 columns in 64 ms; 10,000 lines of 1000 columns in 17 ms.

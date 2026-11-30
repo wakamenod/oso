@@ -47,10 +47,10 @@ a = false
 "C-c" = "undo"
 "C-c C-c" = "undo"
 "C-c C-c x" = "undo"
-"C-c C-k" = false
+"C-c M-d" = false
 "C-c C-g" = "undo"
 "C-c C-p x" = "undo"
-"C-c C-k x" = "undo"
+"C-c M-d x" = "undo"
 "#,
     );
     let messages = messages(&loaded);
@@ -62,7 +62,7 @@ a = false
             r#"4:1: "C-c": C-c alone begins a session's keys; put a key after it, such as "C-c g""#,
             r#"5:1: "C-c C-c": C-c C-c is not configurable in a session; it sends C-c to Claude Code"#,
             r#"6:1: "C-c C-c x": C-c C-c is not configurable in a session; it sends C-c to Claude Code"#,
-            r#"7:1: "C-c C-k": C-c C-k is not configurable in a session; it ends char mode"#,
+            r#"7:1: "C-c M-d": C-c M-d is not configurable in a session; it starts char mode"#,
             r#"8:1: "C-c C-g": C-g is not configurable; it always cancels"#,
         ]
     );
@@ -75,7 +75,7 @@ a = false
     );
     assert_eq!(
         messages[8],
-        r#"10:1: "C-c C-k x": C-c C-k is not configurable in a session; it ends char mode"#
+        r#"10:1: "C-c M-d x": C-c M-d is not configurable in a session; it starts char mode"#
     );
     assert_eq!(messages.len(), 9);
     assert!(session(&loaded).keys.is_empty());

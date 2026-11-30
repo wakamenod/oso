@@ -44,6 +44,36 @@ pub struct Snapshot {
     pub events: Vec<Event>,
     /// Events left out because a snapshot holds at most 256.
     pub dropped_events: u32,
+    /// The screen and the scrollback as text, as `Terminal::read_copy` asked, in the first
+    /// snapshot sent after the thread read them (ADR 0203).
+    pub copied: Option<Box<Copied>>,
+}
+
+/// The screen in use and its scrollback as copy mode reads them (ADR 0203): logical lines,
+/// soft-wrapped rows joined into the line they continue, trailing spaces dropped from each,
+/// `\n` between them and none after the last, and no blank lines at the end. At most
+/// `limits::COPY_BYTES_MAX` bytes: the oldest rows are left out first. On the alternate
+/// screen it is that screen only, which has no scrollback.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Copied {
+    /// The `ask` given to `Terminal::read_copy`.
+    pub ask: u64,
+    pub text: String,
+    /// Where the view's first row starts, as the snapshot it answers showed it.
+    pub view_top: Place,
+    /// Where the terminal's cursor stands, shown or hidden: before the character in its cell,
+    /// or at the end of its line when that cell is past it. `None` when the library could not
+    /// read the cell.
+    pub cursor: Option<Place>,
+    /// The rows of the scrollback left out, oldest first, to keep within the bound.
+    pub cut: usize,
+}
+
+/// A place in [`Copied::text`]: a line, from 0, and a byte in it, on a character's boundary.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Place {
+    pub line: usize,
+    pub byte: usize,
 }
 
 impl Snapshot {
@@ -60,6 +90,7 @@ impl Snapshot {
             live: None,
             events: Vec::new(),
             dropped_events: 0,
+            copied: None,
         }
     }
 
@@ -69,6 +100,7 @@ impl Snapshot {
         self.live = None;
         self.events.clear();
         self.dropped_events = 0;
+        self.copied = None;
     }
 }
 

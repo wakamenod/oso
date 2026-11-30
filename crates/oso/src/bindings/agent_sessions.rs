@@ -8,8 +8,9 @@
 /// Session mode's keys, in a terminal's buffer that hosts a session, with the terminal's own
 /// (ADR 0143): `C-c C-<letter>` runs the Agents menu's head of that letter, where the terminal and
 /// Emacs leave `C-<letter>` free, and signs keep their `C-c` keys. The menu's other heads are
-/// `C-c a` and the letter, as anywhere. `C-c C-c`, `C-c C-k`, `C-c C-j`, `C-c RET` and `C-c C-s`
-/// stay the terminal's. `C-c C-u` and `C-c C-y`, which yanks the clipboard's image into the
+/// `C-c a` and the letter, as anywhere. `C-c C-c`, `C-c C-k`, `C-c C-j`, `C-c RET`, `C-c C-s`
+/// and `C-c C-t`, copy mode's, stay the terminal's: `session-switch-mode` is `C-c a t` alone
+/// (the author's choice, ADR 0203). `C-c C-u` and `C-c C-y`, which yanks the clipboard's image into the
 /// session as `C-y` yanks text (ADR 0142), are session mode's own, with no head.
 pub const SESSION: &[(&str, &str)] = &[
     ("C-c C-n", "session-next-waiting"),
@@ -21,9 +22,6 @@ pub const SESSION: &[(&str, &str)] = &[
     ("C-c C-a", "session-adopt"),
     ("C-c C-w", "session-worktree"),
     ("C-c C-e", "session-explain"),
-    // A TUI session taken back natively, or a native one handed to the TUI (ADR 0165, part
-    // 4d); a native session's buffer keeps `C-c C-t` for its to-do strip (`NOT_NATIVE`).
-    ("C-c C-t", "session-switch-mode"),
     ("C-c C-f", "session-follow-message"),
     ("C-c C-z", "space-zoom"),
     ("C-c C-v", "review-layout"),
@@ -156,14 +154,10 @@ pub const PLAN: &[(&str, &str)] = &[
 ];
 
 /// Session mode's commands a native session's buffer does not bind: an agent's reads of a
-/// terminal are let in and taken back on its screen, which a native session has none of; and
-/// `session-switch-mode`, whose `C-c C-t` is the to-do strip's there (part 3e), the author's
-/// Q4-8 (a): a native session switches with `C-c a t`.
-pub const NOT_NATIVE: [&str; 3] = [
-    "terminal-allow-agent-read",
-    "terminal-deny-agent-read",
-    "session-switch-mode",
-];
+/// terminal are let in and taken back on its screen, which a native session has none of. A
+/// native session switches with `C-c a t`, as a session's terminal does (ADR 0203), and its
+/// `C-c C-t` is the to-do strip's (part 3e).
+pub const NOT_NATIVE: [&str; 2] = ["terminal-allow-agent-read", "terminal-deny-agent-read"];
 
 /// The keys of `*Spaces*`, above the global ones in it.
 pub const LIST: &[(&str, &str)] = &[

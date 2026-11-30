@@ -408,6 +408,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::ReviewFiles
         | Mode::ReviewCommits
         | Mode::Terminal
+        | Mode::TerminalCopy
         | Mode::Directory
         | Mode::GitStatus
         | Mode::GitGraph
