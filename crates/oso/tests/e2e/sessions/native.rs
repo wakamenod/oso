@@ -591,6 +591,7 @@ mod stopped_waiting;
 mod suggest;
 mod switch;
 mod todo;
+mod windmove;
 mod windows;
 mod wrap;
 

@@ -119,8 +119,8 @@ The facts it builds on (`frame`, `window`, `draw`):
   and showing another buffer (`C-x b`, a visit, a review opening) shows it in the host. A docked
   window's own buffer changes only by its host's `set_dock`, which takes no host docked under
   itself and no buffer docked in another slot.
-- **Up and down** (`windmove`) step from a host to its docks and back, top to bottom; left and
-  right go as the host does.
+- **Up and down** (`windmove`) step from a host to its docks and back, top to bottom; down from
+  the last dock goes to the window under the host. Left and right go as the host does.
 - **The modeline:** while a docked window is selected, its host's modeline speaks for it, as
   the selected window's, with the frame's segments; a docked window's own warnings stay off
   the echo row.
