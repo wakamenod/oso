@@ -415,6 +415,10 @@ checks. Each is a local program already running as the person, which gains only 
 
 ### The shell integration scripts
 
+*Built by [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md), step 2b, for OSC 7 and
+133: a script acts behind a test of `TERM_PROGRAM=oso` until step 10's token comes, and `oso_run`
+comes with step 10.*
+
 - **oso ships scripts for bash, zsh and fish** that emit OSC 7 at each prompt, OSC 133's marks around
   the prompt and each command (with its exit status), and define `oso_run <command> [argument]`, which
   writes the request with the token. `oso shell-integration <shell>` prints one.

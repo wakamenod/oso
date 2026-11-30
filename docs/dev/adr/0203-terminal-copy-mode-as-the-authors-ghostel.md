@@ -1,6 +1,6 @@
 # 0203. Terminal copy mode, as the author's ghostel
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1 and 2 built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1, 2 and 2b built
 - Date: 2026-11-30
 
 ## Context
@@ -65,6 +65,17 @@ For step 2, the author answered on 2026-11-30, through the orchestrator, each as
 - Q6 (a): a copy made while the program reads a password is an ordinary copy: what is typed at a
   prompt with echo off never shows on the screen, so it is not in the copy. Step 4b-2's secret
   copy of a drag goes with the drag's copy.
+
+For step 2b, the author answered on 2026-11-30, through the orchestrator, each as recommended:
+
+- Q1 (a): the docs load a script from oso each time, with `eval "$(oso shell-integration bash)"`
+  at the end of the startup file, after starship's, behind `TERM_PROGRAM=oso`; after it they say
+  how to write it to a file once where `oso` is not on `PATH`.
+- Q2 (a): a script acts behind a test of `TERM_PROGRAM=oso`; ADR 0120's `OSO_TERMINAL_TOKEN`
+  comes with step 10.
+- Q3 (a): a bash older than 4.4, which has no `PS0`, marks no command's start (`C`).
+- Q4 (a): end-to-end flows run bash, with starship where it is installed, and zsh; fish, which
+  the author's machine lacks, has its script's text checked.
 
 ## Decision
 
@@ -170,6 +181,30 @@ For step 2, the author answered on 2026-11-30, through the orchestrator, each as
   `Editor::set_copy_marks` and `Buffer::copy_marks`. The plan's `CopyMarks::cursor` went: `M->`
   needs none.
 
+### The shell integration scripts (step 2b)
+
+- **`oso shell-integration bash|zsh|fish`** prints that shell's script, built into the binary,
+  in every build: it opens no window, reads no file and starts no process. Another argument, or
+  none, says the usage and exits with 2.
+- **A script acts only in an interactive shell in an oso terminal** (`TERM_PROGRAM=oso`), once,
+  and loading it runs nothing but its definitions. It is loaded last, after a prompt theme.
+- **What it marks:** before each prompt, the last command's end with its status (`D`), the
+  directory (OSC 7, a `file://` URI with the host and each byte past a URI's plain ones
+  escaped) and `A`; the prompt between `P;k=i` and `B`, marked again at each prompt, as a theme
+  such as starship makes the prompt anew each time, its continuation lines and `PS2` with
+  `P;k=s`; and `C` once a command line is read, before it runs. `P` starts a prompt with no fresh
+  line, so a prompt the line editor draws again stays marked, which `A` inside the prompt would
+  break.
+- **bash** takes over `PROMPT_COMMAND`, a string or 5.1's array, and runs the commands that were
+  there from its own, each with the last status restored, so that starship's still reads it; `C`
+  comes from `PS0` (4.4 and later). **zsh** adds a `precmd` function first, for the status, one
+  last, for the marks, and a `preexec` one. **fish** says the directory, and before 4.0, which
+  marks its prompts itself, marks them around the theme's `fish_prompt`.
+- **A prompt of several lines,** as the author's starship's three (a blank line, its facts and
+  `❯`), has its input on its last line: the library marks the lines after a prompt's first as its
+  continuation, and the copy places the input on the first of them with something past the
+  prompt's own cells, else on the last, at most 16 lines down.
+
 ## Changes to accepted ADRs
 
 - **[ADR 0120](0120-the-terminal.md):**
@@ -186,6 +221,8 @@ For step 2, the author answered on 2026-11-30, through the orchestrator, each as
   copy mode with them as the region. A copy while the program reads a password is no longer a
   secret entry: the copy holds the screen, where echo off shows nothing typed. `C-SPC` is oso's
   in semi-char mode, and `C-c M-p` and `C-c M-n` are the `C-c` prefix's.
+- **ADR 0120, "The shell integration scripts":** a script tests `TERM_PROGRAM=oso` until step
+  10's token comes, and defines `oso_run` from step 10 on.
 - **[ADR 0132](0132-a-session-mode-for-hosted-sessions.md) and
   [ADR 0143](0143-agent-keys-on-c-c-a-and-an-agents-menu.md):** in a session's terminal, the
   terminal keeps `C-c C-t` for copy mode, `C-c C-j` and `C-c M-d`; `C-c C-k` is not the
@@ -204,7 +241,7 @@ For step 2, the author answered on 2026-11-30, through the orchestrator, each as
    mouse drag entering copy mode; OSC 133's prompts in the copy and moving between them
    (`C-c M-n`, `C-c M-p`); copy mode from the floating terminal.
    - 2b. **The shell integration scripts** for OSC 7 and 133 (ADR 0120, step 6's), which the
-     person sources.
+     person loads; and a prompt of several lines' input on its last line.
 3. **Colors** in the copy (Q5).
 4. **`C-s` in a terminal** (Q7).
 
@@ -248,3 +285,10 @@ For step 2, the author answered on 2026-11-30, through the orchestrator, each as
   scrollback's top. Output that drops the scrollback's oldest rows between the release and the
   thread's read, a few milliseconds, shifts the region by as many rows; a full scrollback and
   output at that moment are both needed.
+
+### Step 2b
+
+- With starship 1.26 in bash 5.3 and zsh 5.9 on the author's Mac, each prompt shows `D` with the
+  last status, OSC 7, `A`, `P;k=i`, `P;k=s` at each of starship's lines and `B` before `❯`'s
+  input, and `C` before a command's output; macOS's bash 3.2 marks the same but `C`.
+

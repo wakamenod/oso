@@ -65,10 +65,11 @@ pub const POINT_TAG_ACTIVE: c_int = 0;
 pub const POINT_TAG_SCREEN: c_int = 2;
 
 // `GhosttyRowData`'s OSC 133 prompt on a row, and `GhosttyRowSemanticPrompt`'s primary prompt's
-// row; `GhosttyCellData`'s OSC 133 part a cell is in, and `GhosttyCellSemanticContent`'s
+// row and the rows that go on it; `GhosttyCellData`'s OSC 133 part a cell is in, and `GhosttyCellSemanticContent`'s
 // prompt's own cell: copy mode's prompts (ADR 0203).
 pub const ROW_DATA_SEMANTIC_PROMPT: c_int = 6;
 pub const ROW_SEMANTIC_PROMPT: c_int = 1;
+pub const ROW_SEMANTIC_PROMPT_CONTINUATION: c_int = 2;
 pub const CELL_DATA_SEMANTIC_CONTENT: c_int = 9;
 pub const CELL_SEMANTIC_PROMPT: c_int = 2;
 

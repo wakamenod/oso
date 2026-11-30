@@ -781,6 +781,26 @@ While oso waits, a buffer `*moving: NAME*` says so; kill it with `C-x k` to canc
 process still runs after 5 minutes, or you close the space or stop trusting the repository
 meanwhile, oso resumes nothing; use `session-adopt` once it has stopped.
 
+## Copying from a terminal
+
+`C-c C-t` in a terminal freezes its screen and scrollback into a read-only copy, shown in its
+place, as ghostel's copy mode does; the program keeps running meanwhile.
+
+- Every text command works there: `C-s`, `M-s l`, `M-j`, the mark and `M-w`, which copies the
+  region and goes back. `q`, `C-g`, `C-c C-t` or `C-c C-j` goes back; a typed key or `RET` goes
+  back and is sent.
+- `C-SPC` in a terminal enters it with the mark at the cursor, and a mouse drag with what you
+  dragged over as the region.
+- `C-c M-p` and `C-c M-n` go between prompts, and `C-a` to a prompt's input, where your shell
+  marks its prompts. oso's shell integration does that: load it last in your shell's startup
+  file, after a prompt theme such as starship.
+  - bash, at the end of `~/.bashrc`: `[[ $TERM_PROGRAM == oso ]] && eval "$(oso shell-integration bash)"`
+  - zsh, at the end of `~/.zshrc`: `[[ $TERM_PROGRAM == oso ]] && eval "$(oso shell-integration zsh)"`
+  - fish, at the end of `config.fish`: `test "$TERM_PROGRAM" = oso; and oso shell-integration fish | source`
+  - With `oso` not on your `PATH`, write the script once (`oso shell-integration bash > ~/.config/oso/oso.bash`)
+    and load that file instead; write it again after updating oso.
+- It also tells oso the directory your shell is in, which `C-x C-f` starts from.
+
 ## The floating terminal
 
 `` C-` `` shows a terminal in a float over the windows, as Emacs's popterm does, and hides it

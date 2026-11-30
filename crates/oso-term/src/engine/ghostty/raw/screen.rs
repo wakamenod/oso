@@ -389,7 +389,8 @@ impl ScreenReader<'_> {
     }
 
     /// What the whole screen's row `y` is marked with: whether it goes on in the next one, a
-    /// soft wrap, and whether a prompt starts on it (OSC 133's `A`). `None` if the library has
+    /// soft wrap, whether a prompt starts on it (OSC 133's `A` or `P`), and whether it goes on a
+    /// prompt of several lines. `None` if the library has
     /// no such row.
     pub fn row_marks(&self, y: u32) -> Option<RowMarks> {
         let at = self.vt.screen_ref(0, y)?;
@@ -413,9 +414,11 @@ impl ScreenReader<'_> {
         let got = unsafe {
             ffi::ghostty_row_get(row, ffi::ROW_DATA_SEMANTIC_PROMPT, (&raw mut prompt).cast())
         };
+        let read = got == ffi::SUCCESS;
         Some(RowMarks {
             wrapped,
-            prompt: got == ffi::SUCCESS && prompt == ffi::ROW_SEMANTIC_PROMPT,
+            prompt: read && prompt == ffi::ROW_SEMANTIC_PROMPT,
+            continuation: read && prompt == ffi::ROW_SEMANTIC_PROMPT_CONTINUATION,
         })
     }
 
@@ -466,6 +469,7 @@ impl ScreenReader<'_> {
 pub struct RowMarks {
     pub wrapped: bool,
     pub prompt: bool,
+    pub continuation: bool,
 }
 
 impl Drop for ScreenReader<'_> {
@@ -612,5 +616,33 @@ mod tests {
         assert_eq!(marks, [false, true, false]);
         assert_eq!(reader.prompt_cells(1, 20), 2, "`$ ` is the prompt's");
         assert_eq!(reader.prompt_cells(0, 20), 0);
+    }
+
+    /// A prompt redrawn by its line editor is marked with `P`, which starts a prompt with no
+    /// fresh line, as the shell integration scripts' prompts are (ADR 0203, step 2b).
+    #[test]
+    fn a_prompt_marked_with_p_is_a_prompt_too() {
+        let mut vt = Vt::new(20, 4, 100, XTVERSION).expect("a terminal");
+        vt.write(b"out\r\n\x1b]133;P;k=i\x07$ \x1b]133;B\x07ls\r\n");
+        let reader = vt.screen_reader().expect("a reader");
+        assert!(reader.row_marks(1).expect("a row").prompt);
+        assert_eq!(reader.prompt_cells(1, 20), 2);
+    }
+
+    /// The rows after a prompt's first, up to its input, are marked as its continuation.
+    #[test]
+    fn a_prompt_of_several_lines_marks_its_rows_after_the_first() {
+        let mut vt = Vt::new(20, 6, 100, XTVERSION).expect("a terminal");
+        vt.write(b"out\r\n\x1b]133;A\x07\x1b]133;P;k=i\x07\r\ninfo\r\n> \x1b]133;B\x07ls");
+        let reader = vt.screen_reader().expect("a reader");
+        let marks: Vec<(bool, bool)> = (0..4)
+            .map(|y| reader.row_marks(y).map(|m| (m.prompt, m.continuation)))
+            .collect::<Option<_>>()
+            .expect("rows");
+        assert_eq!(
+            marks,
+            [(false, false), (true, false), (false, true), (false, true)]
+        );
+        assert_eq!(reader.prompt_cells(3, 20), 2, "`> ` before the input");
     }
 }
