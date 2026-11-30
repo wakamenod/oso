@@ -46,6 +46,12 @@ The probe (`cef-probe`, CEF 158.0.6, the official prebuilt build, macOS arm64):
   Browser" took it, and it reached the desktop app. A field showed 1Password's icon and menu
   without signing in to the extension. Filling and saving were not checked. A page opened
   before the extension was unlocked has no extension.
+  - Erratum (2026-11-30, B0): it did not reach the desktop app. 1Password's own log shows each
+    of the probe's six connections refused: its browser helper, which is sandboxed, could not
+    read the probe's app under `~/Library/Caches` to check its signature ("Failed to grab code
+    signature … status 100001", the kernel logging a sandbox `deny file-read-data`), and
+    called the browser unsupported. The icon and menu came from the extension signed in on
+    its own. See E1.
 - **Size:** about 350 MB as an app, about 110 MB as xz. Seven things are signed: the framework,
   five helpers and the app. A production build uses `libcef_sandbox`.
 - **Floats:** oso's floats ([ADR 0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md))
@@ -253,6 +259,11 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 - Only extensions oso's updater installed in `extensions/`, from the same list as CEF and with
   their files' SHA-256 recorded, are loaded, unpacked, with `--load-extension`. oso checks the
   hashes before loading, off the UI thread.
+- **Chromium writes into a loaded extension's directory** (B0 saw
+  `_metadata/generated_indexed_rulesets/` appear and `_metadata/verified_contents.json` go), so
+  a directory once loaded no longer matches its package. oso loads a fresh copy unpacked from
+  the verified package at each start, or checks every file but Chromium's `_metadata/` (B5
+  chooses, measuring the cost).
 - **uBlock Origin Lite,** from its GitHub releases. **1Password,** from its Chrome Web Store
   package; the list job checks its CRX3 signature before it lists it.
 - **1Password's native messaging host** is the one process CEF starts that is not a helper. oso
@@ -366,12 +377,14 @@ app by its path and bundle id.
   CodeRange", E1). oso itself and the other helpers need none.
 - `just install`'s check of the entitlements becomes a check against this table per Mach-O.
   Builds without the feature keep none ([ADR 0205](0205-developer-id-signing-and-notarization.md)).
-- 1Password needs the Developer ID: it accepted the probe signed with it. A local certificate or
-  ad hoc is expected to be refused by "Add Browser", which loses the desktop app's pairing, not
-  the extension. The windowed E1 checks the Developer ID case without
-  `disable-library-validation`.
-- Notarization is not needed on the author's Macs (1Password took the probe without). A
-  distribution with CEF to others is left for later.
+- 1Password's browser helper is sandboxed and checks the browser's signature by reading its
+  app: it may read `/Applications` and `~/Applications` (where `oso.app` is,
+  [ADR 0187](0187-oso-starts-as-a-macos-app.md)), not other places. A browser it accepts needs
+  a signature it trusts; a Developer ID is expected to do, a local certificate or ad hoc to be
+  refused, which loses the desktop app's pairing, not the extension. The author's E1 run
+  checks the Developer ID case, without `disable-library-validation`, in `~/Applications`.
+- Whether notarization is needed for 1Password is that run's too. A distribution with CEF to
+  others is left for later.
 - **Size:** the framework is about 350 MB; the bundle with it, the bundle kept for rollback (its
   signed framework is rewritten, so it shares little), and a verified download come to about
   1 GB.
@@ -598,14 +611,27 @@ runtime; a mock keychain; no key events.
   - With a window (`parent_view`, Alloy, a window that was never key in an app never active),
     the same set ran the page and the GPU process: 107 ms from creating the page to its
     script's result. On quitting, Chromium starts a `--type=code-sign-clone-cleanup` helper,
-    which outlives the main by a few seconds and then ends. An ad-hoc signature makes
-    Chromium's check of its own signature fail in the log (-67030), without other effect.
-  - To do: the author's script, signing with their Developer ID, no
-    `disable-library-validation` and `allow-jit` on the renderer only, then "Add Browser" in
-    1Password. It loads the 1Password extension only after checking the downloaded CRX3: every
-    proof verifies, the developer key gives the store's ID, the Chrome Web Store publisher key
-    (an ECDSA key) is among them, and the unpacked files are the payload but for the key added
-    to `manifest.json`.
+    which outlives the main by a few seconds and then ends. Chromium's check of its own
+    signature fails in the log (-67030, "invalid Info.plist"), ad hoc and with a Developer ID
+    alike, without other effect seen; the same process checked from outside is valid, strict
+    included. B1 finds out why.
+  - The author's script signs with their Developer ID, no `disable-library-validation` and
+    `allow-jit` on the renderer only, then asks for "Add Browser" in 1Password before the
+    window opens. It loads the 1Password extension only after checking the downloaded CRX3:
+    every proof verifies, the developer key gives the store's ID, the Chrome Web Store
+    publisher key (an ECDSA key) is among them, and a copy unpacked afresh for the run is the
+    payload but for the key added to `manifest.json`.
+  - Its first runs, with the app under `~/Library/Caches`: the signature was a Developer ID
+    one, the page loaded, and the native host started at each load, but 1Password refused the
+    browser, as it had refused the probe (above): its sandbox could not read the app. The next
+    run puts the app in `~/Applications`. To do: that run's result.
+  - The windowed stand-in first pumped CEF from a loop of its own (`CefDoMessageLoopWork`
+    without `external_message_pump`); the author saw pages painted late, or only on an
+    event. With `cef_run_message_loop` it closed in 2 s. Closing needs care: `DoClose` returns
+    0 and sets a flag, the window's `windowShouldClose:` then says yes, and taking CEF's view
+    out of the window in `windowWillClose:` makes `OnBeforeClose` come; asking the browser
+    again from `windowShouldClose:` loops. B1 builds the pump with `external_message_pump` and
+    this order, and E4 measures painting.
   - Open: a PAC proxy script runs V8 in a utility process, which may need `allow-jit` (B1).
 - **E2. The framework outside the bundle: refused.** With the framework in a directory beside
   the app, every helper's `dlopen` of it was blocked ("file system sandbox blocked open()").
@@ -641,7 +667,9 @@ runtime; a mock keychain; no key events.
   author runs it, as it uses their keychain.
 - **E10. On disk.** Does a download get the quarantine attribute? How does the cookie key
   behave with a Developer ID signature: one Keychain question, or none?
-- **E11. 1Password.** Filling and saving; a page opened before unlocking, after a reload.
+- **E11. 1Password.** Filling and saving; a page opened before unlocking, after a reload. Its
+  log, under 1Password's group container, says why a browser is refused; a session reads it
+  only with the orchestrator's leave, and nothing else there.
 
 Other risks:
 
