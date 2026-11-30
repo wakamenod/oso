@@ -93,8 +93,9 @@ install dir="" app="":
         # Developer ID (ADR 0205), must be in the keychain now, before the long build; this only
         # lists identities. A name that is set is not printed: a Developer ID's holds the Team ID.
         identity="${OSO_SIGN_IDENTITY:-oso local signing}"
-        if [ "$identity" != - ] \
-            && ! security find-identity -v -p codesigning | grep -qF -- "$identity"; then
+        identities=""
+        [ "$identity" = - ] || identities=$(security find-identity -v -p codesigning)
+        if [ "$identity" != - ] && ! grep -qF -- "$identity" <<< "$identities"; then
             if [ -n "${OSO_SIGN_IDENTITY:-}" ]; then
                 echo "error: no code signing identity that OSO_SIGN_IDENTITY names in the keychain"
             else
@@ -116,21 +117,10 @@ install dir="" app="":
         Darwin:*) echo "error: OSO_BROWSER is 1 or unset"; exit 1;;
         *) echo "error: the browser is macOS only (ADR 0206)"; exit 1;;
     esac
+    unset identities
     # The tarballs and the Zig that oso-term's build script needs (ADR 0120); it says the same,
     # but only after a long build.
-    lock=crates/oso-term/ghostty-vt.lock
-    field() { awk -v k="$1" '$1 == k { print $2 }' "$lock"; }
-    version=$(field version)
-    tarballs="${OSO_GHOSTTY_VT_DIR:-${OSO_VENDOR_DIR:-$HOME/.cache/oso/vendor}/libghostty-vt-$version}"
-    for name in $(awk '$1 == "source" || $1 == "deps" { print $2 }' "$lock"); do
-        [ -f "$tarballs/$name" ] || {
-            echo "error: $tarballs/$name is missing: run \`just ghostty-vt\` first"; exit 1;
-        }
-    done
-    zig="${ZIG:-zig}"
-    command -v "$zig" >/dev/null || {
-        echo "error: needs Zig $(field zig) on PATH, or set ZIG (ADR 0120)"; exit 1;
-    }
+    packaging/macos/app-bundle.sh needs
     if [ -n "$browser" ]; then
         # Only these two crates, so that no other crate's feature unifies with the browser's.
         built=$(cargo build --locked --release -p oso -p oso-browser-helper \
@@ -152,36 +142,14 @@ install dir="" app="":
     # `mv` would move into a directory, or through a link to one, instead of replacing it.
     [ ! -d "$dir/oso" ] || { echo "error: $dir/oso is a directory"; exit 1; }
     if [ "$os" = Darwin ]; then
-        # CFBundleVersion takes only numbers and dots.
-        [[ "$crate" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] \
-            || { echo "error: the crate version $crate does not fit CFBundleVersion"; exit 1; }
         mkdir -p "$(dirname "$app")"
         app="$(cd "$(dirname "$app")" && pwd)/$(basename "$app")"
         # The new bundle is put together beside the old one, so each part is renamed in.
         stage=$(mktemp -d "$(dirname "$app")/.oso.install.XXXXXX")
         trap 'rm -rf "$stage"' EXIT
         new=$stage/oso.app
-        mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources"
-        cp "$bin" "$new/Contents/MacOS/oso"
-        chmod 755 "$new/Contents/MacOS/oso"
-        sed "s/@VERSION@/$crate/g" packaging/macos/Info.plist > "$new/Contents/Info.plist"
-        plutil -lint -s "$new/Contents/Info.plist"
-        # The icon, scaled down from the 1024 px picture. A size drawn apart for small use
-        # (fewer, thicker lines), icon-small-16.png or icon-small-32.png, is taken as it is.
-        set=$stage/oso.iconset
-        mkdir "$set"
-        cp packaging/macos/icon.png "$set/icon_512x512@2x.png"
-        for spec in 16x16:16 16x16@2x:32 32x32:32 32x32@2x:64 128x128:128 128x128@2x:256 \
-            256x256:256 256x256@2x:512 512x512:512; do
-            px=${spec#*:}
-            small=packaging/macos/icon-small-$px.png
-            if [ -f "$small" ]; then
-                cp "$small" "$set/icon_${spec%:*}.png"
-            else
-                sips -z "$px" "$px" packaging/macos/icon.png --out "$set/icon_${spec%:*}.png" >/dev/null
-            fi
-        done
-        iconutil -c icns "$set" -o "$new/Contents/Resources/oso.icns"
+        # Shared with `just dist` (ADR 0205).
+        packaging/macos/app-bundle.sh assemble "$new" "$bin" "$crate" "$stage"
         if [ -n "$browser" ]; then
             framework=""
             if [ -n "$cef" ]; then
@@ -189,26 +157,21 @@ install dir="" app="":
             fi
             packaging/macos/browser-bundle.sh assemble "$new" "$helper" "$crate" ${framework:+"$framework"}
         fi
-        # Extended attributes, such as Finder information, make codesign refuse the bundle.
-        xattr -cr "$new"
         # The hardened runtime with no entitlements, whatever signs it (ADR 0205). No timestamp:
         # an install is not notarized, and signs offline. With the browser, the bundle is signed
         # from the inside out, each Mach-O with the entitlements of ADR 0206's table.
         if [ -n "$browser" ]; then
+            # Extended attributes, such as Finder information, make codesign refuse the bundle.
+            xattr -cr "$new"
             packaging/macos/browser-bundle.sh sign "$new" "$identity" >/dev/null
-        else
-            codesign --force --sign "$identity" --identifier io.github.wakamenod.oso \
-                --options runtime --timestamp=none "$new"
-        fi
-        codesign --verify --strict "$new"
-        details=$(codesign --display --verbose=1 "$new" 2>&1)
-        grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
-            || { echo "error: the signature has no hardened runtime"; exit 1; }
-        if [ -n "$browser" ]; then
+            codesign --verify --strict "$new"
+            details=$(codesign --display --verbose=1 "$new" 2>&1)
+            grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
+                || { echo "error: the signature has no hardened runtime"; exit 1; }
             packaging/macos/browser-bundle.sh check "$new"
         else
-            [ -z "$(codesign --display --entitlements - "$new" 2>/dev/null)" ] \
-                || { echo "error: the signature has entitlements"; exit 1; }
+            packaging/macos/app-bundle.sh sign "$new" "$identity" none >/dev/null
+            packaging/macos/app-bundle.sh check "$new"
         fi
         # Part by part, so a running oso keeps its binary (the old file stays while it runs)
         # and the Dock keeps the bundle's path. Directories are swapped through an aside name,
@@ -239,15 +202,11 @@ install dir="" app="":
         trap - EXIT
         # What kind of signature, read from the bundle; never the name, which for a Developer ID
         # holds the person's name and Team ID.
-        details=$(codesign --display --verbose=2 "$app" 2>&1)
-        if grep -q '^Signature=adhoc' <<< "$details"; then
-            signed="ad hoc"
-        elif grep -q '^Authority=Developer ID Application:' <<< "$details"; then
-            signed="with a Developer ID"
-        else
-            signed="with a certificate of your own"
-        fi
-        unset details
+        case "$(packaging/macos/app-bundle.sh kind "$app")" in
+            ad-hoc) signed="ad hoc" ;;
+            developer-id) signed="with a Developer ID" ;;
+            *) signed="with a certificate of your own" ;;
+        esac
         echo "installed oso $crate ($commit) as $app, signed $signed, linked from $dir/oso"
         if [ -n "$browser" ] && [ -n "$cef" ]; then
             echo "with the browser and CEF $(basename "$cef")"
@@ -267,6 +226,93 @@ install dir="" app="":
         *":$dir:"*) ;;
         *) echo "note: $dir is not on PATH; add it there, or run $dir/oso";;
     esac
+
+# For other people's Macs: oso.app without the browser, signed with the Developer ID that
+# OSO_SIGN_IDENTITY names, notarized through the notarytool keychain profile OSO_NOTARY_PROFILE
+# names, stapled and zipped (ADR 0205, step 2). Only the person runs it: it uses their keychain.
+# Make target/dist/oso-VERSION-arm64.zip from a clean tree, signed with a Developer ID and notarized
+dist:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "$(uname -s)" = Darwin ] && [ "$(uname -m)" = arm64 ] \
+        || { echo "error: just dist runs on an Apple silicon Mac only"; exit 1; }
+    [ -z "${OSO_BROWSER:-}" ] \
+        || { echo "error: just dist builds oso without the browser (ADR 0205); unset OSO_BROWSER"; exit 1; }
+    # Never ad hoc, never the local certificate: only a Developer ID is notarized. A name or a
+    # SHA-1 is taken; the signature says below whether it is a Developer ID.
+    identity="${OSO_SIGN_IDENTITY:-}"
+    case "$identity" in
+        "" | - | "oso local signing")
+            echo "error: just dist signs only with a Developer ID: set OSO_SIGN_IDENTITY to your"
+            echo "  \"Developer ID Application\" identity's name or SHA-1 (docs/user/daily-use.md)"
+            exit 1;;
+    esac
+    profile="${OSO_NOTARY_PROFILE:-}"
+    [ -n "$profile" ] || {
+        echo "error: set OSO_NOTARY_PROFILE to the notarytool keychain profile to notarize with"
+        echo "  (\`xcrun notarytool store-credentials\`, with an App Store Connect API key)"
+        exit 1
+    }
+    [ -z "$(git status --porcelain)" ] \
+        || { echo "error: the tree has changes; just dist builds only a commit"; exit 1; }
+    # The keychain is read only now, after every check that needs it not.
+    identities=$(security find-identity -v -p codesigning)
+    grep -qF -- "$identity" <<< "$identities" \
+        || { echo "error: no code signing identity that OSO_SIGN_IDENTITY names in the keychain"; exit 1; }
+    unset identities
+    packaging/macos/app-bundle.sh needs
+    # As `just release` builds it: no dev features, and no browser.
+    bin=$(cargo build --locked --workspace --release --message-format=json-render-diagnostics \
+        | sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' | tail -n 1)
+    [ -f "$bin" ] || { echo "error: cargo reported no oso binary"; exit 1; }
+    [ "$(lipo -archs "$bin")" = arm64 ] || { echo "error: $bin is not for arm64 alone"; exit 1; }
+    [ -z "$(git status --porcelain)" ] \
+        || { echo "error: the tree changed during the build"; exit 1; }
+    commit=$(git rev-parse --short HEAD)
+    crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
+    out=target/dist
+    mkdir -p "$out"
+    work=$(mktemp -d "$out/.work.XXXXXX")
+    trap 'rm -rf "$work"' EXIT
+    app=$work/oso.app
+    packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work"
+    kind=$(packaging/macos/app-bundle.sh sign "$app" "$identity" secure)
+    packaging/macos/app-bundle.sh check "$app"
+    [ "$kind" = developer-id ] \
+        || { echo "error: OSO_SIGN_IDENTITY is not a Developer ID Application identity"; exit 1; }
+    # notarytool takes a zip; the ticket is then stapled to the app, which is zipped again.
+    ditto -c -k --keepParent "$app" "$work/submit.zip"
+    echo "notarizing oso $crate ($commit); this takes a few minutes"
+    xcrun notarytool submit "$work/submit.zip" --keychain-profile "$profile" --wait \
+        --output-format json > "$work/submit.json" 2> "$work/submit.err" || true
+    status=$(plutil -extract status raw -o - "$work/submit.json" 2>/dev/null || true)
+    if [ "$status" != Accepted ]; then
+        id=$(plutil -extract id raw -o - "$work/submit.json" 2>/dev/null || true)
+        if [[ "$id" =~ ^[0-9a-f-]{36}$ ]]; then
+            log=$out/notary-$id.json
+            xcrun notarytool log "$id" --keychain-profile "$profile" "$log" >/dev/null 2>&1 || true
+            echo "error: notarization ended as ${status:-unknown}; its log is in $log"
+        else
+            cp "$work/submit.err" "$out/notary-submit.err"
+            echo "error: notarytool could not submit; what it said is in $out/notary-submit.err"
+        fi
+        exit 1
+    fi
+    xcrun stapler staple -q "$app"
+    xcrun stapler validate -q "$app"
+    # spctl names the identity, so only its verdict is read.
+    said=$(spctl --assess --type execute -vv "$app" 2>&1) \
+        || { echo "error: Gatekeeper refuses the stapled app"; exit 1; }
+    grep -q '^source=Notarized Developer ID$' <<< "$said" \
+        || { echo "error: Gatekeeper does not take the app as a notarized Developer ID one"; exit 1; }
+    unset said
+    name=oso-$crate-arm64.zip
+    ditto -c -k --keepParent "$app" "$work/$name"
+    mv -f "$work/$name" "$out/$name"
+    sum=$(shasum -a 256 "$out/$name" | cut -d ' ' -f 1)
+    printf '%s  %s\n' "$sum" "$name" > "$out/$name.sha256"
+    echo "made $out/$name: oso $crate ($commit), signed with a Developer ID, notarized and stapled"
+    echo "SHA-256 $sum"
 
 # A CEF build fetched by hand, from Spotify's index, until oso's updater fetches them (ADR 0206).
 # An install checks it again against the builds list before it signs anything from it.
