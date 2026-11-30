@@ -564,6 +564,7 @@ mod follow;
 mod front;
 mod image;
 mod interrupt;
+mod jump;
 mod links;
 mod markdown;
 mod model;

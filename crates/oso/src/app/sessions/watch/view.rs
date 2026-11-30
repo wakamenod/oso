@@ -15,6 +15,7 @@
 use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::jump::Stage;
 use oso_core::selection::SelectionSet;
 use oso_core::syntax::Highlights;
 
@@ -199,18 +200,32 @@ impl App {
         !self.watch.view.occluded && self.watch.view.clock.blinks() && self.sessions_list_shown()
     }
 
-    /// When the spinner's next frame or the blink's next beat is due, while it runs.
+    /// When the spinner's next frame or the blink's next beat is due, while it runs and no
+    /// jump's labels hold it.
     pub(super) fn sessions_clock_due(&self) -> Option<Instant> {
+        if self.jump_labels_show() {
+            return None;
+        }
         self.watch.view.clock.due()
     }
 
     /// The spinner's next frame or the blink's next beat, if due at `now`: the list is drawn
-    /// again with it, as its ages are, so that no candidate is made again.
+    /// again with it, as its ages are, so that no candidate is made again. While a jump's
+    /// labels show, they wait for it to end, as a change under a label would end it (ADR 0116).
     pub(super) fn tick_sessions(&mut self, now: Instant) {
+        if self.jump_labels_show() {
+            return;
+        }
         if self.watch.view.clock.due().is_some_and(|due| now >= due) {
             self.watch.stale = true;
             self.watch.aging = true;
         }
+    }
+
+    /// Whether a jump's labels show, which `*Spaces*` may hold some of: its spinner, its blink
+    /// and its ages wait.
+    pub(super) fn jump_labels_show(&self) -> bool {
+        (self.editor.jump()).is_some_and(|jump| jump.stage() == Stage::Labels)
     }
 
     /// oso's window was hidden, or shown again: the spinner stops while it is hidden, and
