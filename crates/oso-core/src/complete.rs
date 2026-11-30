@@ -58,6 +58,7 @@ pub struct Candidate {
     composed: Option<Box<Folded>>,
     /// It shows only while nothing is typed, as a secret kill does (ADR 0091).
     hidden_by_input: bool,
+    mark: Option<char>,
 }
 
 impl Candidate {
@@ -77,6 +78,7 @@ impl Candidate {
             binding: binding.into(),
             annotation,
             hidden_by_input: false,
+            mark: None,
         }
     }
 
@@ -96,6 +98,7 @@ impl Candidate {
             folded_annotation: unfolded(),
             composed: None,
             hidden_by_input: false,
+            mark: None,
         }
     }
 
@@ -106,6 +109,12 @@ impl Candidate {
             hidden_by_input: true,
             ..self
         }
+    }
+
+    /// The same, with `mark` drawn before its text, as a session's state's (ADR 0136).
+    pub fn with_mark(self, mark: char) -> Self {
+        let mark = Some(mark);
+        Self { mark, ..self }
     }
 
     /// A copy of it, folding nothing again, for a list that grows while another holds this one
@@ -119,6 +128,7 @@ impl Candidate {
             folded_annotation: self.folded_annotation.clone(),
             composed: self.composed.clone(),
             hidden_by_input: self.hidden_by_input,
+            mark: self.mark,
         }
     }
 
@@ -141,6 +151,11 @@ impl Candidate {
     /// empty.
     pub fn annotation(&self) -> &str {
         &self.annotation
+    }
+
+    /// The mark drawn before its text, if it has one, which no input is matched against.
+    pub fn mark(&self) -> Option<char> {
+        self.mark
     }
 }
 

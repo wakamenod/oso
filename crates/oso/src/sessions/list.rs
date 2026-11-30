@@ -488,19 +488,6 @@ pub fn rank(state: State) -> u8 {
     }
 }
 
-/// A state's mark (ADR 0121, Q5): glyphs only, no faces.
-pub fn mark(state: State) -> char {
-    match state {
-        State::NeedsInput(_) => '⚠',
-        State::Failed => '✗',
-        State::Working => '▶',
-        State::ReadyForReview => '◆',
-        State::Done => '●',
-        State::Idle => '○',
-        State::Stopped => '■',
-    }
-}
-
 fn group_name(group: &Group) -> &str {
     match group {
         Group::State(0) => "Needs input",
@@ -536,17 +523,6 @@ pub fn age_of(ago: Duration) -> String {
         60..3600 => format!("{}m", seconds / 60),
         3600..86_400 => format!("{}h", seconds / 3600),
         _ => format!("{}d", seconds / 86_400),
-    }
-}
-
-/// What a state's mark is drawn as (ADR 0131, Q5): the person's attention, work under way,
-/// work to look at, or nothing to do.
-pub fn face(state: State) -> Highlight {
-    match state {
-        State::NeedsInput(_) | State::Failed => Highlight::SessionAlert,
-        State::Working => Highlight::SessionWorking,
-        State::ReadyForReview | State::Done => Highlight::SessionDone,
-        State::Idle | State::Stopped => Highlight::SessionQuiet,
     }
 }
 
@@ -586,8 +562,10 @@ impl Rendered {
 }
 
 mod cells;
+mod marks;
 use cells::{cells, pad};
 pub use cells::{cut, cut_middle, unmarked};
+pub use marks::{face, mark, mark_face};
 
 mod lines;
 mod row;

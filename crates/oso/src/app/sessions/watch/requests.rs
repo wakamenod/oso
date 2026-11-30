@@ -63,7 +63,7 @@ impl App {
                 self.read_conversation(&session, message);
             }
             SessionRequest::ForkConversation { session } => self.fork_found(&session),
-            SessionRequest::Switch(name) => match self.session_named(&name) {
+            SessionRequest::Switch(name) => match self.switched_to(&name) {
                 Some(key) => self.show_session(key),
                 None => self.editor.message(format!("No session {name}")),
             },

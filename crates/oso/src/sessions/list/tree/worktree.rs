@@ -218,7 +218,7 @@ impl List {
 /// What session `entry` is called on its row under the worktree whose directory is `dir`: its
 /// title when its name is the worktree's (ADR 0140, Q2), else `None`, its name. Only oso's own
 /// sessions: another program's has no title it could take a name from.
-fn label<'e>(entry: &'e Entry, dir: &str) -> Option<&'e str> {
+pub(super) fn label<'e>(entry: &'e Entry, dir: &str) -> Option<&'e str> {
     let named_after = matches!(entry.key, Key::Hosted(_)) && entry.name == dir;
     (named_after && !entry.title.is_empty()).then_some(entry.title.as_str())
 }

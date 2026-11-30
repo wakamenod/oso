@@ -1851,8 +1851,9 @@ a switch made with its command stands until that setting changes in the file
     then does what `RET` does, and on a list not selected it selects it and nothing more; on a
     fold's mark it folds. Presses wait while a prompt or a key sequence holds input, as
     everywhere.
-- `C-c a b` (`session-switch`) completes over sessions by buffer name; their state, space and
-  recap are searched too, so `&needs` finds those that need input. `C-c a l`
+- `C-c a b` (`session-switch`) completes over sessions as `*Spaces*`' tree calls them, each after
+  its state's mark in its face; their state, space, name and recap are searched too, so `&needs`
+  finds those that need input (ADR 0136, "Session switches, as amended"). `C-c a l`
   (`space-session-switch`) completes over the space in front's alone. Both keep the host's order
   (ADR 0136, "Session switches, as amended"): the space in front's first, each group by the
   buffers' order, the one shown last first and the one the tree's selected window shows last. `C-c a n` shows the session
