@@ -117,6 +117,8 @@ pub struct Selection {
 
 /// `GHOSTTY_FORMATTER_EXTRAS_ALL`: every piece of state the escape sequences can restore.
 pub const FORMATTER_EXTRAS_ALL: u32 = 0xFFF;
+/// `GHOSTTY_FORMATTER_EXTRAS_NONE`: the cells and their styles, nothing else.
+pub const FORMATTER_EXTRAS_NONE: u32 = 0;
 
 /// `GhosttyWriterFn`: takes `len` bytes at `data`; false refuses them, which ends the write.
 pub type WriterFn =

@@ -239,6 +239,7 @@ impl core::marker::Copy for oso_term::Cell
 impl core::marker::StructuralPartialEq for oso_term::Cell
 pub struct oso_term::Copied
 pub oso_term::Copied::ask: u64
+pub oso_term::Copied::colors: alloc::vec::Vec<(core::ops::range::Range<usize>, u8)>
 pub oso_term::Copied::cursor: core::option::Option<oso_term::Place>
 pub oso_term::Copied::cut: usize
 pub oso_term::Copied::prompts: alloc::vec::Vec<oso_term::Place>

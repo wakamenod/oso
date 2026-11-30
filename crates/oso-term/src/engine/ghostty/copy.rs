@@ -1,24 +1,40 @@
 //! Copy mode's read of a terminal (ADR 0203): the whole screen in use, its scrollback's rows
 //! and its active area's, read from the bottom up in blocks of rows until the bound, then
 //! joined into logical lines by each row's soft wrap, with where the view's first row, the
-//! cursor, a region's cells and each prompt's input (OSC 133) stand in them. It runs on the
-//! terminal's thread, between reads.
+//! cursor, a region's cells and each prompt's input (OSC 133) stand in them, and the text's
+//! foreground colors, as the 16 of the theme (step 3). The rows are read as the formatter's VT
+//! text, whose SGR sequences `sgr` reads. It runs on the terminal's thread, between reads.
 //!
 //! Must not depend on: the policy or the thread. This file is safe code over `raw`.
 
+mod sgr;
+
 use super::raw::Vt;
 use super::raw::screen::ScreenReader;
+use std::ops::Range;
+
 use crate::snapshot::{Copied, Place, ScreenCell};
+use sgr::Ink;
 
 /// Rows formatted at once. Each format walks the library's pages to its selection, so a read
 /// takes a format a block, not one a row.
 const BLOCK_ROWS: u32 = 64;
 
-/// One row as read: its text, its spaces kept, and whether it goes on in the next row.
+/// One row as read: its text, its spaces kept, its runs of color, and whether it goes on in
+/// the next row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Read {
     text: String,
+    inks: Vec<(Range<usize>, Ink)>,
     wrapped: bool,
+}
+
+/// The most VT bytes of the cells before one cell: a row's at the largest grid.
+const CELLS_BYTES_MAX: usize = 4 << 20;
+
+/// The length of the text the VT text `bytes` holds, its escapes dropped.
+fn shown_len(bytes: &[u8]) -> usize {
+    sgr::read(bytes).text.len()
 }
 
 /// The most prompts a copy marks, the newest: each costs a few reads of its row's cells.
@@ -62,9 +78,13 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
         let at = usize::try_from(y.checked_sub(kept)?).ok()?;
         let row = rows.get(at)?;
         // What stands before the cell; a row's cells at most hold its whole text.
-        let (before, fit) = reader.cells(y, column, row.text.len())?;
-        let byte = if fit { before.len() } else { row.text.len() };
-        joined.at(at, byte)
+        let (before, fit) = reader.cells(y, column, CELLS_BYTES_MAX)?;
+        let byte = if fit {
+            shown_len(before)
+        } else {
+            row.text.len()
+        };
+        joined.at(at, byte.min(row.text.len()))
     };
     let history = total.saturating_sub(u32::from(active_rows));
     let (x, y) = vt.cursor_cell();
@@ -97,6 +117,7 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
         cut: usize::try_from(kept).unwrap_or(usize::MAX),
         region,
         prompts,
+        colors: joined.colors,
     })
 }
 
@@ -119,8 +140,8 @@ fn input_of(
         let cells = reader.prompt_cells(row, columns);
         let len = rows.get(index(row)).map_or(0, |read| read.text.len());
         let before = reader
-            .cells(row, cells, len)
-            .map_or(len, |(text, _)| text.len());
+            .cells(row, cells, CELLS_BYTES_MAX)
+            .map_or(len, |(text, _)| shown_len(text));
         let next = row + 1;
         let more = goes_on.get(index(next)).copied().unwrap_or(false);
         if before < len || !more || next - y >= PROMPT_ROWS_MAX {
@@ -173,27 +194,99 @@ fn cost(rows: &[Read]) -> usize {
     rows.iter().map(|row| row.text.len() + 1).sum()
 }
 
-/// A block's text as its `rows` rows: one a line, a line feed's carriage return dropped, and
-/// the blank rows at its end, which leave no line, made empty again.
+/// A block's VT text as its `rows` rows: one a line, with its runs of color, a line feed's
+/// carriage return dropped, and the blank rows at its end, which leave no line, made empty.
 fn split(bytes: &[u8], rows: u32) -> Vec<Read> {
     let rows = usize::try_from(rows).unwrap_or(usize::MAX);
+    let inked = sgr::read(bytes);
     let mut read: Vec<Read> = Vec::with_capacity(rows);
-    if !bytes.is_empty() {
-        for line in bytes.split(|&byte| byte == b'\n').take(rows) {
+    let mut runs = inked.runs.iter().peekable();
+    let mut start = 0;
+    if !inked.text.is_empty() {
+        for line in inked.text.split(|&byte| byte == b'\n').take(rows) {
+            let end = start + line.len();
             let line = line.strip_suffix(b"\r").unwrap_or(line);
+            let shown = start..start + line.len();
+            let mut inks = Vec::new();
+            // Runs are in order: those that end in this line are its, a longer one its part.
+            while let Some((range, ink)) = runs.peek() {
+                if range.start >= end {
+                    break;
+                }
+                let from = range.start.max(shown.start);
+                let to = range.end.min(shown.end);
+                if from < to {
+                    inks.push((from - shown.start..to - shown.start, *ink));
+                }
+                if range.end > end {
+                    break;
+                }
+                runs.next();
+            }
             read.push(Read {
                 text: String::from_utf8_lossy(line).into_owned(),
+                inks,
                 wrapped: false,
             });
+            start = end + 1;
         }
     }
     read.resize_with(rows, Read::default);
     read
 }
 
-/// The rows as logical lines, and where each row starts in them.
+/// The theme's color of the 16 that `ink` is, or is nearest to; `None` for the default.
+fn ansi(ink: Ink) -> Option<u8> {
+    let rgb = match ink {
+        Ink::Default => return None,
+        Ink::Palette(n) if n < 16 => return Some(n),
+        Ink::Palette(n) if n < 232 => {
+            // The 6 × 6 × 6 cube's levels.
+            let level = |v: u8| if v == 0 { 0 } else { 55 + 40 * v };
+            let n = n - 16;
+            (level(n / 36), level((n / 6) % 6), level(n % 6))
+        }
+        Ink::Palette(n) => {
+            let grey = 8 + 10 * (n - 232);
+            (grey, grey, grey)
+        }
+        Ink::Rgb(r, g, b) => (r, g, b),
+    };
+    nearest(rgb)
+}
+
+/// xterm's 16 colors, by which a color of the 256 or a true color is told as one of them.
+const XTERM_16: [(u8, u8, u8); 16] = [
+    (0, 0, 0),
+    (205, 0, 0),
+    (0, 205, 0),
+    (205, 205, 0),
+    (0, 0, 238),
+    (205, 0, 205),
+    (0, 205, 205),
+    (229, 229, 229),
+    (127, 127, 127),
+    (255, 0, 0),
+    (0, 255, 0),
+    (255, 255, 0),
+    (92, 92, 255),
+    (255, 0, 255),
+    (0, 255, 255),
+    (255, 255, 255),
+];
+
+fn nearest((r, g, b): (u8, u8, u8)) -> Option<u8> {
+    let distance = |(x, y, z): (u8, u8, u8)| {
+        let d = |a: u8, b: u8| (i32::from(a) - i32::from(b)).pow(2);
+        d(r, x) + d(g, y) + d(b, z)
+    };
+    (0u8..16).min_by_key(|&n| distance(XTERM_16[usize::from(n)]))
+}
+
+/// The rows as logical lines, where each row starts in them, and their runs of the 16 colors.
 struct Joined {
     text: String,
+    colors: Vec<(Range<usize>, u8)>,
     /// Where each line starts in `text`.
     lines: Vec<usize>,
     /// Where each row starts, as a place.
@@ -206,17 +299,30 @@ fn join(rows: &[Read]) -> Joined {
     let mut text = String::new();
     let mut lines: Vec<usize> = vec![0];
     let mut starts: Vec<Place> = Vec::with_capacity(rows.len());
+    let mut colors: Vec<(Range<usize>, u8)> = Vec::new();
     for (index, row) in rows.iter().enumerate() {
         let line_start = lines.last().copied().unwrap_or(0);
         starts.push(Place {
             line: lines.len() - 1,
             byte: text.len() - line_start,
         });
+        let base = text.len();
+        for (range, ink) in &row.inks {
+            let Some(color) = ansi(*ink) else { continue };
+            let range = base + range.start..base + range.end;
+            match colors.last_mut() {
+                Some((last, was)) if *was == color && last.end == range.start => {
+                    last.end = range.end;
+                }
+                _ => colors.push((range, color)),
+            }
+        }
         text.push_str(&row.text);
         let last = index + 1 == rows.len();
         if !row.wrapped || last {
             let kept = text.trim_end_matches(' ').len();
             text.truncate(kept.max(line_start));
+            clip(&mut colors, text.len());
             if !last {
                 text.push('\n');
                 lines.push(text.len());
@@ -227,10 +333,24 @@ fn join(rows: &[Read]) -> Joined {
     let kept = text.trim_end_matches('\n').len();
     text.truncate(kept);
     lines.retain(|&start| start <= text.len());
+    clip(&mut colors, text.len());
     Joined {
         text,
+        colors,
         lines,
         starts,
+    }
+}
+
+/// Cuts the runs at `len`, where the text now ends, dropping those past it.
+fn clip(colors: &mut Vec<(Range<usize>, u8)>, len: usize) {
+    while let Some((range, _)) = colors.last_mut() {
+        if range.start >= len {
+            colors.pop();
+            continue;
+        }
+        range.end = range.end.min(len);
+        break;
     }
 }
 
@@ -269,6 +389,7 @@ mod tests {
         Read {
             text: text.to_owned(),
             wrapped,
+            ..Read::default()
         }
     }
 
@@ -477,9 +598,36 @@ mod engine_tests {
         );
     }
 
+    /// The text's foreground colors come as runs of the 16, joined across a soft wrap and cut
+    /// where a line's trailing spaces go; a color of the 256 and a true color are the nearest.
+    #[test]
+    fn colors_are_runs_of_the_sixteen() {
+        let mut engine = engine(6, 4, 100);
+        engine
+            .feed(b"a\x1b[31mredred x\x1b[0m\r\n\x1b[38;5;196mhot\x1b[38;2;0;0;250mb \x1b[0m\r\n");
+        let copied = engine.copy(usize::MAX, None);
+        assert_eq!(copied.text, "aredred x\nhotb");
+        assert_eq!(
+            copied.colors,
+            [(1..9, 1), (10..13, 9), (13..14, 4)],
+            "red over the wrap; 196 as bright red; a blue true color as blue, its space gone"
+        );
+    }
+
+    #[test]
+    fn the_256_and_true_colors_go_to_the_nearest_of_the_sixteen() {
+        use super::{Ink, ansi};
+        assert_eq!(ansi(Ink::Default), None);
+        assert_eq!(ansi(Ink::Palette(3)), Some(3));
+        assert_eq!(ansi(Ink::Palette(16)), Some(0), "the cube's black");
+        assert_eq!(ansi(Ink::Palette(231)), Some(15), "the cube's white");
+        assert_eq!(ansi(Ink::Palette(244)), Some(8), "a grey");
+        assert_eq!(ansi(Ink::Rgb(0, 200, 0)), Some(2));
+    }
+
     /// Copy mode's read of 10,000 lines of 200 columns on this machine (ADR 0203's budget is a
     /// first screen within 50 ms, of which this is the terminal thread's part), a prompt every
-    /// tenth line, so that the newest 1000 prompts are read too:
+    /// tenth line, so that the newest 1000 prompts are read too, and each line in two colors:
     /// `cargo test --release -p oso-term --lib measure_copy -- --ignored --nocapture`.
     #[test]
     #[ignore = "a measurement, not a check"]
@@ -495,7 +643,9 @@ mod engine_tests {
                     let prompt = "p".repeat(40);
                     engine.feed(format!("\x1b]133;A\x07{prompt}\x1b]133;B\x07").as_bytes());
                 }
-                engine.feed(format!("{line}\r\n").as_bytes());
+                // Every line in two colors, as `ls --color` writes.
+                let (head, tail) = line.split_at(line.len() / 2);
+                engine.feed(format!("\x1b[34m{head}\x1b[32m{tail}\x1b[0m\r\n").as_bytes());
             }
             let mut times = Vec::new();
             for _ in 0..5 {

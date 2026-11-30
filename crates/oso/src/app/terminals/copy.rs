@@ -5,7 +5,8 @@
 //! `C-c M-p`, or a mouse drag's cells as the region. From the floating terminal the float hides
 //! and the copy shows in the window beneath. Leaving it shows the terminal again at its bottom,
 //! or the float again, drops the copy off the UI thread, and sends the key that left, if one
-//! did. Its program keeps running meanwhile. The copy follows its terminal for the agent
+//! did. Its text has the terminal's foreground colors, as the theme's 16 (step 3). Its program
+//! keeps running meanwhile. The copy follows its terminal for the agent
 //! channel: withheld unless the person let agents read the terminal, and while its program
 //! reads a password.
 //!
@@ -20,6 +21,7 @@ use oso_core::key::KeyPress;
 use oso_core::load::{Reloaded, decode_all};
 use oso_core::rope::Rope;
 use oso_core::selection::{MarkActive, Selection, SelectionSet};
+use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::{Scroll, WindowId};
 use oso_term::{Copied, Place, ScreenCell};
 
@@ -63,6 +65,8 @@ pub(crate) struct Built {
     mark: Option<usize>,
     /// Where each prompt's input starts.
     prompts: Vec<usize>,
+    /// The text's colors, as its highlights; none with no color.
+    highlights: Option<Highlights>,
     /// The scrollback's rows left out to keep within the bound.
     cut: usize,
     /// What the echo area says of where point went, when it did not go where asked.
@@ -190,6 +194,7 @@ impl App {
             point,
             mark,
             prompts,
+            highlights,
             cut,
             note,
         } = built;
@@ -215,6 +220,11 @@ impl App {
         self.editor.set_wraps(copy, true);
         let left = self.editor.set_internal_reloaded(copy, text);
         self.freer.free(left);
+        // The terminal's colors (ADR 0203, step 3), where it has any.
+        if let Some(highlights) = highlights {
+            let before = self.editor.set_internal_highlights(copy, highlights);
+            self.freer.free(before);
+        }
         self.editor.set_copy_marks(copy, CopyMarks { prompts });
         self.editor.show_in(window, copy);
         self.editor.restore_positions_in(
@@ -345,6 +355,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         cut,
         region,
         prompts,
+        colors,
     } = copied;
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -377,6 +388,14 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
             }
         }
     };
+    let highlights = (!colors.is_empty()).then(|| {
+        let mut highlights = Highlights::new(text.len());
+        for (range, color) in colors {
+            let len = range.len();
+            highlights.replace(range, [(len, Some(Highlight::Terminal(color)))]);
+        }
+        highlights
+    });
     let text = decode_all(text.as_bytes(), TabWidth::default()).compared_with(&Rope::new());
     Built {
         terminal,
@@ -386,6 +405,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
         point,
         mark,
         prompts,
+        highlights,
         cut,
         note,
     }
@@ -448,6 +468,21 @@ mod tests {
         dragged.region = Some([at(0, 1), at(1, 2)]);
         let built = build(id(), dragged, 5, CopyAt::Cursor);
         assert_eq!((built.point, built.mark), (6, Some(1)));
+    }
+
+    /// The terminal's colors are the copy's highlights, the rest of the text plain.
+    #[test]
+    fn the_colors_are_the_copy_s_highlights() {
+        use oso_core::syntax::Highlight;
+        let mut colored = copied("ab red", at(0, 0), None);
+        colored.colors = vec![(3..6, 1)];
+        let built = build(id(), colored, 5, CopyAt::Cursor);
+        let highlights = built.highlights.expect("highlights");
+        assert_eq!(highlights.len(), 6);
+        assert_eq!(highlights.at(0), None);
+        assert_eq!(highlights.at(4), Some(Highlight::Terminal(1)));
+        let plain = build(id(), copied("ab", at(0, 0), None), 5, CopyAt::Cursor);
+        assert!(plain.highlights.is_none(), "none with no color");
     }
 
     /// `C-c M-p` in a terminal: point at the last prompt's input before the cursor, or at the

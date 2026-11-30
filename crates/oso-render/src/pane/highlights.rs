@@ -10,10 +10,34 @@ use oso_core::syntax::Highlight;
 use super::Face;
 
 impl Face {
+    /// The face of a terminal's color `n`, of its 16, in a terminal's copy (ADR 0203): the
+    /// number taken within the 16.
+    fn terminal_color(n: u8) -> Self {
+        match n % 16 {
+            0 => Self::TerminalColor0,
+            1 => Self::TerminalColor1,
+            2 => Self::TerminalColor2,
+            3 => Self::TerminalColor3,
+            4 => Self::TerminalColor4,
+            5 => Self::TerminalColor5,
+            6 => Self::TerminalColor6,
+            7 => Self::TerminalColor7,
+            8 => Self::TerminalColor8,
+            9 => Self::TerminalColor9,
+            10 => Self::TerminalColor10,
+            11 => Self::TerminalColor11,
+            12 => Self::TerminalColor12,
+            13 => Self::TerminalColor13,
+            14 => Self::TerminalColor14,
+            _ => Self::TerminalColor15,
+        }
+    }
+
     /// The face text that is `highlight` is drawn in (ADR 0111).
     #[expect(clippy::too_many_lines, reason = "one line a class")]
     pub fn of_highlight(highlight: Highlight) -> Self {
         match highlight {
+            Highlight::Terminal(n) => Self::terminal_color(n),
             Highlight::Comment => Self::SyntaxComment,
             Highlight::String => Self::SyntaxString,
             Highlight::Keyword => Self::SyntaxKeyword,

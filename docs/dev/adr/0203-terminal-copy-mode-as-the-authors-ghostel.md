@@ -1,6 +1,6 @@
 # 0203. Terminal copy mode, as the author's ghostel
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1, 2 and 2b built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1, 2, 2b and 3 built
 - Date: 2026-11-30
 
 ## Context
@@ -76,6 +76,18 @@ For step 2b, the author answered on 2026-11-30, through the orchestrator, each a
 - Q3 (a): a bash older than 4.4, which has no `PS0`, marks no command's start (`C`).
 - Q4 (a): end-to-end flows run bash, with starship where it is installed, and zsh; fish, which
   the author's machine lacks, has its script's text checked.
+
+For steps 3 and 4, the author answered on 2026-11-30, through the orchestrator, each as
+recommended:
+
+- Q3-1 (a): the copy's text takes the terminal's foreground colors only, as the theme's 16; a
+  color of the 256 or a true color is the nearest of the 16; no background, bold, underline or
+  reverse.
+- Q3-2 (a): step 3's public items below.
+- Q4-1 (a): `C-s` in a terminal enters copy mode and opens `M-s l` there; `RET` goes to the line,
+  in copy mode, and `C-g` goes back to the terminal, as consult-line given up in ghostel does.
+- Q4-2 (a): in a session's terminal too.
+- Q4-3 (a): step 4's `CopyAt::Search`. Steps 3 and 4 are pull requests of their own.
 
 ## Decision
 
@@ -180,6 +192,22 @@ For step 2b, the author answered on 2026-11-30, through the orchestrator, each a
   { at: CopyAt }` with `CopyAt { Cursor, Mark, PreviousPrompt }`, `CopyMarks { prompts }`,
   `Editor::set_copy_marks` and `Buffer::copy_marks`. The plan's `CopyMarks::cursor` went: `M->`
   needs none.
+- Step 3: `Copied::colors: Vec<(Range<usize>, u8)>`; `Highlight::Terminal(u8)`; and a terminal's
+  copy takes `Editor::set_internal_highlights`.
+- Step 4: `CopyAt::Search`.
+
+### Colors (step 3)
+
+- **The copy's text has the terminal's foreground colors,** each run of a color other than the
+  default drawn in the theme's `terminal-color-N`, as the terminal draws its 16. A color of the
+  256, and a true color, is drawn as the one of xterm's 16 nearest it. The background, bold,
+  underline and reverse video are not drawn. Text in the default color is the theme's text.
+- **The thread reads them with the text:** the formatter writes the rows as VT text, the cells
+  and their styles as SGR sequences and nothing else of the terminal's state, and the copy reads
+  the SGR sequences' foreground color back as runs, dropping every escape. A run cut by a line's
+  trailing spaces ends where the line now ends; runs go across a soft wrap.
+- **The copy's highlights are those runs** (`Highlight::Terminal(n)`), built off the UI thread
+  and put in with the text; search, the region and the cursor draw over them as in any buffer.
 
 ### The shell integration scripts (step 2b)
 
@@ -242,8 +270,10 @@ For step 2b, the author answered on 2026-11-30, through the orchestrator, each a
    (`C-c M-n`, `C-c M-p`); copy mode from the floating terminal.
    - 2b. **The shell integration scripts** for OSC 7 and 133 (ADR 0120, step 6's), which the
      person loads; and a prompt of several lines' input on its last line.
-3. **Colors** in the copy (Q5).
-4. **`C-s` in a terminal** (Q7).
+3. **Colors** in the copy (Q5, Q3-1).
+4. **`C-s` in a terminal** (Q7, Q4-1 to Q4-3): copy mode and `M-s l`, in a session's terminal too.
+   ADR 0132's `C-c C-s`, kept for a terminal's search, is not needed for it, as `C-s` itself is
+   the search there.
 
 ## Consequences
 
@@ -291,4 +321,14 @@ For step 2b, the author answered on 2026-11-30, through the orchestrator, each a
 - With starship 1.26 in bash 5.3 and zsh 5.9 on the author's Mac, each prompt shows `D` with the
   last status, OSC 7, `A`, `P;k=i`, `P;k=s` at each of starship's lines and `B` before `❯`'s
   input, and `C` before a command's output; macOS's bash 3.2 marks the same but `C`.
+
+### Step 3
+
+- The read with colors, a release build on an M-series Mac (`measure_copy`, every line in two
+  colors and a prompt every tenth line): 10,000 lines of 200 columns in 10.9 ms (worst 16.0 ms);
+  100,000 lines of 200 columns in 114 ms; 10,000 lines of 1000 columns in 30 ms. Plain lines
+  read as VT text cost 7.6 ms at 10,000 × 200.
+- A copy's buffer has highlights from the start, empty, as the other buffers the host makes
+  have; the state's `highlighted` says so for a plain copy too, so the end-to-end flow compares
+  a red copy's pixels with a plain one's.
 
