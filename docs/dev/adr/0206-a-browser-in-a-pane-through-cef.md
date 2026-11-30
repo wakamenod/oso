@@ -307,6 +307,9 @@ fetches and verifies them in the background, and asks the person to install them
    the kind, the version, the API versions served, the address, the size, the SHA-256, and the
    dates the build appeared in the index and was listed.
 
+The list's format, its bounds and its workflow are in
+[packaging/cef/README.md](../../../packaging/cef/README.md).
+
 The dates are kept so that CEF's lag behind Chrome's stable releases can be measured. Building
 CEF ourselves is revisited only if that lag proves too large, or if H.264 or DRM is wanted (Q13).
 The workflow and its token are protected items, asked at their pull request.

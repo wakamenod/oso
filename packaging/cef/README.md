@@ -1,0 +1,69 @@
+# The CEF builds list
+
+oso's browser updater installs a CEF build only when two sources agree: the tarball from
+Spotify's CDN, and this repository's list of builds, with their size and SHA-256
+([ADR 0206](../../docs/dev/adr/0206-a-browser-in-a-pane-through-cef.md), "Updates and signing").
+
+The workflow `.github/workflows/cef-builds.yml` makes the list once a day, on `main` only. It
+runs in two jobs:
+
+- **find**, with a read-only token: `list.py` reads Spotify's index
+  (`https://cef-builds.spotifycdn.com/index.json`), takes the stable macOS arm64 builds not yet
+  listed, and for each one downloads the minimal distribution into a new empty directory,
+  checks it against the index's size and SHA-1, computes its SHA-256, and reads the CEF,
+  Chromium and API versions from `include/cef_version.h` and `include/cef_api_versions.h`. The
+  headers are read from the compressed stream into memory; nothing is extracted or run.
+- **publish**, with `contents: write` and no checkout: checks every new line against the
+  format again, skips versions already listed, and appends them to `cef-builds.txt` on the
+  branch `cef-builds`, as a fast-forward commit. It never writes to `main`.
+
+## Bounds
+
+- Builds whose minimal file appeared in the index more than 30 days before the run are never
+  listed, so that the first run does not fetch the history.
+- At most 3 builds a run, newest first; the rest wait for the next day.
+- The index at most 64 MiB in 2 minutes; a build at most 400 MiB in 15 minutes, both by `curl`
+  with `--proto =https`. The job stops after 45 minutes.
+- A build that fails a check is not listed, and the run fails, so it is seen. The builds that
+  passed are still published.
+
+## The format, version 1
+
+`cef-builds.txt` is ASCII, one entry per line, appended to and never rewritten. A line that
+starts with `#` is a comment; an empty line is skipped. An entry has 9 fields, separated by
+one space:
+
+```
+kind version api_min api_last address size sha256 appeared listed
+```
+
+| Field | Meaning |
+|---|---|
+| `kind` | `cef`. Extensions (B5) are to add their own kinds, with `-` for the API fields. |
+| `version` | the index's `cef_version`, such as `158.0.6+g23f1736+chromium-158.0.8127.89`, checked against `CEF_VERSION` and `CHROME_VERSION_*` in the headers |
+| `api_min`, `api_last` | `CEF_API_VERSION_MIN` and `CEF_API_VERSION_LAST`: the API versions the framework serves |
+| `address` | `https://cef-builds.spotifycdn.com/cef_binary_<version>_macosarm64_minimal.tar.bz2`, with `+` written `%2B`; made from the version, not taken from the index |
+| `size` | the tarball's size in bytes |
+| `sha256` | the tarball's SHA-256, in lowercase hex |
+| `appeared` | when the build's minimal file appeared in the index: its `last_modified`, the index's only date, in UTC to the second (`2026-11-25T05:31:04Z`) |
+| `listed` | when the workflow checked the build, in UTC to the second |
+
+For example:
+
+```
+cef 158.0.6+g23f1736+chromium-158.0.8127.89 13300 15800 https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_macosarm64_minimal.tar.bz2 140851604 53f687e1a662820c352ceb884e342ddcf5ff1610bc166c4ae09f1e0cbb278d9d 2026-11-25T05:31:04Z 2026-11-30T13:06:40Z
+```
+
+The stable channel carries two majors side by side (156 and 158 in November 2026), and lines
+are in the order the builds were listed. A reader orders builds by their CEF version, not by
+their place in the file.
+
+`appeared` against Chrome's stable release dates measures CEF's lag behind Chrome.
+
+## Tests
+
+```
+python3 -I -B -m unittest discover -s packaging/cef
+```
+
+They use a made-up index and tarball, and no network. The find job runs them before `list.py`.

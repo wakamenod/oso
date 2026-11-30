@@ -1,0 +1,222 @@
+"""Tests for list.py, with a made-up index and tarball and no network.
+
+Run: python3 -I -B -m unittest discover -s packaging/cef
+"""
+
+import datetime
+import hashlib
+import importlib
+import io
+import os
+import shutil
+import tarfile
+import tempfile
+import unittest
+from unittest import mock
+
+cef_list = importlib.import_module("list")
+
+NOW = datetime.datetime(2026, 11, 30, 7, 0, 0, tzinfo=datetime.timezone.utc)
+VERSION = "158.0.6+g23f1736+chromium-158.0.8127.89"
+OLDER = "158.0.3+g8c29be2+chromium-158.0.8127.18"
+
+VERSION_H = f"""// Generated.
+#define CEF_VERSION "{VERSION}"
+#define CEF_VERSION_MAJOR 158
+#define CHROME_VERSION_MAJOR 158
+#define CHROME_VERSION_MINOR 0
+#define CHROME_VERSION_BUILD 8127
+#define CHROME_VERSION_PATCH 89
+"""
+API_H = """#define CEF_API_VERSION_13300 13300
+#define CEF_API_VERSION_15800 15800
+#define CEF_API_VERSION_MIN CEF_API_VERSION_13300
+#define CEF_API_VERSION_LAST CEF_API_VERSION_15800
+"""
+
+
+def make_tarball(path, version, headers):
+    root = f"cef_binary_{version}_macosarm64_minimal/"
+    with tarfile.open(path, mode="w:bz2") as tar:
+        for name, text in [("README.txt", "x" * 1000), *headers.items()]:
+            data = text.encode()
+            info = tarfile.TarInfo(root + name)
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+
+
+def file_entry(version, kind, sha1, size, modified):
+    suffix = "" if kind == "standard" else f"_{kind}"
+    return {
+        "last_modified": modified,
+        "name": f"cef_binary_{version}_macosarm64{suffix}.tar.bz2",
+        "sha1": sha1,
+        "size": size,
+        "type": kind,
+    }
+
+
+def index_of(*entries):
+    return {"macosarm64": {"versions": list(entries)}, "linux64": {"versions": []}}
+
+
+def entry(version, channel="stable", sha1="a" * 40, size=1000, modified="2026-11-25T05:31:04.799000Z"):
+    return {
+        "cef_version": version,
+        "channel": channel,
+        "files": [
+            file_entry(version, "standard", "b" * 40, 5000, modified),
+            file_entry(version, "minimal", sha1, size, modified),
+        ],
+    }
+
+
+class CandidatesTest(unittest.TestCase):
+    def test_takes_new_stable_minimal_builds_newest_first(self):
+        index = index_of(
+            entry(OLDER, modified="2026-11-20T05:16:29.416000Z"),
+            entry(VERSION),
+            entry("157.0.1+gabcdef0+chromium-157.0.1.1", channel="beta"),
+        )
+        found = cef_list.candidates(index, set(), NOW)
+        self.assertEqual([b["version"] for b in found], [VERSION, OLDER])
+        self.assertEqual(found[0]["size"], 1000)
+        self.assertEqual(cef_list.utc_text(found[0]["appeared"]), "2026-11-25T05:31:04Z")
+
+    def test_skips_listed_old_and_future_builds(self):
+        index = index_of(
+            entry(VERSION),
+            entry(OLDER, modified="2026-10-01T00:00:00Z"),
+            entry("159.0.1+gabcdef0+chromium-159.0.1.1", modified="2026-12-01T00:00:00Z"),
+        )
+        self.assertEqual(cef_list.candidates(index, {("cef", VERSION)}, NOW), [])
+
+    def test_at_most_a_runs_worth(self):
+        entries = [
+            entry(f"158.0.{n}+gabcdef0+chromium-158.0.8127.{n}", modified=f"2026-11-{10 + n}T00:00:00Z")
+            for n in range(6)
+        ]
+        found = cef_list.candidates(index_of(*entries), set(), NOW)
+        self.assertEqual(len(found), cef_list.MAX_BUILDS_PER_RUN)
+        self.assertEqual(found[0]["version"], "158.0.5+gabcdef0+chromium-158.0.8127.5")
+
+    def test_skips_crafted_entries(self):
+        bad_name = entry(VERSION)
+        bad_name["files"][1]["name"] = "../cef_binary_x_minimal.tar.bz2"
+        index = index_of(
+            entry("158.0.6 evil"),
+            entry("158.0.6+g23f1736+chromium-158.0.8127.89/../x"),
+            bad_name,
+            entry(OLDER, sha1="A" * 40),
+            entry(OLDER, size=cef_list.BUILD_MAX_BYTES + 1),
+            entry(OLDER, size=True),
+            entry(OLDER, modified="yesterday"),
+        )
+        self.assertEqual(cef_list.candidates(index, set(), NOW), [])
+
+    def test_refuses_an_index_without_the_platform(self):
+        with self.assertRaises(cef_list.ListError):
+            cef_list.candidates({"linux64": {"versions": []}}, set(), NOW)
+
+
+class ListTextTest(unittest.TestCase):
+    def test_reads_versions_and_skips_comments(self):
+        text = "# oso CEF builds list, format 1\n\ncef 1.2.3+gabcdef0+chromium-1.2.3.4 x\n"
+        self.assertEqual(
+            cef_list.listed_versions(text), {("cef", "1.2.3+gabcdef0+chromium-1.2.3.4")}
+        )
+
+    def test_address_escapes_plus(self):
+        self.assertEqual(
+            cef_list.address(VERSION),
+            "https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736"
+            "%2Bchromium-158.0.8127.89_macosarm64_minimal.tar.bz2",
+        )
+
+
+class HeadersTest(unittest.TestCase):
+    def test_reads_the_api_range(self):
+        self.assertEqual(cef_list.check_headers(VERSION_H, API_H, VERSION), (13300, 15800))
+
+    def test_refuses_a_version_other_than_the_index(self):
+        with self.assertRaises(cef_list.ListError):
+            cef_list.check_headers(VERSION_H, API_H, OLDER)
+        with self.assertRaises(cef_list.ListError):
+            cef_list.check_headers(VERSION_H.replace("PATCH 89", "PATCH 90"), API_H, VERSION)
+
+    def test_refuses_odd_api_defines(self):
+        for api in [
+            API_H.replace("MIN CEF_API_VERSION_13300", "MIN 13300"),
+            API_H + "#define CEF_API_VERSION_LAST CEF_API_VERSION_99999\n",
+            API_H.replace("MIN CEF_API_VERSION_13300", "MIN CEF_API_VERSION_99999"),
+            "",
+        ]:
+            with self.assertRaises(cef_list.ListError):
+                cef_list.check_headers(VERSION_H, api, VERSION)
+
+
+class CheckBuildTest(unittest.TestCase):
+    def setUp(self):
+        self.fixtures = tempfile.mkdtemp()
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.fixtures)
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def build(self, headers):
+        path = os.path.join(self.fixtures, "fixture.tar.bz2")
+        make_tarball(path, VERSION, headers)
+        with open(path, "rb") as f:
+            data = f.read()
+        build = {
+            "version": VERSION,
+            "sha1": hashlib.sha1(data).hexdigest(),
+            "size": len(data),
+            "appeared": datetime.datetime(2026, 11, 25, 5, 31, 4, tzinfo=datetime.timezone.utc),
+        }
+        return path, build, hashlib.sha256(data).hexdigest()
+
+    def check(self, path, build):
+        def fake_curl(url, out, max_bytes, max_seconds):
+            self.assertEqual(url, cef_list.address(VERSION))
+            self.assertEqual(os.listdir(os.path.dirname(out)), [])
+            shutil.copyfile(path, out)
+
+        with mock.patch.object(cef_list, "curl", fake_curl):
+            return cef_list.check_build(build, self.work)
+
+    def test_writes_one_line(self):
+        path, build, sha256 = self.build(
+            {"include/cef_version.h": VERSION_H, "include/cef_api_versions.h": API_H}
+        )
+        line = self.check(path, build)
+        fields = line.split(" ")
+        self.assertEqual(fields[:4], ["cef", VERSION, "13300", "15800"])
+        self.assertEqual(fields[4], cef_list.address(VERSION))
+        self.assertEqual(fields[5:8], [str(build["size"]), sha256, "2026-11-25T05:31:04Z"])
+        self.assertEqual(len(fields), 9)
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_refuses_a_wrong_sha1_or_size(self):
+        path, build, _ = self.build(
+            {"include/cef_version.h": VERSION_H, "include/cef_api_versions.h": API_H}
+        )
+        with self.assertRaises(cef_list.ListError):
+            self.check(path, dict(build, sha1="0" * 40))
+        with self.assertRaises(cef_list.ListError):
+            self.check(path, dict(build, size=build["size"] + 1))
+        self.assertEqual(os.listdir(self.work), [])
+
+    def test_refuses_missing_or_large_headers(self):
+        path, build, _ = self.build({"include/cef_version.h": VERSION_H})
+        with self.assertRaises(cef_list.ListError):
+            self.check(path, build)
+        big = API_H + "//" + "x" * cef_list.HEADER_MAX_BYTES
+        path, build, _ = self.build(
+            {"include/cef_version.h": VERSION_H, "include/cef_api_versions.h": big}
+        )
+        with self.assertRaises(cef_list.ListError):
+            self.check(path, build)
+
+
+if __name__ == "__main__":
+    unittest.main()
