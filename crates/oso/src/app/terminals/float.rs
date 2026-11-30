@@ -434,9 +434,21 @@ fn cd_line(target: &Path, facts: &CdFacts<'_>) -> Result<Option<String>, &'stati
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use super::{CdFacts, FloatAt, cd_line};
+
+    /// What makes `/work` absolute: nothing on Unix, and a drive on Windows, which takes `/` as a
+    /// separator too but no path without a drive as absolute.
+    #[cfg(windows)]
+    const ROOT: &str = "C:";
+    #[cfg(not(windows))]
+    const ROOT: &str = "";
+
+    /// `path`, which starts with `/`, as an absolute path here.
+    fn at(path: &str) -> PathBuf {
+        PathBuf::from(format!("{ROOT}{path}"))
+    }
 
     fn idle() -> CdFacts<'static> {
         CdFacts {
@@ -452,14 +464,14 @@ mod tests {
 
     #[test]
     fn the_cd_quotes_the_whole_path_and_writes_a_quote_in_it_apart() {
-        let typed = |path: &str| cd_line(Path::new(path), &idle()).unwrap().unwrap();
-        assert_eq!(typed("/work/oso"), "cd '/work/oso'");
+        let typed = |path: &str| cd_line(&at(path), &idle()).unwrap().unwrap();
+        assert_eq!(typed("/work/oso"), format!("cd '{ROOT}/work/oso'"));
         assert_eq!(
             typed("/work/my dir; rm -rf $HOME `x` ~"),
-            "cd '/work/my dir; rm -rf $HOME `x` ~'"
+            format!("cd '{ROOT}/work/my dir; rm -rf $HOME `x` ~'")
         );
-        assert_eq!(typed("/work/it's"), "cd '/work/it'\\''s'");
-        assert_eq!(typed("/work/日本語"), "cd '/work/日本語'");
+        assert_eq!(typed("/work/it's"), format!("cd '{ROOT}/work/it'\\''s'"));
+        assert_eq!(typed("/work/日本語"), format!("cd '{ROOT}/work/日本語'"));
     }
 
     #[test]
@@ -508,10 +520,7 @@ mod tests {
                 shell: Some(Path::new(shell)),
                 ..idle()
             };
-            assert!(
-                cd_line(Path::new("/w"), &known).unwrap().is_some(),
-                "{shell}"
-            );
+            assert!(cd_line(&at("/w"), &known).unwrap().is_some(), "{shell}");
         }
         for (path, said) in [
             ("/w/a\nb", "control"),
@@ -535,18 +544,18 @@ mod tests {
 
     #[test]
     fn no_cd_on_the_first_where_it_started_there_however_busy_or_starting() {
-        let target = Path::new("/work/oso");
+        let (target, there, tmp) = (at("/work/oso"), at("/work/oso/"), at("/tmp"));
         let started = CdFacts {
             starting: true,
-            started_in: Some(Path::new("/work/oso/")),
+            started_in: Some(&there),
             ..idle()
         };
-        assert_eq!(cd_line(target, &started), Ok(None));
+        assert_eq!(cd_line(&target, &started), Ok(None));
         let elsewhere = CdFacts {
-            started_in: Some(Path::new("/tmp")),
+            started_in: Some(&tmp),
             ..idle()
         };
-        assert!(cd_line(target, &elsewhere).unwrap().is_some());
+        assert!(cd_line(&target, &elsewhere).unwrap().is_some());
     }
 
     #[test]

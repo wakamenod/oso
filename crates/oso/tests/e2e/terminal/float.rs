@@ -225,3 +225,24 @@ fn the_input_method_composes_at_the_floating_terminal_s_cursor_and_commits_into_
     wait_for_row(&mut app, "日本語");
     assert_eq!(app.state()["float"]["shown"], true);
 }
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn what_the_floating_terminal_s_program_prints_unasked_is_drawn() {
+    use std::time::Duration;
+    let (_scratch, mut app) = start("terminal-float-drawn");
+    app.visual_aids_off();
+    show_float(&mut app);
+    // Printed a while after the keys, so that their own frames are over before it comes. The
+    // sum is the shell's, so that the echo of the line typed never reads as it.
+    type_line(&mut app, "sleep 2; echo printed-$((20+1))");
+    std::thread::sleep(Duration::from_millis(500));
+    // Nothing but `take-timings` is asked until it is printed, as no other request draws.
+    let frames = |app: &mut App| app.call("take-timings", None)["frames"].as_u64();
+    let before = frames(&mut app).expect("a count of frames");
+    std::thread::sleep(Duration::from_secs(4));
+    let after = frames(&mut app).expect("a count of frames");
+    assert!(after > before, "no frame drew what the program printed");
+    let state = wait_for_row(&mut app, "printed-21");
+    assert_eq!(state["float"]["shown"], true);
+}
