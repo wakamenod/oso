@@ -2,7 +2,7 @@
 //! tool, no project setting and no session kept, in a new, empty, private directory, given its
 //! input on standard input and killed with its whole session past a limit. A new space's names
 //! (ADR 0159), a dictation's fix (ADR 0175, step 2) and an enghi capture's tidy (ADR 0191) are
-//! asked this way.
+//! asked this way, and the plan's usage over the control protocol, with no prompt (ADR 0208).
 //!
 //! Must not depend on: `app`; the caller gives the arguments, the input and the limits, and
 //! runs [`run`] on a thread of its own.
@@ -31,7 +31,7 @@ use crate::sessions::launch;
 
 /// The options every run gets, each as `--flag=value` so that no value is taken for an
 /// option.
-const ISOLATED: [&str; 8] = [
+const ISOLATED: [&str; 7] = [
     "--print",
     "--safe-mode",
     "--tools=",
@@ -39,7 +39,17 @@ const ISOLATED: [&str; 8] = [
     "--setting-sources=user",
     "--disable-slash-commands",
     "--no-session-persistence",
-    "--output-format=json",
+];
+
+/// How a run that answers once speaks: one JSON object at its end.
+const ANSWER: [&str; 1] = ["--output-format=json"];
+
+/// How a run that is only asked over the control protocol speaks: stream-json in and out, as a
+/// native session's (ADR 0208).
+const CONTROL: [&str; 3] = [
+    "--input-format=stream-json",
+    "--output-format=stream-json",
+    "--verbose",
 ];
 
 /// The option that keeps a run off claude.ai, whatever the person's settings say: it is no
@@ -52,13 +62,22 @@ fn remote_control_off() -> OsString {
     .into()
 }
 
-/// A run's arguments: [`ISOLATED`]'s, Remote Control off, then the caller's `extra`, which are options too.
+/// A run's arguments: [`ISOLATED`]'s, its answer as one JSON object, Remote Control off, then
+/// the caller's `extra`, which are options too.
 pub fn arguments(extra: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
-    ISOLATED
-        .into_iter()
+    (ISOLATED.into_iter().chain(ANSWER))
         .map(OsString::from)
         .chain([remote_control_off()])
         .chain(extra)
+        .collect()
+}
+
+/// The arguments of a run asked over the control protocol alone, which is given no prompt:
+/// [`ISOLATED`]'s, stream-json in and out, and Remote Control off (ADR 0208).
+pub fn control_arguments() -> Vec<OsString> {
+    (ISOLATED.into_iter().chain(CONTROL))
+        .map(OsString::from)
+        .chain([remote_control_off()])
         .collect()
 }
 
@@ -148,12 +167,18 @@ pub struct Oneshot<'a> {
 /// directory of (ADR 0191, step 4, E2). Named here, as the tidy is the app's, above this.
 pub const ENGHI_TIDY: &str = "enghi-tidy";
 
+/// The directory in oso's state directory that each question about the plan's usage runs in a
+/// new directory of (ADR 0208).
+pub const USAGE_PROBE: &str = "usage-probe";
+
 /// The directories in oso's state directory that runs start in: a space's naming's
-/// (ADR 0159), a dictation's fix's (ADR 0175) and an enghi capture's tidy's (ADR 0191).
-const DIRECTORIES: [&str; 3] = [
+/// (ADR 0159), a dictation's fix's (ADR 0175), an enghi capture's tidy's (ADR 0191) and a
+/// usage question's (ADR 0208).
+const DIRECTORIES: [&str; 4] = [
     crate::sessions::spaces::summary::DIRECTORY,
     crate::dictation::fix::DIRECTORY,
     ENGHI_TIDY,
+    USAGE_PROBE,
 ];
 
 /// Leaves out of `live`, the sessions Claude Code's registry lists, the runs in the
@@ -382,6 +407,25 @@ mod tests {
     }
 
     #[test]
+    fn a_control_run_speaks_stream_json_and_is_kept_to_itself() {
+        let args = super::control_arguments();
+        assert_eq!(args[0], "--print");
+        for flag in [
+            "--safe-mode",
+            "--tools=",
+            "--strict-mcp-config",
+            "--no-session-persistence",
+            "--input-format=stream-json",
+            "--output-format=stream-json",
+            "--verbose",
+            r#"--settings={"disableRemoteControl":true}"#,
+        ] {
+            assert!(args.iter().any(|arg| arg == flag), "{flag}");
+        }
+        assert!(!args.iter().any(|arg| arg == "--output-format=json"));
+    }
+
+    #[test]
     fn the_sessions_list_leaves_out_every_kind_of_run() {
         use crate::sessions::worker::externals::External;
         let state = std::path::PathBuf::from("/state");
@@ -399,6 +443,7 @@ mod tests {
             at("space-naming"),
             at("dictation-fix"),
             at("enghi-tidy"),
+            at("usage-probe"),
             at("projects"),
         ];
         super::leave_out_runs(Some(state.clone()), &mut live);

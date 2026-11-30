@@ -22,7 +22,7 @@ pub(super) use conversations::conversations;
 pub(super) use hosting::{
     Hosting, NativeSessions, Placeholder, RequestWaits, Typing, with_transcripts_shown,
 };
-pub(crate) use hosting::{PromptHistoryEvent, RemoteLooked, VisitDone};
+pub(crate) use hosting::{Probed, PromptHistoryEvent, RemoteLooked, VisitDone};
 pub(super) use spaces::Orchestrator;
 pub(super) use watch::Watch;
 pub(in crate::app) use watch::sending::{Outgoing, Shown};

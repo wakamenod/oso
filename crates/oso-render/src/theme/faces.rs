@@ -7,7 +7,7 @@ use super::palettes::Name;
 use crate::pane::Face;
 
 /// Every face, in the order of [`index`], so that a theme keeps a table of them.
-pub(super) const FACES: [Face; 158] = [
+pub(super) const FACES: [Face; 161] = [
     Face::Text,
     Face::Escape,
     Face::Boxed,
@@ -166,6 +166,9 @@ pub(super) const FACES: [Face; 158] = [
     Face::DiffRemovedCurrent,
     Face::DiffChangedCurrent,
     Face::DiffCurrentMark,
+    Face::UsageBar,
+    Face::UsageWarning,
+    Face::UsageCritical,
 ];
 
 /// Where `face` is in [`FACES`]. A match with no wildcard, so that a new face does not
@@ -334,6 +337,9 @@ pub(super) const fn index(face: Face) -> usize {
         Face::DiffRemovedCurrent => 155,
         Face::DiffChangedCurrent => 156,
         Face::DiffCurrentMark => 157,
+        Face::UsageBar => 158,
+        Face::UsageWarning => 159,
+        Face::UsageCritical => 160,
     }
 }
 
@@ -541,6 +547,12 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::JejejeTle => (Terminal(11), BgMain),
         Face::JejejeRe => (Terminal(13), BgMain),
         Face::JejejeSkip | Face::JejejeDetail => (FgPrompt, BgMain),
+        // A plan limit's bar in `*usage*` (ADR 0208), as ecc draws it: green while there is room,
+        // the warning's amber past 70%, red past 90%, in a terminal's bright colours, which every
+        // theme has apart from its text.
+        Face::UsageBar => (Terminal(10), BgMain),
+        Face::UsageWarning => (Warning, BgMain),
+        Face::UsageCritical => (Terminal(9), BgMain),
         // Dim, as an outdated comment's note, on the comments' band (ADR 0122, step 12).
         Face::ReviewSent => (Slate, BgCard),
         Face::ReviewDecided => (Teal, BgHeader),

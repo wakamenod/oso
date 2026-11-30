@@ -75,6 +75,7 @@ mod starts;
 mod starts_wait;
 mod terminal;
 mod undo;
+mod usage;
 mod windows;
 mod worktree_resume;
 mod worktrees;

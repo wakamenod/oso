@@ -13,7 +13,7 @@
 
 use std::time::Instant;
 
-use super::{Native, mode, status};
+use super::{Native, mode, status, usage_view};
 use crate::app::App;
 use crate::sessions::native::control::Answered;
 use crate::sessions::native::interrupt;
@@ -33,6 +33,8 @@ pub(super) enum Follow {
     Canary,
     /// Its request was answered: whether with another session than the one it comes back to.
     Remote(bool),
+    /// `*usage*`'s request was answered, the answer kept in its status (ADR 0208).
+    Usage,
 }
 
 /// Notes what `event` of a native session says to its control layer and the requests it
@@ -87,6 +89,14 @@ pub(super) fn control_event(
             } => follows
                 .extend(status::usage_answered(native, id, error.as_deref(), answer).map(log)),
             Answered::Request {
+                request: Request::UsageReport { .. },
+                id,
+                error,
+            } => {
+                usage_view::report_answered(native, id, error, answer);
+                follows.push(Follow::Usage);
+            }
+            Answered::Request {
                 request: Request::Interrupt,
                 id,
                 error,
@@ -123,6 +133,7 @@ impl App {
                 log::warn!("native session {key:?}: {CANARY}");
                 self.native_note_row(key, CANARY);
             }
+            Follow::Usage => self.usage_answered(key),
             Follow::Remote(other) => {
                 if other || self.remote_is_anothers(key) {
                     self.remote_elsewhere(key);
@@ -151,6 +162,7 @@ impl App {
             .chain(self.request_read_deadline())
             .chain(self.line_lit_deadline())
             .chain(self.usage_deadline())
+            .chain(self.usage_view_deadline())
             .min()
     }
 
@@ -161,6 +173,7 @@ impl App {
         self.line_focus_due(now);
         self.requests_due(now);
         self.usage_due(now);
+        self.usage_view_due(now);
         let processes: Vec<_> = (self.hosting.natives.map.keys())
             .filter_map(|key| Some((*key, self.mode_process(*key)?)))
             .collect();

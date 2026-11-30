@@ -1,0 +1,14 @@
+---
+source: crates/oso/src/sessions/usage_view/tests.rs
+expression: "draw(&report, NOW, Asked::Probe, false).text"
+---
+Claude Code usage · max
+  Current session             91%  ██████████████████░░  resets in 1h 17m
+  Current week (all models)   54%  ███████████░░░░░░░░░  resets in 3d 23h
+  Current week (Fable)         0%  ░░░░░░░░░░░░░░░░░░░░  resets in 3d 23h
+
+No session runs: oso started a claude for this question alone.
+
+What spends the limits is not asked for: b asks for it.
+
+g asks again · b breakdown on or off · q closes

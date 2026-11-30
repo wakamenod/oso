@@ -259,6 +259,7 @@ impl Editor {
             | Mode::ReviewMessage
             | Mode::GitLog
             | Mode::Jejeje
+            | Mode::Usage
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove

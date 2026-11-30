@@ -40,6 +40,8 @@ pub(super) struct Modes {
     git_log: Keymap,
     /// `*jejeje*`'s own keys, above the float's (ADR 0191).
     jejeje: Keymap,
+    /// `*usage*`'s own keys, above the float's (ADR 0208).
+    usage: Keymap,
     /// `session-search`'s prompt's, then `*conversation: NAME*`'s (ADR 0145). The prompt's is
     /// no mode's: [`Modes::searching`] gives it to the prompt's layer.
     conversations: [Keymap; 2],
@@ -89,6 +91,7 @@ impl Modes {
             git_commit: bindings::git_commit_keymap(registry),
             git_log: bindings::git_log_keymap(registry),
             jejeje: bindings::jejeje_keymap(registry),
+            usage: bindings::usage_keymap(registry),
             conversations: bindings::conversation_keymaps(registry),
             git_discarded: bindings::git_discarded_keymap(registry),
             git_graph: bindings::git_graph_keymap(registry),
@@ -113,7 +116,7 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 33] {
+    pub(super) fn all(&self) -> [&Keymap; 34] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -126,6 +129,7 @@ impl Modes {
             git_commit,
             git_log,
             jejeje,
+            usage,
             conversations: [searching, conversation],
             git_discarded,
             git_graph,
@@ -160,6 +164,7 @@ impl Modes {
             git_commit,
             git_log,
             jejeje,
+            usage,
             searching,
             conversation,
             git_discarded,
@@ -219,6 +224,7 @@ impl Modes {
             Mode::GitCommit => Some(&self.git_commit),
             Mode::GitLog => Some(&self.git_log),
             Mode::Jejeje => Some(&self.jejeje),
+            Mode::Usage => Some(&self.usage),
             Mode::Conversation => Some(&self.conversations[1]),
             Mode::GitDiscarded => Some(&self.git_discarded),
             Mode::GitGraph => Some(&self.git_graph),

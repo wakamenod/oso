@@ -28,6 +28,8 @@ use crate::sessions::native::status::StatusLine;
 use crate::sessions::native::usage::GetUsage;
 use crate::sessions::native::wire::Event;
 use crate::sessions::native::wire::control::{Answer, Request};
+use crate::sessions::native::wire::status_line::Usage;
+use crate::sessions::native::wire::usage_report::Report;
 use crate::sessions::worker::SessionKey;
 
 /// A native session's status line, and its process's `get_usage`.
@@ -39,6 +41,8 @@ pub(super) struct StatusState {
     usage: GetUsage,
     /// An answer changed the line since the last event was noted.
     answered: bool,
+    /// The answer to `*usage*`'s request, by its id, until the app takes it (ADR 0208).
+    pub(super) report: Option<(u64, Result<Box<Report>, String>)>,
 }
 
 impl StatusState {
@@ -77,6 +81,12 @@ pub(super) fn usage_answered(
         }
         Err(why) => Some(why),
     }
+}
+
+/// Notes `usage`, which another `get_usage` than the line's own gave, `*usage*`'s (ADR 0208).
+pub(super) fn usage_noted(native: &mut Native, usage: Usage) {
+    native.status.line.usage_answered(usage);
+    native.status.answered = true;
 }
 
 /// Notes what `event` of a native session says to its status line, after its control layer

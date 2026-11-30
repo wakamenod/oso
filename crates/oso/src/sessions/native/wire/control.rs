@@ -3,7 +3,8 @@
 //!
 //! Must not depend on: `rows`, threads or the UI; plain functions over a parsed line.
 //!
-//! - Only `initialize`, `interrupt` (step 2c), `get_usage` (part 3a),
+//! - Only `initialize`, `interrupt` (step 2c), `get_usage` (part 3a, and ADR 0208 with or
+//!   without `skip_behaviors`),
 //!   `set_permission_mode` (part 3b, with one of [`PermissionMode`]'s) and `remote_control`
 //!   (ADR 0181, at the person's command alone) are written, each with an id of oso's, `oso-N`: an
 //!   answer whose id is not one of these is no answer of oso's.
@@ -23,6 +24,7 @@ use serde_json::{Map, Value};
 use super::remote::{self, Asked, Enable, Enabled};
 use super::slash::{SlashCommand, commands};
 use super::status_line::{Model, Usage, models, usage};
+use super::usage_report::{Report, report};
 use super::{string, whole};
 use crate::channel::protocol::mode::PermissionMode;
 
@@ -35,6 +37,9 @@ pub enum Request {
     Interrupt,
     /// Asks what the session cost and how much of the rate limits is used (part 3a).
     GetUsage,
+    /// Asks the same for `*usage*` (ADR 0208), with the breakdown of what spends the limits
+    /// when `breakdown`: working it out costs the CLI a read of a week's transcripts.
+    UsageReport { breakdown: bool },
     /// Puts the session in this permission mode (part 3b).
     SetPermissionMode(PermissionMode),
     /// Remote Control (ADR 0181): [`request`] writes only that it is turned off, before its
@@ -55,6 +60,8 @@ pub struct Answer {
     /// (part 3a).
     pub models: Option<Vec<Model>>,
     pub usage: Option<Usage>,
+    /// What `*usage*` shows of `get_usage`'s answer (ADR 0208).
+    pub report: Option<Box<Report>>,
     /// The permission mode the session is in, as `initialize`'s says it (part 3b): the CLI's
     /// word, whole, or [`super::TOO_LONG`] for one longer than [`super::MAX_NAME`].
     pub mode: Option<String>,
@@ -79,6 +86,10 @@ pub fn request(id: u64, request: Request) -> String {
             Request::Initialize => plain("initialize"),
             Request::Interrupt => plain("interrupt"),
             Request::GetUsage => plain("get_usage"),
+            Request::UsageReport { breakdown: true } => plain("get_usage"),
+            Request::UsageReport { breakdown: false } => {
+                serde_json::json!({ "subtype": "get_usage", "skip_behaviors": true })
+            }
             Request::SetPermissionMode(mode) => {
                 serde_json::json!({ "subtype": "set_permission_mode", "mode": mode.name() })
             }
@@ -125,6 +136,7 @@ pub(super) fn answer(object: &Map<String, Value>) -> Option<Answer> {
         commands: body.and_then(commands),
         models: body.and_then(models),
         usage: body.and_then(usage),
+        report: body.and_then(report).map(Box::new),
         mode: body
             .map(|body| whole(body, "current_permission_mode"))
             .filter(|mode| !mode.is_empty()),

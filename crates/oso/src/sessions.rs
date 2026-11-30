@@ -41,6 +41,8 @@
 //! - `native`: a native session's stream read into rows and states (ADR 0165), and `stream`:
 //!   its process's output read on threads of its own and handed on in batches.
 //! - `oneshot`: a one-shot `claude -p`, for a space's names and a dictation's fix.
+//! - `usage_view`: `*usage*`'s text, the plan's usage a `get_usage` answer says, and
+//!   `usage_probe`: the question asked of a `claude` started for it alone (ADR 0208).
 //! - `past`: a native session's earlier turns read from its transcript at its start (ADR
 //!   0165, step 5).
 
@@ -77,6 +79,8 @@ pub mod state;
 pub mod stream;
 pub mod tools;
 pub mod transcripts;
+pub mod usage_probe;
+pub mod usage_view;
 pub mod width;
 pub mod worker;
 pub mod worktree;

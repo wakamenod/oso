@@ -22,7 +22,8 @@
 //!   commands, `slash`'s (step 2d); its replies' Markdown highlighting, once each is whole,
 //!   `markdown`'s (part 2g); its status line, `status`'s (part 3a); its permission mode,
 //!   `mode`'s (part 3b); its `/model` and `/effort` completion, `slash`'s (part 3c); its
-//!   to-do strip, `todo`'s (part 3e).
+//!   to-do strip, `todo`'s (part 3e); `*usage*`, the plan's usage it is asked for, `usage_view`'s
+//!   (ADR 0208).
 //! - A row is drawn, and what stands after the rows put, by `drawing`; the messages being sent,
 //!   which stand there first, are `sending`'s.
 //! - Its turns' results stand at its window's right edge, and its replies' tables are drawn for
@@ -74,6 +75,7 @@ mod stopped;
 mod suggesting;
 mod switching;
 mod todo;
+mod usage_view;
 mod visit;
 mod widths;
 mod windows;
@@ -93,6 +95,7 @@ pub(in crate::app) use self::composer::Placeholder;
 use self::drawing::{draw, put_tail};
 use self::note::NativeState;
 pub(in crate::app) use self::permissions::{RequestWaits, Typing};
+pub(crate) use self::usage_view::Probed;
 pub(in crate::app) use self::windows::with_transcripts_shown;
 use super::Begin;
 use super::trust::starts_natively_in;
@@ -146,6 +149,8 @@ pub(in crate::app) struct NativeSessions {
     placeholder: Option<Placeholder>,
     /// The looks for a path a reply writes under way, and the files picked (ADR 0198, 0207).
     visits: visit::Visits,
+    /// `*usage*`, the plan's usage, and the question that waits for it (ADR 0208).
+    usage: usage_view::UsageView,
 }
 
 /// A native session's buffer, rows and process.

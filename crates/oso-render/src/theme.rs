@@ -790,7 +790,10 @@ pub(crate) mod tests {
             | Face::JejejeTle
             | Face::JejejeRe
             | Face::JejejeSkip
-            | Face::JejejeDetail => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
+            | Face::JejejeDetail
+            | Face::UsageBar
+            | Face::UsageWarning
+            | Face::UsageCritical => &[(Face::Text, LABEL), (Face::CurrentLine, LABEL)],
             // A diagnostic's wavy line, a mark under text, on what is behind a line, its sign on
             // the gutter's background, and its count on a modeline (ADR 0138).
             Face::DiagnosticError | Face::DiagnosticWarning | Face::DiagnosticInfo => {

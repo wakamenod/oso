@@ -202,6 +202,14 @@ pub enum SessionRequest {
     YankImage(BufferId),
     /// Act on the issue spaces (ADR 0136).
     Spaces(SpaceRequest),
+    /// Show Claude Code's plan usage in `*usage*`, in a float: asked of a running native session,
+    /// else of a CLI started for the question alone (`claude-usage`, ADR 0208).
+    Usage,
+    /// Ask for the usage `*usage*` shows again (`usage-refresh`).
+    UsageRefresh,
+    /// Turn the breakdown of what spends the limits on or off, and ask again
+    /// (`usage-toggle-breakdown`).
+    UsageBreakdown,
 }
 
 /// What a command asks of the host about issue spaces (ADR 0136). Each acts on the space in
