@@ -227,6 +227,7 @@ it oso's own tools through `oso mcp`.
 | `A` | `session-archive` | Archive this session, or bring it back; dim outside a session's buffer. |
 | `R` | `session-rename` | Rename this session, or the one on the `*Spaces*` row: the prompt holds its name. |
 | `t` | `session-switch-mode` | Hand this native session to Claude Code's TUI, in a terminal, or take a TUI session back to native, once it is idle. |
+| `U` | `claude-usage` | Show your Claude Code plan usage in a float: each limit's share and reset, the credits, this session's cost and tokens, and what spends the limits. `g` asks again, `b` turns the breakdown on or off. With no native session running, a `claude` is started only to ask, with no prompt, so it costs no tokens. |
 | `v` | `review-layout` | Continue the review you left last, where you left it; from the layout's slot, back to the review. |
 | `D` | `review-session` | Review what changed in this project since its baseline. |
 | `V` | the review menu | The review menu, as `C-u C-c a v` opens it. |

@@ -38,6 +38,7 @@ pub mod status_line;
 pub mod todo;
 pub mod tools;
 pub mod transcript;
+pub mod usage_report;
 
 use serde_json::{Map, Value};
 

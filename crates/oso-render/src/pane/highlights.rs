@@ -129,6 +129,9 @@ impl Face {
             Highlight::JejejeRe => Self::JejejeRe,
             Highlight::JejejeSkip => Self::JejejeSkip,
             Highlight::JejejeDetail => Self::JejejeDetail,
+            Highlight::UsageBar => Self::UsageBar,
+            Highlight::UsageWarning => Self::UsageWarning,
+            Highlight::UsageCritical => Self::UsageCritical,
         }
     }
 

@@ -71,6 +71,8 @@ impl App {
         self.leave_dictation_fixes();
         // Nor does an enghi capture's tidy, whose capture stays as typed (ADR 0191).
         self.leave_enghi_tidies();
+        // Nor does a question about the plan's usage (ADR 0208).
+        self.leave_usage_probe();
         // Nor does a native session's `claude`: it is stopped, and resumed by the next oso
         // (ADR 0165, Q8).
         self.kill_native_sessions();

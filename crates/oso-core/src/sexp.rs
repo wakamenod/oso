@@ -105,6 +105,7 @@ impl Table {
             | Mode::GitCommit
             | Mode::GitLog
             | Mode::Jejeje
+            | Mode::Usage
             | Mode::GitDiscarded
             | Mode::Conversation
             | Mode::RenamePreview

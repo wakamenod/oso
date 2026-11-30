@@ -219,6 +219,9 @@ pub oso_render::Face::TerminalColor8
 pub oso_render::Face::TerminalColor9
 pub oso_render::Face::Text
 pub oso_render::Face::TrailingWhitespace
+pub oso_render::Face::UsageBar
+pub oso_render::Face::UsageCritical
+pub oso_render::Face::UsageWarning
 pub oso_render::Face::Warning
 pub oso_render::Face::Whitespace
 pub oso_render::Face::WrapMark

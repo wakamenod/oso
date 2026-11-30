@@ -295,6 +295,12 @@ pub enum Face {
     JejejeSkip,
     /// What `*jejeje*` says quietly: oso's lines, and a wrong answer's labels.
     JejejeDetail,
+    /// The used part of a plan limit's bar in `*usage*`, and its percent (ADR 0208).
+    UsageBar,
+    /// A limit past 70% used, or one the CLI calls a warning.
+    UsageWarning,
+    /// A limit past 90% used, or one the CLI calls critical.
+    UsageCritical,
     /// An error a language server reports (ADR 0138): the wavy line under its range, its
     /// line's sign in the gutter and the modeline's `E2`, each in this face's foreground.
     DiagnosticError,

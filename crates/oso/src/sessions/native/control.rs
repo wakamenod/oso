@@ -82,9 +82,10 @@ impl Control {
         match request {
             Request::Initialize => false,
             Request::Interrupt => initialized && self.receipt != Some(false),
-            Request::GetUsage | Request::SetPermissionMode(_) | Request::RemoteControl => {
-                initialized
-            }
+            Request::GetUsage
+            | Request::UsageReport { .. }
+            | Request::SetPermissionMode(_)
+            | Request::RemoteControl => initialized,
         }
     }
 

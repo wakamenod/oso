@@ -615,6 +615,15 @@ features beyond the browser (T11).
   spawn's log line nor `*Messages*`. What it wrote shows only on a failure, at most 64 KiB, in
   `*jejeje*`'s float, and only while the person is still where they asked, so that no key
   meant for another buffer reaches the float's `t`; the reason is in the echo area alone.
+- `claude-usage` (ADR 0208) asks a running native session's CLI for `get_usage`, else starts the
+  person's `claude` for the question alone through `sessions::oneshot`: no tool, no MCP server, no
+  project setting, no session kept, Remote Control off, in a new private directory under the
+  state directory's `usage-probe`, which the sessions list leaves out, killed at 15 s and at an
+  exit or a restart's handoff. Its input is oso's `initialize` and `get_usage` lines alone, and no
+  prompt: no model is called. Its commands are `Person`. Every text of the answer, from
+  claude.ai and this machine's transcripts, is held to ASCII words, labels and ids as the
+  status line's are, and the breakdown's recommendations, which name the person's paths and are
+  instructions for a session, are not read. `*usage*` is a buffer float's, withheld from agents.
 - enghi's capture (ADR 0191, step 4, E2) sends the typed line, at most 1000 characters, to
   enghi at once, and then to Anthropic through the person's `claude -p` for its tidy, unless
   `[enghi] tidy = false`: the line alone, as one JSON object on its standard input that the

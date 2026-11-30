@@ -103,6 +103,7 @@ pub oso_core::buffer::Mode::Todo
 pub oso_core::buffer::Mode::Toml
 pub oso_core::buffer::Mode::Tsx
 pub oso_core::buffer::Mode::TypeScript
+pub oso_core::buffer::Mode::Usage
 pub oso_core::buffer::Mode::Worktrees
 pub oso_core::buffer::Mode::Yaml
 impl oso_core::buffer::Mode
@@ -2678,6 +2679,9 @@ pub oso_core::editor::SessionRequest::Start::name: core::option::Option<alloc::s
 pub oso_core::editor::SessionRequest::StartShared
 pub oso_core::editor::SessionRequest::Switch(alloc::string::String)
 pub oso_core::editor::SessionRequest::SwitchMode(oso_core::buffer::BufferId)
+pub oso_core::editor::SessionRequest::Usage
+pub oso_core::editor::SessionRequest::UsageBreakdown
+pub oso_core::editor::SessionRequest::UsageRefresh
 pub oso_core::editor::SessionRequest::VisitPick(alloc::string::String)
 pub oso_core::editor::SessionRequest::Worktree
 pub oso_core::editor::SessionRequest::Worktree::base: core::option::Option<alloc::string::String>
@@ -7209,6 +7213,9 @@ pub oso_core::syntax::Highlight::SessionWorking
 pub oso_core::syntax::Highlight::String
 pub oso_core::syntax::Highlight::Terminal(u8)
 pub oso_core::syntax::Highlight::Type
+pub oso_core::syntax::Highlight::UsageBar
+pub oso_core::syntax::Highlight::UsageCritical
+pub oso_core::syntax::Highlight::UsageWarning
 impl core::clone::Clone for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::clone(&self) -> oso_core::syntax::Highlight
 impl core::cmp::Eq for oso_core::syntax::Highlight

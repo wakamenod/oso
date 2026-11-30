@@ -114,6 +114,9 @@ impl App {
             SessionRequest::RenameTo(name) => self.session_rename_answered(&name),
             SessionRequest::VisitPick(picked) => self.visit_picked(&picked),
             SessionRequest::CardText(text) => self.card_written(&text),
+            SessionRequest::Usage => self.usage_show(),
+            SessionRequest::UsageRefresh => self.usage_refresh(),
+            SessionRequest::UsageBreakdown => self.usage_toggle_breakdown(),
             other => return Some(other),
         }
         self.watch.stale = true;

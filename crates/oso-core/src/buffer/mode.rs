@@ -186,6 +186,9 @@ pub enum Mode {
     /// `*jejeje*`, what `je test` and `je info` wrote, which oso writes and a buffer float shows
     /// (ADR 0191, ADR 0193): `t` runs the test again.
     Jejeje,
+    /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
+    /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
+    Usage,
 }
 
 impl Mode {
@@ -305,6 +308,7 @@ impl Mode {
             Self::Enghi => "enghi",
             Self::Plan => "Plan",
             Self::Jejeje => "je",
+            Self::Usage => "Usage",
         }
     }
 
@@ -361,6 +365,7 @@ impl Mode {
             | Self::GitCommit
             | Self::GitLog
             | Self::Jejeje
+            | Self::Usage
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -434,6 +439,7 @@ impl Mode {
             | Self::GitIssue
             | Self::GitLog
             | Self::Jejeje
+            | Self::Usage
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove

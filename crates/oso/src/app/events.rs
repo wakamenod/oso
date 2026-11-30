@@ -114,6 +114,7 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Enghi(done) => self.enghi_done(done),
+            UserEvent::UsageProbed(probed) => self.usage_probed(probed),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),
             UserEvent::Wrap(report) => self.wrap_reported(report),

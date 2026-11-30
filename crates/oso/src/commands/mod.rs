@@ -65,6 +65,7 @@ mod terminal;
 mod text_motion;
 mod theme;
 mod transpose;
+mod usage;
 pub(crate) mod vcs;
 mod view;
 mod whitespace;
@@ -177,6 +178,7 @@ const TABLES: &[&[Command]] = &[
     text_motion::COMMANDS,
     theme::COMMANDS,
     transpose::COMMANDS,
+    usage::COMMANDS,
     vcs::COMMANDS,
     vcs::commit::COMMANDS,
     vcs::discard::COMMANDS,
@@ -379,6 +381,10 @@ mod tests {
         "jejeje-test",
         "jejeje-test-again",
         "jejeje-version",
+        // A `claude` started to ask for the plan's usage, which asks claude.ai (ADR 0208).
+        "claude-usage",
+        "usage-refresh",
+        "usage-toggle-breakdown",
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",
         "enghi-capture",

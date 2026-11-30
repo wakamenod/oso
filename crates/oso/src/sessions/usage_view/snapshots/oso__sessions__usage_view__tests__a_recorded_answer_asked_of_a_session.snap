@@ -1,0 +1,40 @@
+---
+source: crates/oso/src/sessions/usage_view/tests.rs
+expression: "shown(&draw(&recorded(), NOW, Asked::Session(\"api\"), true))"
+---
+Claude Code usage · max
+  Current session             91%  ██████████████████░░  resets in 1h 17m
+  Current week (all models)   54%  ███████████░░░░░░░░░  resets in 3d 23h
+  Current week (Fable)         0%  ░░░░░░░░░░░░░░░░░░░░  resets in 3d 23h
+
+Session api
+  $0.4131 · api 2m14s · wall 18m02s · +412 −87 lines
+  claude-haiku-4-5-20251001  in 140 · out 88 · cache 0 r / 0 w
+  claude-opus-5-5            in 2 · out 1,204 · cache 9,492 r / 12,515 w
+
+What spends the limits
+  Approximate: the sessions on this machine only, not other devices or claude.ai.
+  Last 24 hours
+    5,651 requests · 29 sessions
+    long context 84% · many at once 38% · subagent heavy 35% · active for hours 28%
+    always-on context 13%
+    agents        reviewer 2% · architect 2% · notes 1% · profiler 1% · checker 1%
+    skills        checker 1% · notes 1%
+    MCP servers   editor 1%
+  Last 7 days
+    26,657 requests · 162 sessions
+    long context 83% · subagent heavy 79% · many at once 55% · active for hours 25%
+    agents        reviewer 6% · architect 3% · profiler 2%
+    skills        checker 2% · scaffold 1% · notes 1% · deps 1%
+    MCP servers   editor 2%
+
+g asks again · b breakdown on or off · q closes
+---
+SessionHeading: Claude Code usage · max
+UsageCritical:  91%
+UsageCritical: ██████████████████
+UsageBar: ███████████
+SessionHeading: Session api
+SessionHeading: What spends the limits
+SessionHeading: Last 24 hours
+SessionHeading: Last 7 days

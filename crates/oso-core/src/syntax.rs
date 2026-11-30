@@ -220,6 +220,13 @@ pub enum Highlight {
     JejejeSkip,
     /// What is said quietly: oso's lines, and the labels of a wrong answer's blocks.
     JejejeDetail,
+    /// The used part of a plan limit's bar in `*usage*`, and its percent (ADR 0208). Only the
+    /// host's `*usage*` gives these three; no parser does.
+    UsageBar,
+    /// A limit past 70% used, or one the CLI calls a warning.
+    UsageWarning,
+    /// A limit past 90% used, or one the CLI calls critical.
+    UsageCritical,
     /// One of a terminal's 16 colors, 0 to 15, in a terminal's copy (ADR 0203, step 3): drawn in
     /// the theme's `terminal-color-N`. Only the host gives these; no parser does.
     Terminal(u8),

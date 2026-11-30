@@ -50,6 +50,7 @@ mod terminal;
 mod text_motion;
 mod theme;
 mod transpose;
+mod usage;
 mod vcs;
 mod view;
 mod windows;
@@ -294,6 +295,12 @@ pub fn git_log_keymap(registry: &Registry) -> Keymap {
 /// Empty for a registry without its command.
 pub fn jejeje_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, jejeje::KEYS).unwrap_or_default()
+}
+
+/// `*usage*`'s own keymap, above the float's (ADR 0208). Empty for a registry without its
+/// commands.
+pub fn usage_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, usage::KEYS).unwrap_or_default()
 }
 
 /// A graph's own keymap, above the global one in it, with `l` opening the log menu (ADR 0127,

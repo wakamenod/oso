@@ -121,6 +121,8 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
+    /// The probe asked for the plan's usage answered (ADR 0208).
+    UsageProbed(sessions::Probed),
     /// The local time zone's offset from UTC, in seconds east, was read and changed, or none
     /// could be (ADR 0193).
     UtcOffset(Option<i32>),

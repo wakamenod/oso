@@ -477,6 +477,9 @@ fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::JejejeRe
         | Highlight::JejejeSkip
         | Highlight::JejejeDetail
+        | Highlight::UsageBar
+        | Highlight::UsageWarning
+        | Highlight::UsageCritical
         | Highlight::Terminal(_) => false,
     }
 }
