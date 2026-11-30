@@ -188,8 +188,8 @@ pub enum Face {
     SessionPrompt,
     /// The mark before it, on its band.
     SessionPromptMark,
-    /// What an agent wrote to start a native session, and the band behind it, in a hue apart
-    /// from the person's.
+    /// What an agent wrote to start a native session, or another session's message to it, open,
+    /// and the band behind it, in a hue apart from the person's.
     SessionBrief,
     /// Who it is from and the mark before it, on its band.
     SessionBriefMark,

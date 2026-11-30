@@ -153,7 +153,9 @@ impl Rows {
                 let tool = tools.get_mut(slot)?;
                 tool.folded = !tool.folded;
             }
-            (Kind::Tools(_) | Kind::Thinking { .. }, _) => row.folded = !row.folded,
+            (Kind::Tools(_) | Kind::Thinking { .. } | Kind::Peer { .. }, _) => {
+                row.folded = !row.folded;
+            }
             _ => return None,
         }
         Some(RowChange::Changed(index))

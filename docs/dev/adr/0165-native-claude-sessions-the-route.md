@@ -1,6 +1,6 @@
 # 0165. Native Claude sessions: the route
 
-- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29)
+- Status: Accepted, amended by 0170, 0173, 0176, 0180, 0181, 0182 and 0186; "Worktrees' resumes", "Following the end, as amended", "Remote Control is off, as amended", "The composer's history, as amended", part 3f's suggestion and "The footer, as built" (2026-11-24); part 4b "a wait holds no queue" and "`oso-restart` asks about background work" (2026-11-29); step 2's permission slot, by ADR 0121's "A bridge slot is kept for its first process, as amended" (2026-11-29); Q2, tier 2 and step 2's route by 0195 (2026-11-29); step 1's "States": a start with no message is idle (2026-11-29); part 1b-2b's `RET` and "nothing opens a link here" by 0198 (2026-11-29); "The rows' look, as built" and part 1b-2b's `TAB` and `]`/`[`: a finished turn folds to one line, by 0200 (2026-11-29); a message from another session's row, live and read, and step 5's attachments of one, by 0200's "A message from another session, as amended" (2026-11-30)
 - Date: 2026-11-21
 
 ## Context
@@ -403,7 +403,8 @@ reviews' findings:
   on its own; never a call that names a path outside the session's directory or one that may
   hold secrets (ADR 0044), which keeps a row of its own (the author's choice).
 - **The person's messages:** a replayed message is shown as the person's only when oso sent its
-  text; any other replay is a note, or nothing when a command or a hook wrapped it. Until its
+  text; any other replay is a note, or nothing when a command or a hook wrapped it, and one from
+  another session a row of its own (ADR 0200, "A message from another session, as amended"). Until its
   replay it shows as being sent ("Being sent, as built").
 - **Cost:** a reply that grows is drawn again from its last line only; a result shows at most
   64 KiB (8 KiB since "The rows' look, as built"), walking only what it shows; a diff keeps at most 1 MiB; a folded row that shows
@@ -520,7 +521,8 @@ person's own settings and hooks loaded, on the author's Mac):
 - **`SendMessage` reaches a `-p` session:** `system/init` carries `messaging_socket_path`, the
   session is listed to its peers (as `interactive`, as ADR 0151's check found), and a peer's
   message comes as a `user` line with `isReplay` and `isSynthetic`, then a turn of its own,
-  between oso's sends. The rows show it as a note, not as the person's (part 1a); step 2's
+  between oso's sends. The rows show it as a row of its own, not as the person's (part 1a; ADR
+  0200, "A message from another session, as amended"); step 2's
   composer must expect turns it did not start.
 - The stream also carried `system/session_title_changed` and `command_lifecycle`, which the
   fixtures lack; `wire` reads any unknown line as `Event::Other`, shown as nothing.
@@ -767,7 +769,8 @@ part 2a-1). The author chose (a) on Q1 and on each of Q1a to Q1e:
   a restart is a possible follow-up, not wanted now.
 - **A turn oso did not start:** a message queued as a reply to the turn under way goes when the
   session is next idle, which may be after a peer's message made another turn: the person reads
-  the transcript before it goes, as nothing marks that turn yet. Such a turn is known only from its first event: a
+  the transcript before it goes; the peer's message's row marks that turn (ADR 0200, "A message
+  from another session, as amended"). Such a turn is known only from its first event: a
   queued message may go in the moment before it, accepted.
 - **A killed composer** is docked again, empty, the next time the session's composer keys need
   it; the edit of a queued message it held is given up.
@@ -2521,7 +2524,8 @@ conversation already, and a switch back into the transcript set aside, wait for 
   and has no `result` line. So `wire/transcript.rs` reads a line with `wire/messages`, the
   stream's own reader. Attachments, also lines of the conversation, hold the account's email and
   organisation ids and system prompts: they are placed by their top-level fields, read by
-  brackets and quotes without decoding (`history::scan`), and never decoded.
+  brackets and quotes without decoding (`history::scan`), and never decoded, but for the `origin`
+  of one queued from another session (ADR 0200, "A message from another session, as amended").
 - **Which lines** (Q5-6, `sessions::native::past`): the chain from the newest line that shows
   anything, back through each line's `parentUuid`, and across a compaction its
   `logicalParentUuid`, so that a branch a rewind left is not shown. A parent is found only
@@ -2535,7 +2539,8 @@ conversation already, and a switch back into the transcript set aside, wait for 
   `promptSource` is `sdk` (oso's sends), `typed`, `queued` or `suggestion_accepted` (the TUI's),
   it is not `isMeta`, and its `origin`, where it gives one, is `human`. Measured over 300 recent
   transcripts, every other user line with text was the CLI's own, a task's notification, a
-  wrapped command or a message from another session. A message from another session is a note;
+  wrapped command or a message from another session. A message from another session is a row of
+  its own (ADR 0200, "A message from another session, as amended");
   any other shows what the stream's replay of it would: a command's output a note, a wrapped
   message nothing. As the file is the user's, which a session's own tools can write, the note
   before the rows always says they are as Claude Code's transcript records them.
@@ -2575,7 +2580,8 @@ conversation already, and a switch back into the transcript set aside, wait for 
 - **A missing or malformed file** (Q5-7): the session starts as it would have, and one note says
   why none is shown (not found, not a regular file of this user's, another directory's or none's,
   too slow, too many lines). A line that does not read, its fields or its whole, is left out,
-  and one note counts them; an attachment is never decoded, even to be left out.
+  and one note counts them; an attachment is never decoded, even to be left out, but one queued
+  from another session's `origin` (ADR 0200, "A message from another session, as amended").
 - **Tests.** `wire::transcript` (placing, the person's marks, side chains, compaction, attachments
   left undecoded), `native::past` (the chain, a rewound branch, a compaction, the budget and its
   cut, the notes, the recorded transcript's rows, an unfinished call), `sessions::past` (the slug,
@@ -2603,7 +2609,9 @@ transcript holds after them, when the conversation may have gone on elsewhere si
   again: a start that does not run, or a read too slow, loses nothing.
 - **Where they follow on.** A user or assistant line's `uuid` is the same on the stream and in
   the transcript (the probe of part 5a), so the rows keep the ids of the session's own 64 newest
-  lines, live or read: messages, prompts, notes from other sessions and compactions. An id the
+  lines, live or read: messages, prompts, messages from other sessions and compactions. One
+  queued while a turn ran is found by its replay's id, its attachment's `source_uuid` (ADR 0200,
+  "A message from another session, as amended"). An id the
   transcript gives twice is its first line's, so a copy written into the file later does not move
   where the rows end. The chain from the transcript's newest line is walked back only to the
   first of them it finds; the lines after it are shown, within part 5a's limits, after a note
@@ -2619,8 +2627,9 @@ transcript holds after them, when the conversation may have gone on elsewhere si
   transcript said nothing of). End to end (`sessions::native::past`): a session handed to the
   switch fake's TUI, whose transcript gains a turn typed there, comes back with its own rows
   once and the TUI's turns after them, before "Resumed.".
-- **Not done:** a local command run in the TUI or a peer's message there shows as its line in the
-  transcript says, which the live stream may not have shown; the TUI's to-do list is not read.
+- **Not done:** a local command run in the TUI shows as its line in the transcript says, which the
+  live stream may not have shown (a peer's message shows as live since ADR 0200, "A message from
+  another session, as amended"); the TUI's to-do list is not read.
   The read places the whole transcript again at each such start, though only what follows is
   decoded: hidden under the CLI's start for the median transcript, not measured at the largest.
 - **New public items:** none.

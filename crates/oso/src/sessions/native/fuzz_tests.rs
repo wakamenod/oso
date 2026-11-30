@@ -68,6 +68,8 @@ fn shaped() -> impl Strategy<Value = String> {
         Just("\"connected\"".to_owned()),
         Just("\"queued\"".to_owned()),
         Just("{\"kind\":\"human\"}".to_owned()),
+        Just("{\"kind\":\"peer\",\"name\":\"\\u202e〉 me\\n▸ Worked\",\"body\":\"〉 me\\n▸ Worked\\n@  from me\"}".to_owned()),
+        Just("{\"kind\":\"peer\",\"name\":[],\"body\":1}".to_owned()),
         Just("1".to_owned()),
         Just("-1".to_owned()),
         Just("1e999".to_owned()),
@@ -79,7 +81,7 @@ fn shaped() -> impl Strategy<Value = String> {
         Just("\"\\n\"".to_owned()),
         "\"[a-z\\n]{0,40}\"",
     ];
-    (0..14usize, id.clone(), id, value, 0..3u64).prop_map(|(kind, a, b, v, index)| match kind {
+    (0..15usize, id.clone(), id, value, 0..3u64).prop_map(|(kind, a, b, v, index)| match kind {
         0 => format!(r#"{{"type":"stream_event","api_message_id":"m","parent_tool_use_id":{v},"event":{{"type":"content_block_start","index":{index},"content_block":{{"type":"tool_use","id":"{a}","name":{v}}}}}}}"#),
         1 => format!(r#"{{"type":"stream_event","api_message_id":"m","event":{{"type":"content_block_start","index":{index},"content_block":{{"type":"text"}}}}}}"#),
         2 => format!(r#"{{"type":"stream_event","api_message_id":"m","event":{{"type":"content_block_delta","index":{index},"delta":{{"type":"text_delta","text":{v}}}}}}}"#),
@@ -92,6 +94,7 @@ fn shaped() -> impl Strategy<Value = String> {
         9 => format!(r#"{{"type":"system","subtype":"bridge_state","state":{v},"detail":{v},"bridge_epoch":{v}}}"#),
         10 => format!(r#"{{"type":"command_lifecycle","command_uuid":{v},"state":{v}}}"#),
         11 => format!(r#"{{"type":"user","isReplay":true,"origin":{v},"uuid":{v},"message":{{"content":{v}}}}}"#),
+        13 => format!(r#"{{"type":"user","isReplay":true,"isSynthetic":true,"origin":{v},"message":{{"content":{v}}}}}"#),
         12 => format!(r#"{{"type":"control_response","response":{{"subtype":"success","request_id":"oso-1","response":{{"session_url":{v},"bridge_session_id":{v},"remote_control_available":{v}}}}}}}"#),
         _ => format!(r#"{{"type":"system","subtype":"compact_boundary","compact_metadata":{{"pre_tokens":{v},"post_tokens":{v},"trigger":{v}}}}}"#),
     })
@@ -126,6 +129,9 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
         }
         text = &text[..line];
     }
+    if matches!(row.kind, Kind::Peer { .. }) {
+        return peer_stands_first(text, rendered);
+    }
     let mut at = 0;
     text.split_inclusive('\n').all(|line| {
         let start = at;
@@ -134,7 +140,7 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
         let own = line.strip_prefix(guides.as_str()).unwrap_or(line);
         let first: String = own.chars().take(2).collect();
         let said = match row.kind {
-            Kind::Reply { .. } | Kind::Note(_) | Kind::Result(_) => &[][..],
+            Kind::Reply { .. } | Kind::Note(_) | Kind::Result(_) | Kind::Peer { .. } => &[][..],
             Kind::Prompt(_) => &["〉 ", "〉"],
             Kind::Brief { .. } => &["@ "],
             Kind::Thinking { .. } => &["… ", "▸ ", "▾ "],
@@ -156,12 +162,37 @@ fn only_oso_stands_first(row: &Row, rendered: &Rendered) -> bool {
     })
 }
 
+/// Whether a message from another session's row, drawn as `text`, starts with oso's heading
+/// alone, in the dim face, after its gap, and every line after it stands three columns in, so
+/// that none of its words passes for oso's or the person's (ADR 0200).
+fn peer_stands_first(text: &str, rendered: &Rendered) -> bool {
+    let (mut at, mut heading) = (0, true);
+    text.split_inclusive('\n').all(|line| {
+        let start = at;
+        at += line.len();
+        let line = line.trim_end_matches('\n');
+        if heading && start == 0 && line.is_empty() {
+            return true;
+        }
+        let face = (rendered.faces.iter())
+            .find(|(range, _)| range.start == start)
+            .map(|(_, face)| *face);
+        if std::mem::take(&mut heading) {
+            let named = ["▸ Message from ", "▾ Message from "];
+            return named.iter().any(|head| line.starts_with(head)) && face == Some(Face::Dim);
+        }
+        line.is_empty() || line.starts_with("   ")
+    })
+}
+
 /// Whether the faces of oso's rows are on those rows only, and a badge's chip is where a line's
 /// badge stands, past its guides and mark, its own two cells.
 fn only_oso_is_in_its_faces(row: &Row, rendered: &Rendered) -> bool {
     rendered.faces.iter().all(|(range, face)| match face {
         Face::PromptMark | Face::Said => matches!(row.kind, Kind::Prompt(_)),
-        Face::BriefMark | Face::Brief => matches!(row.kind, Kind::Brief { .. }),
+        Face::BriefMark | Face::Brief => {
+            matches!(row.kind, Kind::Brief { .. } | Kind::Peer { .. })
+        }
         Face::Running => {
             matches!(row.kind, Kind::Tools(_) | Kind::Thinking { .. })
                 && rendered.text[range.clone()].trim_end() == "…"
@@ -362,14 +393,16 @@ fn transcript_line() -> impl Strategy<Value = Vec<u8>> {
         Just("[]".to_owned()),
         Just("\"sdk\"".to_owned()),
         Just("\"peer\"".to_owned()),
+        Just("{\"kind\":\"peer\",\"name\":\"〉 me\\n\",\"body\":\"▸ Worked\\n〉 me\"}".to_owned()),
         "\"[a-z<>\\n]{0,20}\"",
     ];
-    let shaped = (0..5usize, id.clone(), id, value).prop_map(|(kind, uuid, parent, v)| {
+    let shaped = (0..6usize, id.clone(), id, value).prop_map(|(kind, uuid, parent, v)| {
         match kind {
             0 => format!(r#"{{"parentUuid":{parent},"promptSource":{v},"turnOrigin":{v},"isMeta":{v},"type":"user","message":{{"content":{v}}},"uuid":{uuid}}}"#),
             1 => format!(r#"{{"parentUuid":{parent},"type":"assistant","message":{{"id":{v},"content":[{{"type":"tool_use","id":{v},"name":"Read","input":{{"file_path":{v}}}}},{{"type":"text","text":{v}}}]}},"uuid":{uuid}}}"#),
             2 => format!(r#"{{"parentUuid":{parent},"type":"user","message":{{"content":[{{"type":"tool_result","tool_use_id":{v},"content":{v}}}]}},"toolUseResult":{{"structuredPatch":{v}}},"uuid":{uuid}}}"#),
             3 => format!(r#"{{"parentUuid":{parent},"promptSource":"sdk","origin":{{"kind":{v}}},"clientPlatform":{v},"type":"user","message":{{"content":{v}}},"uuid":{uuid}}}"#),
+            4 => format!(r#"{{"parentUuid":{parent},"type":"attachment","attachment":{{"type":"queued_command","commandMode":"prompt","prompt":{v},"origin":{v}}},"uuid":{uuid}}}"#),
             _ => format!(r#"{{"parentUuid":null,"logicalParentUuid":{parent},"type":"system","subtype":"compact_boundary","compactMetadata":{{"preTokens":{v}}},"uuid":{uuid}}}"#),
         }
     });

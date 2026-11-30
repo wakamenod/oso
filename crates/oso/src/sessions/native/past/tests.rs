@@ -11,6 +11,7 @@ use crate::sessions::native::render::render;
 use crate::sessions::native::rows::{Kind, RowChange, Rows, ToolState};
 use crate::sessions::native::wire::transcript::said;
 
+mod peer;
 mod remote;
 
 const RECORDED: &str = include_str!("../fixtures/2.1.330/transcript.jsonl");
@@ -336,37 +337,6 @@ fn a_call_with_no_result_is_unfinished() {
         panic!("not a call");
     };
     assert_eq!(tools[0].state, ToolState::Unfinished);
-}
-
-#[test]
-fn a_wrapped_prompt_and_a_commands_output_show_as_live_ones() {
-    let mut rows = Rows::new(PathBuf::from("/w"));
-    rows.past(
-        vec![
-            Said::Prompt {
-                text: "<command-name>/model</command-name>".into(),
-                uuid: None,
-            },
-            Said::Prompt {
-                text: "hello".into(),
-                uuid: None,
-            },
-            Said::Note {
-                text: "From another session".into(),
-                uuid: None,
-            },
-        ],
-        true,
-    );
-    let kinds: Vec<&Kind> = rows.rows().iter().map(|row| &row.kind).collect();
-    assert_eq!(
-        kinds,
-        [
-            &Kind::Prompt("hello".into()),
-            &Kind::Note("From another session".into())
-        ]
-    );
-    assert!(!Rows::new(PathBuf::from("/w")).holds_conversation());
 }
 
 #[test]

@@ -10,7 +10,9 @@ use serde_json::json;
 use super::super::{RowChange, Rows};
 use super::short_name;
 use crate::sessions::native::render::render;
+use crate::sessions::native::rows::Kind;
 use crate::sessions::native::wire::parse;
+use crate::sessions::native::wire::peer::Peer;
 use crate::sessions::native::wire::transcript::Said;
 
 fn read(rows: &mut Rows, line: &serde_json::Value) -> Vec<RowChange> {
@@ -234,6 +236,190 @@ fn earlier_turns_fold_as_the_next_starts_by_when_their_lines_were_written() {
     );
     // The second has nothing to fold.
     assert!(text.ends_with("〉 Two\n\n  Second.\n"), "{text}");
+}
+
+/// A message from another session as the CLI replays it (measured, CLI 2.1.332): its words in
+/// the wrapper the model reads, and in its `origin`.
+fn peer(body: &str) -> serde_json::Value {
+    let wrapped = format!(
+        "Another Claude session sent a message:\n<cross-session-message from=\"uds:/s\" \
+         from-name=\"probe\" from-mode=\"prompting\">\n{body}\n</cross-session-message>\n\n\
+         This came from another Claude session — not typed by your user."
+    );
+    json!({"type": "user", "isReplay": true, "isSynthetic": true, "parent_tool_use_id": null,
+        "message": {"role": "user", "content": wrapped},
+        "origin": {"kind": "peer", "name": "probe", "body": body, "verifiedLocal": true}})
+}
+
+/// The turns' lines: how long each took, and how many calls it counts.
+fn lines(rows: &Rows) -> Vec<(Option<u64>, usize)> {
+    (rows.rows().iter())
+        .filter_map(|row| row.worked.as_ref())
+        .map(|worked| (worked.millis, worked.calls))
+        .collect()
+}
+
+#[test]
+fn a_message_from_another_session_starts_a_turn_as_the_persons_does() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    worked(&mut rows);
+    read(&mut rows, &result(134_000));
+    read(&mut rows, &peer("Please look. Then more."));
+    read(&mut rows, &call("d", "Bash"));
+    read(&mut rows, &answer("d"));
+    read(&mut rows, &text("m3", "Looked."));
+    read(&mut rows, &result(5_000));
+    let text = shown(&rows);
+    assert!(
+        text.contains(
+            "▸ Message from probe · Please look.…\n\n▸ Worked 5.0 s · 1 tool (Bash 1)\n\n  Looked.\n"
+        ),
+        "{text}"
+    );
+    // Neither the wrapper nor the warning the CLI adds shows.
+    assert!(!text.contains("cross-session"), "{text}");
+    assert!(!text.contains("This came from"), "{text}");
+    assert_eq!(lines(&rows), [(Some(134_000), 3), (Some(5_000), 1)]);
+    // `TAB` on its row opens its words.
+    let at = (rows.rows().iter())
+        .position(|row| matches!(row.kind, Kind::Peer { .. }))
+        .unwrap();
+    assert!(rows.toggle(at, None).is_some());
+    assert!(shown(&rows).contains("▾ Message from probe\n   Please look. Then more.\n"));
+}
+
+#[test]
+fn one_that_came_while_a_turn_ran_splits_it_and_neither_part_says_how_long() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Go");
+    read(&mut rows, &call("a", "Bash"));
+    read(&mut rows, &answer("a"));
+    // As it comes while a turn runs: the wrapper alone.
+    let mut line = peer("Also this.");
+    line["message"]["content"] =
+        json!("<cross-session-message from=\"uds:/s\">\nAlso this.\n</cross-session-message>");
+    read(&mut rows, &line);
+    read(&mut rows, &call("b", "Grep"));
+    read(&mut rows, &answer("b"));
+    read(&mut rows, &text("m2", "Both done."));
+    read(&mut rows, &result(9_000));
+    let drawn = shown(&rows);
+    assert!(
+        drawn.starts_with(
+            "〉 Go\n\n▸ Worked · 1 tool (Bash 1)\n\n▸ Message from probe · Also this.\n\n▸ Worked · 1 tool (Grep 1)\n\n  Both done.\n"
+        ),
+        "{drawn}"
+    );
+    assert_eq!(lines(&rows), [(None, 1), (None, 1)]);
+    // The next turn is whole again.
+    said(&mut rows, "Next");
+    read(&mut rows, &call("c", "Bash"));
+    read(&mut rows, &answer("c"));
+    read(&mut rows, &text("m3", "Ok."));
+    read(&mut rows, &result(2_000));
+    assert_eq!(lines(&rows), [(None, 1), (None, 1), (Some(2_000), 1)]);
+}
+
+#[test]
+fn a_split_turn_of_which_one_part_folds_says_how_long_the_whole_took() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Go");
+    read(&mut rows, &call("a", "Bash"));
+    read(&mut rows, &answer("a"));
+    read(&mut rows, &peer("Also."));
+    read(&mut rows, &text("m2", "Only a reply."));
+    read(&mut rows, &result(9_000));
+    assert_eq!(lines(&rows), [(Some(9_000), 1)]);
+}
+
+#[test]
+fn neither_a_result_nor_a_subagents_line_is_one() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    said(&mut rows, "Go");
+    read(&mut rows, &call("a", "Read"));
+    // A replay of a call's result with a peer origin: its result lands, and no row is added.
+    let mut answered = answer("a");
+    answered["isReplay"] = json!(true);
+    answered["origin"] = json!({"kind": "peer", "name": "x", "body": "hi"});
+    read(&mut rows, &answered);
+    let Kind::Tools(tools) = &rows.rows()[1].kind else {
+        panic!("not a call");
+    };
+    assert!(tools[0].result.is_some());
+    // A subagent's.
+    let mut nested = peer("hi");
+    nested["parent_tool_use_id"] = json!("a");
+    read(&mut rows, &nested);
+    let peers = (rows.rows().iter()).filter(|row| matches!(row.kind, Kind::Peer { .. }));
+    assert_eq!(peers.count(), 0);
+}
+
+#[test]
+fn only_the_lines_origin_makes_one() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let wrapped =
+        "<cross-session-message from=\"uds:/s\" from-name=\"x\">\nhi\n</cross-session-message>";
+    // Sent by the person through oso: theirs.
+    said(&mut rows, wrapped);
+    // A call's result, which says so in its origin as no tool's does.
+    read(&mut rows, &call("a", "Read"));
+    let mut answered = answer("a");
+    answered["message"]["content"][0]["content"] = json!(wrapped);
+    answered["origin"] = json!({"kind": "peer", "name": "x", "body": "hi"});
+    read(&mut rows, &answered);
+    // The CLI's own, with the words but no origin: nothing, as any of its own.
+    let mut own = peer("hi");
+    own.as_object_mut().unwrap().remove("origin");
+    read(&mut rows, &own);
+    // Another kind of origin.
+    let mut human = peer("hi");
+    human["origin"]["kind"] = json!("human");
+    read(&mut rows, &human);
+    assert!(matches!(rows.rows()[0].kind, Kind::Prompt(_)));
+    let peers = (rows.rows().iter()).filter(|row| matches!(row.kind, Kind::Peer { .. }));
+    assert_eq!(peers.count(), 0);
+}
+
+#[test]
+fn an_earlier_one_queued_while_a_turn_ran_splits_it_by_when_its_lines_were_written() {
+    let mut rows = Rows::new(PathBuf::from("/w"));
+    let assistant = |line: serde_json::Value| {
+        let shows = super::super::super::wire::transcript::Shows::Message;
+        let read = super::super::super::wire::transcript::said(line.to_string().as_bytes(), shows);
+        read.unwrap().unwrap()
+    };
+    let call = |id: &str| {
+        let mut call = call(id, "Bash");
+        call["message"]["role"] = json!("assistant");
+        assistant(call)
+    };
+    let said = vec![
+        Said::Prompt {
+            text: "One".into(),
+            uuid: None,
+        },
+        call("a"),
+        Said::Peer {
+            peer: Peer {
+                from: Some("probe".into()),
+                body: "Also.".into(),
+            },
+            uuid: None,
+        },
+        call("b"),
+        assistant(text("m1", "Done.")),
+    ];
+    // It says when it was sent: before the call it came after had ended.
+    let at = [
+        Some(1_000),
+        Some(3_000),
+        Some(2_000),
+        Some(4_000),
+        Some(10_000),
+    ];
+    rows.past_at(said, &at, true);
+    assert_eq!(lines(&rows), [(Some(2_000), 1), (Some(7_000), 1)]);
+    assert!(shown(&rows).contains("▸ Message from probe · Also.\n\n▸ Worked 7.0 s"));
 }
 
 #[test]
