@@ -68,12 +68,17 @@ install dir="" app="":
             || { echo "error: $app is there and is not an app bundle"; exit 1; }
         [ ! -d "$app/Contents/MacOS/oso" ] && [ ! -d "$app/Contents/Info.plist" ] \
             || { echo "error: $app holds a directory where a file goes"; exit 1; }
-        # `-` signs ad hoc (CI, other machines). Anything else must be in the keychain now,
-        # before the long build; this only lists identities.
+        # `-` signs ad hoc (CI, other machines). Anything else, the local certificate or a
+        # Developer ID (ADR 0205), must be in the keychain now, before the long build; this only
+        # lists identities. A name that is set is not printed: a Developer ID's holds the Team ID.
         identity="${OSO_SIGN_IDENTITY:-oso local signing}"
         if [ "$identity" != - ] \
             && ! security find-identity -v -p codesigning | grep -qF -- "$identity"; then
-            echo "error: no code signing identity \"$identity\" in the keychain"
+            if [ -n "${OSO_SIGN_IDENTITY:-}" ]; then
+                echo "error: no code signing identity that OSO_SIGN_IDENTITY names in the keychain"
+            else
+                echo "error: no code signing identity \"$identity\" in the keychain"
+            fi
             echo "  Make the self-signed certificate once, as \"Install\" in docs/user/daily-use.md says:"
             echo "  Keychain Access › Certificate Assistant › Create a Certificate…, name \"oso local signing\","
             echo "  Self-Signed Root, Code Signing, 3650 days; then Trust › Code Signing: Always Trust."
@@ -140,8 +145,16 @@ install dir="" app="":
         iconutil -c icns "$set" -o "$new/Contents/Resources/oso.icns"
         # Extended attributes, such as Finder information, make codesign refuse the bundle.
         xattr -cr "$new"
-        codesign --force --sign "$identity" --identifier io.github.wakamenod.oso "$new"
+        # The hardened runtime with no entitlements, whatever signs it (ADR 0205). No timestamp:
+        # an install is not notarized, and signs offline.
+        codesign --force --sign "$identity" --identifier io.github.wakamenod.oso \
+            --options runtime --timestamp=none "$new"
         codesign --verify --strict "$new"
+        details=$(codesign --display --verbose=1 "$new" 2>&1)
+        grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
+            || { echo "error: the signature has no hardened runtime"; exit 1; }
+        [ -z "$(codesign --display --entitlements - "$new" 2>/dev/null)" ] \
+            || { echo "error: the signature has entitlements"; exit 1; }
         # Part by part, so a running oso keeps its binary (the old file stays while it runs)
         # and the Dock keeps the bundle's path. Directories are swapped through an aside name,
         # since `mv` onto a directory would move into it.
@@ -168,7 +181,17 @@ install dir="" app="":
         ln -sf "$app/Contents/MacOS/oso" "$tmp"
         mv -f "$tmp" "$dir/oso"
         trap - EXIT
-        signed=$([ "$identity" = - ] && echo "ad hoc" || echo "by \"$identity\"")
+        # What kind of signature, read from the bundle; never the name, which for a Developer ID
+        # holds the person's name and Team ID.
+        details=$(codesign --display --verbose=2 "$app" 2>&1)
+        if grep -q '^Signature=adhoc' <<< "$details"; then
+            signed="ad hoc"
+        elif grep -q '^Authority=Developer ID Application:' <<< "$details"; then
+            signed="with a Developer ID"
+        else
+            signed="with a certificate of your own"
+        fi
+        unset details
         echo "installed oso $crate ($commit) as $app, signed $signed, linked from $dir/oso"
     else
         tmp=$(mktemp "$dir/.oso.install.XXXXXX")

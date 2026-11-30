@@ -1680,13 +1680,20 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Its one environment entry, `OSO_LAUNCHED_AS_APP`, only tells oso that
   LaunchServices started it. Children never get it, since they get only the
   allowlisted environment.
-- The bundle is signed with the person's own self-signed certificate, so its
+- The bundle is signed with the person's own self-signed certificate, or with
+  the Developer ID that `OSO_SIGN_IDENTITY` names
+  ([ADR 0205](adr/0205-developer-id-signing-and-notarization.md)), so its
   designated requirement stays the same across rebuilds. What macOS lets the
   app do (Files & Folders access) carries over to the next install, and never
-  to a program signed otherwise. There is no hardened runtime and there are no
-  entitlements. The recipe only lists the keychain's identities and never
-  changes the keychain; codesign asks the person once before it uses the key.
-  `OSO_SIGN_IDENTITY=-` signs ad hoc instead.
+  to a program signed otherwise. The recipe only lists the keychain's
+  identities and never changes the keychain; codesign asks the person once
+  before it uses the key. `OSO_SIGN_IDENTITY=-` signs ad hoc instead.
+- Every signature has the hardened runtime and no entitlements, ad hoc too, and
+  the recipe fails if the signature it made has no runtime flag or has an
+  entitlement. So no library is injected into an installed oso and no debugger
+  attaches to it. Nothing printed names the identity, whose Developer ID name
+  holds the person's name and Team ID; the repository holds neither. Sessions
+  never run a keychain-signed install; they check with an ad-hoc one.
 - The new bundle is put together in a fresh private directory beside the old
   one, checked with `plutil -lint` and `codesign --verify --strict`, renamed
   in part by part, and checked again in place. The recipe refuses a bundle
