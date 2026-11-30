@@ -72,6 +72,9 @@ pub(crate) struct Hooks {
     pub(crate) events: Box<dyn Fn(Event) + Send + Sync>,
     /// The Renderer helper's program, for renderers (E1).
     pub(crate) renderer: CefText,
+    /// The browser process asks for CEF's mock keychain, rather than oso's item in the
+    /// person's (ADR 0206, Q2).
+    pub(crate) mock_keychain: bool,
     pub(crate) pages: Mutex<Pages>,
 }
 
@@ -531,6 +534,7 @@ mod reference_tests {
             schedule: Box::new(|_| {}),
             events: Box::new(move |event| told.lock().unwrap().push(format!("{event:?}"))),
             renderer: CefText::new("renderer"),
+            mock_keychain: true,
             pages: Mutex::new(Pages::default()),
         }))
     }
