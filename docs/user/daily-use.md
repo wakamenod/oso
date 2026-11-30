@@ -368,7 +368,8 @@ A space is the workplace of one issue: its repositories, the worktrees made in i
 sessions, and its own windows. oso keeps spaces from one start to the next. `C-c a j` switches
 spaces, and the windows of the space you leave are kept for when you come back. A space you
 go to the first time since oso started shows the session of its own you used last beside the
-file of its repositories you used last, or `*scratch*` when it has neither. Showing a
+file of its repositories you used last, with the session's window selected, or `*scratch*`
+when it has neither. Showing a
 session of another space switches to that space. A worktree made in a space stays in it. A
 session started in a repository joins the space in front when that space has the repository,
 else the space you were in last that has it, else a new space of that repository. Each

@@ -116,6 +116,9 @@ fn one_history_for_two_sessions_is_walked_listed_kept_over_a_restart_and_cleared
     holds(&mut new, "");
     switch_space(&mut new, "proj");
     new.send_keys(&format!("C-x b {} RET", keys("*claude: proj*")));
+    // Its first entry shows its file beside its session (ADR 0136, "A first entry, as amended"):
+    // one window, so that the transcript's rows are not cut at half the frame.
+    new.send_keys("C-x 1");
     transcript_says(&mut new, "Resumed after oso-restart.");
     new.send_keys("i");
     new.wait_for("the composer", in_composer);

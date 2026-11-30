@@ -129,6 +129,18 @@ fn a_new_tree_shows_one_or_two_buffers_or_one_like_the_selected_window() {
     }
     let one = editor.window_tree_showing(&[c]);
     assert_eq!(one.buffers().collect::<Vec<_>>(), [c]);
+    let mut second = editor.window_tree_showing(&[a, b]);
+    second.select_showing(c);
+    assert_eq!(
+        second.recent[0],
+        second.splits.iter().next().unwrap(),
+        "none shows c"
+    );
+    second.select_showing(b);
+    assert_eq!(second.recent[0], second.splits.iter().nth(1).unwrap());
+    assert_eq!(second.recent.len(), 2);
+    editor.swap_window_tree(second).unwrap();
+    assert_eq!(editor.window().buffer(), b, "the one asked for");
     editor.swap_window_tree(both).unwrap();
     assert_eq!(editor.window().buffer(), a);
     let [left, right] = [0, 1].map(|i| *editor.regions(tree(&editor)[i]).unwrap());

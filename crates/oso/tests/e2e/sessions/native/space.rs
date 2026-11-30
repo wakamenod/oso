@@ -6,7 +6,8 @@
 //! review's question to it, stopped, resumes it and goes once it runs (part O-2). A new
 //! orchestrator, by `space-orchestrator-start` or as a successor, starts natively there too
 //! (part O-3). A space entered for the first time shows the session of its own it showed last,
-//! and the space left keeps its windows (ADR 0136, as amended); `space-session-switch` lists the
+//! beside its file with the session's window selected, and the space left keeps its windows
+//! (ADR 0136, as amended); `space-session-switch` lists the
 //! space in front's sessions alone and both switches the one shown last first.
 //! The space and its sessions are a record written before oso starts, in the flow's own state
 //! directory, with the space's directory under a private root of the flow's.
@@ -559,6 +560,29 @@ fn a_space_entered_the_first_time_shows_its_own_session_and_the_one_left_keeps_i
     );
     switch_space(&mut app, "fix-login");
     app.wait_for("the windows it left", |state| tree_names(state) == left);
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_first_entry_shows_its_file_beside_its_session_and_selects_the_sessions_window() {
+    let (flow, _root) = two_spaces("native-space-first-entry-file");
+    let file = flow.scratch.path().join("other").join("other.md");
+    fs::write(&file, "other\n").unwrap();
+    let mut app = with_both_spaces(&flow);
+    enter_space(&mut app);
+    // A file of the other space's, shown while this one is in front.
+    app.open_file(&fs::canonicalize(&file).unwrap());
+    app.wait_for("the file", |state| state["buffer"]["name"] == "other.md");
+    select(&mut app, "*claude: fix-login*");
+    switch_space(&mut app, "other");
+    // The author's choice: the session's window, not the file's (ADR 0136, "A first entry, as
+    // amended").
+    let entered = app.wait_for("its file beside its session", |state| {
+        tree_names(state) == ["other.md", "*claude: other*"]
+    });
+    assert_eq!(entered["buffer"]["name"], "*claude: other*", "{entered}");
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
 }
