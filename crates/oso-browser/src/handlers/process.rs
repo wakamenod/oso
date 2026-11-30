@@ -239,9 +239,14 @@ fn kept(name: &str) -> bool {
     ALLOWED.contains(&name)
 }
 
-/// The delay CEF asks for, none if it is not positive.
+/// The delay CEF asks for, none if it is not positive. CEF gives whole milliseconds, cut
+/// down from its next task's time, so a positive one is made a millisecond longer: a call
+/// before that task is due would wait for it, inside CEF, on the main thread (B2).
 fn delay(ms: i64) -> Duration {
-    Duration::from_millis(u64::try_from(ms).unwrap_or(0))
+    match u64::try_from(ms) {
+        Ok(0) | Err(_) => Duration::ZERO,
+        Ok(ms) => Duration::from_millis(ms.saturating_add(1)),
+    }
 }
 
 #[cfg(test)]
@@ -280,6 +285,7 @@ mod tests {
     fn a_delay_below_zero_is_none() {
         assert_eq!(delay(-5), Duration::ZERO);
         assert_eq!(delay(0), Duration::ZERO);
-        assert_eq!(delay(33), Duration::from_millis(33));
+        assert_eq!(delay(33), Duration::from_millis(34));
+        assert_eq!(delay(i64::MAX), Duration::from_millis(1 << 63));
     }
 }

@@ -11,7 +11,7 @@ use oso_platform::library::Library;
 use crate::capi::{
     cef_app_t, cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dictionary_value_t,
     cef_main_args_t, cef_request_context_t, cef_settings_t, cef_string_map_t, cef_string_t,
-    cef_string_userfree_t, cef_window_info_t,
+    cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
 };
 
 /// The functions, each with the signature its header gives for the pinned API version.
@@ -42,6 +42,9 @@ pub(crate) struct Table {
         *mut cef_dictionary_value_t,
         *mut cef_request_context_t,
     ) -> *mut cef_browser_t,
+    /// `int cef_post_delayed_task(cef_thread_id_t, cef_task_t*, int64_t delay_ms)`.
+    pub(crate) post_delayed_task:
+        unsafe extern "C" fn(cef_thread_id_t, *mut cef_task_t, i64) -> c_int,
     /// `void cef_string_userfree_utf16_free(cef_string_userfree_utf16_t)`.
     pub(crate) string_userfree_free: unsafe extern "C" fn(cef_string_userfree_t),
     /// `cef_string_map_t cef_string_map_alloc(void)`.
@@ -81,6 +84,7 @@ impl Table {
             do_message_loop_work: find!(c"cef_do_message_loop_work"),
             get_exit_code: find!(c"cef_get_exit_code"),
             create_browser_sync: find!(c"cef_browser_host_create_browser_sync"),
+            post_delayed_task: find!(c"cef_post_delayed_task"),
             string_userfree_free: find!(c"cef_string_userfree_utf16_free"),
             string_map_alloc: find!(c"cef_string_map_alloc"),
             string_map_size: find!(c"cef_string_map_size"),

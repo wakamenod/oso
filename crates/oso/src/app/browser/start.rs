@@ -16,7 +16,7 @@ use oso_platform::privacy::PrivateDir;
 use super::super::browser_update::InstallEvent;
 use super::super::shell::Loop;
 use super::super::{App, UserEvent, Waker};
-use super::{PUMP_FALLBACK, Phase, Told};
+use super::{Phase, Told};
 
 /// The framework's bundle in `oso.app/Contents/Frameworks` (B1b).
 const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
@@ -200,13 +200,15 @@ impl App {
             }
         };
         let work = Rc::clone(&self.browser.engine);
-        let pump = event_loop.start_pump(PUMP_FALLBACK, move || {
+        // No fallback of the pump's own: the engine keeps one while a page is open.
+        let pump = event_loop.start_pump(Duration::MAX, move || {
             // The app never holds the engine while the loop runs the pump; this only guards.
             if let Ok(mut engine) = work.try_borrow_mut() {
                 engine.work();
             }
         });
         let (schedule, waker) = (pump.clone(), self.waker.clone());
+        let asks = self.browser.engine.borrow().times.asks.clone();
         let Loaded {
             framework,
             settings,
@@ -219,7 +221,10 @@ impl App {
         let cef = unsafe {
             framework.initialize(
                 &settings,
-                move |delay| schedule.schedule(delay),
+                move |delay| {
+                    asks.asked(delay);
+                    schedule.schedule(delay);
+                },
                 move |event| {
                     waker.send(UserEvent::Browser(Told::Cef(event)));
                 },

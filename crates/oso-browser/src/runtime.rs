@@ -137,6 +137,9 @@ impl Framework {
             // SAFETY: a plain call, after `cef_initialize` returned.
             return Err(InitError::Refused(unsafe { (table.get_exit_code)() }));
         }
+        // SAFETY: CEF has started, and the task is the one `make` made over this table. If
+        // CEF refused it, calls with no task waiting take 10 ms, as before (B2).
+        let _ = unsafe { handlers::far::post(&hooks.table, handlers.far) };
         Ok(Cef {
             hooks,
             client: handlers.client,
