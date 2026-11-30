@@ -22,9 +22,10 @@ threats:
 | T8 | Denial of service | huge files, very long lines, regex backtracking |
 | T9 | Agentic development | prompt injection through read content, casually added dependencies or `unsafe`, dev-only entry points leaking into release |
 | T10 | Untrusted parsers | the terminal engine; image and PDF decoding (later milestones) |
+| T11 | Web content | pages run by a CEF days behind Chromium's fixes; certificate errors, permission requests and downloads; extensions; an agent led by a page; a tampered CEF update |
 
-Out of scope: remote file editing (there is no TRAMP equivalent) and any
-network features.
+Out of scope: remote file editing (there is no TRAMP equivalent) and network
+features beyond the browser (T11).
 
 ## Principles
 
@@ -32,8 +33,12 @@ network features.
    process and no code from the project.
 2. **Enforce mechanically.** Rules that a compiler or lint can check are
    checked by tooling, not by convention.
-3. **No network code.** oso contains no networking. Network access happens
-   only in child processes the user starts explicitly, such as `git push`.
+3. **No network code.** oso's own code contains no networking, and
+   `cargo-deny` bans networking crates. Network access happens in child
+   processes the user starts explicitly, such as `git push`, and, in builds
+   with the `browser` feature, in CEF for pages and in a daily
+   `/usr/bin/curl` for CEF's list and builds
+   ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 4. **Minimize and audit dependencies.**
 
 ## Measures
@@ -1701,6 +1706,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   attaches to it. Nothing printed names the identity, whose Developer ID name
   holds the person's name and Team ID; the repository holds neither. Sessions
   never run a keychain-signed install; they check with an ad-hoc one.
+- Builds with the `browser` feature add CEF's framework, two helper apps and
+  the entitlements listed under Web content (T11)
+  ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 - The new bundle is put together in a fresh private directory beside the old
   one, checked with `plutil -lint` and `codesign --verify --strict`, renamed
   in part by part, and checked again in place. The recipe refuses a bundle
@@ -1708,6 +1716,100 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - There is one binary: `~/.local/bin/oso` is a link into the bundle. The agent
   channel's question says whether a peer runs this program by its resolved
   path, so `oso mcp` from a shell and an app-started oso count as one program.
+
+### Web content (T11)
+
+In builds with the `browser` feature, oso shows web pages through CEF, the Chromium Embedded
+Framework, on macOS on Apple silicon only
+([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)). A page is a remote attacker's code
+and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points marked
+*proposed* wait for the author's answer to the question named, before the step named.
+
+- **Scope.** The feature is off by default, and CI and `just e2e` never load CEF. With it,
+  nothing of CEF is touched until the first browser command. Opening a file or a project never
+  loads CEF or a page: an `.html` file opens as text, and showing it in the browser is a
+  command ([ADR 0009](adr/0009-project-trust.md), unchanged).
+- **Loading.** The framework is loaded only from inside `oso.app`. Off the UI thread, oso checks
+  that its signature is valid and made by the certificate that signed oso (only valid, for an
+  ad-hoc install), loads it, and calls `cef_api_hash` before anything else, refusing a hash
+  other than the one oso was built for. A failure says why in `*Messages*`, and the browser
+  stays off.
+- **The sandbox.** CEF's sandbox is always on, and there is no remote debugging port. oso drops
+  every command-line switch not on its own list, among them `--no-sandbox`,
+  `--remote-debugging-port` and a `--load-extension` of anything but oso's. No oso code runs in
+  a renderer: oso acts in a page only through CDP from the browser process, with a cap on each
+  answer's size and a fuzz target for the answers it parses.
+- **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
+  Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
+  and the refusals below. *Proposed* (Q6, before B4): the first time a site is opened, the
+  person chooses oso or Brave, and the choice is remembered. *Proposed* (Q13, before B4): no
+  H.264 and no DRM, so such sites go to Brave.
+- **What a page may ask.** Certificate errors are refused, with no way past them. Other schemes
+  (`mailto:`, an app's scheme) are refused, and the echo area says which. Camera, microphone,
+  location, notifications, screen capture, USB, MIDI and clipboard reads are refused without
+  asking, so the bundle needs no usage-description key. JavaScript dialogs and HTTP
+  authentication become oso prompts marked as the page's, and a file chooser is a prompt the
+  person answers. A pop-up becomes a page buffer, never a native window.
+- **Downloads** are never opened by oso. *Proposed* (Q5, before B4): they go to
+  `~/Downloads` with the quarantine attribute, and a name that is taken gets a number.
+- **A page's text in oso** is untrusted: bidi and invisible characters show as elsewhere (T3),
+  it is cut at 4 MiB, and nothing is saved unless the person saves it. The modeline shows a
+  host whose name mixes scripts in its ASCII form.
+- **The profile.** `browser/` under the state directory is mode 0700, so a check with a scratch
+  state directory never touches the person's profile, and the history file is 0600. CEF
+  encrypts cookies with its key in a Keychain item (Q2). *Proposed* (Q3, before B4): CEF's
+  password manager and form autofill off, and 1Password the only store.
+- **Extensions.** *Proposed* (Q12, before B5): only uBlock Origin Lite and 1Password, installed
+  by oso's updater from the list, with each file's SHA-256 recorded and checked before loading,
+  off the UI thread. The list's job checks 1Password's CRX3 signature before it lists it.
+  Chromium writes into a loaded extension's directory, so B5 chooses between a fresh copy from
+  the verified package at each start and a check of every file but Chromium's `_metadata/`.
+- **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
+  messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
+  fixes the helpers' paths, writes the only native messaging manifest, and logs each launch to
+  the spawn log. `curl`, `tar` and `codesign` go through `oso-platform::process`.
+- **The agent.** A remote attacker's text reaches the agent through pages, and the browser
+  commands' reaches follow ADR 0085. Installing CEF is `Person`. *Proposed* (Q4, before B6):
+  the agent's pages are its own, in a request context in memory with none of the person's
+  cookies, history or extensions; it opens only addresses whose site is on its list in
+  `config.toml`, and a redirect or a link off the list stops the load; it reads, clicks and
+  types by a node the accessibility tree named, and never runs a script, uploads, downloads or
+  answers a page's question; a person's page is its own only while a `Person` command lends it,
+  until the page goes to another site; and every act is a line in `*Browser log*`.
+- **Updates.** The person's own responsibility for now (Q9):
+  - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each
+    against the SHA-1 of Spotify's build index, in a new empty directory, and appends the
+    kind, the version, the API versions served, the address, the size and the SHA-256 as plain
+    text to a branch of its own.
+  - oso's updater, on a worker thread, fetches the list and the builds with `/usr/bin/curl`
+    through `oso-platform::process`, with fixed arguments (HTTPS only, `--fail`, a size limit
+    and a time limit), to the list's host and Spotify's only, and to the extensions' addresses
+    the list gives. `config.toml` can turn it off.
+  - A download is checked for its size and SHA-256 against the list. `/usr/bin/tar` extracts
+    only the framework, and a walk refuses links that leave it. A failure removes the
+    download, and a version marked `bad` is skipped. Only a build whose API versions hold the
+    one oso pins is taken (Q7, widened by E3).
+  - Installing is a `Person` command, with the person there, and a session never accepts it:
+    an APFS clone of `oso.app` gets the framework, is signed again from the inside out with the
+    identity that signed the install, and is checked with `codesign --verify --strict` and the
+    loading checks. `oso-restart` swaps it in, and a failure at any step leaves `oso.app`
+    untouched.
+  - The old bundle is kept for one rollback. An instance whose first `CefInitialize` did not
+    finish swaps the old bundle back and marks the version `bad`, and a command rolls back by
+    hand.
+  - `*Messages*` says when oso itself needs updating for newer builds, and says it louder once
+    the installed build has not been the newest of its range for 7 days.
+- **Entitlements.** The hardened runtime is on everywhere. A Developer ID install has only
+  `allow-jit`, on the renderer helper, and library validation stays on. A local-certificate or
+  ad-hoc install also has `disable-library-validation` on oso and both helpers, so it could
+  `dlopen` a library of another signer. It loads only the framework in its own bundle, after
+  checking its signature. `just install` checks that exact set for each Mach-O, and builds
+  without the feature keep none.
+- **1Password's desktop app.** 1Password's browser helper is sandboxed. It checks the
+  browser's signature by reading its app, and it may read only `/Applications` and
+  `~/Applications`, where `oso.app` is. It accepts a Developer ID signature, with no
+  notarization and no `disable-library-validation`. A local-certificate or ad-hoc install is
+  expected to be refused, which loses the pairing with the desktop app but not the extension.
 
 ### Development (T9)
 

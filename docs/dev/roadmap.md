@@ -297,6 +297,8 @@ alongside the steps above, after M2-16:
 - A wiki/GTD client, to be considered.
 - Tabs and multiple frames.
 - Inline images and a PDF viewer.
+- A browser in a pane, through CEF
+  ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 - Each of these includes only the commands the author actually uses.
 
 The UI of each feature (for example, where the minibuffer appears) is

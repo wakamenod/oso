@@ -1,6 +1,6 @@
 # 0010. Process spawning, network and dependency policy
 
-- Status: Accepted
+- Status: Accepted, amended by 0206
 - Date: 2026-11-03
 
 ## Context
