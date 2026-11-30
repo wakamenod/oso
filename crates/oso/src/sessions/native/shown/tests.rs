@@ -9,6 +9,7 @@ use super::signs::could_be_mark;
 use super::{LineStart, Style, walk};
 use crate::sessions::native::render::{Face, Icon};
 
+mod stops;
 mod streams;
 
 /// A width no line of these tests needs.

@@ -166,10 +166,14 @@ impl<'a> Marks<'a> {
         let opens = starts
             && (matches!(before, ' ' | '\t' | '(' | '[' | '"' | '\'' | '_') || !before.is_ascii())
             && !(is_quote(before) && is_quote(after));
+        // What a word ends with, a stop among them; for `**`, also a name such as C++ or C#.
         let ends = before.is_ascii_alphanumeric()
             || (!before.is_ascii() && !before.is_whitespace())
-            || matches!(before, '`' | ']' | ')' | '.' | '!' | '?' | ':' | '%' | '>')
-            || (len > 1 && is_quote(before));
+            || matches!(
+                before,
+                '`' | ']' | ')' | '.' | ',' | ';' | '!' | '?' | ':' | '%' | '>'
+            )
+            || (len > 1 && (is_quote(before) || matches!(before, '+' | '#')));
         let goes_on = after.is_ascii_alphanumeric()
             || matches!(after, '/' | '(' | '[')
             || (is_quote(before) && is_quote(after));
