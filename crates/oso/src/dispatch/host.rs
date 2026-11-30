@@ -1,7 +1,10 @@
 //! Commands the host runs on its own: `space-new` with no repository to start from opens
 //! `space-add-repo`'s prompt, as its keys would (ADR 0136, step 1b), an exit that waited for
 //! the terminals runs once they are idle (ADR 0133, step 5), and a prompt the host labels
-//! runs a command with its answer, as enghi's task list asks its questions (ADR 0191, E4).
+//! runs a command with its answer, as enghi's task list asks its questions (ADR 0191, E4),
+//! and the search a terminal's `C-s` opens over its copy (ADR 0203, step 4). And what the host
+//! takes of what ran: whether it was the agent's, whether the view jumped, and which prompts
+//! were given up.
 //!
 //! Must not depend on: `app` or winit; the host names the command.
 
@@ -13,7 +16,48 @@ use super::Dispatcher;
 use super::hold_all::holds_input;
 use super::prompts::Reading;
 
+/// The most commands given up the dispatcher keeps until the host takes them, bounded for a
+/// host that does not take them.
+pub(super) const GIVEN_UP_MAX: usize = 16;
+
 impl Dispatcher {
+    /// Runs the command `name` as a key bound to it would, opening the prompt its arguments
+    /// need for the person: what the host runs after a key the person pressed, as the search
+    /// `C-s` opens over a terminal's copy once it shows (ADR 0203). Unlike
+    /// [`Dispatcher::run_command`], it opens a prompt that only keys open.
+    pub(crate) fn run_as_key(&mut self, editor: &mut Editor, name: &str) -> Effects {
+        let Some(id) = (self.registry.lookup(name)).filter(|&id| !self.hides(editor, id)) else {
+            log::error!("no command named {name} to run as a key");
+            return Effects::default();
+        };
+        let args = Args::with_prefix(None);
+        let effects = self.run_or_read(editor, id, args, Invocation::default()).0;
+        effects.union(self.after_prompts(editor))
+    }
+
+    /// The names of the commands whose prompt closed with no answer since this was last
+    /// asked, the oldest first: the host leaves a terminal's copy when its search is given up
+    /// (ADR 0203).
+    pub fn take_given_up(&mut self) -> Vec<&'static str> {
+        let given_up = std::mem::take(&mut self.given_up);
+        (given_up.into_iter())
+            .filter_map(|id| self.registry.get(id).map(|command| command.name))
+            .collect()
+    }
+
+    /// Whether a command ran for the agent channel since this was last asked, so that the
+    /// saves it queued are the agent's (ADR 0108).
+    pub fn take_ran_for_agent(&mut self) -> bool {
+        std::mem::take(&mut self.ran_for_agent)
+    }
+
+    /// Whether the last input since this was last asked made the view jump, so the cursor
+    /// flashes, or none came. An input that did not jump ends a flash; an agent's never
+    /// does, so after one only a jump is reported.
+    pub fn take_view_jumped(&mut self) -> Option<bool> {
+        self.view_jumped.take()
+    }
+
     /// Runs the command `name` as its keys would, opening its prompt first when it reads
     /// something. Nothing runs while a prompt is selected.
     pub fn run_from_host(&mut self, editor: &mut Editor, name: &str) -> Effects {

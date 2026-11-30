@@ -391,7 +391,7 @@ impl Dispatcher {
             return refused;
         }
         if editor.tiled().1.is_terminal() {
-            editor.message("A terminal's lines are searched in copy mode, C-c C-t");
+            editor.message("A terminal's lines are searched with C-s, in copy mode");
             return (redraw(), Ok(()));
         }
         match editor.open_line_search(history) {

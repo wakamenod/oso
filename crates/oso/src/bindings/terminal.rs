@@ -35,6 +35,7 @@ pub const TERMINAL: &[(&str, &str)] = &[
     ("C-c M-p", "terminal-previous-prompt"),
     ("C-c M-n", "terminal-next-prompt"),
     ("C-SPC", "terminal-copy-mode-set-mark"),
+    ("C-s", "terminal-copy-mode-search"),
     ("C-q", "terminal-send-next-key"),
     ("C-y", "terminal-yank"),
 ];

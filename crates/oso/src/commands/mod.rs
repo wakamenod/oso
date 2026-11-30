@@ -664,6 +664,7 @@ mod tests {
         "terminal-copy-mode-copy",
         "terminal-copy-mode-exit",
         "terminal-copy-mode-exit-and-send",
+        "terminal-copy-mode-search",
         "terminal-copy-mode-set-mark",
         "terminal-deny-agent-read",
         // The floating terminal starts a shell and takes the person's keys (ADR 0202).

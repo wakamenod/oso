@@ -243,7 +243,7 @@ the head's letter with Control, `C-c C-n` for `n`:
 | `C-c a` | The Agents menu, as anywhere. |
 | `C-c C-n`, `C-c C-d` | The session that waited longest, the one done longest. |
 | `C-c C-b`, `C-c C-l` | Show a session, picked by name: of any space, or of the space in front. |
-| `C-c C-p` | The `*Sessions*` pane (`s` in the menu; `C-c C-s` is kept for the terminal's search). |
+| `C-c C-p` | The `*Sessions*` pane (`s` in the menu). |
 | `C-c C-r`, `C-c C-a` | Resume, adopt. |
 | `C-c C-t` | Copy mode: the screen and scrollback frozen into a read-only copy to search and copy from, as in any terminal. `C-c a t` takes this TUI session back to native (`session-switch-mode`). |
 | `C-c C-w` | Start a session in a new worktree of this session's project. |
@@ -267,8 +267,9 @@ a `Ctrl-C`, and `C-c M-d` switches to char mode, where every key goes to Claude 
 `C-c` key that is not listed here sends nothing. To change these keys, see
 [Session settings](#session-settings). `C-z` would suspend
 Claude Code with nothing to resume it, so oso keeps it back; `C-q C-z` sends it. Every other key
-Claude Code uses reaches it as you type it, but `C-x` and `C-y`, which stay oso's: `C-q C-x C-e`
-sends Claude Code's `Ctrl-X Ctrl-E`, and `C-q C-y` its own yank.
+Claude Code uses reaches it as you type it, but `C-x`, `C-y` and `C-s`, which stay oso's: `C-q C-x C-e`
+sends Claude Code's `Ctrl-X Ctrl-E`, `C-q C-y` its own yank, and `C-q C-s` its stash, as `C-s`
+searches the terminal in copy mode.
 
 In any terminal, `C-c a` is oso's, and so is every key with Super (Option on macOS, the logo key elsewhere), which programs
 rarely read; `C-q` and the key sends it to the program. So a key of your own with Option, or with
@@ -789,6 +790,8 @@ place, as ghostel's copy mode does; the program keeps running meanwhile.
 - Every text command works there: `C-s`, `M-s l`, `M-j`, the mark and `M-w`, which copies the
   region and goes back. `q`, `C-g`, `C-c C-t` or `C-c C-j` goes back; a typed key or `RET` goes
   back and is sent.
+- `C-s` in a terminal enters it and searches its lines, as `M-s l` does: `RET` goes to the line
+  picked and stays in the copy, `C-g` goes back to the terminal. `C-r` stays your shell's.
 - `C-SPC` in a terminal enters it with the mark at the cursor, and a mouse drag with what you
   dragged over as the region.
 - `C-c M-p` and `C-c M-n` go between prompts, and `C-a` to a prompt's input, where your shell

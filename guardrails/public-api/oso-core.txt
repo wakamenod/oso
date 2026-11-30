@@ -1535,6 +1535,7 @@ pub enum oso_core::editor::CopyAt
 pub oso_core::editor::CopyAt::Cursor
 pub oso_core::editor::CopyAt::Mark
 pub oso_core::editor::CopyAt::PreviousPrompt
+pub oso_core::editor::CopyAt::Search
 impl core::clone::Clone for oso_core::editor::CopyAt
 pub fn oso_core::editor::CopyAt::clone(&self) -> oso_core::editor::CopyAt
 impl core::cmp::Eq for oso_core::editor::CopyAt

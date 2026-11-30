@@ -98,8 +98,8 @@ fn is_c_m_p(key: KeyPress) -> bool {
 }
 
 /// The keys semi-char mode keeps for oso: `C-x` and `M-x`, the `C-c` prefix, `C-q`, which sends
-/// the next key as it is, `C-y`, which pastes, `C-SPC`, which marks in the terminal's copy
-/// (ADR 0203), `` C-` ``, `C-~` and ``C-M-` ``, the floating terminal's (ADR 0202), and
+/// the next key as it is, `C-y`, which pastes, `C-SPC`, which marks in the terminal's copy,
+/// and `C-s`, which searches it (ADR 0203), `` C-` ``, `C-~` and ``C-M-` ``, the floating terminal's (ADR 0202), and
 /// any key with Super, which few programs read, so that a key the user binds with Super, or a
 /// keyboard's Hyper, works in a terminal too (ADR 0143).
 fn oso_keeps(key: KeyPress) -> bool {
@@ -116,7 +116,8 @@ fn oso_keeps(key: KeyPress) -> bool {
         };
     let sup = key.modifiers.contains(Modifiers::SUPER);
     // `C-SPC` marks in a copy of the terminal, as ghostel's (ADR 0203); `C-@` still sends NUL.
-    let mark = control(' ');
+    // `C-s` searches one (step 4); `C-r` stays the program's, bash's reverse search.
+    let mark = control(' ') || control('s');
     let float = key == C_BACKTICK
         || control('~')
         || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
@@ -168,13 +169,14 @@ mod tests {
     #[test]
     fn semi_char_keeps_oso_s_few_keys_and_sends_the_rest() {
         // Super, as Option on macOS gives it and a keyboard's Hyper (`C-M-s-A`) too (ADR 0143).
+        // `C-SPC` and `C-s` too, which mark and search in copy mode (ADR 0203).
         for name in [
-            "C-x", "M-x", "C-c", "C-q", "C-y", "s-a", "s-SPC", "C-M-s-A", "s-<up>",
+            "C-x", "M-x", "C-c", "C-q", "C-y", "s-a", "s-SPC", "C-M-s-A", "s-<up>", "C-SPC", "C-s",
         ] {
             assert_eq!(route(semi(), key(name)), Route::Oso, "{name}");
         }
         for name in [
-            "a", "A", "あ", "RET", "S-RET", "TAB", "DEL", "C-a", "C-e", "C-g", "C-k", "C-s", "M-b",
+            "a", "A", "あ", "RET", "S-RET", "TAB", "DEL", "C-a", "C-e", "C-g", "C-k", "C-r", "M-b",
             "M-p", "<up>", "<f5>", "C-u", "ESC",
         ] {
             assert_eq!(
@@ -278,10 +280,15 @@ mod tests {
             route(char_session, key("C-z")),
             Route::Send(vec![key("C-z")])
         );
-        // The stash, the model picker and history go to Claude Code (Q6).
-        for name in [
-            "C-s", "M-p", "M-n", "C-u", "S-RET", "C-RET", "ESC", "S-TAB", "C-g",
-        ] {
+        // The model picker and history go to Claude Code (Q6); its stash, `C-s`, goes with
+        // `C-q`, as `C-s` searches the terminal in copy mode (ADR 0203, the author's choice).
+        assert_eq!(route(session, key("C-s")), Route::Oso);
+        let quoted = State {
+            quoted: true,
+            ..session
+        };
+        assert_eq!(route(quoted, key("C-s")), Route::Send(vec![key("C-s")]));
+        for name in ["M-p", "M-n", "C-u", "S-RET", "C-RET", "ESC", "S-TAB", "C-g"] {
             assert_eq!(
                 route(session, key(name)),
                 Route::Send(vec![key(name)]),
