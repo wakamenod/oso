@@ -78,6 +78,8 @@ pub(in crate::app) struct Watch {
     /// The buffer the tree's selected window showed as the session switches' lists were made,
     /// whose order follows it.
     switches_for: Option<BufferId>,
+    /// The session each text the switches listed stands for (ADR 0136, as amended).
+    switch_names: switching::Named,
     /// Each hosted session's space's name.
     placed: HashMap<SessionKey, String>,
     /// The spaces sessions joined in this instance only, while the `spaces` file could not be

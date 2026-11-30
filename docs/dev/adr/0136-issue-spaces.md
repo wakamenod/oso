@@ -933,6 +933,32 @@ author wanted to pick from the space in front's alone.
 - **Rejected:** `session-switch` narrowed to the space in front with `C-u` for every space, which
   needs a new argument spec in `oso-core` and changes three keys the person knows; and a key in the
   prompt that swaps the list, which needs completion to change lists in place.
+- **Each row reads as `*Spaces*`' tree calls the session,** the author's choice on 2026-11-30, as
+  the buffers' names (`*claude: NAME*`) read unlike the pane: its title where its name is its
+  worktree's (ADR 0140, Q2), else its name, whatever the pane is grouped by. Its annotation keeps
+  its state, its space in `session-switch`, then its name where the row reads as its title, its
+  tag in its space's directory (`orchestrator`, `earlier`), and its recap.
+- **Each row begins with the session's mark,** in the face `*Spaces*` draws it in (`⚠✗▶◆●○■`;
+  a working one's does not spin), in a column of its own before the texts, which no input is
+  matched against.
+- **Two rows that would read alike** each say their name after it, `Claude Code (cef-probe)`; any
+  that still would read as their buffers' names. The host keeps which session each text stands
+  for, earlier lists' too while their sessions are kept, as a prompt shows the list it opened
+  with while a title moves on; an answer it does not know, such as a buffer's name from the
+  prompt's history, is looked up among the session buffers' names as before.
+- **Built:** `List::tree_names` calls each session as the tree does; `switching::texts` tells
+  rows apart and `Named` keeps what they stand for, `App::switched_to` looks an answer up. The
+  mark is `Candidate::with_mark(self, mark: char) -> Self` and
+  `Candidate::mark(&self) -> Option<char>` in `oso-core`, the author's choice: the character
+  alone, as `complete` sits below `syntax` (`guardrails/layers.txt`) and so cannot name a
+  `Highlight`; it sits in the padding a flag left, so a candidate is no larger. The float's rows
+  draw it two cells before every text of a list that has one, in the face
+  `sessions::list::mark_face` gives it, its state's, as each state has one mark.
+- **Rejected:** the session's name as the row's text with its title in the annotation, which
+  never moves but reads unlike the pane's rows for sessions named after their worktrees; the
+  mark at the annotation's start, which needs nothing in `oso-core` but takes the annotation's
+  colour; a mark with its `Highlight`, which `complete`'s layer does not allow, and with a new
+  type of its own for the face, one more public item for what the mark already says.
 
 ## Consequences
 

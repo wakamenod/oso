@@ -26,7 +26,7 @@ use oso_core::syntax::Highlight;
 
 use super::{
     Entry, Fold, Group, Key, LEAD, Line, List, Rendered, Row, cells, cut, cut_middle, face, mark,
-    order, pad, rank,
+    order, pad, rank, unmarked,
 };
 use crate::sessions::recap::clean;
 use crate::sessions::spaces::SpaceId;
@@ -121,6 +121,17 @@ enum Place<'e> {
 /// A space's sessions, by repository and worktree, as placed.
 type Placed<'e> = Vec<Vec<Vec<&'e Entry>>>;
 
+/// What the tree calls a session, as the session switches list it (ADR 0136, as amended).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TreeName<'e> {
+    /// Its row's label: its title where its name is its worktree's (ADR 0140, Q2), else its
+    /// name; without the marks a row may not begin with.
+    pub label: &'e str,
+    /// What its row shows after its label in its space's own directory: `orchestrator`, or
+    /// `earlier` for one it replaced (ADR 0136, step 3).
+    pub tag: Option<&'static str>,
+}
+
 impl List {
     /// The projects and worktrees the tree shows, and the space in front (ADR 0131). When the
     /// space in front changes, every other space folds again, whatever was chosen (ADR 0140).
@@ -130,6 +141,37 @@ impl List {
                 .retain(|id, _| tree.front_space.as_ref() == Some(id));
         }
         self.tree = tree;
+    }
+
+    /// What the tree calls each of `entries`, in order, as its rows show them, whatever the
+    /// list is grouped by.
+    pub fn tree_names<'e>(&self, entries: &'e [Entry]) -> Vec<TreeName<'e>> {
+        let spaces = &self.tree.spaces;
+        let worktrees = by_depth(spaces);
+        let named = |entry: &'e Entry, label: Option<&'e str>, tag| TreeName {
+            label: Some(unmarked(label.unwrap_or(&entry.name)))
+                .filter(|label| !label.is_empty())
+                .unwrap_or(&entry.name),
+            tag,
+        };
+        entries
+            .iter()
+            .map(|entry| match place(&worktrees, &self.tree, entry) {
+                Place::Worktree(s, p, w) => {
+                    let path = &spaces[s].projects[p].worktrees[w].path;
+                    named(entry, worktree::label(entry, &dir_name(path)), None)
+                }
+                Place::Orchestrator(s) => {
+                    let current = spaces[s].orchestrator == Some(entry.key);
+                    named(
+                        entry,
+                        None,
+                        Some(if current { "orchestrator" } else { "earlier" }),
+                    )
+                }
+                Place::Other(_) | Place::Archived => named(entry, None, None),
+            })
+            .collect()
     }
 
     /// The tree of `entries` for a window `width` cells wide, ages as of `now`.
@@ -531,5 +573,7 @@ fn dir_name(path: &Path) -> String {
     clean(&name)
 }
 
+#[cfg(test)]
+mod names_tests;
 #[cfg(test)]
 mod tests;

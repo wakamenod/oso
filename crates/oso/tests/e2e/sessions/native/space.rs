@@ -8,7 +8,8 @@
 //! (part O-3). A space entered for the first time shows the session of its own it showed last,
 //! beside its file with the session's window selected, and the space left keeps its windows
 //! (ADR 0136, as amended); `space-session-switch` lists the
-//! space in front's sessions alone and both switches the one shown last first.
+//! space in front's sessions alone and both switches the one shown last first, each as
+//! `*Spaces*` calls it.
 //! The space and its sessions are a record written before oso starts, in the flow's own state
 //! directory, with the space's directory under a private root of the flow's.
 //!
@@ -595,12 +596,13 @@ fn space_session_switch_lists_the_space_in_fronts_sessions_the_one_shown_last_fi
     enter_space(&mut app);
     select(&mut app, "*claude: helper*");
     select(&mut app, "*claude: fix-login*");
-    // The space in front's alone, the one shown before the selected one first.
+    // The space in front's alone, the one shown before the selected one first, each as
+    // `*Spaces*` calls it.
     offered(
         &mut app,
         "C-c a l",
         "Session in space:",
-        &["*claude: helper*", "*claude: fix-login*"],
+        &["helper", "fix-login"],
     );
     app.send_keys("RET");
     app.wait_for("the session shown before", |state| {
@@ -611,7 +613,7 @@ fn space_session_switch_lists_the_space_in_fronts_sessions_the_one_shown_last_fi
         &mut app,
         "C-c a b",
         "Session:",
-        &["*claude: fix-login*", "*claude: helper*", "*claude: other*"],
+        &["fix-login", "helper", "other"],
     );
     app.send_keys("C-g");
     let _ = app.exchange("exit", None);

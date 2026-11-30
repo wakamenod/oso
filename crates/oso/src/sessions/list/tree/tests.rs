@@ -20,7 +20,7 @@ fn wall() -> SystemTime {
     UNIX_EPOCH + DAY * 20_000
 }
 
-fn session(key: u64, name: &str, state: State, dir: &str) -> Entry {
+pub(super) fn session(key: u64, name: &str, state: State, dir: &str) -> Entry {
     Entry {
         key: Key::Hosted(key),
         name: name.to_owned(),
@@ -62,7 +62,7 @@ fn worktree(path: &str, branch: &str, made_days_ago: Option<u64>) -> Worktree {
     }
 }
 
-fn tree() -> Tree {
+pub(super) fn tree() -> Tree {
     let main = Worktree {
         primary: true,
         ..worktree("/w/oso", "main", None)

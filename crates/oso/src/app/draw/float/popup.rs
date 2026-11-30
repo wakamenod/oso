@@ -8,11 +8,10 @@ use std::ops::Range;
 
 use oso_core::editor::Editor;
 use oso_core::frame::FloatRegions;
-use oso_core::minibuffer;
 use oso_core::window::Screen;
 use oso_render::{Bands, Layer, Pane, PaneContent, PaneId, Panel, Rules, Span};
 
-use super::row::candidate_spans;
+use super::row::{annotation_column, candidate_spans, lead_of};
 
 /// The popup's panes' ids, apart from the windows', the floats' and the menus' (`1 << 21`),
 /// as the menus' are: its panel's and its rows'.
@@ -35,7 +34,8 @@ impl<'a> PopupSpans<'a> {
         let regions = editor.completion_popup_regions(screen)?;
         let text = regions.inner;
         let named = popup.rows().map(|(_, row)| (row.text(), row.binding()));
-        let column = minibuffer::annotation_column(named, text.columns);
+        let lead = lead_of(popup.rows().take(text.rows).map(|(_, row)| row));
+        let column = annotation_column(named, text.columns, lead);
         let mut selected = None;
         let mut highlights: Vec<Range<usize>> = Vec::new();
         let rows = (popup.rows().take(text.rows).enumerate())
@@ -44,7 +44,7 @@ impl<'a> PopupSpans<'a> {
                     selected = Some(index);
                 }
                 popup.highlights(row, &mut highlights);
-                candidate_spans(row, (0, &highlights), (text.columns, column), false)
+                candidate_spans(row, (0, &highlights), (text.columns, column, lead), false)
             })
             .collect();
         Some(Self {

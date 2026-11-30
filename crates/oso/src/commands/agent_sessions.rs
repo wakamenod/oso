@@ -203,7 +203,7 @@ It lists the spaces, their repositories, worktrees and sessions, or the sessions
         name: "session-switch",
         doc: "Show a session, read with completion over the sessions, switching to its space.
 
-Each session is its buffer's name, with its state, space, branch and recap after it: `&needs` keeps those that need input. The space in front's come first, the one shown last first.",
+Each session reads as `*Spaces*` calls it, after its state's mark, with its state, space, name and recap after it: `&needs` keeps those that need input. The space in front's come first, the one shown last first.",
         args: ArgSpec::Listed {
             list: SESSIONS_LIST,
             prompt: "Session:",
@@ -217,7 +217,7 @@ Each session is its buffer's name, with its state, space, branch and recap after
         name: "space-session-switch",
         doc: "Show a session of the space in front, read with completion over its sessions.
 
-Each session is its buffer's name, with its state, branch and recap after it, the one shown last first. `session-switch` reads every space's.",
+Each session reads as `*Spaces*` calls it, after its state's mark, with its state, name and recap after it, the one shown last first. `session-switch` reads every space's.",
         args: ArgSpec::Listed {
             list: SPACE_SESSIONS_LIST,
             prompt: "Session in space:",
