@@ -85,6 +85,30 @@ your Team ID.
 Every install is signed with the hardened runtime and no entitlements, whatever identity signs
 it, so a debugger cannot attach to an installed oso. Use a dev build for that.
 
+### A build for other Macs (macOS, Developer ID)
+
+`just dist` makes `target/dist/oso-VERSION-arm64.zip`: oso.app without the browser, signed with
+your Developer ID, notarized by Apple and stapled, so that Gatekeeper opens it on another Mac.
+It needs, besides `OSO_SIGN_IDENTITY`, a notarytool keychain profile, made once with an App Store
+Connect API key (Users and Access › Integrations › App Store Connect API, a Developer key):
+
+```sh
+xcrun notarytool store-credentials oso-notary --key AuthKey_KEYID.p8 --key-id KEYID --issuer ISSUER
+export OSO_NOTARY_PROFILE=oso-notary   # in your shell profile, as OSO_SIGN_IDENTITY
+```
+
+The recipe builds only a commit: it stops if the tree has changes. It never signs ad hoc or
+with `oso local signing`, and never touches your installed app. Submitting takes a few minutes.
+If Apple refuses the build, the recipe saves Apple's log in `target/dist` and says where. It
+prints the zip's SHA-256 and writes it next to the zip.
+
+On the other Mac, unzip it, move `oso.app` to `/Applications` or `~/Applications`, and link the
+command if you want it in a shell:
+
+```sh
+ln -s /Applications/oso.app/Contents/MacOS/oso ~/.local/bin/oso
+```
+
 ## Run
 
 ```sh

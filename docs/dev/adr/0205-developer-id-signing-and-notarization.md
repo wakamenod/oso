@@ -1,7 +1,7 @@
 # 0205. Developer ID signing and notarization
 
 - Status: Accepted (the author, 2026-11-30), amended by 0206; step 1 (the hardened runtime on every install) built;
-  step 2 (`just dist`) to come
+  step 2 (`just dist`) built
 - Date: 2026-11-30
 
 ## Context
@@ -66,6 +66,34 @@ their own, so the parent's runtime does not bind them.
 - The author runs `just dist` by hand. A session never runs it, nor a Developer ID
   `just install`, since both use the author's keychain. A session checks with `OSO_SIGN_IDENTITY=-`
   and a scratch directory and app.
+
+#### As built (step 2, 2026-12-01)
+
+- **Without the browser:** `just dist` builds oso as `just release` does, with no `browser`
+  feature, and refuses `OSO_BROWSER`. Giving a browser build to other people needs decisions of
+  its own (the CEF builds list, signing CEF's updates on a Mac without the author's key), which
+  the author has put off.
+- **Shared assembly:** `packaging/macos/app-bundle.sh` holds what the install and the dist
+  share: the build's prerequisites (`needs`), the bundle (`assemble`), signing it as a whole
+  (`sign`, with no timestamp or a secure one), the check (`check`: a strict verify, one Mach-O,
+  the runtime, no entitlements) and the kind of signature (`kind`). An install with the browser
+  still signs and checks through `browser-bundle.sh`.
+- **Refusals first:** the recipe refuses a Mac that is not Apple silicon, `OSO_BROWSER`, an
+  unset, ad-hoc or `oso local signing` identity, an unset `OSO_NOTARY_PROFILE` and a tree with
+  changes, all before it reads the keychain. As `OSO_SIGN_IDENTITY` may be a SHA-1, whether it
+  is a Developer ID is read from the signature it made, which must be one.
+- **Checks on the way:** the binary must be arm64 alone (`lipo -archs`), and the tree still
+  clean after the build. After stapling, `xcrun stapler validate` and `spctl --assess` must
+  pass, and spctl must call the app's source "Notarized Developer ID"; spctl's output names the
+  identity, so only that line is read.
+- **Notarization:** `notarytool submit --wait --output-format json`, its answer kept in the
+  work directory. Unless its status is `Accepted`, Apple's log is saved as
+  `target/dist/notary-<id>.json`, or what notarytool said as `target/dist/notary-submit.err`
+  when nothing was submitted, and the recipe fails naming the file.
+- **Output:** `target/dist/oso-<version>-arm64.zip` and `<zip>.sha256`; the work directory goes.
+- **The install's keychain check** now reads `security find-identity` into a variable before
+  `grep -q`, as `grep -q` ending a pipeline early under `pipefail` could make a present identity
+  read as missing.
 
 ### CI
 

@@ -1725,6 +1725,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - There is one binary: `~/.local/bin/oso` is a link into the bundle. The agent
   channel's question says whether a peer runs this program by its resolved
   path, so `oso mcp` from a shell and an app-started oso count as one program.
+- `just dist` builds the same bundle without the browser
+  (`packaging/macos/app-bundle.sh`, shared with the install), signs it with a
+  Developer ID and a secure timestamp, notarizes it through a notarytool
+  keychain profile and staples it. It refuses ad hoc, the local certificate,
+  the browser and a tree with changes before it reads the keychain, and checks
+  after signing that the signature is a Developer ID's, that the bundle holds
+  one Mach-O and that Gatekeeper takes it as notarized. Credentials pass only
+  as the profile's name; notarytool's and spctl's output, which name the
+  identity, is not printed. CI neither signs nor notarizes.
 
 ### Web content (T11)
 
