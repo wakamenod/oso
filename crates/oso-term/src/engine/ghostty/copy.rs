@@ -41,10 +41,12 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
     let mut reader = vt.screen_reader()?;
     let (kept, mut rows) = rows_from_the_bottom(&mut reader, total, max)?;
     let mut prompted = Vec::new();
+    let mut goes_on = Vec::with_capacity(rows.len());
     for (y, row) in (kept..).zip(rows.iter_mut()) {
         // A row the library cannot say of ends its line, as an unwrapped row does.
         let marks = reader.row_marks(y).unwrap_or_default();
         row.wrapped = marks.wrapped;
+        goes_on.push(marks.continuation);
         if marks.prompt {
             prompted.push(y);
         }
@@ -53,7 +55,7 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
     let (columns, active_rows) = vt.library_size();
     let skip = prompted.len().saturating_sub(PROMPTS_MAX);
     let inputs: Vec<(u32, u16)> = (prompted[skip..].iter())
-        .map(|&y| (y, reader.prompt_cells(y, columns)))
+        .map(|&y| input_of(&mut reader, &rows, &goes_on, (y, kept), columns))
         .collect();
     // Where a cell stands in the copy: before its character, from its row's start.
     let mut place = |y: u32, column: u16| {
@@ -96,6 +98,36 @@ fn read(vt: &Vt, max: usize, view_top: usize, region: Option<[ScreenCell; 2]>) -
         region,
         prompts,
     })
+}
+
+/// The rows a prompt of several lines takes at most, as the author's starship's three do.
+const PROMPT_ROWS_MAX: u32 = 16;
+
+/// Where the input of the prompt that starts on row `y` begins, `kept` the first row read: on
+/// the first of its rows with something past the prompt's own cells, else on its last row, the
+/// rows after the first being those the library marks as going on the prompt.
+fn input_of(
+    reader: &mut ScreenReader<'_>,
+    rows: &[Read],
+    goes_on: &[bool],
+    (y, kept): (u32, u32),
+    columns: u16,
+) -> (u32, u16) {
+    let index = |row: u32| usize::try_from(row - kept).unwrap_or(usize::MAX);
+    let mut row = y;
+    loop {
+        let cells = reader.prompt_cells(row, columns);
+        let len = rows.get(index(row)).map_or(0, |read| read.text.len());
+        let before = reader
+            .cells(row, cells, len)
+            .map_or(len, |(text, _)| text.len());
+        let next = row + 1;
+        let more = goes_on.get(index(next)).copied().unwrap_or(false);
+        if before < len || !more || next - y >= PROMPT_ROWS_MAX {
+            return (row, cells);
+        }
+        row = next;
+    }
 }
 
 /// The rows from `kept` to the bottom, top first, and `kept`: the bottom rows of the `total`,
@@ -404,6 +436,24 @@ mod engine_tests {
         );
         let past = ScreenCell { row: 99, column: 0 };
         assert_eq!(engine.copy(usize::MAX, Some([from, past])).region, None);
+    }
+
+    /// A prompt of three lines, as the author's starship draws one: a blank line, its facts,
+    /// then `> ` where the input goes.
+    #[test]
+    fn a_prompt_of_several_lines_has_its_input_on_its_last_line() {
+        let mut engine = engine(20, 8, 100);
+        for command in ["ls", ""] {
+            engine.feed(b"\x1b]133;A\x07\x1b]133;P;k=i\x07\r\nfacts\r\n> \x1b]133;B\x07");
+            engine.feed(format!("{command}\r\n").as_bytes());
+        }
+        let copied = engine.copy(usize::MAX, None);
+        assert_eq!(copied.text, "\nfacts\n> ls\n\nfacts\n>");
+        assert_eq!(
+            copied.prompts,
+            [Place { line: 2, byte: 2 }, Place { line: 5, byte: 1 }],
+            "past `> `, also with no input"
+        );
     }
 
     #[test]

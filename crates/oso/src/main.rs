@@ -41,18 +41,23 @@ use app::App;
 use app::UserEvent;
 use emergency::Emergency;
 
-const USAGE: &str = "usage: oso [--no-config] [FILE]";
+const USAGE: &str = "usage: oso [--no-config] [FILE]
+       oso shell-integration bash|zsh|fish   print the script that marks a shell's prompts in
+                                             an oso terminal, for its startup file";
 
-/// Runs `oso mcp`, the agent channel's bridge (ADR 0085), or `oso hook`, the hook a hosted
-/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), when oso was
-/// started as one: its exit status. Neither opens a window.
+/// Runs `oso mcp`, the agent channel's bridge (ADR 0085), `oso hook`, the hook a hosted
+/// session runs to steer Claude away from its own worktree tools (ADR 0121, Q15), or `oso
+/// shell-integration`, which prints a shell's integration script (ADR 0203, step 2b), when oso
+/// was started as one: its exit status. None opens a window.
 fn helper_if_requested(core_dumps_failed: Option<String>) -> Option<i32> {
     channel::mcp::main_if_requested(core_dumps_failed)
         .or_else(sessions::worktree::steer::main_if_requested)
+        .or_else(terminal::integration::main_if_requested)
 }
 
 /// Runs what oso was started as instead of the editor, if anything, and exits with its
-/// status: `oso mcp` and `oso hook`, and `oso ctl` and `oso dev`, which only a dev build has.
+/// status: `oso mcp`, `oso hook` and `oso shell-integration`, and `oso ctl` and `oso dev`, which
+/// only a dev build has.
 fn exit_unless_the_editor(core_dumps_failed: Option<String>) {
     // The agent channel's bridge, in every build; it opens no window (ADR 0085).
     if let Some(status) = helper_if_requested(core_dumps_failed) {

@@ -122,7 +122,10 @@ fn live_row_declarations_match_the_manifest() {
     check_enum(
         &t,
         "GhosttyRowSemanticPrompt",
-        &[("PROMPT", s::ROW_SEMANTIC_PROMPT)],
+        &[
+            ("PROMPT", s::ROW_SEMANTIC_PROMPT),
+            ("PROMPT_CONTINUATION", s::ROW_SEMANTIC_PROMPT_CONTINUATION),
+        ],
     );
     check_enum(
         &t,
