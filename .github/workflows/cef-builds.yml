@@ -1,0 +1,139 @@
+# The list of CEF builds that oso's browser updater installs from (ADR 0206). Once a day it
+# finds the stable macOS arm64 builds in Spotify's index that are not listed yet, checks each
+# one's minimal distribution, and appends a line per build to cef-builds.txt on the branch
+# cef-builds. The format and the bounds are in packaging/cef/README.md. It runs from main
+# only, on its schedule or started by hand (ADR 0188).
+name: CEF builds
+
+on:
+  schedule:
+    # Daily, 07:00 UTC: Spotify's builds go up around 05:30.
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Downloads the tarballs and runs list.py, with a read-only token. The new lines leave the
+  # job only as an output.
+  find:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      lines: ${{ steps.list.outputs.lines }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 -I -m unittest discover -s packaging/cef
+      # The repository is public, so the list is read without a token.
+      - name: Read the list
+        run: |
+          list="$RUNNER_TEMP/cef-builds.txt"
+          status=0
+          git ls-remote --exit-code --heads origin refs/heads/cef-builds >/dev/null || status=$?
+          case $status in
+            0)
+              git fetch --quiet --depth=1 origin refs/heads/cef-builds
+              git show FETCH_HEAD:cef-builds.txt >"$list" ;;
+            2) : >"$list" ;;
+            *) exit 1 ;;
+          esac
+      # The builds that passed are published even when another failed; the last step then
+      # fails the job, so that the failure is seen.
+      - id: list
+        run: |
+          status=0
+          python3 -I packaging/cef/list.py "$RUNNER_TEMP/cef-builds.txt" --work "$RUNNER_TEMP" \
+            >"$RUNNER_TEMP/new.txt" || status=$?
+          delimiter="lines-$(openssl rand -hex 16)"
+          {
+            echo "status=$status"
+            echo "lines<<$delimiter"
+            cat "$RUNNER_TEMP/new.txt"
+            echo "$delimiter"
+          } >>"$GITHUB_OUTPUT"
+      - if: steps.list.outputs.status != '0'
+        run: |
+          echo "::error::list.py failed; the builds that passed are still published"
+          exit 1
+
+  # Holds the only write token, and runs no repository code: no checkout. Every line is
+  # checked again here, and pushed only as a fast-forward of cef-builds.
+  publish:
+    needs: find
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.find.outputs.lines != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Append to the list
+        env:
+          LINES: ${{ needs.find.outputs.lines }}
+          TOKEN: ${{ github.token }}
+          REMOTE: ${{ github.server_url }}/${{ github.repository }}.git
+        run: |
+          # The same pattern as LINE_RE in packaging/cef/list.py.
+          date='[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+          version='[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\+g[0-9a-f]{7,40}\+chromium-[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}\.[0-9]{1,5}'
+          address='https://cef-builds\.spotifycdn\.com/cef_binary_[0-9.]+%2Bg[0-9a-f]+%2Bchromium-[0-9.]+_macosarm64_minimal\.tar\.bz2'
+          pattern="cef $version [0-9]{5} [0-9]{5} $address [0-9]{1,9} [0-9a-f]{64} $date $date"
+
+          basic=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          git() { command git -c "http.extraheader=AUTHORIZATION: basic $basic" "$@"; }
+
+          git init --quiet "$RUNNER_TEMP/list"
+          cd "$RUNNER_TEMP/list"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "$REMOTE"
+          status=0
+          git ls-remote --exit-code --heads origin refs/heads/cef-builds >/dev/null || status=$?
+          case $status in
+            0)
+              git fetch --quiet --depth=1 origin refs/heads/cef-builds
+              git checkout --quiet -b cef-builds FETCH_HEAD ;;
+            2)
+              git checkout --quiet --orphan cef-builds
+              echo "# oso's CEF builds list, format 1: packaging/cef/README.md on main." >cef-builds.txt ;;
+            *) exit 1 ;;
+          esac
+
+          added=0
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            if ! grep -Eqx -- "$pattern" <<<"$line"; then
+              echo "::error::refused a line that does not match the format"
+              exit 1
+            fi
+            read -r _ v _ _ url _ <<<"$line"
+            if [ "$url" != "https://cef-builds.spotifycdn.com/cef_binary_${v//+/%2B}_macosarm64_minimal.tar.bz2" ]; then
+              echo "::error::refused $v: its address is not its version's"
+              exit 1
+            fi
+            if awk -v v="$v" '$1 == "cef" && $2 == v { found = 1 } END { exit !found }' cef-builds.txt; then
+              echo "$v is listed already"
+              continue
+            fi
+            printf '%s\n' "$line" >>cef-builds.txt
+            added=$((added + 1))
+            echo "listed $v"
+          done <<<"$LINES"
+          [ "$added" -gt 0 ] || exit 0
+
+          git add cef-builds.txt
+          git commit --quiet -m "List $added CEF build(s)"
+          # No +: a push that is not a fast-forward fails.
+          git push --quiet origin HEAD:refs/heads/cef-builds
