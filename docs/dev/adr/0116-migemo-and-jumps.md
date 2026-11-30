@@ -874,7 +874,11 @@ at most 1 MiB in all (Q5).
 - **A change to the text (Q7)** under the labels ends the jump with `Jump ended: the text
   changed`, and a change to a view, such as a wheel's scroll, with `Jump ended: the view
   changed`. As the person did not end it, the labels go, and the next key, meant for one, types
-  nothing and says it again. While the string is still read, its matches are found again. `RET`, or the timer,
+  nothing and says it again. A window with no label in it may change and the labels stay, as
+  nothing under them did: a terminal, or a transcript streaming beside the text. `*Spaces*` holds
+  its spinner, its blink and its ages while labels show, as it may have some; a session's change
+  of state still draws it (amended 2026-11-30).
+  While the string is still read, its matches are found again. `RET`, or the timer,
   labels what the last key found unless something changed since.
 - **The echo row** says `Jump: <string>`, `Jump to a line`, `Jump to a line's end` or `Jump to
   a match` (`avy-isearch`), and past the limit adds `  [4096 of N labelled]`. It is withheld from

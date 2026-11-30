@@ -1044,6 +1044,8 @@ mod isearch_tests;
 #[cfg(test)]
 mod jump_actions_tests;
 #[cfg(test)]
+mod jump_follow_tests;
+#[cfg(test)]
 mod jump_tests;
 #[cfg(test)]
 mod key_time_tests;

@@ -6,14 +6,14 @@
 
 use super::test_buffers::secret_buffer;
 use super::{Chose, Editor, JumpCells, Quit, Status};
-use crate::buffer::{Buffer, Replacement};
+use crate::buffer::Buffer;
 use crate::frame::{FrameSize, Way};
 use crate::jump::{Keys, Kind, MAX_LABELLED, Stage};
 use crate::minibuffer::Kind as PromptKind;
 use crate::selection::{MarkActive, Selection, SelectionSet};
 use crate::window::Screen;
 
-fn editor(text: &str) -> Editor {
+pub(super) fn editor(text: &str) -> Editor {
     let mut editor = Editor::with_buffer(Buffer::from_text("notes.txt", text));
     editor.set_frame_size(FrameSize {
         rows: 12,
@@ -22,29 +22,29 @@ fn editor(text: &str) -> Editor {
     editor
 }
 
-fn cursor(editor: &Editor) -> usize {
+pub(super) fn cursor(editor: &Editor) -> usize {
     editor.window().selections.primary().cursor
 }
 
-fn line(editor: &Editor) -> String {
+pub(super) fn line(editor: &Editor) -> String {
     let mut status = Status::default();
     editor.status_into(editor.tiled().0.id(), &mut status);
     status.echo
 }
 
 /// The candidates' starts, in label order.
-fn targets(editor: &Editor) -> Vec<usize> {
+pub(super) fn targets(editor: &Editor) -> Vec<usize> {
     let jump = editor.jump().unwrap();
     jump.candidates.iter().map(|c| c.range.start).collect()
 }
 
-fn jump_for(editor: &mut Editor, string: &str) {
+pub(super) fn jump_for(editor: &mut Editor, string: &str) {
     assert!(editor.jump_begin(Kind::Char, false));
     editor.jump_add(string);
     editor.jump_show_labels();
 }
 
-fn cells(editor: &Editor) -> JumpCells {
+pub(super) fn cells(editor: &Editor) -> JumpCells {
     let mut screen = Screen::default();
     let id = editor.window().id();
     editor.screen_of(id, &mut screen);
@@ -288,35 +288,6 @@ fn a_shown_region_is_extended_and_the_other_cursors_stay() {
 }
 
 #[test]
-fn a_change_under_the_labels_ends_the_jump_saying_so_and_takes_the_next_key() {
-    let mut editor = editor("a a\n");
-    jump_for(&mut editor, "a");
-    let id = editor.window().buffer();
-    let edit = Replacement {
-        range: 0..1,
-        text: "b",
-    };
-    editor.apply_edits(id, &[edit]).unwrap();
-    assert!(editor.follow_text());
-    assert_eq!(line(&editor), "Jump ended: the text changed");
-    // The person did not end it: the key meant for a label goes nowhere, and says why.
-    let jump = editor.jump().unwrap();
-    assert_eq!((jump.labelled(), jump.takes('a')), (0, false));
-    let drawn = cells(&editor);
-    assert!(
-        drawn.labels.is_empty() && drawn.matches.is_empty(),
-        "it draws nothing"
-    );
-    assert!(!editor.follow_text(), "nothing more to follow");
-    editor.clear_echo();
-    let before = cursor(&editor);
-    assert_eq!(editor.jump_choose('a'), Ok(Chose::NoSuch));
-    assert!(editor.jump().is_none());
-    assert_eq!(cursor(&editor), before, "nothing moved");
-    assert_eq!(line(&editor), "Jump ended: the text changed");
-}
-
-#[test]
 fn a_line_jumps_digits_go_to_goto_line_only_before_a_label_is_begun() {
     let mut editor = editor(&"x\n".repeat(20));
     editor.set_jump_keys(Keys::new("12").unwrap());
@@ -330,29 +301,6 @@ fn a_line_jumps_digits_go_to_goto_line_only_before_a_label_is_begun() {
         !editor.jump().unwrap().gives_goto_line('7'),
         "a label is begun"
     );
-}
-
-#[test]
-fn a_scroll_finds_the_matches_again_while_reading_and_ends_the_labels() {
-    let text = "a\n".repeat(100);
-    let mut editor = editor(&text);
-    let id = editor.tiled().0.id();
-    assert!(editor.jump_begin(Kind::Char, false));
-    editor.jump_add("a");
-    assert_eq!(targets(&editor)[0], 0);
-    assert!(editor.scroll_view(id, 20));
-    assert!(editor.follow_text(), "found again");
-    let top = editor.top_row() * 2;
-    assert!(targets(&editor).iter().all(|&at| at >= top), "in view");
-    assert!(!editor.follow_text(), "nothing moved since");
-
-    editor.jump_show_labels();
-    assert_eq!(editor.jump().unwrap().stage(), Stage::Labels);
-    assert!(editor.scroll_view(id, -5));
-    assert!(editor.follow_text());
-    assert_eq!(line(&editor), "Jump ended: the view changed");
-    assert_eq!(editor.jump_choose('a'), Ok(Chose::NoSuch));
-    assert!(editor.jump().is_none());
 }
 
 #[test]

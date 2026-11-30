@@ -292,7 +292,8 @@ impl Editor {
 
     /// [`Editor::jump_follow_text`], which leaves a jump reading its string to find its
     /// matches again itself unless `find`. A change is any to what [`Shown`] holds, such as a
-    /// wheel's scroll.
+    /// wheel's scroll. At the labels, a window none of them is in may change, as a list's
+    /// spinner or a terminal does: nothing under them did, and what it shows is noted.
     fn jump_follow(&mut self, find: bool) -> bool {
         if self.jump.is_some() && !self.prompts.is_empty() {
             self.jump = None;
@@ -314,8 +315,12 @@ impl Editor {
                 .is_some_and(|now| (now.buffer, now.revision) != (was.buffer, was.revision))
         });
         let stage = jump.stage;
+        let unlabelled = moved && stage == Stage::Labels && !edited_under_labels(jump, views);
+        if unlabelled && let Some(jump) = &mut self.jump {
+            jump.shown.clone_from(views);
+        }
         self.jump_scratch = scratch;
-        if !moved {
+        if !moved || unlabelled {
             return false;
         }
         match stage {
@@ -529,4 +534,14 @@ impl Editor {
     pub(super) fn jump_read(&self) -> usize {
         self.jump_scratch.read
     }
+}
+
+/// Whether what `jump` labels may have changed, as `views` shows its windows now: the same
+/// windows, in the same order, but one with a label in it shows something else.
+fn edited_under_labels(jump: &Jump, views: &[Shown]) -> bool {
+    views.len() != jump.shown.len()
+        || views.iter().zip(&jump.shown).any(|(now, was)| {
+            now.window != was.window
+                || (now != was && (jump.candidates.iter()).any(|c| c.window == was.window))
+        })
 }
