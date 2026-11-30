@@ -349,6 +349,21 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   close and CEF ends in `Handler::exiting`, given time there, at most 1 s; before an
   `oso-restart`, they close as the pump goes on, and CEF ends before the restart's thread
   starts. No CEF starts while a restart holds.
+- **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
+  thread, at start and after a check that kept a build, sends what waits (`update::startup`,
+  `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through
+  `Dispatcher::read_for_host`, the one question that opens on its own (ADR 0072 as amended), once
+  the window has the keyboard and nothing was typed for 3 s; `app/input.rs` and `app/ime.rs` drop
+  what is typed in its first 500 ms and key repeats. `yes` comes back as
+  `browser-update-install-answer`, and a thread, `oso-browser-install`, runs `update::stage`:
+  the list fetched again, the kept tarball's copy checked against it, the framework taken out of
+  the copy, `oso.app` cloned to `oso.app.new` (`file_meta::clone_tree`), signed again with
+  `/usr/bin/codesign` as the running install is (`signature::own_signer`) and checked
+  (`signature::check_entitlements`); then `oso-restart`. Its thread runs the `Before` step the
+  UI gives it (`carry/going/start.rs`), `update::swap_in` (`file_meta::swap`), and undoes it if
+  this instance stays. The note `browser/install` follows the build: staged, swapped, trying at
+  its first `CefInitialize` (the loader calls `update::Trial`), ok; `update::startup` rolls back
+  one left trying, and `browser-rollback` (`update::roll_back`) the person's own.
 - **Modified state** compares content ids. Each edit gets a new id, undo and redo
   restore the stored one, and a buffer is modified when its id differs from the
   saved one. So undoing to the saved state is unmodified, and a buffer whose saved

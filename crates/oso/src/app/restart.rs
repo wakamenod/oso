@@ -385,6 +385,12 @@ impl App {
         // The new instance reads the sessions, spaces and recent files as it starts, before this
         // one exits.
         self.flush_records();
+        // A CEF build staged, or the one before for a rollback, swaps in first (ADR 0206, B7b).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let start = carry::going::Start {
+            before: self.browser_swap(),
+            ..start
+        };
         let waker = self.waker.clone();
         match carry::going::spawn(start, move |asked| waker.send(UserEvent::Restart(asked))) {
             Ok(()) => {

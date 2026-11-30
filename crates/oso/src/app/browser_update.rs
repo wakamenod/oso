@@ -1,7 +1,8 @@
 //! The browser's updater (ADR 0206, step B7) on a thread of its own, `oso-browser-update`: about
 //! once a day, and when `browser-update-check` asks, it runs `oso_browser::update::check` on
 //! `browser/` under the state directory, and sends what it found to the UI thread, which says
-//! it in `*Messages*`. Never on the UI thread: a check waits for curl and tar for minutes.
+//! it in `*Messages*`. Never on the UI thread: a check waits for curl and tar for minutes. At
+//! its start, and after each check, it also sends what `install` asks the person about.
 //!
 //! Must not depend on: other editor state than the command's ask, `[browser] update` and the
 //! messages; the thread only checks and sends.
@@ -15,7 +16,12 @@ use std::time::{Duration, SystemTime};
 
 use oso_browser::update::{self, Report};
 
+use super::browser::Told;
 use super::{App, UserEvent, Waker};
+
+mod install;
+
+pub(super) use install::{BrowserInstall, Event as InstallEvent};
 
 /// How long after start the first look waits, to keep off the start's work.
 const FIRST_WAIT: Duration = Duration::from_secs(5 * 60);
@@ -66,8 +72,19 @@ pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
 /// The thread: waits for an ask or a wake, and checks when asked or due.
 fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
     let browser = oso_platform::privacy::state_dir().map(|dir| dir.join("browser"));
+    // Before anything can swap another executable to the path this process came from.
+    let own = update::own_identity();
     let mut failed_at = None;
     let mut wait = FIRST_WAIT;
+    // At start: a build that never started is rolled back, and one waiting is asked about.
+    if let Some(browser) = &browser
+        && !waker.send(UserEvent::Browser(Told::Install(install::found(
+            browser,
+            Some(own),
+        ))))
+    {
+        return;
+    }
     loop {
         let asked = match asks.recv_timeout(wait) {
             Ok(()) => true,
@@ -85,10 +102,16 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
         // Asks that came during the check are answered by it.
         while asks.try_recv().is_ok() {}
         failed_at = result.is_err().then_some(now);
-        if !waker.send(UserEvent::Browser(super::browser::Told::Update(Checked {
-            asked,
-            result,
-        }))) {
+        let fetched = result.as_ref().is_ok_and(|r| r.fetched.is_some());
+        if !waker.send(UserEvent::Browser(Told::Update(Checked { asked, result }))) {
+            return;
+        }
+        if fetched
+            && let Some(browser) = &browser
+            && !waker.send(UserEvent::Browser(Told::Install(install::found(
+                browser, None,
+            ))))
+        {
             return;
         }
     }
@@ -186,10 +209,9 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
 }
 
 impl App {
-    /// After each event: asks the updater for a check if a command did, and tells it whether
-    /// `[browser] update` keeps the daily look on.
-    pub(super) fn sync_browser_update(&mut self) {
-        let asked = self.editor.take_browser_update_check();
+    /// After each event: asks the updater for a check if a command `asked`, and tells it
+    /// whether `[browser] update` keeps the daily look on.
+    pub(super) fn sync_browser_update(&mut self, asked: bool) {
         let Some(updates) = &self.browser.updates else {
             if asked {
                 self.editor

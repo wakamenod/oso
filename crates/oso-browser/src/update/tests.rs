@@ -20,10 +20,10 @@ const APPEARED: &str = "2026-11-25T05:31:04Z";
 const APPEARED_SECONDS: u64 = 1_795_584_664;
 
 /// A new empty directory, removed when dropped.
-struct Scratch(PathBuf);
+pub(super) struct Scratch(pub(super) PathBuf);
 
 impl Scratch {
-    fn new(name: &str) -> Self {
+    pub(super) fn new(name: &str) -> Self {
         let mut random = [0_u8; 6];
         oso_platform::random::fill(&mut random).unwrap();
         let tag: String = random.iter().map(|b| format!("{b:02x}")).collect();
@@ -40,10 +40,10 @@ impl Drop for Scratch {
 }
 
 /// What the stand-in serves: the bytes for each address.
-type Files = Vec<(String, Vec<u8>)>;
+pub(super) type Files = Vec<(String, Vec<u8>)>;
 
 /// curl's stand-in: the bytes for each address, written as curl would, within the limit.
-struct Served(Files);
+pub(super) struct Served(pub(super) Files);
 
 impl Fetch for Served {
     fn fetch(&self, address: &str, limit: u64, _: u32, into: &Path) -> Result<(), String> {
@@ -59,7 +59,7 @@ impl Fetch for Served {
     }
 }
 
-fn address(version: &str) -> String {
+pub(super) fn address(version: &str) -> String {
     format!(
         "https://cef-builds.spotifycdn.com/cef_binary_{}_macosarm64_minimal.tar.bz2",
         version.replace('+', "%2B")
@@ -116,10 +116,16 @@ fn crafted(
     }
     args.push(top.into());
     args.extend(added.iter().map(|(file, _)| OsString::from(*file)));
+    tar(&args);
+    fs::read(out).unwrap()
+}
+
+/// Runs `/usr/bin/tar` with `args`, which must succeed.
+pub(super) fn tar(args: &[OsString]) {
     let tar = Executable::absolute("/usr/bin/tar").unwrap();
     let output = process::spawn(&Spawn {
         executable: &tar,
-        args: &args,
+        args,
         cwd: None,
         project: None,
         inherit: &[],
@@ -137,11 +143,10 @@ fn crafted(
     .wait_with_output()
     .unwrap();
     assert!(output.status.success(), "{output:?}");
-    fs::read(out).unwrap()
 }
 
 /// The list's line for `version`'s `bytes`, serving API versions `min` to `last`.
-fn line(version: &str, bytes: &[u8], min: u32, last: u32) -> String {
+pub(super) fn line(version: &str, bytes: &[u8], min: u32, last: u32) -> String {
     let scratch = Scratch::new("hash");
     let file = scratch.0.join("t");
     fs::write(&file, bytes).unwrap();
@@ -166,7 +171,7 @@ fn failure(served: &Served, browser: &Path) -> String {
 }
 
 /// The names in `dir`, sorted.
-fn names(dir: &Path) -> Vec<String> {
+pub(super) fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
         .map(|e| e.unwrap().file_name().into_string().unwrap())

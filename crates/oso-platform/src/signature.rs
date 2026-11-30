@@ -2,18 +2,24 @@
 //! (ADR 0206): a valid signature, checked strictly with its nested code and every
 //! architecture, made by the certificate that signed this process. An app signed ad hoc has no
 //! certificate, so for it the signature need only be valid. Also a file's SHA-256, for a
-//! download the browser's updater checks against its list before unpacking it.
+//! download the browser's updater checks against its list before unpacking it; and, for
+//! installing a CEF build into a copy of `oso.app` (step B7b), who signed this process and
+//! whether code has the hardened runtime and exactly the entitlements asked for.
 //!
 //! Must not depend on: `clipboard`, `control`, `file_meta`, `privacy`, `process`, `text` or
 //! `window`.
 
-use std::ffi::{c_long, c_uchar, c_void};
+use std::ffi::{c_char, c_long, c_uchar, c_ulong, c_void};
 use std::fmt;
 use std::fs::File;
 use std::io::{self, Read as _};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
 use std::ptr::{self, NonNull};
+
+mod code;
+
+pub use code::{Signer, check_entitlements, own_signer};
 
 type OsStatus = i32;
 
@@ -37,7 +43,14 @@ unsafe extern "C" {
         flags: u32,
         information: *mut *const c_void,
     ) -> OsStatus;
+    static kSecCodeInfoEntitlements: *const c_void;
+    static kSecCodeInfoEntitlementsDict: *const c_void;
+    static kSecCodeInfoFlags: *const c_void;
     fn SecCertificateCopyData(certificate: *const c_void) -> *const c_void;
+    fn SecCertificateCopyCommonName(
+        certificate: *const c_void,
+        name: *mut *const c_void,
+    ) -> OsStatus;
     fn SecRequirementCreateWithString(
         text: *const c_void,
         flags: u32,
@@ -59,6 +72,23 @@ unsafe extern "C" {
 unsafe extern "C" {
     fn CFRelease(object: *const c_void);
     fn CFDictionaryGetValue(dictionary: *const c_void, key: *const c_void) -> *const c_void;
+    fn CFDictionaryGetCount(dictionary: *const c_void) -> c_long;
+    fn CFDictionaryGetKeysAndValues(
+        dictionary: *const c_void,
+        keys: *mut *const c_void,
+        values: *mut *const c_void,
+    );
+    fn CFGetTypeID(object: *const c_void) -> c_ulong;
+    fn CFBooleanGetTypeID() -> c_ulong;
+    fn CFBooleanGetValue(boolean: *const c_void) -> u8;
+    fn CFStringGetTypeID() -> c_ulong;
+    fn CFStringGetCString(
+        string: *const c_void,
+        buffer: *mut c_char,
+        size: c_long,
+        encoding: u32,
+    ) -> u8;
+    fn CFNumberGetValue(number: *const c_void, kind: c_long, value: *mut c_void) -> u8;
     fn CFArrayGetCount(array: *const c_void) -> c_long;
     fn CFArrayGetValueAtIndex(array: *const c_void, index: c_long) -> *const c_void;
     fn CFDataGetLength(data: *const c_void) -> c_long;
@@ -104,6 +134,11 @@ pub enum SignatureError {
     OtherSigner,
     /// The code's signature is not valid, or the code could not be read (the status).
     Invalid(i32),
+    /// The code is signed without the hardened runtime.
+    NoHardenedRuntime,
+    /// The code's entitlements are not the ones asked for, or cannot be read as a dictionary
+    /// of `true`s.
+    Entitlements(String),
 }
 
 impl fmt::Display for SignatureError {
@@ -118,6 +153,8 @@ impl fmt::Display for SignatureError {
             Self::Unsigned => f.write_str("it is not signed"),
             Self::OtherSigner => f.write_str("it is signed by another certificate than this app"),
             Self::Invalid(status) => write!(f, "its signature is not valid (status {status})"),
+            Self::NoHardenedRuntime => f.write_str("it is signed without the hardened runtime"),
+            Self::Entitlements(why) => write!(f, "its entitlements are wrong: {why}"),
         }
     }
 }
@@ -133,21 +170,11 @@ impl std::error::Error for SignatureError {}
 ///
 /// What is wrong, as a [`SignatureError`].
 pub fn check_signed_like_this_app(path: &Path) -> Result<(), SignatureError> {
-    let requirement = match own_leaf_sha1().map_err(SignatureError::OwnUnreadable)? {
-        Some(leaf) => Some(requirement(&leaf).map_err(SignatureError::OwnUnreadable)?),
+    let requirement = match code::own_leaf().map_err(SignatureError::OwnUnreadable)? {
+        Some(leaf) => Some(requirement(&leaf.sha1).map_err(SignatureError::OwnUnreadable)?),
         None => None,
     };
-    let bytes = path.as_os_str().as_bytes();
-    let length = c_long::try_from(bytes.len()).map_err(|_| SignatureError::Invalid(0))?;
-    // SAFETY: `bytes` is valid for `length` bytes during the call; the URL is owned by `Cf`.
-    let url = Cf::new(unsafe {
-        CFURLCreateFromFileSystemRepresentation(ptr::null(), bytes.as_ptr(), length, 0)
-    })
-    .ok_or(SignatureError::Invalid(0))?;
-    let mut code = ptr::null();
-    // SAFETY: `url` is a live CFURL; the code object written to `code` is owned by `Cf`.
-    let status = unsafe { SecStaticCodeCreateWithPath(url.0.as_ptr(), 0, &raw mut code) };
-    let code = Cf::new(code).ok_or(SignatureError::Invalid(status))?;
+    let code = static_code(path)?;
     let requirement = requirement
         .as_ref()
         .map_or(ptr::null(), |r| r.0.as_ptr().cast_const());
@@ -158,6 +185,21 @@ pub fn check_signed_like_this_app(path: &Path) -> Result<(), SignatureError> {
         REQUIREMENT_FAILED => Err(SignatureError::OtherSigner),
         status => Err(SignatureError::Invalid(status)),
     }
+}
+
+/// The static code object of the code at `path`.
+fn static_code(path: &Path) -> Result<Cf, SignatureError> {
+    let bytes = path.as_os_str().as_bytes();
+    let length = c_long::try_from(bytes.len()).map_err(|_| SignatureError::Invalid(0))?;
+    // SAFETY: `bytes` is valid for `length` bytes during the call; the URL is owned by `Cf`.
+    let url = Cf::new(unsafe {
+        CFURLCreateFromFileSystemRepresentation(ptr::null(), bytes.as_ptr(), length, 0)
+    })
+    .ok_or(SignatureError::Invalid(0))?;
+    let mut code = ptr::null();
+    // SAFETY: `url` is a live CFURL; the code object written to `code` is owned by `Cf`.
+    let status = unsafe { SecStaticCodeCreateWithPath(url.0.as_ptr(), 0, &raw mut code) };
+    Cf::new(code).ok_or(SignatureError::Invalid(status))
 }
 
 /// The SHA-256 of the file at `path`, read whole. A download of hundreds of megabytes takes
@@ -191,45 +233,6 @@ pub fn file_sha256(path: &Path) -> io::Result<[u8; 32]> {
     // SAFETY: `digest` holds the 32 bytes SHA-256 writes, and `context` was initialized above.
     unsafe { CC_SHA256_Final(digest.as_mut_ptr(), &raw mut context) };
     Ok(digest)
-}
-
-/// The SHA-1 of the certificate that signed this process, or `None` if it is signed ad hoc.
-fn own_leaf_sha1() -> Result<Option<[u8; 20]>, OsStatus> {
-    let mut code = ptr::null();
-    // SAFETY: the code object written to `code` is owned by `Cf`.
-    let status = unsafe { SecCodeCopySelf(0, &raw mut code) };
-    let code = Cf::new(code).ok_or(status)?;
-    let mut information = ptr::null();
-    // SAFETY: `code` is a live code object, which the call accepts as static code; the
-    // dictionary written to `information` is owned by `Cf`.
-    let status = unsafe {
-        SecCodeCopySigningInformation(code.0.as_ptr(), SIGNING_INFORMATION, &raw mut information)
-    };
-    let information = Cf::new(information).ok_or(status)?;
-    // SAFETY: `information` is a live dictionary; the key is the framework's constant. The
-    // value, if any, is borrowed from the dictionary, which outlives its use here.
-    let certificates =
-        unsafe { CFDictionaryGetValue(information.0.as_ptr(), kSecCodeInfoCertificates) };
-    // SAFETY: a non-null value under this key is a CFArray of certificates, leaf first.
-    if certificates.is_null() || unsafe { CFArrayGetCount(certificates) } < 1 {
-        return Ok(None);
-    }
-    // SAFETY: index 0 exists, as counted above; the certificate is borrowed from the array.
-    let leaf = unsafe { CFArrayGetValueAtIndex(certificates, 0) };
-    // SAFETY: `leaf` is a live certificate; its data is owned by `Cf`.
-    let data = Cf::new(unsafe { SecCertificateCopyData(leaf) }).ok_or(status)?;
-    // SAFETY: `data` is a live CFData; its bytes are valid for its length while it lives.
-    let (bytes, length) = unsafe {
-        (
-            CFDataGetBytePtr(data.0.as_ptr()),
-            CFDataGetLength(data.0.as_ptr()),
-        )
-    };
-    let length = u32::try_from(length).map_err(|_| status)?;
-    let mut digest = [0_u8; 20];
-    // SAFETY: `bytes` holds `length` bytes, and `digest` the 20 that SHA-1 writes.
-    unsafe { CC_SHA1(bytes.cast(), length, digest.as_mut_ptr()) };
-    Ok(Some(digest))
 }
 
 /// The requirement "signed by the certificate whose SHA-1 is `leaf`".

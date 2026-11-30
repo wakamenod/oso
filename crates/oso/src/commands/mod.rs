@@ -11,7 +11,7 @@ mod agent;
 pub(crate) mod agent_sessions;
 mod aids;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-mod browser;
+pub(crate) mod browser;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(crate) use browser::dev_address as browser_dev_address;
 mod buffers;
@@ -903,9 +903,15 @@ mod tests {
             "dev-read-date",
             "dev-read-passphrase",
         ]);
-        // It starts curl and tar (ADR 0206).
+        // They start curl, tar and codesign, or restart oso (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        expected.push("browser-update-check");
+        expected.extend([
+            "browser-update-check",
+            "browser-update-install",
+            "browser-update-install-answer",
+            "browser-rollback",
+            "browser-rollback-confirmed",
+        ]);
         // They load CEF, which starts helpers and reaches the network (ADR 0206, B1d).
         #[cfg(all(
             feature = "browser",

@@ -2,7 +2,7 @@
 //!
 //! Must not depend on: the network; nothing here is fetched.
 
-use super::{Version, behind, beyond, newer, parse, timestamp};
+use super::{Version, behind, beyond, newer, parse, the_one, timestamp};
 
 const A158_6: &str = "cef 158.0.6+g23f1736+chromium-158.0.8127.89 13300 15800 https://cef-builds.spotifycdn.com/cef_binary_158.0.6%2Bg23f1736%2Bchromium-158.0.8127.89_macosarm64_minimal.tar.bz2 140851604 53f687e1a662820c352ceb884e342ddcf5ff1610bc166c4ae09f1e0cbb278d9d 2026-11-25T05:31:04Z 2026-11-30T14:02:40Z";
 const A156_32: &str = "cef 156.0.32+g3d1f4ab+chromium-156.0.8078.109 13300 15600 https://cef-builds.spotifycdn.com/cef_binary_156.0.32%2Bg3d1f4ab%2Bchromium-156.0.8078.109_macosarm64_minimal.tar.bz2 134988518 43848b43b76f4d27a177be18576e8cd94db5efa87009a6b7b07c6a4be91e15f9 2026-11-24T05:31:54Z 2026-11-30T14:02:56Z";
@@ -205,4 +205,36 @@ fn timestamps_count_from_the_epoch() {
     ] {
         assert_eq!(timestamp(bad), None, "{bad}");
     }
+}
+
+#[test]
+fn an_install_reads_the_list_strictly_and_takes_exactly_one_line() {
+    const V: &str = "158.0.6+g23f1736+chromium-158.0.8127.89";
+    let one = the_one(&the_list(), V, 15800).unwrap();
+    assert_eq!(one.line, A158_6);
+    // An address browser-bundle.sh's looser pattern admits, but not the one made from the
+    // version: both refuse it, the shell by comparing the address to that one.
+    let elsewhere = A158_6.replace("cef_binary_158.0.6%2B", "cef_binary_158.0.6+");
+    let other_host = A158_6.replace("cef-builds.spotifycdn.com", "cef-builds.example.com");
+    for (text, why) in [
+        (format!("{}\n{elsewhere}", the_list()), "not in its format"),
+        (format!("{}\n{other_host}", the_list()), "not in its format"),
+        (
+            format!("{}\next 1 something", the_list()),
+            "not in its format",
+        ),
+        (format!("{}\n{A158_6}", the_list()), "2 lines"),
+        (format!("{}\r\n", the_list()), "printable ASCII"),
+        ("# nothing\n".to_owned(), "0 lines"),
+    ] {
+        let error = the_one(&text, V, 15800).unwrap_err();
+        assert!(error.contains(why), "{why}: {error}");
+    }
+    let error = the_one(
+        &the_list(),
+        "156.0.32+g3d1f4ab+chromium-156.0.8078.109",
+        15800,
+    )
+    .unwrap_err();
+    assert!(error.contains("not oso's 15800"), "{error}");
 }

@@ -144,6 +144,46 @@ pub(super) fn parse(text: &str) -> (Vec<Entry>, usize) {
     (entries, broken)
 }
 
+/// The one build of `version` in `text`, read as an install reads the list (ADR 0206, B1b's
+/// and B7b's shared rule): only printable ASCII and newlines; every line but an empty one and a
+/// comment a build in the format, refusing the whole list otherwise; exactly one line for
+/// `version`; and that build serving API version `api`. Stricter than [`parse`], which the daily
+/// check uses, as what is signed rests on it.
+///
+/// # Errors
+///
+/// Why the list gives no such build, in words for the person.
+pub(super) fn the_one(text: &str, version: &str, api: u32) -> Result<Entry, String> {
+    if !text
+        .bytes()
+        .all(|b| b == b'\n' || (b' '..=b'~').contains(&b))
+    {
+        return Err("the list holds characters other than printable ASCII".to_owned());
+    }
+    let mut found = Vec::new();
+    for line in text.lines() {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let entry = entry(line).ok_or("the list has a line not in its format")?;
+        if entry.version.as_str() == version {
+            found.push(entry);
+        }
+    }
+    let count = found.len();
+    let entry = found
+        .pop()
+        .filter(|_| count == 1)
+        .ok_or_else(|| format!("the list has {count} lines for CEF {version}, not one"))?;
+    if !entry.serves(api) {
+        return Err(format!(
+            "CEF {version} serves API versions {} to {}, not oso's {api}",
+            entry.api_min, entry.api_last
+        ));
+    }
+    Ok(entry)
+}
+
 /// `line` as a build, if it holds to the format.
 fn entry(line: &str) -> Option<Entry> {
     let fields: Vec<&str> = line.split(' ').collect();

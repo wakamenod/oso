@@ -4,7 +4,8 @@
 //! POSIX ones on Linux, and macOS's quarantine flag. Other systems are decided later. It also
 //! opens and lists a directory relative to itself (ADR 0114), with what a directory listing shows
 //! of each entry, its owner's and group's names and the local time zone's offset (ADR 0134),
-//! and what knows a directory again after a restart of the machine (ADR 0204).
+//! and what knows a directory again after a restart of the machine (ADR 0204). With the browser,
+//! it clones a tree and swaps two names, for installing CEF into `oso.app` (ADR 0206).
 //!
 //! Must not depend on: `control`, `privacy`, `process` or `text`.
 
@@ -24,12 +25,16 @@ use macos as backend;
 mod other;
 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
 use other as backend;
+#[cfg(all(feature = "browser", target_os = "macos"))]
+mod bundle;
 mod clock;
 mod directory;
 mod posix_list;
 mod users;
 mod volume;
 
+#[cfg(all(feature = "browser", target_os = "macos"))]
+pub use bundle::{clone_tree, swap};
 pub use directory::{Directory, Entries, Entry, EntryKind, EntryMeta, MAX_DEPTH};
 
 /// What a directory keeps across a restart of the machine (ADR 0204): its volume's UUID and

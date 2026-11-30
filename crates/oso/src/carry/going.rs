@@ -192,6 +192,8 @@ fn order(here: &mut impl Here, there: &mut impl There) -> Ended {
 }
 
 mod start;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub use start::{Before, Undo};
 pub use start::{Start, spawn};
 #[cfg(test)]
 use start::{app_marker, inherited_names};

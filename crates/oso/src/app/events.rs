@@ -54,13 +54,10 @@ impl App {
         self.sync_jejeje();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
-        // What commands asked of the browser's updater (ADR 0206).
+        // What commands asked of the browser: its updater, an install, CEF, and its pages'
+        // places after a resize (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        {
-            self.sync_browser_update();
-            // And of the browser itself, and its pages' places after a resize (ADR 0206).
-            self.sync_browser();
-        }
+        self.sync_browser();
         // What the person's events changed is looked at before the agent channel's turn, so
         // that what the channel changes is told apart (ADR 0127).
         self.sync_git(false, false);
@@ -220,6 +217,8 @@ impl App {
         // CEF starts here, when no event waits (ADR 0206, E9).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.start_browser_when_idle(event_loop);
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.browser_install_due();
         self.take_hidden_snapshots();
         self.handover_due();
         self.sessions_due();
@@ -360,6 +359,8 @@ impl App {
             self.held_starts_deadline(),
             self.hosting.natives.restart_resumes_deadline(),
             self.dictation_watch_deadline(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            self.browser_install_deadline(),
         ];
         match earliest(deadlines) {
             Some(deadline) => event_loop.wake_at(deadline),

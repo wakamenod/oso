@@ -2,17 +2,28 @@
 //! B7): reads the list of builds on the repository's `cef-builds` branch, chooses the newest
 //! stable build that serves oso's API version, fetches it from Spotify's host with
 //! `/usr/bin/curl`, checks its size and SHA-256 against the list, extracts the framework with
-//! `/usr/bin/tar`, and keeps it in `browser/cef/<version>/`, marked pending. Installing it into
-//! `oso.app` is a later step's. The caller runs [`check`] on a worker thread about once a day;
-//! it reads and writes the disk and waits for the network for minutes at most.
+//! `/usr/bin/tar`, and keeps it in `browser/cef/<version>/`, marked pending. The caller runs
+//! [`check`] on a worker thread about once a day; it reads and writes the disk and waits for
+//! the network for minutes at most. Installing a kept build (step B7b): [`stage`] makes a
+//! signed copy `oso.app.new`, [`swap_in`] puts it in place at `oso-restart`, [`Trial`] marks
+//! its first `CefInitialize`, [`startup`] rolls back one that never returned, and
+//! [`roll_back`] is the person's own rollback.
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
 mod fetch;
+mod install;
 mod list;
+mod note;
 mod run;
+mod sign;
 mod store;
+mod trial;
 mod unpack;
+
+pub use install::{Step, Waiting, confirm, installed_version, own_bundle, stage, waiting};
+pub use note::{Identity, own_identity};
+pub use trial::{Startup, Swapped, Trial, roll_back, startup, swap_in};
 
 use std::fmt;
 use std::fs;
@@ -49,8 +60,8 @@ const FRAMEWORK: &str = "Chromium Embedded Framework.framework";
 pub struct Report {
     /// The version fetched and verified by this check, now waiting to be installed.
     pub fetched: Option<String>,
-    /// The newest verified build kept after the check, not marked bad: the build oso has,
-    /// until installing (a later step) says which one `oso.app` holds.
+    /// The build oso has: the one `oso.app` holds, as its `Contents/Resources/cef-version`
+    /// says, or, in a bundle that does not say, the newest verified build kept and not bad.
     pub kept: Option<String>,
     /// When the kept build is no longer the newest of those that serve oso's API version: the
     /// newest of them, and how many whole days ago the first build newer than the kept one was
@@ -157,7 +168,11 @@ fn check_with(fetcher: &dyn Fetch, browser: &Path, now: SystemTime) -> Result<Re
             format!("older builds could not be removed: {e}"),
         );
     }
-    let kept = kept_newest(&store, &bad)?;
+    // The build `oso.app` holds, once an install says it; until then the newest kept.
+    let held = install::own_bundle()
+        .and_then(|app| install::installed_version(&app))
+        .and_then(|v| list::Version::parse(&v));
+    let kept = held.or(kept_newest(&store, &bad)?);
     report.behind = kept
         .as_ref()
         .and_then(|kept| list::behind(&entries, api, &bad, kept))

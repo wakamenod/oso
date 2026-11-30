@@ -28,7 +28,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::{ChildView, Pump};
 
 use super::App;
-use super::browser_update::{BrowserUpdates, Checked};
+use super::browser_update::{BrowserInstall, BrowserUpdates, Checked, InstallEvent};
 
 pub(super) use ending::CLOSE_LIMIT;
 pub(super) use start::Loaded;
@@ -41,6 +41,8 @@ const PUMP_FALLBACK: Duration = Duration::from_millis(1000 / 30);
 pub enum Told {
     /// The updater looked for a new CEF build (ADR 0206, step B7).
     Update(Checked),
+    /// An install moved, or what the updater found asks about one (step B7b).
+    Install(InstallEvent),
     /// The loading thread checked and loaded CEF's framework, or could not, and why.
     Loaded(Box<Result<Loaded, String>>),
     /// CEF told something.
@@ -51,6 +53,8 @@ pub enum Told {
 pub(super) struct Browser {
     /// The updater's thread, if it started.
     pub(super) updates: Option<BrowserUpdates>,
+    /// Installing a build, and asking the person first (step B7b).
+    pub(super) install: BrowserInstall,
     engine: Rc<RefCell<Engine>>,
 }
 
@@ -58,6 +62,7 @@ impl Browser {
     pub(super) fn new(updates: Option<BrowserUpdates>) -> Self {
         Self {
             updates,
+            install: BrowserInstall::default(),
             engine: Rc::default(),
         }
     }
@@ -148,17 +153,26 @@ impl App {
     pub(super) fn browser_told(&mut self, told: Told) {
         match told {
             Told::Update(checked) => self.browser_update_checked(&checked),
+            Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::Cef(event) => self.cef_told(event),
         }
     }
 
-    /// After each event: what browser commands asked, and the pages' places.
+    /// After each event: what browser commands asked, of the updater, an install and CEF,
+    /// and the pages' places.
     pub(super) fn sync_browser(&mut self) {
-        for request in self.editor.take_browser_requests() {
+        let requests = self.editor.take_browser_requests();
+        self.sync_browser_update(requests.contains(&BrowserRequest::UpdateCheck));
+        self.sync_browser_install(&requests);
+        for request in requests {
             match request {
                 BrowserRequest::DevOpen(address) => self.open_page(address),
                 BrowserRequest::DevClose => self.close_pages(),
+                BrowserRequest::UpdateCheck
+                | BrowserRequest::InstallQuestion
+                | BrowserRequest::InstallAnswer(_)
+                | BrowserRequest::RollBack => {}
             }
         }
         self.place_pages();
@@ -184,7 +198,7 @@ impl App {
                 engine.wanted = Some(address);
                 engine.phase = Phase::Loading;
                 drop(engine);
-                start::load(&self.waker);
+                start::load(&self.waker, self.browser.install.own());
                 self.editor.echo("Starting the browser…");
             }
             Phase::Loading | Phase::Loaded(_) => engine.wanted = Some(address),

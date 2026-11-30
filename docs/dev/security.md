@@ -1803,11 +1803,20 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
     only the framework, and a walk refuses links that leave it. A failure removes the
     download, and a version marked `bad` is skipped. Only a build whose API versions hold the
     one oso pins is taken (Q7, widened by E3).
-  - Installing is a `Person` command, with the person there, and a session never accepts it:
-    an APFS clone of `oso.app` gets the framework, is signed again from the inside out with the
-    identity that signed the install, and is checked with `codesign --verify --strict` and the
-    loading checks. `oso-restart` swaps it in, and a failure at any step leaves `oso.app`
-    untouched.
+  - Installing is a `Person` command, with the person there, and a session never accepts it.
+    The question opens on its own once a build is verified, the only one that does (ADR 0072
+    as amended): only while the window has the keyboard and nothing was typed for 3 s, with
+    keys in its first 500 ms and key repeats dropped, and answered only by `yes` or `no` typed
+    out, with no default. It shows the SHA-256 of the list fetched for it, and is not asked
+    without the list; staging signs only if the list fetched again gives that same SHA-256.
+    What is signed comes only from a tarball checked afresh: the list is
+    fetched again and read strictly, the kept tarball's copy is checked against its one line,
+    and the framework is taken out of that copy, with no link in it; nothing extracted or
+    written earlier in the state directory is trusted. An APFS clone of `oso.app` gets the
+    framework, is signed again from the inside out with the identity that signed the install,
+    and is checked: every Mach-O in it signed there, each with the hardened runtime and exactly
+    its entitlements, and the bundle valid, strictly, as this app is signed. `oso-restart` swaps
+    it in, and a failure at any step leaves `oso.app` untouched.
   - The old bundle is kept for one rollback. An instance whose first `CefInitialize` did not
     finish swaps the old bundle back and marks the version `bad`, and a command rolls back by
     hand.

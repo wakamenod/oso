@@ -319,6 +319,7 @@ pub fn oso_platform::file_meta::Quarantine::fmt(&self, &mut core::fmt::Formatter
 impl core::marker::StructuralPartialEq for oso_platform::file_meta::Quarantine
 pub const oso_platform::file_meta::MAX_DEPTH: usize
 pub fn oso_platform::file_meta::clear_access_list_at(&std::path::Path) -> std::io::error::Result<()>
+pub fn oso_platform::file_meta::clone_tree(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn oso_platform::file_meta::create_private(&std::path::Path) -> std::io::error::Result<std::fs::File>
 pub fn oso_platform::file_meta::group_name(u32) -> core::option::Option<alloc::string::String>
 pub fn oso_platform::file_meta::open_for_reading(&std::path::Path) -> std::io::error::Result<core::option::Option<(std::fs::File, std::fs::Metadata)>>
@@ -326,6 +327,7 @@ pub fn oso_platform::file_meta::open_for_writing(&std::path::Path) -> std::io::e
 pub fn oso_platform::file_meta::open_regular_here(&std::path::Path) -> std::io::error::Result<core::option::Option<(std::fs::File, std::fs::Metadata)>>
 pub fn oso_platform::file_meta::path_of_opened(&std::fs::File) -> std::io::error::Result<core::option::Option<std::path::PathBuf>>
 pub fn oso_platform::file_meta::seal(&std::fs::File) -> std::io::error::Result<()>
+pub fn oso_platform::file_meta::swap(&std::path::Path, &std::path::Path) -> std::io::error::Result<()>
 pub fn oso_platform::file_meta::user_name(u32) -> core::option::Option<alloc::string::String>
 pub fn oso_platform::file_meta::utc_offset_at(std::time::SystemTime) -> core::option::Option<i32>
 pub fn oso_platform::file_meta::volume_identity(&std::path::Path) -> std::io::error::Result<core::option::Option<([u8; 16], u64)>>
@@ -572,7 +574,9 @@ pub mod oso_platform::random
 pub fn oso_platform::random::fill(&mut [u8]) -> std::io::error::Result<()>
 pub mod oso_platform::signature
 pub enum oso_platform::signature::SignatureError
+pub oso_platform::signature::SignatureError::Entitlements(alloc::string::String)
 pub oso_platform::signature::SignatureError::Invalid(i32)
+pub oso_platform::signature::SignatureError::NoHardenedRuntime
 pub oso_platform::signature::SignatureError::OtherSigner
 pub oso_platform::signature::SignatureError::OwnUnreadable(i32)
 pub oso_platform::signature::SignatureError::Unsigned
@@ -587,8 +591,26 @@ pub fn oso_platform::signature::SignatureError::fmt(&self, &mut core::fmt::Forma
 impl core::fmt::Display for oso_platform::signature::SignatureError
 pub fn oso_platform::signature::SignatureError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_platform::signature::SignatureError
+pub enum oso_platform::signature::Signer
+pub oso_platform::signature::Signer::AdHoc
+pub oso_platform::signature::Signer::Certificate
+pub oso_platform::signature::Signer::Certificate::developer_id: bool
+pub oso_platform::signature::Signer::Certificate::sha1: [u8; 20]
+impl oso_platform::signature::Signer
+pub fn oso_platform::signature::Signer::identity(&self) -> alloc::string::String
+impl core::clone::Clone for oso_platform::signature::Signer
+pub fn oso_platform::signature::Signer::clone(&self) -> oso_platform::signature::Signer
+impl core::cmp::Eq for oso_platform::signature::Signer
+impl core::cmp::PartialEq for oso_platform::signature::Signer
+pub fn oso_platform::signature::Signer::eq(&self, &oso_platform::signature::Signer) -> bool
+impl core::fmt::Debug for oso_platform::signature::Signer
+pub fn oso_platform::signature::Signer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::signature::Signer
+impl core::marker::StructuralPartialEq for oso_platform::signature::Signer
+pub fn oso_platform::signature::check_entitlements(&std::path::Path, &[&str]) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::check_signed_like_this_app(&std::path::Path) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error::Result<[u8; 32]>
+pub fn oso_platform::signature::own_signer() -> core::result::Result<oso_platform::signature::Signer, oso_platform::signature::SignatureError>
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold

@@ -361,8 +361,6 @@ pub struct Editor {
     jejeje_requests: Vec<JejejeRequest>,
     /// What commands asked of enghi (ADR 0191).
     enghi_requests: Vec<EnghiRequest>,
-    /// Whether a command asked to look for a new CEF build now (ADR 0206).
-    browser_update_check: bool,
     /// What browser commands asked of the host (ADR 0206), in order.
     browser_requests: Vec<BrowserRequest>,
 }
@@ -476,7 +474,6 @@ impl Editor {
             hidden_commands: Arc::new([]),
             jejeje_requests: Vec::new(),
             enghi_requests: Vec::new(),
-            browser_update_check: false,
             browser_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
