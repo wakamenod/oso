@@ -1,6 +1,6 @@
 # 0187. oso starts as a macOS app
 
-- Status: Accepted (the author, 2026-11-28); step 1 (the login environment) built; step 2 (the
+- Status: Accepted (the author, 2026-11-28), amended by 0205; step 1 (the login environment) built; step 2 (the
   bundle) to come
 - Date: 2026-11-28
 

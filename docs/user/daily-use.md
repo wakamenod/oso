@@ -67,6 +67,24 @@ another identity, set `OSO_SIGN_IDENTITY` to its name. `OSO_SIGN_IDENTITY=-` sig
 a machine where you do not want the certificate. macOS then asks again for what it asked
 before, after each install.
 
+### A Developer ID (macOS, optional)
+
+If you are in the Apple Developer Program, you can sign with your Developer ID instead. Other
+programs that check who signed an app can then tell oso apart, and the signature stays the same
+on each Mac you sign on. Put your "Developer ID Application" identity in your shell profile,
+not in the repository:
+
+```sh
+export OSO_SIGN_IDENTITY="Developer ID Application: …"   # or the certificate's SHA-1
+```
+
+After the first install signed this way, macOS asks once more for what it asked before. The
+recipe says what kind of signature it made, but never prints the identity's name, which holds
+your Team ID.
+
+Every install is signed with the hardened runtime and no entitlements, whatever identity signs
+it, so a debugger cannot attach to an installed oso. Use a dev build for that.
+
 ## Run
 
 ```sh
