@@ -1,6 +1,6 @@
 # 0132. A session mode for hosted sessions
 
-- Status: Accepted, amended by 0136, 0142, 0143, 0155, 0165 and 0203 (the terminal's `C-c C-k` is `C-c M-d`, and `C-c C-t` is copy mode's)
+- Status: Accepted, amended by 0136, 0142, 0143, 0155, 0165 and 0203 (the terminal's `C-c C-k` is `C-c M-d`, `C-c C-t` is copy mode's, and `C-s` searches, `C-q C-s` sending the stash)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-14
@@ -160,6 +160,9 @@ builds them, `C-c C-j` copy mode and `C-c RET` the link at point.
 
 - **Everything in the table above still reaches it,** as it does now; session mode takes only keys
   after `C-c`, and `C-c` itself was oso's already.
+- *Amended by [ADR 0203](0203-terminal-copy-mode-as-the-authors-ghostel.md), step 4 (the author's
+  choice, 2026-11-30): `C-s` is oso's in a session too, and searches the terminal in copy mode;
+  `C-q C-s` sends Claude Code its stash.*
 - **`C-s`, `M-p` and `M-n` go to Claude Code as they are in a session (Q6):** Ctrl-S stashes the
   prompt and Alt-P opens the model picker. When ADR 0120 builds the live search, a session reaches it
   with `C-c C-s`. `C-k` copies into oso's kill ring and sends, as in any terminal: Claude Code still

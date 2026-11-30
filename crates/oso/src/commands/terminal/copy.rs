@@ -49,6 +49,14 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "terminal-copy-mode-search",
+        doc: "Enter copy mode and search the terminal's lines there with `consult-line`, as `C-s` in a terminal.\n\n`RET` goes to the line picked and stays in the copy; `C-g` gives the search up and goes back to the terminal.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: copy_mode_search,
+        state: None,
+    },
+    Command {
         name: "terminal-copy-mode-exit",
         doc: "Go back from a terminal's copy to the live terminal, at its bottom.",
         args: ArgSpec::None,
@@ -151,6 +159,10 @@ fn copy_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn copy_mode_set_mark(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     enter_copy(ctx, CopyAt::Mark)
+}
+
+fn copy_mode_search(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    enter_copy(ctx, CopyAt::Search)
 }
 
 fn copy_mode_exit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

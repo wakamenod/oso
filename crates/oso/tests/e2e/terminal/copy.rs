@@ -243,3 +243,40 @@ fn a_copy_of_colored_output_is_drawn_in_its_colors() {
         assert!(red.differs_in(plain, text) > 0, "the red is drawn");
     }
 }
+
+/// `C-s` in a terminal: copy mode with `M-s l` opened there; `RET` stays in the copy at the
+/// line picked, `C-g` gives the search up and goes back to the terminal (ADR 0203, step 4).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_s_searches_the_terminal_s_lines_in_copy_mode() {
+    let (_scratch, mut app) = start("terminal-copy-search");
+    open_terminal(&mut app);
+    // The command line holds none of the lines it prints, so a search finds each once.
+    type_line(&mut app, "printf 'line-%s\\n' one two three");
+    wait_for_row(&mut app, "line-three");
+    let searching = |state: &Value| {
+        name(state) == COPY && state["prompts"][0]["prompt"].as_str() == Some("Go to line:")
+    };
+    app.send_keys("C-s");
+    app.wait_for("the search over the copy", searching);
+    app.send_keys("= l i n e - t w o");
+    app.wait_for("the line listed", |state| {
+        state["prompts"][0]["completion"]["count"].as_u64() == Some(1)
+    });
+    app.send_keys("RET");
+    let state = app.wait_for("the line picked", |state| {
+        name(state) == COPY && state["prompts"].as_array().is_some_and(Vec::is_empty)
+    });
+    assert_eq!(name(&state), COPY, "RET stays in the copy");
+    app.send_keys("C-a C-SPC C-e M-w");
+    let state = back(&mut app);
+    assert_eq!(state["kill_ring"]["newest"]["pieces"], json!(["line-two"]));
+
+    // Given up, the search goes back to the terminal.
+    app.send_keys("C-s");
+    app.wait_for("the search again", searching);
+    app.send_keys("C-g");
+    let state = back(&mut app);
+    let buffers = state["buffers"].to_string();
+    assert!(!buffers.contains(COPY), "{buffers}");
+}

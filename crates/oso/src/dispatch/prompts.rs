@@ -588,13 +588,13 @@ impl Dispatcher {
         effects
     }
 
-    /// Drops the commands that waited for a prompt now closed with no answer.
+    /// Drops the commands that waited for a prompt now closed with no answer, for the host.
     fn forget_closed(&mut self, editor: &Editor) {
-        self.reading.retain(|reading| {
-            editor
-                .prompts()
-                .iter()
-                .any(|prompt| prompt.id() == reading.prompt)
-        });
+        let open =
+            |reading: &Reading| (editor.prompts().iter()).any(|it| it.id() == reading.prompt);
+        let room = super::host::GIVEN_UP_MAX.saturating_sub(self.given_up.len());
+        let closed = self.reading.iter().filter(|reading| !open(reading));
+        (self.given_up).extend(closed.map(|reading| reading.id).take(room));
+        self.reading.retain(open);
     }
 }

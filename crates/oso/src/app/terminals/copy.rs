@@ -2,7 +2,8 @@
 //! for its screen and scrollback as text, `oso-terminal-copy` builds that into a buffer's text,
 //! and the copy, `NAME (copy)`, read-only, is shown in the terminal's window, at the line the
 //! view showed: point at the cursor, with the mark there for `C-SPC`, at the prompt before for
-//! `C-c M-p`, or a mouse drag's cells as the region. From the floating terminal the float hides
+//! `C-c M-p`, or a mouse drag's cells as the region; with `C-s`, `consult-line` opens over it,
+//! and giving that up goes back to the terminal (step 4). From the floating terminal the float hides
 //! and the copy shows in the window beneath. Leaving it shows the terminal again at its bottom,
 //! or the float again, drops the copy off the UI thread, and sends the key that left, if one
 //! did. Its text has the terminal's foreground colors, as the theme's 16 (step 3). Its program
@@ -52,6 +53,8 @@ struct Copying {
     float: bool,
     /// The copy's buffer, once it shows.
     buffer: Option<BufferId>,
+    /// `C-s`'s search is open over it: giving it up goes back to the terminal.
+    searching: bool,
 }
 
 /// A copy built off the UI thread.
@@ -152,6 +155,7 @@ impl App {
                 shows,
                 float,
                 buffer: None,
+                searching: false,
             },
         );
     }
@@ -203,7 +207,7 @@ impl App {
         else {
             return self.freer.free(text);
         };
-        let (window, float) = (copying.window, copying.float);
+        let (window, float, at) = (copying.window, copying.float, copying.at);
         let shows = (self.editor.window_by_id(window)).is_some_and(|w| w.buffer() == copying.shows);
         let name = (self.editor.buffer(terminal)).map(|b| format!("{} (copy)", b.name()));
         let (true, Some(name)) = (shows, name) else {
@@ -237,6 +241,7 @@ impl App {
         );
         if let Some(copying) = self.terminals.copies.by_terminal.get_mut(&terminal) {
             copying.buffer = Some(copy);
+            copying.searching = at == CopyAt::Search;
         }
         let said = match (note, cut) {
             (Some(note), _) => format!("{ENTERED}. {note}"),
@@ -244,6 +249,10 @@ impl App {
             (None, cut) => format!("{ENTERED}. {cut} rows older than these were left out (64 MiB)"),
         };
         self.editor.message(said);
+        // `C-s`: the lines' search, as `M-s l` there (step 4).
+        if at == CopyAt::Search {
+            let _ = self.dispatcher.run_as_key(&mut self.editor, "consult-line");
+        }
         self.request_redraw();
     }
 
@@ -289,9 +298,11 @@ impl App {
         self.request_redraw();
     }
 
-    /// After each event: forgets copies whose buffer went, and keeps each copy as readable to
-    /// the agent channel as its terminal is.
+    /// After each event: goes back from a copy whose search `C-s` opened was given up, forgets
+    /// copies whose buffer went, and keeps each copy as readable to the agent channel as its
+    /// terminal is.
     pub(super) fn sync_copies(&mut self) {
+        self.after_searches();
         let editor = &self.editor;
         (self.terminals.copies.by_terminal).retain(|_, copying| {
             copying
@@ -303,6 +314,27 @@ impl App {
             .collect();
         for (terminal, copy) in shown {
             follow_terminal_for_agents(&mut self.editor, terminal, copy);
+        }
+    }
+
+    /// A search `C-s` opened that closed: given up with `C-g`, the copy goes back to its
+    /// terminal, as ghostel's consult-line given up leaves the terminal as it was; answered,
+    /// the copy stays at the line picked.
+    fn after_searches(&mut self) {
+        let given_up = self.dispatcher.take_given_up().contains(&"consult-line");
+        if self.editor.prompt().is_some() {
+            return;
+        }
+        let shown = self.editor.tiled().0.buffer();
+        let mut leave = false;
+        for copying in self.terminals.copies.by_terminal.values_mut() {
+            if copying.searching {
+                copying.searching = false;
+                leave |= given_up && copying.buffer == Some(shown);
+            }
+        }
+        if leave {
+            self.copy_left(Vec::new());
         }
     }
 
@@ -371,7 +403,7 @@ fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
     let mut note = None;
     let (point, mark) = match (region, at) {
         (Some([start, end]), _) => (offset(end), Some(offset(start))),
-        (None, CopyAt::Cursor) => (at_cursor, None),
+        (None, CopyAt::Cursor | CopyAt::Search) => (at_cursor, None),
         (None, CopyAt::Mark) => (at_cursor, Some(at_cursor)),
         (None, CopyAt::PreviousPrompt) => {
             let from = cursor.map_or(text.len(), offset);

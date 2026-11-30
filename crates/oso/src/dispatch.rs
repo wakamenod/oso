@@ -87,6 +87,9 @@ pub struct Dispatcher {
     jump_commands: Vec<CommandId>,
     /// Commands waiting for a prompt's answer, the outermost first.
     reading: Vec<prompts::Reading>,
+    /// Commands whose prompt closed with no answer since the host last took them, as `C-g`
+    /// in the search a terminal's `C-s` opens leaves its copy (ADR 0203).
+    given_up: Vec<CommandId>,
     /// The next command run gets a passphrase.
     passphrase_next: bool,
     resolver: KeyResolver,
@@ -193,6 +196,7 @@ impl Dispatcher {
             #[cfg(any(test, feature = "dev"))]
             jump_commands,
             reading: Vec::new(),
+            given_up: Vec::new(),
             passphrase_next: false,
             registry,
             resolver: KeyResolver::new(),
@@ -229,12 +233,6 @@ impl Dispatcher {
             #[cfg(test)]
             m_x_only: None,
         }
-    }
-
-    /// Whether a command ran for the agent channel since this was last asked, so that the
-    /// saves it queued are the agent's (ADR 0108).
-    pub fn take_ran_for_agent(&mut self) -> bool {
-        std::mem::take(&mut self.ran_for_agent)
     }
 
     /// Keeps the emergency save up to date through `publisher`.
@@ -282,13 +280,6 @@ impl Dispatcher {
         self.take_waiting_user();
         self.show_keys_in_progress(editor);
         out
-    }
-
-    /// Whether the last input since this was last asked made the view jump, so the cursor
-    /// flashes, or none came. An input that did not jump ends a flash; an agent's never
-    /// does, so after one only a jump is reported.
-    pub fn take_view_jumped(&mut self) -> Option<bool> {
-        self.view_jumped.take()
     }
 
     /// Picks up a prefix in progress, for a state handoff, and the echo area shows it.

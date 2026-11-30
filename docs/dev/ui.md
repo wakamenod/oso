@@ -1300,8 +1300,9 @@ step 3):
   terminal at its bottom; `M-w` and `C-w` copy the region and go back; `RET` and a typed
   character go back and are sent. The program keeps running meanwhile. On a full-screen
   program's alternate screen, the copy holds that screen only. Agents read the copy only while
-  they may read its terminal and its program reads no password. `C-SPC` enters it with the mark
-  set at the cursor, `C-c M-p` at the input of the prompt before, and a mouse drag, released,
+  they may read its terminal and its program reads no password. `C-s` enters it and opens
+  `M-s l` there: `RET` stays in the copy at the line picked, `C-g` goes back to the terminal;
+  `C-r` stays the program's. `C-SPC` enters it with the mark set at the cursor, `C-c M-p` at the input of the prompt before, and a mouse drag, released,
   with the cells dragged over as the region; a click enters nothing. In the copy, `C-a` goes to a
   prompt's input on its line, else the line's start, and `C-c M-p` and `C-c M-n` between
   prompts, where the shell marks them with OSC 133 (else the echo area says it marks none). From
@@ -1470,7 +1471,7 @@ a switch made with its command stands until that setting changes in the file
   its modeline says `Session` in place of `Terminal`, and `C-c C-<letter>` runs the Agents menu's
   head of that letter where the terminal and Emacs leave `C-<letter>` free (ADR 0143): `C-c C-n`,
   `C-c C-d`, `C-c C-b`, `C-c C-l`, `C-c C-r`, `C-c C-a`, `C-c C-w`, `C-c C-e`, `C-c C-f`, `C-c C-z`,
-  `C-c C-t` and `C-c C-v`, with `C-c C-p` for the pane (`s`), as `C-c C-s` is the live search. `C-c a` opens the
+  `C-c C-t` and `C-c C-v`, with `C-c C-p` for the pane (`s`). `C-c a` opens the
   menu, for `c`, `m`, `j`, `O`, `S`, `K`, `P`, `A`, `D` and `V`; `C-c C-v` is `review-layout`
   since ADR 0163, `C-c a D` the session's review. `C-c @` mentions, `C-c +` and `C-c -`
   allow and deny the agent channel's reads, `C-c C-u` is a prefix argument, `C-c C-y` pastes an

@@ -172,3 +172,44 @@ fn echo(editor: &Editor) -> String {
     editor.status_into(editor.tiled().0.id(), &mut status);
     status.echo
 }
+
+/// `C-s` in a terminal, a session's among them, enters copy mode to search it (ADR 0203, step
+/// 4); `C-r` stays the program's, as bash's reverse search; char mode sends `C-s` too.
+#[test]
+fn c_s_asks_for_a_copy_to_search_and_c_r_goes_to_the_program() {
+    for (mut dispatcher, mut editor) in [in_terminal(), in_session()] {
+        send(&mut dispatcher, &mut editor, "C-s");
+        assert!(sent(&mut dispatcher, &mut editor).is_empty());
+        assert_eq!(
+            copy_asks(&mut dispatcher, &mut editor),
+            [TerminalRequest::CopyMode { at: CopyAt::Search }]
+        );
+        send(&mut dispatcher, &mut editor, "C-r");
+        assert_eq!(
+            sent(&mut dispatcher, &mut editor),
+            super::terminal_tests::keys("C-r")
+        );
+    }
+    let (mut dispatcher, mut editor) = in_terminal();
+    send(&mut dispatcher, &mut editor, "C-c M-d C-s");
+    assert_eq!(
+        sent(&mut dispatcher, &mut editor),
+        super::terminal_tests::keys("C-s")
+    );
+}
+
+/// `consult-line`'s prompt given up with `C-g` is reported to the host, which leaves the copy
+/// then; answered, it is not.
+#[test]
+fn a_search_given_up_is_told_to_the_host_and_one_answered_is_not() {
+    let (mut dispatcher, mut editor) = in_copy("one\ntwo three");
+    let _ = dispatcher.run_as_key(&mut editor, "consult-line");
+    assert!(editor.prompt().is_some(), "the search opens");
+    send(&mut dispatcher, &mut editor, "C-g");
+    assert!(editor.prompt().is_none());
+    assert_eq!(dispatcher.take_given_up(), ["consult-line"]);
+    assert!(dispatcher.take_given_up().is_empty(), "taken once");
+    let _ = dispatcher.run_as_key(&mut editor, "consult-line");
+    send(&mut dispatcher, &mut editor, "t w o RET");
+    assert!(dispatcher.take_given_up().is_empty());
+}

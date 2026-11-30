@@ -1,6 +1,6 @@
 # 0203. Terminal copy mode, as the author's ghostel
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1, 2, 2b and 3 built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1 to 4 built
 - Date: 2026-11-30
 
 ## Context
@@ -86,7 +86,9 @@ recommended:
 - Q3-2 (a): step 3's public items below.
 - Q4-1 (a): `C-s` in a terminal enters copy mode and opens `M-s l` there; `RET` goes to the line,
   in copy mode, and `C-g` goes back to the terminal, as consult-line given up in ghostel does.
-- Q4-2 (a): in a session's terminal too.
+- Q4-2 (a): in a session's terminal too. Asked again with what the first question left out, that
+  ADR 0132's Q6 sends `C-s` to Claude Code there for its stash, the author chose (b), the search
+  everywhere, with `C-q C-s` for the stash, over the recommended `C-c C-s` in a session.
 - Q4-3 (a): step 4's `CopyAt::Search`. Steps 3 and 4 are pull requests of their own.
 
 ## Decision
@@ -173,11 +175,21 @@ recommended:
   in semi-char mode it sends `C-c C-k`, as any `C-c` key a terminal does not bind.
 - `[keys.session]` refuses `C-c M-d` in place of `C-c C-k`, as how char mode starts.
 
-### Search in a terminal (Q7)
+### Search in a terminal (Q7, step 4)
 
-- **`C-s` in a terminal will enter copy mode and search there,** with isearch or `M-s l`, as the
-  author's ghostel does with consult-line. ADR 0120's live search on the terminal's thread, and
-  its budget, are dropped. That step is not built here.
+- **`C-s` in a terminal enters copy mode and opens `M-s l` there** (`terminal-copy-mode-search`),
+  as the author's ghostel does with consult-line, in a session's terminal too (Q4-2), where
+  `C-q C-s` sends Claude Code its stash: its list
+  starts at the cursor's line and goes round. `RET` goes to the line picked and stays in the copy;
+  `C-g` gives the search up and goes back to the terminal at its bottom, as consult-line given up
+  leaves ghostel's terminal as it was. In char mode `C-s` is sent; `C-r` stays the program's in
+  either mode, bash's reverse search. ADR 0120's live search on the terminal's thread, and its
+  budget, are dropped.
+- **The host opens the search once the copy shows** (`CopyAt::Search`), running `consult-line` as
+  the key that bound it would (`Dispatcher::run_as_key`), as its prompt opens only for a person;
+  the dispatcher tells the host which commands' prompts closed with no answer
+  (`Dispatcher::take_given_up`), and the search's going so leaves the copy.
+- `M-s l` in a terminal says to search with `C-s`.
 
 ### Public items
 
@@ -249,6 +261,10 @@ recommended:
   copy mode with them as the region. A copy while the program reads a password is no longer a
   secret entry: the copy holds the screen, where echo off shows nothing typed. `C-SPC` is oso's
   in semi-char mode, and `C-c M-p` and `C-c M-n` are the `C-c` prefix's.
+- **ADR 0120, "Input", and ADR 0132:** `C-s` is oso's in semi-char mode, a session's terminal's
+  too, and enters copy mode to search. ADR 0132's Q6, which sent `C-s` to Claude Code for its
+  stash, is amended: `C-q C-s` sends it. ADR 0132's `C-c C-s`, kept for the live search, stays
+  unbound.
 - **ADR 0120, "The shell integration scripts":** a script tests `TERM_PROGRAM=oso` until step
   10's token comes, and defines `oso_run` from step 10 on.
 - **[ADR 0132](0132-a-session-mode-for-hosted-sessions.md) and
@@ -273,7 +289,7 @@ recommended:
 3. **Colors** in the copy (Q5, Q3-1).
 4. **`C-s` in a terminal** (Q7, Q4-1 to Q4-3): copy mode and `M-s l`, in a session's terminal too.
    ADR 0132's `C-c C-s`, kept for a terminal's search, is not needed for it, as `C-s` itself is
-   the search there.
+   the search there: it stays unbound in a session's terminal.
 
 ## Consequences
 
@@ -331,4 +347,9 @@ recommended:
 - A copy's buffer has highlights from the start, empty, as the other buffers the host makes
   have; the state's `highlighted` says so for a plain copy too, so the end-to-end flow compares
   a red copy's pixels with a plain one's.
+
+### Step 4
+
+- `consult-line`'s prompt opens only from keys, not from the dev socket's `run-command`, so the host
+  runs it through `Dispatcher::run_as_key`, which opens the prompt as a key bound to it does.
 

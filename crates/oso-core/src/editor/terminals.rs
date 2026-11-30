@@ -50,6 +50,9 @@ pub enum CopyAt {
     Mark,
     /// At the input of the last prompt before the cursor (`C-c M-p`).
     PreviousPrompt,
+    /// At the cursor, as for [`CopyAt::Cursor`], with `consult-line`'s search opened over the
+    /// copy (`C-s`); giving the search up goes back to the terminal.
+    Search,
 }
 
 /// What a command asks of the floating terminal (ADR 0202).
