@@ -18,7 +18,8 @@ use super::wire::MAX_TEXT;
 /// What a move goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Wanted {
-    /// A message of the person's, or the brief an agent started the session with.
+    /// A message of the person's, the brief an agent started the session with, or a message from
+    /// another session (ADR 0200).
     Prompt,
     /// A row of tool calls.
     Tools,
@@ -27,7 +28,10 @@ pub enum Wanted {
 impl Wanted {
     fn is(self, row: &Row) -> bool {
         match self {
-            Self::Prompt => matches!(row.kind, Kind::Prompt(_) | Kind::Brief { .. }),
+            Self::Prompt => matches!(
+                row.kind,
+                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. }
+            ),
             Self::Tools => matches!(row.kind, Kind::Tools(_)),
         }
     }
@@ -231,6 +235,20 @@ mod tests {
         let end = placed.end();
         assert_eq!(go(&rows, end, -2, Wanted::Prompt), Some(on(0)));
         assert_eq!(go(&rows, end, 1, Wanted::Prompt), None);
+    }
+
+    #[test]
+    fn n_and_p_stop_at_a_message_from_another_session() {
+        let mut rows = rows();
+        rows[1] = row(Kind::Peer {
+            from: Some("p".to_owned()),
+            body: "Look.".to_owned(),
+        });
+        let placed = placed(&rows);
+        let on = |row| first_line(&rows, &placed, row);
+        assert_eq!(go(&rows, on(0), 1, Wanted::Prompt), Some(on(1)));
+        assert_eq!(go(&rows, on(3), -1, Wanted::Prompt), Some(on(1)));
+        assert_eq!(go(&rows, on(1), 1, Wanted::Tools), Some(on(2)));
     }
 
     #[test]

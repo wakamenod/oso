@@ -13,12 +13,17 @@
 //! - The person's messages and the turn's last reply of its own never fold, but what came after
 //!   that reply does, as calls an interrupt left unfinished; a turn with nothing else does not
 //!   fold, nor one where a call waits for the person.
+//! - A message from another session starts a turn as the person's does, also one that came
+//!   while a turn ran: the turn is split there, each part folding to its own line with the
+//!   turn's result. The result says how long the whole took, so a line says it only where one
+//!   part alone folds.
 //! - What the line counts is the turn's own calls, a subagent's being in its call's, by their
 //!   tool, at most [`MAX_NAMES`] of them named.
 
 use std::ops::Range;
 
 use super::{Kind, Row, RowChange, Rows, ToolState};
+use crate::sessions::native::wire::peer::Peer;
 
 /// The most tools a turn's line names; the calls of others are counted in all only.
 pub const MAX_NAMES: usize = 32;
@@ -48,6 +53,46 @@ impl Worked {
 }
 
 impl Rows {
+    /// Adds the row of `peer`, a message from another session, which starts a turn: if one runs,
+    /// a part of it of its own (ADR 0200).
+    pub(super) fn peer(&mut self, peer: Peer) -> RowChange {
+        let at = self.rows.len();
+        if at > self.turn_from {
+            self.splits.push(at);
+        }
+        let kind = Kind::Peer {
+            from: peer.from,
+            body: peer.body,
+        };
+        self.push(kind, 0, true)
+    }
+
+    /// Folds the turn whose rows are `from..to`, which ended after `millis`, each part that a
+    /// message from another session started on its own, and says which rows changed. The line
+    /// of a part says `millis` only when no other part folds.
+    pub(super) fn fold_split_turn(
+        &mut self,
+        from: usize,
+        to: usize,
+        millis: Option<u64>,
+    ) -> Vec<RowChange> {
+        let splits = std::mem::take(&mut self.splits);
+        let mut starts = std::iter::once(from)
+            .chain(splits.into_iter().filter(|at| (from + 1..to).contains(at)))
+            .peekable();
+        let (mut changes, folded) = (Vec::new(), self.anchors.len());
+        while let Some(start) = starts.next() {
+            let end = starts.peek().copied().unwrap_or(to);
+            changes.extend(self.fold_turn(start, end, None));
+        }
+        if let [anchor] = self.anchors[folded..]
+            && let Some(worked) = self.rows[anchor].worked.as_mut()
+        {
+            worked.millis = millis;
+        }
+        changes
+    }
+
     /// Folds the turn whose rows are `from..to`, which ended after `millis`, and says which rows
     /// changed: none if it does not fold.
     pub(super) fn fold_turn(
@@ -60,10 +105,15 @@ impl Rows {
         if from >= to {
             return Vec::new();
         }
-        // What starts the turn: the person's message, then what the CLI said of it, or with none
-        // of the person's, what came from elsewhere, and a compaction, which `/compact` is.
-        let said = (self.rows[from..to].iter())
-            .rposition(|row| matches!(row.kind, Kind::Prompt(_) | Kind::Brief { .. }));
+        // What starts the turn: the person's message or another session's, then what the CLI
+        // said of it, or with none, what came from elsewhere, and a compaction, which `/compact`
+        // is.
+        let said = (self.rows[from..to].iter()).rposition(|row| {
+            matches!(
+                row.kind,
+                Kind::Prompt(_) | Kind::Brief { .. } | Kind::Peer { .. }
+            )
+        });
         let mut start = from + said.map_or(0, |at| at + 1);
         while start < to
             && matches!(
@@ -196,6 +246,7 @@ fn may_end(row: &Row) -> bool {
             row.kind,
             Kind::Prompt(_)
                 | Kind::Brief { .. }
+                | Kind::Peer { .. }
                 | Kind::Note(_)
                 | Kind::Result(_)
                 | Kind::Compacted { .. }

@@ -1,6 +1,6 @@
 # 0200. A native session's finished turns fold to one line
 
-- Status: Accepted (the author, 2026-11-29)
+- Status: Accepted (the author, 2026-11-29); "A message from another session, as amended" (2026-11-30)
 - Date: 2026-11-29
 
 ## Context
@@ -22,7 +22,8 @@ and only the reply shows as it is.
   The person's message, the brief an agent started the session with, a message from claude.ai or
   another session, a compaction, the last reply and the turn's result line stay. A turn with
   nothing else does not fold; nor does one where a call waits for the person, and a folded turn
-  whose call comes to wait opens.
+  whose call comes to wait opens. A message from another session starts a turn, also one that
+  comes while a turn runs, which splits it there ("A message from another session, as amended").
 - **When:** live, with the turn's `result`, an interrupted or failed one too; while it runs, each
   row shows as before. An earlier turn read from the transcript (step 5), on a start, a resume or
   after `oso-restart`, folds once the next turn's message is read, the last once all are. A turn
@@ -46,7 +47,8 @@ and only the reply shows as it is.
   again. `C-u TAB` (`native-session-toggle` with a prefix) opens every folded turn, or with none
   folded folds them all, and keeps point on its row, or on the line of the turn that folded it.
   `]`/`[` stop on a folded turn's line and skip its rows, and on the tool rows of an open turn.
-  `n`/`p` are as they were: no message folds. `RET` on the line says that `TAB` opens the turn;
+  `n`/`p` are as they were: no message folds (and they stop at a message from another session,
+  "as amended"). `RET` on the line says that `TAB` opens the turn;
   [ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md)'s `native-session-visit`
   finds no reply there.
 - **Search:** `C-s` and the other searches do not look into a folded turn, as into a folded row
@@ -67,6 +69,57 @@ and only the reply shows as it is.
   once" holds of what shows.
 - **ADR 0165, part 1b-2b's keys:** `TAB` on a finished turn's line opens or folds the turn, and
   `C-u TAB` every turn; `]`/`[` stop on a folded turn's line.
+- **ADR 0165, part 1a and Q5-3 ("Whose words"), as amended 2026-11-30:** a message from another
+  session is not a note but a row of its own, live and read from the transcript, as below.
+- **ADR 0165, step 5 ("Attachments … never decoded"), as amended 2026-11-30 (the author's own
+  choice):** of an attachment queued from another session, its `origin` and `source_uuid` are
+  decoded, nothing else.
+
+## A message from another session, as amended
+
+Amended on 2026-11-30: the author's (a) on Q1 to Q7, through the space's orchestrator; the
+exception to ADR 0165 step 5 below is the author's own choice, asked on a card (2026-11-30). A message
+another session sent with `SendMessage` showed, read after a resume or `oso-restart`, as the CLI
+hands it to the model: its wrapper `<cross-session-message from=… from-name=…>` and the warning
+after it too. Live it did not show at all: the stream marks it `isSynthetic`, which the rows
+passed over, so what its turn did folded to a line that ended the turn before, as if it went on.
+
+- **What one is:** a line whose own `origin` the CLI writes as `{"kind": "peer", "name": …,
+  "body": …}` (measured, CLI 2.1.332). Live, a replayed `user` line of the session's own (no
+  `parent_tool_use_id`) with that origin, `isSynthetic` or not, and not of tool results. In the
+  transcript, a user line whose `turnOrigin` or `origin`'s `kind` is `peer`, as before, and an
+  `attachment` whose `type` is `queued_command`, `commandMode` `prompt` and `origin` a `peer`
+  one, as the CLI keeps one that came while a turn ran. A message's text is never what makes
+  one: the same words in a tool's result, a file, a reply or the person's own message are
+  theirs, and start no turn.
+- **What it says:** the origin's `body`, without the wrapper and the warning the CLI adds for the
+  model. With none, the text with the wrapper taken off where it has exactly the CLI's form,
+  else the text whole. Its `name` is the one the sending session gave itself: a label, cut to 48
+  cells, shown as it is whether or not the CLI says it verified the sender (`verifiedLocal`,
+  Q7); with none, `another session`.
+- **Its row:** folded as it comes, `▸ Message from NAME · FIRST SENTENCE…`, the first sentence as
+  a recap's (ADR 0165, part 3f), escaped as `*Messages*` is and cut to the window's width, or
+  left out where the heading leaves no room. `TAB` opens it: `▾ Message from NAME`, then its
+  words three columns in on an agent's brief's band, in `SessionBrief` (Q2). The name is in `SessionBriefMark`, the rest of the line dim (Q1); no line
+  of it starts as oso's marks or the person's do. `n`/`p` stop at it, as at a brief (Q6).
+- **A turn's start:** it starts a turn as the person's message does: the turn's last reply stays
+  and its calls fold the same way. One that came while a turn ran splits the turn there (Q3):
+  with the turn's result, the rows before it fold to their own line, and the rows after it to
+  its row's line. Live, a split turn's lines say no time (Q4): the result's `duration_ms` is the
+  whole turn's, and a replay's `timestamp` is when the message was sent, 33 s before it came into
+  the turn in one measured; a turn of which only one part folds says the whole turn's. Read from
+  the transcript, each part's time is by its lines' `timestamp`s as above, a queued message's
+  part from the newest line written before it.
+- **What is decoded of an attachment (Q5):** its `type`, `commandMode` and `origin`'s `kind` are
+  placed by brackets and quotes and compared as the CLI writes them, again before it is read; of
+  such a one only the `origin`, its `source_uuid` and the line's `uuid` are decoded, never its
+  `prompt`, and no other attachment is. Live, the rows keep the id its replay had, which the
+  transcript gives only as that `source_uuid` (measured): so a later start finds it there (part
+  5b). A line the transcript marks as another session's that holds tool results is read as
+  results. Placing a 151 MB transcript with 394 of them took as long as before: about 0.5 s
+  either way, debug build, three runs each.
+- **Agents:** none: the transcript stays withheld from them.
+- **Public items:** none. The faces are the brief's.
 
 ## Consequences
 

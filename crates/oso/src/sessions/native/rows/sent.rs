@@ -1,16 +1,18 @@
 //! What oso sent a native session and what the CLI replayed (ADR 0165): a message is the
 //! person's only when oso sent its text and the CLI replayed it, or as a slash command the CLI
 //! lists, which it never replays (step 2d), and a brief when an agent's tool started the
-//! session with it; any other replay is a note, or nothing when a
-//! command or hook wrapped it. One that waits for its replay is no row (`render::sending_rows`
+//! session with it; a message from another session, as its line's `origin` says, a row of its
+//! own (ADR 0200); any other replay is a note, or nothing when a command or hook wrapped it. One that waits for its replay is no row (`render::sending_rows`
 //! draws it); one whose replay will not come is a note that says so.
 //!
 //! Must not depend on: threads, files or the UI; methods of [`Rows`] over its own state.
 
 use std::collections::VecDeque;
 
-use super::{Kind, Row, RowChange, Rows};
+use super::{EDITS, Kind, Row, RowChange, Rows, ToolState};
 use crate::sessions::native::render::one_line;
+use crate::sessions::native::wire::User;
+use crate::sessions::native::wire::remote::Came;
 use crate::sessions::transcripts::WRAPPERS;
 
 /// The most texts oso sent that wait for the CLI to replay them.
@@ -255,5 +257,56 @@ impl Rows {
             return None;
         }
         Some(self.push(Kind::Note(text), 0, false))
+    }
+
+    /// A user message: its tool results land on their calls; a replay of the session's own is
+    /// the person's, a brief, another session's message (ADR 0200), a note or nothing.
+    pub(super) fn user(&mut self, mut message: User) -> Vec<RowChange> {
+        self.keep(message.uuid.take(), message.parent.is_none());
+        let mut changes = Vec::new();
+        for mut result in message.results {
+            let id = result.tool_use_id.clone();
+            let mut changed = false;
+            changes.extend(self.update_call(&id, |tool| {
+                if !matches!(tool.state, ToolState::Denied(_)) {
+                    tool.state = if result.error {
+                        ToolState::Failed
+                    } else {
+                        ToolState::Done
+                    };
+                }
+                if !EDITS.contains(&tool.name.as_str()) {
+                    result.patch.clear();
+                    result.changed = (0, 0);
+                }
+                changed |= !result.error && !result.patch.is_empty();
+                tool.result = Some(result);
+            }));
+            // A change shows open: the person sees what was changed without a key.
+            if let Some(&(row, _)) = self.calls.get(&id).filter(|_| changed) {
+                self.rows[row].folded = false;
+            }
+        }
+        // A subagent's prompt is its tool call's input, shown there.
+        if message.parent.is_some() || !message.replay {
+            return changes;
+        }
+        // From another session as its line's origin says, whatever its text (ADR 0200).
+        if let Some(peer) = message.peer {
+            changes.push(self.peer(peer));
+            return changes;
+        }
+        if message.synthetic {
+            return changes;
+        }
+        if let Some(text) = message.text {
+            changes.extend(match message.came {
+                Came::AsSaid => self.replayed(text),
+                // Not oso's, whatever its text: what oso sent still waits for its own replay.
+                Came::Elsewhere => self.not_sent(text).into_iter().collect(),
+                Came::Remote => vec![self.remote(&text)],
+            });
+        }
+        changes
     }
 }

@@ -368,11 +368,15 @@ fn a_message_from_claude_ai_is_never_the_persons_row_and_takes_no_replay_of_osos
             assert_eq!(last(&rows), Some(Kind::Note(said)));
         }
     }
-    // Another session's is as before, but never the person's.
+    // Another session's is its own row (ADR 0200), never the person's.
     let mut event = replay("Go on", UUID, r#","origin":{"kind":"peer"}"#);
     remote.event(&mut event);
     rows.apply(event);
-    assert_eq!(last(&rows), Some(Kind::Note("Go on".to_owned())));
+    let peer = Kind::Peer {
+        from: None,
+        body: "Go on".to_owned(),
+    };
+    assert_eq!(last(&rows), Some(peer));
     // oso's own replay, after them, is the person's still.
     let mut event = replay("Go on", "00000000-0000-4000-8000-00000000000b", "");
     remote.event(&mut event);

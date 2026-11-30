@@ -160,6 +160,7 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
         origin: super::remote::origin(object),
+        peer: None,
         came: super::remote::Came::default(),
         results: Vec::new(),
         todo: None,
@@ -200,6 +201,10 @@ pub(super) fn user(object: &Map<String, Value>) -> Option<User> {
             }
         }
         _ => return None,
+    }
+    // A message, not tool results, from another session.
+    if user.results.is_empty() {
+        user.peer = super::peer::of(object.get("origin"), user.text.as_deref());
     }
     Some(user)
 }

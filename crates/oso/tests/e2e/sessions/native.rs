@@ -570,6 +570,7 @@ mod markdown;
 mod model;
 mod modes;
 mod past;
+mod peer;
 mod plan;
 mod point;
 mod prompt_history;

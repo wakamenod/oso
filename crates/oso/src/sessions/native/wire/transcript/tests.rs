@@ -256,15 +256,18 @@ fn a_line_shown_says_what_the_streams_would() {
 }
 
 #[test]
-fn a_peer_is_a_note_and_a_line_that_does_not_read_says_so() {
+fn a_peer_is_its_own_and_a_line_that_does_not_read_says_so() {
     let peer = user_line(
         r#""turnOrigin":"peer","isMeta":true,"#,
         r#""Another session""#,
     );
     assert_eq!(
         said(peer.as_bytes(), Shows::Peer),
-        Ok(Some(Said::Note {
-            text: "Another session".into(),
+        Ok(Some(Said::Peer {
+            peer: Peer {
+                from: None,
+                body: "Another session".into(),
+            },
             uuid: Some(uuid(2)),
         }))
     );
@@ -273,6 +276,108 @@ fn a_peer_is_a_note_and_a_line_that_does_not_read_says_so() {
     assert_eq!(said(image.as_bytes(), Shows::Prompt), Ok(None));
     assert_eq!(said(b"{\"parentUuid\":", Shows::Message), Err(Unreadable));
     assert_eq!(said(b"[]", Shows::Message), Err(Unreadable));
+}
+
+/// An attachment's line, `attachment` its value.
+fn attachment_line(attachment: &str) -> String {
+    format!(
+        r#"{{"parentUuid":"{}","isSidechain":false,"attachment":{attachment},"type":"attachment","uuid":"{}"}}"#,
+        uuid(1),
+        uuid(2)
+    )
+}
+
+#[test]
+fn one_queued_while_a_turn_ran_is_read_of_its_origin_alone() {
+    // As CLI 2.1.332 writes it.
+    let queued = attachment_line(
+        r#"{"type":"queued_command","prompt":"<cross-session-message from=\"uds:/s\">\nMid.\n</cross-session-message>","source_uuid":"s","commandMode":"prompt","origin":{"kind":"peer","from":"uds:/s","name":"probe","body":"Mid."},"isMeta":true}"#,
+    );
+    assert_eq!(shows(&queued), Some(Shows::Peer));
+    assert_eq!(
+        said(queued.as_bytes(), Shows::Peer),
+        Ok(Some(Said::Peer {
+            peer: Peer {
+                from: Some("probe".into()),
+                body: "Mid.".into(),
+            },
+            uuid: Some(uuid(2)),
+        }))
+    );
+    // Its words are its origin's, never its prompt's.
+    let no_body = attachment_line(
+        r#"{"type":"queued_command","prompt":"words","commandMode":"prompt","origin":{"kind":"peer"}}"#,
+    );
+    let Ok(Some(Said::Peer { peer, .. })) = said(no_body.as_bytes(), Shows::Peer) else {
+        panic!("not read");
+    };
+    assert_eq!(peer, Peer::default());
+    // Any other attachment, or one of another kind, mode or origin, shows nothing.
+    for other in [
+        r#"{"type":"queued_command","prompt":"x","commandMode":"prompt"}"#,
+        r#"{"type":"queued_command","prompt":"x","commandMode":"prompt","origin":{"kind":"human"}}"#,
+        r#"{"type":"queued_command","prompt":"x","commandMode":"bash","origin":{"kind":"peer"}}"#,
+        r#"{"type":"queued_command","prompt":"x","origin":{"kind":"peer"}}"#,
+        r#"{"type":"instructions","origin":{"kind":"peer"}}"#,
+        r#"{"type":"queued_command","commandMode":"prompt","origin":"peer"}"#,
+        r#""queued_command""#,
+        "null",
+    ] {
+        assert_eq!(
+            shows(&attachment_line(other)),
+            Some(Shows::Nothing),
+            "{other}"
+        );
+    }
+    // Read again as one, an attachment that is not one decodes nothing.
+    let other = attachment_line(r#"{"type":"file","origin":{"kind":"peer","body":"x"}}"#);
+    assert_eq!(said(other.as_bytes(), Shows::Peer), Ok(None));
+    // On a line of another type, an attachment's field says nothing.
+    let user = user_line(
+        r#""attachment":{"type":"queued_command","commandMode":"prompt","origin":{"kind":"peer"}},"#,
+        r#""Hi""#,
+    );
+    assert_eq!(shows(&user), Some(Shows::Message));
+}
+
+#[test]
+fn the_words_of_one_are_never_what_makes_one() {
+    let wrapped = r#""Another Claude session sent a message:\n<cross-session-message from=\"uds:/s\" from-name=\"x\">\nhi\n</cross-session-message>""#;
+    // The person's message that holds them is the person's.
+    let typed = user_line(r#""promptSource":"sdk","turnOrigin":"sdk","#, wrapped);
+    assert_eq!(shows(&typed), Some(Shows::Prompt));
+    // A tool's result that holds them is a result.
+    let result = user_line(
+        "",
+        &format!(r#"[{{"type":"tool_result","tool_use_id":"t","content":{wrapped}}}]"#),
+    );
+    assert_eq!(shows(&result), Some(Shows::Message));
+    // Tool results the transcript marks as another session's are results still.
+    let marked_result = user_line(
+        r#""turnOrigin":"peer","#,
+        &format!(r#"[{{"type":"tool_result","tool_use_id":"t","content":{wrapped}}}]"#),
+    );
+    assert_eq!(shows(&marked_result), Some(Shows::Peer));
+    let Ok(Some(Said::User(user))) = said(marked_result.as_bytes(), Shows::Peer) else {
+        panic!("not results");
+    };
+    assert_eq!(user.results.len(), 1);
+    // One the transcript marks, with no `origin` to name it, loses only the wrapper.
+    let marked = user_line(
+        r#""promptSource":"system","turnOrigin":"peer","isMeta":true,"#,
+        wrapped,
+    );
+    assert_eq!(shows(&marked), Some(Shows::Peer));
+    let Ok(Some(Said::Peer { peer, .. })) = said(marked.as_bytes(), Shows::Peer) else {
+        panic!("not read");
+    };
+    assert_eq!(
+        peer,
+        Peer {
+            from: None,
+            body: "hi".into()
+        }
+    );
 }
 
 #[test]

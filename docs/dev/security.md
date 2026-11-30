@@ -948,7 +948,10 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   most its last 128 MiB and 131,072 lines, within 1 s on a thread the start thread waits for no
   longer, lines over 16 MiB not read, and at most 8 MiB and 2000 lines of it decoded. Attachment
   lines, which hold the account's email and organisation ids, and the CLI's own records are
-  never decoded, and nothing read is logged. A message shows as the person's only where the
+  never decoded, but the `origin` and `source_uuid` of a message queued from another session
+  (ADR 0200, "A message from another session, as amended"), and nothing read is logged. A
+  message from another session is one only by its line's own `origin` or `turnOrigin`, never
+  by its text, and shows as from another session, its name escaped. A message shows as the person's only where the
   transcript marks it so. Rows that hold the conversation read only what follows the ids of
   their newest messages (part 5b), by the same rules.
 - A native session's replies are drawn without most of their Markdown's marks (ADR 0165, "The

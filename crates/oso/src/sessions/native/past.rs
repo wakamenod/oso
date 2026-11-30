@@ -136,6 +136,10 @@ impl Index {
         self.by_id
             .entry(head.uuid.into_boxed_str())
             .or_insert(index);
+        // A message queued from another session, as the rows kept it live (ADR 0200).
+        if let Some(alias) = head.alias {
+            self.by_id.entry(alias.into_boxed_str()).or_insert(index);
+        }
         true
     }
 
