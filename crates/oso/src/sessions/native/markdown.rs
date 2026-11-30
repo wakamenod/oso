@@ -13,10 +13,13 @@
 //!   the face `shown` gives it. A fence's code takes its language's highlights, or code's face
 //!   when its language gave it none; what is drawn as written takes the parse's, a `_` emphasis
 //!   or the code of a table that stays so among it. A line's break has no run. O(runs + lines).
+//! - What `RET` opens keeps the mark `render` gives it, found by `marks` as there (ADR 0207),
+//!   over the parse's runs.
 //! - Past [`MAX_RUNS`] runs the reply stays as drawn, which bounds what the UI thread puts in.
 
 use oso_core::syntax::{Highlight, Highlights};
 
+use super::marks::Marker;
 use super::render::{Face, reply_lines};
 use super::rows::{Kind, Row};
 use super::shown::{LineStart, Piece, Style};
@@ -94,24 +97,67 @@ fn lay(
         runs.push((1, None));
     }
     let mut code = None;
+    let (mut marker, mut line) = (Marker::default(), String::new());
     let at = LineStart::default();
     reply_lines(row, text, at, streams, width, |mark, pieces, _| {
         // Marks and breaks count too: many short lines are as many runs.
         if runs.len() > most {
             return;
         }
+        let first = runs.len();
         if !mark.is_empty() {
             runs.push((mark.len(), mark_run));
         }
         for piece in pieces {
             put(&mut runs, &mut code, piece, highlights, most);
         }
+        line.clear();
+        line.push_str(mark);
+        pieces.iter().for_each(|piece| line.push_str(piece.text));
+        overlay(&mut runs, first, marker.line(&line, mark.len(), pieces));
         runs.push((1, None));
     });
     if let Some(code) = code {
         code.end(&mut runs);
     }
     runs
+}
+
+/// Lays `marks`, stretches of a line and their styles, in order, over `runs[first..]`, the
+/// line's runs from its start, splitting the runs they cut. A line of a fence's code, whose
+/// runs [`Code`] notes by their place, has none, so no place moves.
+fn overlay(runs: &mut Vec<Run>, first: usize, marks: &[(std::ops::Range<usize>, Style)]) {
+    if marks.is_empty() {
+        return;
+    }
+    let line: Vec<Run> = runs.drain(first..).collect();
+    let mut marks = marks.iter().peekable();
+    let mut at = 0;
+    for (len, highlight) in line {
+        let (start, end) = (at, at + len);
+        at = end;
+        let mut from = start;
+        while let Some((range, style)) = marks.peek() {
+            if range.start >= end {
+                break;
+            }
+            let (left, right) = (range.start.max(from), range.end.min(end));
+            if left > from {
+                runs.push((left - from, highlight));
+            }
+            if right > left {
+                runs.push((right - left, Some(Face::Reply(*style).highlight())));
+                from = right;
+            }
+            if range.end > end {
+                break;
+            }
+            marks.next();
+        }
+        if end > from {
+            runs.push((end - from, highlight));
+        }
+    }
 }
 
 /// A fence's code among the runs, as they are put.

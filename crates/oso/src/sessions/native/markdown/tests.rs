@@ -7,7 +7,7 @@ use oso_core::syntax::{Highlight, Highlights};
 use proptest::prelude::*;
 
 use super::{MAX_REPLY, MAX_RUNS, highlightable, plain, project};
-use crate::sessions::native::render::tail;
+use crate::sessions::native::render::{Face, tail};
 use crate::sessions::native::rows::{Kind, Row};
 use crate::sessions::native::shown::{LineStart, table_width, walk};
 
@@ -218,6 +218,8 @@ fn plain_is_what_the_row_draws() {
         "# a `b`\n- c\n```\nd\n```",
         "```\n```",
         "| a | `b` **c** [d](e) |\n|--:|---|\n| 日本語の説明文 | f g h i j k l |\n\nm",
+        // What `RET` opens keeps its mark (ADR 0207), but in a fence's code.
+        "See src/a.rs:3, https://x.example and `b/c.rs` **d/e/f.md**.\n> g/h.rs\n```\ncat i/j.rs\n```",
     ] {
         for depth in 0..2 {
             let row = Row {
@@ -281,4 +283,23 @@ fn many_short_lines_count_their_marks_and_breaks_as_runs() {
     );
     let text = "a\n".repeat(MAX_RUNS / 4);
     assert!(project(&reply(&text, 0), &Highlights::new(text.len()), WIDTH).is_some());
+}
+
+#[test]
+fn a_highlighted_reply_keeps_the_marks_of_what_ret_opens() {
+    use crate::sessions::native::shown::Style;
+    let text = "Open src/a.rs or https://x.example, not `https://y.example`.";
+    let row = reply(text, 0);
+    let runs = project(&row, &laid(text.len(), &[]), WIDTH).expect("projected");
+    let drawn = tail(&row, LineStart::default(), WIDTH).text;
+    let mut at = 0;
+    let mut marked = Vec::new();
+    for (len, highlight) in runs {
+        let face = |style| Some(Face::Reply(style).highlight());
+        if highlight == face(Style::Link) || highlight == face(Style::Target) {
+            marked.push(&drawn[at..at + len]);
+        }
+        at += len;
+    }
+    assert_eq!(marked, ["src/a.rs", "https://x.example"]);
 }

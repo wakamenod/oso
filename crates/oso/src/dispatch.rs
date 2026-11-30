@@ -131,6 +131,8 @@ pub struct Dispatcher {
     review_menu_by_host: bool,
     /// The keys received last, for `view-lossage` (ADR 0150).
     lossage: lossage::Lossage,
+    /// How many keys and texts were received, which the host compares (ADR 0207).
+    received: u64,
     /// The sequence `describe-key` reads (ADR 0150).
     describe: describe::DescribeKey,
     /// The names the global keymap was last built without, and its default keys (ADR 0191).
@@ -216,6 +218,7 @@ impl Dispatcher {
             image_yanks,
             review_menu_by_host: false,
             lossage,
+            received: 0,
             describe,
             hidden: hidden::HiddenKeys::default(),
             completion_held: None,
@@ -441,6 +444,7 @@ impl Dispatcher {
     /// then says what the key left.
     pub fn handle_key(&mut self, editor: &mut Editor, key: KeyPress) -> Effects {
         // Every key received is kept for `view-lossage`, before anything takes it (ADR 0150).
+        self.received += 1;
         self.lossage_key(editor, key);
         let effects = self.take_key(editor, key);
         self.lossage_close();

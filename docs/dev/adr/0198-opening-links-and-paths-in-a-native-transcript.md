@@ -1,6 +1,6 @@
 # 0198. Opening links and paths in a native transcript
 
-- Status: Accepted (the author, 2026-11-29)
+- Status: Accepted (the author, 2026-11-29), amended by 0207
 - Date: 2026-11-29
 
 ## Context

@@ -15,6 +15,7 @@ impl Dispatcher {
     /// and one undo step. A pending prefix makes it an undefined key sequence.
     /// A key that types several characters comes through here.
     pub fn insert_text(&mut self, editor: &mut Editor, text: &str) -> Effects {
+        self.received += 1;
         self.take_text(editor, text, false)
     }
 
@@ -30,6 +31,7 @@ impl Dispatcher {
     /// Inserts an input method's commit, as [`Dispatcher::insert_text`] does, but
     /// always as an undo step of its own, even of one character (ADR 0069).
     pub fn commit_text(&mut self, editor: &mut Editor, text: &str) -> Effects {
+        self.received += 1;
         self.take_text(editor, text, true)
     }
 

@@ -169,7 +169,10 @@ often, so it must rebuild within 2 s.
   the start thread waits for, by `sessions/past.rs`, chosen by `sessions/native/past.rs`, read by `wire/transcript.rs` and
   drawn by `native/past.rs` (part 5a); `RET` on an address or a path a reply writes is found by
   `sessions/native/links.rs` and opened by `native/visit.rs`, which looks at the disk on
-  `oso-transcript-look` and starts the opener on `oso-transcript-link` (ADR 0198). `app/sessions.rs` and
+  `oso-transcript-look` (`visit/find.rs`, the project's files over `src/walk.rs`), offers
+  several in a prompt (`visit/choose.rs`) and starts the opener on `oso-transcript-link` (ADR
+  0198); `sessions/native/marks.rs` reads what opens by its shape, for that key and for the
+  mark `render` and `markdown` draw it with (ADR 0207). `app/sessions.rs` and
   `app/sessions/` carry out what the worker, the jobs and the start thread find.
 - `src/review.rs` runs git and diffs for an agent review on `oso-review` (ADR 0122), only for
   a trusted project's root, and git only through `oso_platform::process`, with `src/git.rs`'s
@@ -268,7 +271,8 @@ often, so it must rebuild within 2 s.
   carries them out after the command, where the agent channel's guards no longer see it.
 - `src/project/scan.rs` looks for projects to switch to on `oso-scan` (ADR 0197), by
   detection's rules in `src/project.rs`.
-- `src/walk.rs` walks a project's files on `oso-walk` (ADR 0114). Only it and
+- `src/walk.rs` walks a project's files on `oso-walk` (ADR 0114), and for `RET` on a path
+  a native session's reply writes on `oso-transcript-look` (ADR 0207). Only it and
   `sessions/worktree/include.rs`, which matches `.worktreeinclude` (ADR 0121), use `ignore`,
   which review keeps: no guard test checks it. `src/grep.rs` searches them on `oso-grep` over the same
   walk, and `src/grep/preview.rs` reads a row's file for the preview on `oso-preview`, for the

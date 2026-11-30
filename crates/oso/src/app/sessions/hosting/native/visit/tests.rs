@@ -6,9 +6,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{
-    Entry, How, Look, Place, called, clean, device_name, elsewhere, far_start, find, shown_address,
-};
+use super::find::{clean, device_name, elsewhere, far_start};
+use super::{Entry, How, Look, Looked, Place, called, find, shown_address};
 
 /// An empty directory of this test's own.
 fn scratch(name: &str) -> PathBuf {
@@ -27,11 +26,19 @@ fn look(written: &str, directory: &Path, called: Vec<String>) -> Look {
         directory: directory.to_path_buf(),
         home: None,
         called,
+        visited: Vec::new(),
+        picked: None,
+        live: (std::sync::Arc::default(), 0),
     }
 }
 
 fn lossy(path: &Path) -> String {
     path.to_string_lossy().into_owned()
+}
+
+/// One place, as [`place`] makes it.
+fn one(path: PathBuf, how: How, outside: bool, session: &Path) -> Looked {
+    Looked::One(place(path, how, outside, session))
 }
 
 fn place(path: PathBuf, how: How, outside: bool, session: &Path) -> Place {
@@ -62,26 +69,16 @@ fn a_path_is_found_where_it_is_nearest() {
     fs::write(root.join("far.rs"), "").unwrap();
     assert_eq!(
         find(&look("src/a.rs", &session, vec![])),
-        Ok(place(
-            session.join("src/a.rs"),
-            How::Written,
-            false,
-            &session
-        ))
+        Ok(one(session.join("src/a.rs"), How::Written, false, &session))
     );
     assert_eq!(
         find(&look("./src/../src/a.rs", &session, vec![])),
-        Ok(place(
-            session.join("src/a.rs"),
-            How::Written,
-            false,
-            &session
-        ))
+        Ok(one(session.join("src/a.rs"), How::Written, false, &session))
     );
     // Written from the repository's root, as Claude often does.
     assert_eq!(
         find(&look("docs/dev/b.md", &session, vec![])),
-        Ok(place(root.join("docs/dev/b.md"), How::Root, true, &session))
+        Ok(one(root.join("docs/dev/b.md"), How::Root, true, &session))
     );
     // The end of a file the calls named.
     let named = root.join("far.rs");
@@ -91,7 +88,7 @@ fn a_path_is_found_where_it_is_nearest() {
             &session,
             vec![lossy(&session.join("src/a.rs")), lossy(&named)]
         )),
-        Ok(place(root.join("far.rs"), How::Root, true, &session))
+        Ok(one(root.join("far.rs"), How::Root, true, &session))
     );
     fs::create_dir_all(root.join("x/deep")).unwrap();
     fs::write(root.join("x/deep/c.rs"), "").unwrap();
@@ -101,7 +98,7 @@ fn a_path_is_found_where_it_is_nearest() {
             &session,
             vec![lossy(&root.join("x/deep/c.rs"))]
         )),
-        Ok(place(root.join("x/deep/c.rs"), How::Called, true, &session))
+        Ok(one(root.join("x/deep/c.rs"), How::Called, true, &session))
     );
     // On a directory boundary only: `p/c.rs` is not the end of `deep/c.rs`.
     let missed = find(&look(
@@ -111,7 +108,7 @@ fn a_path_is_found_where_it_is_nearest() {
     ));
     assert_eq!(
         missed,
-        Err("No such file: p/c.rs (looked in the session's directory, its repository's root, the paths this session's calls named)".to_owned())
+        Err("No such file: p/c.rs (looked in the session's directory, its repository's root, the paths this session's calls named and the files open in the project, the project's files, the files open outside the project)".to_owned())
     );
     let _ = fs::remove_dir_all(&root);
 }
@@ -126,11 +123,11 @@ fn an_absolute_path_is_taken_as_written() {
     let written = file.to_string_lossy().into_owned();
     assert_eq!(
         find(&look(&written, &session, vec![])),
-        Ok(place(file.clone(), How::Written, true, &session))
+        Ok(one(file.clone(), How::Written, true, &session))
     );
     // A directory opens as one.
-    let found = find(&look(&root.to_string_lossy(), &session, vec![])).unwrap();
-    assert_eq!(found.entry, Entry::Directory);
+    let found = find(&look(&root.to_string_lossy(), &session, vec![]));
+    assert!(matches!(found, Ok(Looked::One(place)) if place.entry == Entry::Directory));
     let gone = root.join("gone.txt");
     assert_eq!(
         find(&look(&gone.to_string_lossy(), &session, vec![])),
@@ -143,7 +140,7 @@ fn an_absolute_path_is_taken_as_written() {
     let mut home = look("~/f.txt", &session, vec![]);
     assert_eq!(find(&home), Err("No home directory for ~/f.txt".to_owned()));
     home.home = Some(root.clone());
-    assert_eq!(find(&home), Ok(place(file, How::Written, true, &session)));
+    assert_eq!(find(&home), Ok(one(file, How::Written, true, &session)));
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -281,4 +278,127 @@ fn the_calls_paths_come_newest_first_each_once() {
         row(vec![tool("/c"), tool("/a")]),
     ];
     assert_eq!(called(&rows), ["/a", "/c", "/b"]);
+}
+
+#[test]
+fn a_short_path_is_looked_for_as_ecc_does_and_several_are_offered_nearest_first() {
+    let root = scratch("short");
+    let session = root.join("crates/oso");
+    fs::create_dir_all(root.join(".git")).unwrap();
+    for dir in ["crates/oso/src", "docs", "zz/deep"] {
+        fs::create_dir_all(root.join(dir)).unwrap();
+        fs::write(root.join(dir).join("c.rs"), "").unwrap();
+    }
+    let paths = |found: Result<Looked, String>| match found {
+        Ok(Looked::Several(places)) => places
+            .into_iter()
+            .map(|place| (place.shown, place.how))
+            .collect::<Vec<_>>(),
+        other => panic!("{other:?}"),
+    };
+    let (docs, deep) = (root.join("docs/c.rs"), root.join("zz/deep/c.rs"));
+    // The project's files, the nearest to the session's directory first.
+    assert_eq!(
+        paths(find(&look("c.rs", &session, vec![]))),
+        [
+            ("src/c.rs".to_owned(), How::Project),
+            (lossy(&docs), How::Project),
+            (lossy(&deep), How::Project),
+        ]
+    );
+    // What the session's calls named comes before them, and one of them is the file.
+    assert_eq!(
+        find(&look("c.rs", &session, vec![lossy(&deep)])),
+        Ok(one(deep.clone(), How::Called, true, &session))
+    );
+    assert_eq!(
+        paths(find(&look(
+            "c.rs",
+            &session,
+            vec![lossy(&deep), lossy(&docs)]
+        ))),
+        [(lossy(&docs), How::Called), (lossy(&deep), How::Called)]
+    );
+    // The one picked before, while it is there.
+    let mut picked = look("c.rs", &session, vec![lossy(&docs)]);
+    picked.picked = Some(deep.clone());
+    assert_eq!(
+        find(&picked),
+        Ok(one(deep.clone(), How::Picked, true, &session))
+    );
+    fs::remove_file(&deep).unwrap();
+    assert_eq!(
+        find(&picked),
+        Ok(one(docs.clone(), How::Called, true, &session))
+    );
+    // A file oso visits in the project, and else one outside it.
+    let outside = scratch("short-outside");
+    fs::write(outside.join("e.md"), "").unwrap();
+    fs::write(root.join("docs/v.md"), "").unwrap();
+    let mut visited = look("v.md", &session, vec![]);
+    visited.visited = vec![root.join("docs/v.md"), outside.join("v.md")];
+    assert_eq!(
+        find(&visited),
+        Ok(one(root.join("docs/v.md"), How::Visited, true, &session))
+    );
+    let mut visited = look("e.md", &session, vec![]);
+    visited.visited = vec![outside.join("e.md")];
+    assert_eq!(
+        find(&visited),
+        Ok(one(outside.join("e.md"), How::Outside, true, &session))
+    );
+    // A path with `..` is only taken against the two directories.
+    assert!(find(&look("../c.rs", &session, vec![lossy(&docs)])).is_err());
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&outside);
+}
+
+#[cfg(unix)]
+#[test]
+fn no_link_leads_a_look_to_another_computer_and_home_is_never_walked() {
+    use std::os::unix::fs::symlink;
+    let root = scratch("links");
+    fs::create_dir_all(root.join(".git")).unwrap();
+    fs::create_dir_all(root.join("vendor/x")).unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(root.join("src/real.rs"), "").unwrap();
+    // A link to an automounter's host is neither followed nor offered, wherever it is met.
+    symlink(
+        "/net/host.example/s/setup.md",
+        root.join("vendor/x/setup.md"),
+    )
+    .unwrap();
+    let up = "../".repeat(root.components().count() - 1);
+    symlink(format!("{up}net/host.example/s"), root.join("far")).unwrap();
+    assert_eq!(super::find::there(&root.join("vendor/x/setup.md")), None);
+    assert_eq!(super::find::there(&root.join("far/a.md")), None);
+    assert!(find(&look("setup.md", &root, vec![])).is_err());
+    let called = vec![lossy(&root.join("vendor/x/setup.md"))];
+    assert!(find(&look("x/setup.md", &root, called)).is_err());
+    // One that stays on this computer is followed, by its words.
+    symlink("src/real.rs", root.join("near.rs")).unwrap();
+    assert_eq!(super::find::there(&root.join("near.rs")), Some(Entry::File));
+    // A session in the home directory, however spelled, walks none of it.
+    let home = scratch("links-home");
+    fs::create_dir_all(home.join("deep")).unwrap();
+    fs::write(home.join("deep/notes.md"), "").unwrap();
+    let spelled = scratch("links-spelled").join("home");
+    symlink(&home, &spelled).unwrap();
+    for named in [home.clone(), spelled] {
+        let mut asked = look("notes.md", &home, vec![]);
+        asked.home = Some(named);
+        assert!(find(&asked).is_err());
+    }
+    // A newer look stops the walk of an older one.
+    fs::write(root.join("src/older.rs"), "").unwrap();
+    let mut older = look("older.rs", &root, vec![]);
+    older.live = (std::sync::Arc::new(1.into()), 0);
+    assert!(find(&older).is_err());
+    older.live = (std::sync::Arc::new(1.into()), 1);
+    assert_eq!(
+        find(&older),
+        Ok(one(root.join("src/older.rs"), How::Project, false, &root))
+    );
+    let _ = fs::remove_dir_all(&root);
+    let _ = fs::remove_dir_all(&home);
 }

@@ -144,8 +144,8 @@ pub(in crate::app) struct NativeSessions {
     remotes: remote::Remotes,
     /// What an empty composer's placeholder says (ADR 0170), until the user's keys change.
     placeholder: Option<Placeholder>,
-    /// The looks for a path a reply writes under way (ADR 0198).
-    looks: visit::Looks,
+    /// The looks for a path a reply writes under way, and the files picked (ADR 0198, 0207).
+    visits: visit::Visits,
 }
 
 /// A native session's buffer, rows and process.
