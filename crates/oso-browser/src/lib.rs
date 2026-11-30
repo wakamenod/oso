@@ -33,4 +33,4 @@ pub use handlers::{Event, PageId};
 pub use helper::run_helper;
 pub use loader::{API_VERSION, Framework, LoadError};
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
-pub use runtime::{Cef, InitError, Settings};
+pub use runtime::{Cef, InitError, Keychain, Settings};

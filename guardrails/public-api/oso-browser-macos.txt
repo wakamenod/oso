@@ -120,6 +120,18 @@ impl core::fmt::Debug for oso_browser::InitError
 pub fn oso_browser::InitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for oso_browser::InitError
 pub fn oso_browser::InitError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum oso_browser::Keychain
+pub oso_browser::Keychain::Mock
+pub oso_browser::Keychain::Own
+impl core::clone::Clone for oso_browser::Keychain
+pub fn oso_browser::Keychain::clone(&self) -> oso_browser::Keychain
+impl core::cmp::Eq for oso_browser::Keychain
+impl core::cmp::PartialEq for oso_browser::Keychain
+pub fn oso_browser::Keychain::eq(&self, &oso_browser::Keychain) -> bool
+impl core::fmt::Debug for oso_browser::Keychain
+pub fn oso_browser::Keychain::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_browser::Keychain
+impl core::marker::StructuralPartialEq for oso_browser::Keychain
 pub enum oso_browser::LoadError
 pub oso_browser::LoadError::NotCef
 pub oso_browser::LoadError::Open(std::io::error::Error)
@@ -160,6 +172,7 @@ impl core::marker::Copy for oso_browser::PageId
 impl core::marker::StructuralPartialEq for oso_browser::PageId
 pub struct oso_browser::Settings
 pub oso_browser::Settings::app: std::path::PathBuf
+pub oso_browser::Settings::keychain: oso_browser::Keychain
 pub oso_browser::Settings::log_file: std::path::PathBuf
 pub oso_browser::Settings::profile: std::path::PathBuf
 impl core::clone::Clone for oso_browser::Settings

@@ -1206,3 +1206,33 @@ down as a limit that holds only while a page shows.
   comes meanwhile waits in AppKit's queue and is not lost, so key-to-photon may pass the 8 ms
   budget then, while a page shows. With no page open, CEF holds the main thread for no more
   than about a millisecond.
+
+### B2, before the pages: the cookie key
+
+The author's answer to Q2 holds from here: an installed oso encrypts its profile's cookies with
+CEF's own encryption, its key in the person's keychain. Development, tests and every session's
+checks keep the mock keychain, so that no session makes a keychain item or asks a question on
+the author's Mac (the author's decision, 2026-12-01).
+
+- **Which key:** the loading thread picks it before CEF loads. The keychain's only when oso is
+  no dev build, `OSO_STATE_DIR` is not set, and oso is signed with a certificate (a Developer
+  ID or the local certificate, as `just install` signs it); the mock in every other case: `just
+  dev-bundle`, a scratch state directory, an ad-hoc signature (whose designated requirement is
+  its hash, so the keychain would ask again after every build), or a signature that cannot be
+  read. Tests never start CEF.
+- **The item:** CEF's settings `keychain_service_name` and `keychain_account_name` (since API
+  version 15600) name it `oso Browser Safe Storage`, account `oso`. Without them CEF uses
+  Chromium's `Chromium Safe Storage` (the name is in 158.0.6's framework), which a Chromium
+  installed beside would share, and its first use would ask the person whether oso may read
+  Chromium's key.
+- **The switch:** `--use-mock-keychain` is added only with the mock; without it, the browser
+  process's command line drops it like any switch not on oso's list.
+- **A profile for each key:** `browser/profile/` with the keychain's key, `browser/profile-mock/`
+  with the mock's. Cookies kept with one key cannot be read with the other, and Chromium may
+  drop those it cannot read, so a dev build run on the person's own state directory never opens
+  the person's profile. The profile B1d's dev commands used, `browser/profile/` with the mock's
+  key, is no longer opened by a dev build; the author had no profile with the keychain's key, so
+  nothing of theirs was lost (approved 2026-12-01, through the orchestrator).
+- **Not checked by a session:** the keychain item itself, and whether a Developer ID install
+  is asked once or not at all (E10), as only the author's installed oso makes it. Unit tests
+  cover the choice, the item's names in CEF's settings, and the switch.

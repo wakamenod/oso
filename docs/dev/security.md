@@ -1777,10 +1777,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   it is cut at 4 MiB, and nothing is saved unless the person saves it. The modeline shows a
   host whose name mixes scripts in its ASCII form.
 - **The profile.** `browser/` under the state directory is mode 0700, so a check with a scratch
-  state directory never touches the person's profile, and the history file is 0600. CEF
-  encrypts cookies with its key in a Keychain item (Q2); until that step, which is due before
-  page buffers (B2), it runs with CEF's mock keychain, so as not to write to the person's
-  keychain while only dev builds open pages. *Proposed* (Q3, before B4): CEF's
+  state directory never touches the person's profile, and the history file is 0600. An
+  installed oso, signed with a certificate and on the person's own state directory, encrypts
+  cookies with CEF's key in oso's own Keychain item, `oso Browser Safe Storage` (Q2, B2); dev
+  builds, checks and scratch state directories use CEF's mock keychain instead, and a profile
+  of their own (`profile-mock/`), so that no check makes a keychain item. *Proposed* (Q3, before B4): CEF's
   password manager and form autofill off, and 1Password the only store.
 - **Extensions.** *Proposed* (Q12, before B5): only uBlock Origin Lite and 1Password, installed
   by oso's updater from the list, with each file's SHA-256 recorded and checked before loading,

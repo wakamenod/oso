@@ -10,8 +10,9 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use oso_browser::update::{self, Identity, Trial};
-use oso_browser::{Framework, Settings};
-use oso_platform::privacy::PrivateDir;
+use oso_browser::{Framework, Keychain, Settings};
+use oso_platform::privacy::{PrivateDir, STATE_DIR_VARIABLE};
+use oso_platform::signature::{self, Signer};
 
 use super::super::browser_update::InstallEvent;
 use super::super::shell::Loop;
@@ -55,7 +56,18 @@ fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
     let browser = oso_platform::privacy::state_dir()
         .ok_or("there is no state directory for the browser's profile")?
         .join("browser");
-    let profile = browser.join("profile");
+    let keychain = keychain_for(
+        cfg!(feature = "dev"),
+        std::env::var_os(STATE_DIR_VARIABLE).is_some(),
+        signature::own_signer().ok(),
+    );
+    // Cookies kept with one key cannot be read with the other, and Chromium may drop them, so
+    // each key has a profile of its own: a dev build never opens the person's.
+    let profile = browser.join(match keychain {
+        Keychain::Own => "profile",
+        Keychain::Mock => "profile-mock",
+    });
+    log::info!("the browser keeps its profile with the {keychain:?} keychain");
     let log = browser.join("log");
     // As the updater opens `browser/`: refused if another user could reach it (ADR 0206).
     for dir in [&browser, &profile, &log] {
@@ -94,6 +106,7 @@ fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
             app,
             profile,
             log_file: log.join("cef.log"),
+            keychain,
         },
         took: started.elapsed(),
         trial,
@@ -120,6 +133,20 @@ fn settle(waker: &Waker, trial: Trial, failed: Option<String>) {
         });
     if let Err(e) = started {
         log::warn!("the browser's trial could not be settled: {e}");
+    }
+}
+
+/// The key a profile's cookies are kept with (ADR 0206, Q2): the person's keychain only for an
+/// oso that is no dev build, runs on the person's own state directory, and is signed with a
+/// certificate, as `just install` makes it; the mock otherwise. An ad-hoc signature changes
+/// with each build, so the keychain would ask again after each; a check or a session never
+/// makes a keychain item.
+fn keychain_for(dev: bool, scratch_state: bool, signer: Option<Signer>) -> Keychain {
+    let signed = matches!(signer, Some(Signer::Certificate { .. }));
+    if dev || scratch_state || !signed {
+        Keychain::Mock
+    } else {
+        Keychain::Own
     }
 }
 
@@ -263,7 +290,30 @@ impl App {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::app_of;
+    use oso_browser::Keychain;
+    use oso_platform::signature::Signer;
+
+    use super::{app_of, keychain_for};
+
+    #[test]
+    fn only_a_signed_installed_oso_on_its_own_state_uses_the_keychain() {
+        let certificate = |developer_id| Signer::Certificate {
+            sha1: [7; 20],
+            developer_id,
+        };
+        for developer_id in [true, false] {
+            let signer = Some(certificate(developer_id));
+            assert_eq!(keychain_for(false, false, signer), Keychain::Own);
+            assert_eq!(keychain_for(true, false, signer), Keychain::Mock);
+            assert_eq!(keychain_for(false, true, signer), Keychain::Mock);
+        }
+        assert_eq!(
+            keychain_for(false, false, Some(Signer::AdHoc)),
+            Keychain::Mock
+        );
+        // A signature that cannot be read is no certificate.
+        assert_eq!(keychain_for(false, false, None), Keychain::Mock);
+    }
 
     #[test]
     fn the_app_is_three_parents_up() {

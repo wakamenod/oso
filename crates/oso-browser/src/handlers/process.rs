@@ -33,14 +33,16 @@ const ALLOWED: &[&str] = &[
     "locales-dir-path",
     "enable-features",
     "disable-features",
-    "use-mock-keychain",
     "disable-component-update",
 ];
 
-/// The switches oso adds, without a value. The mock keychain keeps CEF from writing a key to
-/// the person's keychain while the profile's own key waits for its step (ADR 0206, E10);
-/// component updates would fetch code oso has not checked.
-const ADDED: &[&str] = &["use-mock-keychain", "disable-component-update"];
+/// The switches oso adds, without a value: component updates would fetch code oso has not
+/// checked.
+const ADDED: &[&str] = &["disable-component-update"];
+
+/// The switch for CEF's mock keychain, which oso adds where the profile is not to use the
+/// person's keychain (ADR 0206, Q2), and drops elsewhere.
+const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 
 /// Features oso turns off: the media router looks for devices on the local network, which
 /// macOS asks the person about.
@@ -137,7 +139,7 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
         let name = unsafe { strings::read(&raw const key) };
         // SAFETY: `key`'s copy is freed once.
         unsafe { (table.string_clear)(&raw mut key) };
-        if !kept(&name) {
+        if !kept(&name, hooks.mock_keychain) {
             dropped.push(name);
         }
     }
@@ -149,7 +151,7 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
         unsafe { remove(line, &cef.as_cef()) };
         (hooks.events)(Event::SwitchDropped(name));
     }
-    for name in ADDED {
+    for name in added(hooks.mock_keychain) {
         let cef = CefText::new(name);
         // SAFETY: as above.
         unsafe { append(line, &cef.as_cef()) };
@@ -234,9 +236,18 @@ unsafe extern "C" fn on_schedule_message_pump_work(
     (hooks.schedule)(delay(delay_ms));
 }
 
-/// Whether the browser process's command line keeps the switch `name`.
-fn kept(name: &str) -> bool {
-    ALLOWED.contains(&name)
+/// Whether the browser process's command line keeps the switch `name`, with the mock keychain
+/// or without.
+fn kept(name: &str, mock_keychain: bool) -> bool {
+    ALLOWED.contains(&name) || (mock_keychain && name == MOCK_KEYCHAIN)
+}
+
+/// The switches oso adds, with the mock keychain or without.
+fn added(mock_keychain: bool) -> impl Iterator<Item = &'static str> {
+    ADDED
+        .iter()
+        .copied()
+        .chain(mock_keychain.then_some(MOCK_KEYCHAIN))
 }
 
 /// The delay CEF asks for, none if it is not positive. CEF gives whole milliseconds, cut
@@ -253,12 +264,14 @@ fn delay(ms: i64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use super::{ADDED, delay, kept};
+    use super::{MOCK_KEYCHAIN, added, delay, kept};
 
     #[test]
     fn oso_s_own_switches_are_allowed_and_the_dangerous_are_not() {
-        for added in ADDED {
-            assert!(kept(added), "{added}");
+        for mock in [true, false] {
+            for added in added(mock) {
+                assert!(kept(added, mock), "{added}");
+            }
         }
         for allowed in [
             "user-data-dir",
@@ -266,7 +279,7 @@ mod tests {
             "browser-subprocess-path",
             "disable-features",
         ] {
-            assert!(kept(allowed), "{allowed}");
+            assert!(kept(allowed, false), "{allowed}");
         }
         for danger in [
             "remote-debugging-port",
@@ -277,8 +290,17 @@ mod tests {
             "disable-web-security",
             "single-process",
         ] {
-            assert!(!kept(danger), "{danger}");
+            assert!(!kept(danger, true), "{danger}");
         }
+    }
+
+    #[test]
+    fn the_mock_keychain_is_asked_for_only_where_it_is_wanted() {
+        assert!(added(true).any(|name| name == MOCK_KEYCHAIN));
+        assert!(kept(MOCK_KEYCHAIN, true));
+        // Without it, the switch is neither added nor kept from elsewhere.
+        assert!(!added(false).any(|name| name == MOCK_KEYCHAIN));
+        assert!(!kept(MOCK_KEYCHAIN, false));
     }
 
     #[test]

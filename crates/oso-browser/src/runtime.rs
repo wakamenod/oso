@@ -37,15 +37,36 @@ const RENDERER_HELPER: &str = "oso Helper (Renderer).app/Contents/MacOS/oso Help
 /// (E7).
 const ALREADY_RUNNING: i32 = 24;
 
-/// Where CEF finds and keeps things. Everything else is oso's to fix.
+/// The keychain item that holds the key of the profile's cookies (ADR 0206, Q2): oso's own,
+/// never Chromium's, which a Chromium installed beside would share.
+const KEYCHAIN_SERVICE: &str = "oso Browser Safe Storage";
+/// Its account.
+const KEYCHAIN_ACCOUNT: &str = "oso";
+
+/// Where CEF finds and keeps things, and which key it keeps cookies with. Everything else is
+/// oso's to fix.
 #[derive(Clone, Debug)]
 pub struct Settings {
     /// `oso.app`, whose `Contents/Frameworks` holds the framework and the helper apps.
     pub app: PathBuf,
-    /// The profile: CEF's root cache path and cache path (`browser/profile/`).
+    /// The profile: CEF's root cache path and cache path (`browser/profile/` with the
+    /// keychain's key, `browser/profile-mock/` with the mock's).
     pub profile: PathBuf,
     /// CEF's log (`browser/log/cef.log`), at warning level.
     pub log_file: PathBuf,
+    /// The key the profile's cookies are encrypted with.
+    pub keychain: Keychain,
+}
+
+/// The key CEF encrypts a profile's cookies with (ADR 0206, Q2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keychain {
+    /// CEF's mock keychain: a fixed key, and nothing read from or written to the person's
+    /// keychain. Dev builds, checks and scratch state directories use it.
+    Mock,
+    /// A key in the person's keychain, in oso's own item, which CEF makes on first use. Only
+    /// the person's installed, signed oso uses it.
+    Own,
 }
 
 /// Why CEF did not start.
@@ -112,6 +133,8 @@ impl Framework {
         }
         let renderer = text(&frameworks.join(RENDERER_HELPER))?;
         let paths = Paths {
+            keychain_service: CefText::new(KEYCHAIN_SERVICE),
+            keychain_account: CefText::new(KEYCHAIN_ACCOUNT),
             helper: text(&frameworks.join(HELPER))?,
             framework: text(&frameworks.join(FRAMEWORK))?,
             app: text(&settings.app)?,
@@ -124,6 +147,7 @@ impl Framework {
             schedule: Box::new(schedule),
             events: Box::new(events),
             renderer,
+            mock_keychain: settings.keychain == Keychain::Mock,
             pages: Mutex::new(Pages::default()),
         }));
         let handlers = handlers::make(hooks);
@@ -256,8 +280,11 @@ impl Cef {
     }
 }
 
-/// The paths CEF is given, as its strings, alive while its settings are used.
+/// The paths CEF is given, and its keychain item's names, as its strings, alive while its
+/// settings are used.
 struct Paths {
+    keychain_service: CefText,
+    keychain_account: CefText,
     helper: CefText,
     framework: CefText,
     app: CefText,
@@ -286,6 +313,9 @@ impl Paths {
         settings.log_file = self.log_file.as_cef();
         settings.log_severity = LOGSEVERITY_WARNING;
         settings.remote_debugging_port = 0;
+        // Read only without the mock keychain, which the command line asks for then.
+        settings.keychain_service_name = self.keychain_service.as_cef();
+        settings.keychain_account_name = self.keychain_account.as_cef();
         settings
     }
 }
@@ -335,11 +365,13 @@ mod tests {
             "CEF did not start (exit code 1)"
         );
     }
-    use crate::strings;
+    use crate::strings::{self, CefText};
 
     #[test]
     fn oso_fixes_the_sandbox_the_pump_and_no_debugging_port() {
         let paths = Paths {
+            keychain_service: CefText::new(super::KEYCHAIN_SERVICE),
+            keychain_account: CefText::new(super::KEYCHAIN_ACCOUNT),
             helper: text(&PathBuf::from("/a/oso.app/h")).unwrap(),
             framework: text(&PathBuf::from("/a/oso.app/f")).unwrap(),
             app: text(&PathBuf::from("/a/oso.app")).unwrap(),
@@ -361,6 +393,11 @@ mod tests {
             assert_eq!(strings::read(&settings.cache_path), "/s/browser/profile");
             assert_eq!(strings::read(&settings.main_bundle_path), "/a/oso.app");
             assert_eq!(strings::read(&settings.javascript_flags), "");
+            assert_eq!(
+                strings::read(&settings.keychain_service_name),
+                "oso Browser Safe Storage"
+            );
+            assert_eq!(strings::read(&settings.keychain_account_name), "oso");
         }
     }
 
