@@ -1,0 +1,258 @@
+//! What an embedded browser needs of the window layer (ADR 0206), with no browser in it: child
+//! views in oso's view, placed, shown, hidden and given the keyboard; the keys oso takes before
+//! a child view sees them; and the message pump's place in the state.
+//!
+//! Must not depend on: the run loop's hooks or the delegates.
+//!
+//! - A child view is a subview of oso's view, whose coordinates start at the top left. What it
+//!   is asked is done at once, as an embedded browser's own views are added and closed in
+//!   between, and an exit closes them from `Handler::exiting`. None of these calls the handler
+//!   back: they touch only the child views and the first responder, and oso's view does
+//!   nothing when it gains or loses the keyboard. Anything AppKit sent meanwhile would still not
+//!   enter the handler, as `State::deliver` never does while it runs: it holds the event or
+//!   drops it, as for any other. So text being composed in oso's view is the app's to commit
+//!   before it gives the keyboard to a child, as before it turns the input method off
+//!   (ADR 0077).
+//! - While a child view has the keyboard, the app's first look at a key-down asks the handler
+//!   (`Handler::claims_key`): a key it claims takes oso's own path, input method included, and
+//!   the child never sees it. A change of the modifiers is noted for oso and still goes on.
+
+use std::cell::{Cell, RefCell};
+use std::ffi::c_void;
+use std::ptr::{self, NonNull};
+use std::time::{Duration, Instant};
+
+use objc2::MainThreadOnly;
+use objc2::rc::{Retained, autoreleasepool};
+use objc2_app_kit::{NSEvent, NSEventType, NSView};
+use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+use super::handles::{Control, Window};
+use super::pump::{Loop, Pump};
+use super::{Delivery, State, key_text, keys};
+
+/// The window layer's part for embedding, in the state.
+#[derive(Default)]
+pub(super) struct Embed {
+    pub(super) pump: RefCell<Option<Loop>>,
+    /// The pump's work came due while the handler or the work ran.
+    owed: Cell<bool>,
+    /// The handler's answer to `claims_key`, while it is asked.
+    pub(super) claimed: Cell<bool>,
+}
+
+impl Embed {
+    /// Runs the pump's work, unless it is running already, and sets the timer for the fallback.
+    pub(super) fn run_work(&self, control: &Control) {
+        let taken = self
+            .pump
+            .borrow_mut()
+            .as_mut()
+            .and_then(|pump| pump.work.take());
+        let Some(mut work) = taken else {
+            self.owe_work();
+            return;
+        };
+        work(control);
+        // The work may have stopped the pump, or started another, whose work stands.
+        if let Some(pump) = self.pump.borrow_mut().as_mut()
+            && pump.work.is_none()
+        {
+            pump.work = Some(work);
+            pump.ran();
+        }
+    }
+
+    pub(super) fn owe_work(&self) {
+        self.owed.set(true);
+    }
+
+    /// Work owed while the handler ran runs as soon as the loop goes round.
+    pub(super) fn pay_owed_work(&self) {
+        if self.owed.take()
+            && let Some(pump) = self.pump.borrow().as_ref()
+        {
+            pump.arm(Instant::now());
+        }
+    }
+}
+
+impl Control {
+    /// Starts the message pump: `work` runs on the main thread when a [`Pump`] asks for it,
+    /// and at the latest `fallback` after it last ran. There is one pump; a second start
+    /// stops the first. `work` gets the running loop as a handler does, and what it asks of
+    /// the window is done once it returns.
+    pub fn start_pump(&self, fallback: Duration, work: impl FnMut(&Control) + 'static) -> Pump {
+        self.stop_pump();
+        let (pump_loop, pump) = Loop::install(self.state, fallback, Box::new(work));
+        pump_loop.arm(Instant::now());
+        *self.state.embed.pump.borrow_mut() = Some(pump_loop);
+        pump
+    }
+
+    /// Stops the message pump, if there is one: its work never runs again, and asking a
+    /// [`Pump`] does nothing. No work runs either once the handler has heard
+    /// `Handler::exiting`.
+    pub fn stop_pump(&self) {
+        let stopped = self.state.embed.pump.borrow_mut().take();
+        drop(stopped);
+    }
+}
+
+impl Window {
+    /// Adds a child view to the window, over oso's own, with no size until
+    /// [`ChildView::set_frame`].
+    pub fn add_child_view(&self) -> ChildView {
+        let (_, oso, _) = self.state.window.get().expect("a Window has a window");
+        let view = NSView::initWithFrame(NSView::alloc(self.state.mtm), NSRect::ZERO);
+        view.setWantsLayer(true);
+        oso.addSubview(&view);
+        ChildView {
+            state: self.state,
+            view,
+        }
+    }
+
+    /// Gives the keyboard back to oso's own view.
+    pub fn focus_oso(&self) {
+        if let Some((window, oso, _)) = self.state.window.get() {
+            window.makeFirstResponder(Some(oso));
+        }
+    }
+
+    /// Whether a child view, or a view inside one, has the keyboard.
+    pub fn child_has_focus(&self) -> bool {
+        self.state.child_has_focus()
+    }
+}
+
+/// A view in the window for another's views, such as an embedded browser's page, on the main
+/// thread. Sizes and places are physical pixels from the top left of the window's drawable
+/// area. Dropping it takes it out of the window.
+pub struct ChildView {
+    state: &'static State,
+    view: Retained<NSView>,
+}
+
+impl ChildView {
+    /// The view, an `NSView *`, for what puts its own views in it. It lives as long as this.
+    pub fn view_ptr(&self) -> NonNull<c_void> {
+        NonNull::from(&*self.view).cast()
+    }
+
+    /// Places the view, and sizes every view inside it to fill it.
+    pub fn set_frame(&self, x: u32, y: u32, width: u32, height: u32) {
+        let frame = points([x, y, width, height], self.state.scale_factor());
+        self.view.setFrame(frame);
+        let bounds = self.view.bounds();
+        let inner = self.view.subviews();
+        for index in 0..inner.count() {
+            inner.objectAtIndex(index).setFrame(bounds);
+        }
+    }
+
+    pub fn set_hidden(&self, hidden: bool) {
+        self.view.setHidden(hidden);
+    }
+
+    /// Gives the keyboard to the first view inside, or to this one if it holds none.
+    pub fn focus(&self) {
+        let Some((window, _, _)) = self.state.window.get() else {
+            return;
+        };
+        let inner = self.view.subviews().firstObject();
+        let target: &NSView = inner.as_deref().unwrap_or(&self.view);
+        window.makeFirstResponder(Some(target));
+    }
+
+    /// Takes the view out of the window, as dropping it does.
+    pub fn remove(self) {
+        drop(self);
+    }
+}
+
+impl Drop for ChildView {
+    fn drop(&mut self) {
+        // The keyboard goes back to oso first, so that no view outside the window keeps it.
+        if let Some((window, oso, _)) = self.state.window.get()
+            && let Some(responder) = window.firstResponder()
+            && let Some(responder) = responder.downcast_ref::<NSView>()
+            && (ptr::eq(responder, &*self.view) || responder.isDescendantOf(&self.view))
+        {
+            window.makeFirstResponder(Some(oso));
+        }
+        self.view.removeFromSuperview();
+    }
+}
+
+impl State {
+    /// The app's first look at `event`: whether oso takes it from a child view that has the
+    /// keyboard.
+    pub(super) fn takes_first(&'static self, event: &NSEvent) -> bool {
+        let kind = event.r#type();
+        if kind != NSEventType::KeyDown && kind != NSEventType::FlagsChanged {
+            return false;
+        }
+        let Some((window, oso, _)) = self.window.get() else {
+            return false;
+        };
+        let ours = event
+            .window(self.mtm)
+            .is_some_and(|target| ptr::eq(&*target, &**window));
+        if !ours || !self.child_has_focus() {
+            return false;
+        }
+        let held = keys::held(event.modifierFlags());
+        if kind == NSEventType::FlagsChanged {
+            self.during_event(|| oso.note_modifiers(held));
+            return false;
+        }
+        self.embed.claimed.set(false);
+        autoreleasepool(|pool| {
+            let key = key_text::key_input(event, pool);
+            self.deliver(Delivery::ClaimKey(held, key));
+        });
+        if !self.embed.claimed.take() {
+            return false;
+        }
+        self.during_event(|| oso.route_key(event));
+        true
+    }
+
+    fn child_has_focus(&self) -> bool {
+        let Some((window, oso, _)) = self.window.get() else {
+            return false;
+        };
+        window.firstResponder().is_some_and(|responder| {
+            responder.downcast_ref::<NSView>().is_some_and(|view| {
+                let oso: &NSView = oso;
+                !ptr::eq(view, oso) && view.isDescendantOf(oso)
+            })
+        })
+    }
+}
+
+/// A frame in pixels, `[x, y, width, height]`, in points at `scale`.
+fn points(pixels: [u32; 4], scale: f64) -> NSRect {
+    let [x, y, width, height] = pixels.map(|length| f64::from(length) / scale);
+    NSRect::new(NSPoint::new(x, y), NSSize::new(width, height))
+}
+
+#[cfg(test)]
+mod tests {
+    use objc2_foundation::{NSPoint, NSRect, NSSize};
+
+    use super::points;
+
+    #[test]
+    fn a_frame_in_pixels_is_in_points_at_the_scale() {
+        assert_eq!(
+            points([200, 100, 1600, 900], 2.0),
+            NSRect::new(NSPoint::new(100.0, 50.0), NSSize::new(800.0, 450.0))
+        );
+        assert_eq!(
+            points([3, 0, 7, 1], 1.0),
+            NSRect::new(NSPoint::new(3.0, 0.0), NSSize::new(7.0, 1.0))
+        );
+    }
+}

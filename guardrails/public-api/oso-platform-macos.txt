@@ -904,6 +904,15 @@ impl core::fmt::Debug for oso_platform::window::Wheel
 pub fn oso_platform::window::Wheel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Wheel
 impl core::marker::StructuralPartialEq for oso_platform::window::Wheel
+pub struct oso_platform::window::ChildView
+impl oso_platform::window::ChildView
+pub fn oso_platform::window::ChildView::focus(&self)
+pub fn oso_platform::window::ChildView::remove(self)
+pub fn oso_platform::window::ChildView::set_frame(&self, u32, u32, u32, u32)
+pub fn oso_platform::window::ChildView::set_hidden(&self, bool)
+pub fn oso_platform::window::ChildView::view_ptr(&self) -> core::ptr::non_null::NonNull<core::ffi::c_void>
+impl core::ops::drop::Drop for oso_platform::window::ChildView
+pub fn oso_platform::window::ChildView::drop(&mut self)
 pub struct oso_platform::window::Control
 impl oso_platform::window::Control
 pub fn oso_platform::window::Control::answer_quit(&self, bool)
@@ -912,6 +921,9 @@ pub fn oso_platform::window::Control::exit_requested(&self) -> bool
 pub fn oso_platform::window::Control::open_window(&self, &str) -> oso_platform::window::Window
 pub fn oso_platform::window::Control::sleep_when_idle(&self)
 pub fn oso_platform::window::Control::wake_at(&self, std::time::Instant)
+impl oso_platform::window::Control
+pub fn oso_platform::window::Control::start_pump(&self, core::time::Duration, impl core::ops::function::FnMut(&oso_platform::window::Control) + 'static) -> oso_platform::window::Pump
+pub fn oso_platform::window::Control::stop_pump(&self)
 pub struct oso_platform::window::CursorArea
 pub oso_platform::window::CursorArea::height: f32
 pub oso_platform::window::CursorArea::width: f32
@@ -977,6 +989,11 @@ impl core::fmt::Debug for oso_platform::window::Position
 pub fn oso_platform::window::Position::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Position
 impl core::marker::StructuralPartialEq for oso_platform::window::Position
+pub struct oso_platform::window::Pump
+impl oso_platform::window::Pump
+pub fn oso_platform::window::Pump::schedule(&self, core::time::Duration)
+impl core::clone::Clone for oso_platform::window::Pump
+pub fn oso_platform::window::Pump::clone(&self) -> oso_platform::window::Pump
 pub struct oso_platform::window::RenderTarget
 impl core::marker::Send for oso_platform::window::RenderTarget
 impl core::marker::Sync for oso_platform::window::RenderTarget
@@ -990,6 +1007,10 @@ pub fn oso_platform::window::Waker<T>::send(&self, T) -> bool
 impl<T> core::clone::Clone for oso_platform::window::Waker<T>
 pub fn oso_platform::window::Waker<T>::clone(&self) -> Self
 pub struct oso_platform::window::Window
+impl oso_platform::window::Window
+pub fn oso_platform::window::Window::add_child_view(&self) -> oso_platform::window::ChildView
+pub fn oso_platform::window::Window::child_has_focus(&self) -> bool
+pub fn oso_platform::window::Window::focus_oso(&self)
 impl oso_platform::window::Window
 pub fn oso_platform::window::Window::discard_composition(&self)
 pub fn oso_platform::window::Window::ime_excerpt_extent(&self) -> core::option::Option<(usize, usize)>
@@ -1015,6 +1036,7 @@ pub fn oso_platform::window::Window::set_secure_input(&self, bool)
 pub fn oso_platform::window::Window::set_visible(&self, bool)
 pub trait oso_platform::window::Handler<T>
 pub fn oso_platform::window::Handler::before_waiting(&mut self, &oso_platform::window::Control)
+pub fn oso_platform::window::Handler::claims_key(&mut self, &oso_platform::window::Control, oso_platform::window::Held, &oso_platform::window::KeyInput<'_>) -> bool
 pub fn oso_platform::window::Handler::exiting(&mut self)
 pub fn oso_platform::window::Handler::quit_requested(&mut self, &oso_platform::window::Control, oso_platform::window::QuitReason) -> oso_platform::window::QuitAnswer
 pub fn oso_platform::window::Handler::resume(&mut self, &oso_platform::window::Control)

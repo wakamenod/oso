@@ -8,7 +8,25 @@ use objc2_app_kit::{NSEvent, NSEventModifierFlags};
 use objc2_foundation::{NSString, ns_string};
 
 use super::keys;
-use crate::window::{Held, SystemKey};
+use crate::window::{Held, KeyInput, SystemKey};
+
+/// The key `event` is, by the names oso uses, borrowed for as long as `pool`, which must be
+/// the innermost autorelease pool.
+pub(super) fn key_input<'p>(event: &NSEvent, pool: AutoreleasePool<'p>) -> KeyInput<'p> {
+    // A named key needs neither text.
+    let (key, base) = match keys::named(event.keyCode()) {
+        Some(named) => (SystemKey::Named(named), SystemKey::Named(named)),
+        None => {
+            let (key, base) = key_texts(event, pool);
+            (system_key(key), system_key(base))
+        }
+    };
+    KeyInput {
+        key,
+        base,
+        repeat: event.isARepeat(),
+    }
+}
 
 /// The text of the key `event` is, and of its base key, borrowed for as long as `pool`
 /// (ADR 0033). With Control or Command held, the key is what Shift alone types, or the
@@ -58,7 +76,7 @@ pub(super) fn key_texts<'p>(
 /// `string`'s text, kept until `pool` ends.
 fn text_in<'p>(string: Option<Retained<NSString>>, pool: AutoreleasePool<'p>) -> Option<&'p str> {
     let string = string?;
-    // SAFETY: `pool` is the innermost autorelease pool here, as the view's `deliver_key` makes
+    // SAFETY: `pool` is the innermost autorelease pool here, as the callers of `key_input` make
     // it, which both calls need; `string` is kept in it, NSString's text does not change while
     // it is borrowed, and the key that borrows it lives inside the pool.
     Some(unsafe { Retained::autorelease(string, pool).to_str(pool) })

@@ -3,9 +3,13 @@
 //!
 //! Must not depend on: the run loop's hooks or the delegates, which call in here.
 
+use objc2_app_kit::{NSScreen, NSWindowOcclusionState};
+use objc2_foundation::MainThreadMarker;
 use objc2_quartz_core::CAMetalLayer;
 
-use super::{Delivery, State, pixels};
+use std::time::Instant;
+
+use super::{Delivery, State, gate};
 use crate::window::Event;
 
 impl State {
@@ -84,4 +88,45 @@ impl State {
             .get()
             .map_or(1.0, |(window, _, _)| window.backingScaleFactor())
     }
+
+    /// A frame owed to a hidden window: drawn now if the window is visible, and otherwise
+    /// looked at again soon. The window is read only while one is owed.
+    pub(super) fn check_hidden_frame(&self) -> Option<Instant> {
+        let mut frame = self.hidden_frame.get();
+        if !frame.owed() {
+            return None;
+        }
+        let visible = self.window.get().is_some_and(|(window, _, _)| {
+            window
+                .occlusionState()
+                .contains(NSWindowOcclusionState::Visible)
+        });
+        let check = frame.check(visible, Instant::now());
+        self.hidden_frame.set(frame);
+        match check {
+            gate::HiddenCheck::Draw => {
+                self.redraw.set(true);
+                None
+            }
+            gate::HiddenCheck::LookAgain(at) => Some(at),
+            gate::HiddenCheck::Nothing => None,
+        }
+    }
+}
+
+/// A length in points times the scale, as whole pixels.
+#[expect(
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "a window's size is far inside u32, and never negative"
+)]
+pub(super) fn pixels(length: f64) -> u32 {
+    length.round().max(0.0) as u32
+}
+
+/// The height of the screen with the menu bar, in points, which places are measured from.
+pub(super) fn primary_screen_height(mtm: MainThreadMarker) -> f64 {
+    NSScreen::screens(mtm)
+        .firstObject()
+        .map_or(0.0, |screen| screen.frame().size.height)
 }

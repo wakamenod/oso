@@ -12,8 +12,10 @@
 
 use objc2::msg_send;
 use objc2::rc::Retained;
-use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
-use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager};
+use objc2_app_kit::{
+    NSApplication, NSApplicationTerminateReply, NSEvent, NSEventModifierFlags, NSEventType,
+};
+use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager, NSPoint};
 
 use super::{Delivery, Pending, State};
 use crate::window::{QuitAnswer, QuitReason};
@@ -114,6 +116,31 @@ impl State {
     pub(super) fn answer_held_quit(&self, yes: bool) {
         if self.quit_held.replace(false) {
             NSApplication::sharedApplication(self.mtm).replyToApplicationShouldTerminate(yes);
+        }
+    }
+
+    /// Stops the loop at the end of the current event, and posts one so that it comes at
+    /// once.
+    pub(super) fn stop(&self) {
+        let app = NSApplication::sharedApplication(self.mtm);
+        // No more user events reach a handler that will not run again.
+        if let Some(hooks) = self.hooks.get() {
+            hooks.wake.close();
+        }
+        app.stop(None);
+        let event = NSEvent::otherEventWithType_location_modifierFlags_timestamp_windowNumber_context_subtype_data1_data2(
+            NSEventType::ApplicationDefined,
+            NSPoint::new(0.0, 0.0),
+            NSEventModifierFlags::empty(),
+            0.0,
+            0,
+            None,
+            0,
+            0,
+            0,
+        );
+        if let Some(event) = event {
+            app.postEvent_atStart(&event, true);
         }
     }
 }
