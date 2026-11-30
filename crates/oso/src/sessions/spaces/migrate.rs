@@ -18,7 +18,6 @@ use std::path::{Path, PathBuf};
 
 use oso_core::project::MAX_GIT_FILE;
 
-use super::dir::identity;
 use super::stored::{Member, SpaceId, Stored, last_component, same, slug, unique};
 use crate::project::linked_worktree;
 use crate::sessions::record::Remembered;
@@ -55,9 +54,9 @@ pub fn from_sessions(
                 };
                 let taken = |name: &str| spaces.iter().any(|space| space.name == name);
                 let name = unique(&slug(&last_component(&repo)), &taken);
-                let member = Member {
-                    identity: fs::symlink_metadata(&repo).ok().and_then(|m| identity(&m)),
-                    root: repo,
+                let member = match fs::symlink_metadata(&repo) {
+                    Ok(meta) => super::dir::member(repo, &meta),
+                    Err(_) => Member::at(&repo),
                 };
                 spaces.push(Stored::of_repository(id, name, member, now));
                 spaces.len() - 1

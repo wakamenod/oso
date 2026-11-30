@@ -150,13 +150,14 @@ impl<'a> Parts<'a> {
         let named = candidates
             .shown(shown.rows)
             .map(|(_, candidate)| (candidate.text(), candidate.binding()));
-        let column = minibuffer::annotation_column(named, shown.columns);
+        let lead = row::lead_of(candidates.shown(shown.rows).map(|(_, candidate)| candidate));
+        let column = row::annotation_column(named, shown.columns, lead);
         let mut highlights = Vec::new();
         let rows = candidates
             .shown(shown.rows)
             .enumerate()
             .map(|(row, (_, candidate))| {
-                let at = (shown.columns, column);
+                let at = (shown.columns, column, lead);
                 // A search's row: its path and line, then its text, matched by the search.
                 if let Some((prefix, found)) =
                     self.search_rows.as_ref().and_then(|rows| rows.get(row))

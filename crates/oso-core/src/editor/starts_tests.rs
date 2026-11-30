@@ -52,7 +52,8 @@ fn found(path: &str, inode: u64) -> Found {
     Found {
         root: RootIdentity {
             path: PathBuf::from(path),
-            identity: cfg!(unix).then_some((1, inode)),
+            identity: cfg!(unix)
+                .then_some(crate::project::DirIdentity::Device { device: 1, inode }),
         },
         worktree_of: None,
         checked_main: None,

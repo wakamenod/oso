@@ -23,6 +23,7 @@ pub mod orchestrator;
 pub mod plain;
 pub mod probe;
 pub mod record;
+pub mod rekey;
 pub mod stored;
 pub mod summary;
 

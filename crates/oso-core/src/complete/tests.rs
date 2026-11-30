@@ -565,3 +565,25 @@ fn a_case_that_starts_to_count_narrows_only_in_ascii() {
         assert_eq!(shown(&typed), shown(&fresh), "{old:?} then {new:?}");
     }
 }
+
+#[test]
+fn a_mark_is_drawn_but_never_matched_and_a_copy_keeps_it() {
+    let marked = candidate("fix-login").with_mark('⚠');
+    assert_eq!(marked.mark(), Some('⚠'));
+    assert_eq!(candidate("fix-login").mark(), None);
+    assert!(!Query::parse("⚠").matches(&marked));
+    assert!(Query::parse("fix").matches(&marked));
+    assert_eq!(marked.duplicate().mark(), marked.mark());
+}
+
+#[test]
+fn a_mark_makes_a_candidate_no_larger() {
+    // Lists hold a candidate for each file of a project: the mark sits in what was padding.
+    assert_eq!(
+        std::mem::size_of::<Candidate>(),
+        std::mem::size_of::<Box<str>>() * 3
+            + std::mem::size_of::<super::Folded>() * 2
+            + std::mem::size_of::<Option<Box<super::Folded>>>()
+            + 8
+    );
+}

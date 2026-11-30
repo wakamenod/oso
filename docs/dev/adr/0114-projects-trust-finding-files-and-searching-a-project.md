@@ -1,6 +1,6 @@
 # 0114. Projects, their trust, finding their files and searching them
 
-- Status: Accepted, amended by 0116, 0138, 0141, 0163 and 0165
+- Status: Accepted, amended by 0116, 0138, 0141, 0163, 0165 and 0204
 - Date: 2026-11-12
 
 ## Context

@@ -149,12 +149,67 @@ fn worktree_main(gitdir: &Path) -> Option<&Path> {
     gitdir.parent()?.parent()?.parent()
 }
 
-/// A project's root and, where the system has them, the directory's device and inode. A
-/// directory deleted and made again at the same path is another one (ADR 0114).
+/// What a record keeps to know a directory again (ADR 0204).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DirIdentity {
+    /// Its volume's UUID and its inode, which a restart of the machine keeps: macOS.
+    Volume { volume: [u8; 16], inode: u64 },
+    /// Its device and inode: Linux, a volume with no UUID, and records written before
+    /// ADR 0204, whose device a restart may change on macOS.
+    Device { device: u64, inode: u64 },
+}
+
+/// Where a UUID's text has a hyphen: `8-4-4-4-12` hexadecimal digits.
+const HYPHENS: [usize; 4] = [8, 13, 18, 23];
+
+/// A volume's UUID as oso's records write it (ADR 0204): lowercase hexadecimal, hyphenated
+/// `8-4-4-4-12`.
+pub fn uuid_text(uuid: [u8; 16]) -> String {
+    use std::fmt::Write as _;
+    let mut text = String::with_capacity(36);
+    for byte in uuid {
+        if HYPHENS.contains(&text.len()) {
+            text.push('-');
+        }
+        let _ = write!(text, "{byte:02x}");
+    }
+    text
+}
+
+/// A UUID from its text as [`uuid_text`] writes it, and in no other spelling, so that a record
+/// reads one way only.
+pub fn parse_uuid(text: &str) -> Option<[u8; 16]> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 36 {
+        return None;
+    }
+    let mut digits = Vec::with_capacity(32);
+    for (at, &b) in bytes.iter().enumerate() {
+        if HYPHENS.contains(&at) {
+            if b != b'-' {
+                return None;
+            }
+            continue;
+        }
+        digits.push(match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            _ => return None,
+        });
+    }
+    let mut uuid = [0; 16];
+    for (byte, pair) in uuid.iter_mut().zip(digits.chunks_exact(2)) {
+        *byte = pair[0] << 4 | pair[1];
+    }
+    Some(uuid)
+}
+
+/// A project's root and, where the system has them, what knows the directory again (ADR 0114,
+/// ADR 0204). A directory deleted and made again at the same path is another one.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RootIdentity {
     pub path: PathBuf,
-    pub identity: Option<(u64, u64)>,
+    pub identity: Option<DirIdentity>,
 }
 
 /// What the host found of a file's project.
@@ -198,9 +253,9 @@ impl Project {
         &self.found.root.path
     }
 
-    /// Its root's device and inode as they were when it was found, where the system has them,
-    /// so that a worker can look again before running anything there.
-    pub fn identity(&self) -> Option<(u64, u64)> {
+    /// Its root's identity as it was when it was found, where the system has one, so that a
+    /// worker can look again before running anything there.
+    pub fn identity(&self) -> Option<DirIdentity> {
         self.found.root.identity
     }
 

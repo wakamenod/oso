@@ -17,7 +17,13 @@ const ASKED: Claims<'static> = Claims::Asked { home: None };
 
 #[test]
 fn only_a_resume_with_no_buffer_open_and_a_root_not_listed_asks_its_claim() {
-    let other = record(Path::new(OTHER), Some((1, 2)));
+    let other = record(
+        Path::new(OTHER),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let read = Some(TrustRecord::Read(&other));
     assert_eq!(said_with(None, read, true, ASKED), Ok("claimed"));
     // A new start, a fork, an adoption and a moved session.
@@ -31,7 +37,13 @@ fn only_a_resume_with_no_buffer_open_and_a_root_not_listed_asks_its_claim() {
         "with no record asked, there is none to trust its repository"
     );
     // A root the record holds is the record's to judge, whatever identity it holds it with.
-    let listed = record(Path::new(ROOT), Some((1, 2)));
+    let listed = record(
+        Path::new(ROOT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let held = Some(TrustRecord::Read(&listed));
     assert_eq!(said_with(None, held, true, ASKED), Ok("listed"));
     // An open buffer decides.
@@ -85,19 +97,40 @@ fn kept(list: &TrustList) -> Kept {
 
 #[test]
 fn a_claims_start_under_way_is_taken_back_as_any_root_of_the_record_goes() {
-    let list = record(Path::new(OTHER), Some((1, 2)));
+    let list = record(
+        Path::new(OTHER),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let kept = kept(&list);
     let read = |list: &TrustList| kept.still_trusted(None, TrustRecord::Read(list));
     assert!(read(&list), "an event that changes nothing");
     let mut wider = list.format();
-    wider.push_str(&record(Path::new(ROOT), Some((3, 4))).format());
+    wider.push_str(
+        &record(
+            Path::new(ROOT),
+            Some(oso_core::project::DirIdentity::Device {
+                device: 3,
+                inode: 4,
+            }),
+        )
+        .format(),
+    );
     let (wider, skipped) = TrustList::parse(&wider);
     assert_eq!(skipped, 0);
     assert!(read(&wider), "another root trusted");
     assert!(!read(&TrustList::default()), "its repository untrusted");
     #[cfg(unix)]
     assert!(
-        !read(&record(Path::new(OTHER), Some((1, 9)))),
+        !read(&record(
+            Path::new(OTHER),
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 9
+            })
+        )),
         "trusted as another directory"
     );
     assert!(!kept.still_trusted(None, TrustRecord::Refused));
@@ -225,7 +258,13 @@ mod looks {
     #[test]
     fn its_main_repository_must_be_listed_as_the_directory_it_is() {
         let pair = Pair::at("main", "beside");
-        let elsewhere = record(&pair.base.join("elsewhere"), Some((1, 2)));
+        let elsewhere = record(
+            &pair.base.join("elsewhere"),
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+        );
         refused(&elsewhere, &pair.worktree, NoClaim::Unlisted);
         refused(&TrustList::default(), &pair.worktree, NoClaim::Unlisted);
         let list = pair.list();
@@ -243,7 +282,16 @@ mod looks {
     fn a_listed_root_never_falls_back_to_its_claim() {
         let pair = Pair::new("listed");
         let mut lines = pair.list().format();
-        lines.push_str(&record(&pair.worktree, Some((1, 2))).format());
+        lines.push_str(
+            &record(
+                &pair.worktree,
+                Some(oso_core::project::DirIdentity::Device {
+                    device: 1,
+                    inode: 2,
+                }),
+            )
+            .format(),
+        );
         let (list, skipped) = TrustList::parse(&lines);
         assert_eq!(skipped, 0);
         let record = Some(TrustRecord::Read(&list));

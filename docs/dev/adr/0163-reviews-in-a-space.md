@@ -1,6 +1,6 @@
 # 0163. Reviews in a space
 
-- Status: Accepted, amended by 0169, 0176 and 0185; "Submit once pasted, as amended" (2026-11-22); "A native
+- Status: Accepted, amended by 0169, 0176, 0185 and 0204; "Submit once pasted, as amended" (2026-11-22); "A native
   session's question, as amended" (2026-11-22)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.

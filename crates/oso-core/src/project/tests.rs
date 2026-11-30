@@ -156,3 +156,22 @@ fn a_verbatim_root_is_the_plain_path_git_writes() {
     assert!(!same(r"\\?\C:\w\oso", "D:/w/oso"));
     assert!(!same(r"\\?\C:\w\oso", r"\\host\C$\w\oso"));
 }
+
+#[test]
+fn a_uuid_reads_back_in_one_spelling_only() {
+    let uuid: [u8; 16] = std::array::from_fn(|at| u8::try_from(at * 17).unwrap());
+    let text = uuid_text(uuid);
+    assert_eq!(text, "00112233-4455-6677-8899-aabbccddeeff");
+    assert_eq!(parse_uuid(&text), Some(uuid));
+    for other in [
+        "00112233-4455-6677-8899-AABBCCDDEEFF",
+        "0011223344556677-8899-aabbccddeeff",
+        "00112233-4455-6677-8899-aabbccddeef",
+        "00112233-4455-6677-8899-aabbccddeeff0",
+        "00112233+4455-6677-8899-aabbccddeeff",
+        "00112233-4455-6677-8899-aabbccddeefg",
+        "",
+    ] {
+        assert_eq!(parse_uuid(other), None, "{other}");
+    }
+}

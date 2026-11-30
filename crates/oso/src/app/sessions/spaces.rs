@@ -327,7 +327,7 @@ impl App {
         &mut self,
         id: &SpaceId,
         made: Result<Made, String>,
-        identities: Vec<(PathBuf, Option<(u64, u64)>)>,
+        identities: Vec<Member>,
     ) {
         self.hosting.spaces.making.remove(id);
         let show = self.hosting.spaces.show_directory.remove(id);
@@ -337,18 +337,20 @@ impl App {
         let Some(at) = spaces.find(id) else {
             return;
         };
-        for (root, identity) in identities {
-            spaces.set_identity(at, &root, identity);
+        for looked in &identities {
+            spaces.set_identity(at, looked);
         }
         match made {
             Ok(Made {
                 path,
                 identity,
+                device,
                 name,
                 asked,
             }) => {
                 let names = (name.as_str(), asked.as_str());
-                spaces.set_directory(at, path.clone(), identity, names, &taken, now_ms());
+                let kept = (identity, device);
+                spaces.set_directory(at, path.clone(), kept, names, &taken, now_ms());
                 if show {
                     self.show_listing(path);
                 }

@@ -12,12 +12,12 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use oso_core::editor::Editor;
-use oso_core::project::{Found, ProjectId, RootIdentity, TrustList};
+use oso_core::project::{DirIdentity, Found, ProjectId, RootIdentity, TrustList};
 
-use super::path::identity_of;
+use super::dir_identity::{dir_identity_of, still_kept};
 
-/// The root of a project that is trusted to run git, with its device and inode as the project
-/// was found. [`TrustedRoot::of`] makes one from a trusted project, and
+/// The root of a project that is trusted to run git, with its identity as the project was
+/// found (ADR 0204). [`TrustedRoot::of`] makes one from a trusted project, and
 /// [`TrustedRoot::of_member`] one from an issue space's repository the trust list holds by path
 /// and identity, or a native session's root with no open buffer of its project (ADR 0165, part
 /// 4a); the latter is made fresh for each use, so its users ask the trust list again.
@@ -65,7 +65,7 @@ impl TrustedRoot {
     pub(crate) fn of_member(
         list: &TrustList,
         path: &Path,
-        identity: Option<(u64, u64)>,
+        identity: Option<DirIdentity>,
     ) -> Option<TrustedRoot> {
         let root = RootIdentity {
             path: path.to_owned(),
@@ -96,14 +96,14 @@ impl TrustedRoot {
         TrustedRoot { revoked, ..self }
     }
 
-    /// The device and inode it was trusted with, where the system has them.
-    pub(crate) fn identity(&self) -> Option<(u64, u64)> {
+    /// The identity it was trusted with, where the system has one.
+    pub(crate) fn identity(&self) -> Option<DirIdentity> {
         self.root.identity
     }
 
     #[cfg(test)]
     pub(crate) fn for_tests(path: PathBuf) -> TrustedRoot {
-        let identity = identity_of(&path);
+        let identity = dir_identity_of(&path);
         TrustedRoot {
             root: RootIdentity { path, identity },
             made: Made::Listed,
@@ -116,10 +116,10 @@ impl TrustedRoot {
     /// it, which it belongs with as ADR 0114 has it (ADR 0121). Its revocation is this root's.
     /// It looks at the disk, so the job calls it.
     pub(crate) fn for_worktree(&self, path: PathBuf, main: &Path) -> TrustedRoot {
-        let identity = identity_of(&path);
+        let identity = dir_identity_of(&path);
         let main = RootIdentity {
             path: main.to_owned(),
-            identity: identity_of(main),
+            identity: dir_identity_of(main),
         };
         TrustedRoot {
             root: RootIdentity { path, identity },
@@ -187,11 +187,11 @@ impl TrustedRoot {
         !self.still_there()
     }
 
-    /// Whether the root is still the directory that was trusted, by its device and inode where
-    /// the system has them, not following a link.
+    /// Whether the root is still the directory that was trusted, by its identity, in the kind
+    /// it was kept in, where the system has one, not following a link.
     fn still_there(&self) -> bool {
         match self.root.identity {
-            Some(identity) => identity_of(&self.root.path) == Some(identity),
+            Some(identity) => still_kept(identity, &self.root.path),
             None => {
                 std::fs::symlink_metadata(&self.root.path).is_ok_and(|metadata| metadata.is_dir())
             }

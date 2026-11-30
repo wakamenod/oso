@@ -28,7 +28,10 @@ fn space() -> Stored {
         1,
     );
     stored.directory = Some(directory());
-    stored.directory_identity = Some((1, 2));
+    stored.directory_identity = Some(oso_core::project::DirIdentity::Device {
+        device: 1,
+        inode: 2,
+    });
     stored.orchestrator = Some(id(1));
     stored.earlier = vec![id(2)];
     stored
@@ -151,7 +154,7 @@ fn order(gate: ByGate, space: Option<crate::sessions::start::SpaceStart>) -> sup
 }
 
 fn checks(
-    made: Option<(u64, u64)>,
+    made: Option<oso_core::project::DirIdentity>,
     in_space_directory: bool,
 ) -> crate::sessions::start::SpaceStart {
     crate::sessions::start::SpaceStart {
@@ -171,21 +174,53 @@ fn gate() -> ByGate {
         id: &one,
         persons_there: false,
     };
-    ByGate::Gate(judge(&space(), Some(Path::new(ROOT)), &directory(), standing).unwrap())
+    ByGate::Gate(Box::new(
+        judge(&space(), Some(Path::new(ROOT)), &directory(), standing).unwrap(),
+    ))
 }
 
 #[test]
 fn the_start_thread_takes_a_gate_only_where_the_spaces_checks_looked() {
-    let passes = settle(&mut order(gate(), Some(checks(Some((1, 2)), true))));
+    let passes = settle(&mut order(
+        gate(),
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            true,
+        )),
+    ));
     assert!(passes.is_ok_and(|gate| gate.is_some()));
     for space in [
         None,
-        Some(checks(Some((1, 2)), false)),
-        Some(checks(Some((3, 4)), true)),
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            false,
+        )),
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 3,
+                inode: 4,
+            }),
+            true,
+        )),
     ] {
         assert!(settle(&mut order(gate(), space)).is_err());
     }
-    let mut elsewhere = order(gate(), Some(checks(Some((1, 2)), true)));
+    let mut elsewhere = order(
+        gate(),
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            true,
+        )),
+    );
     elsewhere.directory = Path::new(ROOT).join("other");
     assert!(settle(&mut elsewhere).is_err());
     assert!(settle(&mut order(ByGate::Waits, None)).is_err());
@@ -198,14 +233,32 @@ fn a_gate_taken_back_refuses_the_start() {
     if let ByGate::Gate(gate) = &gate {
         gate.clone().revoke();
     }
-    let refused = settle(&mut order(gate, Some(checks(Some((1, 2)), true))));
+    let refused = settle(&mut order(
+        gate,
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            true,
+        )),
+    ));
     assert_eq!(refused.err().as_deref(), Some(super::TAKEN_BACK));
 }
 
 /// An order never runs under a project's trust and a space's gate at once.
 #[test]
 fn an_order_judged_by_the_record_too_is_refused() {
-    let mut both = order(gate(), Some(checks(Some((1, 2)), true)));
+    let mut both = order(
+        gate(),
+        Some(checks(
+            Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            true,
+        )),
+    );
     if let crate::sessions::start::Runs::Native(native) = &mut both.runs {
         native.trust = crate::sessions::start::trust::ByRecord::Unread;
     }

@@ -340,11 +340,17 @@ impl App {
     }
 }
 
-/// What a refusal of `member` is kept for: its device and inode where the system has them,
-/// so that another path to it is refused too, else its real path.
+/// What a refusal of `member` is kept for: its identity where the system has one, so that
+/// another path to it is refused too, else its real path.
 fn refusal_key(member: &Member) -> String {
+    use oso_core::project::DirIdentity;
     member.identity.map_or_else(
         || shown(&member.root),
-        |(device, inode)| format!("{device}:{inode}"),
+        |identity| match identity {
+            DirIdentity::Device { device, inode } => format!("{device}:{inode}"),
+            DirIdentity::Volume { volume, inode } => {
+                format!("{}:{inode}", oso_core::project::uuid_text(volume))
+            }
+        },
     )
 }

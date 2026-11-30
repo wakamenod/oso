@@ -1,6 +1,6 @@
 # 0121. Agent sessions and spaces
 
-- Status: Accepted, amended by 0126, 0128, 0131, 0132, 0135, 0136, 0138, 0140, 0141, 0143, 0145, 0151, 0153, 0155, 0160, 0161, 0162, 0163, 0165, 0170, 0173, 0176, 0177, 0179, 0181, 0185 and 0194;
+- Status: Accepted, amended by 0126, 0128, 0131, 0132, 0135, 0136, 0138, 0140, 0141, 0143, 0145, 0151, 0153, 0155, 0160, 0161, 0162, 0163, 0165, 0170, 0173, 0176, 0177, 0179, 0181, 0185, 0194 and 0204;
   "Merged work is not ready for review, as amended" (2026-11-17); "Removal archives its
   sessions, as amended" (2026-11-18); "An incomplete registry read refuses, as amended"
   (2026-11-22); "An unverifiable registry entry is busy, as amended" (2026-11-22); "Every
@@ -1049,7 +1049,8 @@ approved these points:
 - **`ArgSpec::Listed` completes over a list the host gave** with `Editor::set_listed`, read
   back with `Editor::listed_candidates(&self, list: &str) -> Arc<[Candidate]>`, a public item
   beyond the plan's list. `session-switch` lists sessions by buffer name, annotated with
-  their state, space and recap, so `&needs` finds those that need input; `space-switch` lists
+  their state, space and recap, so `&needs` finds those that need input (since 2026-11-30 as
+  `*Spaces*`' tree calls them: ADR 0136, "Session switches, as amended"); `space-switch` lists
   spaces. The agent channel cannot answer a `Listed` prompt: its candidates hold recaps.
 - **Recaps come from the rules**: an optional `recap` pattern on each rule, and
   `recap_region` for where it looks (see [agent-rules.md](../agent-rules.md)). The worker

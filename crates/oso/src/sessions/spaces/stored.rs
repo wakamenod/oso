@@ -9,6 +9,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use oso_core::project::DirIdentity;
+
 use crate::sessions::identity::SessionId;
 
 /// The longest name of a space, its slug, in bytes.
@@ -71,12 +73,16 @@ impl fmt::Debug for SpaceId {
     }
 }
 
-/// A repository of a space: its main checkout's root, and the root's device and inode where the
-/// system has them and they were looked at, as `trusted-projects` keys trust (ADR 0114).
+/// A repository of a space: its main checkout's root, and the root's identity where the system
+/// has one and it was looked at, as `trusted-projects` keys trust (ADR 0114, ADR 0204).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Member {
     pub root: PathBuf,
-    pub identity: Option<(u64, u64)>,
+    pub identity: Option<DirIdentity>,
+    /// The device a volume's identity was read on, which the record writes with its inode for
+    /// the builds before ADR 0204, as these read a device and inode only. None for a device's
+    /// identity, which holds it.
+    pub device: Option<u64>,
 }
 
 impl Member {
@@ -85,6 +91,7 @@ impl Member {
         Self {
             root: root.to_owned(),
             identity: None,
+            device: None,
         }
     }
 
@@ -114,8 +121,10 @@ pub struct Stored {
     /// Its own directory, once it has one: a space made from repository spaces gets it at its
     /// first use, from the root in force then.
     pub directory: Option<PathBuf>,
-    /// The directory's device and inode when oso made it.
-    pub directory_identity: Option<(u64, u64)>,
+    /// The directory's identity when oso made it (ADR 0204).
+    pub directory_identity: Option<DirIdentity>,
+    /// The device a volume's identity of the directory was read on, as [`Member::device`].
+    pub directory_device: Option<u64>,
     pub archived: bool,
     /// The orchestrator's session, while it has one (step 3).
     pub orchestrator: Option<SessionId>,
@@ -140,6 +149,7 @@ impl Stored {
             members: vec![member],
             directory: None,
             directory_identity: None,
+            directory_device: None,
             archived: false,
             orchestrator: None,
             earlier: Vec::new(),

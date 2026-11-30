@@ -177,7 +177,7 @@ fn instructions_with_a_second_name_others_can_write_or_in_a_shared_directory_are
 #[test]
 fn a_space_directory_under_tmp_is_refused_as_tmp_is_shared() {
     let scratch = Scratch::in_temp("tmp");
-    let (path, identity) = dir::make(&scratch.0.join("spaces"), "x", &[]).unwrap();
+    let (path, identity, _) = dir::make(&scratch.0.join("spaces"), "x", &[]).unwrap();
     let refused = check_before_start(&path, identity, &[]);
     assert!(matches!(refused, Err(Refusal::Shared(_))), "{refused:?}");
 }
@@ -186,7 +186,7 @@ fn a_space_directory_under_tmp_is_refused_as_tmp_is_shared() {
 fn a_shared_directory_anywhere_above_refuses_the_start_sticky_or_not() {
     let scratch = Scratch::new("shared");
     let root = scratch.0.join("spaces");
-    let (path, identity) = dir::make(&root, "x", &[]).unwrap();
+    let (path, identity, _) = dir::make(&root, "x", &[]).unwrap();
     check_before_start(&path, identity, &[]).unwrap();
     // A sticky, world-writable directory on the way, as /tmp is.
     fs::set_permissions(&scratch.0, fs::Permissions::from_mode(0o1777)).unwrap();
@@ -204,7 +204,7 @@ fn a_root_reached_through_a_link_is_checked_on_its_real_path_too() {
     fs::set_permissions(shared.join("real"), fs::Permissions::from_mode(0o700)).unwrap();
     let link = scratch.0.join("link");
     std::os::unix::fs::symlink(shared.join("real"), &link).unwrap();
-    let (path, identity) = dir::make(&link, "x", &[]).unwrap();
+    let (path, identity, _) = dir::make(&link, "x", &[]).unwrap();
     check_before_start(&path, identity, &[]).unwrap();
     // A sticky, world-writable directory above the real path alone.
     fs::set_permissions(&shared, fs::Permissions::from_mode(0o1777)).unwrap();
@@ -227,15 +227,17 @@ fn a_repository_put_in_anothers_place_is_left_out() {
     let moved = scratch.0.join("moved");
     fs::create_dir_all(&kept).unwrap();
     fs::create_dir_all(&moved).unwrap();
-    let identity = |path: &Path| dir::identity(&fs::symlink_metadata(path).unwrap());
+    let identity = |path: &Path| dir::identity(path, &fs::symlink_metadata(path).unwrap());
     let members = vec![
         Member {
             root: kept.clone(),
             identity: identity(&kept),
+            device: None,
         },
         Member {
             root: moved.clone(),
             identity: identity(&moved),
+            device: None,
         },
         Member::at(&scratch.0.join("new")),
         // There, but with no identity kept: which directory was meant is unknown.
@@ -244,6 +246,7 @@ fn a_repository_put_in_anothers_place_is_left_out() {
         Member {
             root: PathBuf::from("/"),
             identity: identity(Path::new("/")),
+            device: None,
         },
     ];
     // Another directory at `moved`'s place; `new` is not there at all.

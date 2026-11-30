@@ -6,8 +6,11 @@
 
 use std::ops::Range;
 
+use oso_core::complete::Candidate;
 use oso_core::minibuffer::{self, cells_of};
 use oso_render::{Face, Span};
+
+use crate::sessions::list::{MARKS, mark_face};
 
 /// What a line break in a `M-y` row reads as, drawn in the annotation's face (ADR 0091).
 pub(super) const LINE_BREAK: &str = "⤶";
@@ -38,21 +41,60 @@ fn push_spaces(spans: &mut Vec<Span<'_>>, mut n: usize) {
     }
 }
 
-/// The spans of a candidate's row of `columns` cells: its text with what matched in
+/// The cells a candidate's mark takes before its text: the mark and a space (ADR 0136).
+const MARK_CELLS: usize = 2;
+
+/// The cells the rows of `candidates` take before their texts: a mark's, where one has a mark,
+/// so that every text starts in one column.
+pub(super) fn lead_of<'c>(mut candidates: impl Iterator<Item = &'c Candidate>) -> usize {
+    if candidates.any(|candidate| candidate.mark().is_some()) {
+        MARK_CELLS
+    } else {
+        0
+    }
+}
+
+/// The column the annotations of rows of `columns` cells start at, `lead` cells of them before
+/// the texts `named` gives: as `minibuffer::annotation_column` places them after the lead.
+pub(super) fn annotation_column<'a>(
+    named: impl IntoIterator<Item = (&'a str, &'a str)>,
+    columns: usize,
+    lead: usize,
+) -> usize {
+    minibuffer::annotation_column(named, columns.saturating_sub(lead)) + lead
+}
+
+/// The spans of a candidate's row of `columns` cells: its mark in its state's face, after `lead`
+/// cells, if it has one, else blanks; its text with what matched in
 /// [`Face::CompletionMatch`], each [`LINE_BREAK`] in the annotation's face if `breaks` is set,
 /// its binding in parentheses, and its annotation at `column`, as `minibuffer::candidate_row`
-/// places them.
+/// places them after the lead.
 pub(super) fn candidate_spans<'a>(
-    candidate: &'a oso_core::complete::Candidate,
+    candidate: &'a Candidate,
     (prefix, highlights): (usize, &[Range<usize>]),
-    (columns, column): (usize, usize),
+    (columns, column, lead): (usize, usize, usize),
     breaks: bool,
 ) -> Vec<Span<'a>> {
     let text = candidate.text();
     let (binding, annotation) = (candidate.binding(), candidate.annotation());
+    let mut spans = Vec::with_capacity(2 * highlights.len() + 9);
+    // A mark only where the row has room for more than it.
+    let lead = if columns > lead { lead } else { 0 };
+    match candidate.mark().filter(|_| lead > 0) {
+        Some(mark) => {
+            // A state's mark in its state's face, as `*Spaces*` draws it.
+            let face = mark_face(mark).map_or(Face::CompletionAnnotation, Face::of_highlight);
+            spans.push(Span {
+                text: mark_text(mark),
+                face,
+            });
+            push_spaces(&mut spans, lead.saturating_sub(1));
+        }
+        None => push_spaces(&mut spans, lead),
+    }
+    let (columns, column) = (columns - lead, column.saturating_sub(lead));
     let row = minibuffer::candidate_row(text, binding, annotation, columns, column);
     let shown = &text[..row.text];
-    let mut spans = Vec::with_capacity(2 * highlights.len() + 7);
     // The first `prefix` bytes, a search's path and line, in the annotation's face (ADR 0114).
     let mut at = prefix.min(shown.len());
     while !shown.is_char_boundary(at) {
@@ -112,6 +154,15 @@ pub(super) fn candidate_spans<'a>(
     spans
 }
 
+/// `mark` as text to draw: a slice of the marks `*Spaces*` draws where it is one of them, as
+/// sessions' marks are, else `•`, as a span borrows its text and a char is not a `str`.
+fn mark_text(mark: char) -> &'static str {
+    MARKS
+        .char_indices()
+        .find(|&(_, c)| c == mark)
+        .map_or("•", |(at, c)| &MARKS[at..at + c.len_utf8()])
+}
+
 /// Pushes `text` in [`Face::Float`], with each [`LINE_BREAK`] in it in the annotation's face
 /// if `breaks` is set.
 fn push_text<'a>(spans: &mut Vec<Span<'a>>, text: &'a str, breaks: bool) {
@@ -132,4 +183,75 @@ fn push_text<'a>(spans: &mut Vec<Span<'a>>, text: &'a str, breaks: bool) {
         text: rest,
         face: Face::Float,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::complete::Candidate;
+    use oso_core::minibuffer::cells_of;
+    use oso_render::Face;
+
+    use super::{annotation_column, candidate_spans, lead_of};
+
+    /// The row's text, as its spans draw it.
+    fn drawn(candidate: &Candidate, columns: usize, column: usize, lead: usize) -> String {
+        let spans = candidate_spans(candidate, (0, &[]), (columns, column, lead), false);
+        spans.iter().map(|span| span.text).collect()
+    }
+
+    #[test]
+    fn a_mark_goes_before_the_text_in_its_own_face_and_rows_without_one_line_up() {
+        let marked = Candidate::new("Fix the pane", "", "working · pane").with_mark('▶');
+        let plain = Candidate::new("oso-2", "", "idle");
+        let rows = [&marked, &plain];
+        let lead = lead_of(rows.into_iter());
+        assert_eq!(lead, 2);
+        let named = rows.iter().map(|row| (row.text(), row.binding()));
+        // `Fix the pane` is 12 cells, 2 more before the annotation, after the mark's 2.
+        let column = annotation_column(named, 60, lead);
+        assert_eq!(column, 16);
+        let spans = candidate_spans(&marked, (0, &[]), (60, column, lead), false);
+        assert_eq!((spans[0].text, spans[0].face), ("▶", Face::SessionWorking));
+        let row = drawn(&marked, 60, column, lead);
+        assert!(row.starts_with("▶ Fix the pane  working"), "{row:?}");
+        let row = drawn(&plain, 60, column, lead);
+        assert!(row.starts_with("  oso-2         idle"), "{row:?}");
+        assert_eq!(cells_of(&row[..row.find("idle").unwrap()]), column);
+    }
+
+    #[test]
+    fn each_states_mark_is_drawn_in_its_states_face_as_spaces_draws_it() {
+        use crate::sessions::list::{face, mark};
+        use crate::sessions::state::{Reason, State};
+        let states = [
+            State::NeedsInput(Reason::Permission),
+            State::Failed,
+            State::Working,
+            State::ReadyForReview,
+            State::Done,
+            State::Idle,
+            State::Stopped,
+        ];
+        for state in states {
+            let marked = Candidate::new("s", "", "").with_mark(mark(state));
+            let spans = candidate_spans(&marked, (0, &[]), (20, 4, 2), false);
+            assert_eq!(spans[0].face, Face::of_highlight(face(state)), "{state}");
+        }
+        // Another character, in the annotation's face.
+        let other = Candidate::new("s", "", "").with_mark('x');
+        let spans = candidate_spans(&other, (0, &[]), (20, 4, 2), false);
+        assert_eq!(
+            (spans[0].text, spans[0].face),
+            ("•", Face::CompletionAnnotation)
+        );
+    }
+
+    #[test]
+    fn a_list_with_no_mark_takes_no_lead_and_a_row_too_narrow_for_one_shows_none() {
+        let plain = Candidate::new("save-buffer", "C-x C-s", "Save");
+        assert_eq!(lead_of([&plain].into_iter()), 0);
+        assert!(drawn(&plain, 60, 23, 0).starts_with("save-buffer"));
+        let marked = Candidate::new("a", "", "").with_mark('⚠');
+        assert_eq!(drawn(&marked, 2, 0, 2), "a");
+    }
 }

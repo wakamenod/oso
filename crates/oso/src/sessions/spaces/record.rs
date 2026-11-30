@@ -17,6 +17,7 @@ use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use oso_core::project::{DirIdentity, parse_uuid, uuid_text};
 use oso_platform::privacy::PrivateDir;
 use serde_json::{Map, Value, json};
 
@@ -136,6 +137,7 @@ fn parse_line(line: &[u8]) -> Option<Stored> {
         Some(Value::String(id)) => Some(SessionId::parse(id)?),
         Some(_) => return None,
     };
+    let directory_kept = identity(object, "directory_identity", "directory_volume")?;
     let directory = match object.get("directory") {
         None | Some(Value::Null) => None,
         Some(Value::String(dir)) => Some(path(dir)?),
@@ -160,7 +162,8 @@ fn parse_line(line: &[u8]) -> Option<Stored> {
         issue: text("issue", MAX_ISSUE)?,
         members,
         directory,
-        directory_identity: identity(object.get("directory_identity"))?,
+        directory_identity: directory_kept.0,
+        directory_device: directory_kept.1,
         archived: match object.get("archived") {
             None => false,
             Some(value) => value.as_bool()?,
@@ -176,9 +179,11 @@ fn parse_line(line: &[u8]) -> Option<Stored> {
 /// A member's object: its root, and its identity if it has one.
 pub fn member(value: &Value) -> Option<Member> {
     let object = value.as_object()?;
+    let (identity, device) = identity(object, "identity", "volume")?;
     Some(Member {
         root: path(object.get("root")?.as_str()?)?,
-        identity: identity(object.get("identity"))?,
+        identity,
+        device,
     })
 }
 
@@ -186,20 +191,76 @@ pub fn member(value: &Value) -> Option<Member> {
 pub fn member_value(member: &Member) -> Option<Value> {
     let mut object = Map::new();
     object.insert("root".into(), json!(member.root.to_str()?));
-    if let Some((dev, ino)) = member.identity {
-        object.insert("identity".into(), json!([dev, ino]));
-    }
+    put_identity(
+        &mut object,
+        (member.identity, member.device),
+        "identity",
+        "volume",
+    );
     Some(Value::Object(object))
 }
 
-/// An identity, `[device, inode]`, or none: `Some(None)` when it is left out.
-fn identity(value: Option<&Value>) -> Option<Option<(u64, u64)>> {
-    match value {
-        None | Some(Value::Null) => Some(None),
-        Some(Value::Array(pair)) if pair.len() == 2 => {
-            Some(Some((pair[0].as_u64()?, pair[1].as_u64()?)))
+/// The identity `object` keeps under `device`, `[device, inode]` as every build wrote it, and
+/// under `volume`, `{"uuid": "<uuid>", "inode": <n>}` since ADR 0204, which counts where both
+/// are, with the device the first then names; none when neither is: `Some((None, None))`.
+/// `None` for a value of another shape.
+fn identity(
+    object: &Map<String, Value>,
+    device: &str,
+    volume: &str,
+) -> Option<(Option<DirIdentity>, Option<u64>)> {
+    let on_device = match object.get(device) {
+        None | Some(Value::Null) => None,
+        Some(Value::Array(pair)) if pair.len() == 2 => Some(DirIdentity::Device {
+            device: pair[0].as_u64()?,
+            inode: pair[1].as_u64()?,
+        }),
+        Some(_) => return None,
+    };
+    let on_volume = match object.get(volume) {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(kept)) if kept.len() == 2 => Some(DirIdentity::Volume {
+            volume: parse_uuid(kept.get("uuid")?.as_str()?)?,
+            inode: kept.get("inode")?.as_u64()?,
+        }),
+        Some(_) => return None,
+    };
+    Some(match (on_volume, on_device) {
+        (Some(on_volume), Some(DirIdentity::Device { device, .. })) => {
+            (Some(on_volume), Some(device))
         }
-        Some(_) => None,
+        (Some(on_volume), _) => (Some(on_volume), None),
+        (None, on_device) => (on_device, None),
+    })
+}
+
+/// Puts `identity` in `object` as [`identity`] reads it: a device's under `device`, a volume's
+/// under `volume` and, with the device it was read on where that is known, under `device` too,
+/// which the builds before ADR 0204 read: these leave out a space they cannot read whole, and
+/// write it no more (ADR 0204).
+fn put_identity(
+    object: &mut Map<String, Value>,
+    (identity, read_on): (Option<DirIdentity>, Option<u64>),
+    device: &str,
+    volume: &str,
+) {
+    match identity {
+        Some(DirIdentity::Device { device: dev, inode }) => {
+            object.insert(device.into(), json!([dev, inode]));
+        }
+        Some(DirIdentity::Volume {
+            volume: uuid,
+            inode,
+        }) => {
+            object.insert(
+                volume.into(),
+                json!({"uuid": uuid_text(uuid), "inode": inode}),
+            );
+            if let Some(dev) = read_on {
+                object.insert(device.into(), json!([dev, inode]));
+            }
+        }
+        None => {}
     }
 }
 
@@ -221,7 +282,6 @@ fn line(space: &Stored) -> Option<String> {
     let paths = |paths: &[PathBuf]| -> Option<Vec<Value>> {
         paths.iter().map(|p| Some(json!(p.to_str()?))).collect()
     };
-    let pair = |pair: Option<(u64, u64)>| pair.map(|(dev, ino)| json!([dev, ino]));
     let members = (space.members.iter())
         .map(member_value)
         .collect::<Option<Vec<_>>>()?;
@@ -239,9 +299,12 @@ fn line(space: &Stored) -> Option<String> {
     if let Some(directory) = &space.directory {
         object.insert("directory".into(), json!(directory.to_str()?));
     }
-    if let Some(identity) = pair(space.directory_identity) {
-        object.insert("directory_identity".into(), identity);
-    }
+    put_identity(
+        &mut object,
+        (space.directory_identity, space.directory_device),
+        "directory_identity",
+        "directory_volume",
+    );
     object.insert("archived".into(), json!(space.archived));
     if let Some(orchestrator) = &space.orchestrator {
         object.insert("orchestrator".into(), json!(orchestrator.as_str()));

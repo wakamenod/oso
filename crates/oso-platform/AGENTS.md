@@ -8,7 +8,8 @@ state, configuration and cache (ADR 0142) live, the home directory, and who else
 (ADR 0108), and
 `file_meta` what decides who may reach a file beyond its mode (ADR 0065), and opening and
 listing a directory relative to itself, with the names of owners and groups and the local time
-zone's offset that a directory listing shows (ADR 0114, ADR 0134). The
+zone's offset that a directory listing shows (ADR 0114, ADR 0134), and a directory's APFS
+volume UUID and inode, which a restart keeps (`file_meta::volume_identity`, ADR 0204). The
 control sockets' transport lives in `control`, in every build, for the dev socket,
 the agent channel (ADR 0085) and the sessions' socket (ADR 0165, step 2; its bridges' claims
 alone since ADR 0195); only the dev

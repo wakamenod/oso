@@ -1,9 +1,9 @@
 //! What the runs of git share about paths: names as git writes them, a path under the top as
-//! git names it, the device and inode of what is at a path, and whether a name may hold secrets
+//! git names it, the device and inode `std` gives for a file within one run (`dir_identity`
+//! keeps a directory's across a restart, ADR 0204), and whether a name may hold secrets
 //! (ADR 0044).
 //!
-//! Must not depend on: `app`, `dispatch` or winit; [`identity_of`] looks at the disk, so it runs
-//! on the threads that run git.
+//! Must not depend on: `app`, `dispatch` or winit.
 
 use std::ffi::OsStr;
 use std::fs::Metadata;
@@ -62,12 +62,6 @@ pub(crate) fn identity(metadata: &Metadata) -> Option<(u64, u64)> {
 #[cfg(not(unix))]
 pub(crate) fn identity(_: &Metadata) -> Option<(u64, u64)> {
     None
-}
-
-/// The device and inode of what is at `path`, not following a link, where the system has
-/// them.
-pub(super) fn identity_of(path: &Path) -> Option<(u64, u64)> {
-    identity(&std::fs::symlink_metadata(path).ok()?)
 }
 
 /// A path from git's raw bytes: as they are on Unix, decoded as UTF-8 elsewhere, an invalid
