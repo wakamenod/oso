@@ -183,9 +183,10 @@ impl App {
             .open
             .as_ref()
             .is_some_and(|open| !self.editor.prompts().iter().any(|p| p.id() == open.prompt));
+        // Taken also when it asks again, or the next event would take it for a decline.
         if closed
-            && !answered
             && let Some(open) = self.browser.install.open.take()
+            && !answered
         {
             self.declined(&open.waiting);
         }

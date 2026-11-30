@@ -14,7 +14,7 @@
 use std::fmt;
 use std::fs;
 use std::io::{self, Read as _};
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{DirBuilderExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -222,12 +222,20 @@ pub(super) fn stage_with(
     let staged = put_together(&framework, app, &new, version)
         .and_then(|()| {
             progress(Step::Sign);
-            sign::clear_attributes(&new, work.path())?;
-            sign::sign(&new, signer, work.path())
+            // A directory of their own: a run is killed once what it watches outgrows its
+            // bound, and `work` holds the tarball and what came out of it.
+            let signing = work.path().join("sign");
+            fs::DirBuilder::new()
+                .mode(0o700)
+                .create(&signing)
+                .map_err(|e| format!("cannot make a directory to sign in: {e}"))?;
+            sign::clear_attributes(&new, &signing)?;
+            sign::sign(&new, signer, &signing)?;
+            Ok(signing)
         })
-        .and_then(|()| {
+        .and_then(|signing| {
             progress(Step::Check);
-            sign::check(&new, signer, work.path())
+            sign::check(&new, signer, &signing)
         })
         .and_then(|()| {
             let at_new = identity(&new).ok_or("the copy has no main executable")?;

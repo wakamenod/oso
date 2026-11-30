@@ -125,7 +125,8 @@ impl Layout {
 }
 
 /// Clears every extended attribute in the bundle `app`, as `just install` does before it
-/// signs: Finder information a clone carried would make codesign refuse it.
+/// signs: Finder information a clone carried would make codesign refuse it. `work` is where
+/// xattr runs: an empty private directory, as a run is killed once it holds more than 1 MiB.
 ///
 /// # Errors
 ///
@@ -139,7 +140,8 @@ pub(super) fn clear_attributes(app: &Path, work: &Path) -> Result<(), String> {
 }
 
 /// Signs the bundle `app` from the inside out with `signer`, writing the entitlements' files
-/// into `work`, a private directory of the install's own.
+/// into `work`, an empty private directory of the install's own, which codesign's runs watch:
+/// past 1 MiB, they are killed.
 ///
 /// # Errors
 ///
