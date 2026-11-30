@@ -817,10 +817,13 @@ fn a_failed_save_after_a_confirmed_exit_keeps_the_instance_and_the_text() {
     let file = scratch.write("notes.txt", b"on disk\n");
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
+    // Edited before the file changes, as an unmodified buffer would take the new text in from
+    // the watcher, and its save would then go through.
+    app.send_keys(UNSAVED_KEYS);
+    assert_eq!(app.call("get-state", None)["buffer"]["modified"], true);
     std::fs::write(&file, b"another program\n").expect("the file changes on disk");
     // One batch on the UI thread, so the exit is confirmed before any report arrives.
-    let keys = format!("{UNSAVED_KEYS} C-x C-s C-x C-c y");
-    app.send_keys(&keys);
+    app.send_keys("C-x C-s C-x C-c y");
     let state = loop {
         match app.try_call("get-state", None) {
             Ok(state) if state["buffer"]["saving"] == false => break state,

@@ -301,7 +301,7 @@ fn a_short_path_is_looked_for_as_ecc_does_and_several_are_offered_nearest_first(
     assert_eq!(
         paths(find(&look("c.rs", &session, vec![]))),
         [
-            ("src/c.rs".to_owned(), How::Project),
+            (lossy(&Path::new("src").join("c.rs")), How::Project),
             (lossy(&docs), How::Project),
             (lossy(&deep), How::Project),
         ]

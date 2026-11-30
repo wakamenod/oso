@@ -327,7 +327,9 @@ impl App {
                 pid,
                 log: Arc::new(Mutex::new(Vec::new())),
                 log_reader: None,
+                #[cfg(target_os = "macos")]
                 started: Instant::now(),
+                #[cfg(target_os = "macos")]
                 helper_awaited: false,
             },
         };
@@ -855,8 +857,10 @@ struct Process {
     log: Arc<Mutex<Vec<u8>>>,
     log_reader: Option<JoinHandle<()>>,
     /// When the harness started it or first reached it.
+    #[cfg(target_os = "macos")]
     started: Instant,
     /// Whether [`Process::let_the_autofill_helper_start`] has waited already.
+    #[cfg(target_os = "macos")]
     helper_awaited: bool,
 }
 
@@ -900,7 +904,9 @@ impl Process {
             child: Some(child),
             log,
             log_reader: Some(log_reader),
+            #[cfg(target_os = "macos")]
             started: Instant::now(),
+            #[cfg(target_os = "macos")]
             helper_awaited: false,
         }
     }
