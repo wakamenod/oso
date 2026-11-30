@@ -85,7 +85,7 @@ impl Component {
     /// with its kana composed, if it has such a form, mapped back.
     pub(super) fn migemo_find(&self, candidate: &Candidate) -> Option<Range<usize>> {
         let regex = self.regex.as_ref()?;
-        match &candidate.composed {
+        match candidate.composed() {
             Some(composed) => {
                 let found = regex.find(composed.text.as_deref()?)?;
                 Some(composed.original(found.range()))

@@ -77,12 +77,15 @@ fn insert(
     Some(out)
 }
 
-/// Where in `matches` an exact match of `input` is, which shows first.
+/// Where in `matches` an exact match of `input` is, which shows first: by its text, else by
+/// its alias, as a session's buffer's name typed whole picks its row (ADR 0136).
 pub(crate) fn exact_in(items: &[Candidate], matches: &[u32], input: Option<&str>) -> Option<usize> {
     let input = input?;
-    matches
-        .iter()
-        .position(|&index| items[index as usize].text() == input)
+    let by = |is: &dyn Fn(&Candidate) -> bool| {
+        matches.iter().position(|&index| is(&items[index as usize]))
+    };
+    by(&|candidate| candidate.text() == input)
+        .or_else(|| by(&|candidate| candidate.alias().is_some_and(|alias| alias.text() == input)))
 }
 
 impl Candidates {
