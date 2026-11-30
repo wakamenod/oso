@@ -168,3 +168,29 @@ fn c_tilde_and_c_m_backtick_ask_for_the_floating_terminal_in_and_out_of_it() {
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
     assert_eq!(editor.buffer_float(), Some(terminal), "the host hides it");
 }
+
+#[test]
+fn text_and_an_input_method_s_commit_in_the_float_go_to_its_program_and_keep_it() {
+    let (mut dispatcher, mut editor, terminal) = in_float();
+    let file = editor.tiled().0.buffer();
+    let before = editor.buffer(file).unwrap().text().to_string();
+    // Text from a key that types several characters, then a composition and its commit, as
+    // the window system sends them (ADR 0069).
+    dispatcher.insert_text(&mut editor, "ab");
+    dispatcher.begin_composition(&mut editor);
+    dispatcher.commit_text(&mut editor, "日本");
+    let texts: Vec<_> = dispatcher
+        .take_terminal_sends(&mut editor)
+        .into_iter()
+        .map(|(id, send)| match send {
+            super::TerminalSend::Text(text) => (id, text),
+            other => panic!("{other:?} sent"),
+        })
+        .collect();
+    assert_eq!(
+        texts,
+        [(terminal, "ab".to_owned()), (terminal, "日本".to_owned())]
+    );
+    assert_eq!(editor.buffer_float(), Some(terminal), "still open");
+    assert_eq!(editor.buffer(file).unwrap().text().to_string(), before);
+}
