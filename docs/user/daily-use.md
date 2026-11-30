@@ -245,7 +245,7 @@ the head's letter with Control, `C-c C-n` for `n`:
 | `C-c C-b`, `C-c C-l` | Show a session, picked by name: of any space, or of the space in front. |
 | `C-c C-p` | The `*Sessions*` pane (`s` in the menu; `C-c C-s` is kept for the terminal's search). |
 | `C-c C-r`, `C-c C-a` | Resume, adopt. |
-| `C-c C-t` | Take this TUI session back to native (`session-switch-mode`). |
+| `C-c C-t` | Copy mode: the screen and scrollback frozen into a read-only copy to search and copy from, as in any terminal. `C-c a t` takes this TUI session back to native (`session-switch-mode`). |
 | `C-c C-w` | Start a session in a new worktree of this session's project. |
 | `C-c C-e`, `C-c C-f` | Explain this session's state; show who sent it its newest message. |
 | `C-c C-z` | Zoom the selected window. |
@@ -262,7 +262,8 @@ pin, archive and rename this session.
 
 In a native session, `C-c C-c` sends your message and `C-c C-k` interrupts the turn (see
 [Native sessions](#native-sessions)). In a TUI session's terminal, `C-c C-c` sends Claude Code
-a `Ctrl-C`, and `C-c C-k` switches char mode, where every key goes to Claude Code. Any other
+a `Ctrl-C`, and `C-c M-d` switches to char mode, where every key goes to Claude Code until
+`M-RET`. Any other
 `C-c` key that is not listed here sends nothing. To change these keys, see
 [Session settings](#session-settings). `C-z` would suspend
 Claude Code with nothing to resume it, so oso keeps it back; `C-q C-z` sends it. Every other key
@@ -422,7 +423,7 @@ reads your own Claude Code settings alone: none of the space directory's `.claud
 hooks, MCP servers, commands or `CLAUDE.md`, nor a `CLAUDE.md` in `~` or `~/spaces`, which a
 TUI orchestrator reads. Put what every orchestrator should know in the space's instructions
 (`i`) or your own settings. Its memory is the space's, as a TUI one's is. An orchestrator
-already running as Claude Code's TUI stays one until you switch it (`C-c C-t`) or replace it.
+already running as Claude Code's TUI stays one until you switch it (`C-c a t`) or replace it.
 
 The orchestrator works through sessions: its tools name a repository of the space with
 `repo`, and it sees the space's sessions only. A worker it starts belongs to the space, and
@@ -878,7 +879,7 @@ session still asks you for its own permissions, as your Claude Code settings say
 "C-c R" = { menu = "review" }        # C-c R opens the review menu
 ```
 
-Only keys that start with `C-c` reach it, and `C-c C-c` and `C-c C-k` stay as they are. `C-c ?`
+Only keys that start with `C-c` reach it, and `C-c C-c` and `C-c M-d` stay as they are. `C-c ?`
 says the keys with your changes.
 
 ## Native sessions

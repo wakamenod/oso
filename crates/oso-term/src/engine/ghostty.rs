@@ -1,12 +1,14 @@
 //! libghostty-vt as oso-term's `Engine` (ADR 0120, step 1's choice): snapshots from the
 //! render state's dirty rows, packed cells decoded with the bit positions `manifest_tests`
 //! checks against the library's manifest, and a style read once per style id per row; keys
-//! through the library's encoder, and the view moved over the scrollback by the library. It
+//! through the library's encoder, the view moved over the scrollback by the library, and the
+//! whole screen read as text for copy mode (`copy`, ADR 0203). It
 //! warns once per terminal when oso's patch to the library copied rows without their styling.
 //!
 //! Must not depend on: the policy or the thread. This file is safe code over `raw`.
 
 pub(crate) mod carry;
+mod copy;
 mod ffi;
 mod keys;
 mod pointers;
@@ -25,8 +27,8 @@ use oso_platform::process::pty::Size;
 use super::{Effect, Engine};
 use crate::limits;
 use crate::snapshot::{
-    Attrs, Cell, Color, Cursor, CursorShape, Modes, Mouse, Palette, Rgb, Row, Scroll, Snapshot,
-    Underline,
+    Attrs, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Rgb, Row, Scroll,
+    Snapshot, Underline,
 };
 use crate::snapshot::{Button, Pointer};
 use raw::Vt;
@@ -345,6 +347,12 @@ impl Engine for Ghostty {
 
     fn live_rows(&mut self, most: usize, out: &mut Vec<String>) -> bool {
         self.vt.live_rows(most, out)
+    }
+
+    fn copy(&mut self, max: usize) -> Copied {
+        let bar = self.vt.state().scrollbar;
+        let view_top = usize::try_from(bar.offset).unwrap_or(usize::MAX);
+        copy::copy(&self.vt, max, view_top)
     }
 
     fn modes(&self) -> Modes {

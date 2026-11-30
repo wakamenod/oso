@@ -3,7 +3,7 @@
 //! commits into it, a paste asks without bracketed paste, and its end, a kill, an exit and a
 //! restart treat a running program as at risk. The agent channel reads and types nothing there,
 //! but rows the person let it read (step 4b-1); a password prompt is a secret, a raw read is not.
-//! The mouse's flows are in `mouse` (step 4b-2).
+//! The mouse's flows are in `mouse` (step 4b-2), copy mode's in `copy` (ADR 0203).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the key
 //! routing, the encoder and the policy have their own tests.
@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+mod copy;
 mod float;
 mod mouse;
 mod oso_restart;
@@ -145,8 +146,9 @@ fn oso_keeps_its_keys_and_the_rest_reach_the_program() {
     app.send_keys("C-q C-x RET");
     wait_for_row(&mut app, "^X");
     app.send_keys("C-c C-c");
-    // Char mode: C-x goes to the program, C-c C-k comes back.
-    app.send_keys("C-c C-k");
+    // Char mode, as ghostel's (ADR 0203): C-c M-d enters, C-x goes to the program, M-RET
+    // comes back.
+    app.send_keys("C-c M-d");
     let state = app.wait_for("char mode", |state| terminal(state)["input"] == "char");
     assert!(
         state["modeline"]
@@ -158,8 +160,8 @@ fn oso_keeps_its_keys_and_the_rest_reach_the_program() {
     type_line(&mut app, "cat -v");
     app.send_keys("C-x RET");
     wait_for_row(&mut app, "^X");
-    // C-c C-c in char mode sends one C-c, which ends cat.
-    app.send_keys("C-c C-c C-c C-k");
+    // C-c in char mode goes at once, which ends cat.
+    app.send_keys("C-c M-RET");
     app.wait_for("semi-char mode", |state| {
         terminal(state)["input"] == "semi-char"
     });

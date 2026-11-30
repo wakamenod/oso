@@ -95,11 +95,24 @@ fn snapshot_and_formatter_declarations_match_the_manifest() {
 #[test]
 fn live_row_declarations_match_the_manifest() {
     let t = types();
-    check_enum(&t, "GhosttyPointTag", &[("ACTIVE", s::POINT_TAG_ACTIVE)]);
+    check_enum(
+        &t,
+        "GhosttyPointTag",
+        &[
+            ("ACTIVE", s::POINT_TAG_ACTIVE),
+            ("SCREEN", s::POINT_TAG_SCREEN),
+        ],
+    );
     check_enum(
         &t,
         "GhosttyTerminalData",
-        &[("COLS", s::DATA_COLS), ("ROWS", s::DATA_ROWS)],
+        &[
+            ("COLS", s::DATA_COLS),
+            ("ROWS", s::DATA_ROWS),
+            ("CURSOR_X", s::DATA_CURSOR_X),
+            ("CURSOR_Y", s::DATA_CURSOR_Y),
+            ("TOTAL_ROWS", s::DATA_TOTAL_ROWS),
+        ],
     );
     check_struct::<s::PointCoordinate>(
         &t,

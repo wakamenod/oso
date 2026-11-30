@@ -19,6 +19,7 @@ use crate::terminal::hosted::{self, Terminals};
 mod adopt;
 pub(super) use adopt::Coming;
 pub(crate) mod carry;
+pub(crate) mod copy;
 #[cfg(feature = "dev")]
 mod dev_state;
 pub(crate) mod float;
@@ -54,6 +55,8 @@ pub(super) struct Host {
     /// The window ``C-M-` `` split below the tiled area for the floating terminal, and the window
     /// selected before it, while it may show it (ADR 0202).
     pub(super) float_window: Option<(oso_core::window::WindowId, oso_core::window::WindowId)>,
+    /// The terminals in copy mode and their copies (ADR 0203).
+    pub(super) copies: copy::Copies,
 }
 
 impl Host {
@@ -70,6 +73,7 @@ impl Host {
             host_name: oso_platform::host::name(),
             float_at: float::FloatAt::default(),
             float_window: None,
+            copies: copy::Copies::default(),
         }
     }
 }
@@ -86,9 +90,12 @@ impl App {
                 TerminalRequest::Open { new } => self.open_terminal(new),
                 TerminalRequest::Restart => self.restart_asked_for(),
                 TerminalRequest::Float(ask) => self.float_asked(ask),
+                TerminalRequest::CopyMode => self.copy_asked(),
+                TerminalRequest::LeaveCopyMode { keys } => self.copy_left(keys),
                 _ => {}
             }
         }
+        self.sync_copies();
         self.forget_float_window();
         for (buffer, send) in sends {
             self.terminal_send(buffer, send);

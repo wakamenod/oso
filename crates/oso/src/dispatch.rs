@@ -730,6 +730,8 @@ mod sexp_tests;
 #[cfg(test)]
 mod status_tests;
 #[cfg(test)]
+mod terminal_copy_tests;
+#[cfg(test)]
 mod terminal_tests;
 #[cfg(test)]
 mod text_on_prefix_tests;

@@ -123,6 +123,9 @@ pub enum Mode {
     ReviewMessage,
     /// A terminal (ADR 0120): its keys go to the program in it, but for oso's own.
     Terminal,
+    /// A terminal's screen and scrollback frozen in copy mode, `NAME (copy)`, read-only (ADR
+    /// 0203): every text command works in it, and `q` goes back to the terminal.
+    TerminalCopy,
     /// A directory's listing, as Emacs's dired shows it (ADR 0134).
     Directory,
     /// A repository's status, as magit's status buffer shows it (ADR 0127).
@@ -279,6 +282,7 @@ impl Mode {
             Self::ReviewCommits => "Review Commits",
             Self::ReviewMessage => "Review Message",
             Self::Terminal => "Terminal",
+            Self::TerminalCopy => "Copy",
             Self::Directory => "Dired",
             Self::GitStatus => "Git",
             Self::GitGraph => "Git Graph",
@@ -345,6 +349,7 @@ impl Mode {
             | Self::ReviewCommits
             | Self::ReviewMessage
             | Self::Terminal
+            | Self::TerminalCopy
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph
@@ -419,6 +424,7 @@ impl Mode {
             | Self::ReviewFiles
             | Self::ReviewCommits
             | Self::Terminal
+            | Self::TerminalCopy
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph

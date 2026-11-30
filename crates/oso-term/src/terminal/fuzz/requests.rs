@@ -79,7 +79,7 @@ const LINES: &[isize] = &[
 /// Up to three requests, as the UI might send them between two reads.
 pub(super) fn requests(rng: &mut Rng) -> Vec<Request> {
     (0..rng.below(4))
-        .filter_map(|_| match rng.below(9) {
+        .filter_map(|_| match rng.below(10) {
             0..=2 => key(rng).map(|key| Request::Input(Input::Key(key))),
             3 | 4 => Some(Request::Input(Input::Paste {
                 text: paste(rng),
@@ -88,6 +88,7 @@ pub(super) fn requests(rng: &mut Rng) -> Vec<Request> {
             5 => Some(Request::Input(Input::Focus(rng.chance(50)))),
             6 => Some(Request::Input(Input::Pointer(pointer(rng)))),
             7 => Some(Request::Scroll(Scroll::Lines(*rng.pick(LINES)))),
+            8 => Some(Request::Copy(rng.below(100))),
             _ => Some(Request::Scroll(Scroll::Bottom)),
         })
         .collect()
@@ -198,6 +199,7 @@ pub(super) fn line(request: &Request) -> String {
         }
         Request::Scroll(Scroll::Lines(lines)) => format!("scroll {lines}"),
         Request::Scroll(Scroll::Bottom) => "scroll bottom".to_owned(),
+        Request::Copy(ask) => format!("copy {ask}"),
         _ => String::new(),
     }
 }
@@ -238,6 +240,7 @@ pub(super) fn parse(words: &[&str]) -> Option<Request> {
             }))
         }
         ["scroll", "bottom"] => Request::Scroll(Scroll::Bottom),
+        ["copy", ask] => Request::Copy(ask.parse().expect("an ask")),
         ["scroll", lines] => Request::Scroll(Scroll::Lines(lines.parse().expect("lines"))),
         _ => return None,
     };

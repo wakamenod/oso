@@ -3,11 +3,12 @@
 //! before it looks at the UI's requests again, encodes and writes what is queued, judges each
 //! effect, looks at the PTY's flags for a password prompt around input and output (Q17), and
 //! at the same looks whether a job holds its foreground (ADR 0133), and sends a snapshot when the last one was taken and no synchronized update holds it back,
-//! with the live screen's rows while the view is scrolled back, as the UI asked (`live`). When
-//! the PTY ends it reaps the child and sends the end.
+//! with the live screen's rows while the view is scrolled back, as the UI asked (`live`), and
+//! a copy when it asks (`copy`, ADR 0203). When the PTY ends it reaps the child and sends the end.
 //!
 //! Must not depend on: the UI thread's state; it shares only the channels and `Shared`.
 
+mod copy;
 mod echo;
 mod handoff;
 mod hold;
@@ -376,6 +377,7 @@ impl<'a> Running<'a> {
             }
             Request::Resize(size) => self.resize = Some(limits::clamp(size)),
             Request::Live(rows) => self.live.ask(rows),
+            Request::Copy(ask) => self.serve_copy(ask),
             Request::Palette(palette) => {
                 self.engine.set_palette(&palette);
                 self.changed = true;

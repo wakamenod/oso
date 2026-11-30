@@ -219,6 +219,8 @@ pub enum UserEvent {
     NativeSession(SessionKey, crate::sessions::stream::Out),
     /// A stopped native session's earlier turns were read, once it was shown (ADR 0165, 5c).
     StoppedPast(SessionKey, Box<crate::sessions::native::past::Past>),
+    /// A terminal's copy is built, for copy mode (ADR 0203).
+    TerminalCopy(Box<terminals::copy::Built>),
     /// A terminal's start thread found the shell and started it, or could not.
     TerminalStarted(Box<crate::terminal::hosted::Started>),
     /// A thread of a restart of terminals found something (ADR 0120, step 11).

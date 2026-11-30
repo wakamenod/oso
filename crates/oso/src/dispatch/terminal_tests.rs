@@ -85,25 +85,29 @@ fn c_q_sends_the_next_key_as_it_is() {
     assert_eq!(editor.frame().windows().len(), 2);
 }
 
+/// As ghostel's: `C-c M-d` enters char mode, every key then goes to the program as it is, `C-c`
+/// and `C-c C-k` among them, and `M-RET` leaves (ADR 0203).
 #[test]
-fn char_mode_sends_everything_but_c_c_c_k() {
+fn char_mode_sends_everything_but_m_ret() {
     let (mut dispatcher, mut editor) = in_terminal();
     let id = editor.window().buffer();
     send(
         &mut dispatcher,
         &mut editor,
-        "C-c C-k C-x 2 M-x C-c C-c C-c a",
+        "C-c M-d C-x 2 M-x C-c C-c C-c a C-c C-k",
     );
     assert_eq!(dispatcher.terminal_input(id), Input::Char);
-    // `C-c C-c` sends one `C-c`, and `C-c` with another key sends both.
     assert_eq!(
         sent(&mut dispatcher, &mut editor),
-        keys("C-x 2 M-x C-c C-c a")
+        keys("C-x 2 M-x C-c C-c C-c a C-c C-k")
     );
     assert_eq!(editor.frame().windows().len(), 1);
-    send(&mut dispatcher, &mut editor, "C-c C-k");
+    send(&mut dispatcher, &mut editor, "M-RET");
     assert_eq!(dispatcher.terminal_input(id), Input::SemiChar);
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
+    // In semi-char mode, `C-c C-k` is no key of oso's any more: both go to the program.
+    send(&mut dispatcher, &mut editor, "C-c C-k");
+    assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-c C-k"));
 }
 
 #[test]
@@ -414,7 +418,7 @@ fn in_a_session_c_z_is_kept_and_c_q_c_z_sends_it() {
 #[test]
 fn in_char_mode_a_session_s_keys_go_to_the_program() {
     let (mut dispatcher, mut editor) = in_session();
-    send(&mut dispatcher, &mut editor, "C-c C-k C-c C-n C-z");
+    send(&mut dispatcher, &mut editor, "C-c M-d C-c C-n C-z");
     assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-c C-n C-z"));
     assert!(editor.take_session_requests().is_empty());
 }

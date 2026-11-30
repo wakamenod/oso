@@ -395,6 +395,18 @@ pub fn popup_keymaps(registry: &Registry) -> ([Keymap; 2], Vec<oso_core::command
     (keymaps, commands)
 }
 
+/// The keymap of a terminal's copy (ADR 0203), with a key that types a character leaving it.
+/// Empty for a registry without its commands, as in tests that bring their own.
+pub fn terminal_copy_keymap(registry: &Registry) -> Keymap {
+    let Ok(mut keymap) = Keymap::from_table(registry, terminal::COPY) else {
+        return Keymap::default();
+    };
+    if let Some(typing) = registry.lookup(terminal::COPY_TYPING) {
+        keymap.set_text_command(typing);
+    }
+    keymap
+}
+
 /// A terminal's own keymap, above the global one in a terminal's buffer (ADR 0120). Empty for
 /// a registry without its commands, as in tests that bring their own.
 pub fn terminal_keymap(registry: &Registry) -> Keymap {
@@ -590,7 +602,7 @@ mod tests {
             let keys: KeySequence = keys.parse().unwrap();
             let bound = keymap.lookup(&keys.0);
             if agent_sessions::NOT_NATIVE.contains(&name) {
-                // Unbound, or the native session's own command (`C-c C-t`, part 4d).
+                // Unbound there.
                 let its = matches!(bound, Some(Binding::Command(id))
                     if registry.get(id).unwrap().name == name);
                 assert!(!its, "{keys} is bound to {name}");

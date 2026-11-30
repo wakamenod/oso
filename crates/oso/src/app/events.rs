@@ -160,6 +160,7 @@ impl App {
             UserEvent::GitRun(event) => self.git_run_reported(event),
             UserEvent::Terminal(buffer) => self.terminal_ready(buffer),
             UserEvent::TerminalStarted(started) => self.terminal_started(*started),
+            UserEvent::TerminalCopy(built) => self.copy_built(*built),
             UserEvent::Carry(event) => self.carry_event(event),
             UserEvent::Restart(asked) => self.restart_asked(event_loop, asked),
             UserEvent::BinaryChanged(found) => self.binary_found(&found),

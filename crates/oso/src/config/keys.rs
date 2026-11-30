@@ -20,7 +20,7 @@ use toml::de::{DeTable, DeValue};
 use super::defaults::Shadows;
 use super::problems::{Found, quoted};
 use super::{TableName, table, type_name};
-use crate::terminal::route::{C_C, C_K};
+use crate::terminal::route::{C_C, M_D};
 
 /// The most entries `[keys.global]` may have, and `[keys.session]`. A file with more binds none of them, so that a
 /// file of any size builds in bounded time (ADR 0110).
@@ -290,7 +290,7 @@ fn hide_new_prefixes(keymap: &mut Keymap, defaults: &Keymap) {
 
 /// Whether `entry` of `[keys.session]` may be configured: a `C-c` sequence, as no other key
 /// reaches a keymap in a terminal, but `C-c` alone, the prefix, `C-c C-c`, how `C-c` reaches
-/// the program, and `C-c C-k`, how char mode ends (ADR 0132, Q10).
+/// the program, and `C-c M-d`, how char mode starts (ADR 0132, Q10; ADR 0203).
 fn session_may_bind(entry: &Entry<'_>, found: &mut Found) -> bool {
     let why = match entry.keys[..] {
         [first, ..] if first != C_C => "only C-c keys reach a session's keys",
@@ -298,8 +298,8 @@ fn session_may_bind(entry: &Entry<'_>, found: &mut Found) -> bool {
         [_, second, ..] if second == C_C => {
             "C-c C-c is not configurable in a session; it sends C-c to Claude Code"
         }
-        [_, second, ..] if second == C_K => {
-            "C-c C-k is not configurable in a session; it ends char mode"
+        [_, second, ..] if second == M_D => {
+            "C-c M-d is not configurable in a session; it starts char mode"
         }
         _ => return true,
     };

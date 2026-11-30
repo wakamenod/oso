@@ -412,20 +412,6 @@ impl Buffer {
         !was_withheld
     }
 
-    /// Keeps the text from the agent channel from now on: for a buffer that shows what only the
-    /// person may read, such as a hosted session's screen in `*Session explain*` (ADR 0121).
-    /// Unlike a secret, it changes nothing else: the channel still acts while it is shown, and
-    /// the person's kills, emergency copies, secure input and the modeline are as they were.
-    pub fn withhold_from_agents(&mut self) {
-        self.withheld_from_agents = true;
-    }
-
-    /// Whether the agent channel may not read the text, though it may hold no secret: see
-    /// [`Self::withhold_from_agents`]. The channel checks [`Self::is_secret`] as well.
-    pub fn withheld_from_agents(&self) -> bool {
-        self.withheld_from_agents
-    }
-
     /// Whether the text may hold secrets, and why.
     pub fn verdict(&self) -> Verdict {
         match self.verdict {

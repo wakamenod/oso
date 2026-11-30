@@ -115,8 +115,8 @@ fn a_session_s_c_c_keys_are_oso_s_and_claude_code_gets_the_rest() {
     app.send_keys("C-g");
     app.wait_for("the prompt closed", |state| asks(state).is_none());
 
-    // Char mode sends a session key as it is.
-    app.send_keys("C-c C-k C-c C-n C-c C-k");
+    // Char mode sends a session key as it is, and M-RET comes back (ADR 0203).
+    app.send_keys("C-c M-d C-c C-n M-RET");
     wait_for_keys(&flow, &mut app, b"ab\x03\x1ac\x03\x0e");
 
     // `C-c C-p` shows the list and sends nothing (ADR 0143).

@@ -25,13 +25,20 @@ pub enum TerminalRequest {
     PasteLines,
     /// Send the next key to the program as it is, oso's keys among them (`C-q`).
     QuoteNext,
-    /// Switch the selected terminal between semi-char and char mode (`C-c C-k`).
+    /// Switch the selected terminal between semi-char and char mode (`C-c M-d` and `M-RET`).
     ToggleCharMode,
     /// `oso-restart`: move this instance, its terminals and sessions with it, to the binary
     /// installed in its place (ADR 0133).
     Restart,
     /// The floating terminal (ADR 0202).
     Float(FloatAsk),
+    /// Copy mode (ADR 0203): freeze the selected terminal's screen and scrollback into a
+    /// read-only buffer shown in its place (`C-c C-t`).
+    CopyMode,
+    /// Leave copy mode: show its terminal again where the copy showed, drop the copy, and then
+    /// send `keys` to the terminal's program: the printable key or `RET` that left it, none for
+    /// `q`, `C-g` or `M-w`.
+    LeaveCopyMode { keys: Vec<KeyPress> },
 }
 
 /// What a command asks of the floating terminal (ADR 0202).

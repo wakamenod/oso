@@ -1,6 +1,6 @@
 # 0143. Agent keys on `C-c a` and an Agents menu
 
-- Status: Accepted, amended by 0138, 0145, 0155 and 0163
+- Status: Accepted, amended by 0138, 0145, 0155, 0163 and 0203 (session mode's `C-c C-t` goes to the terminal's copy mode)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-16

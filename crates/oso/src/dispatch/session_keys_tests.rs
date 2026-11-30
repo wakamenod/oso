@@ -98,7 +98,7 @@ fn session_keys_wait_for_a_pending_prefix_key() {
 }
 
 #[test]
-fn session_keys_that_would_take_c_c_c_c_or_c_c_c_k_are_not_put_in() {
+fn session_keys_that_would_take_c_c_c_c_or_c_c_m_d_are_not_put_in() {
     for keymap in [
         user(
             &[
@@ -107,7 +107,7 @@ fn session_keys_that_would_take_c_c_c_c_or_c_c_c_k_are_not_put_in() {
             ],
             &[],
         ),
-        user(&[("C-c g", "session-next-done")], &["C-c C-k"]),
+        user(&[("C-c g", "session-next-done")], &["C-c M-d"]),
     ] {
         let (mut dispatcher, mut editor) = in_session();
         dispatcher.set_session_keys(keymap, Some("C-c then:  g next-done".to_owned()));
@@ -128,7 +128,7 @@ fn session_keys_that_would_take_c_c_c_c_or_c_c_c_k_are_not_put_in() {
 fn in_char_mode_the_user_s_session_keys_go_to_the_program() {
     let (mut dispatcher, mut editor) = in_session();
     dispatcher.set_session_keys(mine(), None);
-    send(&mut dispatcher, &mut editor, "C-c C-k C-c g");
+    send(&mut dispatcher, &mut editor, "C-c M-d C-c g");
     assert_eq!(sent(&mut dispatcher, &mut editor), keys("C-c g"));
     assert!(editor.take_session_requests().is_empty());
 }

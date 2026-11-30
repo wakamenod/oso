@@ -3,8 +3,8 @@
 //! libFuzzer's coverage does not reach inside Zig, so inputs come from a grammar: CSI with huge
 //! parameters, private modes, SGR's colon forms, OSC numbers with fixed payloads, DCS heads,
 //! Kitty APC keys, ESC forms, REP and margins, synchronized updates set and reset, invalid
-//! UTF-8, and resizes; between them, the UI's keys, pastes, scrolls and focus changes
-//! (`requests`), served as the thread serves them, on a clock each input moves on; long
+//! UTF-8, and resizes; between them, the UI's keys, pastes, scrolls, focus changes and copy
+//! mode's reads (`requests`), served as the thread serves them, on a clock each input moves on; long
 //! clusters, a link on each of many cells, and resizes up to the largest grid.
 //!
 //! Must not depend on: the thread or a PTY; it drives the engine directly.
@@ -19,6 +19,7 @@
 
 #![cfg(unix)]
 
+mod copy;
 mod requests;
 mod restore;
 mod script;
@@ -456,6 +457,7 @@ impl Driver {
                 }
             }
             Request::Scroll(scroll) => self.engine.scroll(scroll),
+            Request::Copy(_) => copy::check(&self.engine.copy(copy::MAX)),
             _ => {}
         }
     }

@@ -4,7 +4,9 @@
 //! 0121, Q6 as amended), as the release pinned in `ghostty-vt.lock` declares them: the
 //! snapshot's encoder and decoder, the formatter's escape sequences for a restart across a
 //! library change and its plain text of a selection, the point, grid reference and selection
-//! that select a row of the active area, the writer they write through, and `ghostty_free`.
+//! that select a row of the active area or of the whole screen, a grid reference's row, the
+//! writer they write through, and `ghostty_free`; and copy mode's read of the whole screen
+//! (ADR 0203), which also reads the cursor's cell and the screen's rows.
 //! `manifest_tests` checks the enumerators, the structs and the writer against the library's
 //! type manifest; the extras bits are `#define`s it leaves out, and the tests of
 //! `raw::snapshot` check what they restore and read.
@@ -13,7 +15,7 @@
 
 use std::ffi::{c_int, c_void};
 
-use super::{Allocator, GResult, Opaque, Terminal};
+use super::{Allocator, GResult, Opaque, Row, Terminal};
 
 /// `GhosttySnapshotDecoder`.
 pub type SnapshotDecoder = *mut Opaque;
@@ -47,13 +49,20 @@ pub const FORMATTER_OPT_SELECTION: c_int = 4;
 pub const FORMATTER_FORMAT_PLAIN: c_int = 0;
 pub const FORMATTER_FORMAT_VT: c_int = 1;
 
-// `GhosttyTerminalData`: the library's own size, which a program's DECCOLM may change.
+// `GhosttyTerminalData`: the library's own size, which a program's DECCOLM may change; the
+// cursor's cell in the active area (`uint16_t` each); and the rows of the screen in use, its
+// scrollback's and its active area's (`size_t`).
 pub const DATA_COLS: c_int = 1;
 pub const DATA_ROWS: c_int = 2;
+pub const DATA_CURSOR_X: c_int = 3;
+pub const DATA_CURSOR_Y: c_int = 4;
+pub const DATA_TOTAL_ROWS: c_int = 14;
 
 // `GhosttyPointTag`.
 /// The active area, where the cursor moves: the live screen, wherever the view is.
 pub const POINT_TAG_ACTIVE: c_int = 0;
+/// The whole screen in use, its scrollback above its active area: row 0 is the oldest kept.
+pub const POINT_TAG_SCREEN: c_int = 2;
 
 /// `GhosttyPointCoordinate`.
 #[repr(C)]
@@ -147,4 +156,5 @@ unsafe extern "C" {
         point: Point,
         out_ref: *mut GridRef,
     ) -> GResult;
+    pub fn ghostty_grid_ref_row(grid_ref: *const GridRef, out_row: *mut Row) -> GResult;
 }

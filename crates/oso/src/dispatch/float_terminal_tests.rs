@@ -64,7 +64,7 @@ fn c_backtick_asks_for_the_floating_terminal_from_a_file_or_a_terminal() {
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
     assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
     // In char mode too, so that it always hides.
-    send(&mut dispatcher, &mut editor, "C-c C-k C-`");
+    send(&mut dispatcher, &mut editor, "C-c M-d C-`");
     assert!(sent(&mut dispatcher, &mut editor).is_empty());
     assert_eq!(float_asks(&mut dispatcher, &mut editor), [FloatAsk::Toggle]);
 }

@@ -85,6 +85,6 @@ fn a_terminal_is_searched_in_copy_mode() {
     assert!(editor.prompt().is_none());
     assert_eq!(
         kept_messages(&editor).pop().as_deref(),
-        Some("A terminal's lines are searched in copy mode, C-c C-j")
+        Some("A terminal's lines are searched in copy mode, C-c C-t")
     );
 }

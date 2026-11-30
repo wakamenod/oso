@@ -13,6 +13,7 @@
 
 mod callbacks;
 mod mouse;
+pub(super) mod screen;
 pub(super) mod snapshot;
 
 use std::ffi::{c_int, c_void};

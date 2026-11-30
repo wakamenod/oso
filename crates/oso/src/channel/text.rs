@@ -284,10 +284,10 @@ impl TextJob {
 
 #[cfg(test)]
 mod tests {
-    use super::{ECHO_OFF, MAX_REGION, TERMINAL, row_range, row_texts, start};
+    use super::{ECHO_OFF, MAX_REGION, PERSONS, TERMINAL, row_range, row_texts, start};
     use super::{ScreenAsk, TerminalScreen};
     use crate::channel::protocol::TextOf;
-    use oso_core::buffer::Buffer;
+    use oso_core::buffer::{Buffer, Mode};
     use oso_core::editor::Editor;
     use oso_core::selection::{MarkActive, Selection, SelectionSet};
     use oso_core::window::ViewSize;
@@ -507,5 +507,34 @@ mod tests {
         editor.show(id);
         let shown = |_, ask| screen(ask);
         assert!(start(&editor, &shown, TextOf::Region).is_err());
+    }
+
+    /// A terminal's copy is read as its mark says, which the host sets from its terminal after
+    /// each event (ADR 0203): its region is refused while withheld, read once the person lets
+    /// agents read the terminal, and refused again once they take it back.
+    #[test]
+    fn a_terminals_copy_is_read_only_while_not_withheld() {
+        let mut editor = Editor::default();
+        editor.set_view_size(ViewSize::new(10, 40));
+        let copy = editor.add_internal_buffer("*terminal* (copy)", Mode::TerminalCopy);
+        editor.set_internal_text(copy, "line one\nline two");
+        let window = editor.window().id();
+        editor.show_in(window, copy);
+        select(&mut editor, 0, 8);
+        let withhold = |editor: &mut Editor, withheld: bool| {
+            let buffer = editor.buffer_mut(copy).unwrap();
+            buffer.set_withheld_from_agents(withheld);
+        };
+        withhold(&mut editor, true);
+        let refused = start(&editor, &|_, _| None, TextOf::Region).unwrap_err();
+        assert_eq!(refused, PERSONS);
+        withhold(&mut editor, false);
+        let text = start(&editor, &|_, _| None, TextOf::Region)
+            .unwrap()
+            .run()
+            .unwrap();
+        assert_eq!(text["region"], "line one");
+        withhold(&mut editor, true);
+        assert!(start(&editor, &|_, _| None, TextOf::Region).is_err());
     }
 }

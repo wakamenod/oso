@@ -1,8 +1,8 @@
 //! The major modes' own keymaps, each above the global one in a buffer of its mode, and which
 //! of them a buffer's mode reads: Markdown's, the emergency copies', the worktree and session
-//! lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a terminal's and a
-//! session's, and a native session's (ADR 0064, ADR 0120, ADR 0121, ADR 0122, ADR 0127,
-//! ADR 0132, ADR 0134, ADR 0138, ADR 0145, ADR 0165).
+//! lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a terminal's, a
+//! terminal's copy's and a session's, and a native session's (ADR 0064, ADR 0120, ADR 0121,
+//! ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138, ADR 0145, ADR 0165, ADR 0203).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 //!
@@ -55,6 +55,8 @@ pub(super) struct Modes {
     review_commits: Keymap,
     /// A terminal's own keys, above the global ones in a terminal's buffer (ADR 0120).
     terminal: Keymap,
+    /// A terminal's copy's keys, above the global ones in copy mode's buffer (ADR 0203).
+    terminal_copy: Keymap,
     /// A terminal's own keys and session mode's, in a terminal's buffer that hosts a session
     /// (ADR 0132).
     session: Keymap,
@@ -97,6 +99,7 @@ impl Modes {
             review_files: bindings::review_files_keymap(registry),
             review_commits: bindings::review_commits_keymap(registry),
             terminal: bindings::terminal_keymap(registry),
+            terminal_copy: bindings::terminal_copy_keymap(registry),
             session: bindings::session_keymap(registry),
             native: bindings::native_session_keymap(registry),
             composer: bindings::composer_keymap(registry),
@@ -110,7 +113,7 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 32] {
+    pub(super) fn all(&self) -> [&Keymap; 33] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -133,6 +136,7 @@ impl Modes {
             review_files,
             review_commits,
             terminal,
+            terminal_copy,
             session,
             native,
             composer,
@@ -167,6 +171,7 @@ impl Modes {
             review_files,
             review_commits,
             terminal,
+            terminal_copy,
             session,
             native,
             composer,
@@ -230,6 +235,7 @@ impl Modes {
             Mode::CopyList => Some(&self.copy[0]),
             Mode::CopyView => Some(&self.copy[1]),
             Mode::Terminal => Some(self.terminal_keys(buffer)),
+            Mode::TerminalCopy => Some(&self.terminal_copy),
         }
     }
 

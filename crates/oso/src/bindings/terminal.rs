@@ -1,6 +1,6 @@
-//! A terminal's own key bindings (ADR 0120), in a keymap above the global one in a terminal's
-//! buffer. These are oso's keys there; `terminal::route` sends every other key to the program
-//! before a keymap is looked at.
+//! A terminal's own key bindings (ADR 0120, ADR 0203), in a keymap above the global one in a
+//! terminal's buffer, and its copy's, in copy mode's buffer. A terminal's are oso's keys there;
+//! `terminal::route` sends every other key to the program before a keymap is looked at.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -23,13 +23,34 @@ pub const FLOAT: &[(&str, &str)] = &[
     ("C-M-p", "terminal-float-cycle-position"),
 ];
 
-/// Key sequences and the commands they run, in a terminal's buffer only.
+/// Key sequences and the commands they run, in a terminal's buffer only: ghostel's
+/// `C-c C-t` for copy mode, `C-c C-j` for semi-char mode and `C-c M-d` for char mode (ADR 0203),
+/// in a session's terminal too.
 pub const TERMINAL: &[(&str, &str)] = &[
     ("C-c C-c", "terminal-send-interrupt"),
-    ("C-c C-k", "terminal-char-mode"),
+    ("C-c C-t", "terminal-copy-mode"),
+    ("C-c C-j", "terminal-semi-char-mode"),
+    ("C-c M-d", "terminal-char-mode"),
     ("C-q", "terminal-send-next-key"),
     ("C-y", "terminal-yank"),
 ];
+
+/// A terminal's copy's keys, above the global ones in it (ADR 0203), as ghostel's copy mode
+/// with its fast exit: `q`, `C-g`, `C-c C-t` and `C-c C-j` go back to the terminal, `M-w` and
+/// `C-w` copy the region and go back, and `RET` and every key that types a character go back
+/// and send it to the program. Every other key moves, searches and marks as in any buffer.
+pub const COPY: &[(&str, &str)] = &[
+    ("q", "terminal-copy-mode-exit"),
+    ("C-g", "terminal-copy-mode-exit"),
+    ("C-c C-t", "terminal-copy-mode-exit"),
+    ("C-c C-j", "terminal-copy-mode-exit"),
+    ("M-w", "terminal-copy-mode-copy"),
+    ("C-w", "terminal-copy-mode-copy"),
+    ("RET", "terminal-copy-mode-exit-and-send"),
+];
+
+/// The command every key that types a character runs in a terminal's copy.
+pub const COPY_TYPING: &str = "terminal-copy-mode-exit-and-send";
 
 /// Key sequences and the built-in menus they open, in a terminal's buffer only: the Agents
 /// menu, as `C-c a` opens it elsewhere, since the global `C-c` keys do not apply after `C-c` in a

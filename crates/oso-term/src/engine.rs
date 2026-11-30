@@ -1,7 +1,8 @@
 //! The terminal engine behind a trait (ADR 0120): it parses a program's output into a grid,
 //! fills snapshots from the rows that changed, encodes keys against the program's modes,
 //! moves the view over the scrollback, reads the live screen's rows as text wherever the view
-//! is, and reports what the output asks of oso as effects,
+//! is, reads the whole screen and its scrollback as text for copy mode (ADR 0203), and reports
+//! what the output asks of oso as effects,
 //! which the policy judges. libghostty-vt is the one engine; the trait keeps another
 //! possible, such as one in a helper process.
 //!
@@ -14,7 +15,7 @@ use oso_platform::process::pty::Size;
 use crate::event::Progress;
 use crate::limits;
 use crate::snapshot::{Button, Pointer};
-use crate::snapshot::{Modes, Palette, Row, Scroll, Snapshot};
+use crate::snapshot::{Copied, Modes, Palette, Row, Scroll, Snapshot};
 
 #[cfg(unix)]
 pub(crate) mod ghostty;
@@ -61,6 +62,11 @@ pub(crate) trait Engine {
     /// `limits::LIVE_ROW_BYTES_MAX` bytes. False if the engine could not read them; `out` is
     /// then empty.
     fn live_rows(&mut self, most: usize, out: &mut Vec<String>) -> bool;
+
+    /// The screen in use and its scrollback as copy mode reads them, at most `max` bytes, the
+    /// oldest rows left out first, with `ask` 0 for the caller to set. An empty copy with no
+    /// cursor if the engine could not read them.
+    fn copy(&mut self, max: usize) -> Copied;
 
     /// Moves the effects raised since the last call into `out`.
     fn take_effects(&mut self, out: &mut Vec<Effect>);

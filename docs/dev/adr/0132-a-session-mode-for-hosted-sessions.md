@@ -1,6 +1,6 @@
 # 0132. A session mode for hosted sessions
 
-- Status: Accepted, amended by 0136, 0142, 0143, 0155 and 0165
+- Status: Accepted, amended by 0136, 0142, 0143, 0155, 0165 and 0203 (the terminal's `C-c C-k` is `C-c M-d`, and `C-c C-t` is copy mode's)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-14
