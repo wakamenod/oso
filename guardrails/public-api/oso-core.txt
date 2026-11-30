@@ -4571,6 +4571,7 @@ pub fn oso_core::editor::WalkRequest::fmt(&self, &mut core::fmt::Formatter<'_>) 
 pub struct oso_core::editor::WindowTree
 impl oso_core::editor::WindowTree
 pub fn oso_core::editor::WindowTree::buffers(&self) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::buffer::BufferId> + '_
+pub fn oso_core::editor::WindowTree::select_showing(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::WindowTree::tiling(&self) -> oso_core::frame::Tiling
 impl core::fmt::Debug for oso_core::editor::WindowTree
 pub fn oso_core::editor::WindowTree::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

@@ -184,7 +184,8 @@ impl Spaces {
     }
 
     /// The tree space `at` shows when entered for the first time: its last file buffer and its
-    /// last session side by side, or the one of them it has; none with neither.
+    /// last session side by side, the session's window selected (ADR 0136, "A first entry, as
+    /// amended"), or the one of them it has; none with neither.
     pub(super) fn first_tree(&self, editor: &mut Editor, at: usize) -> Option<WindowTree> {
         let space = self.spaces.get(at)?;
         let shown: Vec<BufferId> = [space.last_file, space.last_session]
@@ -192,7 +193,13 @@ impl Spaces {
             .flatten()
             .filter(|&id| editor.buffer(id).is_some())
             .collect();
-        (!shown.is_empty()).then(|| editor.window_tree_showing(&shown))
+        (!shown.is_empty()).then(|| {
+            let mut tree = editor.window_tree_showing(&shown);
+            if let Some(session) = space.last_session {
+                tree.select_showing(session);
+            }
+            tree
+        })
     }
 }
 
