@@ -1,6 +1,6 @@
 # 0205. Developer ID signing and notarization
 
-- Status: Accepted (the author, 2026-11-30); step 1 (the hardened runtime on every install) built;
+- Status: Accepted (the author, 2026-11-30), amended by 0206; step 1 (the hardened runtime on every install) built;
   step 2 (`just dist`) to come
 - Date: 2026-11-30
 

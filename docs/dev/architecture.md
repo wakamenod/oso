@@ -1299,7 +1299,10 @@ starts, which takes the environment again. Without the marker nothing runs.
   [ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
 - Child processes are spawned only through `oso-platform::process`, and a
   lint enforces this. oso contains no network code
-  ([ADR 0010](adr/0010-process-and-network-policy.md)).
+  ([ADR 0010](adr/0010-process-and-network-policy.md)). In builds with the
+  `browser` feature, CEF, and the daily `/usr/bin/curl` that fetches it,
+  reach the network, and CEF starts its own helpers
+  ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 - Git status is read in-process with `gix`. Commands defined in git config are
   never run ([ADR 0011](adr/0011-git-integration.md)).
 
