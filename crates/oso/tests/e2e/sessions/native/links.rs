@@ -146,7 +146,7 @@ fn ret_offers_the_files_a_short_name_may_be_and_remembers_the_pick() {
     app.send_keys("M-< C-s c . r s RET C-b");
     app.send_keys("RET");
     let state = app.wait_for("the prompt", |state| {
-        state["prompts"][0]["prompt"] == "Open c.rs:"
+        state["prompts"][0]["prompt"] == "Open c.rs: "
     });
     let rows = &state["prompts"][0]["completion"]["rows"];
     assert_eq!(rows, &serde_json::json!(["a/c.rs", "b/c.rs"]), "{state}");
