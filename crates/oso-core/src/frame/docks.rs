@@ -153,9 +153,10 @@ impl FrameLayout {
                 let above = docks_of(host).take_while(|docked| *docked != window).last();
                 Some(above.or(Some(host)))
             }
+            // From the last dock, down leaves the host: its first dock is above.
             (Some(host), Side::Down) => {
                 let below = docks_of(host).skip_while(|docked| *docked != window).nth(1);
-                Some(below.or_else(|| self.neighbour(host, Side::Down, cell)))
+                Some(below.or_else(|| self.tree_neighbour(host, Side::Down, cell)))
             }
             (Some(host), Side::Left | Side::Right) => Some(self.neighbour(host, side, cell)),
         }
