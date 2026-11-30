@@ -595,9 +595,17 @@ runtime; a mock keychain; no key events.
     The GPU process and the utilities ran in the base helper; the Plugin and Alerts helpers were
     never started.
   - When the renderer failed to start, the stand-in's main fell too; oso must not (B1).
-  - To do, in a window slot: the same with a window, as the GPU process works differently; and
-    the author's script, signing with their Developer ID, no `disable-library-validation` and
-    `allow-jit` on the renderer only, then "Add Browser" in 1Password.
+  - With a window (`parent_view`, Alloy, a window that was never key in an app never active),
+    the same set ran the page and the GPU process: 107 ms from creating the page to its
+    script's result. On quitting, Chromium starts a `--type=code-sign-clone-cleanup` helper,
+    which outlives the main by a few seconds and then ends. An ad-hoc signature makes
+    Chromium's check of its own signature fail in the log (-67030), without other effect.
+  - To do: the author's script, signing with their Developer ID, no
+    `disable-library-validation` and `allow-jit` on the renderer only, then "Add Browser" in
+    1Password. It loads the 1Password extension only after checking the downloaded CRX3: every
+    proof verifies, the developer key gives the store's ID, the Chrome Web Store publisher key
+    (an ECDSA key) is among them, and the unpacked files are the payload but for the key added
+    to `manifest.json`.
   - Open: a PAC proxy script runs V8 in a utility process, which may need `allow-jit` (B1).
 - **E2. The framework outside the bundle: refused.** With the framework in a directory beside
   the app, every helper's `dlopen` of it was blocked ("file system sandbox blocked open()").
