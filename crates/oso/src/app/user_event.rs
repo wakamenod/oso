@@ -1,0 +1,171 @@
+//! What other threads send the event loop: one variant for each thread's report, which the
+//! loop's handler (`events`) sends to the concern it belongs to.
+//!
+//! Must not depend on: how any event is handled; this only names them.
+
+use oso_core::buffer::BufferId;
+
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+use super::browser;
+use super::{
+    clipboard, dictation, enghi, jejeje, migemo, reviews, servers, sessions, syntax, terminals, vcs,
+};
+#[cfg(feature = "dev")]
+use crate::dev;
+use crate::emergency::CopiesEvent;
+use crate::saver::SaveReport;
+use crate::sessions::{state::ChangesFound, worker::SessionKey};
+
+/// Events sent to the event loop from other threads.
+#[derive(Debug)]
+pub enum UserEvent {
+    /// A loading thread has an update for this buffer.
+    Load(BufferId),
+    /// A saving thread has ended.
+    Save(SaveReport),
+    /// The watcher saw open files change on disk (ADR 0083).
+    Watch,
+    /// The configuration's thread has found something new in the file (ADR 0108).
+    Configuration,
+    /// No emergency copy could be written, for this reason (ADR 0062).
+    NoEmergencyCopies(String),
+    /// A thread working on the emergency copies on offer has something to say (ADR 0064).
+    Copies(CopiesEvent),
+    /// The clipboard's threads wrote or read (ADR 0074).
+    Clipboard(clipboard::ClipboardEvent),
+    /// The dictation of this generation's thread says how it goes (ADR 0175).
+    Dictation(u64, crate::dictation::state::Event),
+    /// A dictation's fix answered, by its id: the fixes, or why none came (ADR 0175, step 2).
+    DictationFix(u64, Result<crate::dictation::fix::Applied, String>),
+    /// Dictation's learning was forgotten, or not (ADR 0175, step 3).
+    DictationForgot(dictation::Forgot),
+    /// The prompt history's thread read or wrote it (ADR 0165, step 2).
+    PromptHistory(sessions::PromptHistoryEvent),
+    /// An address written in a native session's reply was opened, or a path written there
+    /// looked for (ADR 0198).
+    TranscriptVisit(sessions::VisitDone),
+    /// Dictation's learning log was read, or not, by how often it had been emptied (step 4).
+    DictationLog(Option<String>, u64),
+    /// jejeje's thread looked for `je` or carried out a command's request (ADR 0191).
+    Jejeje(jejeje::Done),
+    /// enghi's thread carried out a command's request (ADR 0191).
+    Enghi(enghi::Done),
+    /// The probe asked for the plan's usage answered (ADR 0208).
+    UsageProbed(sessions::Probed),
+    /// The local time zone's offset from UTC, in seconds east, was read and changed, or none
+    /// could be (ADR 0193).
+    UtcOffset(Option<i32>),
+    /// A whitespace scan ended (ADR 0113).
+    Trim(oso_core::editor::TrimReport),
+    /// isearch's worker found or counted something (ADR 0082).
+    Search(oso_core::editor::SearchReport),
+    /// Soft wrap's worker wrapped a window's rows (ADR 0100).
+    Wrap(oso_core::display_map::wrap_map::WrapReport),
+    /// A wrap job panicked, so its window asks for it again.
+    WrapLost,
+    /// The syntax worker highlighted a buffer, or stopped (ADR 0111).
+    Syntax(oso_syntax::Report<syntax::SyntaxKey>),
+    /// The completion worker built a list or matched an input (ADR 0096).
+    Completion(oso_core::complete::CompletionReport),
+    /// A completion job panicked on the worker.
+    CompletionFailed,
+    /// The lister answered a prompt that reads a path (ADR 0087).
+    Listed,
+    /// The file operations' thread told how one goes (ADR 0134).
+    FileOps,
+    /// The thread that finds projects answered (ADR 0114).
+    Projects,
+    /// A thread read the EditorConfig of a file `C-x C-w` named (ADR 0115).
+    EditorConfig,
+    /// The walker found a project's files, or ended (ADR 0114).
+    Walked(crate::walk::Walked),
+    /// The scan for projects to switch to found roots, or ended (ADR 0197).
+    Scanned(crate::project::scan::Scanned),
+    /// A project's search found rows, or ended (ADR 0114).
+    Grepped(crate::grep::Found),
+    /// A search of a buffer's lines found rows, or ended (ADR 0154).
+    LinesFound(crate::grep::FoundLines),
+    /// A search of conversations found rows, or ended, or the preview's text came (ADR 0145).
+    Conversations(crate::sessions::history::Report),
+    /// The lines around a search's row were read for its preview, or could not be (ADR 0114).
+    Previewed(crate::grep::Previewed),
+    /// The rows of `M-g d`'s list were built (ADR 0138, step 6b).
+    DiagnosticsListed(oso_core::editor::DiagnosticRows),
+    /// The rows of a list of a server's places were built (ADR 0138, step 8b).
+    XrefsListed(u64, oso_core::editor::XrefRows),
+    /// A rename's preview of this generation, or why not, and its edits back (ADR 0138, step 14).
+    RenamePreviewed(u64, Result<String, &'static str>, servers::PlacedEdits),
+    /// The record of trusted projects was read, or written and read back (ADR 0114).
+    Trust,
+    /// A control socket request, in dev builds.
+    #[cfg(feature = "dev")]
+    Control(dev::UiRequest),
+    /// Something from a connection of the agent channel (ADR 0085).
+    Agent(crate::channel::Request),
+    /// A deadline of the agent channel's came: a file it opens is dropped once it passes.
+    AgentDeadline,
+    /// The agent channel started, or could not, off the UI thread.
+    AgentStarted(std::io::Result<crate::channel::Channel>),
+    /// Something from a connection of the sessions' socket (ADR 0165, step 2): a bridge's claim,
+    /// or its end (ADR 0195).
+    SessionSocket(crate::channel::Request),
+    /// The sessions' socket started, or could not, off the UI thread.
+    SessionSocketStarted(std::io::Result<crate::channel::Channel>),
+    /// The sessions worker found something (ADR 0121).
+    Sessions(crate::sessions::worker::Out),
+    /// The image thread kept the clipboard's image for this session, or could not (ADR 0142).
+    ImageKept(
+        SessionKey,
+        Box<Result<crate::sessions::images::Kept, String>>,
+    ),
+    /// A hosted session's start thread found something (ADR 0121).
+    SessionStart(crate::sessions::start::Report),
+    /// The list `session-adopt` completes over was made (ADR 0121).
+    Adoptable(Box<crate::sessions::adopt::Found>),
+    /// The look for a session that asks to move into a space ended, by its token (ADR 0151).
+    MoveLooked(u64, Box<Result<crate::sessions::moving::Asker, String>>),
+    /// The registry look of an agent's archive ended, by its token (ADR 0179).
+    ArchiveLooked(u64, Box<crate::sessions::registry_look::Found>),
+    /// The wait for a moving session's outside process took a step, by its token (ADR 0151).
+    MoveWaited(u64, crate::sessions::moving::Step),
+    /// What a look for a session's changes after its turn ended found (ADR 0121 step 3).
+    SessionChanges(SessionKey, ChangesFound),
+    /// A worktree job found something (ADR 0121 step 4).
+    Worktree(Box<crate::sessions::worktree::jobs::Report>),
+    /// The thread that reads migemo's dictionary read it, or could not (ADR 0116).
+    Migemo(Box<migemo::DictionaryRead>),
+    /// A review's threads, or the review menu's counts, reported (ADR 0122).
+    Review(reviews::ReviewEvent),
+    /// A git status buffer's thread reported (ADR 0127).
+    Git(vcs::GitEvent),
+    /// A graph buffer's thread reported (ADR 0127, step 4).
+    Graph(vcs::GraphEvent),
+    /// A repository's `gh` thread reported (ADR 0127, step 5a).
+    Pr(vcs::PrEvent),
+    /// A language server's thread reported (ADR 0138).
+    Servers,
+    /// A repository's thread for git's long runs reported (ADR 0127, step 1b).
+    GitRun(vcs::RunEvent),
+    /// A terminal's thread has a snapshot ready (ADR 0120).
+    Terminal(oso_core::buffer::BufferId),
+    /// What connecting a session to claude.ai sends was read (ADR 0181).
+    RemoteLooked(sessions::RemoteLooked),
+    /// A native session's stream read events, or its process ended (ADR 0165).
+    NativeSession(SessionKey, crate::sessions::stream::Out),
+    /// A stopped native session's earlier turns were read, once it was shown (ADR 0165, 5c).
+    StoppedPast(SessionKey, Box<crate::sessions::native::past::Past>),
+    /// A terminal's copy is built, for copy mode (ADR 0203).
+    TerminalCopy(Box<terminals::copy::Built>),
+    /// A terminal's start thread found the shell and started it, or could not.
+    TerminalStarted(Box<crate::terminal::hosted::Started>),
+    /// A thread of a restart of terminals found something (ADR 0120, step 11).
+    Carry(terminals::carry::CarryEvent),
+    /// A thread of `oso-restart` asks (ADR 0133).
+    Restart(crate::carry::Asked),
+    /// The file this instance's binary came from has changed (ADR 0133, step 4).
+    #[cfg_attr(not(unix), allow(dead_code, reason = "oso-restart runs on Unix only"))]
+    BinaryChanged(crate::carry::notice::Found),
+    /// The browser's updater, loading or CEF told something (ADR 0206).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    Browser(browser::Told),
+}
