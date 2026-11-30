@@ -24,13 +24,17 @@ pub const FLOAT: &[(&str, &str)] = &[
 ];
 
 /// Key sequences and the commands they run, in a terminal's buffer only: ghostel's
-/// `C-c C-t` for copy mode, `C-c C-j` for semi-char mode and `C-c M-d` for char mode (ADR 0203),
-/// in a session's terminal too.
+/// `C-c C-t` for copy mode, `C-c C-j` for semi-char mode, `C-c M-d` for char mode, `C-c M-p` for
+/// the prompt before, and `C-SPC`, copy mode with the mark set (ADR 0203), in a session's
+/// terminal too.
 pub const TERMINAL: &[(&str, &str)] = &[
     ("C-c C-c", "terminal-send-interrupt"),
     ("C-c C-t", "terminal-copy-mode"),
     ("C-c C-j", "terminal-semi-char-mode"),
     ("C-c M-d", "terminal-char-mode"),
+    ("C-c M-p", "terminal-previous-prompt"),
+    ("C-c M-n", "terminal-next-prompt"),
+    ("C-SPC", "terminal-copy-mode-set-mark"),
     ("C-q", "terminal-send-next-key"),
     ("C-y", "terminal-yank"),
 ];
@@ -38,7 +42,8 @@ pub const TERMINAL: &[(&str, &str)] = &[
 /// A terminal's copy's keys, above the global ones in it (ADR 0203), as ghostel's copy mode
 /// with its fast exit: `q`, `C-g`, `C-c C-t` and `C-c C-j` go back to the terminal, `M-w` and
 /// `C-w` copy the region and go back, and `RET` and every key that types a character go back
-/// and send it to the program. Every other key moves, searches and marks as in any buffer.
+/// and send it to the program. `C-a` goes to a prompt's input, and `C-c M-p` and `C-c M-n`
+/// between prompts. Every other key moves, searches and marks as in any buffer.
 pub const COPY: &[(&str, &str)] = &[
     ("q", "terminal-copy-mode-exit"),
     ("C-g", "terminal-copy-mode-exit"),
@@ -47,6 +52,9 @@ pub const COPY: &[(&str, &str)] = &[
     ("M-w", "terminal-copy-mode-copy"),
     ("C-w", "terminal-copy-mode-copy"),
     ("RET", "terminal-copy-mode-exit-and-send"),
+    ("C-a", "terminal-copy-beginning-of-input-or-line"),
+    ("C-c M-p", "terminal-previous-prompt"),
+    ("C-c M-n", "terminal-next-prompt"),
 ];
 
 /// The command every key that types a character runs in a terminal's copy.

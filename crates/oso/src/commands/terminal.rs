@@ -5,20 +5,19 @@
 //! Must not depend on: winit, the GPU, `bindings` or the host's terminals; a command asks the
 //! host through `Editor::request_terminal`, and the host acts on the terminal after it.
 //!
-//! Copy mode's commands are here too (ADR 0203): freezing a terminal's screen and scrollback
-//! into its copy, and going back from it, which the host carries out.
+//! Copy mode's commands are in `copy` (ADR 0203).
 //!
 //! Each is `Person`: it starts a process, or types into a program, which only a person does
 //! (ADR 0120, Q15), switches how a terminal reads keys, or gives or takes back an agent's leave
 //! to read a terminal (Q16).
 
-use std::ops::Range;
-
-use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::{FloatAsk, TerminalRequest};
-use oso_core::key::{Key, KeyPress, Modifiers, NamedKey};
-use oso_core::kill::{Direction, FromClipboard};
+use oso_core::key::{Key, KeyPress, Modifiers};
+use oso_core::kill::FromClipboard;
+
+mod copy;
+pub use copy::COMMANDS as COPY_COMMANDS;
 
 /// The terminal commands.
 pub const COMMANDS: &[Command] = &[
@@ -76,46 +75,6 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: char_mode,
-        state: None,
-    },
-    Command {
-        name: "terminal-semi-char-mode",
-        doc: "Go back to the live terminal in semi-char mode, from its copy.\n\nIn a terminal already in semi-char mode, nothing changes.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: semi_char_mode,
-        state: None,
-    },
-    Command {
-        name: "terminal-copy-mode",
-        doc: "Freeze the terminal's screen and scrollback into a read-only copy, shown in its place, or go back from the copy.\n\nEvery text command works in the copy: search, jumps, the region and `M-w`. Its long lines wrapped on the screen are one line there, with their trailing spaces dropped. The program keeps running, and its output shows once you go back. `q`, `C-g`, `C-c C-t` and `C-c C-j` go back; `M-w` copies the region and goes back; `RET` and a key that types a character go back and send it to the program. On the alternate screen of a full-screen program, the copy holds that screen only. At most 64 MiB of the newest rows are copied.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: copy_mode,
-        state: None,
-    },
-    Command {
-        name: "terminal-copy-mode-exit",
-        doc: "Go back from a terminal's copy to the live terminal, at its bottom.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: copy_mode_exit,
-        state: None,
-    },
-    Command {
-        name: "terminal-copy-mode-copy",
-        doc: "Copy the region of a terminal's copy to the kill ring and the clipboard, and go back to the live terminal.\n\nWith no region active, it only goes back.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: copy_mode_copy,
-        state: None,
-    },
-    Command {
-        name: "terminal-copy-mode-exit-and-send",
-        doc: "Go back from a terminal's copy to the live terminal, and send the program the key typed: its character, or `RET`.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: copy_mode_exit_and_send,
         state: None,
     },
     Command {
@@ -223,87 +182,6 @@ fn char_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     in_terminal(ctx)?;
     ctx.editor.request_terminal(TerminalRequest::ToggleCharMode);
     ctx.request_redraw();
-    Ok(())
-}
-
-/// Whether the selected buffer is a terminal's copy (ADR 0203).
-fn in_copy(ctx: &Ctx<'_>) -> bool {
-    ctx.editor.current().1.mode() == Mode::TerminalCopy
-}
-
-/// Refuses a command outside a terminal's copy.
-fn require_copy(ctx: &Ctx<'_>) -> Result<(), CommandError> {
-    if in_copy(ctx) {
-        Ok(())
-    } else {
-        Err(CommandError::new("Not in a terminal's copy"))
-    }
-}
-
-/// Asks the host to go back from the copy, then to send `keys`.
-fn leave_copy(ctx: &mut Ctx<'_>, keys: Vec<KeyPress>) {
-    ctx.editor
-        .request_terminal(TerminalRequest::LeaveCopyMode { keys });
-    ctx.request_redraw();
-}
-
-fn semi_char_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    if in_copy(ctx) {
-        leave_copy(ctx, Vec::new());
-        return Ok(());
-    }
-    // A terminal in char mode sends `C-c C-j` to its program: only `M-x` reaches here, in
-    // semi-char mode, which this leaves as it is.
-    in_terminal(ctx)
-}
-
-fn copy_mode(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    if in_copy(ctx) {
-        leave_copy(ctx, Vec::new());
-        return Ok(());
-    }
-    in_terminal(ctx)?;
-    ctx.editor.request_terminal(TerminalRequest::CopyMode);
-    ctx.request_redraw();
-    Ok(())
-}
-
-fn copy_mode_exit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    require_copy(ctx)?;
-    leave_copy(ctx, Vec::new());
-    Ok(())
-}
-
-fn copy_mode_copy(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    require_copy(ctx)?;
-    let set = &ctx.editor.window().selections;
-    if set.mark_active().is_active() && set.iter().all(|selection| selection.mark.is_some()) {
-        let ranges: Vec<Range<usize>> = set.iter().map(|selection| selection.range()).collect();
-        ctx.editor.kill(ranges, Direction::Forward, true)?;
-    }
-    leave_copy(ctx, Vec::new());
-    Ok(())
-}
-
-fn copy_mode_exit_and_send(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    require_copy(ctx)?;
-    let typed = ctx.input();
-    let keys = if typed.is_empty() {
-        vec![KeyPress {
-            modifiers: Modifiers::NONE,
-            key: Key::Named(NamedKey::Return),
-        }]
-    } else {
-        typed
-            .chars()
-            .filter_map(Key::char)
-            .map(|key| KeyPress {
-                modifiers: Modifiers::NONE,
-                key,
-            })
-            .collect()
-    };
-    leave_copy(ctx, keys);
     Ok(())
 }
 

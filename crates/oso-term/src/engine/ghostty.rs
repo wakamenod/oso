@@ -27,8 +27,8 @@ use oso_platform::process::pty::Size;
 use super::{Effect, Engine};
 use crate::limits;
 use crate::snapshot::{
-    Attrs, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Rgb, Row, Scroll,
-    Snapshot, Underline,
+    Attrs, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Rgb, Row, ScreenCell,
+    Scroll, Snapshot, Underline,
 };
 use crate::snapshot::{Button, Pointer};
 use raw::Vt;
@@ -349,10 +349,10 @@ impl Engine for Ghostty {
         self.vt.live_rows(most, out)
     }
 
-    fn copy(&mut self, max: usize) -> Copied {
+    fn copy(&mut self, max: usize, region: Option<[ScreenCell; 2]>) -> Copied {
         let bar = self.vt.state().scrollbar;
         let view_top = usize::try_from(bar.offset).unwrap_or(usize::MAX);
-        copy::copy(&self.vt, max, view_top)
+        copy::copy(&self.vt, max, view_top, region)
     }
 
     fn modes(&self) -> Modes {

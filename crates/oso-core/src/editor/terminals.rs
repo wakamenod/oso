@@ -5,7 +5,7 @@
 //! buffer's id to its terminal; a command asks, and the host takes the request after the
 //! command and acts on the terminal. Nothing here holds a terminal's text.
 
-use crate::buffer::{Buffer, BufferId};
+use crate::buffer::{Buffer, BufferId, CopyMarks};
 use crate::key::KeyPress;
 
 use super::Editor;
@@ -33,12 +33,23 @@ pub enum TerminalRequest {
     /// The floating terminal (ADR 0202).
     Float(FloatAsk),
     /// Copy mode (ADR 0203): freeze the selected terminal's screen and scrollback into a
-    /// read-only buffer shown in its place (`C-c C-t`).
-    CopyMode,
+    /// read-only buffer shown in its place, its point `at` where it says.
+    CopyMode { at: CopyAt },
     /// Leave copy mode: show its terminal again where the copy showed, drop the copy, and then
     /// send `keys` to the terminal's program: the printable key or `RET` that left it, none for
     /// `q`, `C-g` or `M-w`.
     LeaveCopyMode { keys: Vec<KeyPress> },
+}
+
+/// Where copy mode puts the point in the copy (ADR 0203).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CopyAt {
+    /// At the terminal's cursor while the view shows it, else at the view's top (`C-c C-t`).
+    Cursor,
+    /// There, with the mark set and active (`C-SPC` in semi-char mode).
+    Mark,
+    /// At the input of the last prompt before the cursor (`C-c M-p`).
+    PreviousPrompt,
 }
 
 /// What a command asks of the floating terminal (ADR 0202).
@@ -146,6 +157,14 @@ impl Editor {
     pub fn set_echo_off(&mut self, id: BufferId, echo_off: bool) {
         if let Some(buffer) = self.buffer_mut(id).filter(|buffer| buffer.is_terminal()) {
             buffer.set_echo_off(echo_off);
+        }
+    }
+
+    /// Keeps `marks` in the terminal's copy `id` (ADR 0203), for copy mode's `C-a` and its
+    /// moves between prompts. Nothing happens to another buffer.
+    pub fn set_copy_marks(&mut self, id: BufferId, marks: CopyMarks) {
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.set_copy_marks(marks);
         }
     }
 

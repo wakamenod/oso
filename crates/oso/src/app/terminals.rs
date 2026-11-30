@@ -90,7 +90,7 @@ impl App {
                 TerminalRequest::Open { new } => self.open_terminal(new),
                 TerminalRequest::Restart => self.restart_asked_for(),
                 TerminalRequest::Float(ask) => self.float_asked(ask),
-                TerminalRequest::CopyMode => self.copy_asked(),
+                TerminalRequest::CopyMode { at } => self.copy_asked(at),
                 TerminalRequest::LeaveCopyMode { keys } => self.copy_left(keys),
                 _ => {}
             }

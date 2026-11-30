@@ -11,8 +11,8 @@ use std::fmt::Write as _;
 use oso_core::key::{Key, KeyPress, Modifiers, NamedKey};
 
 use super::Rng;
-use crate::snapshot::Scroll;
 use crate::snapshot::{Button, Pointer, PointerAction};
+use crate::snapshot::{ScreenCell, Scroll};
 use crate::terminal::{Input, Request};
 
 const CHARS: &[char] = &[
@@ -88,7 +88,7 @@ pub(super) fn requests(rng: &mut Rng) -> Vec<Request> {
             5 => Some(Request::Input(Input::Focus(rng.chance(50)))),
             6 => Some(Request::Input(Input::Pointer(pointer(rng)))),
             7 => Some(Request::Scroll(Scroll::Lines(*rng.pick(LINES)))),
-            8 => Some(Request::Copy(rng.below(100))),
+            8 => Some(Request::Copy(rng.below(100), region(rng))),
             _ => Some(Request::Scroll(Scroll::Bottom)),
         })
         .collect()
@@ -134,6 +134,16 @@ const MODIFIERS: [Modifiers; 4] = [
 const PLACES: &[u32] = &[0, 1, 7, 79, 80, 222, 223, 999, 1000, 65_535, u32::MAX];
 
 /// A pointer anywhere, inside the screen or far past it.
+/// No region, or one of two cells anywhere: on rows past the screen and columns past its edge
+/// too, as a stale drag might ask.
+fn region(rng: &mut Rng) -> Option<[ScreenCell; 2]> {
+    let cell = |rng: &mut Rng| ScreenCell {
+        row: usize::try_from(rng.below(300)).unwrap_or(0),
+        column: u16::try_from(rng.below(1100)).unwrap_or(0),
+    };
+    rng.chance(50).then(|| [cell(rng), cell(rng)])
+}
+
 fn pointer(rng: &mut Rng) -> Pointer {
     let action = match rng.below(3) {
         0 => PointerAction::Press(*rng.pick(BUTTONS)),
@@ -199,7 +209,10 @@ pub(super) fn line(request: &Request) -> String {
         }
         Request::Scroll(Scroll::Lines(lines)) => format!("scroll {lines}"),
         Request::Scroll(Scroll::Bottom) => "scroll bottom".to_owned(),
-        Request::Copy(ask) => format!("copy {ask}"),
+        Request::Copy(ask, None) => format!("copy {ask}"),
+        Request::Copy(ask, Some([a, b])) => {
+            format!("copy {ask} {} {} {} {}", a.row, a.column, b.row, b.column)
+        }
         _ => String::new(),
     }
 }
@@ -240,7 +253,15 @@ pub(super) fn parse(words: &[&str]) -> Option<Request> {
             }))
         }
         ["scroll", "bottom"] => Request::Scroll(Scroll::Bottom),
-        ["copy", ask] => Request::Copy(ask.parse().expect("an ask")),
+        ["copy", ask] => Request::Copy(ask.parse().expect("an ask"), None),
+        ["copy", ask, a, b, c, d] => {
+            let n = |s: &str| s.parse::<usize>().expect("a number");
+            let cell = |row, column: &str| ScreenCell {
+                row: n(row),
+                column: column.parse().expect("a column"),
+            };
+            Request::Copy(ask.parse().expect("an ask"), Some([cell(a, b), cell(c, d)]))
+        }
         ["scroll", lines] => Request::Scroll(Scroll::Lines(lines.parse().expect("lines"))),
         _ => return None,
     };

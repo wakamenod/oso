@@ -1,6 +1,6 @@
 # 0203. Terminal copy mode, as the author's ghostel
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator); step 1 built
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); steps 1 and 2 built
 - Date: 2026-11-30
 
 ## Context
@@ -51,6 +51,21 @@ answered, through the orchestrator:
 
 They approved the public items below.
 
+For step 2, the author answered on 2026-11-30, through the orchestrator, each as recommended:
+
+- Q1 (a): step 2's public items below.
+- Q2 (a): the shell integration scripts, which mark prompts with OSC 133, are a step of their own
+  (2b): `oso shell-integration bash|zsh|fish` prints one, which the person sources; oso injects
+  nothing. Until then a shell marks prompts only if its own prompt does.
+- Q3 (a): a drag, released, enters copy mode with its cells as the region, and no longer copies
+  them; a click enters nothing.
+- Q4 (a): `C-c M-p` and `C-c M-n` work in every mode, as ghostel's.
+- Q5 (a): from the floating terminal, the float hides and the copy shows in the window beneath;
+  ADR 0193's float is unchanged.
+- Q6 (a): a copy made while the program reads a password is an ordinary copy: what is typed at a
+  prompt with echo off never shows on the screen, so it is not in the copy. Step 4b-2's secret
+  copy of a drag goes with the drag's copy.
+
 ## Decision
 
 ### Entering and leaving
@@ -60,8 +75,23 @@ They approved the public items below.
   terminal's window in its place. In a session's terminal too. The point goes to the terminal's
   cursor while the cursor is among the rows the view showed, else to the view's first row; the
   window's first row is the line the terminal's view showed first.
+- **`C-SPC` in semi-char mode** (`terminal-copy-mode-set-mark`) enters copy mode with the mark
+  set and active at the cursor; in char mode it is sent, as every key. `C-@` still sends NUL.
+- **`C-c M-p`** (`terminal-previous-prompt`) in a terminal enters copy mode at the input of the
+  last prompt before the cursor; `C-c M-n` there says no prompt comes after the cursor.
+- **A mouse drag, released,** enters copy mode with the cells dragged over as the region, point
+  at its end, as ghostel's; the release copies nothing any more. A click enters nothing. With
+  Shift, or with no mouse reports asked, as before (ADR 0120, step 4b-2).
+- **From the floating terminal,** the float hides and the copy shows in the window beneath, where
+  every command works, as ADR 0193's float takes no global key and hides for a search. Going back
+  shows that window's buffer again and the float again.
 - **In the copy, every text command works:** motion, isearch and migemo, `M-s l`, jumps (`M-j`),
   the mark and the region. Nothing edits it.
+  - `C-a` (`terminal-copy-beginning-of-input-or-line`) goes to the input on a prompt's line, past
+    the prompt, else to the line's start. `C-e` is the line's end, which has no trailing spaces.
+  - `C-c M-p` and `C-c M-n` go to the input of the prompt before and after point.
+  - `M->` is the text's end, as ghostel's, which goes to the cursor only past the last non-blank
+    character, where a copy has none.
 - **Its own keys, as ghostel's with its fast exit:**
   - `q`, `C-g`, `C-c C-t` and `C-c C-j` (`terminal-copy-mode-exit`) go back.
   - `M-w` and `C-w` (`terminal-copy-mode-copy`) copy the region to the kill ring and the
@@ -82,6 +112,10 @@ They approved the public items below.
   blank lines at the end. No colors yet (Q5).
 - **At most 64 MiB** (`limits::COPY_BYTES_MAX`), each row counting its text and a line feed:
   past it the oldest rows are left out and the echo area says how many (Q8).
+- **Prompts,** as OSC 133 marks them: each row the library marks as a prompt's (`A`), and on it
+  the first cell that is not the prompt's, found in a binary search over the row's cells, which
+  are the prompt's first. At most the newest 1000. A shell that marks none leaves a copy with
+  none, and `C-a` and the moves between prompts say so.
 - **On the alternate screen,** a full-screen program's, the copy holds that screen only: the
   library formats the screen in use. ADR 0120's "Copy mode reaches the rest" does not hold.
 - **Long lines wrap** in the copy's window as any buffer's do (ADR 0100), at spaces: a line the
@@ -130,6 +164,11 @@ They approved the public items below.
 - `oso-core`: `Mode::TerminalCopy`; `TerminalRequest::CopyMode` and
   `TerminalRequest::LeaveCopyMode { keys: Vec<KeyPress> }`;
   `Buffer::set_withheld_from_agents(&mut self, withheld: bool)`.
+- Step 2: `Terminal::read_copy(&self, ask: u64, region: Option<[ScreenCell; 2]>)`,
+  `ScreenCell { row, column }`, `Copied::region` and `Copied::prompts`; `TerminalRequest::CopyMode
+  { at: CopyAt }` with `CopyAt { Cursor, Mark, PreviousPrompt }`, `CopyMarks { prompts }`,
+  `Editor::set_copy_marks` and `Buffer::copy_marks`. The plan's `CopyMarks::cursor` went: `M->`
+  needs none.
 
 ## Changes to accepted ADRs
 
@@ -143,6 +182,10 @@ They approved the public items below.
   - "Steps": step 5's live search goes; its `C-k` copy and `M-p` and `M-n` stay. Step 6's copy
     mode is this ADR's.
   - "Cost": the live search's row goes; copy mode's stays.
+- **ADR 0120, "Input" and step 4b-2:** a drag no longer copies its cells on release; it enters
+  copy mode with them as the region. A copy while the program reads a password is no longer a
+  secret entry: the copy holds the screen, where echo off shows nothing typed. `C-SPC` is oso's
+  in semi-char mode, and `C-c M-p` and `C-c M-n` are the `C-c` prefix's.
 - **[ADR 0132](0132-a-session-mode-for-hosted-sessions.md) and
   [ADR 0143](0143-agent-keys-on-c-c-a-and-an-agents-menu.md):** in a session's terminal, the
   terminal keeps `C-c C-t` for copy mode, `C-c C-j` and `C-c M-d`; `C-c C-k` is not the
@@ -157,10 +200,11 @@ They approved the public items below.
    its keys, going back, the agent channel's following, ghostel's char mode keys and session
    mode's `C-c C-t`; unit tests, the fuzz target's copy requests, end-to-end flows. In the
    floating terminal it says it is not there yet.
-2. **ghostel's finish:** `C-a` to a prompt's input, `C-e` before trailing blanks and `M->` to the
-   cursor in a copy; `C-SPC` in semi-char mode and a mouse drag entering copy mode (Q4);
-   OSC 133's prompts in the copy and moving between them (`C-c M-n`, `C-c M-p`); copy mode in the
-   floating terminal.
+2. **ghostel's finish:** `C-a` to a prompt's input in a copy; `C-SPC` in semi-char mode and a
+   mouse drag entering copy mode; OSC 133's prompts in the copy and moving between them
+   (`C-c M-n`, `C-c M-p`); copy mode from the floating terminal.
+   - 2b. **The shell integration scripts** for OSC 7 and 133 (ADR 0120, step 6's), which the
+     person sources.
 3. **Colors** in the copy (Q5).
 4. **`C-s` in a terminal** (Q7).
 
@@ -191,3 +235,16 @@ They approved the public items below.
 - The read's cost on the terminal's thread, a release build on an M-series Mac
   (`measure_copy` in `engine/ghostty/copy.rs`): 10,000 lines of 200 columns in 5.1 ms (worst
   6.3 ms); 100,000 lines of 200 columns in 64 ms; 10,000 lines of 1000 columns in 17 ms.
+
+### Step 2
+
+- The read with prompts, a release build on an M-series Mac (`measure_copy`, a prompt of 40
+  cells every tenth line): 10,000 lines of 200 columns in 4.4 ms (worst 5.0 ms); 100,000 lines
+  of 200 columns, the newest 1000 prompts read, in 79 ms; 10,000 lines of 1000 columns in 20 ms.
+- The library marks OSC 133's prompt on its rows (`ROW_DATA_SEMANTIC_PROMPT`) and its cells
+  (`CELL_DATA_SEMANTIC_CONTENT`), read with `ghostty_grid_ref_row` and `ghostty_grid_ref_cell`,
+  checked against the manifest.
+- A drag's cells are given to the thread as rows of the whole screen, the grid's lines from the
+  scrollback's top. Output that drops the scrollback's oldest rows between the release and the
+  thread's read, a few milliseconds, shifts the region by as many rows; a full scrollback and
+  output at that moment are both needed.

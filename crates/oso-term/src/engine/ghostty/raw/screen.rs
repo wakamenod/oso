@@ -388,9 +388,10 @@ impl ScreenReader<'_> {
         Some((&self.text.bytes, fit))
     }
 
-    /// Whether the whole screen's row `y` goes on in the next one: a soft wrap. `None` if the
-    /// library has no such row.
-    pub fn wrapped(&self, y: u32) -> Option<bool> {
+    /// What the whole screen's row `y` is marked with: whether it goes on in the next one, a
+    /// soft wrap, and whether a prompt starts on it (OSC 133's `A`). `None` if the library has
+    /// no such row.
+    pub fn row_marks(&self, y: u32) -> Option<RowMarks> {
         let at = self.vt.screen_ref(0, y)?;
         let mut row: ffi::Row = 0;
         // SAFETY: `at` was made just now from the live terminal, unchanged since, and `row` is
@@ -399,12 +400,72 @@ impl ScreenReader<'_> {
         if got != ffi::SUCCESS {
             return None;
         }
-        let mut wrap = false;
+        let mut wrapped = false;
         // SAFETY: `row` is the library's value from the call above, for a terminal unchanged
-        // since, and `wrap` is a live `bool`, the data's output type in screen.h.
-        let got = unsafe { ffi::ghostty_row_get(row, ffi::ROW_DATA_WRAP, (&raw mut wrap).cast()) };
-        (got == ffi::SUCCESS).then_some(wrap)
+        // since, and `wrapped` is a live `bool`, the data's output type in screen.h.
+        let got =
+            unsafe { ffi::ghostty_row_get(row, ffi::ROW_DATA_WRAP, (&raw mut wrapped).cast()) };
+        if got != ffi::SUCCESS {
+            return None;
+        }
+        let mut prompt: c_int = 0;
+        // SAFETY: as above; `prompt` is a live `GhosttyRowSemanticPrompt`, an `int` enum.
+        let got = unsafe {
+            ffi::ghostty_row_get(row, ffi::ROW_DATA_SEMANTIC_PROMPT, (&raw mut prompt).cast())
+        };
+        Some(RowMarks {
+            wrapped,
+            prompt: got == ffi::SUCCESS && prompt == ffi::ROW_SEMANTIC_PROMPT,
+        })
     }
+
+    /// How many cells at the start of the whole screen's row `y` are a prompt's own (OSC 133),
+    /// at most `most`: the column its input starts at. A prompt's cells come first on its row,
+    /// so it is found in a binary search, a few reads of a cell.
+    pub fn prompt_cells(&self, y: u32, most: u16) -> u16 {
+        let (mut low, mut high) = (0u16, most);
+        while low < high {
+            let middle = low + (high - low) / 2;
+            if self.is_prompt_cell(middle, y) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+        low
+    }
+
+    /// Whether cell (`x`, `y`) of the whole screen is a prompt's own.
+    fn is_prompt_cell(&self, x: u16, y: u32) -> bool {
+        let Some(at) = self.vt.screen_ref(x, y) else {
+            return false;
+        };
+        let mut cell: ffi::Cell = 0;
+        // SAFETY: `at` was made just now from the live terminal, unchanged since, and `cell` is
+        // a live `GhosttyCell` the library writes on success.
+        let got = unsafe { ffi::ghostty_grid_ref_cell(&raw const at, &raw mut cell) };
+        if got != ffi::SUCCESS {
+            return false;
+        }
+        let mut semantic: c_int = 0;
+        // SAFETY: `cell` is the library's value from the call above, and `semantic` is a live
+        // `GhosttyCellSemanticContent`, an `int` enum.
+        let got = unsafe {
+            ffi::ghostty_cell_get(
+                cell,
+                ffi::CELL_DATA_SEMANTIC_CONTENT,
+                (&raw mut semantic).cast(),
+            )
+        };
+        got == ffi::SUCCESS && semantic == ffi::CELL_SEMANTIC_PROMPT
+    }
+}
+
+/// What a row of the whole screen is marked with, for copy mode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RowMarks {
+    pub wrapped: bool,
+    pub prompt: bool,
 }
 
 impl Drop for ScreenReader<'_> {
@@ -536,5 +597,20 @@ mod tests {
         let mut out = Vec::new();
         assert!(vt.live_rows(2, &mut out));
         assert_eq!(out, [format!("aa{}", "€".repeat(340))]);
+    }
+
+    /// OSC 133's marks reach the library's rows and cells: a prompt's row says so, and its
+    /// own cells end where its input starts.
+    #[test]
+    fn a_prompt_row_and_its_cells_are_read() {
+        let mut vt = Vt::new(20, 4, 100, XTVERSION).expect("a terminal");
+        vt.write(b"out\r\n\x1b]133;A\x07$ \x1b]133;B\x07ls\r\n\x1b]133;C\x07a\r\n");
+        let reader = vt.screen_reader().expect("a reader");
+        let marks: Vec<bool> = (0..3)
+            .map(|y| reader.row_marks(y).expect("a row").prompt)
+            .collect();
+        assert_eq!(marks, [false, true, false]);
+        assert_eq!(reader.prompt_cells(1, 20), 2, "`$ ` is the prompt's");
+        assert_eq!(reader.prompt_cells(0, 20), 0);
     }
 }

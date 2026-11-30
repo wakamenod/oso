@@ -2,7 +2,8 @@
 //! into `*terminal* (copy)`, shown in the terminal's place, where search, the region and `M-w`
 //! work; the program's output goes on meanwhile and shows once `q` goes back; a typed key goes
 //! back and reaches the program; and the agent channel reads the copy only while the person
-//! lets it read the terminal.
+//! lets it read the terminal. `C-SPC` enters it with the mark set, `C-c M-p` at the prompt
+//! before, by OSC 133's marks, and from the floating terminal the copy shows beneath it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the read, the
 //! join of soft-wrapped rows and the keys have their own tests.
@@ -12,7 +13,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use super::super::agent::let_in;
-use super::{open_terminal, start, type_line, wait_for_row};
+use super::{open_terminal, rows, start, type_line, wait_for_row};
 
 const COPY: &str = "*terminal* (copy)";
 
@@ -129,4 +130,87 @@ fn an_agent_reads_a_copy_only_while_it_may_read_the_terminal() {
     app.wait_for("the copy selected", |state| name(state) == COPY);
     let refused = agent.call("text", region()).unwrap_err();
     assert!(refused.contains("only the person"), "{refused}");
+}
+
+/// Sets the shell's prompt to one that marks itself with OSC 133, as a shell integration's
+/// does: `A` before it and `B` after.
+fn mark_prompts(app: &mut super::App) {
+    type_line(app, r"PS1=$(printf '\033]133;A\007$ \033]133;B\007')");
+    type_line(app, "echo marked");
+    wait_for_row(app, "marked");
+}
+
+fn newest_kill(state: &Value) -> Value {
+    state["kill_ring"]["newest"]["pieces"].clone()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn copy_mode_moves_between_prompts_and_marks_with_c_spc() {
+    let (_scratch, mut app) = start("terminal-copy-prompts");
+    open_terminal(&mut app);
+    mark_prompts(&mut app);
+    type_line(&mut app, "echo first");
+    wait_for_row(&mut app, "first");
+    type_line(&mut app, "echo second");
+    wait_for_row(&mut app, "second");
+
+    // `C-c M-p` from the terminal: the copy, at the input of the prompt before the cursor's.
+    app.send_keys("C-c M-p");
+    app.wait_for("the copy", |state| name(state) == COPY);
+    app.send_keys("C-SPC C-e M-w");
+    let state = back(&mut app);
+    assert_eq!(newest_kill(&state), json!(["echo second"]));
+
+    // In the copy, `C-c M-p` again, `C-c M-n` back, and `C-a` to the input.
+    enter(&mut app);
+    app.send_keys("C-c M-p C-c M-p C-c M-n C-e C-a C-SPC C-e M-w");
+    let state = back(&mut app);
+    assert_eq!(newest_kill(&state), json!(["echo second"]));
+
+    // `C-SPC` in the terminal: the copy with the mark at the cursor; `M-<` makes the region.
+    app.send_keys("C-SPC");
+    app.wait_for("the copy", |state| name(state) == COPY);
+    app.send_keys("M-< M-w");
+    let state = back(&mut app);
+    let kill = newest_kill(&state).to_string();
+    assert!(
+        kill.contains("echo first") && kill.contains("second"),
+        "{kill}"
+    );
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn the_floating_terminal_s_copy_shows_beneath_it_and_it_comes_back() {
+    let (_scratch, mut app) = start("terminal-copy-float");
+    app.send_keys("C-`");
+    app.wait_for("the floating terminal's prompt", |state| {
+        state["float"]["shown"] == true && rows(state).iter().any(|row| !row.is_empty())
+    });
+    type_line(&mut app, "echo in-the-float");
+    wait_for_row(&mut app, "in-the-float");
+    app.send_keys("C-c C-t");
+    let state = app.wait_for("the copy beneath", |state| {
+        name(state) == "*float-terminal* (copy)"
+    });
+    assert_eq!(state["float"], Value::Null, "the float hides");
+    assert!(
+        shown(&state)
+            .iter()
+            .any(|row| row.ends_with("in-the-float")),
+        "{:?}",
+        shown(&state)
+    );
+    app.send_keys("q");
+    let state = app.wait_for("the float again", |state| state["float"]["shown"] == true);
+    let buffers = state["buffers"].to_string();
+    assert!(!buffers.contains("(copy)"), "{buffers}");
+    app.send_keys("C-`");
+    let state = app.wait_for("the float hidden", |state| state["float"].is_null());
+    assert_eq!(
+        name(&state),
+        "*scratch*",
+        "the window beneath shows what it showed"
+    );
 }

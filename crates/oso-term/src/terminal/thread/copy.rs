@@ -7,12 +7,12 @@
 use super::Running;
 use crate::engine::Engine;
 use crate::limits;
-use crate::snapshot::Copied;
+use crate::snapshot::{Copied, ScreenCell};
 
 impl Running<'_> {
-    /// Reads the copy that `ask` asked for into the next snapshot.
-    pub(super) fn serve_copy(&mut self, ask: u64) {
-        let copied = self.engine.copy(limits::COPY_BYTES_MAX);
+    /// Reads the copy that `ask` asked for, with `region` placed, into the next snapshot.
+    pub(super) fn serve_copy(&mut self, ask: u64, region: Option<[ScreenCell; 2]>) {
+        let copied = self.engine.copy(limits::COPY_BYTES_MAX, region);
         self.next.copied = Some(Box::new(Copied { ask, ..copied }));
         self.changed = true;
     }

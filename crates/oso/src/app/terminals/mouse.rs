@@ -5,9 +5,9 @@
 //! left press itself (ADR 0131). In the selected window's terminal, a program that asked for
 //! mouse reports gets them,
 //! but never while it reads a password; otherwise, or with Shift held, a drag selects cells,
-//! and the release copies them to the kill ring and the OS clipboard, as `M-w` does. The wheel
+//! and the release enters copy mode with them as the region, as ghostel's (ADR 0203). The wheel
 //! is `wheel`'s. While oso holds input (a prompt, a menu, a key sequence and the rest that
-//! hold keys from a terminal), presses are dropped. A drag ends early, copying nothing, when the
+//! hold keys from a terminal), presses are dropped. A drag ends early, entering nothing, when the
 //! window loses the focus, another press comes, or its window is no longer selected or oso
 //! holds input.
 //!
@@ -259,9 +259,10 @@ impl App {
         }
         self.terminals.pointer.take_drag();
         match drag {
+            // As ghostel's: copy mode, with the cells dragged over as its region (ADR 0203).
             Drag::Select { window, buffer } => {
                 let _ = self.select_to(window, buffer, at);
-                self.copy_selection(buffer);
+                self.copy_dragged(window, buffer);
             }
             Drag::Report { window, buffer, .. } => {
                 let cell = self.cell_in(window, buffer, at);
@@ -508,19 +509,6 @@ impl App {
             self.request_redraw();
         }
         moved
-    }
-
-    /// Copies the terminal `buffer`'s selection to the kill ring and the OS clipboard, as
-    /// `M-w` does: a secret entry while its program reads a password (ADR 0074, ADR 0120 Q17).
-    /// A press with no drag selected nothing, and copies nothing.
-    fn copy_selection(&mut self, buffer: BufferId) {
-        let Some(text) = (self.terminals.map.get(buffer)).and_then(|h| h.grid.selection_text())
-        else {
-            return;
-        };
-        let secret = self.reads_password(buffer);
-        self.editor.kill_new(&text, secret);
-        self.write_clipboard();
     }
 
     /// Clears the selection of the terminal `buffer`, as a key sent to it does.

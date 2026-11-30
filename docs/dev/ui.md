@@ -1299,8 +1299,13 @@ step 3):
   terminal at its bottom; `M-w` and `C-w` copy the region and go back; `RET` and a typed
   character go back and are sent. The program keeps running meanwhile. On a full-screen
   program's alternate screen, the copy holds that screen only. Agents read the copy only while
-  they may read its terminal and its program reads no password. Not in the floating terminal
-  yet.
+  they may read its terminal and its program reads no password. `C-SPC` enters it with the mark
+  set at the cursor, `C-c M-p` at the input of the prompt before, and a mouse drag, released,
+  with the cells dragged over as the region; a click enters nothing. In the copy, `C-a` goes to a
+  prompt's input on its line, else the line's start, and `C-c M-p` and `C-c M-n` between
+  prompts, where the shell marks them with OSC 133 (else the echo area says it marks none). From
+  the floating terminal, the float hides and the copy shows in the window beneath; going back
+  shows the float again.
 - Keys are encoded on the terminal's thread against the program's modes, in xterm's forms, or
   the kitty keyboard protocol's once the program pushes it, so `S-RET` reaches a program that
   reads it. `M-` is sent as Alt, with an `ESC` before the key.

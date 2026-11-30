@@ -377,7 +377,7 @@ impl<'a> Running<'a> {
             }
             Request::Resize(size) => self.resize = Some(limits::clamp(size)),
             Request::Live(rows) => self.live.ask(rows),
-            Request::Copy(ask) => self.serve_copy(ask),
+            Request::Copy(ask, region) => self.serve_copy(ask, region),
             Request::Palette(palette) => {
                 self.engine.set_palette(&palette);
                 self.changed = true;

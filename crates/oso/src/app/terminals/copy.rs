@@ -1,24 +1,27 @@
 //! Copy mode in the app (ADR 0203), as ghostel's: `C-c C-t` asks the selected terminal's thread
 //! for its screen and scrollback as text, `oso-terminal-copy` builds that into a buffer's text,
 //! and the copy, `NAME (copy)`, read-only, is shown in the terminal's window, at the line the
-//! view showed and the cursor's place. Leaving it shows the terminal again at its bottom, drops
-//! the copy off the UI thread, and sends the key that left, if one did. Its program keeps
-//! running meanwhile. The copy follows its terminal for the agent channel: withheld unless the
-//! person let agents read the terminal, and while its program reads a password.
+//! view showed: point at the cursor, with the mark there for `C-SPC`, at the prompt before for
+//! `C-c M-p`, or a mouse drag's cells as the region. From the floating terminal the float hides
+//! and the copy shows in the window beneath. Leaving it shows the terminal again at its bottom,
+//! or the float again, drops the copy off the UI thread, and sends the key that left, if one
+//! did. Its program keeps running meanwhile. The copy follows its terminal for the agent
+//! channel: withheld unless the person let agents read the terminal, and while its program
+//! reads a password.
 //!
 //! Must not depend on: how a frame is drawn. Nothing here logs the text.
 
 use std::collections::HashMap;
 
-use oso_core::buffer::{BufferId, Mode};
+use oso_core::buffer::{BufferId, CopyMarks, Mode};
 use oso_core::display_map::TabWidth;
-use oso_core::editor::Editor;
+use oso_core::editor::{CopyAt, Editor};
 use oso_core::key::KeyPress;
 use oso_core::load::{Reloaded, decode_all};
 use oso_core::rope::Rope;
-use oso_core::selection::SelectionSet;
+use oso_core::selection::{MarkActive, Selection, SelectionSet};
 use oso_core::window::{Scroll, WindowId};
-use oso_term::{Copied, Place};
+use oso_term::{Copied, Place, ScreenCell};
 
 use super::super::{App, UserEvent};
 
@@ -37,8 +40,14 @@ pub(in crate::app) struct Copies {
 /// One terminal's copy, from the ask on.
 struct Copying {
     ask: u64,
+    at: CopyAt,
     /// The window it was asked in, which shows the copy once it is built.
     window: WindowId,
+    /// What that window shows until then: the terminal, or under the floating terminal the
+    /// buffer beneath, which it shows again once the copy goes.
+    shows: BufferId,
+    /// It was the floating terminal's, which shows again once the copy goes.
+    float: bool,
     /// The copy's buffer, once it shows.
     buffer: Option<BufferId>,
 }
@@ -48,11 +57,16 @@ pub(crate) struct Built {
     terminal: BufferId,
     ask: u64,
     text: Reloaded,
-    /// Where the view's first row starts and where point goes, as offsets in the text.
+    /// Where the view's first row starts, point, and the mark, as offsets in the text.
     top: usize,
     point: usize,
+    mark: Option<usize>,
+    /// Where each prompt's input starts.
+    prompts: Vec<usize>,
     /// The scrollback's rows left out to keep within the bound.
     cut: usize,
+    /// What the echo area says of where point went, when it did not go where asked.
+    note: Option<&'static str>,
 }
 
 /// Its text is the terminal's, which no log line holds.
@@ -66,19 +80,54 @@ impl std::fmt::Debug for Built {
 }
 
 impl App {
-    /// `C-c C-t` in a terminal: asks its thread for the screen and the scrollback.
-    pub(super) fn copy_asked(&mut self) {
-        if self.float_shown().is_some() {
-            self.editor
-                .message("Copy mode comes to the floating terminal later; use a window");
-            return;
-        }
-        let window = self.editor.tiled().0;
-        let (window, terminal) = (window.id(), window.buffer());
-        let Some(hosted) = self.terminals.map.get(terminal) else {
+    /// `C-c C-t`, `C-SPC` or `C-c M-p` in a terminal: asks its thread for the screen and the
+    /// scrollback. From the floating terminal, the float hides and the copy will show beneath.
+    pub(super) fn copy_asked(&mut self, at: CopyAt) {
+        let (window, terminal, float) = match self.float_shown() {
+            Some((_, float)) => {
+                self.editor.close_buffer_float();
+                (self.editor.tiled().0.id(), float, true)
+            }
+            None => {
+                let window = self.editor.tiled().0;
+                (window.id(), window.buffer(), false)
+            }
+        };
+        self.ask_copy(window, terminal, at, None, float);
+    }
+
+    /// A mouse drag ended over the terminal `terminal`'s cells in `window`: copy mode with
+    /// them as the region, as ghostel's (ADR 0203). A drag that selected nothing asks nothing.
+    pub(in crate::app) fn copy_dragged(&mut self, window: WindowId, terminal: BufferId) {
+        let ends = (self.terminals.map.get(terminal)).and_then(|h| h.grid.selection_ends());
+        let Some((from, to)) = ends else {
             return;
         };
-        let Some(handle) = &hosted.terminal else {
+        let cell = |spot: crate::terminal::selection::Spot| ScreenCell {
+            row: spot.line,
+            column: spot.column,
+        };
+        self.ask_copy(
+            window,
+            terminal,
+            CopyAt::Cursor,
+            Some([cell(from), cell(to)]),
+            false,
+        );
+    }
+
+    /// Asks the terminal `terminal`'s thread for its copy, to show in `window`.
+    fn ask_copy(
+        &mut self,
+        window: WindowId,
+        terminal: BufferId,
+        at: CopyAt,
+        region: Option<[ScreenCell; 2]>,
+        float: bool,
+    ) {
+        let shows = (self.editor.window_by_id(window)).map(oso_core::window::Window::buffer);
+        let handle = (self.terminals.map.get(terminal)).and_then(|h| h.terminal.as_ref());
+        let (Some(shows), Some(handle)) = (shows, handle) else {
             self.editor
                 .message("No program runs in this terminal: nothing to copy");
             return;
@@ -89,12 +138,15 @@ impl App {
         }
         copies.asked += 1;
         let ask = copies.asked;
-        handle.read_copy(ask);
+        handle.read_copy(ask, region);
         copies.by_terminal.insert(
             terminal,
             Copying {
                 ask,
+                at,
                 window,
+                shows,
+                float,
                 buffer: None,
             },
         );
@@ -104,11 +156,12 @@ impl App {
     /// the text is built into a buffer's off the UI thread. A read no ask waits for any more
     /// goes.
     pub(super) fn copy_read(&mut self, terminal: BufferId, copied: Copied) {
-        let waits = (self.terminals.copies.by_terminal.get(&terminal))
-            .is_some_and(|copying| copying.ask == copied.ask && copying.buffer.is_none());
-        if !waits {
+        let at = (self.terminals.copies.by_terminal.get(&terminal))
+            .filter(|copying| copying.ask == copied.ask && copying.buffer.is_none())
+            .map(|copying| copying.at);
+        let Some(at) = at else {
             return self.freer.free(copied);
-        }
+        };
         // The rows the view shows: the cursor is shown with them, or point goes to the top.
         let rows = (self.terminals.map.get(terminal))
             .and_then(|hosted| hosted.sized)
@@ -117,7 +170,7 @@ impl App {
         let spawned = std::thread::Builder::new()
             .name("oso-terminal-copy".into())
             .spawn(move || {
-                let built = build(terminal, copied, rows);
+                let built = build(terminal, copied, rows, at);
                 let _ = waker.send(UserEvent::TerminalCopy(Box::new(built)));
             });
         if spawned.is_err() {
@@ -126,8 +179,8 @@ impl App {
         }
     }
 
-    /// A copy is built: it shows in the window it was asked in, if that still shows its
-    /// terminal; else it goes.
+    /// A copy is built: it shows in the window it was asked in, if that still shows what it
+    /// showed; else it goes.
     pub(in crate::app) fn copy_built(&mut self, built: Built) {
         let Built {
             terminal,
@@ -135,32 +188,38 @@ impl App {
             text,
             top,
             point,
+            mark,
+            prompts,
             cut,
+            note,
         } = built;
         let Some(copying) = (self.terminals.copies.by_terminal.get(&terminal))
             .filter(|copying| copying.ask == ask && copying.buffer.is_none())
         else {
             return self.freer.free(text);
         };
-        let window = copying.window;
-        let shows = (self.editor.window_by_id(window)).is_some_and(|w| w.buffer() == terminal);
-        let name = self
-            .editor
-            .buffer(terminal)
-            .map(|b| format!("{} (copy)", b.name()));
+        let (window, float) = (copying.window, copying.float);
+        let shows = (self.editor.window_by_id(window)).is_some_and(|w| w.buffer() == copying.shows);
+        let name = (self.editor.buffer(terminal)).map(|b| format!("{} (copy)", b.name()));
         let (true, Some(name)) = (shows, name) else {
             self.terminals.copies.by_terminal.remove(&terminal);
+            if float {
+                self.show_float_again(terminal);
+            }
             return self.freer.free(text);
         };
+        // The drag's cells are the region from now on.
+        self.clear_terminal_selection(terminal);
         let copy = self.editor.add_internal_buffer(name, Mode::TerminalCopy);
         follow_terminal_for_agents(&mut self.editor, terminal, copy);
         self.editor.set_wraps(copy, true);
         let left = self.editor.set_internal_reloaded(copy, text);
         self.freer.free(left);
+        self.editor.set_copy_marks(copy, CopyMarks { prompts });
         self.editor.show_in(window, copy);
         self.editor.restore_positions_in(
             window,
-            SelectionSet::new(point),
+            selections(point, mark),
             Scroll {
                 start: top,
                 left: 0,
@@ -169,18 +228,18 @@ impl App {
         if let Some(copying) = self.terminals.copies.by_terminal.get_mut(&terminal) {
             copying.buffer = Some(copy);
         }
-        if cut > 0 {
-            self.editor.message(format!(
-                "{ENTERED}. {cut} rows older than these were left out (64 MiB)"
-            ));
-        } else {
-            self.editor.message(ENTERED);
-        }
+        let said = match (note, cut) {
+            (Some(note), _) => format!("{ENTERED}. {note}"),
+            (None, 0) => ENTERED.to_owned(),
+            (None, cut) => format!("{ENTERED}. {cut} rows older than these were left out (64 MiB)"),
+        };
+        self.editor.message(said);
         self.request_redraw();
     }
 
     /// `q`, `M-w` or a typed key in a copy: its terminal shows again at its bottom where the
-    /// copy showed, the copy goes, and `keys` go to the program.
+    /// copy showed, or the floating terminal again over the buffer beneath, the copy goes, and
+    /// `keys` go to the program.
     pub(super) fn copy_left(&mut self, keys: Vec<KeyPress>) {
         let window = self.editor.tiled().0;
         let (window, copy) = (window.id(), window.buffer());
@@ -190,19 +249,24 @@ impl App {
         else {
             return;
         };
-        self.terminals.copies.by_terminal.remove(&terminal);
-        if self.editor.buffer(terminal).is_some() {
-            self.editor.show_in(window, terminal);
+        let Some(copying) = self.terminals.copies.by_terminal.remove(&terminal) else {
+            return;
+        };
+        let back = if copying.float {
+            copying.shows
+        } else {
+            terminal
+        };
+        if self.editor.buffer(back).is_some() {
+            self.editor.show_in(window, back);
         }
         if let Some(buffer) = self.editor.remove_internal_buffer(copy) {
             self.freer.free(buffer);
         }
-        if let Some(handle) = self
-            .terminals
-            .map
-            .get(terminal)
-            .and_then(|h| h.terminal.as_ref())
-        {
+        if copying.float {
+            self.show_float_again(terminal);
+        }
+        if let Some(handle) = (self.terminals.map.get(terminal)).and_then(|h| h.terminal.as_ref()) {
             handle.scroll(oso_term::Scroll::Bottom);
         }
         if !keys.is_empty() && self.editor.buffer(terminal).is_some() {
@@ -231,6 +295,28 @@ impl App {
             follow_terminal_for_agents(&mut self.editor, terminal, copy);
         }
     }
+
+    /// Shows the floating terminal `terminal` again, if it is still the floating terminal.
+    fn show_float_again(&mut self, terminal: BufferId) {
+        if self.terminals.map.float() == Some(terminal) && self.editor.buffer(terminal).is_some() {
+            self.show_float(terminal);
+        }
+    }
+}
+
+/// One cursor at `point`, with the mark at `mark` and active, if there is one.
+fn selections(point: usize, mark: Option<usize>) -> SelectionSet {
+    let Some(mark) = mark else {
+        return SelectionSet::new(point);
+    };
+    let selection = Selection {
+        mark: Some(mark),
+        ..Selection::at(point)
+    };
+    let mut set =
+        SelectionSet::from_parts(vec![selection], 0).unwrap_or_else(|| SelectionSet::new(point));
+    set.set_mark_active(MarkActive::Active);
+    set
 }
 
 /// Withholds the copy `copy` from the agent channel unless agents may read its terminal and
@@ -245,15 +331,20 @@ fn follow_terminal_for_agents(editor: &mut Editor, terminal: BufferId, copy: Buf
     }
 }
 
-/// The copy as a buffer's text, with where its view and point start: point at the cursor
-/// while the cursor is among the `rows` the view shows from its top, else at the top.
-fn build(terminal: BufferId, copied: Copied, rows: usize) -> Built {
+/// The copy as a buffer's text, with where its view, point and the mark start, as `at` asks:
+/// point at the cursor while the cursor is among the `rows` the view shows from its top, else
+/// at the top; the mark there too for [`CopyAt::Mark`]; for [`CopyAt::PreviousPrompt`], point
+/// at the input of the last prompt before the cursor. A region asked with the copy is the
+/// region, point at its end.
+fn build(terminal: BufferId, copied: Copied, rows: usize, at: CopyAt) -> Built {
     let Copied {
         ask,
         text,
         view_top,
         cursor,
         cut,
+        region,
+        prompts,
     } = copied;
     let starts: Vec<usize> = std::iter::once(0)
         .chain(text.match_indices('\n').map(|(at, _)| at + 1))
@@ -263,8 +354,29 @@ fn build(terminal: BufferId, copied: Copied, rows: usize) -> Built {
         (start + place.byte).min(text.len())
     };
     let top = offset(view_top);
+    let prompts: Vec<usize> = prompts.into_iter().map(offset).collect();
     let shown = |place: &Place| place.line >= view_top.line && place.line < view_top.line + rows;
-    let point = cursor.filter(shown).map_or(top, offset);
+    let at_cursor = cursor.filter(shown).map_or(top, offset);
+    let mut note = None;
+    let (point, mark) = match (region, at) {
+        (Some([start, end]), _) => (offset(end), Some(offset(start))),
+        (None, CopyAt::Cursor) => (at_cursor, None),
+        (None, CopyAt::Mark) => (at_cursor, Some(at_cursor)),
+        (None, CopyAt::PreviousPrompt) => {
+            let from = cursor.map_or(text.len(), offset);
+            match prompts.iter().rev().find(|&&input| input < from) {
+                Some(&input) => (input, None),
+                None => {
+                    note = Some(if prompts.is_empty() {
+                        "No prompt is marked here: the shell marks none (OSC 133)"
+                    } else {
+                        "No prompt before the cursor"
+                    });
+                    (at_cursor, None)
+                }
+            }
+        }
+    };
     let text = decode_all(text.as_bytes(), TabWidth::default()).compared_with(&Rope::new());
     Built {
         terminal,
@@ -272,13 +384,17 @@ fn build(terminal: BufferId, copied: Copied, rows: usize) -> Built {
         text,
         top,
         point,
+        mark,
+        prompts,
         cut,
+        note,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use oso_core::buffer::BufferId;
+    use oso_core::editor::CopyAt;
     use oso_term::{Copied, Place};
 
     use super::{build, follow_terminal_for_agents};
@@ -289,8 +405,12 @@ mod tests {
             text: text.to_owned(),
             view_top,
             cursor,
-            cut: 0,
+            ..Copied::default()
         }
+    }
+
+    fn at(line: usize, byte: usize) -> Place {
+        Place { line, byte }
     }
 
     fn id() -> BufferId {
@@ -302,16 +422,49 @@ mod tests {
     fn point_is_at_the_cursor_shown_and_else_at_the_views_top() {
         let text = "a\nbb\nccc\n$ x";
         let cursor = Some(Place { line: 3, byte: 2 });
-        let built = build(id(), copied(text, Place { line: 1, byte: 0 }, cursor), 3);
-        assert_eq!((built.top, built.point, built.ask), (2, 11, 7));
-        let scrolled_back = build(id(), copied(text, Place { line: 0, byte: 0 }, cursor), 2);
+        let built = build(id(), copied(text, at(1, 0), cursor), 3, CopyAt::Cursor);
+        assert_eq!(
+            (built.top, built.point, built.mark, built.ask),
+            (2, 11, None, 7)
+        );
+        let scrolled_back = build(id(), copied(text, at(0, 0), cursor), 2, CopyAt::Cursor);
         assert_eq!((scrolled_back.top, scrolled_back.point), (0, 0));
     }
 
     #[test]
     fn places_past_the_text_come_back_to_its_end() {
-        let built = build(id(), copied("ab", Place { line: 4, byte: 9 }, None), 1);
+        let built = build(id(), copied("ab", at(4, 9), None), 1, CopyAt::Cursor);
         assert_eq!((built.top, built.point), (2, 2));
+    }
+
+    /// `C-SPC` marks at the cursor; a drag's region is the region, point at its end.
+    #[test]
+    fn the_mark_goes_at_the_cursor_and_a_region_is_the_region() {
+        let text = "one\ntwo\n$ x";
+        let cursor = Some(at(2, 2));
+        let marked = build(id(), copied(text, at(0, 0), cursor), 5, CopyAt::Mark);
+        assert_eq!((marked.point, marked.mark), (10, Some(10)));
+        let mut dragged = copied(text, at(0, 0), cursor);
+        dragged.region = Some([at(0, 1), at(1, 2)]);
+        let built = build(id(), dragged, 5, CopyAt::Cursor);
+        assert_eq!((built.point, built.mark), (6, Some(1)));
+    }
+
+    /// `C-c M-p` in a terminal: point at the last prompt's input before the cursor, or at the
+    /// cursor, said so, with none marked.
+    #[test]
+    fn the_previous_prompt_is_the_last_before_the_cursor() {
+        let text = "$ ls\nout\n$ pwd\nout\n$ ";
+        let mut prompting = copied(text, at(0, 0), Some(at(4, 1)));
+        prompting.prompts = vec![at(0, 2), at(2, 2), at(4, 1)];
+        let built = build(id(), prompting.clone(), 10, CopyAt::PreviousPrompt);
+        assert_eq!((built.point, built.prompts.clone()), (11, vec![2, 11, 20]));
+        assert_eq!(built.note, None);
+        let mut none = prompting;
+        none.prompts.clear();
+        let built = build(id(), none, 10, CopyAt::PreviousPrompt);
+        assert_eq!(built.point, 20);
+        assert!(built.note.is_some_and(|note| note.contains("OSC 133")));
     }
 
     /// The copy follows its terminal for the agent channel: readable only while the person lets

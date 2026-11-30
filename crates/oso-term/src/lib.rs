@@ -35,7 +35,7 @@ mod terminal;
 pub use event::{End, Event, Progress, Prompt};
 pub use snapshot::{
     Attrs, Button, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Place, Pointer,
-    PointerAction, Rgb, Row, Scroll, Snapshot, Underline,
+    PointerAction, Rgb, Row, ScreenCell, Scroll, Snapshot, Underline,
 };
 pub use terminal::{Adopt, Encoding, Exported, NotExported};
 pub use terminal::{QueueFull, Start, Terminal};

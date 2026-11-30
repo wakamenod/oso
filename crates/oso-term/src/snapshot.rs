@@ -67,6 +67,20 @@ pub struct Copied {
     pub cursor: Option<Place>,
     /// The rows of the scrollback left out, oldest first, to keep within the bound.
     pub cut: usize,
+    /// Where the region asked with the copy starts and ends, its last cell's character
+    /// included; `None` when none was asked or its cells were not read.
+    pub region: Option<[Place; 2]>,
+    /// Where each prompt's input starts, past the prompt's own characters, oldest first, as
+    /// OSC 133 marks them: at most the newest 1000.
+    pub prompts: Vec<Place>,
+}
+
+/// A cell of the whole screen in use: its row, 0 the oldest the scrollback keeps, and its
+/// column, as copy mode asks a region with it (ADR 0203).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ScreenCell {
+    pub row: usize,
+    pub column: u16,
 }
 
 /// A place in [`Copied::text`]: a line, from 0, and a byte in it, on a character's boundary.
