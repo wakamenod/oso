@@ -6115,6 +6115,24 @@ pub fn oso_core::motion::prev_cluster(&oso_core::display_map::DisplaySnapshot, u
 pub fn oso_core::motion::toggle_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, core::option::Option<&oso_core::syntax::Highlights>, &mut oso_core::motion::WalkBudget)
 pub fn oso_core::motion::toggle_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget)
 pub mod oso_core::project
+pub enum oso_core::project::DirIdentity
+pub oso_core::project::DirIdentity::Device
+pub oso_core::project::DirIdentity::Device::device: u64
+pub oso_core::project::DirIdentity::Device::inode: u64
+pub oso_core::project::DirIdentity::Volume
+pub oso_core::project::DirIdentity::Volume::inode: u64
+pub oso_core::project::DirIdentity::Volume::volume: [u8; 16]
+impl core::clone::Clone for oso_core::project::DirIdentity
+pub fn oso_core::project::DirIdentity::clone(&self) -> oso_core::project::DirIdentity
+impl core::cmp::Eq for oso_core::project::DirIdentity
+impl core::cmp::PartialEq for oso_core::project::DirIdentity
+pub fn oso_core::project::DirIdentity::eq(&self, &oso_core::project::DirIdentity) -> bool
+impl core::fmt::Debug for oso_core::project::DirIdentity
+pub fn oso_core::project::DirIdentity::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::project::DirIdentity
+pub fn oso_core::project::DirIdentity::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::project::DirIdentity
+impl core::marker::StructuralPartialEq for oso_core::project::DirIdentity
 pub enum oso_core::project::NotRecordable
 pub oso_core::project::NotRecordable::Control
 pub oso_core::project::NotRecordable::NotPlain
@@ -6131,6 +6149,9 @@ pub fn oso_core::project::NotRecordable::fmt(&self, &mut core::fmt::Formatter<'_
 impl core::marker::Copy for oso_core::project::NotRecordable
 impl core::marker::StructuralPartialEq for oso_core::project::NotRecordable
 pub enum oso_core::project::TrustChange
+pub oso_core::project::TrustChange::Migrate
+pub oso_core::project::TrustChange::Migrate::root: oso_core::project::RootIdentity
+pub oso_core::project::TrustChange::Migrate::to: oso_core::project::DirIdentity
 pub oso_core::project::TrustChange::Trust(oso_core::project::RootIdentity)
 pub oso_core::project::TrustChange::Untrust(std::path::PathBuf)
 impl core::clone::Clone for oso_core::project::TrustChange
@@ -6180,7 +6201,7 @@ impl core::fmt::Debug for oso_core::project::LineQuery
 pub fn oso_core::project::LineQuery::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::project::Project
 impl oso_core::project::Project
-pub fn oso_core::project::Project::identity(&self) -> core::option::Option<(u64, u64)>
+pub fn oso_core::project::Project::identity(&self) -> core::option::Option<oso_core::project::DirIdentity>
 pub fn oso_core::project::Project::name(&self) -> &str
 pub fn oso_core::project::Project::root(&self) -> &std::path::Path
 impl core::clone::Clone for oso_core::project::Project
@@ -6204,7 +6225,7 @@ pub fn oso_core::project::ProjectId::hash<__H: core::hash::Hasher>(&self, &mut _
 impl core::marker::Copy for oso_core::project::ProjectId
 impl core::marker::StructuralPartialEq for oso_core::project::ProjectId
 pub struct oso_core::project::RootIdentity
-pub oso_core::project::RootIdentity::identity: core::option::Option<(u64, u64)>
+pub oso_core::project::RootIdentity::identity: core::option::Option<oso_core::project::DirIdentity>
 pub oso_core::project::RootIdentity::path: std::path::PathBuf
 impl core::clone::Clone for oso_core::project::RootIdentity
 pub fn oso_core::project::RootIdentity::clone(&self) -> oso_core::project::RootIdentity
@@ -6222,6 +6243,7 @@ pub fn oso_core::project::TrustList::apply(&self, &oso_core::project::TrustChang
 pub fn oso_core::project::TrustList::format(&self) -> alloc::string::String
 pub fn oso_core::project::TrustList::parse(&str) -> (Self, usize)
 pub fn oso_core::project::TrustList::paths(&self) -> impl core::iter::traits::iterator::Iterator<Item = &std::path::Path>
+pub fn oso_core::project::TrustList::roots(&self) -> &[oso_core::project::RootIdentity]
 pub fn oso_core::project::TrustList::trusts(&self, &oso_core::project::RootIdentity) -> bool
 impl core::clone::Clone for oso_core::project::TrustList
 pub fn oso_core::project::TrustList::clone(&self) -> oso_core::project::TrustList
@@ -6240,8 +6262,10 @@ pub const oso_core::project::MAX_LINE: usize
 pub const oso_core::project::MAX_ROWS: usize
 pub const oso_core::project::MAX_ROW_BYTES: usize
 pub const oso_core::project::MAX_WALKED: usize
+pub fn oso_core::project::parse_uuid(&str) -> core::option::Option<[u8; 16]>
 pub fn oso_core::project::row_text(&[u8], core::ops::range::Range<usize>) -> (alloc::boxed::Box<str>, usize)
 pub fn oso_core::project::same_place(&std::path::Path, &std::path::Path) -> bool
+pub fn oso_core::project::uuid_text([u8; 16]) -> alloc::string::String
 pub fn oso_core::project::worktree_backlink(&std::path::Path, &[u8]) -> core::option::Option<std::path::PathBuf>
 pub fn oso_core::project::worktree_claim(&std::path::Path, &[u8]) -> core::option::Option<std::path::PathBuf>
 pub fn oso_core::project::worktree_entry(&std::path::Path, &[u8]) -> core::option::Option<std::path::PathBuf>

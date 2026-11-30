@@ -564,7 +564,11 @@ mod tests {
         full.reads = vec![
             crate::sessions::spaces::Member {
                 root: PathBuf::from("/work/web"),
-                identity: Some((1, 2)),
+                identity: Some(oso_core::project::DirIdentity::Device {
+                    device: 1,
+                    inode: 2,
+                }),
+                device: None,
             },
             crate::sessions::spaces::Member::at(std::path::Path::new("/work/db")),
         ];

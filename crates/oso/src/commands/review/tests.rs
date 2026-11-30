@@ -13,7 +13,7 @@ use oso_core::buffer::{Baseline, Buffer};
 use oso_core::command::{Args, Ctx, Invocation};
 use oso_core::editor::{Editor, ReviewChoice, ReviewId, ReviewRequest, ScopeKind};
 use oso_core::load::decode_all;
-use oso_core::project::{Found, ProjectId, RootIdentity, TrustList};
+use oso_core::project::{DirIdentity, Found, ProjectId, RootIdentity, TrustList};
 use oso_core::review::{
     Anchor, Author, Base, CommentId, Hunk, RowKind, Rows, Section, Shape, Side,
 };
@@ -37,10 +37,11 @@ pub(crate) fn in_project(trusted: bool) -> (Editor, ProjectId) {
     let id = editor.tiled().0.buffer();
     editor.request_project(id);
     let request = editor.take_project_requests().pop().unwrap();
+    let (device, inode) = (1, 7);
     let found = Found {
         root: RootIdentity {
             path: PathBuf::from("/home/me/src/oso"),
-            identity: cfg!(unix).then_some((1, 7)),
+            identity: cfg!(unix).then_some(DirIdentity::Device { device, inode }),
         },
         worktree_of: None,
         checked_main: None,

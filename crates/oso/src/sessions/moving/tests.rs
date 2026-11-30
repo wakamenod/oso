@@ -63,6 +63,7 @@ fn asker(directory: &str) -> Asker {
         main: Member {
             root: PathBuf::from("/w/api"),
             identity: None,
+            device: None,
         },
         worktree: None,
     }

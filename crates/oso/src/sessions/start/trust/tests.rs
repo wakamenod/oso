@@ -29,13 +29,16 @@ fn open() -> TrustedRoot {
 
 /// A record that holds `path` with `identity`, as `trust-project` writes it: with no identity
 /// where the system has none.
-fn record(path: &Path, identity: Option<(u64, u64)>) -> TrustList {
-    let line = match identity.filter(|_| cfg!(unix)) {
-        Some((dev, ino)) => format!("{}\tdev={dev} ino={ino}\n", path.display()),
-        None => format!("{}\n", path.display()),
+fn record(path: &Path, identity: Option<oso_core::project::DirIdentity>) -> TrustList {
+    let root = oso_core::project::RootIdentity {
+        path: path.to_owned(),
+        identity: identity.filter(|_| cfg!(unix)),
     };
-    let (list, skipped) = TrustList::parse(&line);
-    assert_eq!(skipped, 0, "{line:?}");
+    let list = TrustList::default()
+        .apply(&oso_core::project::TrustChange::Trust(root))
+        .unwrap();
+    let (read, skipped) = TrustList::parse(&list.format());
+    assert_eq!((&read, skipped), (&list, 0));
     list
 }
 
@@ -65,7 +68,13 @@ fn said(
 
 #[test]
 fn an_open_buffer_of_the_project_decides_whatever_the_record_says() {
-    let listed = record(Path::new(ROOT), Some((1, 2)));
+    let listed = record(
+        Path::new(ROOT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let none = TrustList::default();
     for record in [
         None,
@@ -92,18 +101,36 @@ fn an_open_buffer_of_the_project_decides_whatever_the_record_says() {
 
 #[test]
 fn with_none_open_the_record_decides_by_the_roots_path() {
-    let listed = record(Path::new(ROOT), Some((1, 2)));
+    let listed = record(
+        Path::new(ROOT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     assert_eq!(
         said(None, Some(TrustRecord::Read(&listed)), true),
         Ok("listed")
     );
-    let other = record(Path::new(OTHER), Some((1, 2)));
+    let other = record(
+        Path::new(OTHER),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     assert_eq!(
         said(None, Some(TrustRecord::Read(&other)), true),
         Err(NotTrusted::NotOpen),
         "not held: a buffer of it open may still trust it, as a linked worktree's"
     );
-    let below = record(Path::new(PARENT), Some((1, 2)));
+    let below = record(
+        Path::new(PARENT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     assert_eq!(
         said(None, Some(TrustRecord::Read(&below)), true),
         Err(NotTrusted::NotOpen),
@@ -132,7 +159,13 @@ fn a_record_not_read_waits_only_while_starts_may_wait_and_then_fails_closed() {
 
 #[test]
 fn below_its_root_it_never_runs_natively() {
-    let listed = record(Path::new(ROOT), Some((1, 2)));
+    let listed = record(
+        Path::new(ROOT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     for (open, record) in [
         (Some(Some(open())), None),
         (None, Some(TrustRecord::Read(&listed))),
@@ -167,8 +200,8 @@ fn scratch(name: &str) -> Scratch {
     Scratch(dir)
 }
 
-fn identity(path: &Path) -> Option<(u64, u64)> {
-    crate::git::identity(&std::fs::symlink_metadata(path).unwrap())
+fn identity(path: &Path) -> Option<oso_core::project::DirIdentity> {
+    crate::git::dir_identity(path, &std::fs::symlink_metadata(path).unwrap())
 }
 
 /// The start thread's look at `root` as the record `list` holds it.
@@ -228,7 +261,13 @@ fn a_link_at_the_root_is_not_the_directory_it_leads_to() {
 
 #[test]
 fn a_listed_root_carries_the_record_as_read() {
-    let list = record(Path::new(ROOT), Some((1, 2)));
+    let list = record(
+        Path::new(ROOT),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let Ok(Judged::Listed(Listed {
         list: carried,
         root,
@@ -252,7 +291,13 @@ fn a_listed_root_carries_the_record_as_read() {
 fn a_start_under_way_stays_trusted_only_as_its_project_is_now() {
     use super::still_trusted;
     let root = Path::new(ROOT);
-    let listed = record(root, Some((1, 2)));
+    let listed = record(
+        root,
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2,
+        }),
+    );
     let none = TrustList::default();
     assert!(still_trusted(
         root,

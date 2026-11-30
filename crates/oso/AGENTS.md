@@ -212,7 +212,8 @@ often, so it must rebuild within 2 s.
   runner (`run`), which starts git only through `oso_platform::process` with oso's own
   arguments and environment, every read bounded (`run/collect`) and a run past 10 s killed; object ids (`id`);
   `TrustedRoot` (`trust`), the only place git starts from; git's names and the secret-name
-  check (`path`); the empty hooks directory under oso's state directory (`hooks`); and runs
+  check (`path`); what knows a directory again, which a restart keeps, and ADR 0204's one
+  migration of what was kept before (`dir_identity`); the empty hooks directory under oso's state directory (`hooks`); and runs
   with no time limit in a process group of their own, which the person stops (`long`); `gh`, about
   the GitHub repository a remote names, and the remote pull requests are asked about
   (`PullTarget`) (`gh`, ADR 0121 and ADR 0127 step 5a); the worktrees git lists (`worktrees`,

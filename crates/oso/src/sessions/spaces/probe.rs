@@ -8,6 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use oso_core::project::DirIdentity;
 use oso_platform::privacy::PrivateDir;
 
 use super::dir::{self, Refusal};
@@ -36,7 +37,9 @@ pub struct RepoCheck(pub u64);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Made {
     pub path: PathBuf,
-    pub identity: Option<(u64, u64)>,
+    pub identity: Option<oso_core::project::DirIdentity>,
+    /// The device that was read on, for builds before ADR 0204 (`dir::device_of`).
+    pub device: Option<u64>,
     /// The name it was made under: the space's, or one with `-2` and on when that was taken
     /// on the disk.
     pub name: String,
@@ -70,10 +73,11 @@ pub fn make_directory(
             continue;
         }
         match dir::make(root, &next, members) {
-            Ok((path, identity)) => {
+            Ok((path, identity, device)) => {
                 return Ok(Made {
                     path,
                     identity,
+                    device,
                     name: next,
                     asked: name.to_owned(),
                 });
@@ -94,15 +98,13 @@ pub fn make_directory(
     ))
 }
 
-/// The device and inode of each of `members`' roots, where the system has them.
-pub fn identities(members: &[Member]) -> Vec<(PathBuf, Option<(u64, u64)>)> {
+/// Each of `members`' roots with its identity, where the system has one.
+pub fn identities(members: &[Member]) -> Vec<Member> {
     members
         .iter()
-        .map(|member| {
-            let identity = fs::symlink_metadata(&member.root)
-                .ok()
-                .and_then(|meta| dir::identity(&meta));
-            (member.root.clone(), identity)
+        .map(|member| match fs::symlink_metadata(&member.root) {
+            Ok(meta) => dir::member(member.root.clone(), &meta),
+            Err(_) => Member::at(&member.root),
         })
         .collect()
 }
@@ -129,10 +131,7 @@ pub fn main_checkout(path: &Path) -> Result<Member, String> {
         ));
     }
     match fs::symlink_metadata(real.join(".git")) {
-        Ok(git) if git.is_dir() && crate::project::ours(&git) => Ok(Member {
-            identity: dir::identity(&meta),
-            root: real,
-        }),
+        Ok(git) if git.is_dir() && crate::project::ours(&git) => Ok(dir::member(real, &meta)),
         Ok(git) if git.is_file() => Err(format!(
             "{shown} is a worktree; add its repository's main checkout"
         )),
@@ -199,19 +198,17 @@ pub fn main_checkout_as_named(path: &Path) -> Result<Member, String> {
     Ok(member)
 }
 
-/// Whether `member` is one of the repositories at `known`, by its device and inode: never
-/// where the system has none (ADR 0161).
+/// Whether `member` is one of the repositories at `known`, by its identity: never where the
+/// system has none (ADR 0161).
 pub fn known(member: &Member, known: &[PathBuf]) -> bool {
-    member.identity.is_some()
-        && (known.iter()).any(|root| {
-            let meta = fs::symlink_metadata(root);
-            meta.is_ok_and(|meta| dir::identity(&meta) == member.identity)
-        })
+    member
+        .identity
+        .is_some_and(|identity| (known.iter()).any(|root| crate::git::still_kept(identity, root)))
 }
 
 /// Whether `path` names another machine's share, a device, or a place macOS mounts hosts
-/// at, rather than a local directory.
-fn far(path: &Path) -> bool {
+/// at, rather than a local directory: one a look could mount, or wait on.
+pub fn far(path: &Path) -> bool {
     use std::path::{Component, Prefix};
     let shared = path.components().next().is_some_and(|first| {
         matches!(first, Component::Prefix(prefix) if !matches!(
@@ -222,16 +219,16 @@ fn far(path: &Path) -> bool {
     shared || path.starts_with("/net") || path.starts_with("/Network")
 }
 
-/// The device and inode of the home directory and of each directory above it, where the
-/// system has them: a repository there would hold the home directory under any name.
-fn home_identities() -> Vec<Option<(u64, u64)>> {
+/// The identity of the home directory and of each directory above it, where the system has
+/// one: a repository there would hold the home directory under any name.
+fn home_identities() -> Vec<Option<DirIdentity>> {
     let Some(home) = oso_platform::privacy::home().and_then(|home| fs::canonicalize(home).ok())
     else {
         return Vec::new();
     };
     (home.ancestors())
-        .filter_map(|at| fs::symlink_metadata(at).ok())
-        .map(|meta| dir::identity(&meta))
+        .filter_map(|at| Some((at, fs::symlink_metadata(at).ok()?)))
+        .map(|(at, meta)| dir::identity(at, &meta))
         .filter(Option::is_some)
         .collect()
 }

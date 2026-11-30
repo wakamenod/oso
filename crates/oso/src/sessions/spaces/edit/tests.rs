@@ -134,12 +134,41 @@ fn repositories_are_added_once_up_to_the_most_and_taken_out() {
     );
     assert!(spaces.remove_member(at, Path::new("/r3"), 3));
     assert!(!spaces.remove_member(at, Path::new("/r3"), 3));
-    spaces.set_identity(at, Path::new("/r0"), Some((1, 2)));
-    assert_eq!(spaces.stored(at).unwrap().members[0].identity, Some((1, 2)));
-    spaces.set_identity(at, Path::new("/r0"), Some((9, 9)));
+    spaces.set_identity(
+        at,
+        &Member {
+            root: PathBuf::from("/r0"),
+            identity: Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 2,
+            }),
+            device: None,
+        },
+    );
     assert_eq!(
         spaces.stored(at).unwrap().members[0].identity,
-        Some((1, 2)),
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2
+        })
+    );
+    spaces.set_identity(
+        at,
+        &Member {
+            root: PathBuf::from("/r0"),
+            identity: Some(oso_core::project::DirIdentity::Device {
+                device: 9,
+                inode: 9,
+            }),
+            device: None,
+        },
+    );
+    assert_eq!(
+        spaces.stored(at).unwrap().members[0].identity,
+        Some(oso_core::project::DirIdentity::Device {
+            device: 1,
+            inode: 2
+        }),
         "a kept identity is never replaced"
     );
 }
@@ -157,18 +186,37 @@ fn a_directory_made_under_another_name_gives_the_space_that_name() {
         .new_space(&named("api"), Member::at(Path::new("/c")), 1, &no_session)
         .unwrap();
     let path = PathBuf::from("/s/oso-2");
-    spaces.set_directory(a, path, Some((3, 4)), ("oso-2", "oso"), &no_session, 2);
+    spaces.set_directory(
+        a,
+        path,
+        (
+            Some(oso_core::project::DirIdentity::Device {
+                device: 3,
+                inode: 4,
+            }),
+            None,
+        ),
+        ("oso-2", "oso"),
+        &no_session,
+        2,
+    );
     let stored = spaces.stored(a).unwrap();
     assert_eq!(stored.name, "oso-2");
     assert_eq!(stored.directory.as_deref(), Some(Path::new("/s/oso-2")));
-    assert_eq!(stored.directory_identity, Some((3, 4)));
+    assert_eq!(
+        stored.directory_identity,
+        Some(oso_core::project::DirIdentity::Device {
+            device: 3,
+            inode: 4
+        })
+    );
     // A name another space has is not taken, nor a session's.
     let path = PathBuf::from("/s/oso-2x");
-    spaces.set_directory(b, path, None, ("oso-2", "notes"), &no_session, 3);
+    spaces.set_directory(b, path, (None, None), ("oso-2", "notes"), &no_session, 3);
     assert_eq!(spaces.stored(b).unwrap().name, "notes");
     let worker = |name: &str| name == "api-2";
     let path = PathBuf::from("/s/api-2");
-    spaces.set_directory(c, path, None, ("api-2", "api"), &worker, 3);
+    spaces.set_directory(c, path, (None, None), ("api-2", "api"), &worker, 3);
     assert_eq!(spaces.stored(c).unwrap().name, "api");
 }
 
@@ -298,7 +346,7 @@ fn a_space_renamed_while_its_directory_was_made_keeps_its_display_name() {
         .unwrap();
     spaces.rename(at, "Other", 2).unwrap();
     let path = PathBuf::from("/s/oso-2");
-    spaces.set_directory(at, path, None, ("oso-2", "oso"), &no_session, 3);
+    spaces.set_directory(at, path, (None, None), ("oso-2", "oso"), &no_session, 3);
     let stored = spaces.stored(at).unwrap();
     assert_eq!((stored.name.as_str(), stored.label()), ("oso-2", "Other"));
 }
@@ -378,14 +426,28 @@ fn a_slug_changes_only_while_the_space_has_no_directory() {
     );
     assert_eq!(spaces.stored(joined).unwrap().name, "oso-2");
     let path = PathBuf::from("/s/oso-2");
-    spaces.set_directory(joined, path, None, ("oso-2", "oso-2"), &no_session, 3);
+    spaces.set_directory(
+        joined,
+        path,
+        (None, None),
+        ("oso-2", "oso-2"),
+        &no_session,
+        3,
+    );
     assert!(
         !spaces.free_slug(joined, &|_| true, 4),
         "fixed with its directory"
     );
     // A second directory made for it changes neither its directory nor its slug.
     let other = PathBuf::from("/s/oso-3");
-    spaces.set_directory(joined, other, None, ("oso-3", "oso-2"), &no_session, 5);
+    spaces.set_directory(
+        joined,
+        other,
+        (None, None),
+        ("oso-3", "oso-2"),
+        &no_session,
+        5,
+    );
     let stored = spaces.stored(joined).unwrap();
     assert_eq!(stored.name, "oso-2");
     assert_eq!(stored.directory.as_deref(), Some(Path::new("/s/oso-2")));
@@ -444,7 +506,7 @@ fn a_summarys_names_are_taken_unique_the_slug_only_while_there_is_no_directory()
     // With a directory, the slug stays; a display name another space has is told apart.
     spaces.rename(b, "ログイン 🔧", 3).unwrap();
     let path = PathBuf::from("/s/oso");
-    spaces.set_directory(a, path, None, ("oso", "oso"), &no_session, 3);
+    spaces.set_directory(a, path, (None, None), ("oso", "oso"), &no_session, 3);
     let names = spaces.take_names(a, (Some("other"), Some("ログイン 🔧")), &no_session, 4);
     assert_eq!(names, Some(("oso".to_owned(), "ログイン 🔧 2".to_owned())));
 }

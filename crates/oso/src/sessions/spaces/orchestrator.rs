@@ -16,6 +16,8 @@ use std::fs;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
+use oso_core::project::DirIdentity;
+
 use super::dir::{self, Refusal};
 use super::stored::{Member, Stored, is_plain};
 
@@ -287,7 +289,7 @@ pub fn read_instructions(file: &Path) -> Result<String, String> {
 /// A [`Refusal`]; a directory that cannot be looked at is refused too.
 pub fn check_before_start(
     path: &Path,
-    made: Option<(u64, u64)>,
+    made: Option<DirIdentity>,
     members: &[Member],
 ) -> Result<(), Refusal> {
     dir::check(path, made, members)?;
@@ -329,12 +331,12 @@ pub fn still_there(members: &[Member]) -> (Vec<Member>, Vec<PathBuf>) {
     for member in members {
         let now = fs::symlink_metadata(&member.root)
             .ok()
-            .filter(fs::Metadata::is_dir)
-            .and_then(|meta| dir::identity(&meta));
+            .filter(fs::Metadata::is_dir);
+        // In the kind the identity was kept in (ADR 0204).
         let same = match (member.identity, now) {
-            (Some(was), Some(now)) => was == now,
-            (None, None) => !cfg!(unix),
-            _ => false,
+            (Some(was), Some(now)) => crate::git::is_kept(was, &member.root, &now),
+            (None, _) => !cfg!(unix),
+            (Some(_), None) => false,
         };
         if same && !super::probe::holds_home(&member.root) {
             kept.push(member.clone());

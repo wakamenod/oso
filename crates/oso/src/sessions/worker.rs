@@ -217,7 +217,7 @@ pub enum Out {
     SpaceDirMade {
         id: super::spaces::SpaceId,
         made: Result<super::spaces::probe::Made, String>,
-        identities: Vec<(PathBuf, Option<(u64, u64)>)>,
+        identities: Vec<crate::sessions::spaces::Member>,
     },
     /// What `path` was found to be, for the check `check`.
     RepositoryChecked {
@@ -402,27 +402,85 @@ fn probe_apart(probe: SpaceJob, out: &Arc<dyn Fn(Out) + Send + Sync>) {
 /// after it (ADR 0121, "Removal archives its sessions").
 const STRANDED_WAIT: Duration = Duration::from_millis(250);
 
-/// [`record::stranded`](super::record::stranded) on a thread of its own, waited for at most
-/// [`STRANDED_WAIT`]: past it, or with no thread, none, and the log says so. The thread of a
-/// look that does not answer is left to end.
+/// `look` on a thread of its own called `name`, waited for at most `wait`: past it, or with no
+/// thread, none, and the log says so, naming `what`. The thread of a look that does not answer
+/// is left to end.
+fn apart<T: Send + 'static>(
+    name: &str,
+    wait: Duration,
+    what: &str,
+    look: impl FnOnce() -> T + Send + 'static,
+) -> Option<T> {
+    let (send, answer) = mpsc::sync_channel(1);
+    let spawned = thread::Builder::new().name(name.into()).spawn(move || {
+        let _ = send.send(look());
+    });
+    if let Err(e) = spawned {
+        log::warn!("{what} cannot start: {e}");
+        return None;
+    }
+    answer.recv_timeout(wait).ok().or_else(|| {
+        log::warn!("{what} took over {wait:?}");
+        None
+    })
+}
+
+/// [`record::stranded`](super::record::stranded) [`apart`], waited for at most
+/// [`STRANDED_WAIT`].
 fn stranded_apart(candidates: Vec<super::record::Candidate>) -> Vec<super::identity::SessionId> {
     if candidates.is_empty() {
         return Vec::new();
     }
-    let (send, answer) = mpsc::sync_channel(1);
-    let spawned = thread::Builder::new()
-        .name("oso-sessions-stranded".into())
-        .spawn(move || {
-            let _ = send.send(super::record::stranded(&candidates));
-        });
-    if let Err(e) = spawned {
-        log::warn!("the look for sessions a removed worktree left cannot start: {e}");
-        return Vec::new();
+    let what = "the look for sessions a removed worktree left";
+    let look = move || super::record::stranded(&candidates);
+    apart("oso-sessions-stranded", STRANDED_WAIT, what, look).unwrap_or_default()
+}
+
+/// How long the recall waits for ADR 0204's looks: past it, no identity is migrated this time,
+/// and the next start looks again, so a mount that does not answer never holds the recall.
+const REKEY_WAIT: Duration = Duration::from_millis(500);
+
+/// ADR 0204's one migration of what `spaces` and `sessions`, read from `directory`, keep of a
+/// directory as its device and inode, which macOS may number otherwise after a restart: those
+/// that qualify take their volume's identity, and each record that changed is written at once.
+/// The looks run [`apart`], waited for at most [`REKEY_WAIT`]. Only macOS has volume
+/// identities, so elsewhere nothing is looked at.
+fn rekey_recalled(
+    directory: &std::path::Path,
+    spaces: &mut [super::spaces::Stored],
+    sessions: &mut [super::record::Remembered],
+) {
+    use super::spaces::rekey;
+    if !cfg!(target_os = "macos") {
+        return;
     }
-    answer.recv_timeout(STRANDED_WAIT).unwrap_or_else(|_| {
-        log::warn!("the look for sessions a removed worktree left took over {STRANDED_WAIT:?}");
-        Vec::new()
-    })
+    let kept = rekey::kept_on_devices(spaces, sessions);
+    if kept.is_empty() {
+        return;
+    }
+    let what = "the look for identities to migrate";
+    let look = move || rekey::look(&kept);
+    let migrated = apart("oso-sessions-rekey", REKEY_WAIT, what, look).unwrap_or_default();
+    if migrated.is_empty() {
+        return;
+    }
+    let (spaces_changed, sessions_changed) = rekey::rekey(spaces, sessions, &migrated);
+    log::info!(
+        "migrated {} kept directory identities (ADR 0204)",
+        migrated.len()
+    );
+    if spaces_changed {
+        let known = spaces.iter().map(|space| space.id.clone()).collect();
+        if let Err(e) = super::spaces::record::write(directory, spaces, &known) {
+            log::warn!("could not keep the spaces' migrated identities: {e}");
+        }
+    }
+    if sessions_changed {
+        let known = sessions.iter().map(|session| session.id.clone()).collect();
+        if let Err(e) = super::record::write(directory, sessions, &known) {
+            log::warn!("could not keep the sessions' migrated identities: {e}");
+        }
+    }
 }
 
 /// Hands the screens in the slot to `core`, emptying it.

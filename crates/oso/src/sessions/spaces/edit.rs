@@ -110,10 +110,12 @@ impl Spaces {
         removed
     }
 
-    /// Notes the device and inode of repository `root` of space `at`, looked at on a worker,
-    /// when none is kept: one kept is never replaced, so that a repository put in another's
-    /// place is told apart when it is checked.
-    pub fn set_identity(&mut self, at: usize, root: &Path, identity: Option<(u64, u64)>) {
+    /// Notes the identity of the repository of space `at` at `looked`'s root, as `looked`, a
+    /// look on a worker, found it, when none is kept: one kept is never replaced, so that a
+    /// repository put in another's place is told apart when it is checked. Only ADR 0204's
+    /// migration writes one kept in another form (`lasting`).
+    pub fn set_identity(&mut self, at: usize, looked: &Member) {
+        let root = looked.root.as_path();
         let Some(space) = self.spaces.get_mut(at) else {
             return;
         };
@@ -123,7 +125,8 @@ impl Spaces {
             .iter_mut()
             .find(|m| same(&m.root, root));
         if let Some(member) = found.filter(|member| member.identity.is_none()) {
-            member.identity = identity;
+            member.identity = looked.identity;
+            member.device = looked.device;
             self.unsaved = true;
         }
     }
@@ -136,7 +139,7 @@ impl Spaces {
         &mut self,
         at: usize,
         path: PathBuf,
-        identity: Option<(u64, u64)>,
+        (identity, device): (Option<oso_core::project::DirIdentity>, Option<u64>),
         (name, asked): (&str, &str),
         sessions: &dyn Fn(&str) -> bool,
         now: u64,
@@ -154,6 +157,7 @@ impl Spaces {
         }
         stored.directory = Some(path);
         stored.directory_identity = identity;
+        stored.directory_device = device;
         if !taken && slug(name) == name && stored.name == asked {
             stored.name = name.to_owned();
         }

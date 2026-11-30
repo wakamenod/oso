@@ -159,7 +159,7 @@ impl App {
             of,
         };
         self.hosting.spaces.gates.kept.insert(key, kept);
-        Ok(ByGate::Gate(gate))
+        Ok(ByGate::Gate(Box::new(gate)))
     }
 
     /// The gate native start `key`, `name`, of conversation `of` (a resume's own, or the one a

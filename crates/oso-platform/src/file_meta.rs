@@ -3,7 +3,8 @@
 //! module ADR 0062 expected (ADR 0044, ADR 0065, ADR 0067). That means access lists, on macOS and
 //! POSIX ones on Linux, and macOS's quarantine flag. Other systems are decided later. It also
 //! opens and lists a directory relative to itself (ADR 0114), with what a directory listing shows
-//! of each entry, its owner's and group's names and the local time zone's offset (ADR 0134).
+//! of each entry, its owner's and group's names and the local time zone's offset (ADR 0134),
+//! and what knows a directory again after a restart of the machine (ADR 0204).
 //!
 //! Must not depend on: `control`, `privacy`, `process` or `text`.
 
@@ -27,8 +28,21 @@ mod clock;
 mod directory;
 mod posix_list;
 mod users;
+mod volume;
 
 pub use directory::{Directory, Entries, Entry, EntryKind, EntryMeta, MAX_DEPTH};
+
+/// What a directory keeps across a restart of the machine (ADR 0204): its volume's UUID and
+/// its inode, both read from one opening of `path`, which must be a directory and no link.
+/// `Ok(None)` where the system gives no such identity: a volume with no UUID, or a system
+/// other than macOS for now. It may wait on a slow disk, so it belongs off the UI thread.
+///
+/// # Errors
+///
+/// If `path` cannot be opened as a directory, or the system refuses the look.
+pub fn volume_identity(path: &Path) -> io::Result<Option<([u8; 16], u64)>> {
+    volume::volume_identity(path)
+}
 
 /// The name of the user `uid`, if the system's user database has one: a listing's owner
 /// (ADR 0134). It may read a file or ask a directory service, so it belongs off the UI thread.

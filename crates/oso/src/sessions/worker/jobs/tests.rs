@@ -525,3 +525,45 @@ fn a_native_start_with_a_message_works_after_its_idle_word() {
             .any(|out| matches!(out, Out::Changed(_, c) if c.turn_ended))
     );
 }
+
+/// ADR 0204: what the records keep of a directory as a device and inode that a restart
+/// numbered otherwise is migrated at recall, and written back at once, with the device for
+/// older builds.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_recall_migrates_the_identities_kept_and_writes_them_back() {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    use oso_core::project::DirIdentity;
+
+    use crate::sessions::spaces::{self, Member, SpaceId, Stored};
+    let base = std::env::temp_dir().join(format!("oso-recall-lasting-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(base.join("repo")).unwrap();
+    fs::set_permissions(&base, fs::Permissions::from_mode(0o700)).unwrap();
+    let state = base.join("state");
+    let repo = base.join("repo");
+    let meta = fs::symlink_metadata(&repo).unwrap();
+    let member = Member {
+        root: repo.clone(),
+        identity: Some(DirIdentity::Device {
+            device: meta.dev() + 2,
+            inode: meta.ino(),
+        }),
+        device: None,
+    };
+    let stored = Stored::of_repository(SpaceId::from_random([5; 16]), "s".into(), member, 1);
+    let known = [stored.id.clone()].into_iter().collect();
+    spaces::record::write(&state, std::slice::from_ref(&stored), &known).unwrap();
+    let mut spaces = vec![stored];
+    crate::sessions::worker::rekey_recalled(&state, &mut spaces, &mut []);
+    let now = crate::git::dir_identity(&repo, &meta);
+    assert!(matches!(now, Some(DirIdentity::Volume { .. })));
+    assert_eq!(spaces[0].members[0].identity, now);
+    assert_eq!(spaces[0].members[0].device, Some(meta.dev()));
+    assert_eq!(
+        spaces::record::read(&state),
+        spaces::record::Kept::Read(spaces)
+    );
+    let _ = fs::remove_dir_all(&base);
+}

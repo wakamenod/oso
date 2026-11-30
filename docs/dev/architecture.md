@@ -1070,7 +1070,7 @@ The UI thread never blocks on I/O or parsing:
   comments' carries, the latest alone: it carries a line of the reviewed new side to the file's
   text now, the open buffer's or the work tree's, or builds a side as a text for a read-only
   buffer (`review/jump.rs`, glue in `app/reviews/visit.rs`). Before each request
-  the root's device and inode are looked at again, and git never looks above the root
+  the root's identity is looked at again, and git never looks above the root
   ([ADR 0122](adr/0122-agent-review.md)).
 - Each review also has a view thread, `oso-review-view` (`crates/oso/src/review/view.rs`),
   which lays out each file's section and builds the review buffer's whole text through
@@ -1154,7 +1154,12 @@ read. See [ADR 0019](adr/0019-configuration.md).
   group too, and makes what `trust-project` and `untrust-project` changed in the file as it is
   then, through a part file renamed over it, and reads it back. The editor holds the record
   (`Editor::set_trust_list`) and asks it in `Editor::project_trusted`
-  ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)).
+  ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)). A root is
+  kept by its `DirIdentity` (`git::dir_identity`): on macOS its volume's UUID and inode, which
+  a restart keeps; a line of a device and inode written before is migrated once, on a thread
+  of its own, `oso-trust-rekey` (`config/trust/migrate.rs`), as the spaces' and sessions'
+  records are at recall on `oso-sessions-rekey` (`sessions::spaces::rekey`,
+  `worker::rekey_recalled`, [ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)).
 - `config::parse` is a pure function from the file's text to the user keymap, the menus
   in force, the settings and the problems, with their lines. The user keymap also leaves
   undefined each default key of a built-in menu the file removes

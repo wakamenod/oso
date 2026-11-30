@@ -83,10 +83,10 @@ pub fn readable(repo: &Repo, dir: &Path) -> Result<Member, String> {
     if !meta.is_dir() {
         return Err(format!("{shown} is no directory"));
     }
-    Ok(Member {
-        root: dir.to_path_buf(),
-        identity: crate::sessions::spaces::dir::identity(&meta),
-    })
+    Ok(crate::sessions::spaces::dir::member(
+        dir.to_path_buf(),
+        &meta,
+    ))
 }
 
 fn worktree(
