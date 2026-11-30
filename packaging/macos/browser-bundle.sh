@@ -16,7 +16,8 @@
 #       framework from the copy only, and prints the framework's path. Refuses on any mismatch.
 #   browser-bundle.sh assemble APP HELPER VERSION [FRAMEWORK]
 #       Puts the two helper apps, made of the executable HELPER, into APP's Contents/Frameworks,
-#       and FRAMEWORK, as `verified` printed it, beside them when given.
+#       and FRAMEWORK, as `verified` printed it, beside them when given, with the CEF version it
+#       came from in Contents/Resources/cef-version, which oso reads (ADR 0206, B7b).
 #   browser-bundle.sh sign APP IDENTITY [keep-framework]
 #       Signs APP from the inside out with IDENTITY (`-` for ad hoc), the framework too unless
 #       told to keep its signature, and prints the kind: ad-hoc, local or developer-id.
@@ -251,8 +252,14 @@ assemble() {
         [ "$(basename "$framework")" = "$framework_name" ] && [ ! -L "$framework" ] \
             && [ -d "$framework" ] || die "$framework is no framework"
         plain_tree "$framework"
+        local dist
+        dist=$(basename "$(dirname "$(dirname "$framework")")")
+        [[ "$dist" =~ ^cef_binary_($version_re)_macosarm64_minimal$ ]] \
+            || die "$framework is not in a distribution named as a CEF version"
         rm -rf "${frameworks:?}/$framework_name"
         ditto "$framework" "$frameworks/$framework_name"
+        mkdir -p "$app/Contents/Resources"
+        printf '%s\n' "${BASH_REMATCH[1]}" > "$app/Contents/Resources/cef-version"
     fi
 }
 

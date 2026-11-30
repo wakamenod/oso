@@ -114,6 +114,10 @@ impl App {
     /// Turns a key event from the window into a key press, and handles it.
     pub(super) fn handle_key_event(&mut self, event_loop: &Loop<'_>, input: &KeyInput<'_>) {
         if let Some(key) = keys::from_event(input, self.modifiers) {
+            // The CEF install's question drops what was typed as it opened (ADR 0206, B7b).
+            if self.install_question_drops(input.repeat) {
+                return;
+            }
             // Before where it goes is asked: text typed as point came to a request's line goes to the
             // composer (ADR 0182).
             if !input.repeat && self.typed_as_point_came(Typing::Key(key)) {
@@ -203,11 +207,26 @@ impl App {
         self.apply(event_loop, effects);
     }
 
+    /// Whether the question to install a CEF build, just opened on its own, drops a key or
+    /// text: in its first moments, or a held key's repeat (ADR 0206, step B7b).
+    pub(super) fn install_question_drops(&self, repeat: bool) -> bool {
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        return self.browser_answer_dropped(repeat);
+        #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+        {
+            let _ = repeat;
+            false
+        }
+    }
+
     /// Handles text from one key press that types several characters.
     fn handle_text(&mut self, event_loop: &Loop<'_>, text: &str) {
         self.person_typed("text");
         self.key_after_composition();
-        if self.typed_as_point_came(Typing::Text) || self.answer_typed_too_soon() {
+        if self.typed_as_point_came(Typing::Text)
+            || self.answer_typed_too_soon()
+            || self.install_question_drops(false)
+        {
             return;
         }
         self.note_person_acted();

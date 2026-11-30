@@ -333,9 +333,17 @@ older major stop. Raising the pin is an ordinary pull request.
   `browser/`; its size and SHA-256 against the list; `/usr/bin/tar` extracts only the framework,
   and a walk refuses links that leave it; the directory is renamed to `cef/<version>/`. A
   failure removes the directory and says why. A version marked `bad` is skipped.
-- **Asking:** once a version is verified, `*Messages*` and a notice (ADR 0121's) ask the person:
-  "Install CEF <version> and restart?" It is a `Person` command; the agent channel never runs
-  it, and nothing is installed or restarted on its own.
+- **Asking** (amended at B7b, the author's choice, 2026-12-01): once a version is verified,
+  `*Messages*` says so, and oso asks in the minibuffer: "Install CEF <version> (SHA-256 <64
+  hex>) and restart? (yes or no)". It opens on its own, from that result only, once oso's
+  window has the keyboard and the person has typed nothing for 3 s; while a prompt or question
+  is open, a key sequence or a composition is under way, or a restart is under way, it waits for
+  the next such moment. Keys in its first 500 ms and key repeats are discarded. Only `yes` RET
+  and `no` RET answer; there is no default, and RET alone or other text answers nothing and
+  asks again. `C-g` and `no` leave the build waiting, not asked again by itself until oso starts
+  again or a newer build is verified. `browser-update-install` (`Person`, `M-x`) opens it at
+  any time. The agent channel never opens or answers it, and nothing is installed or restarted
+  on its own.
 
 **Installing,** when the person says yes, with no build:
 
@@ -415,6 +423,14 @@ app by its path and bundle id.
   "only `oso-platform::process` may spawn": CEF starts its helpers and 1Password's native
   messaging host itself. oso fixes their paths, writes the only host manifest, and logs each
   launch. `curl`, `tar` and `codesign` go through `oso-platform::process` as any child does.
+- [ADR 0072](0072-floating-windows-the-minibuffer-and-questions.md), "A question opens only
+  from a command, … never from a background result". One exception: the question whether to
+  install a verified CEF build opens from the updater's result, as "Updates and signing" says.
+  It is guarded instead by the person's idleness with the window focused, by discarding the
+  first 500 ms of keys and repeats, and by an answer typed out as `yes` or `no` and RET, with no
+  default. Every other question still opens only from a command.
+  [ADR 0087](0087-finding-files-writing-under-a-new-name-and-large-files.md), which restates the
+  rule for its own prompts, is unchanged.
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), the threat model: a remote attacker's text
   now reaches oso through pages. The new commands' reaches are above; installing CEF is
   `Person`.
@@ -1070,3 +1086,83 @@ network:
 - Unverified still: why Chromium's check of its own signature logs -67030 once at start (from
   outside, the process and the bundle are valid, strict included), and whether a PAC script
   needs `allow-jit` in a utility process (no PAC was at hand).
+
+### B7b. Installing a build, trying it and rolling back
+
+- **Asking,** as "Updates and signing" now says. The updater's thread, at start and after a
+  check that kept a build, finds the newest build marked `pending`, not `bad` and newer than the
+  one `oso.app` holds (`update::waiting`). The question opens through
+  `Dispatcher::read_for_host` and reads text, which `browser-update-install-answer` takes:
+  `yes` or `no`, anything else asking again. `C-g` counts as `no`. `browser-update-install`
+  asks at once; `*Messages*` keeps the question's version and SHA-256 too, as the float may cut
+  a long line. The SHA-256 shown is the list's, fetched for the question on a thread of its own
+  (`update::confirm`, kept 10 minutes), never one kept in the state directory; without the
+  list the question is not asked, on its own until the next check. Staging then needs the list,
+  fetched again, to give that same SHA-256.
+- **Which build a bundle holds:** `Contents/Resources/cef-version`, one line, the list's
+  version, sealed with the bundle. `browser-bundle.sh assemble` writes it when it puts a
+  framework in, and staging writes it in the copy. The daily check's report and its warnings
+  now go by it, and by the newest build kept only in a bundle that does not say.
+- **Staging** (`update::stage`, on `oso-browser-install`), holding `browser/lock` and the note's
+  lock: the list fetched again and read as `browser-bundle.sh verified` reads it (printable ASCII,
+  every line but a comment in the format, exactly one line for the version, its address made
+  from the version, its API range holding 15800); the kept tarball copied into a new work
+  directory, the copy's size and SHA-256 checked against that line; the framework taken out of
+  the copy by B7a's `tar` and walk, then refused if `<dist>` is not alone, if anything in it is
+  a link, or if its library or `Libraries/libcef_sandbox.dylib` is missing. `oso.app` is cloned
+  to `oso.app.new` (`clonefile`, links not followed, owned by the person), which must have both
+  helpers; its framework is replaced and `cef-version` written. A copy already there is removed
+  only if the note names it as oso's; any other stops the install.
+- **Signing,** with `/usr/bin/codesign` through B7a's bounded runs, ten minutes each as the
+  keychain may ask, with `browser/lock` and the note's lock let go, so that a daily check is
+  not held up while the person answers the keychain: in `browser-bundle.sh sign`'s order and options, `-s` the leaf certificate's
+  SHA-1 or `-` (`signature::own_signer`; a Developer ID by the leaf's common name, as the shell
+  reads `Authority=`), and the entitlements of the table from the same plists, embedded in the
+  binary. Then, as `browser-bundle.sh check`: every Mach-O in the copy, by its magic, one of
+  those signed; each with the hardened runtime and exactly its entitlements, read through the
+  Security framework, entitlements in another form refused rather than read as none
+  (`signature::check_entitlements`); the copy and its framework valid, strictly and with their
+  nested code, as this app is signed; and `codesign --verify --strict --deep`. Any failure
+  removes the copy, and the message names the step.
+- **The note,** `browser/install`, one field a line: the state, the version, the app's path, and
+  the device and inode of `oso.app`'s and `oso.app.new`'s main executables. A note whose path or
+  identities no longer match, as after `just install`, is dropped and swaps nothing. It is
+  written whole and renamed, under `browser/install.lock`. It never decides what is signed; a
+  forged one can at most ask for a swap of a copy that must first be signed as this app is.
+- **The swap:** staging ends with `oso-restart`. Its thread runs a `Before` step the UI gives it
+  (`carry::going::Start::before`) before the binary check and the start: `update::swap_in`
+  checks the copy again, swaps it in with `renamex_np(RENAME_SWAP)`, and notes `swapped`. If this
+  instance stays (the new one did not start, or did not take over), the swap is undone and the
+  note is `staged` again; a later `oso-restart` swaps it then. B1d ends CEF before the
+  restart's thread starts, so no helper starts from the swapped path under the old main.
+- **A lock just let go** may look held for a moment, as a child that another thread forked
+  shares the open file until it execs: `browser/lock` is tried again for 250 ms before a check
+  or an install says another oso holds it.
+- **Trying:** the loader (B1d, `app/browser/start.rs`) calls `update::startup` before anything of CEF's, with the
+  identity of its own executable read at start (`update::own_identity`, kept by the host, as a
+  swap moves another file to its path), then `Trial::begin` just before loading, on its worker.
+  It writes `trying` only after a swap. `done` notes `ok` and takes `pending` off; `failed`
+  (loading refused, or `CefInitialize` returned 0) rolls back at once; dropping it unsettled,
+  as when the instance ends before its first page, puts `swapped` back. The process dying
+  between a successful `CefInitialize` and `ok`, under a millisecond, would roll back a good
+  build; the author accepted it.
+- **Rolling back:** `update::startup` finds `trying` left by an instance that never returned:
+  the version goes to `cef/bad`, and `oso.app.new`, if signed as this app is, is swapped back.
+  The note says `discard`: the next start removes the copy, unless the running process came
+  from it, when the browser stays off and `oso-restart` runs the build before. `browser-rollback`
+  asks `y`/`n` (a command's question), then marks the version `bad` and notes `back`; the next
+  `oso-restart` swaps the build before in.
+- **`just install`** with `oso.app.new` beside the bundle stops, and deletes it only with
+  `OSO_DROP_ROLLBACK=1` and only if its `Info.plist` names oso's bundle id.
+- **New public items:** `oso_platform::signature::{Signer, own_signer, check_entitlements}` and
+  two `SignatureError` variants, `oso_platform::file_meta::{clone_tree, swap}`, all behind
+  `oso-platform`'s `browser` feature; `oso_browser::update::{stage, Step, Waiting, waiting,
+  installed_version, own_bundle, swap_in, Swapped, startup, Startup, Trial, roll_back,
+  own_identity, Identity, confirm}`; and in oso-core, B1d's `BrowserRequest` gains `UpdateCheck`
+  (B7a's own flag and its two methods fold into it), `InstallQuestion`, `InstallAnswer` and
+  `RollBack`. Commands: `browser-update-install`, `browser-update-install-answer`,
+  `browser-rollback`, `browser-rollback-confirmed`, all `Person`, with no key.
+- **Checked** by unit tests on a stand-in `oso.app` in a scratch directory, its Mach-Os copies of
+  `/usr/bin/true`, signed ad hoc with the real `codesign`: staging, the refusals, the swap and its
+  undo, trying, the rollback at start and by hand, and a stale note.
+

@@ -1,0 +1,284 @@
+//! The tests of staging, swapping, trying and rolling back, on a stand-in `oso.app` in a new
+//! scratch directory: its Mach-Os are copies of `/usr/bin/true`, everything is signed ad hoc
+//! with `/usr/bin/codesign`, the list comes from a stand-in for curl, and the tarball is made
+//! here with `/usr/bin/tar`. Nothing is fetched, and no keychain is used.
+//!
+//! Must not depend on: the network, the person's keychain or their `oso.app`.
+
+use std::ffi::OsString;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use oso_platform::signature::Signer;
+
+use super::{Step, Waiting, confirm_with, installed_version, stage_with, waiting};
+use crate::update::note::{self, State, new_of};
+use crate::update::sign;
+use crate::update::tests::{Scratch, Served, address, line, tar};
+use crate::update::{FRAMEWORK, LIST, trial};
+
+pub(in crate::update) const VERSION: &str = "158.0.9+gabcdef0+chromium-158.0.8127.99";
+const BEFORE: &str = "158.0.6+g23f1736+chromium-158.0.8127.89";
+
+/// A Mach-O to copy: any signed system binary will do, as each copy is signed again.
+const TRUE: &str = "/usr/bin/true";
+
+fn plist(name: &str, id: &str) -> String {
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\"><dict><key>CFBundleExecutable</key><string>{name}</string><key>CFBundleIdentifier</key><string>{id}</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n"
+    )
+}
+
+/// A flat framework like CEF's at `framework`.
+fn framework(at: &Path) {
+    fs::create_dir_all(at.join("Libraries")).unwrap();
+    fs::create_dir_all(at.join("Resources")).unwrap();
+    fs::copy(TRUE, at.join("Chromium Embedded Framework")).unwrap();
+    fs::copy(TRUE, at.join("Libraries/libcef_sandbox.dylib")).unwrap();
+    fs::write(
+        at.join("Resources/Info.plist"),
+        plist("Chromium Embedded Framework", "org.cef.framework"),
+    )
+    .unwrap();
+}
+
+/// A stand-in `oso.app` in `dir`, with both helpers and a framework of [`BEFORE`], signed ad
+/// hoc as `just install` signs it.
+pub(in crate::update) fn app(dir: &Path) -> PathBuf {
+    let app = dir.join("apps/oso.app");
+    fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
+    fs::copy(TRUE, app.join("Contents/MacOS/oso")).unwrap();
+    fs::write(
+        app.join("Contents/Info.plist"),
+        plist("oso", "io.github.wakamenod.oso"),
+    )
+    .unwrap();
+    let frameworks = app.join("Contents/Frameworks");
+    for name in sign::HELPERS {
+        let helper = frameworks.join(format!("{name}.app/Contents"));
+        fs::create_dir_all(helper.join("MacOS")).unwrap();
+        fs::copy(TRUE, helper.join("MacOS").join(name)).unwrap();
+        fs::write(
+            helper.join("Info.plist"),
+            plist(name, "io.github.wakamenod.oso.helper"),
+        )
+        .unwrap();
+    }
+    framework(&frameworks.join(FRAMEWORK));
+    fs::create_dir_all(app.join("Contents/Resources")).unwrap();
+    fs::write(
+        app.join("Contents/Resources/cef-version"),
+        format!("{BEFORE}\n"),
+    )
+    .unwrap();
+    let work = dir.join("sign-work");
+    fs::create_dir_all(&work).unwrap();
+    sign::sign(&app, Signer::AdHoc, &work).unwrap();
+    app
+}
+
+/// [`VERSION`]'s tarball, flat as CEF's is, with `extra` called on its framework.
+fn tarball(dir: &Path, extra: impl Fn(&Path)) -> Vec<u8> {
+    let made = dir.join("made");
+    let top = format!("cef_binary_{VERSION}_macosarm64_minimal");
+    let at = made.join(&top).join("Release").join(FRAMEWORK);
+    framework(&at);
+    extra(&at);
+    let out = dir.join("build.tar.bz2");
+    let args: Vec<OsString> = vec![
+        "-c".into(),
+        "-j".into(),
+        "-f".into(),
+        out.clone().into(),
+        "-C".into(),
+        made.into(),
+        top.into(),
+    ];
+    tar(&args);
+    fs::read(out).unwrap()
+}
+
+/// The state directory's `browser/` with [`VERSION`]'s `bytes` kept pending, as the daily check
+/// keeps it.
+pub(in crate::update) fn kept(dir: &Path, bytes: &[u8]) -> PathBuf {
+    let browser = dir.join("state/browser");
+    let version_dir = browser.join("cef").join(VERSION);
+    {
+        use std::os::unix::fs::DirBuilderExt as _;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&version_dir)
+            .unwrap();
+    }
+    let name = format!("cef_binary_{VERSION}_macosarm64_minimal.tar.bz2");
+    fs::write(version_dir.join(&name), bytes).unwrap();
+    let digest = oso_platform::signature::file_sha256(&version_dir.join(&name)).unwrap();
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    fs::write(
+        version_dir.join("source.sha256"),
+        format!("{hex}  {name}\n"),
+    )
+    .unwrap();
+    fs::write(version_dir.join("pending"), "").unwrap();
+    browser
+}
+
+/// The list serving `text`.
+fn listing(text: String) -> Served {
+    Served(vec![(LIST.to_owned(), text.into_bytes())])
+}
+
+/// Stages [`VERSION`] with `served`, as the person was asked about it with the same list,
+/// saying each step into `steps`.
+pub(in crate::update) fn staged(
+    served: &Served,
+    browser: &Path,
+    app: &Path,
+    steps: &mut Vec<Step>,
+) -> Result<(), String> {
+    let asked = confirm_with(served, browser, VERSION)?;
+    stage_with(served, Signer::AdHoc, browser, app, &asked, &mut |s| {
+        steps.push(s)
+    })
+}
+
+/// A stand-in app with [`VERSION`] kept, and the list that names it.
+pub(in crate::update) fn ready(scratch: &Scratch) -> (PathBuf, PathBuf, Served) {
+    let bytes = tarball(&scratch.0, |_| {});
+    let browser = kept(&scratch.0, &bytes);
+    let served = listing(format!(
+        "# builds\n{}\n",
+        line(VERSION, &bytes, 13300, 15800)
+    ));
+    (app(&scratch.0), browser, served)
+}
+
+#[test]
+fn a_kept_build_is_staged_signed_and_checked_in_a_copy() {
+    let scratch = Scratch::new("stage");
+    let (app, browser, served) = ready(&scratch);
+    assert_eq!(waiting(&browser, &app).as_deref(), Some(VERSION));
+    // The question shows the SHA-256 of the list fetched for it, not the one kept on disk.
+    fs::write(
+        browser.join("cef").join(VERSION).join("source.sha256"),
+        "f".repeat(64),
+    )
+    .unwrap();
+    let asked = confirm_with(&served, &browser, VERSION).unwrap();
+    let listed = served.0[0].1.clone();
+    let listed = String::from_utf8(listed).unwrap();
+    assert!(listed.contains(&asked.sha256), "{asked:?}");
+    let mut steps = Vec::new();
+    staged(&served, &browser, &app, &mut steps).unwrap();
+    assert_eq!(
+        steps,
+        [
+            Step::List,
+            Step::Tarball,
+            Step::Unpack,
+            Step::Copy,
+            Step::Sign,
+            Step::Check
+        ]
+    );
+    let new = new_of(&app);
+    assert_eq!(installed_version(&new).as_deref(), Some(VERSION));
+    assert_eq!(installed_version(&app).as_deref(), Some(BEFORE));
+    let note = note::read(&browser).unwrap().unwrap();
+    assert_eq!(
+        (note.state, note.version.as_str()),
+        (State::Staged, VERSION)
+    );
+    assert!(note.holds(&app));
+}
+
+#[test]
+fn a_tarball_or_a_list_that_does_not_match_is_refused_and_nothing_is_left() {
+    let scratch = Scratch::new("refused");
+    let bytes = tarball(&scratch.0, |_| {});
+    let browser = kept(&scratch.0, &bytes);
+    let app = app(&scratch.0);
+    let good = line(VERSION, &bytes, 13300, 15800);
+    let other_sha = {
+        let mut fields: Vec<String> = good.split(' ').map(str::to_owned).collect();
+        fields[6] = "0".repeat(64);
+        fields.join(" ")
+    };
+    let cases = [
+        (other_sha, "another SHA-256"),
+        (format!("{good}\n{good}"), "2 lines for CEF"),
+        (format!("{good}\ncef broken"), "not in its format"),
+        (format!("{good}\nwhat else"), "not in its format"),
+        (line(VERSION, &bytes, 13300, 15700), "not oso's 15800"),
+        (String::new(), "0 lines for CEF"),
+        (format!("{good}\n\u{7f}"), "printable ASCII"),
+    ];
+    for (text, why) in cases {
+        let error = staged(&listing(text), &browser, &app, &mut Vec::new()).unwrap_err();
+        assert!(error.contains(why), "{why}: {error}");
+        assert!(!new_of(&app).exists());
+        assert_eq!(note::read(&browser).unwrap(), None);
+    }
+    let error = staged(&Served(Vec::new()), &browser, &app, &mut Vec::new()).unwrap_err();
+    assert!(error.contains("so nothing is signed"), "{error}");
+    assert_eq!(
+        address(VERSION).len(),
+        good.split(' ').nth(4).unwrap().len()
+    );
+}
+
+#[test]
+fn a_framework_with_a_link_or_a_stranger_s_copy_is_refused() {
+    let scratch = Scratch::new("link");
+    let bytes = tarball(&scratch.0, |at| {
+        std::os::unix::fs::symlink("Libraries", at.join("Linked")).unwrap();
+    });
+    let browser = kept(&scratch.0, &bytes);
+    let app = app(&scratch.0);
+    let served = listing(line(VERSION, &bytes, 13300, 15800));
+    let error = staged(&served, &browser, &app, &mut Vec::new()).unwrap_err();
+    assert!(error.contains("holds a link"), "{error}");
+    fs::create_dir(new_of(&app)).unwrap();
+    let error = staged(&served, &browser, &app, &mut Vec::new()).unwrap_err();
+    assert!(error.contains("not a copy this oso made"), "{error}");
+    assert!(new_of(&app).is_dir(), "a copy oso did not make stays");
+}
+
+#[test]
+fn a_bad_build_is_not_staged_and_one_staged_is_swapped_in_and_back() {
+    let scratch = Scratch::new("swap");
+    let (app, browser, served) = ready(&scratch);
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    let swapped = trial::swap_in(&browser, &app).unwrap().unwrap();
+    assert!(swapped.installs());
+    assert_eq!(installed_version(&app).as_deref(), Some(VERSION));
+    assert_eq!(note::read(&browser).unwrap().unwrap().state, State::Swapped);
+    swapped.undo().unwrap();
+    assert_eq!(installed_version(&app).as_deref(), Some(BEFORE));
+    let note = note::read(&browser).unwrap().unwrap();
+    assert_eq!(note.state, State::Staged);
+    assert!(note.holds(&app));
+    fs::write(browser.join("cef/bad"), format!("{VERSION}\n")).unwrap();
+    let error = staged(&served, &browser, &app, &mut Vec::new()).unwrap_err();
+    assert!(error.contains("marked bad"), "{error}");
+}
+
+#[test]
+fn a_list_that_changed_since_the_question_or_cannot_be_fetched_stops_it() {
+    let scratch = Scratch::new("changed");
+    let (app, browser, served) = ready(&scratch);
+    let asked = Waiting {
+        version: VERSION.to_owned(),
+        sha256: "0".repeat(64),
+    };
+    let error =
+        stage_with(&served, Signer::AdHoc, &browser, &app, &asked, &mut |_| {}).unwrap_err();
+    assert!(
+        error.contains("another SHA-256 than the one you were asked about"),
+        "{error}"
+    );
+    assert!(!new_of(&app).exists());
+    let error = confirm_with(&Served(Vec::new()), &browser, VERSION).unwrap_err();
+    assert!(error.contains("could not be fetched"), "{error}");
+}

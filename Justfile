@@ -72,6 +72,23 @@ install dir="" app="":
             || { echo "error: $app is there and is not an app bundle"; exit 1; }
         [ ! -d "$app/Contents/MacOS/oso" ] && [ ! -d "$app/Contents/Info.plist" ] \
             || { echo "error: $app holds a directory where a file goes"; exit 1; }
+        # The copy oso keeps to roll back a CEF update (ADR 0206, B7b) would hold an older oso
+        # once this install replaces the bundle: it goes only when asked, and only if it is oso's.
+        if [ -e "$app.new" ] || [ -L "$app.new" ]; then
+            if [ "${OSO_DROP_ROLLBACK:-}" != 1 ]; then
+                echo "error: $app.new is there: the copy oso keeps to roll back a CEF update"
+                echo "  Move it away, or set OSO_DROP_ROLLBACK=1 to delete it."
+                exit 1
+            fi
+            id=""
+            if [ ! -L "$app.new" ] && [ -f "$app.new/Contents/Info.plist" ]; then
+                id=$(plutil -extract CFBundleIdentifier raw -o - "$app.new/Contents/Info.plist" 2>/dev/null || true)
+            fi
+            [ "$id" = io.github.wakamenod.oso ] \
+                || { echo "error: $app.new is not an oso bundle, so it is left alone"; exit 1; }
+            rm -rf "$app.new"
+            echo "deleted $app.new, the copy kept to roll back a CEF update"
+        fi
         # `-` signs ad hoc (CI, other machines). Anything else, the local certificate or a
         # Developer ID (ADR 0205), must be in the keychain now, before the long build; this only
         # lists identities. A name that is set is not printed: a Developer ID's holds the Team ID.
@@ -287,7 +304,7 @@ dev-bundle:
         keep=keep-framework
         packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate"
     else
-        rm -f "$out/cef-version"
+        rm -f "$out/cef-version" "$app/Contents/Resources/cef-version"
         rm -rf "$framework" "$out/cef-work"
         verified=""
         if [ -n "$cef" ]; then

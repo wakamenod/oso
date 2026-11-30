@@ -464,8 +464,9 @@ impl App {
     fn commit(&mut self, event_loop: &Loop<'_>, text: &str) -> bool {
         log::trace!("commit");
         self.ime.committed = Some(Instant::now());
-        // Text a question's answer input takes only once its block was there long enough.
-        if self.answer_typed_too_soon() {
+        // Text a question's answer input takes only once its block was there long enough, and
+        // the CEF install's question only once it showed a moment (ADR 0206, B7b).
+        if self.answer_typed_too_soon() || self.install_question_drops(false) {
             return true;
         }
         let effects = self.dispatcher.commit_text(&mut self.editor, text);

@@ -38,18 +38,39 @@ pub fn spawn(start: Start, post: impl Fn(Asked) -> bool + Send + 'static) -> std
 
 fn run(start: &Start, post: impl Fn(Asked) -> bool) {
     let mut here = UiThread { post };
+    // What the swap for a CEF install did, undone if this instance stays (ADR 0206, B7b).
+    let undo = match start.before.as_ref().map(|before| (before.0)()) {
+        Some(Err(why)) => {
+            here.stays(format!("cannot restart: {why}"));
+            return;
+        }
+        Some(Ok(undo)) => undo,
+        None => None,
+    };
+    let undo = move || {
+        if let Some(undo) = undo
+            && let Err(why) = undo()
+        {
+            log::error!("oso-restart: the swap for CEF was not undone: {why}");
+        }
+    };
     #[cfg(unix)]
     match NewInstance::start(start) {
-        Err(why) => here.stays(format!("cannot restart: {why}")),
+        Err(why) => {
+            undo();
+            here.stays(format!("cannot restart: {why}"));
+        }
         Ok(mut new) => {
             if let Ended::Stayed(_) = hand_over(&mut here, &mut new) {
                 new.reap();
+                undo();
             }
         }
     }
     #[cfg(not(unix))]
     {
         let _ = start;
+        undo();
         here.stays("oso-restart needs Unix for now".into());
     }
 }
@@ -114,6 +135,23 @@ pub struct Start {
     pub args: Vec<OsString>,
     pub read_config: bool,
     pub launched_as_app: bool,
+    /// Run on the restart's thread before the new instance starts: a CEF build's swap into
+    /// `oso.app` (ADR 0206, step B7b), whose undo runs if this instance stays.
+    pub before: Option<Before>,
+}
+
+/// What undoes a step [`Before`] took.
+pub type Undo = Box<dyn FnOnce() -> Result<(), String> + Send>;
+
+/// A step run on the restart's thread before the new instance starts. Its error stops the
+/// restart, which says it; its undo, if any, runs if this instance stays.
+#[derive(Clone)]
+pub struct Before(pub std::sync::Arc<dyn Fn() -> Result<Option<Undo>, String> + Send + Sync>);
+
+impl std::fmt::Debug for Before {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Before")
+    }
 }
 
 impl Start {
@@ -125,6 +163,7 @@ impl Start {
             args,
             read_config,
             launched_as_app,
+            before: None,
         }
     }
 }

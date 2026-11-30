@@ -137,7 +137,8 @@ fn one_instance_checks_at_a_time() {
         .write(true)
         .open(browser.join("lock"))
         .unwrap();
-    held.try_lock().unwrap();
+    // A child another test forked may share the lock the check just let go, until it execs.
+    assert!(crate::update::store::try_lock_briefly(&held).unwrap());
     let error = check_with(&Served(vec![]), &browser, now()).unwrap_err();
     assert!(matches!(error, crate::update::UpdateError::Busy), "{error}");
     drop(held);

@@ -10,7 +10,7 @@
 //! that a copy reading `cef/` never sees it half gone. `browser/lock` lets one instance check
 //! at a time.
 //!
-//! Must not depend on: `fetch` or `unpack`.
+//! Must not depend on: `fetch`, `unpack`, `sign`, `note`, `trial` or `install`.
 
 use std::fs;
 use std::io::{self, Read as _};
@@ -64,11 +64,7 @@ impl Store {
             .write(true)
             .mode(0o600)
             .open(self.browser.path().join("lock"))?;
-        match file.try_lock() {
-            Ok(()) => Ok(Some(file)),
-            Err(fs::TryLockError::WouldBlock) => Ok(None),
-            Err(fs::TryLockError::Error(e)) => Err(e),
-        }
+        Ok(try_lock_briefly(&file)?.then_some(file))
     }
 
     /// The versions `cef/bad` names.
@@ -87,6 +83,49 @@ impl Store {
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
             .map(str::to_owned)
             .collect())
+    }
+
+    /// Adds `version` to `cef/bad`, so that it is never fetched or installed again.
+    pub(super) fn mark_bad(&self, version: &str) -> io::Result<()> {
+        if self.bad()?.iter().any(|b| b == version) {
+            return Ok(());
+        }
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(self.cef.path().join("bad"))?;
+        io::Write::write_all(&mut file, format!("{version}\n").as_bytes())
+    }
+
+    /// Takes the `pending` mark off `version`, now installed.
+    pub(super) fn installed(&self, version: &str) -> io::Result<()> {
+        match fs::remove_file(self.cef.path().join(version).join("pending")) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        }
+    }
+
+    /// The versions in `cef/` still marked `pending`, newest first.
+    pub(super) fn pending(&self) -> io::Result<Vec<Version>> {
+        Ok(self
+            .versions()?
+            .into_iter()
+            .filter(|v| {
+                fs::symlink_metadata(self.cef.path().join(v.as_str()).join("pending"))
+                    .is_ok_and(|m| m.is_file())
+            })
+            .collect())
+    }
+
+    /// `cef/`.
+    pub(super) fn cef(&self) -> &Path {
+        self.cef.path()
+    }
+
+    /// `browser/`.
+    pub(super) fn browser(&self) -> &Path {
+        self.browser.path()
     }
 
     /// The verified builds in `cef/`, newest first: directories named as a version that hold
@@ -200,6 +239,27 @@ impl Store {
     }
 }
 
+/// How long [`try_lock_briefly`] tries, and how often.
+const LOCK_PATIENCE: Duration = Duration::from_millis(250);
+const LOCK_POLL: Duration = Duration::from_millis(10);
+
+/// Takes `file`'s lock if no one else holds it, trying again for [`LOCK_PATIENCE`]: whether it
+/// was taken. A lock belongs to the open file, which a child forked by another thread shares
+/// until it execs and its copy closes, so a lock just let go may look held for that moment.
+pub(super) fn try_lock_briefly(file: &fs::File) -> io::Result<bool> {
+    let started = std::time::Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(true),
+            Err(fs::TryLockError::WouldBlock) if started.elapsed() < LOCK_PATIENCE => {
+                std::thread::sleep(LOCK_POLL);
+            }
+            Err(fs::TryLockError::WouldBlock) => return Ok(false),
+            Err(fs::TryLockError::Error(e)) => return Err(e),
+        }
+    }
+}
+
 /// 16 random hex digits, for a directory's name no other instance takes.
 fn random_name() -> io::Result<String> {
     let mut random = [0_u8; 8];
@@ -209,7 +269,7 @@ fn random_name() -> io::Result<String> {
 
 /// Removes the directory at `path` and what is in it, links not followed, after letting its
 /// owner change each directory inside, as an archive may have made one read-only.
-fn remove_tree(path: &Path) -> io::Result<()> {
+pub(super) fn remove_tree(path: &Path) -> io::Result<()> {
     let mut pending = vec![path.to_path_buf()];
     while let Some(dir) = pending.pop() {
         let meta = fs::symlink_metadata(&dir)?;

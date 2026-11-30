@@ -9,9 +9,11 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use oso_browser::update::{self, Identity, Trial};
 use oso_browser::{Framework, Settings};
 use oso_platform::privacy::PrivateDir;
 
+use super::super::browser_update::InstallEvent;
 use super::super::shell::Loop;
 use super::super::{App, UserEvent, Waker};
 use super::{PUMP_FALLBACK, Phase, Told};
@@ -26,15 +28,19 @@ pub struct Loaded {
     settings: Settings,
     /// How long the check and loading took.
     took: Duration,
+    /// The first start of a build an install swapped in, settled once `CefInitialize`
+    /// returns (step B7b).
+    trial: Option<Trial>,
 }
 
-/// Starts the thread that loads the framework; it tells the UI thread what came of it.
-pub(super) fn load(waker: &Waker) {
+/// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
+/// is this process's executable as read at start, before any swap (step B7b).
+pub(super) fn load(waker: &Waker, own: Option<Identity>) {
     let waker = waker.clone();
     let started = std::thread::Builder::new()
         .name("oso-browser-load".into())
         .spawn(move || {
-            let loaded = find_and_load();
+            let loaded = find_and_load(own);
             waker.send(UserEvent::Browser(Told::Loaded(Box::new(loaded))));
         });
     if let Err(e) = started {
@@ -42,8 +48,9 @@ pub(super) fn load(waker: &Waker) {
     }
 }
 
-/// Finds `oso.app` and the state directory, and checks and loads the framework.
-fn find_and_load() -> Result<Loaded, String> {
+/// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
+/// build an install left on trial.
+fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
     let app = this_app()?;
     let browser = oso_platform::privacy::state_dir()
         .ok_or("there is no state directory for the browser's profile")?
@@ -54,7 +61,15 @@ fn find_and_load() -> Result<Loaded, String> {
     for dir in [&browser, &profile, &log] {
         PrivateDir::open(dir.as_path()).map_err(|e| e.to_string())?;
     }
-    // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads.
+    // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads:
+    // a build whose first start never returned is rolled back, and this process, if it came
+    // from one, keeps the browser off. One swapped in and not yet tried is marked `trying`.
+    // The updater read `own` at start; failing that, it is read now.
+    let own = own.or_else(update::own_identity);
+    if let Some(off) = update::startup(&browser, &app, own).browser_off {
+        return Err(off);
+    }
+    let trial = Trial::begin(&browser, &app);
     let framework = app.join("Contents/Frameworks").join(FRAMEWORK);
     if !framework.is_dir() {
         return Err(
@@ -63,7 +78,16 @@ fn find_and_load() -> Result<Loaded, String> {
         );
     }
     let started = Instant::now();
-    let framework = Framework::load(&framework).map_err(|e| e.to_string())?;
+    let framework = match Framework::load(&framework) {
+        Ok(framework) => framework,
+        Err(e) => {
+            let why = e.to_string();
+            return Err(match trial {
+                Some(trial) => trial.failed(&why).join("; "),
+                None => why,
+            });
+        }
+    };
     Ok(Loaded {
         framework,
         settings: Settings {
@@ -72,7 +96,31 @@ fn find_and_load() -> Result<Loaded, String> {
             log_file: log.join("cef.log"),
         },
         took: started.elapsed(),
+        trial,
     })
+}
+
+/// Settles `trial` off the UI thread, as it writes the install's note: kept, or, with `failed`,
+/// rolled back, which the UI thread is then told.
+fn settle(waker: &Waker, trial: Trial, failed: Option<String>) {
+    let waker = waker.clone();
+    let started = std::thread::Builder::new()
+        .name("oso-browser-trial".into())
+        .spawn(move || match failed {
+            None => trial.done(),
+            Some(why) => {
+                let said = trial.failed(&why);
+                let found = InstallEvent::Found {
+                    said,
+                    waiting: None,
+                    own: None,
+                };
+                waker.send(UserEvent::Browser(Told::Install(found)));
+            }
+        });
+    if let Err(e) = started {
+        log::warn!("the browser's trial could not be settled: {e}");
+    }
 }
 
 /// The `oso.app` this process runs from, its links resolved: CEF's helpers and sandbox read
@@ -163,6 +211,7 @@ impl App {
             framework,
             settings,
             took: _,
+            trial,
         } = *loaded;
         let started = Instant::now();
         // SAFETY: on the main thread, in the window layer's loop, whose `NSApp` is oso's; once,
@@ -178,6 +227,10 @@ impl App {
         };
         log::info!("CEF's initialize took {:?}", started.elapsed());
         let mut engine = self.browser.engine.borrow_mut();
+        if let Some(trial) = trial {
+            let failed = cef.as_ref().err().map(ToString::to_string);
+            settle(&self.waker, trial, failed);
+        }
         match cef {
             Ok(cef) => {
                 engine.cef = Some(cef);

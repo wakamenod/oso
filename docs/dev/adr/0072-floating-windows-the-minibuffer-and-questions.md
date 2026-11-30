@@ -1,6 +1,6 @@
 # 0072. Floating windows, the minibuffer and questions
 
-- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191 and 0207
+- Status: Accepted, amended by 0085, 0076, 0090, 0091, 0112, 0113, 0116, 0158, 0191, 0206 and 0207
 - Date: 2026-11-08
 
 ## Context
