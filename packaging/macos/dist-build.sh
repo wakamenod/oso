@@ -4,8 +4,11 @@
 #   dist-build.sh
 #       The build. sshd runs it as the `dist` user's forced command, and the tag is what the
 #       author typed after the host: `ssh -t dist@HOST dist-N`. It takes nothing else from its
-#       arguments or the environment: the repository is the constant below, and the settings
-#       and the allowed signers are root-owned files in /usr/local/etc/oso-dist.
+#       arguments or the environment: the repository is the constant below, the settings
+#       and the allowed signers are root-owned files in /usr/local/etc/oso-dist, and the Rust
+#       toolchain is root-owned in /usr/local/oso-dist. Everything else a build fetches or
+#       caches (Cargo's home, the vendor directory, Zig's caches, temporary files) is new
+#       in its work directory, so nothing one build leaves is used by the next.
 #   dist-build.sh check-tag URL TAG SIGNERS LAST DIR
 #       Fetches TAG alone from URL into the new repository DIR and checks it as the build does:
 #       its name, an annotated tag that names itself TAG and points at a commit, an ssh
@@ -18,6 +21,8 @@ set -euo pipefail
 # The public repository a dist is built from.
 repository=https://github.com/wakamenod/oso.git
 etc=/usr/local/etc/oso-dist
+# rustup's home and its proxies (cargo, rustc), installed by an admin (docs/dev/dist-build.md).
+toolchain=/usr/local/oso-dist
 
 die() {
     echo "error: $*" >&2
@@ -82,8 +87,8 @@ root_only() {
 }
 
 build() {
-    export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin
-    PATH=$HOME/.cargo/bin:$PATH
+    export PATH=$toolchain/cargo/bin:/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin
+    export RUSTUP_HOME=$toolchain/rustup
     umask 077
     # state, work and keychain stay global: the EXIT trap reads them after build returns.
     local tag n self identity="" profile="" key value last commit zips
@@ -92,7 +97,9 @@ build() {
     tag=${SSH_ORIGINAL_COMMAND:-}
     n=$(tag_number "$tag")
     self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
-    for key in "$self" "$(dirname "$self")" "$etc" "$etc/settings" "$etc/allowed_signers"; do
+    for key in "$self" "$(dirname "$self")" "$etc" "$etc/settings" "$etc/allowed_signers" \
+        "$toolchain" "$toolchain/cargo" "$toolchain/cargo/bin" "$RUSTUP_HOME" \
+        "$RUSTUP_HOME/toolchains" "$RUSTUP_HOME/update-hashes"; do
         root_only "$key"
     done
     while read -r key value; do
@@ -120,6 +127,29 @@ build() {
     last=0
     [ ! -f "$state/last-build" ] || last=$(cat "$state/last-build")
     work=$(mktemp -d "$state/work.XXXXXX")
+    # cargo reads .cargo/config.toml in every folder above the one it runs in, whatever its
+    # home, so one a build left there would change the next.
+    key=$work
+    while :; do
+        [ ! -e "$key/.cargo" ] && [ ! -L "$key/.cargo" ] \
+            || die "$key/.cargo is there: cargo would read it; an admin removes it"
+        [ "$key" != / ] || break
+        key=$(dirname "$key")
+    done
+    # Tools read settings from dot files in the home (git's, curl's, .netrc, ~/.config), which
+    # a build could leave for the next: only those macOS and a shell make may be there.
+    for key in "$HOME"/.[!.]* "$HOME"/..?*; do
+        [ -e "$key" ] || [ -L "$key" ] || continue
+        case ${key##*/} in
+            .CFUserTextEncoding | .DS_Store | .Trash | .sh_history | .bash_history \
+                | .zsh_history | .zsh_sessions | .lesshst) ;;
+            *) die "$key is there: a build's tools may read it; an admin looks and removes it" ;;
+        esac
+    done
+    export CARGO_HOME=$work/cargo OSO_VENDOR_DIR=$work/vendor TMPDIR=$work/tmp \
+        ZIG_GLOBAL_CACHE_DIR=$work/zig-global ZIG_LOCAL_CACHE_DIR=$work/zig-local \
+        GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    mkdir "$CARGO_HOME" "$OSO_VENDOR_DIR" "$TMPDIR"
 
     commit=$(check_tag "$repository" "$tag" "$etc/allowed_signers" "$last" "$work/oso")
     echo "building $tag, commit $commit"

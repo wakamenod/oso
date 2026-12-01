@@ -7,7 +7,7 @@ stapled) is built on the Mac mini that hosts the CI runners, by a macOS user kep
 Developer ID key and the notarytool profile. It builds only a `dist-N` tag that you signed, and
 only when you ask it to over ssh.
 
-This page sets it up, makes a dist, and resets what builds share. You do all of it by hand. No
+This page sets it up, installs the Rust toolchain it builds with, and makes a dist. You do all of it by hand. No
 step is run by CI or by an agent.
 
 Placeholders: `dist` is the user's name; any other name works if you use it everywhere.
@@ -21,6 +21,7 @@ repository.
 - `just`, `minisign` and Zig 0.17 (the version `crates/oso-term/ghostty-vt.lock` names),
   installed by an admin in `/opt/homebrew/bin` or `/usr/local/bin`, where `dist` cannot change
   them.
+- The Rust toolchain, installed by an admin in `/usr/local/oso-dist` (step 4).
 - Remote Login on (System Settings → General → Sharing).
 - On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. They
   can be one key.
@@ -128,8 +129,10 @@ is typed here, so do this at the Mac mini itself:
 
 5. Read the identity's SHA-1: `security find-identity -v -p codesigning` lists one
    "Developer ID Application" line.
-6. Install Rust as ci-runner.md step 3.1 does, checking rustup-init's checksum.
-7. Log out, log `ci` back in at the console and start both runners again.
+6. Log out, log `ci` back in at the console and start both runners again.
+
+`dist` has no Rust of its own: don't install rustup in its home. A `~/.cargo` there stops
+every build (below).
 
 Then, as an admin, write the settings (no one else may write them):
 
@@ -143,7 +146,64 @@ sudo chmod 644 /usr/local/etc/oso-dist/settings
 
 The identity is upper-case hex, as `find-identity` prints it.
 
-## 4. Make a dist
+## 4. The Rust toolchain (as an admin)
+
+Builds use one toolchain that root owns, so no build can change it for the next one
+(ADR 0210, "Nothing shared between builds"). rustup's home is `/usr/local/oso-dist/rustup`
+and its proxies (`cargo`, `rustc`) are in `/usr/local/oso-dist/cargo/bin`.
+
+1. Fetch rustup-init and check its checksum:
+
+   ```sh
+   mkdir -p ~/Downloads/rustup && cd ~/Downloads/rustup
+   curl --proto '=https' --tlsv1.2 -sSfO https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
+   curl --proto '=https' --tlsv1.2 -sSf https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init.sha256 \
+       | sed 's|  .*|  rustup-init|' | shasum -a 256 -c -
+   chmod +x rustup-init
+   ```
+
+2. Install rustup there, with no toolchain and without touching any shell profile:
+
+   ```sh
+   sudo env RUSTUP_HOME=/usr/local/oso-dist/rustup CARGO_HOME=/usr/local/oso-dist/cargo \
+       ./rustup-init -y --no-modify-path --default-toolchain none --profile minimal
+   ```
+
+3. Install the toolchain `rust-toolchain.toml` names, with its components, at the commit you
+   will tag. With the file as it is now:
+
+   ```sh
+   sudo env RUSTUP_HOME=/usr/local/oso-dist/rustup CARGO_HOME=/usr/local/oso-dist/cargo \
+       /usr/local/oso-dist/cargo/bin/rustup toolchain install CHANNEL --profile minimal \
+       --component COMPONENTS
+   ```
+
+   `CHANNEL` is the file's `channel` and `COMPONENTS` its `components`, joined by commas
+   (`clippy,rustfmt,rust-analyzer`).
+
+4. Let no one but root write it, and check that `dist` can run it:
+
+   ```sh
+   sudo chown -R root:wheel /usr/local/oso-dist
+   sudo chmod -R go-w /usr/local/oso-dist
+   sudo -u dist /bin/sh -c 'cd / && RUSTUP_HOME=/usr/local/oso-dist/rustup /usr/local/oso-dist/cargo/bin/rustc +CHANNEL --version'
+   ```
+
+**When `rust-toolchain.toml` changes,** install the new channel as in the third step above,
+run the fourth step's `chown` and `chmod` again, and remove the old one:
+
+```sh
+sudo env RUSTUP_HOME=/usr/local/oso-dist/rustup CARGO_HOME=/usr/local/oso-dist/cargo \
+    /usr/local/oso-dist/cargo/bin/rustup toolchain uninstall OLD_CHANNEL
+```
+
+Until then, a build of a tag with the new pin stops: rustup cannot install the toolchain into
+a home it cannot write.
+
+**To install it all again,** for example after you ran something odd as root there:
+`sudo rm -rf /usr/local/oso-dist` and do this section again.
+
+## 5. Make a dist
 
 On your own Mac, from your checkout, sign a tag for the commit, one above the last dist's
 number, and push it:
@@ -161,34 +221,23 @@ which takes a while: CEF, notarization and the zip. At the end it prints the com
 path in `~/oso-dist/out/dist-N/` and its SHA-256. Whatever ends it, the keychain is locked and
 the work directory goes.
 
+Each build starts clean. Cargo's home, libghostty-vt's tarballs, Zig's caches and the
+temporary files are made in the build's work directory and go with it. So every build fetches
+its crates again, `just ghostty-vt` fetches and checks the tarballs again, and nothing one
+build leaves is used by the next. The build refuses while `~/oso-dist`, `~`, `/Users` or `/`
+holds a `.cargo`, as cargo would read its settings, and while `dist`'s home holds a dot file
+other than `.CFUserTextEncoding`, `.DS_Store`, `.Trash`, a shell's history and `.lesshst`, as
+git or curl may read it (`.gitconfig`, `.curlrc`, `.netrc`, `.config`). Look at what is in one
+before an admin removes it: a build may have left it.
+
 If it stops, read the error: a refused tag builds nothing, and after a failed `just dist` N is
 still unused, so run it again, or tag a fixed commit with a higher N. If it says another build holds
 `~/oso-dist/lock` and none runs, remove that folder as an admin.
 
-## Emptying what builds share
-
-Builds share `dist`'s Cargo home (`~/.cargo`), its toolchains (`~/.rustup`) and the vendor
-directory (`~/.cache/oso/vendor`), so a build's code could leave a change there that a later
-dist then signs (ADR 0210). To start clean, as an admin, with no build running:
-
-```sh
-sudo rm -rf /Users/dist/.cargo /Users/dist/.rustup /Users/dist/.cache/oso
-```
-
-Then install Rust again for `dist` without reading its start files:
-
-```sh
-sudo -u dist -H /bin/sh -c 'cd && /path/to/checked/rustup-init -y --default-toolchain none --profile minimal'
-```
-
-Take `rustup-init` and check its checksum as ci-runner.md step 3.1 does. The next build fetches
-every crate, the toolchain and libghostty-vt's tarballs again. Do this when an advisory names a
-crate oso builds, when you have run something odd as `dist`, and now and then.
-
 ## Removing it
 
-As an admin: remove `/etc/ssh/sshd_config.d/oso-dist.conf`, `/usr/local/libexec/oso-dist` and
-`/usr/local/etc/oso-dist`, then the user with
+As an admin: remove `/etc/ssh/sshd_config.d/oso-dist.conf`, `/usr/local/libexec/oso-dist`,
+`/usr/local/etc/oso-dist` and `/usr/local/oso-dist`, then the user with
 `sudo sysadminctl -deleteUser dist`. Revoke the API key in App Store Connect. The Developer ID
 certificate goes with the user's keychain; revoke it in the Apple Developer site only if it may
 have been copied.
