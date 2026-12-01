@@ -48,14 +48,21 @@ impl Swapped {
     }
 }
 
-/// At `oso-restart`, before the new instance starts, once this instance's CEF has ended: swaps
-/// in what the note in `browser` says waits for the bundle `app`, a staged build or the build
-/// before for a rollback the person asked for. `None` when nothing waits.
+/// At `oso-restart`, before the new instance starts: swaps in what the note in `browser` says
+/// waits for the bundle `app`, a staged build or the build before for a rollback the person
+/// asked for. `None` when nothing waits. Only once the swap is due and its copy is signed as
+/// this app is, `end_cef` is called, to end this instance's CEF, so that no helper of it
+/// starts from the swapped bundle; a restart that swaps nothing leaves CEF running.
 ///
 /// # Errors
 ///
-/// Why it was not swapped, in words for the person; `oso.app` is then as it was.
-pub fn swap_in(browser: &Path, app: &Path) -> Result<Option<Swapped>, String> {
+/// Why it was not swapped, in words for the person, `end_cef`'s refusal included; `oso.app`
+/// is then as it was.
+pub fn swap_in(
+    browser: &Path,
+    app: &Path,
+    end_cef: impl FnOnce() -> Result<(), String>,
+) -> Result<Option<Swapped>, String> {
     let _lock = note::lock(browser).map_err(|e| e.to_string())?;
     let Some(before) = note::read(browser).map_err(|e| e.to_string())? else {
         return Ok(None);
@@ -74,6 +81,7 @@ pub fn swap_in(browser: &Path, app: &Path) -> Result<Option<Swapped>, String> {
     }
     signature::check_signed_like_this_app(&new_of(app))
         .map_err(|e| format!("{}: {e}; nothing was swapped", new_of(app).display()))?;
+    end_cef().map_err(|why| format!("{why}; nothing was swapped"))?;
     file_meta::swap(app, &new_of(app)).map_err(|e| format!("cannot swap: {e}"))?;
     let after = before.swapped(next);
     if let Err(e) = note::write(browser, &after) {

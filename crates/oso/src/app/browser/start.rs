@@ -34,19 +34,45 @@ pub struct Loaded {
     trial: Option<Trial>,
 }
 
+/// How long the instance before may take to go, after this one has taken over: its pages
+/// close in 1 s at most, then `CefShutdown`, among the rest of its exit.
+const BEFORE_GOES: Duration = Duration::from_secs(5);
+
 /// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
-/// is this process's executable as read at start, before any swap (step B7b).
-pub(super) fn load(waker: &Waker, own: Option<Identity>) {
+/// is this process's executable as read at start, before any swap (step B7b); `before`, the
+/// instance before's process id, if a restart started this one.
+pub(super) fn load(waker: &Waker, own: Option<Identity>, before: Option<u32>) {
     let waker = waker.clone();
     let started = std::thread::Builder::new()
         .name("oso-browser-load".into())
         .spawn(move || {
-            let loaded = find_and_load(own);
+            let loaded = wait_for(before).and_then(|()| find_and_load(own));
             waker.send(UserEvent::Browser(Told::Loaded(Box::new(loaded))));
         });
     if let Err(e) = started {
         log::warn!("the browser's loading thread did not start: {e}");
     }
+}
+
+/// Waits until the instance `before` this one has gone: it ends its CEF as it exits, after
+/// this one took over, and the profile is one process's (ADR 0206, B2). Its going makes this
+/// process launchd's child.
+fn wait_for(before: Option<u32>) -> Result<(), String> {
+    let Some(before) = before else {
+        return Ok(());
+    };
+    let started = Instant::now();
+    while std::os::unix::process::parent_id() == before {
+        if started.elapsed() >= BEFORE_GOES {
+            return Err("the oso before this one has not ended its browser yet".into());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let waited = started.elapsed();
+    if waited >= Duration::from_millis(20) {
+        log::info!("the browser waited {waited:?} for the oso before to go");
+    }
+    Ok(())
 }
 
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a

@@ -35,6 +35,9 @@ pub(super) struct Restart {
     coming: Option<carry::coming::Inherited>,
     /// In a new instance: the pair is being read.
     taking_over: bool,
+    /// In a new instance: the instance before's process id, which may still be ending its
+    /// browser after the pair has closed (ADR 0206, B2).
+    before: Option<u32>,
     /// Who asked for the agent channel while a restart held it off: it starts once the
     /// restart is over (ADR 0133, T-agent).
     channel_wanted: Option<Wanted>,
@@ -54,10 +57,10 @@ pub(super) struct Restart {
     /// question named: work in another, once it waited, stops it (part 4b, amended
     /// 2026-11-29).
     agreed: Vec<BufferId>,
-    /// A restart that waits for the browser's pages to close, by when, and what it starts then
-    /// (ADR 0206).
+    /// The restart's thread waits for CEF to end before it swaps a build in: by when the pages
+    /// must have closed, and where the answer goes (ADR 0206, B2).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    browser_ending: Option<(Instant, carry::going::Start)>,
+    browser_ending: Option<(Instant, std::sync::mpsc::Sender<Result<(), String>>)>,
 }
 
 /// A restart that waits for the native sessions it ended to end, before its thread starts.
@@ -109,6 +112,7 @@ impl App {
             }
         }
         self.restart.start = Some(start);
+        self.restart.before = taking_over.as_ref().map(carry::coming::Inherited::parent);
         self.restart.coming = taking_over;
     }
 
@@ -169,11 +173,13 @@ impl App {
     /// Whether this instance is going: a restart under way here, ending the native sessions
     /// first or not. Nothing resumes then (ADR 0165, part 4c).
     pub(in crate::app) fn restart_going(&self) -> bool {
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        if self.restart.browser_ending.is_some() {
-            return true;
-        }
         self.restart.under_way || self.restart.ending.is_some()
+    }
+
+    /// In a new instance: the instance before's process id, if a restart started this one.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn instance_before(&self) -> Option<u32> {
+        self.restart.before
     }
 
     /// Whether a restart is under way here, ending the native sessions first or not, or this
@@ -284,20 +290,20 @@ impl App {
     /// Before the loop waits: a restart whose native sessions have not all ended in
     /// [`ENDING_TIME`] stays here.
     pub(in crate::app) fn restart_ending_due(&mut self) {
-        // The browser's pages that have not closed hold the restart, and the browser runs on.
+        // Pages that have not closed in time keep a build from being swapped in: the restart's
+        // thread is told, the restart stays, and the browser runs on.
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         if self
             .restart
             .browser_ending
             .as_ref()
             .is_some_and(|(by, _)| Instant::now() >= *by)
+            && let Some((_, reply)) = self.restart.browser_ending.take()
         {
-            self.restart.browser_ending = None;
-            self.restart_stays(format!(
+            let _ = reply.send(Err(format!(
                 "the browser's pages did not close in {} s",
                 super::browser::CLOSE_LIMIT.as_secs()
-            ));
-            self.request_redraw();
+            )));
         }
         let Some(ending) = &self.restart.ending else {
             return;
@@ -331,23 +337,48 @@ impl App {
         natives
     }
 
-    /// The browser told that a page closed: once every page has, the restart that waited for
-    /// them goes on, its checks run again, as the person may have written meanwhile (ADR 0206).
+    /// The restart's thread asks for CEF to end before it swaps a build into `oso.app` (ADR
+    /// 0206, B2): at once if no page is open, else once every page has closed, and an error if
+    /// they have not in [`CLOSE_LIMIT`](super::browser::CLOSE_LIMIT) or this instance is
+    /// leaving. Only a restart that swaps a build ends CEF before the new instance starts;
+    /// any other leaves it running until this instance exits, so that its pages stay usable if
+    /// the restart stays.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn end_browser_for_swap(
+        &mut self,
+        reply: std::sync::mpsc::Sender<Result<(), String>>,
+    ) {
+        if self.leaving.is_under_way() || !self.restart.under_way {
+            let _ = reply.send(Err("no restart is under way".into()));
+            return;
+        }
+        if self.end_browser_for_restart() {
+            let _ = reply.send(Ok(()));
+            return;
+        }
+        let by = Instant::now() + super::browser::CLOSE_LIMIT;
+        self.restart.browser_ending = Some((by, reply));
+        self.request_redraw();
+    }
+
+    /// The browser told that a page closed: once every page has, CEF ends for the swap that
+    /// waits for it, and the restart's thread is told.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn browser_closed_for_restart(&mut self) {
         if self.restart.browser_ending.is_none() || !self.browser_pages_closed() {
             return;
         }
-        let Some((_, start)) = self.restart.browser_ending.take() else {
+        let Some((_, reply)) = self.restart.browser_ending.take() else {
             return;
         };
-        if self.leaving.is_under_way() {
-            return;
-        }
-        match self.check_handover(true, true).map(drop) {
-            Ok(()) => self.start_the_restart(start),
-            Err(why) => self.restart_stays(why),
-        }
+        let ended = if self.leaving.is_under_way() {
+            Err("oso is quitting".to_owned())
+        } else if self.end_browser_for_restart() {
+            Ok(())
+        } else {
+            Err("the browser did not end".to_owned())
+        };
+        let _ = reply.send(ended);
         self.request_redraw();
     }
 
@@ -369,14 +400,6 @@ impl App {
 
     /// Starts the restart's thread.
     fn start_the_restart(&mut self, start: carry::going::Start) {
-        // CEF ends here first: the new instance loads it on the same profile, and a bundle the
-        // restart swaps in must start no helper of this one (ADR 0206).
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        if !self.end_browser_for_restart() {
-            let by = Instant::now() + super::browser::CLOSE_LIMIT;
-            self.restart.browser_ending = Some((by, start));
-            return;
-        }
         // Nothing of a buffer float is carried (ADR 0193).
         if self.editor.buffer_float().is_some() {
             self.editor.close_buffer_float();
@@ -385,7 +408,9 @@ impl App {
         // The new instance reads the sessions, spaces and recent files as it starts, before this
         // one exits.
         self.flush_records();
-        // A CEF build staged, or the one before for a rollback, swaps in first (ADR 0206, B7b).
+        // A CEF build staged, or the one before for a rollback, swaps in first (ADR 0206, B7b),
+        // CEF ending just before it. Otherwise CEF runs on until this instance exits, and the
+        // new one loads it only once this one has gone (B2).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         let start = carry::going::Start {
             before: self.browser_swap(),
@@ -439,6 +464,11 @@ impl App {
     /// back if it was on, and why is said.
     fn restart_stays(&mut self, why: String) {
         self.restart.under_way = false;
+        // A swap that waited for CEF to end has given up.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        {
+            self.restart.browser_ending = None;
+        }
         self.resume_terminals();
         self.forget_export();
         // Before the channel comes back: an agent sees them resuming, never stopped by this.

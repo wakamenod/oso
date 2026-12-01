@@ -225,6 +225,13 @@ pub struct Inherited {
     parent: u32,
 }
 
+impl Inherited {
+    /// The instance before's process id.
+    pub fn parent(&self) -> u32 {
+        self.parent
+    }
+}
+
 /// The pair this process inherited as its descriptor 3, whose other end must be its parent:
 /// the instance that started it with `oso-restart`. Call it while this process has one thread.
 pub fn inherited_pair() -> Result<Inherited, String> {

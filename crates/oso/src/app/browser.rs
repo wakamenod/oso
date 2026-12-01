@@ -48,6 +48,9 @@ pub enum Told {
     Loaded(Box<Result<Loaded, String>>),
     /// CEF told something.
     Cef(Event),
+    /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
+    /// and the answer says whether it did (B2).
+    EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
 }
 
 /// The browser, as the app holds it.
@@ -167,6 +170,7 @@ impl App {
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::Cef(event) => self.cef_told(event),
+            Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
         }
     }
 
@@ -209,7 +213,11 @@ impl App {
                 engine.wanted = Some(address);
                 engine.phase = Phase::Loading;
                 drop(engine);
-                start::load(&self.waker, self.browser.install.own());
+                start::load(
+                    &self.waker,
+                    self.browser.install.own(),
+                    self.instance_before(),
+                );
                 self.editor.echo("Starting the browser…");
             }
             Phase::Loading | Phase::Loaded(_) => engine.wanted = Some(address),

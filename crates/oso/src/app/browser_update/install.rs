@@ -412,15 +412,30 @@ impl App {
     }
 
     /// What the restart's thread runs before the new instance starts: the swap of a staged
-    /// build, or of the build before for a rollback, undone if this instance stays.
+    /// build, or of the build before for a rollback, undone if this instance stays. Only for a
+    /// swap that happens does it ask the UI thread to end CEF first, and wait for it: no helper
+    /// of this instance may start from the swapped bundle (ADR 0206, B2).
     pub(in crate::app) fn browser_swap(&self) -> Option<Before> {
         let (browser, app) = (browser_dir()?, update::own_bundle()?);
+        let waker = self.waker.clone();
         Some(Before(Arc::new(move || {
-            Ok(update::swap_in(&browser, &app)?
+            let end_cef = || {
+                let (reply, ended) = std::sync::mpsc::channel();
+                waker.send(UserEvent::Browser(Told::EndForSwap(reply)));
+                ended
+                    .recv_timeout(END_FOR_SWAP)
+                    .map_err(|_| "the browser did not end".to_owned())?
+            };
+            Ok(update::swap_in(&browser, &app, end_cef)?
                 .map(|swapped| Box::new(move || swapped.undo()) as Undo))
         })))
     }
 }
+
+/// How long the restart's thread waits for the UI thread to end CEF before a swap: the pages'
+/// [`CLOSE_LIMIT`](crate::app::browser::CLOSE_LIMIT), `CefShutdown`, and room for the UI thread
+/// to come round.
+const END_FOR_SWAP: Duration = Duration::from_secs(10);
 
 /// What decides whether the question opens on its own.
 struct Asking {
