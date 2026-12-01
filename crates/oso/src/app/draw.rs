@@ -32,10 +32,14 @@ mod chip;
 mod echo;
 mod float;
 mod menu;
+mod pages;
 mod spaces;
 mod tiled;
 mod transcript;
 
+pub(super) use pages::PageDrawn;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(super) use pages::PageShows;
 pub(super) use tiled::statuses_into;
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
@@ -62,6 +66,10 @@ pub(super) struct Cells {
     /// (ADR 0120).
     grid_rows: Vec<GridRow<'static>>,
     grids: Vec<(oso_core::buffer::BufferId, std::ops::Range<usize>)>,
+    /// The windows a web page's view covers the text of, which the host gives (ADR 0206).
+    pub(super) pages: Vec<PageDrawn>,
+    /// Those of them a float covers part of, for the host after the frame.
+    pub(super) covered: Vec<WindowId>,
 }
 
 /// The rows of the floats over the tiled panes and under a prompt's, kept from frame to frame.
@@ -154,7 +162,7 @@ pub(super) fn with_frame<R>(
     let float_spans = float.as_ref().map(float::Parts::spans);
     let lines = float_spans.as_ref().map(|spans| spans.lines());
     let mut list: Vec<Pane<'_>> = reuse(std::mem::take(&mut cells.panes));
-    tiled::panes(editor, &drawn, &mut list);
+    pages::tiled_panes(editor, &drawn, &cells.pages, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes(editor, status, &echo, &mut list);
     let preview_fills = [
@@ -186,7 +194,7 @@ pub(super) fn with_frame<R>(
     if let Some(lines) = &menu_lines {
         menu::panes(editor, &cells.menu, lines, &mut list);
     }
-    let result = draw(&list);
+    let result = pages::then_draw(editor, (&cells.pages, &mut cells.covered), &list, draw);
     cells.panes = reuse(list);
     (cells.grid_rows, cells.grids) = (reuse(grid_rows), grids);
     let menu_room = menu::lines_back(menu_room, menu_lines);
@@ -380,6 +388,33 @@ impl App {
         }
     }
 
+    /// Before a frame: gives it the windows web pages' views cover, and what shows there
+    /// (ADR 0206, B3c).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    fn give_page_draws(&mut self) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let mut pages = std::mem::take(&mut view.cells.pages);
+        self.page_draws(&mut pages);
+        if let Some(view) = self.view.as_mut() {
+            view.cells.pages = pages;
+        }
+    }
+
+    /// After a frame: the page windows a float covered in it hide their pages' views.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    fn take_covered_pages(&mut self) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let covered = std::mem::take(&mut view.cells.covered);
+        self.pages_covered(&covered);
+        if let Some(view) = self.view.as_mut() {
+            view.cells.covered = covered;
+        }
+    }
+
     /// Draws a frame of what the editor shows, with what has loaded by now.
     pub(super) fn draw_frame(&mut self) {
         let frame = Instant::now();
@@ -396,6 +431,9 @@ impl App {
         self.editor.fit_gutter();
         // What this frame shows of a request, from the state it is built of (ADR 0182).
         self.note_frame_of_requests();
+        // Where a web page's view covers a window's text, and what shows there (ADR 0206).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.give_page_draws();
         let Some(view) = self.view.as_mut() else {
             return;
         };
@@ -465,6 +503,9 @@ impl App {
             Err(e) => log::error!("render error: {e}"),
         }
         self.frame_of_requests_drawn(whole);
+        // A float over a page's view hides it for the page's snapshot (ADR 0206, B3c).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.take_covered_pages();
     }
 }
 
@@ -527,6 +568,7 @@ mod tests {
                             | PaneContent::Grid(_)
                             | PaneContent::Signs(_)
                             | PaneContent::Rule { .. }
+                            | PaneContent::Image(_)
                             | PaneContent::Divider => Vec::new(),
                             PaneContent::Lines(lines) => lines[0]
                                 .iter()
@@ -971,6 +1013,7 @@ mod tests {
                         PaneContent::Rule { .. } => "rule".to_owned(),
                         PaneContent::Masked(_) => String::new(),
                         PaneContent::Grid(_) => "grid".to_owned(),
+                        PaneContent::Image(_) => "image".to_owned(),
                         PaneContent::Signs(signs) => format!("signs {signs:?}"),
                     };
                     (pane.id, pane.region, pane.background, what)

@@ -12,9 +12,11 @@
 //! thread the tip crate runs. `runtime` starts CEF on the main thread over a loaded framework
 //! ([`Framework::initialize`]), gives it time and opens its pages, with `handlers`, the objects
 //! CEF calls back, `strings`, CEF's strings, and `table`, the framework's functions.
+//! `devtools` writes what oso asks a page over the DevTools protocol and reads the answers.
 
 #[cfg(all(target_os = "macos", feature = "browser"))]
 mod capi;
+pub mod devtools;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 mod handlers;
 mod helper;

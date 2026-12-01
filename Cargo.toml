@@ -38,9 +38,10 @@ bytemuck = { version = "1", features = ["derive"] }
 unicode-segmentation = "1.13.3"
 unicode-width = { version = "0.2.3", default-features = false }
 # CoreText and CoreGraphics bindings for the macOS text system (ADR 0036).
-# The objc2 family is already in the tree through wgpu's Metal backend.
-objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFString", "CFAttributedString", "CFDictionary", "CFArray", "CFCGTypes", "CFNumber", "CFRunLoop", "CFDate"] }
-objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGContext", "CGBitmapContext", "CGColorSpace", "CGImage"] }
+# The objc2 family is already in the tree through wgpu's Metal backend. `CFData` and
+# `CGDataProvider` decode a web page's snapshot (ADR 0206, B3c).
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFString", "CFAttributedString", "CFDictionary", "CFArray", "CFCGTypes", "CFNumber", "CFRunLoop", "CFDate", "CFData"] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGContext", "CGBitmapContext", "CGColorSpace", "CGImage", "CGDataProvider"] }
 # oso's own macOS window layer (ADR 0070), the default there since stage 3. Only
 # objc2-app-kit is new to the tree; the rest come through wgpu's Metal backend already. The
 # clipboard (ADR 0074) uses objc2-app-kit's pasteboard on every macOS build.

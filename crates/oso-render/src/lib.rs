@@ -9,6 +9,7 @@ mod atlas;
 mod capture;
 mod cells;
 mod grid;
+mod image;
 mod paint;
 mod pane;
 mod rows;
@@ -22,8 +23,8 @@ pub use capture::{Capture, CaptureError, GpuInfo, Image};
 use paint::Painter;
 pub use pane::{
     Bands, CursorStyle, Face, FlashFill, GridCell, GridColor, GridCursor, GridCursorShape, GridRow,
-    GridStyle, GridView, Layer, Masked, Pane, PaneContent, PaneId, Panel, Rules, Span, TextMarks,
-    TextView,
+    GridStyle, GridView, ImageView, Layer, Masked, Pane, PaneContent, PaneId, PaneImage, Panel,
+    Rules, Span, TextMarks, TextView,
 };
 use theme::{Theme, themes};
 

@@ -51,15 +51,17 @@ privacy
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
 file_meta random host thread_time
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
-# is, for CEF's framework, and hashes a CEF download (ADR 0206).
-library signature
+# is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
+# snapshot (ADR 0206, B3c).
+library signature image
 
 [oso-render]
 capture
 crate
 paint
 scene
-text
+# `image` draws the pictures panes show, as a web page's snapshot (ADR 0206, B3c).
+text image
 # `cells` reads a terminal's grid rows into the shaping cache (ADR 0120).
 cells
 rows
@@ -123,11 +125,12 @@ event limits
 # version from `loader` (ADR 0206, step B7). `helper` is a helper process's life: the sandbox,
 # then the framework. `runtime` starts CEF, pumps it, opens and closes its pages and ends it
 # (B1d), over `handlers`, the objects CEF calls back, `strings`, CEF's strings, and `table`,
-# the framework's functions found with `dlsym`.
+# the framework's functions found with `dlsym`. `devtools` writes what oso asks a page over the
+# DevTools protocol and reads the answers (B3c).
 crate
 helper update runtime
 handlers
-strings
+strings devtools
 table
 loader
 capi

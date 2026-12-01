@@ -221,6 +221,8 @@ impl App {
         self.start_browser_when_idle(event_loop);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.browser_install_due();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.page_shots_due();
         self.take_hidden_snapshots();
         self.handover_due();
         self.sessions_due();
@@ -363,6 +365,8 @@ impl App {
             self.dictation_watch_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             self.browser_install_deadline(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            self.page_shots_deadline(),
         ];
         match earliest(deadlines) {
             Some(deadline) => event_loop.wake_at(deadline),
