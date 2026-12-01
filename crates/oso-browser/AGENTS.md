@@ -4,8 +4,9 @@ The browser in a pane (ADR 0206): CEF's C API for the one API version oso pins, 
 CEF's framework with the checks before it, and `update`, which fetches and verifies new CEF
 builds with `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process`, and `runtime`,
 which starts CEF over a loaded framework, gives it time when the window layer's pump asks,
-opens and closes its pages and ends it, with the objects CEF calls back in `handlers`. Later
-steps add CDP.
+opens and closes its pages and ends it, with the objects CEF calls back in `handlers`, and
+asks pages over CDP with no port (`devtools`): snapshots, and oso's fixed scripts in an
+isolated world (`scripts`, whose JavaScript is in `src/scripts/`).
 
 - May depend on `oso-platform` only; only the tip crate depends on it, through its `browser`
   feature, on macOS. Module layers are in `guardrails/layers.txt` (`[oso-browser]`).
@@ -22,3 +23,6 @@ steps add CDP.
 - Every `unsafe` block holds one operation and its `// SAFETY:` comment. No `unwrap` or
   `expect` outside tests: what CEF hands back is checked, not trusted.
 - Anything `pub` is in the API snapshot (`just public-api`).
+- `devtools` writes only the requests of `devtools::Request`, and a page runs only the scripts
+  in `src/scripts/`, called with escaped strings: no arbitrary CDP method or script reaches a
+  page from here. What a page answers is untrusted bytes, read by the tip crate.

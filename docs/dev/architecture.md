@@ -353,7 +353,11 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   swap. No CEF starts while a restart holds. `browser-open` and `browser-go` ask the host for an
   address, which it reads with `Dispatcher::read_for_host` in a prompt that completes over the
   history (`app/browser/address.rs`, B4a); what was typed becomes an address, or a search on
-  `[browser] search`'s engine, and loads in a new page or with `Cef::load`.
+  `[browser] search`'s engine, and loads in a new page or with `Cef::load`. Link hints
+  (`app/browser/hints.rs`, B4b) ask the page with `Cef::devtools` for its main frame, an
+  isolated world and calls of `oso-browser`'s fixed hint script there, whose answers come as
+  `Event::Answered`; while they are up, the dispatcher reads every key with their keymap
+  (`Keymaps::hints`) and the page does not have the keyboard.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

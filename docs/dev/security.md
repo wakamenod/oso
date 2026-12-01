@@ -1776,9 +1776,13 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
 - **The sandbox.** CEF's sandbox is always on, and there is no remote debugging port. CEF reads
   none of oso's own arguments, and oso drops every switch of the browser process not on its own
   list, among them `--no-sandbox`,
-  `--remote-debugging-port` and a `--load-extension` of anything but oso's. No oso code runs in
-  a renderer: oso acts in a page only through CDP from the browser process, with a cap on each
-  answer's size and a fuzz target for the answers it parses.
+  `--remote-debugging-port` and a `--load-extension` of anything but oso's. No native oso code
+  runs in a renderer: oso acts in a page only through CDP from the browser process, with a cap
+  on each answer's size and a fuzz target for the answers it parses, and only with the requests
+  `devtools::Request` writes. The only script of oso's a page runs is `oso-browser`'s built-in
+  link hints (B4b), in an isolated world the page's scripts cannot reach, called with escaped
+  strings; the page can see and remove what it draws, and may move an element after it was
+  labelled, which oso then does not click.
 - **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
   Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
   and the refusals below. *Proposed* (Q6, before B4): the first time a site is opened, the

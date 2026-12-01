@@ -53,6 +53,10 @@ pub(super) struct Keymaps {
     pub(super) jump: Keymap,
     /// The answers of a query-replace under way, in place of the others (ADR 0113).
     pub(super) replace: Keymap,
+    /// The keys of a page's link hints while they are up, in place of the others (ADR 0206,
+    /// B4b), and whether they are.
+    pub(super) hints: Keymap,
+    pub(super) hinting: bool,
     /// The keys of the layer `C-x TAB` opens, first while it is open (ADR 0115).
     pub(super) rigid: Keymap,
     /// The commands the layer runs rather than closes for.
@@ -108,6 +112,8 @@ impl Keymaps {
             isearch: bindings::isearch_keymap(registry),
             jump: bindings::jump_keymap(registry),
             replace: bindings::replace_keymap(registry),
+            hints: bindings::hints_keymap(registry),
+            hinting: false,
             rigid: bindings::rigid_keymap(registry),
             rigid_commands: bindings::rigid_commands(registry),
             popup,
@@ -140,6 +146,8 @@ impl Keymaps {
             isearch,
             jump,
             replace,
+            hints,
+            hinting: _,
             rigid,
             rigid_commands: _,
             popup: [popup, popup_moved],
@@ -168,6 +176,7 @@ impl Keymaps {
             isearch,
             jump,
             replace,
+            hints,
             rigid,
             popup,
             popup_moved,
@@ -229,7 +238,8 @@ impl Keymaps {
     /// key they do not bind ends the search first (ADR 0082). The user's keys go just above
     /// the global ones, so neither a question nor a search under way sees them (ADR 0108), and
     /// the user's session keys above a session's terminal's (ADR 0132), or the `lsp` layer in a
-    /// buffer a server follows (ADR 0138). `reading` holds them as [`Keymaps::reading`] gives
+    /// buffer a server follows (ADR 0138). A jump's keys, then a page's link hints', take every
+    /// other's place (ADR 0116, ADR 0206). `reading` holds them as [`Keymaps::reading`] gives
     /// them.
     pub(super) fn active<'a>(
         &'a self,
@@ -245,6 +255,9 @@ impl Keymaps {
         }
         if editor.jump().is_some() {
             return Layers::global(&self.jump);
+        }
+        if self.hinting {
+            return Layers::global(&self.hints);
         }
         if editor.isearch().is_some() {
             return Layers::global(&self.isearch);

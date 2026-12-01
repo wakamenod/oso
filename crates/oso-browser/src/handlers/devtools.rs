@@ -49,7 +49,8 @@ unsafe extern "C" fn on_dev_tools_method_result(
     let ours = {
         let mut pages = hooks.pages();
         let at = (pages.asked.iter()).position(|&asked| asked == (page, id));
-        at.map(|at| pages.asked.swap_remove(at)).is_some()
+        // In order: the oldest of a page is the first dropped past `MOST_ASKED`.
+        at.map(|at| pages.asked.remove(at)).is_some()
     };
     if !ours {
         return;
@@ -64,7 +65,7 @@ unsafe extern "C" fn on_dev_tools_method_result(
         // SAFETY: CEF gives `size` bytes at `result`, valid during this call, which copies them.
         Ok(unsafe { std::slice::from_raw_parts(result.cast::<u8>(), size) }.to_vec())
     };
-    (hooks.events)(Event::Captured {
+    (hooks.events)(Event::Answered {
         page,
         id: id.unsigned_abs(),
         answer,

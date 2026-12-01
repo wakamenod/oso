@@ -12,8 +12,44 @@ impl core::fmt::Debug for oso_browser::devtools::CaptureFormat
 pub fn oso_browser::devtools::CaptureFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_browser::devtools::CaptureFormat
 impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
+pub enum oso_browser::devtools::Request<'a>
+pub oso_browser::devtools::Request::Capture(oso_browser::devtools::CaptureFormat)
+pub oso_browser::devtools::Request::Click
+pub oso_browser::devtools::Request::Click::x: f64
+pub oso_browser::devtools::Request::Click::y: f64
+pub oso_browser::devtools::Request::CreateWorld
+pub oso_browser::devtools::Request::CreateWorld::frame: &'a str
+pub oso_browser::devtools::Request::Evaluate
+pub oso_browser::devtools::Request::Evaluate::call: oso_browser::scripts::Call<'a>
+pub oso_browser::devtools::Request::Evaluate::context: i64
+pub oso_browser::devtools::Request::FrameTree
+impl<'a> core::clone::Clone for oso_browser::devtools::Request<'a>
+pub fn oso_browser::devtools::Request<'a>::clone(&self) -> oso_browser::devtools::Request<'a>
+impl<'a> core::cmp::PartialEq for oso_browser::devtools::Request<'a>
+pub fn oso_browser::devtools::Request<'a>::eq(&self, &oso_browser::devtools::Request<'a>) -> bool
+impl<'a> core::fmt::Debug for oso_browser::devtools::Request<'a>
+pub fn oso_browser::devtools::Request<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_browser::devtools::Request<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_browser::devtools::Request<'a>
 pub const oso_browser::devtools::MAX_ANSWER: usize
 pub fn oso_browser::devtools::screenshot_image(&[u8]) -> core::option::Option<alloc::vec::Vec<u8>>
+pub mod oso_browser::scripts
+pub enum oso_browser::scripts::Call<'a>
+pub oso_browser::scripts::Call::HintsCancel
+pub oso_browser::scripts::Call::HintsShow
+pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
+pub oso_browser::scripts::Call::HintsShow::links_only: bool
+pub oso_browser::scripts::Call::HintsShow::nonce: &'a str
+pub oso_browser::scripts::Call::HintsType(&'a str)
+impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>
+pub fn oso_browser::scripts::Call<'a>::clone(&self) -> oso_browser::scripts::Call<'a>
+impl<'a> core::cmp::Eq for oso_browser::scripts::Call<'a>
+impl<'a> core::cmp::PartialEq for oso_browser::scripts::Call<'a>
+pub fn oso_browser::scripts::Call<'a>::eq(&self, &oso_browser::scripts::Call<'a>) -> bool
+impl<'a> core::fmt::Debug for oso_browser::scripts::Call<'a>
+pub fn oso_browser::scripts::Call<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::marker::Copy for oso_browser::scripts::Call<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::Call<'a>
 pub mod oso_browser::update
 pub enum oso_browser::update::Step
 pub oso_browser::update::Step::Check
@@ -118,10 +154,10 @@ pub enum oso_browser::Event
 pub oso_browser::Event::Address
 pub oso_browser::Event::Address::address: alloc::string::String
 pub oso_browser::Event::Address::page: oso_browser::PageId
-pub oso_browser::Event::Captured
-pub oso_browser::Event::Captured::answer: core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
-pub oso_browser::Event::Captured::id: u32
-pub oso_browser::Event::Captured::page: oso_browser::PageId
+pub oso_browser::Event::Answered
+pub oso_browser::Event::Answered::answer: core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
+pub oso_browser::Event::Answered::id: u32
+pub oso_browser::Event::Answered::page: oso_browser::PageId
 pub oso_browser::Event::Closed(oso_browser::PageId)
 pub oso_browser::Event::Loading
 pub oso_browser::Event::Loading::loading: bool
@@ -177,9 +213,9 @@ pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 pub struct oso_browser::Cef
 impl oso_browser::Cef
 pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
-pub fn oso_browser::Cef::capture(&self, oso_browser::PageId, oso_browser::devtools::CaptureFormat) -> core::option::Option<u32>
 pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
+pub fn oso_browser::Cef::devtools(&self, oso_browser::PageId, oso_browser::devtools::Request<'_>) -> core::option::Option<u32>
 pub fn oso_browser::Cef::do_work(&self)
 pub fn oso_browser::Cef::go_back(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::go_forward(&self, oso_browser::PageId)

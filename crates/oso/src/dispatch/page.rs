@@ -5,8 +5,8 @@
 //!
 //! Must not depend on: `app` or the browser; this decides, the host acts.
 //!
-//! - Anything of oso's that is open, a prompt, a search, a menu, a key sequence or a prefix
-//!   argument, takes every key.
+//! - Anything of oso's that is open, link hints, a prompt, a search, a menu, a key sequence or
+//!   a prefix argument, takes every key.
 //! - oso keeps its own keys everywhere in a page ([`oso_keeps`]), fixed here, as a terminal's
 //!   are (the author's choice, Q1).
 //! - Outside a field one types in, the keys a page buffer's keymap binds are oso's too: the
@@ -23,16 +23,36 @@ impl Dispatcher {
     /// if `text_field`.
     pub(crate) fn page_takes(&self, editor: &Editor, key: KeyPress, text_field: bool) -> bool {
         self.oso_busy(editor)
+            || self.keymaps.hinting
             || editor.prompt().is_some()
             || oso_keeps(key)
             || (!text_field && self.keymaps.page().lookup(&[key]).is_some())
     }
 
+    /// Link hints are up on the selected page, or not (B4b): while they are, their keymap reads
+    /// every key, and the page does not have the keyboard.
+    pub(crate) fn set_page_hints(&mut self, on: bool) {
+        self.keymaps.hinting = on;
+    }
+
+    /// A key the link hints' keymap does not bind: ends them, and the key does not run, as a
+    /// mistyped label must not act (B4b).
+    pub(super) fn hints_unbound(&mut self, editor: &mut Editor) -> oso_core::command::Effects {
+        editor.request_browser(oso_core::editor::BrowserRequest::HintCancel);
+        self.forget_keys(editor);
+        oso_core::command::Effects {
+            redraw: true,
+            ..oso_core::command::Effects::default()
+        }
+    }
+
     /// Whether something of oso's that reads keys is open, so that a page shown in the selected
-    /// window must not have the keyboard: a prompt, a search, a menu, a jump or a replace. A
+    /// window must not have the keyboard: link hints, a prompt, a search, a menu, a jump or a
+    /// replace. A
     /// key sequence or a prefix argument is not: the page keeps its focus while one is typed.
     pub(crate) fn page_kept_from_keys(&self, editor: &Editor) -> bool {
-        editor.prompt().is_some()
+        self.keymaps.hinting
+            || editor.prompt().is_some()
             || self.menus.is_open()
             || editor.isearch().is_some()
             || editor.jump().is_some()
@@ -126,5 +146,31 @@ mod tests {
         assert!(editor.prompt().is_some());
         assert!(d.page_takes(&editor, key("a"), true));
         assert!(d.page_kept_from_keys(&editor));
+    }
+
+    #[test]
+    fn link_hints_read_every_key_until_they_end() {
+        use oso_core::editor::BrowserRequest;
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        d.set_page_hints(true);
+        assert!(d.page_kept_from_keys(&editor));
+        assert!(d.page_takes(&editor, key("a"), true));
+        for (name, asked) in [
+            ("s", BrowserRequest::HintKey('s')),
+            ("D", BrowserRequest::HintKey('D')),
+            ("DEL", BrowserRequest::HintBack),
+            ("C-g", BrowserRequest::HintCancel),
+            // A key the hints do not take ends them, and runs nothing else.
+            ("C-f", BrowserRequest::HintCancel),
+        ] {
+            let _ = d.handle_key(&mut editor, key(name));
+            assert_eq!(editor.take_browser_requests(), [asked], "{name}");
+        }
+        d.set_page_hints(false);
+        assert!(!d.page_kept_from_keys(&editor));
+        assert!(!d.page_takes(&editor, key("a"), false));
     }
 }

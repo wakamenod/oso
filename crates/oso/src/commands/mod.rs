@@ -939,6 +939,9 @@ mod tests {
             "browser-quote-key",
             "browser-link-hints",
             "browser-link-hints-new-page",
+            "browser-hint-key",
+            "browser-hint-back",
+            "browser-hint-cancel",
             "browser-open-in-brave",
         ]);
         expected.sort_unstable();
