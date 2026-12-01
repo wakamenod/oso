@@ -1,6 +1,7 @@
 # 0210. Building the distribution on the Mac mini
 
-- Status: Accepted (the author, 2026-12-02)
+- Status: Accepted (the author, 2026-12-02); amended by the author on 2026-12-02 (nothing
+  shared between builds)
 - Date: 2026-12-02
 
 ## Context
@@ -71,9 +72,9 @@ CI section stands).
 - Then it checks out that commit, detached, and runs, in the checkout: `just ghostty-vt`, an
   unlocked keychain (`security unlock-keychain`, whose password the author types), and
   `just dist` with the identity and profile from its settings.
-- **Cargo's home and the vendor directory are shared** between builds, in `dist`'s home
-  (`~/.cargo`, `~/.rustup` and `~/.cache/oso/vendor`), which only `dist` can write. The author
-  chose this over new ones for each build, for speed, knowing what it carries over (below).
+- **Nothing is shared between builds** (amended, below): Cargo's home, the vendor directory,
+  Zig's caches and the temporary files are new in each build's work directory, and the Rust
+  toolchain is root-owned, where `dist` cannot change it.
 - On success it moves `oso-<version>-arm64.zip` and its `.sha256` to `~/oso-dist/out/dist-N/`,
   writes N, and prints the commit id, the zip's path and its SHA-256. On every way out it locks
   the keychain and removes the work directory. One build runs at a time. Publishing the zip is
@@ -87,7 +88,7 @@ CI section stands).
   tests them on a temporary repository with throwaway ssh keys. The build itself, with no
   subcommand, takes only the tag, from what the author typed.
 - `docs/dev/dist-build.md` sets the user up, as `ci-runner.md` does the runners, with
-  placeholders for every name, and says how to empty the shared directories and fill them
+  placeholders for every name, and says how an admin installs the toolchain and installs it
   again. The repository holds no identity, Team ID, profile name, host name, user name or
   signing key.
 
@@ -104,6 +105,36 @@ CI section stands).
 - The build needs a terminal (`ssh -t`), for the keychain's password, and refuses to run as
   root. Settings are `identity` (an upper-case SHA-1) and `profile`, one per line.
 
+### Amendment: nothing shared between builds (the author, 2026-12-02)
+
+The author first chose to share Cargo's home, the toolchains and the vendor directory in
+`dist`'s home, accepting that what one build's code left there would carry over into later
+builds and be signed unseen. On 2026-12-02 the author changed this: a build shares nothing a
+build can write.
+
+- **New in each work directory:** `CARGO_HOME`, `OSO_VENDOR_DIR` (so `just ghostty-vt` fetches
+  libghostty-vt's tarballs and checks their signature and SHA-256 each time),
+  `ZIG_GLOBAL_CACHE_DIR`, `ZIG_LOCAL_CACHE_DIR` and `TMPDIR`. oso-term's build script already
+  gives Zig a new global cache; the variables cover any other Zig run. All of it goes with the
+  work directory.
+- **The toolchain, root-owned and read-only:** an admin installs rustup's home in
+  `/usr/local/oso-dist/rustup`, with the toolchain `rust-toolchain.toml` names and its
+  components, and rustup's proxies in `/usr/local/oso-dist/cargo/bin`. The build sets
+  `RUSTUP_HOME` there and puts the proxies first on `PATH`, and checks, as for its own files,
+  that root owns those folders and no one else can write them. rustup runs from a read-only
+  home once the toolchain is there; it cannot install a missing one, so after the pin changes
+  the build stops until an admin installs the new toolchain.
+- **No `.cargo` above the work directory:** cargo reads `.cargo/config.toml` in every folder
+  above the one it runs in, whatever its home, so one a build left in `~/oso-dist`, `~`,
+  `/Users` or `/` would change the next build (a `rustc` wrapper, for one). The build refuses
+  while any of them has a `.cargo`.
+- **No dot files in `dist`'s home but macOS's and a shell's:** tools read settings from the
+  home (git's `~/.gitconfig`, which can run a program, curl's `~/.curlrc`, `~/.netrc`,
+  `~/.config`), so one a build left would change the next. The build refuses while the home
+  holds a name starting with `.` other than `.CFUserTextEncoding`, `.DS_Store`, `.Trash`, a
+  shell's history (`.sh_history`, `.bash_history`, `.zsh_history`, `.zsh_sessions`) and
+  `.lesshst`. git reads no global or system settings during the build either.
+
 ## Consequences
 
 - A stolen GitHub account, or a change merged to `main`, is not signed: a dist needs a tag the
@@ -113,11 +144,13 @@ CI section stands).
 - Code that runs during a build (a dependency's build script) runs as `dist` while the keychain
   is unlocked, and could sign with the key. The author accepted this with one user for building
   and signing. Cargo.lock's checksums and the tag's signature are what bound that code.
-- **What a build leaves carries over.** As Cargo's home, the toolchains and the vendor
-  directory are shared, code from one build can change what a later one compiles: cargo does
-  not check sources it has already unpacked, and a toolchain is not checked once installed. A
-  later build would then sign that change without anyone seeing it. The author accepted this
-  (2026-12-02). Emptying those directories and filling them again (dist-build.md) ends it.
+- **What a build leaves does not reach the next by the ways known:** Cargo's home, the vendor
+  directory, Zig's caches and the temporary files are new each time, the toolchain is
+  root-owned, and a `.cargo` above the work directory or a dot file in the home stops the
+  build. A build's code can still write elsewhere in `dist`'s home, such as `~/Library`;
+  something left there that a later build reads would carry over.
+- Each build fetches every crate and libghostty-vt's tarballs again, so it takes longer and
+  needs that much more disk while it runs. A new Rust pin needs an admin before the next dist.
 - A dist waits for the author: each one needs a tag, an ssh session and the keychain password.
 
 ## Alternatives considered
@@ -132,8 +165,11 @@ CI section stands).
   `e2e-remote`, which could see the keychain password typed there.
 - **Screen Sharing as `dist`:** a second console session can put `ci`'s in the background,
   where the e2e runner's windows stop drawing.
-- **Cargo's home and the vendor directory new for each build:** nothing would carry over from
-  one build to the next, but each build would fetch every crate and Zig's sources again. The
-  author chose shared ones.
+- **Cargo's home, the toolchains and the vendor directory shared in `dist`'s home:** faster,
+  but cargo does not check sources it has already unpacked and a toolchain is not checked once
+  installed, so one build's code could change what later builds compile and sign. The author
+  chose this first and changed it on 2026-12-02.
+- **The toolchain installed in each work directory:** no admin step when the pin changes, but
+  rustup-init and the toolchain, about 300 MB, fetched for every build.
 - **`v<version>` tags:** they would match the version oso shows, but each dist would need a
   pull request that raises the crate's version. `dist-N` needs none.

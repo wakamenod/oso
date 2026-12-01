@@ -1775,10 +1775,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   changes what runs. It builds only a `dist-N` tag fetched alone from the
   public repository: an annotated tag that names itself, with an ssh signature
   that the allowed signers (the author's key) accept, checked by git with none
-  of the system's or `dist`'s settings, and N above the last build. Accepted
-  risks: a dependency's build script runs as `dist` with the keychain unlocked,
-  and Cargo's home, the toolchains and the vendor directory are shared between
-  builds, so a change left there carries over until they are emptied.
+  of the system's or `dist`'s settings, and N above the last build. Nothing is
+  shared between builds: Cargo's home, the vendor directory, Zig's caches and
+  the temporary files are new in each work directory, the Rust toolchain is
+  root-owned and read-only, and a `.cargo` in a folder above the work
+  directory, which cargo would read, or a dot file in `dist`'s home other than
+  macOS's and a shell's history, which git or curl would read, stops the build.
+  Accepted risk: a dependency's build script runs as `dist` with the keychain
+  unlocked; it can also write elsewhere in `dist`'s home (`~/Library`), which a
+  later build reads by no way known.
 
 ### Web content (T11)
 
