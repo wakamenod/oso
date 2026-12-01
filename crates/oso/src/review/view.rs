@@ -179,6 +179,9 @@ pub(crate) struct Text {
     pub(crate) files: Option<Box<PaneText>>,
     pub(crate) carried: Vec<(Arc<Reading>, Carried)>,
     pub(crate) reading: Option<(usize, usize)>,
+    /// Whether it was built once the view was told that every file of the listing was read,
+    /// and no listing since: it then shows each file's latest reading (ADR 0184).
+    pub(crate) read: bool,
     /// Whether its agent cards show folded to their first line.
     pub(crate) folded: bool,
     /// How far its sides' highlighting is, while it is on (step 9).
@@ -257,6 +260,8 @@ struct State {
     /// Whether the listing was cut short.
     cut: bool,
     reading: bool,
+    /// Whether the view was told that every file was read, since it was first listed.
+    read: bool,
     carried: Vec<(Arc<Reading>, Carried)>,
     text: Rope,
     /// Whether the text before held no invalid byte.
@@ -295,6 +300,7 @@ impl State {
             more: 0,
             cut: false,
             reading: false,
+            read: false,
             carried: Vec::new(),
             text: Rope::new(),
             valid: true,
@@ -361,7 +367,10 @@ impl State {
                 },
             ),
             Tell::Folded(folded) => self.fold(folded),
-            Tell::Read => self.reading = false,
+            Tell::Read => {
+                self.reading = false;
+                self.read = true;
+            }
             Tell::Said(said) => {
                 self.dirty |= said != self.said;
                 self.said = said;

@@ -130,6 +130,7 @@ fn running(id: ReviewId, project: ProjectId, scope: Scope, serial: u64) -> Runni
         layout: super::layout::Layout::default(),
         refresher: super::watch::Refresher::default(),
         read_once: false,
+        shows_read: false,
         decisions: super::decide::Decisions::default(),
         folded: false,
         shown_folded: false,

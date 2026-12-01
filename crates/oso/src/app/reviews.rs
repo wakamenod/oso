@@ -489,11 +489,13 @@ impl App {
             files,
             carried,
             reading,
+            read,
             folded,
             pane_paint,
             ..
         } = text;
         self.reviews.open[index].shown_folded = folded;
+        self.reviews.open[index].shows_read = read;
         // Kept, at O(1), so that the text it replaces is freed off the UI thread, with the rows
         // and highlights it replaces.
         let before = self
