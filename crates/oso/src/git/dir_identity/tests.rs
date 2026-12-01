@@ -57,7 +57,9 @@ fn a_kept_identity_is_compared_in_its_own_kind() {
     } else {
         assert_eq!(now, device);
     }
-    fs::remove_dir(&sub).unwrap();
+    // Moved aside, not removed: a file system may give a removed directory's inode to the
+    // next one made, as ext4 often does, and the new one would then look like the old.
+    fs::rename(&sub, dir.0.join("old")).unwrap();
     assert!(!still_kept(now, &sub), "gone");
     fs::create_dir(&sub).unwrap();
     assert!(!still_kept(now, &sub), "made again");
