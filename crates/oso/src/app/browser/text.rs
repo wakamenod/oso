@@ -307,7 +307,9 @@ impl App {
                 shown.links.get(*index).cloned()
             });
         match link {
-            Some(address) => self.open_page_in_other_window(address),
+            Some(address) => {
+                self.open_page_in_other_window(address);
+            }
             None => self.editor.echo("No link here"),
         }
     }

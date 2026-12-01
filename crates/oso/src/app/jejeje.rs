@@ -8,9 +8,10 @@
 //!   else `je` on `PATH`, leaving out the current directory and the buffer's project (`je`).
 //! - Until a look finds one, `jejeje-*` and the `jejeje` menu are hidden, and `C-c j` unbound.
 //! - `jejeje-browse-problem` reads `.je-meta.json` from the buffer's directory up (`meta`) and
-//!   opens a judge's `https` page through `open_link`; any other `http(s)` address of plain
-//!   characters goes to the echo area and the kill ring, and anything else to the echo area
-//!   alone, as text.
+//!   opens a judge's `https` page: in a build with the browser, in a new page buffer in the
+//!   other window, the selection staying, as a link `F` follows (ADR 0206); else through
+//!   `open_link`. Any other `http(s)` address of plain characters goes to the echo area and the
+//!   kill ring, and anything else to the echo area alone, as text.
 //! - `jejeje-template` asks `je config template_dir`, makes the directory if it is not there,
 //!   and opens the file of the buffer's file name there, else the directory's listing.
 //! - `jejeje-version` shows `je -V`'s first line.
@@ -19,8 +20,9 @@
 //!   only if it fails (`preparing`).
 //! - The thread runs one job at a time, in order; `je contests` and `je prepare` run on one of
 //!   their own, `oso-jejeje-prepare`, so that a test does not wait for the network. What `je`
-//!   wrote is shown as text, never run, and reaches no log. A judge's page opened is in the opener's spawn line, as every opened
-//!   address is: plain characters on one of four hosts.
+//!   wrote is shown as text, never run, and reaches no log. A judge's page the system's opener
+//!   opens is in its spawn line, as every opened address is: plain characters on one of four
+//!   hosts.
 
 mod float;
 mod je;
@@ -127,6 +129,13 @@ pub enum Done {
     Said(String),
     /// An address not opened: put in the kill ring, and `said`.
     Copied { text: String, said: String },
+    /// A judge's page to open in the browser, and the task the directory names when the
+    /// contest has none of it, so that its page is the contest's.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    Browse {
+        url: String,
+        missing_task: Option<String>,
+    },
     /// The template's file to visit, else its directory to list, and whether it was made.
     Template {
         file: Option<PathBuf>,
@@ -225,6 +234,17 @@ impl App {
             Done::Copied { text, said } => {
                 self.editor.kill_new(&text, false);
                 self.editor.echo(said);
+            }
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            Done::Browse { url, missing_task } => {
+                // As a link `F` follows: the problem beside the solution, which stays
+                // selected; a site for Brave opens there, and the first page starts CEF.
+                if self.open_page_in_other_window(url)
+                    && let Some(task) = missing_task
+                {
+                    self.editor
+                        .echo(format!("No task {task} in the contest; opening its page"));
+                }
             }
             Done::Template {
                 file,
@@ -395,48 +415,80 @@ fn make_directory(directory: &Path) -> std::io::Result<()> {
     builder.create(directory)
 }
 
-/// The problem's page from `.je-meta.json`: opened if it is a judge's, else copied.
-fn browse_problem(run: &Run) -> Done {
+/// A judge's page that `.je-meta.json` names, to open.
+#[derive(Debug, PartialEq, Eq)]
+struct Judge {
+    /// The page, which [`meta::judge_page`] let through.
+    url: String,
+    /// The task the directory names, written out, when the contest has none of it and the page
+    /// is the contest's.
+    missing_task: Option<String>,
+}
+
+/// The problem's page from `.je-meta.json`, if it is a judge's; else what to say or copy.
+fn problem_page(run: &Run) -> Result<Judge, Done> {
     let shown_dir = || printable(&run.directory.to_string_lossy(), MAX_SAID);
     let (_, bytes) = match meta::find(&run.directory) {
         Ok(Some(found)) => found,
         Ok(None) => {
-            return Done::Said(format!(
+            return Err(Done::Said(format!(
                 "No {} in {} or a directory above it",
                 meta::META,
                 shown_dir()
-            ));
+            )));
         }
-        Err(e) => return Done::Said(e),
+        Err(e) => return Err(Done::Said(e)),
     };
-    let parsed = match meta::parse(&bytes) {
-        Ok(parsed) => parsed,
-        Err(e) => return Done::Said(e),
-    };
+    let parsed = meta::parse(&bytes).map_err(Done::Said)?;
     let task = meta::task_id(&run.directory).unwrap_or_default();
     let Some(page) = meta::page(&parsed, &task) else {
-        return Done::Said(format!("{} names no page", meta::META));
+        return Err(Done::Said(format!("{} names no page", meta::META)));
     };
     let url = printable(&page.url, MAX_SAID);
     if !meta::judge_page(&page.url) {
         if !meta::copied_address(&page.url) {
-            return Done::Said(format!(
+            return Err(Done::Said(format!(
                 "{} names something that is not an address; not opened: {url}",
                 meta::META
-            ));
+            )));
         }
         let said = format!("Not a judge's https page, so not opened; copied {url}");
-        return Done::Copied { text: url, said };
+        return Err(Done::Copied { text: url, said });
     }
-    let opened = open(&page.url, run.project.as_deref());
-    Done::Said(if page.task {
-        opened
-    } else {
-        format!("No task {} in the contest; {opened}", printable(&task, 64))
+    Ok(Judge {
+        url: page.url,
+        missing_task: (!page.task).then(|| printable(&task, 64)),
     })
 }
 
+/// The problem's page from `.je-meta.json`: a judge's goes to oso's browser, on the UI thread;
+/// any other address is copied or said.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+fn browse_problem(run: &Run) -> Done {
+    match problem_page(run) {
+        Ok(Judge { url, missing_task }) => Done::Browse { url, missing_task },
+        Err(done) => done,
+    }
+}
+
+/// The problem's page from `.je-meta.json`: a judge's opens with the system's opener; any
+/// other address is copied or said.
+#[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+fn browse_problem(run: &Run) -> Done {
+    match problem_page(run) {
+        Ok(Judge { url, missing_task }) => {
+            let opened = open(&url, run.project.as_deref());
+            Done::Said(match missing_task {
+                None => opened,
+                Some(task) => format!("No task {task} in the contest; {opened}"),
+            })
+        }
+        Err(done) => done,
+    }
+}
+
 /// Opens `url`, a judge's page, with the system's opener; what that came to.
+#[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
 fn open(url: &str, project: Option<&Path>) -> String {
     super::opener::opened(oso_platform::process::open_link(url, project), url)
 }

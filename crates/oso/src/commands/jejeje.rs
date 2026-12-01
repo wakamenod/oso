@@ -105,7 +105,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "jejeje-browse-problem",
-        doc: "Open the current problem's page in the browser.\n\nReads the `.je-meta.json` that `je prepare` wrote, in this buffer's directory or the nearest one above, and opens the page of the task named as the directory is, told apart from case, else the contest's page. Only a page of AtCoder, Codeforces, yukicoder or AOJ opens, by `https`; any other address the file gives is shown in the echo area and put in the kill ring, for `C-y`.",
+        doc: "Open the current problem's page in the browser.\n\nReads the `.je-meta.json` that `je prepare` wrote, in this buffer's directory or the nearest one above, and opens the page of the task named as the directory is, told apart from case, else the contest's page. Only a page of AtCoder, Codeforces, yukicoder or AOJ opens, by `https`: in oso's browser, in the other window, when oso has one, else in the system's; any other address the file gives is shown in the echo area and put in the kill ring, for `C-y`.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: browse_problem,
