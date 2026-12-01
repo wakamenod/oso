@@ -28,6 +28,7 @@ use oso_platform::text::{CellMetrics, GlyphKey, TextSystem};
 
 use crate::atlas::AtlasGlyph;
 use crate::cells::Decode;
+use crate::image::ImageDraw;
 use crate::pane::{CursorStyle, Face, Layer, Pane, PaneContent, PaneId, Span};
 use crate::rows::{Rows, ShapedRow};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
@@ -38,6 +39,7 @@ mod bands;
 mod boxes;
 mod grid_pane;
 mod highlight;
+mod image_pane;
 mod labels;
 mod marks;
 mod panel;
@@ -48,6 +50,7 @@ use boxes::{draw_divider, fill_cursor, line_width, masked_cursor, outline, outli
 
 use bands::fill_bands;
 use highlight::{CellRows, RowFaces};
+use image_pane::draw_image;
 use labels::{Covered, Keys, Over, draw_labels};
 use marks::{Fade, draw_signs};
 
@@ -78,6 +81,8 @@ pub(crate) struct LayerDraw {
     pub(crate) rects: Range<u32>,
     pub(crate) rounded: Range<u32>,
     pub(crate) waves: Range<u32>,
+    /// Pictures, over the rectangles and under the text (ADR 0206, B3c).
+    pub(crate) images: Range<u32>,
     pub(crate) quads: Range<u32>,
 }
 
@@ -88,6 +93,8 @@ struct Draws {
     rounded: Vec<Rounded>,
     /// Wavy lines under text, such as a diagnostic's (ADR 0138).
     waves: Vec<Wave>,
+    /// Pictures panes show (ADR 0206, B3c).
+    images: Vec<ImageDraw>,
     quads: Vec<GlyphInstance>,
     /// Rectangles held back for what is filled last, such as a cursor box.
     held: usize,
@@ -243,6 +250,7 @@ impl Scene {
                 rects: Vec::new(),
                 rounded: Vec::new(),
                 waves: Vec::new(),
+                images: Vec::new(),
                 quads: Vec::new(),
                 held: 0,
                 theme,
@@ -289,6 +297,10 @@ impl Scene {
 
     pub(crate) fn waves(&self) -> &[Wave] {
         &self.draws.waves
+    }
+
+    pub(crate) fn images(&self) -> &[ImageDraw] {
+        &self.draws.images
     }
 
     pub(crate) fn quads(&self) -> &[GlyphInstance] {
@@ -353,6 +365,7 @@ impl Scene {
         self.draws.rects.clear();
         self.draws.rounded.clear();
         self.draws.waves.clear();
+        self.draws.images.clear();
         self.draws.quads.clear();
         self.layers.clear();
         let mut current = None;
@@ -364,11 +377,13 @@ impl Scene {
                 let rects = self.draws.rects.len() as u32;
                 let rounded = self.draws.rounded.len() as u32;
                 let waves = self.draws.waves.len() as u32;
+                let images = self.draws.images.len() as u32;
                 let quads = self.draws.quads.len() as u32;
                 self.layers.push(LayerDraw {
                     rects: rects..rects,
                     rounded: rounded..rounded,
                     waves: waves..waves,
+                    images: images..images,
                     quads: quads..quads,
                 });
             }
@@ -378,6 +393,7 @@ impl Scene {
                 layer.rects.end = self.draws.rects.len() as u32;
                 layer.rounded.end = self.draws.rounded.len() as u32;
                 layer.waves.end = self.draws.waves.len() as u32;
+                layer.images.end = self.draws.images.len() as u32;
                 layer.quads.end = self.draws.quads.len() as u32;
             }
         }
@@ -427,7 +443,8 @@ fn draw_pane<G: GlyphSource>(
         | PaneContent::Divider
         | PaneContent::Grid(_)
         | PaneContent::Signs(_)
-        | PaneContent::Rule { .. } => None,
+        | PaneContent::Rule { .. }
+        | PaneContent::Image(_) => None,
     };
     let hollow = matches!(&pane.content, PaneContent::Text(view) if view.cursor_style == CursorStyle::Hollow);
     let held = held_rects(pane, cursor, hollow);
@@ -470,6 +487,7 @@ fn draw_pane<G: GlyphSource>(
         PaneContent::Divider | PaneContent::Signs(_) | PaneContent::Rule { .. } => {
             draw_shapes(draws, pane, &unscrolled, metrics);
         }
+        PaneContent::Image(view) => draw_image(draws, view, &unscrolled, pane.region),
         PaneContent::Grid(view) => {
             let layout = (&unscrolled, held, metrics);
             grid_pane::draw_grid(draws, view, pane, layout, (rows, system, glyphs));
@@ -525,7 +543,8 @@ fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
         PaneContent::Text(_)
         | PaneContent::Lines(_)
         | PaneContent::Masked(_)
-        | PaneContent::Grid(_) => {}
+        | PaneContent::Grid(_)
+        | PaneContent::Image(_) => {}
     }
 }
 

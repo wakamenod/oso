@@ -1,0 +1,297 @@
+//! A page's snapshot under a float (ADR 0206, B3c; the author's Q10 (a) and Q3 (a)): oso's
+//! floats are drawn in its own layer, under a page's view, so while a float covers part of a
+//! page's view, the view is hidden and oso draws a still picture of the page in its place, the
+//! float over it.
+//!
+//! Must not depend on: how a frame is drawn, beyond the windows a float covers; CEF's own
+//! types.
+//!
+//! - **When:** a frame tells which page windows a float covers. For each, oso asks CEF for a
+//!   snapshot of the page's view (DevTools' `Page.captureScreenshot`, JPEG), and keeps the
+//!   view shown while it waits, at most [`WAIT`]: the float shows once the snapshot does, or,
+//!   past the wait, over the page's background, until the snapshot comes.
+//! - **Off the UI thread:** the answer, a site's pixels, is read and decoded on a thread of its
+//!   own, bounded by the view's size; only the copy of CEF's answer and the upload of the
+//!   pixels to the GPU are the UI thread's.
+//! - **Back:** once no float covers it, the view shows again. CEF is never told the page is
+//!   hidden meanwhile: it goes on drawing, unseen.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use oso_browser::PageId;
+use oso_browser::devtools::{CaptureFormat, screenshot_image};
+use oso_core::window::WindowId;
+use oso_platform::image::Rgba;
+use oso_render::PaneImage;
+
+use super::super::draw::{PageDrawn, PageShows};
+use super::super::{App, UserEvent, Waker};
+use super::Told;
+
+/// How long a float waits for the page's snapshot before it shows over the page's background
+/// (the author's choice, Q3 (a)).
+const WAIT: Duration = Duration::from_millis(150);
+
+/// How long a snapshot is awaited at all: a page that never answers is asked again at the next
+/// frame a float covers it in.
+const GIVE_UP: Duration = Duration::from_secs(3);
+
+/// The JPEG quality of a snapshot, which encodes several times faster than PNG (E6).
+const QUALITY: u8 = 90;
+
+/// The largest side a snapshot may have, past which it is not decoded.
+const LARGEST: u32 = 16_384;
+
+/// A page's snapshot, and whether its view is hidden for it.
+#[derive(Default)]
+pub(super) struct Shot {
+    /// The last snapshot, decoded.
+    image: Option<PaneImage>,
+    /// The snapshot asked for and not come yet, and when.
+    asked: Option<(u32, Instant)>,
+    /// A float covers part of the view, as the last frame had it.
+    covered: bool,
+    /// The view is hidden: oso draws the snapshot, or the background.
+    hidden: bool,
+}
+
+impl Shot {
+    /// The view is shown nowhere, or closed: nothing is awaited, and it is not hidden for a
+    /// float. The last snapshot stays.
+    pub(super) fn forget(&mut self) {
+        self.asked = None;
+        self.covered = false;
+        self.hidden = false;
+    }
+}
+
+/// What a decoding thread made of a snapshot's answer.
+pub struct Decoded {
+    page: PageId,
+    id: u32,
+    /// The pixels, or none if the answer did not decode within the bounds.
+    image: Option<Rgba>,
+    /// How many bytes the picture had, and how long reading and decoding took.
+    bytes: usize,
+    took: Duration,
+}
+
+impl std::fmt::Debug for Decoded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Decoded")
+            .field("page", &self.page)
+            .field("id", &self.id)
+            .field("decoded", &self.image.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+impl App {
+    /// What a frame needs of the pages, into `pages`, which keeps its room from frame to
+    /// frame: each window a page's view covers, and whether the view shows there or its
+    /// snapshot does.
+    pub(in crate::app) fn page_draws(&self, pages: &mut Vec<PageDrawn>) {
+        pages.clear();
+        let engine = self.browser.engine.borrow();
+        let shown = (engine.pages.iter()).filter(|page| page.view.is_some() && !page.gone);
+        pages.extend(shown.filter_map(|page| {
+            let shows = if page.shot.hidden {
+                PageShows::Shot(page.shot.image.clone())
+            } else {
+                PageShows::Live
+            };
+            Some(PageDrawn {
+                window: page.window()?,
+                shows,
+            })
+        }));
+    }
+
+    /// After a frame: `covered` are the page windows a float covers part of. A page covered
+    /// is asked for a snapshot; one no longer covered shows its view again.
+    pub(in crate::app) fn pages_covered(&mut self, covered: &[WindowId]) {
+        let now = Instant::now();
+        let mut redraw = false;
+        {
+            let mut engine = self.browser.engine.borrow_mut();
+            let engine = &mut *engine;
+            let Some(cef) = &engine.cef else {
+                return;
+            };
+            for page in &mut engine.pages {
+                let (Some(id), Some(view), Some(window)) = (page.id, &page.view, page.window())
+                else {
+                    continue;
+                };
+                let shot = &mut page.shot;
+                shot.covered = covered.contains(&window);
+                if shot.covered && !shot.hidden && shot.asked.is_none() {
+                    if let Some(asked) = cef.capture(id, CaptureFormat::Jpeg(QUALITY)) {
+                        shot.asked = Some((asked, now));
+                    } else {
+                        // No snapshot can come: the float shows over the background.
+                        view.set_hidden(true);
+                        shot.hidden = true;
+                        redraw = true;
+                    }
+                } else if !shot.covered && (shot.hidden || shot.asked.is_some()) {
+                    shot.asked = None;
+                    if shot.hidden {
+                        view.set_hidden(false);
+                        shot.hidden = false;
+                        redraw = true;
+                    }
+                }
+            }
+        }
+        if redraw {
+            self.request_redraw();
+        }
+    }
+
+    /// CEF answered snapshot `id` of `page`: if it is still awaited, the answer is read and
+    /// decoded off the UI thread, bounded by twice the view's size.
+    pub(in crate::app) fn page_captured(
+        &mut self,
+        page: PageId,
+        id: u32,
+        answer: Result<Vec<u8>, String>,
+    ) {
+        let bounds = {
+            let engine = self.browser.engine.borrow();
+            (engine.pages.iter())
+                .find(|shown| shown.id == Some(page))
+                .filter(|shown| shown.shot.asked.is_some_and(|(asked, _)| asked == id))
+                .and_then(|shown| shown.frame())
+                .map(|[_, _, width, height]| {
+                    let bound = |side: u32| side.saturating_mul(2).clamp(1, LARGEST);
+                    (bound(width), bound(height))
+                })
+        };
+        let Some((width, height)) = bounds else {
+            return;
+        };
+        let answer = match answer {
+            Ok(answer) => answer,
+            Err(why) => {
+                log::debug!("the browser's page {page:?} gave no snapshot: {why}");
+                Vec::new()
+            }
+        };
+        decode(&self.waker, page, id, answer, (width, height));
+    }
+
+    /// A snapshot was read and decoded: it is the page's now, and hides its view if a float
+    /// still covers it.
+    pub(in crate::app) fn page_shot_decoded(&mut self, decoded: Decoded) {
+        let shown = {
+            let mut engine = self.browser.engine.borrow_mut();
+            let Some(page) = (engine.pages.iter_mut())
+                .find(|page| page.id == Some(decoded.page))
+                .filter(|page| {
+                    page.shot
+                        .asked
+                        .is_some_and(|(asked, _)| asked == decoded.id)
+                })
+            else {
+                return;
+            };
+            let waited = page.shot.asked.take().map(|(_, at)| at.elapsed());
+            log::info!(
+                "the browser's page {:?} gave a snapshot of {} bytes {waited:?} after it was asked, read and decoded in {:?}",
+                decoded.page,
+                decoded.bytes,
+                decoded.took,
+            );
+            if let Some(rgba) = decoded.image {
+                page.shot.image = Some(PaneImage {
+                    id: page.buffer.get(),
+                    version: u64::from(decoded.id),
+                    width: rgba.width,
+                    height: rgba.height,
+                    pixels: Arc::from(rgba.pixels),
+                });
+            }
+            let hides = page.shot.covered && !page.shot.hidden;
+            if hides && let Some(view) = &page.view {
+                view.set_hidden(true);
+                page.shot.hidden = true;
+            }
+            hides || page.shot.hidden
+        };
+        if shown {
+            self.request_redraw();
+        }
+    }
+
+    /// Before the loop waits: a float that waited [`WAIT`] for its page's snapshot shows over
+    /// the page's background, and a snapshot awaited past [`GIVE_UP`] is no longer.
+    pub(in crate::app) fn page_shots_due(&mut self) {
+        let mut redraw = false;
+        {
+            let mut engine = self.browser.engine.borrow_mut();
+            for page in &mut engine.pages {
+                let Some((_, at)) = page.shot.asked else {
+                    continue;
+                };
+                let waited = at.elapsed();
+                if waited >= WAIT
+                    && page.shot.covered
+                    && !page.shot.hidden
+                    && let Some(view) = &page.view
+                {
+                    log::debug!("a float waited {waited:?} for its page's snapshot");
+                    view.set_hidden(true);
+                    page.shot.hidden = true;
+                    redraw = true;
+                }
+                if waited >= GIVE_UP {
+                    page.shot.asked = None;
+                }
+            }
+        }
+        if redraw {
+            self.request_redraw();
+        }
+    }
+
+    /// When [`App::page_shots_due`] has something to do next.
+    pub(in crate::app) fn page_shots_deadline(&self) -> Option<Instant> {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter())
+            .filter_map(|page| {
+                let (_, at) = page.shot.asked?;
+                let waits = page.shot.covered && !page.shot.hidden;
+                Some(at + if waits { WAIT } else { GIVE_UP })
+            })
+            .min()
+    }
+}
+
+/// Reads and decodes `answer` on a thread of its own, at most `bounds` pixels, and tells the
+/// UI thread.
+fn decode(waker: &Waker, page: PageId, id: u32, answer: Vec<u8>, (width, height): (u32, u32)) {
+    let waker = waker.clone();
+    let spawned = std::thread::Builder::new()
+        .name("oso-page-shot".into())
+        .spawn(move || {
+            let started = Instant::now();
+            let encoded = screenshot_image(&answer);
+            drop(answer);
+            let bytes = encoded.as_ref().map_or(0, Vec::len);
+            let image =
+                encoded.and_then(|encoded| oso_platform::image::decode(&encoded, width, height));
+            let decoded = Decoded {
+                page,
+                id,
+                image,
+                bytes,
+                took: started.elapsed(),
+            };
+            waker.send(UserEvent::Browser(Told::Shot(Box::new(decoded))));
+        });
+    if let Err(error) = spawned {
+        log::warn!("no thread to decode a page's snapshot: {error}");
+    }
+}

@@ -333,6 +333,12 @@ pub fn oso_platform::file_meta::utc_offset_at(std::time::SystemTime) -> core::op
 pub fn oso_platform::file_meta::volume_identity(&std::path::Path) -> std::io::error::Result<core::option::Option<([u8; 16], u64)>>
 pub mod oso_platform::host
 pub fn oso_platform::host::name() -> core::option::Option<alloc::string::String>
+pub mod oso_platform::image
+pub struct oso_platform::image::Rgba
+pub oso_platform::image::Rgba::height: u32
+pub oso_platform::image::Rgba::pixels: alloc::vec::Vec<u8>
+pub oso_platform::image::Rgba::width: u32
+pub fn oso_platform::image::decode(&[u8], u32, u32) -> core::option::Option<oso_platform::image::Rgba>
 pub mod oso_platform::library
 pub struct oso_platform::library::Library
 impl oso_platform::library::Library

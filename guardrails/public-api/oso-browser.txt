@@ -1,4 +1,19 @@
 pub mod oso_browser
+pub mod oso_browser::devtools
+pub enum oso_browser::devtools::CaptureFormat
+pub oso_browser::devtools::CaptureFormat::Jpeg(u8)
+pub oso_browser::devtools::CaptureFormat::Png
+impl core::clone::Clone for oso_browser::devtools::CaptureFormat
+pub fn oso_browser::devtools::CaptureFormat::clone(&self) -> oso_browser::devtools::CaptureFormat
+impl core::cmp::Eq for oso_browser::devtools::CaptureFormat
+impl core::cmp::PartialEq for oso_browser::devtools::CaptureFormat
+pub fn oso_browser::devtools::CaptureFormat::eq(&self, &oso_browser::devtools::CaptureFormat) -> bool
+impl core::fmt::Debug for oso_browser::devtools::CaptureFormat
+pub fn oso_browser::devtools::CaptureFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_browser::devtools::CaptureFormat
+impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
+pub const oso_browser::devtools::MAX_ANSWER: usize
+pub fn oso_browser::devtools::screenshot_image(&[u8]) -> core::option::Option<alloc::vec::Vec<u8>>
 pub enum oso_browser::LoadError
 pub oso_browser::LoadError::NotCef
 pub oso_browser::LoadError::Open(std::io::error::Error)

@@ -211,6 +211,28 @@ pub enum PaneContent<'a> {
     /// half a row from its text (ADR 0170). It has no text. A pane of one row of lines below it may keep
     /// its band on its last pixels (ADR 0063).
     Rule { ink: Face, above: Face, below: Face },
+    /// A picture, as wide as the pane from its top left, its height to scale and cut at the
+    /// pane's bottom; what it leaves of the pane shows the background (ADR 0206, B3c).
+    Image(ImageView<'a>),
+}
+
+/// What [`PaneContent::Image`] shows.
+pub struct ImageView<'a> {
+    pub image: &'a PaneImage,
+    /// Drawn half way to the text's background, as what shows only where it no longer is.
+    pub dim: bool,
+}
+
+/// A picture a pane shows: `width` x `height` pixels, RGBA, 8 bits each, sRGB, premultiplied,
+/// row by row from the top. The renderer keeps it on the GPU by its `id` while panes show it,
+/// and uploads it again when its `version` changes. No `Debug`: it holds a site's pixels.
+#[derive(Clone)]
+pub struct PaneImage {
+    pub id: u64,
+    pub version: u64,
+    pub width: u32,
+    pub height: u32,
+    pub pixels: std::sync::Arc<[u8]>,
 }
 
 /// What [`PaneContent::Grid`] shows: a terminal's visible rows, from the pane's top row, each

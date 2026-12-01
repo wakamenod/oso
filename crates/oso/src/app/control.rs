@@ -500,6 +500,13 @@ impl App {
             let _ = reply.send(Err(message));
             return;
         }
+        // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let pages = {
+            let mut pages = Vec::new();
+            self.page_draws(&mut pages);
+            pages
+        };
         // Only the GPU submission happens here; the rest runs on a
         // background thread, which replies.
         let (Some(view), Some(dev)) = (self.view.as_mut(), self.dev.as_mut()) else {
@@ -511,6 +518,10 @@ impl App {
         super::draw::statuses_into(&self.editor, &mut statuses);
         let render_state = &mut view.render_state;
         let cells = &mut super::draw::Cells::default();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        {
+            cells.pages = pages;
+        }
         let open_menu = self.dispatcher.menu();
         let capture = with_frame(
             (

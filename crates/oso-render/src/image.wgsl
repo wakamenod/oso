@@ -1,0 +1,45 @@
+// Pictures a pane shows (ADR 0206, B3c): one instanced quad each, sampled from its own
+// texture, sRGB, premultiplied, so the sample is linear. A dimmed one is drawn half way to the
+// colour given, as what shows only where it no longer is.
+
+struct Uniforms {
+    // Maps pixel coordinates to wgpu NDC (see shape.rs).
+    ortho: mat4x4<f32>,
+}
+
+@group(0) @binding(0) var<uniform> uniforms: Uniforms;
+@group(1) @binding(0) var picture: texture_2d<f32>;
+@group(1) @binding(1) var picture_sampler: sampler;
+
+struct Instance {
+    // Where it goes: x, y, width, height, in pixels.
+    @location(0) rect: vec4<f32>,
+    // The part of the picture drawn there: u0, v0, u1, v1.
+    @location(1) uv: vec4<f32>,
+    // The colour it is dimmed towards, linear, with how far in its alpha.
+    @location(2) dim: vec4<f32>,
+}
+
+struct VertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) dim: vec4<f32>,
+}
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32, instance: Instance) -> VertexOutput {
+    // 0: (0, 0), 1: (1, 0), 2: (0, 1), 3: (1, 1)
+    let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
+    let point = instance.rect.xy + corner * instance.rect.zw;
+    var out: VertexOutput;
+    out.clip_position = uniforms.ortho * vec4<f32>(point, 0.0, 1.0);
+    out.uv = mix(instance.uv.xy, instance.uv.zw, corner);
+    out.dim = instance.dim;
+    return out;
+}
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+    let color = textureSample(picture, picture_sampler, in.uv);
+    return vec4<f32>(mix(color.rgb, in.dim.rgb * color.a, in.dim.a), color.a);
+}

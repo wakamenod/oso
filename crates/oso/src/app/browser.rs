@@ -11,6 +11,8 @@
 //!   the app's own calls, never inside one; neither borrows it across the other.
 //! - CEF starts once per process: once it has ended, for an `oso-restart` that then stayed, the
 //!   browser is off until oso restarts.
+//! - While a float covers part of a page's view, the view is hidden and oso draws the page's
+//!   snapshot under the float (`shots`, B3c).
 //! - A page has the keyboard while the selected window shows it and nothing of oso's reads
 //!   keys; oso takes its own keys from it first (`input`, B3a).
 
@@ -18,6 +20,7 @@ mod carried;
 mod ending;
 mod input;
 mod pages;
+mod shots;
 mod start;
 mod times;
 
@@ -51,6 +54,8 @@ pub enum Told {
     Loaded(Box<Result<Loaded, String>>),
     /// CEF told something.
     Cef(Event),
+    /// A page's snapshot was read and decoded (B3c).
+    Shot(Box<shots::Decoded>),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
     /// and the answer says whether it did (B2).
     EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
@@ -167,6 +172,7 @@ impl Engine {
             page.closing = false;
             page.hidden_since = None;
             page.loading = None;
+            page.shot.forget();
         }
         self.pages.retain(|page| page.id.is_some() || !page.gone);
     }
@@ -180,6 +186,7 @@ impl App {
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::Cef(event) => self.cef_told(event),
+            Told::Shot(decoded) => self.page_shot_decoded(*decoded),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
         }
     }
@@ -243,6 +250,7 @@ impl App {
             Event::Title { page, title } => self.page_title(page, title),
             Event::Loading { page, loading } => self.page_loading(page, loading),
             Event::Progress { page, percent } => self.page_progress(page, percent),
+            Event::Captured { page, id, answer } => self.page_captured(page, id, answer),
             // CEF starts its helpers itself (ADR 0206, "Changes to accepted ADRs"); this is
             // their line in the spawn log.
             Event::Spawned { kind, program } => {

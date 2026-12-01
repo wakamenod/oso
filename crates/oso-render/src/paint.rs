@@ -1,5 +1,5 @@
 //! Painting a frame: its [`Scene`] uploaded and recorded into one render pass,
-//! with one draw per layer per pipeline (ADR 0061). It knows no surface, so a
+//! with one draw per layer per pipeline (ADR 0061), and one a picture (ADR 0206). It knows no surface, so a
 //! screenshot takes the same path as the window.
 //!
 //! Must not depend on: `capture`, winit or a font backend.
@@ -7,6 +7,7 @@
 use oso_platform::text::{GlyphKey, TextSystem};
 
 use crate::atlas::{AtlasGlyph, GlyphAtlas, RasterBudget};
+use crate::image::ImageRenderer;
 use crate::pane::{Face, Pane};
 use crate::scene::{GlyphSource, Limits, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer};
@@ -39,6 +40,7 @@ impl GlyphSource for Atlas<'_> {
 /// The pipelines and what the frame draws with them.
 pub(crate) struct Painter {
     shape: ShapeRenderer,
+    image: ImageRenderer,
     text: TextRenderer,
     scene: Scene,
 }
@@ -52,18 +54,25 @@ impl Painter {
         theme: Theme,
     ) -> Self {
         let shape = ShapeRenderer::new(device, format, width, height);
+        let image = ImageRenderer::new(device, format, width, height);
         let text = TextRenderer::new(device, format, width, height, theme.text());
         let limits = Limits {
             rects: MAX_RECTS,
             quads: text.max_instances(),
         };
         let scene = Scene::new(limits, theme);
-        Self { shape, text, scene }
+        Self {
+            shape,
+            image,
+            text,
+            scene,
+        }
     }
 
     /// Updates the orthographic projection for a new surface size.
     pub(crate) fn resize(&self, queue: &wgpu::Queue, width: f32, height: f32) {
         self.shape.resize(queue, width, height);
+        self.image.resize(queue, width, height);
         self.text.resize(queue, width, height);
     }
 
@@ -109,6 +118,7 @@ impl Painter {
             );
         }
         self.text.prepare(device, queue, self.scene.quads());
+        self.image.prepare(device, queue, self.scene.images());
         let shapes = (self.scene.rounded(), self.scene.waves());
         self.shape
             .prepare(device, queue, self.scene.rects(), shapes);
@@ -138,6 +148,7 @@ impl Painter {
             self.shape.render(&mut pass, layer.rects.clone());
             self.shape.render_waves(&mut pass, layer.waves.clone());
             self.shape.render_rounded(&mut pass, layer.rounded.clone());
+            self.image.render(&mut pass, layer.images.clone());
             self.text.render(&mut pass, layer.quads.clone());
         }
     }
@@ -160,6 +171,7 @@ mod tests {
         CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, ShapedGlyph,
     };
 
+    mod images;
     mod rules;
 
     const WIDTH: u32 = 128;

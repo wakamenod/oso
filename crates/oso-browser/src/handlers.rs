@@ -20,6 +20,7 @@
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
+pub(crate) mod devtools;
 mod dialogs;
 mod display;
 pub(crate) mod far;
@@ -37,9 +38,10 @@ use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t,
     _cef_display_handler_t, _cef_focus_handler_t, _cef_frame_t, _cef_jsdialog_handler_t,
     _cef_life_span_handler_t, _cef_load_handler_t, _cef_request_handler_t, _cef_window_info_t,
-    cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dialog_handler_t,
-    cef_display_handler_t, cef_focus_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t,
-    cef_load_handler_t, cef_popup_features_t, cef_request_handler_t, cef_string_t, cef_task_t,
+    cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t,
+    cef_dev_tools_message_observer_t, cef_dialog_handler_t, cef_display_handler_t,
+    cef_focus_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t, cef_load_handler_t,
+    cef_popup_features_t, cef_registration_t, cef_request_handler_t, cef_string_t, cef_task_t,
     cef_termination_status_t, cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
@@ -76,6 +78,14 @@ pub enum Event {
     Loading { page: PageId, loading: bool },
     /// How far the page's load has got (`OnLoadingProgressChange`), from 0 to 100.
     Progress { page: PageId, percent: u8 },
+    /// The answer to oso's snapshot `id` of the page ([`crate::Cef::capture`]): its bytes, at
+    /// most `devtools::MAX_ANSWER`, which `devtools::screenshot_image` reads, or why there are
+    /// none. A site's pixels, as untrusted bytes.
+    Captured {
+        page: PageId,
+        id: u32,
+        answer: Result<Vec<u8>, String>,
+    },
 }
 
 /// What the handlers share with `runtime`, made once and never freed.
@@ -115,7 +125,18 @@ pub(crate) struct Pages {
     pub(crate) closing: Vec<PageId>,
     /// The page oso lets take the keyboard, if any.
     pub(crate) focus: Option<PageId>,
+    /// Each page's registration of the DevTools observer, once oso first asked it something.
+    pub(crate) observed: Vec<(PageId, Registration)>,
+    /// oso's DevTools messages that wait for their answers, by page and id.
+    pub(crate) asked: Vec<(PageId, c_int)>,
 }
+
+/// A registration of CEF's, with a reference oso holds: giving it back ends the registration.
+pub(crate) struct Registration(pub(crate) NonNull<cef_registration_t>);
+
+// SAFETY: as for `Browser`: used on the main thread only, in a `Mutex` only because `Hooks`
+// is shared with CEF's other threads, which never touch the pages.
+unsafe impl Send for Registration {}
 
 /// A browser of CEF's, with a reference oso holds.
 pub(crate) struct Browser(pub(crate) NonNull<cef_browser_t>);
@@ -131,6 +152,8 @@ pub(crate) struct Handlers {
     pub(crate) client: *mut cef_client_t,
     /// The task that keeps the pump from waiting (`far`), posted once CEF has started.
     pub(crate) far: *mut cef_task_t,
+    /// The observer of a page's DevTools answers (`devtools`).
+    pub(crate) observer: *mut cef_dev_tools_message_observer_t,
 }
 
 /// The client's handlers, which it gives CEF when asked.
@@ -201,6 +224,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         app: process::make(hooks),
         client,
         far: far::make(&hooks.table),
+        observer: devtools::make(hooks),
     }
 }
 
@@ -383,6 +407,16 @@ unsafe extern "C" fn on_before_close(
     let kept = {
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
+        pages.asked.retain(|(asked, _)| *asked != page);
+        let at = pages
+            .observed
+            .iter()
+            .position(|(observed, _)| *observed == page);
+        if let Some(at) = at {
+            let registration = pages.observed.swap_remove(at).1;
+            // SAFETY: the reference `add_dev_tools_message_observer` gave, used no more.
+            unsafe { give_back(registration.0.as_ptr()) };
+        }
         let at = pages.open.iter().position(|(open, _)| *open == page);
         at.map(|at| pages.open.remove(at).1)
     };

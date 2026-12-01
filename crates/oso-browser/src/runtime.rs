@@ -11,6 +11,7 @@
 //! bundle. The browser process loads no code but the framework `Framework::load` checked: the
 //! helpers' paths are only given to CEF, which starts them, and they load their own.
 
+use std::cell::Cell;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::marker::PhantomData;
 use std::os::unix::ffi::OsStrExt as _;
@@ -21,9 +22,11 @@ use std::time::Duration;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, cef_browser_host_t, cef_browser_settings_t,
-    cef_browser_t, cef_client_t, cef_main_args_t, cef_settings_t, cef_window_info_t,
+    cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t, cef_main_args_t, cef_settings_t,
+    cef_window_info_t,
 };
-use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, give_back, id_of};
+use crate::devtools::{self, CaptureFormat};
+use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, Registration, give_back, id_of};
 use crate::loader::{FRAMEWORK, Framework};
 use crate::strings::CefText;
 use crate::table::Table;
@@ -100,6 +103,10 @@ impl std::error::Error for InitError {}
 pub struct Cef {
     hooks: &'static Hooks,
     client: *mut cef_client_t,
+    /// The observer of pages' DevTools answers, registered with a page at its first message.
+    observer: *mut cef_dev_tools_message_observer_t,
+    /// The id of oso's next DevTools message.
+    next_id: Cell<c_int>,
     /// Neither `Send` nor `Sync`: CEF's browser process runs on the main thread.
     _main_thread: PhantomData<*const ()>,
 }
@@ -167,6 +174,8 @@ impl Framework {
         Ok(Cef {
             hooks,
             client: handlers.client,
+            observer: handlers.observer,
+            next_id: Cell::new(1),
             _main_thread: PhantomData,
         })
     }
@@ -303,6 +312,47 @@ impl Cef {
         if let Some(page) = page {
             set(page, 1);
         }
+    }
+
+    /// Asks `page` for a snapshot of what its view shows, over the DevTools protocol with no
+    /// port (B3c). Its answer comes as [`Event::Captured`] with the id this gives, or never if
+    /// the page does not answer; an earlier snapshot of the page not yet answered is no longer
+    /// awaited. `None` if the page is not open or CEF refused the message.
+    pub fn capture(&self, page: PageId, format: CaptureFormat) -> Option<u32> {
+        let id = self.next_id.get();
+        self.next_id.set(id.checked_add(1).unwrap_or(1));
+        let message = devtools::capture_request(id, format);
+        let mut sent = false;
+        self.with_host(page, |host| {
+            let observed = (self.hooks.pages().observed.iter()).any(|(open, _)| *open == page);
+            // SAFETY: a valid host, on the main thread.
+            if !observed && let Some(add) = unsafe { (*host).add_dev_tools_message_observer } {
+                // SAFETY: as above; the observer lives for good, and CEF gives the
+                // registration with a reference, which the page keeps until it closes.
+                let registration = NonNull::new(unsafe { add(host, self.observer) });
+                if let Some(registration) = registration {
+                    let kept = (page, Registration(registration));
+                    self.hooks.pages().observed.push(kept);
+                }
+            }
+            {
+                let mut pages = self.hooks.pages();
+                pages.asked.retain(|(asked, _)| *asked != page);
+                pages.asked.push((page, id));
+            }
+            // SAFETY: a valid host, on the main thread.
+            if let Some(send) = unsafe { (*host).send_dev_tools_message } {
+                // SAFETY: as above; CEF copies the message, which lives over the call.
+                sent = unsafe { send(host, message.as_ptr().cast(), message.len()) } != 0;
+            }
+            if !sent {
+                self.hooks
+                    .pages()
+                    .asked
+                    .retain(|&asked| asked != (page, id));
+            }
+        });
+        sent.then(|| id.unsigned_abs())
     }
 
     /// Runs `act` on `page`'s browser, if the page is open.

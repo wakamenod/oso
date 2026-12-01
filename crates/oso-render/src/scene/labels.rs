@@ -95,10 +95,11 @@ impl Draws {
         if self.over.rects.is_empty() && self.over.quads.is_empty() {
             return;
         }
-        let (rects, rounded, waves, quads) = (
+        let (rects, rounded, waves, images, quads) = (
             self.rects.len() as u32,
             self.rounded.len() as u32,
             self.waves.len() as u32,
+            self.images.len() as u32,
             self.quads.len() as u32,
         );
         self.rects.append(&mut self.over.rects);
@@ -107,6 +108,7 @@ impl Draws {
             rects: rects..self.rects.len() as u32,
             rounded: rounded..rounded,
             waves: waves..waves,
+            images: images..images,
             quads: quads..self.quads.len() as u32,
         };
         layers.insert(layers.len().saturating_sub(1), labels);

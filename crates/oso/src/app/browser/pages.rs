@@ -60,6 +60,8 @@ pub(super) struct Page {
     written: String,
     /// What its modeline was last told.
     noted: String,
+    /// Its snapshot, and whether its view is hidden for a float over it (B3c).
+    pub(super) shot: super::shots::Shot,
 }
 
 impl Page {
@@ -80,7 +82,18 @@ impl Page {
             loading: None,
             written: String::new(),
             noted: String::new(),
+            shot: super::shots::Shot::default(),
         }
+    }
+
+    /// The window whose text its view covers, while shown.
+    pub(super) fn window(&self) -> Option<WindowId> {
+        self.place.map(|(window, _)| window)
+    }
+
+    /// The pixels its view covers, while shown: x, y, width and height.
+    pub(super) fn frame(&self) -> Option<[u32; 4]> {
+        self.place.map(|(_, frame)| frame)
     }
 
     /// Whether its view covers `window`'s text.
@@ -190,6 +203,7 @@ impl App {
                     page.hidden_since = None;
                 }
                 (None, Some(_)) => {
+                    page.shot.forget();
                     view.set_hidden(true);
                     cef.set_hidden(id, true);
                     log::debug!("the browser's page {id:?} is shown nowhere: hidden");
@@ -645,6 +659,7 @@ mod tests {
             loading: None,
             written: String::new(),
             noted: String::new(),
+            shot: super::super::shots::Shot::default(),
         }
     }
 

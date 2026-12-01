@@ -1459,3 +1459,45 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   - Seen then, and B3c's: `C-x b`'s prompt is a float over the window's text (ADR 0072), so it
     shows under the page's view and cannot be seen while a page fills the window. The echo
     area, below the windows, is not covered.
+
+### B3c. Floats over a page: the page's snapshot
+
+The author's choices (2026-12-01, through the orchestrator): a float over a page is drawn over a
+still picture of it (Q10 (a)); the float waits up to 150 ms for the picture, then shows over the
+page's background until it comes (Q3 (a)).
+
+- **When:** after each frame, oso looks for a pane of a float's layers that shares a cell with
+  the text of a window a page's view covers (`app::draw::pages`, 127 ns a frame with 4 pages
+  and 61 panes, measured in a release build, and no allocation once its two lists have room).
+  For each such page, oso asks for a snapshot, and keeps the view shown while it waits: the
+  float, drawn under the view, shows once the snapshot does. Past 150 ms the view is hidden
+  anyway, and the float shows over the page's background until the snapshot comes. Once no
+  float covers the page, its view shows again. CEF is not told the page is hidden meanwhile
+  (`WasHidden`), so it goes on drawing, unseen, and the next snapshot is fresh.
+- **The snapshot:** DevTools' `Page.captureScreenshot`, JPEG at quality 90 with
+  `optimizeForSpeed`, `fromSurface`, through `SendDevToolsMessage` and a message observer
+  registered with the page at its first message, with no port (`oso-browser::devtools`). The
+  observer copies only answers to oso's own messages, by page and id, at most 32 MiB each.
+  Only the newest snapshot asked of a page is awaited; one not answered in 3 s is no longer.
+- **Off the UI thread:** a thread of its own, `oso-page-shot`, reads the answer (`{"data":
+  "<base64>"}` and nothing else) and decodes the picture with CoreGraphics
+  (`oso-platform::image`), refusing one wider or taller than twice the view, before any pixel
+  is decoded. The UI thread copies CEF's answer and uploads the pixels to the GPU.
+- **Drawing:** the window's text pane shows the picture (`PaneContent::Image`), as wide as the
+  window's text, to scale, cut at its bottom, under the floats, which are in front as ever.
+  oso-render keeps one texture a picture by its id while a pane shows it, uploads it again
+  when its version changes, and drops it after the first frame that does not show it.
+- **E6,** measured with `just dev-bundle` in an 800 x 600 window at a scale of 1, a page of
+  coloured bands, `M-x` opened and closed twelve times: a snapshot came 24 to 33 ms after it was
+  asked (24 KB of JPEG), and was read and decoded in 2.7 to 4.0 ms; the first of a page came in
+  200 ms, past the wait, so its float showed over the background first. `M-x` and `C-x b` showed
+  over the snapshot in oso's own frame, as the dev socket's screenshot shows it, and `C-g`
+  showed the page again. A full Retina window is about ten times the pixels; its times are not
+  measured yet.
+- **The dev socket's screenshot** builds its frame with the pages' windows too, so it shows
+  the snapshot as the window does.
+- **New public items:** in oso-platform, `image::{decode, Rgba}`; in oso-browser,
+  `devtools::{CaptureFormat, MAX_ANSWER, screenshot_image}`, `Cef::capture` and
+  `Event::Captured`; in oso-render, `PaneContent::Image`, `ImageView` and `PaneImage`. The
+  workspace's `objc2-core-graphics` gains its `CGDataProvider` feature and
+  `objc2-core-foundation` its `CFData` one, with no new crate.
