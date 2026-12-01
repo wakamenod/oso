@@ -1808,9 +1808,16 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   location, notifications, screen capture, USB, MIDI and clipboard reads are refused without
   asking, so the bundle needs no usage-description key. JavaScript dialogs and HTTP
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
-  person answers; until those prompts (B4), the dialogs are suppressed and a file chooser is
-  cancelled, so CEF shows none of its own. A pop-up becomes a page buffer, never a native
-  window.
+  person answers (B4e): they open only while the page is selected and oso has the keyboard,
+  their first 500 ms of keys dropped and no macro replay answering them; a dialog names the
+  frame's site, and an embedded one says so; an authentication over `http:` says "(not
+  encrypted)" before the site's text; a load asks at most three dialogs and three
+  authentications; a file is uploaded only after the person said yes to its real path, never
+  one whose name, or the name it leads to, may hold secrets (ADR 0044), and never a folder; a
+  save chooser is refused. CEF shows none of its own dialogs. A pop-up becomes a page buffer,
+  never a native window. Residual: files with secrets under other names (a shell history,
+  tokens in a tool's configuration) are not recognized, beyond the confirmation of the real
+  path.
 - **Downloads** are never opened by oso. *Proposed* (Q5, before B4): they go to
   `~/Downloads` with the quarantine attribute, and a name that is taken gets a number.
 - **A page's text in oso** is untrusted: bidi and invisible characters show as elsewhere (T3),

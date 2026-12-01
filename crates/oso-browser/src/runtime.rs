@@ -21,6 +21,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 mod downloads;
+mod questions;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, STATE_DISABLED, cef_browser_host_t,

@@ -68,12 +68,47 @@ pub(super) fn shown_text(text: &str) -> String {
         .to_owned()
 }
 
+/// A site's text on one line, as a prompt's label shows it: no control, bidi or invisible
+/// character, white space folded, at most [`MOST_SAID`] characters, with `…` past them.
+pub(super) fn one_line(text: &str) -> String {
+    let mut out = String::new();
+    let mut count = 0;
+    for c in text.chars().filter(|&c| !is_invisible(c)) {
+        let c = if c.is_control() || c.is_whitespace() {
+            ' '
+        } else {
+            c
+        };
+        if c == ' ' && (out.is_empty() || out.ends_with(' ')) {
+            continue;
+        }
+        if count == MOST_SAID {
+            out.push('…');
+            break;
+        }
+        out.push(c);
+        count += 1;
+    }
+    out.trim_end().to_owned()
+}
+
+/// The most characters of a site's text a prompt's label shows.
+const MOST_SAID: usize = 300;
+
 /// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
 const NOTE_BYTES: usize = 256;
 
 #[cfg(test)]
 mod tests {
-    use super::{buffer_name, host_of};
+    use super::{buffer_name, host_of, one_line};
+
+    #[test]
+    fn a_site_s_text_shows_on_one_plain_line() {
+        assert_eq!(one_line("  Hello\n\tworld\u{7} "), "Hello world");
+        assert_eq!(one_line("a\u{202e}b\u{200b}c"), "abc");
+        let cut = one_line(&"x".repeat(400));
+        assert!(cut.ends_with('…') && cut.chars().count() == 301, "{cut}");
+    }
 
     #[test]
     fn a_page_buffer_is_named_after_its_host_in_ascii() {

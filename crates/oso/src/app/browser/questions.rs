@@ -1,0 +1,366 @@
+//! What a page asks the person (ADR 0206, "Browsing", B4e): a JavaScript `alert`, `confirm` or
+//! `prompt`, a site's or a proxy's user name and password, and a file to upload, each asked in
+//! a prompt of oso's marked as the page's, and answered to the page. `state` decides; this
+//! opens the prompts and answers CEF.
+//!
+//! Must not depend on: how a frame is drawn, or CEF's own types.
+//!
+//! - A page's question opens only while oso's window has the keyboard, that page is selected
+//!   and has it, and no key sequence or composition is under way: ADR 0072's second exception.
+//!   Otherwise it waits. The keys of its first moments and a held key's repeats are dropped,
+//!   and a keyboard macro's replay never answers it.
+//! - A dialog names the site of the frame that asks, and the page's too when they differ. An
+//!   authentication says "(not encrypted)" before anything the site wrote when the address
+//!   that asks is `http:`. A chooser names no site, as CEF says none.
+//! - A file is uploaded only once the person said yes to its real path, after `files` checked
+//!   it off the UI thread.
+//! - An answer counts only from the question's own prompt.
+
+pub(super) mod files;
+mod state;
+
+use oso_browser::{Dialog, PageId};
+use oso_core::editor::BrowserRequest;
+use oso_core::minibuffer::{Kind as PromptKind, PromptId};
+
+use super::super::App;
+use super::names::{host_of, one_line};
+use crate::commands::browser::answers::{ANSWER, CONFIRMED, FILE, PASSWORD};
+pub(super) use state::Asked;
+use state::{Arrival, Question, Questions, Stage, Then};
+
+/// The question open, its prompt and when it opened.
+pub(super) struct Open {
+    question: Question<PageId>,
+    prompt: PromptId,
+    at: std::time::Instant,
+}
+
+/// The pages' questions, and the one open.
+#[derive(Default)]
+pub(super) struct PageQuestions {
+    state: Questions<PageId>,
+    open: Option<Open>,
+}
+
+impl App {
+    /// A page asked `asked`, `id` the question's.
+    pub(super) fn page_asked(&mut self, page: PageId, id: u32, asked: Asked) {
+        let questions = &mut self.browser.questions;
+        let open = questions.open.as_ref().map(|open| &open.question);
+        match questions.state.arrive(page, id, asked.clone(), open) {
+            Arrival::Waits => self.sync_questions(),
+            Arrival::No { say } => {
+                self.answer_no(&Question {
+                    page,
+                    id,
+                    asked,
+                    stage: Stage::Ask,
+                    chosen: Vec::new(),
+                });
+                if say {
+                    self.editor.echo("The page's further questions are refused");
+                }
+            }
+        }
+    }
+
+    /// `page`'s main frame shows another address: its counts start again.
+    pub(super) fn questions_page_moved(&mut self, page: PageId) {
+        self.browser.questions.state.page_moved(page);
+    }
+
+    /// `page`'s dialogs no longer stand, as it navigated; CEF gave them back.
+    pub(super) fn questions_dialogs_reset(&mut self, page: PageId) {
+        let questions = &mut self.browser.questions;
+        questions.state.dialogs_reset(page);
+        let open_dialog = (questions.open.as_ref()).is_some_and(|open| {
+            open.question.page == page && matches!(open.question.asked, Asked::Dialog { .. })
+        });
+        if open_dialog {
+            self.close_open_question();
+        }
+    }
+
+    /// `page` closed: its questions go; CEF gave them back.
+    pub(super) fn questions_page_closed(&mut self, page: PageId) {
+        self.browser.questions.state.page_closed(page);
+        if (self.browser.questions.open.as_ref()).is_some_and(|open| open.question.page == page) {
+            self.close_open_question();
+        }
+    }
+
+    /// Forgets the open question; its prompt, if still open, answers nothing.
+    fn close_open_question(&mut self) {
+        self.browser.questions.open = None;
+        self.dispatcher.set_page_question(None);
+    }
+
+    /// After each event: an open question whose prompt closed with no answer is dismissed;
+    /// then, if none is open and the person may be asked, the selected page's question opens.
+    pub(super) fn sync_questions(&mut self) {
+        let closed = (self.browser.questions.open.as_ref())
+            .is_some_and(|open| !self.editor.prompts().iter().any(|p| p.id() == open.prompt));
+        if closed && let Some(open) = self.browser.questions.open.take() {
+            self.dispatcher.set_page_question(None);
+            let then = open.question.dismissed();
+            self.question_then(then);
+        }
+        if self.browser.questions.open.is_some() || !self.may_ask_now() {
+            return;
+        }
+        let Some(page) = self.page_wanting_keys() else {
+            return;
+        };
+        if let Some(question) = self.browser.questions.state.take_for(page) {
+            self.open_question(question);
+        }
+    }
+
+    /// Whether a page's question may open now: oso's window has the keyboard, and no prompt,
+    /// key sequence or composition is under way, as for the install question.
+    fn may_ask_now(&self) -> bool {
+        self.terminals.focused
+            && self.editor.prompt().is_none()
+            && !self.dispatcher.keys_in_progress()
+            && self.editor.preedit().is_none()
+    }
+
+    /// Opens `question`'s prompt for its stage; if it cannot open, the question waits again.
+    fn open_question(&mut self, question: Question<PageId>) {
+        let page_host = self.page_host(question.page);
+        let prompt = match (&question.asked, &question.stage) {
+            (Asked::Dialog { dialog, origin }, _) => {
+                self.open_dialog(dialog, &says(origin, &page_host))
+            }
+            (
+                Asked::Auth {
+                    origin,
+                    host,
+                    realm,
+                    proxy,
+                },
+                stage,
+            ) => {
+                let asker = host_of(&format!("https://{host}/")).unwrap_or_else(|| "a host".into());
+                let plain = !*proxy
+                    && origin
+                        .get(..5)
+                        .is_some_and(|s| s.eq_ignore_ascii_case("http:"));
+                let warning = if plain { " (not encrypted)" } else { "" };
+                if let Stage::Password { .. } = stage {
+                    let label = format!("Password for {asker}{warning}: ");
+                    self.read_for_question(PASSWORD, label, PromptKind::Passphrase)
+                } else {
+                    let who = if *proxy { "The proxy" } else { "Page" };
+                    let realm = if realm.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" ({})", one_line(realm))
+                    };
+                    let label = format!("{who} {asker}{warning} asks for a user name{realm}: ");
+                    self.read_for_question(ANSWER, label, PromptKind::Text { history: None })
+                }
+            }
+            (Asked::Files { .. }, Stage::Upload { path }) => {
+                let path = one_line(&path.to_string_lossy());
+                self.editor
+                    .ask(format!("Upload {path} to {page_host}?"), CONFIRMED)
+                    .ok()
+            }
+            (Asked::Files { .. }, Stage::Another) => {
+                let question = format!("Choose another file to upload to {page_host}?");
+                self.editor.ask(question, CONFIRMED).ok()
+            }
+            (Asked::Files { .. }, _) => {
+                let label = "The page in this window asks for a file to upload: ".to_owned();
+                self.read_file_for_question(label)
+            }
+        };
+        match prompt {
+            Some(prompt) => {
+                self.dispatcher.set_page_question(Some(prompt));
+                self.browser.questions.open = Some(Open {
+                    question,
+                    prompt,
+                    at: std::time::Instant::now(),
+                });
+            }
+            None => self.browser.questions.state.wait_first(question),
+        }
+        self.request_redraw();
+    }
+
+    /// Opens a dialog's prompt, its label starting with `says`.
+    fn open_dialog(&mut self, dialog: &Dialog, says: &str) -> Option<PromptId> {
+        match dialog {
+            Dialog::Confirm { message } => {
+                let question = format!("{says}{}", one_line(message));
+                self.editor.ask(question, CONFIRMED).ok()
+            }
+            Dialog::Alert { message } => {
+                let label = format!("{says}{} (RET) ", one_line(message));
+                self.read_for_question(ANSWER, label, PromptKind::Text { history: None })
+            }
+            Dialog::Prompt { message, default } => {
+                let label = format!("{says}{} ", one_line(message));
+                let kind = PromptKind::Text { history: None };
+                let prompt = self.read_for_question(ANSWER, label, kind);
+                if let Some(prompt) = prompt {
+                    self.editor.offer_prompt_default(prompt, one_line(default));
+                }
+                prompt
+            }
+        }
+    }
+
+    /// Opens a prompt of `kind` that says `label`, whose answer runs `command`.
+    fn read_for_question(
+        &mut self,
+        command: &str,
+        label: String,
+        kind: PromptKind,
+    ) -> Option<PromptId> {
+        (self.dispatcher).read_for_host(&mut self.editor, command, |editor| {
+            editor.open_prompt(label, kind)
+        })
+    }
+
+    /// Opens a prompt for a file's path, completing as `C-x C-f` does, from the home directory;
+    /// `RET` gives what is typed unless the person moved to a row.
+    fn read_file_for_question(&mut self, label: String) -> Option<PromptId> {
+        let home = self.editor.home().map(std::path::Path::to_path_buf)?;
+        (self.dispatcher).read_for_host(&mut self.editor, FILE, |editor| {
+            let prompt = editor.open_file_prompt(&label, "", "~/", home)?;
+            editor.prefer_typed_input();
+            Ok(prompt)
+        })
+    }
+
+    /// The person answered: only an answer from the open question's own prompt counts.
+    pub(super) fn question_answered(&mut self, request: BrowserRequest) {
+        let BrowserRequest::PageAnswer { ok, text } = request else {
+            return;
+        };
+        let own = (self.browser.questions.open.as_ref())
+            .is_some_and(|open| !self.editor.prompts().iter().any(|p| p.id() == open.prompt));
+        let Some(open) = self.browser.questions.open.take().filter(|_| own) else {
+            return self.editor.echo("Nothing was asked");
+        };
+        self.dispatcher.set_page_question(None);
+        let question = open.question;
+        if !ok {
+            return self.question_then(question.dismissed());
+        }
+        let engine = self.browser.engine.borrow();
+        let Some(cef) = &engine.cef else {
+            return;
+        };
+        match (&question.asked, &question.stage) {
+            (Asked::Dialog { dialog, .. }, _) => {
+                let text =
+                    matches!(dialog, Dialog::Prompt { .. }).then(|| text.unwrap_or_default());
+                cef.answer_dialog(question.id, true, text.as_deref());
+                drop(engine);
+                self.browser.questions.state.count(&question);
+            }
+            (Asked::Auth { .. }, Stage::Password { user }) => {
+                cef.answer_auth(question.id, Some((user, &text.unwrap_or_default())));
+                drop(engine);
+                self.browser.questions.state.count(&question);
+            }
+            (Asked::Files { .. }, Stage::Ask) => {
+                drop(engine);
+                let typed = text.unwrap_or_default();
+                files::check_off_thread(&self.waker, question.id, typed);
+                self.browser.questions.state.check(question);
+            }
+            _ => {
+                drop(engine);
+                let then = question.answered(text);
+                self.question_then(then);
+            }
+        }
+        self.request_redraw();
+    }
+
+    /// Carries out what a question comes to: its next prompt waits first, or it is answered.
+    fn question_then(&mut self, then: Then<PageId>) {
+        match then {
+            Then::Next(question) => self.browser.questions.state.wait_first(question),
+            Then::No(question) => {
+                self.answer_no(&question);
+                self.browser.questions.state.count(&question);
+            }
+            Then::Files(question) => {
+                let engine = self.browser.engine.borrow();
+                if let Some(cef) = &engine.cef {
+                    cef.choose_files(question.id, &question.chosen);
+                }
+            }
+        }
+        self.request_redraw();
+    }
+
+    /// Answers `question` no: a dialog dismissed, an authentication or a chooser cancelled.
+    fn answer_no(&self, question: &Question<PageId>) {
+        let engine = self.browser.engine.borrow();
+        let Some(cef) = &engine.cef else {
+            return;
+        };
+        match question.asked {
+            Asked::Dialog { .. } => cef.answer_dialog(question.id, false, None),
+            Asked::Auth { .. } => cef.answer_auth(question.id, None),
+            Asked::Files { .. } => cef.choose_files(question.id, &[]),
+        }
+    }
+
+    /// Whether a key, or text, is dropped as a page's question just opened, or as a held
+    /// key's repeat while it is open.
+    pub(in crate::app) fn page_question_drops(&self, repeat: bool) -> bool {
+        let Some(open) = &self.browser.questions.open else {
+            return false;
+        };
+        let shown = self.editor.prompt().is_some_and(|p| p.id() == open.prompt);
+        let now = std::time::Instant::now();
+        shown && crate::app::browser_update::drops(open.at, now, repeat)
+    }
+
+    /// The host of the address `page` shows, in ASCII, or `the page`.
+    fn page_host(&self, page: PageId) -> String {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter())
+            .find(|shown| shown.id == Some(page))
+            .and_then(|shown| host_of(shown.address()))
+            .unwrap_or_else(|| "the page".into())
+    }
+}
+
+/// How a dialog's label starts: the site of the frame at `origin` says, and, when it is not
+/// the page's own, the page's too.
+fn says(origin: &str, page_host: &str) -> String {
+    match host_of(origin) {
+        Some(frame) if frame != page_host => {
+            format!("An embedded page at {frame} on {page_host} says: ")
+        }
+        _ => format!("Page {page_host} says: "),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::says;
+
+    #[test]
+    fn a_dialog_names_the_frame_that_asks() {
+        assert_eq!(
+            says("https://bank.example/x", "bank.example"),
+            "Page bank.example says: "
+        );
+        assert_eq!(
+            says("https://ads.example/", "bank.example"),
+            "An embedded page at ads.example on bank.example says: "
+        );
+        assert_eq!(says("", "bank.example"), "Page bank.example says: ");
+    }
+}

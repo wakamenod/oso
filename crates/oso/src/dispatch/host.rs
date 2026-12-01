@@ -98,7 +98,12 @@ impl Dispatcher {
         }
         match open(editor) {
             Ok(prompt) => {
-                self.reading.push(Reading::run(id, None, prompt));
+                // A passphrase's command runs as one, its effects out of the log (ADR 0072).
+                let passphrase = (editor.prompt())
+                    .is_some_and(|p| p.kind() == oso_core::minibuffer::Kind::Passphrase);
+                let mut reading = Reading::run(id, None, prompt);
+                reading.passphrase = passphrase;
+                self.reading.push(reading);
                 Some(prompt)
             }
             Err(error) => {

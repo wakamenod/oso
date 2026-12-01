@@ -38,6 +38,7 @@ mod names;
 mod other;
 mod pages;
 mod profile;
+mod questions;
 mod refusals;
 mod shots;
 mod start;
@@ -81,6 +82,8 @@ pub enum Told {
     Cef(Event),
     /// A page's snapshot was read and decoded (B3c).
     Shot(Box<shots::Decoded>),
+    /// A thread checked a file given to a page's chooser (B4e).
+    FileChecked(questions::files::Checked),
     /// A thread chose a place for a download, or could not (B4d).
     DownloadPlaced(downloads::Placed),
     /// A page's text was read and built, or why it could not be (B4c).
@@ -113,6 +116,8 @@ pub(super) struct Browser {
     /// Downloads on their way, and what was refused each page since its last load (B4d).
     downloads: Vec<downloads::Going>,
     refused: Vec<(PageId, String)>,
+    /// What pages asked the person (B4e).
+    questions: questions::PageQuestions,
 }
 
 impl Browser {
@@ -135,6 +140,7 @@ impl Browser {
             text_generation: 0,
             downloads: Vec::new(),
             refused: Vec::new(),
+            questions: questions::PageQuestions::default(),
         }
     }
 }
@@ -251,6 +257,7 @@ impl App {
             Told::Shot(decoded) => self.page_shot_decoded(*decoded),
             Told::PageText(built) => self.page_text_built(built.map(|built| *built)),
             Told::DownloadPlaced(placed) => self.download_placed(placed),
+            Told::FileChecked(checked) => self.page_file_checked(checked),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
         }
     }
@@ -274,6 +281,7 @@ impl App {
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
                 | BrowserRequest::HintCancel => self.hint_request(request),
+                BrowserRequest::PageAnswer { .. } => self.question_answered(request),
                 BrowserRequest::PageText(_) | BrowserRequest::FollowPageLink { .. } => {
                     self.text_request(request);
                 }
@@ -292,6 +300,7 @@ impl App {
         self.sync_pages();
         self.sync_hints();
         self.sync_page_texts();
+        self.sync_questions();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's
@@ -321,13 +330,17 @@ impl App {
             Event::Closed(page) => {
                 log::debug!("the browser's page {page:?} closed");
                 self.browser.engine.borrow_mut().closed(page);
+                self.questions_page_closed(page);
                 self.browser_closed_for_restart();
             }
             Event::RendererGone { page, why, code } => {
                 log::warn!("the browser's page {page:?} lost its renderer: {why} ({code})");
                 self.page_renderer_gone(page, &format!("{why} (code {code})"));
             }
-            Event::Address { page, address } => self.page_address(page, address),
+            Event::Address { page, address } => {
+                self.questions_page_moved(page);
+                self.page_address(page, address);
+            }
             Event::Title { page, title } => {
                 self.page_title(page, title);
                 self.retitle_visit(page);
@@ -357,6 +370,32 @@ impl App {
                 log::info!("oso-process-spawn: CEF starts its {kind:?} helper {program:?}");
             }
             Event::Refused { page, refusal } => self.page_refused(page, &refusal),
+            Event::Dialog {
+                page,
+                id,
+                origin,
+                dialog,
+            } => self.page_asked(page, id, questions::Asked::Dialog { dialog, origin }),
+            Event::DialogsReset(page) => self.questions_dialogs_reset(page),
+            Event::Auth {
+                page,
+                id,
+                origin,
+                host,
+                realm,
+                proxy,
+            } => {
+                let asked = questions::Asked::Auth {
+                    origin,
+                    host,
+                    realm,
+                    proxy,
+                };
+                self.page_asked(page, id, asked);
+            }
+            Event::FileChooser { page, id, multiple } => {
+                self.page_asked(page, id, questions::Asked::Files { multiple });
+            }
             Event::Download { page, id, state } => self.page_download(page, id, state),
             Event::SwitchDropped(name) => {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");

@@ -22,6 +22,7 @@ use super::{App, UserEvent, Waker};
 
 mod extensions;
 mod install;
+pub(super) use install::drops;
 
 pub(super) use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};

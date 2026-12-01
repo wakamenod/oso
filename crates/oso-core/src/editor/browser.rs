@@ -37,6 +37,9 @@ pub enum BrowserRequest {
     HintBack,
     /// Take the labels away, following nothing (`C-g`, or a key the labels do not take).
     HintCancel,
+    /// The person answered what a page asked (B4e): a dialog, an authentication or a file
+    /// chooser, `ok` for yes or a given answer, with `text`, the answer typed, if any.
+    PageAnswer { ok: bool, text: Option<String> },
     /// Read the page buffer's page as text, into its text buffer (`browser-page-text`, B4c).
     PageText(BufferId),
     /// Open the link whose mark, `[n]` in the text or its line in the list of links, holds the

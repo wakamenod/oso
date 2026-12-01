@@ -35,6 +35,12 @@ impl Dispatcher {
         self.keymaps.hinting = on;
     }
 
+    /// A web page's question opened in `prompt`, or none is open (B4e): a keyboard macro's
+    /// replay never answers it.
+    pub(crate) fn set_page_question(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
+        self.macros.page_question = prompt;
+    }
+
     /// A key the link hints' keymap does not bind: ends them, and the key does not run, as a
     /// mistyped label must not act (B4b).
     pub(super) fn hints_unbound(&mut self, editor: &mut Editor) -> oso_core::command::Effects {

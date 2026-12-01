@@ -108,6 +108,8 @@ const TABLES: &[&[Command]] = &[
     browser::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::page::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::answers::COMMANDS,
     calendar::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
@@ -941,6 +943,10 @@ mod tests {
             "browser-link-hints-new-page",
             "browser-page-text",
             "browser-page-text-follow",
+            "browser-page-answer",
+            "browser-page-confirmed",
+            "browser-page-password",
+            "browser-page-file",
             "browser-hint-key",
             "browser-hint-back",
             "browser-hint-cancel",

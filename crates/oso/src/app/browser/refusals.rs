@@ -43,6 +43,7 @@ fn refused_line(refusal: &Refusal) -> String {
         Refusal::Certificate => "The page's certificate was refused".into(),
         Refusal::Permission(kind) => format!("The page asked for {kind}: refused"),
         Refusal::NewTab => "The page tried to open a new tab: refused".into(),
+        Refusal::FileChooser => "The page asked for a folder or a file to save to: refused".into(),
     }
 }
 

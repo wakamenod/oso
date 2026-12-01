@@ -443,7 +443,10 @@ app by its path and bundle id.
   install a verified CEF build opens from the updater's result, as "Updates and signing" says.
   It is guarded instead by the person's idleness with the window focused, by discarding the
   first 500 ms of keys and repeats, and by an answer typed out as `yes` or `no` and RET, with no
-  default. Every other question still opens only from a command.
+  default. A second exception, at B4e (the author's choice, 2026-12-01): what a page asks the
+  person, a dialog, an authentication or a file to upload, opens from the page's event, but only
+  while that page is selected and has the keyboard, marked as the page's, the first 500 ms of
+  keys and repeats discarded. Every other question still opens only from a command.
   [ADR 0087](0087-finding-files-writing-under-a-new-name-and-large-files.md), which restates the
   rule for its own prompts, is unchanged.
 - [ADR 0085](0085-agent-channel-and-oso-mcp.md), the threat model: a remote attacker's text
@@ -1889,3 +1892,52 @@ list, no recorded hashes.
   `prepare`, `Prepared`, `Loaded`, `Page`), `Settings::extensions` and `Event::ContextReady`;
   oso-core's `BrowserRequest::{ExtensionPrompt, ExtensionPage}`. Commands: `browser-extension`,
   `browser-extension-page`.
+
+### B4e-1. What a page asks: dialogs, authentication and files
+
+The author's choices (2026-12-01, through the orchestrator): B4e is two pull requests, this
+one and the popups'; a question before a page is left is answered "leave"; HTTP authentication
+over `http:` is allowed, said to be not encrypted; a page's questions past three in one load are
+refused; a folder chooser is refused; each upload is confirmed with its real path, and a chooser
+of several asks whether to choose another; an embedded page's dialog names its own site.
+
+- **Held, then answered** (`handlers::dialogs`): JavaScript's `alert`, `confirm` and `prompt`
+  (`OnJSDialog`), a site's or a proxy's HTTP authentication (`GetAuthCredentials`, on CEF's IO
+  thread) and a chooser of one file or several (`OnFileDialog`) are held, CEF's callback kept,
+  and told to oso with the address of the frame or the request that asks (`Event::Dialog`,
+  `Event::Auth`, `Event::FileChooser`), which answers later (`Cef::answer_dialog`,
+  `Cef::answer_auth`, `Cef::choose_files`). A question of a page that is not open, as one that
+  closed meanwhile, is given back at once. A question before a page is left is answered "leave";
+  a folder chooser and a save chooser are refused (`Refusal::FileChooser`). When CEF resets a
+  page's dialogs, as it navigates, they are given back (`Event::DialogsReset`), and the questions
+  of a page that closes too. CEF's own dialogs are never shown. CEF gives a login to `GetAuthCredentials` only with
+  the switch `disable-chrome-login-prompt`, which oso adds and allows; without it, Chrome's own
+  login prompt, which oso cannot show, took it.
+- **When they open** (`app::browser::questions`, deciding in `questions::state`; ADR 0072's
+  second exception): only while oso's window has the keyboard, the page that asks is selected
+  and has it, and no prompt, key sequence or composition is under way, as for the install
+  question; otherwise the question waits. The keys of its first 500 ms and a held key's repeats
+  are dropped, and a keyboard macro's replay stops at it. One question waits for each page;
+  another that comes meanwhile is answered no. A page's main frame load asks at most three
+  dialogs and three authentications, answered or dismissed; the rest are answered no, and the
+  echo area says "The page's further questions are refused" once. A question whose prompt cannot
+  open waits again.
+- **How they read:** a dialog "Page HOST says: MESSAGE", or "An embedded page at FRAME on HOST
+  says: MESSAGE" when the frame that asks is another site's; the hosts in ASCII, MESSAGE a
+  site's text on one line, without control, bidi or invisible characters, at most 300
+  characters. `alert` is dismissed by RET or `C-g`; `confirm` is a `y`/`n` question, `n` and
+  `C-g` saying no; `prompt` reads a text, `M-n` giving the page's default, `C-g` cancelling. An
+  authentication reads a user name, "Page HOST (not encrypted) asks for a user name (REALM): ",
+  the marker there when the address that asks is `http:`, then a password as a passphrase; `C-g`
+  at either cancels it. A chooser reads a path as `C-x C-f` does, from `~/`, RET giving what is
+  typed unless a row was moved to; once checked, it asks "Upload REALPATH to HOST?", and a
+  chooser of several then "Choose another file to upload to HOST?", `n` or `C-g` giving the files
+  said yes to. Each answer runs a `Person` command, `browser-page-answer`, `-confirmed`,
+  `-password` or `-file`, which asks the host (`BrowserRequest::PageAnswer`); only an answer from
+  the question's own prompt counts, and one that a secret was yanked into is refused.
+- **A file given** is checked on `oso-page-file`: an absolute path to a regular file, neither
+  its name nor the name it leads to one that may hold secrets (ADR 0044); else the echo area
+  says why and the chooser asks again.
+- **New public items:** in oso-browser, `Dialog`, `Event::Dialog`, `Event::DialogsReset`,
+  `Event::Auth`, `Event::FileChooser`, `Refusal::FileChooser`, `Cef::answer_dialog`,
+  `Cef::answer_auth` and `Cef::choose_files`; in oso-core, `BrowserRequest::PageAnswer`.

@@ -9,6 +9,7 @@
 //! Must not depend on: processes, files or `bindings`; a command asks the host through the
 //! editor.
 
+pub(crate) mod answers;
 pub(crate) mod page;
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};

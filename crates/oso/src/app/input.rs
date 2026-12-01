@@ -114,7 +114,8 @@ impl App {
     /// Turns a key event from the window into a key press, and handles it.
     pub(super) fn handle_key_event(&mut self, event_loop: &Loop<'_>, input: &KeyInput<'_>) {
         if let Some(key) = keys::from_event(input, self.modifiers) {
-            // The CEF install's question drops what was typed as it opened (ADR 0206, B7b).
+            // The CEF install's question, and a page's, drop what was typed as they opened
+            // (ADR 0206, B7b, B4e).
             if self.install_question_drops(input.repeat) {
                 return;
             }
@@ -207,8 +208,9 @@ impl App {
         self.apply(event_loop, effects);
     }
 
-    /// Whether the question to install a CEF build, just opened on its own, drops a key or
-    /// text: in its first moments, or a held key's repeat (ADR 0206, step B7b).
+    /// Whether the question to install a CEF build, or a page's question, just opened on its
+    /// own, drops a key or text: in its first moments, or a held key's repeat (ADR 0206, steps
+    /// B7b and B4e).
     pub(super) fn install_question_drops(&self, repeat: bool) -> bool {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         return self.browser_answer_dropped(repeat);

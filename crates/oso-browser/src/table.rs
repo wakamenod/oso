@@ -10,8 +10,8 @@ use oso_platform::library::Library;
 
 use crate::capi::{
     cef_app_t, cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dictionary_value_t,
-    cef_main_args_t, cef_request_context_t, cef_settings_t, cef_string_map_t, cef_string_t,
-    cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
+    cef_main_args_t, cef_request_context_t, cef_settings_t, cef_string_list_t, cef_string_map_t,
+    cef_string_t, cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
 };
 
 /// The functions, each with the signature its header gives for the pinned API version.
@@ -59,6 +59,12 @@ pub(crate) struct Table {
     pub(crate) string_map_free: unsafe extern "C" fn(cef_string_map_t),
     /// `void cef_string_utf16_clear(cef_string_utf16_t*)`.
     pub(crate) string_clear: unsafe extern "C" fn(*mut cef_string_t),
+    /// `cef_string_list_t cef_string_list_alloc(void)` (B4e).
+    pub(crate) string_list_alloc: unsafe extern "C" fn() -> cef_string_list_t,
+    /// `void cef_string_list_append(cef_string_list_t, const cef_string_t*)`: a copy.
+    pub(crate) string_list_append: unsafe extern "C" fn(cef_string_list_t, *const cef_string_t),
+    /// `void cef_string_list_free(cef_string_list_t)`.
+    pub(crate) string_list_free: unsafe extern "C" fn(cef_string_list_t),
 }
 
 impl Table {
@@ -91,6 +97,9 @@ impl Table {
             string_map_key: find!(c"cef_string_map_key"),
             string_map_free: find!(c"cef_string_map_free"),
             string_clear: find!(c"cef_string_utf16_clear"),
+            string_list_alloc: find!(c"cef_string_list_alloc"),
+            string_list_append: find!(c"cef_string_list_append"),
+            string_list_free: find!(c"cef_string_list_free"),
         })
     }
 }
