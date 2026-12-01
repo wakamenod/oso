@@ -116,44 +116,79 @@ pub(super) fn prepare_with(browser: &Path, extensions: &[(&Extension, &[[u8; 32]
             return prepared;
         }
     };
-    for &(extension, publishers) in extensions {
-        if store.withdrawn(extension) {
-            prepared.said.push(format!(
-                "{} is not loaded: the Chrome Web Store no longer has it",
-                extension.title
-            ));
-            continue;
-        }
-        let versions = match store.versions(extension) {
-            Ok(versions) => versions,
-            Err(e) => {
-                let why = format!("{}: its packages cannot be read: {e}", extension.title);
-                prepared.said.push(why);
-                continue;
-            }
-        };
-        if versions.is_empty() {
-            prepared.said.push(format!(
-                "{} is not fetched yet: browser-update-check fetches it, and it loads from the browser's next start",
-                extension.title
-            ));
-        }
-        for version in versions.iter().take(MOST_TRIED) {
-            let package = store.package(extension, version);
-            match unpacked(&package, run.path(), extension, version, publishers) {
-                Ok(loaded) => {
-                    prepared.loaded.push(loaded);
-                    break;
-                }
-                Err(why) => prepared.said.push(format!(
-                    "{} {version} was not loaded: {why}",
-                    extension.title
-                )),
-            }
-        }
+    // Each on a thread of its own, so that the first page waits for the longest, not the sum.
+    let (store, path) = (&store, run.path());
+    let each: Vec<(Vec<String>, Option<Loaded>)> = std::thread::scope(|scope| {
+        let threads: Vec<_> = (extensions.iter())
+            .map(|&(extension, publishers)| {
+                let one = move || one(store, path, extension, publishers);
+                let thread = std::thread::Builder::new()
+                    .name("oso-browser-extension".into())
+                    .spawn_scoped(scope, one);
+                (thread, one)
+            })
+            .collect();
+        (threads.into_iter())
+            .map(|(thread, one)| match thread {
+                Ok(thread) => thread
+                    .join()
+                    .unwrap_or_else(|_| (vec!["an extension's preparation panicked".into()], None)),
+                // Without a thread, here.
+                Err(_) => one(),
+            })
+            .collect()
+    });
+    for (said, loaded) in each {
+        prepared.said.extend(said);
+        prepared.loaded.extend(loaded);
     }
     prepared.run = Some(run);
     prepared
+}
+
+/// Gets `extension` ready in `run`, from its newest kept package or the one before: what to say,
+/// and the extension if it is ready.
+fn one(
+    store: &Store,
+    run: &Path,
+    extension: &Extension,
+    publishers: &[[u8; 32]],
+) -> (Vec<String>, Option<Loaded>) {
+    let mut said = Vec::new();
+    if store.withdrawn(extension) {
+        said.push(format!(
+            "{} is not loaded: the Chrome Web Store no longer has it",
+            extension.title
+        ));
+        return (said, None);
+    }
+    let versions = match store.versions(extension) {
+        Ok(versions) => versions,
+        Err(e) => {
+            said.push(format!(
+                "{}: its packages cannot be read: {e}",
+                extension.title
+            ));
+            return (said, None);
+        }
+    };
+    if versions.is_empty() {
+        said.push(format!(
+            "{} is not fetched yet: browser-update-check fetches it, and it loads from the browser's next start",
+            extension.title
+        ));
+    }
+    for version in versions.iter().take(MOST_TRIED) {
+        let package = store.package(extension, version);
+        match unpacked(&package, run, extension, version, publishers) {
+            Ok(loaded) => return (said, Some(loaded)),
+            Err(why) => said.push(format!(
+                "{} {version} was not loaded: {why}",
+                extension.title
+            )),
+        }
+    }
+    (said, None)
 }
 
 /// Verifies `package` as `extension`'s while copying its archive into `run`, and unpacks that

@@ -184,14 +184,18 @@ fn an_extension_the_store_withdrew_is_marked_until_offered_again() {
 }
 
 #[test]
-#[ignore = "reaches the Chrome Web Store: OSO_EXT_BROWSER names a scratch browser/ directory"]
+#[ignore = "reaches the Chrome Web Store: OSO_EXT_BROWSER names a scratch browser/ directory, OSO_EXT_NAME the extension"]
 fn a_real_check_fetches_from_the_store() {
     let browser = std::env::var_os("OSO_EXT_BROWSER").expect("OSO_EXT_BROWSER");
+    let name = std::env::var("OSO_EXT_NAME").unwrap_or_else(|_| "ublock-origin-lite".into());
+    let extension = (crate::extensions::EXTENSIONS.iter())
+        .find(|extension| extension.name == name)
+        .expect("an extension oso pins");
     let found = check_with(
         &crate::fetching::Curl,
         Path::new(&browser),
         "158.0.8127.89",
-        &[&crate::extensions::EXTENSIONS[0]],
+        &[extension],
         &[crate::extensions::PUBLISHER],
         SystemTime::now(),
     )

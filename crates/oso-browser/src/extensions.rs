@@ -5,13 +5,15 @@
 //! day; [`prepare`] verifies the newest kept package again at each start of CEF and unpacks it
 //! afresh into a directory of that start's own, for `--load-extension`: Chromium writes into a
 //! loaded extension's directory, and a process of the same user could change one kept, so
-//! nothing unpacked is trusted from one start to the next.
+//! nothing unpacked is trusted from one start to the next. [`native_hosts`] writes the one native
+//! messaging manifest oso allows, 1Password's, only while 1Password is listed (B5b).
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
 mod answer;
 mod check;
 mod crx;
+mod host;
 mod manifest;
 mod prepare;
 mod store;
@@ -23,6 +25,7 @@ use std::cmp::Ordering;
 use std::fmt;
 
 pub use check::{Fetched, Report, check};
+pub use host::native_hosts;
 pub use manifest::Page;
 pub use prepare::{Loaded, Prepared, prepare};
 
@@ -38,11 +41,21 @@ pub struct Extension {
 }
 
 /// The extensions oso may load, and no other (ADR 0206, Q12): each from the Chrome Web Store.
-pub const EXTENSIONS: &[Extension] = &[Extension {
-    name: "ublock-origin-lite",
-    title: "uBlock Origin Lite",
-    id: "ddkjiahejlhfcafbddmgiahcphecmpfh",
-}];
+pub const EXTENSIONS: &[Extension] = &[
+    Extension {
+        name: "ublock-origin-lite",
+        title: "uBlock Origin Lite",
+        id: "ddkjiahejlhfcafbddmgiahcphecmpfh",
+    },
+    Extension {
+        name: ONE_PASSWORD,
+        title: "1Password",
+        id: "aeblfdkhhhdcdjpifhhbdiojplfjncoa",
+    },
+];
+
+/// 1Password's name in `config.toml`, whose host oso names only while it is listed (B5b).
+const ONE_PASSWORD: &str = "1password";
 
 /// oso's dev-only probe (ADR 0206, B5b), which a dev build gives [`prepare`]: an extension of
 /// oso's own that tries what an extension may open and read outside oso's pages, proved by a

@@ -159,7 +159,7 @@ const PROBE: crate::extensions::Probe = crate::extensions::Probe {
         id: "igeikjelcenconobjbglhikgaennhdee",
     },
     publisher: PUBLISHER,
-    version: "1.0",
+    version: "1.1",
     package: include_bytes!("testdata/probe.crx"),
 };
 
@@ -171,7 +171,7 @@ const STRANGER: crate::extensions::Probe = crate::extensions::Probe {
         id: "igeikjelcenconobjbglhikgaennhdee",
     },
     publisher: [0; 32],
-    version: "1.0",
+    version: "1.1",
     package: include_bytes!("testdata/probe.crx"),
 };
 
@@ -192,6 +192,6 @@ fn the_probe_loads_with_its_stand_in_publisher_only() {
     assert!(refused.loaded.is_empty());
     assert_eq!(
         refused.said,
-        ["oso probe 1.0 was not loaded: it has no proof by the Chrome Web Store"]
+        ["oso probe 1.1 was not loaded: it has no proof by the Chrome Web Store"]
     );
 }

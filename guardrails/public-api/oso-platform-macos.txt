@@ -633,6 +633,7 @@ pub fn oso_platform::signature::Sha256::update(&mut self, &[u8])
 impl core::default::Default for oso_platform::signature::Sha256
 pub fn oso_platform::signature::Sha256::default() -> Self
 pub fn oso_platform::signature::check_entitlements(&std::path::Path, &[&str]) -> core::result::Result<(), oso_platform::signature::SignatureError>
+pub fn oso_platform::signature::check_signed_by_team(&std::path::Path, &str, &str) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::check_signed_like_this_app(&std::path::Path) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error::Result<[u8; 32]>
 pub fn oso_platform::signature::own_signer() -> core::result::Result<oso_platform::signature::Signer, oso_platform::signature::SignatureError>

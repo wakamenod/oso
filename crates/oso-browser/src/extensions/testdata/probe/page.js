@@ -29,7 +29,20 @@ async function attempt(name, act) {
   tell();
 }
 
+// Whether Chromium finds the probe's native messaging host, `com.oso.probe`, which a check puts
+// in the profile's `NativeMessagingHosts/` by hand: "Native host has exited." means it was found
+// and started, "Specified native messaging host not found." that it was not.
+function nativeHost() {
+  return new Promise((done) => {
+    chrome.runtime.sendNativeMessage('com.oso.probe', { ping: 1 }, () => {
+      const error = chrome.runtime.lastError;
+      done(error ? error.message : 'answered');
+    });
+  });
+}
+
 async function probe() {
+  results.native = await nativeHost();
   results.page = readFile();
   tell();
   const answer = await chrome.runtime.sendMessage({ to: 'worker' });
