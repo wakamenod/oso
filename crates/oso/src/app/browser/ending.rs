@@ -84,7 +84,11 @@ fn shut_down(engine: &mut Engine, cef: Cef) {
     log::info!("CefShutdown starts");
     let started = Instant::now();
     match cef.shutdown() {
-        Ok(()) => log::info!("CefShutdown took {:?}", started.elapsed()),
+        Ok(()) => {
+            log::info!("CefShutdown took {:?}", started.elapsed());
+            // No page can be made in it any more.
+            engine.popup_spare = None;
+        }
         Err(cef) => {
             log::warn!("CefShutdown was not called, as a page is still open");
             engine.cef = Some(cef);
@@ -94,8 +98,12 @@ fn shut_down(engine: &mut Engine, cef: Cef) {
 
 /// Asks every page to close and lets CEF work until each has, at most [`CLOSE_LIMIT`].
 fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
-    for id in engine.pages.iter().filter_map(|page| page.id) {
-        cef.close(id);
+    cef.set_popup_parent(None);
+    for page in &mut engine.pages {
+        if let Some(id) = page.id {
+            page.closing = true;
+            cef.close(id);
+        }
     }
     let started = Instant::now();
     loop {

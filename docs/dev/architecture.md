@@ -369,7 +369,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   B4e) is held by `oso-browser` with CEF's callback and asked in a prompt opened through
   `Dispatcher::read_for_host` or `Editor::ask` while the page is selected and oso has the
   keyboard; a file's path is checked on `oso-page-file`, and the answer goes back through
-  `Cef::answer_dialog`, `answer_auth` or `choose_files`.
+  `Cef::answer_dialog`, `answer_auth` or `choose_files`. A page's new window
+  (`app/browser/popups.rs`, B4e-2) is made by CEF in the hidden spare view the app sets aside
+  through `Cef::set_popup_parent`; `Event::Popup` gives it to the app, which keeps that view as
+  the new page's in a page buffer of its own and sets aside another.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

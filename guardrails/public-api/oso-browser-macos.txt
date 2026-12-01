@@ -297,6 +297,11 @@ pub oso_browser::Event::Loading::loading: bool
 pub oso_browser::Event::Loading::page: oso_browser::PageId
 pub oso_browser::Event::Opened
 pub oso_browser::Event::Opened::address: alloc::string::String
+pub oso_browser::Event::Popup
+pub oso_browser::Event::Popup::address: alloc::string::String
+pub oso_browser::Event::Popup::foreground: bool
+pub oso_browser::Event::Popup::opener: oso_browser::PageId
+pub oso_browser::Event::Popup::page: oso_browser::PageId
 pub oso_browser::Event::Progress
 pub oso_browser::Event::Progress::page: oso_browser::PageId
 pub oso_browser::Event::Progress::percent: u8
@@ -348,11 +353,25 @@ impl core::fmt::Debug for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum oso_browser::PopupRefused
+pub oso_browser::PopupRefused::Busy
+pub oso_browser::PopupRefused::NoGesture
+pub oso_browser::PopupRefused::TooMany
+impl core::clone::Clone for oso_browser::PopupRefused
+pub fn oso_browser::PopupRefused::clone(&self) -> oso_browser::PopupRefused
+impl core::cmp::Eq for oso_browser::PopupRefused
+impl core::cmp::PartialEq for oso_browser::PopupRefused
+pub fn oso_browser::PopupRefused::eq(&self, &oso_browser::PopupRefused) -> bool
+impl core::fmt::Debug for oso_browser::PopupRefused
+pub fn oso_browser::PopupRefused::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_browser::PopupRefused
+impl core::marker::StructuralPartialEq for oso_browser::PopupRefused
 pub enum oso_browser::Refusal
 pub oso_browser::Refusal::Certificate
 pub oso_browser::Refusal::FileChooser
 pub oso_browser::Refusal::NewTab
 pub oso_browser::Refusal::Permission(&'static str)
+pub oso_browser::Refusal::Popup(oso_browser::PopupRefused)
 pub oso_browser::Refusal::Scheme(alloc::string::String)
 impl core::clone::Clone for oso_browser::Refusal
 pub fn oso_browser::Refusal::clone(&self) -> oso_browser::Refusal
@@ -376,6 +395,7 @@ pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_v
 pub fn oso_browser::Cef::open_pages(&self) -> usize
 pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
+pub fn oso_browser::Cef::set_popup_parent(&self, core::option::Option<(core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32)>)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
 pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
 impl oso_browser::Cef

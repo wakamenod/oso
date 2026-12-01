@@ -11,7 +11,7 @@ use crate::capi::{
 use crate::strings;
 
 /// The most UTF-16 units of an address told: a `data:` address can hold a whole page.
-const ADDRESS_UNITS: usize = 4096;
+pub(super) const ADDRESS_UNITS: usize = 4096;
 /// The most UTF-16 units of a title told.
 const TITLE_UNITS: usize = 512;
 
@@ -51,6 +51,7 @@ unsafe extern "C" fn on_address_change(
     // SAFETY: as above.
     unsafe { give_back(browser) };
     if let (Some(page), true, Some(address)) = (page, main, address) {
+        super::popups::page_moved(hooks, page);
         (hooks.events)(Event::Address { page, address });
     }
 }
@@ -111,7 +112,7 @@ fn percent(progress: f64) -> u8 {
 /// # Safety
 ///
 /// `string` is a valid string of CEF's, for the call.
-unsafe fn cut(string: *const cef_string_t, most: usize) -> String {
+pub(super) unsafe fn cut(string: *const cef_string_t, most: usize) -> String {
     // SAFETY: the caller's promise.
     let units = unsafe { strings::units(string) };
     String::from_utf16_lossy(&units[..units.len().min(most)])

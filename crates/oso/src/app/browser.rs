@@ -37,6 +37,7 @@ mod input;
 mod names;
 mod other;
 mod pages;
+mod popups;
 mod probe;
 mod profile;
 mod questions;
@@ -164,6 +165,8 @@ struct Engine {
     /// CEF's context is ready, so pages may be made: one made before it, while the extensions
     /// load, never loaded its first address (B5).
     ready: bool,
+    /// The hidden view set aside for a page's next new window, while CEF runs (B4e-2).
+    popup_spare: Option<oso_platform::window::ChildView>,
 }
 
 /// Where CEF is in its life.
@@ -220,9 +223,10 @@ impl Engine {
         }
     }
 
-    /// Asks every open page to close, once.
+    /// Asks every open page to close, once; no new window is made after.
     fn close_all(&mut self) {
         if let Some(cef) = &self.cef {
+            cef.set_popup_parent(None);
             for page in self.pages.iter_mut().filter(|page| !page.closing) {
                 if let Some(id) = page.id {
                     page.closing = true;
@@ -232,9 +236,15 @@ impl Engine {
         }
     }
 
-    /// CEF closed `id`: its page has no browser any more, and goes with a buffer that has.
-    fn closed(&mut self, id: PageId) {
+    /// CEF closed `id`: its page has no browser any more, and goes with a buffer that has. The
+    /// buffer of a page that closed by itself, which oso did not ask, as a new window does with
+    /// `window.close()` (B4e-2).
+    fn closed(&mut self, id: PageId) -> Option<oso_core::buffer::BufferId> {
+        let mut itself = None;
         if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(id)) {
+            if !page.closing && !page.gone {
+                itself = Some(page.buffer);
+            }
             page.id = None;
             page.view = None;
             page.closing = false;
@@ -243,6 +253,7 @@ impl Engine {
             page.shot.forget();
         }
         self.pages.retain(|page| page.id.is_some() || !page.gone);
+        itself
     }
 }
 
@@ -330,8 +341,11 @@ impl App {
         match event {
             Event::Closed(page) => {
                 log::debug!("the browser's page {page:?} closed");
-                self.browser.engine.borrow_mut().closed(page);
+                let itself = self.browser.engine.borrow_mut().closed(page);
                 self.questions_page_closed(page);
+                if let Some(buffer) = itself {
+                    self.page_closed_itself(buffer);
+                }
                 self.browser_closed_for_restart();
             }
             Event::RendererGone { page, why, code } => {
@@ -372,33 +386,17 @@ impl App {
                 log::info!("oso-process-spawn: CEF starts its {kind:?} helper {program:?}");
             }
             Event::Refused { page, refusal } => self.page_refused(page, &refusal),
-            Event::Dialog {
-                page,
-                id,
-                origin,
-                dialog,
-            } => self.page_asked(page, id, questions::Asked::Dialog { dialog, origin }),
-            Event::DialogsReset(page) => self.questions_dialogs_reset(page),
-            Event::Auth {
-                page,
-                id,
-                origin,
-                host,
-                realm,
-                proxy,
-            } => {
-                let asked = questions::Asked::Auth {
-                    origin,
-                    host,
-                    realm,
-                    proxy,
-                };
-                self.page_asked(page, id, asked);
-            }
-            Event::FileChooser { page, id, multiple } => {
-                self.page_asked(page, id, questions::Asked::Files { multiple });
-            }
+            event @ Event::Dialog { .. } => self.page_question_told(event),
+            event @ Event::DialogsReset(_) => self.page_question_told(event),
+            event @ Event::Auth { .. } => self.page_question_told(event),
+            event @ Event::FileChooser { .. } => self.page_question_told(event),
             Event::Download { page, id, state } => self.page_download(page, id, state),
+            Event::Popup {
+                opener,
+                page,
+                address,
+                foreground,
+            } => self.page_popup(opener, page, address, foreground),
             Event::SwitchDropped(name) => {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
             }

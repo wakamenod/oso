@@ -263,6 +263,19 @@ impl Cef {
         });
     }
 
+    /// Sets aside `parent`, a hidden view of oso's window (an `NSView *` that must outlive the
+    /// page made in it) `width` x `height` points, for a page's next new window, or none: CEF
+    /// makes the new page in it, and [`Event::Popup`] says so, after which the view is that
+    /// page's and oso sets aside another (B4e-2). Until one is, a new window is refused.
+    pub fn set_popup_parent(&self, parent: Option<(NonNull<c_void>, u32, u32)>) {
+        self.hooks.pages().popups.parent =
+            parent.map(|(view, width, height)| handlers::popups::Parent {
+                view,
+                width,
+                height,
+            });
+    }
+
     /// Tells `page` it is shown in no window (`WasHidden`), so that it stops drawing, or shown
     /// again. The caller hides or shows its view.
     pub fn set_hidden(&self, page: PageId, hidden: bool) {
