@@ -14,6 +14,7 @@
 //! - A page never has the keyboard: oso claims every key from it (`native`), as the keys a page
 //!   gets are B3's.
 
+mod carried;
 mod ending;
 mod pages;
 mod start;
@@ -159,6 +160,7 @@ impl Engine {
             page.view = None;
             page.closing = false;
             page.hidden_since = None;
+            page.loading = None;
         }
         self.pages.retain(|page| page.id.is_some() || !page.gone);
     }
@@ -228,6 +230,8 @@ impl App {
             }
             Event::Address { page, address } => self.page_address(page, address),
             Event::Title { page, title } => self.page_title(page, title),
+            Event::Loading { page, loading } => self.page_loading(page, loading),
+            Event::Progress { page, percent } => self.page_progress(page, percent),
             // CEF starts its helpers itself (ADR 0206, "Changes to accepted ADRs"); this is
             // their line in the spawn log.
             Event::Spawned { kind, program } => {

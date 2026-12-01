@@ -50,7 +50,12 @@ pub const MAX_ITEMS: usize =
 /// limits allow, since the surface follows the window.
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
+mod listing;
+mod page;
 mod selections;
+
+pub use listing::ListingEntry;
+pub use page::PageEntry;
 
 /// A parsed state.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,16 +135,8 @@ pub struct BufferEntry {
     pub terminal: Option<usize>,
     /// A directory listing, which is listed again (ADR 0134).
     pub listing: Option<ListingEntry>,
-}
-
-/// A directory listing to list again: its directory, whether it shows details, whether it is
-/// ordered by date, and the line its cursor was on (ADR 0134).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ListingEntry {
-    pub directory: PathBuf,
-    pub details: bool,
-    pub by_date: bool,
-    pub line: usize,
+    /// A web page's buffer, which is made again (ADR 0206, B2c).
+    pub page: Option<PageEntry>,
 }
 
 /// The text a buffer held unsaved, and what it knew of its file.
@@ -447,11 +444,13 @@ fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String>
     };
     let listing = match entry.get("listing") {
         None | Some(Value::Null) => None,
-        Some(Value::Object(listing)) => Some(parse_listing(listing)?),
+        Some(Value::Object(listing)) => Some(listing::parse(listing)?),
         Some(_) => return Err("a buffer's listing is not an object".into()),
     };
-    if listing.is_some() && (path.is_some() || carried.is_some() || terminal.is_some()) {
-        return Err("a listing has a path or a text".into());
+    let page = page::parse(entry)?;
+    let others = path.is_some() || carried.is_some() || terminal.is_some();
+    if (listing.is_some() && others) || (page.is_some() && (others || listing.is_some())) {
+        return Err("a listing or a page has a path or a text".into());
     }
     Ok(BufferEntry {
         path,
@@ -461,25 +460,7 @@ fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String>
         wraps,
         terminal,
         listing,
-    })
-}
-
-fn parse_listing(listing: &Map<String, Value>) -> Result<ListingEntry, String> {
-    let directory = optional_path(listing, "directory")?.ok_or("a listing has no directory")?;
-    let flag = |name: &str| match listing.get(name) {
-        Some(Value::Bool(on)) => Ok(*on),
-        _ => Err(format!("a listing's {name} is not true or false")),
-    };
-    let line = listing
-        .get("line")
-        .and_then(Value::as_u64)
-        .and_then(|line| usize::try_from(line).ok())
-        .ok_or("a listing's line is not a number")?;
-    Ok(ListingEntry {
-        directory,
-        details: flag("details")?,
-        by_date: flag("by_date")?,
-        line,
+        page,
     })
 }
 
@@ -547,7 +528,10 @@ fn optional_stamp(object: &Map<String, Value>, name: &str) -> Result<Option<File
 }
 
 /// An absolute path, or `None` if it is missing or null.
-fn optional_path(object: &Map<String, Value>, name: &str) -> Result<Option<PathBuf>, String> {
+pub(super) fn optional_path(
+    object: &Map<String, Value>,
+    name: &str,
+) -> Result<Option<PathBuf>, String> {
     let path = match object.get(name) {
         None | Some(Value::Null) => return Ok(None),
         Some(Value::String(path)) => PathBuf::from(path),

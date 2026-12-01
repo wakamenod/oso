@@ -22,6 +22,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_display_handler_t {
             base: super::base::<cef_display_handler_t>(),
             on_address_change: Some(on_address_change),
             on_title_change: Some(on_title_change),
+            on_loading_progress_change: Some(on_loading_progress_change),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
@@ -72,6 +73,38 @@ unsafe extern "C" fn on_title_change(
     }
 }
 
+unsafe extern "C" fn on_loading_progress_change(
+    this: *mut _cef_display_handler_t,
+    browser: *mut _cef_browser_t,
+    progress: f64,
+) {
+    // SAFETY: as in `on_address_change`.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: as in `on_address_change`.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: it came with a reference, which nothing else uses.
+    unsafe { give_back(browser) };
+    if let Some(page) = page {
+        (hooks.events)(Event::Progress {
+            page,
+            percent: percent(progress),
+        });
+    }
+}
+
+/// `progress`, from 0 to 1, as a whole percentage; anything else CEF gives is held to that.
+fn percent(progress: f64) -> u8 {
+    let percent = (progress.clamp(0.0, 1.0) * 100.0).round();
+    // From 0 to 100, so it fits; NaN, which `clamp` keeps, becomes 0.
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "from 0 to 100"
+    )]
+    let percent = percent as u8;
+    percent
+}
+
 /// CEF's string as Rust's, at most `most` UTF-16 units of it, any unpaired surrogate
 /// replaced.
 ///
@@ -86,7 +119,16 @@ unsafe fn cut(string: *const cef_string_t, most: usize) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{ADDRESS_UNITS, cut};
+    use super::{ADDRESS_UNITS, cut, percent};
+
+    #[test]
+    fn progress_is_a_whole_percentage() {
+        assert_eq!(percent(0.404), 40);
+        assert_eq!(percent(1.0), 100);
+        assert_eq!(percent(7.0), 100);
+        assert_eq!(percent(-1.0), 0);
+        assert_eq!(percent(f64::NAN), 0);
+    }
     use crate::strings::CefText;
 
     #[test]

@@ -1,0 +1,59 @@
+//! The page buffers an `oso-restart` carries (ADR 0206, B2c, the author's V4): each as its
+//! buffer's name, its page's address and its title, added to the state's buffers once the
+//! state is exported, and made again in the new instance, where a page loads when its buffer is
+//! shown, once the instance before has gone. Nothing else of a page is carried, and the state
+//! goes only over the restart's pair or the dev socket, never to disk.
+//!
+//! Must not depend on: the pages' views or CEF; the new instance opens them as `pages` does.
+
+use oso_core::buffer::BufferId;
+use serde_json::{Value, json};
+
+use super::super::App;
+use super::pages::Page;
+use crate::carry::PageEntry;
+
+impl App {
+    /// Adds each page buffer to the exported `state`'s buffers: to the stand-in a window that
+    /// shows it already has, else as a buffer of its own, which no window shows.
+    pub(in crate::app) fn carry_pages(&self, state: &mut Value) {
+        let pages: Vec<(BufferId, Value)> = {
+            let engine = self.browser.engine.borrow();
+            (engine.pages.iter())
+                .filter(|page| !page.gone)
+                .filter_map(|page| {
+                    let name = self.editor.buffer(page.buffer)?.name();
+                    let (address, title) = page.carried();
+                    let entry = json!({ "name": name, "address": address, "title": title });
+                    Some((page.buffer, entry))
+                })
+                .collect()
+        };
+        let Some(buffers) = state.get_mut("buffers").and_then(Value::as_array_mut) else {
+            return;
+        };
+        for (buffer, page) in pages {
+            let id = buffer.get();
+            let stand_in = (buffers.iter_mut())
+                .find(|entry| entry["id"].as_u64() == Some(id) && entry["path"].is_null());
+            match stand_in {
+                Some(entry) => entry["page"] = page,
+                None => buffers.push(json!({ "id": id, "path": null, "page": page })),
+            }
+        }
+    }
+
+    /// A page buffer the instance before held, made again here under the name it had, its
+    /// page to load once shown.
+    pub(in crate::app) fn page_handed_over(
+        &mut self,
+        entry: PageEntry,
+        added: &mut Vec<BufferId>,
+    ) -> BufferId {
+        let buffer = self.editor.add_page_buffer(&entry.name);
+        added.push(buffer);
+        let page = Page::new(buffer, entry.address, entry.title);
+        self.browser.engine.borrow_mut().pages.push(page);
+        buffer
+    }
+}

@@ -18,6 +18,7 @@ use std::time::Instant;
 
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
+use oso_core::display_map::cell::is_invisible;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
@@ -53,8 +54,39 @@ pub(super) struct Page {
     /// Its browser was closed while hidden, past `[browser] hidden_pages`: it opens again when
     /// shown.
     discarded: bool,
+    /// While it loads, how far, in percent.
+    pub(super) loading: Option<u8>,
     /// The text its buffer was last given.
     written: String,
+    /// What its modeline was last told.
+    noted: String,
+}
+
+impl Page {
+    /// The page of `buffer`, at `address`, called `title`, with no browser yet.
+    pub(super) fn new(buffer: BufferId, address: String, title: String) -> Self {
+        Self {
+            buffer,
+            id: None,
+            view: None,
+            place: None,
+            closing: false,
+            gone: false,
+            address,
+            title,
+            ended: None,
+            hidden_since: None,
+            discarded: false,
+            loading: None,
+            written: String::new(),
+            noted: String::new(),
+        }
+    }
+
+    /// The address its page shows, and its title, as a restart carries them (B2c).
+    pub(super) fn carried(&self) -> (&str, &str) {
+        (&self.address, &self.title)
+    }
 }
 
 impl App {
@@ -69,20 +101,8 @@ impl App {
         }
         let buffer = self.editor.add_page_buffer(&buffer_name(&address));
         self.editor.show(buffer);
-        self.browser.engine.borrow_mut().pages.push(Page {
-            buffer,
-            id: None,
-            view: None,
-            place: None,
-            closing: false,
-            gone: false,
-            address,
-            title: String::new(),
-            ended: None,
-            hidden_since: None,
-            discarded: false,
-            written: String::new(),
-        });
+        let page = Page::new(buffer, address, String::new());
+        self.browser.engine.borrow_mut().pages.push(page);
         self.request_redraw();
     }
 
@@ -257,8 +277,10 @@ impl App {
         engine.keep_going();
     }
 
-    /// Writes each page buffer's text where it changed: what oso knows of its page.
-    fn write_page_texts(&mut self) {
+    /// Writes each page buffer's text and modeline where they changed: what oso knows of its
+    /// page.
+    pub(super) fn write_page_texts(&mut self) {
+        self.write_page_notes();
         let state = self.browser_state();
         let texts: Vec<(BufferId, String)> = {
             let mut engine = self.browser.engine.borrow_mut();
@@ -283,6 +305,52 @@ impl App {
             dim.replace(0..text.len(), [(text.len(), Some(Highlight::Comment))]);
             let _ = self.editor.set_internal_highlights(buffer, dim);
         }
+    }
+
+    /// Tells each page buffer's modeline its page's title, whether its address is secure and
+    /// how far it has loaded, where that changed.
+    fn write_page_notes(&mut self) {
+        let notes: Vec<(BufferId, String)> = {
+            let mut engine = self.browser.engine.borrow_mut();
+            (engine.pages.iter_mut())
+                .filter(|page| !page.gone)
+                .filter_map(|page| {
+                    let note = page_note(&page.title, &page.address, page.loading);
+                    (note != page.noted).then(|| {
+                        page.noted.clone_from(&note);
+                        (page.buffer, note)
+                    })
+                })
+                .collect()
+        };
+        for (buffer, note) in notes {
+            self.editor.set_mode_note(buffer, note);
+        }
+    }
+
+    /// CEF said `id` started or stopped loading.
+    pub(super) fn page_loading(&mut self, id: PageId, loading: bool) {
+        self.with_page(id, |page| page.loading = loading.then_some(0));
+    }
+
+    /// CEF said how far `id`'s load has got.
+    pub(super) fn page_progress(&mut self, id: PageId, percent: u8) {
+        self.with_page(id, |page| {
+            if page.loading.is_some() {
+                page.loading = Some(percent);
+            }
+        });
+    }
+
+    /// Changes the page `id` with `change`, then its buffer's text and modeline.
+    fn with_page(&mut self, id: PageId, change: impl FnOnce(&mut Page)) {
+        {
+            let mut engine = self.browser.engine.borrow_mut();
+            if let Some(page) = engine.pages.iter_mut().find(|page| page.id == Some(id)) {
+                change(page);
+            }
+        }
+        self.write_page_texts();
     }
 
     /// What every page's buffer says of the browser itself, if it does not run.
@@ -407,6 +475,47 @@ fn page_text(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     text
 }
 
+/// What a page buffer's modeline says after `Page`: its `title`, cleaned as a terminal's is,
+/// whether its `address` is `https` or `not secure`, and, while it loads, how far.
+fn page_note(title: &str, address: &str, loading: Option<u8>) -> String {
+    let mut parts = Vec::new();
+    let title = note_title(title);
+    if !title.is_empty() {
+        parts.push(title);
+    }
+    let scheme = address
+        .split_once(':')
+        .map(|(scheme, _)| scheme.to_ascii_lowercase());
+    match scheme.as_deref() {
+        Some("https") => parts.push("https".into()),
+        Some("http" | "data") => parts.push("not secure".into()),
+        _ => {}
+    }
+    if let Some(percent) = loading {
+        parts.push(format!("loading {percent}%"));
+    }
+    parts.join("  ")
+}
+
+/// A site's title as a modeline takes it: no control, bidi or invisible characters, at most
+/// [`NOTE_BYTES`], as `Editor::set_mode_note` asks.
+fn note_title(title: &str) -> String {
+    let mut out = String::new();
+    let kept = title
+        .chars()
+        .filter(|&c| !c.is_control() && !is_invisible(c));
+    for c in kept {
+        if out.len() + c.len_utf8() > NOTE_BYTES {
+            break;
+        }
+        out.push(c);
+    }
+    out.trim().to_owned()
+}
+
+/// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
+const NOTE_BYTES: usize = 256;
+
 /// A site's text as a buffer shows it on one line: control characters become spaces.
 fn shown_text(text: &str) -> String {
     text.chars()
@@ -456,7 +565,27 @@ mod tests {
 
     use std::time::{Duration, Instant};
 
-    use super::{Hidden, Page, buffer_name, hidden_past, host_of, page_text, shown_text};
+    use super::{
+        Hidden, Page, buffer_name, hidden_past, host_of, page_note, page_text, shown_text,
+    };
+
+    #[test]
+    fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
+        assert_eq!(
+            page_note("Example", "https://example.com/", Some(40)),
+            "Example  https  loading 40%"
+        );
+        assert_eq!(page_note("", "http://example.com/", None), "not secure");
+        assert_eq!(page_note("T", "data:text/html,x", None), "T  not secure");
+        assert_eq!(page_note("", "about:blank", None), "");
+        // A site's bidi, invisible and control characters never reach the modeline.
+        assert_eq!(
+            page_note("a\u{202e}b\u{200b}c\nd", "HTTPS://x/", None),
+            "abcd  https"
+        );
+        let long = "é".repeat(300);
+        assert!(page_note(&long, "about:blank", None).len() <= 256);
+    }
 
     #[test]
     fn the_pages_hidden_longest_close_past_the_count_and_a_shown_one_never() {
@@ -502,7 +631,9 @@ mod tests {
             ended: None,
             hidden_since: None,
             discarded,
+            loading: None,
             written: String::new(),
+            noted: String::new(),
         }
     }
 

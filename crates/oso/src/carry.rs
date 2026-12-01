@@ -74,6 +74,8 @@ pub use allowed::{exit_allowed, generation, import_allowed};
 
 use pieces::{Exported, Item, MAX_CARRIED};
 
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub use format::PageEntry;
 #[cfg(feature = "dev")]
 pub(crate) use format::goal_state;
 pub use format::{ListingEntry, MAX_ITEMS, State, parse};

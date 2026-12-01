@@ -1327,3 +1327,26 @@ snapshot waits for B3, with the snapshot under floats (V3, B2b).
   window yet has no browser and is not counted, nor is a page a window shows: the check in the
   window first found a page that opened again when shown and, still counted from when it was
   hidden, closed again at once, over and over.
+
+### B2c. The modeline, and carrying pages over a restart
+
+- **The modeline** (V2): `*web: <host>*  Page  <title>  https  loading 40%`. The title is the
+  page's, its control, bidi and invisible characters left out and cut at 256 bytes, as a
+  terminal's title is, before `Editor::set_mode_note`, which the modeline cuts again to fit.
+  `https` for an `https:` address, `not secure` for `http:` and `data:`, nothing for
+  `about:blank`: certificate errors are refused (B4), so the scheme says enough. `loading N%`
+  shows while the page loads, from CEF's `OnLoadingStateChange` and `OnLoadingProgressChange`
+  (`Event::Loading` and `Event::Progress`, a load handler beside the display handler).
+- **Carried over a restart** (V4): once the state is exported, each page buffer is added to its
+  buffers as its name, its address and its title (`"page"`), on the stand-in a window that
+  shows it already has, or as a buffer of its own. The new instance makes the page buffer again
+  under that name, and the page loads when the buffer is shown, once the instance before has
+  gone (B2's later end of CEF). Its history, its scroll, its forms and whether it was loading
+  stay behind; cookies stay in the profile. The state goes over the restart's pair or the dev
+  socket only, never to disk. A build without the browser makes no page buffer: the windows
+  that showed one show `*scratch*`, and `*Messages*` says how many pages were not carried.
+- **The state's version stays 5:** a buffer's `"page"` is optional, as its `"listing"` is, and a
+  reader that does not know it takes the entry as a stand-in for `*scratch*`. So a restart from
+  an oso built before this, as the author's install at 9cb41569b, to one with it, and back,
+  goes on: nothing is refused, and only the pages are not carried back.
+- **New public items:** in oso-browser, `Event::Loading` and `Event::Progress`.

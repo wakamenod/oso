@@ -96,7 +96,11 @@ impl App {
         // What a native session's queue holds is lost by a restart: it is refused instead.
         self.refuse_unsent_queues()?;
         let reviews = self.reviews_to_hand_over();
-        carry::export(
+        #[cfg_attr(
+            not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")),
+            expect(unused_mut, reason = "only the browser adds to the state")
+        )]
+        let (mut state, exported) = carry::export(
             &self.editor,
             self.dispatcher.pending_to_carry(),
             self.frame(),
@@ -104,7 +108,11 @@ impl App {
             self.handover.exports + 1,
             terminals,
             &reviews,
-        )
+        )?;
+        // The page buffers, as their addresses and titles (ADR 0206, B2c).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.carry_pages(&mut state);
+        Ok((state, exported))
     }
 
     /// The reviews are on disk before the next instance opens them again (ADR 0122, step 6;
