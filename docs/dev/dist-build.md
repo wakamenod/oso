@@ -218,7 +218,8 @@ ssh -t dist@HOST dist-N
 
 The command takes the tag from GitHub, checks it (an annotated tag that names itself
 `dist-N`, signed by a key in `allowed_signers`, N above the last build), checks out its commit
-and runs `just ghostty-vt`. Then it asks for `dist`'s keychain password and runs `just dist`,
+and runs `just ghostty-vt`. Then it asks for `dist`'s keychain password and runs `just dist`
+with N as its build number (`OSO_DIST_NUMBER`, the app's `CFBundleVersion`, ADR 0212),
 which takes a while: CEF, notarization and the zip. At the end it prints the commit, the zip's
 path in `~/oso-dist/out/dist-N/` and its SHA-256. Whatever ends it, the keychain is locked and
 the work directory goes.

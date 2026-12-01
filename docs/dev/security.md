@@ -1794,7 +1794,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `dists.txt` naming the blob it read, then the release made public. The index
   is printable ASCII of a strict form, at most 64 KiB; one bad line makes it
   unread. Nothing about the route is trusted: a dist install takes a build only
-  for its signature and build number. The work Mac's token reads that
+  for its signature and build number (its `CFBundleVersion`, the N of its tag,
+  which `just dist` writes and `dist-publish` checks, ADR 0212). The work Mac's token reads that
   repository alone, goes to `api.github.com` alone, never on a command line or
   in the environment, and the one redirect a release asset takes is followed
   only to `release-assets.githubusercontent.com`, without the token.

@@ -1,7 +1,8 @@
 # 0210. Building the distribution on the Mac mini
 
 - Status: Accepted (the author, 2026-12-02); amended by the author on 2026-12-02 (nothing
-  shared between builds) and by [ADR 0211](0211-publishing-a-dist.md) (`get dist-N`)
+  shared between builds), by [ADR 0211](0211-publishing-a-dist.md) (`get dist-N`) and by
+  [ADR 0212](0212-a-dist-updates-itself.md) (the build number)
 - Date: 2026-12-02
 
 ## Context

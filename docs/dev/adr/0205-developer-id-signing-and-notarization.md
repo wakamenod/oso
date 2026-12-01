@@ -1,7 +1,8 @@
 # 0205. Developer ID signing and notarization
 
 - Status: Accepted (the author, 2026-11-30), amended by 0206, by the author on 2026-12-01
-  (`just install-devid`) and on 2026-12-02 (`just dist` with the browser); step 1 (the hardened
+  (`just install-devid`) and on 2026-12-02 (`just dist` with the browser), and by
+  [ADR 0212](0212-a-dist-updates-itself.md) (`OSO_DIST_NUMBER`); step 1 (the hardened
   runtime on every install) built; step 2 (`just dist`) built
 - Date: 2026-11-30
 

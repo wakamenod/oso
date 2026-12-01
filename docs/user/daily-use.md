@@ -106,6 +106,10 @@ xcrun notarytool store-credentials oso-notary --key AuthKey_KEYID.p8 --key-id KE
 export OSO_NOTARY_PROFILE=oso-notary   # in your shell profile, as OSO_SIGN_IDENTITY
 ```
 
+It also needs `OSO_DIST_NUMBER`, the dist's build number (the N of the `dist-N` tag the Mac
+mini builds from, which passes it itself): it becomes the app's `CFBundleVersion`, and a dist
+install takes only a build whose number is above its own (ADR 0212).
+
 The recipe builds only a commit: it stops if the tree has changes. It never signs ad hoc or
 with `oso local signing`, and never touches your installed app. The bundle is about 400 MB,
 so fetching CEF, uploading and notarizing take a while. If Apple refuses the build, the recipe

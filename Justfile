@@ -258,7 +258,8 @@ dist-publish n:
 # For Macs without the author's key: oso.app with the browser and the newest CEF of the builds
 # list, signed with the Developer ID that OSO_SIGN_IDENTITY names and a secure timestamp,
 # notarized through the notarytool keychain profile OSO_NOTARY_PROFILE names, stapled and
-# zipped (ADR 0205). Only the person runs it: it uses their keychain.
+# zipped (ADR 0205), with OSO_DIST_NUMBER as its build number (ADR 0212). Only the person runs
+# it, or the Mac mini's dist-build.sh for them: it uses their keychain.
 # Make target/dist/oso-VERSION-arm64.zip with the browser from a clean tree, signed with a Developer ID and notarized
 dist:
     #!/usr/bin/env bash
@@ -282,6 +283,13 @@ dist:
     [ -n "$profile" ] || {
         echo "error: set OSO_NOTARY_PROFILE to the notarytool keychain profile to notarize with"
         echo "  (\`xcrun notarytool store-credentials\`, with an App Store Connect API key)"
+        exit 1
+    }
+    # The build number, the N of the dist-N tag the Mac mini builds from: a dist install takes
+    # only a build whose number is above its own (ADR 0212).
+    number="${OSO_DIST_NUMBER:-}"
+    [[ "$number" =~ ^[1-9][0-9]{0,8}$ ]] || {
+        echo "error: set OSO_DIST_NUMBER to the dist's number, the N of its dist-N tag (ADR 0212)"
         exit 1
     }
     [ -z "$(git status --porcelain)" ] \
@@ -323,6 +331,8 @@ dist:
     # Only a dist holds this: oso's CEF updater then reads the list only, as a Mac running a
     # dist holds no key to sign a new framework with (ADR 0205).
     printf '1\n' > "$app/Contents/Resources/distribution"
+    # CFBundleVersion is the build number; CFBundleShortVersionString stays oso's version.
+    plutil -replace CFBundleVersion -string "$number" "$app/Contents/Info.plist"
     # Extended attributes, such as Finder information, make codesign refuse the bundle.
     xattr -cr "$app"
     # From the inside out, each Mach-O with the hardened runtime, a secure timestamp and the
@@ -364,7 +374,7 @@ dist:
     mv -f "$work/$name" "$out/$name"
     sum=$(shasum -a 256 "$out/$name" | cut -d ' ' -f 1)
     printf '%s  %s\n' "$sum" "$name" > "$out/$name.sha256"
-    echo "made $out/$name: oso $crate ($commit) with CEF $cef, signed with a Developer ID, notarized and stapled"
+    echo "made $out/$name: oso $crate, build $number ($commit) with CEF $cef, signed with a Developer ID, notarized and stapled"
     echo "SHA-256 $sum"
 
 # A CEF build fetched by hand, from Spotify's index, until oso's updater fetches them (ADR 0206).

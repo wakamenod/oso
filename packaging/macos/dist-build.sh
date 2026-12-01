@@ -162,7 +162,7 @@ build() {
     just ghostty-vt
     echo "Type the dist user's keychain password, to sign and notarize:"
     security unlock-keychain "$keychain"
-    OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile just dist
+    OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile OSO_DIST_NUMBER=$n just dist
     security lock-keychain "$keychain"
 
     zips=(target/dist/oso-*-arm64.zip)

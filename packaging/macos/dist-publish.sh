@@ -73,7 +73,7 @@ index_add() {
 }
 
 publish() {
-    local n=$1 host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-} work app said version cef
+    local n=$1 host=${OSO_DIST_HOST:-} repo=${OSO_DIST_REPOSITORY:-} work app said version cef build
     local zip size sum read index_sha release assets asset_id asset_name asset_size asset_digest line
     [[ "$n" =~ ^[1-9][0-9]{0,8}$ ]] || die "N is a number from 1, with no leading zero"
     [ "$(uname -s)" = Darwin ] || die "just dist-publish runs on macOS"
@@ -115,6 +115,10 @@ publish() {
     version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist") \
         || die "the app has no version"
     [[ "$version" =~ ^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}$ ]] || die "the app's version does not fit"
+    # The build number (ADR 0212): the N it is published as.
+    build=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist") \
+        || die "the app has no build number"
+    [ "$build" = "$n" ] || die "the app's build number is $(printf '%q' "$build"), not $n"
     cef=$(cat "$app/Contents/Resources/cef-version") || die "the app has no cef-version"
     [[ "$cef" =~ ^$cef_re$ ]] || die "the app's cef-version does not fit"
     zip=$work/oso-$version-arm64.zip
