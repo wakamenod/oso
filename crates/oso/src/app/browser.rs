@@ -127,6 +127,9 @@ pub(super) struct Browser {
     questions: questions::PageQuestions,
     /// When a page's site last opened in Brave (B4f).
     brave_sent: Option<std::time::Instant>,
+    /// The person's last key, input method event, wheel turn or mouse button, which holds
+    /// CEF's start back (B5c).
+    input_at: Option<std::time::Instant>,
 }
 
 impl Browser {
@@ -151,6 +154,7 @@ impl Browser {
             refused: Vec::new(),
             questions: questions::PageQuestions::default(),
             brave_sent: None,
+            input_at: None,
         }
     }
 }
@@ -177,6 +181,8 @@ struct Engine {
     popup_spare: Option<oso_platform::window::ChildView>,
     /// The sites CEF was last told go to Brave (B4f).
     brave_sites: Option<Vec<String>>,
+    /// How long this start of CEF took, until its context is ready (B5c).
+    starting: Option<start::Spans>,
 }
 
 /// Where CEF is in its life.
@@ -344,6 +350,7 @@ impl App {
         self.browser.engine.borrow_mut().phase = Phase::Loading;
         start::load(
             &self.waker,
+            std::time::Instant::now(),
             self.browser.install.own(),
             self.instance_before(),
             self.configuration.browser_extensions().to_vec(),
@@ -421,8 +428,13 @@ impl App {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
             }
             Event::ContextReady => {
-                log::info!("CEF's context is ready");
-                self.browser.engine.borrow_mut().ready = true;
+                let mut engine = self.browser.engine.borrow_mut();
+                engine.ready = true;
+                match engine.starting.take() {
+                    Some(spans) => log::info!("CEF's context is ready: {}", spans.ready()),
+                    None => log::info!("CEF's context is ready"),
+                }
+                drop(engine);
                 self.sync_pages();
             }
         }

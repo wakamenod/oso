@@ -1888,9 +1888,8 @@ list, no recorded hashes.
   framework's load (about 140 ms when cached), so the first page waits that much longer.
   `CefInitialize` took 323 to 333 ms with it, against 37 ms without, on the UI thread, once a
   process: Chromium loads the extension inside it, and CEF 158 has no call to load one after.
-  So a key typed while the browser starts may wait about a third of a second, once. Later, in a
-  small pull request of its own: profile how much of that is indexing the extension's rulesets,
-  which a fresh copy has none of, and start CEF only after 300 ms with no input.
+  So a key typed while the browser starts may wait about a third of a second, once. B5c starts
+  CEF only after 300 ms with no input, and found the time is mostly the extension's rulesets.
 - **New public items:** `oso_platform::signature::{KeyKind, Sha256, verify_digest}`;
   `oso_browser::extensions` (`EXTENSIONS`, `Extension`, `check`, `Report`, `Fetched`,
   `prepare`, `Prepared`, `Loaded`, `Page`), `Settings::extensions` and `Event::ContextReady`;
@@ -2115,3 +2114,41 @@ brave_sites` (B5 (a)).
 - **New public items:** in oso-browser, `Event::BraveSite`, `brave_site` and
   `Cef::set_brave_sites`; in oso-platform, `process::open_in_brave`; in oso-core,
   `BrowserRequest::OpenInBrave`.
+
+### B5c. Starting CEF after a pause in input
+
+The follow-up B5a named, approved by the orchestrator (2026-12-01): `CefInitialize` holds the UI
+thread about 300 ms with uBlock Origin Lite, so it now waits for the person's input to pause.
+
+- **The rule** (`app/browser/start.rs`): once the loading thread has checked and loaded the
+  framework and got the extensions ready, CEF starts when the loop is next idle and 300 ms have
+  passed since the person's last key, input method event, wheel turn or mouse button, a move of
+  the pointer that did nothing not counted; input that goes on holds it 2 s at most from the
+  load, so a page never waits for the person to stop. The rule is the same with no extension.
+  The loop wakes for it at that time (`browser_start_deadline`), and not while a restart holds
+  the browser. Keys the control socket sends straight to commands do not count; keys posted
+  through the window layer do.
+- **What is logged** once CEF's context is ready, at `info`: the loading thread's time, the
+  wait, `CefInitialize` and the time from its return to the context.
+- **Measured** on an Apple M5 Pro, a dev bundle on a scratch state with uBlock Origin Lite
+  (2026.1124.1811), `about:blank`, three runs each: the loading thread took 213 to 222 ms with
+  the framework cached; with no input the wait was under a millisecond; with a key posted every
+  100 ms for 1 s it was 1.19 to 1.20 s, 300 ms after the last; for 3 s it was 2.00 s.
+  `CefInitialize` took 273 to 323 ms with the extension and 36 to 37 ms without.
+- **Where the time goes:** the framework's symbols are stripped, so a sample of the UI thread
+  names no function; instead, with the unpacked directory swapped by hand in an uncommitted
+  build:
+  - the directory Chromium had loaded grew from 9 MB to 47 MB: it wrote an index of each of the
+    extension's 56 declarative rulesets in `_metadata/generated_indexed_rulesets`, though its
+    manifest enables 6;
+  - loading that directory again, with its indexes, took 283 to 310 ms, no faster than a fresh
+    one: Chromium indexes an unpacked extension's rulesets at each load, so keeping the
+    directory between starts (against C2) would not help;
+  - with the 6 enabled rulesets only, 158 to 161 ms; with none, 70 to 72 ms.
+
+  So about 220 ms of the 300 is the rulesets: about 90 ms for the 6 the extension enables, and
+  130 ms for the 50 it does not.
+- **Proposed, for the author:** leaving the rulesets the manifest does not enable out of the
+  unpacked manifest would save about 130 ms, but the extension's settings could then no longer
+  turn those filter lists on. Nothing changes until the author decides.
+- **No new public items.**
