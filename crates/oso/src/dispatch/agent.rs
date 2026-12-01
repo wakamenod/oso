@@ -412,6 +412,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Directory
         | Mode::GitStatus
         | Mode::GitGraph
+        | Mode::GitBlame
         | Mode::GitPr
         | Mode::GitPrList
         | Mode::GitIssueList

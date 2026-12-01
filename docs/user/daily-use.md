@@ -763,6 +763,13 @@ project must be trusted.
 | `$` | Show what git's runs wrote; `C-g` stops one |
 | `g` / `q` / `?` | Read it again, leave it, list the keys |
 
+`C-x v g` annotates the current file, as Emacs's `vc-annotate`: each line after the commit
+that last changed it, its date and its author, coloured by its age, red the newest of the file's
+commits to blue the oldest. Unsaved and uncommitted lines say `uncommitted`. `C-u C-x v g`
+annotates the file as a revision you name holds it. There `RET` goes to the line in the file,
+`v` hides or shows the columns, `g` reads it again and `q` leaves it. Once you edit the file the
+annotation is marked stale, and saving reads it again.
+
 In the graph, `RET` reviews the commit at point, `w` copies its id, `a` shows every ref or the
 branch again, `g` reads it again, `n` and `p` move a line, and `q` leaves it. `m` marks a commit,
 and `RET` with two marked reviews the range; `c` checks out the branch on the line, `b` makes a

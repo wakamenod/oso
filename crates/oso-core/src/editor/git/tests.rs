@@ -268,3 +268,78 @@ fn a_progress_line_never_covers_news() {
     editor.echo_unless_news("git commit… 2 s", "git commit… 3 s");
     assert_eq!(editor.echo_text(), "Saved");
 }
+
+/// An annotation's text (ADR 0209): two lines of one age, then one no commit has.
+fn annotated() -> (crate::load::LoadSnapshot, GitShown) {
+    let text = "a │ one\nb │ two\n  │ three\n";
+    let mut highlights = Highlights::new(text.len());
+    let first = "a │ one\nb │ two\n".len();
+    highlights.replace(
+        0..text.len(),
+        [
+            (first, Some(Highlight::GitAge3)),
+            (text.len() - first, Some(Highlight::GitUncommitted)),
+        ],
+    );
+    let shown = GitShown {
+        highlights,
+        outline: Vec::new(),
+        line: 1,
+        lines: Vec::new(),
+    };
+    (decode_all(text.as_bytes(), Default::default()), shown)
+}
+
+#[test]
+fn an_annotation_goes_in_and_fills_its_rows_by_age() {
+    let mut editor = Editor::default();
+    let id = editor.add_git_blame(ProjectId(2), "*annotate: a.rs*");
+    editor.show(id);
+    let (text, shown) = annotated();
+    assert!(editor.set_git_text(id, text, shown).is_none());
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.mode(), Mode::GitBlame);
+    assert!(buffer.read_only().is_some());
+    assert!(!buffer.wraps());
+    assert_eq!(editor.git_blame_of(id), Some(ProjectId(2)));
+    assert_eq!(editor.git_points(id), vec![(editor.window().id(), 1)]);
+    // Listed and killed as a person's buffer, as Emacs's annotations are.
+    assert_eq!(editor.buffer_named("*annotate: a.rs*"), Some(id));
+    // Its modeline says the host's note, and no encoding.
+    editor.set_mode_note(id, "stale: g reads it again".into());
+    let mut status = crate::editor::Status::default();
+    editor.status_into(editor.window().id(), &mut status);
+    let modeline = status.modeline();
+    assert!(
+        modeline.contains("Annotate stale: g reads it again"),
+        "{modeline}"
+    );
+    assert!(!modeline.contains("UTF-8"), "{modeline}");
+    let window = editor.window().id();
+    let mut screen = crate::window::Screen::default();
+    editor.screen_of(window, &mut screen);
+    let mut cells = crate::editor::ReviewCells::default();
+    editor.review_cells(window, &screen, &mut cells);
+    let text = editor.tiled_regions().text;
+    let rows = |age: usize| -> Vec<(usize, usize)> {
+        cells.ages[age]
+            .iter()
+            .map(|rect| (rect.row, rect.rows))
+            .collect()
+    };
+    assert_eq!(rows(3), [(text.row, 2)], "two rows of one age join");
+    assert_eq!(rows(18), [(text.row + 2, 1)]);
+    assert!(
+        cells.ages[3]
+            .iter()
+            .all(|rect| rect.columns == text.columns)
+    );
+    assert!(cells.added.is_empty() && cells.headers.is_empty());
+    // A graph is no annotation, and takes none.
+    let graph = editor.add_git_graph(ProjectId(2), "*graph: p*");
+    editor.show(graph);
+    assert_eq!(editor.git_blame_of(graph), None);
+    editor.screen_of(window, &mut screen);
+    editor.review_cells(window, &screen, &mut cells);
+    assert!(cells.ages.iter().all(Vec::is_empty));
+}

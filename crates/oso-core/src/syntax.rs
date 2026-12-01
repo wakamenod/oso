@@ -207,6 +207,30 @@ pub enum Highlight {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// The lines of an annotation (ADR 0209) by their commit's age, as Emacs's `vc-annotate`
+    /// colours them: `GitAge0` the newest of the file's commits, `GitAge17` the oldest, the steps
+    /// spread evenly over the span between them. A dark theme draws a line's text in its age's
+    /// colour, a light one fills its row with it. Only the host's annotations give these.
+    GitAge0,
+    GitAge1,
+    GitAge2,
+    GitAge3,
+    GitAge4,
+    GitAge5,
+    GitAge6,
+    GitAge7,
+    GitAge8,
+    GitAge9,
+    GitAge10,
+    GitAge11,
+    GitAge12,
+    GitAge13,
+    GitAge14,
+    GitAge15,
+    GitAge16,
+    GitAge17,
+    /// An annotation's line that no commit has yet: changed in the buffer or the work tree.
+    GitUncommitted,
     /// A sample's `AC` in `*jejeje*`, and "All N tests passed!" (ADR 0191). Only the host's
     /// `*jejeje*` gives these six; no parser does.
     JejejeAc,

@@ -136,6 +136,27 @@ pub enum GraphScope {
     Named(String),
 }
 
+/// Which text of a file an annotation shows (ADR 0209).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BlameTarget {
+    /// The buffer's text as it is now, unsaved edits too, which git annotates from `HEAD`: a
+    /// line no commit has is uncommitted (`C-x v g`).
+    Buffer,
+    /// The file as the revision named holds it (`C-u C-x v g`).
+    Revision(String),
+}
+
+/// What a key asks of an annotation's line, or of the whole annotation (ADR 0209).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BlameAct {
+    /// Read it again (`g`).
+    Refresh,
+    /// Go to the line in the file's buffer (`RET`).
+    Visit,
+    /// Show or hide the columns before each line's text (`v`).
+    ToggleColumns,
+}
+
 /// What a key asks of the commit on a graph's line, or of the whole graph (ADR 0127, step 4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GraphAct {
@@ -338,6 +359,18 @@ pub enum GitRequest {
     },
     /// What a prompt a graph's act opened read, over the graph `buffer` (step 4b).
     GraphAnswer { buffer: BufferId, text: String },
+    /// Annotate the file the buffer `buffer` visits, each line with the commit that last
+    /// changed it, as `target` says, in the file's annotation (`C-x v g`, ADR 0209).
+    Blame {
+        buffer: BufferId,
+        target: BlameTarget,
+    },
+    /// What `act` asks of the line `line` of the annotation `buffer`.
+    BlameAct {
+        buffer: BufferId,
+        act: BlameAct,
+        line: usize,
+    },
     /// Show the pull request of `project`'s branch checked out, or the one numbered `number`,
     /// in `*pr: #N*`, at its checks if `checks` (`N v`, `N k`; step 5a).
     PrView {

@@ -1,0 +1,151 @@
+# 0209. Annotating a file with git blame
+
+- Status: Accepted (the author, 2026-12-01)
+- Date: 2026-12-01
+- Extends [ADR 0127](0127-source-control-and-github.md)
+
+## Context
+
+The author wants Emacs's `C-x v g` (`vc-annotate`) in oso. oso has a git status, a graph of
+commits with commit reviews ([ADR 0127](0127-source-control-and-github.md)) and a review's two
+panes ([ADR 0201](0201-a-reviews-two-panes-show-whole-files.md)), but no blame. The author's
+Emacs configuration does not change `vc-annotate`.
+
+What Emacs does, read from its behaviour and documentation (Emacs is GPL: none of its code is
+here):
+
+- `vc-annotate` runs `git blame` on the file at its working revision and shows each line after
+  its revision, author and date, in a buffer of its own, `*Annotate FILE (rev REV)*`.
+- Each line is coloured by its commit's age: eighteen steps from red, the newest, through
+  yellow and green to blue, the oldest. By default the scale spans the file's own oldest and
+  newest commits. A light frame fills the lines' backgrounds in pale colours; a dark one draws
+  their text in bright ones. Lines past the scale take its last colour.
+- Its keys: `a` annotates the revision before the line's, `n` and `p` the next and the previous
+  revision, `j` the line's revision, `w` the working revision; `l` shows the line's commit's
+  log, `d` and `=` its diff of the file, `D` of the whole commit, `f` the file as that revision
+  holds it; `v` hides the columns, `g` reads it again, `RET` goes to the line in the file.
+- Its lines are not the buffer's when the buffer changed: `RET` only warns that they may differ.
+
+Zed and VS Code's GitLens draw blame in a gutter beside the file's own text, GitLens with a
+heatmap bar, hot to cold; both show the author and a relative date.
+
+## Decision
+
+### The annotation (step 1)
+
+- **`git-annotate`** (`Person`, `C-x v g`) shows `*annotate: NAME*`, an internal, read-only
+  buffer of `Mode::GitBlame` that does not wrap, one per file, listed by `C-x b` and killed by
+  `C-x k`, in the selected window, at the line point was on. A separate buffer, as Emacs's, not
+  a gutter (the author's choice, 2026-12-01).
+- **What it annotates** (the author's choice): the buffer's text as it is now, unsaved edits
+  too, given to `git blame --contents -` from `HEAD`. A line no commit has says `uncommitted`.
+  `C-u C-x v g` reads a revision in a prompt and annotates the file as that commit holds it.
+- **Each line** is the file's line after its columns: the commit's first 8 hex digits, the
+  author's date as `YYYY-MM-DD` in local time (the graph's), the author cut or padded to 12
+  cells, then ` │ ` (the author's choice). A name column comes before the bar only when a line
+  came from another name of the file, as `git blame` adds one. Line `n` of the annotation is
+  line `n` of the file, so the gutter's numbers are the file's. Names and authors are escaped
+  on one line.
+- **The colours are Emacs's** (the author's choice): eighteen ages spread evenly from the
+  newest of the file's commits to the oldest, `GitAge0` to `GitAge17`, red to blue, and
+  `GitUncommitted` in magenta, which no age takes. The whole line takes its age, columns and
+  text: a dark theme (dark and dusk) draws its text in the age's colour, a light theme fills its
+  row across the window, behind the current line's band, as Emacs's `hl-line` shows over
+  `vc-annotate`. The file's syntax colours do not show, as in Emacs.
+- **Two exceptions to the theme rules**, the author's choice on 2026-12-01, for the reason
+  ADR 0201 gave for the current hunk's bands:
+  - In the dark themes an age's text is held to 4.5:1 (WCAG's AA) on the background and the
+    current line's band, not the 7:1 of highlighted text: at 7:1 dusk keeps 3 of Emacs's 18
+    colours and the rest turn so pale that the ages cannot be told apart. Only the steps that
+    fall short change, made paler at the same hue: in dark the two bluest, in dusk the three
+    reddest and the four bluest.
+  - In the light theme Emacs's three yellowest fills, which are nearly oso's off-white
+    background, are darkened at the same hue to the fills' step of 0.02 in OKLab lightness.
+  The text on every light fill keeps 7:1, and an escape's label and a whitespace mark keep
+  their floors on them.
+- **Keys** (step 1): `RET` (`git-annotate-visit`) goes to the same line in the file, and says
+  when the lines may differ: the buffer changed since, or a revision is annotated. `v`
+  (`git-annotate-toggle-columns`) hides or shows the columns, laid out again without git. `g`
+  (`git-annotate-refresh`) reads it again. `q` leaves it. Each is `Person`.
+- **Staying right** (the author's choice): the text is what it was when read. Once the file's
+  buffer changes, the modeline says `stale: g reads it again`. The person's save of the buffer
+  reads a stale annotation again while a window shows it; an agent's save only leaves it stale,
+  as a status's (ADR 0118). An annotation of a revision says `at ID` in its modeline.
+- **Reading:** on a thread of the annotation's own, `oso-vcs-blame`, through git's runner with
+  a read's git, as the graph's: only in a trusted project, its root looked at before each read,
+  the repository's top the root, the empty hooks directory, and `git blame --porcelain
+  --no-textconv`, as a textconv filter runs a program the repository's configuration names. A
+  revision must not read as an option and is resolved to a commit's id before git sees it. The
+  path is the file's under the root, as git names it, after `--`. No `-M` or `-C` (the author's
+  choice): git follows a whole file's renames on its own.
+- **Bounds:** a file of more than 100,000 lines is not annotated; at most 32 MiB of text is given
+  to git and 64 MiB of its output read, past which nothing is shown; git is killed after 60 s,
+  not a read's 10 s, as a long history takes time. Only the latest request is answered; one
+  that an annotation no longer needs runs to its end or its limit, and its text is freed off
+  the UI thread.
+- **Secrets:** a buffer that may hold secrets, by its verdict or its name, is not annotated
+  (ADR 0028, ADR 0044); its text never goes to git.
+
+### Moving between revisions (step 2)
+
+`a`, `n`, `p`, `j` and `w` annotate another revision of the file in the same buffer, following
+the file's renames; `l` shows the line's commit in the graph, `d` and `=` review the line's
+commit at the file, `D` the whole commit (ADR 0122's review, read-only).
+
+### The file at a revision (step 3)
+
+`f` shows the file as the line's commit holds it, in a read-only buffer with the file's
+highlighting.
+
+### Deviations from Emacs
+
+1. The annotation shows in the selected window, as oso's status and graph do, not in another
+   window.
+2. A line no commit has says `uncommitted` in magenta, not Emacs's `Not Committed Yet` in the
+   newest colour.
+3. The columns are fixed: 8 hex digits, a date, 12 cells of author; Emacs shows git's own
+   abbreviation and a line number.
+4. There is no menu to change the scale's span: it is always the file's own.
+
+## Changes to accepted ADRs
+
+- [ADR 0127](0127-source-control-and-github.md): source control gains `C-x v g` and the
+  annotation; its status line says it is extended by this ADR.
+
+## Public items
+
+The author approved these on 2026-12-01, through the coordinator:
+
+- `oso_core::buffer::Mode::GitBlame`.
+- `oso_core::syntax::Highlight::{GitAge0..GitAge17, GitUncommitted}`.
+- `oso_core::editor::{BlameTarget, BlameAct}` and `GitRequest::{Blame, BlameAct}`.
+- `oso_core::editor::Editor::{add_git_blame, git_blame_of}`; `set_git_text` takes an
+  annotation too.
+- `oso_core::editor::ReviewCells::ages`: an annotation's rows by age, which the host fills.
+- `oso_render::Face::{GitAge0..GitAge17, GitUncommitted}`.
+
+## Steps
+
+One pull request each, each after the one before is merged.
+
+1. The annotation, its colours, `C-x v g` and `C-u C-x v g`, `RET`, `v`, `g` and `q`, the stale
+   mark and the read after a save.
+2. `a`, `n`, `p`, `j`, `w`, `l`, `d`, `=` and `D`.
+3. `f` and the file at a revision.
+
+## Consequences
+
+- A file's history is a key away, in Emacs's colours, beside the graph and the reviews.
+- The light theme fills up to 19 more lists of rows behind the text; a dark theme's fills are
+  its background and draw nothing that shows.
+- Two more exceptions to the theme rules, each held by a test.
+
+## Alternatives considered
+
+- **A gutter beside the file's own text,** as Zed's and GitLens's: it keeps the syntax colours
+  and follows edits, but changes the gutter and the drawing of every file's window, and moving
+  between revisions does not fit a file's buffer. It can come later in an ADR of its own.
+- **Ten steps, and only the columns coloured:** kept the code's colours and 7:1 everywhere; the
+  author chose Emacs's look.
+- **The file on disk, or `HEAD`:** an unsaved edit would shift the lines from what the person
+  sees.

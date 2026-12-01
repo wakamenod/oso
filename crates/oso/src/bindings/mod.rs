@@ -313,6 +313,12 @@ pub fn git_graph_keymap(registry: &Registry) -> Keymap {
     keymap
 }
 
+/// An annotation's own keymap, above the global one in it (ADR 0209). Empty for a registry
+/// without its commands.
+pub fn git_blame_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, vcs::BLAME).unwrap_or_default()
+}
+
 /// A pull request's buffer's own keymap, and a list's, above the global one in it (ADR 0127,
 /// step 5a). Empty for a registry without its commands.
 pub fn git_pr_keymap(registry: &Registry) -> Keymap {

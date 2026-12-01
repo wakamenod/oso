@@ -24,6 +24,7 @@ mod enghi;
 mod enghi_dates;
 mod files;
 mod git_agent;
+mod git_annotate;
 mod git_commit;
 mod git_discard;
 mod git_graph;

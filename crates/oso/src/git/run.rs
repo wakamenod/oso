@@ -246,8 +246,8 @@ impl Git {
         }
     }
 
-    /// The same git, whose bounded runs are killed after `limit` instead of [`RUN_LIMIT`].
-    #[cfg(all(test, unix))]
+    /// The same git, whose bounded runs are killed after `limit` instead of [`RUN_LIMIT`]: an
+    /// annotation's, whose history may be long (ADR 0209), and tests'.
     pub(crate) fn with_limit(&self, limit: Duration) -> Git {
         Git {
             limit,

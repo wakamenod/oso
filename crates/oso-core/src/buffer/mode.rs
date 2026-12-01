@@ -136,6 +136,9 @@ pub enum Mode {
     /// A repository's commits as a graph of lanes, `*graph: NAME*`, as magit's log buffer
     /// (ADR 0127, step 4).
     GitGraph,
+    /// A file's lines, each with the commit that last changed it, coloured by its age, `*annotate:
+    /// NAME*`, as Emacs's `vc-annotate` (ADR 0209).
+    GitBlame,
     /// A pull request, `*pr: #N*`: its state, checks, review threads and conversation, as `gh`
     /// gives them (ADR 0127, step 5a).
     GitPr,
@@ -293,6 +296,7 @@ impl Mode {
             Self::Directory => "Dired",
             Self::GitStatus => "Git",
             Self::GitGraph => "Git Graph",
+            Self::GitBlame => "Annotate",
             Self::GitPr => "Git PR",
             Self::GitPrList => "Git PRs",
             Self::GitPrMessage => "Git PR Message",
@@ -362,6 +366,7 @@ impl Mode {
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph
+            | Self::GitBlame
             | Self::GitPr
             | Self::GitPrList
             | Self::GitPrMessage
@@ -439,6 +444,7 @@ impl Mode {
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph
+            | Self::GitBlame
             | Self::GitPr
             | Self::GitPrList
             | Self::GitIssueList

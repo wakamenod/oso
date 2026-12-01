@@ -288,6 +288,16 @@ features beyond the browser (T11).
   refused while something is stopped, judged on the run thread, and when oso cannot tell. Only
   a label the push's filter takes is offered to check out. These runs honour `refs/replace/`,
   as the person's own git does, where the graph's reads do not.
+- A file's annotation ([ADR 0209](adr/0209-annotating-a-file-with-git-blame.md)) runs only
+  `git blame --porcelain --no-textconv`, with a read's git, in a trusted project, on a thread of
+  its own, killed after 60 s: a textconv filter would run a program the repository names. A
+  buffer that may hold secrets, by its verdict or its name, is never annotated, so its text
+  never reaches git; another buffer's text goes to git on standard input, as a save would write
+  it. A revision typed must not read as an option and is resolved to a commit's id first; the
+  path goes after `--`. git's output is parsed as untrusted bytes, bounded (100,000 lines, 64
+  MiB), and authors and names are escaped on one line. Its commands are `Person`. An agent may
+  read an annotation over the channel, as a graph's: the file's text it already may read, and
+  authors, which are anyone's words.
 - A pull request's review (ADR 0122, step 12b) asks `gh` as the pull request buffers do, from
   the review's thread, only for the person's `p`, `r` or `g` in a trusted project, never on a
   timer. Only the whole commit ids it gives reach git; its base branch reaches git only as a

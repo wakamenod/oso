@@ -1,8 +1,8 @@
 //! The backgrounds of a review window's rows in view (ADR 0122, "The views"): added and
 //! removed lines, changed lines paired across the sides (ADR 0199), the words refinement marked
 //! in them, headers, cards and a pane's filler rows,
-//! as cells for a frame; and the refined words of a git status's rows in view, from its highlights (ADR 0127,
-//! step 1c).
+//! as cells for a frame; the refined words of a git status's rows in view, from its highlights (ADR 0127,
+//! step 1c); and an annotation's rows by their commit's age (ADR 0209).
 //!
 //! Must not depend on: `command` or `keymap`, or the renderer; this says which cells, and the
 //! renderer fills them.
@@ -41,6 +41,9 @@ pub struct ReviewCells {
     pub cards: Vec<CellRect>,
     /// A pane's filler rows, which line it up with the other pane.
     pub fillers: Vec<CellRect>,
+    /// An annotation's rows by their commit's age, the newest first, then those no commit has
+    /// (ADR 0209), which a light theme fills and a dark one leaves as the background.
+    pub ages: [Vec<CellRect>; AGES],
     /// Room for the byte spans of a row's refined words.
     spans: Vec<Range<usize>>,
 }
@@ -59,8 +62,41 @@ impl ReviewCells {
         self.headers.clear();
         self.cards.clear();
         self.fillers.clear();
+        for ages in &mut self.ages {
+            ages.clear();
+        }
         self.spans.clear();
     }
+}
+
+/// How many ages an annotation's rows tell apart, and the one past them that no commit has.
+const AGES: usize = 19;
+
+/// The age an annotation's row in `highlight` takes in [`ReviewCells::ages`].
+fn age(highlight: Highlight) -> Option<usize> {
+    let age = match highlight {
+        Highlight::GitAge0 => 0,
+        Highlight::GitAge1 => 1,
+        Highlight::GitAge2 => 2,
+        Highlight::GitAge3 => 3,
+        Highlight::GitAge4 => 4,
+        Highlight::GitAge5 => 5,
+        Highlight::GitAge6 => 6,
+        Highlight::GitAge7 => 7,
+        Highlight::GitAge8 => 8,
+        Highlight::GitAge9 => 9,
+        Highlight::GitAge10 => 10,
+        Highlight::GitAge11 => 11,
+        Highlight::GitAge12 => 12,
+        Highlight::GitAge13 => 13,
+        Highlight::GitAge14 => 14,
+        Highlight::GitAge15 => 15,
+        Highlight::GitAge16 => 16,
+        Highlight::GitAge17 => 17,
+        Highlight::GitUncommitted => 18,
+        _ => return None,
+    };
+    Some(age)
 }
 
 /// Which background a row of `kind` takes.
@@ -188,6 +224,9 @@ impl Editor {
         let Some((shown_window, shown, regions)) = self.window_in_tree(window) else {
             return;
         };
+        if self.git_blame_of(shown_window.buffer()).is_some() {
+            return self.blame_cells(window, screen, out);
+        }
         if self.git_status_of(shown_window.buffer()).is_none() {
             return;
         }
@@ -209,5 +248,37 @@ impl Editor {
         }
         frame::match_cells(area, screen, &display, &added, &mut out.refine_added);
         frame::match_cells(area, screen, &display, &removed, &mut out.refine_removed);
+    }
+
+    /// The rows in view of an annotation the window `id` shows (ADR 0209), each across the
+    /// window by the age its line's first byte is highlighted in, into `out`'s ages: as Emacs's
+    /// `vc-annotate` fills a whole line in a light theme.
+    fn blame_cells(&self, window: WindowId, screen: &Screen, out: &mut ReviewCells) {
+        let Some((_, shown, regions)) = self.window_in_tree(window) else {
+            return;
+        };
+        let Some(highlights) = shown.highlights() else {
+            return;
+        };
+        let area = regions.text;
+        let text = shown.text();
+        for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
+            let start = text.line_start(screen_row.line);
+            let first = highlights.runs(start..start + 1).next();
+            let Some(age) = first.and_then(|(_, highlight)| highlight).and_then(age) else {
+                continue;
+            };
+            let list = &mut out.ages[age];
+            let at = area.row + index;
+            match list.last_mut() {
+                Some(last) if last.row + last.rows == at => last.rows += 1,
+                _ => list.push(CellRect {
+                    row: at,
+                    column: area.column,
+                    rows: 1,
+                    columns: area.columns,
+                }),
+            }
+        }
     }
 }

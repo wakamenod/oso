@@ -293,6 +293,7 @@ impl Buffer {
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph
+            | Mode::GitBlame
             | Mode::GitPr
             | Mode::GitPrList
             | Mode::GitPrMessage
@@ -520,6 +521,7 @@ impl Buffer {
                     | Mode::Directory
                     | Mode::GitStatus
                     | Mode::GitGraph
+                    | Mode::GitBlame
                     | Mode::GitPr
                     | Mode::GitPrList
                     | Mode::GitIssueList

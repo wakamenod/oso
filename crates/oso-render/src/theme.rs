@@ -8,9 +8,11 @@
 use crate::pane::Face;
 
 mod faces;
+mod order;
 mod palettes;
 
-use faces::{FACES, faces, index};
+use faces::faces;
+use order::{FACES, index};
 use palettes::{Name, dark, dusk, light};
 
 /// Whether a theme is drawn on a dark background or a light one.
@@ -417,6 +419,29 @@ pub(crate) fn corrected_coverage(coverage: f32, ink: f32, paper: f32, gamma: Tex
 pub(crate) mod tests {
     use super::*;
 
+    /// An annotation's rows' fills (ADR 0209), the newest age first, then what no commit has.
+    const AGE_FILLS: [Face; 19] = [
+        Face::GitAge0,
+        Face::GitAge1,
+        Face::GitAge2,
+        Face::GitAge3,
+        Face::GitAge4,
+        Face::GitAge5,
+        Face::GitAge6,
+        Face::GitAge7,
+        Face::GitAge8,
+        Face::GitAge9,
+        Face::GitAge10,
+        Face::GitAge11,
+        Face::GitAge12,
+        Face::GitAge13,
+        Face::GitAge14,
+        Face::GitAge15,
+        Face::GitAge16,
+        Face::GitAge17,
+        Face::GitUncommitted,
+    ];
+
     /// `color` laid over the opaque `under`, as the GPU blends it.
     fn over(color: [f32; 4], under: [f32; 4]) -> [f32; 4] {
         let a = color[3];
@@ -442,7 +467,7 @@ pub(crate) mod tests {
     }
 
     /// Plain text is read on every fill a line of it sits on, and on a selected candidate.
-    const TEXT: [(Face, f32); 21] = [
+    const TEXT: [(Face, f32); 40] = [
         (Face::Text, 7.0),
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 7.0),
@@ -464,6 +489,26 @@ pub(crate) mod tests {
         (Face::DiffRemovedCurrent, 4.5),
         (Face::DiffChangedCurrent, 4.5),
         (Face::ReviewCommentPerson, 7.0),
+        // An annotation's rows' fills, a light theme's (ADR 0209).
+        (Face::GitAge0, 7.0),
+        (Face::GitAge1, 7.0),
+        (Face::GitAge2, 7.0),
+        (Face::GitAge3, 7.0),
+        (Face::GitAge4, 7.0),
+        (Face::GitAge5, 7.0),
+        (Face::GitAge6, 7.0),
+        (Face::GitAge7, 7.0),
+        (Face::GitAge8, 7.0),
+        (Face::GitAge9, 7.0),
+        (Face::GitAge10, 7.0),
+        (Face::GitAge11, 7.0),
+        (Face::GitAge12, 7.0),
+        (Face::GitAge13, 7.0),
+        (Face::GitAge14, 7.0),
+        (Face::GitAge15, 7.0),
+        (Face::GitAge16, 7.0),
+        (Face::GitAge17, 7.0),
+        (Face::GitUncommitted, 7.0),
         (Face::CurrentLine, 7.0),
         (Face::Flash, 7.0),
         (Face::Region, 7.0),
@@ -493,7 +538,7 @@ pub(crate) mod tests {
 
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
-    const ESCAPE_PAIRS: [(Face, f32); 25] = [
+    const ESCAPE_PAIRS: [(Face, f32); 44] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 4.5),
         (Face::SessionBrief, 4.5),
@@ -522,10 +567,30 @@ pub(crate) mod tests {
         // A permission card and its title (ADR 0180).
         (Face::Card, 4.5),
         (Face::CardTitle, 4.5),
+        // An annotation's rows' fills (ADR 0209).
+        (Face::GitAge0, 4.5),
+        (Face::GitAge1, 4.5),
+        (Face::GitAge2, 4.5),
+        (Face::GitAge3, 4.5),
+        (Face::GitAge4, 4.5),
+        (Face::GitAge5, 4.5),
+        (Face::GitAge6, 4.5),
+        (Face::GitAge7, 4.5),
+        (Face::GitAge8, 4.5),
+        (Face::GitAge9, 4.5),
+        (Face::GitAge10, 4.5),
+        (Face::GitAge11, 4.5),
+        (Face::GitAge12, 4.5),
+        (Face::GitAge13, 4.5),
+        (Face::GitAge14, 4.5),
+        (Face::GitAge15, 4.5),
+        (Face::GitAge16, 4.5),
+        (Face::GitAge17, 4.5),
+        (Face::GitUncommitted, 4.5),
     ];
 
     /// A whitespace or wrap mark sits on everything behind buffer text (ADR 0097).
-    const MARK_PAIRS: [(Face, f32); 21] = [
+    const MARK_PAIRS: [(Face, f32); 40] = [
         // A native session's prompt (ADR 0165).
         (Face::SessionPrompt, 3.0),
         (Face::SessionBrief, 3.0),
@@ -549,6 +614,26 @@ pub(crate) mod tests {
         (Face::DiffFileHeader, 3.0),
         (Face::ReviewCommentPerson, 3.0),
         (Face::Card, 3.0),
+        // An annotation's rows' fills (ADR 0209).
+        (Face::GitAge0, 3.0),
+        (Face::GitAge1, 3.0),
+        (Face::GitAge2, 3.0),
+        (Face::GitAge3, 3.0),
+        (Face::GitAge4, 3.0),
+        (Face::GitAge5, 3.0),
+        (Face::GitAge6, 3.0),
+        (Face::GitAge7, 3.0),
+        (Face::GitAge8, 3.0),
+        (Face::GitAge9, 3.0),
+        (Face::GitAge10, 3.0),
+        (Face::GitAge11, 3.0),
+        (Face::GitAge12, 3.0),
+        (Face::GitAge13, 3.0),
+        (Face::GitAge14, 3.0),
+        (Face::GitAge15, 3.0),
+        (Face::GitAge16, 3.0),
+        (Face::GitAge17, 3.0),
+        (Face::GitUncommitted, 3.0),
     ];
 
     /// A diagnostic's wavy line is a mark to notice under text, on the fills a line of a buffer
@@ -786,6 +871,25 @@ pub(crate) mod tests {
             | Face::GitLane6
             | Face::GitLane7
             | Face::GitTag
+            | Face::GitAge0
+            | Face::GitAge1
+            | Face::GitAge2
+            | Face::GitAge3
+            | Face::GitAge4
+            | Face::GitAge5
+            | Face::GitAge6
+            | Face::GitAge7
+            | Face::GitAge8
+            | Face::GitAge9
+            | Face::GitAge10
+            | Face::GitAge11
+            | Face::GitAge12
+            | Face::GitAge13
+            | Face::GitAge14
+            | Face::GitAge15
+            | Face::GitAge16
+            | Face::GitAge17
+            | Face::GitUncommitted
             | Face::JejejeAc
             | Face::JejejeWa
             | Face::JejejeTle
@@ -1064,6 +1168,13 @@ pub(crate) mod tests {
             ] {
                 let step = (oklab(theme.background(face))[0] - oklab(behind)[0]).abs();
                 assert!(step >= 0.02, "{}: {face:?} {step:.3}", theme.name());
+            }
+            // An annotation's rows' fills, which only a light theme draws (ADR 0209).
+            if theme.kind() == Kind::Light {
+                for face in AGE_FILLS {
+                    let step = (oklab(theme.background(face))[0] - oklab(behind_text)[0]).abs();
+                    assert!(step >= 0.02, "{}: {face:?} {step:.3}", theme.name());
+                }
             }
         }
     }

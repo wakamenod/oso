@@ -185,6 +185,7 @@ const TABLES: &[&[Command]] = &[
     vcs::stash::COMMANDS,
     vcs::branch::COMMANDS,
     vcs::graph::COMMANDS,
+    vcs::blame::COMMANDS,
     vcs::pr::COMMANDS,
     vcs::pr::create::COMMANDS,
     vcs::pr::issue::COMMANDS,
@@ -758,6 +759,11 @@ mod tests {
         "git-branch-pick",
         "git-branch-rename",
         "git-branch-start",
+        // A file's annotation, which runs git and gives it a buffer's text (ADR 0209).
+        "git-annotate",
+        "git-annotate-refresh",
+        "git-annotate-toggle-columns",
+        "git-annotate-visit",
         // The graph, which runs git, opens reviews and writes the clipboard (step 4).
         "git-graph",
         "git-graph-all",

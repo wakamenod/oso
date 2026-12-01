@@ -49,6 +49,8 @@ pub(super) struct Modes {
     git_discarded: Keymap,
     /// A graph's own keys, above the global ones (ADR 0127, step 4).
     git_graph: Keymap,
+    /// An annotation's own keys, above the global ones (ADR 0209).
+    git_blame: Keymap,
     git_pr: Keymap,
     git_issue: Keymap,
     git_pr_message: Keymap,
@@ -95,6 +97,7 @@ impl Modes {
             conversations: bindings::conversation_keymaps(registry),
             git_discarded: bindings::git_discarded_keymap(registry),
             git_graph: bindings::git_graph_keymap(registry),
+            git_blame: bindings::git_blame_keymap(registry),
             git_pr: bindings::git_pr_keymap(registry),
             git_issue: bindings::git_issue_keymap(registry),
             git_pr_message: bindings::git_pr_message_keymap(registry),
@@ -116,7 +119,7 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 34] {
+    pub(super) fn all(&self) -> [&Keymap; 35] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -133,6 +136,7 @@ impl Modes {
             conversations: [searching, conversation],
             git_discarded,
             git_graph,
+            git_blame,
             git_pr,
             git_issue,
             git_pr_message,
@@ -169,6 +173,7 @@ impl Modes {
             conversation,
             git_discarded,
             git_graph,
+            git_blame,
             git_pr,
             git_issue,
             git_pr_message,
@@ -230,6 +235,7 @@ impl Modes {
             Mode::Conversation => Some(&self.conversations[1]),
             Mode::GitDiscarded => Some(&self.git_discarded),
             Mode::GitGraph => Some(&self.git_graph),
+            Mode::GitBlame => Some(&self.git_blame),
             Mode::GitPr | Mode::GitPrList => Some(&self.git_pr),
             Mode::GitIssue | Mode::GitIssueList => Some(&self.git_issue),
             Mode::GitPrMessage => Some(&self.git_pr_message),

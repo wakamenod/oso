@@ -811,6 +811,21 @@ topological order, children before their parents, one row each (ADR 0127, step 4
   status's to go on with.
 - It reads 2,000 commits at a time, the next as point nears the end, up to 50,000, then says a
   narrower scope shows the rest. At most 16 lanes are drawn, `┄` past them.
+
+### Annotation
+
+`C-x v g` shows `*annotate: NAME*` for the current file, as Emacs's `vc-annotate` (ADR 0209):
+each line of the buffer's text as it is now, after the commit's first 8 hex digits, the date,
+`YYYY-MM-DD`, and the author in 12 cells, then ` │ `; a name column too when a line came from
+another name of the file. `C-u C-x v g` annotates a revision read in a prompt.
+
+- Each line takes its commit's age, eighteen steps from red, the newest of the file's commits,
+  to blue, the oldest; `uncommitted` lines are magenta. A dark theme draws the line's text in
+  the colour, a light theme fills its row, behind the current line's band.
+- `RET` goes to the same line in the file, saying when the lines may differ; `v` hides or shows
+  the columns; `g` reads it again; `q` leaves it.
+- Once the file's buffer changes, the modeline says `stale: g reads it again`, and the person's
+  save reads it again while it is shown. A revision's annotation says `at ID`.
 - Pull requests (step 5a), through `gh`: the status's head says `PR:       #12 TITLE  open,
   approved  ✓ 12 ✗ 1 ● 2`, `stale` if it is not the commit checked out. `N` opens the pull
   request menu: `v` shows `*pr: NAME*` (its state, branches, description, checks, review
