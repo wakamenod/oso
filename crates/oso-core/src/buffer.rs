@@ -40,6 +40,8 @@ mod internal;
 mod mode;
 mod names;
 mod naming;
+mod page;
+mod read_only;
 mod recovery;
 mod reload;
 mod server;
@@ -64,6 +66,7 @@ pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
 pub use mode::Mode;
 pub(crate) use names::{base as file_base, distinct as distinct_names};
+pub use read_only::ReadOnly;
 pub use server::ServerMark;
 pub(crate) use sliced::{Budget, FOLLOW_WORK, PIECE, SPLICE_WORK};
 use splice::normalized;
@@ -78,35 +81,6 @@ impl BufferId {
     /// The number behind the id, for showing it outside the editor.
     pub const fn get(self) -> u64 {
         self.0
-    }
-}
-
-/// Why a buffer cannot be edited.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ReadOnly {
-    /// The file is still loading.
-    Loading,
-    /// The file has invalid UTF-8, shown as `\xNN`. It can never be saved.
-    InvalidUtf8,
-    /// The file is binary (a NUL byte in its first 8 KB). It can never be
-    /// saved.
-    Binary,
-    /// The editor keeps this buffer for itself, and only the editor changes it.
-    Internal,
-    /// A terminal's buffer, whose screen is its program's (ADR 0120).
-    Terminal,
-}
-
-impl ReadOnly {
-    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"` or `"terminal"`.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Loading => "loading",
-            Self::InvalidUtf8 => "invalid-utf8",
-            Self::Binary => "binary",
-            Self::Internal => "internal",
-            Self::Terminal => "terminal",
-        }
     }
 }
 
@@ -232,6 +206,8 @@ pub struct Buffer {
     server: Option<ServerMark>,
     /// A terminal's buffer, which holds no text of its own (ADR 0120).
     terminal: bool,
+    /// A web page's buffer, whose text the host writes (ADR 0206).
+    page: bool,
     /// A program runs in its terminal, as the host says.
     running: bool,
     /// A job runs in its terminal's foreground, and a hosted session's turn is under way, as
@@ -320,6 +296,7 @@ impl Buffer {
             waits: Waits::default(),
             server: None,
             terminal: false,
+            page: false,
             running: false,
             job: false,
             turn: false,
@@ -577,6 +554,8 @@ impl Buffer {
     pub fn read_only(&self) -> Option<ReadOnly> {
         if self.terminal {
             Some(ReadOnly::Terminal)
+        } else if self.page {
+            Some(ReadOnly::Page)
         } else if self.internal && !self.takes_typing {
             Some(ReadOnly::Internal)
         } else if self.info.binary {

@@ -155,8 +155,10 @@ impl Editor {
         let own = if let Some((_, numbering, most)) = self.review_numbering(window.buffer()) {
             review_columns(numbering, most)
         } else {
-            // A terminal's grid has no lines of the buffer's to number (ADR 0120).
-            if !self.aids.line_numbers || self.shown(window).is_terminal() {
+            // A terminal's grid has no lines of the buffer's to number (ADR 0120), nor has a
+            // web page (ADR 0206).
+            let shown = self.shown(window);
+            if !self.aids.line_numbers || shown.is_terminal() || shown.is_page() {
                 return 0;
             }
             columns_for(self.shown(window).text().line_count())

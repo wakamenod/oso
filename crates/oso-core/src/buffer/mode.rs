@@ -126,6 +126,9 @@ pub enum Mode {
     /// A terminal's screen and scrollback frozen in copy mode, `NAME (copy)`, read-only (ADR
     /// 0203): every text command works in it, and `q` goes back to the terminal.
     TerminalCopy,
+    /// A web page's buffer (ADR 0206): the page shows in its view, and its text says what oso
+    /// knows of the page.
+    Page,
     /// A directory's listing, as Emacs's dired shows it (ADR 0134).
     Directory,
     /// A repository's status, as magit's status buffer shows it (ADR 0127).
@@ -286,6 +289,7 @@ impl Mode {
             Self::ReviewMessage => "Review Message",
             Self::Terminal => "Terminal",
             Self::TerminalCopy => "Copy",
+            Self::Page => "Page",
             Self::Directory => "Dired",
             Self::GitStatus => "Git",
             Self::GitGraph => "Git Graph",
@@ -354,6 +358,7 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Terminal
             | Self::TerminalCopy
+            | Self::Page
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph
@@ -430,6 +435,7 @@ impl Mode {
             | Self::ReviewCommits
             | Self::Terminal
             | Self::TerminalCopy
+            | Self::Page
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph

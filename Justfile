@@ -576,16 +576,18 @@ release-safety:
             echo "error: the release binary links the Security framework, which only the browser needs"
             fail=1
         fi
-        # The browser's dev commands (ADR 0206, B1d), on Apple silicon only, as the browser is.
+        # With the browser, as without: a dev build has the dev markers, and a release build
+        # none (ADR 0206). On Apple silicon only, as the browser is.
         if [ "$(uname -m)" = arm64 ]; then
             browser_dev_bin=$(oso_bin -p oso --features dev,browser)
-            grep -qaF browser-dev-open "$browser_dev_bin" \
-                || { echo "error: no dev browser binary with browser-dev-open; fix this check"; exit 1; }
             browser_release_bin=$(oso_bin -p oso --release --features browser)
-            if grep -qaF browser-dev-open "$browser_release_bin"; then
-                echo "error: the release browser binary contains the dev marker browser-dev-open"
-                fail=1
-            fi
+            for marker in $markers; do
+                grep -qaF "$marker" "$browser_dev_bin" \
+                    || { echo "error: no dev browser binary with the marker $marker; fix this check"; exit 1; }
+                if grep -qaF "$marker" "$browser_release_bin"; then
+                    echo "error: the release browser binary contains the dev marker $marker"; fail=1
+                fi
+            done
         fi
     fi
 

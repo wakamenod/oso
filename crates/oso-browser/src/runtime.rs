@@ -20,8 +20,8 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use crate::capi::{
-    CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, cef_browser_settings_t, cef_client_t,
-    cef_main_args_t, cef_settings_t, cef_window_info_t,
+    CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, cef_browser_host_t, cef_browser_settings_t,
+    cef_client_t, cef_main_args_t, cef_settings_t, cef_window_info_t,
 };
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, give_back, id_of};
 use crate::loader::{FRAMEWORK, Framework};
@@ -228,6 +228,29 @@ impl Cef {
     /// is then the caller's to take out of the window ([`Cef::closing`]), after which
     /// [`Event::Closed`] comes.
     pub fn close(&self, page: PageId) {
+        self.with_host(page, |host| {
+            // SAFETY: a valid host, on the main thread.
+            if let Some(close) = unsafe { (*host).close_browser } {
+                // SAFETY: as above; 1 closes without running the page's `beforeunload`.
+                unsafe { close(host, 1) };
+            }
+        });
+    }
+
+    /// Tells `page` it is shown in no window (`WasHidden`), so that it stops drawing, or shown
+    /// again. The caller hides or shows its view.
+    pub fn set_hidden(&self, page: PageId, hidden: bool) {
+        self.with_host(page, |host| {
+            // SAFETY: a valid host, on the main thread.
+            if let Some(was_hidden) = unsafe { (*host).was_hidden } {
+                // SAFETY: as above.
+                unsafe { was_hidden(host, c_int::from(hidden)) };
+            }
+        });
+    }
+
+    /// Runs `act` on `page`'s host, if the page is open.
+    fn with_host(&self, page: PageId, act: impl FnOnce(*mut cef_browser_host_t)) {
         let browser = {
             let pages = self.hooks.pages();
             pages
@@ -246,11 +269,7 @@ impl Cef {
         if host.is_null() {
             return;
         }
-        // SAFETY: a valid host.
-        if let Some(close) = unsafe { (*host).close_browser } {
-            // SAFETY: as above; 1 closes without running the page's `beforeunload`.
-            unsafe { close(host, 1) };
-        }
+        act(host);
         // SAFETY: the host's reference, used no more.
         unsafe { give_back(host) };
     }

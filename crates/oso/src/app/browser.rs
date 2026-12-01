@@ -1,8 +1,8 @@
-//! The browser in a pane, in the host (ADR 0206, B1d): CEF loaded off the UI thread at the first
+//! The browser in a pane, in the host (ADR 0206): CEF loaded off the UI thread at the first
 //! page asked for, started on it when the loop is next idle, given time by the window layer's
-//! pump, its pages in child views of oso's window over a window's text, and ended before oso
-//! goes or an `oso-restart` hands over. For now only the dev commands open a page; page buffers
-//! are B2's.
+//! pump, its pages in buffers of their own (`pages`, B2), each in a child view of oso's window
+//! over the text of the window that shows it, and ended before oso goes or an `oso-restart`
+//! swaps a build in.
 //!
 //! Must not depend on: how a frame is drawn, beyond the pixels of a window's text; CEF's own
 //! types, which oso's browser crate keeps.
@@ -15,6 +15,7 @@
 //!   gets are B3's.
 
 mod ending;
+mod pages;
 mod start;
 mod times;
 
@@ -24,13 +25,13 @@ use std::time::Duration;
 
 use oso_browser::{Cef, Event, PageId};
 use oso_core::editor::BrowserRequest;
-use oso_core::window::WindowId;
-use oso_platform::window::{ChildView, Pump};
+use oso_platform::window::Pump;
 
 use super::App;
 use super::browser_update::{BrowserInstall, BrowserUpdates, Checked, InstallEvent};
 
 pub(super) use ending::CLOSE_LIMIT;
+use pages::Page;
 pub(super) use start::Loaded;
 
 /// The longest the pump waits between calls while a page is open, as cefclient does (ADR 0206).
@@ -79,10 +80,8 @@ struct Engine {
     cef: Option<Cef>,
     /// The pump, while CEF runs.
     pump: Option<Pump>,
-    /// The pages open, each with its view.
-    pages: Vec<Shown>,
-    /// The address to open once CEF runs.
-    wanted: Option<String>,
+    /// The page buffers' pages, those CEF has a browser for and those it has not yet.
+    pages: Vec<Page>,
     /// How long each `cef_do_message_loop_work` took (E4).
     times: times::PumpTimes,
 }
@@ -105,18 +104,6 @@ enum Phase {
     Ended,
 }
 
-/// A page and the view it is shown in.
-struct Shown {
-    id: PageId,
-    /// The window whose text it covers.
-    window: WindowId,
-    view: ChildView,
-    /// The view's place, in pixels: x, y, width, height.
-    frame: [u32; 4],
-    /// CEF was asked to close it.
-    closing: bool,
-}
-
 impl Engine {
     /// The pump's work: lets CEF work, then takes out the views of pages that close.
     fn work(&mut self) {
@@ -134,7 +121,8 @@ impl Engine {
     /// While a page is open, the pump runs again within [`PUMP_FALLBACK`] even if CEF asks
     /// nothing; with none, only when CEF asks.
     fn keep_going(&self) {
-        if let Some(pump) = self.pump.as_ref().filter(|_| !self.pages.is_empty()) {
+        let open = self.pages.iter().any(|page| page.id.is_some());
+        if let Some(pump) = self.pump.as_ref().filter(|_| open) {
             pump.schedule(PUMP_FALLBACK);
         }
     }
@@ -145,20 +133,33 @@ impl Engine {
         let Some(cef) = &self.cef else {
             return;
         };
-        let closing = cef.closing();
-        if !closing.is_empty() {
-            self.pages.retain(|shown| !closing.contains(&shown.id));
+        for closing in cef.closing() {
+            if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(closing)) {
+                page.view = None;
+            }
         }
     }
 
-    /// Asks every page to close, once.
+    /// Asks every open page to close, once.
     fn close_all(&mut self) {
         if let Some(cef) = &self.cef {
-            for shown in self.pages.iter_mut().filter(|shown| !shown.closing) {
-                shown.closing = true;
-                cef.close(shown.id);
+            for page in self.pages.iter_mut().filter(|page| !page.closing) {
+                if let Some(id) = page.id {
+                    page.closing = true;
+                    cef.close(id);
+                }
             }
         }
+    }
+
+    /// CEF closed `id`: its page has no browser any more, and goes with a buffer that has.
+    fn closed(&mut self, id: PageId) {
+        if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(id)) {
+            page.id = None;
+            page.view = None;
+            page.closing = false;
+        }
+        self.pages.retain(|page| page.id.is_some() || !page.gone);
     }
 }
 
@@ -182,141 +183,34 @@ impl App {
         self.sync_browser_install(&requests);
         for request in requests {
             match request {
-                BrowserRequest::DevOpen(address) => self.open_page(address),
-                BrowserRequest::DevClose => self.close_pages(),
+                BrowserRequest::Open(address) => self.open_page(address),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
                 | BrowserRequest::RollBack => {}
             }
         }
-        self.place_pages();
+        self.sync_pages();
     }
 
-    /// Opens `address` over the selected window, loading and starting CEF first if it has not.
-    fn open_page(&mut self, address: String) {
-        // Asked again here, as a command's ask is only text by the time the host takes it.
-        if !crate::commands::browser_dev_address(&address) {
-            self.editor
-                .message("The browser opens http:, https:, data: and about:blank only");
-            return;
-        }
+    /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's
+    /// buffer says how the browser goes.
+    fn start_browser_for_pages(&mut self) {
+        let waiting = {
+            let engine = self.browser.engine.borrow();
+            matches!(engine.phase, Phase::Off) && engine.pages.iter().any(|page| !page.gone)
+        };
         // The instance before may still hold the profile, until it has handed over.
-        if self.restart_holds() {
-            self.editor
-                .echo("The browser waits until the restart is over");
+        if !waiting || self.restart_holds() {
             return;
         }
-        let mut engine = self.browser.engine.borrow_mut();
-        match &engine.phase {
-            Phase::Off => {
-                engine.wanted = Some(address);
-                engine.phase = Phase::Loading;
-                drop(engine);
-                start::load(
-                    &self.waker,
-                    self.browser.install.own(),
-                    self.instance_before(),
-                );
-                self.editor.echo("Starting the browser…");
-            }
-            Phase::Loading | Phase::Loaded(_) => engine.wanted = Some(address),
-            Phase::Running => {
-                drop(engine);
-                self.show_page(&address);
-            }
-            Phase::Failed(why) => {
-                let said = format!("The browser is off: {why}");
-                drop(engine);
-                self.editor.message(said);
-            }
-            Phase::Ended => {
-                drop(engine);
-                self.editor.message(
-                    "The browser ended for a restart that stayed here: it comes back once oso restarts",
-                );
-            }
-        }
-        self.request_redraw();
-    }
-
-    /// Shows `address` in a new page over the selected window, closing those before.
-    fn show_page(&mut self, address: &str) {
-        let window = self.editor.window().id();
-        let Some(frame) = self.page_frame(window) else {
-            return;
-        };
-        let Some(view) = &self.view else {
-            return;
-        };
-        let scale = view.window.scale_factor();
-        let mut engine = self.browser.engine.borrow_mut();
-        engine.close_all();
-        let child = view.window.add_child_view();
-        let [x, y, width, height] = frame;
-        child.set_frame(x, y, width, height);
-        let points = |pixels: u32| points(pixels, scale);
-        let started = std::time::Instant::now();
-        let opened = engine
-            .cef
-            .as_ref()
-            .and_then(|cef| cef.open(child.view_ptr(), points(width), points(height), address));
-        log::info!("CEF made the page in {:?}", started.elapsed());
-        let Some(id) = opened else {
-            drop(engine);
-            self.editor.message("CEF made no page");
-            return;
-        };
-        // CEF's view is in the child view now, and is sized with it (B1c).
-        child.set_frame(x, y, width, height);
-        engine.pages.push(Shown {
-            id,
-            window,
-            view: child,
-            frame,
-            closing: false,
-        });
-        engine.keep_going();
-    }
-
-    /// Closes every page: CEF says each closing, and its view goes then.
-    fn close_pages(&mut self) {
-        let mut engine = self.browser.engine.borrow_mut();
-        engine.close_all();
-        if let Some(summary) = engine.times.summary() {
-            log::info!("{summary}");
-        }
-    }
-
-    /// Keeps each page over its window's text, and closes one whose window has gone.
-    fn place_pages(&self) {
-        let mut engine = self.browser.engine.borrow_mut();
-        let engine = &mut *engine;
-        for shown in &mut engine.pages {
-            match self.page_frame(shown.window) {
-                Some(frame) if frame != shown.frame => {
-                    let [x, y, width, height] = frame;
-                    shown.view.set_frame(x, y, width, height);
-                    shown.frame = frame;
-                }
-                Some(_) => {}
-                None if !shown.closing => {
-                    shown.closing = true;
-                    if let Some(cef) = &engine.cef {
-                        cef.close(shown.id);
-                    }
-                }
-                None => {}
-            }
-        }
-    }
-
-    /// `window`'s text in pixels, from the window's top left, if it shows.
-    fn page_frame(&self, window: WindowId) -> Option<[u32; 4]> {
-        let regions = self.editor.frame().regions(window)?;
-        let grid = self.view.as_ref()?.render_state.pixel_grid();
-        let rect = grid.rect(regions.text);
-        Some([rect.x, rect.y, rect.width, rect.height].map(whole_pixels))
+        self.browser.engine.borrow_mut().phase = Phase::Loading;
+        start::load(
+            &self.waker,
+            self.browser.install.own(),
+            self.instance_before(),
+        );
+        self.editor.echo("Starting the browser…");
     }
 
     /// What CEF told.
@@ -324,14 +218,15 @@ impl App {
         match event {
             Event::Closed(page) => {
                 log::debug!("the browser's page {page:?} closed");
+                self.browser.engine.borrow_mut().closed(page);
                 self.browser_closed_for_restart();
             }
             Event::RendererGone { page, why, code } => {
                 log::warn!("the browser's page {page:?} lost its renderer: {why} ({code})");
-                self.editor
-                    .message(format!("A page's renderer ended: {why} (code {code})"));
-                self.request_redraw();
+                self.page_renderer_gone(page, &format!("{why} (code {code})"));
             }
+            Event::Address { page, address } => self.page_address(page, address),
+            Event::Title { page, title } => self.page_title(page, title),
             // CEF starts its helpers itself (ADR 0206, "Changes to accepted ADRs"); this is
             // their line in the spawn log.
             Event::Spawned { kind, program } => {
@@ -341,6 +236,7 @@ impl App {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
             }
         }
+        self.request_redraw();
     }
 }
 

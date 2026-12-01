@@ -1265,3 +1265,42 @@ instance starts (2026-12-01).
   not ended its browser yet. This holds for `oso-restart` only, whose new instance is the old
   one's child.
 - **New public item:** `update::swap_in` takes `end_cef`, called just before the swap.
+
+### B2a. Page buffers
+
+The author's choices for B2, through the orchestrator (2026-12-01): a page buffer is named
+`*web: <host>*`, with `<2>` and on for a clash (V1); a host is always shown in its ASCII form,
+punycode included (V5); the dev commands go (V6); the modeline and what a restart carries are as
+"Pages" says (V2, V4); a second window showing the same page shows oso's text, dimmed, and the
+snapshot waits for B3, with the snapshot under floats (V3, B2b).
+
+- **`browser-open`** (`Person`, no key) reads an address, `http://` or `https://`, `data:` or
+  `about:blank`, the dev command's rule until B4's addresses, and makes a new page buffer shown in
+  the selected window. The first loads CEF. `browser-dev-open` and `browser-dev-close` are gone;
+  `just release-safety` now checks that a release build with the browser holds none of the dev
+  markers it checks a release build without it for, after checking that a dev build with the
+  browser holds them all.
+- **The buffer** (oso-core's `Buffer::is_page`, `Mode::Page`, `ReadOnly::Page`): read-only,
+  with no undo record, never saved, not in the recent files, withheld from agents, its keys
+  oso's own until B3's, no line numbers, and a modeline with no position, as a terminal's. Its
+  text is what oso says of the page, its title, its address and how it goes ("Starting the
+  browser…", "The browser is off: …", "The page's renderer ended: …"), which shows wherever the
+  page's view does not. A killed buffer closes its page, and no kill brings a page buffer into a
+  window that never showed it. A restart carries none yet (B2c): the window that showed one
+  shows `*scratch*`.
+- **Its name** follows the host of the address the main frame shows (`OnAddressChange`, as CEF
+  canonicalizes it, so in ASCII): `*web: <host>*`, `*web: data*` for `data:` and `*web:
+  about:blank*`. Only a host of ASCII letters, digits, `.`, `-` and `_`, or an IPv6 literal,
+  names a buffer, lowercased, without a user, a password or a port; a typed address with another
+  is `*web*` until CEF says. A page that moves to another host renames its buffer.
+- **The page's view** is made only once CEF runs and the buffer shows in a window, the selected
+  window first; it covers that window's text and follows its size after each event. A buffer
+  shown in no window hides its view and tells CEF (`WasHidden`), so that the page stops drawing;
+  shown again, it comes back. Two different pages in two windows are two live views.
+- **A site's text:** CEF's address and title are cut to 4096 and 512 UTF-16 units before oso
+  takes them (`handlers::display`), and their control characters become spaces before they
+  reach the buffer.
+- **New public items:** in oso-core, `Buffer::is_page`, `Mode::Page`, `ReadOnly::Page`,
+  `Editor::add_page_buffer`, `rename_page_buffer` and `set_page_text`, and
+  `BrowserRequest::Open`, which replaces `DevOpen` and `DevClose`; in oso-browser,
+  `Cef::set_hidden`, `Event::Address` and `Event::Title`.

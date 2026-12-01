@@ -94,8 +94,8 @@ fn shut_down(engine: &mut Engine, cef: Cef) {
 
 /// Asks every page to close and lets CEF work until each has, at most [`CLOSE_LIMIT`].
 fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
-    for shown in &engine.pages {
-        cef.close(shown.id);
+    for id in engine.pages.iter().filter_map(|page| page.id) {
+        cef.close(id);
     }
     let started = Instant::now();
     loop {
@@ -104,7 +104,11 @@ fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
         if !closing.is_empty() {
             log::debug!("the browser's pages {closing:?} close: their views are taken out");
         }
-        engine.pages.retain(|shown| !closing.contains(&shown.id));
+        for page in &mut engine.pages {
+            if page.id.is_some_and(|id| closing.contains(&id)) {
+                page.view = None;
+            }
+        }
         if cef.open_pages() == 0 {
             log::info!("the browser's pages closed in {:?}", started.elapsed());
             return Ok(());

@@ -89,7 +89,15 @@ impl Editor {
     /// writes, such as `*Session explain*`'s (ADR 0121), of some 50 KiB, or a native session's
     /// call's whole result, of at most 1 MiB and its change's headers (ADR 0165).
     pub fn set_internal_text(&mut self, id: BufferId, text: &str) {
-        let Some(buffer) = self.buffer(id).filter(|buffer| buffer.is_internal()) else {
+        if self.buffer(id).is_some_and(Buffer::is_internal) {
+            self.replace_whole_text(id, text);
+        }
+    }
+
+    /// Replaces the whole text of buffer `id`, whatever it is, as [`Editor::set_internal_text`]
+    /// says.
+    pub(super) fn replace_whole_text(&mut self, id: BufferId, text: &str) {
+        let Some(buffer) = self.buffer(id) else {
             return;
         };
         let edits = [crate::buffer::Replacement {
@@ -247,6 +255,7 @@ impl Editor {
             | Mode::ReviewCommits
             | Mode::Terminal
             | Mode::TerminalCopy
+            | Mode::Page
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph

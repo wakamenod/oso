@@ -215,11 +215,11 @@ impl App {
                 engine.phase = Phase::Loaded(Box::new(loaded));
             }
             Err(why) => {
-                engine.wanted = None;
                 engine.phase = Phase::Failed(why.clone());
                 drop(engine);
                 self.editor
                     .message(format!("The browser did not load: {why}"));
+                self.sync_pages();
                 self.request_redraw();
             }
         }
@@ -293,21 +293,18 @@ impl App {
             Ok(cef) => {
                 engine.cef = Some(cef);
                 engine.pump = Some(pump);
-                let wanted = engine.wanted.take();
                 drop(engine);
-                if let Some(address) = wanted {
-                    self.show_page(&address);
-                }
             }
             Err(why) => {
                 event_loop.stop_pump();
-                engine.wanted = None;
                 engine.phase = Phase::Failed(why.to_string());
                 drop(engine);
                 self.editor
                     .message(format!("The browser did not start: {why}"));
             }
         }
+        // The pages that waited open now, in the windows that show them.
+        self.sync_pages();
         self.request_redraw();
     }
 }

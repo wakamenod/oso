@@ -148,10 +148,13 @@ impl Editor {
 
 /// Whether a kill may put `buffer` in a window that never showed it, in place of `*scratch*`
 /// (ADR 0171): not a terminal, whose program the person's next keys would reach (ADR 0120),
-/// nor a file the agent channel is still opening (ADR 0087), nor one that may hold secrets or
+/// nor a web page, which a site wrote (ADR 0206), nor a file the agent channel is still opening (ADR 0087), nor one that may hold secrets or
 /// is not judged yet, which would come on screen unasked (ADR 0044).
 fn falls_back_to(buffer: &Buffer) -> bool {
-    !buffer.is_terminal() && !buffer.agent_pending() && !buffer.verdict().is_withheld()
+    !buffer.is_terminal()
+        && !buffer.is_page()
+        && !buffer.agent_pending()
+        && !buffer.verdict().is_withheld()
 }
 
 #[cfg(test)]

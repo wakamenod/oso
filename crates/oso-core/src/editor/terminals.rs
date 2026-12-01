@@ -83,7 +83,7 @@ impl Editor {
     /// `base`, or `base<2>`, `base<3>` and on, the first no buffer but `own` has: the names
     /// that start with `base` gathered in one pass, so a run of taken numbers costs one look
     /// at each buffer.
-    fn free_terminal_name(&self, base: &str, own: Option<BufferId>) -> String {
+    pub(super) fn free_terminal_name(&self, base: &str, own: Option<BufferId>) -> String {
         let taken: std::collections::HashSet<&str> = (self.buffers())
             .filter(|(id, buffer)| Some(*id) != own && buffer.name().starts_with(base))
             .map(|(_, buffer)| buffer.name())

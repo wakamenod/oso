@@ -289,6 +289,7 @@ impl Buffer {
             | Mode::ReviewCommits
             | Mode::Terminal
             | Mode::TerminalCopy
+            | Mode::Page
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph
@@ -523,6 +524,7 @@ impl Buffer {
                     | Mode::Jejeje
                     | Mode::Usage
                     | Mode::TerminalCopy
+                    | Mode::Page
             ) && self.internal)
     }
 

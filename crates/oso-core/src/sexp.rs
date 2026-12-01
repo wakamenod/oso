@@ -94,6 +94,7 @@ impl Table {
             | Mode::ReviewMessage
             | Mode::Terminal
             | Mode::TerminalCopy
+            | Mode::Page
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph

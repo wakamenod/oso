@@ -191,7 +191,9 @@ impl Modes {
     /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
         match buffer.mode() {
-            Mode::Fundamental
+            // A page's keys are B3's (ADR 0206).
+            Mode::Page
+            | Mode::Fundamental
             | Mode::Rust
             | Mode::Toml
             | Mode::Go

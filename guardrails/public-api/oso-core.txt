@@ -85,6 +85,7 @@ pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Markdown
 pub oso_core::buffer::Mode::NativeSession
+pub oso_core::buffer::Mode::Page
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::RenamePreview
 pub oso_core::buffer::Mode::Request
@@ -132,6 +133,7 @@ pub oso_core::buffer::ReadOnly::Binary
 pub oso_core::buffer::ReadOnly::Internal
 pub oso_core::buffer::ReadOnly::InvalidUtf8
 pub oso_core::buffer::ReadOnly::Loading
+pub oso_core::buffer::ReadOnly::Page
 pub oso_core::buffer::ReadOnly::Terminal
 impl oso_core::buffer::ReadOnly
 pub fn oso_core::buffer::ReadOnly::as_str(self) -> &'static str
@@ -326,6 +328,8 @@ pub fn oso_core::buffer::Buffer::wraps(&self) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::is_internal(&self) -> bool
 pub fn oso_core::buffer::Buffer::is_native_session(&self) -> bool
+impl oso_core::buffer::Buffer
+pub fn oso_core::buffer::Buffer::is_page(&self) -> bool
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::server(&self) -> core::option::Option<oso_core::buffer::ServerMark>
 pub fn oso_core::buffer::Buffer::set_server(&mut self, core::option::Option<oso_core::buffer::ServerMark>)
@@ -1488,10 +1492,9 @@ impl core::fmt::Debug for oso_core::editor::BranchAction
 pub fn oso_core::editor::BranchAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::BranchAction
 pub enum oso_core::editor::BrowserRequest
-pub oso_core::editor::BrowserRequest::DevClose
-pub oso_core::editor::BrowserRequest::DevOpen(alloc::string::String)
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
+pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
 pub oso_core::editor::BrowserRequest::RollBack
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
@@ -3309,6 +3312,12 @@ pub fn oso_core::editor::Editor::busy_native_sessions(&self) -> impl core::iter:
 pub fn oso_core::editor::Editor::replace_native_rows(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str, &[(usize, core::option::Option<oso_core::syntax::Highlight>)])
 pub fn oso_core::editor::Editor::set_session_background(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_page_buffer(&mut self, &str) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::rename_page_buffer(&mut self, oso_core::buffer::BufferId, &str) -> core::option::Option<alloc::string::String>
+pub fn oso_core::editor::Editor::request_browser(&mut self, oso_core::editor::BrowserRequest)
+pub fn oso_core::editor::Editor::set_page_text(&mut self, oso_core::buffer::BufferId, &str)
+pub fn oso_core::editor::Editor::take_browser_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::BrowserRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_project(&mut self, oso_core::project::Found) -> oso_core::project::ProjectId
 pub fn oso_core::editor::Editor::project(&self, oso_core::project::ProjectId) -> core::option::Option<&oso_core::project::Project>
 pub fn oso_core::editor::Editor::project_found(&mut self, &oso_core::editor::ProjectRequest, core::option::Option<oso_core::project::Found>)
@@ -3941,9 +3950,6 @@ pub fn oso_core::editor::Editor::replace_answer(&mut self, oso_core::editor::Rep
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::replace_continue(&mut self)
 pub fn oso_core::editor::Editor::replace_works(&self) -> bool
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::request_browser(&mut self, oso_core::editor::BrowserRequest)
-pub fn oso_core::editor::Editor::take_browser_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::BrowserRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::EnghiRequest)
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>

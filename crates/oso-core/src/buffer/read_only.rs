@@ -1,0 +1,35 @@
+//! Why a buffer cannot be edited, as [`super::Buffer::read_only`] says.
+//!
+//! Must not depend on: `window`, `editor` or `command`.
+
+/// Why a buffer cannot be edited.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ReadOnly {
+    /// The file is still loading.
+    Loading,
+    /// The file has invalid UTF-8, shown as `\xNN`. It can never be saved.
+    InvalidUtf8,
+    /// The file is binary (a NUL byte in its first 8 KB). It can never be
+    /// saved.
+    Binary,
+    /// The editor keeps this buffer for itself, and only the editor changes it.
+    Internal,
+    /// A terminal's buffer, whose screen is its program's (ADR 0120).
+    Terminal,
+    /// A web page's buffer, whose text is what oso says of the page (ADR 0206).
+    Page,
+}
+
+impl ReadOnly {
+    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"` or `"page"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Loading => "loading",
+            Self::InvalidUtf8 => "invalid-utf8",
+            Self::Binary => "binary",
+            Self::Internal => "internal",
+            Self::Terminal => "terminal",
+            Self::Page => "page",
+        }
+    }
+}
