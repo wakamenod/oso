@@ -21,12 +21,13 @@ use std::time::SystemTime;
 use oso_platform::file_meta;
 use oso_platform::signature::{self, Signer};
 
-use super::fetch::{Curl, Fetch};
 use super::list::{self, LIST_LIMIT, Version};
 use super::note::{self, Note, State, identity, new_of};
 use super::sign::{self, HELPERS};
-use super::store::{Store, remove_tree};
+use super::store::Store;
 use super::{FRAMEWORK, LIST, LIST_SECONDS, hex, unpack};
+use crate::fetching::remove_tree;
+use crate::fetching::{Curl, Fetch};
 use crate::loader::API_VERSION;
 
 /// Where a bundle says which CEF it holds.

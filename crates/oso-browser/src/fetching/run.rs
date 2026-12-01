@@ -1,10 +1,11 @@
-//! Running `/usr/bin/curl` and `/usr/bin/tar` for the updater, through `oso-platform::process`,
-//! bounded: in a session of their own, with no input and their output thrown away, and killed,
-//! with what they started, once they take longer than they may or what they write grows past its
-//! limit, which a program's own limits do not always hold (curl's `--max-filesize` on a body of
-//! no length, before curl 8.4; tar on a stream that expands without end).
+//! Running `/usr/bin/curl` and `/usr/bin/tar` for the updater and the extensions, through
+//! `oso-platform::process`, bounded: in a session of their own, with no input and their output
+//! thrown away, and killed, with what they started, once they take longer than they may or what
+//! they write grows past its limit, which a program's own limits do not always hold (curl's
+//! `--max-filesize` on a body of no length, before curl 8.4; tar on a stream that expands without
+//! end).
 //!
-//! Must not depend on: `list`, `fetch`, `unpack` or `store`; callers give the program and bounds.
+//! Must not depend on: `fetch` or its callers, which give the program and the bounds.
 
 use std::ffi::OsString;
 use std::fs;
@@ -12,6 +13,41 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use oso_platform::process::{self, Executable, Signal, Sink, Source, Spawn};
+
+/// The one tar started: the system's bsdtar, which refuses absolute names, `..` and extracting
+/// through a link unless asked otherwise (`-P`), and reads ZIP too; never one on `PATH`.
+pub(crate) const TAR: &str = "/usr/bin/tar";
+
+/// tar's arguments to extract `archive` into `into`, bzip2 with `bzip2`, all of it or only
+/// `member`: with this user as owner, the modes masked, and no extended attributes, access
+/// lists, file flags or Mac metadata from the archive.
+pub(crate) fn tar_arguments(
+    archive: &Path,
+    into: &Path,
+    bzip2: bool,
+    member: Option<&str>,
+) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec!["-x".into()];
+    if bzip2 {
+        args.push("-j".into());
+    }
+    args.extend(["-f".into(), archive.into(), "-C".into(), into.into()]);
+    for flag in [
+        "--no-same-owner",
+        "--no-same-permissions",
+        "--no-xattrs",
+        "--no-acls",
+        "--no-fflags",
+        "--no-mac-metadata",
+    ] {
+        args.push(flag.into());
+    }
+    if let Some(member) = member {
+        args.push("--".into());
+        args.push(member.into());
+    }
+    args
+}
 
 /// How often a run is looked at.
 const POLL: Duration = Duration::from_millis(200);
@@ -21,7 +57,7 @@ const MOST_COUNTED: usize = 50_000;
 
 /// How a bounded run ended.
 #[derive(Debug, PartialEq, Eq)]
-pub(super) enum Ended {
+pub(crate) enum Ended {
     /// It exited with this code.
     Exited(i32),
     /// A signal ended it.
@@ -38,7 +74,7 @@ pub(super) enum Ended {
 /// # Errors
 ///
 /// If it could not be started or waited for, in words for the person.
-pub(super) fn run(
+pub(crate) fn run(
     program: &str,
     args: &[OsString],
     cwd: &Path,

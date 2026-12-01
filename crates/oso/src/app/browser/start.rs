@@ -1,7 +1,9 @@
 //! Starting CEF (ADR 0206, "Loading"): a thread of its own finds `oso.app`, makes the state
 //! directory's `browser/` places, and checks and loads the framework, which may take seconds the
-//! first time the system sees it (E9); then, when the loop is next idle, the UI thread starts the
-//! pump and CEF, 40 to 70 ms once, and opens the page that waited.
+//! first time the system sees it (E9), while another verifies and unpacks the extensions afresh
+//! (B5); then, when the loop is next idle, the UI thread starts the pump and CEF, once: 40 to 70
+//! ms with no extension, about 330 ms with uBlock Origin Lite, which Chromium loads inside it.
+//! The page that waited opens once CEF says its context is ready.
 //!
 //! Must not depend on: the pages beyond the one that waited; this only starts.
 
@@ -9,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use oso_browser::extensions::{self, Prepared};
 use oso_browser::update::{self, Identity, Trial};
 use oso_browser::{Framework, Keychain, Settings};
 use oso_platform::privacy::{PrivateDir, STATE_DIR_VARIABLE};
@@ -32,6 +35,9 @@ pub struct Loaded {
     /// The first start of a build an install swapped in, settled once `CefInitialize`
     /// returns (step B7b).
     trial: Option<Trial>,
+    /// The extensions ready for this start, and how long that took (B5).
+    extensions: Prepared,
+    prepared_in: Duration,
 }
 
 /// How long the instance before may take to go, after this one has taken over: its pages
@@ -40,13 +46,19 @@ const BEFORE_GOES: Duration = Duration::from_secs(5);
 
 /// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
 /// is this process's executable as read at start, before any swap (step B7b); `before`, the
-/// instance before's process id, if a restart started this one.
-pub(super) fn load(waker: &Waker, own: Option<Identity>, before: Option<u32>) {
+/// instance before's process id, if a restart started this one; `extensions`, the names of
+/// those to load (B5).
+pub(super) fn load(
+    waker: &Waker,
+    own: Option<Identity>,
+    before: Option<u32>,
+    extensions: Vec<String>,
+) {
     let waker = waker.clone();
     let started = std::thread::Builder::new()
         .name("oso-browser-load".into())
         .spawn(move || {
-            let loaded = wait_for(before).and_then(|()| find_and_load(own));
+            let loaded = wait_for(before).and_then(|()| find_and_load(own, &extensions));
             waker.send(UserEvent::Browser(Told::Loaded(Box::new(loaded))));
         });
     if let Err(e) = started {
@@ -76,8 +88,8 @@ fn wait_for(before: Option<u32>) -> Result<(), String> {
 }
 
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
-/// build an install left on trial.
-fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
+/// build an install left on trial, while the extensions `names` lists are got ready.
+fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, String> {
     let app = this_app()?;
     let browser = oso_platform::privacy::state_dir()
         .ok_or("there is no state directory for the browser's profile")?
@@ -119,7 +131,9 @@ fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
         );
     }
     let started = Instant::now();
-    let framework = match Framework::load(&framework) {
+    let (framework, (extensions, prepared_in)) =
+        load_beside_extensions(&framework, &browser, names);
+    let framework = match framework {
         Ok(framework) => framework,
         Err(e) => {
             let why = e.to_string();
@@ -136,9 +150,48 @@ fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
             profile,
             log_file: log.join("cef.log"),
             keychain,
+            extensions: (extensions.loaded.iter())
+                .map(|loaded| (loaded.id.to_owned(), loaded.dir.clone()))
+                .collect(),
         },
         took: started.elapsed(),
         trial,
+        extensions,
+        prepared_in,
+    })
+}
+
+/// Loads the framework at `framework` while a thread of its own verifies and unpacks the
+/// extensions `names` lists in `browser`: each takes a few hundred milliseconds at most, so the
+/// first page waits for the longer. Without that thread, the extensions are got ready after.
+fn load_beside_extensions(
+    framework: &Path,
+    browser: &Path,
+    names: &[String],
+) -> (
+    Result<Framework, oso_browser::LoadError>,
+    (Prepared, Duration),
+) {
+    let prepare = || {
+        let started = Instant::now();
+        (extensions::prepare(browser, names), started.elapsed())
+    };
+    std::thread::scope(|scope| {
+        let preparing = std::thread::Builder::new()
+            .name("oso-browser-extensions".into())
+            .spawn_scoped(scope, prepare);
+        let framework = Framework::load(framework);
+        let prepared = match preparing {
+            Ok(thread) => thread.join().unwrap_or_else(|_| {
+                log::warn!("the browser's extensions were not got ready: their thread panicked");
+                (Prepared::default(), Duration::ZERO)
+            }),
+            Err(e) => {
+                log::warn!("the browser's extensions' thread did not start: {e}");
+                prepare()
+            }
+        };
+        (framework, prepared)
     })
 }
 
@@ -212,10 +265,19 @@ impl App {
         match loaded {
             Ok(loaded) => {
                 log::info!(
-                    "the browser's framework was checked and loaded in {:?}",
-                    loaded.took
+                    "the browser's framework was checked and loaded in {:?}, its extensions got ready in {:?}",
+                    loaded.took,
+                    loaded.prepared_in
                 );
+                for ready in &loaded.extensions.loaded {
+                    log::info!("the browser loads {} {}", ready.title, ready.version);
+                }
+                let said = loaded.extensions.said.clone();
                 engine.phase = Phase::Loaded(Box::new(loaded));
+                drop(engine);
+                for why in said {
+                    self.editor.message(format!("Browser: {why}"));
+                }
             }
             Err(why) => {
                 engine.phase = Phase::Failed(why.clone());
@@ -270,7 +332,11 @@ impl App {
             settings,
             took: _,
             trial,
+            extensions,
+            prepared_in: _,
         } = *loaded;
+        // Held while CEF runs, so that no other start removes what it loads.
+        self.browser.engine.borrow_mut().extensions = extensions;
         let started = Instant::now();
         // SAFETY: on the main thread, in the window layer's loop, whose `NSApp` is oso's; once,
         // as the phase never goes back to `Loaded` from `Running`.

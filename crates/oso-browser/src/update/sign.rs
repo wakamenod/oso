@@ -19,7 +19,7 @@ use std::time::Duration;
 use oso_platform::signature::{self, Signer};
 
 use super::FRAMEWORK;
-use super::run::{Ended, run};
+use crate::fetching::{Ended, run};
 
 /// The one codesign oso starts.
 const CODESIGN: &str = "/usr/bin/codesign";

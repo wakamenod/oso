@@ -1,0 +1,245 @@
+//! An unpacked extension's `manifest.json` (ADR 0206, step B5): its version, the pages oso can
+//! open of it (its popup and its settings), the permissions it asks for, and the `key` oso adds
+//! so that the unpacked copy keeps the package's ID. The file comes from a verified package,
+//! but is still read with bounds: at most [`MOST_MANIFEST`] bytes, and only paths of plain
+//! characters become pages.
+//!
+//! Must not depend on: `crx`, `store` or `answer`; it reads and writes one file.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::io::Read as _;
+use std::path::Path;
+
+use serde_json::Value;
+
+use super::Version;
+
+/// The most bytes of a manifest read.
+const MOST_MANIFEST: u64 = 1 << 20;
+/// The most bytes of a page's path.
+const MOST_PATH: usize = 256;
+/// The most permissions read, and the most characters of each told.
+const MOST_PERMISSIONS: usize = 4096;
+const MOST_PERMISSION: usize = 128;
+
+/// A manifest, read.
+#[derive(Debug)]
+pub(super) struct Manifest(Value);
+
+/// A page of an extension that oso can open: what the person picks it by, and its path in the
+/// extension.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Page {
+    /// `popup` or `settings`.
+    pub label: &'static str,
+    /// Its path inside the extension, without a leading `/`.
+    pub path: String,
+}
+
+impl Manifest {
+    /// Reads `manifest.json` in `dir`.
+    ///
+    /// # Errors
+    ///
+    /// Why it cannot be read, in words for the person.
+    pub(super) fn read(dir: &Path) -> Result<Self, String> {
+        let file = fs::File::open(dir.join("manifest.json"))
+            .map_err(|e| format!("its manifest cannot be read: {e}"))?;
+        let mut bytes = Vec::new();
+        file.take(MOST_MANIFEST + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("its manifest cannot be read: {e}"))?;
+        if bytes.len() as u64 > MOST_MANIFEST {
+            return Err("its manifest is too large".to_owned());
+        }
+        // A byte order mark, which Chromium allows.
+        let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
+        match serde_json::from_slice(text) {
+            Ok(value @ Value::Object(_)) => Ok(Self(value)),
+            _ => Err("its manifest is not a JSON object".to_owned()),
+        }
+    }
+
+    /// Its version, if it has one in the form oso reads.
+    pub(super) fn version(&self) -> Option<Version> {
+        self.0.get("version")?.as_str().and_then(Version::parse)
+    }
+
+    /// The pages oso can open: the popup of its toolbar button, and its settings, each if its
+    /// path is plain.
+    pub(super) fn pages(&self) -> Vec<Page> {
+        let popup = ["action", "browser_action"]
+            .iter()
+            .find_map(|button| self.0.get(button)?.get("default_popup")?.as_str());
+        let settings = (self.0.get("options_ui"))
+            .and_then(|ui| ui.get("page")?.as_str())
+            .or_else(|| self.0.get("options_page")?.as_str());
+        [("popup", popup), ("settings", settings)]
+            .into_iter()
+            .filter_map(|(label, path)| {
+                let path = plain_path(path?)?;
+                Some(Page { label, path })
+            })
+            .collect()
+    }
+
+    /// What it asks to reach, each shown escaped and cut, at most [`MOST_PERMISSIONS`]: its
+    /// permissions and hosts, those it may ask for later, the pages its scripts run in, and who
+    /// may message it.
+    pub(super) fn permissions(&self) -> BTreeSet<String> {
+        let lists = [
+            "permissions",
+            "host_permissions",
+            "optional_permissions",
+            "optional_host_permissions",
+        ]
+        .iter()
+        .filter_map(|name| self.0.get(name));
+        let scripts = (self.0.get("content_scripts").and_then(Value::as_array))
+            .into_iter()
+            .flatten()
+            .filter_map(|script| script.get("matches"));
+        let connectable = (self.0.get("externally_connectable").into_iter())
+            .flat_map(|outside| ["matches", "ids"].map(|name| outside.get(name)))
+            .flatten();
+        lists
+            .chain(scripts)
+            .chain(connectable)
+            .filter_map(Value::as_array)
+            .flatten()
+            .filter_map(Value::as_str)
+            .take(MOST_PERMISSIONS)
+            .map(|permission| {
+                let cut: String = permission.chars().take(MOST_PERMISSION).collect();
+                cut.escape_debug().to_string()
+            })
+            .collect()
+    }
+
+    /// Whether it names a `key` already: a package from the store never does.
+    pub(super) fn has_key(&self) -> bool {
+        self.0.get("key").is_some()
+    }
+
+    /// Writes it to `manifest.json` in `dir` with `key` (base64), in place of the file there.
+    ///
+    /// # Errors
+    ///
+    /// Why it could not, in words for the person.
+    pub(super) fn write_with_key(mut self, dir: &Path, key: &str) -> Result<(), String> {
+        if let Value::Object(fields) = &mut self.0 {
+            fields.insert("key".to_owned(), Value::String(key.to_owned()));
+        }
+        let bytes = serde_json::to_vec(&self.0).map_err(|e| e.to_string())?;
+        let written = dir.join("manifest.json.oso");
+        fs::write(&written, bytes)
+            .and_then(|()| fs::rename(&written, dir.join("manifest.json")))
+            .map_err(|e| format!("its manifest could not be written: {e}"))
+    }
+}
+
+/// `path` as a page's path, without a leading `/`, if it is plain: letters, digits, `-`, `_`,
+/// `.` and `/`, no `..`, and short.
+fn plain_path(path: &str) -> Option<String> {
+    let path = path.strip_prefix('/').unwrap_or(path);
+    let plain = !path.is_empty()
+        && path.len() <= MOST_PATH
+        && !path.contains("..")
+        && !path.contains("//")
+        && path
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'/'));
+    plain.then(|| path.to_owned())
+}
+
+/// `bytes` in standard base64, with padding, as `manifest.json`'s `key` holds a key.
+pub(super) fn base64(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            chunk.get(1).copied().unwrap_or(0),
+            chunk.get(2).copied().unwrap_or(0),
+        ];
+        let n = u32::from(b[0]) << 16 | u32::from(b[1]) << 8 | u32::from(b[2]);
+        for (i, shift) in [18, 12, 6, 0].into_iter().enumerate() {
+            if i <= chunk.len() {
+                out.push(char::from(ALPHABET[(n >> shift) as usize & 63]));
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::{Manifest, Page, base64};
+    use crate::extensions::testing::Scratch;
+
+    /// A scratch directory holding `manifest` as `manifest.json`.
+    fn dir(manifest: &str) -> Scratch {
+        let scratch = Scratch::new("extmanifest");
+        fs::write(scratch.path().join("manifest.json"), manifest).unwrap();
+        scratch
+    }
+
+    #[test]
+    fn base64_is_the_standard_one() {
+        assert_eq!(base64(b""), "");
+        assert_eq!(base64(b"f"), "Zg==");
+        assert_eq!(base64(b"fo"), "Zm8=");
+        assert_eq!(base64(b"foo"), "Zm9v");
+        assert_eq!(base64(b"foob"), "Zm9vYg==");
+        assert_eq!(base64(&[0xfb, 0xff]), "+/8=");
+    }
+
+    #[test]
+    fn a_manifest_gives_its_version_pages_and_permissions_and_takes_a_key() {
+        let scratch = dir(
+            "\u{feff}{\"version\":\"1.2.3\",\"action\":{\"default_popup\":\"popup/index.html\"},\"options_ui\":{\"page\":\"/dash.html\"},\"permissions\":[\"storage\",\"tabs\"],\"host_permissions\":[\"<all_urls>\"],\"optional_permissions\":[\"x\"],\"content_scripts\":[{\"matches\":[\"https://a/*\"]}],\"externally_connectable\":{\"ids\":[\"*\"]}}",
+        );
+        let dir = scratch.path();
+        let manifest = Manifest::read(dir).unwrap();
+        assert_eq!(manifest.version().unwrap().to_string(), "1.2.3");
+        assert_eq!(
+            manifest.pages(),
+            [
+                Page {
+                    label: "popup",
+                    path: "popup/index.html".into()
+                },
+                Page {
+                    label: "settings",
+                    path: "dash.html".into()
+                },
+            ]
+        );
+        assert_eq!(
+            manifest.permissions().into_iter().collect::<Vec<_>>(),
+            ["*", "<all_urls>", "https://a/*", "storage", "tabs", "x"]
+        );
+        assert!(!manifest.has_key());
+        manifest.write_with_key(dir, "QUJD").unwrap();
+        let again = Manifest::read(dir).unwrap();
+        assert!(again.has_key());
+        assert_eq!(again.version().unwrap().to_string(), "1.2.3");
+    }
+
+    #[test]
+    fn pages_with_odd_paths_are_left_out_and_a_non_object_is_refused() {
+        let scratch =
+            dir("{\"action\":{\"default_popup\":\"../x.html\"},\"options_page\":\"a b.html\"}");
+        let dir = scratch.path();
+        assert!(Manifest::read(dir).unwrap().pages().is_empty());
+        fs::write(dir.join("manifest.json"), "[1]").unwrap();
+        assert!(Manifest::read(dir).is_err());
+        fs::write(dir.join("manifest.json"), "{").unwrap();
+        assert!(Manifest::read(dir).is_err());
+    }
+}

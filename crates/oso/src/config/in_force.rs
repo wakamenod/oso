@@ -159,6 +159,9 @@ pub struct InForce {
     /// `[browser] search`: the search engine's address, with `%s` where the words go (ADR
     /// 0206, B4a). Read when an address is opened, so that a change applies at once.
     pub browser_search: String,
+    /// `[browser] extensions`: the extensions to load (ADR 0206, B5). Read when the browser
+    /// starts and at each check for updates, so that a change applies from the next.
+    pub browser_extensions: Vec<String>,
 }
 
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
@@ -201,6 +204,9 @@ impl InForce {
             browser_daily_check: true,
             hidden_pages: HIDDEN_PAGES,
             browser_search: super::browser::SEARCH.to_owned(),
+            browser_extensions: (super::browser::DEFAULT_EXTENSIONS.iter())
+                .map(|&name| name.to_owned())
+                .collect(),
         }
     }
 
@@ -254,6 +260,8 @@ impl InForce {
                 .hidden_pages
                 .unwrap_or(compiled.hidden_pages),
             browser_search: (settings.browser.search.clone()).unwrap_or(compiled.browser_search),
+            browser_extensions: (settings.browser.extensions.clone())
+                .unwrap_or(compiled.browser_extensions),
         }
     }
 
@@ -411,6 +419,7 @@ mod tests {
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
+                browser_extensions: vec!["ublock-origin-lite".to_owned()],
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -477,6 +486,7 @@ mod tests {
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
+                browser_extensions: vec!["ublock-origin-lite".to_owned()],
             }
         );
     }

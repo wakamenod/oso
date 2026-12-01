@@ -1,5 +1,6 @@
 //! The browser's commands (ADR 0206), in builds with the `browser` feature: opening an address,
-//! or words to search for, in a page buffer of its own (B2, B4a), forgetting the history,
+//! or words to search for, in a page buffer of its own (B2, B4a), an extension's page (B5),
+//! forgetting the history,
 //! looking for a new CEF build, and installing a build or rolling it back (step B7b). The
 //! commands only ask: the host's threads fetch, verify, sign and swap off the UI thread, load
 //! and start CEF, and say what they did in `*Messages*`. Each is `Person`: they load CEF, start
@@ -18,6 +19,12 @@ pub const INSTALL_ANSWER: &str = "browser-update-install-answer";
 
 /// The command the host's address prompt for a new page runs with what was typed (B4a).
 pub const OPEN_ANSWER: &str = "browser-open-address";
+
+/// The command the host's prompt over the extensions' pages runs with the row chosen (B5).
+pub const EXTENSION_ANSWER: &str = "browser-extension-page";
+
+/// The extensions' prompt keeps no history: its rows are few, and the same each time.
+pub const EXTENSION_HISTORY: &str = "";
 
 /// The address prompts keep no history of their own: the browser's history is their
 /// completion, and `browser-history-clear` forgets it whole.
@@ -49,6 +56,26 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: open_typed,
+        state: None,
+    },
+    Command {
+        name: "browser-extension",
+        doc: "Open a page of one of the browser's extensions, its popup or its settings, in a new web page buffer, in the selected window.\n\nOnly the extensions [browser] extensions names in config.toml load, uBlock Origin Lite unless it says, each verified from its Chrome Web Store package at each start of the browser; they load with the browser, so open a page first. There is no toolbar: a popup opened as a page does not know which page is yours, so set a site's filtering in uBlock Origin Lite's settings.",
+        args: ArgSpec::None,
+        // It opens an extension's own page, which may change what the extension does.
+        reach: Reach::Person,
+        run: extension,
+        state: None,
+    },
+    Command {
+        name: EXTENSION_ANSWER,
+        doc: "Open the extension's page browser-extension read, as `uBlock Origin Lite: settings`.\n\nOnly browser-extension's own prompt gives one the browser loaded.",
+        args: ArgSpec::Text {
+            prompt: "Extension page: ",
+            history: EXTENSION_HISTORY,
+        },
+        reach: Reach::Person,
+        run: extension_page,
         state: None,
     },
     Command {
@@ -140,6 +167,25 @@ fn open_typed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_browser(BrowserRequest::Open(typed));
     ctx.request_redraw();
     Ok(())
+}
+
+fn extension(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::ExtensionPrompt);
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn extension_page(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    match ctx.answer().map(str::trim) {
+        Some(row) if !row.is_empty() => {
+            let row = row.to_owned();
+            ctx.editor
+                .request_browser(BrowserRequest::ExtensionPage(row));
+            ctx.request_redraw();
+            Ok(())
+        }
+        _ => Err(CommandError::new("No extension page was read")),
+    }
 }
 
 fn clear_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -267,6 +313,40 @@ mod tests {
         let (result, _) = run(&mut editor, "browser-history-clear", Args::NONE);
         assert_eq!(result, Ok(()));
         assert!(editor.prompt().is_some_and(|p| p.kind().is_question()));
+    }
+
+    #[test]
+    fn an_extensions_page_is_read_then_asked_of_the_host() {
+        use oso_core::command::{Ctx, ExecuteError, Invocation};
+        let mut editor = editor("text");
+        let (result, _) = run(&mut editor, "browser-extension", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ExtensionPrompt]
+        );
+        let registry = crate::commands::registry();
+        let id = registry.lookup(super::EXTENSION_ANSWER).unwrap();
+        let mut chosen = |answer: &str| {
+            let invocation = Invocation {
+                answer: Some(answer),
+                ..Invocation::default()
+            };
+            let mut ctx = Ctx::invoked(&mut editor, invocation);
+            let result = registry.execute(id, &mut ctx, Args::NONE);
+            result.map_err(|e| match e {
+                ExecuteError::Failed { error, .. } => error.message().to_owned(),
+                other => panic!("{other}"),
+            })
+        };
+        assert_eq!(chosen(" uBlock Origin Lite: settings "), Ok(()));
+        assert_eq!(chosen(""), Err("No extension page was read".to_owned()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ExtensionPage(
+                "uBlock Origin Lite: settings".into()
+            )]
+        );
     }
 
     #[test]

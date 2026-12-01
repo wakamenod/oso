@@ -4,7 +4,7 @@
 //! the history to forget, the next key to send to it as it is (B3a), link hints with the
 //! letters typed at them (B4b), its updater to look for a new CEF build now rather than at its
 //! next daily check, and, for installing a build (step B7b), the question, its answer, and a
-//! rollback.
+//! rollback; and an extension's page to choose and open (B5).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -61,6 +61,12 @@ pub enum BrowserRequest {
     InstallAnswer(bool),
     /// The person agreed to roll back from the build oso installed last (`browser-rollback`).
     RollBack,
+    /// Read which page of a loaded extension to open, its popup or its settings
+    /// (`browser-extension`, B5).
+    ExtensionPrompt,
+    /// Open the extension's page the prompt's row names, as `uBlock Origin Lite: settings`, in
+    /// a new page buffer.
+    ExtensionPage(String),
 }
 
 impl Editor {

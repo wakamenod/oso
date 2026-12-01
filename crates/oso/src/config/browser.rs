@@ -1,6 +1,6 @@
 //! `[browser]`: whether oso looks for a new CEF build about once a day (ADR 0206, "Updates and
-//! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), and the search engine
-//! words typed for an address go to (B4a). Read in every
+//! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), the search engine
+//! words typed for an address go to (B4a), and which of oso's extensions load (B5). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -15,16 +15,26 @@ use super::{table, type_name, unknown};
 /// `[browser]`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Browser {
-    /// `update`: `Some(true)` for `"daily"`, the default, which looks for a new CEF build about
-    /// once a day; `Some(false)` for `"off"`, which never looks on its own, while
-    /// `browser-update-check` still does when asked.
+    /// `update`: `Some(true)` for `"daily"`, the default, which looks for a new CEF build and
+    /// new versions of the extensions about once a day; `Some(false)` for `"off"`, which never
+    /// looks on its own, while `browser-update-check` still does when asked.
     pub update: Option<bool>,
     /// `hidden_pages`: how many pages shown in no window stay open, from 0 to
     /// [`MOST_HIDDEN_PAGES`]; past it, the one hidden longest closes, to load again when shown.
     pub hidden_pages: Option<usize>,
     /// `search`: the search engine's address, `https://` with `%s` once where the words go.
     pub search: Option<String>,
+    /// `extensions`: which of [`EXTENSIONS`] load, each once, in the file's order; an empty
+    /// list loads none.
+    pub extensions: Option<Vec<String>>,
 }
+
+/// The extensions oso may load, by their names in `extensions` (ADR 0206, Q12): oso-browser's
+/// list, which a test in builds with the browser checks this against.
+pub const EXTENSIONS: &[&str] = &["ublock-origin-lite"];
+
+/// The extensions that load unless `extensions` says (the author's choice, 2026-12-01).
+pub const DEFAULT_EXTENSIONS: &[&str] = &["ublock-origin-lite"];
 
 /// The most `hidden_pages` may be.
 pub const MOST_HIDDEN_PAGES: usize = 64;
@@ -48,6 +58,9 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
                 browser.hidden_pages = hidden_pages(value, found).or(browser.hidden_pages);
             }
             "search" => browser.search = search(value, found).or(browser.search),
+            "extensions" => {
+                browser.extensions = extensions(value, found).or(browser.extensions);
+            }
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }
@@ -103,6 +116,54 @@ fn search(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
     None
 }
 
+/// `extensions`' value: a list of names of [`EXTENSIONS`]. A name oso does not know is said and
+/// skipped; one given twice counts once. A value that is no list is said, and loads none: the
+/// person meant to change the default.
+fn extensions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<String>> {
+    let known = || {
+        EXTENSIONS
+            .iter()
+            .map(|name| format!("\"{name}\""))
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let DeValue::Array(names) = value.get_ref() else {
+        found.at(
+            value.span().start,
+            format_args!(
+                "[browser] extensions takes a list of {}, not {}",
+                known(),
+                type_name(value.get_ref())
+            ),
+        );
+        return Some(Vec::new());
+    };
+    let mut kept: Vec<String> = Vec::new();
+    for name in names {
+        match name.get_ref() {
+            DeValue::String(text) if EXTENSIONS.contains(&text.as_ref()) => {
+                if !kept.iter().any(|k| k == text.as_ref()) {
+                    kept.push(text.to_string());
+                }
+            }
+            other => {
+                let what = match other {
+                    DeValue::String(text) => quoted(cut(text.as_ref())).to_string(),
+                    other => type_name(other).to_owned(),
+                };
+                found.at(
+                    name.span().start,
+                    format_args!(
+                        "[browser] extensions takes {}, not {what}, which is skipped",
+                        known()
+                    ),
+                );
+            }
+        }
+    }
+    Some(kept)
+}
+
 /// `update`'s value: true for `"daily"`, false for `"off"`.
 fn update(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
     match value.get_ref() {
@@ -126,6 +187,48 @@ fn update(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
 mod tests {
     use super::Browser;
     use crate::config::tests::{Fixture, messages};
+
+    #[test]
+    fn extensions_are_known_names_each_once() {
+        assert_eq!(parsed("").0.extensions, None);
+        let (browser, said) = parsed(
+            "[browser]\nextensions = [\"ublock-origin-lite\", \"adblock\", 3, \"ublock-origin-lite\"]\n",
+        );
+        assert_eq!(
+            browser.extensions,
+            Some(vec!["ublock-origin-lite".to_owned()])
+        );
+        assert!(
+            said.contains(
+                "[browser] extensions takes \"ublock-origin-lite\", not \"adblock\", which is skipped"
+            ),
+            "{said}"
+        );
+        assert!(said.contains("not a number, which is skipped"), "{said}");
+        assert_eq!(
+            parsed("[browser]\nextensions = []\n").0.extensions,
+            Some(vec![])
+        );
+        let (browser, said) = parsed("[browser]\nextensions = false\n");
+        assert_eq!(browser.extensions, Some(vec![]));
+        assert!(
+            said.contains("[browser] extensions takes a list of"),
+            "{said}"
+        );
+    }
+
+    /// The names here are oso-browser's, which only a build with the browser has.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn the_names_are_oso_browsers() {
+        let theirs: Vec<&str> = (oso_browser::extensions::EXTENSIONS.iter())
+            .map(|extension| extension.name)
+            .collect();
+        assert_eq!(theirs, super::EXTENSIONS);
+        for name in super::DEFAULT_EXTENSIONS {
+            assert!(super::EXTENSIONS.contains(name));
+        }
+    }
 
     fn parsed(text: &str) -> (Browser, String) {
         let loaded = Fixture::new().parse(text);

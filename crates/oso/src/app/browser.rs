@@ -18,6 +18,8 @@
 //! - An address or words to search for are read with the history as their completion
 //!   (`address`, B4a), and each address a person's page shows goes in the history
 //!   (`history`), never shown to agents.
+//! - Only oso's extensions load, verified and unpacked afresh at each start, and their pages
+//!   open by `browser-extension` (`extensions`, B5).
 //! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
 //!   (`hints`, B4b), and a page's text is read there into a buffer of its own (`text`, B4c),
 //!   both over what `world` reads of the answers.
@@ -28,6 +30,7 @@ mod address;
 mod carried;
 mod downloads;
 mod ending;
+mod extensions;
 mod hints;
 mod history;
 mod input;
@@ -51,7 +54,9 @@ use oso_core::editor::BrowserRequest;
 use oso_platform::window::Pump;
 
 use super::App;
-use super::browser_update::{BrowserInstall, BrowserUpdates, Checked, InstallEvent};
+use super::browser_update::{
+    BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
+};
 
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
@@ -66,6 +71,8 @@ const PUMP_FALLBACK: Duration = Duration::from_millis(1000 / 30);
 pub enum Told {
     /// The updater looked for a new CEF build (ADR 0206, step B7).
     Update(Checked),
+    /// The updater looked for new versions of the extensions (B5).
+    Extensions(ExtensionsChecked),
     /// An install moved, or what the updater found asks about one (step B7b).
     Install(InstallEvent),
     /// The loading thread checked and loaded CEF's framework, or could not, and why.
@@ -145,6 +152,11 @@ struct Engine {
     times: times::PumpTimes,
     /// The page oso gave the keyboard, if any (B3a).
     focus: Option<PageId>,
+    /// The extensions this start of CEF loaded, kept from removal while it runs (B5).
+    extensions: oso_browser::extensions::Prepared,
+    /// CEF's context is ready, so pages may be made: one made before it, while the extensions
+    /// load, never loaded its first address (B5).
+    ready: bool,
 }
 
 /// Where CEF is in its life.
@@ -232,6 +244,7 @@ impl App {
     pub(super) fn browser_told(&mut self, told: Told) {
         match told {
             Told::Update(checked) => self.browser_update_checked(&checked),
+            Told::Extensions(checked) => self.browser_extensions_checked(&checked),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::Cef(event) => self.cef_told(event),
@@ -254,6 +267,9 @@ impl App {
                 | BrowserRequest::Open(_)
                 | BrowserRequest::Go { .. }
                 | BrowserRequest::ClearHistory => self.address_request(request),
+                BrowserRequest::ExtensionPrompt | BrowserRequest::ExtensionPage(_) => {
+                    self.extension_request(request);
+                }
                 BrowserRequest::Hints { .. }
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
@@ -294,6 +310,7 @@ impl App {
             &self.waker,
             self.browser.install.own(),
             self.instance_before(),
+            self.configuration.browser_extensions().to_vec(),
         );
         self.editor.echo("Starting the browser…");
     }
@@ -343,6 +360,11 @@ impl App {
             Event::Download { page, id, state } => self.page_download(page, id, state),
             Event::SwitchDropped(name) => {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
+            }
+            Event::ContextReady => {
+                log::info!("CEF's context is ready");
+                self.browser.engine.borrow_mut().ready = true;
+                self.sync_pages();
             }
         }
         self.request_redraw();

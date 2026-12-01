@@ -32,7 +32,9 @@ events, which the tip crate's winit adapter builds too, and on macOS the window 
 (ADR 0070). With the `browser` feature, on macOS, `library` loads a library by its absolute
 path for good, and `signature` checks that code is validly signed by the certificate that
 signed this process, for CEF's framework, and gives a file's SHA-256, for a CEF download the
-updater checks against its list (ADR 0206). With it, the window layer also has what
+updater checks against its list, a SHA-256 fed a part at a time, and whether an RSA or P-256
+key, given as its `SubjectPublicKeyInfo`, signed a digest, for an extension's CRX3 proofs
+(ADR 0206). With it, the window layer also has what
 an embedded browser needs, knowing nothing of it: the app's `NSApplication` subclass
 (`appkit/app.rs`), child views and the keys oso takes from them first (`appkit/embed.rs`), and
 a message pump on the main run loop (`appkit/pump.rs`).

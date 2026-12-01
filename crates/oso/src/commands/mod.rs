@@ -945,6 +945,9 @@ mod tests {
             "browser-hint-back",
             "browser-hint-cancel",
             "browser-open-in-brave",
+            // An extension's own page, which may change what it does (B5).
+            "browser-extension",
+            "browser-extension-page",
         ]);
         expected.sort_unstable();
         assert_eq!(person, expected);

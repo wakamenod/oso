@@ -579,6 +579,18 @@ pub fn oso_platform::process::terminate_parent(u32) -> std::io::error::Result<()
 pub mod oso_platform::random
 pub fn oso_platform::random::fill(&mut [u8]) -> std::io::error::Result<()>
 pub mod oso_platform::signature
+pub enum oso_platform::signature::KeyKind
+pub oso_platform::signature::KeyKind::EcP256
+pub oso_platform::signature::KeyKind::Rsa
+impl core::clone::Clone for oso_platform::signature::KeyKind
+pub fn oso_platform::signature::KeyKind::clone(&self) -> oso_platform::signature::KeyKind
+impl core::cmp::Eq for oso_platform::signature::KeyKind
+impl core::cmp::PartialEq for oso_platform::signature::KeyKind
+pub fn oso_platform::signature::KeyKind::eq(&self, &oso_platform::signature::KeyKind) -> bool
+impl core::fmt::Debug for oso_platform::signature::KeyKind
+pub fn oso_platform::signature::KeyKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::signature::KeyKind
+impl core::marker::StructuralPartialEq for oso_platform::signature::KeyKind
 pub enum oso_platform::signature::SignatureError
 pub oso_platform::signature::SignatureError::Entitlements(alloc::string::String)
 pub oso_platform::signature::SignatureError::Invalid(i32)
@@ -613,10 +625,18 @@ impl core::fmt::Debug for oso_platform::signature::Signer
 pub fn oso_platform::signature::Signer::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::signature::Signer
 impl core::marker::StructuralPartialEq for oso_platform::signature::Signer
+pub struct oso_platform::signature::Sha256
+impl oso_platform::signature::Sha256
+pub fn oso_platform::signature::Sha256::finish(self) -> [u8; 32]
+pub fn oso_platform::signature::Sha256::new() -> Self
+pub fn oso_platform::signature::Sha256::update(&mut self, &[u8])
+impl core::default::Default for oso_platform::signature::Sha256
+pub fn oso_platform::signature::Sha256::default() -> Self
 pub fn oso_platform::signature::check_entitlements(&std::path::Path, &[&str]) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::check_signed_like_this_app(&std::path::Path) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error::Result<[u8; 32]>
 pub fn oso_platform::signature::own_signer() -> core::result::Result<oso_platform::signature::Signer, oso_platform::signature::SignatureError>
+pub fn oso_platform::signature::verify_digest(oso_platform::signature::KeyKind, &[u8], &[u8; 32], &[u8]) -> bool
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold

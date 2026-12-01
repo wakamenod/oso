@@ -37,7 +37,8 @@ features beyond the browser (T11).
    `cargo-deny` bans networking crates. Network access happens in child
    processes the user starts explicitly, such as `git push`, and, in builds
    with the `browser` feature, in CEF for pages and in a daily
-   `/usr/bin/curl` for CEF's list and builds
+   `/usr/bin/curl` for CEF's list and builds, and for the extensions' packages from the Chrome
+   Web Store's update service
    ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 4. **Minimize and audit dependencies.**
 
@@ -1822,11 +1823,16 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   builds, checks and scratch state directories use CEF's mock keychain instead, and a profile
   of their own (`profile-mock/`), so that no check makes a keychain item. *Proposed* (Q3, before B4): CEF's
   password manager and form autofill off, and 1Password the only store.
-- **Extensions.** *Proposed* (Q12, before B5): only uBlock Origin Lite and 1Password, installed
-  by oso's updater from the list, with each file's SHA-256 recorded and checked before loading,
-  off the UI thread. The list's job checks 1Password's CRX3 signature before it lists it.
-  Chromium writes into a loaded extension's directory, so B5 chooses between a fresh copy from
-  the verified package at each start and a check of every file but Chromium's `_metadata/`.
+- **Extensions** (Q12, B5a): only those `oso_browser::extensions::EXTENSIONS` names, uBlock
+  Origin Lite by default, and 1Password from B5b when `config.toml` lists it. Each comes from
+  the Chrome Web Store's update service, asked for that one pinned ID, and is trusted only by
+  its CRX3 proofs, verified as Chromium does: every proof, a developer key that gives the pinned
+  ID, and a proof by the store's publisher key; RSA keys bounded. The packages are kept as
+  fetched, and at each start of CEF verified again and unpacked afresh, off the UI thread, from
+  the same reading, into a directory of that start's own; a version not newer than the one kept
+  is never taken, and one the store has withdrawn is not loaded. CEF loads them with
+  `--load-extension` and `--disable-extensions-except`, or `--disable-extensions` when none,
+  and a frame loads `chrome-extension:` only with a loaded extension's ID.
 - **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
   messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
   fixes the helpers' paths, writes the only native messaging manifest, and logs each launch to
@@ -1846,8 +1852,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
     text to a branch of its own.
   - oso's updater, on a worker thread, fetches the list and the builds with `/usr/bin/curl`
     through `oso-platform::process`, with fixed arguments (HTTPS only, `--fail`, a size limit
-    and a time limit), to the list's host and Spotify's only, and to the extensions' addresses
-    the list gives. `config.toml` can turn it off.
+    and a time limit), to the list's host and Spotify's only; and the extensions' packages from
+    `clients2.google.com`, with only the browser's version and the extension's ID, and
+    `clients2.googleusercontent.com`, the one host whose addresses an answer may name.
+    `config.toml` can turn the daily look off.
   - A download is checked for its size and SHA-256 against the list. `/usr/bin/tar` extracts
     only the framework, and a walk refuses links that leave it. A failure removes the
     download, and a version marked `bad` is skipped. Only a build whose API versions hold the

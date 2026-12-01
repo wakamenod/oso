@@ -1,17 +1,18 @@
 //! The browser's updater (ADR 0206, step B7) on a thread of its own, `oso-browser-update`: about
 //! once a day, and when `browser-update-check` asks, it runs `oso_browser::update::check` on
-//! `browser/` under the state directory, and sends what it found to the UI thread, which says
-//! it in `*Messages*`. Never on the UI thread: a check waits for curl and tar for minutes. At
-//! its start, and after each check, it also sends what `install` asks the person about.
+//! `browser/` under the state directory, then looks for new versions of the extensions
+//! (`extensions`, B5), and sends what it found to the UI thread, which says it in `*Messages*`.
+//! Never on the UI thread: a check waits for curl and tar for minutes. At its start, and after each
+//! check, it also sends what `install` asks the person about.
 //!
 //! Must not depend on: other editor state than the command's ask, `[browser] update` and the
 //! messages; the thread only checks and sends.
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
 use oso_browser::update::{self, Report};
@@ -19,8 +20,10 @@ use oso_browser::update::{self, Report};
 use super::browser::Told;
 use super::{App, UserEvent, Waker};
 
+mod extensions;
 mod install;
 
+pub(super) use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
 
 /// How long after start the first look waits, to keep off the start's work.
@@ -49,6 +52,8 @@ pub(super) struct BrowserUpdates {
     asks: mpsc::Sender<()>,
     /// Whether the daily look is on, as `[browser] update` says.
     daily: Arc<AtomicBool>,
+    /// The extensions `[browser] extensions` names, for the next look (B5).
+    extensions: Arc<Mutex<Vec<String>>>,
 }
 
 /// Starts the updater's thread, which ends once the event loop is gone. `None` if it could
@@ -56,12 +61,17 @@ pub(super) struct BrowserUpdates {
 pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
     let (asks, asked) = mpsc::channel();
     let daily = Arc::new(AtomicBool::new(true));
-    let (waker, on) = (waker.clone(), Arc::clone(&daily));
+    let extensions = Arc::new(Mutex::new(Vec::new()));
+    let (waker, on, names) = (waker.clone(), Arc::clone(&daily), Arc::clone(&extensions));
     let started = std::thread::Builder::new()
         .name("oso-browser-update".into())
-        .spawn(move || run(&asked, &on, &waker));
+        .spawn(move || run(&asked, &on, &names, &waker));
     match started {
-        Ok(_) => Some(BrowserUpdates { asks, daily }),
+        Ok(_) => Some(BrowserUpdates {
+            asks,
+            daily,
+            extensions,
+        }),
         Err(e) => {
             log::warn!("the browser's updater did not start: {e}");
             None
@@ -69,8 +79,9 @@ pub(super) fn start(waker: &Waker) -> Option<BrowserUpdates> {
     }
 }
 
-/// The thread: waits for an ask or a wake, and checks when asked or due.
-fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
+/// The thread: waits for an ask or a wake, and checks when asked or due: CEF, then the
+/// extensions `names` names.
+fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>, waker: &Waker) {
     let browser = oso_platform::privacy::state_dir().map(|dir| dir.join("browser"));
     // Before anything can swap another executable to the path this process came from.
     let own = update::own_identity();
@@ -105,6 +116,13 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, waker: &Waker) {
         let fetched = result.as_ref().is_ok_and(|r| r.fetched.is_some());
         if !waker.send(UserEvent::Browser(Told::Update(Checked { asked, result }))) {
             return;
+        }
+        if let Some(browser) = &browser {
+            let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            let found = extensions::check(browser, &names, asked, now);
+            if !waker.send(UserEvent::Browser(Told::Extensions(found))) {
+                return;
+            }
         }
         if fetched
             && let Some(browser) = &browser
@@ -221,6 +239,12 @@ impl App {
         };
         let daily = self.configuration.browser_daily_check();
         updates.daily.store(daily, Ordering::Relaxed);
+        let names = self.configuration.browser_extensions();
+        let mut kept = (updates.extensions.lock()).unwrap_or_else(PoisonError::into_inner);
+        if kept.as_slice() != names {
+            *kept = names.to_vec();
+        }
+        drop(kept);
         if asked && updates.asks.send(()).is_err() {
             self.editor.message("Browser: the updater has stopped");
         }

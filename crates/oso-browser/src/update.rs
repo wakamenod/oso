@@ -11,11 +11,9 @@
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
-mod fetch;
 mod install;
 mod list;
 mod note;
-mod run;
 mod sign;
 mod store;
 mod trial;
@@ -31,9 +29,9 @@ use std::io::{self, Read as _};
 use std::path::Path;
 use std::time::SystemTime;
 
+use crate::fetching::{Curl, Fetch, Work, hex};
 use crate::loader::API_VERSION;
 
-use fetch::{Curl, Fetch};
 use list::{BUILD_LIMIT, Entry, LIST_LIMIT};
 use store::Store;
 
@@ -223,7 +221,7 @@ fn read_list(path: &Path) -> Result<String, UpdateError> {
 fn fetch_build(
     fetcher: &dyn Fetch,
     store: &Store,
-    work: &store::Work,
+    work: &Work,
     entry: &Entry,
 ) -> Result<bool, UpdateError> {
     let tarball = work.path().join(entry.file_name());
@@ -272,11 +270,6 @@ fn check_build(
     let distribution = list::distribution(entry.version.as_str());
     unpack::unpack(tarball, &distribution, unpacked).map_err(UpdateError::Unpack)?;
     Ok(())
-}
-
-/// `bytes` in lowercase hex.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// `now` in seconds since the epoch, 0 before it.

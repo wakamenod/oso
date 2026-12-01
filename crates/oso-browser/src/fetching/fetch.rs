@@ -1,9 +1,9 @@
-//! Fetching a file with `/usr/bin/curl`, the only way the updater reaches the network (ADR 0206,
-//! ADR 0010 as amended): started through `oso-platform::process` with fixed arguments, `https`
-//! only and no redirects, bounded in size and time, into a file of a new empty directory. Its
-//! own messages are not kept: its exit code says why it failed.
+//! Fetching a file with `/usr/bin/curl`, the only way the updater and the extensions reach the
+//! network (ADR 0206, ADR 0010 as amended): started through `oso-platform::process` with fixed
+//! arguments, `https` only and no redirects, bounded in size and time, into a file of a new empty
+//! directory. Its own messages are not kept: its exit code says why it failed.
 //!
-//! Must not depend on: `list`, `unpack` or `store`; callers give the address and the bounds.
+//! Must not depend on: its callers, which give the address and the bounds.
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -18,7 +18,7 @@ const CURL: &str = "/usr/bin/curl";
 const CONNECT_SECONDS: u32 = 20;
 
 /// What fetches a file: curl, or a stand-in in the tests.
-pub(super) trait Fetch {
+pub(crate) trait Fetch {
     /// Fetches `address` into `into`, a path in a new empty directory, at most `limit` bytes
     /// in at most `seconds`.
     ///
@@ -30,7 +30,7 @@ pub(super) trait Fetch {
 
 /// `/usr/bin/curl`, killed a few seconds past its own time limit, or once its file is larger
 /// than `limit`.
-pub(super) struct Curl;
+pub(crate) struct Curl;
 
 impl Fetch for Curl {
     fn fetch(&self, address: &str, limit: u64, seconds: u32, into: &Path) -> Result<(), String> {

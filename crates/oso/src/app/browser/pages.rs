@@ -136,9 +136,18 @@ impl App {
         self.request_redraw();
     }
 
+    /// The name of a page buffer for `address`: `*web: <extension>*` for a loaded extension's
+    /// page (B5), else after its host.
+    fn page_buffer_name(&self, address: &str) -> String {
+        self.extension_title(address)
+            .map_or_else(|| buffer_name(address), |title| format!("*web: {title}*"))
+    }
+
     /// A new page buffer for `address`, which the caller checked, shown in no window yet.
     pub(super) fn open_page_buffer(&mut self, address: String) -> BufferId {
-        let buffer = self.editor.add_page_buffer(&buffer_name(&address));
+        let buffer = self
+            .editor
+            .add_page_buffer(&self.page_buffer_name(&address));
         let page = Page::new(buffer, address, String::new());
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
@@ -287,7 +296,7 @@ impl App {
         let scale = view.window.scale_factor();
         let mut engine = self.browser.engine.borrow_mut();
         let engine = &mut *engine;
-        let Some(cef) = &engine.cef else {
+        let (Some(cef), true) = (&engine.cef, engine.ready) else {
             return;
         };
         let page = &mut engine.pages[at];
@@ -435,12 +444,12 @@ impl App {
     /// CEF said `id`'s main frame shows `address`: its buffer is named after its host when that
     /// changed.
     pub(super) fn page_address(&mut self, id: PageId, address: String) {
+        let name = self.page_buffer_name(&address);
         let (buffer, name) = {
             let mut engine = self.browser.engine.borrow_mut();
             let Some(page) = engine.pages.iter_mut().find(|page| page.id == Some(id)) else {
                 return;
             };
-            let name = buffer_name(&address);
             page.address = address;
             (page.buffer, name)
         };

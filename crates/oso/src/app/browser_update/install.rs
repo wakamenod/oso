@@ -175,6 +175,8 @@ impl App {
                 BrowserRequest::AddressPrompt { .. }
                 | BrowserRequest::Open(_)
                 | BrowserRequest::Go { .. }
+                | BrowserRequest::ExtensionPrompt
+                | BrowserRequest::ExtensionPage(_)
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::ClearHistory
                 | BrowserRequest::Hints { .. }

@@ -340,12 +340,16 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`config/browser.rs`) is `"off"`, and when `browser-update-check` (`commands/browser.rs`) asks
   through the editor. The check takes `browser/lock` under the state directory, starts
   `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process` with fixed arguments and
-  bounds, and keeps a verified build in `browser/cef/<version>/`; the UI thread says what it
-  found in `*Messages*`.
+  bounds, and keeps a verified build in `browser/cef/<version>/`; then it asks the Chrome Web
+  Store for new versions of the extensions `[browser] extensions` lists
+  (`app/browser_update/extensions.rs`, `oso_browser::extensions::check`, B5a) and keeps those
+  that verify in `browser/extensions/`; the UI thread says what it found in `*Messages*`.
 - **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
-  framework of `oso.app`; the UI thread starts CEF in `before_waiting`, when no event waits, and
-  B1c's pump gives it time. A page is a buffer of its own (`app/browser/pages.rs`, oso-core's
+  framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions
+  afresh (`oso_browser::extensions::prepare`, B5a); the UI thread starts CEF in
+  `before_waiting`, when no event waits, and B1c's pump gives it time. Pages are made once CEF
+  says its context is ready (`Event::ContextReady`). A page is a buffer of its own (`app/browser/pages.rs`, oso-core's
   `Buffer::is_page`), made by `browser-open`, whose page is a child view over the text of the
   window that shows the buffer, hidden while none does, and closed when the buffer is killed.
   On exit, the pages close and CEF ends in `Handler::exiting`, given time there, at most 1 s;
@@ -1355,8 +1359,8 @@ starts, which takes the environment again. Without the marker nothing runs.
 - Child processes are spawned only through `oso-platform::process`, and a
   lint enforces this. oso contains no network code
   ([ADR 0010](adr/0010-process-and-network-policy.md)). In builds with the
-  `browser` feature, CEF, and the daily `/usr/bin/curl` that fetches it,
-  reach the network, and CEF starts its own helpers
+  `browser` feature, CEF, and the daily `/usr/bin/curl` that fetches it and
+  the extensions' packages, reach the network, and CEF starts its own helpers
   ([ADR 0206](adr/0206-a-browser-in-a-pane-through-cef.md)).
 - Git status is read in-process with `gix`. Commands defined in git config are
   never run ([ADR 0011](adr/0011-git-integration.md)).
