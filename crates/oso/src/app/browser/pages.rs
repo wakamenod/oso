@@ -355,7 +355,12 @@ impl App {
 
     /// CEF said `id` started or stopped loading.
     pub(super) fn page_loading(&mut self, id: PageId, loading: bool) {
-        self.with_page(id, |page| page.loading = loading.then_some(0));
+        self.with_page(id, |page| {
+            page.loading = loading.then_some(0);
+            if !loading {
+                page.shot.loaded();
+            }
+        });
     }
 
     /// CEF said how far `id`'s load has got.

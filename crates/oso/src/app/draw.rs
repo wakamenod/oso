@@ -1038,8 +1038,8 @@ mod tests {
         let [left, right] = [first, second].map(|id| *editor.regions(id).unwrap());
         let ids: Vec<_> = panes.iter().map(|pane| pane.0.0).collect();
         // The texts, the selected one's last, then the gutters, the modelines, the divider and
-        // the echo area. Each window has ten ids, the others for what is drawn in some alone.
-        assert_eq!(ids, [26, 16, 17, 27, 18, 28, 19, ECHO.0]);
+        // the echo area. Each window has eleven ids, the others for what is drawn in some alone.
+        assert_eq!(ids, [27, 16, 17, 28, 18, 29, 19, ECHO.0]);
         assert_eq!(panes[0].1, right.text);
         assert_eq!(panes[0].3, "Hollow", "the other");
         assert_eq!(panes[1].1, left.text);
@@ -1062,7 +1062,7 @@ mod tests {
         // Deleted, the first gives its cells to the second, which keeps its ids.
         editor.delete_window().unwrap();
         let ids: Vec<_> = split_panes(&editor).iter().map(|pane| pane.0.0).collect();
-        assert_eq!(ids, [26, 27, 28, ECHO.0]);
+        assert_eq!(ids, [27, 28, 29, ECHO.0]);
     }
 
     #[test]
@@ -1079,7 +1079,7 @@ mod tests {
         let panes = split_panes(&editor);
         let tiled: Vec<_> = panes.iter().filter(|pane| pane.0.0 >= 16).collect();
         // The window the prompt came from, the first, has its text last.
-        assert_eq!((tiled[0].0.0, tiled[1].0.0), (26, 16));
+        assert_eq!((tiled[0].0.0, tiled[1].0.0), (27, 16));
         assert_eq!(tiled[0].3, "Hollow");
         assert_eq!(tiled[1].3, "Hollow");
         assert_eq!(tiled[4].2, Some(Face::ModelineInactive));

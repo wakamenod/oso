@@ -1501,3 +1501,28 @@ page's background until it comes (Q3 (a)).
   `Event::Captured`; in oso-render, `PaneContent::Image`, `ImageView` and `PaneImage`. The
   workspace's `objc2-core-graphics` gains its `CGDataProvider` feature and
   `objc2-core-foundation` its `CFData` one, with no new crate.
+
+### B3d. A page in a second window: its dimmed snapshot
+
+The author's choice (Q4, 2026-12-01, through the orchestrator): a window that shows a page while
+another window has its view shows the page's snapshot dimmed, with "Shown in another window." on
+its top line, as "Pages" planned (V3).
+
+- **Drawing:** the snapshot is the one B3c takes, drawn as wide as the window's text, to scale,
+  half way to the text's background, and a pane of its own in front of its top row says "Shown
+  in another window." in the comment face, over the text's background. Until a snapshot comes,
+  the window shows the buffer's dim text, as B2b built it.
+- **When it is taken:** after the frame in which a window first shows the page elsewhere, after
+  each load of the page ends, and with each snapshot taken for a float over the page's view.
+  Not on a timer: a page that changes by itself shows its change in the other window at its next
+  load or float.
+- **Kept only while shown:** a page shown in no window, or closed, drops its snapshot, which is
+  a site's pixels; the next window to show it elsewhere takes a new one. While a window shows
+  it, the snapshot stays in memory; its texture stays on the GPU only while a pane draws it.
+- **Checked in the app** with `just dev-bundle`, a `data:` page whose band takes another
+  colour at each load, in two windows side by side, looked at in oso's own screenshots: the
+  other window showed the dimmed snapshot under its line; after `browser-reload` it showed the
+  new colour; with `M-x` open, the window with the view showed its snapshot under the float and
+  the other its dimmed one; and after the page was shown nowhere and then in two windows again,
+  a new snapshot was taken and shown. Snapshots came 20 to 41 ms after they were asked.
+- No new public item.

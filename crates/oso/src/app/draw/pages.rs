@@ -1,13 +1,15 @@
-//! A web page's window in a frame (ADR 0206, B3c): where a page's view is hidden for a float
-//! over it, its window's text shows the page's snapshot, or its background until one comes;
-//! and which page windows a float covers, which the host learns after the frame.
+//! A web page's window in a frame (ADR 0206, B3c, B3d): where a page's view is hidden for a
+//! float over it, its window's text shows the page's snapshot, or its background until one
+//! comes; a window that shows the page while another has its view shows the snapshot dimmed,
+//! with "Shown in another window." on its top line; and which page windows a float covers,
+//! which the host learns after the frame.
 //!
 //! Must not depend on: the browser or CEF; a frame only reads what the host gives it.
 
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
-use oso_render::{ImageView, Layer, Pane, PaneContent, PaneImage};
+use oso_render::{Bands, Face, ImageView, Layer, Pane, PaneContent, PaneImage, Rules, Span};
 
 use super::tiled::{self, Part, pane_id};
 
@@ -28,10 +30,19 @@ pub(in crate::app) enum PageShows {
     /// Its view is hidden for a float over it: the snapshot, or the background until one
     /// comes.
     Shot(Option<PaneImage>),
+    /// Another window has its view: the snapshot, dimmed, under a line that says so, or the
+    /// buffer's text until one comes (B3d).
+    Elsewhere(Option<PaneImage>),
 }
 
+/// The line over a dimmed snapshot of a page shown in another window (the author's Q4).
+const ELSEWHERE: &[&[Span<'static>]] = &[&[Span {
+    text: "Shown in another window.",
+    face: Face::SyntaxComment,
+}]];
+
 /// The tiled windows' panes, into `list`, each hidden page's snapshot in place of its
-/// window's text.
+/// window's text, and a page's dimmed snapshot where another window has its view.
 pub(super) fn tiled_panes<'a>(
     editor: &'a Editor,
     drawn: &tiled::Drawn<'a>,
@@ -54,18 +65,38 @@ pub(super) fn then_draw<R>(
     draw(list)
 }
 
-/// Puts each hidden page's snapshot, or nothing, in place of its window's text.
-pub(super) fn show_shots<'a>(pages: &'a [PageDrawn], list: &mut [Pane<'a>]) {
+/// Puts each hidden page's snapshot, or nothing, in place of its window's text, and each page's
+/// dimmed snapshot, under its line, where another window has its view.
+pub(super) fn show_shots<'a>(pages: &'a [PageDrawn], list: &mut Vec<Pane<'a>>) {
     for page in pages {
-        let PageShows::Shot(shot) = &page.shows else {
-            continue;
+        let (content, line) = match &page.shows {
+            PageShows::Live | PageShows::Elsewhere(None) => continue,
+            PageShows::Shot(Some(image)) => {
+                (PaneContent::Image(ImageView { image, dim: false }), false)
+            }
+            PageShows::Shot(None) => (PaneContent::Lines(&[]), false),
+            PageShows::Elsewhere(Some(image)) => {
+                (PaneContent::Image(ImageView { image, dim: true }), true)
+            }
         };
         let id = pane_id(page.window, Part::Text);
-        if let Some(pane) = list.iter_mut().find(|pane| pane.id == id) {
-            pane.content = match shot {
-                Some(image) => PaneContent::Image(ImageView { image, dim: false }),
-                None => PaneContent::Lines(&[]),
-            };
+        let Some(pane) = list.iter_mut().find(|pane| pane.id == id) else {
+            continue;
+        };
+        let region = pane.region;
+        pane.content = content;
+        if line && region.rows > 0 {
+            // In front of the picture's top row.
+            list.push(Pane {
+                id: pane_id(page.window, Part::PageLine),
+                region: CellRect { rows: 1, ..region },
+                layer: Layer(1),
+                background: Some(Face::Text),
+                panel: None,
+                bands: Bands::NONE,
+                rules: Rules::NONE,
+                content: PaneContent::Lines(ELSEWHERE),
+            });
         }
     }
 }
@@ -78,7 +109,10 @@ pub(super) fn covered(
     covered: &mut Vec<WindowId>,
 ) {
     covered.clear();
-    for page in pages {
+    for page in pages
+        .iter()
+        .filter(|page| !matches!(page.shows, PageShows::Elsewhere(_)))
+    {
         let Some(text) = editor
             .frame()
             .regions(page.window)
@@ -171,6 +205,52 @@ mod tests {
             ..over
         };
         list.push(pane(PaneId(1), below, Layer::FLOAT));
+        covered(&editor, &pages, &list, &mut found);
+        assert!(found.is_empty());
+    }
+
+    #[test]
+    fn another_window_shows_the_snapshot_dimmed_under_its_line_and_no_float_covers_it() {
+        let mut editor = Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 24,
+            columns: 80,
+        });
+        let window = editor.window().id();
+        let text = editor.frame().regions(window).unwrap().text;
+        let image = PaneImage {
+            id: 1,
+            version: 1,
+            width: 2,
+            height: 1,
+            pixels: Arc::from(vec![0u8; 8]),
+        };
+        let mut list = vec![pane(pane_id(window, Part::Text), text, Layer::TILED)];
+        // No snapshot yet: the buffer's text stays.
+        let waiting = [PageDrawn {
+            window,
+            shows: PageShows::Elsewhere(None),
+        }];
+        show_shots(&waiting, &mut list);
+        assert!(matches!(list[0].content, PaneContent::Lines(_)));
+        assert_eq!(list.len(), 1);
+        let pages = [PageDrawn {
+            window,
+            shows: PageShows::Elsewhere(Some(image)),
+        }];
+        show_shots(&pages, &mut list);
+        assert!(matches!(list[0].content, PaneContent::Image(ref view) if view.dim));
+        let line = &list[1];
+        assert_eq!(line.id, pane_id(window, Part::PageLine));
+        assert_eq!((line.region.row, line.region.rows), (text.row, 1));
+        assert!(line.layer > Layer::TILED && line.layer < Layer::FLOAT);
+        let PaneContent::Lines(rows) = line.content else {
+            panic!("the line is text");
+        };
+        assert_eq!(rows[0][0].text, "Shown in another window.");
+        // Its window has no view of the page for a float to cover.
+        list.push(pane(PaneId(1), text, Layer::FLOAT));
+        let mut found = Vec::new();
         covered(&editor, &pages, &list, &mut found);
         assert!(found.is_empty());
     }

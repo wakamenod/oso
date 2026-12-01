@@ -15,6 +15,9 @@
 //!   pixels to the GPU are the UI thread's.
 //! - **Back:** once no float covers it, the view shows again. CEF is never told the page is
 //!   hidden meanwhile: it goes on drawing, unseen.
+//! - **Another window** that shows the page while one has its view shows the snapshot dimmed
+//!   (B3d), taken when such a window first shows it, after each load, and with each float's.
+//! - **Kept** only while a window shows the page: a page shown nowhere, or closed, drops it.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -54,15 +57,23 @@ pub(super) struct Shot {
     covered: bool,
     /// The view is hidden: oso draws the snapshot, or the background.
     hidden: bool,
+    /// Another window shows the page, as the last frame had it.
+    elsewhere: bool,
+    /// The page changed since the snapshot: a load ended, or another window began to show
+    /// it.
+    stale: bool,
 }
 
 impl Shot {
-    /// The view is shown nowhere, or closed: nothing is awaited, and it is not hidden for a
-    /// float. The last snapshot stays.
+    /// The view is shown nowhere, or closed: nothing is awaited, it is not hidden for a float,
+    /// and the last snapshot, a site's pixels, goes.
     pub(super) fn forget(&mut self) {
-        self.asked = None;
-        self.covered = false;
-        self.hidden = false;
+        *self = Self::default();
+    }
+
+    /// A load of the page ended: a snapshot shown elsewhere is taken again.
+    pub(super) fn loaded(&mut self) {
+        self.stale = true;
     }
 }
 
@@ -94,18 +105,23 @@ impl App {
     pub(in crate::app) fn page_draws(&self, pages: &mut Vec<PageDrawn>) {
         pages.clear();
         let engine = self.browser.engine.borrow();
-        let shown = (engine.pages.iter()).filter(|page| page.view.is_some() && !page.gone);
-        pages.extend(shown.filter_map(|page| {
+        for page in (engine.pages.iter()).filter(|page| page.view.is_some() && !page.gone) {
+            let Some(window) = page.window() else {
+                continue;
+            };
             let shows = if page.shot.hidden {
                 PageShows::Shot(page.shot.image.clone())
             } else {
                 PageShows::Live
             };
-            Some(PageDrawn {
-                window: page.window()?,
-                shows,
-            })
-        }));
+            pages.push(PageDrawn { window, shows });
+            let others = (self.editor.windows())
+                .filter(|other| other.buffer() == page.buffer && other.id() != window);
+            pages.extend(others.map(|other| PageDrawn {
+                window: other.id(),
+                shows: PageShows::Elsewhere(page.shot.image.clone()),
+            }));
+        }
     }
 
     /// After a frame: `covered` are the page windows a float covers part of. A page covered
@@ -124,18 +140,23 @@ impl App {
                 else {
                     continue;
                 };
+                let elsewhere = (self.editor.windows())
+                    .any(|other| other.buffer() == page.buffer && other.id() != window);
                 let shot = &mut page.shot;
                 shot.covered = covered.contains(&window);
-                if shot.covered && !shot.hidden && shot.asked.is_none() {
+                shot.stale |= elsewhere && !shot.elsewhere;
+                shot.elsewhere = elsewhere;
+                let for_elsewhere = elsewhere && (shot.image.is_none() || shot.stale);
+                if (shot.covered || for_elsewhere) && !shot.hidden && shot.asked.is_none() {
                     if let Some(asked) = cef.capture(id, CaptureFormat::Jpeg(QUALITY)) {
                         shot.asked = Some((asked, now));
-                    } else {
+                    } else if shot.covered {
                         // No snapshot can come: the float shows over the background.
                         view.set_hidden(true);
                         shot.hidden = true;
                         redraw = true;
                     }
-                } else if !shot.covered && (shot.hidden || shot.asked.is_some()) {
+                } else if !shot.covered && !for_elsewhere && (shot.hidden || shot.asked.is_some()) {
                     shot.asked = None;
                     if shot.hidden {
                         view.set_hidden(false);
@@ -205,6 +226,7 @@ impl App {
                 decoded.took,
             );
             if let Some(rgba) = decoded.image {
+                page.shot.stale = false;
                 page.shot.image = Some(PaneImage {
                     id: page.buffer.get(),
                     version: u64::from(decoded.id),
@@ -218,7 +240,7 @@ impl App {
                 view.set_hidden(true);
                 page.shot.hidden = true;
             }
-            hides || page.shot.hidden
+            hides || page.shot.hidden || page.shot.elsewhere
         };
         if shown {
             self.request_redraw();
