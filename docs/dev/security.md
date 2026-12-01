@@ -1833,7 +1833,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   of their own (`profile-mock/`), so that no check makes a keychain item. *Proposed* (Q3, before B4): CEF's
   password manager and form autofill off, and 1Password the only store.
 - **Extensions** (Q12, B5a): only those `oso_browser::extensions::EXTENSIONS` names, uBlock
-  Origin Lite by default, and 1Password from B5b when `config.toml` lists it. Each comes from
+  Origin Lite by default, and 1Password when `config.toml` lists it (B5b-2). Its native
+  messaging host is named in the profile only then, and only if the helper in
+  `/Applications/1Password.app` is signed by 1Password's team as that helper; oso writes no
+  other host's manifest and removes any other there. Each comes from
   the Chrome Web Store's update service, asked for that one pinned ID, and is trusted only by
   its CRX3 proofs, verified as Chromium does: every proof, a developer key that gives the pinned
   ID, and a proof by the store's publisher key; RSA keys bounded. The packages are kept as
@@ -1849,8 +1852,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   web page, and is refused otherwise.
 - **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
   messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
-  fixes the helpers' paths, writes the only native messaging manifest, and logs each launch to
-  the spawn log. `curl`, `tar` and `codesign` go through `oso-platform::process`.
+  fixes the helpers' paths and logs each helper's launch to the spawn log, and writes the only
+  native messaging manifest, whose host's signature it checks first; Chromium starts that host
+  with no call to oso, so its launches are not logged. `curl`, `tar` and `codesign` go through
+  `oso-platform::process`.
 - **The agent.** A remote attacker's text reaches the agent through pages, and the browser
   commands' reaches follow ADR 0085. Installing CEF is `Person`. *Proposed* (Q4, before B6):
   the agent's pages are its own, in a request context in memory with none of the person's

@@ -31,7 +31,7 @@ pub struct Browser {
 
 /// The extensions oso may load, by their names in `extensions` (ADR 0206, Q12): oso-browser's
 /// list, which a test in builds with the browser checks this against.
-pub const EXTENSIONS: &[&str] = &["ublock-origin-lite"];
+pub const EXTENSIONS: &[&str] = &["ublock-origin-lite", "1password"];
 
 /// oso's dev-only probe (ADR 0206, B5b), which only a dev build's `extensions` takes; a
 /// release build does not hold its name, which `just release-safety` checks.
@@ -216,7 +216,7 @@ mod tests {
         );
         assert!(
             said.contains(
-                "[browser] extensions takes \"ublock-origin-lite\", not \"adblock\", which is skipped"
+                "[browser] extensions takes \"ublock-origin-lite\", \"1password\", not \"adblock\", which is skipped"
             ),
             "{said}"
         );

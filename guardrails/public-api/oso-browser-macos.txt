@@ -107,6 +107,7 @@ pub fn oso_browser::extensions::Report::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for oso_browser::extensions::Report
 pub const oso_browser::extensions::EXTENSIONS: &[oso_browser::extensions::Extension]
 pub fn oso_browser::extensions::check(&std::path::Path, &[alloc::string::String], std::time::SystemTime) -> core::result::Result<oso_browser::extensions::Report, alloc::string::String>
+pub fn oso_browser::extensions::native_hosts(&std::path::Path, &[alloc::string::String]) -> alloc::vec::Vec<alloc::string::String>
 pub fn oso_browser::extensions::prepare(&std::path::Path, &[alloc::string::String], core::option::Option<&'static oso_browser::extensions::Probe>) -> oso_browser::extensions::Prepared
 pub mod oso_browser::scripts
 pub enum oso_browser::scripts::Call<'a>

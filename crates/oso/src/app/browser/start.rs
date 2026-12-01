@@ -115,6 +115,8 @@ fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, Stri
     // Before CEF reads the profile (B4d).
     super::profile::no_experiments(&profile)?;
     super::profile::credentials_off(&profile)?;
+    // The one native messaging host CEF may start, 1Password's, only while it is listed (B5b).
+    let hosts_said = extensions::native_hosts(&profile, names);
     // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads:
     // a build whose first start never returned is rolled back, and this process, if it came
     // from one, keeps the browser off. One swapped in and not yet tried is marked `trying`.
@@ -132,8 +134,9 @@ fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, Stri
         );
     }
     let started = Instant::now();
-    let (framework, (extensions, prepared_in)) =
+    let (framework, (mut extensions, prepared_in)) =
         load_beside_extensions(&framework, &browser, names, probe);
+    extensions.said.extend(hosts_said);
     let framework = match framework {
         Ok(framework) => framework,
         Err(e) => {

@@ -2029,3 +2029,47 @@ selected unless the page asked for it behind (P2 (a)); at most three a load of i
   for a restart or an exit are marked as oso's closing first.
 - **New public items:** in oso-browser, `Event::Popup`, `Refusal::Popup`, `PopupRefused` and
   `Cef::set_popup_parent`.
+
+### B5b-2. 1Password, and its host
+
+The author's choices (2026-12-01, through the orchestrator): 1Password loads only when
+`[browser] extensions` lists `"1password"`, and its native messaging host is named only then
+(C5); a check in the app may let the extension's host try the author's desktop app, which
+refuses a browser it does not trust (W1).
+
+- **1Password** joins `EXTENSIONS` (`1password`, ID `aeblfdkhhhdcdjpifhhbdiojplfjncoa`),
+  fetched, verified and unpacked as uBlock Origin Lite is; `[browser] extensions` takes its
+  name. The default stays uBlock Origin Lite alone.
+- **Its host** (`extensions::native_hosts`), the one process CEF starts that is not a helper,
+  outside `oso-platform::process`: before each start of CEF, on the loading thread, oso writes
+  `NativeMessagingHosts/com.1password.1password.json` in the profile of that start, mode 0600,
+  whole through a `.part`, naming the helper
+  `/Applications/1Password.app/Contents/Library/LoginItems/1Password Browser Helper.app/Contents/MacOS/1Password-BrowserSupport`
+  and only the 1Password extension's origin. It does so only while 1Password is listed and the
+  helper is signed by a certificate Apple issued to 1Password's team, `2BUA8C4S2C`, as
+  `com.1password.browser-support` (`oso_platform::signature::check_signed_by_team`, strict,
+  with nested code); otherwise the manifest is removed, the start says why, and the extension
+  works without the desktop app. Anything else in that directory is removed, and said.
+  Chromium starts the host with no call of CEF's, so, unlike a helper's, its launch is not in
+  the spawn log; "What CEF spawns" in `security.md` says so. A
+  manifest for another browser's profile, or the system's, is not oso's to remove; which of
+  those Chromium reads is not checked.
+- **Each extension is got ready on a thread of its own,** so the first page waits for the
+  longest, not for their sum: both together took 221 ms.
+- **Checked** by unit tests (the manifest written, named for the extension alone, removed when
+  1Password is no longer listed or the helper is signed otherwise, strangers removed; the
+  signature's team and name, and text that would read as more of the requirement) and an
+  ignored one against the installed helper.
+- **Checked in the app** (`just dev-bundle`, ad hoc, a scratch state directory, the daily look
+  off, a login form served from 127.0.0.1): the real check fetched and verified 1Password
+  8.12.46.29 from the store in 1.05 s; both extensions loaded; the manifest was written as
+  above; 1Password opened no tab or window. The extension, not signed in, put nothing in the
+  form's fields, with the manifest rewritten by B5b-1 or not, and started no host, also with its
+  popup open. That Chromium starts a host from this profile's manifest was checked apart, with
+  the dev-only probe, which now asks a host `com.oso.probe` placed by hand (`/usr/bin/true`):
+  "Native host has exited.", so it was found and started; B0's manifest was in the same place,
+  the profile that is CEF's root cache path. So the extension starts its host only once it is
+  set up, which, with filling and saving, is the author's check (E11) with their installed oso,
+  signed with their Developer ID in `~/Applications`, as only they may use their 1Password.
+- **New public items:** `oso_browser::extensions::native_hosts`;
+  `oso_platform::signature::check_signed_by_team`.

@@ -275,9 +275,52 @@ impl Default for Sha256 {
     }
 }
 
+/// Checks that the code at `path` is validly signed, strictly and with its nested code, by a
+/// certificate Apple issued to the team `team`, as the program `identifier`: another vendor's
+/// program oso names, as 1Password's browser helper in a native messaging manifest (ADR 0206,
+/// B5b). Both are letters, digits, `.` and `-` only, so that they read as nothing else in the
+/// requirement.
+///
+/// # Errors
+///
+/// What is wrong, as a [`SignatureError`]: [`SignatureError::OtherSigner`] for code validly
+/// signed by someone else or as another program.
+pub fn check_signed_by_team(
+    path: &Path,
+    team: &str,
+    identifier: &str,
+) -> Result<(), SignatureError> {
+    let plain = |text: &str| {
+        !text.is_empty()
+            && text.len() <= 128
+            && text
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+    };
+    if !plain(team) || !plain(identifier) {
+        return Err(SignatureError::OtherSigner);
+    }
+    let text = format!(
+        "anchor apple generic and certificate leaf[subject.OU] = \"{team}\" and identifier \"{identifier}\""
+    );
+    let requirement = requirement_of(&text).map_err(SignatureError::Invalid)?;
+    let code = static_code(path)?;
+    // SAFETY: `code` is a live static code object and `requirement` a live requirement.
+    match unsafe { SecStaticCodeCheckValidity(code.0.as_ptr(), STRICT, requirement.0.as_ptr()) } {
+        0 => Ok(()),
+        UNSIGNED => Err(SignatureError::Unsigned),
+        REQUIREMENT_FAILED => Err(SignatureError::OtherSigner),
+        status => Err(SignatureError::Invalid(status)),
+    }
+}
+
 /// The requirement "signed by the certificate whose SHA-1 is `leaf`".
 fn requirement(leaf: &[u8; 20]) -> Result<Cf, OsStatus> {
-    let text = requirement_text(leaf);
+    requirement_of(&requirement_text(leaf))
+}
+
+/// The requirement `text` says.
+fn requirement_of(text: &str) -> Result<Cf, OsStatus> {
     let length = c_long::try_from(text.len()).map_err(|_| 0)?;
     // SAFETY: `text` is valid UTF-8 of `length` bytes during the call; the string is owned by `Cf`.
     let string =
@@ -368,6 +411,41 @@ mod tests {
     fn a_system_binary_is_signed_as_an_ad_hoc_test_binary_needs() {
         // `cargo test` binaries are signed ad hoc by the linker, so only validity is asked.
         assert_eq!(check_signed_like_this_app(Path::new("/bin/ls")), Ok(()));
+    }
+
+    #[test]
+    fn a_program_of_another_team_or_name_is_refused() {
+        use super::check_signed_by_team;
+        // `ls` is Apple's own, with no team.
+        assert_eq!(
+            check_signed_by_team(Path::new("/bin/ls"), "2BUA8C4S2C", "com.apple.ls"),
+            Err(SignatureError::OtherSigner)
+        );
+        // Text that would read as more of the requirement is refused before it is asked.
+        assert_eq!(
+            check_signed_by_team(Path::new("/bin/ls"), "X\" or anchor apple", "a"),
+            Err(SignatureError::OtherSigner)
+        );
+        assert!(check_signed_by_team(Path::new("/nonexistent/oso/x"), "T", "a").is_err());
+    }
+
+    #[test]
+    #[ignore = "needs 1Password in /Applications"]
+    fn one_passwords_browser_helper_is_its_teams() {
+        let helper = "/Applications/1Password.app/Contents/Library/LoginItems/1Password Browser Helper.app/Contents/MacOS/1Password-BrowserSupport";
+        let check = super::check_signed_by_team;
+        assert_eq!(
+            check(
+                Path::new(helper),
+                "2BUA8C4S2C",
+                "com.1password.browser-support"
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check(Path::new(helper), "2BUA8C4S2C", "com.1password.other"),
+            Err(SignatureError::OtherSigner)
+        );
     }
 
     #[test]
