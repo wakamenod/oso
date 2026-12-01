@@ -155,6 +155,22 @@ pub enum BlameAct {
     Visit,
     /// Show or hide the columns before each line's text (`v`).
     ToggleColumns,
+    /// Annotate the revision of the file `by` steps after the one shown, following its
+    /// renames: `n` one later, `p` (a negative `by`) one earlier, a prefix argument as many
+    /// (step 2).
+    Step { by: isize },
+    /// Annotate the revision before the line's commit that held its lines (`a`).
+    PreviousToLine,
+    /// Annotate the revision of the line's commit (`j`).
+    RevisionAtLine,
+    /// Annotate the buffer's text again, as `C-x v g` does (`w`).
+    Working,
+    /// Show the line's commit in the graph (`l`).
+    Log,
+    /// Review the line's commit, only the file shown (`d`, `=`).
+    Diff,
+    /// Review the line's commit, all its files (`D`).
+    ChangesetDiff,
 }
 
 /// What a key asks of the commit on a graph's line, or of the whole graph (ADR 0127, step 4).

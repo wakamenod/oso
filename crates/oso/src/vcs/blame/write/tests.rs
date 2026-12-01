@@ -15,6 +15,7 @@ fn commit(id: &str, author: &str, time: i64, uncommitted: bool) -> Commit {
         author: author.as_bytes().to_vec(),
         time,
         uncommitted,
+        previous: None,
     }
 }
 
@@ -138,4 +139,24 @@ fn an_empty_file_has_no_lines() {
     let blame = Blame::default();
     let (text, _) = laid(&blame, true);
     assert_eq!(text, "");
+}
+
+#[test]
+fn the_table_tells_each_line_its_commit_and_name() {
+    let mut blame = blame();
+    blame.lines[0].name = 1;
+    let (_, laid) = laid(&blame, false);
+    let at = |line| {
+        laid.built
+            .line(line)
+            .map(|(commit, name)| (commit.id.clone(), name.to_vec()))
+    };
+    assert_eq!(at(0), Some(("aaaaaaaaaaaa".into(), b"old.txt".to_vec())));
+    assert_eq!(at(1), Some(("bbbbbbbbbbbb".into(), b"a.txt".to_vec())));
+    assert!(
+        laid.built
+            .line(2)
+            .is_some_and(|(commit, _)| commit.uncommitted)
+    );
+    assert_eq!(at(3), None);
 }

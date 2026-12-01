@@ -11,12 +11,16 @@
 //!   name to at most [`NAME`]. Names and authors are escaped on one line, so that no commit can
 //!   draw a line of its own.
 //! - A line no commit has says `uncommitted` across the columns, in a face of its own.
+//! - What a line names, its commit and the file's name there, is the table's ([`Built`]),
+//!   never the text's (step 2).
+
+use std::sync::Arc;
 
 use oso_core::display_map::cell::classify;
 use oso_core::load::{Builder, LoadSnapshot};
 use oso_core::syntax::{Highlight, Highlights};
 
-use super::{AGES, Blame};
+use super::{AGES, Blame, Commit};
 use crate::dired::rows::{decoded_len, push_name};
 
 /// The faces of the ages, the newest first.
@@ -54,10 +58,31 @@ pub(crate) const UNCOMMITTED: &str = "uncommitted";
 /// What ends the columns.
 const BAR: &str = " │ ";
 
-/// An annotation's text and highlights.
+/// An annotation's text, highlights and table.
 pub(crate) struct Laid {
     pub(crate) text: LoadSnapshot,
     pub(crate) highlights: Highlights,
+    pub(crate) built: Arc<Built>,
+}
+
+/// What an annotation's lines are, kept with its text so that a line can be told back into
+/// its commit (step 2).
+#[derive(Debug, Default)]
+pub(crate) struct Built {
+    /// Each line's commit and name, in `commits` and `names`.
+    lines: Vec<(u32, u32)>,
+    commits: Vec<Commit>,
+    names: Vec<Vec<u8>>,
+}
+
+impl Built {
+    /// The commit of the line `line`, and the file's name in it, if the line is the file's.
+    pub(crate) fn line(&self, line: usize) -> Option<(&Commit, &[u8])> {
+        let (commit, name) = *self.lines.get(line)?;
+        let commit = self.commits.get(usize::try_from(commit).ok()?)?;
+        let name = self.names.get(usize::try_from(name).ok()?)?;
+        Some((commit, name))
+    }
 }
 
 /// The text of `blame`, the file git names `path`, its columns shown if `columns`; `date`
@@ -125,7 +150,19 @@ pub(crate) fn lay(
     let mut highlights = Highlights::new(len);
     debug_assert_eq!(runs.iter().map(|(run, _)| run).sum::<usize>(), len);
     highlights.replace(0..len, runs);
-    Laid { text, highlights }
+    let index = |at: usize| u32::try_from(at).unwrap_or(u32::MAX);
+    let built = Built {
+        lines: (blame.lines.iter())
+            .map(|line| (index(line.commit), index(line.name)))
+            .collect(),
+        commits: blame.commits.clone(),
+        names: blame.names.clone(),
+    };
+    Laid {
+        text,
+        highlights,
+        built: Arc::new(built),
+    }
 }
 
 /// `bytes` escaped on one line.

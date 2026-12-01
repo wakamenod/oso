@@ -1,6 +1,8 @@
 //! Source control's commands for a file's annotation (ADR 0209), as Emacs's `vc-annotate`:
 //! annotating the file of the current buffer (`C-x v g`), and the keys of an annotation:
-//! going to a line of the file, showing or hiding the columns, and reading it again.
+//! going to a line of the file, showing or hiding the columns, and reading it again; from step
+//! 2 moving between the file's revisions (`a`, `n`, `p`, `j`, `w`) and showing a line's commit
+//! in the graph (`l`) or a review (`d`, `=`, `D`).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which reads the
 //! annotation on a thread of its own. Every command here that makes the host run git is
@@ -20,6 +22,15 @@ pub const KEYS: &[(&str, &str)] = &[
     ("RET", "git-annotate-visit"),
     ("v", "git-annotate-toggle-columns"),
     ("g", "git-annotate-refresh"),
+    ("a", "git-annotate-previous-to-line"),
+    ("n", "git-annotate-next-revision"),
+    ("p", "git-annotate-previous-revision"),
+    ("j", "git-annotate-revision-at-line"),
+    ("w", "git-annotate-working"),
+    ("l", "git-annotate-log"),
+    ("d", "git-annotate-diff"),
+    ("=", "git-annotate-diff"),
+    ("D", "git-annotate-changeset-diff"),
     ("q", "quit-window"),
 ];
 
@@ -68,6 +79,62 @@ pub const COMMANDS: &[Command] = &[
         ArgSpec::None,
         Reach::Person,
         refresh
+    ),
+    command!(
+        "git-annotate-previous-to-line",
+        "In an annotation, annotate the revision before the line's commit that held its lines, under the file's name there (`a`).",
+        ArgSpec::None,
+        Reach::Person,
+        previous_to_line
+    ),
+    command!(
+        "git-annotate-next-revision",
+        "In an annotation, annotate the next revision of the file that changed it, following its renames (`n`); with a prefix argument, that many later.",
+        ArgSpec::None,
+        Reach::Person,
+        next_revision
+    ),
+    command!(
+        "git-annotate-previous-revision",
+        "In an annotation, annotate the previous revision of the file that changed it, following its renames (`p`); with a prefix argument, that many earlier. From the buffer's text, the newest commit that changed the file.",
+        ArgSpec::None,
+        Reach::Person,
+        previous_revision
+    ),
+    command!(
+        "git-annotate-revision-at-line",
+        "In an annotation, annotate the revision of the line's commit (`j`).",
+        ArgSpec::None,
+        Reach::Person,
+        revision_at_line
+    ),
+    command!(
+        "git-annotate-working",
+        "In an annotation, annotate the buffer's text as it is now again, as `C-x v g` does (`w`).",
+        ArgSpec::None,
+        Reach::Person,
+        working
+    ),
+    command!(
+        "git-annotate-log",
+        "In an annotation, show the line's commit in the graph, from that commit (`l`).",
+        ArgSpec::None,
+        Reach::Person,
+        log
+    ),
+    command!(
+        "git-annotate-diff",
+        "In an annotation, review the line's commit against its first parent, showing only the file annotated (`d`, `=`).",
+        ArgSpec::None,
+        Reach::Person,
+        diff
+    ),
+    command!(
+        "git-annotate-changeset-diff",
+        "In an annotation, review the line's commit against its first parent, all its files (`D`).",
+        ArgSpec::None,
+        Reach::Person,
+        changeset_diff
     ),
 ];
 
@@ -125,6 +192,43 @@ fn toggle_columns(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn refresh(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     act(ctx, BlameAct::Refresh)
+}
+
+fn previous_to_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::PreviousToLine)
+}
+
+fn next_revision(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::Step { by: args.count() })
+}
+
+fn previous_revision(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    act(
+        ctx,
+        BlameAct::Step {
+            by: args.count().saturating_neg(),
+        },
+    )
+}
+
+fn revision_at_line(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::RevisionAtLine)
+}
+
+fn working(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::Working)
+}
+
+fn log(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::Log)
+}
+
+fn diff(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::Diff)
+}
+
+fn changeset_diff(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::ChangesetDiff)
 }
 
 #[cfg(test)]

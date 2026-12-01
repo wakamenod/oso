@@ -9,6 +9,8 @@
 //! - The ages are Emacs's eighteen steps, spread evenly from the newest of the file's commits
 //!   to the oldest (its `fullscale`); a line no commit has takes none of them.
 //! - A commit's author is cut to [`MAX_AUTHOR`] characters as it is read.
+//! - A file's history, the commits that changed it newest first with its name in each,
+//!   following its renames, is what `n` and `p` step through (step 2).
 
 pub(crate) mod work;
 pub(crate) mod write;
@@ -27,6 +29,10 @@ pub(crate) const AGES: usize = 18;
 const MAX_AUTHOR: usize = 64;
 /// The most bytes of a file's name kept, as git names it.
 const MAX_NAME: usize = 4096;
+/// The most commits of a file's history read.
+pub(crate) const MAX_HISTORY: usize = 10_000;
+/// The most bytes of a file's history read.
+pub(crate) const MAX_HISTORY_BYTES: usize = 4 * 1024 * 1024;
 
 /// What an annotation reads: the buffer's text, given to git, or the file in a commit.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,6 +68,9 @@ pub(crate) struct Commit {
     pub(crate) time: i64,
     /// Whether no commit has the line: git's id of all zeros.
     pub(crate) uncommitted: bool,
+    /// The commit before it that held its lines, and the file's name there: what `a`
+    /// annotates (step 2). None for a commit with none, such as the first.
+    pub(crate) previous: Option<(String, Vec<u8>)>,
 }
 
 /// A line of the file.
@@ -166,6 +175,7 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
                     author: Vec::new(),
                     time: 0,
                     uncommitted: word.iter().all(|&byte| byte == b'0'),
+                    previous: None,
                 });
                 last_names.push(none);
             }
@@ -175,29 +185,117 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
         let Some((commit, _)) = current else {
             continue;
         };
-        match word {
-            b"author" => {
-                let author: String = String::from_utf8_lossy(rest)
-                    .chars()
-                    .take(MAX_AUTHOR)
-                    .collect();
-                blame.commits[commit].author = author.into_bytes();
-            }
-            b"author-time" => {
-                let time = std::str::from_utf8(rest)
-                    .ok()
-                    .and_then(|t| t.trim().parse().ok());
-                blame.commits[commit].time = time.unwrap_or(0);
-            }
-            b"filename" => {
-                let name = name_of(&mut blame, rest);
-                last_names[commit] = name;
-                current = Some((commit, name));
-            }
-            _ => {}
+        if word == b"filename" {
+            let name = name_of(&mut blame, rest);
+            last_names[commit] = name;
+            current = Some((commit, name));
+        } else {
+            field(&mut blame.commits[commit], word, rest);
         }
     }
     blame
+}
+
+/// Reads the header line `word rest` of a commit into `commit`: its author, its time, or the
+/// commit before it that held its lines. Another is left out.
+fn field(commit: &mut Commit, word: &[u8], rest: &[u8]) {
+    match word {
+        b"author" => {
+            let author: String = String::from_utf8_lossy(rest)
+                .chars()
+                .take(MAX_AUTHOR)
+                .collect();
+            commit.author = author.into_bytes();
+        }
+        b"author-time" => {
+            let time = std::str::from_utf8(rest)
+                .ok()
+                .and_then(|t| t.trim().parse().ok());
+            commit.time = time.unwrap_or(0);
+        }
+        b"previous" => {
+            let previous = rest
+                .iter()
+                .position(|&byte| byte == b' ')
+                .map(|at| (&rest[..at], &rest[at + 1..]))
+                .filter(|(id, name)| is_id(id) && !name.is_empty() && name.len() <= MAX_NAME);
+            commit.previous = previous
+                .map(|(id, name)| (String::from_utf8_lossy(id).into_owned(), name.to_vec()));
+        }
+        _ => {}
+    }
+}
+
+/// `git log`'s arguments for the history of the file git names `path` at `HEAD`: each commit
+/// that changed it, newest first, with its name there, following its renames.
+pub(crate) fn history_args(path: &[u8]) -> Vec<Vec<u8>> {
+    let mut words: Vec<Vec<u8>> = [
+        "log",
+        "--follow",
+        "-z",
+        "--no-show-signature",
+        "--no-color",
+        "--format=%H",
+        "--name-only",
+    ]
+    .map(|word| word.as_bytes().to_vec())
+    .to_vec();
+    words.push(format!("--max-count={MAX_HISTORY}").into_bytes());
+    words.extend([b"HEAD".to_vec(), b"--".to_vec(), path.to_vec()]);
+    words
+}
+
+/// Reads [`history_args`]' output: each commit's id and the file's name in it, newest first,
+/// at most `keep`. A commit that names no file, as a merge, keeps the newer one's name, or
+/// `path` for the newest.
+pub(crate) fn parse_history(bytes: &[u8], path: &[u8], keep: usize) -> Vec<(String, Vec<u8>)> {
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    // Whether the last commit read has its name yet.
+    let mut named = true;
+    for token in bytes.split(|&byte| byte == 0) {
+        let token = trim_breaks(token);
+        if token.is_empty() {
+            continue;
+        }
+        // An id, then perhaps its name after line breaks, or the name of the id before.
+        let (head, name) = match token.iter().position(|&byte| byte == b'\n') {
+            Some(at) => (&token[..at], Some(trim_breaks(&token[at + 1..]))),
+            None => (token, None),
+        };
+        if is_id(head) {
+            if out.len() == keep {
+                break;
+            }
+            let carried = out
+                .last()
+                .map_or_else(|| path.to_vec(), |(_, name)| name.clone());
+            out.push((String::from_utf8_lossy(head).into_owned(), carried));
+            named = false;
+            if let Some(name) = name.filter(|name| !name.is_empty()) {
+                set_name(&mut out, name);
+                named = true;
+            }
+        } else if !named {
+            set_name(&mut out, token);
+            named = true;
+        }
+    }
+    out
+}
+
+/// `bytes` without the line breaks before it.
+fn trim_breaks(mut bytes: &[u8]) -> &[u8] {
+    while let Some(rest) = bytes.strip_prefix(b"\n") {
+        bytes = rest;
+    }
+    bytes
+}
+
+/// Names the last commit read `name`, kept to [`MAX_NAME`] bytes.
+fn set_name(out: &mut [(String, Vec<u8>)], name: &[u8]) {
+    if let Some((_, last)) = out.last_mut() {
+        *last = name[..name.len().min(MAX_NAME)].to_vec();
+    }
 }
 
 /// Whether `word` is a commit's id: 40 or 64 hex digits.

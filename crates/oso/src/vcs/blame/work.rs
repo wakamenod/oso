@@ -15,6 +15,9 @@
 //! - What was read is kept, so that showing or hiding the columns lays it out again without
 //!   git.
 //! - Only the latest request is answered: one asked while another is under way replaces it.
+//! - A step to another revision (`n`, `p`, step 2) reads the file's history from `HEAD`,
+//!   following its renames, finds the revision shown in it, and annotates the one it names; a
+//!   step past either end says so and keeps the text shown.
 //! - A read that panics leaves the thread with nothing kept, and says so.
 
 use std::ffi::OsStr;
@@ -26,7 +29,10 @@ use std::time::{Duration, SystemTime};
 use oso_core::rope::Rope;
 
 use super::write::{Laid, lay};
-use super::{Blame, MAX_INPUT, MAX_LINES, MAX_OUTPUT, Source, args, parse};
+use super::{
+    Blame, MAX_HISTORY, MAX_HISTORY_BYTES, MAX_INPUT, MAX_LINES, MAX_OUTPUT, Source, args,
+    history_args, parse, parse_history,
+};
 use crate::dired::Offsets;
 use crate::git::{Git, TrustedRoot};
 use crate::vcs::graph::date;
@@ -42,6 +48,14 @@ pub(crate) enum Input {
     Text { text: Rope, bom: bool },
     /// The file in the revision named.
     Revision(String),
+    /// The revision of the file `by` steps after the one shown, `from` (`None` for a buffer's
+    /// text), which was read as the file git names `shown`: older for a negative `by`. The
+    /// request's path is the file's name at `HEAD`, whose history is stepped through.
+    Step {
+        from: Option<String>,
+        shown: Vec<u8>,
+        by: isize,
+    },
 }
 
 /// What the thread is asked.
@@ -60,15 +74,19 @@ pub(crate) enum BlameRequest {
 /// What the thread found.
 pub(crate) enum BlameReport {
     /// The annotation's text, for the request `generation`, of the commit annotated (`None`
-    /// for a buffer's text), and whether git wrote more lines than were kept.
+    /// for a buffer's text) and the file's name there, and whether git wrote more lines than
+    /// were kept.
     Laid {
         generation: u64,
         laid: Laid,
         commit: Option<String>,
+        name: Vec<u8>,
         cut: bool,
     },
     /// Why nothing could be read.
     Failed { generation: u64, why: String },
+    /// Why a step went nowhere: the text shown stays.
+    Said { generation: u64, said: String },
 }
 
 impl std::fmt::Debug for BlameReport {
@@ -76,6 +94,7 @@ impl std::fmt::Debug for BlameReport {
         match self {
             Self::Laid { generation, .. } => write!(f, "Laid({generation})"),
             Self::Failed { generation, .. } => write!(f, "Failed({generation})"),
+            Self::Said { generation, .. } => write!(f, "Said({generation})"),
         }
     }
 }
@@ -143,9 +162,9 @@ fn serve(
             }
         };
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            if let Some(BlameRequest::Read { path, input, .. }) = read {
+            if let Some(read) = read {
                 // Only for what it keeps: the lay out after it answers.
-                let _ = annotate(&mut state, root, state_dir.as_deref(), path, input);
+                let _ = answer(&mut state, root, state_dir.as_deref(), read);
             }
             answer(&mut state, root, state_dir.as_deref(), request)
         }));
@@ -177,6 +196,16 @@ fn answer(
             input,
             columns,
         } => {
+            let (path, input) = match input {
+                Input::Step { from, shown, by } => {
+                    match step(state, root, state_dir, &path, from.as_deref(), &shown, by) {
+                        Ok(Ok((id, name))) => (name, Input::Revision(id)),
+                        Ok(Err(said)) => return BlameReport::Said { generation, said },
+                        Err(why) => return BlameReport::Failed { generation, why },
+                    }
+                }
+                input => (path, input),
+            };
             if let Err(why) = annotate(state, root, state_dir, path, input) {
                 return BlameReport::Failed { generation, why };
             }
@@ -204,8 +233,103 @@ fn answer(
         generation,
         laid: lay(blame, path, columns, &mut date),
         commit: commit.clone(),
+        name: path.clone(),
         cut: blame.cut,
     }
+}
+
+/// git for the root, found the first time.
+fn git<'a>(
+    state: &'a mut State,
+    root: &TrustedRoot,
+    state_dir: Option<&std::path::Path>,
+) -> Result<&'a Git, String> {
+    root.check()?;
+    if state.git.is_none() {
+        let hooks = hooks_dir(state_dir)?;
+        state.git = Some(find(root.path(), &hooks)?.with_limit(LIMIT));
+    }
+    state.git.as_ref().ok_or_else(|| "no git".to_owned())
+}
+
+/// The revision `by` steps from `from` in the history of the file git names `head` at `HEAD`,
+/// and the file's name there; or what to say when there is none. `from` was read as `shown`.
+fn step(
+    state: &mut State,
+    root: &TrustedRoot,
+    state_dir: Option<&std::path::Path>,
+    head: &[u8],
+    from: Option<&str>,
+    shown: &[u8],
+    by: isize,
+) -> Result<Result<(String, Vec<u8>), String>, String> {
+    let git = git(state, root, state_dir)?;
+    let words = history_args(head);
+    let words: Vec<&OsStr> = (words.iter())
+        .map(|word| crate::git::os_path(word))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    let out = git
+        .output(&words, &set(), MAX_HISTORY_BYTES)
+        .map_err(|e| e.to_string())?;
+    if !out.cut && !out.status.success() {
+        let said = out.stderr.lines().find(|line| !line.trim().is_empty());
+        return Err(said.unwrap_or("git log failed").to_owned());
+    }
+    let whole = if out.cut {
+        (out.stdout.iter())
+            .rposition(|&byte| byte == 0)
+            .map_or(0, |at| at + 1)
+    } else {
+        out.stdout.len()
+    };
+    let history = parse_history(&out.stdout[..whole], head, MAX_HISTORY);
+    // Where the revision shown is: before the newest commit for a buffer's text, else its
+    // commit's place, or that of the newest commit that changed the file before it.
+    let at: isize = match from {
+        None => -1,
+        Some(id) => match history.iter().position(|(listed, _)| listed == id) {
+            Some(at) => isize::try_from(at).unwrap_or(isize::MAX),
+            None => {
+                let Some(before) = changed_by(git, id, shown)? else {
+                    return Ok(Err("The file's history does not reach this revision".into()));
+                };
+                match history.iter().position(|(listed, _)| *listed == before) {
+                    Some(at) => isize::try_from(at).unwrap_or(isize::MAX),
+                    None => {
+                        return Ok(Err("The file's history does not reach this revision".into()));
+                    }
+                }
+            }
+        },
+    };
+    let to = at.saturating_sub(by);
+    if to < 0 {
+        return Ok(Err(match from {
+            None => "No revision is newer than the buffer's text".into(),
+            Some(_) => "No later revision changed the file: w annotates the buffer's text".into(),
+        }));
+    }
+    match usize::try_from(to).ok().and_then(|to| history.get(to)) {
+        Some(found) => Ok(Ok(found.clone())),
+        None => Ok(Err("No earlier revision changed the file".into())),
+    }
+}
+
+/// The newest commit at or before `id` that changed the file git names `name` there.
+fn changed_by(git: &Git, id: &str, name: &[u8]) -> Result<Option<String>, String> {
+    let name = crate::git::os_path(name).map_err(|e| e.to_string())?;
+    let words = [
+        OsStr::new("rev-list"),
+        OsStr::new("--max-count=1"),
+        OsStr::new(id),
+        OsStr::new("--"),
+        name,
+    ];
+    let out = (git.output(&words, &set(), crate::git::MAX_SHORT)).map_err(|e| e.to_string())?;
+    let line = crate::git::trim_line(&out.stdout);
+    Ok((out.status.success() && !line.is_empty())
+        .then(|| String::from_utf8_lossy(line).into_owned()))
 }
 
 /// Runs git on the file git names `path`, from `input`, and keeps what it read in `state`.
@@ -217,14 +341,7 @@ fn annotate(
     input: Input,
 ) -> Result<(), String> {
     state.read = None;
-    root.check()?;
-    if state.git.is_none() {
-        let hooks = hooks_dir(state_dir)?;
-        state.git = Some(find(root.path(), &hooks)?.with_limit(LIMIT));
-    }
-    let Some(git) = state.git.as_ref() else {
-        return Err("no git".into());
-    };
+    let git = git(state, root, state_dir)?;
     let (source, given) = match input {
         Input::Text { text, bom } => (Source::Text, Some(bytes(&text, bom)?)),
         Input::Revision(revision) => {
@@ -233,6 +350,8 @@ fn annotate(
                 .ok_or_else(|| format!("no commit is named {revision}"))?;
             (Source::Commit(id.as_str().to_owned()), None)
         }
+        // `answer` turns a step into the revision it names first.
+        Input::Step { .. } => return Err("a step to no revision".into()),
     };
     let words = args(&path, &source);
     let words: Vec<&OsStr> = (words.iter())

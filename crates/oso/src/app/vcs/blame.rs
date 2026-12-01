@@ -14,10 +14,13 @@
 //!   annotation is stale; the person's save of that buffer reads it again while a window shows
 //!   it, and so does `g`. An agent's save only leaves it stale (ADR 0118).
 //! - `RET` goes to the same line of the file's buffer, and says when the lines may differ.
+//! - What the keys on a line ask of its commit, another revision, the graph or a review, is
+//!   `acts`' (step 2).
 //! - A text waits while the editor's text must not change; one that comes for an older
 //!   request, or for an annotation gone, is freed off the UI thread.
 
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use oso_core::buffer::{Acted, BufferId};
 use oso_core::editor::{BlameAct, BlameTarget, GitRequest, GitShown};
@@ -28,7 +31,9 @@ use crate::commands::vcs::blame::RESTRICTED;
 use crate::git::TrustedRoot;
 use crate::vcs::blame::MAX_LINES;
 use crate::vcs::blame::work::{BlameReport, BlameRequest, BlameWorker, Input};
-use crate::vcs::blame::write::Laid;
+use crate::vcs::blame::write::{Built, Laid};
+
+mod acts;
 
 /// What an annotation's thread sent the UI thread, as its `serial`th start.
 pub(crate) struct BlameEvent {
@@ -51,8 +56,10 @@ struct Annotation {
     buffer: BufferId,
     project: ProjectId,
     root: TrustedRoot,
-    /// The file, as its buffer visits it, and as git names it.
+    /// The file, as its buffer visits it, and as git names it now.
     path: PathBuf,
+    head: Vec<u8>,
+    /// The file's name in the revision shown, or to read.
     name: Vec<u8>,
     /// The file's buffer, whose text `C-x v g` gives git.
     source: BufferId,
@@ -65,14 +72,26 @@ struct Annotation {
     asked: u64,
     /// The line the next text puts point on, as after `C-x v g`.
     fresh: Option<usize>,
+    /// A read is under way: the text shown is not yet the one asked for.
+    loading: bool,
     /// The file's buffer's revision when its text was given, for a read of it.
     read_revision: Option<u64>,
     /// The commit the text shown annotates, for a revision's.
     commit: Option<String>,
     /// The buffer changed since its text was read.
     stale: bool,
+    /// What each line of the text shown is.
+    built: Arc<Built>,
     /// The newest text, held while the editor's text must not change.
-    waiting: Option<(Laid, Option<String>)>,
+    waiting: Option<Box<Shown>>,
+}
+
+/// A text the thread laid out, of the commit annotated (`None` for a buffer's text), under the
+/// file's name there.
+struct Shown {
+    laid: Laid,
+    commit: Option<String>,
+    name: Vec<u8>,
 }
 
 /// The annotations the app keeps.
@@ -96,6 +115,7 @@ impl App {
                     BlameAct::Refresh => self.read_blame(index),
                     BlameAct::Visit => self.visit_blamed(index, line),
                     BlameAct::ToggleColumns => self.toggle_blame_columns(index),
+                    act => self.blame_act(index, act, line),
                 }
             }
             // The others are not an annotation's (`requests::concern`).
@@ -154,6 +174,7 @@ impl App {
                 project,
                 root: root.clone(),
                 path: path.clone(),
+                head: Vec::new(),
                 name: Vec::new(),
                 source,
                 target: BlameTarget::Buffer,
@@ -162,9 +183,11 @@ impl App {
                 worker: None,
                 asked: 0,
                 fresh: None,
+                loading: false,
                 read_revision: None,
                 commit: None,
                 stale: false,
+                built: Arc::default(),
                 waiting: None,
             });
             self.gits.blames.open.len() - 1
@@ -174,6 +197,7 @@ impl App {
             open.root = root;
             open.worker = None;
         }
+        open.head.clone_from(&name);
         open.name = name;
         open.source = source;
         open.target = target;
@@ -187,10 +211,7 @@ impl App {
     /// Asks the annotation at `index` to read its file again, if its project is still trusted.
     fn read_blame(&mut self, index: usize) {
         let open = &self.gits.blames.open[index];
-        if !self.editor.project_trusted(open.project) {
-            open.root.revoke();
-            return self.editor.message(RESTRICTED);
-        }
+        let path = open.name.clone();
         let (input, revision) = match &open.target {
             BlameTarget::Buffer => {
                 let Some(file) = (self.editor.buffer(open.source))
@@ -213,6 +234,19 @@ impl App {
             }
             BlameTarget::Revision(revision) => (Input::Revision(revision.clone()), None),
         };
+        self.ask_blame(index, path, input, revision);
+    }
+
+    /// Asks the thread of the annotation at `index` to annotate the file git names `path` from
+    /// `input`, the file's buffer at `revision` for a buffer's text.
+    fn ask_blame(&mut self, index: usize, path: Vec<u8>, input: Input, revision: Option<u64>) {
+        if !self
+            .editor
+            .project_trusted(self.gits.blames.open[index].project)
+        {
+            self.gits.blames.open[index].root.revoke();
+            return self.editor.message(RESTRICTED);
+        }
         if self.gits.blames.open[index].worker.is_none() {
             self.start_blame_worker(index);
         }
@@ -224,7 +258,7 @@ impl App {
         let asked = (open.worker.as_ref()).is_some_and(|worker| {
             worker.ask(BlameRequest::Read {
                 generation,
-                path: open.name.clone(),
+                path,
                 input,
                 columns: open.columns,
             })
@@ -236,6 +270,7 @@ impl App {
                 .editor
                 .message("The annotation's thread had ended: g reads it again");
         }
+        open.loading = true;
         self.editor.message("Annotating...");
     }
 
@@ -284,6 +319,7 @@ impl App {
                 generation,
                 laid,
                 commit,
+                name,
                 cut,
             } if generation == open.asked => {
                 if cut {
@@ -292,14 +328,23 @@ impl App {
                 } else {
                     self.editor.message("Annotating... done");
                 }
+                let shown = Shown { laid, commit, name };
                 if self.editor.reload_waits() {
-                    let old = self.gits.blames.open[index].waiting.replace((laid, commit));
+                    let old = self.gits.blames.open[index]
+                        .waiting
+                        .replace(Box::new(shown));
                     self.freer.free(old);
                 } else {
-                    self.put_in_blame(index, laid, commit);
+                    self.put_in_blame(index, shown);
                 }
             }
+            BlameReport::Said { generation, said } if generation == open.asked => {
+                open.fresh = None;
+                open.loading = false;
+                self.editor.message(said);
+            }
             BlameReport::Failed { generation, why } if generation == open.asked => {
+                open.loading = false;
                 let why = crate::commands::review::one_line(&why, super::MAX_MESSAGE);
                 self.editor.message(format!("git: {why}"));
             }
@@ -309,11 +354,23 @@ impl App {
         self.request_redraw();
     }
 
-    fn put_in_blame(&mut self, index: usize, laid: Laid, commit: Option<String>) {
-        let Laid { text, highlights } = laid;
+    fn put_in_blame(&mut self, index: usize, shown: Shown) {
+        let Shown { laid, commit, name } = shown;
+        let Laid {
+            text,
+            highlights,
+            built,
+        } = laid;
         let open = &mut self.gits.blames.open[index];
         let buffer = open.buffer;
+        // A revision reached by a step or a line's commit is the one `g` reads again.
+        if let Some(id) = &commit {
+            open.target = BlameTarget::Revision(id.clone());
+        }
         open.commit = commit;
+        open.name = name;
+        open.loading = false;
+        let old_built = std::mem::replace(&mut open.built, built);
         open.stale = false;
         let (line, lines) = match open.fresh.take() {
             Some(line) => (line, Vec::new()),
@@ -331,7 +388,7 @@ impl App {
             lines,
         };
         let refused = self.editor.set_git_text(buffer, text, shown);
-        self.freer.free((old_text, refused));
+        self.freer.free((old_text, refused, old_built));
         self.set_blame_note(index);
         self.buffers_changed();
     }
@@ -410,7 +467,7 @@ impl App {
             // What is queued on its thread finds the root revoked, and runs no git.
             open.root.revoke();
             self.editor.set_mode_note(open.buffer, String::new());
-            self.freer.free(open.waiting);
+            self.freer.free((open.waiting, open.built));
         }
         for index in 0..self.gits.blames.open.len() {
             let open = &self.gits.blames.open[index];
@@ -425,8 +482,8 @@ impl App {
         }
         if !self.editor.reload_waits() {
             for index in 0..self.gits.blames.open.len() {
-                if let Some((laid, commit)) = self.gits.blames.open[index].waiting.take() {
-                    self.put_in_blame(index, laid, commit);
+                if let Some(shown) = self.gits.blames.open[index].waiting.take() {
+                    self.put_in_blame(index, *shown);
                     self.request_redraw();
                 }
             }

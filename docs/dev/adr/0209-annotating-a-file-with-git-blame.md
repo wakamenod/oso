@@ -90,7 +90,33 @@ heatmap bar, hot to cold; both show the author and a relative date.
 
 `a`, `n`, `p`, `j` and `w` annotate another revision of the file in the same buffer, following
 the file's renames; `l` shows the line's commit in the graph, `d` and `=` review the line's
-commit at the file, `D` the whole commit (ADR 0122's review, read-only).
+commit at the file, `D` the whole commit (ADR 0122's review, read-only). As built:
+
+- **What a line is** comes from a table laid out with the text, never from the text: each
+  line's commit, the file's name in it, and the commit before it that held its lines, as
+  `git blame --porcelain` says in its `previous` field.
+- **`a`** (`git-annotate-previous-to-line`) annotates that earlier commit under the name the
+  file had there; a commit with none, as the first, says so. **`j`**
+  (`git-annotate-revision-at-line`) annotates the line's commit. **`w`** (`git-annotate-working`)
+  annotates the buffer's text again. Each keeps point on the same line, as Emacs does.
+- **`n` and `p`** (`git-annotate-next-revision`, `git-annotate-previous-revision`; a prefix
+  argument steps that many) step through the file's history, read on the annotation's thread
+  with `git log --follow -z --format=%H --name-only HEAD -- PATH`, at most 10,000 commits and 4
+  MiB: each commit that changed the file, newest first, with its name there. From the buffer's
+  text, `p` is the newest of them. A revision shown that changed nothing in the file, as one
+  typed after `C-u`, is placed at the newest commit before it that did (`git rev-list
+  --max-count=1`). A step past either end says so and keeps the text shown.
+- **`l`** (`git-annotate-log`) shows the graph from the line's commit, point on it: the
+  repository's commits, as `C-x v l o` with that id would.
+- **`d` and `=`** (`git-annotate-diff`) open ADR 0122's review of the line's commit with the
+  review's filter set to the file's name, so it shows that file; **`D`**
+  (`git-annotate-changeset-diff`) the same review with no filter, every file.
+- A line no commit has offers no commit to `j`, `l`, `d` and `D`, and says so.
+- While a read is under way, `a`, `j`, `l`, `d` and `D` say `Annotating... wait for it`: a
+  line's commit is the text shown's, which the text coming may change. Emacs reads at once, so
+  it has no such wait.
+- Every command is `Person`, as each runs git or opens a review or the graph. A commit's id goes
+  to git whole, as git gave it.
 
 ### The file at a revision (step 3)
 
@@ -106,6 +132,11 @@ highlighting.
 3. The columns are fixed: 8 hex digits, a date, 12 cells of author; Emacs shows git's own
    abbreviation and a line number.
 4. There is no menu to change the scale's span: it is always the file's own.
+5. `l` shows the repository's graph from the line's commit, not a log of the file alone.
+6. `d` shows the commit's review filtered to the file: the filter keeps every file whose name
+   holds each word of the file's, so a longer name that holds it shows too.
+7. `n` past the newest commit says so, as Emacs does, and does not go on to the buffer's text:
+   `w` does.
 
 ## Changes to accepted ADRs
 
@@ -123,6 +154,8 @@ The author approved these on 2026-12-01, through the coordinator:
   annotation too.
 - `oso_core::editor::ReviewCells::ages`: an annotation's rows by age, which the host fills.
 - `oso_render::Face::{GitAge0..GitAge17, GitUncommitted}`.
+- Step 2: `BlameAct::{Step { by }, PreviousToLine, RevisionAtLine, Working, Log, Diff,
+  ChangesetDiff}`.
 
 ## Steps
 
