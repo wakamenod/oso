@@ -192,6 +192,12 @@ fn parse_params(
             let keys = positional.next().ok_or("send-keys needs KEYS")?;
             Some(json!({ "keys": keys }))
         }
+        "post-native-click" => {
+            let at = positional.next().ok_or("post-native-click needs JSON")?;
+            let at: Value =
+                serde_json::from_str(&at).map_err(|e| format!("post-native-click: {e}"))?;
+            Some(json!({ "at": at }))
+        }
         "post-native-keys" => {
             let keys = positional.next().ok_or("post-native-keys needs KEYS")?;
             Some(json!({ "keys": keys }))

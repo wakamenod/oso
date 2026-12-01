@@ -322,6 +322,16 @@ stable build no longer does, `*Messages*` says that oso itself needs updating, a
 the build oso has is no longer the newest of its range for 7 days, as Chromium's fixes for an
 older major stop. Raising the pin is an ordinary pull request.
 
+**On every new CEF major,** whether it comes through the updater or with a raised pin, someone
+checks in a dev bundle what oso takes from Chromium's behaviour and not from CEF's API (added at
+B3a, 2026-12-01):
+
+- that a page's view gives the input method a context only in a field one types in, and that a
+  password field still counts as a field, by an input context or by secure input, with
+  `post-native-keys` on pages with no field, an `input`, a `textarea`, a `contenteditable` and
+  a password field (B3a). If it changes, letters outside a field may reach the page, or `f`,
+  `g` and `w` inside one may be taken by oso.
+
 **oso's updater,** in builds with the feature, on a worker thread:
 
 - About once a day, and when the person asks, it fetches the list with `/usr/bin/curl`, started
@@ -1409,3 +1419,28 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   from `about:blank` and forward again; in an `input`, a `textarea`, a `contenteditable` and a
   password field, `f`, `g`, `w` and `a` went to the page, and `C-x b` opened oso's prompt, which
   took the keyboard from the page and gave it back on `C-g`.
+
+### B3b. The mouse, the selected window and the input method
+
+- **A click in a page** reaches oso first: the window layer's `sendEvent:` tells the handler of a
+  press of the left or the right button over a child view, and of its release, as oso's view
+  tells one over it, and then lets the event go on to the page. oso's own mouse handling then
+  selects the window under it (ADR 0183), unless oso holds input, as for a click anywhere; after
+  the event the page that window shows gets the keyboard through CEF, before the page's view
+  sees the click. A click while a prompt is open selects nothing, and the keyboard stays oso's,
+  though the page still gets the click. The wheel goes to the page's view as AppKit sends it.
+- **Not built:** `Event::Focused`, from CEF's `OnGotFocus`, which the plan had for this and the
+  author approved: AppKit gives a click to the page's view alone, and whether CEF's
+  `OnSetFocus` lets such a focus through no longer matters once oso has given the page the
+  keyboard before the click arrives.
+- **The dev socket's clicks:** `post-native-click`, in dev builds only, posts a left click, with
+  no modifier, to oso's own event queue, at a pixel or a cell inside the window's content
+  (`contentLayoutRect`), never on the title bar or its buttons. `just release-safety` checks
+  that no release build has it.
+- **New public items:** in oso-platform, in dev builds, `Window::post_click`.
+- **Checked in the app** with `just dev-bundle`, a scratch state directory and two windows side
+  by side, each with a `data:` page: a click in the page of the window not selected selected
+  it, and the next key went to that page; a click while `M-x`'s prompt was open selected
+  nothing.
+- **On every new CEF major,** a check of the input field's signal is in "Updates and signing"
+  (from B3a's residuals).

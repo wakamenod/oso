@@ -136,7 +136,7 @@ impl App {
                 Ok(json!({ "focused": true }))
             }
             dev::UiOp::InputSource { japanese } => Ok(self.dev_input_source(japanese)),
-            dev::UiOp::PostNativeKeys(keys) => self.dev_post_native_keys(&keys),
+            dev::UiOp::PostNative(native) => self.dev_post_native(native),
             dev::UiOp::Exit { generation } => self.answer_exit(event_loop, generation),
             // The rest are a restart's: exporting and importing the state, its texts and its
             // terminals, and whether it may go.
@@ -351,6 +351,14 @@ impl App {
         json!({ "japanese": japanese })
     }
 
+    /// Posts keys or a click to oso's own event queue (ADR 0206, B3a and B3b).
+    fn dev_post_native(&self, native: dev::Native) -> dev::Reply {
+        match native {
+            dev::Native::Keys(keys) => self.dev_post_native_keys(&keys),
+            dev::Native::Click(at) => self.dev_post_native_click(at),
+        }
+    }
+
     /// Posts `keys` to oso's own event queue, which AppKit sends on as the person's once this
     /// event is over (ADR 0206, B3a). Only oso's own window layer can.
     fn dev_post_native_keys(&self, keys: &[dev::NativeKey]) -> dev::Reply {
@@ -372,6 +380,35 @@ impl App {
         {
             let _ = keys;
             Err("post-native-keys needs oso's own macOS window layer".into())
+        }
+    }
+
+    /// Posts a left click at `at` to oso's own event queue, which AppKit sends on as the
+    /// person's once this event is over (ADR 0206, B3b). Only oso's own window layer can.
+    fn dev_post_native_click(&self, at: dev::WheelAt) -> dev::Reply {
+        let at = self.dev_place(at).ok_or("the window is not open yet")?;
+        #[cfg(target_os = "macos")]
+        {
+            let view = self.view.as_ref().ok_or("no window")?;
+            let pixel = |n: f64| {
+                // Checked below: a place on the window, in its pixels.
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "a place on the window"
+                )]
+                let n = n.max(0.0).min(f64::from(u32::MAX)) as u32;
+                n
+            };
+            if !view.window.post_click(pixel(at.x), pixel(at.y)) {
+                return Err("not a place in the window's content".into());
+            }
+            Ok(json!({ "posted": true }))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = at;
+            Err("post-native-click needs oso's own macOS window layer".into())
         }
     }
 
