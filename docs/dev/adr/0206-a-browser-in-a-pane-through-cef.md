@@ -1695,3 +1695,67 @@ buffer; `RET` on a link's mark or its line in the list opens it in a new page.
   `Mode::PageText`, `Editor::add_page_text_buffer`, and `BrowserRequest::PageText` and
   `FollowPageLink`. oso-core's free name for a new terminal, page or page text now counts
   internal buffers too.
+
+### B4d. Refusals, downloads, and no password manager
+
+The author's choices (2026-12-01, through the orchestrator): credentials are 1Password's only
+(Q3 (a)); downloads go to `~/Downloads`, a number on a taken name, never opened (Q5 (a)); a
+page's writing of the clipboard after a gesture is accepted; a profile that turns on Chromium's
+experiments is refused; checks download into their own state directory.
+
+- **Schemes** (`handlers::navigation`): every frame loads only `http:`, `https:`, `data:`,
+  `blob:`, `about:blank` and `about:srcdoc` (`navigation::may_load`, over `PAGE_SCHEMES`, which
+  B5 widens for oso's extensions); anything else, `file:`, `chrome:` and `about:flags` among
+  them, is cancelled in `OnBeforeBrowse`, reading at most 64 UTF-16 units of the address. No app
+  is started for a scheme (`OnProtocolExecution`). A new tab (`OnOpenURLFromTab`) is refused;
+  popups are B4e's.
+- **Certificate errors** are cancelled at once, with no way past them, and a client
+  certificate is never given.
+- **Permissions** (`handlers::permissions`): the camera, the microphone, the screen, a place,
+  notifications, the clipboard's reading and every other permission Chromium asks about are
+  refused without asking. `document.execCommand`'s copy and paste are off in every page
+  (`javascript_access_clipboard`, `javascript_dom_paste`). A page may still write the clipboard
+  through `navigator.clipboard` after a gesture, as in Chromium, oso's own clicks included:
+  accepted (the author's choice).
+- **What was refused** in a page's main frame is said in the echo area once for each kind
+  until the page loads again (`app::browser::refusals`, `Event::Refused`). After a refused
+  certificate, the modeline says `certificate refused` in place of `https` until the next load
+  after the error page's. A `file:` link of a web page never reaches oso: Chromium stops it
+  first.
+- **No password manager or autofill:** the loading thread, before CEF loads, sets
+  `credentials_enable_service`, `credentials_enable_autosignin`,
+  `profile.password_manager_leak_detection`, `autofill.profile_enabled` and
+  `autofill.credit_card_enabled` to false in the profile's own `Default/Preferences`, writing it
+  whole through a `.part` only when one is not false, at every start (`app::browser::profile`).
+  A `Preferences` that cannot be read or is no JSON object keeps the browser off, and is left as
+  it is.
+- **Open: CEF's preference API.** Setting them through the global request context, once CEF
+  had started or in `OnContextInitialized`, stopped oso: `cef_value_create` traps inside the
+  framework (158.0.6, `SIGTRAP`), for a reason not found yet. The file is written instead.
+- **Chromium's experiments:** the loading thread reads the profile's `Local State`, at most
+  4 MiB, before CEF loads, and refuses to start the browser if it lists any
+  `browser.enabled_labs_experiments` or cannot be read: CEF may make those switches of its own
+  command line, which oso's list of switches would not see.
+- **Downloads** (`handlers::downloads`, `app::browser::downloads`): CEF tells oso of each with
+  the suggested name and the address, and waits. On `oso-download-name`, oso makes the name
+  safe (no path separator, control, bidi or invisible character, no leading dot, at most 200
+  bytes with its extension) and takes the first free one, `NAME (2).EXT` and on, in
+  `~/Downloads`, or, while `OSO_STATE_DIR` is set, in its `downloads/`, made private; then CEF
+  goes on there with no dialog (`Cef::download_to`), or the download is refused
+  (`Cef::refuse_download`) if there is no such directory. The echo area says when it starts and
+  ends, naming the file, kept from agents; `*Messages*` says only its size, its host and the
+  directory. oso opens nothing it downloads.
+- **E10, the quarantine attribute:** Chromium sets `com.apple.quarantine` on each download
+  itself (flags `0281`, with `kMDItemWhereFroms`), so oso sets none.
+- **Checked in the app** with `just dev-bundle` (CEF 158.0.6), a scratch state directory,
+  `post-native-keys` and link hints, a page served by `python3 -m http.server` on 127.0.0.1,
+  and `expired.badssl.com` and `self-signed.badssl.com`: the camera, a place, notifications and
+  reading the clipboard were refused, and said so; a `mailto:` link was refused and named;
+  two downloads of `report.pdf` became `report.pdf` and `report (2).pdf`, and one named with a
+  right-to-left override `_fdp.exe`, each quarantined, `*Messages*` naming no file; both
+  certificate errors were refused, the modeline saying `certificate refused`, until the page
+  went elsewhere; the profile's preferences were false before and after a run, a login form
+  submitted saved no login and added no autofill entry.
+- **New public items:** in oso-browser, `Event::Refused` with `Refusal`, `Event::Download` with
+  `DownloadState` (`Asked` gives the download's `address`, from which oso takes the host),
+  `Cef::download_to` and `Cef::refuse_download`.

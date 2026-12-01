@@ -58,6 +58,9 @@ pub(super) struct Page {
     pub(super) loading: Option<u8>,
     /// The text its buffer was last given.
     written: String,
+    /// Its certificate was refused (B4d), and whether the error page's load has ended since:
+    /// the modeline says so, not `https`, until the next load starts after that one.
+    certificate_refused: Option<bool>,
     /// What its modeline was last told.
     noted: String,
     /// Its snapshot, and whether its view is hidden for a float over it (B3c).
@@ -81,6 +84,7 @@ impl Page {
             discarded: false,
             loading: None,
             written: String::new(),
+            certificate_refused: None,
             noted: String::new(),
             shot: super::shots::Shot::default(),
         }
@@ -351,7 +355,11 @@ impl App {
             (engine.pages.iter_mut())
                 .filter(|page| !page.gone)
                 .filter_map(|page| {
-                    let note = page_note(&page.title, &page.address, page.loading);
+                    let note = if page.certificate_refused.is_some() {
+                        "certificate refused".to_owned()
+                    } else {
+                        page_note(&page.title, &page.address, page.loading)
+                    };
                     (note != page.noted).then(|| {
                         page.noted.clone_from(&note);
                         (page.buffer, note)
@@ -364,9 +372,20 @@ impl App {
         }
     }
 
+    /// `id`'s certificate was refused (B4d): its modeline says so until it shows another address.
+    pub(super) fn page_certificate_refused(&mut self, id: PageId) {
+        self.with_page(id, |page| page.certificate_refused = Some(false));
+    }
+
     /// CEF said `id` started or stopped loading.
     pub(super) fn page_loading(&mut self, id: PageId, loading: bool) {
         self.with_page(id, |page| {
+            // The error page of a refused certificate ends its load; the next load ends it.
+            page.certificate_refused = match (page.certificate_refused, loading) {
+                (Some(_), false) => Some(true),
+                (Some(true), true) => None,
+                (refused, _) => refused,
+            };
             page.loading = loading.then_some(0);
             if !loading {
                 page.shot.loaded();
@@ -611,6 +630,7 @@ mod tests {
             discarded,
             loading: None,
             written: String::new(),
+            certificate_refused: None,
             noted: String::new(),
             shot: super::super::shots::Shot::default(),
         }
