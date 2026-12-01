@@ -126,11 +126,13 @@ event limits
 # then the framework. `runtime` starts CEF, pumps it, opens and closes its pages and ends it
 # (B1d), over `handlers`, the objects CEF calls back, `strings`, CEF's strings, and `table`,
 # the framework's functions found with `dlsym`. `devtools` writes what oso asks a page over the
-# DevTools protocol and reads the answers (B3c).
+# DevTools protocol and reads the answers (B3c), over `scripts`, the fixed scripts oso runs in
+# a page's isolated world and how each is called (B4b).
 crate
 helper update runtime
 handlers
 strings devtools
+scripts
 table
 loader
 capi

@@ -1535,6 +1535,12 @@ pub oso_core::editor::BrowserRequest::Forward(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Go
 pub oso_core::editor::BrowserRequest::Go::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::Go::typed: alloc::string::String
+pub oso_core::editor::BrowserRequest::HintBack
+pub oso_core::editor::BrowserRequest::HintCancel
+pub oso_core::editor::BrowserRequest::HintKey(char)
+pub oso_core::editor::BrowserRequest::Hints
+pub oso_core::editor::BrowserRequest::Hints::new_page: bool
+pub oso_core::editor::BrowserRequest::Hints::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)

@@ -127,11 +127,17 @@ impl App {
                 .message("The browser opens http:, https:, data: and about:blank only");
             return;
         }
-        let buffer = self.editor.add_page_buffer(&buffer_name(&address));
+        let buffer = self.open_page_buffer(address);
         self.editor.show(buffer);
+        self.request_redraw();
+    }
+
+    /// A new page buffer for `address`, which the caller checked, shown in no window yet.
+    pub(super) fn open_page_buffer(&mut self, address: String) -> BufferId {
+        let buffer = self.editor.add_page_buffer(&buffer_name(&address));
         let page = Page::new(buffer, address, String::new());
         self.browser.engine.borrow_mut().pages.push(page);
-        self.request_redraw();
+        buffer
     }
 
     /// After each event: closes the pages of buffers that were killed, loads CEF for a page

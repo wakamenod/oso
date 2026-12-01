@@ -78,15 +78,19 @@ pub enum Event {
     Loading { page: PageId, loading: bool },
     /// How far the page's load has got (`OnLoadingProgressChange`), from 0 to 100.
     Progress { page: PageId, percent: u8 },
-    /// The answer to oso's snapshot `id` of the page ([`crate::Cef::capture`]): its bytes, at
-    /// most `devtools::MAX_ANSWER`, which `devtools::screenshot_image` reads, or why there are
-    /// none. A site's pixels, as untrusted bytes.
-    Captured {
+    /// The answer to oso's DevTools message `id` to the page ([`crate::Cef::devtools`]): its
+    /// bytes, at most `devtools::MAX_ANSWER`, or why there are none. A snapshot's are read by
+    /// `devtools::screenshot_image`. A site's pixels or text, as untrusted bytes.
+    Answered {
         page: PageId,
         id: u32,
         answer: Result<Vec<u8>, String>,
     },
 }
+
+/// The most DevTools messages of one page that wait for their answers: past it, the oldest is
+/// no longer awaited.
+pub(crate) const MOST_ASKED: usize = 16;
 
 /// What the handlers share with `runtime`, made once and never freed.
 pub(crate) struct Hooks {
@@ -127,7 +131,8 @@ pub(crate) struct Pages {
     pub(crate) focus: Option<PageId>,
     /// Each page's registration of the DevTools observer, once oso first asked it something.
     pub(crate) observed: Vec<(PageId, Registration)>,
-    /// oso's DevTools messages that wait for their answers, by page and id.
+    /// oso's DevTools messages that wait for their answers, by page and id, the oldest first;
+    /// at most `MOST_ASKED` a page.
     pub(crate) asked: Vec<(PageId, c_int)>,
 }
 

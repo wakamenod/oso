@@ -1,7 +1,8 @@
 //! The browser's page buffers (ADR 0206, B2), and what commands ask of the host for the
 //! browser: an address to read, with the history as its completion, and to open in a new page
 //! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
-//! the history to forget, the next key to send to it as it is (B3a), its updater to look for a
+//! the history to forget, the next key to send to it as it is (B3a), link hints with the
+//! letters typed at them (B4b), its updater to look for a
 //! new CEF build now rather than at its next daily check, and, for installing a build (step
 //! B7b), the question, its answer, and a rollback.
 //!
@@ -27,6 +28,15 @@ pub enum BrowserRequest {
     Stop(BufferId),
     /// Forget the browser's history (`browser-history-clear`, B4a).
     ClearHistory,
+    /// Label the page buffer's links and fields in view, to follow one by typing its label, or
+    /// with `new_page` its links, to open one in a new page (`browser-link-hints`, B4b).
+    Hints { page: BufferId, new_page: bool },
+    /// A letter typed at the labels.
+    HintKey(char),
+    /// Take the last letter typed at the labels back (`DEL`).
+    HintBack,
+    /// Take the labels away, following nothing (`C-g`, or a key the labels do not take).
+    HintCancel,
     /// Load the page buffer's page again (`browser-reload`, B3a).
     Reload(BufferId),
     /// Go back in the page buffer's page's history (`browser-back`).

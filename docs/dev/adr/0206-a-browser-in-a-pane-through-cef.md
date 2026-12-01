@@ -125,8 +125,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
     and an `AGENTS.md`.
 - **`oso-browser-helper`,** a new binary crate: the helpers' executable. It loads the framework
   through `libcef_sandbox`'s loader, starts the sandbox, and calls `cef_execute_process` with no
-  app of its own. No oso code runs in a renderer: everything oso does in a page goes through CDP
-  from the browser process. It depends on no CEF version but through the API version (Q7), so
+  app of its own. No native oso code runs in a renderer: everything oso does in a page goes
+  through CDP from the browser process, and its only script there is `oso-browser`'s fixed one
+  for link hints, in an isolated world (B4b). It depends on no CEF version but through the API version (Q7), so
   it is built with oso. Two helper apps hold it (E1): `oso Helper.app` for the GPU process and
   the utilities, and `oso Helper (Renderer).app` for renderers, which oso picks by setting the
   program in `OnBeforeChildProcessLaunch` when `--type=renderer`. CEF's Plugin and Alerts
@@ -1588,3 +1589,59 @@ Brave Search by default; the history's bounds below, never shown to agents.
 - **New public items:** in oso-browser, `Cef::load` and `Cef::stop`; in oso-core,
   `BrowserRequest::AddressPrompt`, `Go`, `Stop` and `ClearHistory`, `Open` now holding what was
   typed, which the host reads, and `Editor::prefer_typed_input`.
+
+### B4b. Link hints
+
+The author's choices (2026-12-01, through the orchestrator): Vimium's letters, `sadfjklewcmpgh`,
+upper case on yellow; `F` opens in the other window; and, for a page that moves an element
+after it was labelled, nothing is clicked.
+
+- **`f`** (`browser-link-hints`) labels the selected page's links, buttons, fields and other
+  clickable elements in view, **`F`** (`browser-link-hints-new-page`) its `http:` and `https:`
+  links only. oso asks the page over the DevTools protocol for its main frame
+  (`Page.getFrameTree`), makes an isolated world in it (`Page.createIsolatedWorld`), and calls
+  its hint script there (`Runtime.evaluate`), which the page's scripts cannot reach. The script
+  looks at most 50,000 elements, open shadow roots included, and labels at most 1,000 whose
+  middle nothing covers, with labels of one length so that none starts another, drawn in a
+  closed shadow root of an element of its own over the page, its style set `!important`.
+- **While hints are up,** the dispatcher reads every key with their keymap, in place of the
+  others, and the page does not have the keyboard, in place of reading the letters through
+  `OnPreKeyEvent` as "Browsing" planned: a typed character runs `browser-hint-key`,
+  `DEL` `browser-hint-back`, `C-g` and `ESC` `browser-hint-cancel`, and any other key ends them
+  and runs nothing. The echo area shows what was typed. One call of the script is awaited at a
+  time, and letters typed meanwhile wait for it.
+- **Once one label is left,** the script reads its element's box again: if it moved more than
+  4 CSS pixels since it was labelled, nothing is done and the echo area says "The page moved
+  the link". A field gets the keyboard (`focus()`); anything else is clicked at its middle,
+  oso sending the mouse's press and release (`Input.dispatchMouseEvent`), which the page takes
+  as the person's, and only while the page still shows the address it had when the hints
+  started and is not loading. The labels are hidden inside their shadow root, and their
+  element goes only after the click. Every answer of the script carries a word oso gave it for
+  the session, so that no other world's answer is taken. For `F`, the link's address, if a page
+  may open it and it is at most 2 KiB, opens in a new page buffer shown in the other window, which a frame with one window
+  gets by splitting below; the selected window stays on the page.
+- **Hints end** when one is followed, when no label starts with what was typed, on `C-g` or a
+  key they do not take, when a load of the page starts, when it closes or leaves the selected
+  window, or when an answer has not come in 3 s, which the loop wakes for. The script then takes
+  its labels away.
+- **oso-browser:** `devtools::Request` writes only these requests, a snapshot, the frame tree, a
+  world, a call of one of `scripts`' fixed scripts with its strings escaped as JSON, and a click
+  at a finite place in a bound; no other method or script reaches a page from oso.
+  `Cef::devtools` sends one, in place of `Cef::capture`, and its answer comes as
+  `Event::Answered`, in place of `Event::Captured`. Up to 16 messages of a page are awaited at
+  once, the oldest dropped past that; a snapshot still waits only for the newest asked. The
+  scripts are JavaScript in `src/scripts/`, built in. The tip crate reads an answer of at most
+  64 KiB, and only its expected shape.
+- **Checked in the app** with `just dev-bundle` (CEF 158.0.6) and a scratch state directory,
+  through `post-native-keys` and one `post-native-click`, on a `data:` page whose handlers write
+  the title, and `https://example.com/`: `f` and a label clicked a button and a link, and
+  focused an input, which then took the next letter; in the input, `f` went to the page; a
+  letter no label starts with, `C-g`, and `DEL` then `C-f` took the labels away and ran
+  nothing; a button that moved every 40 ms gave "The page moved the link" and was not clicked;
+  `F` and its label split the frame and opened `example.com` below, the page above staying
+  selected. oso's own screenshot cannot show the labels, as it draws a page's snapshot only
+  under a float, and no key opens one while hints are up.
+- **New public items:** in oso-browser, `devtools::Request`, `scripts` with `scripts::Call`,
+  `Cef::devtools` and `Event::Answered` (`Cef::capture` and `Event::Captured` are gone); in
+  oso-core, `BrowserRequest::Hints`, `HintKey`, `HintBack` and `HintCancel`. `guardrails/layers.txt`
+  gains `scripts` below `devtools`.

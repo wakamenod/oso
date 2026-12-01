@@ -1,8 +1,9 @@
 //! A page's own commands (ADR 0206, B3a), on the letter keys oso takes from a page while its
 //! focus is outside a field one types in, as eww and Vimium name them (Q11): `g` loads it
 //! again, `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key
-//! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). Link hints
-//! and opening a page in Brave are B4's: their keys say so until then. Each is `Person`: it
+//! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
+//! label its links for link hints (B4b), whose own keys follow while they are up. Opening a
+//! page in Brave is B4's: its key says so until then. Each is `Person`: it
 //! acts on a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
@@ -12,6 +13,17 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::BrowserRequest;
 
 use super::{ADDRESS_HISTORY, typed};
+
+/// The keys of link hints while they are up, in place of every other keymap; a key that types
+/// a character runs [`HINT_TEXT`], and any other key ends them.
+pub const HINT_KEYS: &[(&str, &str)] = &[
+    ("DEL", "browser-hint-back"),
+    ("C-g", "browser-hint-cancel"),
+    ("ESC", "browser-hint-cancel"),
+];
+
+/// The command a typed character runs at link hints.
+pub const HINT_TEXT: &str = "browser-hint-key";
 
 /// The command the host's address prompt for a page runs with what was typed.
 pub const GO_ANSWER: &str = "browser-go-address";
@@ -102,7 +114,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-link-hints",
-        doc: "Label the links and fields in view, to follow one by typing its label. Not built yet: it comes in B4.",
+        doc: "Label the links, buttons and fields of the selected web page in view, to follow one by typing its label.\n\nThe labels are upper-case letters on yellow. Typing narrows them; once one is left, a link or a button is clicked at its middle and a field gets the keyboard. DEL takes a letter back, and C-g or any other key takes the labels away. If the page moved the element since it was labelled, nothing is clicked.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: link_hints,
@@ -110,10 +122,34 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-link-hints-new-page",
-        doc: "Label the links in view, to open one in a new page by typing its label. Not built yet: it comes in B4.",
+        doc: "Label the links to web pages in view, to open one in a new page in the other window by typing its label.\n\nAs browser-link-hints, but only http and https links are labelled, and the one typed opens in a new web page buffer shown in the other window, which a frame with one window gets by splitting; the selected window stays on this page.",
         args: ArgSpec::None,
         reach: Reach::Person,
-        run: link_hints,
+        run: link_hints_new_page,
+        state: None,
+    },
+    Command {
+        name: HINT_TEXT,
+        doc: "Narrow the link hints to the labels that start with what was typed, and follow the one left.\n\nRun by the keys that type a character while link hints are up.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hint_key,
+        state: None,
+    },
+    Command {
+        name: "browser-hint-back",
+        doc: "Take the last letter typed at the link hints back.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hint_back,
+        state: None,
+    },
+    Command {
+        name: "browser-hint-cancel",
+        doc: "Take the link hints away, following nothing.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: hint_cancel,
         state: None,
     },
     Command {
@@ -190,10 +226,38 @@ fn quote_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn link_hints(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    selected_page(ctx)?;
-    Err(CommandError::new(
-        "Link hints are not built yet: they come in B4",
-    ))
+    ask(ctx, |page| BrowserRequest::Hints {
+        page,
+        new_page: false,
+    })
+}
+
+fn link_hints_new_page(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, |page| BrowserRequest::Hints {
+        page,
+        new_page: true,
+    })
+}
+
+fn hint_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let Some(key) = ctx.input().chars().next() else {
+        return Err(CommandError::new("No character typed"));
+    };
+    ctx.editor.request_browser(BrowserRequest::HintKey(key));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn hint_back(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::HintBack);
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn hint_cancel(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::HintCancel);
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn open_in_brave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -230,6 +294,22 @@ mod tests {
             ("browser-copy-address", BrowserRequest::CopyAddress(page)),
             ("browser-stop", BrowserRequest::Stop(page)),
             (
+                "browser-link-hints",
+                BrowserRequest::Hints {
+                    page,
+                    new_page: false,
+                },
+            ),
+            (
+                "browser-link-hints-new-page",
+                BrowserRequest::Hints {
+                    page,
+                    new_page: true,
+                },
+            ),
+            ("browser-hint-back", BrowserRequest::HintBack),
+            ("browser-hint-cancel", BrowserRequest::HintCancel),
+            (
                 "browser-go",
                 BrowserRequest::AddressPrompt { page: Some(page) },
             ),
@@ -239,18 +319,8 @@ mod tests {
             assert_eq!(result, Ok(()), "{name}");
             assert_eq!(editor.take_browser_requests(), [asked], "{name}");
         }
-        for name in [
-            "browser-link-hints",
-            "browser-link-hints-new-page",
-            "browser-open-in-brave",
-        ] {
-            let (result, _) = run(&mut editor, name, Args::NONE);
-            let error = result.unwrap_err().to_string();
-            assert!(
-                error.contains("comes in B4") || error.contains("come in B4"),
-                "{error}"
-            );
-        }
+        let (result, _) = run(&mut editor, "browser-open-in-brave", Args::NONE);
+        assert!(result.unwrap_err().to_string().contains("comes in B4"));
         assert!(editor.take_browser_requests().is_empty());
     }
 }

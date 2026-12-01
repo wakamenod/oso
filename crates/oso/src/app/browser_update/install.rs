@@ -177,6 +177,10 @@ impl App {
                 | BrowserRequest::Go { .. }
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::ClearHistory
+                | BrowserRequest::Hints { .. }
+                | BrowserRequest::HintKey(_)
+                | BrowserRequest::HintBack
+                | BrowserRequest::HintCancel
                 | BrowserRequest::UpdateCheck
                 | BrowserRequest::Reload(_)
                 | BrowserRequest::Back(_)

@@ -25,7 +25,7 @@ use crate::capi::{
     cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t, cef_main_args_t, cef_settings_t,
     cef_window_info_t,
 };
-use crate::devtools::{self, CaptureFormat};
+use crate::devtools::{self, Request};
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, Registration, give_back, id_of};
 use crate::loader::{FRAMEWORK, Framework};
 use crate::strings::CefText;
@@ -347,14 +347,18 @@ impl Cef {
         }
     }
 
-    /// Asks `page` for a snapshot of what its view shows, over the DevTools protocol with no
-    /// port (B3c). Its answer comes as [`Event::Captured`] with the id this gives, or never if
-    /// the page does not answer; an earlier snapshot of the page not yet answered is no longer
-    /// awaited. `None` if the page is not open or CEF refused the message.
-    pub fn capture(&self, page: PageId, format: CaptureFormat) -> Option<u32> {
-        let id = self.next_id.get();
-        self.next_id.set(id.checked_add(1).unwrap_or(1));
-        let message = devtools::capture_request(id, format);
+    /// Asks `request` of `page` over the DevTools protocol, with no port (B3c, B4b). Its answer
+    /// comes as [`Event::Answered`] with the id this gives, that of the last message for a
+    /// click, or never if the page does not answer; past [`handlers::MOST_ASKED`] messages of
+    /// the page awaited, the oldest is no longer. `None` if the page is not open, the request
+    /// writes no message, or CEF refused one.
+    pub fn devtools(&self, page: PageId, request: Request<'_>) -> Option<u32> {
+        let messages = devtools::messages(&request, || {
+            let id = self.next_id.get();
+            self.next_id.set(id.checked_add(1).unwrap_or(1));
+            id
+        });
+        let last = messages.last()?.0;
         let mut sent = false;
         self.with_host(page, |host| {
             let observed = (self.hooks.pages().observed.iter()).any(|(open, _)| *open == page);
@@ -370,22 +374,29 @@ impl Cef {
             }
             {
                 let mut pages = self.hooks.pages();
-                pages.asked.retain(|(asked, _)| *asked != page);
-                pages.asked.push((page, id));
+                let mine = (pages.asked.iter())
+                    .filter(|(asked, _)| *asked == page)
+                    .count();
+                if mine >= handlers::MOST_ASKED
+                    && let Some(oldest) = pages.asked.iter().position(|(asked, _)| *asked == page)
+                {
+                    pages.asked.remove(oldest);
+                }
+                pages.asked.push((page, last));
             }
             // SAFETY: a valid host, on the main thread.
-            if let Some(send) = unsafe { (*host).send_dev_tools_message } {
+            let Some(send) = (unsafe { (*host).send_dev_tools_message }) else {
+                return;
+            };
+            sent = messages.iter().all(|(_, message)| {
                 // SAFETY: as above; CEF copies the message, which lives over the call.
-                sent = unsafe { send(host, message.as_ptr().cast(), message.len()) } != 0;
-            }
-            if !sent {
-                self.hooks
-                    .pages()
-                    .asked
-                    .retain(|&asked| asked != (page, id));
-            }
+                unsafe { send(host, message.as_ptr().cast(), message.len()) != 0 }
+            });
         });
-        sent.then(|| id.unsigned_abs())
+        if !sent {
+            (self.hooks.pages().asked).retain(|&asked| asked != (page, last));
+        }
+        sent.then(|| last.unsigned_abs())
     }
 
     /// Runs `act` on `page`'s browser, if the page is open.

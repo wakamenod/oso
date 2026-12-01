@@ -18,10 +18,13 @@
 //! - An address or words to search for are read with the history as their completion
 //!   (`address`, B4a), and each address a person's page shows goes in the history
 //!   (`history`), never shown to agents.
+//! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
+//!   (`hints`, B4b).
 
 mod address;
 mod carried;
 mod ending;
+mod hints;
 mod history;
 mod input;
 mod names;
@@ -80,6 +83,8 @@ pub(super) struct Browser {
     history: history::History,
     /// The page whose address prompt is open, for `browser-go`'s answer (B4a).
     reading_for: Option<oso_core::buffer::BufferId>,
+    /// Link hints that are up, or on their way (B4b).
+    hinting: Option<hints::Hinting>,
 }
 
 impl Browser {
@@ -96,6 +101,7 @@ impl Browser {
             quoted: false,
             history: history::History::start(directory),
             reading_for: None,
+            hinting: None,
         }
     }
 }
@@ -220,6 +226,10 @@ impl App {
                 | BrowserRequest::Open(_)
                 | BrowserRequest::Go { .. }
                 | BrowserRequest::ClearHistory => self.address_request(request),
+                BrowserRequest::Hints { .. }
+                | BrowserRequest::HintKey(_)
+                | BrowserRequest::HintBack
+                | BrowserRequest::HintCancel => self.hint_request(request),
                 BrowserRequest::Reload(_)
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::Back(_)
@@ -233,6 +243,7 @@ impl App {
             }
         }
         self.sync_pages();
+        self.sync_hints();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's
@@ -275,9 +286,17 @@ impl App {
             Event::Loading { page, loading } => {
                 self.page_loading(page, loading);
                 self.remember_visit(page);
+                if loading {
+                    self.hints_page_loads(page);
+                }
             }
             Event::Progress { page, percent } => self.page_progress(page, percent),
-            Event::Captured { page, id, answer } => self.page_captured(page, id, answer),
+            Event::Answered { page, id, answer } => {
+                // A hint's answer, else a snapshot's.
+                if let Err(answer) = self.hint_answered(page, id, answer) {
+                    self.page_captured(page, id, answer);
+                }
+            }
             // CEF starts its helpers itself (ADR 0206, "Changes to accepted ADRs"); this is
             // their line in the spawn log.
             Event::Spawned { kind, program } => {

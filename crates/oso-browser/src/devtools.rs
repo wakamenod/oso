@@ -1,13 +1,18 @@
 //! What oso asks of a page over the DevTools protocol, with no port (ADR 0206, "The crates"),
-//! and reading the answers: for now, a snapshot of what the page shows, which oso draws under a
-//! float that covers the page's view (B3c). The message is sent, and its answer taken, by the
-//! browser process's observer (`handlers`); this module only writes the one and reads the
-//! other, with no CEF type.
+//! and reading the answers: a snapshot of what the page shows, which oso draws under a float
+//! that covers the page's view (B3c), and, for link hints (B4b), the page's main frame, an
+//! isolated world in it, one of oso's fixed scripts called there (`scripts`), and a click. The
+//! message is sent, and its answer taken, by the browser process's observer (`handlers`); this
+//! module only writes the one and reads the snapshot's, with no CEF type.
 //!
 //! Must not depend on: `runtime` or `handlers`.
 //!
-//! - An answer comes from Chromium's browser process, but holds the page's pixels: it is read
-//!   as untrusted bytes, bounded by its caller, and anything but the expected shape is refused.
+//! - Only the requests of [`Request`] are written: no other method, and no script but
+//!   `scripts`'. What a caller gives, a frame's id or a script's argument, is escaped as a JSON
+//!   string, and a click's place is a finite number in a bound.
+//! - An answer comes from Chromium's browser process, but holds the page's pixels or what a
+//!   script read of the page: it is read as untrusted bytes, bounded by its caller, and anything
+//!   but the expected shape is refused.
 
 /// The most bytes of an answer oso takes: a full pane's snapshot, as base64, is a few MiB.
 pub const MAX_ANSWER: usize = 32 << 20;
@@ -20,15 +25,90 @@ pub enum CaptureFormat {
     Png,
 }
 
-/// The message that asks for a snapshot of what the page's view shows, with `id`.
+/// What oso may ask of a page.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Request<'a> {
+    /// A snapshot of what the page's view shows (`Page.captureScreenshot`).
+    Capture(CaptureFormat),
+    /// The page's frames, whose main one's id an isolated world is made in
+    /// (`Page.getFrameTree`).
+    FrameTree,
+    /// An isolated world in the frame `frame`, which the page's scripts cannot reach
+    /// (`Page.createIsolatedWorld`); its answer gives the world's context id.
+    CreateWorld { frame: &'a str },
+    /// One of oso's scripts called in the world `context`, its value given back as JSON
+    /// (`Runtime.evaluate`).
+    Evaluate {
+        context: i64,
+        call: crate::scripts::Call<'a>,
+    },
+    /// A left click at `x`, `y` in the page's CSS pixels: the mouse pressed and released there
+    /// (`Input.dispatchMouseEvent`), two messages, the last of which is answered.
+    Click { x: f64, y: f64 },
+}
+
+/// The furthest a click goes from the page's top left, in CSS pixels.
+const MOST_CLICK: f64 = 100_000.0;
+
+/// The messages that ask `request` of a page, each with the id `next` gives: one, or two for
+/// a click. None for a click at a place that is no finite number.
 #[cfg_attr(
     not(any(
         test,
         all(target_os = "macos", target_arch = "aarch64", feature = "browser")
     )),
-    expect(dead_code, reason = "only CEF's runtime sends it")
+    expect(dead_code, reason = "only CEF's runtime sends them")
 )]
-pub(crate) fn capture_request(id: i32, format: CaptureFormat) -> String {
+pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> Vec<(i32, String)> {
+    let mut one = |method: &str, params: String| {
+        let id = next();
+        (
+            id,
+            format!(r#"{{"id":{id},"method":"{method}","params":{params}}}"#),
+        )
+    };
+    match *request {
+        Request::Capture(format) => {
+            let id = next();
+            vec![(id, capture_request(id, format))]
+        }
+        Request::FrameTree => vec![one("Page.getFrameTree", "{}".into())],
+        Request::CreateWorld { frame } => vec![one(
+            "Page.createIsolatedWorld",
+            format!(
+                r#"{{"frameId":{},"worldName":"oso","grantUniveralAccess":false}}"#,
+                crate::scripts::json_string(frame)
+            ),
+        )],
+        Request::Evaluate { context, call } => vec![one(
+            "Runtime.evaluate",
+            format!(
+                r#"{{"expression":{},"contextId":{context},"returnByValue":true,"awaitPromise":false,"silent":true}}"#,
+                crate::scripts::json_string(&crate::scripts::expression(&call))
+            ),
+        )],
+        Request::Click { x, y } => {
+            if !x.is_finite() || !y.is_finite() {
+                return Vec::new();
+            }
+            let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
+            [
+                r#""type":"mousePressed","button":"left","buttons":1,"clickCount":1"#,
+                r#""type":"mouseReleased","button":"left","buttons":0,"clickCount":1"#,
+            ]
+            .map(|kind| {
+                one(
+                    "Input.dispatchMouseEvent",
+                    format!(r#"{{{kind},"x":{x:.2},"y":{y:.2}}}"#),
+                )
+            })
+            .into()
+        }
+    }
+}
+
+/// The message that asks for a snapshot of what the page's view shows, with `id`.
+fn capture_request(id: i32, format: CaptureFormat) -> String {
     let format = match format {
         CaptureFormat::Jpeg(quality) => {
             let quality = quality.clamp(1, 100);
@@ -101,7 +181,8 @@ fn base64(text: &[u8]) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CaptureFormat, base64, capture_request, screenshot_image};
+    use super::{CaptureFormat, Request, base64, capture_request, messages, screenshot_image};
+    use crate::scripts::{Call, json_string};
 
     /// `bytes` in standard padded base64.
     fn encode(bytes: &[u8]) -> String {
@@ -154,6 +235,62 @@ mod tests {
             r#"{"id":7,"method":"Page.captureScreenshot","params":{"format":"jpeg","quality":100,"optimizeForSpeed":true,"fromSurface":true,"captureBeyondViewport":false}}"#
         );
         assert!(capture_request(8, CaptureFormat::Png).contains(r#""format":"png""#));
+    }
+
+    #[test]
+    fn only_the_fixed_requests_are_written_and_what_is_given_is_escaped() {
+        let mut ids = 0;
+        let mut next = || {
+            ids += 1;
+            ids
+        };
+        assert_eq!(
+            messages(&Request::FrameTree, &mut next),
+            [(
+                1,
+                r#"{"id":1,"method":"Page.getFrameTree","params":{}}"#.to_owned()
+            )]
+        );
+        let world = messages(
+            &Request::CreateWorld {
+                frame: "A\"},\"x\":\u{2028}",
+            },
+            &mut next,
+        );
+        assert_eq!(world.len(), 1);
+        assert!(
+            world[0]
+                .1
+                .contains(r#""frameId":"A\"},\"x\":\u2028","worldName":"oso""#),
+            "{}",
+            world[0].1
+        );
+        let call = Call::HintsType("a\"b");
+        let evaluate = messages(&Request::Evaluate { context: 9, call }, &mut next);
+        assert!(
+            evaluate[0]
+                .1
+                .contains(r#""contextId":9,"returnByValue":true"#)
+        );
+        let clicks = messages(&Request::Click { x: -5.0, y: 12.345 }, &mut next);
+        assert_eq!(clicks.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [4, 5]);
+        assert!(clicks[0].1.contains(r#""type":"mousePressed""#));
+        assert!(
+            clicks[0].1.contains(r#""x":0.00,"y":12.35"#),
+            "{}",
+            clicks[0].1
+        );
+        assert!(
+            messages(
+                &Request::Click {
+                    x: f64::NAN,
+                    y: 1.0
+                },
+                &mut next
+            )
+            .is_empty()
+        );
+        assert_eq!(json_string("\u{7}é"), r#""\u0007é""#);
     }
 
     #[test]
