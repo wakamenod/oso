@@ -9,6 +9,10 @@
 #       toolchain is root-owned in /usr/local/oso-dist. Everything else a build fetches or
 #       caches (Cargo's home, the vendor directory, Zig's caches, temporary files) is new
 #       in its work directory, so nothing one build leaves is used by the next.
+#   dist-build.sh, with `get dist-N` typed: `ssh dist@HOST get dist-N > FILE`
+#       Writes the zip a build of dist-N left in ~/oso-dist/out/dist-N to its output, and
+#       nothing else, for `just dist-publish` on the author's Mac (ADR 0211). It builds,
+#       signs and unlocks nothing.
 #   dist-build.sh check-tag URL TAG SIGNERS LAST DIR
 #       Fetches TAG alone from URL into the new repository DIR and checks it as the build does:
 #       its name, an annotated tag that names itself TAG and points at a commit, an ssh
@@ -173,8 +177,27 @@ build() {
     echo "  SHA-256 $(cut -d' ' -f1 "$state/out/$tag/$(basename "${zips[0]}").sha256")"
 }
 
+# The zip of a finished build, to standard output.
+serve() {
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    local tag=$1 dir zips
+    tag_number "$tag" > /dev/null
+    [ ! -t 1 ] || die "the zip goes to a file: ssh HOST get $tag > FILE"
+    [ ! -e "$HOME/oso-dist/lock" ] || die "a build is running; take $tag after it"
+    dir=$HOME/oso-dist/out/$tag
+    [ -d "$dir" ] && [ ! -L "$dir" ] || die "no build $tag on this Mac"
+    zips=("$dir"/oso-*-arm64.zip)
+    [ ${#zips[@]} = 1 ] && [ -f "${zips[0]}" ] && [ ! -L "${zips[0]}" ] \
+        || die "$dir holds no one zip"
+    cat "${zips[0]}"
+}
+
 case "${1:-}:$#" in
-    :0) build ;;
+    :0)
+        case ${SSH_ORIGINAL_COMMAND:-} in
+            "get "*) serve "${SSH_ORIGINAL_COMMAND#get }" ;;
+            *) build ;;
+        esac ;;
     check-tag:6) shift; check_tag "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

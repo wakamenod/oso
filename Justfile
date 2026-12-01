@@ -247,6 +247,14 @@ install-devid dir="" app="":
     fi
     OSO_SIGN_IDENTITY="$identity" OSO_BROWSER=1 {{just_executable()}} install "$1" "$2"
 
+# The author's step after the Mac mini built dist-N (ADR 0211): takes its zip over ssh from
+# OSO_DIST_HOST (dist@HOST), checks it again here, and publishes it to the private repository
+# OSO_DIST_REPOSITORY (OWNER/NAME) with the person's own gh login, adding it to dists.txt.
+# Publish dist-N, built on the Mac mini, to the private repository of dists
+[positional-arguments]
+dist-publish n:
+    packaging/macos/dist-publish.sh publish "$1"
+
 # For Macs without the author's key: oso.app with the browser and the newest CEF of the builds
 # list, signed with the Developer ID that OSO_SIGN_IDENTITY names and a secure timestamp,
 # notarized through the notarytool keychain profile OSO_NOTARY_PROFILE names, stapled and
@@ -510,11 +518,13 @@ snapshots-pending:
     @if [ -n "$(git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap')" ]; then echo "error: pending snapshots; run 'just snapshots' or delete them:"; git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap'; exit 1; fi
 
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
-# keychain or codesigns, and the dist build's tag check fetches from a temporary repository
-# Test the packaging scripts that read what other programs print, and the dist tag check
+# keychain or codesigns, the dist build's tag check fetches from a temporary repository, and
+# the dists index is written to temporary files
+# Test the packaging scripts that read what other programs print, the dist tag check and the dists index
 script-tests:
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
+    bash packaging/macos/dist-publish-test.sh
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
 snapshots:

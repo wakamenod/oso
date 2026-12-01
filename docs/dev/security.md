@@ -1784,6 +1784,20 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   Accepted risk: a dependency's build script runs as `dist` with the keychain
   unlocked; it can also write elsewhere in `dist`'s home (`~/Library`), which a
   later build reads by no way known.
+- A dist is published by the author from their own Mac (`just dist-publish N`,
+  ADR 0211): it takes the zip with the forced command's one other word,
+  `get dist-N`, which only reads a finished build's zip, so `dist` holds no
+  GitHub credentials. It checks the zip again apart from the Mac that made it
+  (the signature, the ticket, Gatekeeper's "Notarized Developer ID", the dist
+  mark, the version), then publishes it to a private repository with the
+  author's own `gh` login: a draft release, read back, the line added to
+  `dists.txt` naming the blob it read, then the release made public. The index
+  is printable ASCII of a strict form, at most 64 KiB; one bad line makes it
+  unread. Nothing about the route is trusted: a dist install takes a build only
+  for its signature and build number. The work Mac's token reads that
+  repository alone, goes to `api.github.com` alone, never on a command line or
+  in the environment, and the one redirect a release asset takes is followed
+  only to `release-assets.githubusercontent.com`, without the token.
 
 ### Web content (T11)
 
