@@ -1,6 +1,7 @@
 # 0211. Publishing a dist
 
-- Status: Accepted (the author, 2026-12-02)
+- Status: Accepted (the author, 2026-12-02); amended by
+  [ADR 0212](0212-a-dist-updates-itself.md) (the build number)
 - Date: 2026-12-02
 
 ## Context
