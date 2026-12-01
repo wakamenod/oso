@@ -16,7 +16,7 @@ use super::super::super::harness::{App, sockets};
 use super::super::super::spaces::trust_restricted;
 use super::modes::{footer, modeline, send};
 use super::restart::{show_transcript, transcript_shown_again};
-use super::{Flow, git_init, in_composer, remote_control_off, text};
+use super::{Flow, git_init, in_composer, remote_control_off, text, tracked};
 
 /// The fake: run `N` from 1 writes its arguments to `run.N`, and answers `initialize` with
 /// `remote_control_available` as its `--settings` allow. `remote_control` on it writes to `on.N`,
@@ -101,6 +101,12 @@ fn idle(test: &str) -> (Flow, App) {
     send(&mut app, "one");
     assert_eq!(flow.wait_for_file("sent.1.1").trim(), "one");
     transcript_says(&mut app, "reply 1.1");
+    // The tracker hears of the turn's end after the transcript shows it, from the sessions'
+    // worker: `session-stop` asks while it still says working.
+    app.wait_for("the turn's end tracked", |state| {
+        let tracked = tracked(state);
+        !tracked.is_empty() && tracked != "working"
+    });
     app.send_keys("i");
     app.wait_for("the composer", in_composer);
     app.try_call("focus", Some(json!({ "focused": true })))
