@@ -12,6 +12,7 @@
 //!   page is refused or asked of it.
 //! - A new window at a site that goes to Brave is not made, nor one at an address that cannot be
 //!   checked for it: oso is told, as for a main frame's (`brave`, B4f).
+//! - A page lent to an agent opens none for a second after the agent's act on it (B6c).
 //! - One new window is made at a time: the spare is taken from the time CEF is told where to put
 //!   it until CEF made it, or gave it up.
 
@@ -108,6 +109,10 @@ pub(super) unsafe extern "C" fn on_before_popup(
     let Some(opener) = opener else {
         return 1;
     };
+    // A page lent to an agent opens none just after the agent's act on it (B6c).
+    if super::agent::guarded(hooks, opener, "a new window") {
+        return 1;
+    }
     // A site that goes to Brave opens no window here, nor an address not checked for it (B4f).
     match brave::rule(&address, &hooks.pages().brave_sites, whole) {
         Rule::Oso => {}

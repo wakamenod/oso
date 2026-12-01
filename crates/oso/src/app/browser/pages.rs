@@ -67,6 +67,8 @@ pub(super) struct Page {
     pub(super) shot: super::shots::Shot,
     /// The agent connection whose page it is (B6a), in a request context of its own.
     pub(super) agent: Option<crate::channel::Connection>,
+    /// The agent the person lent it to, a page of their own (B6c).
+    pub(super) loan: Option<super::agent::Loan>,
 }
 
 impl Page {
@@ -90,6 +92,7 @@ impl Page {
             noted: String::new(),
             shot: super::shots::Shot::default(),
             agent: None,
+            loan: None,
         }
     }
 
@@ -259,8 +262,9 @@ impl App {
                     view.set_hidden(true);
                     log::debug!("the browser's page {id:?} is shown nowhere: hidden");
                     page.place = None;
-                    // An agent's page goes on for its agent, and is never discarded (B6a).
-                    if page.agent.is_none() {
+                    // An agent's page goes on for its agent, and is never discarded (B6a),
+                    // nor is a page lent to one (B6c).
+                    if page.agent.is_none() && page.loan.is_none() {
                         cef.set_hidden(id, true);
                         page.hidden_since = Some(Instant::now());
                     }
@@ -398,12 +402,12 @@ impl App {
                     let note = if page.certificate_refused.is_some() {
                         "certificate refused".to_owned()
                     } else {
-                        page_note(
-                            &page.title,
-                            &page.address,
-                            page.loading,
-                            page.agent.is_some(),
-                        )
+                        let mark = match (&page.agent, &page.loan) {
+                            (Some(_), _) => "agent",
+                            (None, Some(_)) => "lent",
+                            (None, None) => "",
+                        };
+                        page_note(&page.title, &page.address, page.loading, mark)
                     };
                     (note != page.noted).then(|| {
                         page.noted.clone_from(&note);
@@ -639,6 +643,7 @@ mod tests {
             noted: String::new(),
             shot: super::super::shots::Shot::default(),
             agent: None,
+            loan: None,
         }
     }
 

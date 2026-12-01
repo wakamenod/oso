@@ -49,6 +49,7 @@ pub enum oso_browser::scripts::Call<'a>
 pub oso_browser::scripts::Call::AgentClick
 pub oso_browser::scripts::Call::AgentClick::nonce: &'a str
 pub oso_browser::scripts::Call::AgentFill
+pub oso_browser::scripts::Call::AgentFill::guarded: bool
 pub oso_browser::scripts::Call::AgentFill::nonce: &'a str
 pub oso_browser::scripts::Call::AgentFill::text: &'a str
 pub oso_browser::scripts::Call::AgentScroll

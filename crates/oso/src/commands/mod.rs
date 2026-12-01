@@ -951,6 +951,11 @@ mod tests {
             "browser-hint-back",
             "browser-hint-cancel",
             "browser-open-in-brave",
+            // Lending a page to an agent, which then acts as the person on it (B6c).
+            "browser-lend-page",
+            "browser-end-loan",
+            "browser-lend-to",
+            "browser-lend-page-confirmed",
             // An extension's own page, which may change what it does (B5).
             "browser-extension",
             "browser-extension-page",

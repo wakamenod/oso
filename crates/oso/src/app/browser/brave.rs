@@ -9,7 +9,8 @@
 //! - A page's main frame or new window going to one is stopped by CEF; it opens in Brave if the
 //!   person's click or key started it in the page the selected window shows, at most once in
 //!   [`BRAVE_GAP`] from pages, and is refused otherwise, the echo area saying so. So a page in
-//!   no window, or one loading again after a restart, never starts Brave.
+//!   no window, or one loading again after a restart, never starts Brave; nor does a page lent
+//!   to an agent just after the agent's act on it (B6c).
 //! - Only an `http:` or `https:` address opens in Brave, through `oso-platform`'s opener,
 //!   which `open_in_brave` here alone calls; the opener is waited for on a thread of its own.
 //!   The spawn log leaves the address out.
@@ -62,7 +63,12 @@ impl App {
         );
         let now = Instant::now();
         let recent = (self.browser.brave_sent).is_some_and(|sent| now - sent < BRAVE_GAP);
-        if gesture && !recent && self.page_selected(page) {
+        // A page lent to an agent goes to Brave on no act of the agent's (B6c).
+        let guarded = self.page_guarded(page);
+        if guarded {
+            self.lent_refused(page, "a site for Brave");
+        }
+        if gesture && !recent && !guarded && self.page_selected(page) {
             self.browser.brave_sent = Some(now);
             self.start_brave(address);
         } else {

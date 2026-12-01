@@ -72,6 +72,15 @@ pub enum BrowserRequest {
     /// Open the extension's page the prompt's row names, as `uBlock Origin Lite: settings`, in
     /// a new page buffer.
     ExtensionPage(String),
+    /// Lend the page buffer's page to an agent the channel let in, or end its loan if it is
+    /// lent (`browser-lend-page`, ADR 0206, B6c). The host asks the person first.
+    Lend(BufferId),
+    /// End the loan of the page buffer's page (`browser-end-loan`).
+    EndLoan(BufferId),
+    /// Lend the page to the agent the host's prompt row names, as `session NAME`.
+    LendTo(String),
+    /// The person said yes to the host's question whether to lend the page.
+    LendConfirmed,
 }
 
 impl Editor {

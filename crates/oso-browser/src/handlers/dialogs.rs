@@ -9,6 +9,8 @@
 //! Must not depend on: `runtime`; these are among the objects it starts CEF with.
 //!
 //! - A message, a default text, a host and a realm are a site's text, cut to [`TEXT_UNITS`].
+//! - A page lent to an agent asks nothing for a second after the agent's act on it (B6c): a
+//!   dialog is dismissed, and a file chooser refused.
 
 use std::ffi::c_int;
 use std::ptr::NonNull;
@@ -147,7 +149,7 @@ unsafe extern "C" fn on_jsdialog(
     message: *const cef_string_t,
     default: *const cef_string_t,
     callback: *mut _cef_jsdialog_callback_t,
-    _: *mut c_int,
+    suppress: *mut c_int,
 ) -> c_int {
     // SAFETY: CEF calls it on the handler `make_jsdialog` made, with the hooks.
     let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
@@ -162,6 +164,17 @@ unsafe extern "C" fn on_jsdialog(
     let page = unsafe { id_of(browser) };
     // SAFETY: it came with a reference, which nothing else uses.
     unsafe { give_back(browser) };
+    // A page lent to an agent asks nothing just after the agent's act on it (B6c): dismissed,
+    // as an agent's page's dialogs are.
+    if page.is_some_and(|page| super::agent::guarded(hooks, page, "a dialog")) {
+        // SAFETY: CEF gives a place for the answer, valid for the call, or null.
+        if let Some(suppress) = unsafe { suppress.as_mut() } {
+            *suppress = 1;
+        }
+        // SAFETY: the callback's reference, used no more: CEF runs it.
+        unsafe { give_back(callback) };
+        return 0;
+    }
     match (page, NonNull::new(callback)) {
         (Some(page), Some(callback)) => {
             let callback = Callback::Dialog(callback);
@@ -247,7 +260,10 @@ unsafe extern "C" fn on_file_dialog(
     let page = unsafe { id_of(browser) };
     // SAFETY: it came with a reference, which nothing else uses.
     unsafe { give_back(browser) };
-    let taken = mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE;
+    let kind = mode == FILE_DIALOG_OPEN || mode == FILE_DIALOG_OPEN_MULTIPLE;
+    // A page lent to an agent has none just after the agent's act on it (B6c).
+    let guarded = page.is_some_and(|page| super::agent::guarded(hooks, page, "a file chooser"));
+    let taken = kind && !guarded;
     match (page, NonNull::new(callback), taken) {
         (Some(page), Some(callback), true) => {
             let multiple = mode == FILE_DIALOG_OPEN_MULTIPLE;
@@ -267,7 +283,7 @@ unsafe extern "C" fn on_file_dialog(
             }
             // SAFETY: the callback's reference, used no more.
             unsafe { give_back(callback) };
-            if let Some(page) = page {
+            if let Some(page) = page.filter(|_| !guarded) {
                 let refusal = Refusal::FileChooser;
                 (hooks.events)(Event::Refused { page, refusal });
             }

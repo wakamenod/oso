@@ -100,11 +100,11 @@ const NOTE_BYTES: usize = 256;
 
 /// What a page buffer's modeline says after `Page`: its `title`, cleaned as a terminal's is,
 /// whether its `address` is `https` or `not secure`, and, while it loads, how far; first,
-/// `agent` for an agent's page (B6a).
-pub(super) fn page_note(title: &str, address: &str, loading: Option<u8>, agent: bool) -> String {
+/// `mark`, if any: `agent` for an agent's page (B6a), `lent` for one lent to an agent (B6c).
+pub(super) fn page_note(title: &str, address: &str, loading: Option<u8>, mark: &str) -> String {
     let mut parts = Vec::new();
-    if agent {
-        parts.push("agent".to_owned());
+    if !mark.is_empty() {
+        parts.push(mark.to_owned());
     }
     let title = note_title(title);
     if !title.is_empty() {
@@ -131,29 +131,30 @@ mod tests {
     #[test]
     fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
         assert_eq!(
-            page_note("Example", "https://example.com/", Some(40), false),
+            page_note("Example", "https://example.com/", Some(40), ""),
             "Example  https  loading 40%"
         );
+        assert_eq!(page_note("", "http://example.com/", None, ""), "not secure");
         assert_eq!(
-            page_note("", "http://example.com/", None, false),
-            "not secure"
-        );
-        assert_eq!(
-            page_note("T", "data:text/html,x", None, false),
+            page_note("T", "data:text/html,x", None, ""),
             "T  not secure"
         );
-        assert_eq!(page_note("", "about:blank", None, false), "");
+        assert_eq!(page_note("", "about:blank", None, ""), "");
         // A site's bidi, invisible and control characters never reach the modeline.
         assert_eq!(
-            page_note("a\u{202e}b\u{200b}c\nd", "HTTPS://x/", None, false),
+            page_note("a\u{202e}b\u{200b}c\nd", "HTTPS://x/", None, ""),
             "abcd  https"
         );
         let long = "é".repeat(300);
-        assert!(page_note(&long, "about:blank", None, false).len() <= 256);
-        // An agent's page says so first.
+        assert!(page_note(&long, "about:blank", None, "").len() <= 256);
+        // An agent's page says so first, and so does one lent to an agent.
         assert_eq!(
-            page_note("T", "https://docs.rs/", None, true),
+            page_note("T", "https://docs.rs/", None, "agent"),
             "agent  T  https"
+        );
+        assert_eq!(
+            page_note("T", "https://docs.rs/", None, "lent"),
+            "lent  T  https"
         );
     }
 

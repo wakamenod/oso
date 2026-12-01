@@ -16,6 +16,8 @@
 //!   ones on the UI thread, at most [`MOST_SMALL`]; the picture on `oso-agent-shot`, at most
 //!   [`MOST_SHOT`], given back only if its base64 is at most [`MOST_IMAGE`].
 //! - One act a page at a time; a load of the page ends it.
+//! - On a page the person lent (B6c), no password or payment card field is filled, and the
+//!   page is guarded from the act's start until [`GUARD`] after its end.
 
 use std::sync::mpsc::Sender;
 use std::time::Instant;
@@ -27,6 +29,7 @@ use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
 use super::super::world::{carries, main_frame, nonce, value};
+use super::lending::GUARD;
 use super::{NO_PAGE, WAIT, fence};
 use crate::app::App;
 use crate::channel::{Connection, Reply};
@@ -94,6 +97,8 @@ pub(in crate::app) struct Acting {
     object: String,
     /// The clip a picture is taken at: width, height and scale.
     clip: (f64, f64, f64),
+    /// The page is one the person lent (B6c).
+    lent: bool,
 }
 
 impl App {
@@ -107,6 +112,7 @@ impl App {
     ) {
         match self.agent_act_start(connection, page, act, reference) {
             Ok((id, buffer, act, context)) => {
+                let lent = self.lent_buffer(id).is_some();
                 let first = if context.is_some() {
                     after_world(&act)
                 } else {
@@ -124,6 +130,7 @@ impl App {
                     context,
                     object: String::new(),
                     clip: (0.0, 0.0, 1.0),
+                    lent,
                 });
                 self.act_send(self.browser.agent.acting.len() - 1, first);
             }
@@ -185,6 +192,11 @@ impl App {
             acting.object.clone(),
         );
         let (context, act, clip) = (acting.context.unwrap_or(0), acting.act.clone(), acting.clip);
+        let guarded = acting.lent;
+        // A lent page is guarded from before the act until its end, and [`GUARD`] after.
+        if guarded && matches!(step, Step::Act | Step::Submit) && act != Act::Shot {
+            self.guard_lent(page, Instant::now() + WAIT + GUARD);
+        }
         let call_on = |call| Request::CallOn {
             object: &object,
             call,
@@ -197,9 +209,11 @@ impl App {
                 context,
             },
             (Step::Act, Act::Click(_)) => call_on(Script::AgentClick { nonce: &word }),
-            (Step::Act, Act::Type { text, .. }) => {
-                call_on(Script::AgentFill { text, nonce: &word })
-            }
+            (Step::Act, Act::Type { text, .. }) => call_on(Script::AgentFill {
+                text,
+                guarded,
+                nonce: &word,
+            }),
             (Step::Act, Act::ScrollTo(_)) => call_on(Script::AgentScroll { nonce: &word }),
             (Step::Submit, _) => call_on(Script::AgentSubmit { nonce: &word }),
             (Step::Act, Act::ScrollPage { down }) => Request::Evaluate {
@@ -350,6 +364,14 @@ impl App {
             ),
             ("notField", "the node is no field one types in"),
             (
+                "guarded",
+                "the person lent this page: a password or a payment card field is theirs to fill",
+            ),
+            (
+                "frame",
+                "the node holds another document, which an act here does not reach",
+            ),
+            (
                 "noOption",
                 "the select has no option of that value or label",
             ),
@@ -368,6 +390,7 @@ impl App {
             _ => "scrolled",
         };
         let acting = self.browser.agent.acting.remove(at);
+        self.act_ended(&acting);
         let logged = match &act {
             Act::Type { text, .. } => {
                 format!("browser_type {done} ({} characters)", text.chars().count())
@@ -391,7 +414,16 @@ impl App {
     /// The act at `at` ends, and its agent is told `why`.
     fn act_failed(&mut self, at: usize, why: &str) {
         let acting = self.browser.agent.acting.remove(at);
+        self.act_ended(&acting);
         let _ = acting.reply.send(Err(why.into()));
+    }
+
+    /// `acting` ended: a lent page it was done on stays guarded for [`GUARD`] more.
+    fn act_ended(&mut self, acting: &Acting) {
+        let began = matches!(acting.step, Step::Act | Step::Submit);
+        if acting.lent && began && acting.act != Act::Shot {
+            self.guard_lent(acting.page, Instant::now() + GUARD);
+        }
     }
 
     /// Ends the acts whose answer has not come in [`WAIT`].
@@ -416,6 +448,7 @@ impl App {
                 && matches!(acting.act, Act::Click(_) | Act::Type { .. });
             if moved {
                 let acting = self.browser.agent.acting.remove(at);
+                self.act_ended(&acting);
                 let mut fields = self.agent_act_fields(buffer, "done; the page loads");
                 if let Ok(fields) = &mut fields {
                     fields["loading"] = json!(true);

@@ -1,6 +1,7 @@
 //! What a page was refused (ADR 0206, "Browsing", B4d): an address of a scheme no frame loads,
 //! a certificate error, a permission, a new tab, a chooser, a new window (B4e) or an address
-//! not checked for Brave (B4f), said in the echo area once for each page
+//! not checked for Brave (B4f), or what a lent page tried just after its agent's act (B6c),
+//! said in the echo area once for each page
 //! and each kind until the page loads again, so that a page that asks over and over says it
 //! once.
 //!
@@ -53,6 +54,9 @@ fn refused_line(refusal: &Refusal) -> String {
             "The page tried to open a window while another opens: refused".into()
         }
         Refusal::Unchecked => "This address cannot be checked for Brave: refused here".into(),
+        Refusal::Guarded(what) => {
+            format!("The lent page tried to open {what} just after the agent's act: refused")
+        }
     }
 }
 
@@ -91,6 +95,10 @@ mod tests {
         assert_eq!(
             refused_line(&Refusal::Unchecked),
             "This address cannot be checked for Brave: refused here"
+        );
+        assert_eq!(
+            refused_line(&Refusal::Guarded("a download")),
+            "The lent page tried to open a download just after the agent's act: refused"
         );
     }
 }

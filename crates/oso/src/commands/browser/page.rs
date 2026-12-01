@@ -4,7 +4,8 @@
 //! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
 //! label its links for link hints (B4b), whose own keys follow while they are up. `t` reads its
 //! text into a buffer of its own (B4c), whose `RET` follows a link mark. `&` opens it in Brave
-//! (B4f). Each is `Person`: it acts on a page, which agents never get.
+//! (B4f). `a` lends the page to an agent, or ends its loan (B6c). Each is `Person`: it acts on
+//! a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
@@ -31,6 +32,12 @@ pub const HINT_TEXT: &str = "browser-hint-key";
 /// The command the host's address prompt for a page runs with what was typed.
 pub const GO_ANSWER: &str = "browser-go-address";
 
+/// The command the host's prompt of which agent to lend a page to runs with the row chosen.
+pub const LEND_ANSWER: &str = "browser-lend-to";
+
+/// The command `y` to the host's question whether to lend a page runs.
+pub const LEND_YES: &str = "browser-lend-page-confirmed";
+
 /// The keys of a page buffer, above the global ones. The letters are oso's only while the
 /// page's focus is outside a field; `C-q` always is.
 pub const KEYS: &[(&str, &str)] = &[
@@ -44,6 +51,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("o", "browser-go"),
     ("O", "browser-open"),
     ("t", "browser-page-text"),
+    ("a", "browser-lend-page"),
     ("C-q", "browser-quote-key"),
 ];
 
@@ -180,6 +188,41 @@ pub const COMMANDS: &[Command] = &[
         run: in_brave,
         state: None,
     },
+    Command {
+        name: "browser-lend-page",
+        doc: "Lend the selected web page to an agent the agent channel let in, to read and act on it as the person; on a lent page, end its loan.\n\nWith one agent connected, the page goes to it; with several, a prompt reads which. oso asks first, y or n. The agent reads the page's text and tree, with the fields' values left out, and its picture, which shows what the page shows; it clicks, types and scrolls, but types in no password or payment card field, opens no other address in the page and never closes it. For a second after each of its acts, the page opens no window or download and asks nothing. The loan ends when the page goes to another host or port, when the agent leaves, when the page closes, at a restart and with browser-end-loan; *Browser log* lists what the agent did.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: lend,
+        state: None,
+    },
+    Command {
+        name: "browser-end-loan",
+        doc: "End the loan of the selected web page to an agent: the agent reads and acts on it no more.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: end_loan,
+        state: None,
+    },
+    Command {
+        name: LEND_ANSWER,
+        doc: "Lend the selected web page to the agent chosen, which browser-lend-page reads when several are connected.\n\nRun by itself, it reads the agent with no completion; oso asks y or n first.",
+        args: ArgSpec::Text {
+            prompt: "Lend to agent: ",
+            history: "",
+        },
+        reach: Reach::Person,
+        run: lend_to,
+        state: None,
+    },
+    Command {
+        name: LEND_YES,
+        doc: "Say yes to lending the selected web page to an agent, as y to browser-lend-page's question does; n and C-g say no.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: lend_confirmed,
+        state: None,
+    },
 ];
 
 /// The selected window's buffer, if it is a page's.
@@ -302,6 +345,30 @@ fn in_brave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, BrowserRequest::OpenInBrave)
 }
 
+fn lend(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BrowserRequest::Lend)
+}
+
+fn end_loan(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BrowserRequest::EndLoan)
+}
+
+fn lend_to(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let row = match ctx.answer().map(str::trim) {
+        Some(row) if !row.is_empty() => row.to_owned(),
+        _ => return Err(CommandError::new("No agent was read")),
+    };
+    ctx.editor.request_browser(BrowserRequest::LendTo(row));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn lend_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::LendConfirmed);
+    ctx.request_redraw();
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use crate::commands::tests::{editor, run};
@@ -316,6 +383,8 @@ mod tests {
             "browser-copy-address",
             "browser-quote-key",
             "browser-open-in-brave",
+            "browser-lend-page",
+            "browser-end-loan",
         ] {
             let (result, _) = run(&mut editor, name, Args::NONE);
             assert!(result.is_err(), "{name} outside a page");
@@ -352,6 +421,9 @@ mod tests {
             ),
             ("browser-quote-key", BrowserRequest::QuoteNext),
             ("browser-open-in-brave", BrowserRequest::OpenInBrave(page)),
+            ("browser-lend-page", BrowserRequest::Lend(page)),
+            ("browser-end-loan", BrowserRequest::EndLoan(page)),
+            (super::LEND_YES, BrowserRequest::LendConfirmed),
         ] {
             let (result, _) = run(&mut editor, name, Args::NONE);
             assert_eq!(result, Ok(()), "{name}");

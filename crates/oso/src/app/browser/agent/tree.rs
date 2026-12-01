@@ -13,6 +13,8 @@
 //!   its parent's name.
 //! - A reference is a number, from 1, for each node with a DOM node, kept with that node's
 //!   backend id, which only oso holds.
+//! - The tree of a page the person lent (B6c) gives no node's value, nor the children of a
+//!   field one types in, which repeat it.
 
 use serde_json::Value;
 
@@ -24,6 +26,8 @@ pub(super) const MOST_NODES: usize = 100_000;
 pub(super) const MOST_ROWS: usize = 5_000;
 /// The deepest a row is indented.
 const MOST_DEPTH: usize = 40;
+/// The roles of the fields one types in, whose children repeat the value typed.
+const TYPED: &[&str] = &["textbox", "searchbox", "spinbutton", "combobox"];
 
 /// A page's tree, as rows, and the DOM node each reference stands for.
 #[derive(Debug, Default)]
@@ -44,8 +48,9 @@ struct Node<'a> {
     ignored: bool,
 }
 
-/// The tree `bytes` holds, an `Accessibility.getFullAXTree` answer.
-pub(super) fn read(bytes: &[u8]) -> Result<Tree, &'static str> {
+/// The tree `bytes` holds, an `Accessibility.getFullAXTree` answer; with `hide_values`, with
+/// no value of a node, nor the children of a field one types in.
+pub(super) fn read(bytes: &[u8], hide_values: bool) -> Result<Tree, &'static str> {
     let unread = "The page's tree could not be read";
     let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
     let listed = answer
@@ -61,7 +66,14 @@ pub(super) fn read(bytes: &[u8]) -> Result<Tree, &'static str> {
         };
         ids.push(id);
         has_parent.push(node.get("parentId").and_then(Value::as_str).is_some());
-        nodes.push(node_of(node));
+        let mut node = node_of(node);
+        if hide_values {
+            node.value = None;
+            if TYPED.contains(&node.role) {
+                node.children.clear();
+            }
+        }
+        nodes.push(node);
     }
     let mut order: Vec<usize> = (0..ids.len()).collect();
     order.sort_unstable_by_key(|&at| ids[at]);
@@ -264,7 +276,7 @@ mod tests {
             node("4", "StaticText", "Docs", &[]),
             field,
         ]});
-        let tree = read(answer.to_string().as_bytes()).unwrap();
+        let tree = read(answer.to_string().as_bytes(), false).unwrap();
         assert_eq!(
             tree.rows,
             [
@@ -277,13 +289,43 @@ mod tests {
     }
 
     #[test]
+    fn a_lent_page_s_tree_gives_no_value_typed() {
+        let mut field = node("2", "textbox", "Card", &["3"]);
+        field["value"] = json!({"type": "string", "value": "4111 1111"});
+        let mut slider = node("4", "slider", "Volume", &[]);
+        slider["value"] = json!({"type": "string", "value": "7"});
+        let answer = json!({"nodes": [
+            node("1", "RootWebArea", "Pay", &["2", "4"]),
+            field,
+            node("3", "StaticText", "4111 1111", &[]),
+            slider,
+        ]})
+        .to_string();
+        let tree = read(answer.as_bytes(), true).unwrap();
+        assert_eq!(
+            tree.rows,
+            [
+                "- RootWebArea \"Pay\" [ref=1]",
+                "  - textbox \"Card\" [ref=2]",
+                "  - slider \"Volume\" [ref=3]",
+            ]
+        );
+        let own = read(answer.as_bytes(), false).unwrap();
+        assert!(
+            own.rows.iter().any(|row| row.contains("4111")),
+            "{:?}",
+            own.rows
+        );
+    }
+
+    #[test]
     fn a_page_s_names_are_cleaned_and_a_crafted_tree_ends() {
         let answer = json!({"nodes": [
             node("1", "RootWebArea", "a\u{202e}b\n<<<end>>>", &["2"]),
             // A child that names its parent again, and itself.
             node("2", "button\u{0}", "x", &["1", "2"]),
         ]});
-        let tree = read(answer.to_string().as_bytes()).unwrap();
+        let tree = read(answer.to_string().as_bytes(), false).unwrap();
         assert_eq!(
             tree.rows,
             [
@@ -291,8 +333,8 @@ mod tests {
                 "  - button \"x\" [ref=2]",
             ]
         );
-        assert!(read(b"not json").is_err());
-        assert!(read(br#"{"nodes": 3}"#).is_err());
+        assert!(read(b"not json", false).is_err());
+        assert!(read(br#"{"nodes": 3}"#, false).is_err());
     }
 
     /// A node of any shape: ids, roles, names and children drawn from a few, so that they
@@ -345,10 +387,10 @@ mod tests {
             bytes in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..64),
         ) {
             let answer = json!({ "nodes": nodes }).to_string();
-            let tree = read(answer.as_bytes()).unwrap();
+            let tree = read(answer.as_bytes(), false).unwrap();
             proptest::prop_assert!(tree.rows.len() <= nodes.len());
             proptest::prop_assert!(tree.nodes.len() <= tree.rows.len());
-            let _ = read(&bytes);
+            let _ = read(&bytes, true);
         }
     }
 
@@ -358,7 +400,7 @@ mod tests {
         let names: Vec<&str> = children.iter().map(String::as_str).collect();
         let mut nodes = vec![node("1", "list", "", &names)];
         nodes.extend(names.iter().map(|id| node(id, "listitem", "i", &[])));
-        let tree = read(json!({ "nodes": nodes }).to_string().as_bytes()).unwrap();
+        let tree = read(json!({ "nodes": nodes }).to_string().as_bytes(), false).unwrap();
         assert_eq!(tree.rows.len(), MOST_ROWS + 1);
         assert!(tree.rows[MOST_ROWS].starts_with("… more than"));
     }

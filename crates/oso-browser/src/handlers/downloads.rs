@@ -66,16 +66,22 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_download_handler_t {
     )
 }
 
-/// True: a person's page may download; oso then says where.
+/// True: a person's page may download; oso then says where. False for a page lent to an
+/// agent just after the agent's act on it (B6c).
 unsafe extern "C" fn can_download(
-    _: *mut _cef_download_handler_t,
+    this: *mut _cef_download_handler_t,
     browser: *mut _cef_browser_t,
     _: *const cef_string_t,
     _: *const cef_string_t,
 ) -> c_int {
+    // SAFETY: CEF calls it on the handler `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
     // SAFETY: it came with a reference, which nothing else uses.
     unsafe { give_back(browser) };
-    1
+    let guarded = page.is_some_and(|page| super::agent::guarded(hooks, page, "a download"));
+    c_int::from(!guarded)
 }
 
 /// Keeps the callback until oso says where the download goes, and tells oso.
@@ -107,6 +113,13 @@ unsafe extern "C" fn on_before_download(
     unsafe { give_back(item) };
     // SAFETY: as above.
     unsafe { give_back(browser) };
+    // A page lent to an agent downloads nothing just after the agent's act on it (B6c): false
+    // leaves CEF's default, which cancels it in an Alloy page.
+    if page.is_some_and(|page| super::agent::guarded(hooks, page, "a download")) {
+        // SAFETY: the callback's reference, used no more.
+        unsafe { give_back(callback) };
+        return 0;
+    }
     let (Some(page), Some(id), Some(callback)) = (page, id, NonNull::new(callback)) else {
         // SAFETY: the callback's reference, used no more: the download goes nowhere.
         unsafe { give_back(callback) };
