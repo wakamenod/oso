@@ -22,7 +22,8 @@
 //! - [`open_link`] opens an `https` address with the system's opener (ADR 0127, step 5a), and
 //!   [`open_loopback_link`] a page on a loopback port, from the port and a plain path, and
 //!   [`open_link_unlogged`] an `https` address from a service's data or a native session's
-//!   reply, kept out of the log (ADR 0191, ADR 0198).
+//!   reply, kept out of the log (ADR 0191, ADR 0198); [`open_in_brave`] opens a web page in
+//!   Brave, on macOS, kept out of the log too (ADR 0206, B4f).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
 //!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133).
 //! - On Unix a child gets only its standard streams and the descriptor passed, whatever else
@@ -49,7 +50,7 @@ use other as imp;
 use unix as imp;
 
 pub use child::Child;
-pub use opener::{open_link, open_link_unlogged, open_loopback_link};
+pub use opener::{open_in_brave, open_link, open_link_unlogged, open_loopback_link};
 
 use std::env;
 use std::ffi::{OsStr, OsString};

@@ -277,6 +277,10 @@ pub oso_browser::Event::Auth::origin: alloc::string::String
 pub oso_browser::Event::Auth::page: oso_browser::PageId
 pub oso_browser::Event::Auth::proxy: bool
 pub oso_browser::Event::Auth::realm: alloc::string::String
+pub oso_browser::Event::BraveSite
+pub oso_browser::Event::BraveSite::address: alloc::string::String
+pub oso_browser::Event::BraveSite::gesture: bool
+pub oso_browser::Event::BraveSite::page: oso_browser::PageId
 pub oso_browser::Event::Closed(oso_browser::PageId)
 pub oso_browser::Event::ContextReady
 pub oso_browser::Event::Dialog
@@ -395,6 +399,7 @@ pub fn oso_browser::Cef::load(&self, oso_browser::PageId, &str)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize
 pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::set_brave_sites(&self, &[alloc::string::String])
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::set_popup_parent(&self, core::option::Option<(core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32)>)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
@@ -436,4 +441,5 @@ pub fn oso_browser::Settings::clone(&self) -> oso_browser::Settings
 impl core::fmt::Debug for oso_browser::Settings
 pub fn oso_browser::Settings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32
+pub fn oso_browser::brave_site(&str, &[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::run_helper() -> i32

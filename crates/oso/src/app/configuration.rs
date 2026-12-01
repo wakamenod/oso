@@ -128,6 +128,12 @@ impl Configuration {
         &self.in_force.browser_search
     }
 
+    /// `[browser] brave_sites`: the hosts that open in Brave, not in oso (ADR 0206, B4f).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn brave_sites(&self) -> &[String] {
+        &self.in_force.brave_sites
+    }
+
     /// `[browser] extensions`: the extensions to load from the browser's next start (ADR
     /// 0206, B5).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

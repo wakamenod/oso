@@ -10,6 +10,8 @@
 //!   its opener's main frame, and only while a spare view waits: else it is refused, and oso told.
 //! - The new page is made with oso's client and settings, so everything refused or asked of a
 //!   page is refused or asked of it.
+//! - A new window at a site that goes to Brave is not made: oso is told, as for a main frame's
+//!   (`brave`, B4f).
 //! - One new window is made at a time: the spare is taken from the time CEF is told where to put
 //!   it until CEF made it, or gave it up.
 
@@ -24,7 +26,7 @@ use crate::capi::{
 };
 
 use super::display::{ADDRESS_UNITS, cut};
-use super::{Browser, Event, Hooks, PageId, Refusal, data, give_back, id_of};
+use super::{Browser, Event, Hooks, PageId, Refusal, brave, data, give_back, id_of};
 
 /// The most new windows one load of a page's main frame opens; past them, the rest are refused.
 pub(crate) const MOST_A_LOAD: u8 = 3;
@@ -107,6 +109,15 @@ pub(super) unsafe extern "C" fn on_before_popup(
     let Some(opener) = opener else {
         return 1;
     };
+    // A site that goes to Brave opens no window here (B4f).
+    if brave::brave_site(&address, &hooks.pages().brave_sites).is_some() {
+        (hooks.events)(Event::BraveSite {
+            page: opener,
+            address,
+            gesture: gesture != 0,
+        });
+        return 1;
+    }
     let taken = take_parent(hooks, opener, gesture != 0);
     let parent = match taken {
         Ok(parent) => parent,

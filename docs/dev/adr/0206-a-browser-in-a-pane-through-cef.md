@@ -249,7 +249,8 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 - **Certificate errors** are refused, with no way past them in oso.
 - **Other schemes** (`mailto:`, an app's scheme) are refused, and the echo area says which.
 - **Brave:** a command opens the page's address in Brave through `oso-platform::process`
-  (`Person`). Which sites oso's browser opens at all is Q6.
+  (`Person`). Which sites oso's browser opens at all is Q6: every site but those
+  `[browser] brave_sites` lists, which open in Brave (the author's choice (b), B4f).
 
 ### Credentials (Q3)
 
@@ -478,6 +479,9 @@ app by its path and bundle id.
   addresses, and waits for CEF to end before the new instance loads it. An `oso-restart` that
   follows an accepted CEF update swaps `oso.app.new` in first, and an instance whose first
   `CefInitialize` did not finish swaps the old bundle back.
+- [ADR 0191](0191-local-tools-and-services.md), the openers' callers: a third opener,
+  `open_in_brave`, which starts Brave on a page's address, logged without it, may be called only
+  from `app/browser/brave.rs` (B4f).
 - [ADR 0009](0009-project-trust.md): unchanged. Opening a file or a project never loads CEF or
   a page; an `.html` file opens as text, and showing it in the browser is a command.
 
@@ -2073,3 +2077,41 @@ refuses a browser it does not trust (W1).
   signed with their Developer ID in `~/Applications`, as only they may use their 1Password.
 - **New public items:** `oso_browser::extensions::native_hosts`;
   `oso_platform::signature::check_signed_by_team`.
+
+### B4f. Brave and the site rule
+
+The author's choices (2026-12-01, through the orchestrator): every site opens in oso but those a
+list in `config.toml` sends to Brave, with no question at a first visit (Q6 (b)); a listed site a
+page goes to opens in Brave after the person's click or key, and is refused otherwise (B1 (a));
+a listed host takes its subdomains (B2 (a)); an address typed at a listed site opens in Brave at
+once (B3 (a)); the spawn log leaves the address out (B4 (a)); the list is `[browser]
+brave_sites` (B5 (a)).
+
+- **The list** (`config/browser.rs`): `brave_sites`, hosts of ASCII letters, digits, `-` and `.`
+  with no empty label, at most 253 bytes each and 256 in all, lowercased and kept once; one that
+  is not is said and skipped. Read after each event: the app gives CEF a changed list at once
+  (`Cef::set_brave_sites`). A host takes its subdomains, `example.com` `www.example.com`, not
+  `badexample.com` (`oso_browser::brave_site`, which reads only an `http:` or `https:`
+  address's host).
+- **In CEF** (`handlers::brave`): `OnBeforeBrowse` stops a main frame going to a listed site,
+  redirects included, and `OnBeforePopup` a new window at one; oso is told
+  (`Event::BraveSite { page, address, gesture }`). The main frame's whole address is read only
+  while sites are listed; else only its scheme, as before.
+- **In the app** (`app/browser/brave.rs`): a stopped site opens in Brave if the person's click or
+  key started it in the page the selected window shows, at most once a second from pages, so one
+  click cannot open many and a page in no window none; else the
+  echo area says "HOST goes to Brave: refused here". An address typed in `browser-open` or
+  `browser-go`, and a link `F` or a page's text opens in a new page, at a listed site opens in
+  Brave with no page buffer made. `&` (`browser-open-in-brave`, `BrowserRequest::OpenInBrave`)
+  opens the page's own address there; a page not on `http:` or `https:` says "This page cannot
+  open in Brave". The echo area says "Opening HOST in Brave", then "Opened HOST in Brave", or
+  why not.
+- **The opener** (`oso_platform::process::open_in_brave`): `/usr/bin/open -b com.brave.Browser`
+  and the address, on macOS only, for an `http` or `https` address of at most 2 KiB of a URL's
+  own characters but a quote (`open` is a program with no shell behind it, and the address is
+  its last argument); off macOS it says it cannot. It is waited for on `oso-brave`, as other
+  openers are (`app/opener.rs`), and logged with its arguments left out. The openers' guard
+  (`openers.rs`, ADR 0191) lets only `app/browser/brave.rs` call it, once.
+- **New public items:** in oso-browser, `Event::BraveSite`, `brave_site` and
+  `Cef::set_brave_sites`; in oso-platform, `process::open_in_brave`; in oso-core,
+  `BrowserRequest::OpenInBrave`.

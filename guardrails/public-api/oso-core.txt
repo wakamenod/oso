@@ -1550,6 +1550,7 @@ pub oso_core::editor::BrowserRequest::Hints::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
+pub oso_core::editor::BrowserRequest::OpenInBrave(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::PageAnswer
 pub oso_core::editor::BrowserRequest::PageAnswer::ok: bool
 pub oso_core::editor::BrowserRequest::PageAnswer::text: core::option::Option<alloc::string::String>

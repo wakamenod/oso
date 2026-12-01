@@ -53,6 +53,8 @@ pub enum BrowserRequest {
     Forward(BufferId),
     /// Copy the address the page buffer's page shows (`browser-copy-address`).
     CopyAddress(BufferId),
+    /// Open the address the page buffer's page shows in Brave (`browser-open-in-brave`, B4f).
+    OpenInBrave(BufferId),
     /// Send the next key to the selected page as it is, though oso keeps it (`browser-quote-key`).
     QuoteNext,
     /// Look for a new CEF build now (`browser-update-check`, step B7).

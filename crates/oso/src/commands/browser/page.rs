@@ -3,9 +3,8 @@
 //! again, `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key
 //! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
 //! label its links for link hints (B4b), whose own keys follow while they are up. `t` reads its
-//! text into a buffer of its own (B4c), whose `RET` follows a link mark. Opening a page in
-//! Brave is B4's: its key says so until then. Each is `Person`: it acts on a page, which agents
-//! never get.
+//! text into a buffer of its own (B4c), whose `RET` follows a link mark. `&` opens it in Brave
+//! (B4f). Each is `Person`: it acts on a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
@@ -175,10 +174,10 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-open-in-brave",
-        doc: "Open the selected web page's address in Brave. Not built yet: it comes in B4.",
+        doc: "Open the address the selected web page shows in Brave, the person's own browser.\n\nOnly an http or https address opens there. The sites [browser] brave_sites lists open in Brave whenever oso is asked to open one.",
         args: ArgSpec::None,
         reach: Reach::Person,
-        run: open_in_brave,
+        run: in_brave,
         state: None,
     },
 ];
@@ -299,11 +298,8 @@ fn hint_cancel(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
-fn open_in_brave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    selected_page(ctx)?;
-    Err(CommandError::new(
-        "Opening a page in Brave is not built yet: it comes in B4",
-    ))
+fn in_brave(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BrowserRequest::OpenInBrave)
 }
 
 #[cfg(test)]
@@ -319,6 +315,7 @@ mod tests {
             "browser-reload",
             "browser-copy-address",
             "browser-quote-key",
+            "browser-open-in-brave",
         ] {
             let (result, _) = run(&mut editor, name, Args::NONE);
             assert!(result.is_err(), "{name} outside a page");
@@ -354,13 +351,12 @@ mod tests {
                 BrowserRequest::AddressPrompt { page: Some(page) },
             ),
             ("browser-quote-key", BrowserRequest::QuoteNext),
+            ("browser-open-in-brave", BrowserRequest::OpenInBrave(page)),
         ] {
             let (result, _) = run(&mut editor, name, Args::NONE);
             assert_eq!(result, Ok(()), "{name}");
             assert_eq!(editor.take_browser_requests(), [asked], "{name}");
         }
-        let (result, _) = run(&mut editor, "browser-open-in-brave", Args::NONE);
-        assert!(result.unwrap_err().to_string().contains("comes in B4"));
         // RET in a page's text asks for the link at point.
         let (result, _) = run(&mut editor, "browser-page-text-follow", Args::NONE);
         assert!(result.is_err());

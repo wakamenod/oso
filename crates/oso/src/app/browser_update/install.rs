@@ -191,6 +191,7 @@ impl App {
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::CopyAddress(_)
+                | BrowserRequest::OpenInBrave(_)
                 | BrowserRequest::QuoteNext => {}
             }
         }

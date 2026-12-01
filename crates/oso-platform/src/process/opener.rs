@@ -8,6 +8,9 @@
 //!   take as an option, a quote or a second argument. The one `http` address that opens is a
 //!   page on a loopback port, `http://127.0.0.1:PORT` and a plain path, written here from the
 //!   two (ADR 0191).
+//! - A web page opens in Brave only on macOS, through `open -b` with Brave's bundle ID, and only
+//!   an `http` or `https` address of a URL's own characters but a quote, its address kept out
+//!   of the spawn line (ADR 0206, B4f).
 //! - The opener is spawned as every child is, with the variables a desktop's opener needs on
 //!   top of the base set, its input closed and its output dropped. The caller waits for it off
 //!   the UI thread.
@@ -88,6 +91,64 @@ pub fn open_loopback_link(port: u16, path: &str, project: Option<&Path>) -> io::
     start(&url, project, LOOPBACK_LOGGED)
 }
 
+/// Brave's bundle ID, which `open -b` finds it by on macOS (ADR 0206, B4f).
+#[cfg(target_os = "macos")]
+const BRAVE: &str = "com.brave.Browser";
+
+/// Starts Brave on `url`, a web page's `http` or `https` address, through the system's opener
+/// on macOS, its address kept out of the spawn line, as a page's address is the person's
+/// browsing (ADR 0206, B4f). The caller waits for it, off the UI thread, and reaps it.
+///
+/// # Errors
+///
+/// If `url` is not one that may open in Brave, off macOS, or if the opener cannot be found or
+/// started; the opener itself fails if Brave is not installed.
+pub fn open_in_brave(url: &str) -> io::Result<Child> {
+    if !may_open_page(url) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "only an http or https address of plain characters opens in Brave",
+        ));
+    }
+    in_brave(url)
+}
+
+#[cfg(target_os = "macos")]
+fn in_brave(url: &str) -> io::Result<Child> {
+    let (executable, inherit) = opener(None)?;
+    let args = [
+        OsString::from("-b"),
+        OsString::from(BRAVE),
+        OsString::from(url),
+    ];
+    spawn(&request(&executable, inherit, &args, None, BRAVE_LOGGED))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn in_brave(_: &str) -> io::Result<Child> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "pages open in Brave on macOS only",
+    ))
+}
+
+/// Whether `url` may open in Brave: `http://` or `https://`, a host that starts with a letter,
+/// a digit or `[`, at most [`MAX_LINK`] bytes, and only what a URL holds unencoded but a quote:
+/// letters, digits and `-._~:/?#[]@!$&()*+,;=%`. `open` is a program, with no shell behind it,
+/// and the address is its last argument, after `-b` and the ID.
+fn may_open_page(url: &str) -> bool {
+    let Some(rest) = (url.strip_prefix("https://")).or_else(|| url.strip_prefix("http://")) else {
+        return false;
+    };
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b"-._~:/?#[]@!$&()*+,;=%".contains(&b);
+    url.len() <= MAX_LINK
+        && rest
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'[')
+        && url.bytes().all(plain)
+}
+
 /// Whether the spawn line logs a link's address: an `https` address is the person's to see
 /// there, as before.
 const LINK_LOGGED: bool = true;
@@ -96,6 +157,9 @@ const LINK_LOGGED: bool = true;
 const LOOPBACK_LOGGED: bool = false;
 /// Whether it logs a link from a service's data: no, as for a loopback page.
 const UNLOGGED_LINK_LOGGED: bool = false;
+/// Whether it logs a page opened in Brave: no, as it is the person's browsing (B4f).
+#[cfg(any(target_os = "macos", test))]
+const BRAVE_LOGGED: bool = false;
 
 /// `http://127.0.0.1:PORT` and `path`, if `port` is not 0 and `path` is one
 /// [`open_loopback_link`] takes, all of it within [`MAX_LINK`] bytes.
@@ -201,9 +265,63 @@ mod tests {
 
     use super::super::{Executable, LoggedArgs};
     use super::{
-        LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED, loopback_address, may_open,
-        open_link_unlogged, request,
+        BRAVE_LOGGED, LINK_LOGGED, LOOPBACK_LOGGED, UNLOGGED_LINK_LOGGED, loopback_address,
+        may_open, may_open_page, open_in_brave, open_link_unlogged, request,
     };
+
+    #[test]
+    fn a_page_opens_in_brave_only_with_a_web_address_of_plain_characters_unlogged() {
+        for url in [
+            "https://example.com/",
+            "http://localhost:8765/a.html",
+            "https://www.google.com/search?q=a+b&hl=en",
+            "https://example.com/wiki/A_(b),c;d=e!f*g$h@i",
+            "https://[::1]:8443/x",
+            "http://127.0.0.1/%E6%97%A5",
+        ] {
+            assert!(may_open_page(url), "{url}");
+        }
+        for url in [
+            "file:///etc/passwd",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "about:blank",
+            "chrome://flags",
+            "ftp://example.com/",
+            "https://",
+            "http://-a",
+            "https://example.com/a'b",
+            "https://example.com/a\"b",
+            "https://example.com/a b",
+            "https://example.com/a\\b",
+            "https://example.com/a`b",
+            "https://example.com/a<b>",
+            "https://example.com/a{b}|^",
+            "https://example.com/\n",
+            "https://例え.jp/",
+            " https://example.com/",
+            "HTTPS://example.com/",
+        ] {
+            assert!(!may_open_page(url), "{url:?}");
+            let refused = open_in_brave(url).map(|_| ()).unwrap_err();
+            assert_eq!(refused.kind(), std::io::ErrorKind::InvalidInput, "{url:?}");
+        }
+        assert!(may_open_page(&format!(
+            "https://x/{}",
+            "a".repeat(2048 - 10)
+        )));
+        assert!(!may_open_page(&format!("https://x/{}", "a".repeat(2048))));
+        let executable = Executable::absolute(std::env::current_exe().unwrap()).unwrap();
+        let args = [
+            OsString::from("-b"),
+            OsString::from("com.brave.Browser"),
+            OsString::from("https://example.com/private/12"),
+        ];
+        let brave = request(&executable, &[], &args, None, BRAVE_LOGGED);
+        let shown = format!("{brave:?} {:?}", LoggedArgs(&brave));
+        assert!(!shown.contains("private"), "{shown}");
+        assert!(shown.contains("[3 arguments not logged]"), "{shown}");
+    }
 
     #[test]
     fn a_link_from_a_service_s_data_stays_out_of_the_spawn_line() {

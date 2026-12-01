@@ -1,6 +1,7 @@
 //! `[browser]`: whether oso looks for a new CEF build about once a day (ADR 0206, "Updates and
 //! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), the search engine
-//! words typed for an address go to (B4a), and which of oso's extensions load (B5). Read in every
+//! words typed for an address go to (B4a), which of oso's extensions load (B5), and the sites
+//! that open in Brave rather than in oso (B4f). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -27,6 +28,9 @@ pub struct Browser {
     /// `extensions`: which of [`EXTENSIONS`] load, each once, in the file's order; an empty
     /// list loads none.
     pub extensions: Option<Vec<String>>,
+    /// `brave_sites`: the hosts that open in Brave, not in oso, each with its subdomains, in
+    /// ASCII and lowercased, each once, at most [`MOST_BRAVE_SITES`].
+    pub brave_sites: Option<Vec<String>>,
 }
 
 /// The extensions oso may load, by their names in `extensions` (ADR 0206, Q12): oso-browser's
@@ -61,6 +65,12 @@ pub const SEARCH: &str = "https://search.brave.com/search?q=%s";
 /// The longest `search` taken, in bytes.
 const MOST_SEARCH: usize = 2048;
 
+/// The most `brave_sites` taken; past them, the rest are skipped.
+pub const MOST_BRAVE_SITES: usize = 256;
+
+/// The longest host in `brave_sites`, in bytes, as DNS allows.
+const MOST_HOST: usize = 253;
+
 /// `[browser]`.
 pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browser {
     let mut browser = Browser::default();
@@ -76,6 +86,9 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
             "search" => browser.search = search(value, found).or(browser.search),
             "extensions" => {
                 browser.extensions = extensions(value, found).or(browser.extensions);
+            }
+            "brave_sites" => {
+                browser.brave_sites = brave_sites(value, found).or(browser.brave_sites);
             }
             other => unknown(found, name.span().start, other, "[browser]"),
         }
@@ -180,6 +193,63 @@ fn extensions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<Str
     Some(kept)
 }
 
+/// `brave_sites`' value: a list of hosts, each letters, digits, `-` and `.` in ASCII, with no
+/// empty label, at most [`MOST_HOST`] bytes, lowercased and kept once. One that is not is said
+/// and skipped, as are those past [`MOST_BRAVE_SITES`]; a value that is no list is said, and
+/// sends none to Brave.
+fn brave_sites(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<String>> {
+    let DeValue::Array(hosts) = value.get_ref() else {
+        found.at(
+            value.span().start,
+            format_args!(
+                "[browser] brave_sites takes a list of hosts, as \"example.com\", not {}",
+                type_name(value.get_ref())
+            ),
+        );
+        return Some(Vec::new());
+    };
+    let mut kept: Vec<String> = Vec::new();
+    for host in hosts {
+        let taken = match host.get_ref() {
+            DeValue::String(text) if is_host(text) => Ok(text.to_ascii_lowercase()),
+            DeValue::String(text) => Err(quoted(cut(text.as_ref())).to_string()),
+            other => Err(type_name(other).to_owned()),
+        };
+        match taken {
+            Ok(_) if kept.len() == MOST_BRAVE_SITES => {
+                found.at(
+                    host.span().start,
+                    format_args!(
+                        "[browser] brave_sites takes at most {MOST_BRAVE_SITES} hosts; the rest are skipped"
+                    ),
+                );
+                break;
+            }
+            Ok(host) if !kept.contains(&host) => kept.push(host),
+            Ok(_) => {}
+            Err(what) => found.at(
+                host.span().start,
+                format_args!(
+                    "[browser] brave_sites takes hosts, as \"example.com\", not {what}, which is skipped"
+                ),
+            ),
+        }
+    }
+    Some(kept)
+}
+
+/// Whether `text` is a host `brave_sites` takes: dot-separated labels of ASCII letters, digits
+/// and `-`, none empty, at most [`MOST_HOST`] bytes in all.
+fn is_host(text: &str) -> bool {
+    text.len() <= MOST_HOST
+        && text.split('.').all(|label| {
+            !label.is_empty()
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
 /// `update`'s value: true for `"daily"`, false for `"off"`.
 fn update(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
     match value.get_ref() {
@@ -244,6 +314,46 @@ mod tests {
         for name in super::DEFAULT_EXTENSIONS {
             assert!(super::EXTENSIONS.contains(name));
         }
+    }
+
+    #[test]
+    fn brave_sites_are_hosts_lowercased_each_once() {
+        assert_eq!(parsed("").0.brave_sites, None);
+        let (browser, said) = parsed(
+            "[browser]\nbrave_sites = [\"Example.COM\", \"mail.example.com\", \"example.com\", \"localhost\", \"127.0.0.1\", \"https://x.test/\", \"a..b\", \".x\", \"\", \"例え.jp\", 3]\n",
+        );
+        assert_eq!(
+            browser.brave_sites,
+            Some(
+                ["example.com", "mail.example.com", "localhost", "127.0.0.1"]
+                    .map(str::to_owned)
+                    .to_vec()
+            )
+        );
+        for skipped in [
+            "not \"https://x.test/\", which is skipped",
+            "not \"a..b\", which is skipped",
+            "not \".x\", which is skipped",
+            "not \"\", which is skipped",
+            "not a number, which is skipped",
+        ] {
+            assert!(said.contains(skipped), "{skipped} in:\n{said}");
+        }
+        let (browser, said) = parsed("[browser]\nbrave_sites = \"example.com\"\n");
+        assert_eq!(browser.brave_sites, Some(vec![]));
+        assert!(
+            said.contains("[browser] brave_sites takes a list of hosts"),
+            "{said}"
+        );
+        let many: Vec<String> = (0..=super::MOST_BRAVE_SITES)
+            .map(|n| format!("\"h{n}.test\""))
+            .collect();
+        let (browser, said) = parsed(&format!("[browser]\nbrave_sites = [{}]\n", many.join(", ")));
+        assert_eq!(browser.brave_sites.map(|sites| sites.len()), Some(256));
+        assert!(said.contains("at most 256 hosts"), "{said}");
+        let long = format!("{}.test", "a".repeat(super::MOST_HOST - 5));
+        assert!(super::is_host(&long));
+        assert!(!super::is_host(&format!("a{long}")));
     }
 
     fn parsed(text: &str) -> (Browser, String) {
