@@ -1125,4 +1125,5 @@ pub fn oso_platform::window::Handler::quit_requested(&mut self, &oso_platform::w
 pub fn oso_platform::window::Handler::resume(&mut self, &oso_platform::window::Control)
 pub fn oso_platform::window::Handler::user_event(&mut self, &oso_platform::window::Control, T)
 pub fn oso_platform::window::Handler::window_event(&mut self, &oso_platform::window::Control, oso_platform::window::Event<'_>)
+pub unsafe fn oso_platform::window::hide_foreign_window(core::ptr::non_null::NonNull<core::ffi::c_void>)
 pub fn oso_platform::window::run<T: 'static, H: oso_platform::window::Handler<T> + 'static>(impl core::ops::function::FnOnce(oso_platform::window::Waker<T>) -> H)

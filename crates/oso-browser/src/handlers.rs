@@ -12,6 +12,8 @@
 //!   in oso's window, so CEF must not ask that window to close, as it would for a browser that
 //!   is its own window (E1). oso takes the page's view out, and `OnBeforeClose` follows; the
 //!   questions of a page that closes are given back unanswered.
+//! - A browser oso did not make, as an extension's new tab, gets a client of its own, which
+//!   loads nothing, tells oso what it would have loaded and closes it (`foreign`, B5b).
 //! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4e-2 makes
 //!   them page buffers. A page's dialogs, authentications and file choosers are held for oso's
 //!   prompts (`dialogs`, B4e-1).
@@ -25,12 +27,14 @@
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
+mod client;
 pub(crate) mod devtools;
 pub(crate) mod dialogs;
 mod display;
 pub(crate) mod downloads;
 pub(crate) mod far;
 mod focus;
+mod foreign;
 mod load;
 mod navigation;
 mod permissions;
@@ -43,18 +47,15 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use crate::capi::{
-    _cef_browser_settings_t, _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t,
-    _cef_display_handler_t, _cef_download_handler_t, _cef_focus_handler_t, _cef_frame_t,
-    _cef_jsdialog_handler_t, _cef_life_span_handler_t, _cef_load_handler_t,
-    _cef_permission_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
+    _cef_browser_settings_t, _cef_client_t, _cef_dictionary_value_t, _cef_frame_t,
+    _cef_life_span_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
     cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
-    cef_dialog_handler_t, cef_display_handler_t, cef_download_handler_t, cef_focus_handler_t,
-    cef_jsdialog_handler_t, cef_life_span_handler_t, cef_load_handler_t, cef_permission_handler_t,
-    cef_popup_features_t, cef_registration_t, cef_request_handler_t, cef_string_t, cef_task_t,
-    cef_termination_status_t, cef_window_open_disposition_t,
+    cef_life_span_handler_t, cef_popup_features_t, cef_registration_t, cef_request_handler_t,
+    cef_string_t, cef_task_t, cef_termination_status_t, cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
 use crate::table::Table;
+use client::ClientData;
 
 /// A page: one browser of CEF's, by the id CEF gave it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -84,6 +85,10 @@ pub enum Event {
     /// The page's main frame shows another address (`OnAddressChange`), cut to 4096 UTF-16
     /// units. A site's text.
     Address { page: PageId, address: String },
+    /// A browser oso did not make, as an extension's new tab or window, would have loaded
+    /// `address` in its main frame, cut to 4096 UTF-16 units: it loads nothing and is closed
+    /// (B5b). An extension's text.
+    Opened { address: String },
     /// The page's title changed (`OnTitleChange`), cut to 512 UTF-16 units. A site's text.
     Title { page: PageId, title: String },
     /// The page started or stopped loading (`OnLoadingStateChange`).
@@ -238,19 +243,6 @@ pub(crate) struct Handlers {
     pub(crate) observer: *mut cef_dev_tools_message_observer_t,
 }
 
-/// The client's handlers, which it gives CEF when asked.
-struct ClientData {
-    life: *mut cef_life_span_handler_t,
-    request: *mut cef_request_handler_t,
-    jsdialog: *mut cef_jsdialog_handler_t,
-    dialog: *mut cef_dialog_handler_t,
-    display: *mut cef_display_handler_t,
-    load: *mut cef_load_handler_t,
-    focus: *mut cef_focus_handler_t,
-    permission: *mut cef_permission_handler_t,
-    download: *mut cef_download_handler_t,
-}
-
 /// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
 #[repr(C)]
 struct Object<C, D> {
@@ -285,37 +277,22 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
-        (hooks, navigation::make_resource()),
+        (hooks, navigation::make_resource(hooks)),
     );
-    let client = leak(
-        cef_client_t {
-            base: base::<cef_client_t>(),
-            get_life_span_handler: Some(get_life_span_handler),
-            get_request_handler: Some(get_request_handler),
-            get_jsdialog_handler: Some(get_jsdialog_handler),
-            get_dialog_handler: Some(get_dialog_handler),
-            get_display_handler: Some(get_display_handler),
-            get_load_handler: Some(get_load_handler),
-            get_focus_handler: Some(get_focus_handler),
-            get_permission_handler: Some(get_permission_handler),
-            get_download_handler: Some(get_download_handler),
-            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
-            ..unsafe { std::mem::zeroed() }
-        },
-        ClientData {
-            life,
-            request,
-            jsdialog: dialogs::make_jsdialog(hooks),
-            dialog: dialogs::make_dialog(hooks),
-            display: display::make(hooks),
-            load: load::make(hooks),
-            focus: focus::make(hooks),
-            permission: permissions::make(hooks),
-            download: downloads::make(hooks),
-        },
-    );
+    let client = client::make(ClientData {
+        life,
+        request,
+        jsdialog: dialogs::make_jsdialog(hooks),
+        dialog: dialogs::make_dialog(hooks),
+        display: display::make(hooks),
+        load: load::make(hooks),
+        focus: focus::make(hooks),
+        permission: permissions::make(hooks),
+        download: downloads::make(hooks),
+    });
+    let foreign = foreign::make(hooks);
     Handlers {
-        app: process::make(hooks),
+        app: process::make(hooks, foreign),
         client,
         far: far::make(&hooks.table),
         observer: devtools::make(hooks),
@@ -390,59 +367,6 @@ pub(crate) unsafe fn id_of(browser: *mut cef_browser_t) -> Option<PageId> {
     let get = unsafe { browser.as_ref() }?.get_identifier?;
     // SAFETY: as above; the function takes the browser itself.
     Some(PageId(unsafe { get(browser) }))
-}
-
-unsafe extern "C" fn get_life_span_handler(
-    this: *mut _cef_client_t,
-) -> *mut _cef_life_span_handler_t {
-    // SAFETY: CEF calls it on the client `make` made, with this data.
-    unsafe { data::<_, ClientData>(this) }.life
-}
-
-unsafe extern "C" fn get_display_handler(this: *mut _cef_client_t) -> *mut _cef_display_handler_t {
-    // SAFETY: as in `get_life_span_handler`.
-    unsafe { data::<_, ClientData>(this) }.display
-}
-
-unsafe extern "C" fn get_load_handler(this: *mut _cef_client_t) -> *mut _cef_load_handler_t {
-    // SAFETY: as in `get_life_span_handler`.
-    unsafe { data::<_, ClientData>(this) }.load
-}
-
-unsafe extern "C" fn get_focus_handler(this: *mut _cef_client_t) -> *mut _cef_focus_handler_t {
-    // SAFETY: as in `get_life_span_handler`.
-    unsafe { data::<_, ClientData>(this) }.focus
-}
-
-unsafe extern "C" fn get_request_handler(this: *mut _cef_client_t) -> *mut _cef_request_handler_t {
-    // SAFETY: as above.
-    unsafe { data::<_, ClientData>(this) }.request
-}
-
-unsafe extern "C" fn get_jsdialog_handler(
-    this: *mut _cef_client_t,
-) -> *mut _cef_jsdialog_handler_t {
-    // SAFETY: as above.
-    unsafe { data::<_, ClientData>(this) }.jsdialog
-}
-
-unsafe extern "C" fn get_permission_handler(
-    this: *mut _cef_client_t,
-) -> *mut _cef_permission_handler_t {
-    // SAFETY: as above.
-    unsafe { data::<_, ClientData>(this) }.permission
-}
-
-unsafe extern "C" fn get_download_handler(
-    this: *mut _cef_client_t,
-) -> *mut _cef_download_handler_t {
-    // SAFETY: as above.
-    unsafe { data::<_, ClientData>(this) }.download
-}
-
-unsafe extern "C" fn get_dialog_handler(this: *mut _cef_client_t) -> *mut _cef_dialog_handler_t {
-    // SAFETY: as above.
-    unsafe { data::<_, ClientData>(this) }.dialog
 }
 
 unsafe extern "C" fn on_before_popup(
@@ -760,7 +684,7 @@ mod reference_tests {
         let handlers = super::make(hooks);
         let client: *mut cef_client_t = handlers.client;
         // SAFETY: `make` made the client with its handlers, for good.
-        unsafe { data::<_, super::ClientData>(client) }.life
+        unsafe { data::<_, super::client::ClientData>(client) }.life
     }
 
     #[test]

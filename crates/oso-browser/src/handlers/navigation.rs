@@ -8,6 +8,9 @@
 //! - A frame loads only [`PAGE_SCHEMES`] and `about:blank` or `about:srcdoc`: no `file:`,
 //!   `chrome:`, `devtools:`, `view-source:`, `mailto:` or an app's scheme. Only the scheme is
 //!   read of an address, at most [`SCHEME_UNITS`] of it, however long the address is.
+//! - No request of a page's fetches a file (`may_fetch`, B5b): an extension's page shown in a
+//!   page buffer could read one otherwise. An extension's own requests elsewhere, as its service
+//!   worker's, go by what its manifest lets it reach, from which `extensions` takes files.
 //! - And `chrome-extension:` only with the ID of an extension this start loaded (B5): their
 //!   own pages, and the frames they put in a page, as 1Password's menu in a field. Its ID is
 //!   within those units.
@@ -18,7 +21,8 @@ use super::{Event, Hooks, Refusal, data, give_back, id_of, leak};
 use crate::capi::{
     _cef_browser_t, _cef_callback_t, _cef_frame_t, _cef_request_handler_t, _cef_request_t,
     _cef_resource_request_handler_t, _cef_select_client_certificate_callback_t, _cef_sslinfo_t,
-    _cef_x509_certificate_t, cef_errorcode_t, cef_resource_request_handler_t, cef_string_t,
+    _cef_x509_certificate_t, RV_CANCEL, RV_CONTINUE, cef_errorcode_t,
+    cef_resource_request_handler_t, cef_return_value_t, cef_string_t,
     cef_window_open_disposition_t,
 };
 use crate::strings::units;
@@ -74,16 +78,51 @@ pub(crate) fn plain_scheme(start: &str) -> Option<String> {
 }
 
 /// The resource request handler every request gets: it starts no app for a scheme.
-pub(super) fn make_resource() -> *mut cef_resource_request_handler_t {
+pub(super) fn make_resource(hooks: &'static Hooks) -> *mut cef_resource_request_handler_t {
     leak(
         cef_resource_request_handler_t {
             base: super::base::<cef_resource_request_handler_t>(),
+            on_before_resource_load: Some(on_before_resource_load),
             on_protocol_execution: Some(on_protocol_execution),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
-        (),
+        hooks,
     )
+}
+
+/// Whether a request of a page's may fetch `start`, an address's first [`SCHEME_UNITS`] at
+/// most: anything but a file, which an extension's page could otherwise read (B5b).
+pub(crate) fn may_fetch(start: &str) -> bool {
+    let scheme = start.split_once(':').map(|(scheme, _)| scheme);
+    !scheme.is_some_and(|scheme| scheme.eq_ignore_ascii_case("file"))
+}
+
+/// Cancels a request for a file, from any of oso's pages, an extension's own included.
+unsafe extern "C" fn on_before_resource_load(
+    this: *mut _cef_resource_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    request: *mut _cef_request_t,
+    callback: *mut _cef_callback_t,
+) -> cef_return_value_t {
+    // SAFETY: CEF calls it on the handler `make_resource` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: a valid request of CEF's or null, for the call.
+    let start = unsafe { address_start(&hooks.table, request) };
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(callback) };
+    // SAFETY: as above.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    if may_fetch(&start) {
+        RV_CONTINUE
+    } else {
+        RV_CANCEL
+    }
 }
 
 /// The first [`SCHEME_UNITS`] of `request`'s address, the string CEF gave freed.
@@ -289,6 +328,18 @@ mod tests {
             assert!(!may_load(refused, &[]), "{refused}");
         }
         assert_eq!(plain_scheme("MAILTO:a").as_deref(), Some("mailto"));
+        for refused in ["file:///etc/hosts", "FILE://x", "file:"] {
+            assert!(!super::may_fetch(refused), "{refused}");
+        }
+        for taken in [
+            "https://a/",
+            "chrome-extension://x/a.js",
+            "data:,",
+            "blob:x",
+            "filex:y",
+        ] {
+            assert!(super::may_fetch(taken), "{taken}");
+        }
     }
 
     #[test]

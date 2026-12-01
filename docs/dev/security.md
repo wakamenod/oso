@@ -1839,7 +1839,12 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   the same reading, into a directory of that start's own; a version not newer than the one kept
   is never taken, and one the store has withdrawn is not loaded. CEF loads them with
   `--load-extension` and `--disable-extensions-except`, or `--disable-extensions` when none,
-  and a frame loads `chrome-extension:` only with a loaded extension's ID.
+  and a frame loads `chrome-extension:` only with a loaded extension's ID. An extension reaches
+  no file: `<all_urls>` becomes `*://*/*` and `file:` patterns go from its manifest as it is
+  unpacked, and no request of oso's pages fetches a file (B5b). A tab or a window an extension
+  opens is a browser of Chrome's own that loads nothing and is closed at once, its window hidden
+  first; what it would have loaded opens in a page buffer if it is the extension's own page or a
+  web page, and is refused otherwise.
 - **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
   messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
   fixes the helpers' paths, writes the only native messaging manifest, and logs each launch to

@@ -90,6 +90,7 @@ fn wait_for(before: Option<u32>) -> Result<(), String> {
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
 /// build an install left on trial, while the extensions `names` lists are got ready.
 fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, String> {
+    let probe = super::probe::wanted(names);
     let app = this_app()?;
     let browser = oso_platform::privacy::state_dir()
         .ok_or("there is no state directory for the browser's profile")?
@@ -132,7 +133,7 @@ fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, Stri
     }
     let started = Instant::now();
     let (framework, (extensions, prepared_in)) =
-        load_beside_extensions(&framework, &browser, names);
+        load_beside_extensions(&framework, &browser, names, probe);
     let framework = match framework {
         Ok(framework) => framework,
         Err(e) => {
@@ -168,13 +169,17 @@ fn load_beside_extensions(
     framework: &Path,
     browser: &Path,
     names: &[String],
+    probe: Option<&'static extensions::Probe>,
 ) -> (
     Result<Framework, oso_browser::LoadError>,
     (Prepared, Duration),
 ) {
     let prepare = || {
         let started = Instant::now();
-        (extensions::prepare(browser, names), started.elapsed())
+        (
+            extensions::prepare(browser, names, probe),
+            started.elapsed(),
+        )
     };
     std::thread::scope(|scope| {
         let preparing = std::thread::Builder::new()

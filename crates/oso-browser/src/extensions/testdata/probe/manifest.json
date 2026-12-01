@@ -1,0 +1,11 @@
+{
+  "name": "oso probe",
+  "version": "1.0",
+  "manifest_version": 3,
+  "description": "oso's dev-only probe of what an extension may open and read (ADR 0206, B5b).",
+  "permissions": ["tabs", "offscreen"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "worker.js" },
+  "action": { "default_popup": "page.html" },
+  "options_page": "options.html"
+}

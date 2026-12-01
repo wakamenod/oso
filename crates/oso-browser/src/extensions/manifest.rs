@@ -17,6 +17,8 @@ use super::Version;
 
 /// The most bytes of a manifest read.
 const MOST_MANIFEST: u64 = 1 << 20;
+/// What `<all_urls>` becomes: every web page, and no file.
+const WEB: &str = "*://*/*";
 /// The most bytes of a page's path.
 const MOST_PATH: usize = 256;
 /// The most permissions read, and the most characters of each told.
@@ -115,6 +117,57 @@ impl Manifest {
                 cut.escape_debug().to_string()
             })
             .collect()
+    }
+
+    /// Takes files out of what it may reach (B5b): `<all_urls>` becomes `*://*/*`, which is
+    /// `http:` and `https:`, and a pattern of `file:` goes, in its permissions and hosts, those
+    /// it may ask for later and the pages its scripts run in. Chromium gives an extension
+    /// loaded unpacked access to files, kept in a preference oso cannot set, so an extension
+    /// with `<all_urls>` could read any file from its service worker.
+    pub(super) fn confine_hosts(&mut self) {
+        let confine = |patterns: &mut Value| {
+            let Some(patterns) = patterns.as_array_mut() else {
+                return;
+            };
+            let mut confined: Vec<Value> = Vec::with_capacity(patterns.len());
+            for pattern in patterns.drain(..) {
+                let pattern = match pattern.as_str() {
+                    Some("<all_urls>") => Value::String(WEB.to_owned()),
+                    Some(text)
+                        if text
+                            .get(..5)
+                            .is_some_and(|s| s.eq_ignore_ascii_case("file:")) =>
+                    {
+                        continue;
+                    }
+                    _ => pattern,
+                };
+                if !confined.contains(&pattern) {
+                    confined.push(pattern);
+                }
+            }
+            *patterns = confined;
+        };
+        let Value::Object(fields) = &mut self.0 else {
+            return;
+        };
+        for name in [
+            "permissions",
+            "host_permissions",
+            "optional_permissions",
+            "optional_host_permissions",
+        ] {
+            if let Some(patterns) = fields.get_mut(name) {
+                confine(patterns);
+            }
+        }
+        if let Some(Value::Array(scripts)) = fields.get_mut("content_scripts") {
+            for script in scripts {
+                if let Some(matches) = script.get_mut("matches") {
+                    confine(matches);
+                }
+            }
+        }
     }
 
     /// Whether it names a `key` already: a package from the store never does.
@@ -229,6 +282,27 @@ mod tests {
         let again = Manifest::read(dir).unwrap();
         assert!(again.has_key());
         assert_eq!(again.version().unwrap().to_string(), "1.2.3");
+    }
+
+    #[test]
+    fn files_leave_what_it_may_reach_and_the_web_stays() {
+        let scratch = dir(
+            "{\"permissions\":[\"tabs\",\"<all_urls>\"],\"host_permissions\":[\"<all_urls>\",\"file:///*\",\"*://*/*\"],\"content_scripts\":[{\"matches\":[\"FILE:///x/*\",\"https://a/*\"]}],\"web_accessible_resources\":[{\"matches\":[\"<all_urls>\"]}]}",
+        );
+        let mut manifest = Manifest::read(scratch.path()).unwrap();
+        manifest.confine_hosts();
+        let value = &manifest.0;
+        assert_eq!(value["permissions"], serde_json::json!(["tabs", "*://*/*"]));
+        assert_eq!(value["host_permissions"], serde_json::json!(["*://*/*"]));
+        assert_eq!(
+            value["content_scripts"][0]["matches"],
+            serde_json::json!(["https://a/*"])
+        );
+        // Which pages may load its resources is not what it may reach.
+        assert_eq!(
+            value["web_accessible_resources"][0]["matches"],
+            serde_json::json!(["<all_urls>"])
+        );
     }
 
     #[test]

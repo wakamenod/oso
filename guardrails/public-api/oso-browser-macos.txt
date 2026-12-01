@@ -86,6 +86,13 @@ impl core::default::Default for oso_browser::extensions::Prepared
 pub fn oso_browser::extensions::Prepared::default() -> oso_browser::extensions::Prepared
 impl core::fmt::Debug for oso_browser::extensions::Prepared
 pub fn oso_browser::extensions::Prepared::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::extensions::Probe
+pub oso_browser::extensions::Probe::extension: oso_browser::extensions::Extension
+pub oso_browser::extensions::Probe::package: &'static [u8]
+pub oso_browser::extensions::Probe::publisher: [u8; 32]
+pub oso_browser::extensions::Probe::version: &'static str
+impl core::fmt::Debug for oso_browser::extensions::Probe
+pub fn oso_browser::extensions::Probe::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_browser::extensions::Report
 pub oso_browser::extensions::Report::failed: alloc::vec::Vec<alloc::string::String>
 pub oso_browser::extensions::Report::fetched: alloc::vec::Vec<oso_browser::extensions::Fetched>
@@ -100,7 +107,7 @@ pub fn oso_browser::extensions::Report::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for oso_browser::extensions::Report
 pub const oso_browser::extensions::EXTENSIONS: &[oso_browser::extensions::Extension]
 pub fn oso_browser::extensions::check(&std::path::Path, &[alloc::string::String], std::time::SystemTime) -> core::result::Result<oso_browser::extensions::Report, alloc::string::String>
-pub fn oso_browser::extensions::prepare(&std::path::Path, &[alloc::string::String]) -> oso_browser::extensions::Prepared
+pub fn oso_browser::extensions::prepare(&std::path::Path, &[alloc::string::String], core::option::Option<&'static oso_browser::extensions::Probe>) -> oso_browser::extensions::Prepared
 pub mod oso_browser::scripts
 pub enum oso_browser::scripts::Call<'a>
 pub oso_browser::scripts::Call::HintsCancel
@@ -288,6 +295,8 @@ pub oso_browser::Event::FileChooser::page: oso_browser::PageId
 pub oso_browser::Event::Loading
 pub oso_browser::Event::Loading::loading: bool
 pub oso_browser::Event::Loading::page: oso_browser::PageId
+pub oso_browser::Event::Opened
+pub oso_browser::Event::Opened::address: alloc::string::String
 pub oso_browser::Event::Progress
 pub oso_browser::Event::Progress::page: oso_browser::PageId
 pub oso_browser::Event::Progress::percent: u8

@@ -53,7 +53,7 @@ use objc2_foundation::{
 use super::{Event, Handler, MouseAction, QuitAnswer, QuitReason};
 use delegates::{AppDelegate, WindowDelegate};
 #[cfg(feature = "browser")]
-pub use embed::ChildView;
+pub use embed::{ChildView, hide_foreign_window};
 pub use handles::{Control, RenderTarget, Waker, Window};
 #[cfg(feature = "browser")]
 pub use pump::Pump;

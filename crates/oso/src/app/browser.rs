@@ -37,6 +37,7 @@ mod input;
 mod names;
 mod other;
 mod pages;
+mod probe;
 mod profile;
 mod questions;
 mod refusals;
@@ -341,6 +342,7 @@ impl App {
                 self.questions_page_moved(page);
                 self.page_address(page, address);
             }
+            Event::Opened { address } => self.extension_opened(address),
             Event::Title { page, title } => {
                 self.page_title(page, title);
                 self.retitle_visit(page);
