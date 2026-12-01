@@ -763,6 +763,7 @@ mod tests {
         "git-annotate",
         "git-annotate-changeset-diff",
         "git-annotate-diff",
+        "git-annotate-find-revision",
         "git-annotate-log",
         "git-annotate-next-revision",
         "git-annotate-previous-revision",

@@ -82,8 +82,45 @@ struct Annotation {
     stale: bool,
     /// What each line of the text shown is.
     built: Arc<Built>,
+    /// The buffers of files at a revision `f` showed (step 3).
+    files: Vec<BufferId>,
     /// The newest text, held while the editor's text must not change.
     waiting: Option<Box<Shown>>,
+}
+
+impl Annotation {
+    /// A new annotation of the file at `path`, of the buffer `source`, in `buffer`, with
+    /// nothing read yet.
+    fn new(
+        buffer: BufferId,
+        project: ProjectId,
+        root: TrustedRoot,
+        path: PathBuf,
+        source: BufferId,
+    ) -> Annotation {
+        Annotation {
+            buffer,
+            project,
+            root,
+            path,
+            head: Vec::new(),
+            name: Vec::new(),
+            source,
+            target: BlameTarget::Buffer,
+            columns: true,
+            serial: 0,
+            worker: None,
+            asked: 0,
+            fresh: None,
+            loading: false,
+            read_revision: None,
+            commit: None,
+            stale: false,
+            built: Arc::default(),
+            files: Vec::new(),
+            waiting: None,
+        }
+    }
 }
 
 /// A text the thread laid out, of the commit annotated (`None` for a buffer's text), under the
@@ -169,27 +206,8 @@ impl App {
             let buffer = self
                 .editor
                 .add_git_blame(project, format!("*annotate: {shown}*"));
-            self.gits.blames.open.push(Annotation {
-                buffer,
-                project,
-                root: root.clone(),
-                path: path.clone(),
-                head: Vec::new(),
-                name: Vec::new(),
-                source,
-                target: BlameTarget::Buffer,
-                columns: true,
-                serial: 0,
-                worker: None,
-                asked: 0,
-                fresh: None,
-                loading: false,
-                read_revision: None,
-                commit: None,
-                stale: false,
-                built: Arc::default(),
-                waiting: None,
-            });
+            let annotation = Annotation::new(buffer, project, root.clone(), path.clone(), source);
+            self.gits.blames.open.push(annotation);
             self.gits.blames.open.len() - 1
         });
         let open = &mut self.gits.blames.open[index];
@@ -240,12 +258,36 @@ impl App {
     /// Asks the thread of the annotation at `index` to annotate the file git names `path` from
     /// `input`, the file's buffer at `revision` for a buffer's text.
     fn ask_blame(&mut self, index: usize, path: Vec<u8>, input: Input, revision: Option<u64>) {
+        let columns = self.gits.blames.open[index].columns;
+        let request = |generation| BlameRequest::Read {
+            generation,
+            path,
+            input,
+            columns,
+        };
+        if self.ask_blame_thread(index, request) {
+            let open = &mut self.gits.blames.open[index];
+            open.read_revision = revision;
+            open.loading = true;
+            self.editor.message("Annotating...");
+        }
+    }
+
+    /// Asks the thread of the annotation at `index` for what `request` makes of a new
+    /// generation, if its project is still trusted, starting the thread if it has none; whether
+    /// it was asked.
+    fn ask_blame_thread(
+        &mut self,
+        index: usize,
+        request: impl FnOnce(u64) -> BlameRequest,
+    ) -> bool {
         if !self
             .editor
             .project_trusted(self.gits.blames.open[index].project)
         {
             self.gits.blames.open[index].root.revoke();
-            return self.editor.message(RESTRICTED);
+            self.editor.message(RESTRICTED);
+            return false;
         }
         if self.gits.blames.open[index].worker.is_none() {
             self.start_blame_worker(index);
@@ -254,24 +296,14 @@ impl App {
         let generation = self.gits.blames.generation;
         let open = &mut self.gits.blames.open[index];
         open.asked = generation;
-        open.read_revision = revision;
-        let asked = (open.worker.as_ref()).is_some_and(|worker| {
-            worker.ask(BlameRequest::Read {
-                generation,
-                path,
-                input,
-                columns: open.columns,
-            })
-        });
+        let asked = (open.worker.as_ref()).is_some_and(|worker| worker.ask(request(generation)));
         if !asked {
             // The next read starts a thread again.
             open.worker = None;
-            return self
-                .editor
+            self.editor
                 .message("The annotation's thread had ended: g reads it again");
         }
-        open.loading = true;
-        self.editor.message("Annotating...");
+        asked
     }
 
     fn start_blame_worker(&mut self, index: usize) {
@@ -342,6 +374,15 @@ impl App {
                 open.fresh = None;
                 open.loading = false;
                 self.editor.message(said);
+            }
+            BlameReport::File {
+                generation,
+                id,
+                name,
+                line,
+                text,
+            } if generation == open.asked => {
+                self.show_blamed_revision(index, (id, name, line), *text);
             }
             BlameReport::Failed { generation, why } if generation == open.asked => {
                 open.loading = false;
@@ -468,6 +509,18 @@ impl App {
             open.root.revoke();
             self.editor.set_mode_note(open.buffer, String::new());
             self.freer.free((open.waiting, open.built));
+            // Its files at a revision go with it.
+            for file in open.files {
+                if let Some(gone) = self.editor.remove_internal_buffer(file) {
+                    self.freer.free(gone);
+                }
+            }
+        }
+        // A file at a revision no window shows now is let go.
+        for index in 0..self.gits.blames.open.len() {
+            if !self.gits.blames.open[index].files.is_empty() {
+                self.drop_unshown_revisions(index);
+            }
         }
         for index in 0..self.gits.blames.open.len() {
             let open = &self.gits.blames.open[index];

@@ -50,6 +50,9 @@ fn each_line_has_its_commit_name_and_text() {
         .map(|line| blame.names[line.name].as_slice())
         .collect();
     assert_eq!(names, [&b"a.txt"[..], b"a.txt", b"a.txt"]);
+    // Each line's line in its commit, from the header's first number (step 3).
+    let origs: Vec<u32> = blame.lines.iter().map(|line| line.orig).collect();
+    assert_eq!(origs, [1, 2, 3]);
     assert!(!blame.cut);
 }
 
@@ -237,4 +240,17 @@ fn a_history_gives_each_commit_and_its_name_newest_first() {
         .collect();
     assert_eq!(&words[..2], ["log", "--follow"]);
     assert_eq!(&words[words.len() - 3..], ["HEAD", "--", "a b.txt"]);
+}
+
+#[test]
+fn a_blob_is_named_by_its_commits_whole_id_and_its_name_there() {
+    let words: Vec<Vec<u8>> = super::blob_args(A, b"dir/a b.txt");
+    assert_eq!(
+        words,
+        [
+            b"cat-file".to_vec(),
+            b"blob".to_vec(),
+            format!("{A}:dir/a b.txt").into_bytes()
+        ]
+    );
 }

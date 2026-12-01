@@ -297,7 +297,10 @@ features beyond the browser (T11).
   path goes after `--`. git's output is parsed as untrusted bytes, bounded (100,000 lines, 64
   MiB), and authors and names are escaped on one line. Its steps between revisions (step 2) read
   the file's history with `git log --follow`, bounded (10,000 commits, 4 MiB), and give git only
-  the ids git wrote, whole. Its commands are `Person`. An agent may
+  the ids git wrote, whole. `f` (step 3) reads a file at a commit with `git cat-file blob
+  ID:NAME`, at most 8 MiB, after judging that name, the file's there, as one that may hold
+  secrets (ADR 0044): such a file is not read, as its buffer is not withheld from agents. Its
+  commands are `Person`. An agent may
   read an annotation over the channel, as a graph's: the file's text it already may read, and
   authors, which are anyone's words.
 - A pull request's review (ADR 0122, step 12b) asks `gh` as the pull request buffers do, from

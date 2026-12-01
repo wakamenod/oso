@@ -2,7 +2,8 @@
 //! annotating the file of the current buffer (`C-x v g`), and the keys of an annotation:
 //! going to a line of the file, showing or hiding the columns, and reading it again; from step
 //! 2 moving between the file's revisions (`a`, `n`, `p`, `j`, `w`) and showing a line's commit
-//! in the graph (`l`) or a review (`d`, `=`, `D`).
+//! in the graph (`l`) or a review (`d`, `=`, `D`); from step 3 the file as a line's commit holds
+//! it (`f`).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which reads the
 //! annotation on a thread of its own. Every command here that makes the host run git is
@@ -31,6 +32,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("d", "git-annotate-diff"),
     ("=", "git-annotate-diff"),
     ("D", "git-annotate-changeset-diff"),
+    ("f", "git-annotate-find-revision"),
     ("q", "quit-window"),
 ];
 
@@ -136,6 +138,13 @@ pub const COMMANDS: &[Command] = &[
         Reach::Person,
         changeset_diff
     ),
+    command!(
+        "git-annotate-find-revision",
+        "In an annotation, show the file as the line's commit holds it, read-only and highlighted, at the line (`f`).\n\nA file whose name there may hold secrets, a binary one and one past 8 MiB are not shown. The buffer goes once no window shows it.",
+        ArgSpec::None,
+        Reach::Person,
+        find_revision
+    ),
 ];
 
 /// The annotation the selected window shows, or why the command means nothing here.
@@ -229,6 +238,10 @@ fn diff(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn changeset_diff(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     act(ctx, BlameAct::ChangesetDiff)
+}
+
+fn find_revision(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::FindRevision)
 }
 
 #[cfg(test)]

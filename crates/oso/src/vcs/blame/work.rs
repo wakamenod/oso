@@ -15,6 +15,9 @@
 //! - What was read is kept, so that showing or hiding the columns lays it out again without
 //!   git.
 //! - Only the latest request is answered: one asked while another is under way replaces it.
+//! - The file as a commit holds it (`f`, step 3) is read with `git cat-file blob ID:NAME`, at
+//!   most [`crate::review::MAX_BLOB`] bytes, and built as a file's text is loaded, here; a
+//!   binary one is not shown.
 //! - A step to another revision (`n`, `p`, step 2) reads the file's history from `HEAD`,
 //!   following its renames, finds the revision shown in it, and annotates the one it names; a
 //!   step past either end says so and keeps the text shown.
@@ -26,15 +29,19 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
+use oso_core::display_map::TabWidth;
+use oso_core::load::{Builder, Reloaded};
 use oso_core::rope::Rope;
 
 use super::write::{Laid, lay};
 use super::{
     Blame, MAX_HISTORY, MAX_HISTORY_BYTES, MAX_INPUT, MAX_LINES, MAX_OUTPUT, Source, args,
-    history_args, parse, parse_history,
+    blob_args, history_args, parse, parse_history,
 };
 use crate::dired::Offsets;
 use crate::git::{Git, TrustedRoot};
+use crate::review::MAX_BLOB;
+use crate::review::is_binary;
 use crate::vcs::graph::date;
 use crate::vcs::read::{find, hooks_dir, set};
 
@@ -69,6 +76,14 @@ pub(crate) enum BlameRequest {
     },
     /// Lay out what was read last again, its columns shown if `columns`.
     Lay { generation: u64, columns: bool },
+    /// Read the file git names `name` as the commit `id` holds it, to show at its line `line`
+    /// (step 3).
+    Show {
+        generation: u64,
+        id: String,
+        name: Vec<u8>,
+        line: u32,
+    },
 }
 
 /// What the thread found.
@@ -87,6 +102,15 @@ pub(crate) enum BlameReport {
     Failed { generation: u64, why: String },
     /// Why a step went nowhere: the text shown stays.
     Said { generation: u64, said: String },
+    /// The file git names `name` as the commit `id` holds it, built as a buffer's text, to show
+    /// at its line `line` (step 3).
+    File {
+        generation: u64,
+        id: String,
+        name: Vec<u8>,
+        line: u32,
+        text: Box<Reloaded>,
+    },
 }
 
 impl std::fmt::Debug for BlameReport {
@@ -95,6 +119,7 @@ impl std::fmt::Debug for BlameReport {
             Self::Laid { generation, .. } => write!(f, "Laid({generation})"),
             Self::Failed { generation, .. } => write!(f, "Failed({generation})"),
             Self::Said { generation, .. } => write!(f, "Said({generation})"),
+            Self::File { generation, .. } => write!(f, "File({generation})"),
         }
     }
 }
@@ -157,9 +182,9 @@ fn serve(
             read = None;
         }
         let generation = match &request {
-            BlameRequest::Read { generation, .. } | BlameRequest::Lay { generation, .. } => {
-                *generation
-            }
+            BlameRequest::Read { generation, .. }
+            | BlameRequest::Lay { generation, .. }
+            | BlameRequest::Show { generation, .. } => *generation,
         };
         let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             if let Some(read) = read {
@@ -215,6 +240,12 @@ fn answer(
             generation,
             columns,
         } => (generation, columns),
+        BlameRequest::Show {
+            generation,
+            id,
+            name,
+            line,
+        } => return show(state, root, state_dir, generation, (id, name, line)),
     };
     let State { read, offsets, .. } = state;
     let Some((blame, path, commit)) = read.as_ref() else {
@@ -235,6 +266,64 @@ fn answer(
         commit: commit.clone(),
         name: path.clone(),
         cut: blame.cut,
+    }
+}
+
+/// The file git names `name` as the commit `id` holds it, to show at `line`; or why not.
+fn show(
+    state: &mut State,
+    root: &TrustedRoot,
+    state_dir: Option<&std::path::Path>,
+    generation: u64,
+    (id, name, line): (String, Vec<u8>, u32),
+) -> BlameReport {
+    let git = match git(state, root, state_dir) {
+        Ok(git) => git,
+        Err(why) => return BlameReport::Failed { generation, why },
+    };
+    let words = blob_args(&id, &name);
+    let words: Result<Vec<&OsStr>, _> = (words.iter())
+        .map(|word| crate::git::os_path(word))
+        .collect();
+    let limit = usize::try_from(MAX_BLOB).unwrap_or(usize::MAX);
+    let out = match words.map(|words| git.output(&words, &set(), limit)) {
+        Ok(Ok(out)) => out,
+        Ok(Err(e)) => {
+            return BlameReport::Failed {
+                generation,
+                why: e.to_string(),
+            };
+        }
+        Err(e) => {
+            return BlameReport::Failed {
+                generation,
+                why: e.to_string(),
+            };
+        }
+    };
+    if out.cut {
+        let said = format!("The file is larger than {} MiB there", MAX_BLOB >> 20);
+        return BlameReport::Said { generation, said };
+    }
+    if !out.status.success() {
+        let said = out.stderr.lines().find(|line| !line.trim().is_empty());
+        let why = said.unwrap_or("git cat-file failed").to_owned();
+        return BlameReport::Failed { generation, why };
+    }
+    if is_binary(&out.stdout) {
+        let said = "The file is binary there: it is not shown".to_owned();
+        return BlameReport::Said { generation, said };
+    }
+    let mut builder = Builder::new(Some(out.stdout.len() as u64), TabWidth::default());
+    builder.push(&out.stdout);
+    builder.finish();
+    let text = Box::new(builder.snapshot().compared_with(&Rope::new()));
+    BlameReport::File {
+        generation,
+        id,
+        name,
+        line,
+        text,
     }
 }
 

@@ -11,6 +11,7 @@
 //! - A commit's author is cut to [`MAX_AUTHOR`] characters as it is read.
 //! - A file's history, the commits that changed it newest first with its name in each,
 //!   following its renames, is what `n` and `p` step through (step 2).
+//! - Each line keeps its line in its commit's file, where `f` shows it (step 3).
 
 pub(crate) mod work;
 pub(crate) mod write;
@@ -80,6 +81,8 @@ pub(crate) struct Line {
     pub(crate) commit: usize,
     /// Its file's name in that commit, in [`Blame::names`].
     pub(crate) name: usize,
+    /// Its line in that commit's file, from 1, where `f` puts point (step 3).
+    pub(crate) orig: u32,
     /// Its text, without its line break.
     pub(crate) text: Vec<u8>,
 }
@@ -131,8 +134,8 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
     let mut blame = Blame::default();
     let mut ids: HashMap<Vec<u8>, usize> = HashMap::new();
     let mut names: HashMap<Vec<u8>, usize> = HashMap::new();
-    // The commit and name of the line whose header was read last.
-    let mut current: Option<(usize, usize)> = None;
+    // The commit, the name and the line in the commit of the line whose header was read last.
+    let mut current: Option<(usize, usize, u32)> = None;
     // Each commit's name, which a group's header that names none goes on with.
     let mut last_names: Vec<usize> = Vec::new();
     let mut name_of = |blame: &mut Blame, name: &[u8]| -> usize {
@@ -147,7 +150,7 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
     let none = name_of(&mut blame, b"");
     for line in bytes.split(|&byte| byte == b'\n') {
         if let Some(text) = line.strip_prefix(b"\t") {
-            let Some((commit, name)) = current.take() else {
+            let Some((commit, name, orig)) = current.take() else {
                 continue;
             };
             if blame.lines.len() == keep {
@@ -158,6 +161,7 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
             blame.lines.push(Line {
                 commit,
                 name,
+                orig,
                 text: text.to_vec(),
             });
             continue;
@@ -166,7 +170,7 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
             Some(at) => (&line[..at], &line[at + 1..]),
             None => (line, &[][..]),
         };
-        if is_id(word) && header(rest) {
+        if let Some(orig) = header(rest).filter(|_| is_id(word)) {
             let next = blame.commits.len();
             let commit = *ids.entry(word.to_vec()).or_insert(next);
             if commit == next {
@@ -179,16 +183,16 @@ pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
                 });
                 last_names.push(none);
             }
-            current = Some((commit, last_names[commit]));
+            current = Some((commit, last_names[commit], orig));
             continue;
         }
-        let Some((commit, _)) = current else {
+        let Some((commit, _, orig)) = current else {
             continue;
         };
         if word == b"filename" {
             let name = name_of(&mut blame, rest);
             last_names[commit] = name;
-            current = Some((commit, name));
+            current = Some((commit, name, orig));
         } else {
             field(&mut blame.commits[commit], word, rest);
         }
@@ -298,23 +302,38 @@ fn set_name(out: &mut [(String, Vec<u8>)], name: &[u8]) {
     }
 }
 
+/// `git cat-file`'s arguments for the file git names `name` in the commit `id`, whole hex.
+pub(crate) fn blob_args(id: &str, name: &[u8]) -> Vec<Vec<u8>> {
+    let mut object = format!("{id}:").into_bytes();
+    object.extend_from_slice(name);
+    vec![b"cat-file".to_vec(), b"blob".to_vec(), object]
+}
+
 /// Whether `word` is a commit's id: 40 or 64 hex digits.
 fn is_id(word: &[u8]) -> bool {
     matches!(word.len(), 40 | 64) && word.iter().all(u8::is_ascii_hexdigit)
 }
 
-/// Whether `rest`, after an id, is a line's header: its line in the commit, in the file, and
-/// for a group's first line the group's length, all numbers.
-fn header(rest: &[u8]) -> bool {
-    let numbers = rest.split(|&byte| byte == b' ');
+/// The line in the commit, if `rest`, after an id, is a line's header: its line in the commit,
+/// in the file, and for a group's first line the group's length, all numbers.
+fn header(rest: &[u8]) -> Option<u32> {
+    let mut first = None;
     let mut count = 0;
-    for number in numbers {
+    for number in rest.split(|&byte| byte == b' ') {
         if number.is_empty() || !number.iter().all(u8::is_ascii_digit) {
-            return false;
+            return None;
+        }
+        if first.is_none() {
+            first = Some(
+                std::str::from_utf8(number)
+                    .ok()?
+                    .parse()
+                    .unwrap_or(u32::MAX),
+            );
         }
         count += 1;
     }
-    matches!(count, 2 | 3)
+    first.filter(|_| matches!(count, 2 | 3))
 }
 
 #[cfg(test)]

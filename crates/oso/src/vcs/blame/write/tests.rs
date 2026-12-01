@@ -23,6 +23,7 @@ fn line(commit: usize, name: usize, text: &str) -> Line {
     Line {
         commit,
         name,
+        orig: 1,
         text: text.as_bytes().to_vec(),
     }
 }
@@ -149,14 +150,10 @@ fn the_table_tells_each_line_its_commit_and_name() {
     let at = |line| {
         laid.built
             .line(line)
-            .map(|(commit, name)| (commit.id.clone(), name.to_vec()))
+            .map(|at| (at.commit.id.clone(), at.name.to_vec()))
     };
     assert_eq!(at(0), Some(("aaaaaaaaaaaa".into(), b"old.txt".to_vec())));
     assert_eq!(at(1), Some(("bbbbbbbbbbbb".into(), b"a.txt".to_vec())));
-    assert!(
-        laid.built
-            .line(2)
-            .is_some_and(|(commit, _)| commit.uncommitted)
-    );
+    assert!(laid.built.line(2).is_some_and(|at| at.commit.uncommitted));
     assert_eq!(at(3), None);
 }

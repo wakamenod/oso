@@ -171,6 +171,8 @@ pub enum BlameAct {
     Diff,
     /// Review the line's commit, all its files (`D`).
     ChangesetDiff,
+    /// Show the file as the line's commit holds it, read-only, at the line (`f`, step 3).
+    FindRevision,
 }
 
 /// What a key asks of the commit on a graph's line, or of the whole graph (ADR 0127, step 4).

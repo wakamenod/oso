@@ -72,6 +72,10 @@ pub(crate) mod tests;
 pub(crate) mod view;
 mod work;
 
+/// Whether bytes read as binary, as git decides it: an annotation's file at a revision too (ADR
+/// 0209).
+pub(crate) use side::is_binary;
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
