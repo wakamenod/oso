@@ -93,4 +93,57 @@ fn the_keys_are_emacss() {
     assert_eq!(key("v"), Some("git-annotate-toggle-columns"));
     assert_eq!(key("g"), Some("git-annotate-refresh"));
     assert_eq!(key("q"), Some("quit-window"));
+    // Step 2's: Emacs's revision keys.
+    for (keys, name) in [
+        ("a", "git-annotate-previous-to-line"),
+        ("n", "git-annotate-next-revision"),
+        ("p", "git-annotate-previous-revision"),
+        ("j", "git-annotate-revision-at-line"),
+        ("w", "git-annotate-working"),
+        ("l", "git-annotate-log"),
+        ("d", "git-annotate-diff"),
+        ("=", "git-annotate-diff"),
+        ("D", "git-annotate-changeset-diff"),
+    ] {
+        assert_eq!(key(keys), Some(name), "{keys}");
+    }
+}
+
+#[test]
+fn the_revision_keys_ask_at_point_and_n_and_p_count_their_prefix() {
+    let (mut editor, project) = crate::commands::review::tests::in_project(true);
+    let buffer = editor.add_git_blame(project, "*annotate: a.rs*");
+    editor.show(buffer);
+    for (name, args) in [
+        ("git-annotate-previous-to-line", Args::NONE),
+        ("git-annotate-next-revision", Args::NONE),
+        ("git-annotate-previous-revision", Args::NONE),
+        ("git-annotate-previous-revision", Args::numeric(3)),
+        ("git-annotate-revision-at-line", Args::NONE),
+        ("git-annotate-working", Args::NONE),
+        ("git-annotate-log", Args::NONE),
+        ("git-annotate-diff", Args::NONE),
+        ("git-annotate-changeset-diff", Args::NONE),
+    ] {
+        assert_eq!(run(&mut editor, name, args).0, Ok(()), "{name}");
+    }
+    let act = |act| GitRequest::BlameAct {
+        buffer,
+        act,
+        line: 0,
+    };
+    assert_eq!(
+        editor.take_git_requests(),
+        [
+            act(BlameAct::PreviousToLine),
+            act(BlameAct::Step { by: 1 }),
+            act(BlameAct::Step { by: -1 }),
+            act(BlameAct::Step { by: -3 }),
+            act(BlameAct::RevisionAtLine),
+            act(BlameAct::Working),
+            act(BlameAct::Log),
+            act(BlameAct::Diff),
+            act(BlameAct::ChangesetDiff),
+        ]
+    );
 }

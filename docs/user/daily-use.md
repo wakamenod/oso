@@ -768,7 +768,10 @@ that last changed it, its date and its author, coloured by its age, red the newe
 commits to blue the oldest. Unsaved and uncommitted lines say `uncommitted`. `C-u C-x v g`
 annotates the file as a revision you name holds it. There `RET` goes to the line in the file,
 `v` hides or shows the columns, `g` reads it again and `q` leaves it. Once you edit the file the
-annotation is marked stale, and saving reads it again.
+annotation is marked stale, and saving reads it again. `p` and `n` step to the previous and the
+next revision of the file, following renames, `a` to the revision before the line's commit,
+`j` to the line's commit and `w` back to your text; `l` shows the line's commit in the graph,
+`d` or `=` reviews it for this file and `D` for all its files.
 
 In the graph, `RET` reviews the commit at point, `w` copies its id, `a` shows every ref or the
 branch again, `g` reads it again, `n` and `p` move a line, and `q` leaves it. `m` marks a commit,

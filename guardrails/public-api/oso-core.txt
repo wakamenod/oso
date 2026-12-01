@@ -1476,9 +1476,17 @@ pub fn oso_core::editor::Approval::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_core::editor::Approval
 impl core::marker::StructuralPartialEq for oso_core::editor::Approval
 pub enum oso_core::editor::BlameAct
+pub oso_core::editor::BlameAct::ChangesetDiff
+pub oso_core::editor::BlameAct::Diff
+pub oso_core::editor::BlameAct::Log
+pub oso_core::editor::BlameAct::PreviousToLine
 pub oso_core::editor::BlameAct::Refresh
+pub oso_core::editor::BlameAct::RevisionAtLine
+pub oso_core::editor::BlameAct::Step
+pub oso_core::editor::BlameAct::Step::by: isize
 pub oso_core::editor::BlameAct::ToggleColumns
 pub oso_core::editor::BlameAct::Visit
+pub oso_core::editor::BlameAct::Working
 impl core::clone::Clone for oso_core::editor::BlameAct
 pub fn oso_core::editor::BlameAct::clone(&self) -> oso_core::editor::BlameAct
 impl core::cmp::Eq for oso_core::editor::BlameAct

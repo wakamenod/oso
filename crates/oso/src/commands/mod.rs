@@ -761,9 +761,17 @@ mod tests {
         "git-branch-start",
         // A file's annotation, which runs git and gives it a buffer's text (ADR 0209).
         "git-annotate",
+        "git-annotate-changeset-diff",
+        "git-annotate-diff",
+        "git-annotate-log",
+        "git-annotate-next-revision",
+        "git-annotate-previous-revision",
+        "git-annotate-previous-to-line",
         "git-annotate-refresh",
+        "git-annotate-revision-at-line",
         "git-annotate-toggle-columns",
         "git-annotate-visit",
+        "git-annotate-working",
         // The graph, which runs git, opens reviews and writes the clipboard (step 4).
         "git-graph",
         "git-graph-all",

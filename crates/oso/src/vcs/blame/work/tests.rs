@@ -1,6 +1,7 @@
 //! An annotation's thread over a temporary repository: a buffer's text with a line not yet
 //! committed, a revision's file, the columns laid out again without git, a revision that names
-//! nothing, and a root no longer trusted, which runs no git.
+//! nothing, and a root no longer trusted, which runs no git; from step 2 steps through a renamed
+//! file's history, and past its ends.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -53,6 +54,7 @@ fn text(report: BlameReport) -> (u64, String, Option<String>) {
             ..
         } => (generation, laid.text.text().to_string(), commit),
         BlameReport::Failed { why, .. } => panic!("failed: {why}"),
+        BlameReport::Said { said, .. } => panic!("said: {said}"),
     }
 }
 
@@ -146,4 +148,123 @@ fn a_root_no_longer_trusted_runs_no_git() {
         next(&got),
         BlameReport::Failed { generation: 5, .. }
     ));
+}
+
+/// `old.txt` made, renamed to `new.txt`, then changed: three revisions, newest last.
+fn renamed(name: &str) -> (Repo, Vec<String>) {
+    let repo = Repo::new(name);
+    repo.write("old.txt", b"one\ntwo\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-q", "-m", "made", "--date=2020-01-01T00:00:00Z"]);
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.git(&[
+        "commit",
+        "-q",
+        "-m",
+        "renamed",
+        "--date=2021-01-01T00:00:00Z",
+    ]);
+    repo.write("new.txt", b"one\nTWO\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&[
+        "commit",
+        "-q",
+        "-m",
+        "changed",
+        "--date=2022-01-01T00:00:00Z",
+    ]);
+    let ids = ["HEAD", "HEAD~1", "HEAD~2"]
+        .map(|revision| String::from_utf8(repo.git(&["rev-parse", revision])).unwrap())
+        .map(|id| id.trim().to_owned());
+    (repo, ids.to_vec())
+}
+
+/// Asks for a step of `by` from `from`, read as `shown`, in `new.txt`'s history.
+fn step(from: Option<&str>, shown: &str, by: isize, generation: u64) -> BlameRequest {
+    BlameRequest::Read {
+        generation,
+        path: b"new.txt".to_vec(),
+        input: Input::Step {
+            from: from.map(str::to_owned),
+            shown: shown.as_bytes().to_vec(),
+            by,
+        },
+        columns: true,
+    }
+}
+
+#[test]
+fn steps_go_through_a_renamed_files_history_and_stop_at_its_ends() {
+    let (repo, ids) = renamed("blame-steps");
+    let (worker, got) = worker(TrustedRoot::for_tests(repo.root.clone()), &repo);
+    let laid = |report: BlameReport| match report {
+        BlameReport::Laid {
+            commit, name, laid, ..
+        } => (
+            commit,
+            String::from_utf8(name).unwrap(),
+            laid.text.text().to_string(),
+        ),
+        BlameReport::Failed { why, .. } => panic!("failed: {why}"),
+        BlameReport::Said { said, .. } => panic!("said: {said}"),
+    };
+    // From the buffer's text, `p` is the newest commit that changed the file.
+    assert!(worker.ask(step(None, "new.txt", -1, 1)));
+    let (commit, name, shown) = laid(next(&got));
+    assert_eq!(
+        (commit.as_deref(), name.as_str()),
+        (Some(ids[0].as_str()), "new.txt")
+    );
+    assert!(shown.lines().nth(1).unwrap().ends_with("│ TWO"), "{shown}");
+    // Two earlier is the first, under its old name.
+    assert!(worker.ask(step(Some(&ids[0]), "new.txt", -2, 2)));
+    let (commit, name, shown) = laid(next(&got));
+    assert_eq!(
+        (commit.as_deref(), name.as_str()),
+        (Some(ids[2].as_str()), "old.txt")
+    );
+    assert!(shown.lines().nth(1).unwrap().ends_with("│ two"), "{shown}");
+    // `n` from it is the rename.
+    assert!(worker.ask(step(Some(&ids[2]), "old.txt", 1, 3)));
+    let (commit, name, _) = laid(next(&got));
+    assert_eq!(
+        (commit.as_deref(), name.as_str()),
+        (Some(ids[1].as_str()), "new.txt")
+    );
+    // Past either end, it says so, and nothing is read.
+    for (from, by) in [
+        (Some(ids[2].as_str()), -1),
+        (Some(ids[0].as_str()), 1),
+        (None, 1),
+    ] {
+        assert!(worker.ask(step(from, "new.txt", by, 4)));
+        assert!(
+            matches!(next(&got), BlameReport::Said { generation: 4, .. }),
+            "{from:?} {by}"
+        );
+    }
+    // The columns of what was read last are laid out again: the step that said no kept it.
+    assert!(worker.ask(BlameRequest::Lay {
+        generation: 5,
+        columns: false
+    }));
+    let (commit, _, shown) = laid(next(&got));
+    assert_eq!(commit.as_deref(), Some(ids[1].as_str()));
+    assert_eq!(shown, "one\ntwo\n");
+}
+
+#[test]
+fn a_step_from_a_revision_that_did_not_change_the_file_starts_from_the_one_before_it() {
+    let (repo, ids) = renamed("blame-step-between");
+    // A commit after the last change, that changes another file.
+    repo.write("other.txt", b"x\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-q", "-m", "other"]);
+    let head = String::from_utf8(repo.git(&["rev-parse", "HEAD"])).unwrap();
+    let (worker, got) = worker(TrustedRoot::for_tests(repo.root.clone()), &repo);
+    assert!(worker.ask(step(Some(head.trim()), "new.txt", -1, 1)));
+    match next(&got) {
+        BlameReport::Laid { commit, .. } => assert_eq!(commit.as_deref(), Some(ids[1].as_str())),
+        other => panic!("{other:?}"),
+    }
 }

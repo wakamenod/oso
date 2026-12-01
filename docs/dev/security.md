@@ -295,7 +295,9 @@ features beyond the browser (T11).
   never reaches git; another buffer's text goes to git on standard input, as a save would write
   it. A revision typed must not read as an option and is resolved to a commit's id first; the
   path goes after `--`. git's output is parsed as untrusted bytes, bounded (100,000 lines, 64
-  MiB), and authors and names are escaped on one line. Its commands are `Person`. An agent may
+  MiB), and authors and names are escaped on one line. Its steps between revisions (step 2) read
+  the file's history with `git log --follow`, bounded (10,000 commits, 4 MiB), and give git only
+  the ids git wrote, whole. Its commands are `Person`. An agent may
   read an annotation over the channel, as a graph's: the file's text it already may read, and
   authors, which are anyone's words.
 - A pull request's review (ADR 0122, step 12b) asks `gh` as the pull request buffers do, from

@@ -88,6 +88,7 @@ fn commit(time: i64, uncommitted: bool) -> Commit {
         author: Vec::new(),
         time,
         uncommitted,
+        previous: None,
     }
 }
 
@@ -186,4 +187,54 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_commits_previous_revision_and_name_are_kept() {
+    let text = format!(
+        "{A} 1 1 1\nauthor A\nauthor-time 1\nprevious {B} old name.txt\nfilename a.txt\n\tone\n\
+         {B} 2 2 1\nauthor B\nauthor-time 0\nboundary\nfilename a.txt\n\ttwo\n\
+         {ZERO} 3 3 1\nprevious nothex a.txt\nfilename a.txt\n\tthree\n"
+    );
+    let blame = parse(text.as_bytes(), 10);
+    assert_eq!(
+        blame.commits[0].previous,
+        Some((B.to_owned(), b"old name.txt".to_vec()))
+    );
+    assert_eq!(blame.commits[1].previous, None);
+    // A previous whose id is no id is none.
+    assert_eq!(blame.commits[2].previous, None);
+}
+
+#[test]
+fn a_history_gives_each_commit_and_its_name_newest_first() {
+    // As `git log -z --format=%H --name-only` writes it: an id, a line break, its name.
+    let bytes = format!("{A}\n\nnew.txt\0{B}\n\nold.txt\0");
+    assert_eq!(
+        super::parse_history(bytes.as_bytes(), b"new.txt", 10),
+        [
+            (A.to_owned(), b"new.txt".to_vec()),
+            (B.to_owned(), b"old.txt".to_vec())
+        ]
+    );
+    // A name in a token of its own, and a commit that names none, as a merge, which keeps the
+    // newer one's.
+    let bytes = format!("{A}\n\0new.txt\0{B}\n\0{ZERO}\n\0old.txt\0");
+    assert_eq!(
+        super::parse_history(bytes.as_bytes(), b"new.txt", 10),
+        [
+            (A.to_owned(), b"new.txt".to_vec()),
+            (B.to_owned(), b"new.txt".to_vec()),
+            (ZERO.to_owned(), b"old.txt".to_vec())
+        ]
+    );
+    assert_eq!(
+        super::parse_history(bytes.as_bytes(), b"new.txt", 1).len(),
+        1
+    );
+    let words: Vec<String> = (super::history_args(b"a b.txt").into_iter())
+        .map(|word| String::from_utf8(word).unwrap())
+        .collect();
+    assert_eq!(&words[..2], ["log", "--follow"]);
+    assert_eq!(&words[words.len() - 3..], ["HEAD", "--", "a b.txt"]);
 }

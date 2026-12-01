@@ -824,6 +824,11 @@ another name of the file. `C-u C-x v g` annotates a revision read in a prompt.
   the colour, a light theme fills its row, behind the current line's band.
 - `RET` goes to the same line in the file, saying when the lines may differ; `v` hides or shows
   the columns; `g` reads it again; `q` leaves it.
+- Revisions (step 2): `p` and `n` the previous and the next revision that changed the file,
+  following renames, with a prefix argument that many; `a` the revision before the line's
+  commit; `j` the line's commit; `w` the buffer's text again; each in the same buffer, point on
+  the same line, the modeline saying `at ID`. `l` shows the graph from the line's commit, `d`
+  and `=` review it filtered to the file, `D` review all its files.
 - Once the file's buffer changes, the modeline says `stale: g reads it again`, and the person's
   save reads it again while it is shown. A revision's annotation says `at ID`.
 - Pull requests (step 5a), through `gh`: the status's head says `PR:       #12 TITLE  open,

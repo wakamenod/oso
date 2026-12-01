@@ -1,11 +1,11 @@
 //! Opening a review in the app (ADR 0122): a review of a scope made, or the one open shown and
 //! read again, and where it shows: in the review layout, the selected window, or nowhere yet
-//! (ADR 0167).
+//! (ADR 0167); and a commit's review filtered to one file, for an annotation (ADR 0209).
 //!
 //! Must not depend on: key presses or how a frame is drawn. Nothing here runs git: the review's
 //! own thread does, started here.
 
-use oso_core::editor::ReviewId;
+use oso_core::editor::{ReviewId, ScopeKind};
 use oso_core::project::ProjectId;
 
 use super::ReviewEvent;
@@ -29,6 +29,27 @@ pub(in crate::app) enum Show {
 }
 
 impl App {
+    /// Opens the review of the commit `id` of `project` as `open_review` does, showing only the
+    /// file git names `path` through the review's filter, or every file with none: an
+    /// annotation's `d` and `D` (ADR 0209, step 2).
+    pub(in crate::app) fn open_commit_review(
+        &mut self,
+        project: ProjectId,
+        id: String,
+        path: Option<&str>,
+    ) {
+        let baseline = self.reviews.baseline(project);
+        let scope = match super::scope::scope_of(ScopeKind::Commit, Some(id), baseline) {
+            Ok(scope) => scope,
+            Err(why) => return self.editor.message(why),
+        };
+        self.editor.set_last_scope(project, ScopeKind::Commit);
+        if let Some(review) = self.open_scope(project, scope, Show::Laid) {
+            let filter = path.and_then(oso_core::review::Filter::new);
+            self.editor.set_review_filter(review, filter);
+        }
+    }
+
     /// Opens a review of `scope` in `project`, or shows the one open and reads it again: as a
     /// request names it, or as a saved review or a restart kept it, a session review with its
     /// own baseline (step 6); and gives its id. `Show::Laid`, as a person's open, shows it in
