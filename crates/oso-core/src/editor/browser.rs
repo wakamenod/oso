@@ -81,6 +81,11 @@ pub enum BrowserRequest {
     LendTo(String),
     /// The person said yes to the host's question whether to lend the page.
     LendConfirmed,
+    /// Read which of the hosts the person let agents open to forget
+    /// (`browser-agent-site-forget`, ADR 0206, "The agent").
+    AgentSitesPrompt,
+    /// Forget the host the prompt's row names: agents are asked again before they open it.
+    ForgetAgentSite(String),
 }
 
 impl Editor {

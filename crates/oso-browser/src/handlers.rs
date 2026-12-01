@@ -264,8 +264,10 @@ pub(crate) struct Pages {
     pub(crate) popups: popups::Popups,
     /// The sites that go to Brave, each a host in ASCII, lowercased (B4f).
     pub(crate) brave_sites: Vec<String>,
-    /// The sites the agent's pages may load, each a host in ASCII, lowercased (B6a).
+    /// The sites the agent's pages may load, each a host in ASCII, lowercased (B6a), and the
+    /// hosts the person let agents open, each only itself.
     pub(crate) agent_sites: Vec<String>,
+    pub(crate) agent_hosts: Vec<String>,
     /// Each agent's request context, by the owner number oso gave it, once its first page asked
     /// for it (B6a).
     pub(crate) agent_contexts: Vec<(u64, agent::AgentContext)>,

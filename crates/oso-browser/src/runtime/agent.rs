@@ -83,6 +83,14 @@ impl Cef {
             sites.iter().map(|site| site.to_ascii_lowercase()).collect();
     }
 
+    /// Sets the hosts the person let agents open (`[browser] agent_sites` aside): hosts in
+    /// ASCII, which this lowercases, each only itself, not its subdomains. From now on a frame
+    /// of an agent's page may load them too, as [`crate::agent_host`] reads an address's host.
+    pub fn set_agent_hosts(&self, hosts: &[String]) {
+        self.hooks.pages().agent_hosts =
+            hosts.iter().map(|host| host.to_ascii_lowercase()).collect();
+    }
+
     /// Lets go of the request context of the agent `owner`, once its pages have closed, so that
     /// its next page starts in a new one, with none of the cookies or storage of the pages
     /// before. A page still open keeps the context it was made in.

@@ -67,7 +67,8 @@ impl App {
     ) -> Option<BufferId> {
         // Absolute without touching the file system, so the UI never waits.
         let path = std::path::absolute(&path).unwrap_or(path);
-        let visiting = Buffer::visiting(path.clone());
+        let mut visiting = Buffer::visiting(path.clone());
+        super::agent::withhold_agent_sites(&mut visiting, &path);
         // The mode's indentation, under which the loader reads EditorConfig before it builds
         // the display map; adding the buffer gives it the mode's indent size and style until
         // then (ADR 0115).

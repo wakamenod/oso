@@ -6,7 +6,7 @@
 //! Must not depend on: sockets, threads or the loader's internals; it visits as the app
 //! does, and watches the buffer.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use oso_core::buffer::{BufferId, Verdict};
@@ -67,6 +67,14 @@ impl App {
         // A file a buffer already visits by this path is shown in it, without a load, if it
         // may be (ADR 0094). It counts toward no limit.
         let path = std::path::absolute(&path).unwrap_or(path);
+        // The hosts agents may open are the person's to change, never an agent's (ADR 0206).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if super::super::browser::is_remembered_file(&path) {
+            self.agent_log("open: refused");
+            return refused(
+                "that file lists the sites the person lets agents open: it is theirs to change",
+            );
+        }
         let open = self
             .editor
             .buffers()
@@ -339,6 +347,17 @@ fn reusable(buffer: &oso_core::buffer::Buffer) -> Option<&'static str> {
         Unshowable::OwnKeys => "the file is open in a buffer whose keys are the person's",
         Unshowable::Withheld => "the file is open in a buffer only the person reads",
     })
+}
+
+/// Withholds `buffer`, which visits `path`, from agents if `path` is the file of the hosts the
+/// person lets agents open, which is theirs to change, never an agent's (ADR 0206).
+pub(in crate::app) fn withhold_agent_sites(buffer: &mut oso_core::buffer::Buffer, path: &Path) {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    if super::super::browser::is_remembered_file(path) {
+        buffer.withhold_from_agents();
+    }
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    let _ = (buffer, path);
 }
 
 #[cfg(test)]

@@ -30,16 +30,16 @@ impl App {
             AgentRefusal::Popup => "a new window",
         };
         let host = super::super::names::host_of(&address).unwrap_or_else(|| "an address".into());
-        let said = format!("{what} at {host}, which is not on the list");
+        let said = if refusal == AgentRefusal::MainFrame {
+            // Only `browser_open` asks the person (the author's choice).
+            format!("{what} at {host}, which is not on the list: browser_open it to ask the person")
+        } else {
+            format!("{what} at {host}, which is not on the list")
+        };
         self.agent_logged(buffer, &format!("refused {what}"), &address);
         self.agent_refusal_noted(buffer, &said);
         if refusal == AgentRefusal::MainFrame {
-            let said = format!(
-                "{}: {}",
-                fence::line(&said),
-                "ask the person to list the site in [browser] agent_sites if it should open"
-            );
-            self.agent_open_answered(buffer, Err(said));
+            self.agent_open_answered(buffer, Err(fence::line(&said)));
         }
     }
 

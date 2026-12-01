@@ -210,6 +210,8 @@ impl App {
                 | BrowserRequest::EndLoan(_)
                 | BrowserRequest::LendTo(_)
                 | BrowserRequest::LendConfirmed
+                | BrowserRequest::AgentSitesPrompt
+                | BrowserRequest::ForgetAgentSite(_)
                 | BrowserRequest::QuoteNext => {}
             }
         }
