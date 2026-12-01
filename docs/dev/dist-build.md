@@ -7,13 +7,15 @@ stapled) is built on the Mac mini that hosts the CI runners, by a macOS user kep
 Developer ID key and the notarytool profile. It builds only a `dist-N` tag that you signed, and
 only when you ask it to over ssh.
 
-This page sets it up, installs the Rust toolchain it builds with, and makes a dist. You do all of it by hand. No
-step is run by CI or by an agent.
+This page sets it up, installs the Rust toolchain it builds with, makes a dist and publishes
+it to a private repository of yours, where your work Mac reads it
+([ADR 0211](adr/0211-publishing-a-dist.md)). You do all of it by hand. No step is run by CI or
+by an agent.
 
 Placeholders: `dist` is the user's name; any other name works if you use it everywhere.
 `HOST` is the Mac mini's name on your network. `PROFILE` is the name you give the notarytool
-profile. `N` is the dist's number. None of these, nor the identity or the Team ID, go into the
-repository.
+profile. `N` is the dist's number. `OWNER/DISTS` is the private repository dists are published
+to. None of these, nor the identity, the Team ID or a token, go into the repository.
 
 ## What it needs
 
@@ -24,7 +26,7 @@ repository.
 - The Rust toolchain, installed by an admin in `/usr/local/oso-dist` (step 4).
 - Remote Login on (System Settings → General → Sharing).
 - On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. They
-  can be one key.
+  can be one key. `gh`, logged in to your GitHub account, to publish.
 
 ## 1. Create the user (as an admin)
 
@@ -233,6 +235,41 @@ before an admin removes it: a build may have left it.
 If it stops, read the error: a refused tag builds nothing, and after a failed `just dist` N is
 still unused, so run it again, or tag a fixed commit with a higher N. If it says another build holds
 `~/oso-dist/lock` and none runs, remove that folder as an admin.
+
+## 6. Publish a dist
+
+**Once, the private repository:** on your own Mac, make it private, with a README so that it
+has a default branch, and keep nothing else in it but what publishing writes:
+
+```sh
+gh repo create OWNER/DISTS --private --add-readme
+```
+
+**Each dist,** after step 5 printed its SHA-256, on your own Mac:
+
+```sh
+export OSO_DIST_HOST=dist@HOST OSO_DIST_REPOSITORY=OWNER/DISTS   # in your shell profile
+just dist-publish N
+```
+
+It takes the zip with `ssh dist@HOST get dist-N`, which writes the zip and nothing else. It
+unpacks it into a private folder and checks it again: the signature
+(`codesign --verify --strict --deep`), the stapled ticket, Gatekeeper's "Notarized Developer
+ID", the dist mark, the version and the CEF version. Then, with your `gh` login, it makes a
+draft release `dist-N` with the zip, reads it back, adds the line to `dists.txt` (the first
+publish makes the file), and makes the release public. It prints the SHA-256: it is the one
+step 5 printed.
+
+If it stops after the draft, the draft stays and `dists.txt` does not list it: delete the draft
+(`gh release delete dist-N --repo OWNER/DISTS`) and run it again. If it says `dists.txt` lists
+`dist-N` but the release is still a draft, publish it with
+`gh release edit dist-N --repo OWNER/DISTS --draft=false`.
+
+**The work Mac's token:** in GitHub → Settings → Developer settings → Fine-grained tokens,
+make one with `OWNER/DISTS` as its only repository, Contents read-only as its only permission,
+and an expiry of at most a year. It goes into the work Mac's keychain; how oso reads it comes
+with the update that uses it. Make a new one before it expires, and revoke a token you no longer
+use.
 
 ## Removing it
 
