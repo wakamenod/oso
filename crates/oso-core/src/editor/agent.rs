@@ -1,7 +1,7 @@
 //! What the editor knows of the agent channel (ADR 0085): whether it is on and whether an
 //! agent is connected, for the modeline; what a person asked of it, for the host; the
-//! prompts the channel caused, labelled for the person; and `*Agent*`, the list of what was
-//! asked over it.
+//! prompts the channel caused, labelled for the person; `*Agent*`, the list of what was
+//! asked over it; and `*Browser log*`, what agents did in pages (ADR 0206, B6a).
 //!
 //! Must not depend on: sockets, threads or the host's channel; the host says what holds, and
 //! takes what was asked.
@@ -19,6 +19,9 @@ pub(crate) const AGENT_LABEL: &str = "Agent: ";
 
 /// The most rows `*Agent*` keeps; the oldest goes first.
 pub(crate) const MAX_AGENT_LOG: usize = 1000;
+
+/// The name of the internal buffer that lists what agents did in pages (ADR 0206, B6a).
+pub(crate) const BROWSER_LOG: &str = "*Browser log*";
 
 /// Whether the agent channel is on, for the modeline.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -46,6 +49,8 @@ pub(super) struct Agent {
     /// is the agent's too.
     answered: bool,
     log: Option<BufferId>,
+    /// `*Browser log*`, once something was logged there.
+    browser_log: Option<BufferId>,
     /// The open marks the person's commands let go, for the host (ADR 0118).
     pub(super) released: Vec<(BufferId, crate::buffer::Starts)>,
 }
@@ -141,6 +146,32 @@ impl Editor {
         self.add_row(id, &row, super::messages::Keep::Rows(MAX_AGENT_LOG));
     }
 
+    /// Adds a row to `*Browser log*`, which is made the first time, withheld from agents, as
+    /// its rows name the sites agents' pages went to (ADR 0206, B6a). It keeps as many rows as
+    /// `*Agent*`. `row` is one line, which the caller builds: never text an agent typed.
+    pub fn browser_log(&mut self, row: &str) {
+        let id = match self.agent.browser_log {
+            Some(id) if self.buffer(id).is_some() => id,
+            _ => {
+                let mut buffer = Buffer::internal(BROWSER_LOG);
+                buffer.withhold_from_agents();
+                let id = self.add_buffer(buffer);
+                self.agent.browser_log = Some(id);
+                id
+            }
+        };
+        let row: String = row
+            .chars()
+            .map(|c| if c.is_control() { ' ' } else { c })
+            .collect();
+        self.add_row(id, &row, super::messages::Keep::Rows(MAX_AGENT_LOG));
+    }
+
+    /// The buffer `*Browser log*`, once something was logged there.
+    pub(super) fn browser_log_buffer(&self) -> Option<BufferId> {
+        self.agent.browser_log
+    }
+
     /// The buffer `*Agent*`, once something was logged there.
     pub(super) fn agent_log_buffer(&self) -> Option<BufferId> {
         self.agent.log
@@ -149,7 +180,7 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
-    use super::{AGENT_LOG, AgentChannel, MAX_AGENT_LOG};
+    use super::{AGENT_LOG, AgentChannel, BROWSER_LOG, MAX_AGENT_LOG};
     use crate::editor::Editor;
 
     #[test]
@@ -209,5 +240,30 @@ mod tests {
         assert_eq!(text.lines().count(), MAX_AGENT_LOG);
         assert!(text.starts_with("run forward-char 1 ok\n"), "{text:.40}");
         assert!(text.ends_with(&format!("run forward-char {MAX_AGENT_LOG} ok\n")));
+    }
+
+    #[test]
+    fn the_browser_log_is_one_row_each_and_withheld_from_agents() {
+        let mut editor = Editor::default();
+        editor.browser_log("browser_open *web: docs.rs* https://docs.rs/\u{7}x\nok");
+        let id = editor.buffer_named(BROWSER_LOG).unwrap();
+        let buffer = editor.buffer(id).unwrap();
+        assert!(buffer.withheld_from_agents());
+        assert_eq!(
+            buffer.text().to_string(),
+            "browser_open *web: docs.rs* https://docs.rs/ x ok\n"
+        );
+        editor.browser_log("browser_close *web: docs.rs* ok");
+        assert_eq!(editor.buffer_named(BROWSER_LOG), Some(id));
+        assert_eq!(
+            editor
+                .buffer(id)
+                .unwrap()
+                .text()
+                .to_string()
+                .lines()
+                .count(),
+            2
+        );
     }
 }

@@ -10,8 +10,9 @@ use oso_platform::library::Library;
 
 use crate::capi::{
     cef_app_t, cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dictionary_value_t,
-    cef_main_args_t, cef_request_context_t, cef_settings_t, cef_string_list_t, cef_string_map_t,
-    cef_string_t, cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
+    cef_main_args_t, cef_request_context_handler_t, cef_request_context_settings_t,
+    cef_request_context_t, cef_settings_t, cef_string_list_t, cef_string_map_t, cef_string_t,
+    cef_string_userfree_t, cef_task_t, cef_thread_id_t, cef_window_info_t,
 };
 
 /// The functions, each with the signature its header gives for the pinned API version.
@@ -65,6 +66,13 @@ pub(crate) struct Table {
     pub(crate) string_list_append: unsafe extern "C" fn(cef_string_list_t, *const cef_string_t),
     /// `void cef_string_list_free(cef_string_list_t)`.
     pub(crate) string_list_free: unsafe extern "C" fn(cef_string_list_t),
+    /// `cef_request_context_t* cef_request_context_create_context(const
+    /// cef_request_context_settings_t*, cef_request_context_handler_t*)` (B6a).
+    pub(crate) request_context_create_context: unsafe extern "C" fn(
+        *const cef_request_context_settings_t,
+        *mut cef_request_context_handler_t,
+    )
+        -> *mut cef_request_context_t,
 }
 
 impl Table {
@@ -100,6 +108,7 @@ impl Table {
             string_list_alloc: find!(c"cef_string_list_alloc"),
             string_list_append: find!(c"cef_string_list_append"),
             string_list_free: find!(c"cef_string_list_free"),
+            request_context_create_context: find!(c"cef_request_context_create_context"),
         })
     }
 }

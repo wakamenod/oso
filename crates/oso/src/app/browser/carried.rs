@@ -20,7 +20,8 @@ impl App {
         let pages: Vec<(BufferId, Value)> = {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter())
-                .filter(|page| !page.gone)
+                // An agent's page stays: it is its connection's, which a restart ends (B6a).
+                .filter(|page| !page.gone && page.agent.is_none())
                 .filter_map(|page| {
                     let name = self.editor.buffer(page.buffer)?.name();
                     let (address, title) = page.carried();

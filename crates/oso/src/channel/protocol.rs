@@ -20,6 +20,7 @@
 //! - `diagnostics`: `{"buffer": 3, "project": true}` gives the language servers' diagnostics
 //!   of a buffer, the selected one by default, or of its whole project (ADR 0138, step 11).
 //! - The session methods, one for each session tool (ADR 0121), in [`sessions`].
+//! - The browser methods, one for each browser tool (ADR 0206, B6a), in [`browser`].
 //! - `permission`: a native session's bridge asks the person about a call (ADR 0165, step 2), in
 //!   [`permission`]. Only the sessions' socket answers it; the agent channel refuses it.
 //! - `move_wait`: no parameters. Held up to [`MOVE_WAIT_WITHIN`] and answered only for the
@@ -71,6 +72,7 @@ pub const METHODS: [&str; 10] = [
     "permission",
 ];
 
+pub mod browser;
 pub mod mode;
 pub mod permission;
 pub mod sessions;
@@ -119,6 +121,8 @@ pub enum Op {
     Diagnostics(DiagnosticsOf),
     /// A session tool's call (ADR 0121).
     Session(sessions::Call),
+    /// A browser tool's call (ADR 0206, B6a).
+    Browser(browser::Call),
     /// The bridge of a session that moves into a space waits for its turn to end (ADR 0151,
     /// step 2): the reply names the process the bridge stops, if its own parent. No tool calls
     /// it: the bridge does, after the reply to its `move_to_space`.
@@ -199,9 +203,13 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
         "diagnostics" => Method::Ui(Op::Diagnostics(
             parse_diagnostics(&parts.params).map_err(bad)?,
         )),
-        other => match sessions::parse(other, &parts.params) {
-            Some(call) => Method::Ui(Op::Session(call.map_err(bad)?)),
-            None => return Err(parts.unknown()),
+        other => match (
+            sessions::parse(other, &parts.params),
+            browser::parse(other, &parts.params),
+        ) {
+            (Some(call), _) => Method::Ui(Op::Session(call.map_err(bad)?)),
+            (None, Some(call)) => Method::Ui(Op::Browser(call.map_err(bad)?)),
+            (None, None) => return Err(parts.unknown()),
         },
     };
     Ok(Request { id, method })
@@ -591,6 +599,7 @@ mod tests {
         for method in dev {
             assert!(!METHODS.contains(&method), "{method}");
             assert!(!super::sessions::METHODS.contains(&method), "{method}");
+            assert!(!super::browser::METHODS.contains(&method), "{method}");
             let message = error(&json!({ "method": method }).to_string());
             assert!(message.starts_with("unknown method"), "{method}: {message}");
         }

@@ -206,6 +206,7 @@ impl App {
         self.forget_undo_of(None);
         self.orphan_questions(None);
         self.drop_agent_opens(None);
+        self.agent_browser_gone(None);
         self.agent.opened.clear();
         self.agent_log("the agent channel is off");
         self.editor.message("Agent channel off");

@@ -6,8 +6,8 @@
 use serde_json::{Map, Value, json};
 
 use super::super::wire::short;
-use super::session_tools;
 use super::{INSTRUCTIONS, MCP_VERSIONS};
+use super::{browser_tools, session_tools};
 
 /// The channel's method and parameters for the tool `name`.
 pub(super) fn channel_request(
@@ -37,8 +37,9 @@ pub(super) fn channel_request(
         "change" => ("run", run("change")?),
         "open" => ("open", only(&["path", "line"])?),
         "cancel" => ("cancel", only(&[])?),
-        _ => match session_tools::method(name) {
-            // A session tool is the channel's method of its name (ADR 0121).
+        _ => match session_tools::method(name).or_else(|| browser_tools::method(name)) {
+            // A session tool is the channel's method of its name (ADR 0121), and so is a
+            // browser tool (ADR 0206, B6a).
             Some((method, names)) => (method, only(names)?),
             None => return Err(format!("no tool {:?}", short(name))),
         },
@@ -92,13 +93,26 @@ pub(super) fn tool(
     })
 }
 
+/// Whether this build has the browser, whose tools it then lists (ADR 0206, B6a).
+pub(super) const BROWSER: bool = cfg!(all(
+    feature = "browser",
+    target_os = "macos",
+    target_arch = "aarch64"
+));
+
 /// The tools, those that only read first, and `permission` last if the bridge `asks` for a
 /// native session (ADR 0165, step 2).
 pub(super) fn tools(asks: bool) -> Value {
     let mut tools = reading_tools();
     tools.extend(session_tools::reading());
+    if BROWSER {
+        tools.extend(browser_tools::reading());
+    }
     tools.extend(acting_tools());
     tools.extend(session_tools::acting());
+    if BROWSER {
+        tools.extend(browser_tools::acting());
+    }
     if asks {
         tools.push(super::permission::listed());
     }

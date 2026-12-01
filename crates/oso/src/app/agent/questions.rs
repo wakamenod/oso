@@ -168,6 +168,15 @@ impl App {
         }
     }
 
+    /// The question `id`, which `connection`'s request opened outside a command, as a browser's
+    /// start (ADR 0206, B6a): that connection's, closed when it goes, and taking no answer until
+    /// a quiet moment.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(in crate::app) fn note_agent_question(&mut self, id: PromptId, connection: Connection) {
+        self.agent.caused.push((id, connection));
+        self.agent.quiet_since = Some(Instant::now());
+    }
+
     /// Forgets the questions the agent caused that have closed, and takes on those that the
     /// person's `y` to one of them opened: they are the same connection's, so that its
     /// `cancel` closes them and they close when it goes (ADR 0085).

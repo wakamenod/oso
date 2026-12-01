@@ -23,7 +23,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
-use super::names::{buffer_name, note_title, shown_text};
+use super::names::{buffer_name, page_note, shown_text};
 use super::{Phase, points, whole_pixels};
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
@@ -65,6 +65,8 @@ pub(super) struct Page {
     noted: String,
     /// Its snapshot, and whether its view is hidden for a float over it (B3c).
     pub(super) shot: super::shots::Shot,
+    /// The agent connection whose page it is (B6a), in a request context of its own.
+    pub(super) agent: Option<crate::channel::Connection>,
 }
 
 impl Page {
@@ -87,6 +89,7 @@ impl Page {
             certificate_refused: None,
             noted: String::new(),
             shot: super::shots::Shot::default(),
+            agent: None,
         }
     }
 
@@ -181,6 +184,7 @@ impl App {
         self.start_browser_for_pages();
         self.sync_brave_sites();
         self.place_pages();
+        self.open_agent_browsers();
         self.keep_popup_spare();
         self.sync_page_focus();
         self.discard_hidden_pages();
@@ -224,6 +228,7 @@ impl App {
                 matches!(engine.phase, Phase::Running)
                     && page.id.is_none()
                     && page.ended.is_none()
+                    && page.agent.is_none()
                     && place.is_some()
             };
             if opens && let Some((window, frame)) = place {
@@ -252,10 +257,13 @@ impl App {
                 (None, Some(_)) => {
                     page.shot.forget();
                     view.set_hidden(true);
-                    cef.set_hidden(id, true);
                     log::debug!("the browser's page {id:?} is shown nowhere: hidden");
                     page.place = None;
-                    page.hidden_since = Some(Instant::now());
+                    // An agent's page goes on for its agent, and is never discarded (B6a).
+                    if page.agent.is_none() {
+                        cef.set_hidden(id, true);
+                        page.hidden_since = Some(Instant::now());
+                    }
                 }
                 (None, None) => {}
             }
@@ -390,7 +398,12 @@ impl App {
                     let note = if page.certificate_refused.is_some() {
                         "certificate refused".to_owned()
                     } else {
-                        page_note(&page.title, &page.address, page.loading)
+                        page_note(
+                            &page.title,
+                            &page.address,
+                            page.loading,
+                            page.agent.is_some(),
+                        )
                     };
                     (note != page.noted).then(|| {
                         page.noted.clone_from(&note);
@@ -567,54 +580,14 @@ fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     text
 }
 
-/// What a page buffer's modeline says after `Page`: its `title`, cleaned as a terminal's is,
-/// whether its `address` is `https` or `not secure`, and, while it loads, how far.
-fn page_note(title: &str, address: &str, loading: Option<u8>) -> String {
-    let mut parts = Vec::new();
-    let title = note_title(title);
-    if !title.is_empty() {
-        parts.push(title);
-    }
-    let scheme = address
-        .split_once(':')
-        .map(|(scheme, _)| scheme.to_ascii_lowercase());
-    match scheme.as_deref() {
-        Some("https") => parts.push("https".into()),
-        Some("http" | "data") => parts.push("not secure".into()),
-        _ => {}
-    }
-    if let Some(percent) = loading {
-        parts.push(format!("loading {percent}%"));
-    }
-    parts.join("  ")
-}
-
 #[cfg(test)]
 mod tests {
     use oso_core::editor::Editor;
 
     use std::time::{Duration, Instant};
 
-    use super::{Hidden, Page, hidden_past, page_note, placeholder};
+    use super::{Hidden, Page, hidden_past, placeholder};
     use crate::app::browser::names::shown_text;
-
-    #[test]
-    fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
-        assert_eq!(
-            page_note("Example", "https://example.com/", Some(40)),
-            "Example  https  loading 40%"
-        );
-        assert_eq!(page_note("", "http://example.com/", None), "not secure");
-        assert_eq!(page_note("T", "data:text/html,x", None), "T  not secure");
-        assert_eq!(page_note("", "about:blank", None), "");
-        // A site's bidi, invisible and control characters never reach the modeline.
-        assert_eq!(
-            page_note("a\u{202e}b\u{200b}c\nd", "HTTPS://x/", None),
-            "abcd  https"
-        );
-        let long = "é".repeat(300);
-        assert!(page_note(&long, "about:blank", None).len() <= 256);
-    }
 
     #[test]
     fn the_pages_hidden_longest_close_past_the_count_and_a_shown_one_never() {
@@ -665,6 +638,7 @@ mod tests {
             certificate_refused: None,
             noted: String::new(),
             shot: super::super::shots::Shot::default(),
+            agent: None,
         }
     }
 

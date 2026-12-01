@@ -1,0 +1,87 @@
+//! The browser's tools (ADR 0206, B6a): listed only by a build with the browser, and each the
+//! channel's method of its name.
+//!
+//! Must not depend on: a socket; the bridge's stand-in channel records what it was asked.
+
+use std::rc::Rc;
+
+use serde_json::json;
+
+use super::{bridge, call, response};
+
+/// The tools `tools/list` gives, in order: the browser's only in a build with it.
+pub(super) fn listed_tools() -> Vec<&'static str> {
+    let browser = |list: &[&'static str]| {
+        if super::super::tools::BROWSER {
+            list.to_vec()
+        } else {
+            Vec::new()
+        }
+    };
+    [
+        vec![
+            "state",
+            "text",
+            "diagnostics",
+            "commands",
+            "session_list",
+            "session_state",
+            "worktree_list",
+            "space_status",
+        ],
+        browser(&["browser_pages", "browser_text", "browser_tree"]),
+        vec![
+            "look",
+            "change",
+            "open",
+            "cancel",
+            "worktree_remove",
+            "start_worktree_session",
+            "session_start",
+            "draft_set",
+            "move_to_space",
+            "session_resume",
+            "session_rename",
+            "space_add_repo",
+            "session_archive",
+            "session_answer",
+        ],
+        browser(&["browser_open", "browser_close"]),
+    ]
+    .concat()
+}
+
+#[test]
+fn browser_tools_become_the_channels_methods_of_their_names() {
+    let asked = Rc::default();
+    let mut bridge = bridge(&asked);
+    response(
+        &mut bridge,
+        &call("browser_text", &json!({ "page": 3, "offset": 5 })),
+    );
+    response(
+        &mut bridge,
+        &call("browser_open", &json!({ "address": "https://docs.rs/" })),
+    );
+    let calls = asked.borrow().calls.clone();
+    assert_eq!(
+        calls,
+        [
+            ("browser_text".to_owned(), json!({ "page": 3, "offset": 5 })),
+            (
+                "browser_open".to_owned(),
+                json!({ "address": "https://docs.rs/" })
+            ),
+        ]
+    );
+    // No tool takes a script.
+    let script = response(
+        &mut bridge,
+        &call(
+            "browser_open",
+            &json!({ "address": "https://docs.rs/", "script": "alert(1)" }),
+        ),
+    );
+    assert_eq!(script["error"]["code"], -32602);
+    assert_eq!(asked.borrow().calls.len(), 2);
+}

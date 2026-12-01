@@ -20,13 +20,14 @@ use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::time::Duration;
 
+mod agent;
 mod downloads;
 mod questions;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, STATE_DISABLED, cef_browser_host_t,
     cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
-    cef_main_args_t, cef_settings_t, cef_window_info_t,
+    cef_main_args_t, cef_request_context_t, cef_settings_t, cef_window_info_t,
 };
 use crate::devtools::{self, Request};
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, Registration, give_back, id_of};
@@ -113,6 +114,8 @@ pub struct Cef {
     observer: *mut cef_dev_tools_message_observer_t,
     /// The id of oso's next DevTools message.
     next_id: Cell<c_int>,
+    /// The agent's client and its context's handler (B6a).
+    agent: handlers::agent::AgentObjects,
     /// Neither `Send` nor `Sync`: CEF's browser process runs on the main thread.
     _main_thread: PhantomData<*const ()>,
 }
@@ -189,6 +192,7 @@ impl Framework {
             client: handlers.client,
             observer: handlers.observer,
             next_id: Cell::new(1),
+            agent: handlers.agent,
             _main_thread: PhantomData,
         })
     }
@@ -211,6 +215,20 @@ impl Cef {
         height: u32,
         address: &str,
     ) -> Option<PageId> {
+        // No extra information and the global request context.
+        self.make_page(parent, (width, height), address, self.client, None)
+    }
+
+    /// Opens `address` in a new page of `client`'s, in `context` or the global request context,
+    /// a view CEF puts in `parent` at its top left, `width` x `height` points.
+    fn make_page(
+        &self,
+        parent: NonNull<c_void>,
+        (width, height): (u32, u32),
+        address: &str,
+        client: *mut cef_client_t,
+        context: Option<NonNull<cef_request_context_t>>,
+    ) -> Option<PageId> {
         // SAFETY: CEF's structures hold integers, pointers and optional functions, for which
         // all zeros are valid.
         let mut window: cef_window_info_t = unsafe { std::mem::zeroed() };
@@ -227,16 +245,22 @@ impl Cef {
         browser_settings.javascript_access_clipboard = STATE_DISABLED;
         browser_settings.javascript_dom_paste = STATE_DISABLED;
         let address = CefText::new(address);
+        let context = context.map_or(std::ptr::null_mut(), NonNull::as_ptr);
+        // CEF gives back the reference a structure of its own passed to it comes with: one is
+        // added for the call, as oso keeps its own.
+        // SAFETY: null or a valid context oso holds a reference to, on the main thread.
+        unsafe { handlers::add_reference(context) };
         // SAFETY: the structures and the address live over the call, which copies them; the
-        // client lives for good; no extra information and the global request context.
+        // client lives for good, and the context while oso holds its reference; no extra
+        // information.
         let browser = unsafe {
             (self.hooks.table.create_browser_sync)(
                 &window,
-                self.client,
+                client,
                 &address.as_cef(),
                 &browser_settings,
                 std::ptr::null_mut(),
-                std::ptr::null_mut(),
+                context,
             )
         };
         let browser = NonNull::new(browser)?;
@@ -486,6 +510,9 @@ impl Cef {
     pub fn shutdown(self) -> Result<(), Self> {
         if self.open_pages() > 0 {
             return Err(self);
+        }
+        for owner in self.agent_owners() {
+            self.forget_agent_context(owner);
         }
         // SAFETY: CEF started on this thread and every browser has closed.
         unsafe { (self.hooks.table.shutdown)() };

@@ -134,6 +134,12 @@ impl Configuration {
         &self.in_force.brave_sites
     }
 
+    /// `[browser] agent_sites`: the hosts an agent's pages may load (ADR 0206, B6a).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn agent_sites(&self) -> &[String] {
+        &self.in_force.agent_sites
+    }
+
     /// `[browser] extensions`: the extensions to load from the browser's next start (ADR
     /// 0206, B5).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]

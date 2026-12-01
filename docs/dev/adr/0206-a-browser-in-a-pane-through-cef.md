@@ -2158,3 +2158,98 @@ thread about 300 ms with uBlock Origin Lite, so it now waits for the person's in
   unpacked manifest would save about 130 ms, but the extension's settings could then no longer
   turn those filter lists on. Nothing changes until the author decides.
 - **No new public items.**
+
+### B6a. The agent's pages, its list, and what it reads
+
+The author's answers for B6, through the orchestrator (2026-12-01), each the recommended one:
+an agent's page shows in no window and goes on drawing, and the person sees it with `C-x b`
+(Q1); the tree is Chromium's accessibility tree (Q2); the list limits the loads of main frames
+and other frames, not other requests (Q3); a lent page stays lent while its host is the same
+(Q4); a lent page allows everything but `browser_open`, its fields' values hidden and no typing
+in a password or card field, no click in an extension's or another origin's frame (Q5); an
+agent's page's new window is refused and said (Q6); at most 4 agent's pages at once, closed when
+their connection goes or with `browser_close`, which the plan gains (Q7); and three pull
+requests, B6a (the context, the list, opening, reading and the log), B6b (acting) and B6c
+(lending) (Q8).
+
+- **The agents' contexts** (`oso_browser::handlers::agent`, `runtime/agent.rs`): an agent's
+  pages are made with a client of their own in a request context of its connection's own with no
+  cache path, which CEF keeps in memory (`cef_request_context_create_context`), so two agents
+  share no cookie or storage. A connection's first page makes its context
+  (`Cef::agent_ready`, by an owner number the app gives the connection), and no page is made
+  until CEF says it is ready (`OnRequestContextInitialized`, `Event::AgentReady`): one made
+  before stopped oso. Once none of a connection's pages is left, oso lets its context go
+  (`Cef::forget_agent_context`). A structure of CEF's that oso passes to CEF loses a reference
+  there, so oso adds one first (`handlers::add_reference`): without it, a second page in the
+  same context stopped oso.
+- **An agent does not start the browser on its own** (the author's choice, 2026-12-01): CEF's
+  start starts processes, loads the person's extensions and writes their profile (ADR 0085's
+  rule for `Person`). A `browser_open` while CEF has not started asks the person, as the
+  channel's other questions do (`agent/start.rs`): "Agent: An agent asks to start the browser
+  for HOST. Start it? (y or n)", the host in ASCII, opened once the person is free, answered
+  only from the window after a quiet moment, its reply held until then. `y` starts CEF and
+  opens the page; `n` or `C-g` refuses it, and the agent is told. One such question at a time:
+  another agent's `browser_open` meanwhile is refused, to try again. Its connection going
+  closes it.
+- **What an agent's page is refused**, in its client: every frame, the main one and the others,
+  redirects included, loads only `about:blank`, `about:srcdoc` and an address whose host the
+  list holds, over `https:`, or over `http:` on the person's own machine (`localhost`,
+  `127.0.0.1`, `[::1]`), never with a user or a password, nor longer than the 4,096 UTF-16
+  units oso reads of it, whose user could pass for a listed host where it is cut; a main frame never loads a site that goes to Brave, which it does not
+  open either. What was stopped comes as `Event::AgentRefused`. A new window is refused and
+  said; a JavaScript dialog is dismissed (an `alert` closed, a `confirm` no, a `prompt`
+  nothing, a page always let go); an authentication gets no credentials; a file chooser is
+  cancelled; nothing downloads; permissions are refused as for every page. Nothing of an
+  agent's page reaches the person as a question, and what it is refused goes to
+  `*Browser log*`, never the echo area.
+- **The list:** `[browser] agent_sites` in `config.toml`, hosts as `brave_sites` takes them,
+  each with its subdomains, none by default; given to CEF when it changes
+  (`Cef::set_agent_sites`) and checked by the app before a load (`oso_browser::agent_site`).
+- **The channel's methods** (`channel/protocol/browser.rs`) and `oso mcp`'s tools of the same
+  names, listed only by a build with the browser (`channel/mcp/browser_tools.rs`):
+  `browser_open` (an address, in a new page or the agent's page `page`; it answers once the
+  load ends, or within 8 s, saying it still loads), `browser_pages`, `browser_text`,
+  `browser_tree` (a page and an `offset`) and `browser_close`. `browser_open` and
+  `browser_close` wait while the person is in the middle of something, as `run` does; the
+  others answer as `text` does. A build without the browser refuses them all. A connection
+  sees only its own pages, by their buffers' ids.
+- **The pages** are page buffers (`app/browser/agent.rs`), named as any, marked `agent` first in
+  their modeline, opened in a hidden view the size of the selected window's text, never
+  discarded, never carried over a restart, never in the history; a person who shows one with
+  `C-x b` sees it as any page. Checked: a page shown in no window for 18 s ran its animation
+  frames and timers throughout.
+- **What an agent reads** (`app/browser/agent/reading.rs`): a page's text by B4c's script in an
+  isolated world, and its tree by `Accessibility.getFullAXTree` (`devtools::Request::AxTree`),
+  each read off the UI thread (`oso-agent-read`), the tree at most 100,000 nodes into at most
+  5,000 rows of a role, a name, `[ref=n]` for a node with a DOM node and its state
+  (`agent/tree.rs`, with a proptest fuzz target), from an answer of at most 8 MiB, kept while the
+  page shows the same address, given in parts of at most 64 KiB with `next_offset`, a byte or a
+  row from which the next part starts. Every title, address, text and tree is a
+  site's text (`agent/fence.rs`): a body goes between two lines with a word drawn for that reply,
+  control characters as spaces, bidi and invisible characters as `[U+XXXX]`, and each reply
+  says that its text is a web page's, not oso's or the person's.
+- **`*Browser log*`** (oso-core's `Editor::browser_log`), internal, withheld from agents and
+  listed for the person: each open, load, refusal and close, with the page's buffer and the
+  address without its query or fragment, or only the host of an open refused before it loaded,
+  at most 1,000 rows.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state directory and
+  configuration with `agent_sites = ["127.0.0.1"]`, the dev probe extension loaded, pages
+  served on 127.0.0.1, a test client of the channel): the person's page sent its cookie and the
+  agent's page none; `Target.getTargets`, in an uncommitted build, showed the probe's service
+  worker in the person's context only; the agent's addresses were neither in oso's history nor
+  in the profile; a redirect to 127.0.0.2 and a frame at `localhost` were stopped and said;
+  dialogs were dismissed and a window opened with no gesture got `null`; a fifth page was
+  refused, and the four closed when the client went; text and tree came fenced, a page's own
+  `<<<end …>>>` inside the fence. Then, with two clients and CEF not started: the first `browser_open`
+  asked the person; `n` refused it and started nothing, `y` started CEF and opened the page; a
+  cookie the first client's page set was sent by its later page and not by the second client's,
+  whose `browser_pages` listed only its own page and which was refused the first's.
+- **Open: CEF's content settings.** Setting one on the agent's context
+  (`set_content_setting`) stopped oso, inside the framework, before and after the context was
+  ready, as B4d's preference API did; B6a sets none.
+- **What the person types** into an agent's page shown with `C-x b` is in its tree, a field's
+  `value`, as the agent reads it; a password field's Chromium hides.
+- **New public items:** in oso-browser, `AgentRefusal`, `agent_site`, `Event::AgentRefused`,
+  `Event::AgentReady`, `Cef::agent_ready`, `Cef::open_agent`, `Cef::set_agent_sites`,
+  `Cef::forget_agent_context`, `Cef::agent_owners` and `devtools::Request::AxTree`; in oso-core,
+  `Editor::browser_log`.

@@ -543,6 +543,7 @@ fn serve<W: Write>(
     }
 }
 
+mod browser_tools;
 mod connecting;
 mod moving;
 mod permission;

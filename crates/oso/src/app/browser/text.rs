@@ -378,10 +378,34 @@ struct Composed {
 /// word, from the document the reading began on: the title and the address, the text with its
 /// marks, and the list of links.
 fn compose(bytes: &[u8], source: &Source) -> Result<Composed, &'static str> {
+    let read = Read {
+        nonce: &source.nonce,
+        title: &source.title,
+        address: &source.address,
+    };
+    compose_read(bytes, &read)
+}
+
+/// What a reading of a page's text is checked against: the word given its script, and the
+/// page's title and address when it began.
+pub(super) struct Read<'a> {
+    pub(super) nonce: &'a str,
+    pub(super) title: &'a str,
+    pub(super) address: &'a str,
+}
+
+/// The page's text as an agent reads it (B6a): the same text as the page's text buffer's, its
+/// links' marks and list included, from the answer `bytes`.
+pub(super) fn agent_text(bytes: &[u8], read: &Read<'_>) -> Result<String, &'static str> {
+    compose_read(bytes, read).map(|composed| composed.text)
+}
+
+/// [`compose`], over what `read` says of the reading.
+fn compose_read(bytes: &[u8], source: &Read<'_>) -> Result<Composed, &'static str> {
     let unread = "The page's text could not be read";
     let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
-    let answer = (value(&answer).filter(|value| carries(value, &source.nonce))).ok_or(unread)?;
-    if answer.get("address").and_then(Value::as_str) != Some(source.address.as_str()) {
+    let answer = (value(&answer).filter(|value| carries(value, source.nonce))).ok_or(unread)?;
+    if answer.get("address").and_then(Value::as_str) != Some(source.address) {
         return Err("The page moved on while its text was read");
     }
     let parts = (answer.get("parts").and_then(Value::as_array)).ok_or(unread)?;
@@ -392,9 +416,9 @@ fn compose(bytes: &[u8], source: &Source) -> Result<Composed, &'static str> {
         .collect();
     let cut = answer.get("cut").and_then(Value::as_bool) == Some(true);
     let mut text = Text::default();
-    text.push(&note_title(&source.title));
+    text.push(&note_title(source.title));
     text.push("\n");
-    text.push(&source.address);
+    text.push(source.address);
     text.push("\n\n");
     let mut marks = Vec::new();
     for part in parts {
@@ -428,7 +452,7 @@ fn compose(bytes: &[u8], source: &Source) -> Result<Composed, &'static str> {
             out.push('\n');
         }
     }
-    let host = host_of(&source.address).unwrap_or_else(|| "page".into());
+    let host = host_of(source.address).unwrap_or_else(|| "page".into());
     Ok(Composed {
         name: format!("*Page: {host}*"),
         text: out,

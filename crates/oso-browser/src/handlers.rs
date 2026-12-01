@@ -22,6 +22,8 @@
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
 //! - A page takes the keyboard only when oso lets it (`focus`, B3a).
+//! - The agent's pages have a client of their own, over a request context of their own, which
+//!   loads only the agent's sites and refuses every question a page could ask (`agent`, B6a).
 //! - A page's main frame and its new windows never go to a site oso sends to Brave; oso is told
 //!   (`brave`, B4f).
 //! - A frame loads only the schemes oso allows, a certificate error is refused, a new tab is
@@ -30,6 +32,7 @@
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
+pub(crate) mod agent;
 pub(crate) mod brave;
 mod client;
 pub(crate) mod devtools;
@@ -163,6 +166,15 @@ pub enum Event {
         id: u32,
         answer: Result<Vec<u8>, String>,
     },
+    /// An agent's page would have loaded `address`, or opened a window at it, which oso refused
+    /// (B6a). A site's text, cut to 4096 UTF-16 units.
+    AgentRefused {
+        page: PageId,
+        address: String,
+        refusal: agent::AgentRefusal,
+    },
+    /// The agent's request context is ready: its pages may be made (B6a).
+    AgentReady,
 }
 
 /// The most DevTools messages of one page that wait for their answers: past it, the oldest is
@@ -249,6 +261,11 @@ pub(crate) struct Pages {
     pub(crate) popups: popups::Popups,
     /// The sites that go to Brave, each a host in ASCII, lowercased (B4f).
     pub(crate) brave_sites: Vec<String>,
+    /// The sites the agent's pages may load, each a host in ASCII, lowercased (B6a).
+    pub(crate) agent_sites: Vec<String>,
+    /// Each agent's request context, by the owner number oso gave it, once its first page asked
+    /// for it (B6a).
+    pub(crate) agent_contexts: Vec<(u64, agent::AgentContext)>,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.
@@ -274,6 +291,8 @@ pub(crate) struct Handlers {
     pub(crate) far: *mut cef_task_t,
     /// The observer of a page's DevTools answers (`devtools`).
     pub(crate) observer: *mut cef_dev_tools_message_observer_t,
+    /// The agent's client and its context's handler (`agent`).
+    pub(crate) agent: agent::AgentObjects,
 }
 
 /// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
@@ -312,7 +331,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         },
         (hooks, navigation::make_resource(hooks)),
     );
-    let client = client::make(ClientData {
+    let data = ClientData {
         life,
         request,
         jsdialog: dialogs::make_jsdialog(hooks),
@@ -322,13 +341,16 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         focus: focus::make(hooks),
         permission: permissions::make(hooks),
         download: downloads::make(hooks),
-    });
+    };
+    let agent = agent::make(hooks, &data);
+    let client = client::make(data);
     let foreign = foreign::make(hooks);
     Handlers {
         app: process::make(hooks, foreign),
         client,
         far: far::make(&hooks.table),
         observer: devtools::make(hooks),
+        agent,
     }
 }
 
@@ -387,6 +409,20 @@ pub(crate) unsafe fn give_back<T>(object: *mut T) {
     if let Some(release) = unsafe { base.as_ref() }.and_then(|base| base.release) {
         // SAFETY: the reference is the caller's, given back once.
         unsafe { release(base) };
+    }
+}
+
+/// Adds a reference to a structure of CEF's, as CEF takes one from each it is passed.
+///
+/// # Safety
+///
+/// `object` is null or a valid ref-counted structure of CEF's.
+pub(crate) unsafe fn add_reference<T>(object: *mut T) {
+    let base = object.cast::<cef_base_ref_counted_t>();
+    // SAFETY: the caller's promise: a valid structure, whose first field is its base.
+    if let Some(add_ref) = unsafe { base.as_ref() }.and_then(|base| base.add_ref) {
+        // SAFETY: as above.
+        unsafe { add_ref(base) };
     }
 }
 
@@ -664,6 +700,12 @@ mod reference_tests {
     }
     unsafe extern "C" fn list_append(_: crate::capi::cef_string_list_t, _: *const cef_string_t) {}
     unsafe extern "C" fn list_free(_: crate::capi::cef_string_list_t) {}
+    unsafe extern "C" fn context(
+        _: *const crate::capi::cef_request_context_settings_t,
+        _: *mut crate::capi::cef_request_context_handler_t,
+    ) -> *mut cef_request_context_t {
+        std::ptr::null_mut()
+    }
 
     /// Hooks over a table of stand-ins, which the tests below never reach.
     fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
@@ -683,6 +725,7 @@ mod reference_tests {
             string_list_alloc: list,
             string_list_append: list_append,
             string_list_free: list_free,
+            request_context_create_context: context,
         };
         Box::leak(Box::new(Hooks {
             table,

@@ -165,6 +165,9 @@ pub struct InForce {
     /// `[browser] brave_sites`: the hosts that open in Brave, not in oso (ADR 0206, B4f). Read
     /// after each event, so that a change applies at once.
     pub brave_sites: Vec<String>,
+    /// `[browser] agent_sites`: the hosts an agent's pages may load (ADR 0206, B6a); none
+    /// unless listed.
+    pub agent_sites: Vec<String>,
 }
 
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
@@ -211,6 +214,7 @@ impl InForce {
                 .map(|&name| name.to_owned())
                 .collect(),
             brave_sites: Vec::new(),
+            agent_sites: Vec::new(),
         }
     }
 
@@ -267,6 +271,7 @@ impl InForce {
             browser_extensions: (settings.browser.extensions.clone())
                 .unwrap_or(compiled.browser_extensions),
             brave_sites: (settings.browser.brave_sites.clone()).unwrap_or(compiled.brave_sites),
+            agent_sites: (settings.browser.agent_sites.clone()).unwrap_or(compiled.agent_sites),
         }
     }
 
@@ -426,6 +431,7 @@ mod tests {
                 browser_search: crate::config::browser::SEARCH.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
+                agent_sites: Vec::new(),
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -494,6 +500,7 @@ mod tests {
                 browser_search: crate::config::browser::SEARCH.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
+                agent_sites: Vec::new(),
             }
         );
     }
