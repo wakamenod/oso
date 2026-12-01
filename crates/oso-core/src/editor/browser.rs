@@ -112,6 +112,11 @@ mod tests {
                 .as_deref(),
             Some("*web: example.org*")
         );
+        // The host dims it: a page's buffer takes highlights that cover its text.
+        let len = editor.buffer(first).unwrap().text().len();
+        let mut dim = crate::syntax::Highlights::new(len);
+        dim.replace(0..len, [(len, Some(crate::syntax::Highlight::Comment))]);
+        assert!(editor.set_internal_highlights(first, dim).is_none());
         // Its own name is not a clash.
         assert_eq!(
             editor

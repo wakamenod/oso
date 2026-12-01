@@ -158,6 +158,7 @@ impl Engine {
             page.id = None;
             page.view = None;
             page.closing = false;
+            page.hidden_since = None;
         }
         self.pages.retain(|page| page.id.is_some() || !page.gone);
     }

@@ -153,7 +153,13 @@ pub struct InForce {
     /// `[browser] update`: whether the CEF updater looks about once a day (ADR 0206). Read at
     /// each of its wakes, so that turning it off applies from the next.
     pub browser_daily_check: bool,
+    /// `[browser] hidden_pages`: how many pages shown in no window stay open (ADR 0206, B2b).
+    /// Read after each event, so that a change applies at once.
+    pub hidden_pages: usize,
 }
+
+/// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
+pub const HIDDEN_PAGES: usize = 8;
 
 impl InForce {
     /// The compiled-in values, for `themes`, the built-in themes' names, the default first:
@@ -190,6 +196,7 @@ impl InForce {
             lsp: super::Lsp::default(),
             git: super::GitSettings::default(),
             browser_daily_check: true,
+            hidden_pages: HIDDEN_PAGES,
         }
     }
 
@@ -238,6 +245,10 @@ impl InForce {
                 .browser
                 .update
                 .unwrap_or(compiled.browser_daily_check),
+            hidden_pages: settings
+                .browser
+                .hidden_pages
+                .unwrap_or(compiled.hidden_pages),
         }
     }
 
@@ -351,7 +362,7 @@ mod tests {
     use oso_core::editor::VisualAids;
     use oso_core::indent;
 
-    use super::{AgentStarts, Changes, InForce, JUMP_TIMEOUT, JumpInForce, Look};
+    use super::{AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, Look};
     use crate::config::Settings;
     use crate::sessions::tools::StartLimit;
     use std::time::Duration;
@@ -393,6 +404,7 @@ mod tests {
                 lsp: crate::config::Lsp::default(),
                 git: crate::config::GitSettings::default(),
                 browser_daily_check: true,
+                hidden_pages: HIDDEN_PAGES,
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -457,6 +469,7 @@ mod tests {
                 lsp: crate::config::Lsp::default(),
                 git: crate::config::GitSettings::default(),
                 browser_daily_check: true,
+                hidden_pages: HIDDEN_PAGES,
             }
         );
     }
