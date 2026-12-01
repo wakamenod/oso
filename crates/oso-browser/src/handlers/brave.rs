@@ -66,7 +66,7 @@ pub(crate) fn rule(address: &str, sites: &[String], whole: bool) -> Rule {
 
 /// The host of an address's `authority`, which has no user, lowercased, without a port or a
 /// trailing dot; an IPv6 one keeps its brackets.
-fn web_host(authority: &str) -> Option<String> {
+pub(crate) fn web_host(authority: &str) -> Option<String> {
     let host = if authority.starts_with('[') {
         authority.split_inclusive(']').next()?
     } else {

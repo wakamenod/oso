@@ -486,6 +486,7 @@ pub fn oso_browser::Cef::agent_ready(&self, u64) -> bool
 pub fn oso_browser::Cef::forget_agent_context(&self, u64)
 pub fn oso_browser::Cef::guard_page(&self, oso_browser::PageId, std::time::Instant)
 pub fn oso_browser::Cef::open_agent(&self, u64, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
+pub fn oso_browser::Cef::set_agent_hosts(&self, &[alloc::string::String])
 pub fn oso_browser::Cef::set_agent_sites(&self, &[alloc::string::String])
 impl oso_browser::Cef
 pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
@@ -541,6 +542,7 @@ pub fn oso_browser::Settings::clone(&self) -> oso_browser::Settings
 impl core::fmt::Debug for oso_browser::Settings
 pub fn oso_browser::Settings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32
+pub fn oso_browser::agent_host(&str) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::agent_site(&str, &[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::brave_site(&str, &[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::run_helper() -> i32

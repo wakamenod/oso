@@ -131,6 +131,13 @@ impl App {
         }
     }
 
+    /// The name the person knows `connection` by, on one plain line, as a lending names it.
+    pub(super) fn agent_named(&self, connection: Connection) -> String {
+        (self.agents_to_lend_to().into_iter())
+            .find(|(_, held)| *held == connection)
+            .map_or_else(|| "an agent".to_owned(), |(name, _)| name)
+    }
+
     /// The agents let in, each with a name unlike the others', on one plain line.
     fn agents_to_lend_to(&self) -> Vec<(String, Connection)> {
         let mut named: Vec<(String, Connection)> = Vec::new();

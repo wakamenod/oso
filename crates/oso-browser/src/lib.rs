@@ -38,7 +38,7 @@ mod table;
 pub mod update;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
-pub use handlers::agent::{AgentRefusal, agent_site};
+pub use handlers::agent::{AgentRefusal, agent_host, agent_site};
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub use handlers::brave::brave_site;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]

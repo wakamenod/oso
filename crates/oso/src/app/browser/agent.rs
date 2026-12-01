@@ -5,7 +5,8 @@
 //!
 //! Must not depend on: how a frame is drawn; CEF's own types, which oso's browser crate keeps.
 //!
-//! - An agent opens only what `[browser] agent_sites` lists (`oso_browser::agent_site`), at most
+//! - An agent opens only what `[browser] agent_sites` lists (`oso_browser::agent_site`), or a
+//!   host the person let agents open when one asked (`start`, `remembered`), at most
 //!   [`MOST_PAGES`] pages at once; CEF checks every frame's load again. Its pages are never
 //!   carried over a restart, never in the history, and close when its connection goes.
 //! - An agent's page shows in no window unless the person shows it: it opens in a hidden view,
@@ -24,6 +25,7 @@ mod fence;
 mod lending;
 mod logging;
 mod reading;
+mod remembered;
 mod start;
 mod tree;
 
@@ -42,6 +44,7 @@ use crate::channel::{Connection, Reply};
 
 pub(super) use lending::Loan;
 pub(super) use reading::Done;
+pub(in crate::app) use remembered::is_remembered_file;
 
 /// The most agent's pages open at once (the author's Q7 (a)).
 pub(super) const MOST_PAGES: usize = 4;
@@ -79,6 +82,21 @@ pub(super) struct AgentWork {
     /// The loan the person is asked about, and the lent pages under guard until when (B6c).
     lending: Option<lending::Lending>,
     guarded: Vec<(PageId, Instant)>,
+    /// The hosts the person let agents open, those CEF was last told, and those the person
+    /// refused each connection.
+    remembered: remembered::Remembered,
+    hosts: Option<Vec<String>>,
+    refused_hosts: Vec<(Connection, String)>,
+}
+
+impl AgentWork {
+    /// The agent's part, with the hosts the person let agents open read from `directory`.
+    pub(super) fn new(directory: Option<std::path::PathBuf>) -> Self {
+        Self {
+            remembered: remembered::Remembered::start(directory),
+            ..Self::default()
+        }
+    }
 }
 
 /// A `browser_open` that waits for its page to load.
@@ -150,34 +168,29 @@ impl App {
         page: Option<u64>,
         reply: Sender<Reply>,
     ) {
-        let sites = self.configuration.agent_sites().to_vec();
-        let refused = if sites.is_empty() {
-            Some("no site is listed for agents: the person lists them in [browser] agent_sites in config.toml".to_owned())
-        } else if oso_browser::agent_site(&address, &sites).is_none() {
-            Some("the address is not an https address of a site [browser] agent_sites lists, nor http on the person's own machine; ask the person to list it".to_owned())
-        } else if oso_browser::brave_site(&address, self.configuration.brave_sites()).is_some() {
-            Some("the person sends that site to Brave: it does not open in oso".to_owned())
-        } else {
-            self.browser_off_for_agents()
+        let host = match self.agent_address_judged(connection, &address, page) {
+            Ok(host) => host,
+            Err(why) => {
+                // Only its host, as ASCII: the rest is the agent's own text.
+                let host = super::names::host_of(&address).unwrap_or_else(|| "an address".into());
+                self.editor.browser_log(&format!(
+                    "{}  browser_open refused  {host}",
+                    self.agent_log_time()
+                ));
+                let _ = reply.send(Err(why));
+                return;
+            }
         };
-        if let Some(why) = refused {
-            // Only its host, as ASCII: the rest is the agent's own text.
-            let host = super::names::host_of(&address).unwrap_or_else(|| "an address".into());
-            self.editor.browser_log(&format!(
-                "{}  browser_open refused  {host}",
-                self.agent_log_time()
-            ));
-            let _ = reply.send(Err(why));
-            return;
-        }
         // An agent never starts CEF on its own, which starts processes, loads the person's
-        // extensions and writes their profile: the person is asked first (the author's choice).
-        if matches!(self.browser.engine.borrow().phase, Phase::Off) {
+        // extensions and writes their profile, nor opens a site off the list: the person is
+        // asked first (the author's choices).
+        if host.is_some() || matches!(self.browser.engine.borrow().phase, Phase::Off) {
             return self.ask_to_start_for_agent(start::Asked {
                 connection,
                 address,
                 page,
                 reply,
+                host,
             });
         }
         self.agent_open_now(connection, address, page, reply);
@@ -267,6 +280,7 @@ impl App {
             "pages": pages,
             "most": MOST_PAGES,
             "sites": self.configuration.agent_sites(),
+            "hosts": self.browser.agent.remembered.hosts(),
             "untrusted": fence::UNTRUSTED,
         })
     }
@@ -417,20 +431,6 @@ impl App {
             let _ = open.reply.send(Err("the page closed".into()));
         }
         self.agent_reads_gone(live);
-    }
-
-    /// Gives CEF `[browser] agent_sites` while it runs, when they changed, which it checks at
-    /// every load of an agent's page.
-    fn sync_agent_sites(&mut self) {
-        let sites = self.configuration.agent_sites();
-        let engine = self.browser.engine.borrow();
-        let Some(cef) = &engine.cef else {
-            return;
-        };
-        if self.browser.agent.sites.as_deref() != Some(sites) {
-            cef.set_agent_sites(sites);
-            self.browser.agent.sites = Some(sites.to_vec());
-        }
     }
 
     /// Opens the browser of each agent's page that has none, once CEF runs and is ready.

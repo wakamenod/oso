@@ -67,6 +67,7 @@ use super::browser_update::{
     AppChecked, BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
 };
 
+pub(in crate::app) use agent::is_remembered_file;
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
 pub(super) use start::Loaded;
@@ -153,7 +154,7 @@ impl Browser {
             install: BrowserInstall::default(),
             engine: Rc::default(),
             quoted: false,
-            history: history::History::start(directory),
+            history: history::History::start(directory.clone()),
             reading_for: None,
             hinting: None,
             text_reading: None,
@@ -164,7 +165,7 @@ impl Browser {
             questions: questions::PageQuestions::default(),
             brave_sent: None,
             input_at: None,
-            agent: agent::AgentWork::default(),
+            agent: agent::AgentWork::new(directory),
         }
     }
 }
@@ -340,6 +341,9 @@ impl App {
                 | BrowserRequest::EndLoan(_)
                 | BrowserRequest::LendTo(_)
                 | BrowserRequest::LendConfirmed => self.lend_request(request),
+                BrowserRequest::AgentSitesPrompt | BrowserRequest::ForgetAgentSite(_) => {
+                    self.agent_sites_request(request);
+                }
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)

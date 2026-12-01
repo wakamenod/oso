@@ -27,6 +27,12 @@ pub const EXTENSION_ANSWER: &str = "browser-extension-page";
 /// The extensions' prompt keeps no history: its rows are few, and the same each time.
 pub const EXTENSION_HISTORY: &str = "";
 
+/// The command the host's prompt over the hosts agents may open runs with the one chosen.
+pub const AGENT_SITE_ANSWER: &str = "browser-agent-site-forget-host";
+
+/// That prompt keeps no history: its rows are the hosts themselves.
+pub const AGENT_SITE_HISTORY: &str = "";
+
 /// The address prompts keep no history of their own: the browser's history is their
 /// completion, and `browser-history-clear` forgets it whole.
 pub const ADDRESS_HISTORY: &str = "";
@@ -77,6 +83,25 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: extension_page,
+        state: None,
+    },
+    Command {
+        name: "browser-agent-site-forget",
+        doc: "Forget a host the person let agents open, so that an agent's browser_open of it asks again.\n\nWhen an agent opens a site [browser] agent_sites in config.toml does not list, oso asks the person; y lets agents open that host, only itself, from now on, kept in browser/agent-sites under the state directory. This reads which to forget, with those hosts as its completion. Pages already open stay; their next load of the host is stopped.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: agent_sites,
+        state: None,
+    },
+    Command {
+        name: AGENT_SITE_ANSWER,
+        doc: "Forget the host browser-agent-site-forget read: agents are asked again before they open it.",
+        args: ArgSpec::Text {
+            prompt: "Forget agent site: ",
+            history: AGENT_SITE_HISTORY,
+        },
+        reach: Reach::Person,
+        run: forget_agent_site,
         state: None,
     },
     Command {
@@ -183,6 +208,25 @@ fn extension(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ctx.editor.request_browser(BrowserRequest::ExtensionPrompt);
     ctx.request_redraw();
     Ok(())
+}
+
+fn agent_sites(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::AgentSitesPrompt);
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn forget_agent_site(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    match ctx.answer().map(str::trim) {
+        Some(host) if !host.is_empty() => {
+            let host = host.to_owned();
+            ctx.editor
+                .request_browser(BrowserRequest::ForgetAgentSite(host));
+            ctx.request_redraw();
+            Ok(())
+        }
+        _ => Err(CommandError::new("No host was read")),
+    }
 }
 
 fn extension_page(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -356,6 +400,38 @@ mod tests {
             [BrowserRequest::ExtensionPage(
                 "uBlock Origin Lite: settings".into()
             )]
+        );
+    }
+
+    #[test]
+    fn a_host_agents_may_open_is_read_then_forgotten_by_the_host() {
+        use oso_core::command::{Ctx, ExecuteError, Invocation};
+        let mut editor = editor("text");
+        let (result, _) = run(&mut editor, "browser-agent-site-forget", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::AgentSitesPrompt]
+        );
+        let registry = crate::commands::registry();
+        let id = registry.lookup(super::AGENT_SITE_ANSWER).unwrap();
+        let mut chosen = |answer: &str| {
+            let invocation = Invocation {
+                answer: Some(answer),
+                ..Invocation::default()
+            };
+            let mut ctx = Ctx::invoked(&mut editor, invocation);
+            let result = registry.execute(id, &mut ctx, Args::NONE);
+            result.map_err(|e| match e {
+                ExecuteError::Failed { error, .. } => error.message().to_owned(),
+                other => panic!("{other}"),
+            })
+        };
+        assert_eq!(chosen(" localhost "), Ok(()));
+        assert_eq!(chosen(""), Err("No host was read".to_owned()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::ForgetAgentSite("localhost".into())]
         );
     }
 

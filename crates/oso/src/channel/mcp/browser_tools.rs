@@ -34,7 +34,7 @@ pub(super) fn reading() -> Vec<Value> {
         tool(
             "browser_pages",
             &format!(
-                "Your browser pages, and those the person lent you, each with its id, address, title, whether it is loading and whether it is lent, and the sites [browser] agent_sites in the person's config.toml lets you open. {PAGES}"
+                "Your browser pages, and those the person lent you, each with its id, address, title, whether it is loading and whether it is lent, the sites [browser] agent_sites in the person's config.toml lets you open, and the hosts the person let agents open when one asked. {PAGES}"
             ),
             json!({}),
             &[],
@@ -80,10 +80,10 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_open",
             &format!(
-                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. Only https addresses of the sites the person listed in [browser] agent_sites, and http on their own machine (localhost, 127.0.0.1); a redirect or a frame elsewhere is stopped and said. No script, upload, download or dialog: a page's questions are dismissed. {PAGES}"
+                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. {PAGES}"
             ),
             json!({
-                "address": { "type": "string", "description": "An https address of a listed site." },
+                "address": { "type": "string", "description": "An https address, or http on the person's own machine." },
                 "page": page(),
             }),
             &["address"],

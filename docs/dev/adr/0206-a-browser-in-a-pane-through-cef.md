@@ -1,6 +1,7 @@
 # 0206. A browser in a pane, through CEF
 
-- Status: Accepted (the author, 2026-11-30, through the orchestrator)
+- Status: Accepted (the author, 2026-11-30, through the orchestrator); Q4's list amended
+  (2026-12-02, "An agent asks for a site off its list")
 - Date: 2026-11-30
 
 ## Context
@@ -283,7 +284,13 @@ B5a replaced the source, the check and the storage below: see its As built.
   history and no extensions of the person's. They are page buffers marked as the agent's in the
   modeline.
 - **The agent opens only addresses whose site is on its list** in `config.toml`; a redirect or
-  a link off the list stops the load and tells the agent.
+  a link off the list stops the load and tells the agent. *Amended (2026-12-02, the author's
+  choice):* an agent's `browser_open` of an `https:` site off the list, or `http:` on the
+  person's own machine, asks the person, as the channel's other questions do: `y` lets agents
+  open that host, only itself, from now on, kept in the state directory beside the list in
+  `config.toml`, which oso never writes; `n` refuses it, and the same connection is refused
+  it unasked until it goes. A link, a redirect or a frame off the list is still stopped and
+  told; the agent may `browser_open` the address to ask.
 - **New commands on the agent channel**, with their reach (ADR 0085):
   - `browser_open` (`Change`): an address on the list, in a new or the agent's page.
   - `browser_text`, `browser_tree` (`Look`): the text of an agent's page, or its accessibility
@@ -2382,6 +2389,51 @@ page opens within a second of the agent's act is dismissed, not asked (Q5).
 - **New public items:** in oso-browser, `Cef::guard_page`, `Refusal::Guarded` and
   `scripts::Call::AgentFill`'s `guarded`; in oso-core, `BrowserRequest::Lend`, `EndLoan`,
   `LendTo` and `LendConfirmed`.
+
+### An agent asks for a site off its list
+
+The author's choices (2026-12-02, through the orchestrator), amending Q4's list above: an
+agent's `browser_open` of a site off the list asks the person, `y` or `n`; `y` lets agents
+open that host, only itself, from now on, and `n` refuses it; only `browser_open` asks;
+one question at a time; with CEF not started, one question asks both.
+
+- **What is asked about** (`app/browser/agent/start.rs`): an `https:` address, or `http:` on
+  the person's own machine, with no user or password and a host of plain ASCII
+  (`oso_browser::agent_host`), whose host neither `[browser] agent_sites` lists nor the person
+  let agents open. Any other address, a host in other letters (to be given in its `xn--` form)
+  and a site for Brave are refused unasked, as before. A host the person refused is refused the
+  same connection unasked until it goes.
+- **The question**, the channel's, opened once the person is free, answered only after a quiet
+  moment, closed when its connection goes, naming the agent as a lending does and the host in
+  ASCII, never the address's path or query: "Agent: "claude" (pid 123) wants to open HOST. Let
+  agents open it from now on? (y or n)", its keys' verbs `remember` and `refuse`. With CEF not
+  started: "… wants to start the browser and open HOST. Start it, and let agents open HOST
+  from now on?", whose `y` starts it too. A start alone asks as B6a did. One question at a
+  time: another `browser_open` that needs one meanwhile is refused, to try again.
+- **What is kept** (`agent/remembered.rs`): each host in `browser/agent-sites` under the state
+  directory, mode `0600`, one a line, at most 1,000; read once on `oso-agent-sites`, then
+  each change applied to what the file holds by then and written whole through a `.part`, so
+  another instance's change stays; a file it could not read is never replaced. CEF is given
+  them apart from the list (`Cef::set_agent_hosts`): each is only itself, not its subdomains.
+  `config.toml` is never written, as the author tangles it from a file of their own.
+  `browser-agent-site-forget` (`Person`) reads one of them, with them as its completion, and
+  forgets it; pages already open stay, and their next load of the host is stopped.
+- **The file is the person's:** the agent channel's `open` refuses it, and a buffer that visits
+  it is withheld from agents.
+- **A link, a redirect or a frame** off the list and the hosts let is stopped and told, as
+  before; a main frame's refusal says to `browser_open` the address to ask.
+- **Checked in the app** (`just dev-bundle`, a scratch state directory and configuration with
+  `agent_sites = ["127.0.0.1"]`, pages on 127.0.0.1, two test clients): with CEF not started, a
+  `browser_open` at `localhost` asked one question, whose `y` started CEF, opened the page and
+  kept `localhost` in a file of mode `0600`; the next open asked nothing. Forgotten with
+  `browser-agent-site-forget`, the host was asked about again; `n` refused it, and the same
+  client's next open was refused unasked, while the other client was asked, and its `y`
+  kept the host. A link to `[::1]` was stopped with no request made, the agent told to
+  `browser_open` it to ask; the channel's `open` of the file was refused. While one question
+  was open, another client's `browser_open` was refused by the channel's own wait for the
+  person, before oso's one-question rule.
+- **New public items:** in oso-browser, `agent_host` and `Cef::set_agent_hosts`; in oso-core,
+  `BrowserRequest::AgentSitesPrompt` and `ForgetAgentSite`.
 
 ### `C-c w` for `browser-open`
 

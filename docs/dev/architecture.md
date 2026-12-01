@@ -388,7 +388,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`channel/protocol/browser.rs`, answered from `app/agent/browser.rs`): page buffers marked as
   the agent's, opened with `Cef::open_agent` in a hidden view, in the agent's own request
   context once CEF says it is ready (`Event::AgentReady`), with `[browser] agent_sites` given
-  through `Cef::set_agent_sites`; their text and their accessibility tree are read over
+  through `Cef::set_agent_sites`, and the hosts the person let agents open when one asked
+  (`agent/start.rs`, kept by `agent/remembered.rs`) through `Cef::set_agent_hosts`; their text and their accessibility tree are read over
   `Cef::devtools`, shaped on `oso-agent-read` and fenced (`agent/fence.rs`); its clicks,
   fields, scrolls and pictures (`agent/acting.rs`, B6b) are `oso-browser`'s fixed acts called
   on a node in an isolated world, never input events; and each act is a row of

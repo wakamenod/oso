@@ -1933,7 +1933,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   closed when its connection goes. Every frame of one loads only `about:blank`, `about:srcdoc`
   and hosts `[browser] agent_sites` lists, over `https:`, or `http:` on the person's own
   machine, redirects included, never an address with a user or longer than oso reads; its
-  other requests are not limited (Q3). What the person types into an agent's page they show
+  other requests are not limited (Q3). A host off the list opens only once the person said `y`
+  to the agent's `browser_open` of it, which lets agents open that host alone from now on; the
+  question names the host in ASCII only, and the hosts kept, in the state directory, are never
+  opened or saved through the channel. A link or a redirect off them never asks. What the person types into an agent's page they show
   is in what the agent reads. Its new windows, dialogs, authentications, file choosers and downloads are
   refused, none asked of the person. What it reads, a page's text or its accessibility tree, is
   fenced with a word drawn for each reply, its hidden characters shown, cut in parts, read off

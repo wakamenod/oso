@@ -957,6 +957,9 @@ mod tests {
             "browser-end-loan",
             "browser-lend-to",
             "browser-lend-page-confirmed",
+            // Which sites agents may open is the person's to change.
+            "browser-agent-site-forget",
+            "browser-agent-site-forget-host",
             // An extension's own page, which may change what it does (B5).
             "browser-extension",
             "browser-extension-page",
