@@ -27,8 +27,11 @@
 //!   B4f).
 //! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a
 //!   load (`refusals`, B4d), and its downloads go where `downloads` says.
+//! - An agent opens pages of its own through the channel, in a request context of its own, and
+//!   reads their text and their tree (`agent`, B6a); they are never in the history.
 
 mod address;
+mod agent;
 mod brave;
 mod carried;
 mod downloads;
@@ -93,6 +96,8 @@ pub enum Told {
     DownloadPlaced(downloads::Placed),
     /// A page's text was read and built, or why it could not be (B4c).
     PageText(Result<Box<text::Built>, &'static str>),
+    /// An agent's page's text or tree was read and shaped, or why it could not be (B6a).
+    AgentRead(Box<agent::Done>),
     /// A site's page opened in Brave, or did not, as the echo area says it (B4f).
     Brave(String),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
@@ -130,6 +135,8 @@ pub(super) struct Browser {
     /// The person's last key, input method event, wheel turn or mouse button, which holds
     /// CEF's start back (B5c).
     input_at: Option<std::time::Instant>,
+    /// What agents' pages wait for, and what was read of them (B6a).
+    agent: agent::AgentWork,
 }
 
 impl Browser {
@@ -155,6 +162,7 @@ impl Browser {
             questions: questions::PageQuestions::default(),
             brave_sent: None,
             input_at: None,
+            agent: agent::AgentWork::default(),
         }
     }
 }
@@ -284,6 +292,7 @@ impl App {
             Told::Cef(event) => self.cef_told(event),
             Told::Shot(decoded) => self.page_shot_decoded(*decoded),
             Told::PageText(built) => self.page_text_built(built.map(|built| *built)),
+            Told::AgentRead(done) => self.agent_read_done(*done),
             Told::DownloadPlaced(placed) => self.download_placed(placed),
             Told::FileChecked(checked) => self.page_file_checked(checked),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
@@ -385,6 +394,7 @@ impl App {
             }
             Event::Loading { page, loading } => {
                 self.page_loading(page, loading);
+                self.agent_page_loading(page, loading);
                 self.remember_visit(page);
                 if loading {
                     self.hints_page_loads(page);
@@ -394,10 +404,11 @@ impl App {
             }
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Answered { page, id, answer } => {
-                // A hint's answer, else a page text's, else a snapshot's.
+                // A hint's answer, else a page text's, else an agent's, else a snapshot's.
                 let answer = self
                     .hint_answered(page, id, answer)
-                    .or_else(|answer| self.text_answered(page, id, answer));
+                    .or_else(|answer| self.text_answered(page, id, answer))
+                    .or_else(|answer| self.agent_answered(page, id, answer));
                 if let Err(answer) = answer {
                     self.page_captured(page, id, answer);
                 }
@@ -407,7 +418,9 @@ impl App {
             Event::Spawned { kind, program } => {
                 log::info!("oso-process-spawn: CEF starts its {kind:?} helper {program:?}");
             }
-            Event::Refused { page, refusal } => self.page_refused(page, &refusal),
+            Event::Refused { page, refusal } => self.refused_told(page, &refusal),
+            event @ Event::AgentRefused { .. } => self.agent_page_refused(event),
+            Event::AgentReady => self.sync_pages(),
             event @ Event::Dialog { .. } => self.page_question_told(event),
             event @ Event::DialogsReset(_) => self.page_question_told(event),
             event @ Event::Auth { .. } => self.page_question_told(event),
@@ -451,7 +464,8 @@ impl App {
         let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) else {
             return;
         };
-        if page.loading.is_none() {
+        // An agent's page is never in the history (B6a).
+        if page.loading.is_none() && page.agent.is_none() {
             let (address, title) = page.carried();
             self.browser.history.visit(address, title);
         }
@@ -461,7 +475,9 @@ impl App {
     /// comes after its load ended; the entry stays where it is.
     fn retitle_visit(&mut self, id: PageId) {
         let engine = self.browser.engine.borrow();
-        if let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) {
+        if let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id))
+            && page.agent.is_none()
+        {
             let (address, title) = page.carried();
             self.browser.history.retitle(address, title);
         }

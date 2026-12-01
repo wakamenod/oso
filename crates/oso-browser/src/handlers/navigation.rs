@@ -136,7 +136,7 @@ unsafe extern "C" fn on_before_resource_load(
 /// # Safety
 ///
 /// `request` is a valid request of CEF's or null, on the thread CEF calls with it.
-unsafe fn address_start(
+pub(super) unsafe fn address_start(
     table: &Table,
     request: *mut _cef_request_t,
     most: usize,

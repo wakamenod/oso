@@ -378,6 +378,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   one and send `Event::BraveSite`, and the app opens it in Brave through
   `oso_platform::process::open_in_brave` on `oso-brave`, as it does an address typed at one and
   the page `&` asks for.
+  An agent's pages (`app/browser/agent.rs`, B6a) come from the channel's browser methods
+  (`channel/protocol/browser.rs`, answered from `app/agent/browser.rs`): page buffers marked as
+  the agent's, opened with `Cef::open_agent` in a hidden view, in the agent's own request
+  context once CEF says it is ready (`Event::AgentReady`), with `[browser] agent_sites` given
+  through `Cef::set_agent_sites`; their text and their accessibility tree are read over
+  `Cef::devtools`, shaped on `oso-agent-read` and fenced (`agent/fence.rs`), and each act is a
+  row of `*Browser log*`.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

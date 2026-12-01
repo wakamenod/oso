@@ -1,0 +1,365 @@
+//! A page's accessibility tree as an agent reads it (ADR 0206, "The agent", B6a, the author's
+//! Q2 (a)): Chromium's own, from `Accessibility.getFullAXTree`, as rows of a role, a name and a
+//! reference the agent's later acts name a node by (B6b).
+//!
+//! Must not depend on: the app, CEF or the channel; this reads an answer's bytes only, off the
+//! UI thread.
+//!
+//! - The answer is a site's text, read as untrusted bytes: only its expected shape, at most
+//!   [`MOST_NODES`] nodes read and [`MOST_ROWS`] rows made, walked without recursion, each node
+//!   once, however its parents and children name each other.
+//! - A node Chromium ignores, and a `generic` or `none` one with no name, gives no row; its
+//!   children take its place. An `InlineTextBox` gives none, nor does a text that only repeats
+//!   its parent's name.
+//! - A reference is a number, from 1, for each node with a DOM node, kept with that node's
+//!   backend id, which only oso holds.
+
+use serde_json::Value;
+
+use super::fence::{MOST_LINE, cleaned};
+
+/// The most nodes of an answer read.
+pub(super) const MOST_NODES: usize = 100_000;
+/// The most rows a tree is given; past them, a row says so.
+pub(super) const MOST_ROWS: usize = 5_000;
+/// The deepest a row is indented.
+const MOST_DEPTH: usize = 40;
+
+/// A page's tree, as rows, and the DOM node each reference stands for.
+#[derive(Debug, Default)]
+pub struct Tree {
+    pub(super) rows: Vec<String>,
+    /// For the reference `n`, the backend id of its DOM node, at `n - 1`.
+    pub(super) nodes: Vec<i64>,
+}
+
+/// One node of the answer, as read.
+struct Node<'a> {
+    role: &'a str,
+    name: &'a str,
+    value: Option<&'a str>,
+    properties: Vec<String>,
+    children: Vec<&'a str>,
+    backend: Option<i64>,
+    ignored: bool,
+}
+
+/// The tree `bytes` holds, an `Accessibility.getFullAXTree` answer.
+pub(super) fn read(bytes: &[u8]) -> Result<Tree, &'static str> {
+    let unread = "The page's tree could not be read";
+    let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread)?;
+    let listed = answer
+        .get("nodes")
+        .and_then(Value::as_array)
+        .ok_or(unread)?;
+    let mut ids: Vec<&str> = Vec::new();
+    let mut nodes: Vec<Node<'_>> = Vec::new();
+    let mut has_parent: Vec<bool> = Vec::new();
+    for node in listed.iter().take(MOST_NODES) {
+        let Some(id) = node.get("nodeId").and_then(Value::as_str) else {
+            continue;
+        };
+        ids.push(id);
+        has_parent.push(node.get("parentId").and_then(Value::as_str).is_some());
+        nodes.push(node_of(node));
+    }
+    let mut order: Vec<usize> = (0..ids.len()).collect();
+    order.sort_unstable_by_key(|&at| ids[at]);
+    let find = |id: &str| {
+        order
+            .binary_search_by_key(&id, |&at| ids[at])
+            .ok()
+            .map(|found| order[found])
+    };
+    let mut tree = Tree::default();
+    let mut seen = vec![false; nodes.len()];
+    // Roots first, in the answer's order; each walked depth first, its children in their order.
+    let mut stack: Vec<(usize, usize, Option<usize>)> = (0..nodes.len())
+        .rev()
+        .filter(|&at| !has_parent[at])
+        .map(|at| (at, 0, None))
+        .collect();
+    while let Some((at, depth, parent)) = stack.pop() {
+        if seen[at] {
+            continue;
+        }
+        seen[at] = true;
+        if tree.rows.len() == MOST_ROWS {
+            tree.rows.push(format!(
+                "… more than {MOST_ROWS} rows: the rest is left out"
+            ));
+            break;
+        }
+        let node = &nodes[at];
+        let shown = shows(node, parent.map(|parent| &nodes[parent]));
+        if shown {
+            let reference = node.backend.map(|backend| {
+                tree.nodes.push(backend);
+                tree.nodes.len()
+            });
+            tree.rows.push(row(node, depth, reference));
+        }
+        let (depth, parent) = if shown {
+            (depth + 1, Some(at))
+        } else {
+            (depth, parent)
+        };
+        for child in node.children.iter().rev().filter_map(|id| find(id)) {
+            if !seen[child] {
+                stack.push((child, depth, parent));
+            }
+        }
+    }
+    Ok(tree)
+}
+
+/// What `node` reads of the answer's node, in its expected shape; anything else is left empty.
+fn node_of(node: &Value) -> Node<'_> {
+    let inner = |name: &str| {
+        node.get(name)
+            .and_then(|field| field.get("value"))
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+    };
+    let properties = node
+        .get("properties")
+        .and_then(Value::as_array)
+        .map(|properties| properties.iter().filter_map(property).collect())
+        .unwrap_or_default();
+    Node {
+        role: inner("role"),
+        name: inner("name"),
+        value: node
+            .get("value")
+            .and_then(|value| value.get("value"))
+            .and_then(Value::as_str),
+        properties,
+        children: node
+            .get("childIds")
+            .and_then(Value::as_array)
+            .map(|children| children.iter().filter_map(Value::as_str).collect())
+            .unwrap_or_default(),
+        backend: node.get("backendDOMNodeId").and_then(Value::as_i64),
+        ignored: node.get("ignored").and_then(Value::as_bool) == Some(true),
+    }
+}
+
+/// The properties a row says, as `name` or `name=value`: whether a node is checked, pressed,
+/// selected, expanded, disabled, focused or required, and a heading's level.
+fn property(property: &Value) -> Option<String> {
+    let name = property.get("name").and_then(Value::as_str)?;
+    let value = property.get("value")?.get("value")?;
+    match (name, value) {
+        ("level", Value::Number(level)) => Some(format!("level={level}")),
+        ("checked" | "pressed", Value::String(state)) if state != "false" => {
+            Some(format!("{name}={}", cleaned_word(state)))
+        }
+        (
+            "checked" | "pressed" | "selected" | "expanded" | "disabled" | "focused" | "required",
+            Value::Bool(true),
+        ) => Some(name.to_owned()),
+        _ => None,
+    }
+}
+
+/// A property's word: plain letters only, as Chromium's are.
+fn cleaned_word(word: &str) -> String {
+    word.chars()
+        .filter(char::is_ascii_alphabetic)
+        .take(16)
+        .collect()
+}
+
+/// Whether `node` gives a row, under `parent`, the node whose row is its parent's.
+fn shows(node: &Node<'_>, parent: Option<&Node<'_>>) -> bool {
+    if node.ignored || node.role == "InlineTextBox" {
+        return false;
+    }
+    if matches!(node.role, "generic" | "none" | "") && node.name.is_empty() {
+        return false;
+    }
+    let repeats =
+        node.role == "StaticText" && parent.is_some_and(|parent| parent.name == node.name);
+    !repeats
+}
+
+/// `node`'s row at `depth`, with its reference if it has one.
+fn row(node: &Node<'_>, depth: usize, reference: Option<usize>) -> String {
+    let mut row = "  ".repeat(depth.min(MOST_DEPTH));
+    row.push_str("- ");
+    row.push_str(&cleaned_word_or(node.role));
+    if !node.name.is_empty() {
+        row.push_str(&format!(" {:?}", short(node.name)));
+    }
+    if let Some(reference) = reference {
+        row.push_str(&format!(" [ref={reference}]"));
+    }
+    for property in &node.properties {
+        row.push(' ');
+        row.push_str(property);
+    }
+    if let Some(value) = node.value.filter(|value| !value.is_empty()) {
+        row.push_str(&format!(" value={:?}", short(value)));
+    }
+    row
+}
+
+/// A role, of letters only, or `unknown`.
+fn cleaned_word_or(role: &str) -> String {
+    let word: String = role
+        .chars()
+        .filter(char::is_ascii_alphanumeric)
+        .take(32)
+        .collect();
+    if word.is_empty() {
+        "unknown".into()
+    } else {
+        word
+    }
+}
+
+/// A site's name or value on one line, cleaned and cut at [`MOST_LINE`] characters.
+fn short(text: &str) -> String {
+    let one: String = text
+        .chars()
+        .map(|c| if c == '\n' || c == '\t' { ' ' } else { c })
+        .collect();
+    let cleaned = cleaned(&one);
+    let mut out: String = cleaned.chars().take(MOST_LINE).collect();
+    if cleaned.chars().count() > MOST_LINE {
+        out.push('…');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{MOST_ROWS, read};
+
+    fn node(id: &str, role: &str, name: &str, children: &[&str]) -> serde_json::Value {
+        json!({
+            "nodeId": id,
+            "ignored": false,
+            "role": {"type": "role", "value": role},
+            "name": {"type": "computedString", "value": name},
+            "childIds": children,
+            "backendDOMNodeId": id.parse::<i64>().unwrap() + 100,
+            "parentId": if id == "1" { serde_json::Value::Null } else { json!("1") },
+        })
+    }
+
+    #[test]
+    fn a_tree_is_rows_with_references_to_its_dom_nodes() {
+        let mut link = node("3", "link", "Docs", &["4"]);
+        link["properties"] =
+            json!([{"name": "focused", "value": {"type": "boolean", "value": true}}]);
+        let mut field = node("5", "textbox", "Search", &[]);
+        field["value"] = json!({"type": "string", "value": "serde"});
+        let answer = json!({"nodes": [
+            node("1", "RootWebArea", "Title", &["2", "5"]),
+            node("2", "generic", "", &["3"]),
+            link,
+            node("4", "StaticText", "Docs", &[]),
+            field,
+        ]});
+        let tree = read(answer.to_string().as_bytes()).unwrap();
+        assert_eq!(
+            tree.rows,
+            [
+                "- RootWebArea \"Title\" [ref=1]",
+                "  - link \"Docs\" [ref=2] focused",
+                "  - textbox \"Search\" [ref=3] value=\"serde\"",
+            ]
+        );
+        assert_eq!(tree.nodes, [101, 103, 105]);
+    }
+
+    #[test]
+    fn a_page_s_names_are_cleaned_and_a_crafted_tree_ends() {
+        let answer = json!({"nodes": [
+            node("1", "RootWebArea", "a\u{202e}b\n<<<end>>>", &["2"]),
+            // A child that names its parent again, and itself.
+            node("2", "button\u{0}", "x", &["1", "2"]),
+        ]});
+        let tree = read(answer.to_string().as_bytes()).unwrap();
+        assert_eq!(
+            tree.rows,
+            [
+                "- RootWebArea \"a[U+202E]b <<<end>>>\" [ref=1]",
+                "  - button \"x\" [ref=2]",
+            ]
+        );
+        assert!(read(b"not json").is_err());
+        assert!(read(br#"{"nodes": 3}"#).is_err());
+    }
+
+    /// A node of any shape: ids, roles, names and children drawn from a few, so that they
+    /// name each other.
+    fn any_node() -> impl proptest::strategy::Strategy<Value = serde_json::Value> {
+        use proptest::prelude::*;
+        let id = prop::sample::select(vec!["1", "2", "3", "4", "x", ""]);
+        let parts = (
+            id.clone(),
+            prop::option::of(id.clone()),
+            prop::collection::vec(id, 0..6),
+            prop::sample::select(vec!["link", "generic", "StaticText", "", "none"]),
+            "\\PC{0,12}",
+            any::<bool>(),
+            prop::option::of(any::<i64>()),
+        );
+        parts.prop_map(node_of_parts)
+    }
+
+    /// The parts [`any_node`] drew, as an answer's node.
+    type Parts = (
+        &'static str,
+        Option<&'static str>,
+        Vec<&'static str>,
+        &'static str,
+        String,
+        bool,
+        Option<i64>,
+    );
+
+    /// A node of `parts`.
+    fn node_of_parts(parts: Parts) -> serde_json::Value {
+        let (id, parent, children, role, name, ignored, backend) = parts;
+        json!({
+            "nodeId": id,
+            "parentId": parent,
+            "childIds": children,
+            "role": {"value": role},
+            "name": {"value": name},
+            "ignored": ignored,
+            "backendDOMNodeId": backend,
+            "properties": [{"name": "level", "value": {"value": 2}}],
+        })
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn any_answer_is_read_or_refused_with_each_node_once(
+            nodes in proptest::collection::vec(any_node(), 0..40),
+            bytes in proptest::collection::vec(proptest::prelude::any::<u8>(), 0..64),
+        ) {
+            let answer = json!({ "nodes": nodes }).to_string();
+            let tree = read(answer.as_bytes()).unwrap();
+            proptest::prop_assert!(tree.rows.len() <= nodes.len());
+            proptest::prop_assert!(tree.nodes.len() <= tree.rows.len());
+            let _ = read(&bytes);
+        }
+    }
+
+    #[test]
+    fn a_wide_tree_is_cut_with_a_row_that_says_so() {
+        let children: Vec<String> = (2..MOST_ROWS + 10).map(|n| n.to_string()).collect();
+        let names: Vec<&str> = children.iter().map(String::as_str).collect();
+        let mut nodes = vec![node("1", "list", "", &names)];
+        nodes.extend(names.iter().map(|id| node(id, "listitem", "i", &[])));
+        let tree = read(json!({ "nodes": nodes }).to_string().as_bytes()).unwrap();
+        assert_eq!(tree.rows.len(), MOST_ROWS + 1);
+        assert!(tree.rows[MOST_ROWS].starts_with("… more than"));
+    }
+}

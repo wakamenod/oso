@@ -1862,13 +1862,21 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   with no call to oso, so its launches are not logged. `curl`, `tar` and `codesign` go through
   `oso-platform::process`.
 - **The agent.** A remote attacker's text reaches the agent through pages, and the browser
-  commands' reaches follow ADR 0085. Installing CEF is `Person`. *Proposed* (Q4, before B6):
-  the agent's pages are its own, in a request context in memory with none of the person's
-  cookies, history or extensions; it opens only addresses whose site is on its list in
-  `config.toml`, and a redirect or a link off the list stops the load; it reads, clicks and
-  types by a node the accessibility tree named, and never runs a script, uploads, downloads or
-  answers a page's question; a person's page is its own only while a `Person` command lends it,
-  until the page goes to another site; and every act is a line in `*Browser log*`.
+  commands' reaches follow ADR 0085. Installing CEF is `Person`, and so is starting it: an
+  agent's `browser_open` while CEF has not started asks the person, `y` or `n`, first. The agent's pages are
+  its own (B6a): a request context in memory for each connection, with none of the person's
+  cookies, history or extensions nor another agent's, let go once its pages close; at most 4,
+  closed when its connection goes. Every frame of one loads only `about:blank`, `about:srcdoc`
+  and hosts `[browser] agent_sites` lists, over `https:`, or `http:` on the person's own
+  machine, redirects included, never an address with a user or longer than oso reads; its
+  other requests are not limited (Q3). What the person types into an agent's page they show
+  is in what the agent reads. Its new windows, dialogs, authentications, file choosers and downloads are
+  refused, none asked of the person. What it reads, a page's text or its accessibility tree, is
+  fenced with a word drawn for each reply, its hidden characters shown, cut in parts, read off
+  the UI thread. Every act is a row in `*Browser log*`, withheld from agents, its addresses
+  without query or fragment. *Proposed* (B6b, B6c): it clicks and types by a node the tree
+  named, and never runs a script; a person's page is its own only while a `Person` command
+  lends it, until the page goes to another host.
 - **Updates.** The person's own responsibility for now (Q9):
   - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each
     against the SHA-1 of Spotify's build index, in a new empty directory, and appends the

@@ -42,6 +42,9 @@ pub enum Request<'a> {
         context: i64,
         call: crate::scripts::Call<'a>,
     },
+    /// The page's accessibility tree, every node of its main frame's
+    /// (`Accessibility.getFullAXTree`), which an agent reads (B6a).
+    AxTree,
     /// A left click at `x`, `y` in the page's CSS pixels: the mouse pressed and released there
     /// (`Input.dispatchMouseEvent`), two messages, the last of which is answered.
     Click { x: f64, y: f64 },
@@ -73,6 +76,7 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             vec![(id, capture_request(id, format))]
         }
         Request::FrameTree => vec![one("Page.getFrameTree", "{}".into())],
+        Request::AxTree => vec![one("Accessibility.getFullAXTree", "{}".into())],
         Request::CreateWorld { frame } => vec![one(
             "Page.createIsolatedWorld",
             format!(
@@ -251,6 +255,13 @@ mod tests {
                 r#"{"id":1,"method":"Page.getFrameTree","params":{}}"#.to_owned()
             )]
         );
+        assert_eq!(
+            messages(&Request::AxTree, &mut next),
+            [(
+                2,
+                r#"{"id":2,"method":"Accessibility.getFullAXTree","params":{}}"#.to_owned()
+            )]
+        );
         let world = messages(
             &Request::CreateWorld {
                 frame: "A\"},\"x\":\u{2028}",
@@ -273,7 +284,7 @@ mod tests {
                 .contains(r#""contextId":9,"returnByValue":true"#)
         );
         let clicks = messages(&Request::Click { x: -5.0, y: 12.345 }, &mut next);
-        assert_eq!(clicks.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [4, 5]);
+        assert_eq!(clicks.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [5, 6]);
         assert!(clicks[0].1.contains(r#""type":"mousePressed""#));
         assert!(
             clicks[0].1.contains(r#""x":0.00,"y":12.35"#),

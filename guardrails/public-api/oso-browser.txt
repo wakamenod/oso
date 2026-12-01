@@ -13,6 +13,7 @@ pub fn oso_browser::devtools::CaptureFormat::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::Copy for oso_browser::devtools::CaptureFormat
 impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
 pub enum oso_browser::devtools::Request<'a>
+pub oso_browser::devtools::Request::AxTree
 pub oso_browser::devtools::Request::Capture(oso_browser::devtools::CaptureFormat)
 pub oso_browser::devtools::Request::Click
 pub oso_browser::devtools::Request::Click::x: f64

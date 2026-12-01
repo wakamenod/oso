@@ -13,6 +13,7 @@ pub fn oso_browser::devtools::CaptureFormat::fmt(&self, &mut core::fmt::Formatte
 impl core::marker::Copy for oso_browser::devtools::CaptureFormat
 impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
 pub enum oso_browser::devtools::Request<'a>
+pub oso_browser::devtools::Request::AxTree
 pub oso_browser::devtools::Request::Capture(oso_browser::devtools::CaptureFormat)
 pub oso_browser::devtools::Request::Click
 pub oso_browser::devtools::Request::Click::x: f64
@@ -228,6 +229,19 @@ pub fn oso_browser::update::startup(&std::path::Path, &std::path::Path, core::op
 pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path, impl core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String>) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
 pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub type oso_browser::update::Identity = (u64, u64)
+pub enum oso_browser::AgentRefusal
+pub oso_browser::AgentRefusal::Frame
+pub oso_browser::AgentRefusal::MainFrame
+pub oso_browser::AgentRefusal::Popup
+impl core::clone::Clone for oso_browser::AgentRefusal
+pub fn oso_browser::AgentRefusal::clone(&self) -> oso_browser::AgentRefusal
+impl core::cmp::Eq for oso_browser::AgentRefusal
+impl core::cmp::PartialEq for oso_browser::AgentRefusal
+pub fn oso_browser::AgentRefusal::eq(&self, &oso_browser::AgentRefusal) -> bool
+impl core::fmt::Debug for oso_browser::AgentRefusal
+pub fn oso_browser::AgentRefusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_browser::AgentRefusal
+impl core::marker::StructuralPartialEq for oso_browser::AgentRefusal
 pub enum oso_browser::Dialog
 pub oso_browser::Dialog::Alert
 pub oso_browser::Dialog::Alert::message: alloc::string::String
@@ -266,6 +280,11 @@ pub enum oso_browser::Event
 pub oso_browser::Event::Address
 pub oso_browser::Event::Address::address: alloc::string::String
 pub oso_browser::Event::Address::page: oso_browser::PageId
+pub oso_browser::Event::AgentReady
+pub oso_browser::Event::AgentRefused
+pub oso_browser::Event::AgentRefused::address: alloc::string::String
+pub oso_browser::Event::AgentRefused::page: oso_browser::PageId
+pub oso_browser::Event::AgentRefused::refusal: oso_browser::AgentRefusal
 pub oso_browser::Event::Answered
 pub oso_browser::Event::Answered::answer: core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
 pub oso_browser::Event::Answered::id: u32
@@ -389,6 +408,12 @@ pub fn oso_browser::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::
 impl core::marker::StructuralPartialEq for oso_browser::Refusal
 pub struct oso_browser::Cef
 impl oso_browser::Cef
+pub fn oso_browser::Cef::agent_owners(&self) -> alloc::vec::Vec<u64>
+pub fn oso_browser::Cef::agent_ready(&self, u64) -> bool
+pub fn oso_browser::Cef::forget_agent_context(&self, u64)
+pub fn oso_browser::Cef::open_agent(&self, u64, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
+pub fn oso_browser::Cef::set_agent_sites(&self, &[alloc::string::String])
+impl oso_browser::Cef
 pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
 pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
@@ -442,5 +467,6 @@ pub fn oso_browser::Settings::clone(&self) -> oso_browser::Settings
 impl core::fmt::Debug for oso_browser::Settings
 pub fn oso_browser::Settings::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub const oso_browser::API_VERSION: i32
+pub fn oso_browser::agent_site(&str, &[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::brave_site(&str, &[alloc::string::String]) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::run_helper() -> i32

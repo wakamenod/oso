@@ -120,33 +120,7 @@ fn initializes_without_connecting_and_lists_its_tools() {
         .iter()
         .map(|tool| tool["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        names,
-        [
-            "state",
-            "text",
-            "diagnostics",
-            "commands",
-            "session_list",
-            "session_state",
-            "worktree_list",
-            "space_status",
-            "look",
-            "change",
-            "open",
-            "cancel",
-            "worktree_remove",
-            "start_worktree_session",
-            "session_start",
-            "draft_set",
-            "move_to_space",
-            "session_resume",
-            "session_rename",
-            "space_add_repo",
-            "session_archive",
-            "session_answer",
-        ]
-    );
+    assert_eq!(names, browser::listed_tools());
     let hint = |name: &str, hint: &str| {
         tools.iter().find(|tool| tool["name"] == name).unwrap()["annotations"][hint].clone()
     };
@@ -476,6 +450,7 @@ fn a_call_that_waits_ends_when_the_agents_stdin_does() {
     assert!(waited.0.lock().unwrap().1, "the connection was closed");
 }
 
+mod browser;
 mod cancel;
 mod target;
 

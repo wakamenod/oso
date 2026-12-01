@@ -98,9 +98,64 @@ const MOST_SAID: usize = 300;
 /// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
 const NOTE_BYTES: usize = 256;
 
+/// What a page buffer's modeline says after `Page`: its `title`, cleaned as a terminal's is,
+/// whether its `address` is `https` or `not secure`, and, while it loads, how far; first,
+/// `agent` for an agent's page (B6a).
+pub(super) fn page_note(title: &str, address: &str, loading: Option<u8>, agent: bool) -> String {
+    let mut parts = Vec::new();
+    if agent {
+        parts.push("agent".to_owned());
+    }
+    let title = note_title(title);
+    if !title.is_empty() {
+        parts.push(title);
+    }
+    let scheme = address
+        .split_once(':')
+        .map(|(scheme, _)| scheme.to_ascii_lowercase());
+    match scheme.as_deref() {
+        Some("https") => parts.push("https".into()),
+        Some("http" | "data") => parts.push("not secure".into()),
+        _ => {}
+    }
+    if let Some(percent) = loading {
+        parts.push(format!("loading {percent}%"));
+    }
+    parts.join("  ")
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{buffer_name, host_of, one_line};
+    use super::{buffer_name, host_of, one_line, page_note};
+
+    #[test]
+    fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
+        assert_eq!(
+            page_note("Example", "https://example.com/", Some(40), false),
+            "Example  https  loading 40%"
+        );
+        assert_eq!(
+            page_note("", "http://example.com/", None, false),
+            "not secure"
+        );
+        assert_eq!(
+            page_note("T", "data:text/html,x", None, false),
+            "T  not secure"
+        );
+        assert_eq!(page_note("", "about:blank", None, false), "");
+        // A site's bidi, invisible and control characters never reach the modeline.
+        assert_eq!(
+            page_note("a\u{202e}b\u{200b}c\nd", "HTTPS://x/", None, false),
+            "abcd  https"
+        );
+        let long = "é".repeat(300);
+        assert!(page_note(&long, "about:blank", None, false).len() <= 256);
+        // An agent's page says so first.
+        assert_eq!(
+            page_note("T", "https://docs.rs/", None, true),
+            "agent  T  https"
+        );
+    }
 
     #[test]
     fn a_site_s_text_shows_on_one_plain_line() {

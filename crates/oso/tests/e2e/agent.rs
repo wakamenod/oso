@@ -213,6 +213,11 @@ fn an_agent_drives_only_once_the_person_lets_it_in_and_by_reach() {
     let state = agent.call("state", None).unwrap();
     assert_eq!(state["text"]["rows"][0], "one two");
     assert!(state.get("kill_ring").is_none());
+    // A build without the browser, as the flows run, refuses its methods (ADR 0206, B6a).
+    assert_eq!(
+        agent.call("browser_pages", None),
+        Err("this oso is built without the browser".to_owned())
+    );
 
     // The person types: the agent waits.
     app.send_keys("C-f");

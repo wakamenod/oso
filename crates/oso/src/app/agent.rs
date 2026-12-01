@@ -25,7 +25,9 @@ use oso_core::minibuffer::PromptId;
 use oso_platform::control::Peer;
 
 mod admit;
+mod browser;
 mod open;
+mod rows;
 pub(super) use open::TOO_LARGE_FOR_THE_AGENT;
 mod questions;
 pub(super) use questions::Typed;
@@ -293,9 +295,7 @@ impl App {
                             reply,
                         );
                     }
-                    op => {
-                        let _ = reply.send(self.agent_op(connection, op));
-                    }
+                    op => self.agent_reply(connection, op, reply),
                 }
             }
         }
@@ -358,6 +358,7 @@ impl App {
         self.forget_undo_of(Some(connection));
         self.orphan_questions(Some(connection));
         self.drop_agent_opens(Some(connection));
+        self.agent_browser_gone(Some(connection));
         if self
             .agent
             .asking
@@ -378,6 +379,22 @@ impl App {
             self.agent_log("an agent left");
         }
         self.request_redraw();
+    }
+
+    /// Answers a request of a connection the person let in: a browser method once its page
+    /// answered or loaded (ADR 0206, B6a), any other at once.
+    fn agent_reply(
+        &mut self,
+        connection: Connection,
+        op: Op,
+        reply: std::sync::mpsc::Sender<Reply>,
+    ) {
+        match op {
+            Op::Browser(call) => self.agent_browser(connection, call, reply),
+            op => {
+                let _ = reply.send(self.agent_op(connection, op));
+            }
+        }
     }
 
     /// Answers a request of a connection the person let in.
@@ -406,6 +423,7 @@ impl App {
             // Answered where they come in, as they reply later.
             Op::Text(_)
             | Op::Diagnostics(_)
+            | Op::Browser(_)
             | Op::Open { .. }
             | Op::Run { .. }
             | Op::Session(_)
@@ -563,32 +581,6 @@ impl App {
             self.editor.set_agent_channel(status);
             self.request_redraw();
         }
-    }
-
-    /// Logs `row`, which can come many times a second, at most once every few seconds, with
-    /// how many came since.
-    pub(in crate::app) fn agent_log_often(&mut self, row: &'static str) {
-        let now = Instant::now();
-        let (at, count) = self.agent.often.entry(row).or_insert((None, 0));
-        *count += 1;
-        if at.is_none_or(|at| now.duration_since(at) >= OFTEN) {
-            let count = std::mem::take(count);
-            *at = Some(now);
-            let times = if count > 1 {
-                format!(" ({count} times)")
-            } else {
-                String::new()
-            };
-            self.agent_log(&format!("{row}{times}"));
-        }
-    }
-
-    /// Adds a row to `*Agent*`, with the time since the channel started.
-    pub(super) fn agent_log(&mut self, row: &str) {
-        let since = self.agent.started.map_or(Duration::ZERO, |at| at.elapsed());
-        let seconds = since.as_secs();
-        self.editor
-            .agent_log(&format!("+{:02}:{:02}  {row}", seconds / 60, seconds % 60));
     }
 }
 

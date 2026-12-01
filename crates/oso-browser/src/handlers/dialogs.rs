@@ -209,7 +209,7 @@ unsafe extern "C" fn on_reset_dialog_state(
 }
 
 /// The person chose to leave the page: "leave", at once, with no question.
-unsafe extern "C" fn on_before_unload_dialog(
+pub(super) unsafe extern "C" fn on_before_unload_dialog(
     _: *mut _cef_jsdialog_handler_t,
     browser: *mut _cef_browser_t,
     _: *const cef_string_t,
