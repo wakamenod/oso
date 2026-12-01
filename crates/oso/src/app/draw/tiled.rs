@@ -29,11 +29,12 @@ use oso_render::{
 
 use super::card::CardFills;
 use super::spaces::SpacesFills;
-use super::transcript::{ICONS, TranscriptFills};
+use super::transcript::TranscriptFills;
 use crate::app::sessions::NativeSessions;
 use crate::sessions::list::SpaceBands;
 use crate::terminal::hosted::Terminals;
 
+mod behind;
 mod composer;
 pub(super) mod footer;
 mod ids;
@@ -43,6 +44,7 @@ mod numbers;
 pub(super) mod placeholder;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
+use behind::Behind;
 use composer::{rule_panes, rules_of};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
@@ -136,90 +138,6 @@ pub(super) fn severity_face(severity: Severity) -> Option<Face> {
     }
 }
 
-/// A window's diagnostics' wavy lines, which do not meet, the most severe first, so that it keeps
-/// its room if a frame runs out of it (ADR 0138).
-fn underlines_of(cells: &WindowCells) -> [(Face, &[CellRect]); UNDERLINES] {
-    let found = &cells.diagnostics;
-    [
-        (Face::DiagnosticError, &found.error[..]),
-        (Face::DiagnosticWarning, &found.warning[..]),
-        (Face::DiagnosticInfo, &found.information[..]),
-    ]
-}
-
-/// How many lists of cells a window draws wavy lines under.
-const UNDERLINES: usize = 3;
-
-/// What a window draws behind its glyphs: its fills, and its diagnostics' wavy lines.
-pub(super) struct Behind<'a> {
-    fills: [(Face, &'a [CellRect]); FILLS],
-    underlines: [(Face, &'a [CellRect]); UNDERLINES],
-}
-
-/// The fills behind a window's text, from the back: `*Spaces*`' bands and the lit beat of its
-/// blink, in the side window only (ADR 0140), the current line's band, a native session's rows'
-/// bands (ADR 0165), a review's bands
-/// (added, removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers and
-/// comment cards), trailing
-/// whitespace, a dictation's text while Claude fixes it (ADR 0175), then the current match first, so that it always has room, a jump's matches as
-/// isearch's others (ADR 0116), and the regions over the matches.
-fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
-    [
-        // `*Spaces*`' bands, in the side window only (ADR 0140).
-        (Face::SessionHeader, &cells.pane.sections[..]),
-        (Face::SessionFrontTint, &cells.pane.tint[..]),
-        // The session shown's, under point's (ADR 0140).
-        (Face::SessionShown, &cells.pane.shown[..]),
-        (Face::SessionPoint, &cells.pane.point[..]),
-        (Face::SessionPointBar, &cells.pane.bar[..]),
-        // A waiting row's mark and name on the blink's lit beat, over the point's band.
-        (Face::SessionAlertLit, &cells.pane.lit[..]),
-        (Face::CurrentLine, &cells.band[..]),
-        // A native session's rows', as a review's (ADR 0165).
-        (Face::SessionPrompt, &cells.transcript.prompts[..]),
-        (Face::SessionBrief, &cells.transcript.briefs[..]),
-        (Face::DiffAdded, &cells.transcript.added[..]),
-        (Face::DiffRemoved, &cells.transcript.removed[..]),
-        // A request's block (ADR 0182).
-        (Face::CardTitle, &cells.transcript.titles[..]),
-        (Face::Card, &cells.transcript.bodies[..]),
-        (ICONS[0], &cells.transcript.icons[0][..]),
-        (ICONS[1], &cells.transcript.icons[1][..]),
-        (ICONS[2], &cells.transcript.icons[2][..]),
-        (ICONS[3], &cells.transcript.icons[3][..]),
-        (ICONS[4], &cells.transcript.icons[4][..]),
-        (ICONS[5], &cells.transcript.icons[5][..]),
-        (ICONS[6], &cells.transcript.icons[6][..]),
-        (ICONS[7], &cells.transcript.icons[7][..]),
-        // A card's title, a request's line, and the keys of both (ADR 0180, ADR 0182).
-        (Face::CardTitle, &cells.card.title[..]),
-        // The option a question's mark is on, as a completion's (ADR 0182).
-        (Face::CompletionSelected, &cells.card.marked[..]),
-        (Face::MenuKey, &cells.card.keys[..]),
-        (Face::DiffAdded, &cells.review.added[..]),
-        (Face::DiffRemoved, &cells.review.removed[..]),
-        (Face::DiffChanged, &cells.review.changed[..]),
-        // The current hunk's, in two panes (ADR 0201).
-        (Face::DiffAddedCurrent, &cells.review.current_added[..]),
-        (Face::DiffRemovedCurrent, &cells.review.current_removed[..]),
-        (Face::DiffChangedCurrent, &cells.review.current_changed[..]),
-        (Face::DiffFiller, &cells.review.fillers[..]),
-        (Face::DiffRefineAdded, &cells.review.refine_added[..]),
-        (Face::DiffRefineRemoved, &cells.review.refine_removed[..]),
-        (Face::DiffFileHeader, &cells.review.headers[..]),
-        (Face::ReviewCommentPerson, &cells.review.cards[..]),
-        (Face::TrailingWhitespace, &cells.trailing[..]),
-        (Face::DictationProvisional, &cells.provisional[..]),
-        (Face::SearchCurrent, &cells.matches.current[..]),
-        (Face::SearchMatch, &cells.matches.others[..]),
-        (Face::SearchMatch, &cells.jump.matches[..]),
-        (Face::Region, &cells.region[..]),
-    ]
-}
-
-/// How many lists of cells a window fills behind its text.
-const FILLS: usize = 41;
-
 /// Room for what a frame lists of the tiled windows, empty between frames, which each frame
 /// takes at its own lifetime ([`super::reuse`]), so that a frame allocates nothing once warm.
 #[derive(Default)]
@@ -272,10 +190,7 @@ pub(super) fn spans_of<'a>(
         numbers::rows_into(window.gutter.rows(), &window.bands, &mut numbers);
     }
     let mut behind: Vec<Behind<'a>> = super::reuse(std::mem::take(&mut room.behind));
-    behind.extend(cells.iter().map(|cells| Behind {
-        fills: fills_of(cells),
-        underlines: underlines_of(cells),
-    }));
+    behind.extend(cells.iter().map(Behind::of));
     let mut labels: Vec<(CellRect, Span<'a>)> = super::reuse(std::mem::take(&mut room.labels));
     for window in cells {
         labels_of(window, &mut labels);

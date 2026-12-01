@@ -140,6 +140,8 @@ pub enum UserEvent {
     Git(vcs::GitEvent),
     /// A graph buffer's thread reported (ADR 0127, step 4).
     Graph(vcs::GraphEvent),
+    /// An annotation's thread reported (ADR 0209).
+    Blame(vcs::BlameEvent),
     /// A repository's `gh` thread reported (ADR 0127, step 5a).
     Pr(vcs::PrEvent),
     /// A language server's thread reported (ADR 0138).

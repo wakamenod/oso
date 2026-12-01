@@ -17,6 +17,7 @@ use oso_core::editor::{Editor, GitHeading, GitLines, GitRequest};
 use oso_core::project::ProjectId;
 use oso_core::selection::Selection;
 
+pub mod blame;
 pub mod branch;
 pub mod commit;
 pub mod discard;
@@ -178,6 +179,7 @@ pub(crate) fn status_project(editor: &Editor) -> Option<ProjectId> {
     let buffer = editor.tiled().0.buffer();
     (editor.git_status_of(buffer))
         .or_else(|| editor.git_graph_of(buffer))
+        .or_else(|| editor.git_blame_of(buffer))
         .or_else(|| editor.git_pr_of(buffer))
         .or_else(|| editor.buffer(buffer)?.project())
 }
@@ -502,6 +504,7 @@ fn summary_of(name: &str) -> Option<&'static str> {
     let all = all.chain(discard::COMMANDS).chain(remote::COMMANDS);
     let all = all.chain(sequence::COMMANDS).chain(stash::COMMANDS);
     let all = all.chain(branch::COMMANDS).chain(graph::COMMANDS);
+    let all = all.chain(blame::COMMANDS);
     let all = all.chain(pr::COMMANDS).chain(pr::create::COMMANDS);
     let mut all = all.chain(pr::issue::COMMANDS);
     let found = all.find(|command| command.name == name)?;

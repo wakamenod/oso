@@ -283,6 +283,28 @@ pub enum Face {
     GitLane7,
     /// A tag's name on a graph's row.
     GitTag,
+    /// An annotation's lines by their commit's age, newest first (ADR 0209): a dark theme's
+    /// text in its age's colour, a light one's row filled with it, as Emacs's `vc-annotate`.
+    GitAge0,
+    GitAge1,
+    GitAge2,
+    GitAge3,
+    GitAge4,
+    GitAge5,
+    GitAge6,
+    GitAge7,
+    GitAge8,
+    GitAge9,
+    GitAge10,
+    GitAge11,
+    GitAge12,
+    GitAge13,
+    GitAge14,
+    GitAge15,
+    GitAge16,
+    GitAge17,
+    /// An annotation's line no commit has yet, in magenta, which no age takes.
+    GitUncommitted,
     /// A sample's `AC` in `*jejeje*`, and "All N tests passed!" (ADR 0191).
     JejejeAc,
     /// A sample's `WA`, and "N / M passed".

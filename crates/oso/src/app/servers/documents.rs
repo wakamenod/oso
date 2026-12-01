@@ -72,6 +72,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::Directory
         | Mode::GitStatus
         | Mode::GitGraph
+        | Mode::GitBlame
         | Mode::GitPr
         | Mode::GitPrList
         | Mode::GitIssueList

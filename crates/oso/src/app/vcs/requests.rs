@@ -1,5 +1,5 @@
 //! Which part of the app carries out each git request (ADR 0127): the status's own, a commit's and
-//! its log's, a remote's, a stopped run's, a stash's, a branch's, or a graph's. One match over every request,
+//! its log's, a remote's, a stopped run's, a stash's, a branch's, a graph's, or an annotation's. One match over every request,
 //! so that a new one is placed here before it builds, never dropped at run time.
 //!
 //! Must not depend on: key presses, how a frame is drawn, or git; this only sorts requests.
@@ -25,6 +25,8 @@ pub(super) enum Concern {
     Branch,
     /// The graph of a repository's commits (step 4).
     Graph,
+    /// A file's annotation (ADR 0209).
+    Blame,
     /// Pull requests through `gh` (step 5a).
     Pr,
 }
@@ -64,6 +66,7 @@ pub(super) fn concern(request: &GitRequest) -> Concern {
         | GitRequest::GraphToggle { .. }
         | GitRequest::GraphAct { .. }
         | GitRequest::GraphAnswer { .. } => Concern::Graph,
+        GitRequest::Blame { .. } | GitRequest::BlameAct { .. } => Concern::Blame,
         GitRequest::PrView { .. }
         | GitRequest::PrList { .. }
         | GitRequest::PrOpen { .. }

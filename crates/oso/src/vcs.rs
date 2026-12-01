@@ -30,6 +30,7 @@
 //!   git, its arguments, its message and the log's lines, is [`commit`]'s.
 
 pub(crate) mod agent;
+pub(crate) mod blame;
 pub(crate) mod branch;
 pub(crate) mod commit;
 pub(crate) mod cut;

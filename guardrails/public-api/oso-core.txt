@@ -67,6 +67,7 @@ pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Directory
 pub oso_core::buffer::Mode::Enghi
 pub oso_core::buffer::Mode::Fundamental
+pub oso_core::buffer::Mode::GitBlame
 pub oso_core::buffer::Mode::GitCommit
 pub oso_core::buffer::Mode::GitDiscarded
 pub oso_core::buffer::Mode::GitGraph
@@ -1474,6 +1475,30 @@ impl core::fmt::Debug for oso_core::editor::Approval
 pub fn oso_core::editor::Approval::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Approval
 impl core::marker::StructuralPartialEq for oso_core::editor::Approval
+pub enum oso_core::editor::BlameAct
+pub oso_core::editor::BlameAct::Refresh
+pub oso_core::editor::BlameAct::ToggleColumns
+pub oso_core::editor::BlameAct::Visit
+impl core::clone::Clone for oso_core::editor::BlameAct
+pub fn oso_core::editor::BlameAct::clone(&self) -> oso_core::editor::BlameAct
+impl core::cmp::Eq for oso_core::editor::BlameAct
+impl core::cmp::PartialEq for oso_core::editor::BlameAct
+pub fn oso_core::editor::BlameAct::eq(&self, &oso_core::editor::BlameAct) -> bool
+impl core::fmt::Debug for oso_core::editor::BlameAct
+pub fn oso_core::editor::BlameAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::BlameAct
+impl core::marker::StructuralPartialEq for oso_core::editor::BlameAct
+pub enum oso_core::editor::BlameTarget
+pub oso_core::editor::BlameTarget::Buffer
+pub oso_core::editor::BlameTarget::Revision(alloc::string::String)
+impl core::clone::Clone for oso_core::editor::BlameTarget
+pub fn oso_core::editor::BlameTarget::clone(&self) -> oso_core::editor::BlameTarget
+impl core::cmp::Eq for oso_core::editor::BlameTarget
+impl core::cmp::PartialEq for oso_core::editor::BlameTarget
+pub fn oso_core::editor::BlameTarget::eq(&self, &oso_core::editor::BlameTarget) -> bool
+impl core::fmt::Debug for oso_core::editor::BlameTarget
+pub fn oso_core::editor::BlameTarget::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::BlameTarget
 pub enum oso_core::editor::BranchAction
 pub oso_core::editor::BranchAction::Checkout
 pub oso_core::editor::BranchAction::Confirmed
@@ -1730,6 +1755,13 @@ pub enum oso_core::editor::GitRequest
 pub oso_core::editor::GitRequest::Abort
 pub oso_core::editor::GitRequest::Abort::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::GitRequest::Abort::confirmed: bool
+pub oso_core::editor::GitRequest::Blame
+pub oso_core::editor::GitRequest::Blame::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::Blame::target: oso_core::editor::BlameTarget
+pub oso_core::editor::GitRequest::BlameAct
+pub oso_core::editor::GitRequest::BlameAct::act: oso_core::editor::BlameAct
+pub oso_core::editor::GitRequest::BlameAct::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::BlameAct::line: usize
 pub oso_core::editor::GitRequest::Branch
 pub oso_core::editor::GitRequest::Branch::action: oso_core::editor::BranchAction
 pub oso_core::editor::GitRequest::Branch::buffer: oso_core::buffer::BufferId
@@ -3252,6 +3284,7 @@ pub fn oso_core::editor::Editor::shown(&self, &oso_core::window::Window) -> &oso
 pub fn oso_core::editor::Editor::window(&self) -> &oso_core::window::Window
 pub fn oso_core::editor::Editor::with_buffer(oso_core::buffer::Buffer) -> Self
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::add_git_blame(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_graph(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_issue(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_issue_list(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
@@ -3259,6 +3292,7 @@ pub fn oso_core::editor::Editor::add_git_pr(&mut self, oso_core::project::Projec
 pub fn oso_core::editor::Editor::add_git_pr_list(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::add_git_status(&mut self, oso_core::project::ProjectId, impl core::convert::Into<alloc::string::String>) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::append_git_log(&mut self, oso_core::buffer::BufferId, &str)
+pub fn oso_core::editor::Editor::git_blame_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_graph_buffer(&self, oso_core::project::ProjectId) -> core::option::Option<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::git_graph_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
 pub fn oso_core::editor::Editor::git_issue_of(&self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::project::ProjectId>
@@ -4356,6 +4390,7 @@ impl core::marker::Copy for oso_core::editor::ReviewArea
 impl core::marker::StructuralPartialEq for oso_core::editor::ReviewArea
 pub struct oso_core::editor::ReviewCells
 pub oso_core::editor::ReviewCells::added: alloc::vec::Vec<oso_core::frame::CellRect>
+pub oso_core::editor::ReviewCells::ages: [alloc::vec::Vec<oso_core::frame::CellRect>; 19]
 pub oso_core::editor::ReviewCells::cards: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::changed: alloc::vec::Vec<oso_core::frame::CellRect>
 pub oso_core::editor::ReviewCells::current_added: alloc::vec::Vec<oso_core::frame::CellRect>
@@ -7157,6 +7192,24 @@ pub oso_core::syntax::Highlight::DiredSpecial
 pub oso_core::syntax::Highlight::DiredSymlink
 pub oso_core::syntax::Highlight::EnghiCurrent
 pub oso_core::syntax::Highlight::Function
+pub oso_core::syntax::Highlight::GitAge0
+pub oso_core::syntax::Highlight::GitAge1
+pub oso_core::syntax::Highlight::GitAge10
+pub oso_core::syntax::Highlight::GitAge11
+pub oso_core::syntax::Highlight::GitAge12
+pub oso_core::syntax::Highlight::GitAge13
+pub oso_core::syntax::Highlight::GitAge14
+pub oso_core::syntax::Highlight::GitAge15
+pub oso_core::syntax::Highlight::GitAge16
+pub oso_core::syntax::Highlight::GitAge17
+pub oso_core::syntax::Highlight::GitAge2
+pub oso_core::syntax::Highlight::GitAge3
+pub oso_core::syntax::Highlight::GitAge4
+pub oso_core::syntax::Highlight::GitAge5
+pub oso_core::syntax::Highlight::GitAge6
+pub oso_core::syntax::Highlight::GitAge7
+pub oso_core::syntax::Highlight::GitAge8
+pub oso_core::syntax::Highlight::GitAge9
 pub oso_core::syntax::Highlight::GitBranchLocal
 pub oso_core::syntax::Highlight::GitBranchRemote
 pub oso_core::syntax::Highlight::GitCommitOverlong
@@ -7172,6 +7225,7 @@ pub oso_core::syntax::Highlight::GitLane6
 pub oso_core::syntax::Highlight::GitLane7
 pub oso_core::syntax::Highlight::GitSectionHeading
 pub oso_core::syntax::Highlight::GitTag
+pub oso_core::syntax::Highlight::GitUncommitted
 pub oso_core::syntax::Highlight::Heading
 pub oso_core::syntax::Highlight::JejejeAc
 pub oso_core::syntax::Highlight::JejejeDetail

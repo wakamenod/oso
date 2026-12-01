@@ -116,6 +116,18 @@ impl Editor {
         self.git_record(buffer).map(|status| status.project)
     }
 
+    /// Adds an empty annotation of a file of `project`, named `name`, shown in no window yet,
+    /// which does not wrap (ADR 0209). The host keeps which file it is of.
+    pub fn add_git_blame(&mut self, project: ProjectId, name: impl Into<String>) -> BufferId {
+        self.add_git_buffer(project, name.into(), Mode::GitBlame)
+    }
+
+    /// The project of the annotation `buffer`, if it is one and is still there.
+    pub fn git_blame_of(&self, buffer: BufferId) -> Option<ProjectId> {
+        is_git_blame(self.buffer(buffer)?).then_some(())?;
+        self.git_record(buffer).map(|status| status.project)
+    }
+
     /// The graph buffer of `project`, if one is open.
     pub fn git_graph_buffer(&self, project: ProjectId) -> Option<BufferId> {
         (self.git.records.iter())
@@ -213,7 +225,7 @@ impl Editor {
         self.cursor_rows(id)
     }
 
-    /// Puts in the whole text of the status buffer `id`, or of a graph buffer, built off the UI
+    /// Puts in the whole text of the status buffer `id`, or of a graph buffer or an annotation, built off the UI
     /// thread, with its
     /// outline and highlights. O(1) for the text: each window that shows it has its cursor at
     /// the start of the line `lines` gives for it, else of `line`, and a window that will come
@@ -237,6 +249,7 @@ impl Editor {
         let fits = |buffer: &&mut Buffer| {
             is_git_status(buffer)
                 || is_git_graph(buffer)
+                || is_git_blame(buffer)
                 || is_git_pr(buffer)
                 || is_git_issue(buffer)
         };
@@ -355,6 +368,11 @@ pub(super) fn is_git_status(buffer: &Buffer) -> bool {
 /// Whether `buffer` is a graph buffer (step 4).
 pub(super) fn is_git_graph(buffer: &Buffer) -> bool {
     buffer.is_internal() && buffer.mode() == Mode::GitGraph
+}
+
+/// Whether `buffer` is an annotation (ADR 0209).
+pub(super) fn is_git_blame(buffer: &Buffer) -> bool {
+    buffer.is_internal() && buffer.mode() == Mode::GitBlame
 }
 
 /// Whether `buffer` is a pull request's buffer or a list of them (step 5a).

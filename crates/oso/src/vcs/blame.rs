@@ -1,0 +1,223 @@
+//! A file's lines, each with the commit that last changed it (ADR 0209), as Emacs's
+//! `vc-annotate` shows them: what `git blame --porcelain` gives, read into lines and commits,
+//! each commit's age among the file's, and the arguments that read it.
+//!
+//! Must not depend on: `app`, `dispatch`, git or the file system; these are pure functions of a
+//! child's output, which is untrusted: a record that does not parse is skipped, and nothing
+//! here panics or grows past its input.
+//!
+//! - The ages are Emacs's eighteen steps, spread evenly from the newest of the file's commits
+//!   to the oldest (its `fullscale`); a line no commit has takes none of them.
+//! - A commit's author is cut to [`MAX_AUTHOR`] characters as it is read.
+
+pub(crate) mod work;
+pub(crate) mod write;
+
+use std::collections::HashMap;
+
+/// The most lines an annotation reads: a longer file is not annotated.
+pub(crate) const MAX_LINES: usize = 100_000;
+/// The most bytes of a file's text given to git.
+pub(crate) const MAX_INPUT: usize = 32 * 1024 * 1024;
+/// The most bytes of git's output read: past it, nothing is shown.
+pub(crate) const MAX_OUTPUT: usize = 64 * 1024 * 1024;
+/// How many ages the colours tell apart, as Emacs's `vc-annotate` does.
+pub(crate) const AGES: usize = 18;
+/// The most characters of an author's name kept.
+const MAX_AUTHOR: usize = 64;
+/// The most bytes of a file's name kept, as git names it.
+const MAX_NAME: usize = 4096;
+
+/// What an annotation reads: the buffer's text, given to git, or the file in a commit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The text given on standard input, annotated from `HEAD`.
+    Text,
+    /// The commit with the full id given.
+    Commit(String),
+}
+
+/// `git blame`'s arguments for the file git names `path`, from `source`.
+pub(crate) fn args(path: &[u8], source: &Source) -> Vec<Vec<u8>> {
+    let mut words: Vec<Vec<u8>> = ["blame", "--porcelain", "--no-textconv"]
+        .map(|word| word.as_bytes().to_vec())
+        .to_vec();
+    match source {
+        Source::Text => words.extend([b"--contents".to_vec(), b"-".to_vec()]),
+        Source::Commit(id) => words.push(id.as_bytes().to_vec()),
+    }
+    words.push(b"--".to_vec());
+    words.push(path.to_vec());
+    words
+}
+
+/// A commit as an annotation's lines show it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Commit {
+    /// Its full id, as hex.
+    pub(crate) id: String,
+    /// Its author's name as git wrote it, which may be any bytes, cut.
+    pub(crate) author: Vec<u8>,
+    /// The author's time, in seconds since 1970.
+    pub(crate) time: i64,
+    /// Whether no commit has the line: git's id of all zeros.
+    pub(crate) uncommitted: bool,
+}
+
+/// A line of the file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Line {
+    /// Its commit, in [`Blame::commits`].
+    pub(crate) commit: usize,
+    /// Its file's name in that commit, in [`Blame::names`].
+    pub(crate) name: usize,
+    /// Its text, without its line break.
+    pub(crate) text: Vec<u8>,
+}
+
+/// A file's annotation, as git wrote it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Blame {
+    pub(crate) commits: Vec<Commit>,
+    /// The file's names the lines came from, as git names them.
+    pub(crate) names: Vec<Vec<u8>>,
+    pub(crate) lines: Vec<Line>,
+    /// Whether git wrote more lines than were kept.
+    pub(crate) cut: bool,
+}
+
+impl Blame {
+    /// The age of each commit, 0 the newest to `AGES - 1` the oldest, or `None` for one no
+    /// commit has: Emacs's steps over the span from the oldest committed line to the newest.
+    pub(crate) fn ages(&self) -> Vec<Option<usize>> {
+        let times = || {
+            (self.commits.iter())
+                .filter(|c| !c.uncommitted)
+                .map(|c| c.time)
+        };
+        let (Some(oldest), Some(newest)) = (times().min(), times().max()) else {
+            return vec![None; self.commits.len()];
+        };
+        let span = i128::from(newest) - i128::from(oldest);
+        let steps = i128::try_from(AGES).unwrap_or(18);
+        (self.commits.iter())
+            .map(|commit| {
+                if commit.uncommitted {
+                    return None;
+                }
+                if span <= 0 {
+                    return Some(0);
+                }
+                // The first step whose bound reaches the commit's distance from the newest.
+                let away = i128::from(newest) - i128::from(commit.time);
+                let step = ((away * steps + span - 1) / span - 1).clamp(0, steps - 1);
+                Some(usize::try_from(step).unwrap_or(AGES - 1))
+            })
+            .collect()
+    }
+}
+
+/// Reads `git blame --porcelain` output, keeping at most `keep` lines.
+pub(crate) fn parse(bytes: &[u8], keep: usize) -> Blame {
+    let mut blame = Blame::default();
+    let mut ids: HashMap<Vec<u8>, usize> = HashMap::new();
+    let mut names: HashMap<Vec<u8>, usize> = HashMap::new();
+    // The commit and name of the line whose header was read last.
+    let mut current: Option<(usize, usize)> = None;
+    // Each commit's name, which a group's header that names none goes on with.
+    let mut last_names: Vec<usize> = Vec::new();
+    let mut name_of = |blame: &mut Blame, name: &[u8]| -> usize {
+        let name = &name[..name.len().min(MAX_NAME)];
+        if let Some(at) = names.get(name) {
+            return *at;
+        }
+        blame.names.push(name.to_vec());
+        names.insert(name.to_vec(), blame.names.len() - 1);
+        blame.names.len() - 1
+    };
+    let none = name_of(&mut blame, b"");
+    for line in bytes.split(|&byte| byte == b'\n') {
+        if let Some(text) = line.strip_prefix(b"\t") {
+            let Some((commit, name)) = current.take() else {
+                continue;
+            };
+            if blame.lines.len() == keep {
+                blame.cut = true;
+                break;
+            }
+            let text = text.strip_suffix(b"\r").unwrap_or(text);
+            blame.lines.push(Line {
+                commit,
+                name,
+                text: text.to_vec(),
+            });
+            continue;
+        }
+        let (word, rest) = match line.iter().position(|&byte| byte == b' ') {
+            Some(at) => (&line[..at], &line[at + 1..]),
+            None => (line, &[][..]),
+        };
+        if is_id(word) && header(rest) {
+            let next = blame.commits.len();
+            let commit = *ids.entry(word.to_vec()).or_insert(next);
+            if commit == next {
+                blame.commits.push(Commit {
+                    id: String::from_utf8_lossy(word).into_owned(),
+                    author: Vec::new(),
+                    time: 0,
+                    uncommitted: word.iter().all(|&byte| byte == b'0'),
+                });
+                last_names.push(none);
+            }
+            current = Some((commit, last_names[commit]));
+            continue;
+        }
+        let Some((commit, _)) = current else {
+            continue;
+        };
+        match word {
+            b"author" => {
+                let author: String = String::from_utf8_lossy(rest)
+                    .chars()
+                    .take(MAX_AUTHOR)
+                    .collect();
+                blame.commits[commit].author = author.into_bytes();
+            }
+            b"author-time" => {
+                let time = std::str::from_utf8(rest)
+                    .ok()
+                    .and_then(|t| t.trim().parse().ok());
+                blame.commits[commit].time = time.unwrap_or(0);
+            }
+            b"filename" => {
+                let name = name_of(&mut blame, rest);
+                last_names[commit] = name;
+                current = Some((commit, name));
+            }
+            _ => {}
+        }
+    }
+    blame
+}
+
+/// Whether `word` is a commit's id: 40 or 64 hex digits.
+fn is_id(word: &[u8]) -> bool {
+    matches!(word.len(), 40 | 64) && word.iter().all(u8::is_ascii_hexdigit)
+}
+
+/// Whether `rest`, after an id, is a line's header: its line in the commit, in the file, and
+/// for a group's first line the group's length, all numbers.
+fn header(rest: &[u8]) -> bool {
+    let numbers = rest.split(|&byte| byte == b' ');
+    let mut count = 0;
+    for number in numbers {
+        if number.is_empty() || !number.iter().all(u8::is_ascii_digit) {
+            return false;
+        }
+        count += 1;
+    }
+    matches!(count, 2 | 3)
+}
+
+#[cfg(test)]
+mod tests;

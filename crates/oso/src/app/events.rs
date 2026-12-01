@@ -90,6 +90,7 @@ impl App {
     }
 
     /// A thread sent the event loop something.
+    #[expect(clippy::too_many_lines, reason = "one arm for each event")]
     pub(super) fn handle_user_event(&mut self, event_loop: &Loop<'_>, event: UserEvent) {
         self.begin_logging();
         match event {
@@ -159,6 +160,7 @@ impl App {
             UserEvent::Review(event) => self.review_reported(event),
             UserEvent::Git(event) => self.git_reported(event),
             UserEvent::Graph(event) => self.graph_reported(event),
+            UserEvent::Blame(event) => self.blame_reported(event),
             UserEvent::Pr(event) => self.pr_reported(event),
             UserEvent::Servers => self.servers_reported(),
             UserEvent::GitRun(event) => self.git_run_reported(event),

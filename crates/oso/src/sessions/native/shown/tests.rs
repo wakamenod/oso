@@ -471,6 +471,25 @@ fn of_a_reply(highlight: Highlight) -> bool {
         | Highlight::GitLane6
         | Highlight::GitLane7
         | Highlight::GitTag
+        | Highlight::GitAge0
+        | Highlight::GitAge1
+        | Highlight::GitAge2
+        | Highlight::GitAge3
+        | Highlight::GitAge4
+        | Highlight::GitAge5
+        | Highlight::GitAge6
+        | Highlight::GitAge7
+        | Highlight::GitAge8
+        | Highlight::GitAge9
+        | Highlight::GitAge10
+        | Highlight::GitAge11
+        | Highlight::GitAge12
+        | Highlight::GitAge13
+        | Highlight::GitAge14
+        | Highlight::GitAge15
+        | Highlight::GitAge16
+        | Highlight::GitAge17
+        | Highlight::GitUncommitted
         | Highlight::JejejeAc
         | Highlight::JejejeWa
         | Highlight::JejejeTle

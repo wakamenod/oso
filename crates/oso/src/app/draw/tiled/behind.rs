@@ -1,0 +1,125 @@
+//! What a tiled window draws behind its glyphs (ADR 0097, ADR 0138): its fills, from the back,
+//! and its diagnostics' wavy lines, each a list of cells a frame gives the renderer.
+//!
+//! Must not depend on: key presses or commands; a frame only reads the editor's state.
+
+use oso_core::frame::CellRect;
+use oso_render::Face;
+
+use super::WindowCells;
+use crate::app::draw::transcript::ICONS;
+
+/// A window's diagnostics' wavy lines, which do not meet, the most severe first, so that it keeps
+/// its room if a frame runs out of it (ADR 0138).
+fn underlines_of(cells: &WindowCells) -> [(Face, &[CellRect]); UNDERLINES] {
+    let found = &cells.diagnostics;
+    [
+        (Face::DiagnosticError, &found.error[..]),
+        (Face::DiagnosticWarning, &found.warning[..]),
+        (Face::DiagnosticInfo, &found.information[..]),
+    ]
+}
+
+/// How many lists of cells a window draws wavy lines under.
+const UNDERLINES: usize = 3;
+
+/// What a window draws behind its glyphs: its fills, and its diagnostics' wavy lines.
+pub(in crate::app::draw) struct Behind<'a> {
+    pub(super) fills: [(Face, &'a [CellRect]); FILLS],
+    pub(super) underlines: [(Face, &'a [CellRect]); UNDERLINES],
+}
+
+impl<'a> Behind<'a> {
+    /// What the window of `cells` draws behind its glyphs.
+    pub(super) fn of(cells: &'a WindowCells) -> Behind<'a> {
+        Behind {
+            fills: fills_of(cells),
+            underlines: underlines_of(cells),
+        }
+    }
+}
+
+/// The fills behind a window's text, from the back: `*Spaces*`' bands and the lit beat of its
+/// blink, in the side window only (ADR 0140), an annotation's rows by age (ADR 0209), the
+/// current line's band, a native session's rows' bands (ADR 0165), a review's bands (added,
+/// removed and changed lines (ADR 0199), a pane's filler rows, their refined words, file headers
+/// and comment cards), trailing whitespace, a dictation's text while Claude fixes it (ADR 0175),
+/// then the current match first, so that it always has room, a jump's matches as isearch's
+/// others (ADR 0116), and the regions over the matches.
+fn fills_of(cells: &WindowCells) -> [(Face, &[CellRect]); FILLS] {
+    [
+        // `*Spaces*`' bands, in the side window only (ADR 0140).
+        (Face::SessionHeader, &cells.pane.sections[..]),
+        (Face::SessionFrontTint, &cells.pane.tint[..]),
+        // The session shown's, under point's (ADR 0140).
+        (Face::SessionShown, &cells.pane.shown[..]),
+        (Face::SessionPoint, &cells.pane.point[..]),
+        (Face::SessionPointBar, &cells.pane.bar[..]),
+        // A waiting row's mark and name on the blink's lit beat, over the point's band.
+        (Face::SessionAlertLit, &cells.pane.lit[..]),
+        // An annotation's rows by age, behind the current line's band, as Emacs's hl-line
+        // shows over `vc-annotate`'s colours (ADR 0209); a dark theme's are its background.
+        (Face::GitAge0, &cells.review.ages[0][..]),
+        (Face::GitAge1, &cells.review.ages[1][..]),
+        (Face::GitAge2, &cells.review.ages[2][..]),
+        (Face::GitAge3, &cells.review.ages[3][..]),
+        (Face::GitAge4, &cells.review.ages[4][..]),
+        (Face::GitAge5, &cells.review.ages[5][..]),
+        (Face::GitAge6, &cells.review.ages[6][..]),
+        (Face::GitAge7, &cells.review.ages[7][..]),
+        (Face::GitAge8, &cells.review.ages[8][..]),
+        (Face::GitAge9, &cells.review.ages[9][..]),
+        (Face::GitAge10, &cells.review.ages[10][..]),
+        (Face::GitAge11, &cells.review.ages[11][..]),
+        (Face::GitAge12, &cells.review.ages[12][..]),
+        (Face::GitAge13, &cells.review.ages[13][..]),
+        (Face::GitAge14, &cells.review.ages[14][..]),
+        (Face::GitAge15, &cells.review.ages[15][..]),
+        (Face::GitAge16, &cells.review.ages[16][..]),
+        (Face::GitAge17, &cells.review.ages[17][..]),
+        (Face::GitUncommitted, &cells.review.ages[18][..]),
+        (Face::CurrentLine, &cells.band[..]),
+        // A native session's rows', as a review's (ADR 0165).
+        (Face::SessionPrompt, &cells.transcript.prompts[..]),
+        (Face::SessionBrief, &cells.transcript.briefs[..]),
+        (Face::DiffAdded, &cells.transcript.added[..]),
+        (Face::DiffRemoved, &cells.transcript.removed[..]),
+        // A request's block (ADR 0182).
+        (Face::CardTitle, &cells.transcript.titles[..]),
+        (Face::Card, &cells.transcript.bodies[..]),
+        (ICONS[0], &cells.transcript.icons[0][..]),
+        (ICONS[1], &cells.transcript.icons[1][..]),
+        (ICONS[2], &cells.transcript.icons[2][..]),
+        (ICONS[3], &cells.transcript.icons[3][..]),
+        (ICONS[4], &cells.transcript.icons[4][..]),
+        (ICONS[5], &cells.transcript.icons[5][..]),
+        (ICONS[6], &cells.transcript.icons[6][..]),
+        (ICONS[7], &cells.transcript.icons[7][..]),
+        // A card's title, a request's line, and the keys of both (ADR 0180, ADR 0182).
+        (Face::CardTitle, &cells.card.title[..]),
+        // The option a question's mark is on, as a completion's (ADR 0182).
+        (Face::CompletionSelected, &cells.card.marked[..]),
+        (Face::MenuKey, &cells.card.keys[..]),
+        (Face::DiffAdded, &cells.review.added[..]),
+        (Face::DiffRemoved, &cells.review.removed[..]),
+        (Face::DiffChanged, &cells.review.changed[..]),
+        // The current hunk's, in two panes (ADR 0201).
+        (Face::DiffAddedCurrent, &cells.review.current_added[..]),
+        (Face::DiffRemovedCurrent, &cells.review.current_removed[..]),
+        (Face::DiffChangedCurrent, &cells.review.current_changed[..]),
+        (Face::DiffFiller, &cells.review.fillers[..]),
+        (Face::DiffRefineAdded, &cells.review.refine_added[..]),
+        (Face::DiffRefineRemoved, &cells.review.refine_removed[..]),
+        (Face::DiffFileHeader, &cells.review.headers[..]),
+        (Face::ReviewCommentPerson, &cells.review.cards[..]),
+        (Face::TrailingWhitespace, &cells.trailing[..]),
+        (Face::DictationProvisional, &cells.provisional[..]),
+        (Face::SearchCurrent, &cells.matches.current[..]),
+        (Face::SearchMatch, &cells.matches.others[..]),
+        (Face::SearchMatch, &cells.jump.matches[..]),
+        (Face::Region, &cells.region[..]),
+    ]
+}
+
+/// How many lists of cells a window fills behind its text.
+const FILLS: usize = 60;
