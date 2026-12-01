@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Tests dist-build.sh's `check-tag` on a temporary repository, with throwaway ssh keys made
+# here (ADR 0210). Reads no keychain and fetches nothing from the network; `just script-tests`
+# runs it, and so `just ci`. The build itself runs only on the Mac mini.
+set -euo pipefail
+
+case "$(uname -s)" in
+    Darwin | Linux) ;;
+    *) echo "skip dist-build-test.sh: the dist build runs on macOS"; exit 0 ;;
+esac
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+failed=0
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# The tests' own git settings, never the person's.
+export GIT_CONFIG_GLOBAL=$tmp/gitconfig GIT_CONFIG_NOSYSTEM=1
+unset SSH_AUTH_SOCK
+git config --global user.name "Sample Author"
+git config --global user.email author@example.com
+git config --global init.defaultBranch main
+git config --global gpg.format ssh
+
+ssh-keygen -q -t ed25519 -N '' -C author -f "$tmp/author"
+ssh-keygen -q -t ed25519 -N '' -C other -f "$tmp/other"
+printf 'author@example.com namespaces="git" %s\n' "$(cat "$tmp/author.pub")" > "$tmp/signers"
+
+repo=$tmp/repo
+git init -q "$repo"
+git -C "$repo" commit -q --allow-empty -m first
+git -C "$repo" commit -q --allow-empty -m second
+head=$(git -C "$repo" rev-parse HEAD)
+url=file://$repo
+
+signed() { git -C "$repo" -c user.signingkey="$tmp/$1" tag -s -m "$2" "$2" "${3:-HEAD}"; }
+
+signed author dist-5
+signed author dist-12
+signed other dist-6
+git -C "$repo" tag -a -m dist-7 dist-7
+git -C "$repo" tag dist-8
+signed author dist-9
+git -C "$repo" update-ref refs/tags/dist-10 "$(git -C "$repo" rev-parse dist-9)"
+signed author dist-11 'HEAD^{tree}'
+# A tag with a gpg signature, which nothing here can make, written as an object.
+pgp=$(printf 'object %s\ntype commit\ntag dist-15\ntagger Sample Author <author@example.com> 0 +0000\n\ndist-15\n-----BEGIN PGP SIGNATURE-----\nAAAA\n-----END PGP SIGNATURE-----\n' "$head" \
+    | git -C "$repo" hash-object -t tag -w --stdin)
+git -C "$repo" update-ref refs/tags/dist-15 "$pgp"
+# Settings that let any signature pass, if check-tag read the person's: a stand-in
+# ssh-keygen that says every signature is good.
+cat > "$tmp/any-signature" <<'FAKE'
+#!/bin/sh
+case "$*" in
+    *find-principals*) echo author@example.com ;;
+    *) echo 'Good "git" signature for author@example.com with ED25519 key SHA256:x' ;;
+esac
+FAKE
+chmod +x "$tmp/any-signature"
+printf '[gpg "ssh"]\n\tprogram = %s\n' "$tmp/any-signature" > "$tmp/hostile"
+GIT_CONFIG_GLOBAL=$tmp/hostile git -C "$repo" -c gpg.ssh.allowedSignersFile=/dev/null \
+    verify-tag dist-6 >/dev/null 2>&1 \
+    || { echo "FAIL setup: the stand-in ssh-keygen does not pass dist-6"; failed=1; }
+
+runs=0
+# expect NAME STATUS STDOUT STDERR-PART TAG [LAST] [SIGNERS]
+expect() {
+    local name=$1 status=$2 out=$3 err=$4 tag=$5 last=${6:-0} signers=${7:-$tmp/signers}
+    local got_out got_err got_status=0
+    runs=$((runs + 1))
+    got_out=$(bash "$here/dist-build.sh" check-tag "$url" "$tag" "$signers" "$last" \
+        "$tmp/work-$runs" 2>"$tmp/err") || got_status=$?
+    got_err=$(cat "$tmp/err")
+    if [ "$got_status" != "$status" ] || [ "$got_out" != "$out" ] \
+        || [[ "$got_err" != *"$err"* ]]; then
+        echo "FAIL $name: status $got_status, stdout [$got_out], stderr [$got_err]"
+        failed=1
+    else
+        echo "ok   $name"
+    fi
+}
+
+expect "signed by the author" 0 "$head" "" dist-5 4
+expect "signed by the author, first build" 0 "$head" "" dist-12
+expect "the same N again" 1 "" "dist-5 is not above the last build, dist-5" dist-5 5
+expect "a lower N" 1 "" "dist-5 is not above the last build, dist-12" dist-5 12
+expect "signed by another key" 1 "" "not signed by a key the allowed signers list" dist-6
+: > "$tmp/no-signers"
+expect "no allowed signer" 1 "" "not signed by a key the allowed signers list" dist-5 0 "$tmp/no-signers"
+expect "no allowed-signers file" 1 "" "no allowed-signers file at $tmp/none" dist-5 0 "$tmp/none"
+expect "a gpg signature" 1 "" "dist-15 has no ssh signature" dist-15
+GIT_CONFIG_GLOBAL=$tmp/hostile expect "another key, with settings that pass anything" 1 "" \
+    "not signed by a key the allowed signers list" dist-6
+expect "unsigned" 1 "" "dist-7 has no ssh signature" dist-7
+expect "lightweight" 1 "" "dist-8 is not an annotated tag" dist-8
+expect "a signed tag under another name" 1 "" "names itself 'dist-9'" dist-10
+expect "a tree, not a commit" 1 "" "dist-11 points at a tree, not a commit" dist-11
+expect "not in the repository" 1 "" "could not fetch dist-99" dist-99
+expect "N is 0" 1 "" "'dist-0' is not a dist tag" dist-0
+expect "a leading zero" 1 "" "'dist-05' is not a dist tag" dist-05
+expect "ten digits" 1 "" "'dist-1234567890' is not a dist tag" dist-1234567890
+expect "another name" 1 "" "'v1.0' is not a dist tag" v1.0
+expect "two words" 1 "" "'dist-5 x' is not a dist tag" "dist-5 x"
+expect "an option" 1 "" "'--upload-pack=x' is not a dist tag" --upload-pack=x
+expect "a last that is no number" 1 "" "'4x' is not a number" dist-5 4x
+mkdir "$tmp/work-$((runs + 1))"
+expect "the directory is there already" 1 "" "work-$((runs + 1)) is there already" dist-5
+
+exit "$failed"

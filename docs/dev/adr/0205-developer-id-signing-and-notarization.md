@@ -158,8 +158,9 @@ made.
 - **Size:** the bundle is about 400 MB, so zipping, uploading and notarizing take longer than
   without the browser, and the work directory holds about 1 GB while the recipe runs.
 - **Who runs it** is unchanged: the author, by hand. Where it is built (a macOS user of its own
-  on the author's Mac mini, which alone holds the key), how a build reaches a dist install, and
-  how a dist updates itself are in a new ADR, to come.
+  on the author's Mac mini, which alone holds the key) is
+  [ADR 0210](0210-building-the-distribution-on-the-mac-mini.md); how a build reaches a dist
+  install, and how a dist updates itself, are in new ADRs, to come.
 
 #### As built (2026-12-02)
 

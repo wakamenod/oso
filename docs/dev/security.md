@@ -1766,6 +1766,19 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   CI neither signs nor notarizes. A dist holds `Contents/Resources/distribution`,
   and its CEF updater then only reads the list: no build is fetched, kept or
   signed on a Mac that holds no key.
+- A dist is built on the Mac mini by a macOS user of its own, `dist`, whose
+  login keychain alone holds the Developer ID key (codesign only) and the
+  notary profile (an API key that cannot sign), locked whenever no build runs
+  (ADR 0210, [dist-build.md](dist-build.md)). The author reaches it only by
+  ssh, where sshd forces one root-owned command; its settings, the allowed
+  signers and the login keys are root-owned too, so nothing `dist` writes
+  changes what runs. It builds only a `dist-N` tag fetched alone from the
+  public repository: an annotated tag that names itself, with an ssh signature
+  that the allowed signers (the author's key) accept, checked by git with none
+  of the system's or `dist`'s settings, and N above the last build. Accepted
+  risks: a dependency's build script runs as `dist` with the keychain unlocked,
+  and Cargo's home, the toolchains and the vendor directory are shared between
+  builds, so a change left there carries over until they are emptied.
 
 ### Web content (T11)
 

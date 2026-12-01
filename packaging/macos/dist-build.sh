@@ -1,0 +1,150 @@
+#!/bin/bash
+# Builds a dist from a tag the author signed, as the Mac mini's `dist` user (ADR 0210).
+#
+#   dist-build.sh
+#       The build. sshd runs it as the `dist` user's forced command, and the tag is what the
+#       author typed after the host: `ssh -t dist@HOST dist-N`. It takes nothing else from its
+#       arguments or the environment: the repository is the constant below, and the settings
+#       and the allowed signers are root-owned files in /usr/local/etc/oso-dist.
+#   dist-build.sh check-tag URL TAG SIGNERS LAST DIR
+#       Fetches TAG alone from URL into the new repository DIR and checks it as the build does:
+#       its name, an annotated tag that names itself TAG and points at a commit, an ssh
+#       signature that SIGNERS allows, and N above LAST. Prints the commit's id. Builds
+#       nothing; dist-build-test.sh tests it.
+#
+# /bin/bash, not `env bash`: the build runs before any PATH of its own is trusted.
+set -euo pipefail
+
+# The public repository a dist is built from.
+repository=https://github.com/wakamenod/oso.git
+etc=/usr/local/etc/oso-dist
+
+die() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+# git with no settings but these: none from the system's or `dist`'s files, which `dist`
+# could change, no hooks, and only an ssh signature checked, by ssh-keygen, never by gpg.
+g() {
+    local dir=$1
+    shift
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 git -C "$dir" \
+        -c core.hooksPath=/dev/null -c gpg.program=false -c gpg.x509.program=false \
+        -c gpg.ssh.program=ssh-keygen "$@"
+}
+
+# The N of a tag named dist-N: 1 to 9 digits, no leading zero.
+tag_number() {
+    [[ "$1" =~ ^dist-([1-9][0-9]{0,8})$ ]] || die "'$1' is not a dist tag: dist-N, N from 1"
+    echo "${BASH_REMATCH[1]}"
+}
+
+check_tag() {
+    local url=$1 tag=$2 signers=$3 last=$4 dir=$5 n line object="" type="" name="" signed=0
+    n=$(tag_number "$tag")
+    [[ "$last" =~ ^(0|[1-9][0-9]{0,8})$ ]] || die "the last build's number '$last' is not a number"
+    [ "$n" -gt "$last" ] || die "$tag is not above the last build, dist-$last"
+    [ -f "$signers" ] || die "no allowed-signers file at $signers"
+    [ ! -e "$dir" ] && [ ! -L "$dir" ] || die "$dir is there already"
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git init -q --template= "$dir"
+    g "$dir" fetch -q --no-tags --depth 1 "$url" "+refs/tags/$tag:refs/tags/$tag" \
+        || die "could not fetch $tag"
+    [ "$(g "$dir" cat-file -t "refs/tags/$tag")" = tag ] || die "$tag is not an annotated tag"
+    # The header names what the signature covers: the object, its type and the tag's own name.
+    while IFS= read -r line; do
+        [ -n "$line" ] || break
+        case $line in
+            "object "*) object=${line#object } ;;
+            "type "*) type=${line#type } ;;
+            "tag "*) name=${line#tag } ;;
+        esac
+    done < <(g "$dir" cat-file tag "refs/tags/$tag")
+    [ "$name" = "$tag" ] || die "the tag fetched as $tag names itself '$name'"
+    [ "$type" = commit ] || die "$tag points at a $type, not a commit"
+    [[ "$object" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || die "$tag names no object"
+    # Read whole first: grep -q ending the pipe early could fail it under pipefail.
+    while IFS= read -r line; do
+        [ "$line" != "-----BEGIN SSH SIGNATURE-----" ] || signed=1
+    done < <(g "$dir" cat-file tag "refs/tags/$tag")
+    [ "$signed" = 1 ] || die "$tag has no ssh signature"
+    g "$dir" -c gpg.ssh.allowedSignersFile="$signers" verify-tag "$tag" 2>/dev/null \
+        || die "$tag is not signed by a key the allowed signers list"
+    echo "$object"
+}
+
+# Root owns it and nobody else can write it, so `dist` cannot change it.
+root_only() {
+    local owner mode
+    read -r owner mode < <(stat -f '%u %Lp' "$1") || die "cannot read $1"
+    [ "$owner" = 0 ] && [ $((8#$mode & 8#022)) = 0 ] \
+        || die "$1 must belong to root and be writable by root alone (docs/dev/dist-build.md)"
+}
+
+build() {
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/opt/homebrew/bin
+    PATH=$HOME/.cargo/bin:$PATH
+    umask 077
+    # state, work and keychain stay global: the EXIT trap reads them after build returns.
+    local tag n self identity="" profile="" key value last commit zips
+    [ "$(id -u)" != 0 ] || die "never as root"
+    [ -t 0 ] || die "needs a terminal for the keychain's password: ssh -t HOST dist-N"
+    tag=${SSH_ORIGINAL_COMMAND:-}
+    n=$(tag_number "$tag")
+    self=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")
+    for key in "$self" "$(dirname "$self")" "$etc" "$etc/settings" "$etc/allowed_signers"; do
+        root_only "$key"
+    done
+    while read -r key value; do
+        case $key in
+            identity) identity=$value ;;
+            profile) profile=$value ;;
+            "" | "#"*) ;;
+            *) die "$etc/settings: unknown setting '$key'" ;;
+        esac
+    done < "$etc/settings"
+    [[ "$identity" =~ ^[0-9A-F]{40}$ ]] || die "$etc/settings: identity is not an upper-case SHA-1"
+    [[ "$profile" =~ ^[A-Za-z0-9._-]+$ ]] || die "$etc/settings: profile is not a profile name"
+
+    state=$HOME/oso-dist
+    mkdir -p "$state/out"
+    [ ! -e "$state/out/$tag" ] || die "$state/out/$tag is there already"
+    keychain=$HOME/Library/Keychains/login.keychain-db
+    mkdir "$state/lock" 2>/dev/null \
+        || die "another build holds $state/lock; remove it if none runs"
+    work=""
+    # Whatever ends the build, the keychain is locked and the work directory goes.
+    trap 'security lock-keychain "$keychain" || true; [ -z "$work" ] || rm -rf "$work"; rmdir "$state/lock"' EXIT
+    trap 'exit 130' INT TERM HUP
+    security lock-keychain "$keychain"
+    last=0
+    [ ! -f "$state/last-build" ] || last=$(cat "$state/last-build")
+    work=$(mktemp -d "$state/work.XXXXXX")
+
+    commit=$(check_tag "$repository" "$tag" "$etc/allowed_signers" "$last" "$work/oso")
+    echo "building $tag, commit $commit"
+    g "$work/oso" checkout -q --detach "$commit"
+    cd "$work/oso"
+    just ghostty-vt
+    echo "Type the dist user's keychain password, to sign and notarize:"
+    security unlock-keychain "$keychain"
+    OSO_SIGN_IDENTITY=$identity OSO_NOTARY_PROFILE=$profile just dist
+    security lock-keychain "$keychain"
+
+    zips=(target/dist/oso-*-arm64.zip)
+    [ ${#zips[@]} = 1 ] && [ -f "${zips[0]}" ] && [ -f "${zips[0]}.sha256" ] \
+        || die "just dist left no one zip in target/dist"
+    mkdir "$state/out/$tag"
+    mv "${zips[0]}" "${zips[0]}.sha256" "$state/out/$tag/"
+    printf '%s\n' "$n" > "$state/last-build.new"
+    mv "$state/last-build.new" "$state/last-build"
+    echo "$tag: commit $commit"
+    echo "  $state/out/$tag/$(basename "${zips[0]}")"
+    echo "  SHA-256 $(cut -d' ' -f1 "$state/out/$tag/$(basename "${zips[0]}").sha256")"
+}
+
+case "${1:-}:$#" in
+    :0) build ;;
+    check-tag:6) shift; check_tag "$@" ;;
+    *) die "usage: see the comment at the top of $0" ;;
+esac
