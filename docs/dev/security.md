@@ -539,10 +539,14 @@ features beyond the browser (T11).
   of this user's only, never through a link at its name, a FIFO or a device, at most 256 KiB,
   and only its addresses. One opens only if it is `https` on `atcoder.jp`, `codeforces.com`,
   `yukicoder.me` or `onlinejudge.u-aizu.ac.jp`, as written, with no user part or port and only
-  `open_link`'s plain characters. Another `http(s)` address of those characters is shown and put
-  in the kill ring; anything else is only shown, written out. `jejeje-template` makes
-  `je config template_dir` if it is not there (mode 0700 on Unix), an absolute path of printable
-  characters only, and opens a file there by the current file's name, else its listing.
+  `open_link`'s plain characters. In a build with the browser it opens there, in the person's
+  context with their cookies, as a link `F` follows: `[browser] brave_sites` and the first
+  page's CEF start apply as for `browser-open`, and the command stays `Person`, so no agent
+  opens a page this way; else through `open_link`. Another `http(s)` address of those characters
+  is shown and put in the kill ring; anything else is only shown, written out.
+  `jejeje-template` makes `je config template_dir` if it is not there (mode 0700 on Unix), an
+  absolute path of printable characters only, and opens a file there by the current file's
+  name, else its listing.
 - enghi, the person's local wiki and GTD server, is called through `loopback`
   ([ADR 0191](adr/0191-local-tools-and-services.md), step 4): `[enghi] url` takes only
   `http://127.0.0.1:PORT` with an optional `/`, and any other host (`localhost` and `[::1]`
