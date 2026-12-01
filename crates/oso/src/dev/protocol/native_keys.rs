@@ -1,4 +1,4 @@
-//! The control socket's `post-native-keys` method (ADR 0206, B3a): keys the window layer posts
+//! The control socket's `post-native-keys` and `post-native-click` methods (ADR 0206, B3a, B3b): keys the window layer posts
 //! to oso's own event queue, which AppKit then sends as it sends the person's, through the keys
 //! oso takes from a web page first and into the page's view. Never to the system, and only a few
 //! keys: letters and digits with Control, Shift or Meta, `RET`, `DEL`, and `<eisu>` and
@@ -9,8 +9,18 @@
 use oso_core::key::{Key, KeyPress, Modifiers, NamedKey};
 use serde_json::{Map, Value};
 
+use super::{MAX_WHEEL, UiOp, parse_at};
+
 /// The most keys one request posts.
 const MAX_POSTED: usize = 64;
+
+/// What `post-native-keys` and `post-native-click` post.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Native {
+    Keys(Vec<NativeKey>),
+    /// A left click there.
+    Click(super::WheelAt),
+}
 
 /// A key `post-native-keys` posts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +50,20 @@ pub(super) fn parse_native_keys(params: &Map<String, Value>) -> Result<Vec<Nativ
         return Err(format!("post-native-keys takes 1 to {MAX_POSTED} keys"));
     }
     keys.into_iter().map(native_key).collect()
+}
+
+/// `post-native-click`'s `at`: a pixel of the window's drawable area, or a cell.
+pub(super) fn parse_native_click(params: &Map<String, Value>) -> Result<UiOp, String> {
+    const USAGE: &str =
+        "post-native-click takes \"at\" of {\"x\", \"y\"} in pixels or {\"row\", \"column\"}";
+    let number = |value: Option<&Value>| {
+        value
+            .and_then(Value::as_f64)
+            .filter(|n| (0.0..=MAX_WHEEL).contains(n))
+            .ok_or(USAGE)
+    };
+    let at = parse_at(params, number, USAGE)?.ok_or(USAGE)?;
+    Ok(UiOp::PostNative(Native::Click(at)))
 }
 
 fn native_key(name: &str) -> Result<NativeKey, String> {

@@ -1,11 +1,13 @@
-//! Keys the dev socket posts to the app's own event queue (ADR 0206, B3a), which AppKit then
-//! sends as it sends a key the person pressed: through the app's `sendEvent:`, so that the keys
-//! oso takes first, a child view and its input method see it as they would a real one. The
-//! event goes to this process's queue only, never to the system's, and only a small set of keys
-//! can be made, so that no system chord (quitting, hiding, switching apps) is ever built.
+//! Keys and clicks the dev socket posts to the app's own event queue (ADR 0206, B3a and B3b),
+//! which AppKit then sends as it sends the person's: through the app's `sendEvent:`, so that the
+//! keys oso takes first, a child view and its input method see them as they would real ones.
+//! An event goes to this process's queue only, never to the system's; only a small set of keys
+//! can be made, so that no system chord (quitting, hiding, switching apps) is ever built, and a
+//! click is the left button's, with no modifier, inside the window's drawable area.
 //!
 //! Must not depend on: the view, the delegates or the run loop's hooks.
 
+use objc2_app_kit::NSView;
 use objc2_app_kit::{NSApplication, NSEvent, NSEventModifierFlags, NSEventType};
 use objc2_foundation::{NSPoint, NSString};
 
@@ -51,6 +53,56 @@ impl Window {
                 &bare,
                 false,
                 made.code,
+            );
+            let Some(event) = event else {
+                return false;
+            };
+            app.postEvent_atStart(&event, false);
+        }
+        true
+    }
+}
+
+impl Window {
+    /// Posts a left click, pressed then released, at `x`, `y`, physical pixels from the top
+    /// left of the window's drawable area. `false` outside it, on the title bar or its buttons,
+    /// or if AppKit made no event.
+    pub fn post_click(&self, x: u32, y: u32) -> bool {
+        let Some((window, oso, _)) = self.state.window.get() else {
+            return false;
+        };
+        let scale = self.state.scale_factor();
+        let view: &NSView = oso;
+        let bounds = view.bounds();
+        let (x, y) = (f64::from(x) / scale, f64::from(y) / scale);
+        if x >= bounds.size.width || y >= bounds.size.height {
+            return false;
+        }
+        // oso's view counts from its top left; the window's from its bottom left.
+        let at = view.convertPoint_toView(NSPoint::new(x, y), None);
+        // Never on the title bar or its buttons: only where the window lays out its content.
+        let content = window.contentLayoutRect();
+        let inside = at.x >= content.origin.x
+            && at.y >= content.origin.y
+            && at.x < content.origin.x + content.size.width
+            && at.y < content.origin.y + content.size.height;
+        if !inside {
+            return false;
+        }
+        let app = NSApplication::sharedApplication(self.state.mtm);
+        let time = uptime();
+        let number = window.windowNumber();
+        for kind in [NSEventType::LeftMouseDown, NSEventType::LeftMouseUp] {
+            let event = NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind,
+                at,
+                NSEventModifierFlags::empty(),
+                time,
+                number,
+                None,
+                0,
+                1,
+                1.0,
             );
             let Some(event) = event else {
                 return false;

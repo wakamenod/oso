@@ -1088,6 +1088,8 @@ pub fn oso_platform::window::Window::set_pointer_motion(&self, bool)
 pub fn oso_platform::window::Window::set_secure_input(&self, bool)
 pub fn oso_platform::window::Window::set_visible(&self, bool)
 impl oso_platform::window::Window
+pub fn oso_platform::window::Window::post_click(&self, u32, u32) -> bool
+impl oso_platform::window::Window
 pub fn oso_platform::window::Window::post_key(&self, oso_platform::window::PostedKey) -> bool
 pub trait oso_platform::window::Handler<T>
 pub fn oso_platform::window::Handler::before_waiting(&mut self, &oso_platform::window::Control)

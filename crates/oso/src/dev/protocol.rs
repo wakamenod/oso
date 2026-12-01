@@ -53,8 +53,8 @@ pub const MAX_DEV_MESSAGE: usize = 1024;
 pub use crate::carry::Reply;
 pub use clipboard::ClipboardOp;
 use clipboard::parse_clipboard;
-pub use native_keys::NativeKey;
-use native_keys::parse_native_keys;
+pub use native_keys::{Native, NativeKey};
+use native_keys::{parse_native_click, parse_native_keys};
 
 mod clipboard;
 mod native_keys;
@@ -122,9 +122,9 @@ pub enum UiOp {
     /// Gain the focus as the window system's event says it, with all that follows it: files
     /// and the configuration looked at again, and the binary (ADR 0133, step 4).
     WindowFocus,
-    /// Post these keys to oso's own event queue, which AppKit sends on as the person's, through
-    /// the keys oso takes from a web page first (ADR 0206, B3a).
-    PostNativeKeys(Vec<NativeKey>),
+    /// Post keys or a click to oso's own event queue, which AppKit sends on as the person's,
+    /// through the keys oso takes from a web page first and into its view (ADR 0206, B3a, B3b).
+    PostNative(Native),
     /// The person types with a Japanese input mode, or not, whatever the window system says from then
     /// on, as no flow switches a real one (ADR 0182).
     InputSource { japanese: bool },
@@ -221,9 +221,10 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
                 .ok_or_else(|| bad(&id, "focus needs a boolean \"focused\"".into()))?,
         ),
         "window-focus" => UiOp::WindowFocus,
-        "post-native-keys" => {
-            UiOp::PostNativeKeys(parse_native_keys(params).map_err(|m| bad(&id, m))?)
-        }
+        "post-native-click" => parse_native_click(params).map_err(|m| bad(&id, m))?,
+        "post-native-keys" => UiOp::PostNative(Native::Keys(
+            parse_native_keys(params).map_err(|m| bad(&id, m))?,
+        )),
         "input-source" => UiOp::InputSource {
             japanese: params
                 .get("japanese")
@@ -779,6 +780,30 @@ mod tests {
             Method::Ui(UiOp::InputSource { japanese: true })
         );
         assert!(source("{}").is_err());
+    }
+
+    #[test]
+    fn a_native_click_takes_a_place_in_pixels_or_a_cell() {
+        let click = |params: &str| {
+            parse(&format!(
+                r#"{{"method": "post-native-click", "params": {params}}}"#
+            ))
+            .map(|request| request.method)
+        };
+        assert_eq!(
+            click(r#"{"at": {"row": 3, "column": 4}}"#).unwrap(),
+            Method::Ui(UiOp::PostNative(super::Native::Click(WheelAt::Cell {
+                row: 3,
+                column: 4
+            })))
+        );
+        assert!(matches!(
+            click(r#"{"at": {"x": 10.5, "y": 20}}"#).unwrap(),
+            Method::Ui(UiOp::PostNative(super::Native::Click(WheelAt::Pixel(_))))
+        ));
+        for refused in ["{}", r#"{"at": null}"#, r#"{"at": {"x": -1, "y": 2}}"#] {
+            assert!(click(refused).is_err(), "{refused}");
+        }
     }
 
     #[test]

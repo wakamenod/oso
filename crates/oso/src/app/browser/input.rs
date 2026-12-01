@@ -7,6 +7,9 @@
 //!   selected window, whose text its view covers, and nothing of oso's that reads keys is open
 //!   (a prompt, a search, a menu); otherwise oso's view has it. CEF is told the same, so that a
 //!   page's own wish to take it, from a script or a load, is refused.
+//! - **A click** in a page reaches oso first, as a click in oso's view would (the window layer),
+//!   and selects the page's window unless oso holds input; the keyboard follows after the event,
+//!   before the page sees the click (B3b).
 //! - **Keys:** while a view inside a page has the keyboard, the window layer asks before the
 //!   page sees a key. A view oso did not give the keyboard to gets none: oso takes every key.
 //!   A composition in the page takes every key, and so does the page after `C-q`; otherwise

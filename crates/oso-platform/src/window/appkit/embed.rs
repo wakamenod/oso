@@ -20,6 +20,8 @@
 //!   input asks it (B3a): whether it gives the input method a context, which a web page's view
 //!   does only in a field one types in, whether secure input is on, as in a password field,
 //!   and whether the input method is composing in it.
+//! - A press of the left or the right button over a child view, and its release, are told to
+//!   the handler as oso's view tells them, before the child sees them, and still go on to it.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -36,7 +38,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use super::handles::{Control, Window};
 use super::pump::{Loop, Pump};
 use super::{Delivery, State, key_text, keys, secure};
-use crate::window::ChildInput;
+use crate::window::{ChildInput, MouseAction, MouseButton};
 
 /// The window layer's part for embedding, in the state.
 #[derive(Default)]
@@ -46,6 +48,8 @@ pub(super) struct Embed {
     owed: Cell<bool>,
     /// The handler's answer to `claims_key`, while it is asked.
     pub(super) claimed: Cell<bool>,
+    /// A button pressed over a child view, which the handler heard of: its release is told too.
+    pressed: Cell<Option<MouseButton>>,
 }
 
 impl Embed {
@@ -217,6 +221,10 @@ impl State {
     /// keyboard.
     pub(super) fn takes_first(&'static self, event: &NSEvent) -> bool {
         let kind = event.r#type();
+        if let Some((button, pressed)) = button_of(kind) {
+            self.note_child_button(event, button, pressed);
+            return false;
+        }
         if kind != NSEventType::KeyDown && kind != NSEventType::FlagsChanged {
             return false;
         }
@@ -245,6 +253,44 @@ impl State {
         }
         self.during_event(|| oso.route_key(event));
         true
+    }
+
+    /// Tells the handler of a press of `button` over a child view, as oso's view would of one
+    /// over it, before the child sees it, and of its release; the event still goes on to the
+    /// child (B3b). So a click in a page selects its window, and gives it the keyboard, though
+    /// AppKit gives the child view the click alone.
+    fn note_child_button(&'static self, event: &NSEvent, button: MouseButton, pressed: bool) {
+        let Some((window, oso, _)) = self.window.get() else {
+            return;
+        };
+        let ours = event
+            .window(self.mtm)
+            .is_some_and(|target| ptr::eq(&*target, &**window));
+        if !ours {
+            return;
+        }
+        if !pressed {
+            if self.embed.pressed.get() == Some(button) {
+                self.embed.pressed.set(None);
+                self.during_event(|| oso.mouse(event, MouseAction::Release(button)));
+            }
+            return;
+        }
+        let in_child = window
+            .contentView()
+            .and_then(|content| content.hitTest(event.locationInWindow()))
+            .is_some_and(|hit| {
+                let oso: &NSView = oso;
+                !ptr::eq(&*hit, oso) && hit.isDescendantOf(oso)
+            });
+        log::trace!(
+            "a press at {:?}, over a child view: {in_child}",
+            event.locationInWindow()
+        );
+        if in_child {
+            self.embed.pressed.set(Some(button));
+            self.during_event(|| oso.mouse(event, MouseAction::Press(button)));
+        }
     }
 
     /// What the view with the keyboard says of its text. A view that says nothing takes no
@@ -281,6 +327,17 @@ impl State {
                 !ptr::eq(view, oso) && view.isDescendantOf(oso)
             })
         })
+    }
+}
+
+/// The button an event of `kind` presses (`true`) or releases, if it is a button's.
+fn button_of(kind: NSEventType) -> Option<(MouseButton, bool)> {
+    match kind {
+        NSEventType::LeftMouseDown => Some((MouseButton::Left, true)),
+        NSEventType::LeftMouseUp => Some((MouseButton::Left, false)),
+        NSEventType::RightMouseDown => Some((MouseButton::Right, true)),
+        NSEventType::RightMouseUp => Some((MouseButton::Right, false)),
+        _ => None,
     }
 }
 

@@ -141,6 +141,13 @@ impl Window {
         self.0.post_key(posted)
     }
 
+    /// Posts a left click at `x`, `y` pixels to oso's own event queue, for the dev socket
+    /// (ADR 0206, B3b). `false` outside the window's content.
+    #[cfg(feature = "dev")]
+    pub(super) fn post_click(&self, x: u32, y: u32) -> bool {
+        self.0.post_click(x, y)
+    }
+
     /// Whether a view inside a child view has the keyboard (ADR 0206, B3a).
     #[cfg(all(feature = "browser", target_arch = "aarch64"))]
     pub(super) fn child_has_focus(&self) -> bool {

@@ -515,8 +515,9 @@ release-safety:
     # for end-to-end flows.
     markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_GH OSO_DEV_CONFIG_DELAY_MS"
     markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS"
-    # The dev socket's keys posted to oso's own event queue, through a web page's keys (ADR 0206).
-    markers="$markers post-native-keys"
+    # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
+    # and into its view (ADR 0206).
+    markers="$markers post-native-keys post-native-click"
     # On macOS, the window layer's dev-only Carbon import, for the dev socket's secure input
     # check (ADR 0070, ADR 0073).
     if [ "$(uname -s)" = Darwin ]; then markers="$markers IsSecureEventInputEnabled"; fi
