@@ -1,8 +1,9 @@
 //! The major modes' own keymaps, each above the global one in a buffer of its mode, and which
 //! of them a buffer's mode reads: Markdown's, the emergency copies', the worktree and session
-//! lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a terminal's, a
-//! terminal's copy's and a session's, and a native session's (ADR 0064, ADR 0120, ADR 0121,
-//! ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138, ADR 0145, ADR 0165, ADR 0203).
+//! lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a web page's, a
+//! terminal's, a terminal's copy's and a session's, and a native session's (ADR 0064, ADR 0120,
+//! ADR 0121, ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138, ADR 0145, ADR 0165, ADR 0203,
+//! ADR 0206).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 //!
@@ -57,6 +58,8 @@ pub(super) struct Modes {
     review_message: Keymap,
     review_files: Keymap,
     review_commits: Keymap,
+    /// A web page buffer's own keys, above the global ones (ADR 0206, B3a).
+    page: Keymap,
     /// A terminal's own keys, above the global ones in a terminal's buffer (ADR 0120).
     terminal: Keymap,
     /// A terminal's copy's keys, above the global ones in copy mode's buffer (ADR 0203).
@@ -104,6 +107,7 @@ impl Modes {
             review_message: bindings::review_message_keymap(registry),
             review_files: bindings::review_files_keymap(registry),
             review_commits: bindings::review_commits_keymap(registry),
+            page: bindings::page_keymap(registry),
             terminal: bindings::terminal_keymap(registry),
             terminal_copy: bindings::terminal_copy_keymap(registry),
             session: bindings::session_keymap(registry),
@@ -119,7 +123,7 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 35] {
+    pub(super) fn all(&self) -> [&Keymap; 36] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -143,6 +147,7 @@ impl Modes {
             review_message,
             review_files,
             review_commits,
+            page,
             terminal,
             terminal_copy,
             session,
@@ -180,6 +185,7 @@ impl Modes {
             review_message,
             review_files,
             review_commits,
+            page,
             terminal,
             terminal_copy,
             session,
@@ -196,9 +202,7 @@ impl Modes {
     /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
         match buffer.mode() {
-            // A page's keys are B3's (ADR 0206).
-            Mode::Page
-            | Mode::Fundamental
+            Mode::Fundamental
             | Mode::Rust
             | Mode::Toml
             | Mode::Go
@@ -248,9 +252,16 @@ impl Modes {
             Mode::Sessions => Some(&self.sessions),
             Mode::CopyList => Some(&self.copy[0]),
             Mode::CopyView => Some(&self.copy[1]),
+            Mode::Page => Some(&self.page),
             Mode::Terminal => Some(self.terminal_keys(buffer)),
             Mode::TerminalCopy => Some(&self.terminal_copy),
         }
+    }
+
+    /// A web page buffer's own keys (ADR 0206, B3a).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn page(&self) -> &Keymap {
+        &self.page
     }
 
     /// A hosted session's terminal's keys, which `session-help` reads (ADR 0132).

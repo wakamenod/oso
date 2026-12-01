@@ -110,6 +110,49 @@ impl Window {
         self.0.add_child_view()
     }
 
+    /// Posts `key` to oso's own event queue, for the dev socket (ADR 0206, B3a). `false` if the
+    /// window layer does not make it.
+    #[cfg(feature = "dev")]
+    pub(super) fn post_key(&self, key: crate::dev::NativeKey) -> bool {
+        use crate::dev::NativeKey;
+        use oso_platform::window::{Held, PostedKey};
+        let posted = match key {
+            NativeKey::Char {
+                c,
+                control,
+                meta,
+                shift,
+            } => {
+                let held = [
+                    (control, Held::CONTROL),
+                    (meta, Held::LOGO),
+                    (shift, Held::SHIFT),
+                ]
+                .into_iter()
+                .filter(|(on, _)| *on)
+                .fold(Held::NONE, |all, (_, held)| all | held);
+                PostedKey::Char(c, held)
+            }
+            NativeKey::Return => PostedKey::Return(Held::NONE),
+            NativeKey::Backspace => PostedKey::Backspace,
+            NativeKey::Eisu => PostedKey::Eisu,
+            NativeKey::Kana => PostedKey::Kana,
+        };
+        self.0.post_key(posted)
+    }
+
+    /// Whether a view inside a child view has the keyboard (ADR 0206, B3a).
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn child_has_focus(&self) -> bool {
+        self.0.child_has_focus()
+    }
+
+    /// Gives the keyboard back to oso's own view.
+    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
+    pub(super) fn focus_oso(&self) {
+        self.0.focus_oso();
+    }
+
     /// Sets up the renderer for this window, `width` x `height` pixels, drawing text
     /// with `text_system`.
     pub(super) fn start_renderer(
@@ -275,16 +318,16 @@ impl Handler<UserEvent> for App {
         self.ending();
     }
 
-    /// Every key is oso's while a page would have the keyboard: the keys a page gets are
-    /// B3's (ADR 0206).
+    /// Whether oso takes a key from a page that has the keyboard (ADR 0206, B3a).
     #[cfg(all(feature = "browser", target_arch = "aarch64"))]
     fn claims_key(
         &mut self,
         _: &Control,
-        _: oso_platform::window::Held,
-        _: &oso_platform::window::KeyInput<'_>,
+        held: oso_platform::window::Held,
+        key: &oso_platform::window::KeyInput<'_>,
+        child: oso_platform::window::ChildInput,
     ) -> bool {
-        true
+        self.page_claims_key(held, key, child)
     }
 }
 

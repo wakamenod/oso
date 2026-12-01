@@ -16,6 +16,10 @@
 //! - While a child view has the keyboard, the app's first look at a key-down asks the handler
 //!   (`Handler::claims_key`): a key it claims takes oso's own path, input method included, and
 //!   the child never sees it. A change of the modifiers is noted for oso and still goes on.
+//!   The handler is told what the view with the keyboard says of its text, as AppKit's text
+//!   input asks it (B3a): whether it gives the input method a context, which a web page's view
+//!   does only in a field one types in, whether secure input is on, as in a password field,
+//!   and whether the input method is composing in it.
 
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
@@ -23,14 +27,16 @@ use std::mem::ManuallyDrop;
 use std::ptr::{self, NonNull};
 use std::time::{Duration, Instant};
 
-use objc2::MainThreadOnly;
 use objc2::rc::{Retained, autoreleasepool};
-use objc2_app_kit::{NSEvent, NSEventType, NSView};
+use objc2::runtime::NSObjectProtocol;
+use objc2::{MainThreadOnly, msg_send, sel};
+use objc2_app_kit::{NSEvent, NSEventType, NSView, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::handles::{Control, Window};
 use super::pump::{Loop, Pump};
-use super::{Delivery, State, key_text, keys};
+use super::{Delivery, State, key_text, keys, secure};
+use crate::window::ChildInput;
 
 /// The window layer's part for embedding, in the state.
 #[derive(Default)]
@@ -167,6 +173,18 @@ impl ChildView {
         window.makeFirstResponder(Some(target));
     }
 
+    /// Whether this view, or a view inside it, has the keyboard.
+    pub fn has_focus(&self) -> bool {
+        let Some((window, _, _)) = self.state.window.get() else {
+            return false;
+        };
+        window.firstResponder().is_some_and(|responder| {
+            responder.downcast_ref::<NSView>().is_some_and(|responder| {
+                ptr::eq(responder, &**self.view) || responder.isDescendantOf(&self.view)
+            })
+        })
+    }
+
     /// Takes the view out of the window, as dropping it does.
     pub fn remove(self) {
         drop(self);
@@ -218,14 +236,39 @@ impl State {
         }
         self.embed.claimed.set(false);
         autoreleasepool(|pool| {
+            let child = self.child_input(window);
             let key = key_text::key_input(event, pool);
-            self.deliver(Delivery::ClaimKey(held, key));
+            self.deliver(Delivery::ClaimKey(held, key, child));
         });
         if !self.embed.claimed.take() {
             return false;
         }
         self.during_event(|| oso.route_key(event));
         true
+    }
+
+    /// What the view with the keyboard says of its text. A view that says nothing takes no
+    /// text, unless secure input is on, which counts as a field whoever holds it.
+    fn child_input(&self, window: &NSWindow) -> ChildInput {
+        let secure = secure::any_enabled(self.mtm);
+        let Some(responder) = window.firstResponder() else {
+            return ChildInput {
+                text_field: secure,
+                composing: false,
+            };
+        };
+        let context =
+            (responder.downcast_ref::<NSView>()).is_some_and(|view| view.inputContext().is_some());
+        let composing = responder.respondsToSelector(sel!(hasMarkedText)) && {
+            // SAFETY: the responder answers `hasMarkedText`, `NSTextInputClient`'s, which takes
+            // nothing and returns a `BOOL`; on the main thread, as AppKit's text input asks it.
+            let marked: bool = unsafe { msg_send![&*responder, hasMarkedText] };
+            marked
+        };
+        ChildInput {
+            text_field: context || secure,
+            composing,
+        }
     }
 
     fn child_has_focus(&self) -> bool {

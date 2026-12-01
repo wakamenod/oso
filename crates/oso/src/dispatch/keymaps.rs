@@ -314,6 +314,12 @@ impl Keymaps {
         self.modes.card()
     }
 
+    /// A web page buffer's own keymap (ADR 0206, B3a).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn page(&self) -> &Keymap {
+        self.modes.page()
+    }
+
     /// The keymap of a terminal's buffer: session mode's over the terminal's in one that hosts
     /// a session (ADR 0132), else the terminal's.
     pub(super) fn terminal_keys(&self, buffer: &Buffer) -> &Keymap {

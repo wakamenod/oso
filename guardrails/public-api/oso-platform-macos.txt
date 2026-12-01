@@ -848,6 +848,21 @@ impl core::fmt::Debug for oso_platform::window::MouseButton
 pub fn oso_platform::window::MouseButton::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::MouseButton
 impl core::marker::StructuralPartialEq for oso_platform::window::MouseButton
+pub enum oso_platform::window::PostedKey
+pub oso_platform::window::PostedKey::Backspace
+pub oso_platform::window::PostedKey::Char(char, oso_platform::window::Held)
+pub oso_platform::window::PostedKey::Eisu
+pub oso_platform::window::PostedKey::Kana
+pub oso_platform::window::PostedKey::Return(oso_platform::window::Held)
+impl core::clone::Clone for oso_platform::window::PostedKey
+pub fn oso_platform::window::PostedKey::clone(&self) -> oso_platform::window::PostedKey
+impl core::cmp::Eq for oso_platform::window::PostedKey
+impl core::cmp::PartialEq for oso_platform::window::PostedKey
+pub fn oso_platform::window::PostedKey::eq(&self, &oso_platform::window::PostedKey) -> bool
+impl core::fmt::Debug for oso_platform::window::PostedKey
+pub fn oso_platform::window::PostedKey::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::PostedKey
+impl core::marker::StructuralPartialEq for oso_platform::window::PostedKey
 pub enum oso_platform::window::QuitAnswer
 pub oso_platform::window::QuitAnswer::Cancel
 pub oso_platform::window::QuitAnswer::Later
@@ -927,9 +942,24 @@ impl core::fmt::Debug for oso_platform::window::Wheel
 pub fn oso_platform::window::Wheel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Wheel
 impl core::marker::StructuralPartialEq for oso_platform::window::Wheel
+pub struct oso_platform::window::ChildInput
+pub oso_platform::window::ChildInput::composing: bool
+pub oso_platform::window::ChildInput::text_field: bool
+impl core::clone::Clone for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::clone(&self) -> oso_platform::window::ChildInput
+impl core::cmp::Eq for oso_platform::window::ChildInput
+impl core::cmp::PartialEq for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::eq(&self, &oso_platform::window::ChildInput) -> bool
+impl core::default::Default for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::default() -> oso_platform::window::ChildInput
+impl core::fmt::Debug for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::ChildInput
+impl core::marker::StructuralPartialEq for oso_platform::window::ChildInput
 pub struct oso_platform::window::ChildView
 impl oso_platform::window::ChildView
 pub fn oso_platform::window::ChildView::focus(&self)
+pub fn oso_platform::window::ChildView::has_focus(&self) -> bool
 pub fn oso_platform::window::ChildView::remove(self)
 pub fn oso_platform::window::ChildView::set_frame(&self, u32, u32, u32, u32)
 pub fn oso_platform::window::ChildView::set_hidden(&self, bool)
@@ -1057,9 +1087,11 @@ pub fn oso_platform::window::Window::set_outer_position(&self, i32, i32)
 pub fn oso_platform::window::Window::set_pointer_motion(&self, bool)
 pub fn oso_platform::window::Window::set_secure_input(&self, bool)
 pub fn oso_platform::window::Window::set_visible(&self, bool)
+impl oso_platform::window::Window
+pub fn oso_platform::window::Window::post_key(&self, oso_platform::window::PostedKey) -> bool
 pub trait oso_platform::window::Handler<T>
 pub fn oso_platform::window::Handler::before_waiting(&mut self, &oso_platform::window::Control)
-pub fn oso_platform::window::Handler::claims_key(&mut self, &oso_platform::window::Control, oso_platform::window::Held, &oso_platform::window::KeyInput<'_>) -> bool
+pub fn oso_platform::window::Handler::claims_key(&mut self, &oso_platform::window::Control, oso_platform::window::Held, &oso_platform::window::KeyInput<'_>, oso_platform::window::ChildInput) -> bool
 pub fn oso_platform::window::Handler::exiting(&mut self)
 pub fn oso_platform::window::Handler::quit_requested(&mut self, &oso_platform::window::Control, oso_platform::window::QuitReason) -> oso_platform::window::QuitAnswer
 pub fn oso_platform::window::Handler::resume(&mut self, &oso_platform::window::Control)

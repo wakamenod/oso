@@ -159,7 +159,7 @@ impl Dispatcher {
 
     /// Something of oso's is open that takes every key: a key sequence or a prefix argument in
     /// progress, the clipboard awaited, a menu, isearch, a jump or a query-replace.
-    fn oso_busy(&self, editor: &Editor) -> bool {
+    pub(super) fn oso_busy(&self, editor: &Editor) -> bool {
         !self.resolver.pending().is_empty()
             || self.prefix.is_some()
             || self.waiting.is_some()

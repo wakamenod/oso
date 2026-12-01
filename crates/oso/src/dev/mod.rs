@@ -28,7 +28,7 @@ use oso_platform::control::{CleanupGuard, ControlDir, Socket};
 use oso_render::Capture;
 use serde_json::json;
 
-pub use protocol::{ClipboardOp, ImeReport, Reply, UiOp, WheelAt};
+pub use protocol::{ClipboardOp, ImeReport, NativeKey, Reply, UiOp, WheelAt};
 pub use server::{Passed, UiRequest};
 pub use state::{
     ImeFacts, get_state, get_text, ime_state, screenshot_allowed, show_buffer, wheel_reply,

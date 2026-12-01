@@ -83,6 +83,16 @@ impl Page {
         }
     }
 
+    /// Whether its view covers `window`'s text.
+    pub(super) fn covers(&self, window: WindowId) -> bool {
+        self.place.is_some_and(|(placed, _)| placed == window)
+    }
+
+    /// The address its page shows, or was asked to open.
+    pub(super) fn address(&self) -> &str {
+        &self.address
+    }
+
     /// The address its page shows, and its title, as a restart carries them (B2c).
     pub(super) fn carried(&self) -> (&str, &str) {
         (&self.address, &self.title)
@@ -112,6 +122,7 @@ impl App {
         self.close_killed_pages();
         self.start_browser_for_pages();
         self.place_pages();
+        self.sync_page_focus();
         self.discard_hidden_pages();
         self.write_page_texts();
     }

@@ -53,8 +53,11 @@ pub const MAX_DEV_MESSAGE: usize = 1024;
 pub use crate::carry::Reply;
 pub use clipboard::ClipboardOp;
 use clipboard::parse_clipboard;
+pub use native_keys::NativeKey;
+use native_keys::parse_native_keys;
 
 mod clipboard;
+mod native_keys;
 
 /// A method and its parsed parameters.
 #[derive(Debug, Clone, PartialEq)]
@@ -119,6 +122,9 @@ pub enum UiOp {
     /// Gain the focus as the window system's event says it, with all that follows it: files
     /// and the configuration looked at again, and the binary (ADR 0133, step 4).
     WindowFocus,
+    /// Post these keys to oso's own event queue, which AppKit sends on as the person's, through
+    /// the keys oso takes from a web page first (ADR 0206, B3a).
+    PostNativeKeys(Vec<NativeKey>),
     /// The person types with a Japanese input mode, or not, whatever the window system says from then
     /// on, as no flow switches a real one (ADR 0182).
     InputSource { japanese: bool },
@@ -215,6 +221,9 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
                 .ok_or_else(|| bad(&id, "focus needs a boolean \"focused\"".into()))?,
         ),
         "window-focus" => UiOp::WindowFocus,
+        "post-native-keys" => {
+            UiOp::PostNativeKeys(parse_native_keys(params).map_err(|m| bad(&id, m))?)
+        }
         "input-source" => UiOp::InputSource {
             japanese: params
                 .get("japanese")

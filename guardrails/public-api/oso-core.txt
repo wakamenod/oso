@@ -1526,9 +1526,14 @@ impl core::fmt::Debug for oso_core::editor::BranchAction
 pub fn oso_core::editor::BranchAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::BranchAction
 pub enum oso_core::editor::BrowserRequest
+pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::Forward(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
+pub oso_core::editor::BrowserRequest::QuoteNext
+pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::RollBack
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
