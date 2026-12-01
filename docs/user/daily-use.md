@@ -764,8 +764,8 @@ project must be trusted.
 | `g` / `q` / `?` | Read it again, leave it, list the keys |
 
 `C-x v g` annotates the current file, as Emacs's `vc-annotate`: each line after the commit
-that last changed it, its date and its author, coloured by its age, red the newest of the file's
-commits to blue the oldest. Unsaved and uncommitted lines say `uncommitted`. `C-u C-x v g`
+that last changed it, its author, its date and its number, the line's text coloured by its age,
+red the newest of the file's commits to blue the oldest. Unsaved and uncommitted lines say `uncommitted`. `C-u C-x v g`
 annotates the file as a revision you name holds it. There `RET` goes to the line in the file,
 `v` hides or shows the columns, `g` reads it again and `q` leaves it. Once you edit the file the
 annotation is marked stale, and saving reads it again. `p` and `n` step to the previous and the

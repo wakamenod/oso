@@ -309,7 +309,11 @@ const FADED_FLOOR: f32 = 4.5;
 /// are not here, so text on them is drawn in [`Face::Text`]'s colour.
 ///
 /// The spaces pane's bands (ADR 0140) follow: its marks and names keep their colours on them.
-pub(crate) const SYNTAX_FILLS: [Face; 27] = [
+///
+/// An annotation's fills by age (ADR 0209) end it: a line's text keeps its age's face on them,
+/// which a dark theme draws in the age's colour on fills that are its background, and a light
+/// theme in [`Face::Text`]'s on its pale ones, each checked by the ages' own floors.
+pub(crate) const SYNTAX_FILLS: [Face; 46] = [
     Face::CurrentLine,
     Face::DiffAdded,
     Face::DiffRemoved,
@@ -346,6 +350,25 @@ pub(crate) const SYNTAX_FILLS: [Face; 27] = [
     Face::SessionIconWeb,
     Face::SessionIconTask,
     Face::SessionIconOther,
+    Face::GitAge0,
+    Face::GitAge1,
+    Face::GitAge2,
+    Face::GitAge3,
+    Face::GitAge4,
+    Face::GitAge5,
+    Face::GitAge6,
+    Face::GitAge7,
+    Face::GitAge8,
+    Face::GitAge9,
+    Face::GitAge10,
+    Face::GitAge11,
+    Face::GitAge12,
+    Face::GitAge13,
+    Face::GitAge14,
+    Face::GitAge15,
+    Face::GitAge16,
+    Face::GitAge17,
+    Face::GitUncommitted,
 ];
 
 /// `name`'s theme, with text gamma off until its strength is picked beside the OS's text.

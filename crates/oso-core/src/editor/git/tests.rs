@@ -269,18 +269,24 @@ fn a_progress_line_never_covers_news() {
     assert_eq!(editor.echo_text(), "Saved");
 }
 
-/// An annotation's text (ADR 0209): two lines of one age, then one no commit has.
+/// An annotation's text (ADR 0209): two lines of one age, then one no commit has, each line's
+/// own text in its age after columns in none.
 fn annotated() -> (crate::load::LoadSnapshot, GitShown) {
-    let text = "a │ one\nb │ two\n  │ three\n";
+    let lines = [
+        ("a (1) ", "one", Highlight::GitAge3),
+        ("b (2) ", "two", Highlight::GitAge3),
+        ("  (3) ", "three", Highlight::GitUncommitted),
+    ];
+    let mut text = String::new();
+    let mut runs = Vec::new();
+    for (columns, own, face) in lines {
+        text.push_str(columns);
+        text.push_str(own);
+        text.push('\n');
+        runs.extend([(columns.len(), None), (own.len(), Some(face)), (1, None)]);
+    }
     let mut highlights = Highlights::new(text.len());
-    let first = "a │ one\nb │ two\n".len();
-    highlights.replace(
-        0..text.len(),
-        [
-            (first, Some(Highlight::GitAge3)),
-            (text.len() - first, Some(Highlight::GitUncommitted)),
-        ],
-    );
+    highlights.replace(0..text.len(), runs);
     let shown = GitShown {
         highlights,
         outline: Vec::new(),
@@ -291,7 +297,7 @@ fn annotated() -> (crate::load::LoadSnapshot, GitShown) {
 }
 
 #[test]
-fn an_annotation_goes_in_and_fills_its_rows_by_age() {
+fn an_annotation_goes_in_and_fills_its_own_text_by_age() {
     let mut editor = Editor::default();
     let id = editor.add_git_blame(ProjectId(2), "*annotate: a.rs*");
     editor.show(id);
@@ -321,19 +327,21 @@ fn an_annotation_goes_in_and_fills_its_rows_by_age() {
     let mut cells = crate::editor::ReviewCells::default();
     editor.review_cells(window, &screen, &mut cells);
     let text = editor.tiled_regions().text;
-    let rows = |age: usize| -> Vec<(usize, usize)> {
+    let rects = |age: usize| -> Vec<(usize, usize, usize, usize)> {
         cells.ages[age]
             .iter()
-            .map(|rect| (rect.row, rect.rows))
+            .map(|rect| (rect.row, rect.column, rect.rows, rect.columns))
             .collect()
     };
-    assert_eq!(rows(3), [(text.row, 2)], "two rows of one age join");
-    assert_eq!(rows(18), [(text.row + 2, 1)]);
-    assert!(
+    // Only each line's own text, past its columns and not past its end, as Emacs's light fill.
+    let at = text.column + "a (1) ".len();
+    assert_eq!(
+        rects(3),
+        [(text.row, at, 1, 3), (text.row + 1, at, 1, 3)],
+        "{:?}",
         cells.ages[3]
-            .iter()
-            .all(|rect| rect.columns == text.columns)
     );
+    assert_eq!(rects(18), [(text.row + 2, at, 1, 5)]);
     assert!(cells.added.is_empty() && cells.headers.is_empty());
     // A graph is no annotation, and takes none.
     let graph = editor.add_git_graph(ProjectId(2), "*graph: p*");

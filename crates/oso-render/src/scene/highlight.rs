@@ -8,9 +8,10 @@
 //! - Only a glyph of [`Face::Text`] takes a syntax face: an escape, a box, a whitespace mark,
 //!   the wrap mark, the preedit and the glyph under the cursor keep theirs. A ligature takes
 //!   its first cluster's.
-//! - On a fill other than the current line's band, and under the flash, text keeps
-//!   [`Face::Text`]'s colour, which meets its floor on each of them: a syntax face is checked
-//!   on the background and the band only (the author's choice).
+//! - On a fill other than the current line's band and the others of [`SYNTAX_FILLS`], as an
+//!   annotation's by age, and under the flash, text keeps [`Face::Text`]'s colour, which meets
+//!   its floor on each of them: a syntax face is checked on the background and the band only
+//!   (the author's choice).
 
 use std::ops::Range;
 
