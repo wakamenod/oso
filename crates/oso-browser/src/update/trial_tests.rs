@@ -57,8 +57,13 @@ fn a_first_start_that_never_returned_is_rolled_back_at_the_next() {
     let (app, browser, served) = ready(&scratch);
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
     swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
-    // The process ends inside `CefInitialize`: the trial is never settled nor dropped.
+    // The process ends inside `CefInitialize`: the trial is never settled nor dropped. The
+    // next start is another process, which the note's `by` tells apart (ADR 0212).
     std::mem::forget(Trial::begin(&browser, &app).unwrap());
+    let mut ended = note::read(&browser).unwrap().unwrap();
+    assert_eq!(ended.by, Some(std::process::id()));
+    ended.by = Some(std::process::id().wrapping_add(1));
+    note::write(&browser, &ended).unwrap();
     let found = startup(&browser, &app, None);
     let off = found.browser_off.unwrap();
     assert!(off.contains("did not finish starting"), "{off}");

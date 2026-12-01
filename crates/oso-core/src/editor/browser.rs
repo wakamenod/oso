@@ -64,6 +64,9 @@ pub enum BrowserRequest {
     InstallQuestion,
     /// The person answered the host's question: `true` for `yes`.
     InstallAnswer(bool),
+    /// Ask the person whether to roll back from what oso installed last, a CEF build or a dist,
+    /// which only the host knows to name (`browser-rollback`, ADR 0212).
+    RollBackQuestion,
     /// The person agreed to roll back from the build oso installed last (`browser-rollback`).
     RollBack,
     /// Read which page of a loaded extension to open, its popup or its settings

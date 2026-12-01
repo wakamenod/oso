@@ -41,7 +41,7 @@ pub const ADDRESS_HISTORY: &str = "";
 const CLEAR_CONFIRMED: &str = "browser-history-clear-confirmed";
 
 /// The command `y` to `browser-rollback`'s question runs.
-const ROLLBACK_CONFIRMED: &str = "browser-rollback-confirmed";
+pub(crate) const ROLLBACK_CONFIRMED: &str = "browser-rollback-confirmed";
 
 /// The browser's commands.
 pub const COMMANDS: &[Command] = &[
@@ -131,7 +131,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dist-update-check",
-        doc: "In a dist, look for a newer dist in the private repository of dists now.\n\nReads the token from the keychain (the item docs/user/daily-use.md says how to add), the index of dists with /usr/bin/curl, and, if a newer dist is listed, fetches it, checks its size and SHA-256 against the index, unpacks it, and checks that it is signed by this oso's team, notarized, and what the index says it is. It then waits, as installing a dist comes with a later oso. *Messages* says what it found, also when there is nothing new. It looks for a new CEF build too, as browser-update-check does; oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
+        doc: "In a dist, look for a newer dist in the private repository of dists now.\n\nReads the token from the keychain (the item docs/user/daily-use.md says how to add), the index of dists with /usr/bin/curl, and, if a newer dist is listed, fetches it, checks its size and SHA-256 against the index, unpacks it, and checks that it is signed by this oso's team, notarized, and what the index says it is. It then waits, and oso asks whether to install it (dist-update-install). *Messages* says what it found, also when there is nothing new. It looks for a new CEF build too, as browser-update-check does; oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
         args: ArgSpec::None,
         // It reads the keychain and starts curl, tar, codesign and spctl.
         reach: Reach::Person,
@@ -139,8 +139,17 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dist-update-install",
+        doc: "In a dist, ask whether to install the newer dist that waits, and restart.\n\noso also asks on its own once dist-update-check, or the daily look, verified one, when you have typed nothing for a few seconds. Answer `yes` or `no` and RET. On `yes`, oso checks the waiting dist again (signed by this oso's team, notarized, and what the index said it is), moves it to oso.app.new beside this oso.app, checks it there once more, and restarts with oso-restart, which swaps it in. oso.app must be where you can write and on the volume of oso's state, as ~/Applications is. The oso before stays in oso.app.new for browser-rollback, and opening it while the new dist has not started rolls the new one back.",
+        args: ArgSpec::None,
+        // It installs a new oso and restarts.
+        reach: Reach::Person,
+        run: install,
+        state: None,
+    },
+    Command {
         name: "browser-update-install",
-        doc: "Ask whether to install the CEF build that waits, and restart.\n\noso also asks on its own once a build is verified, when you have typed nothing for a few seconds. Answer `yes` or `no` and RET. On `yes`, oso fetches the list of builds again, checks the kept download against it, copies oso.app to oso.app.new, puts the framework in, signs the copy with the identity that signed this oso (the keychain may ask), checks it, and restarts with oso-restart, which swaps the copy in. The build before stays in oso.app.new for browser-rollback.",
+        doc: "Ask whether to install the CEF build that waits, and restart.\n\noso also asks on its own once a build is verified, when you have typed nothing for a few seconds. Answer `yes` or `no` and RET. On `yes`, oso fetches the list of builds again, checks the kept download against it, copies oso.app to oso.app.new, puts the framework in, signs the copy with the identity that signed this oso (the keychain may ask), checks it, and restarts with oso-restart, which swaps the copy in. The build before stays in oso.app.new for browser-rollback. In a dist, which installs no CEF build by itself, it asks about the newer dist that waits, as dist-update-install does.",
         args: ArgSpec::None,
         // It signs with the person's identity and restarts oso.
         reach: Reach::Person,
@@ -160,7 +169,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "browser-rollback",
-        doc: "Roll back from the CEF build oso installed last, and restart.\n\nAsks first. On `y`, that build is marked never to be installed again, and oso-restart swaps back the oso.app kept in oso.app.new, which holds the build before.",
+        doc: "Roll back from what oso installed last, a CEF build or, in a dist, a newer dist, and restart.\n\nAsks first, naming it. On `y`, it is marked never to be installed again, and oso-restart swaps back the oso.app kept in oso.app.new, which holds the build before.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: rollback,
@@ -168,7 +177,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: ROLLBACK_CONFIRMED,
-        doc: "Roll back from the CEF build oso installed last, as `y` to browser-rollback's question does.",
+        doc: "Roll back from what oso installed last, a CEF build or a dist, as `y` to browser-rollback's question does.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: rollback_confirmed,
@@ -293,13 +302,9 @@ fn install_answer(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// The host asks, as only it knows whether oso installed a CEF build or a dist last, to name it.
 fn rollback(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    ctx.editor
-        .ask(
-            "Roll back from the CEF build oso installed last, never install it again, and restart?",
-            ROLLBACK_CONFIRMED,
-        )
-        .map_err(|e| CommandError::new(e.to_string()))?;
+    ctx.editor.request_browser(BrowserRequest::RollBackQuestion);
     ctx.request_redraw();
     Ok(())
 }
@@ -458,8 +463,18 @@ mod tests {
         let (result, _) = run(&mut editor, "browser-rollback-confirmed", Args::NONE);
         assert!(result.is_err());
         assert!(editor.take_browser_requests().is_empty());
+        // The host asks, naming what it rolls back from, a CEF build or a dist.
         let (result, _) = run(&mut editor, "browser-rollback", Args::NONE);
         assert_eq!(result, Ok(()));
-        assert!(editor.prompt().is_some_and(|p| p.kind().is_question()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::RollBackQuestion]
+        );
+        let (result, _) = run(&mut editor, "dist-update-install", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::InstallQuestion]
+        );
     }
 }

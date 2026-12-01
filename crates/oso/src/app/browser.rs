@@ -347,7 +347,8 @@ impl App {
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
-                | BrowserRequest::RollBack => {}
+                | BrowserRequest::RollBack
+                | BrowserRequest::RollBackQuestion => {}
             }
         }
         self.sync_pages();

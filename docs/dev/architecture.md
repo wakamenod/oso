@@ -349,7 +349,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   from the keychain (`oso_platform::keychain`), the index and the zip from the private repository
   with `/usr/bin/curl`'s configuration on its standard input, the app unpacked and checked
   against this process's team (`oso_platform::signature::{own_team, check_notarized_by_team}`)
-  and spctl, and kept waiting in `browser/dist/<N>/`.
+  and spctl, and kept waiting in `browser/dist/<N>/`. B7b's question then offers it
+  (`app/browser_update/install/offer.rs`), `update::stage_app` moves it to `oso.app.new`, and
+  B7b's swap, trial and rollback install it, the note naming it `dist-N`.
 - **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
   framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions

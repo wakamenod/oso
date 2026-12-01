@@ -237,6 +237,15 @@ impl App {
         // The browser's pages close, at most 1 s, and CEF ends (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.end_browser();
+        // A dist's trial this instance holds and never settled, as its browser never started,
+        // is tried again at the next start, not taken for a failure (ADR 0212). Never a test's:
+        // it must not touch the person's state directory.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if !cfg!(test)
+            && let Some(state) = oso_platform::privacy::state_dir()
+        {
+            oso_browser::update::release_trial(&state.join("browser"));
+        }
     }
 
     /// Whether this instance has agreed to go. Nothing that could still be lost with the

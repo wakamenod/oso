@@ -1,7 +1,7 @@
 //! A dist looking for a newer dist (ADR 0212, step 2), on the updater's thread, after the CEF
 //! check: `oso_browser::update::check_app` reads the token from the keychain, the index from
-//! the private repository, and fetches and verifies a newer dist, which then waits. Installing
-//! it is step 3's; until then `*Messages*` says that it waits. Any other install never looks.
+//! the private repository, and fetches and verifies a newer dist, which then waits; `install`
+//! asks about it (step 3). Any other install never looks.
 //!
 //! Must not depend on: other editor state than the messages; the thread only checks and sends.
 
@@ -76,7 +76,7 @@ fn said(checked: &AppChecked) -> Vec<(bool, String)> {
             said.push((
                 true,
                 format!(
-                    "oso: {text} was downloaded and verified; it waits, as installing a dist comes with a later oso"
+                    "oso: {text} was downloaded and verified; oso asks whether to install it, and dist-update-install asks now"
                 ),
             ));
         } else if checked.asked {
@@ -101,6 +101,13 @@ fn said(checked: &AppChecked) -> Vec<(bool, String)> {
 impl App {
     /// The updater's thread looked for a newer dist.
     pub(in crate::app) fn browser_app_checked(&mut self, checked: &AppChecked) {
+        if let Ok(AppReport {
+            waiting: Some(build),
+            ..
+        }) = &checked.result
+        {
+            self.browser.install.offer_app(build.clone());
+        }
         for (loud, text) in said(checked) {
             if loud {
                 self.editor.message(text);
@@ -148,7 +155,7 @@ mod tests {
         assert!(
             said[0]
                 .1
-                .ends_with("it waits, as installing a dist comes with a later oso")
+                .ends_with("oso asks whether to install it, and dist-update-install asks now")
         );
     }
 

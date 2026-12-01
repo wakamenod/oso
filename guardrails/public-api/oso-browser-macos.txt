@@ -291,15 +291,19 @@ pub const oso_browser::update::TOKEN_SERVICE: &str
 pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
 pub fn oso_browser::update::check_app(&std::path::Path, &std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::AppReport, oso_browser::update::AppError>
 pub fn oso_browser::update::confirm(&std::path::Path, &str) -> core::result::Result<oso_browser::update::Waiting, alloc::string::String>
+pub fn oso_browser::update::installed_by_oso(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::update::installed_version(&std::path::Path) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::update::is_distribution(&std::path::Path) -> bool
 pub fn oso_browser::update::own_bundle() -> core::option::Option<std::path::PathBuf>
 pub fn oso_browser::update::own_identity() -> core::option::Option<oso_browser::update::Identity>
+pub fn oso_browser::update::release_trial(&std::path::Path)
 pub fn oso_browser::update::roll_back(&std::path::Path, &std::path::Path) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn oso_browser::update::stage(&std::path::Path, &std::path::Path, &oso_browser::update::Waiting, &mut dyn core::ops::function::FnMut(oso_browser::update::Step)) -> core::result::Result<(), alloc::string::String>
+pub fn oso_browser::update::stage_app(&std::path::Path, &std::path::Path, u32) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn oso_browser::update::startup(&std::path::Path, &std::path::Path, core::option::Option<oso_browser::update::Identity>) -> oso_browser::update::Startup
 pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path, impl core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String>) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
 pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
+pub fn oso_browser::update::waiting_app(&std::path::Path, &std::path::Path) -> core::option::Option<oso_browser::update::AppBuild>
 pub type oso_browser::update::Identity = (u64, u64)
 pub enum oso_browser::AgentRefusal
 pub oso_browser::AgentRefusal::Frame

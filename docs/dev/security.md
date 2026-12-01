@@ -1821,9 +1821,14 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   team as oso, notarized, taken by spctl as a notarized Developer ID, with
   exactly the Developer ID entitlements on each Mach-O, and its `Info.plist`
   and `cef-version` must say what the index line says, with a higher number
-  and a CEF not older. Nothing is installed yet: a verified dist waits under
-  the state directory, where its signature is checked again before step 3
-  installs it.
+  and a CEF not older. A verified dist waits under the state directory. Only
+  the person's `yes` installs it (an agent can neither open nor answer the
+  question): it is checked again in full, renamed to `oso.app.new` (never
+  copied, so nothing can change between the check and the move), checked
+  there again, and swapped in at `oso-restart` by B7b's swap, which checks it
+  once more, for this process's team and notarization, as the rollback checks
+  the build before. A dist rolled back from goes to `dist/bad` and is never
+  fetched or installed again.
 
 ### Web content (T11)
 

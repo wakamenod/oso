@@ -80,12 +80,19 @@ pub(super) struct Note {
     pub(super) at_app: Identity,
     /// The identity of `app.new`'s main executable.
     pub(super) at_new: Identity,
+    /// While `trying`, the process trying it, by its id: another process that finds `trying`
+    /// knows that one ended before the trial was settled (ADR 0212). `None` in a note an older
+    /// oso wrote.
+    pub(super) by: Option<u32>,
 }
 
 impl Note {
     fn text(&self) -> String {
+        let by = self
+            .by
+            .map_or_else(String::new, |pid| format!("by {pid}\n"));
         format!(
-            "{}\n{}\n{}\n{} {}\n{} {}\n",
+            "{}\n{}\n{}\n{} {}\n{} {}\n{by}",
             self.state.word(),
             self.version,
             self.app.display(),
@@ -106,19 +113,39 @@ impl Note {
             Some((dev.parse().ok()?, ino.parse().ok()?))
         };
         let (at_app, at_new) = (identity()?, identity()?);
+        let by = match lines.next() {
+            None => None,
+            Some(line) => Some(line.strip_prefix("by ")?.parse().ok()?),
+        };
         (lines.next().is_none() && app.is_absolute() && !version.contains(' ')).then_some(Self {
             state,
             version,
             app,
             at_app,
             at_new,
+            by,
         })
+    }
+
+    /// The same note, `trying` by this process.
+    pub(super) fn tried_here(&self) -> Self {
+        Self {
+            state: State::Trying,
+            by: Some(std::process::id()),
+            ..self.clone()
+        }
+    }
+
+    /// Whether the note is `trying` by this process.
+    pub(super) fn trying_here(&self) -> bool {
+        self.state == State::Trying && self.by == Some(std::process::id())
     }
 
     /// The same note in `state`.
     pub(super) fn now(&self, state: State) -> Self {
         Self {
             state,
+            by: None,
             ..self.clone()
         }
     }
@@ -129,6 +156,7 @@ impl Note {
             state,
             at_app: self.at_new,
             at_new: self.at_app,
+            by: None,
             ..self.clone()
         }
     }
@@ -166,6 +194,18 @@ pub fn own_identity() -> Option<Identity> {
 
 /// `browser/install.lock`, held while the note changes.
 pub(super) struct Lock(#[expect(dead_code, reason = "held for its lock")] fs::File);
+
+/// As [`lock`], but `None` if another holds it past a brief try, for oso's exit, which must not
+/// wait.
+pub(super) fn try_lock(browser: &Path) -> io::Result<Option<Lock>> {
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(browser.join(LOCK))?;
+    Ok(crate::fetching::try_lock_briefly(&file)?.then_some(Lock(file)))
+}
 
 /// Waits for the note's lock in `browser`.
 pub(super) fn lock(browser: &Path) -> io::Result<Lock> {
@@ -226,6 +266,7 @@ mod tests {
             app: PathBuf::from("/Users/x/Applications/oso.app"),
             at_app: (1, 2),
             at_new: (1, 3),
+            by: None,
         }
     }
 
@@ -247,6 +288,21 @@ mod tests {
         assert_eq!(Note::parse(&format!("{text}more\n")), None);
         assert_eq!(Note::parse(&text.replace("/Users", "Users")), None);
         assert_eq!(Note::parse(""), None);
+        // The process trying it, on a line of its own, which only `trying` has.
+        let tried = note(State::Swapped).tried_here();
+        assert!(tried.trying_here());
+        assert_eq!(Note::parse(&tried.text()), Some(tried.clone()));
+        assert!(
+            tried
+                .text()
+                .ends_with(&format!("by {}\n", std::process::id()))
+        );
+        assert_eq!(tried.now(State::Kept).by, None);
+        assert_eq!(tried.swapped(State::Discard).by, None);
+        let base = note(State::Trying).text();
+        assert_eq!(Note::parse(&format!("{base}by x\n")), None);
+        assert_eq!(Note::parse(&format!("{base}pid 5\n")), None);
+        assert_eq!(Note::parse(&format!("{base}by 5\nby 6\n")), None);
     }
 
     #[test]
