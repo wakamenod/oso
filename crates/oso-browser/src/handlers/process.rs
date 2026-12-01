@@ -35,11 +35,13 @@ const ALLOWED: &[&str] = &[
     "enable-features",
     "disable-features",
     "disable-component-update",
+    "disable-chrome-login-prompt",
 ];
 
 /// The switches oso adds, without a value: component updates would fetch code oso has not
-/// checked.
-const ADDED: &[&str] = &["disable-component-update"];
+/// checked, and a site's or a proxy's login goes to oso's prompts, `GetAuthCredentials`, not
+/// to Chrome's own, which oso cannot show (ADR 0206, B4e).
+const ADDED: &[&str] = &["disable-component-update", "disable-chrome-login-prompt"];
 
 /// The switches oso gives its extensions' directories (step B5): those load, and every other
 /// extension, as one an external provider or a policy names, is turned off.

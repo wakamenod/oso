@@ -363,11 +363,16 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Event::Answered`; while they are up, the dispatcher reads every key with their keymap
   (`Keymaps::hints`) and the page does not have the keyboard. A page's text (`app/browser/text.rs`,
   B4c) is read the same way, built into `*Page: TITLE*` on `oso-page-text`, and its marks open
-  links in new pages.
+  links in new pages. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
+  B4e) is held by `oso-browser` with CEF's callback and asked in a prompt opened through
+  `Dispatcher::read_for_host` or `Editor::ask` while the page is selected and oso has the
+  keyboard; a file's path is checked on `oso-page-file`, and the answer goes back through
+  `Cef::answer_dialog`, `answer_auth` or `choose_files`.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through
-  `Dispatcher::read_for_host`, the one question that opens on its own (ADR 0072 as amended), once
+  `Dispatcher::read_for_host`, one of the two questions that open on their own (ADR 0072 as
+  amended, with a page's, below), once
   the window has the keyboard and nothing was typed for 3 s; `app/input.rs` and `app/ime.rs` drop
   what is typed in its first 500 ms and key repeats. `yes` comes back as
   `browser-update-install-answer`, and a thread, `oso-browser-install`, runs `update::stage`:

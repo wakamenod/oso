@@ -38,7 +38,7 @@ pub(super) struct Reading {
     prefix: Option<Prefix>,
     prompt: PromptId,
     /// The answer is a passphrase.
-    passphrase: bool,
+    pub(super) passphrase: bool,
     /// What the answer is for.
     then: Then,
     /// The switches the menu whose head ran the command had on, for it to read (ADR 0117).

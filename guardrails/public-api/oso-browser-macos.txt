@@ -220,6 +220,22 @@ pub fn oso_browser::update::startup(&std::path::Path, &std::path::Path, core::op
 pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path, impl core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String>) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
 pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub type oso_browser::update::Identity = (u64, u64)
+pub enum oso_browser::Dialog
+pub oso_browser::Dialog::Alert
+pub oso_browser::Dialog::Alert::message: alloc::string::String
+pub oso_browser::Dialog::Confirm
+pub oso_browser::Dialog::Confirm::message: alloc::string::String
+pub oso_browser::Dialog::Prompt
+pub oso_browser::Dialog::Prompt::default: alloc::string::String
+pub oso_browser::Dialog::Prompt::message: alloc::string::String
+impl core::clone::Clone for oso_browser::Dialog
+pub fn oso_browser::Dialog::clone(&self) -> oso_browser::Dialog
+impl core::cmp::Eq for oso_browser::Dialog
+impl core::cmp::PartialEq for oso_browser::Dialog
+pub fn oso_browser::Dialog::eq(&self, &oso_browser::Dialog) -> bool
+impl core::fmt::Debug for oso_browser::Dialog
+pub fn oso_browser::Dialog::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::Dialog
 pub enum oso_browser::DownloadState
 pub oso_browser::DownloadState::Asked
 pub oso_browser::DownloadState::Asked::address: alloc::string::String
@@ -246,12 +262,29 @@ pub oso_browser::Event::Answered
 pub oso_browser::Event::Answered::answer: core::result::Result<alloc::vec::Vec<u8>, alloc::string::String>
 pub oso_browser::Event::Answered::id: u32
 pub oso_browser::Event::Answered::page: oso_browser::PageId
+pub oso_browser::Event::Auth
+pub oso_browser::Event::Auth::host: alloc::string::String
+pub oso_browser::Event::Auth::id: u32
+pub oso_browser::Event::Auth::origin: alloc::string::String
+pub oso_browser::Event::Auth::page: oso_browser::PageId
+pub oso_browser::Event::Auth::proxy: bool
+pub oso_browser::Event::Auth::realm: alloc::string::String
 pub oso_browser::Event::Closed(oso_browser::PageId)
 pub oso_browser::Event::ContextReady
+pub oso_browser::Event::Dialog
+pub oso_browser::Event::Dialog::dialog: oso_browser::Dialog
+pub oso_browser::Event::Dialog::id: u32
+pub oso_browser::Event::Dialog::origin: alloc::string::String
+pub oso_browser::Event::Dialog::page: oso_browser::PageId
+pub oso_browser::Event::DialogsReset(oso_browser::PageId)
 pub oso_browser::Event::Download
 pub oso_browser::Event::Download::id: u32
 pub oso_browser::Event::Download::page: oso_browser::PageId
 pub oso_browser::Event::Download::state: oso_browser::DownloadState
+pub oso_browser::Event::FileChooser
+pub oso_browser::Event::FileChooser::id: u32
+pub oso_browser::Event::FileChooser::multiple: bool
+pub oso_browser::Event::FileChooser::page: oso_browser::PageId
 pub oso_browser::Event::Loading
 pub oso_browser::Event::Loading::loading: bool
 pub oso_browser::Event::Loading::page: oso_browser::PageId
@@ -308,6 +341,7 @@ impl core::fmt::Display for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_browser::Refusal
 pub oso_browser::Refusal::Certificate
+pub oso_browser::Refusal::FileChooser
 pub oso_browser::Refusal::NewTab
 pub oso_browser::Refusal::Permission(&'static str)
 pub oso_browser::Refusal::Scheme(alloc::string::String)
@@ -335,6 +369,10 @@ pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
 pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
+impl oso_browser::Cef
+pub fn oso_browser::Cef::answer_auth(&self, u32, core::option::Option<(&str, &str)>)
+pub fn oso_browser::Cef::answer_dialog(&self, u32, bool, core::option::Option<&str>)
+pub fn oso_browser::Cef::choose_files(&self, u32, &[std::path::PathBuf])
 impl oso_browser::Cef
 pub fn oso_browser::Cef::download_to(&self, u32, &std::path::Path)
 pub fn oso_browser::Cef::refuse_download(&self, u32)

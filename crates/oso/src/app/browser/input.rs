@@ -103,7 +103,7 @@ impl App {
     }
 
     /// The page that should have the keyboard now, if any.
-    fn page_wanting_keys(&self) -> Option<PageId> {
+    pub(super) fn page_wanting_keys(&self) -> Option<PageId> {
         let (window, buffer) = self.editor.current();
         if !buffer.is_page() || self.dispatcher.page_kept_from_keys(&self.editor) {
             return None;

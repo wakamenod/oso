@@ -10,9 +10,11 @@
 //!   `OnBeforeClose`, which gives its reference back.
 //! - `DoClose` answers that oso closes the page itself (ADR 0206, B1d): a page is a child view
 //!   in oso's window, so CEF must not ask that window to close, as it would for a browser that
-//!   is its own window (E1). oso takes the page's view out, and `OnBeforeClose` follows.
-//! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4 makes them
-//!   page buffers. So are a page's dialogs (`dialogs`).
+//!   is its own window (E1). oso takes the page's view out, and `OnBeforeClose` follows; the
+//!   questions of a page that closes are given back unanswered.
+//! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4e-2 makes
+//!   them page buffers. A page's dialogs, authentications and file choosers are held for oso's
+//!   prompts (`dialogs`, B4e-1).
 //! - A page's main frame's address and its title are told to oso, cut to a bound (`display`),
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
@@ -24,7 +26,7 @@
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
 pub(crate) mod devtools;
-mod dialogs;
+pub(crate) mod dialogs;
 mod display;
 pub(crate) mod downloads;
 pub(crate) mod far;
@@ -90,6 +92,35 @@ pub enum Event {
     Progress { page: PageId, percent: u8 },
     /// The page asked for something oso refuses (B4d), in its main frame for a scheme.
     Refused { page: PageId, refusal: Refusal },
+    /// The page asks with a JavaScript dialog (B4e), `id` the question's, which
+    /// [`crate::Cef::answer_dialog`] answers. A site's text.
+    Dialog {
+        page: PageId,
+        id: u32,
+        /// The address of the frame that asks, which may be another site's than the page's.
+        origin: String,
+        dialog: dialogs::Dialog,
+    },
+    /// The page's dialogs no longer stand, as it navigated: oso takes their prompts away (B4e).
+    DialogsReset(PageId),
+    /// A site, or a proxy, asks for a user name and a password (B4e), which
+    /// [`crate::Cef::answer_auth`] gives. A site's text.
+    Auth {
+        page: PageId,
+        id: u32,
+        /// The address that asks, whose scheme says whether the answer goes unencrypted.
+        origin: String,
+        host: String,
+        realm: String,
+        proxy: bool,
+    },
+    /// The page asks for a file to upload, or several (B4e), which
+    /// [`crate::Cef::choose_files`] gives.
+    FileChooser {
+        page: PageId,
+        id: u32,
+        multiple: bool,
+    },
     /// A download of the page's, by CEF's id, and how it goes (B4d).
     Download {
         page: PageId,
@@ -122,6 +153,8 @@ pub enum Refusal {
     Permission(&'static str),
     /// A new tab, as with Cmd and a click.
     NewTab,
+    /// A chooser of a folder, or of a file to save to (B4e).
+    FileChooser,
 }
 
 /// What the handlers share with `runtime`, made once and never freed.
@@ -168,6 +201,9 @@ pub(crate) struct Pages {
     pub(crate) focus: Option<PageId>,
     /// Each page's registration of the DevTools observer, once oso first asked it something.
     pub(crate) observed: Vec<(PageId, Registration)>,
+    /// Questions that wait for oso's answer, and the last id given one (B4e).
+    pub(crate) questions: Vec<dialogs::Held>,
+    pub(crate) next_question: u32,
     /// Downloads that wait for oso to say where they go (B4d).
     pub(crate) downloads: Vec<downloads::Waiting>,
     /// Downloads oso refused, cancelled when CEF next says how they go.
@@ -242,6 +278,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             on_before_browse: Some(navigation::on_before_browse),
             on_open_urlfrom_tab: Some(navigation::on_open_urlfrom_tab),
             get_resource_request_handler: Some(navigation::get_resource_request_handler),
+            get_auth_credentials: Some(dialogs::get_auth_credentials),
             on_certificate_error: Some(navigation::on_certificate_error),
             on_select_client_certificate: Some(navigation::on_select_client_certificate),
             on_render_process_terminated: Some(on_render_process_terminated),
@@ -268,8 +305,8 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         ClientData {
             life,
             request,
-            jsdialog: dialogs::make_jsdialog(),
-            dialog: dialogs::make_dialog(),
+            jsdialog: dialogs::make_jsdialog(hooks),
+            dialog: dialogs::make_dialog(hooks),
             display: display::make(hooks),
             load: load::make(hooks),
             focus: focus::make(hooks),
@@ -475,6 +512,18 @@ unsafe extern "C" fn on_before_close(
     let Some(page) = page else {
         return;
     };
+    let questions: Vec<dialogs::Held> = {
+        let mut pages = hooks.pages();
+        let (theirs, others) = std::mem::take(&mut pages.questions)
+            .into_iter()
+            .partition(|held| held.page == page);
+        pages.questions = others;
+        theirs
+    };
+    for held in questions {
+        // SAFETY: the reference CEF gave with the callback, used no more: unanswered.
+        unsafe { held.give_back() };
+    }
     let kept = {
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
@@ -660,6 +709,12 @@ mod reference_tests {
         c_int::from(thread == TID_UI && !task.is_null() && ms == super::far::FAR_MS)
     }
 
+    unsafe extern "C" fn list() -> crate::capi::cef_string_list_t {
+        std::ptr::null_mut()
+    }
+    unsafe extern "C" fn list_append(_: crate::capi::cef_string_list_t, _: *const cef_string_t) {}
+    unsafe extern "C" fn list_free(_: crate::capi::cef_string_list_t) {}
+
     /// Hooks over a table of stand-ins, which the tests below never reach.
     fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
         let table = Table {
@@ -675,6 +730,9 @@ mod reference_tests {
             string_map_key: map_key,
             string_map_free: map_free,
             string_clear: string,
+            string_list_alloc: list,
+            string_list_append: list_append,
+            string_list_free: list_free,
         };
         Box::leak(Box::new(Hooks {
             table,

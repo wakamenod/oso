@@ -59,6 +59,9 @@ pub(super) struct MacroInput {
     /// terminal, which changes where the next key goes: a replay waits for the host to act
     /// (ADR 0202).
     pub(super) host_asked: bool,
+    /// The prompt of a web page's question while one is open (ADR 0206, B4e), which a replay
+    /// never answers, as a question's.
+    pub(super) page_question: Option<oso_core::minibuffer::PromptId>,
 }
 
 impl MacroInput {
@@ -91,6 +94,13 @@ fn repeat_key() -> Option<KeyPress> {
 }
 
 impl Dispatcher {
+    /// Whether a question, a passphrase prompt or a web page's question is open, which a
+    /// replay never answers.
+    fn asks(&self, editor: &Editor) -> bool {
+        let page = self.macros.page_question;
+        asking(editor) || page.is_some_and(|page| editor.prompts().iter().any(|p| p.id() == page))
+    }
+
     /// Text from a key or an input method, recorded in a keyboard macro as it comes (ADR 0113),
     /// and run as one command: an undo step of its own if an input method `commit`ted it.
     pub(super) fn take_text(&mut self, editor: &mut Editor, text: &str, commit: bool) -> Effects {
@@ -190,7 +200,7 @@ impl Dispatcher {
             && key == again
             && self.resolver.pending().is_empty()
             && self.prefix.is_none()
-            && !asking(editor)
+            && !self.asks(editor)
             && !self.menu_open()
         {
             let (effects, _) = self.execute(
@@ -306,7 +316,7 @@ impl Dispatcher {
         if editor.isearch().is_some_and(|search| search.failing()) {
             return Some(None);
         }
-        asking(editor).then_some(None)
+        self.asks(editor).then_some(None)
     }
 
     /// Feeds the replay's events until `until`, or until one must wait or stops it. Once it
@@ -318,7 +328,7 @@ impl Dispatcher {
                 break;
             }
             // Whatever opened a question or a passphrase prompt, the replay answers neither.
-            if asking(editor) {
+            if self.asks(editor) {
                 editor.macro_stop(None);
                 break;
             }

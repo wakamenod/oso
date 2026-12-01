@@ -183,6 +183,7 @@ impl App {
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
                 | BrowserRequest::HintCancel
+                | BrowserRequest::PageAnswer { .. }
                 | BrowserRequest::PageText(_)
                 | BrowserRequest::FollowPageLink { .. }
                 | BrowserRequest::UpdateCheck
@@ -366,6 +367,10 @@ impl App {
     /// Whether a key, or text, is dropped as the question just opened, or as a held key's
     /// repeat while it is open.
     pub(in crate::app) fn browser_answer_dropped(&self, repeat: bool) -> bool {
+        // A page's question, opened on its own as this one is (B4e).
+        if self.page_question_drops(repeat) {
+            return true;
+        }
         let Some(open) = &self.browser.install.open else {
             return false;
         };
@@ -475,7 +480,7 @@ impl Asking {
 
 /// Whether a key at `now` is dropped by the question opened at `opened`: in its first [`DEAF`],
 /// or a held key's repeat.
-fn drops(opened: Instant, now: Instant, repeat: bool) -> bool {
+pub(in crate::app) fn drops(opened: Instant, now: Instant, repeat: bool) -> bool {
     repeat || now.saturating_duration_since(opened) < DEAF
 }
 
