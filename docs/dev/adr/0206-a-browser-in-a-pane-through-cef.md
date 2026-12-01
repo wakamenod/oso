@@ -1298,12 +1298,12 @@ punycode included (V5); the dev commands go (V6); the modeline and what a restar
 "Pages" says (V2, V4); a second window showing the same page shows oso's text, dimmed, and the
 snapshot waits for B3, with the snapshot under floats (V3, B2b).
 
-- **`browser-open`** (`Person`, no key) reads an address, `http://` or `https://`, `data:` or
-  `about:blank`, the dev command's rule until B4's addresses, and makes a new page buffer shown in
-  the selected window. The first loads CEF. `browser-dev-open` and `browser-dev-close` are gone;
-  `just release-safety` now checks that a release build with the browser holds none of the dev
-  markers it checks a release build without it for, after checking that a dev build with the
-  browser holds them all.
+- **`browser-open`** (`Person`, no key; `C-c w` since "`C-c w` for `browser-open`" below)
+  reads an address, `http://` or `https://`, `data:` or `about:blank`, the dev command's rule
+  until B4's addresses, and makes a new page buffer shown in the selected window. The first
+  loads CEF. `browser-dev-open` and `browser-dev-close` are gone; `just release-safety` now
+  checks that a release build with the browser holds none of the dev markers it checks a
+  release build without it for, after checking that a dev build with the browser holds them all.
 - **The buffer** (oso-core's `Buffer::is_page`, `Mode::Page`, `ReadOnly::Page`): read-only,
   with no undo record, never saved, not in the recent files, withheld from agents, its keys
   oso's own until B3's, no line numbers, and a modeline with no position, as a terminal's. Its
@@ -1545,7 +1545,8 @@ The author's choices for B4, through the orchestrator (2026-12-01): six pull req
 B4f; the address prompt completes over the history; `o` and `O` read an address on a page;
 Brave Search by default; the history's bounds below, never shown to agents.
 
-- **Reading an address:** `browser-open` (`O` on a page) and `browser-go` (`o`) ask the host,
+- **Reading an address:** `browser-open` (`O` on a page; `C-c w` anywhere since "`C-c w` for
+  `browser-open`" below) and `browser-go` (`o`) ask the host,
   which holds the history, to open a prompt, "Open URL or search:" or "Go to URL or search:",
   that completes over it, the newest first, each row an address with its page's title at its
   end. While anything is typed, `RET` gives what is typed, until the person moves to a row
@@ -2311,3 +2312,21 @@ script's click and a field's value set, not input events (Q1 (a)); a picture is 
 - **New public items:** in oso-browser, `devtools::Request::ResolveNode`, `CallOn` and
   `CaptureClip`, and `scripts::Call::AgentClick`, `AgentFill`, `AgentSubmit`, `AgentScroll`,
   `AgentScrollPage` and `AgentViewport`.
+
+### `C-c w` for `browser-open`
+
+The author's choice (2026-12-02), through the orchestrator: `browser-open` gets a global key,
+`C-c w`, and keeps `O` on a page.
+
+- **Why:** B4a bound `browser-open` to `O` in the page keymap only, and `M-x` leaves out a
+  command bound in some keymap but in none active, as Emacs does (ADR 0076). So from B4a on,
+  `M-x` listed `browser-open`, the way to the first page, only on a page. The page's other
+  commands stay out of `M-x` elsewhere, as meant.
+- **The key** (`bindings::browser::BINDINGS`) is in the default global keymap of a build with
+  the browser only, as the commands are. No default keymap binds `C-c w`: not the global one,
+  its menus (`C-c t`, `C-c a`, `C-c j`), a major mode's, session mode's (`C-c C-w` is
+  `session-worktree`) or a page's, where `C-c` is always oso's (B3a). As the other global `C-c`
+  keys, it does not apply in a terminal's buffer, where only the terminal's own `C-c` keys and
+  `C-c a` do (ADR 0143). A key of
+  `[keys.global]` on `C-c w`, such as `docs/dev/ui.md`'s example menu, takes its place.
+- No new public item.

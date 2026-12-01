@@ -377,6 +377,19 @@ mod tests {
         }
     }
 
+    /// `browser-open` opens the first page, so `M-x` lists it on any buffer, not only on a
+    /// page, whose keymap binds it to `O` (ADR 0206).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn m_x_lists_browser_open_on_a_fundamental_buffer() {
+        let dispatcher = Dispatcher::new();
+        let editor = Editor::with_buffer(Buffer::from_text("test", "text"));
+        let items = dispatcher.command_candidates(&editor);
+        let open = items.iter().find(|item| item.text() == "browser-open");
+        assert_eq!(open.map(Candidate::binding), Some("C-c w"));
+        assert_eq!(dispatcher.where_is(&editor, "browser-open"), "C-c w");
+    }
+
     #[test]
     fn a_command_bound_nowhere_is_listed_with_no_key() {
         fn noop(_: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

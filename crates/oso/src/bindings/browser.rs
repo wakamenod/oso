@@ -1,10 +1,16 @@
-//! The web browser's keymaps (ADR 0206): a page buffer's own keys (B3a), link hints' while they
-//! are up (B4b), and a page's text's (B4c). Each is empty in a build without the browser.
+//! The web browser's keymaps (ADR 0206): its global key, `C-c w` for `browser-open`, a page
+//! buffer's own keys (B3a), link hints' while they are up (B4b), and a page's text's (B4c). Each
+//! is in a build with the browser only, or empty without it.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
 use oso_core::command::Registry;
 use oso_core::keymap::Keymap;
+
+/// The global keys: `browser-open`, so that the first page opens from any buffer, and `M-x`
+/// lists it there too, as it lists no command bound only in a keymap not active.
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub const BINDINGS: &[(&str, &str)] = &[("C-c w", "browser-open")];
 
 /// The keymap of a page's link hints while they are up, in place of the others, with its text
 /// command (ADR 0206, B4b). Empty in a build without the browser, and for a registry without
