@@ -478,10 +478,11 @@ pub(crate) mod tests {
         (Face::Text, 7.0),
         (SYNTAX_FILLS[0], 7.0),
         (Face::Float, 7.0),
-        // A review's lines of a side, highlighted over their bands (ADR 0122, step 9).
-        (Face::DiffAdded, 7.0),
-        (Face::DiffRemoved, 7.0),
-        (Face::DiffChanged, 7.0),
+        // A review's lines of a side, highlighted over their bands (ADR 0122, step 9), held to
+        // 6, so that the other hunks' bands are seen in the dark themes (ADR 0201).
+        (Face::DiffAdded, 6.0),
+        (Face::DiffRemoved, 6.0),
+        (Face::DiffChanged, 6.0),
         // The current hunk's bands, held to 4.5 (ADR 0201).
         (Face::DiffAddedCurrent, 4.5),
         (Face::DiffRemovedCurrent, 4.5),
@@ -1445,19 +1446,23 @@ pub(crate) mod tests {
         }
     }
 
-    /// Only the current hunk's bands in a review's two panes hold text to 4.5:1, below the 7:1
-    /// of every other fill (ADR 0201): the exception is these three faces, and no other.
+    /// Only a review's bands hold text below the 7:1 of every other fill (ADR 0201): the current
+    /// hunk's bands in the two panes 4.5:1, and the other hunks' bands 6:1 for highlighted
+    /// text, the text's colour keeping 7:1 on them. The exception is these faces, and no other.
     #[test]
-    fn only_the_current_hunks_bands_hold_text_below_seven() {
+    fn only_a_reviews_bands_hold_text_below_seven() {
         let current = [
             Face::DiffAddedCurrent,
             Face::DiffRemovedCurrent,
             Face::DiffChangedCurrent,
         ];
-        for list in [&TEXT[..], &SYNTAX_PAIRS[..]] {
+        let muted = [Face::DiffAdded, Face::DiffRemoved, Face::DiffChanged];
+        for (list, syntax) in [(&TEXT[..], false), (&SYNTAX_PAIRS[..], true)] {
             for &(face, floor) in list {
                 if current.contains(&face) {
                     assert_eq!(floor, 4.5, "{face:?}");
+                } else if syntax && muted.contains(&face) {
+                    assert_eq!(floor, 6.0, "{face:?}");
                 } else {
                     assert_eq!(floor, 7.0, "{face:?}");
                 }

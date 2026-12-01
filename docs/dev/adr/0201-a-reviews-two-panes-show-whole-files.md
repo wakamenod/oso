@@ -1,6 +1,7 @@
 # 0201. A review's two panes show whole files
 
-- Status: Accepted (the author, 2026-11-29, through the coordinator); built
+- Status: Accepted (the author, 2026-11-29, through the coordinator); built; the other hunks'
+  bands amended (the author, 2026-12-01, through the coordinator)
 - Date: 2026-11-29
 
 ## Context
@@ -65,7 +66,8 @@ In the two panes only:
   `diff.removed-current` and `diff.changed-current`, and the words that changed in them a bright
   band, the words over it drawn in the text's colour rather than their syntax colours.
 - **The other hunks are muted:** their lines keep `diff.added`, `diff.removed` and `diff.changed`,
-  which are muted already beside the current ones, with no words marked.
+  which are muted beside the current ones, with no words marked, but still seen beside the
+  background (2026-12-01, see "The other hunks' bands" below).
 - **The bands go across the gutters,** the numbers in the band's ink, so that a changed line's band
   runs from one pane to the other.
 - **A bar beside the current hunk** (the author, 2026-11-30, after step 3's screenshots): a thick
@@ -73,7 +75,9 @@ In the two panes only:
   and its filler rows, a cell each pane's gutter keeps for it, so that no number is hidden.
 - **An exception to the 7:1 of highlighted text:** on the current hunk's bands the floor is 4.5:1,
   WCAG's AA, so that they can stand out in the dark themes, where 7:1 leaves no room above the
-  muted bands. Every other band and the text keep 7:1. A theme test holds both floors.
+  muted bands; on the other hunks' bands it is 6:1 (2026-12-01), so that they are seen at all.
+  Every other band, and the text's own colour on every band, keep 7:1. A theme test holds the
+  floors.
 
 The unified stream keeps its colours.
 
@@ -105,7 +109,8 @@ Steps 1 and 2 add none.
   current hunk.
 - [ADR 0199](0199-the-reviews-diff-aligned-and-marked.md): its step 3 is set aside for this one.
 - [ADR 0089](0089-built-in-themes-switched-at-run-time.md)'s contrast rules: the current hunk's
-  bands are held to 4.5:1, not 7:1 (step 3).
+  bands are held to 4.5:1, not 7:1 (step 3), and highlighted text on `diff.added`,
+  `diff.removed` and `diff.changed` to 6:1 (2026-12-01).
 
 ## Consequences
 
@@ -114,7 +119,8 @@ Steps 1 and 2 add none.
   The review's text limit, 64 MiB, holds: a file past it shows its name and a note.
 - The view thread builds both whole sides of each file, which costs the files' size, off the UI
   thread; a frame still looks only at the rows in view.
-- Highlighted text on the current hunk's bands may be read at 4.5:1, below the rest of oso.
+- Highlighted text on the current hunk's bands may be read at 4.5:1, and on the other hunks'
+  bands, in the unified stream too, at 6:1, below the rest of oso.
 
 ## Alternatives considered
 
@@ -184,3 +190,28 @@ Steps 1 and 2 add none.
 
 - `oso_core::editor::ReviewCells::{current_added, current_removed, current_changed}`.
 - `oso_render::Face::{DiffAddedCurrent, DiffRemovedCurrent, DiffChangedCurrent, DiffCurrentMark}`.
+
+## The other hunks' bands (2026-12-01)
+
+The author found the hunks other than the current one all but invisible in the dark theme, in a
+pull request's review: a changed line's band and gutter could not be told from an unchanged
+line's. Held to 7:1 for highlighted text, the dark theme's `diff.added`, `diff.removed` and
+`diff.changed` were 1.12 to 1.14 times the background's luminance (0.07 to 0.08 apart in OKLab);
+at 7:1 the most a band of the same hue could reach was 0.09, which screenshots showed made no
+difference. GitHub's dark bands are 1.19 times theirs, VS Code's added line's 1.46.
+
+- **6:1 for highlighted text on the other hunks' bands** (option B, the author, through the
+  coordinator, over option A, every band kept at 7:1). The dark theme's bands are saturated
+  as far as 6:1 allows: added `#022e12`, removed `#420818`, changed `#382200`, 1.18 to 1.29 times
+  the background, 0.12 to 0.13 apart from it. The current hunk's bands are unchanged, still
+  0.07 to 0.08 apart from these, with the bar beside them. The text's own colour keeps 7:1.
+- **The `+` and `-` marks in the dark theme's green and red:** `diff.added`'s and
+  `diff.removed`'s ink, which a pane's sign and the stream's plain lines are drawn in, was pale
+  enough to pass for the text's; it is now `#6ee09a` and `#ff9aa6`, 7:1 or more on every band
+  but the current hunk's, where 4.5:1 holds.
+- **The light theme:** the added and changed bands and their current ones are stronger, the
+  added band in a mint far enough from a native session's prompt band, and the added refined
+  band darker than the current band it sits on. The removed bands stay, as the escape's label
+  on the refined band leaves no room for a stronger one.
+- These faces are the unified stream's too, so its bands and marks change the same way.
+- Dusk's bands are left as they were.
