@@ -545,10 +545,15 @@ impl Editor {
 /// Whether `buffer`, though internal, is listed and killed as a person's buffer is: a
 /// directory's listing (ADR 0134), a git status, log, graph or pull request (ADR 0127) or an
 /// annotation (ADR 0209), as Emacs's dired, magit and `vc-annotate` buffers are, a rename's
-/// preview (ADR 0138), what a session's move waits for, whose kill cancels it (ADR 0151), or a
-/// native session's (ADR 0165).
+/// preview (ADR 0138), what a session's move waits for, whose kill cancels it (ADR 0151), a
+/// native session's (ADR 0165), or a web page's text (ADR 0206, B4c).
 pub(super) fn kept_as_users(buffer: &Buffer) -> bool {
-    let kept = [Mode::GitDiscarded, Mode::RenamePreview, Mode::SessionMove];
+    let kept = [
+        Mode::GitDiscarded,
+        Mode::RenamePreview,
+        Mode::SessionMove,
+        Mode::PageText,
+    ];
     super::listings::is_listing(buffer)
         || super::git::is_git_status(buffer)
         || super::git::is_git_log(buffer)

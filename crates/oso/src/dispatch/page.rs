@@ -117,7 +117,9 @@ mod tests {
         let mut editor = Editor::default();
         let page = editor.add_page_buffer("*web: example.com*");
         editor.show(page);
-        for name in ["f", "F", "l", "r", "g", "&", "w", "o", "O", "C-q", "C-x"] {
+        for name in [
+            "f", "F", "l", "r", "g", "&", "w", "o", "O", "t", "C-q", "C-x",
+        ] {
             assert!(
                 d.page_takes(&editor, key(name), false),
                 "{name} outside a field"

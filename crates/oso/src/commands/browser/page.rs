@@ -2,9 +2,10 @@
 //! focus is outside a field one types in, as eww and Vimium name them (Q11): `g` loads it
 //! again, `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key
 //! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
-//! label its links for link hints (B4b), whose own keys follow while they are up. Opening a
-//! page in Brave is B4's: its key says so until then. Each is `Person`: it
-//! acts on a page, which agents never get.
+//! label its links for link hints (B4b), whose own keys follow while they are up. `t` reads its
+//! text into a buffer of its own (B4c), whose `RET` follows a link mark. Opening a page in
+//! Brave is B4's: its key says so until then. Each is `Person`: it acts on a page, which agents
+//! never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
@@ -21,6 +22,9 @@ pub const HINT_KEYS: &[(&str, &str)] = &[
     ("C-g", "browser-hint-cancel"),
     ("ESC", "browser-hint-cancel"),
 ];
+
+/// The keys of a web page's text (B4c), above the global ones.
+pub const TEXT_KEYS: &[(&str, &str)] = &[("RET", "browser-page-text-follow")];
 
 /// The command a typed character runs at link hints.
 pub const HINT_TEXT: &str = "browser-hint-key";
@@ -40,6 +44,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("w", "browser-copy-address"),
     ("o", "browser-go"),
     ("O", "browser-open"),
+    ("t", "browser-page-text"),
     ("C-q", "browser-quote-key"),
 ];
 
@@ -126,6 +131,22 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: link_hints_new_page,
+        state: None,
+    },
+    Command {
+        name: "browser-page-text",
+        doc: "Show the selected web page's text, as it shows, in its text buffer in the other window.\n\nThe buffer, *Page: TITLE*, is read-only and agents do not read it. Its links are marked [n] after their text and listed at its end; RET on a mark or a listed line opens that link in a new page. The text is cut at 4 MiB. Run again on the same page, it reads the page anew into the same buffer.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: page_text,
+        state: None,
+    },
+    Command {
+        name: "browser-page-text-follow",
+        doc: "Open the link whose mark, [n] in a web page's text or its line in the list at its end, point is on, in a new web page buffer in the other window.\n\nOnly http and https links of at most 2 KiB open.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: page_text_follow,
         state: None,
     },
     Command {
@@ -239,6 +260,24 @@ fn link_hints_new_page(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     })
 }
 
+fn page_text(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BrowserRequest::PageText)
+}
+
+fn page_text_follow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let (window, buffer) = ctx.editor.current();
+    if buffer.mode() != oso_core::buffer::Mode::PageText {
+        return Err(CommandError::new("Not a web page's text"));
+    }
+    let request = BrowserRequest::FollowPageLink {
+        buffer: window.buffer(),
+        at: window.selections.primary().cursor,
+    };
+    ctx.editor.request_browser(request);
+    ctx.request_redraw();
+    Ok(())
+}
+
 fn hint_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(key) = ctx.input().chars().next() else {
         return Err(CommandError::new("No character typed"));
@@ -308,6 +347,7 @@ mod tests {
                 },
             ),
             ("browser-hint-back", BrowserRequest::HintBack),
+            ("browser-page-text", BrowserRequest::PageText(page)),
             ("browser-hint-cancel", BrowserRequest::HintCancel),
             (
                 "browser-go",
@@ -321,6 +361,24 @@ mod tests {
         }
         let (result, _) = run(&mut editor, "browser-open-in-brave", Args::NONE);
         assert!(result.unwrap_err().to_string().contains("comes in B4"));
+        // RET in a page's text asks for the link at point.
+        let (result, _) = run(&mut editor, "browser-page-text-follow", Args::NONE);
+        assert!(result.is_err());
+        let text = editor.add_page_text_buffer("*Page: Example*");
+        editor.set_internal_text(
+            text,
+            "Example\nhttps://example.com/\n\nLinks:\n[1] https://a/\n",
+        );
+        editor.show(text);
+        let (result, _) = run(&mut editor, "browser-page-text-follow", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::FollowPageLink {
+                buffer: text,
+                at: 0
+            }]
+        );
         assert!(editor.take_browser_requests().is_empty());
     }
 }

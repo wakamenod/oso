@@ -23,7 +23,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
-use super::names::{buffer_name, note_title};
+use super::names::{buffer_name, note_title, shown_text};
 use super::{Phase, points, whole_pixels};
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
@@ -148,7 +148,7 @@ impl App {
         self.place_pages();
         self.sync_page_focus();
         self.discard_hidden_pages();
-        self.write_page_texts();
+        self.write_page_placeholders();
     }
 
     /// Closes the browsers of pages whose buffer was killed; one with no browser goes at once.
@@ -315,7 +315,7 @@ impl App {
 
     /// Writes each page buffer's text and modeline where they changed: what oso knows of its
     /// page.
-    pub(super) fn write_page_texts(&mut self) {
+    pub(super) fn write_page_placeholders(&mut self) {
         self.write_page_notes();
         let state = self.browser_state();
         let texts: Vec<(BufferId, String)> = {
@@ -326,7 +326,7 @@ impl App {
                     let windows = (self.editor.windows())
                         .filter(|window| window.buffer() == page.buffer)
                         .count();
-                    let text = page_text(page, state.as_deref(), windows > 1);
+                    let text = placeholder(page, state.as_deref(), windows > 1);
                     (text != page.written).then(|| {
                         page.written.clone_from(&text);
                         (page.buffer, text)
@@ -391,7 +391,7 @@ impl App {
                 change(page);
             }
         }
-        self.write_page_texts();
+        self.write_page_placeholders();
     }
 
     /// What every page's buffer says of the browser itself, if it does not run.
@@ -431,7 +431,7 @@ impl App {
         if !named {
             self.editor.rename_page_buffer(buffer, &name);
         }
-        self.write_page_texts();
+        self.write_page_placeholders();
     }
 
     /// CEF said `id`'s title is `title`.
@@ -442,7 +442,7 @@ impl App {
                 page.title = title;
             }
         }
-        self.write_page_texts();
+        self.write_page_placeholders();
     }
 
     /// `id`'s renderer ended, and why: the page stays, blank, and its buffer says so.
@@ -455,7 +455,7 @@ impl App {
         }
         self.editor
             .message(format!("A page's renderer ended: {why}"));
-        self.write_page_texts();
+        self.write_page_placeholders();
     }
 }
 
@@ -486,7 +486,7 @@ fn hidden_past(pages: impl Iterator<Item = Hidden>, most: usize) -> Vec<usize> {
 /// What a page's buffer says: its title, its address, how it goes, given what `state` says of
 /// the browser, if it does not run, and, when it shows in more windows than one, that the
 /// page shows in another.
-fn page_text(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
+fn placeholder(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     let title = shown_text(&page.title);
     let address = shown_text(&page.address);
     let mut text = String::new();
@@ -538,22 +538,14 @@ fn page_note(title: &str, address: &str, loading: Option<u8>) -> String {
     parts.join("  ")
 }
 
-/// A site's text as a buffer shows it on one line: control characters become spaces.
-fn shown_text(text: &str) -> String {
-    text.chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .collect::<String>()
-        .trim()
-        .to_owned()
-}
-
 #[cfg(test)]
 mod tests {
     use oso_core::editor::Editor;
 
     use std::time::{Duration, Instant};
 
-    use super::{Hidden, Page, hidden_past, page_note, page_text, shown_text};
+    use super::{Hidden, Page, hidden_past, page_note, placeholder};
+    use crate::app::browser::names::shown_text;
 
     #[test]
     fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
@@ -627,15 +619,15 @@ mod tests {
     #[test]
     fn a_page_s_text_says_where_it_is_and_how_it_goes() {
         assert_eq!(
-            page_text(&page(false), None, false),
+            placeholder(&page(false), None, false),
             "Example\nhttps://example.com/\n\nThe page opens once its buffer is shown.\n"
         );
         assert_eq!(
-            page_text(&page(true), None, true),
+            placeholder(&page(true), None, true),
             "Example\nhttps://example.com/\n\nClosed while hidden: it loads again when shown.\n\nShown in another window.\n"
         );
         // What the browser itself says comes first.
-        let text = page_text(&page(true), Some("Starting the browser…"), false);
+        let text = placeholder(&page(true), Some("Starting the browser…"), false);
         assert!(text.ends_with("\nStarting the browser…\n"), "{text}");
     }
 

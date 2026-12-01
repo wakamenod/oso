@@ -433,8 +433,9 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Plan
         | Mode::Enghi
         | Mode::Sessions => true,
-        // A page takes the person's keys while its window is selected (ADR 0206, B3a).
-        Mode::Page => true,
+        // A page takes the person's keys while its window is selected (ADR 0206, B3a), and its
+        // text's `RET` opens a link (B4c).
+        Mode::Page | Mode::PageText => true,
         Mode::Fundamental
         | Mode::SessionMove
         | Mode::Todo

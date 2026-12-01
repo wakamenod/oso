@@ -939,6 +939,8 @@ mod tests {
             "browser-quote-key",
             "browser-link-hints",
             "browser-link-hints-new-page",
+            "browser-page-text",
+            "browser-page-text-follow",
             "browser-hint-key",
             "browser-hint-back",
             "browser-hint-cancel",

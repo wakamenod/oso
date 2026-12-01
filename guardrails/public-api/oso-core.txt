@@ -87,6 +87,7 @@ pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Markdown
 pub oso_core::buffer::Mode::NativeSession
 pub oso_core::buffer::Mode::Page
+pub oso_core::buffer::Mode::PageText
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::RenamePreview
 pub oso_core::buffer::Mode::Request
@@ -1531,6 +1532,9 @@ pub oso_core::editor::BrowserRequest::AddressPrompt::page: core::option::Option<
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::FollowPageLink
+pub oso_core::editor::BrowserRequest::FollowPageLink::at: usize
+pub oso_core::editor::BrowserRequest::FollowPageLink::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::Forward(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Go
 pub oso_core::editor::BrowserRequest::Go::page: oso_core::buffer::BufferId
@@ -1544,6 +1548,7 @@ pub oso_core::editor::BrowserRequest::Hints::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
+pub oso_core::editor::BrowserRequest::PageText(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::QuoteNext
 pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::RollBack
@@ -3374,6 +3379,7 @@ pub fn oso_core::editor::Editor::replace_native_rows(&mut self, oso_core::buffer
 pub fn oso_core::editor::Editor::set_session_background(&mut self, oso_core::buffer::BufferId, bool)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_page_buffer(&mut self, &str) -> oso_core::buffer::BufferId
+pub fn oso_core::editor::Editor::add_page_text_buffer(&mut self, &str) -> oso_core::buffer::BufferId
 pub fn oso_core::editor::Editor::rename_page_buffer(&mut self, oso_core::buffer::BufferId, &str) -> core::option::Option<alloc::string::String>
 pub fn oso_core::editor::Editor::request_browser(&mut self, oso_core::editor::BrowserRequest)
 pub fn oso_core::editor::Editor::set_page_text(&mut self, oso_core::buffer::BufferId, &str)

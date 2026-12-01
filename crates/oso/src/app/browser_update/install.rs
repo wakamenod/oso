@@ -181,6 +181,8 @@ impl App {
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
                 | BrowserRequest::HintCancel
+                | BrowserRequest::PageText(_)
+                | BrowserRequest::FollowPageLink { .. }
                 | BrowserRequest::UpdateCheck
                 | BrowserRequest::Reload(_)
                 | BrowserRequest::Back(_)

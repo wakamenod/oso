@@ -357,7 +357,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`app/browser/hints.rs`, B4b) ask the page with `Cef::devtools` for its main frame, an
   isolated world and calls of `oso-browser`'s fixed hint script there, whose answers come as
   `Event::Answered`; while they are up, the dispatcher reads every key with their keymap
-  (`Keymaps::hints`) and the page does not have the keyboard.
+  (`Keymaps::hints`) and the page does not have the keyboard. A page's text (`app/browser/text.rs`,
+  B4c) is read the same way, built into `*Page: TITLE*` on `oso-page-text`, and its marks open
+  links in new pages.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

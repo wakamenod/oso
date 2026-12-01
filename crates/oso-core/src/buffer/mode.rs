@@ -129,6 +129,9 @@ pub enum Mode {
     /// A web page's buffer (ADR 0206): the page shows in its view, and its text says what oso
     /// knows of the page.
     Page,
+    /// A web page's text as it shows, read-only, its links marked `[n]` and listed at its end
+    /// (ADR 0206, B4c): `RET` on one opens it in a new page.
+    PageText,
     /// A directory's listing, as Emacs's dired shows it (ADR 0134).
     Directory,
     /// A repository's status, as magit's status buffer shows it (ADR 0127).
@@ -293,6 +296,7 @@ impl Mode {
             Self::Terminal => "Terminal",
             Self::TerminalCopy => "Copy",
             Self::Page => "Page",
+            Self::PageText => "Page Text",
             Self::Directory => "Dired",
             Self::GitStatus => "Git",
             Self::GitGraph => "Git Graph",
@@ -363,6 +367,7 @@ impl Mode {
             | Self::Terminal
             | Self::TerminalCopy
             | Self::Page
+            | Self::PageText
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph
@@ -441,6 +446,7 @@ impl Mode {
             | Self::Terminal
             | Self::TerminalCopy
             | Self::Page
+            | Self::PageText
             | Self::Directory
             | Self::GitStatus
             | Self::GitGraph

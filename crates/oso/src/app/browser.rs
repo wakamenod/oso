@@ -19,7 +19,8 @@
 //!   (`address`, B4a), and each address a person's page shows goes in the history
 //!   (`history`), never shown to agents.
 //! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
-//!   (`hints`, B4b).
+//!   (`hints`, B4b), and a page's text is read there into a buffer of its own (`text`, B4c),
+//!   both over what `world` reads of the answers.
 
 mod address;
 mod carried;
@@ -28,10 +29,13 @@ mod hints;
 mod history;
 mod input;
 mod names;
+mod other;
 mod pages;
 mod shots;
 mod start;
+mod text;
 mod times;
+mod world;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -65,6 +69,8 @@ pub enum Told {
     Cef(Event),
     /// A page's snapshot was read and decoded (B3c).
     Shot(Box<shots::Decoded>),
+    /// A page's text was read and built, or why it could not be (B4c).
+    PageText(Result<Box<text::Built>, &'static str>),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
     /// and the answer says whether it did (B2).
     EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
@@ -85,6 +91,11 @@ pub(super) struct Browser {
     reading_for: Option<oso_core::buffer::BufferId>,
     /// Link hints that are up, or on their way (B4b).
     hinting: Option<hints::Hinting>,
+    /// A page's text on its way, the pages' text buffers with their links, and how many
+    /// readings began, so that only the newest's text is put in (B4c).
+    text_reading: Option<text::Reading>,
+    texts: Vec<text::Shown>,
+    text_generation: u64,
 }
 
 impl Browser {
@@ -102,6 +113,9 @@ impl Browser {
             history: history::History::start(directory),
             reading_for: None,
             hinting: None,
+            text_reading: None,
+            texts: Vec::new(),
+            text_generation: 0,
         }
     }
 }
@@ -210,6 +224,7 @@ impl App {
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
             Told::Cef(event) => self.cef_told(event),
             Told::Shot(decoded) => self.page_shot_decoded(*decoded),
+            Told::PageText(built) => self.page_text_built(built.map(|built| *built)),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
         }
     }
@@ -230,6 +245,9 @@ impl App {
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
                 | BrowserRequest::HintCancel => self.hint_request(request),
+                BrowserRequest::PageText(_) | BrowserRequest::FollowPageLink { .. } => {
+                    self.text_request(request);
+                }
                 BrowserRequest::Reload(_)
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::Back(_)
@@ -244,6 +262,7 @@ impl App {
         }
         self.sync_pages();
         self.sync_hints();
+        self.sync_page_texts();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's
@@ -288,12 +307,16 @@ impl App {
                 self.remember_visit(page);
                 if loading {
                     self.hints_page_loads(page);
+                    self.text_page_loads(page);
                 }
             }
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Answered { page, id, answer } => {
-                // A hint's answer, else a snapshot's.
-                if let Err(answer) = self.hint_answered(page, id, answer) {
+                // A hint's answer, else a page text's, else a snapshot's.
+                let answer = self
+                    .hint_answered(page, id, answer)
+                    .or_else(|answer| self.text_answered(page, id, answer));
+                if let Err(answer) = answer {
                     self.page_captured(page, id, answer);
                 }
             }
