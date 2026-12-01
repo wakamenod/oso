@@ -2,7 +2,8 @@
 // page's scripts cannot reach. Every act is synthetic: it gives the page no user activation, so
 // that what a page may do only after a person's click or key, as writing the clipboard, opening
 // a window or downloading, it may not do after an agent's. One expression: the acts' object,
-// made once per world. Each answer carries the word oso gave the call.
+// made once per world. Each answer carries the word oso gave the call. On a page the person lent
+// an agent (B6c), a password field and a payment card's are never filled.
 (globalThis.osoAgent ??= (() => {
   // The most characters an agent types into a field.
   const MOST_TEXT = 4096;
@@ -10,6 +11,17 @@
   const NOT_TYPED = new Set([
     "button", "submit", "reset", "checkbox", "radio", "file", "image", "hidden", "color", "range",
   ]);
+  // Elements that hold another document, whose inside an act here never reaches: an act on
+  // one is refused, as it could only press on another site's frame or an extension's.
+  const FRAMES = new Set(["iframe", "frame", "object", "embed"]);
+
+  // Whether `el`, on a page the person lent, is a field the agent may not fill: a password, or
+  // one whose autocomplete names a payment card's part (`cc-number`, `cc-csc` and the rest).
+  function secretField(el) {
+    if (el.localName === "input" && String(el.type).toLowerCase() === "password") return true;
+    const tokens = String(el.getAttribute("autocomplete") || "").toLowerCase().split(/\s+/);
+    return tokens.some((token) => token.startsWith("cc-"));
+  }
 
   // The element `node` is, or, for text a tree named, the element it is in.
   function element(node) {
@@ -34,6 +46,7 @@
 
   function click(node, nonce) {
     const el = element(node);
+    if (el instanceof Element && FRAMES.has(el.localName)) return { nonce, frame: true };
     const at = place(el);
     if (at.gone || at.hidden || at.covered) return { nonce, ...at };
     if (typeof el.focus === "function") el.focus({ preventScroll: true });
@@ -41,10 +54,13 @@
     return { nonce, clicked: true };
   }
 
-  // Puts `text` in the field `el`, as a value set and its `input` and `change` told.
-  function fill(el, text, nonce) {
+  // Puts `text` in the field `el`, as a value set and its `input` and `change` told; with
+  // `guarded`, never in a password field or a payment card's.
+  function fill(el, text, guarded, nonce) {
     if (!(el instanceof Node) || !el.isConnected) return { nonce, gone: true };
     if (!(el instanceof Element)) return { nonce, notField: true };
+    if (FRAMES.has(el.localName)) return { nonce, frame: true };
+    if (guarded === true && secretField(el)) return { nonce, guarded: true };
     text = String(text).slice(0, MOST_TEXT);
     const tag = el.localName;
     if (tag === "input" || tag === "textarea") {

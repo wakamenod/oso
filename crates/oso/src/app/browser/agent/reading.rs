@@ -9,6 +9,7 @@
 //!   bytes; the script's, at most [`MOST_TEXT_ANSWER`], and the tree's, at most
 //!   [`MOST_TREE_ANSWER`], on a thread of their own.
 //! - A load of the page ends a reading and drops what was kept of it.
+//! - The tree of a page the person lent gives no field's value (B6c).
 
 use std::sync::mpsc::Sender;
 use std::time::Instant;
@@ -61,6 +62,8 @@ pub(super) struct Reading {
     title: String,
     awaited: Option<(u32, Step, Instant)>,
     reply: Sender<Reply>,
+    /// The page is one the person lent: its fields' values are left out (B6c).
+    lent: bool,
 }
 
 /// What was last read of a page, while it shows `address`.
@@ -118,10 +121,11 @@ impl App {
                 .find(|page| page.buffer == buffer)
                 .and_then(|page| {
                     let (address, title) = page.carried();
-                    Some((page.id?, address.to_owned(), title.to_owned()))
+                    let lent = page.loan.is_some();
+                    Some((page.id?, address.to_owned(), title.to_owned(), lent))
                 })
         };
-        let Some((id, address, title)) = found else {
+        let Some((id, address, title, lent)) = found else {
             let _ = reply.send(Err(
                 "the page has not opened yet: try again once it has".into()
             ));
@@ -152,6 +156,7 @@ impl App {
             title,
             awaited: None,
             reply,
+            lent,
         });
         let (request, step) = match kind {
             Kind::Text => (Request::FrameTree, Step::Frame),
@@ -410,6 +415,7 @@ fn read_off_thread(waker: &crate::app::Waker, reading: Reading, bytes: Vec<u8>) 
         address,
         title,
         reply,
+        lent,
         ..
     } = reading;
     let spawned = std::thread::Builder::new()
@@ -424,7 +430,7 @@ fn read_off_thread(waker: &crate::app::Waker, reading: Reading, bytes: Vec<u8>) 
                     };
                     agent_text(&bytes, &read).map(Body::Text)
                 }
-                Kind::Tree => tree::read(&bytes).map(Body::Tree),
+                Kind::Tree => tree::read(&bytes, lent).map(Body::Tree),
             };
             let done = Done {
                 buffer,

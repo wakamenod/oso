@@ -124,14 +124,14 @@ mod tests {
         let page = editor.add_page_buffer("*web: example.com*");
         editor.show(page);
         for name in [
-            "f", "F", "l", "r", "g", "&", "w", "o", "O", "t", "C-q", "C-x",
+            "f", "F", "l", "r", "g", "&", "w", "o", "O", "t", "a", "C-q", "C-x",
         ] {
             assert!(
                 d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
             );
         }
-        for name in ["a", "j", "SPC", "RET", "C-a", "M-v", "<down>"] {
+        for name in ["b", "j", "SPC", "RET", "C-a", "M-v", "<down>"] {
             assert!(
                 !d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
@@ -179,6 +179,6 @@ mod tests {
         }
         d.set_page_hints(false);
         assert!(!d.page_kept_from_keys(&editor));
-        assert!(!d.page_takes(&editor, key("a"), false));
+        assert!(!d.page_takes(&editor, key("j"), false));
     }
 }

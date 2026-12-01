@@ -52,7 +52,7 @@ use std::ffi::c_int;
 use std::path::PathBuf;
 use std::ptr::NonNull;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dictionary_value_t, _cef_frame_t,
@@ -200,6 +200,9 @@ pub enum Refusal {
     /// An address in the main frame or a new window that oso could not check for
     /// `brave_sites`: cut before its host ended, or with a user or a password (B4f).
     Unchecked,
+    /// What a page lent to an agent tried, in words, such as "a new window", within a second
+    /// of the agent's act on it ([`crate::Cef::guard_page`], B6c).
+    Guarded(&'static str),
 }
 
 /// What the handlers share with `runtime`, made once and never freed.
@@ -266,6 +269,9 @@ pub(crate) struct Pages {
     /// Each agent's request context, by the owner number oso gave it, once its first page asked
     /// for it (B6a).
     pub(crate) agent_contexts: Vec<(u64, agent::AgentContext)>,
+    /// The person's pages an agent acted on, lent to it, each with when its guard ends: no new
+    /// window, download, dialog or chooser of it goes through until then (B6c).
+    pub(crate) guarded: Vec<(PageId, Instant)>,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.

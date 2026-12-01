@@ -16,9 +16,12 @@
 //!   [`MOST_PART`] bytes.
 //! - Every act is a row in `*Browser log*`, with the page and the address without its query or
 //!   fragment, which may hold a token.
+//! - The person may lend a page of their own to an agent (`lending`, B6c), which it then reads
+//!   and acts on as its own, but opens nothing in and never closes.
 
 mod acting;
 mod fence;
+mod lending;
 mod logging;
 mod reading;
 mod start;
@@ -37,6 +40,7 @@ use crate::channel::protocol::browser::Call;
 use crate::channel::server::ANSWER_WITHIN;
 use crate::channel::{Connection, Reply};
 
+pub(super) use lending::Loan;
 pub(super) use reading::Done;
 
 /// The most agent's pages open at once (the author's Q7 (a)).
@@ -72,6 +76,9 @@ pub(super) struct AgentWork {
     /// Acts on their way, and each page's world they are done in (B6b).
     acting: Vec<acting::Acting>,
     worlds: Vec<(BufferId, i64)>,
+    /// The loan the person is asked about, and the lent pages under guard until when (B6c).
+    lending: Option<lending::Lending>,
+    guarded: Vec<(PageId, Instant)>,
 }
 
 /// A `browser_open` that waits for its page to load.
@@ -185,6 +192,10 @@ impl App {
         reply: Sender<Reply>,
     ) {
         let buffer = match page {
+            Some(page) if self.agent_lent_of(connection, page) => {
+                let _ = reply.send(Err(LENT_OPEN.into()));
+                return;
+            }
             Some(page) => match self.agent_page_of(connection, page) {
                 Some(buffer) => {
                     self.agent_load(buffer, &address);
@@ -249,7 +260,7 @@ impl App {
     fn agent_pages_listed(&self, connection: Connection) -> Value {
         let engine = self.browser.engine.borrow();
         let pages: Vec<Value> = (engine.pages.iter())
-            .filter(|page| page.agent == Some(connection) && !page.gone)
+            .filter(|page| lending::holds(page, connection))
             .map(|page| self.agent_page_fields(page))
             .collect();
         json!({
@@ -274,12 +285,18 @@ impl App {
             "title": fence::line(title),
             "loading": page.loading.is_some() || page.id.is_none(),
             "refused": refused,
+            "lent": page.loan.is_some(),
         })
     }
 
     /// `browser_close`: kills the buffer of `connection`'s page `page`, which closes it.
     fn agent_close_page(&mut self, connection: Connection, page: u64) -> Reply {
         let buffer = self.agent_page_of(connection, page).ok_or(NO_PAGE)?;
+        // A page the person lent stays theirs: only its loan ends (the author's Q4 (a)).
+        if self.agent_lent_of(connection, page) {
+            self.end_loan(buffer, "the agent gave it back");
+            return Ok(json!({ "closed": false, "loan_ended": true }));
+        }
         self.agent_logged(buffer, "browser_close", "");
         self.editor.kill_buffer(buffer);
         self.sync_pages();
@@ -290,8 +307,25 @@ impl App {
     fn agent_page_of(&self, connection: Connection, page: u64) -> Option<BufferId> {
         let engine = self.browser.engine.borrow();
         (engine.pages.iter())
-            .find(|open| open.buffer.get() == page && open.agent == Some(connection) && !open.gone)
+            .find(|open| open.buffer.get() == page && lending::holds(open, connection))
             .map(|open| open.buffer)
+    }
+
+    /// Whether `connection`'s page `page` is one the person lent it.
+    fn agent_lent_of(&self, connection: Connection, page: u64) -> bool {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter()).any(|open| {
+            open.buffer.get() == page && open.loan.is_some() && lending::holds(open, connection)
+        })
+    }
+
+    /// The agents' pages and the pages lent to them, while open.
+    fn agent_live_pages(&self) -> Vec<BufferId> {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter())
+            .filter(|page| (page.agent.is_some() || page.loan.is_some()) && !page.gone)
+            .map(|page| page.buffer)
+            .collect()
     }
 
     /// How many agents' pages are open, or opening.
@@ -306,6 +340,7 @@ impl App {
     /// them is dropped.
     pub(in crate::app) fn agent_pages_gone(&mut self, connection: Option<Connection>) {
         self.start_question_gone(connection);
+        self.loans_gone(connection);
         let buffers: Vec<BufferId> = {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter())
@@ -330,14 +365,9 @@ impl App {
         self.ask_to_start_browser();
         self.sync_agent_sites();
         self.open_agent_views();
+        self.loans_due();
         self.agent_due();
-        let live: Vec<BufferId> = {
-            let engine = self.browser.engine.borrow();
-            (engine.pages.iter())
-                .filter(|page| page.agent.is_some() && !page.gone)
-                .map(|page| page.buffer)
-                .collect()
-        };
+        let live = self.agent_live_pages();
         // A connection whose pages are all gone, even closing ones, lets go of its context.
         let holding: Vec<Connection> = {
             let engine = self.browser.engine.borrow();
@@ -514,7 +544,7 @@ impl App {
         }
     }
 
-    /// The buffer of the agent's page `id`, if it is one.
+    /// The buffer of the agent's page `id`, if it is one; not one lent to an agent.
     fn agent_buffer(&self, id: PageId) -> Option<BufferId> {
         let engine = self.browser.engine.borrow();
         (engine.pages.iter())
@@ -525,7 +555,7 @@ impl App {
     /// CEF said `id` started or stopped loading: an open of an agent's page is answered once its
     /// load ends, and a reading of it ends when another starts.
     pub(super) fn agent_page_loading(&mut self, id: PageId, loading: bool) {
-        let Some(buffer) = self.agent_buffer(id) else {
+        let Some(buffer) = self.agent_buffer(id).or_else(|| self.lent_buffer(id)) else {
             return;
         };
         if loading {
@@ -549,6 +579,9 @@ impl App {
 
 /// What a refusal says of a page that is not the agent's.
 const NO_PAGE: &str = "no page of yours has that id: see browser_pages";
+
+/// What a `browser_open` in a lent page is told.
+const LENT_OPEN: &str = "the person lent you this page: it opens no address of yours; open a page of your own with browser_open and no page";
 
 /// How long an answer of a page is waited for.
 const WAIT: Duration = Duration::from_secs(3);

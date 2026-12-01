@@ -386,7 +386,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Cef::devtools`, shaped on `oso-agent-read` and fenced (`agent/fence.rs`); its clicks,
   fields, scrolls and pictures (`agent/acting.rs`, B6b) are `oso-browser`'s fixed acts called
   on a node in an isolated world, never input events; and each act is a row of
-  `*Browser log*`.
+  `*Browser log*`. A person's page lent to an agent (`agent/lending.rs`, B6c) keeps its
+  `Page`, with a `Loan` of a connection and a site; the agent reaches it as its own, and each
+  act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`).
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

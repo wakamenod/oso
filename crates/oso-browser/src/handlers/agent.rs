@@ -16,13 +16,17 @@
 //!   page reaches the person as a question.
 //! - No agent's page is made before CEF says its context is ready.
 //! - Its addresses, titles, loads and closing are told as any page's, by the same handlers.
+//! - A person's page lent to an agent is the person's, with the person's client and context;
+//!   for a second after each of the agent's acts on it ([`guarded`], B6c), its new windows,
+//!   downloads, dialogs and file choosers are refused as an agent's page's are.
 
 use std::ffi::c_int;
+use std::time::Instant;
 
 use super::client::ClientData;
 use super::display::{ADDRESS_UNITS, cut};
 use super::navigation::{self, RequestData};
-use super::{Event, Hooks, PageId, brave, data, give_back, id_of, leak};
+use super::{Event, Hooks, PageId, Refusal, brave, data, give_back, id_of, leak};
 use crate::capi::{
     _cef_auth_callback_t, _cef_before_download_callback_t, _cef_browser_settings_t, _cef_browser_t,
     _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t, _cef_download_handler_t,
@@ -67,6 +71,23 @@ pub fn agent_site(address: &str, sites: &[String]) -> Option<String> {
         .get(..8)
         .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"));
     (secure || LOOPBACK.contains(&host.as_str())).then_some(host)
+}
+
+/// Whether `page`, a person's page lent to an agent, is under the guard of the agent's last
+/// act ([`crate::Cef::guard_page`], B6c): if so, oso is told it refused `what`, as "a
+/// download", and the caller refuses it. Guards past their time go.
+pub(crate) fn guarded(hooks: &Hooks, page: PageId, what: &'static str) -> bool {
+    let now = Instant::now();
+    let guarded = {
+        let mut pages = hooks.pages();
+        pages.guarded.retain(|(_, until)| *until > now);
+        pages.guarded.iter().any(|(held, _)| *held == page)
+    };
+    if guarded {
+        let refusal = Refusal::Guarded(what);
+        (hooks.events)(Event::Refused { page, refusal });
+    }
+    guarded
 }
 
 /// Whether a frame of an agent's page may load `address`, with `sites` the agent's list:

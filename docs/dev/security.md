@@ -1901,8 +1901,17 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   fixed script of oso's in an isolated world, synthetic: never an input event, which Chromium
   takes as a person's and after which a page may write the clipboard, open a window or
   download, so none of those follows an agent's act; what it types goes to the page only as a
-  string argument. *Proposed* (B6c): a person's page is its own only while a `Person` command
-  lends it, until the page goes to another host.
+  string argument. A person's page reaches an agent only while the person lends it (B6c,
+  `browser-lend-page`, `Person`, after a `y` that names the agent and says it acts as them and
+  sees what the page shows), to one connection, for one host and port: the loan ends when the
+  page's main frame shows another, when the agent leaves or the channel stops, when the page
+  closes, at a restart and when the person ends it. On a lent page the agent acts in the
+  person's request context, with their cookies; it opens no address there and does not close
+  the page, its tree gives no field's value, and it fills no password field nor one whose
+  `autocomplete` names a payment card's part. Its picture shows what the page shows, values
+  included. For a second after each of its acts, the page's new windows, downloads, dialogs
+  (dismissed), file choosers and sites for Brave are refused, besides the user activation a
+  synthetic act never gives.
 - **Updates.** The person's own responsibility for now (Q9):
   - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each
     against the SHA-1 of Spotify's build index, in a new empty directory, and appends the

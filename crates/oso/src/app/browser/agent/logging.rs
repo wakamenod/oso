@@ -32,13 +32,7 @@ impl App {
         let host = super::super::names::host_of(&address).unwrap_or_else(|| "an address".into());
         let said = format!("{what} at {host}, which is not on the list");
         self.agent_logged(buffer, &format!("refused {what}"), &address);
-        let refused = &mut self.browser.agent.refused;
-        refused.push((buffer, fence::line(&said)));
-        if refused.iter().filter(|(page, _)| *page == buffer).count() > MOST_REFUSED
-            && let Some(oldest) = refused.iter().position(|(page, _)| *page == buffer)
-        {
-            refused.remove(oldest);
-        }
+        self.agent_refusal_noted(buffer, &said);
         if refusal == AgentRefusal::MainFrame {
             let said = format!(
                 "{}: {}",
@@ -49,8 +43,21 @@ impl App {
         }
     }
 
+    /// `said`, cleaned, is what the page of `buffer` was refused, for its agent to read in
+    /// `browser_pages`: at most [`MOST_REFUSED`] a page, the newest kept.
+    pub(super) fn agent_refusal_noted(&mut self, buffer: BufferId, said: &str) {
+        let refused = &mut self.browser.agent.refused;
+        refused.push((buffer, fence::line(said)));
+        if refused.iter().filter(|(page, _)| *page == buffer).count() > MOST_REFUSED
+            && let Some(oldest) = refused.iter().position(|(page, _)| *page == buffer)
+        {
+            refused.remove(oldest);
+        }
+    }
+
     /// What a page was refused (B4d): said once a load in the echo area, but for an agent's
-    /// page, whose refusals are its agent's, logged only (B6a).
+    /// page, whose refusals are its agent's, logged only (B6a). What a lent page was refused
+    /// under its guard is also logged and told its agent (B6c).
     pub(in crate::app::browser) fn refused_told(
         &mut self,
         id: PageId,
@@ -58,7 +65,12 @@ impl App {
     ) {
         match self.agent_buffer(id) {
             Some(buffer) => self.agent_logged(buffer, &format!("refused {refusal:?}"), ""),
-            None => self.page_refused(id, refusal),
+            None => {
+                if let oso_browser::Refusal::Guarded(what) = refusal {
+                    self.lent_refused(id, what);
+                }
+                self.page_refused(id, refusal);
+            }
         }
     }
 

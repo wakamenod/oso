@@ -2316,6 +2316,73 @@ script's click and a field's value set, not input events (Q1 (a)); a picture is 
   `CaptureClip`, and `scripts::Call::AgentClick`, `AgentFill`, `AgentSubmit`, `AgentScroll`,
   `AgentScrollPage` and `AgentViewport`.
 
+### B6c. Lending a person's page
+
+The author's answers for B6c (2026-12-02, through the orchestrator), each the recommended one:
+with one agent connected the page goes to it, with several the person chooses by the
+connection's name (Q1); the person says `y` first (Q2); `a` on a page lends it or ends its
+loan (Q3); `browser_close` on a lent page ends the loan and leaves the page (Q4); a dialog the
+page opens within a second of the agent's act is dismissed, not asked (Q5).
+
+- **Lending** (`app/browser/agent/lending.rs`): `browser-lend-page` (`a` on a page) and
+  `browser-end-loan`, both `Person`. The page must be open, at `http:` or `https:` with a plain
+  host, and the person's own, not an agent's. With several agents connected, a prompt reads
+  which (`browser-lend-to`), each named `session NAME` for a session oso hosts, else as the
+  system names its process, as `"claude" (pid 123)`, cleaned to one plain line. The question,
+  ADR 0072's `y` or `n`, dropping keys in its first 500 ms as the install's does: "Lend
+  *web: HOST* to AGENT? It acts as you on HOST and sees what the page shows." Its last words
+  are the author's addition (2026-12-02), as a picture shows what the page shows, the fields'
+  values included. `y` (`browser-lend-page-confirmed`) lends it if the agent is still connected and
+  the page still shows the same site. The modeline says `lent` first; `*Browser log*` keeps
+  the loan, its acts and its end.
+- **A loan is of a site**, the host in ASCII, lowercased, and the port if the address names
+  one (`127.0.0.1:8765`), not the scheme: stricter than Q4's host, as another port on a host is
+  another service (the author's choice, 2026-12-02). It ends when the page's main frame shows another site (`Event::Address`),
+  with `browser-end-loan` or `a`, when the agent's connection goes or the channel stops, when
+  the page closes, at a restart, which carries none, and with the agent's `browser_close`.
+  Every reading and act checks the site again. What the agent was reading or doing in the page
+  ends with the loan.
+- **What the agent may do** on a lent page, which `browser_pages` lists with `lent: true`, by
+  its buffer's id, to that connection only: read its text, its tree and its picture, click,
+  type and scroll, as on its own (B6a, B6b), but as the person, in their request context with
+  their cookies. It opens no address in it, and `browser_close` gives it back. Its tree gives
+  no node's value, nor the children of a field one types in (`textbox`, `searchbox`,
+  `spinbutton`, `combobox`), which repeat it: a select's options are left out too, and it is
+  still filled by an option's label. `fill` refuses, on a lent page only, a password field and
+  one whose `autocomplete` names a payment card's part (`cc-…`): `scripts::Call::AgentFill`'s
+  `guarded`. An `iframe`, `frame`, `object` or `embed` is neither clicked nor filled on any
+  page: its inside, another site's or an extension's, is another document an act in the main
+  frame's world never reaches, and an element in it has no node in the main frame's tree. A
+  lent page shown in no window goes on drawing and is never discarded, as an agent's page; once
+  its loan ends it is hidden as any.
+- **The guard.** From before each of the agent's acts on a lent page until a second after it
+  ended (`Cef::guard_page`), CEF refuses the page's new windows, downloads (`can_download` and
+  `on_before_download`), JavaScript dialogs, dismissed as an agent's page's are (an `alert`
+  closed, a `confirm` no), and file choosers, each said as `Refusal::Guarded` in the echo area,
+  in `*Browser log*` and in the page's `refused` for its agent; oso refuses its sites for Brave.
+  A synthetic act gives no user activation already (B6b); the guard stops also what a page
+  does without one, as `location` set to a download. A download's request still reaches the
+  site, as CEF asks about a download only once its answer has come: nothing is saved, and the
+  person is not asked. The person's own act within that second is refused too.
+- **Checked in the app** (`just dev-bundle`, a scratch state directory, pages on 127.0.0.1, a
+  test client of the channel): the person lent a page that had their cookie, and the question
+  named the page, the agent and `127.0.0.1:8765`; the modeline said `lent`; the agent's
+  `browser_pages` listed it, its text showed the person's cookie, and its tree no value the
+  person had typed. A click and typing in a text field and a select went through; a password
+  field, a `cc-number` field and an `iframe` were refused, and so was `browser_open` in the page.
+  A click whose script set `location` to a download made its request, but nothing was saved or
+  asked, the echo area, the log and the agent's `refused` saying so; a `confirm` was dismissed
+  unasked. A script's `window.open` and file chooser never reached CEF, as Chromium refuses both
+  without user activation. The person's own click a few seconds later asked the person as
+  usual. The loan ended with `browser_close`, which left the page, with a link the person
+  followed to `localhost`, after which the agent's acts were refused, with `browser-end-loan`,
+  and when the client went; `*Browser log*` held each loan, act, refusal and end.
+- **What stays open:** the person's typing in a lent page shows in its picture, and the page's
+  text and contenteditable regions are the page's text, which the agent reads.
+- **New public items:** in oso-browser, `Cef::guard_page`, `Refusal::Guarded` and
+  `scripts::Call::AgentFill`'s `guarded`; in oso-core, `BrowserRequest::Lend`, `EndLoan`,
+  `LendTo` and `LendConfirmed`.
+
 ### `C-c w` for `browser-open`
 
 The author's choice (2026-12-02), through the orchestrator: `browser-open` gets a global key,

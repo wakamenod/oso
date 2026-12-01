@@ -333,6 +333,10 @@ impl App {
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::QuoteNext => self.page_request(&request),
                 BrowserRequest::OpenInBrave(buffer) => self.page_in_brave(buffer),
+                BrowserRequest::Lend(_)
+                | BrowserRequest::EndLoan(_)
+                | BrowserRequest::LendTo(_)
+                | BrowserRequest::LendConfirmed => self.lend_request(request),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
@@ -383,10 +387,7 @@ impl App {
                 log::warn!("the browser's page {page:?} lost its renderer: {why} ({code})");
                 self.page_renderer_gone(page, &format!("{why} (code {code})"));
             }
-            Event::Address { page, address } => {
-                self.questions_page_moved(page);
-                self.page_address(page, address);
-            }
+            Event::Address { page, address } => self.page_moved_to(page, address),
             Event::Opened { address } => self.extension_opened(address),
             Event::Title { page, title } => {
                 self.page_title(page, title);
@@ -456,6 +457,14 @@ impl App {
 }
 
 impl App {
+    /// The main frame of `id` shows `address`: its questions go, and so does its loan to an
+    /// agent if it is at another site (B6c).
+    fn page_moved_to(&mut self, id: PageId, address: String) {
+        self.questions_page_moved(id);
+        self.loan_moved(id, &address);
+        self.page_address(id, address);
+    }
+
     /// Puts the address `id` shows in the history, with its title, once a load has ended: a
     /// page that only changes its address or its title, with no load, moves nothing (B4a).
     fn remember_visit(&mut self, id: PageId) {

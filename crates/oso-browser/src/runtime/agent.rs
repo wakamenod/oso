@@ -11,6 +11,7 @@
 
 use std::ffi::c_void;
 use std::ptr::NonNull;
+use std::time::Instant;
 
 use super::Cef;
 use crate::capi::cef_request_context_settings_t;
@@ -95,6 +96,17 @@ impl Cef {
             // SAFETY: the reference `cef_request_context_create_context` gave, used no more.
             unsafe { give_back(held.context.as_ptr()) };
         }
+    }
+
+    /// Guards `page`, a person's page lent to an agent, until `until`, as the agent just acted
+    /// on it (B6c): until then, a new window, a download, a JavaScript dialog or a file chooser
+    /// of the page is refused, a dialog dismissed as an agent's page's are, and
+    /// [`crate::Refusal::Guarded`] says so. A later call for the page replaces its guard.
+    pub fn guard_page(&self, page: PageId, until: Instant) {
+        let now = Instant::now();
+        let mut pages = self.hooks.pages();
+        (pages.guarded).retain(|(held, ends)| *held != page && *ends > now);
+        pages.guarded.push((page, until));
     }
 
     /// The owners whose request contexts oso holds.

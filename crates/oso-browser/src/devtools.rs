@@ -310,6 +310,7 @@ mod tests {
         );
         let call = crate::scripts::Call::AgentFill {
             text: "a\"}],\"x\":1",
+            guarded: true,
             nonce: "n",
         };
         let on = messages(

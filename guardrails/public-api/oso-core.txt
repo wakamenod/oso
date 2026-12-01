@@ -1532,6 +1532,7 @@ pub oso_core::editor::BrowserRequest::AddressPrompt::page: core::option::Option<
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::EndLoan(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ExtensionPage(alloc::string::String)
 pub oso_core::editor::BrowserRequest::ExtensionPrompt
 pub oso_core::editor::BrowserRequest::FollowPageLink
@@ -1549,6 +1550,9 @@ pub oso_core::editor::BrowserRequest::Hints::new_page: bool
 pub oso_core::editor::BrowserRequest::Hints::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
+pub oso_core::editor::BrowserRequest::Lend(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::LendConfirmed
+pub oso_core::editor::BrowserRequest::LendTo(alloc::string::String)
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
 pub oso_core::editor::BrowserRequest::OpenInBrave(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::PageAnswer

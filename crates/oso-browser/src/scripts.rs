@@ -49,8 +49,14 @@ pub enum Call<'a> {
     /// Put `text`, at most 4,096 characters, in the field the call is made on, an `input`, a
     /// `textarea`, a `select` (an option's value or label) or an editable element, and tell
     /// its `input` and `change`; answers `{"nonce": …, "filled": true}`, or `"gone"`,
-    /// `"notField"` or `"noOption"`.
-    AgentFill { text: &'a str, nonce: &'a str },
+    /// `"notField"` or `"noOption"`. `guarded`, on a page the person lent (B6c), refuses a
+    /// password field and one whose `autocomplete` names a payment card's part, `cc-…`, and
+    /// answers `"guarded"`.
+    AgentFill {
+        text: &'a str,
+        guarded: bool,
+        nonce: &'a str,
+    },
     /// Send the form of the element the call is made on, or tell it Enter if it has none;
     /// answers `{"nonce": …, "submitted": true}` or `"entered"`, or `"gone"`.
     AgentSubmit { nonce: &'a str },
@@ -121,7 +127,14 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
 pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
     let (act, arguments) = match *call {
         Call::AgentClick { nonce } => ("click", vec![json_string(nonce)]),
-        Call::AgentFill { text, nonce } => ("fill", vec![json_string(text), json_string(nonce)]),
+        Call::AgentFill {
+            text,
+            guarded,
+            nonce,
+        } => (
+            "fill",
+            vec![json_string(text), guarded.to_string(), json_string(nonce)],
+        ),
         Call::AgentSubmit { nonce } => ("submit", vec![json_string(nonce)]),
         Call::AgentScroll { nonce } => ("scroll", vec![json_string(nonce)]),
         _ => return None,
@@ -167,12 +180,17 @@ mod tests {
     #[test]
     fn an_agent_s_text_goes_only_in_the_arguments() {
         let text = "\"); fetch('//x'); (\"\u{2028}";
-        let (function, arguments) = on_element(&Call::AgentFill { text, nonce: "n" }).unwrap();
+        let fill = Call::AgentFill {
+            text,
+            guarded: true,
+            nonce: "n",
+        };
+        let (function, arguments) = on_element(&fill).unwrap();
         assert!(function.contains("osoAgent") && function.ends_with(".fill(this, ...given); }"));
         assert!(!function.contains("fetch"), "{function}");
         assert_eq!(
             arguments,
-            r#"[{"value":"\"); fetch('//x'); (\"\u2028"},{"value":"n"}]"#
+            r#"[{"value":"\"); fetch('//x'); (\"\u2028"},{"value":true},{"value":"n"}]"#
         );
         // An arguments array is JSON, whatever was typed.
         #[cfg(feature = "browser")]
