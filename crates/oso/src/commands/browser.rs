@@ -105,6 +105,15 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dist-update-check",
+        doc: "In a dist, look for a newer dist in the private repository of dists now.\n\nReads the token from the keychain (the item docs/user/daily-use.md says how to add), the index of dists with /usr/bin/curl, and, if a newer dist is listed, fetches it, checks its size and SHA-256 against the index, unpacks it, and checks that it is signed by this oso's team, notarized, and what the index says it is. It then waits, as installing a dist comes with a later oso. *Messages* says what it found, also when there is nothing new. It looks for a new CEF build too, as browser-update-check does; oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
+        args: ArgSpec::None,
+        // It reads the keychain and starts curl, tar, codesign and spctl.
+        reach: Reach::Person,
+        run: update_check,
+        state: None,
+    },
+    Command {
         name: "browser-update-install",
         doc: "Ask whether to install the CEF build that waits, and restart.\n\noso also asks on its own once a build is verified, when you have typed nothing for a few seconds. Answer `yes` or `no` and RET. On `yes`, oso fetches the list of builds again, checks the kept download against it, copies oso.app to oso.app.new, puts the framework in, signs the copy with the identity that signed this oso (the keychain may ask), checks it, and restarts with oso-restart, which swaps the copy in. The build before stays in oso.app.new for browser-rollback.",
         args: ArgSpec::None,

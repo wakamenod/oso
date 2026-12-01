@@ -10,6 +10,6 @@ mod fetch;
 mod files;
 mod run;
 
-pub(crate) use fetch::{Curl, Fetch};
+pub(crate) use fetch::{Curl, Fetch, fetch_configured};
 pub(crate) use files::{Work, hex, open_lock, random_name, remove_tree, try_lock_briefly};
-pub(crate) use run::{Ended, TAR, run, tar_arguments};
+pub(crate) use run::{Ended, TAR, run, run_said, tar_arguments};

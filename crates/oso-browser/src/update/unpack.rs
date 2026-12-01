@@ -55,29 +55,33 @@ pub(super) fn unpack(tarball: &Path, distribution: &str, into: &Path) -> Result<
 /// change, files with one name, and relative links whose target stays inside it, within the
 /// bounds above.
 pub(super) fn check(root: &Path) -> Result<(), String> {
+    check_tree(root, "the framework")
+}
+
+/// Checks `root`, which messages call `what` (`the framework`, `the app`), as [`check`] says.
+pub(super) fn check_tree(root: &Path, what: &str) -> Result<(), String> {
     let meta = fs::symlink_metadata(root)
-        .map_err(|e| format!("the tarball holds no framework for this version: {e}"))?;
+        .map_err(|e| format!("the archive holds no {} for this version: {e}", noun(what)))?;
     if !meta.is_dir() {
-        return Err("the framework in the tarball is not a directory".to_owned());
+        return Err(format!("{what} in the archive is not a directory"));
     }
     let mut entries = 0;
     let mut bytes = 0_u64;
     let mut pending = vec![(root.to_path_buf(), 0)];
+    let unreadable = |e: std::io::Error| format!("{what} could not be read: {e}");
     while let Some((dir, depth)) = pending.pop() {
         if depth > MOST_DEPTH {
-            return Err("the framework is nested too deep".to_owned());
+            return Err(format!("{what} is nested too deep"));
         }
-        let list =
-            fs::read_dir(&dir).map_err(|e| format!("the framework could not be read: {e}"))?;
+        let list = fs::read_dir(&dir).map_err(unreadable)?;
         for item in list {
-            let item = item.map_err(|e| format!("the framework could not be read: {e}"))?;
+            let item = item.map_err(unreadable)?;
             let path = item.path();
             entries += 1;
             if entries > MOST_ENTRIES {
-                return Err("the framework holds too many files".to_owned());
+                return Err(format!("{what} holds too many files"));
             }
-            let meta = fs::symlink_metadata(&path)
-                .map_err(|e| format!("the framework could not be read: {e}"))?;
+            let meta = fs::symlink_metadata(&path).map_err(unreadable)?;
             // The archive's names, as text that cannot move or hide what is shown after it.
             let shown = path
                 .strip_prefix(root)
@@ -88,31 +92,33 @@ pub(super) fn check(root: &Path) -> Result<(), String> {
                 .to_string();
             if meta.is_dir() {
                 if meta.permissions().mode() & 0o700 != 0o700 {
-                    return Err(format!(
-                        "{shown} in the framework cannot be changed by its owner"
-                    ));
+                    return Err(format!("{shown} in {what} cannot be changed by its owner"));
                 }
                 pending.push((path, depth + 1));
             } else if meta.is_file() {
                 if meta.nlink() != 1 {
-                    return Err(format!("{shown} in the framework has another name"));
+                    return Err(format!("{shown} in {what} has another name"));
                 }
                 bytes = bytes.saturating_add(meta.len());
                 if bytes > MOST_BYTES {
-                    return Err("the framework is too large".to_owned());
+                    return Err(format!("{what} is too large"));
                 }
             } else if meta.file_type().is_symlink() {
-                let target = fs::read_link(&path)
-                    .map_err(|e| format!("the framework could not be read: {e}"))?;
+                let target = fs::read_link(&path).map_err(unreadable)?;
                 if !stays_inside(root, &path, &target) {
-                    return Err(format!("{shown} in the framework links outside it"));
+                    return Err(format!("{shown} in {what} links outside it"));
                 }
             } else {
-                return Err(format!("{shown} in the framework is not a file"));
+                return Err(format!("{shown} in {what} is not a file"));
             }
         }
     }
     Ok(())
+}
+
+/// `what` without its article: `framework` for `the framework`.
+fn noun(what: &str) -> &str {
+    what.strip_prefix("the ").unwrap_or(what)
 }
 
 /// Whether a link at `link`, inside `root`, to `target` names something inside `root`:

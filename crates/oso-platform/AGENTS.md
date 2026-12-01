@@ -34,7 +34,10 @@ path for good, and `signature` checks that code is validly signed by the certifi
 signed this process, for CEF's framework, and gives a file's SHA-256, for a CEF download the
 updater checks against its list, a SHA-256 fed a part at a time, and whether an RSA or P-256
 key, given as its `SubjectPublicKeyInfo`, signed a digest, for an extension's CRX3 proofs,
-and whether another vendor's program is signed by its team, as 1Password's helper (ADR 0206). With it, the window layer also has what
+and whether another vendor's program is signed by its team, as 1Password's helper (ADR 0206);
+for a dist (ADR 0212), the team this process was signed for and whether code is signed for a
+team and notarized; and `keychain` reads one generic password from the person's keychain,
+returned as a `Secret` that shows nothing of itself. With it, the window layer also has what
 an embedded browser needs, knowing nothing of it: hiding a window of the browser's own that oso
 does not show (`hide_foreign_window`), the app's `NSApplication` subclass
 (`appkit/app.rs`), child views and the keys oso takes from them first (`appkit/embed.rs`), and

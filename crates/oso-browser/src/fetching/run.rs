@@ -1,6 +1,6 @@
 //! Running `/usr/bin/curl` and `/usr/bin/tar` for the updater and the extensions, through
-//! `oso-platform::process`, bounded: in a session of their own, with no input and their output
-//! thrown away, and killed, with what they started, once they take longer than they may or what
+//! `oso-platform::process`, bounded: in a session of their own, with no input (or, for a dist's
+//! curl, its configuration written to it and closed, ADR 0212) and their output thrown away, and killed, with what they started, once they take longer than they may or what
 //! they write grows past its limit, which a program's own limits do not always hold (curl's
 //! `--max-filesize` on a body of no length, before curl 8.4; tar on a stream that expands without
 //! end).
@@ -9,6 +9,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::io::{Read as _, Write as _};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -82,6 +83,63 @@ pub(crate) fn run(
     bytes: u64,
     limit: Duration,
 ) -> Result<Ended, String> {
+    run_with(program, args, cwd, watched, bytes, limit, None)
+}
+
+/// As [`run`], with `input`, when given, written to the program's standard input and closed;
+/// and then its arguments kept out of the log, as they may name what only the person should
+/// see (a private repository, an address signed for one download).
+///
+/// # Errors
+///
+/// If it could not be started, given its input or waited for, in words for the person.
+pub(crate) fn run_with(
+    program: &str,
+    args: &[OsString],
+    cwd: &Path,
+    watched: &Path,
+    bytes: u64,
+    limit: Duration,
+    input: Option<&[u8]>,
+) -> Result<Ended, String> {
+    bounded(program, args, cwd, watched, bytes, limit, input, false).map(|(ended, _)| ended)
+}
+
+/// The most of a program's standard error [`run_said`] keeps.
+const MOST_SAID: u64 = 4096;
+
+/// As [`run`], in `cwd`, which nothing watches, with what the program wrote to its standard
+/// error kept, at most [`MOST_SAID`] bytes, for a program whose answer is in its words
+/// (`spctl`, ADR 0212). Nothing of it is logged.
+///
+/// # Errors
+///
+/// If it could not be started or waited for, in words for the person.
+pub(crate) fn run_said(
+    program: &str,
+    args: &[OsString],
+    cwd: &Path,
+    limit: Duration,
+) -> Result<(Ended, Vec<u8>), String> {
+    bounded(program, args, cwd, cwd, u64::MAX, limit, None, true)
+}
+
+/// Runs `program` bounded, as [`run`] says, with `input` written to it and its standard error
+/// kept if `said`.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the bounds and the program's ends, each its own"
+)]
+fn bounded(
+    program: &str,
+    args: &[OsString],
+    cwd: &Path,
+    watched: &Path,
+    bytes: u64,
+    limit: Duration,
+    input: Option<&[u8]>,
+    said: bool,
+) -> Result<(Ended, Vec<u8>), String> {
     let name = Path::new(program)
         .file_name()
         .map_or_else(|| program.into(), |n| n.to_string_lossy());
@@ -92,24 +150,45 @@ pub(crate) fn run(
         cwd: Some(cwd),
         project: None,
         inherit: &[],
-        stdin: Source::Closed,
+        stdin: if input.is_some() {
+            Source::Piped
+        } else {
+            Source::Closed
+        },
         stdout: Sink::Null,
-        stderr: Sink::Null,
+        stderr: if said { Sink::Piped } else { Sink::Null },
         own_process_group: false,
         own_session: true,
         set: &[],
         terminal: None,
         pass_fd: None,
-        args_logged: true,
+        args_logged: input.is_none() && !said,
     })
     .map_err(|e| format!("{name} could not be started: {e}"))?;
+    if let Some(input) = input {
+        let written = child
+            .stdin
+            .take()
+            .ok_or_else(|| std::io::Error::other("no input"))
+            .and_then(|mut stdin| stdin.write_all(input));
+        if let Err(e) = written {
+            let _ = child.signal_group(Signal::Kill);
+            let _ = child.wait();
+            return Err(format!("{name} could not be given its input: {e}"));
+        }
+    }
     let started = Instant::now();
     loop {
         let status = child
             .try_wait()
             .map_err(|e| format!("{name} could not be waited for: {e}"))?;
         if let Some(status) = status {
-            return Ok(status.code().map_or(Ended::Signalled, Ended::Exited));
+            let mut kept = Vec::new();
+            if let Some(stderr) = child.stderr.take() {
+                // What it wrote waits in the pipe, which it closed by exiting.
+                let _ = stderr.take(MOST_SAID).read_to_end(&mut kept);
+            }
+            return Ok((status.code().map_or(Ended::Signalled, Ended::Exited), kept));
         }
         let over = if started.elapsed() > limit {
             Some(Ended::TooLong)
@@ -122,7 +201,7 @@ pub(crate) fn run(
             // It leads its own session's group, so this reaches what it started too.
             let _ = child.signal_group(Signal::Kill);
             let _ = child.wait();
-            return Ok(over);
+            return Ok((over, Vec::new()));
         }
         std::thread::sleep(POLL);
     }

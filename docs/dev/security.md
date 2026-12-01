@@ -1799,6 +1799,27 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   repository alone, goes to `api.github.com` alone, never on a command line or
   in the environment, and the one redirect a release asset takes is followed
   only to `release-assets.githubusercontent.com`, without the token.
+- A dist looks for a newer dist itself (ADR 0212, step 2), only when its own
+  bundle holds the dist mark, a build number and a team. The token is one
+  keychain item that the person adds, with oso as the program that may read it
+  without asking; oso reads it through the Security framework on the
+  updater's thread, keeps it as a `Secret` that prints as nothing and is
+  overwritten when dropped, and gives it to `/usr/bin/curl` in its
+  configuration on standard input, for `api.github.com` alone, never in its
+  arguments, its environment or the log (a run with input logs no arguments,
+  as they would name the private repository and an address signed for one
+  download). The index is read strictly; the asset's one redirect is followed
+  only to `https://release-assets.githubusercontent.com/`, by a second curl
+  with no header of the first. The zip must be the index's size and SHA-256;
+  it is unpacked by tar without the archive's owners, modes, attributes or
+  metadata, bounded, into a private directory, and walked as a framework is.
+  The app must be signed strictly with its nested code for this process's own
+  team as oso, notarized, taken by spctl as a notarized Developer ID, with
+  exactly the Developer ID entitlements on each Mach-O, and its `Info.plist`
+  and `cef-version` must say what the index line says, with a higher number
+  and a CEF not older. Nothing is installed yet: a verified dist waits under
+  the state directory, where its signature is checked again before step 3
+  installs it.
 
 ### Web content (T11)
 

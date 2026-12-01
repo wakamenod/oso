@@ -5,7 +5,8 @@
 //! random bytes from the system (ADR 0121), the machine's name (ADR 0141), and the CPU time
 //! a thread has run, for the syntax worker's limits (ADR 0172). With the `browser` feature, on
 //! macOS, loading a library by its path and checking that code is signed as this app is, for
-//! CEF's framework, and decoding a web page's snapshot (ADR 0206).
+//! CEF's framework, and decoding a web page's snapshot (ADR 0206); and reading a generic password
+//! from the person's keychain, for a dist's token (ADR 0212).
 //!
 //! Must not depend on: any workspace crate (`oso-core`, `oso-render`, `oso`),
 //! wgpu or winit.
@@ -20,6 +21,8 @@ pub mod file_meta;
 pub mod host;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod image;
+#[cfg(all(feature = "browser", target_os = "macos"))]
+pub mod keychain;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod library;
 pub mod notify;

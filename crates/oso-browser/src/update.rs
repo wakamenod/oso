@@ -20,6 +20,7 @@ mod sign;
 mod store;
 mod trial;
 mod unpack;
+mod whole;
 
 pub use install::{
     DISTRIBUTION_SAYS, Step, Waiting, confirm, installed_version, is_distribution, own_bundle,
@@ -27,6 +28,7 @@ pub use install::{
 };
 pub use note::{Identity, own_identity};
 pub use trial::{Startup, Swapped, Trial, roll_back, startup, swap_in};
+pub use whole::{AppBuild, AppError, AppReport, TOKEN_SERVICE, check_app};
 
 use std::fmt;
 use std::fs;

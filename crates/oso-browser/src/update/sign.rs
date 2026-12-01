@@ -31,7 +31,7 @@ const XATTR: &str = "/usr/bin/xattr";
 const SIGN_TIME: Duration = Duration::from_secs(600);
 
 /// The app's identifier, as `just install` signs it.
-const IDENTIFIER: &str = "io.github.wakamenod.oso";
+pub(super) const IDENTIFIER: &str = "io.github.wakamenod.oso";
 
 /// The two helper apps in `Contents/Frameworks`, the base one first.
 pub(super) const HELPERS: [&str; 2] = ["oso Helper", "oso Helper (Renderer)"];
@@ -228,6 +228,24 @@ fn shown(path: &Path) -> String {
 ///
 /// What is wrong, in words for the person.
 pub(super) fn check(app: &Path, signer: Signer, work: &Path) -> Result<(), String> {
+    check_as(app, signer, work, &|path| {
+        signature::check_signed_like_this_app(path).map_err(|e| e.to_string())
+    })
+}
+
+/// As [`check`], with `valid` saying whether the framework and the app are validly signed by
+/// whom they must be: a dist checks a newer dist by its team and Apple's notarization (ADR
+/// 0212), and the entitlements by `signer`'s kind.
+///
+/// # Errors
+///
+/// What is wrong, in words for the person.
+pub(super) fn check_as(
+    app: &Path,
+    signer: Signer,
+    work: &Path,
+    valid: &dyn Fn(&Path) -> Result<(), String>,
+) -> Result<(), String> {
     let layout = Layout::of(app);
     let expected = layout.mach_os()?;
     let found = mach_os_in(app)?;
@@ -249,7 +267,7 @@ pub(super) fn check(app: &Path, signer: Signer, work: &Path) -> Result<(), Strin
         entitled(&library, &[])?;
     }
     for path in [&layout.framework, &layout.app] {
-        signature::check_signed_like_this_app(path).map_err(|e| format!("{}: {e}", shown(path)))?;
+        valid(path).map_err(|e| format!("{}: {e}", shown(path)))?;
     }
     let args: Vec<OsString> = ["--verify", "--strict", "--deep"]
         .map(OsString::from)

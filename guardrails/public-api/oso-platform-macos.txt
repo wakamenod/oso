@@ -339,6 +339,37 @@ pub oso_platform::image::Rgba::height: u32
 pub oso_platform::image::Rgba::pixels: alloc::vec::Vec<u8>
 pub oso_platform::image::Rgba::width: u32
 pub fn oso_platform::image::decode(&[u8], u32, u32) -> core::option::Option<oso_platform::image::Rgba>
+pub mod oso_platform::keychain
+pub enum oso_platform::keychain::KeychainError
+pub oso_platform::keychain::KeychainError::Failed(i32)
+pub oso_platform::keychain::KeychainError::Malformed
+pub oso_platform::keychain::KeychainError::Refused
+impl core::clone::Clone for oso_platform::keychain::KeychainError
+pub fn oso_platform::keychain::KeychainError::clone(&self) -> oso_platform::keychain::KeychainError
+impl core::cmp::Eq for oso_platform::keychain::KeychainError
+impl core::cmp::PartialEq for oso_platform::keychain::KeychainError
+pub fn oso_platform::keychain::KeychainError::eq(&self, &oso_platform::keychain::KeychainError) -> bool
+impl core::error::Error for oso_platform::keychain::KeychainError
+impl core::fmt::Debug for oso_platform::keychain::KeychainError
+pub fn oso_platform::keychain::KeychainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_platform::keychain::KeychainError
+pub fn oso_platform::keychain::KeychainError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_platform::keychain::KeychainError
+pub struct oso_platform::keychain::Item
+pub oso_platform::keychain::Item::account: alloc::string::String
+pub oso_platform::keychain::Item::secret: oso_platform::keychain::Secret
+impl core::fmt::Debug for oso_platform::keychain::Item
+pub fn oso_platform::keychain::Item::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_platform::keychain::Secret(_)
+impl oso_platform::keychain::Secret
+pub fn oso_platform::keychain::Secret::expose(&self) -> &[u8]
+impl core::convert::From<alloc::vec::Vec<u8>> for oso_platform::keychain::Secret
+pub fn oso_platform::keychain::Secret::from(alloc::vec::Vec<u8>) -> Self
+impl core::fmt::Debug for oso_platform::keychain::Secret
+pub fn oso_platform::keychain::Secret::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::ops::drop::Drop for oso_platform::keychain::Secret
+pub fn oso_platform::keychain::Secret::drop(&mut self)
+pub fn oso_platform::keychain::generic_password(&str) -> core::result::Result<core::option::Option<oso_platform::keychain::Item>, oso_platform::keychain::KeychainError>
 pub mod oso_platform::library
 pub struct oso_platform::library::Library
 impl oso_platform::library::Library
@@ -634,10 +665,12 @@ pub fn oso_platform::signature::Sha256::update(&mut self, &[u8])
 impl core::default::Default for oso_platform::signature::Sha256
 pub fn oso_platform::signature::Sha256::default() -> Self
 pub fn oso_platform::signature::check_entitlements(&std::path::Path, &[&str]) -> core::result::Result<(), oso_platform::signature::SignatureError>
+pub fn oso_platform::signature::check_notarized_by_team(&std::path::Path, &str, &str) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::check_signed_by_team(&std::path::Path, &str, &str) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::check_signed_like_this_app(&std::path::Path) -> core::result::Result<(), oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::file_sha256(&std::path::Path) -> std::io::error::Result<[u8; 32]>
 pub fn oso_platform::signature::own_signer() -> core::result::Result<oso_platform::signature::Signer, oso_platform::signature::SignatureError>
+pub fn oso_platform::signature::own_team() -> core::result::Result<core::option::Option<alloc::string::String>, oso_platform::signature::SignatureError>
 pub fn oso_platform::signature::verify_digest(oso_platform::signature::KeyKind, &[u8], &[u8; 32], &[u8]) -> bool
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle

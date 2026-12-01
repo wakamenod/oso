@@ -1,0 +1,113 @@
+//! Where the person's keychain may be read (ADR 0212): `oso_platform::keychain::generic_password`
+//! takes any service, so it could read any generic password the person keeps; only a dist's
+//! check for a newer dist reads one, its token's.
+//!
+//! Must not depend on: the file system or the other checks; it sees only tokens.
+//!
+//! - `generic_password` is named only where it is defined and in
+//!   `oso-browser/src/update/whole.rs`, whose `check_app` reads `TOKEN_SERVICE`'s item, and
+//!   there once.
+//! - The defining module may name it in its tests, and comments are not tokens.
+
+use crate::lexer::tokenize;
+use crate::openers::names;
+
+/// Where the reader is defined, which may name it anywhere.
+pub const DEFINED: &str = "crates/oso-platform/src/keychain";
+
+/// The reader, and the one file that may call it, once. Adding one needs an ADR.
+pub const CALLERS: [(&str, &[&str]); 1] = [(
+    "generic_password",
+    &["crates/oso-browser/src/update/whole.rs"],
+)];
+
+/// What is wrong with `files`, given as paths and sources: the reader named outside its
+/// caller, or named in it other than once, which would also mean the walk missed it.
+pub fn problems(files: &[(String, String)]) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (reader, callers) in CALLERS {
+        let mut calls = vec![0; callers.len()];
+        for (at, src) in files {
+            if at.starts_with(DEFINED) {
+                continue;
+            }
+            let lines = names(&tokenize(src), reader);
+            if let Some(index) = callers.iter().position(|caller| at == caller) {
+                calls[index] += lines.len();
+                continue;
+            }
+            for line in lines {
+                problems.push(format!(
+                    "{at}:{line}: only {} may call {reader}, which reads the person's keychain (ADR 0212)",
+                    callers.join(" and ")
+                ));
+            }
+        }
+        for (caller, calls) in callers.iter().zip(calls) {
+            if calls != 1 {
+                problems.push(format!(
+                    "{caller} must call {reader} once, not {calls} times"
+                ));
+            }
+        }
+    }
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use super::problems;
+
+    fn files(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(at, src)| ((*at).to_owned(), (*src).to_owned()))
+            .collect()
+    }
+
+    const WHOLE: &str = "fn check_app() { let item = keychain::generic_password(TOKEN_SERVICE); }";
+
+    #[test]
+    fn the_dist_check_is_the_one_caller() {
+        let ok = files(&[
+            ("crates/oso-browser/src/update/whole.rs", WHOLE),
+            (
+                "crates/oso-platform/src/keychain.rs",
+                "pub fn generic_password() {} #[test] fn t() { generic_password(\"x\"); }",
+            ),
+            (
+                "crates/oso-browser/src/update/whole_tests.rs",
+                "// `generic_password` is not called here",
+            ),
+        ]);
+        assert_eq!(problems(&ok), Vec::<String>::new());
+    }
+
+    #[test]
+    fn another_caller_or_a_second_call_is_refused() {
+        let elsewhere = files(&[
+            ("crates/oso-browser/src/update/whole.rs", WHOLE),
+            (
+                "crates/oso/src/app/sessions.rs",
+                "use oso_platform::keychain::generic_password as read;",
+            ),
+        ]);
+        let found = problems(&elsewhere);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("crates/oso/src/app/sessions.rs:1: only crates/oso-browser/src/update/whole.rs may call generic_password"),
+            "{found:?}"
+        );
+        let twice = files(&[(
+            "crates/oso-browser/src/update/whole.rs",
+            &format!("{WHOLE} {WHOLE}"),
+        )]);
+        assert_eq!(
+            problems(&twice),
+            ["crates/oso-browser/src/update/whole.rs must call generic_password once, not 2 times"]
+        );
+        assert_eq!(
+            problems(&[]),
+            ["crates/oso-browser/src/update/whole.rs must call generic_password once, not 0 times"]
+        );
+    }
+}

@@ -926,6 +926,7 @@ mod tests {
             "browser-history-clear",
             "browser-history-clear-confirmed",
             "browser-update-check",
+            "dist-update-check",
             "browser-update-install",
             "browser-update-install-answer",
             "browser-rollback",
