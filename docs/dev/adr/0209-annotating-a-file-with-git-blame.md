@@ -40,18 +40,28 @@ heatmap bar, hot to cold; both show the author and a relative date.
 - **What it annotates** (the author's choice): the buffer's text as it is now, unsaved edits
   too, given to `git blame --contents -` from `HEAD`. A line no commit has says `uncommitted`.
   `C-u C-x v g` reads a revision in a prompt and annotates the file as that commit holds it.
-- **Each line** is the file's line after its columns: the commit's first 8 hex digits, the
-  author's date as `YYYY-MM-DD` in local time (the graph's), the author cut or padded to 12
-  cells, then ` │ ` (the author's choice). A name column comes before the bar only when a line
-  came from another name of the file, as `git blame` adds one. Line `n` of the annotation is
-  line `n` of the file, so the gutter's numbers are the file's. Names and authors are escaped
-  on one line.
+- **Each line** is the file's line after its columns, in Emacs's shape, `HASH (AUTHOR DATE
+  LINE) ` (the author's choice, 2026-12-01, after comparing it with their Emacs; first ` │ `
+  after the id, date and author): the commit's first 8 hex digits, the author cut or padded to
+  12 cells, the author's date as `YYYY-MM-DD` in local time (the graph's), and the line's
+  number, right-aligned to the last one's. A name column comes after the digits, before `(`,
+  only when a line came from another name of the file, as `git blame` adds one. A line no
+  commit has leaves the digits blank and says `uncommitted` in place of the author and date.
+  An empty line ends at `)`, with no space to show as trailing whitespace.
+  Line `n` of the annotation is line `n` of the file, so the gutter's numbers are the file's.
+  Names and authors are escaped on one line.
 - **The colours are Emacs's** (the author's choice): eighteen ages spread evenly from the
   newest of the file's commits to the oldest, `GitAge0` to `GitAge17`, red to blue, and
-  `GitUncommitted` in magenta, which no age takes. The whole line takes its age, columns and
-  text: a dark theme (dark and dusk) draws its text in the age's colour, a light theme fills its
-  row across the window, behind the current line's band, as Emacs's `hl-line` shows over
-  `vc-annotate`. The file's syntax colours do not show, as in Emacs.
+  `GitUncommitted` in magenta, which no age takes. Only the line's own text takes its age, as
+  in Emacs, which colours what follows the columns: the columns keep the text's own face, but
+  for `uncommitted` in its own (the author's choice, 2026-12-01; first the whole line, columns
+  too). A dark theme (dark and dusk) draws the text in the age's colour; a light theme fills the
+  cells of the text alone, not the columns nor past the line's end, so an empty line has no
+  fill, as Emacs's light `vc-annotate` fills the text's background, behind the current line's
+  band, as Emacs's `hl-line` shows over it. The file's syntax colours do not show, as in
+  Emacs. The age fills are among the fills highlighted text keeps its face on
+  (`SYNTAX_FILLS`): until 2026-12-01 they were not, and a dark theme drew every line in the
+  text's colour.
 - **Two exceptions to the theme rules**, the author's choice on 2026-12-01, for the reason
   ADR 0201 gave for the current hunk's bands:
   - In the dark themes an age's text is held to 4.5:1 (WCAG's AA) on the background and the
@@ -145,8 +155,8 @@ highlighting. As built:
    window.
 2. A line no commit has says `uncommitted` in magenta, not Emacs's `Not Committed Yet` in the
    newest colour.
-3. The columns are fixed: 8 hex digits, a date, 12 cells of author; Emacs shows git's own
-   abbreviation and a line number.
+3. The columns are fixed: 8 hex digits, 12 cells of author, a date; Emacs shows git's own
+   abbreviation and pads the author to the longest.
 4. There is no menu to change the scale's span: it is always the file's own.
 5. `l` shows the repository's graph from the line's commit, not a log of the file alone.
 6. `d` shows the commit's review filtered to the file: the filter keeps every file whose name
@@ -185,8 +195,9 @@ One pull request each, each after the one before is merged.
 ## Consequences
 
 - A file's history is a key away, in Emacs's colours, beside the graph and the reviews.
-- The light theme fills up to 19 more lists of rows behind the text; a dark theme's fills are
-  its background and draw nothing that shows.
+- The light theme fills up to 19 more lists of cells behind the text, a rectangle for each
+  run of one age on a row; a dark theme's fills are its background and draw nothing that
+  shows.
 - Two more exceptions to the theme rules, each held by a test.
 
 ## Alternatives considered

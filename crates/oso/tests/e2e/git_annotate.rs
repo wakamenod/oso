@@ -15,6 +15,11 @@ use super::git_status::{project, rows_until, trusted_status};
 use super::harness::{App, Scratch};
 use super::review::git;
 
+/// Whether `row` says no commit has its line, in Emacs's shape: no id, then `(uncommitted`.
+fn uncommitted(row: &str) -> bool {
+    row.starts_with(' ') && row.trim_start().starts_with("(uncommitted ")
+}
+
 /// Whether `row` starts with a commit's first 8 hex digits.
 fn committed(row: &str) -> bool {
     row.get(..8)
@@ -37,17 +42,17 @@ fn an_annotation_shows_each_lines_commit_goes_to_a_line_and_reads_again_after_a_
     });
     let shown = rows_until(&mut app, |rows| rows.len() >= 15);
     assert!(
-        committed(&shown[0]) && shown[0].ends_with(" │ 1"),
+        committed(&shown[0]) && shown[0].ends_with(" 1) 1"),
         "{shown:?}"
     );
-    assert!(shown[0].contains(" e2e "), "{shown:?}");
+    assert!(shown[0][8..].starts_with(" (e2e "), "{shown:?}");
     // Line 2 changed on disk, line 5 in the buffer: neither is committed.
     assert!(
-        shown[1].starts_with("uncommitted ") && shown[1].ends_with(" │ two"),
+        uncommitted(&shown[1]) && shown[1].ends_with(" 2) two"),
         "{shown:?}"
     );
     assert!(
-        shown[4].starts_with("uncommitted ") && shown[4].ends_with(" │ x5"),
+        uncommitted(&shown[4]) && shown[4].ends_with(" 5) x5"),
         "{shown:?}"
     );
     // Point is on the line it was on in the file.
@@ -83,9 +88,9 @@ fn an_annotation_shows_each_lines_commit_goes_to_a_line_and_reads_again_after_a_
                 .is_some_and(|modeline| !modeline.contains("stale"))
     });
     let shown = rows_until(&mut app, |rows| {
-        rows.get(4).is_some_and(|row| row.ends_with(" │ yx5"))
+        rows.get(4).is_some_and(|row| row.ends_with(" 5) yx5"))
     });
-    assert!(shown[4].starts_with("uncommitted "), "{shown:?}");
+    assert!(uncommitted(&shown[4]), "{shown:?}");
 }
 
 /// The modeline once it holds `part`.
@@ -135,7 +140,7 @@ fn an_annotation_moves_between_revisions_and_shows_a_lines_commit() {
     app.send_keys("p");
     modeline_with(&mut app, "the first revision", &format!("at {base}"));
     rows_until(&mut app, |rows| {
-        rows.get(1).is_some_and(|row| row.ends_with(" │ 2"))
+        rows.get(1).is_some_and(|row| row.ends_with(" 2) 2"))
     });
     // Nothing is older.
     app.send_keys("p");
@@ -209,7 +214,7 @@ fn f_shows_the_file_as_a_lines_commit_holds_it_at_that_line() {
     app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
     app.send_keys("M-< C-x v g");
     let shown = rows_until(&mut app, |rows| rows.len() >= 14 && committed(&rows[0]));
-    assert!(shown[0].ends_with(" │ two"), "{shown:?}");
+    assert!(shown[0].ends_with(" 1) two"), "{shown:?}");
     let second = shown[0][..8].to_owned();
     app.send_keys("M-< f");
     let name = format!("*a.txt at {second}*");

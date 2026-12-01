@@ -250,9 +250,9 @@ impl Editor {
         frame::match_cells(area, screen, &display, &removed, &mut out.refine_removed);
     }
 
-    /// The rows in view of an annotation the window `id` shows (ADR 0209), each across the
-    /// window by the age its line's first byte is highlighted in, into `out`'s ages: as Emacs's
-    /// `vc-annotate` fills a whole line in a light theme.
+    /// The text in view of an annotation the window `id` shows (ADR 0209), by the age it is
+    /// highlighted in, into `out`'s ages: as Emacs's `vc-annotate` fills the backgrounds of a
+    /// line's own text in a light theme, not its columns or past its end.
     fn blame_cells(&self, window: WindowId, screen: &Screen, out: &mut ReviewCells) {
         let Some((_, shown, regions)) = self.window_in_tree(window) else {
             return;
@@ -260,24 +260,17 @@ impl Editor {
         let Some(highlights) = shown.highlights() else {
             return;
         };
-        let area = regions.text;
-        let text = shown.text();
+        let (area, display) = (regions.text, shown.display());
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
-            let start = text.line_start(screen_row.line);
-            let first = highlights.runs(start..start + 1).next();
-            let Some(age) = first.and_then(|(_, highlight)| highlight).and_then(age) else {
-                continue;
-            };
-            let list = &mut out.ages[age];
-            let at = area.row + index;
-            match list.last_mut() {
-                Some(last) if last.row + last.rows == at => last.rows += 1,
-                _ => list.push(CellRect {
-                    row: at,
-                    column: area.column,
-                    rows: 1,
-                    columns: area.columns,
-                }),
+            for (run, highlight) in highlights.runs(screen_row.start..screen_row.end) {
+                let run = run.start.max(screen_row.start)..run.end.min(screen_row.end);
+                let Some(age) = highlight.and_then(age) else {
+                    continue;
+                };
+                if !run.is_empty() {
+                    let list = &mut out.ages[age];
+                    frame::match_cells_on_row(area, (screen, index), &display, &run, list);
+                }
             }
         }
     }

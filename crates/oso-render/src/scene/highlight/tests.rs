@@ -73,6 +73,7 @@ fn faces(scene: &Scene) -> Vec<Face> {
         Face::DiffAdded,
         Face::SessionAlert,
         Face::SessionQuiet,
+        Face::GitAge0,
     ];
     scene
         .quads()
@@ -304,6 +305,31 @@ fn a_reviews_line_keeps_syntax_colour_on_its_band_but_not_under_refined_words() 
     );
     let (a, k, t) = (Face::DiffAdded, Face::SyntaxKeyword, Face::Text);
     assert_eq!(faces(&scene), [a, k, k, t, t, k, k]);
+}
+
+#[test]
+fn an_annotations_text_keeps_its_ages_colour_on_its_ages_fill() {
+    // As `vc-annotate` draws a dark theme's: the columns plain, the line's own text in its age,
+    // on the fill a light theme shows (ADR 0209).
+    let text = "a (1) xy";
+    let buffer = Buffer::from_text("t", text);
+    let runs = highlights(text, &[(6..8, Highlight::GitAge0)]);
+    let fill = [rect(0, 6, 1, 2)];
+    let fills: [(Face, &[CellRect]); 1] = [(Face::GitAge0, &fill)];
+    let look = Look {
+        highlights: Some(&runs),
+        fills: &fills,
+        ..Look::default()
+    };
+    let mut scene = Scene::new(LIMITS, theme());
+    let content = view(&buffer, 1, look);
+    build(
+        &mut scene,
+        &[pane(0, rect(0, 0, 1, 20), 0, content)],
+        &mut FakeAtlas::default(),
+    );
+    let (t, age) = (Face::Text, Face::GitAge0);
+    assert_eq!(faces(&scene), [t, t, t, t, t, t, age, age]);
 }
 
 #[test]

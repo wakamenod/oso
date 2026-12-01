@@ -79,15 +79,15 @@ fn a_buffers_text_says_which_lines_are_not_committed() {
     let rows: Vec<&str> = shown.lines().collect();
     assert_eq!(rows.len(), 3, "{shown}");
     assert!(
-        rows[0].contains(" 2020-01-01 t ") && rows[0].ends_with("│ one"),
+        rows[0].contains(" (t ") && rows[0].ends_with(" 2020-01-01 1) one"),
         "{shown}"
     );
     assert!(
-        rows[1].contains(" 2024-01-01 t ") && rows[1].ends_with("│ TWO"),
+        rows[1].contains(" (t ") && rows[1].ends_with(" 2024-01-01 2) TWO"),
         "{shown}"
     );
     assert!(
-        rows[2].starts_with("uncommitted ") && rows[2].ends_with("│ three"),
+        rows[2].trim_start().starts_with("(uncommitted ") && rows[2].ends_with(" 3) three"),
         "{shown}"
     );
     // The columns go and come back without git.
@@ -114,10 +114,7 @@ fn a_revision_annotates_its_file() {
     let first = String::from_utf8(repo.git(&["rev-parse", "HEAD~1"])).unwrap();
     assert_eq!(commit.as_deref(), Some(first.trim()));
     let rows: Vec<&str> = shown.lines().collect();
-    assert!(
-        rows[1].contains(" 2020-01-01 ") && rows[1].ends_with("│ two"),
-        "{shown}"
-    );
+    assert!(rows[1].ends_with(" 2020-01-01 2) two"), "{shown}");
     // A revision that names nothing, or reads as an option, says so.
     for revision in ["no-such-branch", "--all"] {
         assert!(worker.ask(BlameRequest::Read {
@@ -217,7 +214,7 @@ fn steps_go_through_a_renamed_files_history_and_stop_at_its_ends() {
         (commit.as_deref(), name.as_str()),
         (Some(ids[0].as_str()), "new.txt")
     );
-    assert!(shown.lines().nth(1).unwrap().ends_with("│ TWO"), "{shown}");
+    assert!(shown.lines().nth(1).unwrap().ends_with("2) TWO"), "{shown}");
     // Two earlier is the first, under its old name.
     assert!(worker.ask(step(Some(&ids[0]), "new.txt", -2, 2)));
     let (commit, name, shown) = laid(next(&got));
@@ -225,7 +222,7 @@ fn steps_go_through_a_renamed_files_history_and_stop_at_its_ends() {
         (commit.as_deref(), name.as_str()),
         (Some(ids[2].as_str()), "old.txt")
     );
-    assert!(shown.lines().nth(1).unwrap().ends_with("│ two"), "{shown}");
+    assert!(shown.lines().nth(1).unwrap().ends_with("2) two"), "{shown}");
     // `n` from it is the rename.
     assert!(worker.ask(step(Some(&ids[2]), "old.txt", 1, 3)));
     let (commit, name, _) = laid(next(&got));

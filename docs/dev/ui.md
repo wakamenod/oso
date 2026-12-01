@@ -815,13 +815,16 @@ topological order, children before their parents, one row each (ADR 0127, step 4
 ### Annotation
 
 `C-x v g` shows `*annotate: NAME*` for the current file, as Emacs's `vc-annotate` (ADR 0209):
-each line of the buffer's text as it is now, after the commit's first 8 hex digits, the date,
-`YYYY-MM-DD`, and the author in 12 cells, then ` │ `; a name column too when a line came from
-another name of the file. `C-u C-x v g` annotates a revision read in a prompt.
+each line of the buffer's text as it is now, after columns in Emacs's shape, `HASH (AUTHOR DATE
+LINE) `: the commit's first 8 hex digits, the author in 12 cells, the date, `YYYY-MM-DD`, and
+the line's number, right-aligned; a name column after the digits too when a line came from
+another name of the file. A line no commit has says `(uncommitted` where its author and date
+would be. `C-u C-x v g` annotates a revision read in a prompt.
 
-- Each line takes its commit's age, eighteen steps from red, the newest of the file's commits,
-  to blue, the oldest; `uncommitted` lines are magenta. A dark theme draws the line's text in
-  the colour, a light theme fills its row, behind the current line's band.
+- Each line's own text takes its commit's age, eighteen steps from red, the newest of the
+  file's commits, to blue, the oldest; `uncommitted` and its lines' text are magenta. The
+  columns keep the text's own face. A dark theme draws the text in the colour, a light theme
+  fills the cells of the text alone, as Emacs's, behind the current line's band.
 - `RET` goes to the same line in the file, saying when the lines may differ; `v` hides or shows
   the columns; `g` reads it again; `q` leaves it.
 - Revisions (step 2): `p` and `n` the previous and the next revision that changed the file,

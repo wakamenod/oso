@@ -1,6 +1,6 @@
-//! An annotation's text: the columns before each line, `uncommitted`, a name column only past
-//! a rename, the columns hidden, wide authors cut to their cells, and each line in its age's
-//! face, the line break too.
+//! An annotation's text: the columns before each line in Emacs's shape, `uncommitted`, a name
+//! column only past a rename, the columns hidden, wide authors cut to their cells, and each
+//! line's own text in its age's face, its columns and line break in none.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -51,62 +51,82 @@ fn laid(blame: &Blame, columns: bool) -> (String, Laid) {
     (laid.text.text().to_string(), laid)
 }
 
-/// The face of the first byte of each line.
-fn faces(text: &str, laid: &Laid) -> Vec<Option<Highlight>> {
+/// The face of each line's first byte, and of the byte at `column` in it.
+fn faces(text: &str, laid: &Laid, column: usize) -> Vec<(Option<Highlight>, Option<Highlight>)> {
     let mut at = 0;
     let mut out = Vec::new();
+    let face = |at: usize| {
+        laid.highlights
+            .runs(at..at + 1)
+            .next()
+            .and_then(|(_, face)| face)
+    };
     for row in text.split_inclusive('\n') {
-        out.push(
-            laid.highlights
-                .runs(at..at + 1)
-                .next()
-                .and_then(|(_, face)| face),
-        );
+        out.push((face(at), face(at + column)));
         at += row.len();
     }
     out
 }
 
 #[test]
-fn each_line_follows_its_columns_in_its_ages_face() {
+fn each_line_follows_its_columns_in_emacss_shape_and_only_its_text_takes_its_age() {
     let (text, laid) = laid(&blame(), true);
     let rows: Vec<&str> = text.lines().collect();
     let pad = " ".repeat(AUTHOR - 3);
-    assert_eq!(rows[0], format!("aaaaaaaa day-0000   Ann{pad} │ one"));
-    assert_eq!(rows[1], format!("bbbbbbbb day-0001   Bob{pad} │ two"));
-    assert!(rows[2].starts_with(UNCOMMITTED), "{text}");
-    assert!(rows[2].ends_with(" │ three"), "{text}");
+    assert_eq!(rows[0], format!("aaaaaaaa (Ann{pad} day-0000   1) one"));
+    assert_eq!(rows[1], format!("bbbbbbbb (Bob{pad} day-0001   2) two"));
+    assert_eq!(rows[2], format!("{:9}({UNCOMMITTED:23} 3) three", ""));
     // The columns line up.
-    let bar = |row: &str| row.chars().position(|c| c == '│');
-    assert_eq!(bar(rows[0]), bar(rows[2]));
-    // The newest takes the first age, the oldest the last, and what no commit has its own.
+    let end = |row: &str| row.find(") ");
+    assert_eq!(end(rows[0]), end(rows[2]));
+    // The columns are in the text's face, but for `uncommitted`; the newest commit's text takes
+    // the first age, the oldest's the last, and what no commit has its own.
+    let code = end(rows[0]).unwrap() + 2;
     assert_eq!(
-        faces(&text, &laid),
+        faces(&text, &laid, code),
         [
-            Some(Highlight::GitAge17),
-            Some(Highlight::GitAge0),
-            Some(Highlight::GitUncommitted)
+            (None, Some(Highlight::GitAge17)),
+            (None, Some(Highlight::GitAge0)),
+            (None, Some(Highlight::GitUncommitted)),
         ]
     );
-    // Every byte, the line breaks too, is in its line's face.
-    let total: usize = laid
-        .highlights
-        .runs(0..text.len())
-        .map(|(run, _)| run.len())
-        .sum();
-    assert_eq!(total, text.len());
-    assert!(
+    let label = rows[2].find(UNCOMMITTED).unwrap() + text.find(rows[2]).unwrap();
+    let face = |at: usize| {
         laid.highlights
-            .runs(0..text.len())
-            .all(|(_, face)| face.is_some())
-    );
+            .runs(at..at + 1)
+            .next()
+            .and_then(|(_, face)| face)
+    };
+    assert_eq!(face(label), Some(Highlight::GitUncommitted));
+    assert_eq!(face(label + UNCOMMITTED.len()), None);
+    // A line's break takes no face, so that a light theme fills only the text.
+    assert_eq!(face(rows[0].len()), None);
+}
+
+#[test]
+fn the_lines_numbers_are_right_aligned_to_the_last_ones() {
+    let mut blame = blame();
+    blame.lines = (0..12).map(|n| line(0, 0, &format!("l{n}"))).collect();
+    let (text, _) = laid(&blame, true);
+    let rows: Vec<&str> = text.lines().collect();
+    assert!(rows[0].ends_with("day-0000    1) l0"), "{text}");
+    assert!(rows[11].ends_with("day-0000   12) l11"), "{text}");
+}
+
+#[test]
+fn an_empty_line_ends_at_its_columns_with_no_trailing_space() {
+    let mut blame = blame();
+    blame.lines[1].text.clear();
+    let (text, _) = laid(&blame, true);
+    let rows: Vec<&str> = text.lines().collect();
+    assert!(rows[1].ends_with(" 2)"), "{text}");
 }
 
 #[test]
 fn hidden_columns_leave_the_files_lines() {
     let (text, laid) = laid(&blame(), false);
     assert_eq!(text, "one\ntwo\nthree\n");
-    assert_eq!(faces(&text, &laid)[2], Some(Highlight::GitUncommitted));
+    assert_eq!(faces(&text, &laid, 0)[2].0, Some(Highlight::GitUncommitted));
 }
 
 #[test]
@@ -115,10 +135,14 @@ fn a_line_from_another_name_adds_a_name_column() {
     blame.lines[0].name = 1;
     let (text, _) = laid(&blame, true);
     let rows: Vec<&str> = text.lines().collect();
-    assert!(rows[0].contains(" old.txt │ one"), "{text}");
-    assert!(rows[1].contains(" a.txt   │ two"), "{text}");
-    let bar = |row: &str| row.chars().position(|c| c == '│');
-    assert_eq!(bar(rows[0]), bar(rows[2]));
+    assert!(rows[0].starts_with("aaaaaaaa old.txt (Ann "), "{text}");
+    assert!(rows[1].starts_with("bbbbbbbb a.txt   (Bob "), "{text}");
+    assert!(
+        rows[2].starts_with(&format!("{:17}({UNCOMMITTED} ", "")),
+        "{text}"
+    );
+    let end = |row: &str| row.find(") ");
+    assert_eq!(end(rows[0]), end(rows[2]));
 }
 
 #[test]
@@ -129,9 +153,9 @@ fn a_wide_author_is_cut_to_the_columns_cells_and_a_line_break_escaped() {
     let (text, _) = laid(&blame, true);
     let rows: Vec<&str> = text.lines().collect();
     // Six wide characters fill the twelve cells.
-    assert_eq!(rows[0], "aaaaaaaa day-0000   山田太郎山田 │ one");
+    assert_eq!(rows[0], "aaaaaaaa (山田太郎山田 day-0000   1) one");
     // A line break in a name is shown, not written: the file's lines stay three.
-    assert_eq!(rows[1], "bbbbbbbb day-0001   山田\\nX      │ two");
+    assert_eq!(rows[1], "bbbbbbbb (山田\\nX      day-0001   2) two");
     assert_eq!(rows.len(), 3);
 }
 
@@ -156,4 +180,54 @@ fn the_table_tells_each_line_its_commit_and_name() {
     assert_eq!(at(1), Some(("bbbbbbbbbbbb".into(), b"a.txt".to_vec())));
     assert!(laid.built.line(2).is_some_and(|at| at.commit.uncommitted));
     assert_eq!(at(3), None);
+}
+
+proptest::proptest! {
+    /// Whatever its authors, names and lines, an annotation keeps the file's lines, ends every
+    /// line's columns in the same cell, and colours none of them but `uncommitted`.
+    #[test]
+    fn any_annotation_keeps_its_lines_and_lines_its_columns_up(
+        authors in proptest::collection::vec(proptest::collection::vec(proptest::num::u8::ANY, 0..40), 3),
+        names in proptest::collection::vec(proptest::collection::vec(proptest::num::u8::ANY, 1..40), 2),
+        lines in proptest::collection::vec((0..3usize, 0..2usize, "[^\r\n]{0,20}"), 0..15),
+    ) {
+        let mut blame = blame();
+        for (commit, author) in blame.commits.iter_mut().zip(authors) {
+            commit.author = author;
+        }
+        blame.names = names;
+        blame.lines = (lines.iter())
+            .map(|(commit, name, text)| line(*commit, *name, text))
+            .collect();
+        let (text, laid) = laid(&blame, true);
+        let rows: Vec<&str> = text.lines().collect();
+        proptest::prop_assert_eq!(rows.len(), lines.len());
+        let mut at = 0;
+        let mut ends = Vec::new();
+        for (row, (commit, _, own)) in rows.iter().zip(&lines) {
+            proptest::prop_assert!(row.ends_with(own.as_str()), "{row:?}");
+            let columns = &row[..row.len() - own.len()];
+            let end = if own.is_empty() { ")" } else { ") " };
+            proptest::prop_assert!(columns.ends_with(end), "{row:?}");
+            ends.push(super::cells(columns.as_bytes()));
+            for (run, face) in laid.highlights.runs(at..at + columns.len()) {
+                let label = *commit == 2 && row[run.start - at..run.end - at] == *UNCOMMITTED;
+                proptest::prop_assert!(face.is_none() || label, "{row:?}");
+            }
+            if !own.is_empty() {
+                let end = at + row.len();
+                proptest::prop_assert!(
+                    laid.highlights.runs(at + columns.len()..end).all(|(_, face)| face.is_some())
+                );
+            }
+            at += row.len() + 1;
+        }
+        // An empty line's columns end a cell sooner, at `)`.
+        let ends: Vec<usize> = (ends.iter().zip(&lines))
+            .map(|(end, (_, _, own))| end + usize::from(own.is_empty()))
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        proptest::prop_assert!(ends.len() <= 1, "{text}");
+    }
 }

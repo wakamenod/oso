@@ -1,6 +1,7 @@
-//! Writing an annotation's text (ADR 0209): each line of the file after its columns, the short
-//! id, the date, the author and, when some line came from another name of the file, that name,
-//! and each line in its commit's age's face, as Emacs's `vc-annotate` colours whole lines.
+//! Writing an annotation's text (ADR 0209): each line of the file after its columns in Emacs's
+//! shape, `HASH (AUTHOR DATE LINE) `, with the file's name after the short id when some line
+//! came from another name of the file, and each line's own text in its commit's age's face, as
+//! Emacs's `vc-annotate` colours what follows the columns and leaves them in the text's.
 //!
 //! Must not depend on: `app`, `dispatch`, `commands`, git or the file system; [`lay`] is a pure
 //! function of what was read.
@@ -8,12 +9,15 @@
 //! - Line `n` of the text is line `n` of the file, so that the gutter's numbers are the file's
 //!   and `RET` goes to the same line.
 //! - The columns are as wide on every line: the author cut or padded to [`AUTHOR`] cells, the
-//!   name to at most [`NAME`]. Names and authors are escaped on one line, so that no commit can
-//!   draw a line of its own.
-//! - A line no commit has says `uncommitted` across the columns, in a face of its own.
+//!   name to at most [`NAME`], the line's number right-aligned to the last one's. Names and
+//!   authors are escaped on one line, so that no commit can draw a line of its own. An empty
+//!   line ends at `)`, with no space after it to show as trailing whitespace.
+//! - A line no commit has says `uncommitted` in place of its author and date, in a face of its
+//!   own, as is its text; its id and name are blank.
 //! - What a line names, its commit and the file's name there, is the table's ([`Built`]),
 //!   never the text's (step 2).
 
+use std::io::Write as _;
 use std::sync::Arc;
 
 use oso_core::display_map::cell::classify;
@@ -55,8 +59,6 @@ pub(crate) const AUTHOR: usize = 12;
 pub(crate) const NAME: usize = 24;
 /// What a line no commit has says in the columns.
 pub(crate) const UNCOMMITTED: &str = "uncommitted";
-/// What ends the columns.
-const BAR: &str = " │ ";
 
 /// An annotation's text, highlights and table.
 pub(crate) struct Laid {
@@ -118,39 +120,33 @@ pub(crate) fn lay(
     } else {
         0
     };
+    // The line's number, right-aligned to the last one's, as `git blame` writes it.
+    let digits = blame.lines.len().max(1).to_string().len();
     let mut bytes = Vec::new();
-    let mut runs: Vec<(usize, Option<Highlight>)> = Vec::with_capacity(blame.lines.len());
-    for line in &blame.lines {
-        let start = bytes.len();
-        let commit = &blame.commits[line.commit];
-        if columns {
-            if commit.uncommitted {
-                let wide = ID + 1 + DATE + 1 + AUTHOR + if renamed { 1 + name_cells } else { 0 };
-                pad(&mut bytes, UNCOMMITTED.as_bytes(), wide);
-            } else {
-                bytes.extend_from_slice(commit.id.get(..ID).unwrap_or(&commit.id).as_bytes());
-                bytes.push(b' ');
-                pad(&mut bytes, dates[line.commit].as_bytes(), DATE);
-                bytes.push(b' ');
-                pad(&mut bytes, &escaped(&commit.author), AUTHOR);
-                if renamed {
-                    bytes.push(b' ');
-                    pad(&mut bytes, &escaped(&blame.names[line.name]), name_cells);
-                }
-            }
-            bytes.extend_from_slice(BAR.as_bytes());
-        }
-        bytes.extend_from_slice(&line.text);
-        bytes.push(b'\n');
+    let mut runs: Vec<(usize, Option<Highlight>)> = Vec::with_capacity(blame.lines.len() * 2);
+    for (number, line) in (1..).zip(&blame.lines) {
         let face = match ages[line.commit] {
             Some(age) => FACES[age.min(AGES - 1)],
             None => Highlight::GitUncommitted,
         };
-        let len = decoded_len(&bytes[start..]);
-        match runs.last_mut() {
-            Some((run, last)) if *last == Some(face) => *run += len,
-            _ => runs.push((len, Some(face))),
+        if columns {
+            let name = renamed.then(|| (&blame.names[line.name][..], name_cells));
+            let date = &dates[line.commit];
+            let numbered = (&blame.commits[line.commit], number, digits);
+            write_columns(&mut bytes, &mut runs, numbered, name, date, face);
+            // The space before the text, but on an empty line, where it would be trailing
+            // whitespace.
+            if !line.text.is_empty() {
+                bytes.push(b' ');
+                push(&mut runs, b" ", None);
+            }
         }
+        // Only the line's own text takes its age, as Emacs colours what follows the columns.
+        let start = bytes.len();
+        bytes.extend_from_slice(&line.text);
+        push(&mut runs, &bytes[start..], Some(face));
+        bytes.push(b'\n');
+        push(&mut runs, b"\n", None);
     }
     let mut builder = Builder::new(None, Default::default());
     builder.push(&bytes);
@@ -172,6 +168,63 @@ pub(crate) fn lay(
         text,
         highlights,
         built: Arc::new(built),
+    }
+}
+
+/// Writes the columns of a line, `HASH [NAME] (AUTHOR DATE LINE)`, its commit's, its number
+/// and the numbers' width given, into `bytes`, and their runs: in the text's own face, but for
+/// `uncommitted`, in `face`. `name` is the file's name there and its column's cells, when
+/// shown.
+fn write_columns(
+    bytes: &mut Vec<u8>,
+    runs: &mut Vec<(usize, Option<Highlight>)>,
+    (commit, number, digits): (&Commit, usize, usize),
+    name: Option<(&[u8], usize)>,
+    date: &str,
+    face: Highlight,
+) {
+    let start = bytes.len();
+    if commit.uncommitted {
+        bytes.resize(start + ID, b' ');
+    } else {
+        bytes.extend_from_slice(commit.id.get(..ID).unwrap_or(&commit.id).as_bytes());
+    }
+    if let Some((name, cells)) = name {
+        bytes.push(b' ');
+        let name = if commit.uncommitted {
+            Vec::new()
+        } else {
+            escaped(name)
+        };
+        pad(bytes, &name, cells);
+    }
+    bytes.extend_from_slice(b" (");
+    if commit.uncommitted {
+        push(runs, &bytes[start..], None);
+        let label = bytes.len();
+        bytes.extend_from_slice(UNCOMMITTED.as_bytes());
+        push(runs, &bytes[label..], Some(face));
+        let rest = bytes.len();
+        bytes.resize(label + AUTHOR + 1 + DATE, b' ');
+        push(runs, &bytes[rest..], None);
+    } else {
+        pad(bytes, &escaped(&commit.author), AUTHOR);
+        bytes.push(b' ');
+        pad(bytes, date.as_bytes(), DATE);
+        push(runs, &bytes[start..], None);
+    }
+    let rest = bytes.len();
+    let _ = write!(bytes, " {number:>digits$})");
+    push(runs, &bytes[rest..], None);
+}
+
+/// Adds `bytes`, as the text decodes them, to `runs` in `face`.
+fn push(runs: &mut Vec<(usize, Option<Highlight>)>, bytes: &[u8], face: Option<Highlight>) {
+    let len = decoded_len(bytes);
+    match runs.last_mut() {
+        _ if len == 0 => {}
+        Some((run, last)) if *last == face => *run += len,
+        _ => runs.push((len, face)),
     }
 }
 
