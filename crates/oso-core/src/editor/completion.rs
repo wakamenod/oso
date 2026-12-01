@@ -212,6 +212,16 @@ impl Editor {
         }
     }
 
+    /// Makes the innermost prompt, one that completes and takes any text, give what is typed,
+    /// while anything is, until a candidate is moved to, as a browser's address bar does: a
+    /// candidate a site's address made never stands in for typed text unasked (ADR 0206, B4a).
+    /// With nothing typed, the first candidate is selected, as before.
+    pub fn prefer_typed_input(&mut self) {
+        if let Some((candidates, _)) = self.completion_mut() {
+            candidates.prefer_input();
+        }
+    }
+
     /// The innermost prompt's candidates, if it completes.
     fn completion_mut(&mut self) -> Option<&mut (Candidates, u64)> {
         self.prompts.last_mut()?.completion.as_mut()

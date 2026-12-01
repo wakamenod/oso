@@ -350,7 +350,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   window that shows the buffer, hidden while none does, and closed when the buffer is killed.
   On exit, the pages close and CEF ends in `Handler::exiting`, given time there, at most 1 s;
   an `oso-restart` ends CEF that way too, or, when it swaps a CEF build in, just before the
-  swap. No CEF starts while a restart holds.
+  swap. No CEF starts while a restart holds. `browser-open` and `browser-go` ask the host for an
+  address, which it reads with `Dispatcher::read_for_host` in a prompt that completes over the
+  history (`app/browser/address.rs`, B4a); what was typed becomes an address, or a search on
+  `[browser] search`'s engine, and loads in a new page or with `Cef::load`.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through
@@ -800,6 +803,10 @@ The UI thread never blocks on I/O or parsing:
   writes it on `oso-recent` 1 s after the last change, merging another instance's. Every exit or
   restart's start waits for it with the sessions record, at most 1 s in all
   ([ADR 0148](adr/0148-recent-files.md)).
+- The browser's history (`app/browser/history.rs`, ADR 0206, B4a) is `browser/history` under the
+  state directory, read on `oso-browser-history` at start and written there 1 s after the last
+  change, merging another instance's and keeping the last clear's time, before which no visit
+  counts. Exits wait for it with the recent files.
 - What the person sent native sessions is one history (`sessions/prompt_history.rs`, pure), which
   `app/sessions/hosting/native/prompt_history.rs` holds and `oso-prompts` reads, once the configuration's first look
   applied, and writes 1 s after the last send, merging another instance's under a lock

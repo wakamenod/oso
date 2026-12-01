@@ -1526,15 +1526,22 @@ impl core::fmt::Debug for oso_core::editor::BranchAction
 pub fn oso_core::editor::BranchAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::BranchAction
 pub enum oso_core::editor::BrowserRequest
+pub oso_core::editor::BrowserRequest::AddressPrompt
+pub oso_core::editor::BrowserRequest::AddressPrompt::page: core::option::Option<oso_core::buffer::BufferId>
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Forward(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::Go
+pub oso_core::editor::BrowserRequest::Go::page: oso_core::buffer::BufferId
+pub oso_core::editor::BrowserRequest::Go::typed: alloc::string::String
 pub oso_core::editor::BrowserRequest::InstallAnswer(bool)
 pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
 pub oso_core::editor::BrowserRequest::QuoteNext
 pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::RollBack
+pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
 pub fn oso_core::editor::BrowserRequest::clone(&self) -> oso_core::editor::BrowserRequest
@@ -3551,6 +3558,7 @@ pub fn oso_core::editor::Editor::move_completion(&mut self, isize) -> core::resu
 pub fn oso_core::editor::Editor::open_completion(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::open_completion_as(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, alloc::sync::Arc<[oso_core::complete::Candidate]>, oso_core::editor::CompletionStyle) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::page_completion(&mut self, isize) -> core::result::Result<(), oso_core::minibuffer::PromptError>
+pub fn oso_core::editor::Editor::prefer_typed_input(&mut self)
 pub fn oso_core::editor::Editor::select_completion_end(&mut self, bool) -> core::result::Result<(), oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::carry_kills(&mut self, alloc::vec::Vec<alloc::vec::Vec<oso_core::kill::Piece>>)

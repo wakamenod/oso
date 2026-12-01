@@ -248,6 +248,53 @@ fn a_completion_a_socket_request_opened_records_no_history() {
 }
 
 #[test]
+fn a_prompt_that_prefers_typed_input_gives_it_until_a_candidate_is_moved_to() {
+    use crate::editor::CompletionStyle;
+    let items: std::sync::Arc<[Candidate]> = ["https://evil.test/github.com", "https://b/"]
+        .map(|text| Candidate::new(text, "", ""))
+        .into();
+    let style = CompletionStyle {
+        given_order: true,
+        takes_input: true,
+        ..CompletionStyle::default()
+    };
+    let answer = |editor: &mut Editor| {
+        editor.submit_prompt().unwrap();
+        let Some(Outcome::Answered { text, .. }) = editor.take_prompt_outcome() else {
+            panic!("no answer");
+        };
+        text
+    };
+    let mut editor = editor(3);
+    editor
+        .open_completion_as("Open:", "", items.clone(), style)
+        .unwrap();
+    editor.prefer_typed_input();
+    type_in_prompt(&mut editor, "github.com");
+    assert_eq!(answer(&mut editor), "github.com");
+    // Moved to, the candidate is given.
+    editor
+        .open_completion_as("Open:", "", items.clone(), style)
+        .unwrap();
+    editor.prefer_typed_input();
+    type_in_prompt(&mut editor, "github.com");
+    editor.move_completion(1).unwrap();
+    assert_eq!(answer(&mut editor), "https://evil.test/github.com");
+    // With nothing typed, the first is selected.
+    editor
+        .open_completion_as("Open:", "", items.clone(), style)
+        .unwrap();
+    editor.prefer_typed_input();
+    assert_eq!(answer(&mut editor), "https://evil.test/github.com");
+    // Without it, typing selects the first match, as before.
+    editor
+        .open_completion_as("Open:", "", items, style)
+        .unwrap();
+    type_in_prompt(&mut editor, "github.com");
+    assert_eq!(answer(&mut editor), "https://evil.test/github.com");
+}
+
+#[test]
 fn beside_a_secret_an_empty_answer_takes_a_candidate_only_once_moved_to() {
     let items: std::sync::Arc<[Candidate]> = ["undo", "yank"]
         .map(|text| Candidate::new(text, "", ""))

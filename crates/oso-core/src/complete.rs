@@ -16,7 +16,6 @@
 //! so typing never moves a candidate, and an exact match of the input shows first.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::sync::Arc;
 
 use crate::migemo;
@@ -32,6 +31,7 @@ pub use query::Query;
 
 use job::{match_over, order_of};
 
+mod debug;
 mod folded;
 mod job;
 mod merge;
@@ -159,15 +159,6 @@ impl Candidate {
     }
 }
 
-impl fmt::Debug for Candidate {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Candidate")
-            .field("text", &self.text)
-            .field("binding", &self.binding)
-            .finish_non_exhaustive()
-    }
-}
-
 /// An offset as kept in [`Folded::from`]; a candidate is never 4 GiB long.
 fn offset_u32(offset: usize) -> u32 {
     u32::try_from(offset).unwrap_or(u32::MAX)
@@ -202,6 +193,9 @@ pub struct Candidates {
     takes_input: bool,
     /// What is typed is selected, not a candidate.
     on_input: bool,
+    /// While anything is typed, what is typed is selected until a candidate is moved to, as a
+    /// browser's address bar gives what was typed (ADR 0206, B4a).
+    input_first: bool,
     /// The float shows the selected candidate beside the list (ADR 0088).
     previews: bool,
     /// The candidates keep the order given, not one from a history (ADR 0088).
@@ -255,6 +249,7 @@ impl Candidates {
             chosen: false,
             takes_input: false,
             on_input: false,
+            input_first: false,
             previews: false,
             given_order: false,
             last_segment: false,
@@ -283,6 +278,7 @@ impl Candidates {
     ) -> Self {
         let mut next = Self::with_order(items, order);
         next.takes_input = self.takes_input;
+        next.input_first = self.input_first;
         next.previews = self.previews;
         next.last_segment = self.last_segment;
         next.given_order = self.given_order;
@@ -331,6 +327,18 @@ impl Candidates {
     /// not exist does.
     pub(crate) fn take_input(&mut self) {
         self.takes_input = true;
+    }
+
+    /// Selects what is typed, while anything is, until a candidate is moved to; for a prompt
+    /// that takes any text.
+    pub(crate) fn prefer_input(&mut self) {
+        self.input_first = true;
+        self.on_input = self.typed_first();
+    }
+
+    /// Whether what is typed comes first now: something is typed, in a prompt that prefers it.
+    fn typed_first(&self) -> bool {
+        self.input_first && self.takes_input && self.input.as_deref().is_some_and(|i| !i.is_empty())
     }
 
     /// Whether the prompt takes any text, not only a candidate's.
@@ -418,10 +426,11 @@ impl Candidates {
         self.top = 0;
         self.chosen = false;
         // What is typed names a directory when nothing follows its last `/` (ADR 0141).
-        self.on_input = self.selects_directory
+        self.on_input = (self.selects_directory
             && self.takes_input
             && self.last_segment
-            && self.input.as_deref() == Some("");
+            && self.input.as_deref() == Some(""))
+            || self.typed_first();
         if let Some(place) = kept.and_then(|index| self.place_of(index)) {
             self.select(place);
         }
@@ -584,17 +593,6 @@ impl Candidates {
     /// The first row shown, as [`Candidates::keep_in_view`] left it.
     pub fn top(&self) -> usize {
         self.top
-    }
-}
-
-impl fmt::Debug for Candidates {
-    /// The counts, and never the input, which may be about a secret buffer.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Candidates")
-            .field("total", &self.total())
-            .field("matches", &self.len())
-            .field("selected", &self.selected())
-            .finish_non_exhaustive()
     }
 }
 

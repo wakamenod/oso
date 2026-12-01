@@ -122,6 +122,12 @@ impl Configuration {
         self.in_force.hidden_pages
     }
 
+    /// `[browser] search`: the search engine's address, `%s` where the words go (ADR 0206, B4a).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn browser_search(&self) -> &str {
+        &self.in_force.browser_search
+    }
+
     /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).
     pub(super) fn enghi(&self) -> &crate::config::Enghi {
         &self.in_force.enghi

@@ -1,8 +1,9 @@
-//! The browser's commands (ADR 0206), in builds with the `browser` feature: opening a page in a
-//! buffer of its own (B2), looking for a new CEF build, and installing a build or rolling it
-//! back (step B7b). The commands only ask: the host's threads fetch, verify, sign and swap off
-//! the UI thread, load and start CEF, and say what they did in `*Messages*`. Each is `Person`:
-//! they load CEF, start curl, tar and codesign, use the keychain, or restart oso.
+//! The browser's commands (ADR 0206), in builds with the `browser` feature: opening an address,
+//! or words to search for, in a page buffer of its own (B2, B4a), forgetting the history,
+//! looking for a new CEF build, and installing a build or rolling it back (step B7b). The
+//! commands only ask: the host's threads fetch, verify, sign and swap off the UI thread, load
+//! and start CEF, and say what they did in `*Messages*`. Each is `Person`: they load CEF, start
+//! curl, tar and codesign, use the keychain, or restart oso.
 //!
 //! Must not depend on: processes, files or `bindings`; a command asks the host through the
 //! editor.
@@ -15,6 +16,16 @@ use oso_core::editor::BrowserRequest;
 /// The command the host's question runs with the person's answer.
 pub const INSTALL_ANSWER: &str = "browser-update-install-answer";
 
+/// The command the host's address prompt for a new page runs with what was typed (B4a).
+pub const OPEN_ANSWER: &str = "browser-open-address";
+
+/// The address prompts keep no history of their own: the browser's history is their
+/// completion, and `browser-history-clear` forgets it whole.
+pub const ADDRESS_HISTORY: &str = "";
+
+/// The command `y` to `browser-history-clear`'s question runs.
+const CLEAR_CONFIRMED: &str = "browser-history-clear-confirmed";
+
 /// The command `y` to `browser-rollback`'s question runs.
 const ROLLBACK_CONFIRMED: &str = "browser-rollback-confirmed";
 
@@ -22,14 +33,38 @@ const ROLLBACK_CONFIRMED: &str = "browser-rollback-confirmed";
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "browser-open",
-        doc: "Open an address in a new web page buffer, in the selected window.\n\nTakes http:// and https:// addresses, data: and about:blank. The buffer is named *web: HOST*, after the host of the address the page shows, and follows it when the page moves to another host. The page shows over the window's text wherever the buffer is shown; C-x k closes it. The first page loads and starts the browser, which says \"Starting the browser…\".",
-        args: ArgSpec::Text {
-            prompt: "Open address: ",
-            history: "browser-open",
-        },
+        doc: "Open an address, or words to search for, in a new web page buffer, in the selected window.\n\nReads it with the browser's history as its completion, the newest first, each address with its page's title. An address with a scheme is taken as it is: http://, https://, data: and about:blank open, any other is refused. A host, such as example.com or localhost:8080 with or without a path, opens over https://, or http:// for localhost and 127.0.0.1. Anything else, such as words with spaces, goes to the search engine [browser] search names in config.toml, Brave Search unless it says. The buffer is named *web: HOST*, after the host of the address the page shows. The first page starts the browser, which says \"Starting the browser…\". On a page, O.",
+        args: ArgSpec::None,
         // It loads CEF, which starts helpers and reaches the network.
         reach: Reach::Person,
         run: open,
+        state: None,
+    },
+    Command {
+        name: OPEN_ANSWER,
+        doc: "Open what browser-open read, an address or words to search for, in a new web page buffer.\n\nbrowser-open reads it with the history as its completion; run by itself, this reads it with none.",
+        args: ArgSpec::Text {
+            prompt: "Open URL or search: ",
+            history: ADDRESS_HISTORY,
+        },
+        reach: Reach::Person,
+        run: open_typed,
+        state: None,
+    },
+    Command {
+        name: "browser-history-clear",
+        doc: "Forget the browser's history: every address and title it keeps for browser-open's completion. Asks first.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: clear_history,
+        state: None,
+    },
+    Command {
+        name: CLEAR_CONFIRMED,
+        doc: "Forget the browser's history, as `y` to browser-history-clear's question does.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: clear_history_confirmed,
         state: None,
     },
     Command {
@@ -80,33 +115,50 @@ pub const COMMANDS: &[Command] = &[
 ];
 
 fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let Some(address) = ctx.answer().map(str::trim) else {
-        return Err(CommandError::new("No address was read"));
-    };
-    if !page_address(address) {
-        return Err(CommandError::new(
-            "browser-open takes http:, https:, data: and about:blank only",
-        ));
-    }
     ctx.editor
-        .request_browser(BrowserRequest::Open(address.to_owned()));
+        .request_browser(BrowserRequest::AddressPrompt { page: None });
     ctx.request_redraw();
     Ok(())
 }
 
-/// Whether `browser-open` takes `address`: a web address, an inline page or a blank one. The
-/// host asks it again before it opens one. Addresses, searches and what is done with other
-/// schemes are B4's (ADR 0206, "Browsing").
-pub(crate) fn page_address(address: &str) -> bool {
-    let scheme = address
-        .split_once(':')
-        .map(|(scheme, _)| scheme.to_ascii_lowercase());
-    match scheme.as_deref() {
-        Some("http" | "https") => address.contains("://"),
-        Some("data") => true,
-        Some("about") => address.eq_ignore_ascii_case("about:blank"),
-        _ => false,
+/// What was typed, if anything: the host decides whether it is an address or words. One that a
+/// secret was yanked into is refused, as it would go to a site or a search engine.
+pub(crate) fn typed<'a>(ctx: &Ctx<'a>) -> Result<&'a str, CommandError> {
+    if ctx.answer_secret() {
+        return Err(CommandError::new(
+            "An address holding what may be secret is not opened",
+        ));
     }
+    match ctx.answer().map(str::trim) {
+        Some(typed) if !typed.is_empty() => Ok(typed),
+        _ => Err(CommandError::new("No address was read")),
+    }
+}
+
+fn open_typed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let typed = typed(ctx)?.to_owned();
+    ctx.editor.request_browser(BrowserRequest::Open(typed));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn clear_history(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor
+        .ask("Forget the browser's history?", CLEAR_CONFIRMED)
+        .map_err(|e| CommandError::new(e.to_string()))?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn clear_history_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    if !ctx.confirmed() {
+        return Err(CommandError::new(
+            "Nothing was forgotten: browser-history-clear asks first",
+        ));
+    }
+    ctx.editor.request_browser(BrowserRequest::ClearHistory);
+    ctx.request_redraw();
+    Ok(())
 }
 
 fn update_check(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -170,28 +222,51 @@ mod tests {
     use oso_core::editor::BrowserRequest;
 
     #[test]
-    fn a_page_takes_web_inline_and_blank_addresses_only() {
-        use super::page_address;
-        for taken in [
-            "https://example.com/",
-            "HTTP://example.com",
-            "data:text/html,<p>hi</p>",
-            "about:blank",
-        ] {
-            assert!(page_address(taken), "{taken}");
-        }
-        for refused in [
-            "file:///etc/passwd",
-            "javascript:alert(1)",
-            "about:settings",
-            "chrome://version",
-            "mailto:a@b",
-            "example.com",
-            "https:example.com",
-            "",
-        ] {
-            assert!(!page_address(refused), "{refused}");
-        }
+    fn opening_reads_an_address_and_a_secret_one_is_refused() {
+        use oso_core::command::{Ctx, ExecuteError, Invocation};
+        let mut editor = editor("text");
+        let (result, _) = run(&mut editor, "browser-open", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::AddressPrompt { page: None }]
+        );
+        let registry = crate::commands::registry();
+        let id = registry.lookup(super::OPEN_ANSWER).unwrap();
+        let mut typed = |answer: &str, secret: bool| {
+            let invocation = Invocation {
+                answer: Some(answer),
+                answer_secret: secret,
+                ..Invocation::default()
+            };
+            let mut ctx = Ctx::invoked(&mut editor, invocation);
+            let result = registry.execute(id, &mut ctx, Args::NONE);
+            result.map_err(|e| match e {
+                ExecuteError::Failed { error, .. } => error.message().to_owned(),
+                other => panic!("{other}"),
+            })
+        };
+        assert_eq!(typed("  rust lifetimes ", false), Ok(()));
+        assert_eq!(
+            typed("example.com", true),
+            Err("An address holding what may be secret is not opened".to_owned())
+        );
+        assert_eq!(typed("   ", false), Err("No address was read".to_owned()));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::Open("rust lifetimes".into())]
+        );
+    }
+
+    #[test]
+    fn forgetting_the_history_asks_first() {
+        let mut editor = editor("text");
+        let (result, _) = run(&mut editor, "browser-history-clear-confirmed", Args::NONE);
+        assert!(result.is_err());
+        assert!(editor.take_browser_requests().is_empty());
+        let (result, _) = run(&mut editor, "browser-history-clear", Args::NONE);
+        assert_eq!(result, Ok(()));
+        assert!(editor.prompt().is_some_and(|p| p.kind().is_question()));
     }
 
     #[test]

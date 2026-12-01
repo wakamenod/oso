@@ -80,8 +80,9 @@ impl Dispatcher {
 
     /// Opens a prompt with `open`, whose answer runs the command `name` as a prompt the command
     /// opened would, unless a prompt is open: the prompt, if one opened. The host labels it and
-    /// gives what it offers, as no command's spec can: enghi's questions (ADR 0191, E4), and the
-    /// files a path written in a native session's reply may name (ADR 0207).
+    /// gives what it offers, as no command's spec can: enghi's questions (ADR 0191, E4), the
+    /// files a path written in a native session's reply may name (ADR 0207), and the browser's
+    /// address prompt, which completes over its history (ADR 0206, B4a).
     pub fn read_for_host(
         &mut self,
         editor: &mut Editor,

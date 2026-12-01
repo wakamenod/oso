@@ -1,5 +1,6 @@
 //! `[browser]`: whether oso looks for a new CEF build about once a day (ADR 0206, "Updates and
-//! signing"), and how many hidden pages stay open (ADR 0206, "Pages", B2b). Read in every
+//! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), and the search engine
+//! words typed for an address go to (B4a). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -21,10 +22,18 @@ pub struct Browser {
     /// `hidden_pages`: how many pages shown in no window stay open, from 0 to
     /// [`MOST_HIDDEN_PAGES`]; past it, the one hidden longest closes, to load again when shown.
     pub hidden_pages: Option<usize>,
+    /// `search`: the search engine's address, `https://` with `%s` once where the words go.
+    pub search: Option<String>,
 }
 
 /// The most `hidden_pages` may be.
 pub const MOST_HIDDEN_PAGES: usize = 64;
+
+/// The search engine unless `search` says: Brave Search (the author's choice, 2026-12-01).
+pub const SEARCH: &str = "https://search.brave.com/search?q=%s";
+
+/// The longest `search` taken, in bytes.
+const MOST_SEARCH: usize = 2048;
 
 /// `[browser]`.
 pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browser {
@@ -38,6 +47,7 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
             "hidden_pages" => {
                 browser.hidden_pages = hidden_pages(value, found).or(browser.hidden_pages);
             }
+            "search" => browser.search = search(value, found).or(browser.search),
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }
@@ -65,6 +75,32 @@ fn hidden_pages(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<usize
         Some(pages) if pages <= MOST_HIDDEN_PAGES => Some(pages),
         _ => refuse(found, &cut(n)),
     }
+}
+
+/// `search`'s value: an `https://` address of printable ASCII with `%s` once, where the words
+/// go, at most [`MOST_SEARCH`] bytes.
+fn search(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<String> {
+    let taken = match value.get_ref() {
+        DeValue::String(text) => {
+            let text: &str = text.as_ref();
+            let fits = text.len() <= MOST_SEARCH
+                && text.starts_with("https://")
+                && text.bytes().all(|b| b.is_ascii_graphic())
+                && text.matches("%s").count() == 1;
+            if fits {
+                return Some(text.to_owned());
+            }
+            quoted(cut(text)).to_string()
+        }
+        other => type_name(other).to_owned(),
+    };
+    found.at(
+        value.span().start,
+        format_args!(
+            "[browser] search takes an https:// address with %s once where the words go, not {taken}"
+        ),
+    );
+    None
 }
 
 /// `update`'s value: true for `"daily"`, false for `"off"`.
@@ -105,7 +141,7 @@ mod tests {
             (
                 Browser {
                     update: Some(false),
-                    hidden_pages: None
+                    ..Browser::default()
                 },
                 String::new()
             )
@@ -142,6 +178,32 @@ mod tests {
             assert_eq!(browser.hidden_pages, None, "{bad}");
             assert!(
                 said.contains("[browser] hidden_pages takes a whole number of pages from 0 to 64"),
+                "{bad}: {said}"
+            );
+        }
+    }
+
+    #[test]
+    fn search_is_an_https_address_with_one_place_for_the_words() {
+        let given = "https://duckduckgo.com/?q=%s";
+        assert_eq!(
+            parsed(&format!("[browser]\nsearch = \"{given}\"\n"))
+                .0
+                .search,
+            Some(given.to_owned())
+        );
+        for bad in [
+            "\"http://example.com/?q=%s\"",
+            "\"https://example.com/?q=\"",
+            "\"https://example.com/?q=%s&r=%s\"",
+            "\"https://example.com/ ?q=%s\"",
+            "\"https://例え.jp/?q=%s\"",
+            "1",
+        ] {
+            let (browser, said) = parsed(&format!("[browser]\nsearch = {bad}\n"));
+            assert_eq!(browser.search, None, "{bad}");
+            assert!(
+                said.contains("[browser] search takes an https:// address with %s once"),
                 "{bad}: {said}"
             );
         }

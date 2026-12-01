@@ -123,6 +123,7 @@ impl App {
             BrowserRequest::Forward(buffer) => {
                 self.with_page_id(buffer, |cef, id| cef.go_forward(id));
             }
+            BrowserRequest::Stop(buffer) => self.with_page_id(buffer, |cef, id| cef.stop(id)),
             BrowserRequest::CopyAddress(buffer) => self.copy_page_address(buffer),
             BrowserRequest::QuoteNext => self.browser.quoted = true,
             _ => {}
@@ -151,14 +152,9 @@ impl App {
 
     /// Puts the address `buffer`'s page shows in the kill ring and on the clipboard.
     fn copy_page_address(&mut self, buffer: BufferId) {
-        let address = {
-            let engine = self.browser.engine.borrow();
-            (engine.pages.iter())
-                .find(|page| page.buffer == buffer && !page.gone)
-                .map(|page| page.address().to_owned())
-        };
+        let address = self.page_address_of(buffer);
         match address {
-            Some(address) if !address.is_empty() => {
+            Some(address) => {
                 self.editor.kill_new(&address, false);
                 self.write_clipboard();
                 // Not quoted: it is a site's text, which the echo area would show as it is.

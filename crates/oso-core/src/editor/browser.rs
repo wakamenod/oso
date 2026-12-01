@@ -1,8 +1,9 @@
 //! The browser's page buffers (ADR 0206, B2), and what commands ask of the host for the
-//! browser: a page to open, to load again, back or forward, its address to copy, the next key
-//! to send to it as it is (B3a), its updater to look for a new CEF build now rather than at its next
-//! daily check, and, for installing a build (step B7b), the question, its answer, and a
-//! rollback.
+//! browser: an address to read, with the history as its completion, and to open in a new page
+//! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
+//! the history to forget, the next key to send to it as it is (B3a), its updater to look for a
+//! new CEF build now rather than at its next daily check, and, for installing a build (step
+//! B7b), the question, its answer, and a rollback.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -13,9 +14,19 @@ use crate::buffer::{Buffer, BufferId};
 /// What a browser command asks of the host, which has CEF.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BrowserRequest {
-    /// Open the address in a new page buffer, in the selected window (`browser-open`, B2a).
-    /// The command checked its scheme.
+    /// Read an address or words to search for, completing over the browser's history, to open
+    /// in a new page buffer with `None` (`browser-open`, B4a), or in the page buffer's page
+    /// (`browser-go`).
+    AddressPrompt { page: Option<BufferId> },
+    /// Open what was typed, an address or words to search for, in a new page buffer, in the
+    /// selected window (B2a, B4a). The host decides what it is, and which addresses open.
     Open(String),
+    /// Open what was typed in the page buffer's page, as [`BrowserRequest::Open`] reads it.
+    Go { page: BufferId, typed: String },
+    /// Stop the page buffer's page's load (`browser-stop`, B4a).
+    Stop(BufferId),
+    /// Forget the browser's history (`browser-history-clear`, B4a).
+    ClearHistory,
     /// Load the page buffer's page again (`browser-reload`, B3a).
     Reload(BufferId),
     /// Go back in the page buffer's page's history (`browser-back`).
