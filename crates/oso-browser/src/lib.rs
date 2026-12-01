@@ -52,4 +52,6 @@ pub use handlers::{Event, PageId, Refusal};
 pub use helper::run_helper;
 pub use loader::{API_VERSION, Framework, LoadError};
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub use runtime::edit::Edit;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub use runtime::{Cef, InitError, Keychain, Settings};

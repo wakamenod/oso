@@ -1862,6 +1862,16 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   autofill are off. Downloads go to `~/Downloads` under a name made safe, and are never opened.
 - **Accepted:** a page may write the clipboard through `navigator.clipboard` after a gesture,
   as in Chromium, a click of oso's link hints included (the author's choice, B4d).
+- **The person's copy and paste** (`M-c`, `C-w`, `M-v` on a page, ADR 0206, "Copy and paste
+  on a page") are the browser's own commands (`Cef::edit`), which Chromium runs as its Edit
+  menu's: a copy writes the clipboard, and in a password field copy and cut do nothing. A paste,
+  in a field or not, gives the page what the clipboard holds through its `paste` event, as
+  Command-V in Chromium does: a stray `M-v` outside a field gives it to a page that listens (the
+  author's choice). A page's scripts still cannot read the clipboard on their own
+  (`readText()`, `execCommand`). They are `Person`, and refused on an agent's page, so that the
+  person's clipboard goes to no agent; on a lent page copy, cut and paste are refused for the
+  second its guard holds after an agent's act, and otherwise what the person pastes is in the
+  page the agent reads.
 - **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
   Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
   and the refusals below. The sites `[browser] brave_sites` lists, with their subdomains, never

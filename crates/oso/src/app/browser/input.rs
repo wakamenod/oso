@@ -14,10 +14,13 @@
 //!   page sees a key. A view oso did not give the keyboard to gets none: oso takes every key.
 //!   A composition in the page takes every key, and so does the page after `C-q`; otherwise
 //!   the dispatcher decides (`dispatch::page`).
+//! - **The Edit menu's items** (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are CEF's, done in the
+//!   frame with the page's focus: oso has no Edit menu, which Chromium on macOS runs them
+//!   through. Not on an agent's page, nor copy, cut or paste on a lent page under its guard.
 
-use oso_browser::PageId;
+use oso_browser::{Edit, PageId};
 use oso_core::buffer::BufferId;
-use oso_core::editor::BrowserRequest;
+use oso_core::editor::{BrowserRequest, PageEdit};
 use oso_platform::window::{ChildInput, Held, KeyInput};
 
 use super::super::App;
@@ -125,8 +128,40 @@ impl App {
             }
             BrowserRequest::Stop(buffer) => self.with_page_id(buffer, |cef, id| cef.stop(id)),
             BrowserRequest::CopyAddress(buffer) => self.copy_page_address(buffer),
+            BrowserRequest::Edit { page, edit } => self.page_edit(page, edit),
             BrowserRequest::QuoteNext => self.browser.quoted = true,
             _ => {}
+        }
+    }
+
+    /// Does `edit` in `buffer`'s page, as a browser's Edit menu would, unless
+    /// [`edit_refused`] says why not.
+    fn page_edit(&mut self, buffer: BufferId, edit: PageEdit) {
+        let found = {
+            let engine = self.browser.engine.borrow();
+            (engine.pages.iter())
+                .find(|page| page.buffer == buffer && !page.gone && !page.closing)
+                .and_then(|page| Some((page.id?, page.agent.is_some())))
+        };
+        let Some((id, agent)) = found else {
+            self.editor.echo("The page is not open");
+            return;
+        };
+        if let Some(why) = edit_refused(agent, self.page_guarded(id), edit) {
+            self.editor.echo(why);
+            return;
+        }
+        let edit = match edit {
+            PageEdit::Copy => Edit::Copy,
+            PageEdit::Cut => Edit::Cut,
+            PageEdit::Paste => Edit::Paste,
+            PageEdit::SelectAll => Edit::SelectAll,
+            PageEdit::Undo => Edit::Undo,
+            PageEdit::Redo => Edit::Redo,
+        };
+        match &self.browser.engine.borrow().cef {
+            Some(cef) => cef.edit(id, edit),
+            None => self.editor.echo("The page is not open"),
         }
     }
 
@@ -161,6 +196,48 @@ impl App {
                 self.editor.echo("Copied the page's address");
             }
             _ => self.editor.echo("The page has no address"),
+        }
+    }
+}
+
+/// Why the person's `edit` is not done in a page, if it is not: an agent's page takes none, so
+/// that the person's clipboard goes to no agent; and while a lent page is guarded after its
+/// agent's act (B6c), it takes no copy, cut or paste, as the agent may have moved its focus to
+/// another field just before.
+fn edit_refused(agent: bool, guarded: bool, edit: PageEdit) -> Option<&'static str> {
+    if agent {
+        return Some("Copy and paste work only on your own pages, not on an agent's");
+    }
+    let clipboard = matches!(edit, PageEdit::Copy | PageEdit::Cut | PageEdit::Paste);
+    (guarded && clipboard).then_some("Not just after the agent's act: try again in a moment")
+}
+
+#[cfg(test)]
+mod tests {
+    use oso_core::editor::PageEdit;
+
+    use super::edit_refused;
+
+    #[test]
+    fn an_agent_s_page_takes_no_edit_and_a_guarded_one_no_clipboard_edit() {
+        let all = [
+            PageEdit::Copy,
+            PageEdit::Cut,
+            PageEdit::Paste,
+            PageEdit::SelectAll,
+            PageEdit::Undo,
+            PageEdit::Redo,
+        ];
+        for edit in all {
+            assert!(edit_refused(true, false, edit).is_some(), "{edit:?}");
+            assert!(edit_refused(true, true, edit).is_some(), "{edit:?}");
+            assert_eq!(edit_refused(false, false, edit), None, "{edit:?}");
+        }
+        for edit in [PageEdit::Copy, PageEdit::Cut, PageEdit::Paste] {
+            assert!(edit_refused(false, true, edit).is_some(), "{edit:?}");
+        }
+        for edit in [PageEdit::SelectAll, PageEdit::Undo, PageEdit::Redo] {
+            assert_eq!(edit_refused(false, true, edit), None, "{edit:?}");
         }
     }
 }

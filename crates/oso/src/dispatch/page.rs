@@ -9,6 +9,9 @@
 //!   a prefix argument, takes every key.
 //! - oso keeps its own keys everywhere in a page ([`oso_keeps`]), fixed here, as a terminal's
 //!   are (the author's choice, Q1).
+//! - The keys of a browser's Edit menu, the Mac's with Command as Meta, are oso's in a field or
+//!   not ([`edit_key`]): oso has no Edit menu, which Chromium on macOS runs them through, so the
+//!   page buffer's keymap runs them in the page (ADR 0206, "Copy and paste on a page").
 //! - Outside a field one types in, the keys a page buffer's keymap binds are oso's too: the
 //!   letters for link hints, history, reloading, copying the address and Brave (Q11), and for
 //!   reading an address (B4a).
@@ -26,6 +29,7 @@ impl Dispatcher {
             || self.keymaps.hinting
             || editor.prompt().is_some()
             || oso_keeps(key)
+            || edit_key(key)
             || (!text_field && self.keymaps.page().lookup(&[key]).is_some())
     }
 
@@ -89,12 +93,23 @@ pub(crate) fn oso_keeps(key: KeyPress) -> bool {
     kept || meta_x || float || key.modifiers.contains(Modifiers::SUPER)
 }
 
+/// The keys of a browser's Edit menu, which oso takes in a page, in a field or not, for the
+/// page buffer's keymap: `M-c` copy, `M-v` paste, `M-a` select all, `M-z` undo, `M-Z` redo,
+/// and `C-w` cut, as `M-x`, Command-X, is oso's.
+pub(crate) fn edit_key(key: KeyPress) -> bool {
+    let Key::Char(c) = key.key else {
+        return false;
+    };
+    (key.modifiers == Modifiers::META && matches!(c, 'c' | 'v' | 'a' | 'z' | 'Z'))
+        || (key.modifiers == Modifiers::CONTROL && c == 'w')
+}
+
 #[cfg(test)]
 mod tests {
     use oso_core::editor::Editor;
     use oso_core::key::KeyPress;
 
-    use super::oso_keeps;
+    use super::{edit_key, oso_keeps};
     use crate::dispatch::Dispatcher;
 
     fn key(name: &str) -> KeyPress {
@@ -131,13 +146,13 @@ mod tests {
                 "{name} outside a field"
             );
         }
-        for name in ["b", "j", "SPC", "RET", "C-a", "M-v", "<down>"] {
+        for name in ["b", "j", "SPC", "RET", "C-a", "M-b", "<down>"] {
             assert!(
                 !d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
             );
         }
-        for name in ["f", "g", "w", "a", "M-v"] {
+        for name in ["f", "g", "w", "a", "M-b", "C-v"] {
             assert!(!d.page_takes(&editor, key(name), true), "{name} in a field");
         }
         for name in ["C-x", "M-x", "C-g", "C-q"] {
@@ -154,6 +169,39 @@ mod tests {
         assert!(editor.prompt().is_some());
         assert!(d.page_takes(&editor, key("a"), true));
         assert!(d.page_kept_from_keys(&editor));
+    }
+
+    #[test]
+    fn the_edit_menu_s_keys_are_oso_s_in_a_field_or_not_and_the_page_buffer_binds_each() {
+        let d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (name, command) in [
+            ("M-c", "browser-copy"),
+            ("C-w", "browser-cut"),
+            ("M-v", "browser-paste"),
+            ("M-a", "browser-select-all"),
+            ("M-z", "browser-undo"),
+            ("M-Z", "browser-redo"),
+        ] {
+            assert!(edit_key(key(name)), "{name}");
+            assert!(d.page_takes(&editor, key(name), true), "{name} in a field");
+            assert!(
+                d.page_takes(&editor, key(name), false),
+                "{name} outside one"
+            );
+            let bound = match d.keymaps.page().lookup(&[key(name)]) {
+                Some(oso_core::keymap::Binding::Command(id)) => d.registry.get(id).map(|c| c.name),
+                _ => None,
+            };
+            assert_eq!(bound, Some(command), "{name}");
+        }
+        // M-x stays oso's own; the others are the page's.
+        assert!(!edit_key(key("M-x")) && oso_keeps(key("M-x")));
+        for name in ["c", "v", "C-c", "C-v", "M-C-c", "s-c", "M-w", "C-y", "M-b"] {
+            assert!(!edit_key(key(name)), "{name}");
+        }
     }
 
     #[test]

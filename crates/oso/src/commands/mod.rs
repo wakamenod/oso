@@ -952,6 +952,13 @@ mod tests {
             "browser-hint-back",
             "browser-hint-cancel",
             "browser-open-in-brave",
+            // The Edit menu's items, in the person's pages only.
+            "browser-copy",
+            "browser-cut",
+            "browser-paste",
+            "browser-select-all",
+            "browser-undo",
+            "browser-redo",
             // Lending a page to an agent, which then acts as the person on it (B6c).
             "browser-lend-page",
             "browser-end-loan",
