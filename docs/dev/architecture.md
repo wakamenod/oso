@@ -396,6 +396,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `*Browser log*`. A person's page lent to an agent (`agent/lending.rs`, B6c) keeps its
   `Page`, with a `Loan` of a connection and a site; the agent reaches it as its own, and each
   act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`).
+  A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
+  not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
+  through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the
+  frame with the page's focus, never on an agent's page.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

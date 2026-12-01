@@ -1409,6 +1409,8 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
     floating terminal's `` C-` ``, `C-~` and ``C-M-` ``, and any key with Super;
   - outside a field one types in, the keys the page buffer's keymap binds: `f`, `F`, `l`, `r`,
     `g`, `&` and `w`.
+  - (later, "Copy and paste on a page") the Edit menu's keys, in a field or not: `M-c`, `C-w`,
+    `M-v`, `M-a`, `M-z` and `M-Z`.
   A key oso takes goes through its keymaps as any key does; one it leaves goes to the page and
   never reaches oso, its lossage or a keyboard macro.
 - **In a field:** the window layer reads what the view with the keyboard says of its text, as
@@ -2452,3 +2454,56 @@ The author's choice (2026-12-02), through the orchestrator: `browser-open` gets 
   `C-c a` do (ADR 0143). A key of
   `[keys.global]` on `C-c w`, such as `docs/dev/ui.md`'s example menu, takes its place.
 - No new public item.
+
+### Copy and paste on a page
+
+The author's report and choices (2026-12-02, through the orchestrator): Command-C and Command-V
+did nothing on a page; the Mac's keys should copy, paste, cut and select all, in a field or
+not, `M-x` staying oso's, so cut is `C-w`; undo and redo come with them. After the review, the
+author kept the keys oso's outside a field too, as in Chromium, knowing what a stray `M-v` gives
+a page (below); the orchestrator let a keyboard macro's replay do them.
+
+- **Why they did nothing:** `M-c` and `M-v` went to the page, as B3a meant, but Chromium on
+  macOS does a browser's copy and paste through the app's Edit menu: a Command key the page
+  leaves goes to `[NSApp mainMenu] performKeyEquivalent:`, whose `copy:` and `paste:` reach the
+  page's view. oso has no menu, so nothing took them.
+- **No Edit menu:** a menu's key equivalents are looked up before oso's own view sees a key, so
+  one would take `M-c`, `M-v` and their kin from oso's buffers too. Instead oso takes the Edit
+  menu's keys from a page, in a field or not (`dispatch::page::edit_key`), and the page buffer's
+  keymap runs `browser-copy` (`M-c`), `browser-cut` (`C-w`, Emacs's `kill-region`, which
+  AppKit's standard key bindings leave unbound in a field), `browser-paste` (`M-v`),
+  `browser-select-all` (`M-a`), `browser-undo` (`M-z`) and `browser-redo` (`M-Z`), each `Person`.
+  They do CEF's frame commands in the frame with the page's focus, or its main frame
+  (`Cef::edit`), as a browser's Edit menu does. The page sees no `keydown` for these keys, only
+  its `copy`, `cut` and `paste` events; a site that reads the key itself does not get it.
+- **The clipboard:** each is the browser's command, not a script's, so it runs whatever B4d
+  takes from a page's scripts: `document.execCommand`'s copy and paste stay off, and a page's
+  `navigator.clipboard.readText()` stays refused. Chromium writes and reads the system's
+  clipboard itself; oso's kill ring does not hold what a page copied. A paste, as Command-V in
+  Chromium, gives the page what the clipboard holds, every type of it, through its `paste`
+  event's `clipboardData`, in a field or not: outside a field, where `M-v` is
+  `scroll-down-command` in oso's other buffers, a page that listens reads the clipboard
+  though nothing shows. The author chose this, as in Chromium, over taking the keys only in a
+  field.
+- **A password field:** as in Chromium, copy and cut do nothing there (Blink's
+  `Editor::CanCopy`), and paste works.
+- **An agent's page** (B6a) shown with `C-x b` takes none of them: the echo area says so, and
+  the person's clipboard goes to no agent. A page the person lent (B6c) stays theirs, and they
+  copy and paste in it as in any, but not while it is guarded, for a second after its agent's
+  act: copy, cut and paste are refused then, as the agent's click or fill may have moved the
+  page's focus to another field, where the person's paste would land (`edit_refused` in
+  `app/browser/input.rs`).
+- **A keyboard macro** records these keys as any, and its replay does them in the page selected
+  then: the macro is the person's.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state and configuration
+  directory, a page on 127.0.0.1 whose script sent its events and values to its server, keys
+  through `post-native-keys`): `M-v` in an `input` pasted a fixed string put on the clipboard,
+  with no `keydown` in the page; `M-a` and `C-w` in a `textarea` cut its text to the clipboard,
+  `M-z` brought it back and `browser-redo` cut it again; in a password field `M-a`, `M-c` and
+  `C-w` copied and cut nothing, firing no event, and `M-v` pasted; outside a field `M-a` and
+  `M-c` copied the page's text; after a key the page took, `navigator.clipboard.readText()` was
+  refused (`NotAllowedError`); `M-x` opened oso's prompt; on an agent's page (`agent_sites`
+  holding 127.0.0.1, opened by a test client's `browser_open`) `M-v` pasted nothing and the
+  echo area said why.
+- **New public items:** in oso-browser, `Cef::edit` and `Edit`; in oso-core,
+  `BrowserRequest::Edit { page, edit }` and `PageEdit`.

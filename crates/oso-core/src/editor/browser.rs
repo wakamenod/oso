@@ -1,10 +1,10 @@
 //! The browser's page buffers (ADR 0206, B2), and what commands ask of the host for the
 //! browser: an address to read, with the history as its completion, and to open in a new page
 //! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
-//! the history to forget, the next key to send to it as it is (B3a), link hints with the
-//! letters typed at them (B4b), its updater to look for a new CEF build now rather than at its
-//! next daily check, and, for installing a build (step B7b), the question, its answer, and a
-//! rollback; and an extension's page to choose and open (B5).
+//! the history to forget, the next key to send to it as it is (B3a), an Edit menu item to do in
+//! it, link hints with the letters typed at them (B4b), its updater to look for a new CEF build
+//! now rather than at its next daily check, and, for installing a build (step B7b), the
+//! question, its answer, and a rollback; and an extension's page to choose and open (B5).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -57,6 +57,9 @@ pub enum BrowserRequest {
     OpenInBrave(BufferId),
     /// Send the next key to the selected page as it is, though oso keeps it (`browser-quote-key`).
     QuoteNext,
+    /// Copy, cut, paste, select all, undo or redo in the page buffer's page, where its focus is
+    /// (`browser-copy` and its kin).
+    Edit { page: BufferId, edit: PageEdit },
     /// Look for a new CEF build now (`browser-update-check`, step B7).
     UpdateCheck,
     /// Ask the person now whether to install the build that waits (`browser-update-install`,
@@ -86,6 +89,17 @@ pub enum BrowserRequest {
     AgentSitesPrompt,
     /// Forget the host the prompt's row names: agents are asked again before they open it.
     ForgetAgentSite(String),
+}
+
+/// What [`BrowserRequest::Edit`] does in a page, as the Edit menu's items do in a browser.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageEdit {
+    Copy,
+    Cut,
+    Paste,
+    SelectAll,
+    Undo,
+    Redo,
 }
 
 impl Editor {

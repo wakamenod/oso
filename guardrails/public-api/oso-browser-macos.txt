@@ -348,6 +348,22 @@ pub fn oso_browser::DownloadState::eq(&self, &oso_browser::DownloadState) -> boo
 impl core::fmt::Debug for oso_browser::DownloadState
 pub fn oso_browser::DownloadState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_browser::DownloadState
+pub enum oso_browser::Edit
+pub oso_browser::Edit::Copy
+pub oso_browser::Edit::Cut
+pub oso_browser::Edit::Paste
+pub oso_browser::Edit::Redo
+pub oso_browser::Edit::SelectAll
+pub oso_browser::Edit::Undo
+impl core::clone::Clone for oso_browser::Edit
+pub fn oso_browser::Edit::clone(&self) -> oso_browser::Edit
+impl core::cmp::Eq for oso_browser::Edit
+impl core::cmp::PartialEq for oso_browser::Edit
+pub fn oso_browser::Edit::eq(&self, &oso_browser::Edit) -> bool
+impl core::fmt::Debug for oso_browser::Edit
+pub fn oso_browser::Edit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_browser::Edit
+impl core::marker::StructuralPartialEq for oso_browser::Edit
 pub enum oso_browser::Event
 pub oso_browser::Event::Address
 pub oso_browser::Event::Address::address: alloc::string::String
@@ -512,6 +528,8 @@ pub fn oso_browser::Cef::choose_files(&self, u32, &[std::path::PathBuf])
 impl oso_browser::Cef
 pub fn oso_browser::Cef::download_to(&self, u32, &std::path::Path)
 pub fn oso_browser::Cef::refuse_download(&self, u32)
+impl oso_browser::Cef
+pub fn oso_browser::Cef::edit(&self, oso_browser::PageId, oso_browser::Edit)
 pub struct oso_browser::Framework
 impl oso_browser::Framework
 pub unsafe fn oso_browser::Framework::initialize(self, &oso_browser::Settings, impl core::ops::function::Fn(core::time::Duration) + core::marker::Send + core::marker::Sync + 'static, impl core::ops::function::Fn(oso_browser::Event) + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<oso_browser::Cef, oso_browser::InitError>

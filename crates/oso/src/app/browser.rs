@@ -335,6 +335,7 @@ impl App {
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::CopyAddress(_)
+                | BrowserRequest::Edit { .. }
                 | BrowserRequest::QuoteNext => self.page_request(&request),
                 BrowserRequest::OpenInBrave(buffer) => self.page_in_brave(buffer),
                 BrowserRequest::Lend(_)

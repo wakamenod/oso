@@ -22,6 +22,7 @@ use std::time::Duration;
 
 mod agent;
 mod downloads;
+pub(crate) mod edit;
 mod questions;
 
 use crate::capi::{

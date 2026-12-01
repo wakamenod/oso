@@ -205,6 +205,7 @@ impl App {
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::CopyAddress(_)
+                | BrowserRequest::Edit { .. }
                 | BrowserRequest::OpenInBrave(_)
                 | BrowserRequest::Lend(_)
                 | BrowserRequest::EndLoan(_)

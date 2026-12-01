@@ -4,14 +4,16 @@
 //! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
 //! label its links for link hints (B4b), whose own keys follow while they are up. `t` reads its
 //! text into a buffer of its own (B4c), whose `RET` follows a link mark. `&` opens it in Brave
-//! (B4f). `a` lends the page to an agent, or ends its loan (B6c). Each is `Person`: it acts on
-//! a page, which agents never get.
+//! (B4f). `a` lends the page to an agent, or ends its loan (B6c). The Edit menu's items have
+//! the Mac's keys, Command being Meta, in a field or not: `M-c` copies, `M-v` pastes, `M-a`
+//! selects all, `M-z` undoes and `M-Z` redoes; `C-w` cuts, as `M-x` is oso's. Each is `Person`:
+//! it acts on a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
 use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::BrowserRequest;
+use oso_core::editor::{BrowserRequest, PageEdit};
 
 use super::{ADDRESS_HISTORY, typed};
 
@@ -39,7 +41,8 @@ pub const LEND_ANSWER: &str = "browser-lend-to";
 pub const LEND_YES: &str = "browser-lend-page-confirmed";
 
 /// The keys of a page buffer, above the global ones. The letters are oso's only while the
-/// page's focus is outside a field; `C-q` always is.
+/// page's focus is outside a field; `C-q` and the Edit menu's keys always are
+/// (`dispatch::page`).
 pub const KEYS: &[(&str, &str)] = &[
     ("f", "browser-link-hints"),
     ("F", "browser-link-hints-new-page"),
@@ -53,6 +56,12 @@ pub const KEYS: &[(&str, &str)] = &[
     ("t", "browser-page-text"),
     ("a", "browser-lend-page"),
     ("C-q", "browser-quote-key"),
+    ("M-c", "browser-copy"),
+    ("C-w", "browser-cut"),
+    ("M-v", "browser-paste"),
+    ("M-a", "browser-select-all"),
+    ("M-z", "browser-undo"),
+    ("M-Z", "browser-redo"),
 ];
 
 /// A page buffer's commands.
@@ -122,6 +131,54 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: quote_key,
+        state: None,
+    },
+    Command {
+        name: "browser-copy",
+        doc: "Copy what is selected in the selected web page to the clipboard, as a browser's Edit menu does.\n\nNothing is copied from a password field. M-c, Command-C on a Mac, in a field or not. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: copy,
+        state: None,
+    },
+    Command {
+        name: "browser-cut",
+        doc: "Cut what is selected in the selected web page's field to the clipboard, as a browser's Edit menu does.\n\nNothing is cut from a password field. C-w, as M-x, Command-X on a Mac, is oso's. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: cut,
+        state: None,
+    },
+    Command {
+        name: "browser-paste",
+        doc: "Paste the clipboard's text into the selected web page's field, as a browser's Edit menu does.\n\nM-v, Command-V on a Mac, in a field or not. As in a browser, the page reads what is pasted, also outside a field. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: paste,
+        state: None,
+    },
+    Command {
+        name: "browser-select-all",
+        doc: "Select all of the selected web page's field, or of the page outside a field, as a browser's Edit menu does.\n\nM-a, Command-A on a Mac. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: select_all,
+        state: None,
+    },
+    Command {
+        name: "browser-undo",
+        doc: "Undo the last change in the selected web page's field, as a browser's Edit menu does.\n\nM-z, Command-Z on a Mac. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: undo,
+        state: None,
+    },
+    Command {
+        name: "browser-redo",
+        doc: "Redo the change browser-undo undid in the selected web page's field, as a browser's Edit menu does.\n\nM-Z, Command-Shift-Z on a Mac. Not on an agent's page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: redo,
         state: None,
     },
     Command {
@@ -280,6 +337,39 @@ fn copy_address(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, BrowserRequest::CopyAddress)
 }
 
+/// Asks the host to do `edit` in the selected page.
+fn edit(ctx: &mut Ctx<'_>, edit: PageEdit) -> Result<(), CommandError> {
+    let page = selected_page(ctx)?;
+    ctx.editor
+        .request_browser(BrowserRequest::Edit { page, edit });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn copy(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::Copy)
+}
+
+fn cut(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::Cut)
+}
+
+fn paste(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::Paste)
+}
+
+fn select_all(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::SelectAll)
+}
+
+fn undo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::Undo)
+}
+
+fn redo(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    edit(ctx, PageEdit::Redo)
+}
+
 fn quote_key(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     selected_page(ctx)?;
     ctx.editor.request_browser(BrowserRequest::QuoteNext);
@@ -373,7 +463,7 @@ fn lend_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 mod tests {
     use crate::commands::tests::{editor, run};
     use oso_core::command::Args;
-    use oso_core::editor::BrowserRequest;
+    use oso_core::editor::{BrowserRequest, PageEdit};
 
     #[test]
     fn a_page_s_commands_ask_the_host_for_the_selected_page_only() {
@@ -448,5 +538,34 @@ mod tests {
             }]
         );
         assert!(editor.take_browser_requests().is_empty());
+    }
+
+    #[test]
+    fn the_edit_menu_s_commands_ask_the_host_for_the_selected_page_only() {
+        let names = [
+            ("browser-copy", PageEdit::Copy),
+            ("browser-cut", PageEdit::Cut),
+            ("browser-paste", PageEdit::Paste),
+            ("browser-select-all", PageEdit::SelectAll),
+            ("browser-undo", PageEdit::Undo),
+            ("browser-redo", PageEdit::Redo),
+        ];
+        let mut editor = editor("text");
+        for (name, _) in names {
+            let (result, _) = run(&mut editor, name, Args::NONE);
+            assert!(result.is_err(), "{name} outside a page");
+        }
+        assert!(editor.take_browser_requests().is_empty());
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (name, edit) in names {
+            let (result, _) = run(&mut editor, name, Args::NONE);
+            assert_eq!(result, Ok(()), "{name}");
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Edit { page, edit }],
+                "{name}"
+            );
+        }
     }
 }
