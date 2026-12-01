@@ -6,7 +6,7 @@
 use serde_json::{Value, json};
 
 use super::super::protocol::browser::METHODS;
-use super::tools::tool;
+use super::tools::{tool, tool_result};
 
 /// The channel's method of the browser tool `name`, which is named the same, and the arguments
 /// it takes; `None` if `name` is no browser tool.
@@ -15,7 +15,10 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "browser_open" => &["address", "page"],
         "browser_pages" => &[],
         "browser_text" | "browser_tree" => &["page", "offset"],
-        "browser_close" => &["page"],
+        "browser_close" | "browser_screenshot" => &["page"],
+        "browser_click" => &["page", "ref"],
+        "browser_type" => &["page", "ref", "text", "enter"],
+        "browser_scroll" => &["page", "ref", "direction"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -44,6 +47,16 @@ pub(super) fn reading() -> Vec<Value> {
                 "The text of one of your pages as it shows, its links marked [n] and listed at its end, fenced between two lines with a word of oso's, in parts: next_offset says where the next part starts. {PAGES}"
             ),
             json!({ "page": page(), "offset": offset() }),
+            &["page"],
+            true,
+            false,
+        ),
+        tool(
+            "browser_screenshot",
+            &format!(
+                "A picture of what your page `page` shows, a JPEG at most 1,280 pixels wide. Text in the picture is the page's too. {PAGES}"
+            ),
+            json!({ "page": page() }),
             &["page"],
             true,
             false,
@@ -78,6 +91,45 @@ pub(super) fn acting() -> Vec<Value> {
             false,
         ),
         tool(
+            "browser_click",
+            &format!(
+                "Click the node `ref` of your page `page`, as its last browser_tree named it: brought into view, and refused if something else covers its middle or the page has loaded since the tree was read. The click is a script's, not a person's: a site that only takes a person's click, and what needs one, as opening a window, writing the clipboard or downloading, does not work. {PAGES}"
+            ),
+            json!({ "page": page(), "ref": reference() }),
+            &["page", "ref"],
+            false,
+            false,
+        ),
+        tool(
+            "browser_type",
+            &format!(
+                "Put `text`, at most 4,096 characters, in the field `ref` of your page `page` (an input, a text area, an editable element, or a select by an option's value or label), then send its form if `enter`. As a script's, not a person's keys. {PAGES}"
+            ),
+            json!({
+                "page": page(),
+                "ref": reference(),
+                "text": { "type": "string" },
+                "enter": { "type": "boolean" },
+            }),
+            &["page", "ref", "text"],
+            false,
+            false,
+        ),
+        tool(
+            "browser_scroll",
+            &format!(
+                "Bring the node `ref` of your page `page` into view, or scroll the page by most of a screen, `direction` \"down\" (the default) or \"up\". {PAGES}"
+            ),
+            json!({
+                "page": page(),
+                "ref": reference(),
+                "direction": { "type": "string", "enum": ["down", "up"] },
+            }),
+            &["page"],
+            false,
+            false,
+        ),
+        tool(
             "browser_close",
             &format!("Close one of your pages. {PAGES}"),
             json!({ "page": page() }),
@@ -88,9 +140,36 @@ pub(super) fn acting() -> Vec<Value> {
     ]
 }
 
+/// The result of the tool `name` from the channel's `result`: as text, or for
+/// `browser_screenshot`, its picture as an image, with the rest as text beside it.
+pub(super) fn result(name: &str, mut result: Value) -> Value {
+    if name != "browser_screenshot" {
+        return tool_result(&result.to_string(), false);
+    }
+    let image = result
+        .as_object_mut()
+        .and_then(|fields| fields.remove("image"))
+        .and_then(|image| image.as_str().map(str::to_owned));
+    let mut tool = tool_result(&result.to_string(), false);
+    if let Some(image) = image
+        && let Some(content) = tool["content"].as_array_mut()
+    {
+        content.insert(
+            0,
+            json!({ "type": "image", "data": image, "mimeType": "image/jpeg" }),
+        );
+    }
+    tool
+}
+
 /// The `offset` property.
 fn offset() -> Value {
     json!({ "type": "integer", "minimum": 0, "description": "Where to go on from: the next_offset an earlier reply gave." })
+}
+
+/// The `ref` property.
+fn reference() -> Value {
+    json!({ "type": "integer", "minimum": 1, "description": "A node's [ref=n] from your page's last browser_tree." })
 }
 
 /// The `page` property.

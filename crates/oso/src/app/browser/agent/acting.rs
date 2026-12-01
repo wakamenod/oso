@@ -1,0 +1,534 @@
+//! What an agent does in its pages (ADR 0206, "The agent", B6b, the author's Q1 (a)): a click, a
+//! field filled and its form sent, a scroll, by a node its last tree named, and a picture of
+//! the page. Every act is one of `oso_browser::scripts`' fixed acts, called in an isolated
+//! world of the page's main frame on the node (`DOM.resolveNode`, `Runtime.callFunctionOn`),
+//! synthetic: no user activation, so that nothing the page may do only after a person's click
+//! or key, as writing the clipboard, opening a window or downloading, follows an agent's act.
+//! oso never sends an agent's page input events of its own (`Input.*`), which Chromium takes as
+//! a person's.
+//!
+//! Must not depend on: CEF's own types; the browser crate writes the requests.
+//!
+//! - A node is named by its reference in the page's last tree, kept while the page shows the
+//!   same address and has not loaded since; else the agent reads the tree again.
+//! - What an agent types goes to the page only as a JSON string argument of the fixed act.
+//! - Answers are read in their expected shape only, carrying the word given the act; small
+//!   ones on the UI thread, at most [`MOST_SMALL`]; the picture on `oso-agent-shot`, at most
+//!   [`MOST_SHOT`], given back only if its base64 is at most [`MOST_IMAGE`].
+//! - One act a page at a time; a load of the page ends it.
+
+use std::sync::mpsc::Sender;
+use std::time::Instant;
+
+use oso_browser::PageId;
+use oso_browser::devtools::Request;
+use oso_browser::scripts::Call as Script;
+use oso_core::buffer::BufferId;
+use serde_json::{Value, json};
+
+use super::super::world::{carries, main_frame, nonce, value};
+use super::{NO_PAGE, WAIT, fence};
+use crate::app::App;
+use crate::channel::{Connection, Reply};
+
+/// The most bytes of an answer read on the UI thread.
+const MOST_SMALL: usize = 64 << 10;
+/// The most bytes of a picture's answer read.
+const MOST_SHOT: usize = 4 << 20;
+/// The most base64 bytes of a picture given back, within the channel's line of 1 MiB.
+const MOST_IMAGE: usize = 900 << 10;
+/// The widest picture, in its own pixels (the author's Q2 (a)).
+const WIDEST: f64 = 1280.0;
+/// The longest object id taken from an answer.
+const MOST_OBJECT: usize = 256;
+
+/// What an agent asked for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::app) enum Act {
+    Click(i64),
+    Type {
+        node: i64,
+        text: String,
+        enter: bool,
+    },
+    ScrollTo(i64),
+    ScrollPage {
+        down: bool,
+    },
+    Shot,
+}
+
+impl Act {
+    /// The node it is done on, if any.
+    fn node(&self) -> Option<i64> {
+        match *self {
+            Self::Click(node) | Self::Type { node, .. } | Self::ScrollTo(node) => Some(node),
+            Self::ScrollPage { .. } | Self::Shot => None,
+        }
+    }
+}
+
+/// Which answer an act awaits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    Frame,
+    World,
+    Resolve,
+    Act,
+    Submit,
+    Viewport,
+    Capture,
+}
+
+/// An act on its way.
+pub(in crate::app) struct Acting {
+    page: PageId,
+    buffer: BufferId,
+    act: Act,
+    word: String,
+    step: Step,
+    awaited: Option<(u32, Instant)>,
+    reply: Sender<Reply>,
+    frame: String,
+    context: Option<i64>,
+    object: String,
+    /// The clip a picture is taken at: width, height and scale.
+    clip: (f64, f64, f64),
+}
+
+impl App {
+    /// An act of `connection`'s on its page `page`, by the node `reference` of its last tree.
+    pub(in crate::app) fn agent_act(
+        &mut self,
+        connection: Connection,
+        page: u64,
+        (act, reference): (Act, Option<usize>),
+        reply: Sender<Reply>,
+    ) {
+        match self.agent_act_start(connection, page, act, reference) {
+            Ok((id, buffer, act, context)) => {
+                let first = if context.is_some() {
+                    after_world(&act)
+                } else {
+                    Step::Frame
+                };
+                self.browser.agent.acting.push(Acting {
+                    page: id,
+                    buffer,
+                    act,
+                    word: nonce(),
+                    step: first,
+                    awaited: None,
+                    reply,
+                    frame: String::new(),
+                    context,
+                    object: String::new(),
+                    clip: (0.0, 0.0, 1.0),
+                });
+                self.act_send(self.browser.agent.acting.len() - 1, first);
+            }
+            Err(why) => {
+                let _ = reply.send(Err(why.into()));
+            }
+        }
+    }
+
+    /// The act's start, or why it cannot be done: the page is not the connection's, not open,
+    /// loading, already acted on, or the reference names no node of its last tree.
+    fn agent_act_start(
+        &mut self,
+        connection: Connection,
+        page: u64,
+        act: Act,
+        reference: Option<usize>,
+    ) -> Result<(PageId, BufferId, Act, Option<i64>), &'static str> {
+        let buffer = self.agent_page_of(connection, page).ok_or(NO_PAGE)?;
+        let (id, address, loading) = {
+            let engine = self.browser.engine.borrow();
+            let page = (engine.pages.iter()).find(|page| page.buffer == buffer);
+            let page = page.ok_or(NO_PAGE)?;
+            let id = page
+                .id
+                .ok_or("the page has not opened yet: try again once it has")?;
+            (id, page.address().to_owned(), page.loading.is_some())
+        };
+        if loading && act != Act::Shot {
+            return Err("the page is loading: try again once it has loaded");
+        }
+        if (self.browser.agent.acting.iter()).any(|acting| acting.buffer == buffer) {
+            return Err("the page is being acted on already: try again in a moment");
+        }
+        let act = match (act, reference) {
+            (act, None) => act,
+            (act, Some(reference)) => {
+                let node = self.agent_tree_node(buffer, &address, reference)?;
+                match act {
+                    Act::Click(_) => Act::Click(node),
+                    Act::Type { text, enter, .. } => Act::Type { node, text, enter },
+                    _ => Act::ScrollTo(node),
+                }
+            }
+        };
+        let context = (self.browser.agent.worlds.iter())
+            .find(|(world, _)| *world == buffer)
+            .map(|(_, context)| *context);
+        Ok((id, buffer, act, context))
+    }
+
+    /// Sends the request of `step` for the act at `at`, awaiting its answer.
+    fn act_send(&mut self, at: usize, step: Step) {
+        let acting = &self.browser.agent.acting[at];
+        let (page, word, frame, object) = (
+            acting.page,
+            acting.word.clone(),
+            acting.frame.clone(),
+            acting.object.clone(),
+        );
+        let (context, act, clip) = (acting.context.unwrap_or(0), acting.act.clone(), acting.clip);
+        let call_on = |call| Request::CallOn {
+            object: &object,
+            call,
+        };
+        let request = match (step, &act) {
+            (Step::Frame, _) => Request::FrameTree,
+            (Step::World, _) => Request::CreateWorld { frame: &frame },
+            (Step::Resolve, act) => Request::ResolveNode {
+                node: act.node().unwrap_or(0),
+                context,
+            },
+            (Step::Act, Act::Click(_)) => call_on(Script::AgentClick { nonce: &word }),
+            (Step::Act, Act::Type { text, .. }) => {
+                call_on(Script::AgentFill { text, nonce: &word })
+            }
+            (Step::Act, Act::ScrollTo(_)) => call_on(Script::AgentScroll { nonce: &word }),
+            (Step::Submit, _) => call_on(Script::AgentSubmit { nonce: &word }),
+            (Step::Act, Act::ScrollPage { down }) => Request::Evaluate {
+                context,
+                call: Script::AgentScrollPage {
+                    down: *down,
+                    nonce: &word,
+                },
+            },
+            (_, Act::Shot) if step != Step::Capture => Request::Evaluate {
+                context,
+                call: Script::AgentViewport { nonce: &word },
+            },
+            (_, _) => Request::CaptureClip {
+                width: clip.0,
+                height: clip.1,
+                scale: clip.2,
+            },
+        };
+        let sent = {
+            let engine = self.browser.engine.borrow();
+            (engine.cef.as_ref()).and_then(|cef| cef.devtools(page, request))
+        };
+        let acting = &mut self.browser.agent.acting[at];
+        acting.step = step;
+        match sent {
+            Some(id) => {
+                acting.awaited = Some((id, Instant::now()));
+                self.wake_after(WAIT);
+            }
+            None => self.act_failed(at, "the page could not be acted on"),
+        }
+    }
+
+    /// The answer `id` of `page`, if an act awaits it; else gives it back.
+    pub(super) fn agent_act_answered(
+        &mut self,
+        page: PageId,
+        id: u32,
+        answer: Result<Vec<u8>, String>,
+    ) -> Result<(), Result<Vec<u8>, String>> {
+        let found = self.browser.agent.acting.iter().position(|acting| {
+            acting.page == page && acting.awaited.is_some_and(|(asked, _)| asked == id)
+        });
+        let Some(at) = found else {
+            return Err(answer);
+        };
+        self.browser.agent.acting[at].awaited = None;
+        let step = self.browser.agent.acting[at].step;
+        let most = if step == Step::Capture {
+            MOST_SHOT
+        } else {
+            MOST_SMALL
+        };
+        let Some(bytes) = answer.ok().filter(|bytes| bytes.len() <= most) else {
+            self.act_failed(at, "the page could not be acted on");
+            return Ok(());
+        };
+        if step == Step::Capture {
+            let acting = self.browser.agent.acting.remove(at);
+            let fields = self.agent_act_fields(acting.buffer, "pictured");
+            self.agent_logged(acting.buffer, "browser_screenshot", "");
+            shot_off_thread(acting.reply, fields, bytes);
+            return Ok(());
+        }
+        match serde_json::from_slice::<Value>(&bytes) {
+            Ok(answer) => self.act_answered(at, step, &answer),
+            Err(_) => self.act_failed(at, "the page could not be acted on"),
+        }
+        Ok(())
+    }
+
+    /// The act at `at` got `answer` to `step`: its next step, or its end.
+    fn act_answered(&mut self, at: usize, step: Step, answer: &Value) {
+        let acting = &mut self.browser.agent.acting[at];
+        let next = match step {
+            Step::Frame => main_frame(answer).map(|frame| {
+                acting.frame = frame;
+                Step::World
+            }),
+            Step::World => answer
+                .get("executionContextId")
+                .and_then(Value::as_i64)
+                .map(|context| {
+                    acting.context = Some(context);
+                    after_world(&acting.act)
+                }),
+            Step::Resolve => answer
+                .get("object")
+                .and_then(|object| object.get("objectId"))
+                .and_then(Value::as_str)
+                .filter(|object| !object.is_empty() && object.len() <= MOST_OBJECT)
+                .map(|object| {
+                    acting.object = object.to_owned();
+                    Step::Act
+                }),
+            Step::Act | Step::Submit | Step::Viewport => {
+                return self.act_done(at, step, answer);
+            }
+            Step::Capture => None,
+        };
+        if step == Step::World
+            && let Some(context) = acting.context
+        {
+            let buffer = acting.buffer;
+            let worlds = &mut self.browser.agent.worlds;
+            worlds.retain(|(world, _)| *world != buffer);
+            worlds.push((buffer, context));
+        }
+        match next {
+            Some(next) => self.act_send(at, next),
+            // A node the world no longer knows: the page moved on since its tree was read.
+            None if step == Step::Resolve => {
+                let buffer = self.browser.agent.acting[at].buffer;
+                (self.browser.agent.worlds).retain(|(world, _)| *world != buffer);
+                self.act_failed(at, "the node is gone: read the page's tree again");
+            }
+            None => self.act_failed(at, "the page could not be acted on"),
+        }
+    }
+
+    /// What the fixed act at `at` answered at `step`: the act's end, a form to send, or the
+    /// picture's clip.
+    fn act_done(&mut self, at: usize, step: Step, answer: &Value) {
+        let word = self.browser.agent.acting[at].word.clone();
+        let Some(said) = value(answer).filter(|said| carries(said, &word)) else {
+            return self.act_failed(at, "the page could not be acted on");
+        };
+        let flag = |name: &str| said.get(name).and_then(Value::as_bool) == Some(true);
+        if step == Step::Viewport {
+            return match clip_of(said) {
+                Some(clip) => {
+                    self.browser.agent.acting[at].clip = clip;
+                    self.act_send(at, Step::Capture);
+                }
+                None => self.act_failed(at, "the page could not be pictured"),
+            };
+        }
+        let refused = [
+            ("gone", "the node is gone: read the page's tree again"),
+            (
+                "hidden",
+                "the node is not shown: it has no size on the page",
+            ),
+            (
+                "covered",
+                "something else covers the node's middle: scroll, or read the tree again",
+            ),
+            ("notField", "the node is no field one types in"),
+            (
+                "noOption",
+                "the select has no option of that value or label",
+            ),
+        ];
+        if let Some((_, why)) = refused.iter().find(|(name, _)| flag(name)) {
+            return self.act_failed(at, why);
+        }
+        let act = self.browser.agent.acting[at].act.clone();
+        if step == Step::Act && matches!(act, Act::Type { enter: true, .. }) && flag("filled") {
+            return self.act_send(at, Step::Submit);
+        }
+        let done = match (step, &act) {
+            (Step::Submit, _) => "submitted",
+            (_, Act::Click(_)) => "clicked",
+            (_, Act::Type { .. }) => "filled",
+            _ => "scrolled",
+        };
+        let acting = self.browser.agent.acting.remove(at);
+        let logged = match &act {
+            Act::Type { text, .. } => {
+                format!("browser_type {done} ({} characters)", text.chars().count())
+            }
+            Act::Click(_) => "browser_click".to_owned(),
+            _ => "browser_scroll".to_owned(),
+        };
+        self.agent_logged(acting.buffer, &logged, "");
+        let _ = acting
+            .reply
+            .send(self.agent_act_fields(acting.buffer, done));
+    }
+
+    /// What an act's answer says of the page of `buffer`, and what was `done`.
+    fn agent_act_fields(&self, buffer: BufferId, done: &str) -> Reply {
+        let mut fields = self.agent_fields_of(buffer)?;
+        fields["done"] = json!(done);
+        Ok(fields)
+    }
+
+    /// The act at `at` ends, and its agent is told `why`.
+    fn act_failed(&mut self, at: usize, why: &str) {
+        let acting = self.browser.agent.acting.remove(at);
+        let _ = acting.reply.send(Err(why.into()));
+    }
+
+    /// Ends the acts whose answer has not come in [`WAIT`].
+    pub(super) fn agent_acting_due(&mut self, now: Instant) {
+        while let Some(at) = (self.browser.agent.acting.iter()).position(|acting| {
+            acting
+                .awaited
+                .is_some_and(|(_, since)| now.duration_since(since) >= WAIT)
+        }) {
+            self.act_failed(at, "the page did not answer");
+        }
+    }
+
+    /// A load of the agent's page `id`, of `buffer`, started: its world goes, and its act ends;
+    /// one whose own click or form began the load has done what it was asked.
+    pub(super) fn agent_acts_load(&mut self, id: PageId, buffer: BufferId) {
+        (self.browser.agent.worlds).retain(|(world, _)| *world != buffer);
+        while let Some(at) = (self.browser.agent.acting.iter()).position(|acting| acting.page == id)
+        {
+            let acting = &self.browser.agent.acting[at];
+            let moved = matches!(acting.step, Step::Act | Step::Submit)
+                && matches!(acting.act, Act::Click(_) | Act::Type { .. });
+            if moved {
+                let acting = self.browser.agent.acting.remove(at);
+                let mut fields = self.agent_act_fields(buffer, "done; the page loads");
+                if let Ok(fields) = &mut fields {
+                    fields["loading"] = json!(true);
+                }
+                self.agent_logged(buffer, "browser act: the page loads", "");
+                let _ = acting.reply.send(fields);
+            } else {
+                self.act_failed(at, "the page loaded again: try again once it has loaded");
+            }
+        }
+    }
+
+    /// Ends the acts of agents' pages not in `live`, and lets their worlds go.
+    pub(super) fn agent_acts_gone(&mut self, live: &[BufferId]) {
+        (self.browser.agent.worlds).retain(|(world, _)| live.contains(world));
+        while let Some(at) =
+            (self.browser.agent.acting.iter()).position(|acting| !live.contains(&acting.buffer))
+        {
+            self.act_failed(at, "the page closed");
+        }
+    }
+}
+
+/// The step after an act's world is known.
+fn after_world(act: &Act) -> Step {
+    match act {
+        Act::Click(_) | Act::Type { .. } | Act::ScrollTo(_) => Step::Resolve,
+        Act::ScrollPage { .. } => Step::Act,
+        Act::Shot => Step::Viewport,
+    }
+}
+
+/// The clip of a picture of the view `said` describes: its width and height in CSS pixels, and
+/// the scale that makes it at most [`WIDEST`] of its own pixels wide.
+fn clip_of(said: &Value) -> Option<(f64, f64, f64)> {
+    let number = |name: &str| {
+        said.get(name)
+            .and_then(Value::as_f64)
+            .filter(|n| n.is_finite() && *n > 0.0 && *n <= 100_000.0)
+    };
+    let (width, height, ratio) = (number("width")?, number("height")?, number("ratio")?);
+    let scale = (WIDEST / (width * ratio)).min(1.0);
+    Some((width, height, scale))
+}
+
+/// Reads a picture's answer, `bytes`, on a thread of its own, and replies to the agent with it
+/// in `fields`, or why not.
+fn shot_off_thread(reply: Sender<Reply>, fields: Reply, bytes: Vec<u8>) {
+    let spawned = std::thread::Builder::new()
+        .name("oso-agent-shot".into())
+        .spawn(move || {
+            let image = image_of(&bytes);
+            let _ = reply.send(fields.and_then(|mut fields| {
+                fields["image"] = json!(image?);
+                fields["untrusted"] = json!(fence::UNTRUSTED);
+                Ok(fields)
+            }));
+        });
+    if let Err(error) = spawned {
+        log::warn!("no thread to read an agent's picture: {error}");
+    }
+}
+
+/// The base64 JPEG a `Page.captureScreenshot` answer holds, if it is that and small enough.
+fn image_of(bytes: &[u8]) -> Result<String, String> {
+    let unread = || "the page could not be pictured".to_owned();
+    let answer: Value = serde_json::from_slice(bytes).map_err(|_| unread())?;
+    let data = answer
+        .get("data")
+        .and_then(Value::as_str)
+        .ok_or_else(unread)?;
+    let base64 = |b: u8| b.is_ascii_alphanumeric() || b == b'+' || b == b'/' || b == b'=';
+    if data.is_empty() || !data.bytes().all(base64) {
+        return Err(unread());
+    }
+    if data.len() > MOST_IMAGE {
+        return Err("the picture is too large to give".to_owned());
+    }
+    Ok(data.to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::{MOST_IMAGE, clip_of, image_of};
+
+    #[test]
+    fn a_picture_is_at_most_1280_pixels_wide() {
+        let clip = clip_of(&json!({"width": 1600, "height": 900, "ratio": 2})).unwrap();
+        assert_eq!(clip, (1600.0, 900.0, 0.4));
+        let small = clip_of(&json!({"width": 800, "height": 600, "ratio": 1})).unwrap();
+        assert_eq!(small.2, 1.0);
+        for crafted in [
+            json!({"width": 0, "height": 600, "ratio": 1}),
+            json!({"width": 800, "height": -1, "ratio": 1}),
+            json!({"width": 1e9, "height": 600, "ratio": 1}),
+            json!({"width": "800", "height": 600, "ratio": 1}),
+        ] {
+            assert_eq!(clip_of(&crafted), None, "{crafted}");
+        }
+    }
+
+    #[test]
+    fn only_a_small_base64_picture_is_given() {
+        assert_eq!(
+            image_of(br#"{"data":"/9j/AA=="}"#).as_deref(),
+            Ok("/9j/AA==")
+        );
+        assert!(image_of(br#"{"data":"<script>"}"#).is_err());
+        assert!(image_of(br#"{"data":""}"#).is_err());
+        assert!(image_of(br#"{"other":"AAAA"}"#).is_err());
+        let large = format!(r#"{{"data":"{}"}}"#, "A".repeat(MOST_IMAGE + 4));
+        assert!(image_of(large.as_bytes()).is_err());
+    }
+}

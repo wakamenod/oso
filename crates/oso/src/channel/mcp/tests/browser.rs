@@ -29,7 +29,12 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "worktree_list",
             "space_status",
         ],
-        browser(&["browser_pages", "browser_text", "browser_tree"]),
+        browser(&[
+            "browser_pages",
+            "browser_text",
+            "browser_screenshot",
+            "browser_tree",
+        ]),
         vec![
             "look",
             "change",
@@ -46,7 +51,13 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "session_archive",
             "session_answer",
         ],
-        browser(&["browser_open", "browser_close"]),
+        browser(&[
+            "browser_open",
+            "browser_click",
+            "browser_type",
+            "browser_scroll",
+            "browser_close",
+        ]),
     ]
     .concat()
 }
@@ -84,4 +95,22 @@ fn browser_tools_become_the_channels_methods_of_their_names() {
     );
     assert_eq!(script["error"]["code"], -32602);
     assert_eq!(asked.borrow().calls.len(), 2);
+}
+
+#[test]
+fn a_screenshot_is_an_image_beside_its_text() {
+    let result = super::super::browser_tools::result(
+        "browser_screenshot",
+        json!({ "page": 3, "image": "AAAA" }),
+    );
+    assert_eq!(result["content"][0]["type"], "image");
+    assert_eq!(result["content"][0]["data"], "AAAA");
+    assert_eq!(result["content"][0]["mimeType"], "image/jpeg");
+    assert_eq!(result["content"][1]["text"], r#"{"page":3}"#);
+    let text = super::super::browser_tools::result("browser_screenshot", json!({ "page": 3 }));
+    assert_eq!(text["content"].as_array().map(Vec::len), Some(1));
+    assert_eq!(text["content"][0]["type"], "text");
+    // Only a screenshot's image is one.
+    let other = super::super::browser_tools::result("state", json!({ "image": "AAAA" }));
+    assert_eq!(other["content"][0]["type"], "text");
 }

@@ -11,6 +11,12 @@
 //!   `offset`.
 //! - `browser_tree`: `{"page": 12, "offset": 0}`, its accessibility tree from row `offset`.
 //! - `browser_close`: `{"page": 12}` closes an agent's page.
+//! - `browser_click`: `{"page": 12, "ref": 5}` clicks the node the tree named `[ref=5]` (B6b).
+//! - `browser_type`: `{"page": 12, "ref": 7, "text": "serde", "enter": true}` fills a field
+//!   with `text`, then sends its form if `enter`, which is optional.
+//! - `browser_scroll`: `{"page": 12, "ref": 9}` brings a node into view, or `{"page": 12,
+//!   "direction": "up"}` scrolls the page, down unless it says up.
+//! - `browser_screenshot`: `{"page": 12}`, a JPEG of what the page shows.
 
 use serde_json::{Map, Value};
 
@@ -18,13 +24,20 @@ use super::only;
 use super::sessions::Hold;
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 5] = [
+pub const METHODS: [&str; 9] = [
     "browser_open",
     "browser_pages",
     "browser_text",
     "browser_tree",
     "browser_close",
+    "browser_click",
+    "browser_type",
+    "browser_scroll",
+    "browser_screenshot",
 ];
+
+/// The most characters an agent types into a field at once, as the script takes.
+pub const MAX_TYPED_CHARS: usize = 4096;
 
 /// The longest address taken, in bytes, as the person's address prompt takes.
 pub const MAX_ADDRESS: usize = 4096;
@@ -42,6 +55,23 @@ pub enum Call {
     Tree { page: u64, offset: usize },
     /// Closes the agent's page `page`.
     Close { page: u64 },
+    /// Clicks the node `reference` of the agent's page `page`'s last tree (B6b).
+    Click { page: u64, reference: usize },
+    /// Fills the field `reference` with `text`, then sends its form if `enter`.
+    Type {
+        page: u64,
+        reference: usize,
+        text: String,
+        enter: bool,
+    },
+    /// Brings the node `reference` into view, or with none scrolls the page, `down` or up.
+    Scroll {
+        page: u64,
+        reference: Option<usize>,
+        down: bool,
+    },
+    /// A JPEG of what the agent's page `page` shows.
+    Screenshot { page: u64 },
 }
 
 impl Call {
@@ -53,6 +83,10 @@ impl Call {
             Self::Text { .. } => "browser_text",
             Self::Tree { .. } => "browser_tree",
             Self::Close { .. } => "browser_close",
+            Self::Click { .. } => "browser_click",
+            Self::Type { .. } => "browser_type",
+            Self::Scroll { .. } => "browser_scroll",
+            Self::Screenshot { .. } => "browser_screenshot",
         }
     }
 
@@ -65,10 +99,17 @@ impl Call {
         }
     }
 
-    /// Whether it changes what the agent's pages show, as `browser_open` and `browser_close`
-    /// do; the others only read.
+    /// Whether it changes what the agent's pages show, as opening, closing and acting do; the
+    /// others only read.
     pub fn changes(&self) -> bool {
-        matches!(self, Self::Open { .. } | Self::Close { .. })
+        matches!(
+            self,
+            Self::Open { .. }
+                | Self::Close { .. }
+                | Self::Click { .. }
+                | Self::Type { .. }
+                | Self::Scroll { .. }
+        )
     }
 }
 
@@ -107,8 +148,83 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
                 page: page(params, method)?,
             })
         }),
+        "browser_click" => only(params, method, &["page", "ref"]).and_then(|()| {
+            Ok(Call::Click {
+                page: page(params, method)?,
+                reference: reference(params, method)?
+                    .ok_or_else(|| format!("{method} needs \"ref\", a node's from browser_tree"))?,
+            })
+        }),
+        "browser_type" => parse_type(params, method),
+        "browser_scroll" => parse_scroll(params, method),
+        "browser_screenshot" => only(params, method, &["page"]).and_then(|()| {
+            Ok(Call::Screenshot {
+                page: page(params, method)?,
+            })
+        }),
         _ => return None,
     })
+}
+
+/// The parameters of `browser_type`.
+fn parse_type(params: &Map<String, Value>, method: &str) -> Result<Call, String> {
+    only(params, method, &["page", "ref", "text", "enter"]).and_then(|()| {
+        let text = match params.get("text") {
+            Some(Value::String(text)) if text.chars().count() <= MAX_TYPED_CHARS => text.clone(),
+            Some(Value::String(_)) => {
+                return Err(format!(
+                    "{method} types at most {MAX_TYPED_CHARS} characters"
+                ));
+            }
+            _ => return Err(format!("{method} needs a string parameter \"text\"")),
+        };
+        let enter = match params.get("enter") {
+            None | Some(Value::Null) => false,
+            Some(Value::Bool(enter)) => *enter,
+            Some(_) => return Err(format!("{method}'s \"enter\" must be true or false")),
+        };
+        Ok(Call::Type {
+            page: page(params, method)?,
+            reference: reference(params, method)?
+                .ok_or_else(|| format!("{method} needs \"ref\", a field's from browser_tree"))?,
+            text,
+            enter,
+        })
+    })
+}
+
+/// The parameters of `browser_scroll`.
+fn parse_scroll(params: &Map<String, Value>, method: &str) -> Result<Call, String> {
+    only(params, method, &["page", "ref", "direction"]).and_then(|()| {
+        let down = match params.get("direction") {
+            None | Some(Value::Null) => true,
+            Some(Value::String(direction)) if direction == "down" => true,
+            Some(Value::String(direction)) if direction == "up" => false,
+            Some(_) => return Err(format!("{method}'s \"direction\" is \"up\" or \"down\"")),
+        };
+        let reference = reference(params, method)?;
+        if reference.is_some() && params.get("direction").is_some_and(|d| !d.is_null()) {
+            return Err(format!("{method} takes \"ref\" or \"direction\", not both"));
+        }
+        Ok(Call::Scroll {
+            page: page(params, method)?,
+            reference,
+            down,
+        })
+    })
+}
+
+/// The node `params` names by its `ref`, a number from 1, if it names one.
+fn reference(params: &Map<String, Value>, method: &str) -> Result<Option<usize>, String> {
+    match params.get("ref") {
+        None | Some(Value::Null) => Ok(None),
+        Some(reference) => reference
+            .as_u64()
+            .filter(|&n| n >= 1)
+            .and_then(|n| usize::try_from(n).ok())
+            .map(Some)
+            .ok_or_else(|| format!("{method}'s \"ref\" is a number from browser_tree's [ref=n]")),
+    }
 }
 
 /// The page `params` names, as `browser_pages` gives it.
@@ -134,7 +250,7 @@ fn offset(params: &Map<String, Value>, method: &str) -> Result<usize, String> {
 mod tests {
     use serde_json::{Map, Value, json};
 
-    use super::{Call, Hold, MAX_ADDRESS, METHODS, parse};
+    use super::{Call, Hold, MAX_ADDRESS, MAX_TYPED_CHARS, METHODS, parse};
 
     fn params(value: Value) -> Map<String, Value> {
         match value {
@@ -158,6 +274,13 @@ mod tests {
             call("browser_text", json!({"page": 3, "offset": 10})),
             call("browser_tree", json!({"page": 3})),
             call("browser_close", json!({"page": 3})),
+            call("browser_click", json!({"page": 3, "ref": 5})),
+            call(
+                "browser_type",
+                json!({"page": 3, "ref": 7, "text": "serde", "enter": true}),
+            ),
+            call("browser_scroll", json!({"page": 3, "direction": "up"})),
+            call("browser_screenshot", json!({"page": 3})),
         ];
         assert_eq!(
             calls,
@@ -173,7 +296,31 @@ mod tests {
                 }),
                 Ok(Call::Tree { page: 3, offset: 0 }),
                 Ok(Call::Close { page: 3 }),
+                Ok(Call::Click {
+                    page: 3,
+                    reference: 5
+                }),
+                Ok(Call::Type {
+                    page: 3,
+                    reference: 7,
+                    text: "serde".into(),
+                    enter: true
+                }),
+                Ok(Call::Scroll {
+                    page: 3,
+                    reference: None,
+                    down: false
+                }),
+                Ok(Call::Screenshot { page: 3 }),
             ]
+        );
+        assert_eq!(
+            call("browser_scroll", json!({"page": 3, "ref": 9})),
+            Ok(Call::Scroll {
+                page: 3,
+                reference: Some(9),
+                down: true
+            })
         );
         for (call, method) in calls.iter().zip(METHODS) {
             assert_eq!(call.as_ref().map(Call::method), Ok(method));
@@ -210,6 +357,24 @@ mod tests {
             ("browser_text", json!({"page": -1})),
             ("browser_tree", json!({"page": 1, "offset": -1})),
             ("browser_close", json!({"page": 1.5})),
+            ("browser_click", json!({"page": 1})),
+            ("browser_click", json!({"page": 1, "ref": 0})),
+            ("browser_click", json!({"page": 1, "ref": 2, "script": "x"})),
+            ("browser_type", json!({"page": 1, "ref": 2})),
+            (
+                "browser_type",
+                json!({"page": 1, "ref": 2, "text": "x".repeat(MAX_TYPED_CHARS + 1)}),
+            ),
+            (
+                "browser_type",
+                json!({"page": 1, "ref": 2, "text": "x", "enter": "yes"}),
+            ),
+            ("browser_scroll", json!({"page": 1, "direction": "left"})),
+            (
+                "browser_scroll",
+                json!({"page": 1, "ref": 2, "direction": "up"}),
+            ),
+            ("browser_screenshot", json!({})),
         ] {
             assert!(call(method, value.clone()).is_err(), "{method} {value}");
         }
@@ -223,6 +388,14 @@ mod tests {
         };
         assert!(open.changes());
         assert!(Call::Close { page: 1 }.changes());
+        assert!(
+            Call::Click {
+                page: 1,
+                reference: 1
+            }
+            .changes()
+        );
+        assert!(!Call::Screenshot { page: 1 }.changes());
         assert_eq!(open.hold(), Hold::Person);
         assert_eq!(Call::Pages.hold(), Hold::Usual);
         for reads in [

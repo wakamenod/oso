@@ -1877,8 +1877,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   refused, none asked of the person. What it reads, a page's text or its accessibility tree, is
   fenced with a word drawn for each reply, its hidden characters shown, cut in parts, read off
   the UI thread. Every act is a row in `*Browser log*`, withheld from agents, its addresses
-  without query or fragment. *Proposed* (B6b, B6c): it clicks and types by a node the tree
-  named, and never runs a script; a person's page is its own only while a `Person` command
+  without query or fragment. It clicks, fills fields, scrolls and takes pictures by a node the tree named (B6b), each a
+  fixed script of oso's in an isolated world, synthetic: never an input event, which Chromium
+  takes as a person's and after which a page may write the clipboard, open a window or
+  download, so none of those follows an agent's act; what it types goes to the page only as a
+  string argument. *Proposed* (B6c): a person's page is its own only while a `Person` command
   lends it, until the page goes to another host.
 - **Updates.** The person's own responsibility for now (Q9):
   - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each

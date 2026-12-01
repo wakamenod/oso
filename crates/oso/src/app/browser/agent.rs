@@ -17,7 +17,9 @@
 //! - Every act is a row in `*Browser log*`, with the page and the address without its query or
 //!   fragment, which may hold a token.
 
+mod acting;
 mod fence;
+mod logging;
 mod reading;
 mod start;
 mod tree;
@@ -25,7 +27,7 @@ mod tree;
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
-use oso_browser::{AgentRefusal, PageId};
+use oso_browser::PageId;
 use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
@@ -67,6 +69,9 @@ pub(super) struct AgentWork {
     next_owner: u64,
     /// The `browser_open` that waits for the person to start the browser.
     start: Option<start::Question>,
+    /// Acts on their way, and each page's world they are done in (B6b).
+    acting: Vec<acting::Acting>,
+    worlds: Vec<(BufferId, i64)>,
 }
 
 /// A `browser_open` that waits for its page to load.
@@ -98,6 +103,34 @@ impl App {
                 return self.agent_read(connection, page, reading::Kind::Tree, offset, reply);
             }
             Call::Close { page } => self.agent_close_page(connection, page),
+            Call::Click { page, reference } => {
+                let act = (acting::Act::Click(0), Some(reference));
+                return self.agent_act(connection, page, act, reply);
+            }
+            Call::Type {
+                page,
+                reference,
+                text,
+                enter,
+            } => {
+                let act = acting::Act::Type {
+                    node: 0,
+                    text,
+                    enter,
+                };
+                return self.agent_act(connection, page, (act, Some(reference)), reply);
+            }
+            Call::Scroll {
+                page,
+                reference,
+                down,
+            } => {
+                let act = (acting::Act::ScrollPage { down }, reference);
+                return self.agent_act(connection, page, act, reply);
+            }
+            Call::Screenshot { page } => {
+                return self.agent_act(connection, page, (acting::Act::Shot, None), reply);
+            }
         };
         let _ = reply.send(answer);
     }
@@ -459,6 +492,7 @@ impl App {
             self.agent_open_answered(buffer, fields);
         }
         self.agent_reading_due(now);
+        self.agent_acting_due(now);
     }
 
     /// The fields of the agent's page of `buffer`, as an open's answer gives them.
@@ -511,93 +545,10 @@ impl App {
             self.agent_open_answered(buffer, fields);
         }
     }
-
-    /// CEF stopped an agent's page going to an address (`Event::AgentRefused`).
-    pub(super) fn agent_page_refused(&mut self, event: oso_browser::Event) {
-        let oso_browser::Event::AgentRefused {
-            page: id,
-            address,
-            refusal,
-        } = event
-        else {
-            return;
-        };
-        let Some(buffer) = self.agent_buffer(id) else {
-            return;
-        };
-        let what = match refusal {
-            AgentRefusal::MainFrame => "the page",
-            AgentRefusal::Frame => "a frame",
-            AgentRefusal::Popup => "a new window",
-        };
-        let host = super::names::host_of(&address).unwrap_or_else(|| "an address".into());
-        let said = format!("{what} at {host}, which is not on the list");
-        self.agent_logged(buffer, &format!("refused {what}"), &address);
-        let refused = &mut self.browser.agent.refused;
-        refused.push((buffer, fence::line(&said)));
-        if refused.iter().filter(|(page, _)| *page == buffer).count() > MOST_REFUSED
-            && let Some(oldest) = refused.iter().position(|(page, _)| *page == buffer)
-        {
-            refused.remove(oldest);
-        }
-        if refusal == AgentRefusal::MainFrame {
-            let said = format!(
-                "{}: {}",
-                fence::line(&said),
-                "ask the person to list the site in [browser] agent_sites if it should open"
-            );
-            self.agent_open_answered(buffer, Err(said));
-        }
-    }
-
-    /// What a page was refused (B4d): said once a load in the echo area, but for an agent's
-    /// page, whose refusals are its agent's, logged only (B6a).
-    pub(super) fn refused_told(&mut self, id: PageId, refusal: &oso_browser::Refusal) {
-        match self.agent_buffer(id) {
-            Some(buffer) => self.agent_logged(buffer, &format!("refused {refusal:?}"), ""),
-            None => self.page_refused(id, refusal),
-        }
-    }
-
-    /// A row of `*Browser log*`: when, what, the page's buffer and the address without its query
-    /// or fragment.
-    fn agent_logged(&mut self, buffer: BufferId, what: &str, address: &str) {
-        let name = (self.editor.buffer(buffer))
-            .map_or_else(|| "a page".to_owned(), |buffer| buffer.name().to_owned());
-        let time = self.agent_log_time();
-        let row = if address.is_empty() {
-            format!("{time}  {name}  {what}")
-        } else {
-            format!("{time}  {name}  {what}  {}", logged(address))
-        };
-        self.editor.browser_log(&row);
-    }
 }
 
 /// What a refusal says of a page that is not the agent's.
 const NO_PAGE: &str = "no page of yours has that id: see browser_pages";
 
-/// `address` as `*Browser log*` keeps it: without its query or its fragment, which may hold a
-/// token, on one line, at most 300 characters.
-fn logged(address: &str) -> String {
-    let kept = address.split(['?', '#']).next().unwrap_or_default();
-    fence::line(kept)
-}
-
 /// How long an answer of a page is waited for.
 const WAIT: Duration = Duration::from_secs(3);
-
-#[cfg(test)]
-mod tests {
-    use super::logged;
-
-    #[test]
-    fn the_log_keeps_no_query_or_fragment() {
-        assert_eq!(
-            logged("https://docs.rs/a/b?token=x#frag"),
-            "https://docs.rs/a/b"
-        );
-        assert_eq!(logged("https://docs.rs/#?x"), "https://docs.rs/");
-        assert_eq!(logged("https://docs.rs/a\u{202e}b"), "https://docs.rs/ab");
-    }
-}

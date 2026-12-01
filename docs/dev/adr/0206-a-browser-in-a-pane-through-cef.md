@@ -2253,3 +2253,61 @@ requests, B6a (the context, the list, opening, reading and the log), B6b (acting
   `Event::AgentReady`, `Cef::agent_ready`, `Cef::open_agent`, `Cef::set_agent_sites`,
   `Cef::forget_agent_context`, `Cef::agent_owners` and `devtools::Request::AxTree`; in oso-core,
   `Editor::browser_log`.
+
+### B6b. What an agent does in its pages
+
+The author's choices (2026-12-01, through the orchestrator): an agent's acts are synthetic, a
+script's click and a field's value set, not input events (Q1 (a)); a picture is a JPEG at most
+1,280 pixels wide, at quality 70 (Q2 (a)).
+
+- **Why synthetic.** A page may write the clipboard, open a window or download only after a
+  person's click or key, which Chromium knows by the input event's user activation. DevTools'
+  input (`Input.dispatchMouseEvent` and its kin) carries that activation whatever sends it: a
+  click oso sent an agent's page that way let it write the person's clipboard, though the page
+  was shown in no window and had no focus, and denying the permission over the page's own
+  DevTools session took no effect. A script's click carries none: with it the page was refused
+  all three. So oso never sends an agent's page input events; every act is one of
+  `oso_browser::scripts`' fixed acts (`src/scripts/agent.js`): `click`, `fill`, `submit`,
+  `scroll`, `scrollPage` and `viewport`.
+- **What it costs.** A site that takes only a person's click (`event.isTrusted`), and what needs
+  user activation, opening a window, writing the clipboard, downloading, full screen or a
+  popup's prompt, does not work for an agent. The tools say so.
+- **How an act is done** (`app/browser/agent/acting.rs`): the node the page's last tree named
+  (`[ref=n]`, its DOM node's backend id) is made an object of oso's isolated world in the main
+  frame (`DOM.resolveNode`, `devtools::Request::ResolveNode`), and the act called on it
+  (`Runtime.callFunctionOn` with `userGesture` false, `Request::CallOn`). An act first brings
+  the node into view, and does nothing if what is at its middle is neither it nor inside it
+  (covered), or if it has no size; a text the tree named acts through its element. What an
+  agent types goes to the page only as a JSON string argument of the fixed act, never in its
+  function. The world is kept for each page until it loads. A tree read before the page's last
+  load, or at another address, names nothing: the agent reads it again. One act a page at a
+  time; a load the act's click or form began answers it as done, with the page loading.
+- **The methods** (`channel/protocol/browser.rs`) and tools: `browser_click` (`ref`),
+  `browser_type` (`ref`, `text` of at most 4,096 characters, `enter`, which sends the field's
+  form with `requestSubmit`, or tells a field with no form Enter), `browser_scroll` (`ref`, or
+  `direction` up or down by most of a screen) and `browser_screenshot`. A field is an `input`
+  that takes text, a `textarea`, a `select` (by an option's value or label) or an editable
+  element; filling sets its value and tells its `input` and `change`. The first three wait
+  while the person is in the middle of something, as `run` does; a picture answers as `text`
+  does.
+- **The picture:** the page's view, its size asked of the page (`viewport`), taken with a clip
+  scaled to at most 1,280 pixels wide (`Page.captureScreenshot`, `Request::CaptureClip`), its
+  answer read on `oso-agent-shot` and given as base64 of at most 900 KiB within the channel's
+  line, which `oso mcp` gives as an image. Text in a picture is a page's too.
+- **Fields of a lent page (B6c):** `fill` reads the field it fills, its kind and its type, before
+  it sets anything, so B6c refuses there, on a lent page only, a password field and a card's
+  (`autocomplete="cc-…"`), as Q5 has it. An agent's own page takes them.
+- **`*Browser log*`** gets a row for each act; for `browser_type`, how many characters, never
+  what was typed.
+- **Checked in the app** (`just dev-bundle`, a scratch state directory, a page on 127.0.0.1): a
+  button was clicked; a covered one was refused, not clicked; a text field, a password field
+  and a select were filled and the form sent, the server seeing their values; a tree read
+  before a load was refused after it; a script's click on a button that writes the clipboard
+  was refused (`NotAllowedError`), on a link with a target opened no window and made no
+  request, on a download link made no request and saved nothing; the page scrolled; a picture
+  came, 792 by 560 pixels, showing the page; oso's own window, buffer and modeline did not
+  move. The same click as a DevTools input event let the page write the clipboard (above), so
+  the check wrote no picture of it.
+- **New public items:** in oso-browser, `devtools::Request::ResolveNode`, `CallOn` and
+  `CaptureClip`, and `scripts::Call::AgentClick`, `AgentFill`, `AgentSubmit`, `AgentScroll`,
+  `AgentScrollPage` and `AgentViewport`.

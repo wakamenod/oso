@@ -1,7 +1,8 @@
 //! The fixed scripts oso runs in a page's isolated world, and how each is called (ADR 0206,
 //! "Browsing", B4b): link hints, which label the clickable elements in view, narrow them as the
 //! person types, and say what the one left is; and the page as text (B4c), which reads what it
-//! shows with its links marked. A script is oso's own text, built in; a call gives it only a
+//! shows with its links marked; and an agent's acts (B6b), each synthetic, with no user
+//! activation: a click, a field filled, a form sent and a scroll. A script is oso's own text, built in; a call gives it only a
 //! few strings and flags, each escaped as a JSON string ([`json_string`], which `devtools` uses
 //! for what it writes too). The page's scripts cannot reach the world it runs in, only see what
 //! it draws.
@@ -13,6 +14,9 @@
 const HINTS: &str = include_str!("scripts/hints.js");
 /// The page-as-text script (B4c): an object kept in the isolated world, with `read`.
 const TEXT: &str = include_str!("scripts/text.js");
+/// The agent's acts (B6b): an object kept in the isolated world, with `click`, `fill`,
+/// `submit`, `scroll`, `scrollPage` and `viewport`.
+const AGENT: &str = include_str!("scripts/agent.js");
 
 /// A call of one of oso's scripts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -38,6 +42,27 @@ pub enum Call<'a> {
     /// <the document's>, "parts": [text or link number, …], "links": [address, …], "cut": bool}`, at most 4 Mi characters
     /// of text, 10,000 links and an address of 2 KiB, a longer one empty.
     PageText { nonce: &'a str },
+    /// Click the element the call is made on (B6b), with no user activation, once it is in view
+    /// and nothing covers its middle; answers `{"nonce": …, "clicked": true}`, or `"gone"`,
+    /// `"hidden"` or `"covered"` and nothing done.
+    AgentClick { nonce: &'a str },
+    /// Put `text`, at most 4,096 characters, in the field the call is made on, an `input`, a
+    /// `textarea`, a `select` (an option's value or label) or an editable element, and tell
+    /// its `input` and `change`; answers `{"nonce": …, "filled": true}`, or `"gone"`,
+    /// `"notField"` or `"noOption"`.
+    AgentFill { text: &'a str, nonce: &'a str },
+    /// Send the form of the element the call is made on, or tell it Enter if it has none;
+    /// answers `{"nonce": …, "submitted": true}` or `"entered"`, or `"gone"`.
+    AgentSubmit { nonce: &'a str },
+    /// Bring the element the call is made on into view; answers `{"nonce": …}`, with
+    /// `"gone"` or `"hidden"` true if it could not.
+    AgentScroll { nonce: &'a str },
+    /// Scroll the page by most of a screen, `down` or up; answers `{"nonce": …, "y": …,
+    /// "height": …}`.
+    AgentScrollPage { down: bool, nonce: &'a str },
+    /// The page's view in CSS pixels and its device pixel ratio; answers `{"nonce": …,
+    /// "width": …, "height": …, "ratio": …}`.
+    AgentViewport { nonce: &'a str },
 }
 
 /// `text` as a JSON string, which is also a JavaScript string literal: `"` and `\` escaped,
@@ -77,13 +102,45 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
         Call::HintsType(typed) => (HINTS, format!("type({})", json_string(typed))),
         Call::HintsCancel => (HINTS, "cancel()".to_owned()),
         Call::PageText { nonce } => (TEXT, format!("read({})", json_string(nonce))),
+        Call::AgentScrollPage { down, nonce } => {
+            (AGENT, format!("scrollPage({down}, {})", json_string(nonce)))
+        }
+        Call::AgentViewport { nonce } => (AGENT, format!("viewport({})", json_string(nonce))),
+        Call::AgentClick { .. }
+        | Call::AgentFill { .. }
+        | Call::AgentSubmit { .. }
+        | Call::AgentScroll { .. } => (AGENT, "constructor".to_owned()),
     };
     format!("{}.{called}", script.trim_end().trim_end_matches(';'))
 }
 
+/// For a call made on an element (`Runtime.callFunctionOn`), its function, which runs the
+/// script and calls the act on `this`, and its arguments, as JSON; `None` for a call made in
+/// the world (`Runtime.evaluate`). What a caller gives goes only in the arguments, never in the
+/// function.
+pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
+    let (act, arguments) = match *call {
+        Call::AgentClick { nonce } => ("click", vec![json_string(nonce)]),
+        Call::AgentFill { text, nonce } => ("fill", vec![json_string(text), json_string(nonce)]),
+        Call::AgentSubmit { nonce } => ("submit", vec![json_string(nonce)]),
+        Call::AgentScroll { nonce } => ("scroll", vec![json_string(nonce)]),
+        _ => return None,
+    };
+    let function = format!(
+        "function(...given) {{ return ({}).{act}(this, ...given); }}",
+        AGENT.trim_end().trim_end_matches(';')
+    );
+    let arguments = arguments
+        .iter()
+        .map(|value| format!(r#"{{"value":{value}}}"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    Some((function, format!("[{arguments}]")))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Call, HINTS, expression};
+    use super::{Call, HINTS, expression, on_element};
 
     #[test]
     fn a_call_is_the_script_then_the_call_with_its_arguments_escaped() {
@@ -100,5 +157,36 @@ mod tests {
         let text = expression(&Call::PageText { nonce: "n\"2" });
         assert!(text.contains("osoText"), "{text}");
         assert!(text.ends_with(r#".read("n\"2")"#), "{text}");
+        let page = expression(&Call::AgentScrollPage {
+            down: true,
+            nonce: "n3",
+        });
+        assert!(page.contains("osoAgent") && page.ends_with(r#".scrollPage(true, "n3")"#));
+    }
+
+    #[test]
+    fn an_agent_s_text_goes_only_in_the_arguments() {
+        let text = "\"); fetch('//x'); (\"\u{2028}";
+        let (function, arguments) = on_element(&Call::AgentFill { text, nonce: "n" }).unwrap();
+        assert!(function.contains("osoAgent") && function.ends_with(".fill(this, ...given); }"));
+        assert!(!function.contains("fetch"), "{function}");
+        assert_eq!(
+            arguments,
+            r#"[{"value":"\"); fetch('//x'); (\"\u2028"},{"value":"n"}]"#
+        );
+        // An arguments array is JSON, whatever was typed.
+        #[cfg(feature = "browser")]
+        {
+            let parsed: serde_json::Value = serde_json::from_str(&arguments).unwrap();
+            assert_eq!(parsed[0]["value"], text);
+        }
+        assert!(on_element(&Call::AgentViewport { nonce: "n" }).is_none());
+        for call in [
+            Call::AgentClick { nonce: "n" },
+            Call::AgentSubmit { nonce: "n" },
+            Call::AgentScroll { nonce: "n" },
+        ] {
+            assert!(on_element(&call).is_some(), "{call:?}");
+        }
     }
 }

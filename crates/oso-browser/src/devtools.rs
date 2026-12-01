@@ -45,6 +45,19 @@ pub enum Request<'a> {
     /// The page's accessibility tree, every node of its main frame's
     /// (`Accessibility.getFullAXTree`), which an agent reads (B6a).
     AxTree,
+    /// The DOM node of backend id `node` as an object of the world `context`
+    /// (`DOM.resolveNode`), whose answer gives its object id (B6b).
+    ResolveNode { node: i64, context: i64 },
+    /// One of oso's scripts' acts called on the object `object`, an element, its value given
+    /// back as JSON (`Runtime.callFunctionOn`, B6b). Only a call that is made on an element
+    /// writes a message.
+    CallOn {
+        object: &'a str,
+        call: crate::scripts::Call<'a>,
+    },
+    /// A JPEG snapshot, at quality 70, of the page's view from its top left, `width` x `height`
+    /// CSS pixels, scaled by `scale` (`Page.captureScreenshot` with a clip, B6b).
+    CaptureClip { width: f64, height: f64, scale: f64 },
     /// A left click at `x`, `y` in the page's CSS pixels: the mouse pressed and released there
     /// (`Input.dispatchMouseEvent`), two messages, the last of which is answered.
     Click { x: f64, y: f64 },
@@ -91,6 +104,22 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
                 crate::scripts::json_string(&crate::scripts::expression(&call))
             ),
         )],
+        Request::ResolveNode { node, context } => vec![one(
+            "DOM.resolveNode",
+            format!(r#"{{"backendNodeId":{node},"executionContextId":{context}}}"#),
+        )],
+        Request::CallOn { object, call } => call_on_params(object, &call)
+            .map(|params| one("Runtime.callFunctionOn", params))
+            .into_iter()
+            .collect(),
+        Request::CaptureClip {
+            width,
+            height,
+            scale,
+        } => clip_params(width, height, scale)
+            .map(|params| one("Page.captureScreenshot", params))
+            .into_iter()
+            .collect(),
         Request::Click { x, y } => {
             if !x.is_finite() || !y.is_finite() {
                 return Vec::new();
@@ -109,6 +138,31 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             .into()
         }
     }
+}
+
+/// The parameters of a call of one of oso's scripts' acts on the object `object`; none for a
+/// call that is not made on an element.
+fn call_on_params(object: &str, call: &crate::scripts::Call<'_>) -> Option<String> {
+    let (function, arguments) = crate::scripts::on_element(call)?;
+    Some(format!(
+        r#"{{"functionDeclaration":{},"objectId":{},"arguments":{arguments},"returnByValue":true,"awaitPromise":false,"userGesture":false,"silent":true}}"#,
+        crate::scripts::json_string(&function),
+        crate::scripts::json_string(object)
+    ))
+}
+
+/// The parameters of a JPEG snapshot of `width` x `height` CSS pixels from the view's top left,
+/// scaled by `scale`; none unless each is a finite number.
+fn clip_params(width: f64, height: f64, scale: f64) -> Option<String> {
+    let finite = |n: f64, most: f64| n.is_finite().then(|| n.clamp(0.0, most));
+    let (width, height, scale) = (
+        finite(width, MOST_CLICK)?,
+        finite(height, MOST_CLICK)?,
+        finite(scale, 1.0)?,
+    );
+    Some(format!(
+        r#"{{"format":"jpeg","quality":70,"optimizeForSpeed":true,"fromSurface":true,"captureBeyondViewport":false,"clip":{{"x":0,"y":0,"width":{width:.2},"height":{height:.2},"scale":{scale:.4}}}}}"#
+    ))
 }
 
 /// The message that asks for a snapshot of what the page's view shows, with `id`.
@@ -239,6 +293,66 @@ mod tests {
             r#"{"id":7,"method":"Page.captureScreenshot","params":{"format":"jpeg","quality":100,"optimizeForSpeed":true,"fromSurface":true,"captureBeyondViewport":false}}"#
         );
         assert!(capture_request(8, CaptureFormat::Png).contains(r#""format":"png""#));
+    }
+
+    #[test]
+    fn an_agent_s_acts_are_written_with_what_is_given_escaped() {
+        let resolve = messages(
+            &Request::ResolveNode {
+                node: 41,
+                context: 7,
+            },
+            &mut || 50,
+        );
+        assert_eq!(
+            resolve[0].1,
+            r#"{"id":50,"method":"DOM.resolveNode","params":{"backendNodeId":41,"executionContextId":7}}"#
+        );
+        let call = crate::scripts::Call::AgentFill {
+            text: "a\"}],\"x\":1",
+            nonce: "n",
+        };
+        let on = messages(
+            &Request::CallOn {
+                object: "obj\"1",
+                call,
+            },
+            &mut || 51,
+        );
+        assert!(on[0].1.contains(r#""objectId":"obj\"1""#), "{}", on[0].1);
+        assert!(on[0].1.contains(r#""userGesture":false"#));
+        let world_call = crate::scripts::Call::AgentViewport { nonce: "n" };
+        assert!(
+            messages(
+                &Request::CallOn {
+                    object: "o",
+                    call: world_call
+                },
+                &mut || 52
+            )
+            .is_empty()
+        );
+        let shot = messages(
+            &Request::CaptureClip {
+                width: 800.0,
+                height: 600.0,
+                scale: 0.5,
+            },
+            &mut || 53,
+        );
+        assert!(
+            shot[0]
+                .1
+                .contains(r#""clip":{"x":0,"y":0,"width":800.00,"height":600.00,"scale":0.5000}"#),
+            "{}",
+            shot[0].1
+        );
+        let nan = Request::CaptureClip {
+            width: f64::NAN,
+            height: 1.0,
+            scale: 1.0,
+        };
+        assert!(messages(&nan, &mut || 54).is_empty());
     }
 
     #[test]
