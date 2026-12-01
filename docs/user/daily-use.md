@@ -82,6 +82,12 @@ After the first install signed this way, macOS asks once more for what it asked 
 recipe says what kind of signature it made, but never prints the identity's name, which holds
 your Team ID.
 
+`just install-devid` does this in one command, with the browser: it signs with the one
+"Developer ID Application" identity in your keychain, or with `OSO_SIGN_IDENTITY` if that is set,
+and takes `DIR` and `APP` as `just install` does. It prints the identity's SHA-1 before it
+builds. If the keychain has none or more than one, it stops and says so; set
+`OSO_SIGN_IDENTITY` then.
+
 Every install is signed with the hardened runtime and no entitlements, whatever identity signs
 it, so a debugger cannot attach to an installed oso. Use a dev build for that.
 

@@ -2,3 +2,6 @@
 *.snap text eol=lf
 # oso's copies of third-party crates are byte for byte what their lists hash (ADR 0157).
 patches/** -text
+# Shell scripts run under bash, which a CR at a line's end breaks; `just ci` runs some on
+# Windows, where Git may check text out with CRLF.
+*.sh text eol=lf

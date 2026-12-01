@@ -1,6 +1,7 @@
 # 0205. Developer ID signing and notarization
 
-- Status: Accepted (the author, 2026-11-30), amended by 0206; step 1 (the hardened runtime on every install) built;
+- Status: Accepted (the author, 2026-11-30), amended by 0206 and by the author on 2026-12-01
+  (`just install-devid`); step 1 (the hardened runtime on every install) built;
   step 2 (`just dist`) built
 - Date: 2026-11-30
 
@@ -95,6 +96,21 @@ their own, so the parent's runtime does not bind them.
   `grep -q`, as `grep -q` ending a pipeline early under `pipefail` could make a present identity
   read as missing.
 
+### Amendment: `just install-devid` (the author, 2026-12-01)
+
+- `just install-devid [DIR] [APP]` is the author's one command for their own install: it runs
+  `just install` with `OSO_BROWSER=1` and the identity below, on macOS only.
+- Only when the author types it does it look through the keychain: it reads
+  `security find-identity -v -p codesigning` and takes the one "Developer ID Application"
+  identity listed, by its SHA-1. With none, or more than one, it stops; for more than one it
+  lists their SHA-1s and asks for `OSO_SIGN_IDENTITY`. An `OSO_SIGN_IDENTITY` that is set is
+  used as it is, and the keychain is not searched. `just install` and `just dist` still never
+  search it.
+- It prints the SHA-1 it signs with, never the name, which holds the author's name and Team ID.
+  The SHA-1 also tells apart two identities of the same name, which a renewed certificate leaves.
+- The picking is `packaging/macos/developer-id.sh pick`, which reads that output on stdin, so
+  `just script-tests` (part of `just ci`) tests it on sample text, with no keychain.
+
 ### CI
 
 - CI neither signs nor notarizes, and no certificate or API key is kept in GitHub secrets. A
@@ -132,4 +148,5 @@ their own, so the parent's runtime does not bind them.
 - **An app-specific password for notarytool:** an API key is scoped, can be revoked by itself and
   does not stand for the Apple ID.
 - **Choosing a Developer ID from the keychain when there is one:** reads the keychain more and
-  makes the identity depend on what a Mac holds.
+  makes the identity depend on what a Mac holds. The amendment above lets only
+  `just install-devid`, which the author types, do so, and only when there is exactly one.

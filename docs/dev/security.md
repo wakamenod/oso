@@ -1730,12 +1730,15 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   app do (Files & Folders access) carries over to the next install, and never
   to a program signed otherwise. The recipe only lists the keychain's
   identities and never changes the keychain; codesign asks the person once
-  before it uses the key. `OSO_SIGN_IDENTITY=-` signs ad hoc instead.
+  before it uses the key. `OSO_SIGN_IDENTITY=-` signs ad hoc instead. Only
+  `just install-devid`, which the author types, picks an identity by itself:
+  the keychain's one "Developer ID Application", by its SHA-1.
 - Every signature has the hardened runtime and no entitlements, ad hoc too, and
   the recipe fails if the signature it made has no runtime flag or has an
   entitlement. So no library is injected into an installed oso and no debugger
   attaches to it. Nothing printed names the identity, whose Developer ID name
-  holds the person's name and Team ID; the repository holds neither. Sessions
+  holds the person's name and Team ID (`just install-devid` prints only its
+  SHA-1); the repository holds neither. Sessions
   never run a keychain-signed install; they check with an ad-hoc one.
 - Builds with the `browser` feature add CEF's framework, two helper apps and
   the entitlements listed under Web content (T11)
