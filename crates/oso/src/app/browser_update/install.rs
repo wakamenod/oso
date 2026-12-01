@@ -35,6 +35,9 @@ pub enum Event {
     Found {
         said: Vec<String>,
         waiting: Option<String>,
+        /// Whether this oso is a distribution, updated as a whole app (ADR 0205), when looked
+        /// at.
+        whole_app: Option<bool>,
         /// At start: this process's executable, read before any swap.
         own: Option<Option<Identity>>,
     },
@@ -66,6 +69,9 @@ pub(in crate::app) struct BrowserInstall {
     open: Option<Opened>,
     /// A command asked for the question: it opens at once.
     asked: bool,
+    /// This oso is a distribution, updated as a whole app: no CEF build is installed by itself
+    /// (ADR 0205).
+    whole_app: bool,
     /// The version being staged, and the step it reached.
     staging: Option<(String, Option<Step>)>,
     /// This process's executable as read at start, before any swap, for the loader's
@@ -100,9 +106,17 @@ impl App {
     /// A thread of the install sent `event`.
     pub(in crate::app) fn browser_install_event(&mut self, event: Event) {
         match event {
-            Event::Found { said, waiting, own } => {
+            Event::Found {
+                said,
+                waiting,
+                whole_app,
+                own,
+            } => {
                 if let Some(own) = own {
                     self.browser.install.own = own;
+                }
+                if let Some(whole_app) = whole_app {
+                    self.browser.install.whole_app = whole_app;
                 }
                 for line in said {
                     self.editor.message(line);
@@ -248,6 +262,12 @@ impl App {
             self.browser.install.asked = false;
             self.editor
                 .message("Browser: a CEF build is being installed");
+            return;
+        }
+        if asked && install.whole_app {
+            self.browser.install.asked = false;
+            self.editor
+                .message(format!("Browser: {}", update::DISTRIBUTION_SAYS));
             return;
         }
         if asked && install.offered.is_none() {
@@ -493,6 +513,7 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
         return Event::Found {
             said: Vec::new(),
             waiting: None,
+            whole_app: Some(false),
             own,
         };
     };
@@ -500,6 +521,7 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
     Event::Found {
         said,
         waiting: update::waiting(browser, &app),
+        whole_app: Some(update::is_distribution(&app)),
         own,
     }
 }

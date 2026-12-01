@@ -33,6 +33,14 @@ use crate::loader::API_VERSION;
 /// Where a bundle says which CEF it holds.
 const CEF_VERSION: &str = "Contents/Resources/cef-version";
 
+/// What `just dist`, alone, puts in the bundles it makes (ADR 0205, "`just dist` with the
+/// browser").
+const DISTRIBUTION: &str = "Contents/Resources/distribution";
+
+/// Why a distribution installs no CEF build by itself, in words for the person.
+pub const DISTRIBUTION_SAYS: &str =
+    "this oso is a distribution, updated as a whole app: CEF is not installed by itself";
+
 /// A step of staging, said to the person as it starts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Step {
@@ -100,10 +108,28 @@ pub fn installed_version(app: &Path) -> Option<String> {
     Some(version.as_str().to_owned())
 }
 
+/// Whether the bundle `app` is a distribution, made by `just dist`: it holds
+/// `Contents/Resources/distribution` as a file, not a link. Such a bundle is updated as a whole
+/// app, since only the key that signed it could sign a new framework into it, and no Mac it
+/// runs on holds that key; its CEF updater reads the list only (ADR 0205). A file that cannot
+/// be read for another reason counts as one, as that only stops CEF from being installed by
+/// itself.
+#[must_use]
+pub fn is_distribution(app: &Path) -> bool {
+    match fs::symlink_metadata(app.join(DISTRIBUTION)) {
+        Ok(meta) => meta.is_file(),
+        Err(e) => e.kind() != io::ErrorKind::NotFound,
+    }
+}
+
 /// The newest build in `browser/cef/` marked pending, not bad and newer than the one the
-/// bundle `app` holds: the version to ask about, once [`confirm`] found it in the list.
+/// bundle `app` holds: the version to ask about, once [`confirm`] found it in the list. Never
+/// one for a distribution, which installs no build by itself.
 #[must_use]
 pub fn waiting(browser: &Path, app: &Path) -> Option<String> {
+    if is_distribution(app) {
+        return None;
+    }
     let store = Store::open(browser).ok()?;
     let bad = store.bad().ok()?;
     let have = installed_version(app).and_then(|v| Version::parse(&v));
@@ -175,6 +201,9 @@ pub fn stage(
     asked: &Waiting,
     progress: &mut dyn FnMut(Step),
 ) -> Result<(), String> {
+    if is_distribution(app) {
+        return Err(DISTRIBUTION_SAYS.to_owned());
+    }
     let signer = signature::own_signer().map_err(|e| e.to_string())?;
     stage_with(&Curl, signer, browser, app, asked, progress)
 }
@@ -188,6 +217,9 @@ pub(super) fn stage_with(
     asked: &Waiting,
     progress: &mut dyn FnMut(Step),
 ) -> Result<(), String> {
+    if is_distribution(app) {
+        return Err(DISTRIBUTION_SAYS.to_owned());
+    }
     let version = asked.version.as_str();
     let store = Store::open(browser).map_err(|e| format!("the browser's state: {e}"))?;
     // Held while the kept tarball is read, so that no check prunes it meanwhile; let go

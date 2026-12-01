@@ -7,7 +7,9 @@
 //! the network for minutes at most. Installing a kept build (step B7b): [`stage`] makes a
 //! signed copy `oso.app.new`, [`swap_in`] puts it in place at `oso-restart`, [`Trial`] marks
 //! its first `CefInitialize`, [`startup`] rolls back one that never returned, and
-//! [`roll_back`] is the person's own rollback.
+//! [`roll_back`] is the person's own rollback. In a distribution made by `just dist`
+//! ([`is_distribution`], ADR 0205), which is updated as a whole app, a check only reads the list
+//! and nothing is staged.
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
@@ -19,7 +21,10 @@ mod store;
 mod trial;
 mod unpack;
 
-pub use install::{Step, Waiting, confirm, installed_version, own_bundle, stage, waiting};
+pub use install::{
+    DISTRIBUTION_SAYS, Step, Waiting, confirm, installed_version, is_distribution, own_bundle,
+    stage, waiting,
+};
 pub use note::{Identity, own_identity};
 pub use trial::{Startup, Swapped, Trial, roll_back, startup, swap_in};
 
@@ -74,6 +79,9 @@ pub struct Report {
     pub failed: Option<String>,
     /// How many lines of the list broke its format and were skipped.
     pub broken_lines: usize,
+    /// This oso is a distribution (ADR 0205): the check read the list only, fetched no build,
+    /// and a newer build needs a newer oso.
+    pub whole_app: bool,
 }
 
 /// Why a check failed, or the chosen build was not kept. Each says so in words for the
@@ -118,11 +126,18 @@ impl std::error::Error for UpdateError {}
 /// Why the check failed before the list was read, as an [`UpdateError`]. A failure with the
 /// chosen build is in [`Report::failed`] instead. What was half fetched is removed.
 pub fn check(browser: &Path, now: SystemTime) -> Result<Report, UpdateError> {
-    check_with(&Curl, browser, now)
+    check_with(&Curl, browser, now, install::own_bundle().as_deref())
 }
 
-/// [`check`], fetching with `fetcher`.
-fn check_with(fetcher: &dyn Fetch, browser: &Path, now: SystemTime) -> Result<Report, UpdateError> {
+/// [`check`], fetching with `fetcher`, for the bundle `app` this oso came from, if any. In a
+/// distribution it only reads the list: what it reports goes by the build the bundle holds.
+fn check_with(
+    fetcher: &dyn Fetch,
+    browser: &Path,
+    now: SystemTime,
+    app: Option<&Path>,
+) -> Result<Report, UpdateError> {
+    let whole_app = app.is_some_and(install::is_distribution);
     let store = Store::open(browser).map_err(UpdateError::State)?;
     let _lock = store
         .lock()
@@ -143,11 +158,13 @@ fn check_with(fetcher: &dyn Fetch, browser: &Path, now: SystemTime) -> Result<Re
     let kept = kept_newest(&store, &bad)?;
     let mut report = Report {
         broken_lines,
+        whole_app,
         ..Report::default()
     };
+    let tried = if whole_app { 0 } else { MOST_TRIES };
     for entry in list::newer(&entries, api, &bad, kept.as_ref())
         .into_iter()
-        .take(MOST_TRIES)
+        .take(tried)
     {
         match fetch_build(fetcher, &store, &work, entry) {
             Ok(true) => report.fetched = Some(entry.version.to_string()),
@@ -167,8 +184,8 @@ fn check_with(fetcher: &dyn Fetch, browser: &Path, now: SystemTime) -> Result<Re
         );
     }
     // The build `oso.app` holds, once an install says it; until then the newest kept.
-    let held = install::own_bundle()
-        .and_then(|app| install::installed_version(&app))
+    let held = app
+        .and_then(install::installed_version)
         .and_then(|v| list::Version::parse(&v));
     let kept = held.or(kept_newest(&store, &bad)?);
     report.behind = kept

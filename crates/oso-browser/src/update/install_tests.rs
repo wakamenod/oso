@@ -11,7 +11,9 @@ use std::path::{Path, PathBuf};
 
 use oso_platform::signature::Signer;
 
-use super::{Step, Waiting, confirm_with, installed_version, stage_with, waiting};
+use super::{
+    DISTRIBUTION_SAYS, Step, Waiting, confirm_with, installed_version, stage_with, waiting,
+};
 use crate::update::note::{self, State, new_of};
 use crate::update::sign;
 use crate::update::tests::{Scratch, Served, address, line, tar};
@@ -281,4 +283,17 @@ fn a_list_that_changed_since_the_question_or_cannot_be_fetched_stops_it() {
     assert!(!new_of(&app).exists());
     let error = confirm_with(&Served(Vec::new()), &browser, VERSION).unwrap_err();
     assert!(error.contains("could not be fetched"), "{error}");
+}
+
+#[test]
+fn a_distribution_stages_nothing() {
+    let scratch = Scratch::new("stage-dist");
+    let (app, browser, served) = ready(&scratch);
+    fs::write(app.join("Contents/Resources/distribution"), "1\n").unwrap();
+    assert_eq!(waiting(&browser, &app), None);
+    let mut steps = Vec::new();
+    let refused = staged(&served, &browser, &app, &mut steps).unwrap_err();
+    assert_eq!(refused, DISTRIBUTION_SAYS);
+    assert_eq!(steps, []);
+    assert!(!new_of(&app).exists());
 }

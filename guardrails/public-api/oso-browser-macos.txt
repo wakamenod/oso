@@ -191,6 +191,7 @@ pub oso_browser::update::Report::broken_lines: usize
 pub oso_browser::update::Report::failed: core::option::Option<alloc::string::String>
 pub oso_browser::update::Report::fetched: core::option::Option<alloc::string::String>
 pub oso_browser::update::Report::kept: core::option::Option<alloc::string::String>
+pub oso_browser::update::Report::whole_app: bool
 impl core::clone::Clone for oso_browser::update::Report
 pub fn oso_browser::update::Report::clone(&self) -> oso_browser::update::Report
 impl core::cmp::Eq for oso_browser::update::Report
@@ -242,9 +243,11 @@ pub fn oso_browser::update::Waiting::eq(&self, &oso_browser::update::Waiting) ->
 impl core::fmt::Debug for oso_browser::update::Waiting
 pub fn oso_browser::update::Waiting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_browser::update::Waiting
+pub const oso_browser::update::DISTRIBUTION_SAYS: &str
 pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
 pub fn oso_browser::update::confirm(&std::path::Path, &str) -> core::result::Result<oso_browser::update::Waiting, alloc::string::String>
 pub fn oso_browser::update::installed_version(&std::path::Path) -> core::option::Option<alloc::string::String>
+pub fn oso_browser::update::is_distribution(&std::path::Path) -> bool
 pub fn oso_browser::update::own_bundle() -> core::option::Option<std::path::PathBuf>
 pub fn oso_browser::update::own_identity() -> core::option::Option<oso_browser::update::Identity>
 pub fn oso_browser::update::roll_back(&std::path::Path, &std::path::Path) -> core::result::Result<alloc::string::String, alloc::string::String>

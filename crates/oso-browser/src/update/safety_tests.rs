@@ -120,7 +120,7 @@ fn removing_never_follows_a_link() {
             .map(|(v, b)| line(v, b, 13300, 15800))
             .collect();
         served.push((LIST.to_owned(), text.join("\n").into_bytes()));
-        let report = check_with(&Served(served), &browser, now()).unwrap();
+        let report = check_with(&Served(served), &browser, now(), None).unwrap();
         assert_eq!(report.failed, None);
     }
     // The oldest build went; the links stayed, and what they lead to.
@@ -132,16 +132,16 @@ fn removing_never_follows_a_link() {
 fn one_instance_checks_at_a_time() {
     let scratch = Scratch::new("lock");
     let browser = scratch.0.join("state");
-    let _ = check_with(&Served(vec![]), &browser, now());
+    let _ = check_with(&Served(vec![]), &browser, now(), None);
     let held = fs::OpenOptions::new()
         .write(true)
         .open(browser.join("lock"))
         .unwrap();
     // A child another test forked may share the lock the check just let go, until it execs.
     assert!(crate::fetching::try_lock_briefly(&held).unwrap());
-    let error = check_with(&Served(vec![]), &browser, now()).unwrap_err();
+    let error = check_with(&Served(vec![]), &browser, now(), None).unwrap_err();
     assert!(matches!(error, crate::update::UpdateError::Busy), "{error}");
     drop(held);
-    let error = check_with(&Served(vec![]), &browser, now()).unwrap_err();
+    let error = check_with(&Served(vec![]), &browser, now(), None).unwrap_err();
     assert!(error.to_string().contains("fetching failed"), "{error}");
 }

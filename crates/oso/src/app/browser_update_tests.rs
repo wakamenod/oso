@@ -76,6 +76,7 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
         beyond: Some("160.0.1".to_owned()),
         failed: Some("the build was refused".to_owned()),
         broken_lines: 2,
+        whole_app: false,
     };
     let lines = said(&checked(false, report.clone()));
     let louds: Vec<bool> = lines.iter().map(|(loud, _)| *loud).collect();
@@ -104,5 +105,35 @@ fn a_build_fetched_a_failure_and_a_build_left_behind_are_said() {
             "Browser: CEF 158.0.6 has been behind for 7 days, and gets no more of Chromium's fixes; CEF 158.0.10 has them"
                 .to_owned()
         )
+    );
+}
+
+#[test]
+fn a_distribution_says_a_newer_oso_build_brings_a_newer_cef() {
+    let report = Report {
+        kept: Some("158.0.6".to_owned()),
+        behind: Some(("158.0.10".to_owned(), 6)),
+        whole_app: true,
+        ..Report::default()
+    };
+    assert_eq!(
+        said(&checked(false, report.clone())),
+        [(
+            false,
+            "Browser: CEF 158.0.10 is newer than this oso's 158.0.6; a newer oso build brings it"
+                .to_owned()
+        )]
+    );
+    let later = Report {
+        behind: Some(("158.0.10".to_owned(), 7)),
+        ..report
+    };
+    assert_eq!(
+        said(&checked(false, later)),
+        [(
+            true,
+            "Browser: this oso's CEF 158.0.6 has been behind for 7 days, and gets no more of Chromium's fixes; a newer oso build brings CEF 158.0.10"
+                .to_owned()
+        )]
     );
 }
