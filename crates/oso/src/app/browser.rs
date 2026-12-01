@@ -15,10 +15,16 @@
 //!   snapshot under the float (`shots`, B3c).
 //! - A page has the keyboard while the selected window shows it and nothing of oso's reads
 //!   keys; oso takes its own keys from it first (`input`, B3a).
+//! - An address or words to search for are read with the history as their completion
+//!   (`address`, B4a), and each address a person's page shows goes in the history
+//!   (`history`), never shown to agents.
 
+mod address;
 mod carried;
 mod ending;
+mod history;
 mod input;
+mod names;
 mod pages;
 mod shots;
 mod start;
@@ -70,15 +76,26 @@ pub(super) struct Browser {
     engine: Rc<RefCell<Engine>>,
     /// `C-q` came in a page: the next key goes to it as it is.
     quoted: bool,
+    /// The addresses the person's pages showed (B4a).
+    history: history::History,
+    /// The page whose address prompt is open, for `browser-go`'s answer (B4a).
+    reading_for: Option<oso_core::buffer::BufferId>,
 }
 
 impl Browser {
     pub(super) fn new(updates: Option<BrowserUpdates>) -> Self {
+        // Never a test's: it must not touch the person's state directory.
+        let directory = (!cfg!(test))
+            .then(oso_platform::privacy::state_dir)
+            .flatten()
+            .map(|state| state.join("browser"));
         Self {
             updates,
             install: BrowserInstall::default(),
             engine: Rc::default(),
             quoted: false,
+            history: history::History::start(directory),
+            reading_for: None,
         }
     }
 }
@@ -199,8 +216,12 @@ impl App {
         self.sync_browser_install(&requests);
         for request in requests {
             match request {
-                BrowserRequest::Open(address) => self.open_page(address),
+                BrowserRequest::AddressPrompt { .. }
+                | BrowserRequest::Open(_)
+                | BrowserRequest::Go { .. }
+                | BrowserRequest::ClearHistory => self.address_request(request),
                 BrowserRequest::Reload(_)
+                | BrowserRequest::Stop(_)
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::CopyAddress(_)
@@ -247,8 +268,14 @@ impl App {
                 self.page_renderer_gone(page, &format!("{why} (code {code})"));
             }
             Event::Address { page, address } => self.page_address(page, address),
-            Event::Title { page, title } => self.page_title(page, title),
-            Event::Loading { page, loading } => self.page_loading(page, loading),
+            Event::Title { page, title } => {
+                self.page_title(page, title);
+                self.retitle_visit(page);
+            }
+            Event::Loading { page, loading } => {
+                self.page_loading(page, loading);
+                self.remember_visit(page);
+            }
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Captured { page, id, answer } => self.page_captured(page, id, answer),
             // CEF starts its helpers itself (ADR 0206, "Changes to accepted ADRs"); this is
@@ -261,6 +288,38 @@ impl App {
             }
         }
         self.request_redraw();
+    }
+}
+
+impl App {
+    /// Puts the address `id` shows in the history, with its title, once a load has ended: a
+    /// page that only changes its address or its title, with no load, moves nothing (B4a).
+    fn remember_visit(&mut self, id: PageId) {
+        self.browser.history.take_read();
+        let engine = self.browser.engine.borrow();
+        let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) else {
+            return;
+        };
+        if page.loading.is_none() {
+            let (address, title) = page.carried();
+            self.browser.history.visit(address, title);
+        }
+    }
+
+    /// Gives the history's entry for the address `id` shows the page's new title, which often
+    /// comes after its load ended; the entry stays where it is.
+    fn retitle_visit(&mut self, id: PageId) {
+        let engine = self.browser.engine.borrow();
+        if let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) {
+            let (address, title) = page.carried();
+            self.browser.history.retitle(address, title);
+        }
+    }
+
+    /// Asks the history's thread to write it now, before oso goes or restarts: the answer comes
+    /// once it has.
+    pub(super) fn browser_history_flush(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
+        self.browser.history.flush()
     }
 }
 

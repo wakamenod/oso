@@ -1526,3 +1526,65 @@ its top line, as "Pages" planned (V3).
   the other its dimmed one; and after the page was shown nowhere and then in two windows again,
   a new snapshot was taken and shown. Snapshots came 20 to 41 ms after they were asked.
 - No new public item.
+
+### B4a. Addresses, searches, history and stop
+
+The author's choices for B4, through the orchestrator (2026-12-01): six pull requests, B4a to
+B4f; the address prompt completes over the history; `o` and `O` read an address on a page;
+Brave Search by default; the history's bounds below, never shown to agents.
+
+- **Reading an address:** `browser-open` (`O` on a page) and `browser-go` (`o`) ask the host,
+  which holds the history, to open a prompt, "Open URL or search:" or "Go to URL or search:",
+  that completes over it, the newest first, each row an address with its page's title at its
+  end. While anything is typed, `RET` gives what is typed, until the person moves to a row
+  (`Editor::prefer_typed_input`), as a browser's address bar does: a row a site's address made
+  never stands in for typed text unasked. With nothing typed, the newest row is selected. The
+  prompt keeps no minibuffer history of its own, as the browser's history is its completion and
+  `browser-history-clear` forgets it whole. Its answer runs `browser-open-address` or
+  `browser-go-address`, which run by themselves read with no completion; `browser-go`'s answer
+  opens nothing if another page was selected meanwhile. `M-n` in `browser-go`'s prompt gives the
+  address the page shows. An answer that a secret was yanked into is refused, as it would go to
+  a site or a search engine. All are `Person`.
+- **What is made of it** (`app::browser::address`), at most 4096 bytes: an address that starts
+  with `http://`, `https://` or `data:`, or is `about:blank`, is taken as it is; with no white
+  space, a host, with a port and a path or not, opens over `https://`, or `http://` for
+  `localhost`, `127.0.0.1` and `[::1]` (a host is four dotted numbers, or labels of letters,
+  digits and `-`, the last of two letters or more, or `xn--`); another scheme is refused, and
+  the echo area names it if it is at most 32 characters, in text agents do not read; anything
+  else goes to the search engine, its words encoded whole, letters, digits and `-._~` as they
+  are, a space as `+`, every other byte as `%XX`. The host checks the result against the page
+  rule (`address::page_address`, which moved there from the commands) again before it opens it.
+- **`[browser] search`** in `config.toml`: an `https://` address of printable ASCII, at most 2048
+  bytes, with `%s` once where the words go; Brave Search's by default. Read when an address
+  opens.
+- **`browser-go`** loads the address in the page's main frame (`Cef::load`); a page with no
+  browser, not yet shown or closed while hidden, opens at it once shown. **`browser-stop`** (no
+  key) stops its load (`Cef::stop`).
+- **The history** (`app::browser::history`): `browser/history` under the state directory, mode
+  `0600`, one JSON object a line, an address, its title and the time of its last visit, the
+  newest first. A page's address goes in, or first, only when a load of it ends; a title that
+  comes after gives the entry its title where it stands, so a page that changes its address or
+  its title with no load moves nothing. Only `http:` and `https:` addresses of printable ASCII,
+  at most 2 KiB (a longer one is not kept), each once, without their fragment, which may hold a
+  token, and never one with a user or a password, whose host a row's start could hide; a title
+  as the modeline shows it, at most 256 bytes. So the list is a few MiB at most. At most 10,000
+  addresses, none older than 90 days nor later than a day ahead, at most 8 MiB. A thread of its
+  own reads it once at start, as `sessions` reads its record, and writes it 1 s after the last
+  change, whole, through `history.part`, reading it again first and merging what another
+  instance wrote, each address at its latest visit, as the recent files do (ADR 0148); before an
+  exit or a restart, its write runs with the other records' and is waited for within the same
+  second. A clear is kept in the file as its time, before which no visit counts, so another
+  instance's write does not bring the visits back. A file it could not read is never replaced; a
+  clear then says so. No command of the agent channel reads it. `browser-history-clear`
+  (`Person`) asks, then forgets it, here and on disk.
+- **Checked in the app** with `just dev-bundle` (CEF 158.0.6), a scratch state directory and
+  configuration, through the dev socket and `post-native-keys`, with `https://example.com/` and
+  one search on Brave Search: `browser-open` opened `example.com` over `https://`; `O` on the
+  page opened the prompt with the history; words opened Brave Search's page in a new buffer;
+  `o` with `M-n` gave the page's address, and `mailto:` was refused and named; the history file
+  was `0600`, and both addresses were in the prompt after oso quit and started again.
+- **Open:** E6 on a Retina window. The check's window opened on a display at a scale of 1, so a
+  wider window would not have measured it; the author is to measure it once on a Retina screen.
+- **New public items:** in oso-browser, `Cef::load` and `Cef::stop`; in oso-core,
+  `BrowserRequest::AddressPrompt`, `Go`, `Stop` and `ClearHistory`, `Open` now holding what was
+  typed, which the host reads, and `Editor::prefer_typed_input`.

@@ -1,14 +1,20 @@
 //! A page's own commands (ADR 0206, B3a), on the letter keys oso takes from a page while its
-//! focus is outside a field one types in, as eww and Vimium name them (Q11): `g` loads it again,
-//! `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key to it as
-//! it is. Link hints and opening a page in Brave are B4's: their keys say so until then. Each is
-//! `Person`: it acts on a page, which agents never get.
+//! focus is outside a field one types in, as eww and Vimium name them (Q11): `g` loads it
+//! again, `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key
+//! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). Link hints
+//! and opening a page in Brave are B4's: their keys say so until then. Each is `Person`: it
+//! acts on a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
 use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::BrowserRequest;
+
+use super::{ADDRESS_HISTORY, typed};
+
+/// The command the host's address prompt for a page runs with what was typed.
+pub const GO_ANSWER: &str = "browser-go-address";
 
 /// The keys of a page buffer, above the global ones. The letters are oso's only while the
 /// page's focus is outside a field; `C-q` always is.
@@ -20,6 +26,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("g", "browser-reload"),
     ("&", "browser-open-in-brave"),
     ("w", "browser-copy-address"),
+    ("o", "browser-go"),
+    ("O", "browser-open"),
     ("C-q", "browser-quote-key"),
 ];
 
@@ -47,6 +55,33 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: forward,
+        state: None,
+    },
+    Command {
+        name: "browser-go",
+        doc: "Open an address, or words to search for, in the selected web page, as browser-open reads them.\n\nReads them with the browser's history as its completion; M-n gives the address the page shows.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: go,
+        state: None,
+    },
+    Command {
+        name: GO_ANSWER,
+        doc: "Open what browser-go read, an address or words to search for, in the selected web page.\n\nbrowser-go reads it with the history as its completion; run by itself, this reads it with none.",
+        args: ArgSpec::Text {
+            prompt: "Go to URL or search: ",
+            history: ADDRESS_HISTORY,
+        },
+        reach: Reach::Person,
+        run: go_typed,
+        state: None,
+    },
+    Command {
+        name: "browser-stop",
+        doc: "Stop loading the selected web page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: stop,
         state: None,
     },
     Command {
@@ -121,6 +156,27 @@ fn forward(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, BrowserRequest::Forward)
 }
 
+fn go(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let page = selected_page(ctx)?;
+    ctx.editor
+        .request_browser(BrowserRequest::AddressPrompt { page: Some(page) });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn go_typed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let page = selected_page(ctx)?;
+    let typed = typed(ctx)?.to_owned();
+    ctx.editor
+        .request_browser(BrowserRequest::Go { page, typed });
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn stop(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ask(ctx, BrowserRequest::Stop)
+}
+
 fn copy_address(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, BrowserRequest::CopyAddress)
 }
@@ -172,6 +228,11 @@ mod tests {
             ("browser-back", BrowserRequest::Back(page)),
             ("browser-forward", BrowserRequest::Forward(page)),
             ("browser-copy-address", BrowserRequest::CopyAddress(page)),
+            ("browser-stop", BrowserRequest::Stop(page)),
+            (
+                "browser-go",
+                BrowserRequest::AddressPrompt { page: Some(page) },
+            ),
             ("browser-quote-key", BrowserRequest::QuoteNext),
         ] {
             let (result, _) = run(&mut editor, name, Args::NONE);

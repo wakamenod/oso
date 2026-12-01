@@ -12,8 +12,6 @@ pub(crate) mod agent_sessions;
 mod aids;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(crate) mod browser;
-#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub(crate) use browser::page_address as browser_page_address;
 mod buffers;
 pub(crate) mod calendar;
 mod complete;
@@ -922,6 +920,9 @@ mod tests {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend([
             "browser-open",
+            "browser-open-address",
+            "browser-history-clear",
+            "browser-history-clear-confirmed",
             "browser-update-check",
             "browser-update-install",
             "browser-update-install-answer",
@@ -932,6 +933,9 @@ mod tests {
             "browser-back",
             "browser-forward",
             "browser-copy-address",
+            "browser-go",
+            "browser-go-address",
+            "browser-stop",
             "browser-quote-key",
             "browser-link-hints",
             "browser-link-hints-new-page",

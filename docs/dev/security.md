@@ -403,6 +403,12 @@ features beyond the browser (T11).
   has seen where its path leads, goes in, and the list read back is judged by its names again.
   The agent channel neither reads it nor opens a file from it, and nothing on it is looked at
   to list it.
+- The browser's history (ADR 0206, B4a), `browser/history` in oso's state directory, is private
+  (`0600`) and holds the `http:` and `https:` addresses the person's pages loaded, their titles
+  and times, for 90 days: never an address with a user or a password, nor its fragment. A
+  site's title loses its control, bidi and invisible characters. Only a load that ended puts an
+  address there, and the address prompt gives what is typed unless the person moves to a row, so
+  a row a site made never stands in for it. The agent channel never reads it.
 - The messages the person sent from native composers
   ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), "The composer's history, as amended")
   are kept in `prompt-history` in oso's state directory, private (`0600`), in clear text, so as

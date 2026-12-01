@@ -227,10 +227,11 @@ impl App {
         }
     }
 
-    /// Hands the sessions, the spaces, the recent files, the prompt history and the reviews to their threads, if
-    /// they changed, and waits at most [`FLUSH_WAIT`] in all until they are written: before the
-    /// process goes, or a restart's new instance reads them (ADR 0121, ADR 0148, ADR 0122). Past the wait it goes on,
-    /// and says so in the log.
+    /// Hands the sessions, the spaces, the recent files, the prompt history, the reviews and the
+    /// browser's history to their threads, if they changed, and waits at most [`FLUSH_WAIT`] in
+    /// all until they are written: before the process goes, or a restart's new instance reads
+    /// them (ADR 0121, ADR 0148, ADR 0122, ADR 0206). Past the wait it goes on, and says so in
+    /// the log.
     pub(super) fn flush_records(&mut self) {
         let started = Instant::now();
         // The reviews too (ADR 0122, step 6), handed over first so that all write at once.
@@ -240,6 +241,8 @@ impl App {
         let (done, answer) = mpsc::sync_channel(1);
         let asked =
             (self.recent.jobs.as_ref()).is_some_and(|jobs| jobs.send(Job::Flush(done)).is_ok());
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let browser_history = self.browser_history_flush();
         // Both write at once; the sessions' wait is within the same second.
         self.flush_sessions();
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
@@ -251,6 +254,14 @@ impl App {
             log::warn!("the prompt history was not written within {FLUSH_WAIT:?}");
         }
         self.wait_review_saves(FLUSH_WAIT.saturating_sub(started.elapsed()));
+        // The browser's history, written with the others, in the same second (ADR 0206, B4a).
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if browser_history.is_some_and(|written| {
+            let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+            written.recv_timeout(left).is_err()
+        }) {
+            log::warn!("the browser's history was not written within {FLUSH_WAIT:?}");
+        }
     }
 }
 

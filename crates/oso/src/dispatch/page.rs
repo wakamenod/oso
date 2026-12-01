@@ -10,7 +10,8 @@
 //! - oso keeps its own keys everywhere in a page ([`oso_keeps`]), fixed here, as a terminal's
 //!   are (the author's choice, Q1).
 //! - Outside a field one types in, the keys a page buffer's keymap binds are oso's too: the
-//!   letters for link hints, history, reloading, copying the address and Brave (Q11).
+//!   letters for link hints, history, reloading, copying the address and Brave (Q11), and for
+//!   reading an address (B4a).
 
 use oso_core::editor::Editor;
 use oso_core::key::{Key, KeyPress, Modifiers};
@@ -96,7 +97,7 @@ mod tests {
         let mut editor = Editor::default();
         let page = editor.add_page_buffer("*web: example.com*");
         editor.show(page);
-        for name in ["f", "F", "l", "r", "g", "&", "w", "C-q", "C-x"] {
+        for name in ["f", "F", "l", "r", "g", "&", "w", "o", "O", "C-q", "C-x"] {
             assert!(
                 d.page_takes(&editor, key(name), false),
                 "{name} outside a field"

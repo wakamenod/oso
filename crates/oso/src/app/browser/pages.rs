@@ -18,12 +18,12 @@ use std::time::Instant;
 
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
-use oso_core::display_map::cell::is_invisible;
 use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
+use super::names::{buffer_name, note_title};
 use super::{Phase, points, whole_pixels};
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
@@ -106,6 +106,11 @@ impl Page {
         &self.address
     }
 
+    /// Aims its page at `address`, which it opens once it has a browser (B4a).
+    pub(super) fn aim(&mut self, address: String) {
+        self.address = address;
+    }
+
     /// The address its page shows, and its title, as a restart carries them (B2c).
     pub(super) fn carried(&self) -> (&str, &str) {
         (&self.address, &self.title)
@@ -117,7 +122,7 @@ impl App {
     /// opens once CEF runs, which this loads the first time.
     pub(in crate::app) fn open_page(&mut self, address: String) {
         // Asked again here, as a command's ask is only text by the time the host takes it.
-        if !crate::commands::browser_page_address(&address) {
+        if !super::address::page_address(&address) {
             self.editor
                 .message("The browser opens http:, https:, data: and about:blank only");
             return;
@@ -527,25 +532,6 @@ fn page_note(title: &str, address: &str, loading: Option<u8>) -> String {
     parts.join("  ")
 }
 
-/// A site's title as a modeline takes it: no control, bidi or invisible characters, at most
-/// [`NOTE_BYTES`], as `Editor::set_mode_note` asks.
-fn note_title(title: &str) -> String {
-    let mut out = String::new();
-    let kept = title
-        .chars()
-        .filter(|&c| !c.is_control() && !is_invisible(c));
-    for c in kept {
-        if out.len() + c.len_utf8() > NOTE_BYTES {
-            break;
-        }
-        out.push(c);
-    }
-    out.trim().to_owned()
-}
-
-/// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
-const NOTE_BYTES: usize = 256;
-
 /// A site's text as a buffer shows it on one line: control characters become spaces.
 fn shown_text(text: &str) -> String {
     text.chars()
@@ -555,49 +541,13 @@ fn shown_text(text: &str) -> String {
         .to_owned()
 }
 
-/// The name of a page buffer for `address`: `*web: HOST*` after its host in ASCII, as CEF gives
-/// it, `*web: data*` and `*web: about:blank*` for those, and `*web*` when it has no such host.
-fn buffer_name(address: &str) -> String {
-    host_of(address).map_or_else(|| "*web*".to_owned(), |host| format!("*web: {host}*"))
-}
-
-/// The host of `address`, lowercased, without its user, its password or its port; only one of
-/// ASCII letters, digits, `.`, `-` and `_`, or an IPv6 literal in brackets.
-fn host_of(address: &str) -> Option<String> {
-    let (scheme, rest) = address.split_once(':')?;
-    match scheme.to_ascii_lowercase().as_str() {
-        "data" => return Some("data".into()),
-        "about" => return Some(address.to_ascii_lowercase()),
-        "http" | "https" => {}
-        _ => return None,
-    }
-    let rest = rest.strip_prefix("//")?;
-    let authority = rest.split(['/', '?', '#', '\\']).next()?;
-    let host_port = authority
-        .rsplit_once('@')
-        .map_or(authority, |(_, host)| host);
-    let host = if host_port.starts_with('[') {
-        &host_port[..=host_port.find(']')?]
-    } else {
-        host_port
-            .split_once(':')
-            .map_or(host_port, |(host, _)| host)
-    };
-    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_');
-    let ipv6 = |c: char| c.is_ascii_hexdigit() || matches!(c, '[' | ']' | ':' | '.');
-    let fits = host.chars().all(plain) || (host.starts_with('[') && host.chars().all(ipv6));
-    (!host.is_empty() && fits).then(|| host.to_ascii_lowercase())
-}
-
 #[cfg(test)]
 mod tests {
     use oso_core::editor::Editor;
 
     use std::time::{Duration, Instant};
 
-    use super::{
-        Hidden, Page, buffer_name, hidden_past, host_of, page_note, page_text, shown_text,
-    };
+    use super::{Hidden, Page, hidden_past, page_note, page_text, shown_text};
 
     #[test]
     fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {
@@ -681,34 +631,6 @@ mod tests {
         // What the browser itself says comes first.
         let text = page_text(&page(true), Some("Starting the browser…"), false);
         assert!(text.ends_with("\nStarting the browser…\n"), "{text}");
-    }
-
-    #[test]
-    fn a_page_buffer_is_named_after_its_host_in_ascii() {
-        assert_eq!(
-            buffer_name("https://Example.COM/a?b#c"),
-            "*web: example.com*"
-        );
-        assert_eq!(
-            buffer_name("http://user:pw@example.com:8080/"),
-            "*web: example.com*"
-        );
-        assert_eq!(
-            buffer_name("https://xn--r8jz45g.jp/"),
-            "*web: xn--r8jz45g.jp*"
-        );
-        assert_eq!(buffer_name("https://[::1]:8443/"), "*web: [::1]*");
-        assert_eq!(buffer_name("data:text/html,<p>hi</p>"), "*web: data*");
-        assert_eq!(buffer_name("about:blank"), "*web: about:blank*");
-        // A host that is not ASCII waits for the one CEF gives.
-        assert_eq!(buffer_name("https://例え.jp/"), "*web*");
-        assert_eq!(host_of("https:///path"), None);
-        assert_eq!(host_of("https://a b/"), None);
-        assert_eq!(
-            host_of("https://evil.com\\@good.com/"),
-            Some("evil.com".into())
-        );
-        assert_eq!(host_of("file:///etc"), None);
     }
 
     #[test]

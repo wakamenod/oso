@@ -172,7 +172,11 @@ impl App {
                 BrowserRequest::InstallQuestion => self.browser.install.asked = true,
                 BrowserRequest::InstallAnswer(yes) => self.install_answered(*yes),
                 BrowserRequest::RollBack => self.start_rollback(),
-                BrowserRequest::Open(_)
+                BrowserRequest::AddressPrompt { .. }
+                | BrowserRequest::Open(_)
+                | BrowserRequest::Go { .. }
+                | BrowserRequest::Stop(_)
+                | BrowserRequest::ClearHistory
                 | BrowserRequest::UpdateCheck
                 | BrowserRequest::Reload(_)
                 | BrowserRequest::Back(_)

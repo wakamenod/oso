@@ -156,6 +156,9 @@ pub struct InForce {
     /// `[browser] hidden_pages`: how many pages shown in no window stay open (ADR 0206, B2b).
     /// Read after each event, so that a change applies at once.
     pub hidden_pages: usize,
+    /// `[browser] search`: the search engine's address, with `%s` where the words go (ADR
+    /// 0206, B4a). Read when an address is opened, so that a change applies at once.
+    pub browser_search: String,
 }
 
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
@@ -197,6 +200,7 @@ impl InForce {
             git: super::GitSettings::default(),
             browser_daily_check: true,
             hidden_pages: HIDDEN_PAGES,
+            browser_search: super::browser::SEARCH.to_owned(),
         }
     }
 
@@ -249,6 +253,7 @@ impl InForce {
                 .browser
                 .hidden_pages
                 .unwrap_or(compiled.hidden_pages),
+            browser_search: (settings.browser.search.clone()).unwrap_or(compiled.browser_search),
         }
     }
 
@@ -405,6 +410,7 @@ mod tests {
                 git: crate::config::GitSettings::default(),
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
+                browser_search: crate::config::browser::SEARCH.to_owned(),
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -470,6 +476,7 @@ mod tests {
                 git: crate::config::GitSettings::default(),
                 browser_daily_check: true,
                 hidden_pages: HIDDEN_PAGES,
+                browser_search: crate::config::browser::SEARCH.to_owned(),
             }
         );
     }
