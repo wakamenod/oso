@@ -227,6 +227,26 @@ install dir="" app="":
         *) echo "note: $dir is not on PATH; add it there, or run $dir/oso";;
     esac
 
+# The author's install (ADR 0205): `just install` with OSO_BROWSER=1, signed with the one
+# "Developer ID Application" identity in the keychain, or the one OSO_SIGN_IDENTITY names. Only
+# the person runs it: it reads their keychain. It prints the SHA-1, never the name.
+# Install as `just install DIR APP` does, with the browser, signed with your Developer ID
+[positional-arguments]
+install-devid dir="" app="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    [ "$(uname -s)" = Darwin ] || { echo "error: just install-devid is macOS only"; exit 1; }
+    identity="${OSO_SIGN_IDENTITY:-}"
+    if [ -n "$identity" ]; then
+        echo "signing with the identity OSO_SIGN_IDENTITY names"
+    else
+        identities=$(security find-identity -v -p codesigning)
+        identity=$(packaging/macos/developer-id.sh pick <<< "$identities")
+        unset identities
+        echo "signing with the Developer ID Application identity $identity"
+    fi
+    OSO_SIGN_IDENTITY="$identity" OSO_BROWSER=1 {{just_executable()}} install "$1" "$2"
+
 # For other people's Macs: oso.app without the browser, signed with the Developer ID that
 # OSO_SIGN_IDENTITY names, notarized through the notarytool keychain profile OSO_NOTARY_PROFILE
 # names, stapled and zipped (ADR 0205, step 2). Only the person runs it: it uses their keychain.
@@ -464,14 +484,19 @@ test: snapshots-pending
 snapshots-pending:
     @if [ -n "$(git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap')" ]; then echo "error: pending snapshots; run 'just snapshots' or delete them:"; git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap'; exit 1; fi
 
+# The packaging scripts' tests, on sample text: nothing here reads a keychain or signs
+# Test the packaging scripts that read what other programs print
+script-tests:
+    bash packaging/macos/developer-id-test.sh
+
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
 snapshots:
     INSTA_UPDATE=always INSTA_FORCE_PASS=0 cargo test --locked -p oso grid_tests
 
 # prune-target repeats the builds of check, lint and test: keep it in step.
 
-# Run check, lint, fmt-check, and test in sequence (equivalent to CI)
-ci: check lint fmt-check test
+# Run check, lint, fmt-check, script-tests and test in sequence (equivalent to CI)
+ci: check lint fmt-check script-tests test
 
 # Time the whole test run, built beforehand, and warn past the limit (ADR 0037, ADR 0050)
 test-time limit=test_budget_s:

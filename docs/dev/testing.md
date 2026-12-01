@@ -6,7 +6,9 @@
   with plain `cargo test`.
 - Prefer property-based tests (`proptest`) for positions, offsets and
   coordinate mappings, where boundary cases are easy to miss.
-- `just ci` (check, lint, fmt-check, test) must pass before every commit.
+- `just ci` (check, lint, fmt-check, script-tests, test) must pass before every commit.
+  `script-tests` runs the packaging scripts' tests on sample text
+  (`packaging/macos/*-test.sh`).
 
 ## Test pyramid
 

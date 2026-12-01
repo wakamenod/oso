@@ -44,7 +44,7 @@ one. Open topics are in `docs/dev/open-questions.md`.
 
 ## Workflow
 
-- Run `just ci` (check, lint, fmt-check, test) before every commit, and
+- Run `just ci` (check, lint, fmt-check, script-tests, test) before every commit, and
   `just clippy-windows` before every push: it lints for Windows from any OS,
   with stub C tools, as no Mac has the headers the grammars' C needs (ADR 0111). Run
   `just deny` and `just audit` when dependencies change, and
