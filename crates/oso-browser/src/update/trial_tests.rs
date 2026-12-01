@@ -30,7 +30,7 @@ fn a_first_start_that_ends_early_tries_again_and_one_that_starts_is_kept() {
         Trial::begin(&browser, &app).map(|t| t.version().to_owned()),
         None
     );
-    swap_in(&browser, &app).unwrap().unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     let found = startup(&browser, &app, None);
     assert_eq!(found.browser_off, None);
     assert!(found.said[0].contains("holds CEF"), "{found:?}");
@@ -43,7 +43,12 @@ fn a_first_start_that_ends_early_tries_again_and_one_that_starts_is_kept() {
     assert_eq!(state(&browser), Some(State::Kept));
     assert!(!browser.join("cef").join(VERSION).join("pending").exists());
     assert!(Trial::begin(&browser, &app).is_none(), "tried once only");
-    assert_eq!(swap_in(&browser, &app).unwrap().map(|s| s.installs()), None);
+    assert_eq!(
+        swap_in(&browser, &app, || Ok(()))
+            .unwrap()
+            .map(|s| s.installs()),
+        None
+    );
 }
 
 #[test]
@@ -51,7 +56,7 @@ fn a_first_start_that_never_returned_is_rolled_back_at_the_next() {
     let scratch = Scratch::new("crash");
     let (app, browser, served) = ready(&scratch);
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
-    swap_in(&browser, &app).unwrap().unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     // The process ends inside `CefInitialize`: the trial is never settled nor dropped.
     std::mem::forget(Trial::begin(&browser, &app).unwrap());
     let found = startup(&browser, &app, None);
@@ -83,7 +88,7 @@ fn a_failed_start_rolls_back_at_once() {
     let scratch = Scratch::new("failed");
     let (app, browser, served) = ready(&scratch);
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
-    swap_in(&browser, &app).unwrap().unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     let said = Trial::begin(&browser, &app)
         .unwrap()
         .failed("the API hash differs");
@@ -99,12 +104,12 @@ fn the_persons_rollback_marks_bad_and_swaps_at_the_next_restart() {
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
     let error = roll_back(&browser, &app).unwrap_err();
     assert!(error.contains("no build installed by oso"), "{error}");
-    swap_in(&browser, &app).unwrap().unwrap();
+    swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     Trial::begin(&browser, &app).unwrap().done();
     assert_eq!(roll_back(&browser, &app).unwrap(), VERSION);
     assert_eq!(bad(&browser), format!("{VERSION}\n"));
     assert_eq!(state(&browser), Some(State::Back));
-    let swapped = swap_in(&browser, &app).unwrap().unwrap();
+    let swapped = swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     assert!(!swapped.installs());
     assert_ne!(installed_version(&app).as_deref(), Some(VERSION));
     assert_eq!(state(&browser), Some(State::Discard));
@@ -122,8 +127,37 @@ fn a_note_for_a_bundle_replaced_since_is_dropped_and_swaps_nothing() {
     let copy = app.join("Contents/MacOS/oso.copy");
     fs::copy(&exe, &copy).unwrap();
     fs::rename(&copy, &exe).unwrap();
-    let error = swap_in(&browser, &app).unwrap_err();
+    let error = swap_in(&browser, &app, || Ok(())).unwrap_err();
     assert!(error.contains("not the copy the install made"), "{error}");
     assert_eq!(state(&browser), None);
     assert!(new_of(&app).exists(), "a copy no note names is left alone");
+}
+
+#[test]
+fn cef_ends_only_for_a_swap_that_happens_and_a_refusal_swaps_nothing() {
+    let scratch = Scratch::new("end-cef");
+    let (app, browser, served) = ready(&scratch);
+    // Nothing staged: CEF is not asked to end.
+    let swapped = swap_in(&browser, &app, || panic!("CEF ended with nothing to swap")).unwrap();
+    assert!(swapped.is_none());
+    staged(&served, &browser, &app, &mut Vec::new()).unwrap();
+    let error = swap_in(&browser, &app, || {
+        Err("the browser's pages did not close".into())
+    })
+    .unwrap_err();
+    assert_eq!(
+        error,
+        "the browser's pages did not close; nothing was swapped"
+    );
+    assert_eq!(state(&browser), Some(State::Staged));
+    assert!(new_of(&app).exists());
+    let mut ended = false;
+    swap_in(&browser, &app, || {
+        ended = true;
+        Ok(())
+    })
+    .unwrap()
+    .unwrap();
+    assert!(ended);
+    assert_eq!(state(&browser), Some(State::Swapped));
 }

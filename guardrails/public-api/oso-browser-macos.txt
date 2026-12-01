@@ -96,7 +96,7 @@ pub fn oso_browser::update::own_identity() -> core::option::Option<oso_browser::
 pub fn oso_browser::update::roll_back(&std::path::Path, &std::path::Path) -> core::result::Result<alloc::string::String, alloc::string::String>
 pub fn oso_browser::update::stage(&std::path::Path, &std::path::Path, &oso_browser::update::Waiting, &mut dyn core::ops::function::FnMut(oso_browser::update::Step)) -> core::result::Result<(), alloc::string::String>
 pub fn oso_browser::update::startup(&std::path::Path, &std::path::Path, core::option::Option<oso_browser::update::Identity>) -> oso_browser::update::Startup
-pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
+pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path, impl core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String>) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
 pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub type oso_browser::update::Identity = (u64, u64)
 pub enum oso_browser::Event

@@ -250,7 +250,7 @@ fn a_bad_build_is_not_staged_and_one_staged_is_swapped_in_and_back() {
     let scratch = Scratch::new("swap");
     let (app, browser, served) = ready(&scratch);
     staged(&served, &browser, &app, &mut Vec::new()).unwrap();
-    let swapped = trial::swap_in(&browser, &app).unwrap().unwrap();
+    let swapped = trial::swap_in(&browser, &app, || Ok(())).unwrap().unwrap();
     assert!(swapped.installs());
     assert_eq!(installed_version(&app).as_deref(), Some(VERSION));
     assert_eq!(note::read(&browser).unwrap().unwrap().state, State::Swapped);

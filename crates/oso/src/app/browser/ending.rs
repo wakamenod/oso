@@ -1,5 +1,5 @@
-//! Ending CEF (ADR 0206, "Ending"), on oso's exit and before an `oso-restart` hands over: every
-//! page is asked to close, its view taken out once CEF says it closes, until every
+//! Ending CEF (ADR 0206, "Ending"), on oso's exit and before an `oso-restart` swaps a CEF build
+//! in: every page is asked to close, its view taken out once CEF says it closes, until every
 //! `OnBeforeClose` has come, at most 1 s (E1); then `CefShutdown`, 35 to 90 ms (E9). On exit,
 //! CEF is given time here, as the pump gives none then.
 //!
@@ -7,12 +7,13 @@
 //!
 //! - On exit, pages that have not closed by then are left: `CefShutdown` with a browser open
 //!   would stop the process, so it is not called, and the process ends with CEF's helpers,
-//!   which follow their parent.
-//! - Before a restart, the pages close as the pump goes on, as the native sessions end there,
-//!   with no wait on the UI thread; pages that have not closed in 1 s hold the restart: it
-//!   stays, and the browser runs on here. Once CEF has ended, the new instance may load it, as
-//!   the profile is one process's, and B7b may swap the bundle, as no helper of this instance
-//!   starts any more.
+//!   which follow their parent. An `oso-restart` that swaps nothing ends CEF this way too,
+//!   once this instance has agreed to exit (B2): until then its pages stay usable, and they
+//!   go on if the restart stays.
+//! - Before a swap, the pages close as the pump goes on, with no wait on the UI thread; pages
+//!   that have not closed in 1 s keep the build from being swapped in: the restart stays, and
+//!   the browser runs on. Once CEF has ended, no helper of this instance starts from the
+//!   swapped bundle.
 //! - `CefShutdown` itself is not bounded: a call on the main thread cannot be. Its time is
 //!   logged before and after.
 
@@ -45,8 +46,8 @@ impl App {
         }
     }
 
-    /// Before an `oso-restart` starts its thread: asks every page to close, and ends CEF at
-    /// once if none is open. False while pages close: the pump runs on, and the restart goes on
+    /// Before an `oso-restart` swaps a CEF build in: asks every page to close, and ends CEF at
+    /// once if none is open. False while pages close: the pump runs on, and the swap goes on
     /// once the last has closed ([`App::browser_closed_for_restart`]).
     pub(in crate::app) fn end_browser_for_restart(&mut self) -> bool {
         let mut engine = self.browser.engine.borrow_mut();

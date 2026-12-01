@@ -1236,3 +1236,32 @@ the author's Mac (the author's decision, 2026-12-01).
 - **Not checked by a session:** the keychain item itself, and whether a Developer ID install
   is asked once or not at all (E10), as only the author's installed oso makes it. Unit tests
   cover the choice, the item's names in CEF's settings, and the switch.
+
+### B2, before the pages: CEF ends later at `oso-restart`
+
+B1d ended CEF before the restart's thread started, so that a restart which then stayed left
+the browser off until oso restarted. With page buffers that would cost the person their pages
+for nothing, so the author decided that CEF ends only once the restart is past its point of no
+return, and that a swap of a CEF build (B7b) still happens with CEF ended and before the new
+instance starts (2026-12-01).
+
+- **A restart that swaps nothing** leaves CEF running. This instance ends it as it exits, once
+  it has agreed to the restart's exit, the last step of the handover, in the same way as any
+  exit: the pages close, at most 1 s, then `CefShutdown`. Until then the pages stay usable, and
+  if the restart stays, they go on.
+- **A restart that swaps a build in:** the restart's thread runs the swap (`update::swap_in`)
+  before it starts the new instance, as B7b built it. Once the note says a swap is due and the
+  copy is signed as this app is, and only then, `swap_in` calls back for CEF to end: the
+  restart's thread asks the UI thread and waits, at most 10 s. The UI thread ends CEF at once if
+  no page is open, or asks every page to close and ends it when the last has, as B1d did. Pages
+  that have not closed in 1 s refuse the swap: nothing is swapped, the restart stays, and the
+  browser runs on. A restart that stays after CEF ended for a swap leaves the browser off until
+  oso restarts, as before; the swap is then undone too.
+- **The new instance** could load CEF once the instance before had closed the pair. But that
+  instance's restart thread closes the pair as soon as it has agreed to exit, before its UI
+  thread has ended CEF, and a second process on the profile is refused (E7). So the loading
+  thread of a new instance first waits until the instance before has gone, which makes this
+  process launchd's child, at most 5 s; past that, the browser says that the oso before has
+  not ended its browser yet. This holds for `oso-restart` only, whose new instance is the old
+  one's child.
+- **New public item:** `update::swap_in` takes `end_cef`, called just before the swap.
