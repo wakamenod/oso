@@ -13,6 +13,7 @@ use std::time::Duration;
 use oso_core::rope::Rope;
 
 use super::highlight_tests::{assert_runs, has, highlighted, runs};
+use super::tests::LONG;
 use super::{Document, Highlighted, wall};
 use crate::language::Language;
 use crate::queries::{Defined, Kind, Queries};
@@ -261,6 +262,10 @@ fn fences_of_c_and_cpp() {
 /// A document's queries are compiled one after another while the slice lasts, so C++'s two,
 /// about 20 and 25 ms, fall in two slices, not one (ADR 0192, step 2a); what comes of it is
 /// what one call gives.
+///
+/// Only the compiling is in slices of 1 µs: each call compiles one query at least, but a
+/// piece need not fit one, as tree-sitter may stop a query at its first progress check, and a
+/// slow machine does so at every call. The rest is done in one long slice.
 #[test]
 fn a_slice_that_compiles_a_query_leaves_the_next_to_the_next_slice() {
     let text = "class A { int f() { return 1; } };\n";
@@ -273,12 +278,16 @@ fn a_slice_that_compiles_a_query_leaves_the_next_to_the_next_slice() {
     );
     assert!(queries.get(Kind::Highlights(Language::Cpp)).is_some());
     assert!(!queries.tried(Kind::Definitions(Defined::Cpp)));
-    let mut calls = 1;
-    while document.highlight(&mut queries, &[], slice, wall) == Highlighted::Paused {
-        calls += 1;
-        assert!(calls < 1000, "never done");
-    }
+    // The next compiles the other, though nothing is left of its slice to wait for.
+    assert_eq!(
+        document.highlight(&mut queries, &[], slice, wall),
+        Highlighted::Paused
+    );
     assert!(queries.get(Kind::Definitions(Defined::Cpp)).is_some());
+    assert_eq!(
+        document.highlight(&mut queries, &[], LONG, wall),
+        Highlighted::Done
+    );
     let whole = highlighted(Language::Cpp, text);
     assert_eq!(runs(&document), runs(&whole));
     assert_eq!(document.defuns().iter().count(), 2);
