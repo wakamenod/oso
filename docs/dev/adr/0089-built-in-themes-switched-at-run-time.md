@@ -1,6 +1,6 @@
 # 0089. Built-in themes, switched at run time
 
-- Status: Accepted, amended by 0097, 0108, 0111 and 0165
+- Status: Accepted, amended by 0097, 0108, 0111, 0165 and 0201
 - Date: 2026-11-08
 
 ## Context
@@ -112,6 +112,11 @@ WCAG's, from linear colours; a colour with alpha is first laid over what it sits
   `search.match`, `search.current` and `completion.selected`; the glyph on the cursor; the
   modeline's text; a float's text and `question` on its fill; `warning` on what it is drawn on;
   `completion.match` on the list's fill and on the selected bar.
+- **A review's bands, an exception** ([ADR 0201](0201-a-reviews-two-panes-show-whole-files.md)):
+  highlighted text on the current hunk's bands in a review's two panes is held to 4.5:1, and on
+  the other hunks' bands, `diff.added`, `diff.removed` and `diff.changed`, to 6:1 (the author,
+  2026-12-01), so that both can be seen beside the background in the dark themes. The text's
+  own colour keeps 7:1 on them.
 - **4.5:1 for secondary labels:** `prompt` on a float's fill, a key's letter on its chip,
   `escape` and `boxed` labels on their backgrounds, `completion.annotation`, `.binding` and
   `.prompt` on the fill and on the selected bar, and `agent.on` on the modeline.
