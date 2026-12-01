@@ -157,16 +157,17 @@ impl Editor {
     }
 
     /// Shows `highlights`, which the host built with the text it gave the internal buffer `id`,
-    /// in `Mode::Sessions` (ADR 0131) or a native session's (ADR 0165, part 2g), and returns
-    /// the ones before, for the host to drop. They come back, changing nothing, for a buffer
-    /// that is not internal, or when they do not cover its text.
+    /// in `Mode::Sessions` (ADR 0131) or a native session's (ADR 0165, part 2g), or the web
+    /// page's buffer `id` (ADR 0206), and returns the ones before, for the host to drop. They
+    /// come back, changing nothing, for another buffer, or when they do not cover its text.
     pub fn set_internal_highlights(
         &mut self,
         id: BufferId,
         highlights: Highlights,
     ) -> Option<Highlights> {
-        let fits =
-            |buffer: &&mut Buffer| buffer.is_internal() && buffer.text().len() == highlights.len();
+        let fits = |buffer: &&mut Buffer| {
+            (buffer.is_internal() || buffer.is_page()) && buffer.text().len() == highlights.len()
+        };
         let Some(buffer) = self.buffer_mut(id).filter(fits) else {
             return Some(highlights);
         };

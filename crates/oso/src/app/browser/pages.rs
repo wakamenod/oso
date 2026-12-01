@@ -1,9 +1,11 @@
 //! The page buffers (ADR 0206, B2): `browser-open` makes a buffer, `*web: HOST*`, shows it in
 //! the selected window, and its page opens once CEF runs. After each event, each page's view is
-//! put over the text of the window that shows its buffer, the selected one first, and sized to
-//! it; a page shown in no window is hidden, so that it stops drawing; a buffer that was killed
-//! closes its page. The buffer's text says what oso knows of the page, which shows wherever its
-//! view does not.
+//! put over the text of the window that shows its buffer and sized to it: the window that has
+//! the view keeps it while it shows the buffer, and only then does the view go to another, the
+//! selected one first (B2b). A page shown in no window is hidden, so that it stops drawing, and
+//! past `[browser] hidden_pages` of them, the one hidden longest closes, to load again at its
+//! address when shown; a buffer that was killed closes its page. The buffer's text, dim, says
+//! what oso knows of the page, which shows wherever its view does not, as in a second window.
 //!
 //! Must not depend on: how a frame is drawn, beyond the pixels of a window's text; CEF's own
 //! types.
@@ -12,8 +14,11 @@
 //!   they reach a buffer, and the buffer's name takes only an address's host in ASCII.
 //! - A page opens only while its buffer shows: one opened in no window waits.
 
+use std::time::Instant;
+
 use oso_browser::PageId;
 use oso_core::buffer::BufferId;
+use oso_core::syntax::{Highlight, Highlights};
 use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
@@ -43,6 +48,11 @@ pub(super) struct Page {
     title: String,
     /// What ended its browser, or its renderer, if anything did.
     ended: Option<String>,
+    /// Since when it is shown in no window, while its browser is open.
+    pub(super) hidden_since: Option<Instant>,
+    /// Its browser was closed while hidden, past `[browser] hidden_pages`: it opens again when
+    /// shown.
+    discarded: bool,
     /// The text its buffer was last given.
     written: String,
 }
@@ -69,6 +79,8 @@ impl App {
             address,
             title: String::new(),
             ended: None,
+            hidden_since: None,
+            discarded: false,
             written: String::new(),
         });
         self.request_redraw();
@@ -80,6 +92,7 @@ impl App {
         self.close_killed_pages();
         self.start_browser_for_pages();
         self.place_pages();
+        self.discard_hidden_pages();
         self.write_page_texts();
     }
 
@@ -107,7 +120,10 @@ impl App {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter().enumerate())
                 .filter(|(_, page)| !page.gone && !page.closing)
-                .map(|(at, page)| (at, self.page_place(page.buffer)))
+                .map(|(at, page)| {
+                    let keeps = page.place.map(|(window, _)| window);
+                    (at, self.page_place(page.buffer, keeps))
+                })
                 .collect()
         };
         for (at, place) in wanted {
@@ -140,26 +156,59 @@ impl App {
                         cef.set_hidden(id, false);
                     }
                     page.place = Some((window, frame));
+                    page.hidden_since = None;
                 }
                 (None, Some(_)) => {
                     view.set_hidden(true);
                     cef.set_hidden(id, true);
                     log::debug!("the browser's page {id:?} is shown nowhere: hidden");
                     page.place = None;
+                    page.hidden_since = Some(Instant::now());
                 }
                 (None, None) => {}
             }
         }
     }
 
-    /// The window that shows `buffer`, the selected one first, and its text in pixels.
-    fn page_place(&self, buffer: BufferId) -> Option<Place> {
-        let selected = self.editor.window();
-        let window = std::iter::once(selected)
+    /// The window whose text `buffer`'s view covers, and that text in pixels: `keeps`, the
+    /// window that has the view, while it shows the buffer; otherwise the selected window if it
+    /// shows it, else the first that does.
+    fn page_place(&self, buffer: BufferId, keeps: Option<WindowId>) -> Option<Place> {
+        let shows = |window: &&oso_core::window::Window| window.buffer() == buffer;
+        let kept = keeps
+            .and_then(|id| self.editor.window_by_id(id))
+            .filter(shows);
+        let window = (kept.into_iter())
+            .chain(std::iter::once(self.editor.window()))
             .chain(self.editor.windows())
-            .find(|window| window.buffer() == buffer)?
+            .find(shows)?
             .id();
         Some((window, self.page_frame(window)?))
+    }
+
+    /// Closes the pages hidden longest while more than `[browser] hidden_pages` are hidden with
+    /// their browser open; each keeps its address, to load again when shown.
+    fn discard_hidden_pages(&self) {
+        let most = self.configuration.hidden_pages();
+        let mut engine = self.browser.engine.borrow_mut();
+        let engine = &mut *engine;
+        let Some(cef) = &engine.cef else {
+            return;
+        };
+        let pages = engine.pages.iter().map(|page| Hidden {
+            open: page.id.is_some() && !page.closing && !page.gone,
+            shown: page.place.is_some(),
+            since: page.hidden_since,
+        });
+        for at in hidden_past(pages, most) {
+            let page = &mut engine.pages[at];
+            if let Some(id) = page.id {
+                log::debug!("the browser's page {id:?} closes, hidden past [browser] hidden_pages");
+                page.closing = true;
+                page.discarded = true;
+                cef.close(id);
+            }
+        }
     }
 
     /// `window`'s text in pixels, from the window's top left, if it shows.
@@ -203,6 +252,8 @@ impl App {
         page.id = Some(id);
         page.view = Some(child);
         page.place = Some((window, frame));
+        page.hidden_since = None;
+        page.discarded = false;
         engine.keep_going();
     }
 
@@ -214,7 +265,10 @@ impl App {
             (engine.pages.iter_mut())
                 .filter(|page| !page.gone)
                 .filter_map(|page| {
-                    let text = page_text(page, state.as_deref());
+                    let windows = (self.editor.windows())
+                        .filter(|window| window.buffer() == page.buffer)
+                        .count();
+                    let text = page_text(page, state.as_deref(), windows > 1);
                     (text != page.written).then(|| {
                         page.written.clone_from(&text);
                         (page.buffer, text)
@@ -224,6 +278,10 @@ impl App {
         };
         for (buffer, text) in texts {
             self.editor.set_page_text(buffer, &text);
+            // Dim, as it shows only where the page does not.
+            let mut dim = Highlights::new(text.len());
+            dim.replace(0..text.len(), [(text.len(), Some(Highlight::Comment))]);
+            let _ = self.editor.set_internal_highlights(buffer, dim);
         }
     }
 
@@ -292,9 +350,34 @@ impl App {
     }
 }
 
-/// What a page's buffer says: its title, its address, and how it goes, given what `state`
-/// says of the browser, if it does not run.
-fn page_text(page: &Page, state: Option<&str>) -> String {
+/// What [`hidden_past`] reads of a page.
+#[derive(Clone, Copy)]
+struct Hidden {
+    /// Its browser is open, and neither closing nor its buffer killed.
+    open: bool,
+    /// A window shows its buffer.
+    shown: bool,
+    /// Since when it is shown in no window.
+    since: Option<Instant>,
+}
+
+/// The indexes of the pages to close so that no more than `most` stay open in no window: those
+/// hidden longest. A page a window shows is never one, whatever its `since` says, so a page
+/// that opens again when shown is not closed again.
+fn hidden_past(pages: impl Iterator<Item = Hidden>, most: usize) -> Vec<usize> {
+    let mut hidden: Vec<(Instant, usize)> = (pages.enumerate())
+        .filter(|(_, page)| page.open && !page.shown)
+        .filter_map(|(at, page)| Some((page.since?, at)))
+        .collect();
+    hidden.sort_unstable();
+    let past = hidden.len().saturating_sub(most);
+    hidden[..past].iter().map(|(_, at)| *at).collect()
+}
+
+/// What a page's buffer says: its title, its address, how it goes, given what `state` says of
+/// the browser, if it does not run, and, when it shows in more windows than one, that the
+/// page shows in another.
+fn page_text(page: &Page, state: Option<&str>, elsewhere: bool) -> String {
     let title = shown_text(&page.title);
     let address = shown_text(&page.address);
     let mut text = String::new();
@@ -308,11 +391,18 @@ fn page_text(page: &Page, state: Option<&str>) -> String {
         .ended
         .as_deref()
         .or(state)
+        .or_else(|| {
+            (page.id.is_none() && page.discarded)
+                .then_some("Closed while hidden: it loads again when shown.")
+        })
         .or_else(|| (page.id.is_none()).then_some("The page opens once its buffer is shown."));
     if let Some(how) = how {
         text.push('\n');
         text.push_str(how);
         text.push('\n');
+    }
+    if elsewhere {
+        text.push_str("\nShown in another window.\n");
     }
     text
 }
@@ -362,7 +452,74 @@ fn host_of(address: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{buffer_name, host_of, shown_text};
+    use oso_core::editor::Editor;
+
+    use std::time::{Duration, Instant};
+
+    use super::{Hidden, Page, buffer_name, hidden_past, host_of, page_text, shown_text};
+
+    #[test]
+    fn the_pages_hidden_longest_close_past_the_count_and_a_shown_one_never() {
+        let start = Instant::now();
+        let at = |seconds| Some(start + Duration::from_secs(seconds));
+        let hidden = |since| Hidden {
+            open: true,
+            shown: false,
+            since,
+        };
+        // A page closed while hidden that opened again when shown, its old time still kept: it
+        // is shown, so it is neither counted nor closed again.
+        let reopened = Hidden {
+            open: true,
+            shown: true,
+            since: at(0),
+        };
+        let pages = || [reopened, hidden(at(3)), hidden(at(1)), hidden(at(2))];
+        assert_eq!(hidden_past(pages().into_iter(), 1), [2, 3]);
+        assert_eq!(hidden_past(pages().into_iter(), 3), Vec::<usize>::new());
+        assert_eq!(hidden_past(pages().into_iter(), 0), [2, 3, 1]);
+        // Only the reopened one, with a limit of none: nothing closes.
+        assert_eq!(hidden_past([reopened].into_iter(), 0), Vec::<usize>::new());
+        // A page with no browser, or closing, is not counted.
+        let closed = Hidden {
+            open: false,
+            shown: false,
+            since: at(0),
+        };
+        assert_eq!(hidden_past([closed].into_iter(), 0), Vec::<usize>::new());
+    }
+
+    fn page(discarded: bool) -> Page {
+        Page {
+            buffer: Editor::default().window().buffer(),
+            id: None,
+            view: None,
+            place: None,
+            closing: false,
+            gone: false,
+            address: "https://example.com/".into(),
+            title: "Example".into(),
+            ended: None,
+            hidden_since: None,
+            discarded,
+            written: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_page_s_text_says_where_it_is_and_how_it_goes() {
+        assert_eq!(
+            page_text(&page(false), None, false),
+            "Example\nhttps://example.com/\n\nThe page opens once its buffer is shown.\n"
+        );
+        assert_eq!(
+            page_text(&page(true), None, true),
+            "Example\nhttps://example.com/\n\nClosed while hidden: it loads again when shown.\n\nShown in another window.\n"
+        );
+        // What the browser itself says comes first.
+        let text = page_text(&page(true), Some("Starting the browser…"), false);
+        assert!(text.ends_with("\nStarting the browser…\n"), "{text}");
+    }
 
     #[test]
     fn a_page_buffer_is_named_after_its_host_in_ascii() {

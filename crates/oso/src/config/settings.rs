@@ -57,7 +57,8 @@ pub struct Settings {
     pub enghi: super::enghi::Enghi,
     /// `[projects]` (ADR 0197).
     pub projects: super::projects::Projects,
-    /// `[browser]`: whether the CEF updater looks once a day (ADR 0206).
+    /// `[browser]`: whether the CEF updater looks once a day, and how many hidden pages stay
+    /// open (ADR 0206).
     pub browser: super::Browser,
 }
 

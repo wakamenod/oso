@@ -503,8 +503,11 @@ impl Buffer {
     /// Whether the host generates this buffer's text and highlights: a review, or
     /// `*Spaces*`, a directory's listing (ADR 0134), a git status (ADR 0127) or a native
     /// session's conversation and what is docked under it but its composer (ADR 0165), or a
-    /// terminal's copy (ADR 0203), which are internal.
+    /// terminal's copy (ADR 0203), which are internal; or a web page's buffer (ADR 0206).
     fn generated(&self) -> bool {
+        if self.page {
+            return true;
+        }
         matches!(self.mode, Mode::Review | Mode::ReviewFiles)
             || (matches!(
                 self.mode,
@@ -524,7 +527,6 @@ impl Buffer {
                     | Mode::Jejeje
                     | Mode::Usage
                     | Mode::TerminalCopy
-                    | Mode::Page
             ) && self.internal)
     }
 

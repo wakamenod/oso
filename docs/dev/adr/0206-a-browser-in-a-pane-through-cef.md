@@ -477,9 +477,11 @@ starts, all behind the feature. The counts are estimates.
   layer; initialize and shut down, the ordering over a restart, a dev command that opens one
   page.
 - **B2. Showing pages** (3): the page buffer and its view at the pane; resize, hide, show and
-  discard; the modeline, the second window's snapshot, carrying over a restart.
+  discard, and the second window's text (the author's choice V3, B2a); the modeline, carrying
+  over a restart.
 - **B3. Input** (3): the kept keys and `C-q`; the mouse, focus and the selected window, and the
-  input method (E5); floats over a page (E6).
+  input method (E5); floats over a page (E6), and the snapshot of a page that shows in another
+  window, which needs the same snapshot.
 - **B4. Browsing** (5): addresses, search, back, forward, reload and history; link hints; a
   page as text; downloads, pop-ups, dialogs, permissions, certificate errors and other schemes;
   Brave and the site rule.
@@ -1304,3 +1306,24 @@ snapshot waits for B3, with the snapshot under floats (V3, B2b).
   `Editor::add_page_buffer`, `rename_page_buffer` and `set_page_text`, and
   `BrowserRequest::Open`, which replaces `DevOpen` and `DevClose`; in oso-browser,
   `Cef::set_hidden`, `Event::Address` and `Event::Title`.
+
+### B2b. Hiding, discarding, and a page in two windows
+
+- **One live view per page, and where it stays** (the author's choice, 2026-12-01): the window
+  whose text a page's view covers keeps it while that window shows the page's buffer, whichever
+  window is selected; only when it shows another buffer or closes does the view go to another
+  window that shows the page, the selected one first, else the first in the frame's order.
+- **The other windows** show the buffer's text: the page's title and address, how it goes, and
+  "Shown in another window." while more than one window shows it. The text is drawn dim (the
+  comment face), as it shows only where the page does not; `Editor::set_internal_highlights`
+  now takes a page buffer's highlights too, with the same signature. The snapshot "Pages" names
+  for a second window waits for B3, beside the snapshot under floats (V3).
+- **Discarding:** a page whose browser is open and whose buffer shows in no window is hidden
+  (`WasHidden`) and counted from when it was hidden. Past `[browser] hidden_pages` such pages
+  (`config.toml`, a whole number from 0 to 64, 8 by default, read after each event), the one
+  hidden longest closes. Its buffer keeps the address and the title, says "Closed while
+  hidden: it loads again when shown.", and once shown, its page opens again at that address:
+  its scroll position, its history and what was typed in it are gone. A page opened in no
+  window yet has no browser and is not counted, nor is a page a window shows: the check in the
+  window first found a page that opened again when shown and, still counted from when it was
+  hidden, closed again at once, over and over.

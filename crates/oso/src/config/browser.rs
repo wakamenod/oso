@@ -1,6 +1,7 @@
 //! `[browser]`: whether oso looks for a new CEF build about once a day (ADR 0206, "Updates and
-//! signing"). Read in every build, so that one file serves builds with and without the
-//! `browser` feature; only a build with it acts on it.
+//! signing"), and how many hidden pages stay open (ADR 0206, "Pages", B2b). Read in every
+//! build, so that one file serves builds with and without the `browser` feature; only a build
+//! with it acts on it.
 //!
 //! Must not depend on: `app` or the file system; nothing is looked at here.
 
@@ -17,7 +18,13 @@ pub struct Browser {
     /// once a day; `Some(false)` for `"off"`, which never looks on its own, while
     /// `browser-update-check` still does when asked.
     pub update: Option<bool>,
+    /// `hidden_pages`: how many pages shown in no window stay open, from 0 to
+    /// [`MOST_HIDDEN_PAGES`]; past it, the one hidden longest closes, to load again when shown.
+    pub hidden_pages: Option<usize>,
 }
+
+/// The most `hidden_pages` may be.
+pub const MOST_HIDDEN_PAGES: usize = 64;
 
 /// `[browser]`.
 pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browser {
@@ -28,10 +35,36 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
     for (name, value) in entries {
         match name.get_ref().as_ref() {
             "update" => browser.update = update(value, found).or(browser.update),
+            "hidden_pages" => {
+                browser.hidden_pages = hidden_pages(value, found).or(browser.hidden_pages);
+            }
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }
     browser
+}
+
+/// `hidden_pages`'s value: a whole number from 0 to [`MOST_HIDDEN_PAGES`].
+fn hidden_pages(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<usize> {
+    let refuse = |found: &mut Found, what: &dyn std::fmt::Display| {
+        found.at(
+            value.span().start,
+            format_args!(
+                "[browser] hidden_pages takes a whole number of pages from 0 to {MOST_HIDDEN_PAGES}, not {what}"
+            ),
+        );
+        None
+    };
+    let DeValue::Integer(n) = value.get_ref() else {
+        return refuse(found, &type_name(value.get_ref()));
+    };
+    match i64::from_str_radix(n.as_str(), n.radix())
+        .ok()
+        .and_then(|pages| usize::try_from(pages).ok())
+    {
+        Some(pages) if pages <= MOST_HIDDEN_PAGES => Some(pages),
+        _ => refuse(found, &cut(n)),
+    }
 }
 
 /// `update`'s value: true for `"daily"`, false for `"off"`.
@@ -66,12 +99,13 @@ mod tests {
 
     #[test]
     fn update_is_daily_or_off_and_anything_else_is_a_problem() {
-        assert_eq!(parsed(""), (Browser { update: None }, String::new()));
+        assert_eq!(parsed(""), (Browser::default(), String::new()));
         assert_eq!(
             parsed("[browser]\nupdate = \"off\"\n"),
             (
                 Browser {
-                    update: Some(false)
+                    update: Some(false),
+                    hidden_pages: None
                 },
                 String::new()
             )
@@ -91,5 +125,25 @@ mod tests {
         let (browser, said) = parsed("[browser]\nupdate = 1\n");
         assert_eq!(browser.update, None);
         assert!(said.contains("not a number"), "{said}");
+    }
+
+    #[test]
+    fn hidden_pages_is_a_number_from_0_to_64() {
+        assert_eq!(
+            parsed("[browser]\nhidden_pages = 0\n").0.hidden_pages,
+            Some(0)
+        );
+        assert_eq!(
+            parsed("[browser]\nhidden_pages = 64\n").0.hidden_pages,
+            Some(64)
+        );
+        for bad in ["65", "-1", "\"8\"", "2.5"] {
+            let (browser, said) = parsed(&format!("[browser]\nhidden_pages = {bad}\n"));
+            assert_eq!(browser.hidden_pages, None, "{bad}");
+            assert!(
+                said.contains("[browser] hidden_pages takes a whole number of pages from 0 to 64"),
+                "{bad}: {said}"
+            );
+        }
     }
 }

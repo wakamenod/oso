@@ -116,6 +116,12 @@ impl Configuration {
         self.in_force.browser_daily_check
     }
 
+    /// `[browser] hidden_pages`: how many pages shown in no window stay open (ADR 0206, B2b).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn hidden_pages(&self) -> usize {
+        self.in_force.hidden_pages
+    }
+
     /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).
     pub(super) fn enghi(&self) -> &crate::config::Enghi {
         &self.in_force.enghi
