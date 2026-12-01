@@ -72,10 +72,10 @@ fn faces(text: &str, laid: &Laid, column: usize) -> Vec<(Option<Highlight>, Opti
 fn each_line_follows_its_columns_in_emacss_shape_and_only_its_text_takes_its_age() {
     let (text, laid) = laid(&blame(), true);
     let rows: Vec<&str> = text.lines().collect();
-    let pad = " ".repeat(AUTHOR - 3);
-    assert_eq!(rows[0], format!("aaaaaaaa (Ann{pad} day-0000   1) one"));
-    assert_eq!(rows[1], format!("bbbbbbbb (Bob{pad} day-0001   2) two"));
-    assert_eq!(rows[2], format!("{:9}({UNCOMMITTED:23} 3) three", ""));
+    // The authors as wide as the widest, Ann's and Bob's three cells.
+    assert_eq!(rows[0], "aaaaaaaa (Ann day-0000   1) one");
+    assert_eq!(rows[1], "bbbbbbbb (Bob day-0001   2) two");
+    assert_eq!(rows[2], format!("{:9}({UNCOMMITTED:14} 3) three", ""));
     // The columns line up.
     let end = |row: &str| row.find(") ");
     assert_eq!(end(rows[0]), end(rows[2]));
@@ -101,6 +101,30 @@ fn each_line_follows_its_columns_in_emacss_shape_and_only_its_text_takes_its_age
     assert_eq!(face(label + UNCOMMITTED.len()), None);
     // A line's break takes no face, so that a light theme fills only the text.
     assert_eq!(face(rows[0].len()), None);
+}
+
+#[test]
+fn the_authors_are_as_wide_as_the_widest_up_to_twelve_cells() {
+    let mut blame = blame();
+    blame.commits[0].author = b"wakamenod".to_vec();
+    let (text, _) = laid(&blame, true);
+    let rows: Vec<&str> = text.lines().collect();
+    assert_eq!(rows[0], "aaaaaaaa (wakamenod day-0000   1) one");
+    assert_eq!(rows[1], "bbbbbbbb (Bob       day-0001   2) two");
+    // Past twelve cells an author is cut, and the others padded to twelve.
+    blame.commits[0].author = b"Annabel Lee-Smith".to_vec();
+    let (text, _) = laid(&blame, true);
+    let rows: Vec<&str> = text.lines().collect();
+    assert_eq!(rows[0], "aaaaaaaa (Annabel Lee- day-0000   1) one");
+    assert_eq!(
+        rows[1],
+        format!("bbbbbbbb (Bob{} day-0001   2) two", " ".repeat(AUTHOR - 3))
+    );
+    // Wide characters count their cells.
+    blame.commits[0].author = "山田".as_bytes().to_vec();
+    let (text, _) = laid(&blame, true);
+    assert!(text.starts_with("aaaaaaaa (山田 day-0000"), "{text}");
+    assert!(text.contains("bbbbbbbb (Bob  day-0001"), "{text}");
 }
 
 #[test]
@@ -222,7 +246,25 @@ proptest::proptest! {
             }
             at += row.len() + 1;
         }
-        // An empty line's columns end a cell sooner, at `)`.
+        // Each line's columns end where the widest author's, name's and number's put them, an
+        // empty line's a cell sooner, at `)`.
+        let author = (blame.commits.iter())
+            .filter(|commit| !commit.uncommitted)
+            .map(|commit| super::cells(&super::escaped(&commit.author)))
+            .max()
+            .unwrap_or(0)
+            .min(AUTHOR);
+        let renamed = lines.iter().any(|(_, name, _)| blame.names[*name] != b"a.txt");
+        let name = (lines.iter())
+            .map(|(_, name, _)| super::cells(&super::escaped(&blame.names[*name])))
+            .max()
+            .unwrap_or(0)
+            .min(super::NAME);
+        let digits = lines.len().to_string().len();
+        let wide = 8 + if renamed { 1 + name } else { 0 } + 2 + author + 1 + 10 + 1 + digits + 2;
+        if !lines.is_empty() {
+            proptest::prop_assert_eq!(ends[0] + usize::from(lines[0].2.is_empty()), wide);
+        }
         let ends: Vec<usize> = (ends.iter().zip(&lines))
             .map(|(end, (_, _, own))| end + usize::from(own.is_empty()))
             .collect::<std::collections::BTreeSet<_>>()

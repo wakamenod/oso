@@ -8,10 +8,11 @@
 //!
 //! - Line `n` of the text is line `n` of the file, so that the gutter's numbers are the file's
 //!   and `RET` goes to the same line.
-//! - The columns are as wide on every line: the author cut or padded to [`AUTHOR`] cells, the
-//!   name to at most [`NAME`], the line's number right-aligned to the last one's. Names and
-//!   authors are escaped on one line, so that no commit can draw a line of its own. An empty
-//!   line ends at `)`, with no space after it to show as trailing whitespace.
+//! - The columns are as wide on every line: the author cut or padded to the widest author's
+//!   cells, at most [`AUTHOR`], as `git blame` aligns them, the name to at most [`NAME`], the
+//!   line's number right-aligned to the last one's. Names and authors are escaped on one line,
+//!   so that no commit can draw a line of its own. An empty line ends at `)`, with no space
+//!   after it to show as trailing whitespace.
 //! - A line no commit has says `uncommitted` in place of its author and date, in a face of its
 //!   own, as is its text; its id and name are blank.
 //! - What a line names, its commit and the file's name there, is the table's ([`Built`]),
@@ -53,7 +54,7 @@ const FACES: [Highlight; AGES] = [
 const ID: usize = 8;
 /// The cells of a date, `YYYY-MM-DD`.
 const DATE: usize = 10;
-/// The cells an author takes.
+/// The most cells an author takes.
 pub(crate) const AUTHOR: usize = 12;
 /// The most cells a file's name takes.
 pub(crate) const NAME: usize = 24;
@@ -120,6 +121,13 @@ pub(crate) fn lay(
     } else {
         0
     };
+    // The authors as wide as the widest, up to [`AUTHOR`], as `git blame` aligns them.
+    let author_cells = (blame.commits.iter())
+        .filter(|commit| !commit.uncommitted)
+        .map(|commit| cells(&escaped(&commit.author)))
+        .max()
+        .unwrap_or(0)
+        .min(AUTHOR);
     // The line's number, right-aligned to the last one's, as `git blame` writes it.
     let digits = blame.lines.len().max(1).to_string().len();
     let mut bytes = Vec::new();
@@ -132,7 +140,7 @@ pub(crate) fn lay(
         if columns {
             let name = renamed.then(|| (&blame.names[line.name][..], name_cells));
             let date = &dates[line.commit];
-            let numbered = (&blame.commits[line.commit], number, digits);
+            let numbered = (&blame.commits[line.commit], number, (digits, author_cells));
             write_columns(&mut bytes, &mut runs, numbered, name, date, face);
             // The space before the text, but on an empty line, where it would be trailing
             // whitespace.
@@ -171,14 +179,14 @@ pub(crate) fn lay(
     }
 }
 
-/// Writes the columns of a line, `HASH [NAME] (AUTHOR DATE LINE)`, its commit's, its number
-/// and the numbers' width given, into `bytes`, and their runs: in the text's own face, but for
-/// `uncommitted`, in `face`. `name` is the file's name there and its column's cells, when
-/// shown.
+/// Writes the columns of a line, `HASH [NAME] (AUTHOR DATE LINE)`, its commit's, its number,
+/// and the cells of the numbers and the authors given, into `bytes`, and their runs: in the
+/// text's own face, but for `uncommitted`, in `face`. `name` is the file's name there and its
+/// column's cells, when shown.
 fn write_columns(
     bytes: &mut Vec<u8>,
     runs: &mut Vec<(usize, Option<Highlight>)>,
-    (commit, number, digits): (&Commit, usize, usize),
+    (commit, number, (digits, author)): (&Commit, usize, (usize, usize)),
     name: Option<(&[u8], usize)>,
     date: &str,
     face: Highlight,
@@ -205,10 +213,10 @@ fn write_columns(
         bytes.extend_from_slice(UNCOMMITTED.as_bytes());
         push(runs, &bytes[label..], Some(face));
         let rest = bytes.len();
-        bytes.resize(label + AUTHOR + 1 + DATE, b' ');
+        bytes.resize((label + author + 1 + DATE).max(bytes.len()), b' ');
         push(runs, &bytes[rest..], None);
     } else {
-        pad(bytes, &escaped(&commit.author), AUTHOR);
+        pad(bytes, &escaped(&commit.author), author);
         bytes.push(b' ');
         pad(bytes, date.as_bytes(), DATE);
         push(runs, &bytes[start..], None);

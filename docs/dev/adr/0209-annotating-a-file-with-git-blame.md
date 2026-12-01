@@ -42,8 +42,10 @@ heatmap bar, hot to cold; both show the author and a relative date.
   `C-u C-x v g` reads a revision in a prompt and annotates the file as that commit holds it.
 - **Each line** is the file's line after its columns, in Emacs's shape, `HASH (AUTHOR DATE
   LINE) ` (the author's choice, 2026-12-01, after comparing it with their Emacs; first ` │ `
-  after the id, date and author): the commit's first 8 hex digits, the author cut or padded to
-  12 cells, the author's date as `YYYY-MM-DD` in local time (the graph's), and the line's
+  after the id, date and author): the commit's first 8 hex digits, the author padded to the
+  widest author's cells in the annotation, as `git blame` aligns them, and cut at 12 (the
+  author's choice, 2026-12-01; first always 12), measured in display cells after escaping, the
+  author's date as `YYYY-MM-DD` in local time (the graph's), and the line's
   number, right-aligned to the last one's. A name column comes after the digits, before `(`,
   only when a line came from another name of the file, as `git blame` adds one. A line no
   commit has leaves the digits blank and says `uncommitted` in place of the author and date.
@@ -155,8 +157,8 @@ highlighting. As built:
    window.
 2. A line no commit has says `uncommitted` in magenta, not Emacs's `Not Committed Yet` in the
    newest colour.
-3. The columns are fixed: 8 hex digits, 12 cells of author, a date; Emacs shows git's own
-   abbreviation and pads the author to the longest.
+3. The id is 8 hex digits and an author past 12 cells is cut; Emacs shows git's own
+   abbreviation and the longest author whole.
 4. There is no menu to change the scale's span: it is always the file's own.
 5. `l` shows the repository's graph from the line's commit, not a log of the file alone.
 6. `d` shows the commit's review filtered to the file: the filter keeps every file whose name

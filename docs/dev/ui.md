@@ -816,9 +816,9 @@ topological order, children before their parents, one row each (ADR 0127, step 4
 
 `C-x v g` shows `*annotate: NAME*` for the current file, as Emacs's `vc-annotate` (ADR 0209):
 each line of the buffer's text as it is now, after columns in Emacs's shape, `HASH (AUTHOR DATE
-LINE) `: the commit's first 8 hex digits, the author in 12 cells, the date, `YYYY-MM-DD`, and
-the line's number, right-aligned; a name column after the digits too when a line came from
-another name of the file. A line no commit has says `(uncommitted` where its author and date
+LINE) `: the commit's first 8 hex digits, the author as wide as the widest, at most 12 cells,
+the date, `YYYY-MM-DD`, and the line's number, right-aligned; a name column after the digits
+too when a line came from another name of the file. A line no commit has says `(uncommitted` where its author and date
 would be. `C-u C-x v g` annotates a revision read in a prompt.
 
 - Each line's own text takes its commit's age, eighteen steps from red, the newest of the
