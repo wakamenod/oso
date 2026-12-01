@@ -195,7 +195,7 @@ impl App {
             reading.page == page && reading.awaited.is_some_and(|(asked, _, _)| asked == id)
         });
         let Some(at) = found else {
-            return Err(answer);
+            return self.agent_act_answered(page, id, answer);
         };
         let step = self.browser.agent.reading[at]
             .awaited
@@ -340,6 +340,30 @@ impl App {
             let _ = reading.reply.send(Err("the page closed".into()));
         }
         (self.browser.agent.read).retain(|read| live.contains(&read.buffer));
+        self.agent_acts_gone(live);
+    }
+
+    /// The backend id of the DOM node `reference` names in the last tree read of the page of
+    /// `buffer`, while it shows `address` (B6b).
+    pub(super) fn agent_tree_node(
+        &self,
+        buffer: BufferId,
+        address: &str,
+        reference: usize,
+    ) -> Result<i64, &'static str> {
+        let tree = (self.browser.agent.read.iter())
+            .find(|read| {
+                read.buffer == buffer && read.kind == Kind::Tree && read.address == address
+            })
+            .and_then(|read| match &read.body {
+                Body::Tree(tree) => Some(tree),
+                Body::Text(_) => None,
+            })
+            .ok_or("read the page's tree first, or again: it loaded since")?;
+        (reference.checked_sub(1))
+            .and_then(|at| tree.nodes.get(at))
+            .copied()
+            .ok_or("no node of the page's last tree has that ref")
     }
 
     /// A load of the agent's page `id`, of `buffer`, started: its readings end, and what was
@@ -356,6 +380,7 @@ impl App {
             ));
         }
         self.browser.agent.read.retain(|read| read.buffer != buffer);
+        self.agent_acts_load(id, buffer);
     }
 }
 

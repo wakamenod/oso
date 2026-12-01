@@ -14,7 +14,14 @@ impl core::marker::Copy for oso_browser::devtools::CaptureFormat
 impl core::marker::StructuralPartialEq for oso_browser::devtools::CaptureFormat
 pub enum oso_browser::devtools::Request<'a>
 pub oso_browser::devtools::Request::AxTree
+pub oso_browser::devtools::Request::CallOn
+pub oso_browser::devtools::Request::CallOn::call: oso_browser::scripts::Call<'a>
+pub oso_browser::devtools::Request::CallOn::object: &'a str
 pub oso_browser::devtools::Request::Capture(oso_browser::devtools::CaptureFormat)
+pub oso_browser::devtools::Request::CaptureClip
+pub oso_browser::devtools::Request::CaptureClip::height: f64
+pub oso_browser::devtools::Request::CaptureClip::scale: f64
+pub oso_browser::devtools::Request::CaptureClip::width: f64
 pub oso_browser::devtools::Request::Click
 pub oso_browser::devtools::Request::Click::x: f64
 pub oso_browser::devtools::Request::Click::y: f64
@@ -24,6 +31,9 @@ pub oso_browser::devtools::Request::Evaluate
 pub oso_browser::devtools::Request::Evaluate::call: oso_browser::scripts::Call<'a>
 pub oso_browser::devtools::Request::Evaluate::context: i64
 pub oso_browser::devtools::Request::FrameTree
+pub oso_browser::devtools::Request::ResolveNode
+pub oso_browser::devtools::Request::ResolveNode::context: i64
+pub oso_browser::devtools::Request::ResolveNode::node: i64
 impl<'a> core::clone::Clone for oso_browser::devtools::Request<'a>
 pub fn oso_browser::devtools::Request<'a>::clone(&self) -> oso_browser::devtools::Request<'a>
 impl<'a> core::cmp::PartialEq for oso_browser::devtools::Request<'a>
@@ -112,6 +122,20 @@ pub fn oso_browser::extensions::native_hosts(&std::path::Path, &[alloc::string::
 pub fn oso_browser::extensions::prepare(&std::path::Path, &[alloc::string::String], core::option::Option<&'static oso_browser::extensions::Probe>) -> oso_browser::extensions::Prepared
 pub mod oso_browser::scripts
 pub enum oso_browser::scripts::Call<'a>
+pub oso_browser::scripts::Call::AgentClick
+pub oso_browser::scripts::Call::AgentClick::nonce: &'a str
+pub oso_browser::scripts::Call::AgentFill
+pub oso_browser::scripts::Call::AgentFill::nonce: &'a str
+pub oso_browser::scripts::Call::AgentFill::text: &'a str
+pub oso_browser::scripts::Call::AgentScroll
+pub oso_browser::scripts::Call::AgentScroll::nonce: &'a str
+pub oso_browser::scripts::Call::AgentScrollPage
+pub oso_browser::scripts::Call::AgentScrollPage::down: bool
+pub oso_browser::scripts::Call::AgentScrollPage::nonce: &'a str
+pub oso_browser::scripts::Call::AgentSubmit
+pub oso_browser::scripts::Call::AgentSubmit::nonce: &'a str
+pub oso_browser::scripts::Call::AgentViewport
+pub oso_browser::scripts::Call::AgentViewport::nonce: &'a str
 pub oso_browser::scripts::Call::HintsCancel
 pub oso_browser::scripts::Call::HintsShow
 pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str

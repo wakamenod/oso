@@ -1,0 +1,100 @@
+//! What oso says of an agent's acts in pages (ADR 0206, "The agent", B6a): each a row of
+//! `*Browser log*`, and what CEF refused an agent's page, which is its agent's to read, never
+//! said in the echo area.
+//!
+//! Must not depend on: CEF's own types.
+
+use oso_browser::{AgentRefusal, PageId};
+use oso_core::buffer::BufferId;
+
+use super::super::super::App;
+use super::{MOST_REFUSED, fence};
+
+impl App {
+    /// CEF stopped an agent's page going to an address (`Event::AgentRefused`).
+    pub(in crate::app::browser) fn agent_page_refused(&mut self, event: oso_browser::Event) {
+        let oso_browser::Event::AgentRefused {
+            page: id,
+            address,
+            refusal,
+        } = event
+        else {
+            return;
+        };
+        let Some(buffer) = self.agent_buffer(id) else {
+            return;
+        };
+        let what = match refusal {
+            AgentRefusal::MainFrame => "the page",
+            AgentRefusal::Frame => "a frame",
+            AgentRefusal::Popup => "a new window",
+        };
+        let host = super::super::names::host_of(&address).unwrap_or_else(|| "an address".into());
+        let said = format!("{what} at {host}, which is not on the list");
+        self.agent_logged(buffer, &format!("refused {what}"), &address);
+        let refused = &mut self.browser.agent.refused;
+        refused.push((buffer, fence::line(&said)));
+        if refused.iter().filter(|(page, _)| *page == buffer).count() > MOST_REFUSED
+            && let Some(oldest) = refused.iter().position(|(page, _)| *page == buffer)
+        {
+            refused.remove(oldest);
+        }
+        if refusal == AgentRefusal::MainFrame {
+            let said = format!(
+                "{}: {}",
+                fence::line(&said),
+                "ask the person to list the site in [browser] agent_sites if it should open"
+            );
+            self.agent_open_answered(buffer, Err(said));
+        }
+    }
+
+    /// What a page was refused (B4d): said once a load in the echo area, but for an agent's
+    /// page, whose refusals are its agent's, logged only (B6a).
+    pub(in crate::app::browser) fn refused_told(
+        &mut self,
+        id: PageId,
+        refusal: &oso_browser::Refusal,
+    ) {
+        match self.agent_buffer(id) {
+            Some(buffer) => self.agent_logged(buffer, &format!("refused {refusal:?}"), ""),
+            None => self.page_refused(id, refusal),
+        }
+    }
+
+    /// A row of `*Browser log*`: when, what, the page's buffer and the address without its query
+    /// or fragment.
+    pub(super) fn agent_logged(&mut self, buffer: BufferId, what: &str, address: &str) {
+        let name = (self.editor.buffer(buffer))
+            .map_or_else(|| "a page".to_owned(), |buffer| buffer.name().to_owned());
+        let time = self.agent_log_time();
+        let row = if address.is_empty() {
+            format!("{time}  {name}  {what}")
+        } else {
+            format!("{time}  {name}  {what}  {}", logged(address))
+        };
+        self.editor.browser_log(&row);
+    }
+}
+
+/// `address` as `*Browser log*` keeps it: without its query or its fragment, which may hold a
+/// token, on one line, at most 300 characters.
+fn logged(address: &str) -> String {
+    let kept = address.split(['?', '#']).next().unwrap_or_default();
+    fence::line(kept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::logged;
+
+    #[test]
+    fn the_log_keeps_no_query_or_fragment() {
+        assert_eq!(
+            logged("https://docs.rs/a/b?token=x#frag"),
+            "https://docs.rs/a/b"
+        );
+        assert_eq!(logged("https://docs.rs/#?x"), "https://docs.rs/");
+        assert_eq!(logged("https://docs.rs/a\u{202e}b"), "https://docs.rs/ab");
+    }
+}
