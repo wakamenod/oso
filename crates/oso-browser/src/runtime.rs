@@ -20,10 +20,12 @@ use std::ptr::NonNull;
 use std::sync::Mutex;
 use std::time::Duration;
 
+mod downloads;
+
 use crate::capi::{
-    CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, cef_browser_host_t, cef_browser_settings_t,
-    cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t, cef_main_args_t, cef_settings_t,
-    cef_window_info_t,
+    CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, STATE_DISABLED, cef_browser_host_t,
+    cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
+    cef_main_args_t, cef_settings_t, cef_window_info_t,
 };
 use crate::devtools::{self, Request};
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, Registration, give_back, id_of};
@@ -209,6 +211,10 @@ impl Cef {
         // SAFETY: as above.
         let mut browser_settings: cef_browser_settings_t = unsafe { std::mem::zeroed() };
         browser_settings.size = size_of::<cef_browser_settings_t>();
+        // No copying or pasting through `document.execCommand` (B4d); writing the clipboard
+        // through `navigator.clipboard` after a gesture stays Chromium's.
+        browser_settings.javascript_access_clipboard = STATE_DISABLED;
+        browser_settings.javascript_dom_paste = STATE_DISABLED;
         let address = CefText::new(address);
         // SAFETY: the structures and the address live over the call, which copies them; the
         // client lives for good; no extra information and the global request context.

@@ -17,15 +17,21 @@
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
 //! - A page takes the keyboard only when oso lets it (`focus`, B3a).
+//! - A frame loads only the schemes oso allows, a certificate error is refused, a new tab is
+//!   never opened and no app is started for a scheme (`navigation`, B4d); every permission is
+//!   refused (`permissions`); downloads go where oso says (`downloads`).
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
 pub(crate) mod devtools;
 mod dialogs;
 mod display;
+pub(crate) mod downloads;
 pub(crate) mod far;
 mod focus;
 mod load;
+mod navigation;
+mod permissions;
 mod process;
 
 use std::ffi::c_int;
@@ -36,11 +42,12 @@ use std::time::Duration;
 
 use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t,
-    _cef_display_handler_t, _cef_focus_handler_t, _cef_frame_t, _cef_jsdialog_handler_t,
-    _cef_life_span_handler_t, _cef_load_handler_t, _cef_request_handler_t, _cef_window_info_t,
-    cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t,
-    cef_dev_tools_message_observer_t, cef_dialog_handler_t, cef_display_handler_t,
-    cef_focus_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t, cef_load_handler_t,
+    _cef_display_handler_t, _cef_download_handler_t, _cef_focus_handler_t, _cef_frame_t,
+    _cef_jsdialog_handler_t, _cef_life_span_handler_t, _cef_load_handler_t,
+    _cef_permission_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
+    cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
+    cef_dialog_handler_t, cef_display_handler_t, cef_download_handler_t, cef_focus_handler_t,
+    cef_jsdialog_handler_t, cef_life_span_handler_t, cef_load_handler_t, cef_permission_handler_t,
     cef_popup_features_t, cef_registration_t, cef_request_handler_t, cef_string_t, cef_task_t,
     cef_termination_status_t, cef_window_open_disposition_t,
 };
@@ -78,6 +85,14 @@ pub enum Event {
     Loading { page: PageId, loading: bool },
     /// How far the page's load has got (`OnLoadingProgressChange`), from 0 to 100.
     Progress { page: PageId, percent: u8 },
+    /// The page asked for something oso refuses (B4d), in its main frame for a scheme.
+    Refused { page: PageId, refusal: Refusal },
+    /// A download of the page's, by CEF's id, and how it goes (B4d).
+    Download {
+        page: PageId,
+        id: u32,
+        state: downloads::DownloadState,
+    },
     /// The answer to oso's DevTools message `id` to the page ([`crate::Cef::devtools`]): its
     /// bytes, at most `devtools::MAX_ANSWER`, or why there are none. A snapshot's are read by
     /// `devtools::screenshot_image`. A site's pixels or text, as untrusted bytes.
@@ -91,6 +106,20 @@ pub enum Event {
 /// The most DevTools messages of one page that wait for their answers: past it, the oldest is
 /// no longer awaited.
 pub(crate) const MOST_ASKED: usize = 16;
+
+/// What oso refused a page (B4d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// An address of this scheme, in the main frame: plain letters, at most 32, or empty for
+    /// one that is not plain.
+    Scheme(String),
+    /// A certificate error.
+    Certificate,
+    /// A permission, in words, such as "the camera".
+    Permission(&'static str),
+    /// A new tab, as with Cmd and a click.
+    NewTab,
+}
 
 /// What the handlers share with `runtime`, made once and never freed.
 pub(crate) struct Hooks {
@@ -131,6 +160,10 @@ pub(crate) struct Pages {
     pub(crate) focus: Option<PageId>,
     /// Each page's registration of the DevTools observer, once oso first asked it something.
     pub(crate) observed: Vec<(PageId, Registration)>,
+    /// Downloads that wait for oso to say where they go (B4d).
+    pub(crate) downloads: Vec<downloads::Waiting>,
+    /// Downloads oso refused, cancelled when CEF next says how they go.
+    pub(crate) refused_downloads: Vec<u32>,
     /// oso's DevTools messages that wait for their answers, by page and id, the oldest first;
     /// at most `MOST_ASKED` a page.
     pub(crate) asked: Vec<(PageId, c_int)>,
@@ -170,6 +203,8 @@ struct ClientData {
     display: *mut cef_display_handler_t,
     load: *mut cef_load_handler_t,
     focus: *mut cef_focus_handler_t,
+    permission: *mut cef_permission_handler_t,
+    download: *mut cef_download_handler_t,
 }
 
 /// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
@@ -196,11 +231,16 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
     let request = leak(
         cef_request_handler_t {
             base: base::<cef_request_handler_t>(),
+            on_before_browse: Some(navigation::on_before_browse),
+            on_open_urlfrom_tab: Some(navigation::on_open_urlfrom_tab),
+            get_resource_request_handler: Some(navigation::get_resource_request_handler),
+            on_certificate_error: Some(navigation::on_certificate_error),
+            on_select_client_certificate: Some(navigation::on_select_client_certificate),
             on_render_process_terminated: Some(on_render_process_terminated),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
-        hooks,
+        (hooks, navigation::make_resource()),
     );
     let client = leak(
         cef_client_t {
@@ -212,6 +252,8 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             get_display_handler: Some(get_display_handler),
             get_load_handler: Some(get_load_handler),
             get_focus_handler: Some(get_focus_handler),
+            get_permission_handler: Some(get_permission_handler),
+            get_download_handler: Some(get_download_handler),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
@@ -223,6 +265,8 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             display: display::make(hooks),
             load: load::make(hooks),
             focus: focus::make(hooks),
+            permission: permissions::make(hooks),
+            download: downloads::make(hooks),
         },
     );
     Handlers {
@@ -337,6 +381,20 @@ unsafe extern "C" fn get_jsdialog_handler(
     unsafe { data::<_, ClientData>(this) }.jsdialog
 }
 
+unsafe extern "C" fn get_permission_handler(
+    this: *mut _cef_client_t,
+) -> *mut _cef_permission_handler_t {
+    // SAFETY: as above.
+    unsafe { data::<_, ClientData>(this) }.permission
+}
+
+unsafe extern "C" fn get_download_handler(
+    this: *mut _cef_client_t,
+) -> *mut _cef_download_handler_t {
+    // SAFETY: as above.
+    unsafe { data::<_, ClientData>(this) }.download
+}
+
 unsafe extern "C" fn get_dialog_handler(this: *mut _cef_client_t) -> *mut _cef_dialog_handler_t {
     // SAFETY: as above.
     unsafe { data::<_, ClientData>(this) }.dialog
@@ -440,7 +498,7 @@ unsafe extern "C" fn on_render_process_terminated(
     _: *const cef_string_t,
 ) {
     // SAFETY: as in `do_close`.
-    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    let hooks: &Hooks = unsafe { data::<_, navigation::RequestData>(this) }.0;
     // SAFETY: as in `do_close`.
     let page = unsafe { id_of(browser) };
     // SAFETY: CEF gave it with a reference, which nothing else uses.

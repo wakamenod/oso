@@ -1790,6 +1790,13 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   `visibility: hidden` included, so it may hold text the person never saw on the page. Only
   the link marks oso wrote open anything, and only `http:` and `https:` addresses a page may
   open; its answer is read off the UI thread and put in at O(1).
+- **Refusals** (B4d): frames load only `http:`, `https:`, `data:`, `blob:`, `about:blank` and
+  `about:srcdoc`; no app is started for a scheme; certificate errors are refused with no way
+  past them; every permission is refused without asking; no new tab opens. The profile's
+  `Local State` is refused if it turns on Chromium's experiments. CEF's password manager and
+  autofill are off. Downloads go to `~/Downloads` under a name made safe, and are never opened.
+- **Accepted:** a page may write the clipboard through `navigator.clipboard` after a gesture,
+  as in Chromium, a click of oso's link hints included (the author's choice, B4d).
 - **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
   Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
   and the refusals below. *Proposed* (Q6, before B4): the first time a site is opened, the

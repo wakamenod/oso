@@ -99,6 +99,9 @@ fn find_and_load(own: Option<Identity>) -> Result<Loaded, String> {
     for dir in [&browser, &profile, &log] {
         PrivateDir::open(dir.as_path()).map_err(|e| e.to_string())?;
     }
+    // Before CEF reads the profile (B4d).
+    super::profile::no_experiments(&profile)?;
+    super::profile::credentials_off(&profile)?;
     // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads:
     // a build whose first start never returned is rolled back, and this process, if it came
     // from one, keeps the browser off. One swapped in and not yet tried is marked `trying`.
@@ -311,6 +314,7 @@ impl App {
 
 #[cfg(test)]
 mod tests {
+
     use std::path::{Path, PathBuf};
 
     use oso_browser::Keychain;

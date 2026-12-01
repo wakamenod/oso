@@ -1,0 +1,276 @@
+//! Where a page may go (ADR 0206, "Browsing", B4d): the schemes its frames may load, the
+//! certificate errors refused with no way past them, a client certificate never given, a new
+//! tab never opened, and no other app ever started for a scheme. oso is told what was refused
+//! in a page's main frame.
+//!
+//! Must not depend on: `runtime`; these are among the objects it starts CEF with.
+//!
+//! - A frame loads only [`PAGE_SCHEMES`] and `about:blank` or `about:srcdoc`: no `file:`,
+//!   `chrome:`, `devtools:`, `view-source:`, `mailto:` or an app's scheme. Only the scheme is
+//!   read of an address, at most [`SCHEME_UNITS`] of it, however long the address is.
+
+use std::ffi::c_int;
+
+use super::{Event, Hooks, Refusal, data, give_back, id_of, leak};
+use crate::capi::{
+    _cef_browser_t, _cef_callback_t, _cef_frame_t, _cef_request_handler_t, _cef_request_t,
+    _cef_resource_request_handler_t, _cef_select_client_certificate_callback_t, _cef_sslinfo_t,
+    _cef_x509_certificate_t, cef_errorcode_t, cef_resource_request_handler_t, cef_string_t,
+    cef_window_open_disposition_t,
+};
+use crate::strings::units;
+use crate::table::Table;
+
+/// What oso keeps with the request handler: the hooks, and the resource request handler it
+/// gives every request.
+pub(super) type RequestData = (&'static Hooks, *mut cef_resource_request_handler_t);
+
+/// The schemes a page's frames may load. ADR 0206's B5 adds `chrome-extension` here, for the
+/// extensions oso installs, and only for them.
+pub(crate) const PAGE_SCHEMES: &[&str] = &["http", "https", "data", "blob"];
+/// The `about:` addresses a frame may load.
+const ABOUTS: &[&str] = &["about:blank", "about:srcdoc"];
+/// The most UTF-16 units of an address read for its scheme.
+const SCHEME_UNITS: usize = 64;
+
+/// Whether a frame may load `start`, an address's first [`SCHEME_UNITS`] at most.
+pub(crate) fn may_load(start: &str) -> bool {
+    let lower = start.to_ascii_lowercase();
+    let Some((scheme, _)) = lower.split_once(':') else {
+        return false;
+    };
+    PAGE_SCHEMES.contains(&scheme)
+        || (scheme == "about" && ABOUTS.iter().any(|about| lower == *about))
+}
+
+/// The scheme of `start`, to name in a refusal, if it is a plain one: a letter, then letters,
+/// digits, `+`, `-` and `.`, at most 32, lowercased.
+pub(crate) fn plain_scheme(start: &str) -> Option<String> {
+    let (scheme, _) = start.split_once(':')?;
+    let mut chars = scheme.chars();
+    let plain = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+        && scheme.len() <= 32;
+    plain.then(|| scheme.to_ascii_lowercase())
+}
+
+/// The resource request handler every request gets: it starts no app for a scheme.
+pub(super) fn make_resource() -> *mut cef_resource_request_handler_t {
+    leak(
+        cef_resource_request_handler_t {
+            base: super::base::<cef_resource_request_handler_t>(),
+            on_protocol_execution: Some(on_protocol_execution),
+            // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
+            ..unsafe { std::mem::zeroed() }
+        },
+        (),
+    )
+}
+
+/// The first [`SCHEME_UNITS`] of `request`'s address, the string CEF gave freed.
+///
+/// # Safety
+///
+/// `request` is a valid request of CEF's or null, on the thread CEF calls with it.
+unsafe fn address_start(table: &Table, request: *mut _cef_request_t) -> String {
+    // SAFETY: the caller's promise.
+    let Some(get_url) = unsafe { request.as_ref() }.and_then(|request| request.get_url) else {
+        return String::new();
+    };
+    // SAFETY: as above; the string is CEF's to be freed by its taker.
+    let url = unsafe { get_url(request) };
+    if url.is_null() {
+        return String::new();
+    }
+    // SAFETY: a valid string of CEF's, read before it is freed.
+    let start = unsafe { units(url) };
+    let start = String::from_utf16_lossy(&start[..start.len().min(SCHEME_UNITS)]);
+    // SAFETY: CEF gave it to be freed by its taker, once.
+    unsafe { (table.string_userfree_free)(url) };
+    start
+}
+
+/// True cancels: an address of a scheme no frame may load. A refusal in the main frame is told.
+pub(super) unsafe extern "C" fn on_before_browse(
+    this: *mut _cef_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    request: *mut _cef_request_t,
+    _: c_int,
+    _: c_int,
+) -> c_int {
+    // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
+    let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
+    // SAFETY: a valid request of CEF's or null, on the UI thread.
+    let start = unsafe { address_start(&hooks.table, request) };
+    let refused = !may_load(&start);
+    // SAFETY: CEF hands a valid frame or null.
+    let is_main = unsafe { frame.as_ref() }.and_then(|methods| methods.is_main);
+    // SAFETY: a valid frame's own function, which takes the frame itself.
+    let main = is_main.is_some_and(|is_main| unsafe { is_main(frame) } != 0);
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    if let (true, true, Some(page)) = (refused, main, page) {
+        let refusal = Refusal::Scheme(plain_scheme(&start).unwrap_or_default());
+        (hooks.events)(Event::Refused { page, refusal });
+    }
+    c_int::from(refused)
+}
+
+/// True cancels: a page opens no new tab, as with Cmd and a click (popups are B4e's).
+pub(super) unsafe extern "C" fn on_open_urlfrom_tab(
+    this: *mut _cef_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    _: *const cef_string_t,
+    _: cef_window_open_disposition_t,
+    _: c_int,
+) -> c_int {
+    // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
+    let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    if let Some(page) = page {
+        (hooks.events)(Event::Refused {
+            page,
+            refusal: Refusal::NewTab,
+        });
+    }
+    1
+}
+
+/// Every request gets the handler that starts no app; CEF's own handling stays.
+pub(super) unsafe extern "C" fn get_resource_request_handler(
+    this: *mut _cef_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    request: *mut _cef_request_t,
+    _: c_int,
+    _: c_int,
+    _: *const cef_string_t,
+    _: *mut c_int,
+) -> *mut _cef_resource_request_handler_t {
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
+    unsafe { data::<_, RequestData>(this) }.1
+}
+
+/// No app is ever started for a scheme.
+unsafe extern "C" fn on_protocol_execution(
+    _: *mut _cef_resource_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    request: *mut _cef_request_t,
+    allow_os_execution: *mut c_int,
+) {
+    // SAFETY: CEF gives a place for the answer, valid for the call, or null.
+    if let Some(allow) = unsafe { allow_os_execution.as_mut() } {
+        *allow = 0;
+    }
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+}
+
+/// False cancels the request at once: a certificate error is refused, with no way past it.
+pub(super) unsafe extern "C" fn on_certificate_error(
+    this: *mut _cef_request_handler_t,
+    browser: *mut _cef_browser_t,
+    _: cef_errorcode_t,
+    _: *const cef_string_t,
+    _: *mut _cef_sslinfo_t,
+    callback: *mut _cef_callback_t,
+) -> c_int {
+    // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
+    let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
+    // SAFETY: CEF hands a valid browser or null, with a reference given back below.
+    let page = unsafe { id_of(browser) };
+    // SAFETY: each came with a reference, which nothing else uses; the callback is not run.
+    unsafe { give_back(callback) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    if let Some(page) = page {
+        (hooks.events)(Event::Refused {
+            page,
+            refusal: Refusal::Certificate,
+        });
+    }
+    0
+}
+
+/// No client certificate is ever given: the request goes on without one.
+pub(super) unsafe extern "C" fn on_select_client_certificate(
+    _: *mut _cef_request_handler_t,
+    browser: *mut _cef_browser_t,
+    _: c_int,
+    _: *const cef_string_t,
+    _: c_int,
+    _: usize,
+    _: *const *mut _cef_x509_certificate_t,
+    callback: *mut _cef_select_client_certificate_callback_t,
+) -> c_int {
+    // SAFETY: a valid callback or null, for the call.
+    if let Some(select) = unsafe { callback.as_ref() }.and_then(|callback| callback.select) {
+        // SAFETY: as above; null selects no certificate.
+        unsafe { select(callback, std::ptr::null_mut()) };
+    }
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(callback) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
+    1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{may_load, plain_scheme};
+
+    #[test]
+    fn a_frame_loads_web_inline_and_blank_addresses_only() {
+        for taken in [
+            "https://example.com/",
+            "HTTP://x",
+            "data:text/html,x",
+            "blob:https://example.com/1",
+            "about:blank",
+            "about:srcdoc",
+        ] {
+            assert!(may_load(taken), "{taken}");
+        }
+        for refused in [
+            "file:///etc/passwd",
+            "chrome://flags",
+            "about:flags",
+            "devtools://x",
+            "view-source:https://x",
+            "mailto:a@b",
+            "javascript:1",
+            "zoommtg://x",
+            "",
+            "nothing",
+        ] {
+            assert!(!may_load(refused), "{refused}");
+        }
+        assert_eq!(plain_scheme("MAILTO:a").as_deref(), Some("mailto"));
+        assert_eq!(plain_scheme("a b:c"), None);
+        assert_eq!(plain_scheme(&format!("{}:x", "a".repeat(40))), None);
+    }
+}

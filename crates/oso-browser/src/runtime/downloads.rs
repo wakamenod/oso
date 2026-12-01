@@ -1,0 +1,58 @@
+//! oso's answer to a page's download (ADR 0206, "Browsing", B4d): where it goes, or that it is
+//! refused, given to the callback CEF kept waiting.
+//!
+//! Must not depend on: `crate`, the root, which only wires.
+
+use std::path::Path;
+
+use super::Cef;
+use crate::handlers::give_back;
+use crate::strings::CefText;
+
+impl Cef {
+    /// The download `id` goes to `path`, with no dialog. Nothing happens for a download that
+    /// does not wait, or a path CEF cannot be given.
+    pub fn download_to(&self, id: u32, path: &Path) {
+        let Some(callback) = self.take_waiting(id) else {
+            return;
+        };
+        if let Some(path) = CefText::of_path(path) {
+            // SAFETY: a callback CEF gave with a reference oso holds, on the main thread.
+            if let Some(cont) = unsafe { callback.as_ref() }.and_then(|callback| callback.cont) {
+                // SAFETY: as above; CEF copies the path, which lives over the call.
+                unsafe { cont(callback, &path.as_cef(), 0) };
+            }
+        } else {
+            self.hooks.pages().refused_downloads.push(id);
+        }
+        // SAFETY: the callback's reference, used no more.
+        unsafe { give_back(callback) };
+    }
+
+    /// The download `id` is refused: it goes nowhere, and is cancelled if CEF goes on with it.
+    pub fn refuse_download(&self, id: u32) {
+        let callback = self.take_waiting(id);
+        {
+            let mut pages = self.hooks.pages();
+            pages.refused_downloads.push(id);
+            // Bounded: CEF's ids grow, and only the newest are still on their way.
+            let len = pages.refused_downloads.len();
+            pages.refused_downloads.drain(..len.saturating_sub(64));
+        }
+        if let Some(callback) = callback {
+            // SAFETY: the callback's reference, used no more; CEF cancels a download whose
+            // callback goes unanswered.
+            unsafe { give_back(callback) };
+        }
+    }
+
+    /// The waiting download `id`'s callback, no longer waiting.
+    fn take_waiting(&self, id: u32) -> Option<*mut crate::capi::cef_before_download_callback_t> {
+        let mut pages = self.hooks.pages();
+        let at = pages
+            .downloads
+            .iter()
+            .position(|waiting| waiting.id == id)?;
+        Some(pages.downloads.remove(at).callback.as_ptr())
+    }
+}

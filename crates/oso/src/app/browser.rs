@@ -21,9 +21,12 @@
 //! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
 //!   (`hints`, B4b), and a page's text is read there into a buffer of its own (`text`, B4c),
 //!   both over what `world` reads of the answers.
+//! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a
+//!   load (`refusals`, B4d), and its downloads go where `downloads` says.
 
 mod address;
 mod carried;
+mod downloads;
 mod ending;
 mod hints;
 mod history;
@@ -31,6 +34,8 @@ mod input;
 mod names;
 mod other;
 mod pages;
+mod profile;
+mod refusals;
 mod shots;
 mod start;
 mod text;
@@ -69,6 +74,8 @@ pub enum Told {
     Cef(Event),
     /// A page's snapshot was read and decoded (B3c).
     Shot(Box<shots::Decoded>),
+    /// A thread chose a place for a download, or could not (B4d).
+    DownloadPlaced(downloads::Placed),
     /// A page's text was read and built, or why it could not be (B4c).
     PageText(Result<Box<text::Built>, &'static str>),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
@@ -96,6 +103,9 @@ pub(super) struct Browser {
     text_reading: Option<text::Reading>,
     texts: Vec<text::Shown>,
     text_generation: u64,
+    /// Downloads on their way, and what was refused each page since its last load (B4d).
+    downloads: Vec<downloads::Going>,
+    refused: Vec<(PageId, String)>,
 }
 
 impl Browser {
@@ -116,6 +126,8 @@ impl Browser {
             text_reading: None,
             texts: Vec::new(),
             text_generation: 0,
+            downloads: Vec::new(),
+            refused: Vec::new(),
         }
     }
 }
@@ -225,6 +237,7 @@ impl App {
             Told::Cef(event) => self.cef_told(event),
             Told::Shot(decoded) => self.page_shot_decoded(*decoded),
             Told::PageText(built) => self.page_text_built(built.map(|built| *built)),
+            Told::DownloadPlaced(placed) => self.download_placed(placed),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
         }
     }
@@ -308,6 +321,7 @@ impl App {
                 if loading {
                     self.hints_page_loads(page);
                     self.text_page_loads(page);
+                    self.browser.refused.retain(|(refused, _)| *refused != page);
                 }
             }
             Event::Progress { page, percent } => self.page_progress(page, percent),
@@ -325,6 +339,8 @@ impl App {
             Event::Spawned { kind, program } => {
                 log::info!("oso-process-spawn: CEF starts its {kind:?} helper {program:?}");
             }
+            Event::Refused { page, refusal } => self.page_refused(page, &refusal),
+            Event::Download { page, id, state } => self.page_download(page, id, state),
             Event::SwitchDropped(name) => {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
             }

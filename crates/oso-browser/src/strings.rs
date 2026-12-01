@@ -82,6 +82,24 @@ pub(crate) unsafe fn take(table: &Table, string: cef_string_userfree_t) -> Strin
     text
 }
 
+/// At most `most` UTF-16 units of a string CEF gave to be freed by its taker, and the string
+/// freed: for a site's text, however long. Empty for null.
+///
+/// # Safety
+///
+/// As for [`take`].
+pub(crate) unsafe fn take_cut(table: &Table, string: cef_string_userfree_t, most: usize) -> String {
+    if string.is_null() {
+        return String::new();
+    }
+    // SAFETY: the caller's promise: a valid string of CEF's, read before it is freed.
+    let all = unsafe { units(string) };
+    let text = String::from_utf16_lossy(&all[..all.len().min(most)]);
+    // SAFETY: CEF gave it to be freed by this function, once.
+    unsafe { (table.string_userfree_free)(string) };
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CefText, read, units};

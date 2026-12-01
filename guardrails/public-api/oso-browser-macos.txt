@@ -152,6 +152,24 @@ pub fn oso_browser::update::startup(&std::path::Path, &std::path::Path, core::op
 pub fn oso_browser::update::swap_in(&std::path::Path, &std::path::Path, impl core::ops::function::FnOnce() -> core::result::Result<(), alloc::string::String>) -> core::result::Result<core::option::Option<oso_browser::update::Swapped>, alloc::string::String>
 pub fn oso_browser::update::waiting(&std::path::Path, &std::path::Path) -> core::option::Option<alloc::string::String>
 pub type oso_browser::update::Identity = (u64, u64)
+pub enum oso_browser::DownloadState
+pub oso_browser::DownloadState::Asked
+pub oso_browser::DownloadState::Asked::address: alloc::string::String
+pub oso_browser::DownloadState::Asked::suggested: alloc::string::String
+pub oso_browser::DownloadState::Done
+pub oso_browser::DownloadState::Done::bytes: u64
+pub oso_browser::DownloadState::Done::path: std::path::PathBuf
+pub oso_browser::DownloadState::Failed(&'static str)
+pub oso_browser::DownloadState::Progress
+pub oso_browser::DownloadState::Progress::percent: u8
+impl core::clone::Clone for oso_browser::DownloadState
+pub fn oso_browser::DownloadState::clone(&self) -> oso_browser::DownloadState
+impl core::cmp::Eq for oso_browser::DownloadState
+impl core::cmp::PartialEq for oso_browser::DownloadState
+pub fn oso_browser::DownloadState::eq(&self, &oso_browser::DownloadState) -> bool
+impl core::fmt::Debug for oso_browser::DownloadState
+pub fn oso_browser::DownloadState::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::DownloadState
 pub enum oso_browser::Event
 pub oso_browser::Event::Address
 pub oso_browser::Event::Address::address: alloc::string::String
@@ -161,12 +179,19 @@ pub oso_browser::Event::Answered::answer: core::result::Result<alloc::vec::Vec<u
 pub oso_browser::Event::Answered::id: u32
 pub oso_browser::Event::Answered::page: oso_browser::PageId
 pub oso_browser::Event::Closed(oso_browser::PageId)
+pub oso_browser::Event::Download
+pub oso_browser::Event::Download::id: u32
+pub oso_browser::Event::Download::page: oso_browser::PageId
+pub oso_browser::Event::Download::state: oso_browser::DownloadState
 pub oso_browser::Event::Loading
 pub oso_browser::Event::Loading::loading: bool
 pub oso_browser::Event::Loading::page: oso_browser::PageId
 pub oso_browser::Event::Progress
 pub oso_browser::Event::Progress::page: oso_browser::PageId
 pub oso_browser::Event::Progress::percent: u8
+pub oso_browser::Event::Refused
+pub oso_browser::Event::Refused::page: oso_browser::PageId
+pub oso_browser::Event::Refused::refusal: oso_browser::Refusal
 pub oso_browser::Event::RendererGone
 pub oso_browser::Event::RendererGone::code: i32
 pub oso_browser::Event::RendererGone::page: oso_browser::PageId
@@ -212,6 +237,19 @@ impl core::fmt::Debug for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub enum oso_browser::Refusal
+pub oso_browser::Refusal::Certificate
+pub oso_browser::Refusal::NewTab
+pub oso_browser::Refusal::Permission(&'static str)
+pub oso_browser::Refusal::Scheme(alloc::string::String)
+impl core::clone::Clone for oso_browser::Refusal
+pub fn oso_browser::Refusal::clone(&self) -> oso_browser::Refusal
+impl core::cmp::Eq for oso_browser::Refusal
+impl core::cmp::PartialEq for oso_browser::Refusal
+pub fn oso_browser::Refusal::eq(&self, &oso_browser::Refusal) -> bool
+impl core::fmt::Debug for oso_browser::Refusal
+pub fn oso_browser::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::Refusal
 pub struct oso_browser::Cef
 impl oso_browser::Cef
 pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
@@ -228,6 +266,9 @@ pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
 pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
+impl oso_browser::Cef
+pub fn oso_browser::Cef::download_to(&self, u32, &std::path::Path)
+pub fn oso_browser::Cef::refuse_download(&self, u32)
 pub struct oso_browser::Framework
 impl oso_browser::Framework
 pub unsafe fn oso_browser::Framework::initialize(self, &oso_browser::Settings, impl core::ops::function::Fn(core::time::Duration) + core::marker::Send + core::marker::Sync + 'static, impl core::ops::function::Fn(oso_browser::Event) + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<oso_browser::Cef, oso_browser::InitError>

@@ -33,7 +33,9 @@ mod table;
 pub mod update;
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
-pub use handlers::{Event, PageId};
+pub use handlers::downloads::DownloadState;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub use handlers::{Event, PageId, Refusal};
 pub use helper::run_helper;
 pub use loader::{API_VERSION, Framework, LoadError};
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
