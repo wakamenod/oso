@@ -108,6 +108,8 @@ const TABLES: &[&[Command]] = &[
     agent::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::page::COMMANDS,
     calendar::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
@@ -925,6 +927,15 @@ mod tests {
             "browser-update-install-answer",
             "browser-rollback",
             "browser-rollback-confirmed",
+            // A page's own, on the person's pages, which agents never get (B3a).
+            "browser-reload",
+            "browser-back",
+            "browser-forward",
+            "browser-copy-address",
+            "browser-quote-key",
+            "browser-link-hints",
+            "browser-link-hints-new-page",
+            "browser-open-in-brave",
         ]);
         expected.sort_unstable();
         assert_eq!(person, expected);

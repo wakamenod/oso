@@ -1350,3 +1350,62 @@ snapshot waits for B3, with the snapshot under floats (V3, B2b).
   an oso built before this, as the author's install at 9cb41569b, to one with it, and back,
   goes on: nothing is refused, and only the pages are not carried back.
 - **New public items:** in oso-browser, `Event::Loading` and `Event::Progress`.
+
+### B3a. Keys over a page, and which page has the keyboard
+
+The author's answers for B3, through the orchestrator (2026-12-01): the keys oso keeps are fixed
+in code, as a terminal's are, and not in `config.toml` (Q1, which changes "Keys, the mouse and
+focus" above); `g`, `l`, `r` and `w` work from B3, and `f`, `F` and `&` say that they come in
+B4 (Q2); a float waits up to 150 ms for the page's snapshot (Q3, B3c); a second window's
+dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
+
+- **The keyboard:** after each event, a page has it only when its buffer shows in the selected
+  window, whose text its view covers, and no prompt, search, menu, jump or replace of oso's is
+  open; a key sequence or a prefix argument under way does not take it away, so that the page's
+  field keeps its focus through `C-x b`. oso gives it through CEF (`Cef::allow_focus`, which
+  calls the host's `SetFocus`), as making the child view the first responder does not reach the
+  view inside the page that takes keys. Otherwise oso's view has it. CEF's own wish to give a
+  page the keyboard, from a script or a load (`OnSetFocus`), is refused for every page but that
+  one, so that a page never takes the keys typed into oso's prompt.
+- **Which keys are oso's** (`dispatch::page`), asked by the window layer before the page's view
+  sees a key (`Handler::claims_key`, which now also gets `ChildInput`):
+  - every key, while the view with the keyboard is not the one oso gave it to;
+  - none while the input method composes in the page, and none for the key after `C-q`;
+  - every key while a prompt, a search, a menu, a jump, a replace, a key sequence or a prefix
+    argument of oso's is under way;
+  - oso's own keys, in a field or not: `C-x`, `M-x`, `C-c`, `C-g`, `C-u`, `C-h`, `C-q`, the
+    floating terminal's `` C-` ``, `C-~` and ``C-M-` ``, and any key with Super;
+  - outside a field one types in, the keys the page buffer's keymap binds: `f`, `F`, `l`, `r`,
+    `g`, `&` and `w`.
+  A key oso takes goes through its keymaps as any key does; one it leaves goes to the page and
+  never reaches oso, its lossage or a keyboard macro.
+- **In a field:** the window layer reads what the view with the keyboard says of its text, as
+  AppKit's text input asks it: a view that gives the input method a context takes text, which
+  Chromium's does only in a field one types in, and secure input on counts as a field whoever
+  holds it, as Chromium turns it on in a password field; `hasMarkedText` says it composes. So
+  `IsSecureEventInputEnabled`, the window layer's dev-only import until now, is in builds with
+  the browser too, and `just release-safety` no longer looks for it in a release build with the
+  browser.
+- **The page's commands,** each `Person`, in its keymap: `browser-reload` (`g`), `browser-back`
+  (`l`), `browser-forward` (`r`), `browser-copy-address` (`w`, to the kill ring and the
+  clipboard, not concealed), `browser-quote-key` (`C-q`), and `browser-link-hints` (`f`),
+  `browser-link-hints-new-page` (`F`) and `browser-open-in-brave` (`&`), which say they come in
+  B4.
+- **The dev socket's native keys:** `post-native-keys`, in dev builds only, posts keys to oso's
+  own event queue (`NSApp postEvent:atStart:`), which AppKit then sends through `sendEvent:` as
+  it sends the person's, so that a check drives the keys oso takes first and the page's view
+  with no event of the system's. The window layer makes only printable keys with Control or
+  Shift, Command with a letter but `q`, `w`, `h` and `m` and with neither Shift nor Control,
+  `RET`, `DEL`, `英数` and `かな`; never Option. `just release-safety` checks that no release
+  build has it.
+- **New public items:** in oso-platform, `ChildInput`, the argument `claims_key` gains,
+  `ChildView::has_focus`, and, in dev builds, `Window::post_key` and `PostedKey`; in
+  oso-browser, `Cef::go_back`, `go_forward`, `reload` and `allow_focus`; in oso-core,
+  `BrowserRequest::Reload`, `Back`, `Forward`, `CopyAddress` and `QuoteNext`.
+- **Checked in the app** with `just dev-bundle` (CEF 158.0.6) and a scratch state directory,
+  through `post-native-keys`, with `data:` pages whose script writes the last key into the
+  title: outside a field, `a` and `n` went to the page, `f` said that hints come in B4, `C-q f`
+  sent `f` to the page, `g` loaded it again, `w` copied its address, and `l` and `r` went back
+  from `about:blank` and forward again; in an `input`, a `textarea`, a `contenteditable` and a
+  password field, `f`, `g`, `w` and `a` went to the page, and `C-x b` opened oso's prompt, which
+  took the keyboard from the page and gave it back on `C-g`.

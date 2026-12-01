@@ -172,7 +172,13 @@ impl App {
                 BrowserRequest::InstallQuestion => self.browser.install.asked = true,
                 BrowserRequest::InstallAnswer(yes) => self.install_answered(*yes),
                 BrowserRequest::RollBack => self.start_rollback(),
-                BrowserRequest::Open(_) | BrowserRequest::UpdateCheck => {}
+                BrowserRequest::Open(_)
+                | BrowserRequest::UpdateCheck
+                | BrowserRequest::Reload(_)
+                | BrowserRequest::Back(_)
+                | BrowserRequest::Forward(_)
+                | BrowserRequest::CopyAddress(_)
+                | BrowserRequest::QuoteNext => {}
             }
         }
         let closed = self

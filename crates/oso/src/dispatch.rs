@@ -43,6 +43,8 @@ mod keymaps;
 mod lossage;
 mod macros;
 mod menus;
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod page;
 pub use menus::{Described, HeadNow, OpenMenu};
 mod paste_guard;
 pub use paste_guard::PasteGuard;

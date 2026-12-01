@@ -136,6 +136,7 @@ impl App {
                 Ok(json!({ "focused": true }))
             }
             dev::UiOp::InputSource { japanese } => Ok(self.dev_input_source(japanese)),
+            dev::UiOp::PostNativeKeys(keys) => self.dev_post_native_keys(&keys),
             dev::UiOp::Exit { generation } => self.answer_exit(event_loop, generation),
             // The rest are a restart's: exporting and importing the state, its texts and its
             // terminals, and whether it may go.
@@ -348,6 +349,30 @@ impl App {
         self.note_source(source);
         self.point_back_if_japanese();
         json!({ "japanese": japanese })
+    }
+
+    /// Posts `keys` to oso's own event queue, which AppKit sends on as the person's once this
+    /// event is over (ADR 0206, B3a). Only oso's own window layer can.
+    fn dev_post_native_keys(&self, keys: &[dev::NativeKey]) -> dev::Reply {
+        #[cfg(target_os = "macos")]
+        {
+            let Some(view) = &self.view else {
+                return Err("no window".into());
+            };
+            let posted = keys
+                .iter()
+                .take_while(|&&key| view.window.post_key(key))
+                .count();
+            if posted < keys.len() {
+                return Err(format!("posted {posted} of {} keys", keys.len()));
+            }
+            Ok(json!({ "posted": posted }))
+        }
+        #[cfg(not(target_os = "macos"))]
+        {
+            let _ = keys;
+            Err("post-native-keys needs oso's own macOS window layer".into())
+        }
     }
 
     /// Whether `keys` do nothing: the first may be text typed as point came to a request's line, as

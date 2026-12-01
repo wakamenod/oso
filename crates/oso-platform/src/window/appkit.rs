@@ -24,6 +24,8 @@ mod input_source;
 mod key_text;
 mod keys;
 mod pointer;
+#[cfg(feature = "dev")]
+mod posted;
 #[cfg(feature = "browser")]
 mod pump;
 mod quit;
@@ -134,7 +136,7 @@ enum Delivery<'a> {
     Pump,
     /// Whether oso takes a key a child view has the keyboard for; the answer goes in the state.
     #[cfg(feature = "browser")]
-    ClaimKey(super::Held, super::KeyInput<'a>),
+    ClaimKey(super::Held, super::KeyInput<'a>, super::ChildInput),
 }
 
 trait Dispatch {
@@ -166,8 +168,8 @@ impl<T, H: Handler<T>> Dispatch for Adapter<T, H> {
             #[cfg(feature = "browser")]
             Delivery::Pump => control.state.embed.run_work(control),
             #[cfg(feature = "browser")]
-            Delivery::ClaimKey(held, key) => {
-                let claimed = self.handler.claims_key(control, held, &key);
+            Delivery::ClaimKey(held, key, child) => {
+                let claimed = self.handler.claims_key(control, held, &key, child);
                 control.state.embed.claimed.set(claimed);
             }
         }

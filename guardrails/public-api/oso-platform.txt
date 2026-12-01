@@ -877,6 +877,20 @@ impl core::fmt::Debug for oso_platform::window::Wheel
 pub fn oso_platform::window::Wheel::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_platform::window::Wheel
 impl core::marker::StructuralPartialEq for oso_platform::window::Wheel
+pub struct oso_platform::window::ChildInput
+pub oso_platform::window::ChildInput::composing: bool
+pub oso_platform::window::ChildInput::text_field: bool
+impl core::clone::Clone for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::clone(&self) -> oso_platform::window::ChildInput
+impl core::cmp::Eq for oso_platform::window::ChildInput
+impl core::cmp::PartialEq for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::eq(&self, &oso_platform::window::ChildInput) -> bool
+impl core::default::Default for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::default() -> oso_platform::window::ChildInput
+impl core::fmt::Debug for oso_platform::window::ChildInput
+pub fn oso_platform::window::ChildInput::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_platform::window::ChildInput
+impl core::marker::StructuralPartialEq for oso_platform::window::ChildInput
 pub struct oso_platform::window::CursorArea
 pub oso_platform::window::CursorArea::height: f32
 pub oso_platform::window::CursorArea::width: f32

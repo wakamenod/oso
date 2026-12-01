@@ -433,9 +433,9 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Plan
         | Mode::Enghi
         | Mode::Sessions => true,
-        // A page's keys are B3's (ADR 0206).
-        Mode::Page
-        | Mode::Fundamental
+        // A page takes the person's keys while its window is selected (ADR 0206, B3a).
+        Mode::Page => true,
+        Mode::Fundamental
         | Mode::SessionMove
         | Mode::Todo
         | Mode::Rust
@@ -549,6 +549,13 @@ mod tests {
         }
         assert_eq!(editor.tiled().0.id(), window);
         assert!(super::has_own_keys(Mode::Request));
+    }
+
+    /// A web page takes the person's keys while its window is selected (ADR 0206, B3a): no
+    /// agent's command may put them there, and the channel shows none.
+    #[test]
+    fn a_page_takes_the_persons_keys() {
+        assert!(super::has_own_keys(oso_core::buffer::Mode::Page));
     }
 
     /// A question's answer input (ADR 0182), docked in the composer's slot, takes no command of an

@@ -420,6 +420,18 @@ pub fn terminal_copy_keymap(registry: &Registry) -> Keymap {
     keymap
 }
 
+/// A web page buffer's own keymap, above the global one (ADR 0206, B3a). Empty in a build
+/// without the browser, and for a registry without its commands.
+pub fn page_keymap(registry: &Registry) -> Keymap {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    return Keymap::from_table(registry, crate::commands::browser::page::KEYS).unwrap_or_default();
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = registry;
+        Keymap::default()
+    }
+}
+
 /// A terminal's own keymap, above the global one in a terminal's buffer (ADR 0120). Empty for
 /// a registry without its commands, as in tests that bring their own.
 pub fn terminal_keymap(registry: &Registry) -> Keymap {

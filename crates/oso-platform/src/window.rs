@@ -184,6 +184,34 @@ impl BitOr for Held {
     }
 }
 
+/// What the view that has the keyboard inside a child view says of its text, as AppKit's text
+/// input asks it, when a key is pressed there (ADR 0206, B3a).
+#[cfg(feature = "browser")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ChildInput {
+    /// It takes text: it gives the input method a context, as a web page's view does only in a
+    /// field one types in, or secure input is on, as in a password field.
+    pub text_field: bool,
+    /// The input method is composing text in it.
+    pub composing: bool,
+}
+
+/// A key the dev socket posts to the app's own queue, which then sends it as AppKit sends a
+/// key the person pressed, child views included. Only these: printable ASCII with Control,
+/// Shift or Command (a letter only, and not `q`, `w`, `h` or `m`), Return, Backspace, and the
+/// input source keys of a Japanese keyboard. Never Option, never system-wide.
+#[cfg(all(feature = "dev", target_os = "macos"))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PostedKey {
+    Char(char, Held),
+    Return(Held),
+    Backspace,
+    /// `英数`.
+    Eisu,
+    /// `かな`.
+    Kana,
+}
+
 /// What an input method reports.
 pub enum ImeEvent {
     /// The text being composed, and the caret or the segment being converted, in
@@ -247,10 +275,17 @@ pub trait Handler<T> {
     fn exiting(&mut self);
     /// A key pressed while a child view has the keyboard, asked before the child sees it
     /// (ADR 0206): true takes it for oso, where it comes as [`Event::Key`], and false leaves
-    /// it to the child. `held` is what was held with it.
+    /// it to the child. `held` is what was held with it, and `child` what the view with the
+    /// keyboard says of its text.
     #[cfg(feature = "browser")]
-    fn claims_key(&mut self, control: &Control, held: Held, key: &KeyInput<'_>) -> bool {
-        let _ = (control, held, key);
+    fn claims_key(
+        &mut self,
+        control: &Control,
+        held: Held,
+        key: &KeyInput<'_>,
+        child: ChildInput,
+    ) -> bool {
+        let _ = (control, held, key, child);
         false
     }
 }

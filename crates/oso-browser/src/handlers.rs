@@ -16,12 +16,14 @@
 //! - A page's main frame's address and its title are told to oso, cut to a bound (`display`),
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
+//! - A page takes the keyboard only when oso lets it (`focus`, B3a).
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
 mod dialogs;
 mod display;
 pub(crate) mod far;
+mod focus;
 mod load;
 mod process;
 
@@ -33,11 +35,11 @@ use std::time::Duration;
 
 use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dialog_handler_t, _cef_dictionary_value_t,
-    _cef_display_handler_t, _cef_frame_t, _cef_jsdialog_handler_t, _cef_life_span_handler_t,
-    _cef_load_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
-    cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dialog_handler_t,
-    cef_display_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t, cef_load_handler_t,
-    cef_popup_features_t, cef_request_handler_t, cef_string_t, cef_task_t,
+    _cef_display_handler_t, _cef_focus_handler_t, _cef_frame_t, _cef_jsdialog_handler_t,
+    _cef_life_span_handler_t, _cef_load_handler_t, _cef_request_handler_t, _cef_window_info_t,
+    cef_app_t, cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dialog_handler_t,
+    cef_display_handler_t, cef_focus_handler_t, cef_jsdialog_handler_t, cef_life_span_handler_t,
+    cef_load_handler_t, cef_popup_features_t, cef_request_handler_t, cef_string_t, cef_task_t,
     cef_termination_status_t, cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
@@ -111,6 +113,8 @@ pub(crate) struct Pages {
     pub(crate) open: Vec<(PageId, Browser)>,
     /// Pages whose `DoClose` came: their views are oso's to take out.
     pub(crate) closing: Vec<PageId>,
+    /// The page oso lets take the keyboard, if any.
+    pub(crate) focus: Option<PageId>,
 }
 
 /// A browser of CEF's, with a reference oso holds.
@@ -137,6 +141,7 @@ struct ClientData {
     dialog: *mut cef_dialog_handler_t,
     display: *mut cef_display_handler_t,
     load: *mut cef_load_handler_t,
+    focus: *mut cef_focus_handler_t,
 }
 
 /// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
@@ -178,6 +183,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             get_dialog_handler: Some(get_dialog_handler),
             get_display_handler: Some(get_display_handler),
             get_load_handler: Some(get_load_handler),
+            get_focus_handler: Some(get_focus_handler),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
@@ -188,6 +194,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
             dialog: dialogs::make_dialog(),
             display: display::make(hooks),
             load: load::make(hooks),
+            focus: focus::make(hooks),
         },
     );
     Handlers {
@@ -282,6 +289,11 @@ unsafe extern "C" fn get_display_handler(this: *mut _cef_client_t) -> *mut _cef_
 unsafe extern "C" fn get_load_handler(this: *mut _cef_client_t) -> *mut _cef_load_handler_t {
     // SAFETY: as in `get_life_span_handler`.
     unsafe { data::<_, ClientData>(this) }.load
+}
+
+unsafe extern "C" fn get_focus_handler(this: *mut _cef_client_t) -> *mut _cef_focus_handler_t {
+    // SAFETY: as in `get_life_span_handler`.
+    unsafe { data::<_, ClientData>(this) }.focus
 }
 
 unsafe extern "C" fn get_request_handler(this: *mut _cef_client_t) -> *mut _cef_request_handler_t {

@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, cef_browser_host_t, cef_browser_settings_t,
-    cef_client_t, cef_main_args_t, cef_settings_t, cef_window_info_t,
+    cef_browser_t, cef_client_t, cef_main_args_t, cef_settings_t, cef_window_info_t,
 };
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, give_back, id_of};
 use crate::loader::{FRAMEWORK, Framework};
@@ -249,8 +249,64 @@ impl Cef {
         });
     }
 
-    /// Runs `act` on `page`'s host, if the page is open.
-    fn with_host(&self, page: PageId, act: impl FnOnce(*mut cef_browser_host_t)) {
+    /// Goes back in `page`'s history, if it can.
+    pub fn go_back(&self, page: PageId) {
+        self.with_browser(page, |browser| {
+            // SAFETY: a browser oso holds a reference to, on the main thread.
+            if let Some(go) = unsafe { (*browser).go_back } {
+                // SAFETY: as above.
+                unsafe { go(browser) };
+            }
+        });
+    }
+
+    /// Goes forward in `page`'s history, if it can.
+    pub fn go_forward(&self, page: PageId) {
+        self.with_browser(page, |browser| {
+            // SAFETY: a browser oso holds a reference to, on the main thread.
+            if let Some(go) = unsafe { (*browser).go_forward } {
+                // SAFETY: as above.
+                unsafe { go(browser) };
+            }
+        });
+    }
+
+    /// Loads `page` again.
+    pub fn reload(&self, page: PageId) {
+        self.with_browser(page, |browser| {
+            // SAFETY: a browser oso holds a reference to, on the main thread.
+            if let Some(reload) = unsafe { (*browser).reload } {
+                // SAFETY: as above.
+                unsafe { reload(browser) };
+            }
+        });
+    }
+
+    /// Gives `page` the keyboard, through CEF, which puts it in the view inside the page that
+    /// takes keys, or no page with `None`, taking it from the page that had it. CEF's wish to
+    /// give it to any other page, from a script or a load, is refused (B3a). Asked again for
+    /// the same page, it gives the keyboard again.
+    pub fn allow_focus(&self, page: Option<PageId>) {
+        let before = std::mem::replace(&mut self.hooks.pages().focus, page);
+        let set = |page, focus| {
+            self.with_host(page, |host| {
+                // SAFETY: a valid host, on the main thread.
+                if let Some(set_focus) = unsafe { (*host).set_focus } {
+                    // SAFETY: as above.
+                    unsafe { set_focus(host, focus) };
+                }
+            });
+        };
+        if let Some(before) = before.filter(|&before| Some(before) != page) {
+            set(before, 0);
+        }
+        if let Some(page) = page {
+            set(page, 1);
+        }
+    }
+
+    /// Runs `act` on `page`'s browser, if the page is open.
+    fn with_browser(&self, page: PageId, act: impl FnOnce(*mut cef_browser_t)) {
         let browser = {
             let pages = self.hooks.pages();
             pages
@@ -259,19 +315,25 @@ impl Cef {
                 .find(|(open, _)| *open == page)
                 .map(|(_, browser)| browser.0)
         };
-        let Some(browser) = browser else {
-            return;
-        };
-        // SAFETY: a browser oso holds a reference to, on the main thread.
-        let get_host = unsafe { (*browser.as_ptr()).get_host };
-        // SAFETY: as above; CEF gives the host with a reference, given back below.
-        let host = get_host.map_or(std::ptr::null_mut(), |get| unsafe { get(browser.as_ptr()) });
-        if host.is_null() {
-            return;
+        if let Some(browser) = browser {
+            act(browser.as_ptr());
         }
-        act(host);
-        // SAFETY: the host's reference, used no more.
-        unsafe { give_back(host) };
+    }
+
+    /// Runs `act` on `page`'s host, if the page is open.
+    fn with_host(&self, page: PageId, act: impl FnOnce(*mut cef_browser_host_t)) {
+        self.with_browser(page, |browser| {
+            // SAFETY: a browser oso holds a reference to, on the main thread.
+            let get_host = unsafe { (*browser).get_host };
+            // SAFETY: as above; CEF gives the host with a reference, given back below.
+            let host = get_host.map_or(std::ptr::null_mut(), |get| unsafe { get(browser) });
+            if host.is_null() {
+                return;
+            }
+            act(host);
+            // SAFETY: the host's reference, used no more.
+            unsafe { give_back(host) };
+        });
     }
 
     /// The pages whose views are to be taken out of the window now, as CEF closes them.

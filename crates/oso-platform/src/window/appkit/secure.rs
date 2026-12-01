@@ -11,7 +11,7 @@ use objc2_foundation::MainThreadMarker;
 unsafe extern "C" {
     fn EnableSecureEventInput() -> i32;
     fn DisableSecureEventInput() -> i32;
-    #[cfg(feature = "dev")]
+    #[cfg(any(feature = "dev", feature = "browser"))]
     fn IsSecureEventInputEnabled() -> u8;
 }
 
@@ -28,9 +28,9 @@ pub(super) fn disable(_mtm: MainThreadMarker) -> bool {
     unsafe { DisableSecureEventInput() == 0 }
 }
 
-/// Whether any process has secure input on, for the dev socket's check only: the system's
-/// flag, not oso's own.
-#[cfg(feature = "dev")]
+/// Whether any process has secure input on: the system's flag, not oso's own. For the dev
+/// socket's check, and for whether a web page's view types in a password field (ADR 0206, B3a).
+#[cfg(any(feature = "dev", feature = "browser"))]
 pub(super) fn any_enabled(_mtm: MainThreadMarker) -> bool {
     // SAFETY: a Carbon call with no arguments, which only reads, on the main thread.
     unsafe { IsSecureEventInputEnabled() != 0 }

@@ -1,5 +1,6 @@
 //! The browser's page buffers (ADR 0206, B2), and what commands ask of the host for the
-//! browser: a page to open, its updater to look for a new CEF build now rather than at its next
+//! browser: a page to open, to load again, back or forward, its address to copy, the next key
+//! to send to it as it is (B3a), its updater to look for a new CEF build now rather than at its next
 //! daily check, and, for installing a build (step B7b), the question, its answer, and a
 //! rollback.
 //!
@@ -15,6 +16,16 @@ pub enum BrowserRequest {
     /// Open the address in a new page buffer, in the selected window (`browser-open`, B2a).
     /// The command checked its scheme.
     Open(String),
+    /// Load the page buffer's page again (`browser-reload`, B3a).
+    Reload(BufferId),
+    /// Go back in the page buffer's page's history (`browser-back`).
+    Back(BufferId),
+    /// Go forward in it (`browser-forward`).
+    Forward(BufferId),
+    /// Copy the address the page buffer's page shows (`browser-copy-address`).
+    CopyAddress(BufferId),
+    /// Send the next key to the selected page as it is, though oso keeps it (`browser-quote-key`).
+    QuoteNext,
     /// Look for a new CEF build now (`browser-update-check`, step B7).
     UpdateCheck,
     /// Ask the person now whether to install the build that waits (`browser-update-install`,

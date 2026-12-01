@@ -157,11 +157,15 @@ impl core::fmt::Display for oso_browser::LoadError
 pub fn oso_browser::LoadError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_browser::Cef
 impl oso_browser::Cef
+pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
 pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
 pub fn oso_browser::Cef::do_work(&self)
+pub fn oso_browser::Cef::go_back(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::go_forward(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize
+pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
 pub struct oso_browser::Framework

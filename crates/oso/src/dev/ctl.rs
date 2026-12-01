@@ -192,6 +192,10 @@ fn parse_params(
             let keys = positional.next().ok_or("send-keys needs KEYS")?;
             Some(json!({ "keys": keys }))
         }
+        "post-native-keys" => {
+            let keys = positional.next().ok_or("post-native-keys needs KEYS")?;
+            Some(json!({ "keys": keys }))
+        }
         "open-file" => {
             let path = positional.next().ok_or("open-file needs PATH")?;
             Some(json!({ "path": path }))

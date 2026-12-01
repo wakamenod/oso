@@ -11,11 +11,12 @@
 //!   the app's own calls, never inside one; neither borrows it across the other.
 //! - CEF starts once per process: once it has ended, for an `oso-restart` that then stayed, the
 //!   browser is off until oso restarts.
-//! - A page never has the keyboard: oso claims every key from it (`native`), as the keys a page
-//!   gets are B3's.
+//! - A page has the keyboard while the selected window shows it and nothing of oso's reads
+//!   keys; oso takes its own keys from it first (`input`, B3a).
 
 mod carried;
 mod ending;
+mod input;
 mod pages;
 mod start;
 mod times;
@@ -62,6 +63,8 @@ pub(super) struct Browser {
     /// Installing a build, and asking the person first (step B7b).
     pub(super) install: BrowserInstall,
     engine: Rc<RefCell<Engine>>,
+    /// `C-q` came in a page: the next key goes to it as it is.
+    quoted: bool,
 }
 
 impl Browser {
@@ -70,6 +73,7 @@ impl Browser {
             updates,
             install: BrowserInstall::default(),
             engine: Rc::default(),
+            quoted: false,
         }
     }
 }
@@ -85,6 +89,8 @@ struct Engine {
     pages: Vec<Page>,
     /// How long each `cef_do_message_loop_work` took (E4).
     times: times::PumpTimes,
+    /// The page oso gave the keyboard, if any (B3a).
+    focus: Option<PageId>,
 }
 
 /// Where CEF is in its life.
@@ -187,6 +193,11 @@ impl App {
         for request in requests {
             match request {
                 BrowserRequest::Open(address) => self.open_page(address),
+                BrowserRequest::Reload(_)
+                | BrowserRequest::Back(_)
+                | BrowserRequest::Forward(_)
+                | BrowserRequest::CopyAddress(_)
+                | BrowserRequest::QuoteNext => self.page_request(&request),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)

@@ -314,6 +314,7 @@ mod tests {
             | UiOp::Focus(_)
             | UiOp::WindowFocus
             | UiOp::InputSource { .. }
+            | UiOp::PostNativeKeys(_)
             | UiOp::Restart(crate::carry::Op::ExportText { .. })
             | UiOp::Restart(crate::carry::Op::ImportText(_))
             | UiOp::Restart(crate::carry::Op::HandOverTerminals { .. })
