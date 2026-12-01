@@ -509,10 +509,12 @@ test: snapshots-pending
 snapshots-pending:
     @if [ -n "$(git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap')" ]; then echo "error: pending snapshots; run 'just snapshots' or delete them:"; git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap'; exit 1; fi
 
-# The packaging scripts' tests, on sample text: nothing here reads a keychain or signs
-# Test the packaging scripts that read what other programs print
+# The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
+# keychain or codesigns, and the dist build's tag check fetches from a temporary repository
+# Test the packaging scripts that read what other programs print, and the dist tag check
 script-tests:
     bash packaging/macos/developer-id-test.sh
+    bash packaging/macos/dist-build-test.sh
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
 snapshots:

@@ -116,6 +116,9 @@ Such a dist never installs a CEF build by itself, as it would need your key to s
 daily check only reads the builds list and says in `*Messages*` when a newer oso build is
 needed for a newer CEF.
 
+The author's dists are built on a Mac of their own, by a user that alone holds the key, from
+a tag the author signed: see [dist-build.md](../dev/dist-build.md).
+
 On the other Mac, unzip it, move `oso.app` to `/Applications` or `~/Applications`, and link the
 command if you want it in a shell:
 
