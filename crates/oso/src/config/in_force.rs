@@ -162,6 +162,9 @@ pub struct InForce {
     /// `[browser] extensions`: the extensions to load (ADR 0206, B5). Read when the browser
     /// starts and at each check for updates, so that a change applies from the next.
     pub browser_extensions: Vec<String>,
+    /// `[browser] brave_sites`: the hosts that open in Brave, not in oso (ADR 0206, B4f). Read
+    /// after each event, so that a change applies at once.
+    pub brave_sites: Vec<String>,
 }
 
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
@@ -207,6 +210,7 @@ impl InForce {
             browser_extensions: (super::browser::DEFAULT_EXTENSIONS.iter())
                 .map(|&name| name.to_owned())
                 .collect(),
+            brave_sites: Vec::new(),
         }
     }
 
@@ -262,6 +266,7 @@ impl InForce {
             browser_search: (settings.browser.search.clone()).unwrap_or(compiled.browser_search),
             browser_extensions: (settings.browser.extensions.clone())
                 .unwrap_or(compiled.browser_extensions),
+            brave_sites: (settings.browser.brave_sites.clone()).unwrap_or(compiled.brave_sites),
         }
     }
 
@@ -420,6 +425,7 @@ mod tests {
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
+                brave_sites: Vec::new(),
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -487,6 +493,7 @@ mod tests {
                 hidden_pages: HIDDEN_PAGES,
                 browser_search: crate::config::browser::SEARCH.to_owned(),
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
+                brave_sites: Vec::new(),
             }
         );
     }

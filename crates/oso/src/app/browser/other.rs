@@ -28,12 +28,15 @@ impl App {
 
     /// Opens `address`, a link's, in a new page buffer shown in the other window, the selection
     /// staying, if it is an `http:` or `https:` address of at most 2 KiB that a page may open;
-    /// the echo area names its host.
+    /// the echo area names its host. A site for Brave opens there.
     pub(super) fn open_page_in_other_window(&mut self, address: String) {
         let fits = address.len() <= super::history::MAX_ADDRESS;
         let web = address.starts_with("http://") || address.starts_with("https://");
         if !fits || !web || !super::address::page_address(&address) {
             return self.editor.echo("The link is not one a page opens");
+        }
+        if self.sent_to_brave(&address) {
+            return;
         }
         let Some(other) = self.other_window() else {
             return;

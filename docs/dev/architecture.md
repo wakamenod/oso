@@ -372,7 +372,12 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Cef::answer_dialog`, `answer_auth` or `choose_files`. A page's new window
   (`app/browser/popups.rs`, B4e-2) is made by CEF in the hidden spare view the app sets aside
   through `Cef::set_popup_parent`; `Event::Popup` gives it to the app, which keeps that view as
-  the new page's in a page buffer of its own and sets aside another.
+  the new page's in a page buffer of its own and sets aside another. The sites for Brave
+  (`app/browser/brave.rs`, B4f) are given CEF through `Cef::set_brave_sites` when
+  `[browser] brave_sites` changes; `OnBeforeBrowse` and `OnBeforePopup` stop a page going to
+  one and send `Event::BraveSite`, and the app opens it in Brave through
+  `oso_platform::process::open_in_brave` on `oso-brave`, as it does an address typed at one and
+  the page `&` asks for.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

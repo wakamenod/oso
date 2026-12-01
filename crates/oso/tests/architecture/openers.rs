@@ -1,6 +1,7 @@
 //! Where the openers of a service's pages and data may be called (ADR 0191): the one `http`
 //! address oso opens is a page of enghi's that `Route` builds, and an address opens unlogged
-//! only from the task list's `o` and from a native session's reply (ADR 0198).
+//! only from the task list's `o` and from a native session's reply (ADR 0198), and in Brave
+//! only from the browser's site rule (ADR 0206, B4f).
 //!
 //! Must not depend on: the file system or the other checks; it sees only tokens.
 //!
@@ -9,7 +10,9 @@
 //! - `open_link_unlogged` is named only where it is defined, in `app/enghi/task_list.rs`, whose
 //!   `open_url` opens a row's own address, and in `app/sessions/hosting/native/visit.rs`, whose
 //!   `open_address` opens one written in a reply, once in each.
-//! - The defining module may name both in its tests, and its comments are not tokens.
+//! - `open_in_brave` is named only where it is defined and in `app/browser/brave.rs`, whose
+//!   `start_brave` opens a page's address in Brave, and there once.
+//! - The defining module may name each in its tests, and its comments are not tokens.
 
 use crate::lexer::{Token, tokenize};
 
@@ -17,7 +20,7 @@ use crate::lexer::{Token, tokenize};
 pub const DEFINED: &str = "crates/oso-platform/src/process";
 
 /// Each guarded opener and the files that may call it, once each. Adding one needs an ADR.
-pub const CALLERS: [(&str, &[&str]); 2] = [
+pub const CALLERS: [(&str, &[&str]); 3] = [
     ("open_loopback_link", &["crates/oso/src/app/enghi.rs"]),
     (
         "open_link_unlogged",
@@ -26,6 +29,7 @@ pub const CALLERS: [(&str, &[&str]); 2] = [
             "crates/oso/src/app/sessions/hosting/native/visit.rs",
         ],
     ),
+    ("open_in_brave", &["crates/oso/src/app/browser/brave.rs"]),
 ];
 
 /// What is wrong with `files`, given as paths and sources: an opener named outside its
@@ -45,7 +49,7 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
             }
             for line in lines {
                 problems.push(format!(
-                    "{at}:{line}: only {} may call {opener} (ADR 0191, ADR 0198)",
+                    "{at}:{line}: only {} may call {opener} (ADR 0191, ADR 0198, ADR 0206)",
                     callers.join(" and ")
                 ));
             }
@@ -83,6 +87,7 @@ mod tests {
     const ENGHI: &str = "fn open() { oso_platform::process::open_loopback_link(1, &p, None); }";
     const TASK_LIST: &str = "fn open_url() { process::open_link_unlogged(u, None); }";
     const VISIT: &str = "fn open_address() { process::open_link_unlogged(u, None); }";
+    const BRAVE: &str = "fn start_brave() { process::open_in_brave(&url); }";
 
     #[test]
     fn each_opener_has_its_one_caller() {
@@ -90,9 +95,10 @@ mod tests {
             ("crates/oso/src/app/enghi.rs", ENGHI),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
             ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/browser/brave.rs", BRAVE),
             (
                 "crates/oso-platform/src/process/opener.rs",
-                "pub fn open_loopback_link() {} pub fn open_link_unlogged() {}",
+                "pub fn open_loopback_link() {} pub fn open_link_unlogged() {} pub fn open_in_brave() {}",
             ),
             (
                 "crates/oso/src/app/enghi/route.rs",
@@ -108,21 +114,31 @@ mod tests {
             ("crates/oso/src/app/enghi.rs", ENGHI),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
             ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/browser/brave.rs", BRAVE),
             (
                 "crates/oso/src/app/jejeje.rs",
                 "use oso_platform::process::open_link_unlogged as o;",
             ),
+            (
+                "crates/oso/src/app/browser/pages.rs",
+                "fn open() { oso_platform::process::open_in_brave(u); }",
+            ),
         ]);
         let found = problems(&elsewhere);
-        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found.len(), 2, "{found:?}");
         assert!(
             found[0].starts_with("crates/oso/src/app/jejeje.rs:1:"),
+            "{found:?}"
+        );
+        assert!(
+            found[1].starts_with("crates/oso/src/app/browser/pages.rs:1:"),
             "{found:?}"
         );
         let twice = files(&[
             ("crates/oso/src/app/enghi.rs", &format!("{ENGHI} {ENGHI}")),
             ("crates/oso/src/app/enghi/task_list.rs", TASK_LIST),
             ("crates/oso/src/app/sessions/hosting/native/visit.rs", VISIT),
+            ("crates/oso/src/app/browser/brave.rs", BRAVE),
         ]);
         assert_eq!(
             problems(&twice),
@@ -135,7 +151,8 @@ mod tests {
         assert_eq!(
             problems(&missed),
             [
-                "crates/oso/src/app/sessions/hosting/native/visit.rs must call open_link_unlogged once, not 0 times"
+                "crates/oso/src/app/sessions/hosting/native/visit.rs must call open_link_unlogged once, not 0 times",
+                "crates/oso/src/app/browser/brave.rs must call open_in_brave once, not 0 times",
             ]
         );
     }

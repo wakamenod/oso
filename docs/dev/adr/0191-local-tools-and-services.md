@@ -1,6 +1,7 @@
 # 0191. Local tools and services
 
-- Status: Accepted, amended by 0198 (the openers' callers, 2026-11-29)
+- Status: Accepted, amended by 0198 (the openers' callers, 2026-11-29) and 0206 (B4f, Brave's
+  opener, 2026-12-01)
 - Date: 2026-11-29
 
 ## Context
@@ -454,6 +455,8 @@ Approved on 2026-11-29 by the author, through the orchestrator, with the public 
 - **The openers' callers** are kept by a guard (`crates/oso/tests/architecture/openers.rs`,
   the author's choice): `open_loopback_link` only from `app/enghi.rs`'s `open`, which takes a
   `Route`, and `open_link_unlogged` only from `app/enghi/task_list.rs`'s `open_url`, once each.
+  ADR 0198 added a native session's reply, and ADR 0206 (B4f) `open_in_brave`, only from
+  `app/browser/brave.rs`.
 - **In the app:** `app/enghi/task_list.rs` carries out each key's step and takes what the
   thread brings, between `tasks` and `oso-enghi`.
 - **The float** hides behind a prompt or a question and comes back as it was: lists that come

@@ -11,13 +11,17 @@
 //! - No request of a page's fetches a file (`may_fetch`, B5b): an extension's page shown in a
 //!   page buffer could read one otherwise. An extension's own requests elsewhere, as its service
 //!   worker's, go by what its manifest lets it reach, from which `extensions` takes files.
+//! - A main frame never loads a site that goes to Brave (`brave`, B4f): oso is told, with whether
+//!   the person's click or key started it. Its whole address is read only then, and only while
+//!   sites are listed.
 //! - And `chrome-extension:` only with the ID of an extension this start loaded (B5): their
 //!   own pages, and the frames they put in a page, as 1Password's menu in a field. Its ID is
 //!   within those units.
 
 use std::ffi::c_int;
 
-use super::{Event, Hooks, Refusal, data, give_back, id_of, leak};
+use super::display::ADDRESS_UNITS;
+use super::{Event, Hooks, Refusal, brave, data, give_back, id_of, leak};
 use crate::capi::{
     _cef_browser_t, _cef_callback_t, _cef_frame_t, _cef_request_handler_t, _cef_request_t,
     _cef_resource_request_handler_t, _cef_select_client_certificate_callback_t, _cef_sslinfo_t,
@@ -109,7 +113,7 @@ unsafe extern "C" fn on_before_resource_load(
     // SAFETY: CEF calls it on the handler `make_resource` made, with the hooks.
     let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
     // SAFETY: a valid request of CEF's or null, for the call.
-    let start = unsafe { address_start(&hooks.table, request) };
+    let start = unsafe { address_start(&hooks.table, request, SCHEME_UNITS) };
     // SAFETY: each came with a reference, which nothing else uses.
     unsafe { give_back(callback) };
     // SAFETY: as above.
@@ -125,12 +129,12 @@ unsafe extern "C" fn on_before_resource_load(
     }
 }
 
-/// The first [`SCHEME_UNITS`] of `request`'s address, the string CEF gave freed.
+/// The first `most` UTF-16 units of `request`'s address, the string CEF gave freed.
 ///
 /// # Safety
 ///
 /// `request` is a valid request of CEF's or null, on the thread CEF calls with it.
-unsafe fn address_start(table: &Table, request: *mut _cef_request_t) -> String {
+unsafe fn address_start(table: &Table, request: *mut _cef_request_t, most: usize) -> String {
     // SAFETY: the caller's promise.
     let Some(get_url) = unsafe { request.as_ref() }.and_then(|request| request.get_url) else {
         return String::new();
@@ -142,30 +146,39 @@ unsafe fn address_start(table: &Table, request: *mut _cef_request_t) -> String {
     }
     // SAFETY: a valid string of CEF's, read before it is freed.
     let start = unsafe { units(url) };
-    let start = String::from_utf16_lossy(&start[..start.len().min(SCHEME_UNITS)]);
+    let start = String::from_utf16_lossy(&start[..start.len().min(most)]);
     // SAFETY: CEF gave it to be freed by its taker, once.
     unsafe { (table.string_userfree_free)(url) };
     start
 }
 
-/// True cancels: an address of a scheme no frame may load. A refusal in the main frame is told.
+/// True cancels: an address of a scheme no frame may load, or one whose host goes to Brave in
+/// the main frame (B4f). A refusal in the main frame is told, and a site that goes to Brave.
 pub(super) unsafe extern "C" fn on_before_browse(
     this: *mut _cef_request_handler_t,
     browser: *mut _cef_browser_t,
     frame: *mut _cef_frame_t,
     request: *mut _cef_request_t,
-    _: c_int,
+    gesture: c_int,
     _: c_int,
 ) -> c_int {
     // SAFETY: CEF calls it on the request handler `handlers::make` made, with its data.
     let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
-    // SAFETY: a valid request of CEF's or null, on the UI thread.
-    let start = unsafe { address_start(&hooks.table, request) };
-    let refused = !may_load(&start, &hooks.extension_ids);
     // SAFETY: CEF hands a valid frame or null.
     let is_main = unsafe { frame.as_ref() }.and_then(|methods| methods.is_main);
     // SAFETY: a valid frame's own function, which takes the frame itself.
     let main = is_main.is_some_and(|is_main| unsafe { is_main(frame) } != 0);
+    // The whole address only where a site may go to Brave: a main frame's, with sites listed.
+    let most = if main && !hooks.pages().brave_sites.is_empty() {
+        ADDRESS_UNITS
+    } else {
+        SCHEME_UNITS
+    };
+    // SAFETY: a valid request of CEF's or null, on the UI thread.
+    let address = unsafe { address_start(&hooks.table, request, most) };
+    let start: String = address.chars().take(SCHEME_UNITS).collect();
+    let refused = !may_load(&start, &hooks.extension_ids);
+    let brave = main && brave::brave_site(&address, &hooks.pages().brave_sites).is_some();
     // SAFETY: CEF hands a valid browser or null, with a reference given back below.
     let page = unsafe { id_of(browser) };
     // SAFETY: each came with a reference, which nothing else uses.
@@ -174,11 +187,19 @@ pub(super) unsafe extern "C" fn on_before_browse(
     unsafe { give_back(frame) };
     // SAFETY: as above.
     unsafe { give_back(browser) };
-    if let (true, true, Some(page)) = (refused, main, page) {
-        let refusal = Refusal::Scheme(plain_scheme(&start).unwrap_or_default());
-        (hooks.events)(Event::Refused { page, refusal });
+    match (refused, brave, main, page) {
+        (true, _, true, Some(page)) => {
+            let refusal = Refusal::Scheme(plain_scheme(&start).unwrap_or_default());
+            (hooks.events)(Event::Refused { page, refusal });
+        }
+        (false, true, _, Some(page)) => (hooks.events)(Event::BraveSite {
+            page,
+            address,
+            gesture: gesture != 0,
+        }),
+        _ => {}
     }
-    c_int::from(refused)
+    c_int::from(refused || brave)
 }
 
 /// True cancels: a page opens no new tab, as with Cmd and a click (popups are B4e's).

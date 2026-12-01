@@ -1,0 +1,115 @@
+//! Brave and the site rule (ADR 0206, "Browsing", B4f): every site opens in oso but those
+//! `[browser] brave_sites` lists, which open in Brave, the person's own browser, as does the
+//! page shown with `&` (`browser-open-in-brave`).
+//!
+//! Must not depend on: how a frame is drawn, or CEF's own types.
+//!
+//! - An address typed, or a link oso opens in a new page, at a listed site opens in Brave at
+//!   once, and no page buffer is made.
+//! - A page's main frame or new window going to one is stopped by CEF; it opens in Brave if the
+//!   person's click or key started it in the page the selected window shows, at most once in
+//!   [`BRAVE_GAP`] from pages, and is refused otherwise, the echo area saying so. So a page in
+//!   no window, or one loading again after a restart, never starts Brave.
+//! - Only an `http:` or `https:` address opens in Brave, through `oso-platform`'s opener,
+//!   which `open_in_brave` here alone calls; the opener is waited for on a thread of its own.
+//!   The spawn log leaves the address out.
+
+use std::thread;
+use std::time::{Duration, Instant};
+
+use oso_browser::PageId;
+use oso_core::buffer::BufferId;
+
+use super::super::{App, UserEvent};
+use super::Told;
+use super::names::host_of;
+
+/// The shortest time between two pages' sites opened in Brave: a page whose click went to one
+/// cannot open more with the same click.
+const BRAVE_GAP: Duration = Duration::from_secs(1);
+
+impl App {
+    /// After each event: gives CEF `[browser] brave_sites` while it runs, when they changed.
+    pub(super) fn sync_brave_sites(&mut self) {
+        let sites = self.configuration.brave_sites();
+        let mut engine = self.browser.engine.borrow_mut();
+        let engine = &mut *engine;
+        let Some(cef) = &engine.cef else {
+            return;
+        };
+        if engine.brave_sites.as_deref() != Some(sites) {
+            cef.set_brave_sites(sites);
+            engine.brave_sites = Some(sites.to_vec());
+        }
+    }
+
+    /// Opens `address` in Brave if its site is listed: true if so, when the caller opens
+    /// nothing in oso.
+    pub(super) fn sent_to_brave(&mut self, address: &str) -> bool {
+        let listed = oso_browser::brave_site(address, self.configuration.brave_sites()).is_some();
+        if listed {
+            self.start_brave(address);
+        }
+        listed
+    }
+
+    /// A page would have gone to `address`, a listed site, and was stopped: it opens in Brave
+    /// after the person's click or key in the page the selected window shows, unless a page's
+    /// went less than [`BRAVE_GAP`] ago.
+    pub(super) fn page_brave_site(&mut self, page: PageId, address: &str, gesture: bool) {
+        log::debug!(
+            "the browser's page {page:?} was stopped going to a site for Brave, gesture: {gesture}"
+        );
+        let now = Instant::now();
+        let recent = (self.browser.brave_sent).is_some_and(|sent| now - sent < BRAVE_GAP);
+        if gesture && !recent && self.page_selected(page) {
+            self.browser.brave_sent = Some(now);
+            self.start_brave(address);
+        } else {
+            self.editor.echo(format!(
+                "{} goes to Brave: refused here",
+                shown_host(address)
+            ));
+        }
+    }
+
+    /// Whether `page` is the one the selected window shows.
+    fn page_selected(&self, page: PageId) -> bool {
+        let selected = self.editor.window().buffer();
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter()).any(|shown| shown.id == Some(page) && shown.buffer == selected)
+    }
+
+    /// `browser-open-in-brave`: opens the address `buffer`'s page shows in Brave.
+    pub(super) fn page_in_brave(&mut self, buffer: BufferId) {
+        match self.page_address_of(buffer) {
+            Some(address) if address.starts_with("http://") || address.starts_with("https://") => {
+                self.start_brave(&address);
+            }
+            _ => self.editor.echo("This page cannot open in Brave"),
+        }
+    }
+
+    /// Opens `address` in Brave on a thread of its own, which says how it went.
+    fn start_brave(&mut self, address: &str) {
+        let shown = format!("{} in Brave", shown_host(address));
+        let (url, said, waker) = (address.to_owned(), shown.clone(), self.waker.clone());
+        let spawned = thread::Builder::new()
+            .name("oso-brave".into())
+            .spawn(move || {
+                let child = oso_platform::process::open_in_brave(&url);
+                let said = crate::app::opener::opened(child, &said);
+                waker.send(UserEvent::Browser(Told::Brave(said)));
+            });
+        match spawned {
+            Ok(_) => self.editor.echo(format!("Opening {shown}")),
+            Err(e) => self.editor.echo(format!("Cannot open {shown}: {e}")),
+        }
+        self.request_redraw();
+    }
+}
+
+/// The host the echo area names for `address`: its plain one, else "the site".
+fn shown_host(address: &str) -> String {
+    host_of(address).unwrap_or_else(|| "the site".into())
+}

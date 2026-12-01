@@ -1800,9 +1800,13 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   as in Chromium, a click of oso's link hints included (the author's choice, B4d).
 - **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
   Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
-  and the refusals below. *Proposed* (Q6, before B4): the first time a site is opened, the
-  person chooses oso or Brave, and the choice is remembered. *Proposed* (Q13, before B4): no
-  H.264 and no DRM, so such sites go to Brave.
+  and the refusals below. The sites `[browser] brave_sites` lists, with their subdomains, never
+  load in oso (B4f): a page's main frame or new window going to one is stopped, and opens in
+  Brave only after the person's click or key in the selected window's page, at most once a
+  second; an address typed at one
+  opens there at once. Brave is started by `open -b` with its bundle ID, only for an `http` or
+  `https` address of a URL's plain characters, the address left out of the spawn log, from one
+  caller a guard keeps. No H.264 and no DRM (Q13), so such sites go to Brave.
 - **What a page may ask.** Certificate errors are refused, with no way past them. Other schemes
   (`mailto:`, an app's scheme) are refused, and the echo area says which. Camera, microphone,
   location, notifications, screen capture, USB, MIDI and clipboard reads are refused without

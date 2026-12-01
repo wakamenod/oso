@@ -123,12 +123,15 @@ impl Page {
 
 impl App {
     /// `browser-open`: a new page buffer for `address`, shown in the selected window; its page
-    /// opens once CEF runs, which this loads the first time.
+    /// opens once CEF runs, which this loads the first time. A site for Brave opens there.
     pub(in crate::app) fn open_page(&mut self, address: String) {
         // Asked again here, as a command's ask is only text by the time the host takes it.
         if !super::address::page_address(&address) {
             self.editor
                 .message("The browser opens http:, https:, data: and about:blank only");
+            return;
+        }
+        if self.sent_to_brave(&address) {
             return;
         }
         let buffer = self.open_page_buffer(address);
@@ -176,6 +179,7 @@ impl App {
     pub(in crate::app) fn sync_pages(&mut self) {
         self.close_killed_pages();
         self.start_browser_for_pages();
+        self.sync_brave_sites();
         self.place_pages();
         self.keep_popup_spare();
         self.sync_page_focus();

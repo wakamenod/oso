@@ -22,12 +22,15 @@
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
 //! - A page takes the keyboard only when oso lets it (`focus`, B3a).
+//! - A page's main frame and its new windows never go to a site oso sends to Brave; oso is told
+//!   (`brave`, B4f).
 //! - A frame loads only the schemes oso allows, a certificate error is refused, a new tab is
 //!   never opened and no app is started for a scheme (`navigation`, B4d); every permission is
 //!   refused (`permissions`); downloads go where oso says (`downloads`).
 //! - A task waits an hour ahead on the main thread, posting itself again when it runs, so that a
 //!   call of the pump with nothing to do ends at once (`far`, B2).
 
+pub(crate) mod brave;
 mod client;
 pub(crate) mod devtools;
 pub(crate) mod dialogs;
@@ -138,6 +141,14 @@ pub enum Event {
         address: String,
         foreground: bool,
     },
+    /// The page would have gone to `address`, in its main frame or a new window, whose host
+    /// [`crate::Cef::set_brave_sites`] listed: it went nowhere (B4f). `gesture` if the person's
+    /// click or key started it. A site's text, cut to 4096 UTF-16 units.
+    BraveSite {
+        page: PageId,
+        address: String,
+        gesture: bool,
+    },
     /// A download of the page's, by CEF's id, and how it goes (B4d).
     Download {
         page: PageId,
@@ -233,6 +244,8 @@ pub(crate) struct Pages {
     /// The spare view for a page's next new window, the one being made, and how many each load
     /// opened (B4e-2).
     pub(crate) popups: popups::Popups,
+    /// The sites that go to Brave, each a host in ASCII, lowercased (B4f).
+    pub(crate) brave_sites: Vec<String>,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.

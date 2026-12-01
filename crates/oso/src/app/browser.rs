@@ -23,10 +23,13 @@
 //! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
 //!   (`hints`, B4b), and a page's text is read there into a buffer of its own (`text`, B4c),
 //!   both over what `world` reads of the answers.
+//! - The sites `[browser] brave_sites` lists open in Brave, as does a page with `&` (`brave`,
+//!   B4f).
 //! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a
 //!   load (`refusals`, B4d), and its downloads go where `downloads` says.
 
 mod address;
+mod brave;
 mod carried;
 mod downloads;
 mod ending;
@@ -90,6 +93,8 @@ pub enum Told {
     DownloadPlaced(downloads::Placed),
     /// A page's text was read and built, or why it could not be (B4c).
     PageText(Result<Box<text::Built>, &'static str>),
+    /// A site's page opened in Brave, or did not, as the echo area says it (B4f).
+    Brave(String),
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
     /// and the answer says whether it did (B2).
     EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
@@ -120,6 +125,8 @@ pub(super) struct Browser {
     refused: Vec<(PageId, String)>,
     /// What pages asked the person (B4e).
     questions: questions::PageQuestions,
+    /// When a page's site last opened in Brave (B4f).
+    brave_sent: Option<std::time::Instant>,
 }
 
 impl Browser {
@@ -143,6 +150,7 @@ impl Browser {
             downloads: Vec::new(),
             refused: Vec::new(),
             questions: questions::PageQuestions::default(),
+            brave_sent: None,
         }
     }
 }
@@ -167,6 +175,8 @@ struct Engine {
     ready: bool,
     /// The hidden view set aside for a page's next new window, while CEF runs (B4e-2).
     popup_spare: Option<oso_platform::window::ChildView>,
+    /// The sites CEF was last told go to Brave (B4f).
+    brave_sites: Option<Vec<String>>,
 }
 
 /// Where CEF is in its life.
@@ -271,6 +281,10 @@ impl App {
             Told::DownloadPlaced(placed) => self.download_placed(placed),
             Told::FileChecked(checked) => self.page_file_checked(checked),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
+            Told::Brave(said) => {
+                self.editor.echo(said);
+                self.request_redraw();
+            }
         }
     }
 
@@ -303,6 +317,7 @@ impl App {
                 | BrowserRequest::Forward(_)
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::QuoteNext => self.page_request(&request),
+                BrowserRequest::OpenInBrave(buffer) => self.page_in_brave(buffer),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
@@ -397,6 +412,11 @@ impl App {
                 address,
                 foreground,
             } => self.page_popup(opener, page, address, foreground),
+            Event::BraveSite {
+                page,
+                address,
+                gesture,
+            } => self.page_brave_site(page, &address, gesture),
             Event::SwitchDropped(name) => {
                 log::info!("the browser dropped CEF's switch {name:?}, which is not oso's");
             }

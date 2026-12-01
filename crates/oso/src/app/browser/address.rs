@@ -226,7 +226,11 @@ impl App {
     }
 
     /// Opens `address` in `buffer`'s page: at once if its browser is open, else once it opens.
+    /// A site for Brave opens there, the page staying.
     fn go_page(&mut self, buffer: BufferId, address: String) {
+        if self.sent_to_brave(&address) {
+            return;
+        }
         let found = {
             let mut engine = self.browser.engine.borrow_mut();
             let engine = &mut *engine;

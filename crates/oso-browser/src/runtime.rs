@@ -276,6 +276,14 @@ impl Cef {
             });
     }
 
+    /// Sets the sites that go to Brave (B4f): hosts in ASCII, which this lowercases, each taking
+    /// its subdomains. From now on a page's main frame and its new windows go to none of them;
+    /// [`Event::BraveSite`] says what was stopped.
+    pub fn set_brave_sites(&self, sites: &[String]) {
+        self.hooks.pages().brave_sites =
+            sites.iter().map(|site| site.to_ascii_lowercase()).collect();
+    }
+
     /// Tells `page` it is shown in no window (`WasHidden`), so that it stops drawing, or shown
     /// again. The caller hides or shows its view.
     pub fn set_hidden(&self, page: PageId, hidden: bool) {
