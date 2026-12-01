@@ -1444,3 +1444,18 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   nothing.
 - **On every new CEF major,** a check of the input field's signal is in "Updates and signing"
   (from B3a's residuals).
+- **E5, the input method,** checked by the author on 2026-12-01 with their own keyboard and
+  Japanese input source (Karabiner: `Esc` sends `英数`), on a `data:` page with an `input`, a
+  `textarea`, a `contenteditable` and a password field, in `just dev-bundle`:
+  - Composition in each field works as in a browser: the candidate window shows by the field
+    and follows the segment being converted.
+  - While composing, oso takes no key, as B3a has it: `C-g` does nothing, `英数` leaves the
+    composition, `C-h` deletes as Backspace does, and `C-x b` goes to the input method; once
+    committed, `C-x b` is oso's again, and typing goes on after `C-g`.
+  - A password field types ASCII with no composition, with the kana input source on.
+  - Outside a field, with the kana input source on, `f` is oso's and composes nothing, and the
+    page scrolls with Space and Down.
+  - `*scratch*` takes Japanese as before, and the page's field again after it.
+  - Seen then, and B3c's: `C-x b`'s prompt is a float over the window's text (ADR 0072), so it
+    shows under the page's view and cannot be seen while a page fills the window. The echo
+    area, below the windows, is not covered.
