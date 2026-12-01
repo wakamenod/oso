@@ -19,7 +19,8 @@ use super::{
     CFDictionaryGetValue, CFGetTypeID, CFNumberGetValue, CFStringGetCString, CFStringGetTypeID, Cf,
     OsStatus, SIGNING_INFORMATION, SecCertificateCopyCommonName, SecCertificateCopyData,
     SecCodeCopySelf, SecCodeCopySigningInformation, SignatureError, UTF8, kSecCodeInfoCertificates,
-    kSecCodeInfoEntitlements, kSecCodeInfoEntitlementsDict, kSecCodeInfoFlags, static_code,
+    kSecCodeInfoEntitlements, kSecCodeInfoEntitlementsDict, kSecCodeInfoFlags,
+    kSecCodeInfoTeamIdentifier, static_code,
 };
 
 /// `kSecCSRequirementInformation`: the entitlements among the signing information.
@@ -92,6 +93,38 @@ pub fn own_signer() -> Result<Signer, SignatureError> {
             developer_id: leaf.developer_id,
         },
     })
+}
+
+/// The team this process was signed for, as Apple put it in its certificate (`TeamIdentifier`
+/// in `codesign -dv`): `None` when it has none, as when signed ad hoc or with a certificate of
+/// the person's own. A dist checks a newer dist against it (ADR 0212), so that no Team ID is
+/// written anywhere in oso.
+///
+/// # Errors
+///
+/// If its signature cannot be read, as [`SignatureError::OwnUnreadable`].
+pub fn own_team() -> Result<Option<String>, SignatureError> {
+    let mut code = ptr::null();
+    // SAFETY: the code object written to `code` is owned by `Cf`.
+    let status = unsafe { SecCodeCopySelf(0, &raw mut code) };
+    let code = Cf::new(code).ok_or(SignatureError::OwnUnreadable(status))?;
+    let mut information = ptr::null();
+    // SAFETY: `code` is a live code object, which the call accepts as static code; the
+    // dictionary written to `information` is owned by `Cf`.
+    let status = unsafe {
+        SecCodeCopySigningInformation(code.0.as_ptr(), SIGNING_INFORMATION, &raw mut information)
+    };
+    let information = Cf::new(information).ok_or(SignatureError::OwnUnreadable(status))?;
+    // SAFETY: `information` is a live dictionary; the key is the framework's constant. The
+    // value, if any, is borrowed from the dictionary, which outlives its use here.
+    let team = unsafe { CFDictionaryGetValue(information.0.as_ptr(), kSecCodeInfoTeamIdentifier) };
+    // SAFETY: `team`, when not null, is a live object borrowed from the dictionary.
+    if team.is_null() || unsafe { CFGetTypeID(team) != CFStringGetTypeID() } {
+        return Ok(None);
+    }
+    Ok(string(team).filter(|team| {
+        !team.is_empty() && team.len() <= 32 && team.bytes().all(|b| b.is_ascii_alphanumeric())
+    }))
 }
 
 /// The certificate that signed this process, or `None` if it is signed ad hoc.

@@ -155,6 +155,18 @@ pub fn oso_browser::scripts::Call<'a>::fmt(&self, &mut core::fmt::Formatter<'_>)
 impl<'a> core::marker::Copy for oso_browser::scripts::Call<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::Call<'a>
 pub mod oso_browser::update
+pub enum oso_browser::update::AppError
+pub oso_browser::update::AppError::Busy
+pub oso_browser::update::AppError::Index(alloc::string::String)
+pub oso_browser::update::AppError::Keychain(alloc::string::String)
+pub oso_browser::update::AppError::NoToken
+pub oso_browser::update::AppError::NotADist
+pub oso_browser::update::AppError::State(std::io::error::Error)
+impl core::error::Error for oso_browser::update::AppError
+impl core::fmt::Debug for oso_browser::update::AppError
+pub fn oso_browser::update::AppError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_browser::update::AppError
+pub fn oso_browser::update::AppError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub enum oso_browser::update::Step
 pub oso_browser::update::Step::Check
 pub oso_browser::update::Step::Copy
@@ -185,6 +197,36 @@ impl core::fmt::Debug for oso_browser::update::UpdateError
 pub fn oso_browser::update::UpdateError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::fmt::Display for oso_browser::update::UpdateError
 pub fn oso_browser::update::UpdateError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::update::AppBuild
+pub oso_browser::update::AppBuild::cef: alloc::string::String
+pub oso_browser::update::AppBuild::number: u32
+pub oso_browser::update::AppBuild::sha256: alloc::string::String
+pub oso_browser::update::AppBuild::version: alloc::string::String
+impl core::clone::Clone for oso_browser::update::AppBuild
+pub fn oso_browser::update::AppBuild::clone(&self) -> oso_browser::update::AppBuild
+impl core::cmp::Eq for oso_browser::update::AppBuild
+impl core::cmp::PartialEq for oso_browser::update::AppBuild
+pub fn oso_browser::update::AppBuild::eq(&self, &oso_browser::update::AppBuild) -> bool
+impl core::fmt::Debug for oso_browser::update::AppBuild
+pub fn oso_browser::update::AppBuild::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::update::AppBuild
+pub struct oso_browser::update::AppReport
+pub oso_browser::update::AppReport::failed: core::option::Option<alloc::string::String>
+pub oso_browser::update::AppReport::fetched: bool
+pub oso_browser::update::AppReport::newest: core::option::Option<oso_browser::update::AppBuild>
+pub oso_browser::update::AppReport::own: u32
+pub oso_browser::update::AppReport::token_days: core::option::Option<i64>
+pub oso_browser::update::AppReport::waiting: core::option::Option<oso_browser::update::AppBuild>
+impl core::clone::Clone for oso_browser::update::AppReport
+pub fn oso_browser::update::AppReport::clone(&self) -> oso_browser::update::AppReport
+impl core::cmp::Eq for oso_browser::update::AppReport
+impl core::cmp::PartialEq for oso_browser::update::AppReport
+pub fn oso_browser::update::AppReport::eq(&self, &oso_browser::update::AppReport) -> bool
+impl core::default::Default for oso_browser::update::AppReport
+pub fn oso_browser::update::AppReport::default() -> oso_browser::update::AppReport
+impl core::fmt::Debug for oso_browser::update::AppReport
+pub fn oso_browser::update::AppReport::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::update::AppReport
 pub struct oso_browser::update::Report
 pub oso_browser::update::Report::behind: core::option::Option<(alloc::string::String, u64)>
 pub oso_browser::update::Report::beyond: core::option::Option<alloc::string::String>
@@ -245,7 +287,9 @@ impl core::fmt::Debug for oso_browser::update::Waiting
 pub fn oso_browser::update::Waiting::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_browser::update::Waiting
 pub const oso_browser::update::DISTRIBUTION_SAYS: &str
+pub const oso_browser::update::TOKEN_SERVICE: &str
 pub fn oso_browser::update::check(&std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::Report, oso_browser::update::UpdateError>
+pub fn oso_browser::update::check_app(&std::path::Path, &std::path::Path, std::time::SystemTime) -> core::result::Result<oso_browser::update::AppReport, oso_browser::update::AppError>
 pub fn oso_browser::update::confirm(&std::path::Path, &str) -> core::result::Result<oso_browser::update::Waiting, alloc::string::String>
 pub fn oso_browser::update::installed_version(&std::path::Path) -> core::option::Option<alloc::string::String>
 pub fn oso_browser::update::is_distribution(&std::path::Path) -> bool

@@ -130,6 +130,35 @@ command if you want it in a shell:
 ln -s /Applications/oso.app/Contents/MacOS/oso ~/.local/bin/oso
 ```
 
+### A dist that updates itself
+
+A dist looks once a day for a newer dist in the private repository the author publishes to
+([dist-build.md](../dev/dist-build.md), step 6), and `dist-update-check` looks at once
+(ADR 0212). Keep it in `~/Applications`, which you can write without admin rights.
+
+It reads the repository with a read-only token you keep in your keychain. Make the token as
+dist-build.md says, then add it once, in Terminal, with `OWNER/DISTS` the repository and the
+path your `oso.app`'s:
+
+```sh
+security add-generic-password -s io.github.wakamenod.oso.dists -a OWNER/DISTS -T ~/Applications/oso.app -w
+```
+
+It asks for the token, so the token is never on the command line or in your shell's history.
+`-T` lets oso, and no other program, read it without asking you. If macOS still asks when oso
+reads it, allow oso's team once with the following, `TEAMID` being the Team ID that
+`codesign -dv ~/Applications/oso.app` prints; it asks for your keychain's password:
+
+```sh
+security set-generic-password-partition-list -S apple-tool:,teamid:TEAMID -s io.github.wakamenod.oso.dists
+```
+
+When a newer dist is listed, oso fetches it, checks its size and SHA-256 against the index,
+unpacks it, and checks that it is signed by the same team as the oso you run, notarized by
+Apple, and the build the index names. `*Messages*` then says that it waits; installing it comes
+with a later oso. It also says when the token expires within 14 days, and when GitHub refuses
+it. `[browser] update = "off"` stops the daily look, as it does for CEF.
+
 ## Run
 
 ```sh

@@ -64,7 +64,7 @@ use oso_platform::window::Pump;
 
 use super::App;
 use super::browser_update::{
-    BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
+    AppChecked, BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
 };
 
 pub(super) use ending::CLOSE_LIMIT;
@@ -82,6 +82,8 @@ pub enum Told {
     Update(Checked),
     /// The updater looked for new versions of the extensions (B5).
     Extensions(ExtensionsChecked),
+    /// The updater looked for a newer dist, in a dist (ADR 0212).
+    App(AppChecked),
     /// An install moved, or what the updater found asks about one (step B7b).
     Install(InstallEvent),
     /// The loading thread checked and loaded CEF's framework, or could not, and why.
@@ -286,6 +288,7 @@ impl App {
     pub(super) fn browser_told(&mut self, told: Told) {
         match told {
             Told::Update(checked) => self.browser_update_checked(&checked),
+            Told::App(checked) => self.browser_app_checked(&checked),
             Told::Extensions(checked) => self.browser_extensions_checked(&checked),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),

@@ -1,7 +1,8 @@
 //! The browser's updater (ADR 0206, step B7) on a thread of its own, `oso-browser-update`: about
 //! once a day, and when `browser-update-check` asks, it runs `oso_browser::update::check` on
 //! `browser/` under the state directory, then looks for new versions of the extensions
-//! (`extensions`, B5), and sends what it found to the UI thread, which says it in `*Messages*`.
+//! (`extensions`, B5), and, in a dist, for a newer dist (`app`, ADR 0212), and sends what it
+//! found to the UI thread, which says it in `*Messages*`.
 //! Never on the UI thread: a check waits for curl and tar for minutes. At its start, and after each
 //! check, it also sends what `install` asks the person about.
 //!
@@ -20,10 +21,12 @@ use oso_browser::update::{self, Report};
 use super::browser::Told;
 use super::{App, UserEvent, Waker};
 
+mod app;
 mod extensions;
 mod install;
 pub(super) use install::drops;
 
+pub(super) use app::AppChecked;
 pub(super) use extensions::ExtensionsChecked;
 pub(super) use install::{BrowserInstall, Event as InstallEvent};
 
@@ -122,6 +125,11 @@ fn run(asks: &mpsc::Receiver<()>, daily: &AtomicBool, names: &Mutex<Vec<String>>
             let names = names.lock().unwrap_or_else(PoisonError::into_inner).clone();
             let found = extensions::check(browser, &names, asked, now);
             if !waker.send(UserEvent::Browser(Told::Extensions(found))) {
+                return;
+            }
+            if let Some(checked) = app::check(browser, asked, now)
+                && !waker.send(UserEvent::Browser(Told::App(checked)))
+            {
                 return;
             }
         }

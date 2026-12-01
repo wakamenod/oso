@@ -52,8 +52,8 @@ privacy
 file_meta random host thread_time
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
 # is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
-# snapshot (ADR 0206, B3c).
-library signature image
+# snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).
+library signature image keychain
 
 [oso-render]
 capture

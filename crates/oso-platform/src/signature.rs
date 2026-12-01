@@ -23,7 +23,7 @@ mod code;
 mod der;
 mod keys;
 
-pub use code::{Signer, check_entitlements, own_signer};
+pub use code::{Signer, check_entitlements, own_signer, own_team};
 pub use keys::{KeyKind, verify_digest};
 
 type OsStatus = i32;
@@ -51,6 +51,7 @@ unsafe extern "C" {
     static kSecCodeInfoEntitlements: *const c_void;
     static kSecCodeInfoEntitlementsDict: *const c_void;
     static kSecCodeInfoFlags: *const c_void;
+    static kSecCodeInfoTeamIdentifier: *const c_void;
     fn SecCertificateCopyData(certificate: *const c_void) -> *const c_void;
     fn SecCertificateCopyCommonName(
         certificate: *const c_void,
@@ -290,20 +291,49 @@ pub fn check_signed_by_team(
     team: &str,
     identifier: &str,
 ) -> Result<(), SignatureError> {
-    let plain = |text: &str| {
-        !text.is_empty()
-            && text.len() <= 128
-            && text
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-    };
     if !plain(team) || !plain(identifier) {
         return Err(SignatureError::OtherSigner);
     }
     let text = format!(
         "anchor apple generic and certificate leaf[subject.OU] = \"{team}\" and identifier \"{identifier}\""
     );
-    let requirement = requirement_of(&text).map_err(SignatureError::Invalid)?;
+    check_requirement(path, &text)
+}
+
+/// As [`check_signed_by_team`], and also notarized by Apple: its ticket stapled, or Apple's
+/// service asked. A dist checks a newer dist so before it asks to install it (ADR 0212).
+///
+/// # Errors
+///
+/// What is wrong, as a [`SignatureError`]: [`SignatureError::OtherSigner`] also for code that
+/// is not notarized.
+pub fn check_notarized_by_team(
+    path: &Path,
+    team: &str,
+    identifier: &str,
+) -> Result<(), SignatureError> {
+    if !plain(team) || !plain(identifier) {
+        return Err(SignatureError::OtherSigner);
+    }
+    let text = format!(
+        "anchor apple generic and certificate leaf[subject.OU] = \"{team}\" and identifier \"{identifier}\" and notarized"
+    );
+    check_requirement(path, &text)
+}
+
+/// Whether `text` is letters, digits, `.` and `-` only, so that it reads as nothing else in a
+/// requirement.
+fn plain(text: &str) -> bool {
+    !text.is_empty()
+        && text.len() <= 128
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+}
+
+/// Checks the code at `path` strictly, with its nested code, against the requirement `text`.
+fn check_requirement(path: &Path, text: &str) -> Result<(), SignatureError> {
+    let requirement = requirement_of(text).map_err(SignatureError::Invalid)?;
     let code = static_code(path)?;
     // SAFETY: `code` is a live static code object and `requirement` a live requirement.
     match unsafe { SecStaticCodeCheckValidity(code.0.as_ptr(), STRICT, requirement.0.as_ptr()) } {
@@ -411,6 +441,32 @@ mod tests {
     fn a_system_binary_is_signed_as_an_ad_hoc_test_binary_needs() {
         // `cargo test` binaries are signed ad hoc by the linker, so only validity is asked.
         assert_eq!(check_signed_like_this_app(Path::new("/bin/ls")), Ok(()));
+    }
+
+    #[test]
+    fn a_test_binary_has_no_team_and_ls_is_not_notarized_for_one() {
+        use super::{check_notarized_by_team, own_team, requirement_of};
+        // `cargo test` binaries are signed ad hoc, with no certificate and so no team.
+        assert_eq!(own_team(), Ok(None));
+        assert!(
+            requirement_of(
+                "anchor apple generic and certificate leaf[subject.OU] = \"ABCDE12345\" and identifier \"io.github.wakamenod.oso\" and notarized"
+            )
+            .is_ok(),
+            "the Security framework reads the notarized requirement"
+        );
+        assert_eq!(
+            check_notarized_by_team(
+                Path::new("/bin/ls"),
+                "ABCDE12345",
+                "io.github.wakamenod.oso"
+            ),
+            Err(SignatureError::OtherSigner)
+        );
+        assert_eq!(
+            check_notarized_by_team(Path::new("/bin/ls"), "AB\" or", "io.github.wakamenod.oso"),
+            Err(SignatureError::OtherSigner)
+        );
     }
 
     #[test]

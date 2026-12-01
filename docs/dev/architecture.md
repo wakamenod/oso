@@ -343,7 +343,13 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   bounds, and keeps a verified build in `browser/cef/<version>/`; then it asks the Chrome Web
   Store for new versions of the extensions `[browser] extensions` lists
   (`app/browser_update/extensions.rs`, `oso_browser::extensions::check`, B5a) and keeps those
-  that verify in `browser/extensions/`; the UI thread says what it found in `*Messages*`.
+  that verify in `browser/extensions/`; the UI thread says what it found in `*Messages*`. In a
+  dist, it then looks for a newer dist (`app/browser_update/app.rs`, `oso_browser::update::check_app`,
+  [ADR 0212](adr/0212-a-dist-updates-itself.md)), also when `dist-update-check` asks: the token
+  from the keychain (`oso_platform::keychain`), the index and the zip from the private repository
+  with `/usr/bin/curl`'s configuration on its standard input, the app unpacked and checked
+  against this process's team (`oso_platform::signature::{own_team, check_notarized_by_team}`)
+  and spctl, and kept waiting in `browser/dist/<N>/`.
 - **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
   framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions
