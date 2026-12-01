@@ -411,7 +411,10 @@ app by its path and bundle id.
   `disable-library-validation` (E1). A local certificate or ad hoc is expected to be refused,
   which loses the desktop app's pairing, not the extension.
 - Notarization is not needed for 1Password (E1). A distribution with CEF to others is left for
-  later.
+  later. (Amended 2026-12-02 by [ADR 0205](0205-developer-id-signing-and-notarization.md),
+  "`just dist` with the browser": every `just dist` now has CEF, signed with a secure timestamp
+  and notarized, and in such a dist this updater only reads the list and says when a newer oso
+  build is needed.)
 - **Size:** the framework is about 350 MB; the bundle with it, the bundle kept for rollback (its
   signed framework is rewritten, so it shares little), and a verified download come to about
   1 GB.

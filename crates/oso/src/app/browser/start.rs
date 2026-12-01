@@ -269,6 +269,7 @@ fn settle(waker: &Waker, trial: Trial, failed: Option<String>) {
                 let found = InstallEvent::Found {
                     said,
                     waiting: None,
+                    whole_app: None,
                     own: None,
                 };
                 waker.send(UserEvent::Browser(Told::Install(found)));

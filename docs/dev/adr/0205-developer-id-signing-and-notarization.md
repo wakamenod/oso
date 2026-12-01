@@ -1,8 +1,8 @@
 # 0205. Developer ID signing and notarization
 
-- Status: Accepted (the author, 2026-11-30), amended by 0206 and by the author on 2026-12-01
-  (`just install-devid`); step 1 (the hardened runtime on every install) built;
-  step 2 (`just dist`) built
+- Status: Accepted (the author, 2026-11-30), amended by 0206, by the author on 2026-12-01
+  (`just install-devid`) and on 2026-12-02 (`just dist` with the browser); step 1 (the hardened
+  runtime on every install) built; step 2 (`just dist`) built
 - Date: 2026-11-30
 
 ## Context
@@ -70,7 +70,7 @@ their own, so the parent's runtime does not bind them.
 
 #### As built (step 2, 2026-12-01)
 
-- **Without the browser:** `just dist` builds oso as `just release` does, with no `browser`
+- **Without the browser** (superseded on 2026-12-02 by the amendment below): `just dist` builds oso as `just release` does, with no `browser`
   feature, and refuses `OSO_BROWSER`. Giving a browser build to other people needs decisions of
   its own (the CEF builds list, signing CEF's updates on a Mac without the author's key), which
   the author has put off.
@@ -111,6 +111,70 @@ their own, so the parent's runtime does not bind them.
 - The picking is `packaging/macos/developer-id.sh pick`, which reads that output on stdin, so
   `just script-tests` (part of `just ci`) tests it on sample text, with no keychain.
 
+### Amendment: `just dist` with the browser (the author, 2026-12-02)
+
+The author's work Mac is managed: it cannot hold the Developer ID key, and 1Password's desktop
+app refuses a browser signed any other way, so it needs a notarized oso with CEF made on another
+Mac. The author chose that every `just dist` has the browser; a dist without it is no longer
+made.
+
+- **Always with the browser:** `just dist` builds `oso` and `oso-browser-helper` with the
+  `browser` feature, as `OSO_BROWSER=1 just install` does, and puts CEF's framework and the two
+  helpers in the bundle through `browser-bundle.sh`. `OSO_BROWSER` unset or `1` changes nothing;
+  any other value is refused. A dist must hold a framework.
+- **Its CEF, fetched afresh:** never one from the state directory. `browser-bundle.sh fetch
+  WORK` fetches the builds list as `verified` does, takes the newest build whose API range holds
+  oso's API version, and warns when the newest stable build no longer serves it (oso then needs
+  a raised pin). It fetches that build's tarball from the list's address, which must be the
+  one made from its version, with `/usr/bin/curl` under the list's rules (HTTPS only, no
+  redirect followed, at most the size the list gives, 15 minutes). It checks the size and
+  SHA-256 against the line, and takes the framework out as `verified` does. The recipe reads and
+  writes no state directory, so the Mac that builds it needs no oso state, and a `bad` mark
+  there decides nothing.
+- **Signing:** `browser-bundle.sh sign` takes `none` or `secure`, as `app-bundle.sh sign`
+  does. `just dist` signs with `secure`, so every Mach-O has the hardened runtime and a secure
+  timestamp. The order is from the inside out, still without `--deep`: the framework's
+  libraries, the framework, both helpers, then the app. The entitlements are the Developer ID
+  column of ADR 0206's table: none for `oso` and `oso Helper`, `allow-jit` for
+  `oso Helper (Renderer)`, and never `disable-library-validation`. When codesign fails, what it
+  says is printed with the identity left out, in both scripts.
+- **Checks:** both binaries are arm64 alone. After signing come `codesign --verify --strict
+  --deep` and `browser-bundle.sh check`: every Mach-O is one of those signed, and each has the
+  runtime and exactly its entitlements. The kind read from the app's and the framework's
+  signatures must be a Developer ID. Notarizing, stapling, `stapler validate`, spctl's
+  "Notarized Developer ID" and the zip with its SHA-256 are as before.
+- **A dist marks itself:** `Contents/Resources/distribution`, one line, `1`, sealed with the
+  bundle. Only `just dist` writes it; `just install` and `just dev-bundle` never do.
+- **oso's CEF updater in a dist** (ADR 0206, "Updates and signing"): it could sign a new
+  framework only with the key that signed the app, which a Mac running a dist does not hold,
+  and that signature would have neither a timestamp nor a ticket. So in a bundle that holds
+  `distribution`, the daily check and `browser-update-check` read the list only: no build is
+  fetched or kept, nothing is asked, and `browser-update-install` says that this install is
+  updated as a whole app. The report goes by the bundle's `cef-version`. When a newer build
+  serves oso's API version, `*Messages*` says that a newer oso build is needed for it, louder
+  from the 7th day after that build was listed, as for a build left behind. When the newest
+  build no longer serves it, it says that oso itself needs updating. The extensions are still
+  checked, as they live in the state directory, not in the signed bundle.
+- **Size:** the bundle is about 400 MB, so zipping, uploading and notarizing take longer than
+  without the browser, and the work directory holds about 1 GB while the recipe runs.
+- **Who runs it** is unchanged: the author, by hand. Where it is built (a macOS user of its own
+  on the author's Mac mini, which alone holds the key), how a build reaches a dist install, and
+  how a dist updates itself are in a new ADR, to come.
+
+#### As built (2026-12-02)
+
+- `browser-bundle.sh fetch` and `verified` share the list's reading (`listed`: every line in
+  its format, exactly one line for the version, its address made from it, its API range holding
+  oso's) and the tarball's check (`matches`). `fetch` holds curl to the list's size with
+  `ulimit -f` as well as `--max-filesize`, which a body of no length passes.
+- In oso, `oso_browser::update::is_distribution` reads the mark: a file, not a link, at
+  `Contents/Resources/distribution`. A check made for such a bundle tries no build, `waiting`
+  offers none, and `stage` refuses before anything else, so `browser-update-install` says why
+  (`update::DISTRIBUTION_SAYS`). `Report::whole_app` tells the UI to word a build left behind as
+  one a newer oso build brings.
+- **New public items:** `oso_browser::update::{is_distribution, DISTRIBUTION_SAYS}` and
+  `Report::whole_app`.
+
 ### CI
 
 - CI neither signs nor notarizes, and no certificate or API key is kept in GitHub secrets. A
@@ -121,6 +185,10 @@ their own, so the parent's runtime does not bind them.
 - [ADR 0187](0187-oso-starts-as-a-macos-app.md), "The bundle (step 2)": "No hardened runtime."
   Now every install has the hardened runtime and no entitlements, and `OSO_SIGN_IDENTITY` may
   name a Developer ID.
+- [ADR 0206](0206-a-browser-in-a-pane-through-cef.md), "Updates and signing": "A distribution
+  with CEF to others is left for later." Now `just dist` always has CEF, signed as the Developer
+  ID column says and with a secure timestamp, and oso's CEF updater in a dist only reads the
+  list and says when a newer oso build is needed.
 
 ## Consequences
 

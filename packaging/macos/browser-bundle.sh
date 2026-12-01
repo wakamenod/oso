@@ -14,13 +14,19 @@
 #       Fetches the builds list afresh, copies CEF_DIR's tarball into the new directory WORK,
 #       checks the copy's size and SHA-256 against the list's line for its version, extracts the
 #       framework from the copy only, and prints the framework's path. Refuses on any mismatch.
+#   browser-bundle.sh fetch WORK
+#       For `just dist` (ADR 0205), which reads no state directory: fetches the builds list
+#       afresh into the new directory WORK, takes the newest build that serves oso's API
+#       version, fetches its tarball from the list's address with the list's limits, checks its
+#       size and SHA-256 against its line, extracts the framework, and prints its path.
 #   browser-bundle.sh assemble APP HELPER VERSION [FRAMEWORK]
 #       Puts the two helper apps, made of the executable HELPER, into APP's Contents/Frameworks,
 #       and FRAMEWORK, as `verified` printed it, beside them when given, with the CEF version it
 #       came from in Contents/Resources/cef-version, which oso reads (ADR 0206, B7b).
-#   browser-bundle.sh sign APP IDENTITY [keep-framework]
-#       Signs APP from the inside out with IDENTITY (`-` for ad hoc), the framework too unless
-#       told to keep its signature, and prints the kind: ad-hoc, local or developer-id.
+#   browser-bundle.sh sign APP IDENTITY none|secure [keep-framework]
+#       Signs APP from the inside out with IDENTITY (`-` for ad hoc), with no timestamp or a
+#       secure one, the framework too unless told to keep its signature, and prints the kind:
+#       ad-hoc, local or developer-id.
 #   browser-bundle.sh check APP
 #       Fails unless every Mach-O in APP has the hardened runtime and exactly the entitlements
 #       of the table for APP's kind of signature.
@@ -183,51 +189,111 @@ fetch_list() {
     echo "$work/list/cef-builds.txt"
 }
 
+# Reads the builds list `list`, every line but a comment in its format, and prints, one a
+# line: the newest version of all, the newest that serves oso's API version `api` (or an empty
+# line), then that version's or `version`'s one line, as `address size sha256`, checked: its
+# address made from its version, its API range holding `api`. Refuses otherwise.
+listed() {
+    local list=$1 api=$2 version=${3:-} line all="" serving="" found=()
+    while IFS= read -r line; do
+        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
+        [[ "$line" =~ $line_re ]] || die "the builds list has a line not in its format: $line"
+        all=$(printf '%s\n%s\n' "$all" "${BASH_REMATCH[1]}")
+        if [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ]; then
+            serving=$(printf '%s\n%s\n' "$serving" "${BASH_REMATCH[1]}")
+        fi
+    done < "$list"
+    all=$(sed '/^$/d' <<< "$all" | sort -V | tail -n 1)
+    serving=$(sed '/^$/d' <<< "$serving" | sort -V | tail -n 1)
+    [ -n "$version" ] || version=$serving
+    [ -n "$version" ] || die "no build in the builds list serves oso's API version $api"
+    while IFS= read -r line; do
+        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
+        [[ "$line" =~ $line_re ]]
+        if [ "${BASH_REMATCH[1]}" = "$version" ]; then found+=("$line"); fi
+    done < "$list"
+    [ "${#found[@]}" -eq 1 ] \
+        || die "the builds list has ${#found[@]} lines for CEF $version, not one, so it is not signed"
+    [[ "${found[0]}" =~ $line_re ]]
+    local min=${BASH_REMATCH[2]} last=${BASH_REMATCH[3]} address=${BASH_REMATCH[4]}
+    local size=${BASH_REMATCH[5]} sha=${BASH_REMATCH[6]} dist
+    dist=$(dist_of "$version")
+    [ "$address" = "https://cef-builds.spotifycdn.com/${dist//+/%2B}.tar.bz2" ] \
+        || die "the builds list's address for CEF $version is not its tarball's"
+    [ "$min" -le "$api" ] && [ "$api" -le "$last" ] \
+        || die "CEF $version serves API versions $min to $last, not oso's $api"
+    printf '%s\n%s\n%s %s %s\n' "$all" "$serving" "$address" "$size" "$sha"
+}
+
+# Fails unless the file `tarball` of CEF `version` has `size` bytes and the SHA-256 `sha`.
+matches() {
+    local tarball=$1 version=$2 size=$3 sha=$4 have
+    have=$(stat -f %z "$tarball")
+    [ "$have" = "$size" ] \
+        || die "CEF $version's tarball has $have bytes, not the $size of the builds list, so it is not signed"
+    have=$(shasum -a 256 "$tarball")
+    have=${have%% *}
+    [ "$have" = "$sha" ] \
+        || die "CEF $version's tarball has the SHA-256 $have, not the builds list's, so it is not signed"
+    echo "CEF $version matches the builds list: $size bytes, SHA-256 $sha" >&2
+}
+
+# Warns when `newest`, the newest build of the list or of those serving `api`, is newer than
+# `version`: `what` says which.
+warn_newer() {
+    local newest=$1 version=$2 what=$3
+    if [ -n "$newest" ] && [ "$newest" != "$version" ] \
+        && [ "$(printf '%s\n%s\n' "$newest" "$version" | sort -V | tail -n 1)" = "$newest" ]; then
+        echo "warning: the builds list has CEF $newest, newer than $version, $what" >&2
+    fi
+}
+
 verified() {
     local cef=$1 work=$2 version
     version=$(basename "$cef")
     [[ "$version" =~ ^$version_re$ ]] || die "$cef is not named as a CEF version"
     [ ! -e "$work" ] || die "$work is there already"
     mkdir -m 700 "$work"
-    local api list dist line found=() newer=""
+    local api list dist found serving line size sha
     api=$(api_version)
     list=$(fetch_list "$work")
     dist=$(dist_of "$version")
-    while IFS= read -r line; do
-        [ -n "$line" ] && [ "${line#\#}" = "$line" ] || continue
-        [[ "$line" =~ $line_re ]] || die "the builds list has a line not in its format: $line"
-        if [ "${BASH_REMATCH[1]}" = "$version" ]; then found+=("$line"); fi
-        if [ "${BASH_REMATCH[2]}" -le "$api" ] && [ "$api" -le "${BASH_REMATCH[3]}" ]; then
-            newer=$(printf '%s\n%s\n' "$newer" "${BASH_REMATCH[1]}")
-        fi
-    done < "$list"
-    [ "${#found[@]}" -eq 1 ] \
-        || die "the builds list has ${#found[@]} lines for CEF $version, not one, so it is not signed"
-    [[ "${found[0]}" =~ $line_re ]]
-    local min=${BASH_REMATCH[2]} last=${BASH_REMATCH[3]} address=${BASH_REMATCH[4]}
-    local size=${BASH_REMATCH[5]} sha=${BASH_REMATCH[6]}
-    [ "$address" = "https://cef-builds.spotifycdn.com/${dist//+/%2B}.tar.bz2" ] \
-        || die "the builds list's address for CEF $version is not its tarball's"
-    [ "$min" -le "$api" ] && [ "$api" -le "$last" ] \
-        || die "CEF $version serves API versions $min to $last, not oso's $api"
+    found=$(listed "$list" "$api" "$version")
+    serving=$(sed -n 2p <<< "$found")
+    line=$(sed -n 3p <<< "$found")
     # The copy is what is checked and extracted, so the kept tarball cannot change in between.
     [ ! -L "$cef/$dist.tar.bz2" ] && [ -f "$cef/$dist.tar.bz2" ] || die "$cef holds no $dist.tar.bz2"
     cp "$cef/$dist.tar.bz2" "$work/source.tar.bz2"
-    local have
-    have=$(stat -f %z "$work/source.tar.bz2")
-    [ "$have" = "$size" ] \
-        || die "CEF $version's tarball has $have bytes, not the $size of the builds list, so it is not signed"
-    have=$(shasum -a 256 "$work/source.tar.bz2")
-    have=${have%% *}
-    [ "$have" = "$sha" ] \
-        || die "CEF $version's tarball has the SHA-256 $have, not the builds list's, so it is not signed"
+    read -r _ size sha <<< "$line"
+    matches "$work/source.tar.bz2" "$version" "$size" "$sha"
     # Only at an install: oso's own warning about an old build (ADR 0206, 7 days) is apart.
-    newer=$(sed '/^$/d' <<< "$newer" | sort -V | tail -n 1)
-    if [ -n "$newer" ] && [ "$newer" != "$version" ] \
-        && [ "$(printf '%s\n%s\n' "$newer" "$version" | sort -V | tail -n 1)" = "$newer" ]; then
-        echo "warning: the builds list has CEF $newer for API version $api, newer than $version" >&2
-    fi
-    echo "CEF $version matches the builds list: $size bytes, SHA-256 $sha" >&2
+    warn_newer "$serving" "$version" "for API version $api"
+    extract "$work/source.tar.bz2" "$work/x" "$dist"
+}
+
+fetch() {
+    local work=$1
+    [ ! -e "$work" ] || die "$work is there already"
+    mkdir -m 700 "$work"
+    local api list found all version line address size sha dist
+    api=$(api_version)
+    list=$(fetch_list "$work")
+    found=$(listed "$list" "$api")
+    all=$(sed -n 1p <<< "$found")
+    version=$(sed -n 2p <<< "$found")
+    line=$(sed -n 3p <<< "$found")
+    read -r address size sha <<< "$line"
+    warn_newer "$all" "$version" "which no longer serves oso's API version $api: oso needs a raised pin (ADR 0206)"
+    dist=$(dist_of "$version")
+    echo "fetching CEF $version ($size bytes)" >&2
+    # As the list: HTTPS only, no redirect followed, and no more than the list's size, which
+    # the file size limit holds even when the server gives no length (ulimit -f counts KiB).
+    ( ulimit -f $(( size / 1024 + 1 ))
+      /usr/bin/curl -q --proto =https --proto-redir =https --tlsv1.2 --fail --silent --show-error \
+          --connect-timeout 20 --max-time 900 --max-filesize "$size" \
+          --output "$work/source.tar.bz2" --url "$address" ) \
+        || die "CEF $version could not be fetched from $address"
+    matches "$work/source.tar.bz2" "$version" "$size" "$sha"
     extract "$work/source.tar.bz2" "$work/x" "$dist"
 }
 
@@ -286,25 +352,39 @@ entitlements_of() {
     esac
 }
 
+# Runs codesign with the options `opts` and `args`, as `sign` sets them. What codesign says
+# when it fails names the identity; that name is left out (but not every `-` of ad hoc).
+sign_one() {
+    local said
+    said=$(codesign "${opts[@]}" "$@" 2>&1) && return 0
+    [ "$identity" = - ] || said=${said//"$identity"/the identity}
+    die "codesign could not sign ${*: -1}: $said"
+}
+
 sign() {
-    local app=$1 identity=$2 keep=${3:-}
+    local app=$1 identity=$2 stamp keep=${4:-}
+    case "$3" in
+        none) stamp=--timestamp=none ;;
+        secure) stamp=--timestamp ;;
+        *) die "the timestamp is none or secure" ;;
+    esac
     local frameworks=$app/Contents/Frameworks
     local framework=$frameworks/$framework_name
-    local opts=(--force --sign "$identity" --options runtime --timestamp=none)
+    local opts=(--force --sign "$identity" --options runtime "$stamp")
     local kind="" lib
     [ "$identity" != - ] || kind=ad-hoc
     if [ -d "$framework" ] && [ "$keep" != keep-framework ]; then
         for lib in "$framework"/Libraries/*.dylib; do
-            codesign "${opts[@]}" "$lib"
+            sign_one "$lib"
         done
-        codesign "${opts[@]}" "$framework"
+        sign_one "$framework"
         [ -n "$kind" ] || kind=$(kind_of "$framework")
     elif [ -z "$kind" ] && [ -d "$framework" ]; then
         kind=$(kind_of "$framework")
     elif [ -z "$kind" ]; then
         # No framework to read the kind from: sign the first helper plainly, read it, and sign
         # it again below with its entitlements.
-        codesign "${opts[@]}" "$frameworks/${helpers[0]}.app"
+        sign_one "$frameworks/${helpers[0]}.app"
         kind=$(kind_of "$frameworks/${helpers[0]}.app")
     fi
     local name what ents
@@ -312,10 +392,10 @@ sign() {
         what=helper
         [ "$name" = "${helpers[0]}" ] || what=renderer
         ents=$(entitlements_of "$what" "$kind")
-        codesign "${opts[@]}" ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
+        sign_one ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
     done
     ents=$(entitlements_of app "$kind")
-    codesign "${opts[@]}" --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
+    sign_one --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
     echo "$kind"
 }
 
@@ -400,8 +480,9 @@ case "$command:$#" in
     unpack:2) unpack "$@" ;;
     newest:0) newest ;;
     verified:2) verified "$@" ;;
+    fetch:1) fetch "$@" ;;
     assemble:3 | assemble:4) assemble "$@" ;;
-    sign:2 | sign:3) sign "$@" ;;
+    sign:3 | sign:4) sign "$@" ;;
     check:1) check "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

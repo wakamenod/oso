@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime};
 
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
-use super::{LIST, Report, check_with};
+use super::{LIST, Report, check_with, is_distribution, waiting};
 use crate::fetching::Fetch;
 
 const NEW: &str = "158.0.9+gabcdef0+chromium-158.0.8127.99";
@@ -165,7 +165,7 @@ fn now() -> SystemTime {
 
 /// Why a check, which read the list, kept no build.
 fn failure(served: &Served, browser: &Path) -> String {
-    let report = check_with(served, browser, now()).unwrap();
+    let report = check_with(served, browser, now(), None).unwrap();
     assert_eq!(report.fetched, None);
     report.failed.unwrap()
 }
@@ -196,7 +196,7 @@ fn the_newest_build_is_fetched_verified_and_kept_pending() {
         (address(OLD), old),
     ]);
     let browser = scratch.0.join("state/browser");
-    let report = check_with(&served, &browser, now()).unwrap();
+    let report = check_with(&served, &browser, now(), None).unwrap();
     assert_eq!(
         report,
         Report {
@@ -206,6 +206,7 @@ fn the_newest_build_is_fetched_verified_and_kept_pending() {
             beyond: None,
             failed: None,
             broken_lines: 0,
+            whole_app: false,
         }
     );
     // Only cef/ is left in browser/: the work directory is gone.
@@ -231,7 +232,7 @@ fn the_newest_build_is_fetched_verified_and_kept_pending() {
         format!("{}\n", line(NEW, &new, 13300, 15800))
     );
     // A second check finds nothing newer and fetches nothing.
-    let again = check_with(&served, &browser, now()).unwrap();
+    let again = check_with(&served, &browser, now(), None).unwrap();
     assert_eq!(again.fetched, None);
     assert_eq!(again.kept.as_deref(), Some(NEW));
 }
@@ -335,14 +336,14 @@ fn a_bad_version_is_passed_over_and_only_two_builds_are_kept() {
     };
     // One after another, as the list grows.
     for (listed, fetched) in [(&[OLDER][..], OLDER), (&[OLDER, OLD], OLD)] {
-        let report = check_with(&serve(listed), &browser, now()).unwrap();
+        let report = check_with(&serve(listed), &browser, now(), None).unwrap();
         assert_eq!(report.fetched.as_deref(), Some(fetched));
     }
     fs::write(browser.join("cef/bad"), format!("# never\n{NEW}\n")).unwrap();
-    let report = check_with(&serve(&[OLDER, OLD, NEW]), &browser, now()).unwrap();
+    let report = check_with(&serve(&[OLDER, OLD, NEW]), &browser, now(), None).unwrap();
     assert_eq!(report.fetched, None);
     fs::write(browser.join("cef/bad"), "").unwrap();
-    let report = check_with(&serve(&[OLDER, OLD, NEW]), &browser, now()).unwrap();
+    let report = check_with(&serve(&[OLDER, OLD, NEW]), &browser, now(), None).unwrap();
     assert_eq!(report.fetched.as_deref(), Some(NEW));
     assert_eq!(names(&browser.join("cef")), [OLD, NEW, "bad"]);
 }
@@ -361,7 +362,7 @@ fn a_newer_major_beyond_osos_api_is_reported() {
         (LIST.to_owned(), list.into_bytes()),
         (address(NEW), new),
     ]);
-    let report = check_with(&served, &scratch.0.join("state"), now()).unwrap();
+    let report = check_with(&served, &scratch.0.join("state"), now(), None).unwrap();
     assert_eq!(report.fetched.as_deref(), Some(NEW));
     assert_eq!(report.beyond.as_deref(), Some(later));
 }
@@ -376,7 +377,7 @@ fn a_kept_build_behind_a_newer_one_that_fails_is_reported_with_the_failure() {
         (LIST.to_owned(), line(OLD, &old, 13300, 15800).into_bytes()),
         (address(OLD), old.clone()),
     ]);
-    let report = check_with(&only_old, &browser, now()).unwrap();
+    let report = check_with(&only_old, &browser, now(), None).unwrap();
     assert_eq!(
         (report.fetched.as_deref(), report.behind),
         (Some(OLD), None)
@@ -392,7 +393,7 @@ fn a_kept_build_behind_a_newer_one_that_fails_is_reported_with_the_failure() {
         (LIST.to_owned(), list.into_bytes()),
         (address(NEW), broken),
     ]);
-    let report = check_with(&failing, &browser, now()).unwrap();
+    let report = check_with(&failing, &browser, now(), None).unwrap();
     assert_eq!(report.kept.as_deref(), Some(OLD));
     // Listed 3 days before `now`.
     assert_eq!(report.behind, Some((NEW.to_owned(), 3)));
@@ -416,7 +417,7 @@ fn an_unusable_list_or_a_failed_fetch_says_why() {
         ),
     ];
     for (served, why) in cases {
-        let error = check_with(&Served(served), &browser, now()).unwrap_err();
+        let error = check_with(&Served(served), &browser, now(), None).unwrap_err();
         assert!(error.to_string().contains(why), "{error}");
         assert_eq!(names(&browser), ["cef", "lock"]);
     }
@@ -427,19 +428,19 @@ fn a_leftover_work_directory_is_removed_and_a_fresh_one_kept() {
     let scratch = Scratch::new("leftover");
     let browser = scratch.0.join("state");
     let served = Served(vec![]);
-    let _ = check_with(&served, &browser, now());
+    let _ = check_with(&served, &browser, now(), None);
     let old = browser.join("fetch-0123456789abcdef");
     let other = browser.join("fetch-mine");
     fs::create_dir(&old).unwrap();
     fs::create_dir(&other).unwrap();
     // Not yet old: kept, as another instance may be fetching into it.
-    let _ = check_with(&served, &browser, now());
+    let _ = check_with(&served, &browser, now(), None);
     assert_eq!(
         names(&browser),
         ["cef", "fetch-0123456789abcdef", "fetch-mine", "lock"]
     );
     let later = SystemTime::now() + Duration::from_secs(3 * 3600);
-    let _ = check_with(&served, &browser, later);
+    let _ = check_with(&served, &browser, later, None);
     assert_eq!(names(&browser), ["cef", "fetch-mine", "lock"]);
 }
 
@@ -461,7 +462,7 @@ fn a_newest_build_that_fails_does_not_hold_back_the_one_before() {
         (address(OLD), old),
     ]);
     let browser = scratch.0.join("state");
-    let report = check_with(&served, &browser, now()).unwrap();
+    let report = check_with(&served, &browser, now(), None).unwrap();
     assert_eq!(report.fetched.as_deref(), Some(OLD));
     let failed = report.failed.unwrap();
     assert!(failed.starts_with(&format!("CEF {NEW}: ")), "{failed}");
@@ -470,6 +471,83 @@ fn a_newest_build_that_fails_does_not_hold_back_the_one_before() {
     // Nothing of the failed build is left.
     assert_eq!(names(&browser), ["cef", "lock"]);
     assert_eq!(names(&browser.join("cef")), [OLD]);
+}
+
+/// A stand-in `oso.app` in `dir` that holds CEF `version`, made by `just dist` if `dist`.
+fn bundle(dir: &Path, version: &str, dist: bool) -> PathBuf {
+    let app = dir.join("apps/oso.app");
+    let resources = app.join("Contents/Resources");
+    fs::create_dir_all(&resources).unwrap();
+    fs::write(resources.join("cef-version"), format!("{version}\n")).unwrap();
+    if dist {
+        fs::write(resources.join("distribution"), "1\n").unwrap();
+    }
+    app
+}
+
+#[test]
+fn a_distribution_only_reads_the_list_and_is_never_asked_to_install() {
+    let scratch = Scratch::new("dist");
+    let new = tarball(&scratch.0, NEW, |_| {});
+    let old = tarball(&scratch.0, OLD, |_| {});
+    let list = format!(
+        "{}\n{}\n",
+        line(NEW, &new, 13300, 15800),
+        line(OLD, &old, 13300, 15800)
+    );
+    let browser = scratch.0.join("state/browser");
+    // A build kept pending before, as by an install that was not a distribution.
+    let both = Served(vec![
+        (LIST.to_owned(), list.clone().into_bytes()),
+        (address(NEW), new),
+    ]);
+    let report = check_with(&both, &browser, now(), None).unwrap();
+    assert_eq!(report.fetched.as_deref(), Some(NEW));
+    let app = bundle(&scratch.0, OLD, true);
+    assert!(is_distribution(&app));
+    // Only the list is served: fetching a build would fail, and say so.
+    let list_only = Served(vec![(LIST.to_owned(), list.into_bytes())]);
+    let report = check_with(&list_only, &browser, now(), Some(&app)).unwrap();
+    assert_eq!(
+        report,
+        Report {
+            fetched: None,
+            kept: Some(OLD.to_owned()),
+            behind: Some((NEW.to_owned(), 3)),
+            beyond: None,
+            failed: None,
+            broken_lines: 0,
+            whole_app: true,
+        }
+    );
+    assert_eq!(names(&browser.join("cef")), [NEW]);
+    // The pending build is never offered to it.
+    assert_eq!(waiting(&browser, &app), None);
+}
+
+#[test]
+fn an_install_that_is_not_a_distribution_fetches_and_is_asked_as_before() {
+    let scratch = Scratch::new("not-dist");
+    let new = tarball(&scratch.0, NEW, |_| {});
+    let served = Served(vec![
+        (
+            LIST.to_owned(),
+            format!("{}\n", line(NEW, &new, 13300, 15800)).into_bytes(),
+        ),
+        (address(NEW), new),
+    ]);
+    let browser = scratch.0.join("state/browser");
+    let app = bundle(&scratch.0, OLD, false);
+    assert!(!is_distribution(&app));
+    let report = check_with(&served, &browser, now(), Some(&app)).unwrap();
+    assert_eq!(report.fetched.as_deref(), Some(NEW));
+    assert!(!report.whole_app);
+    // The report goes by the build the bundle holds.
+    assert_eq!(report.kept.as_deref(), Some(OLD));
+    assert_eq!(waiting(&browser, &app).as_deref(), Some(NEW));
+    // A link where the mark goes does not make a distribution.
+    symlink("/dev/null", app.join("Contents/Resources/distribution")).unwrap();
+    assert!(!is_distribution(&app));
 }
 
 #[path = "safety_tests.rs"]

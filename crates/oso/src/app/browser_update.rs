@@ -197,7 +197,13 @@ fn said(checked: &Checked) -> Vec<(bool, String)> {
         let louder = *days >= LOUDER_AFTER_DAYS;
         said.push((
             louder,
-            if louder {
+            if report.whole_app && louder {
+                format!(
+                    "Browser: this oso's CEF {kept} has been behind for {days} days, and gets no more of Chromium's fixes; a newer oso build brings CEF {newest}"
+                )
+            } else if report.whole_app {
+                format!("Browser: CEF {newest} is newer than this oso's {kept}; a newer oso build brings it")
+            } else if louder {
                 format!(
                     "Browser: CEF {kept} has been behind for {days} days, and gets no more of Chromium's fixes; CEF {newest} has them"
                 )

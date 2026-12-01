@@ -1750,15 +1750,22 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - There is one binary: `~/.local/bin/oso` is a link into the bundle. The agent
   channel's question says whether a peer runs this program by its resolved
   path, so `oso mcp` from a shell and an app-started oso count as one program.
-- `just dist` builds the same bundle without the browser
-  (`packaging/macos/app-bundle.sh`, shared with the install), signs it with a
-  Developer ID and a secure timestamp, notarizes it through a notarytool
-  keychain profile and staples it. It refuses ad hoc, the local certificate,
-  the browser and a tree with changes before it reads the keychain, and checks
-  after signing that the signature is a Developer ID's, that the bundle holds
-  one Mach-O and that Gatekeeper takes it as notarized. Credentials pass only
-  as the profile's name; notarytool's and spctl's output, which name the
-  identity, is not printed. CI neither signs nor notarizes.
+- `just dist` builds the same bundle with the browser
+  (`packaging/macos/app-bundle.sh` and `browser-bundle.sh`, shared with the
+  install), with the newest CEF build of the builds list that serves oso's API
+  version, fetched afresh and checked against the list's size and SHA-256; it
+  reads no state directory. It signs every Mach-O from the inside out with a
+  Developer ID, the hardened runtime and a secure timestamp, with the
+  entitlements of ADR 0206's Developer ID column, notarizes the bundle through
+  a notarytool keychain profile and staples it. It refuses ad hoc, the local
+  certificate and a tree with changes before it reads the keychain, and checks
+  after signing that the signatures are a Developer ID's, that every Mach-O is
+  one it signed with exactly its entitlements, and that Gatekeeper takes it as
+  notarized. Credentials pass only as the profile's name; codesign's,
+  notarytool's and spctl's output, which name the identity, is not printed.
+  CI neither signs nor notarizes. A dist holds `Contents/Resources/distribution`,
+  and its CEF updater then only reads the list: no build is fetched, kept or
+  signed on a Mac that holds no key.
 
 ### Web content (T11)
 
