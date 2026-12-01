@@ -54,6 +54,9 @@ pub(super) struct Running {
     /// Whether every file of a listing was read once, after which a file's first reading is
     /// new to the person (step 4).
     pub(super) read_once: bool,
+    /// Whether the text it shows was built once every file was read, so that it shows each
+    /// file's latest reading: a text built before may come after `read_once` (ADR 0184).
+    pub(super) shows_read: bool,
     /// How it is saved across restarts (step 6).
     pub(super) saving: super::keep::Saving,
     /// What its view was told of its files pane and filter (step 6b).
@@ -115,6 +118,7 @@ impl Running {
             folded: false,
             shown_folded: false,
             read_once: false,
+            shows_read: false,
             saving: super::keep::Saving::default(),
             files: super::files::Told::default(),
             pr: None,

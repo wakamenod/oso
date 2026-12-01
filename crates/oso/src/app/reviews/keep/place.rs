@@ -71,8 +71,8 @@ impl App {
 
     /// A text of the review at `index` went in: the cursor saved goes back to its place, once
     /// the text shows its file, in each window showing the review whose cursor is still at the
-    /// top, as the person did not move it yet. Once every file was read, a place not shown is
-    /// let go. O(1) for the file, then its runs.
+    /// top, as the person did not move it yet. Once every file was read and a text built since
+    /// went in, a place not shown is let go. O(1) for the file, then its runs.
     pub(in crate::app::reviews) fn put_back_place(&mut self, index: usize) {
         let id = self.reviews.open[index].id;
         let Some(place) = &self.reviews.open[index].saving.place else {
@@ -81,7 +81,10 @@ impl App {
         let Some(buffer) = self.editor.review_buffer(id) else {
             return;
         };
-        let read_once = self.reviews.open[index].read_once;
+        // Every file read, as the text shown says too: one built before the last reading of the
+        // place's file may come after the review read every file, and show its row alone.
+        let running = &self.reviews.open[index];
+        let read_once = running.read_once && running.shows_read;
         let spot = (self.editor.review_rows(id)).map(|rows| spot(rows, place, read_once));
         let line = match spot {
             Some(Spot::At(line)) => line,

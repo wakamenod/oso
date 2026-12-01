@@ -13,6 +13,38 @@ use super::section::tests::{entry, hunk, text_reading};
 use super::*;
 use crate::review::list::Status;
 
+/// A text says it shows every file's latest reading only once the view was told the reading
+/// ended, and no longer once a new listing begins one: a saved cursor's place waits for such a
+/// text before it settles on a file's row (ADR 0184).
+#[test]
+fn a_text_says_it_was_built_once_every_file_was_read_until_the_next_listing() {
+    let mut state = State::new("Review \u{b7} uncommitted \u{b7} oso".into());
+    assert!(!state.build().read, "nothing listed yet");
+    let entries: Arc<[Entry]> = vec![entry(b"a", Status::Modified)].into();
+    state.take(Tell::Listed {
+        entries: Arc::clone(&entries),
+        more: 0,
+        cut: false,
+    });
+    assert!(!state.build().read, "listed, not read");
+    state.take(Tell::File {
+        reading: Arc::new(text_reading(b"a", vec![hunk(1, 1, &[b"x\n"], &[])])),
+        carry: Carrying::Nothing,
+    });
+    assert!(!state.build().read, "a file read, the reading not ended");
+    state.take(Tell::Read);
+    assert!(state.build().read);
+    // `g`: read again, until its reading ends too.
+    state.take(Tell::Listed {
+        entries,
+        more: 0,
+        cut: false,
+    });
+    assert!(!state.build().read);
+    state.take(Tell::Read);
+    assert!(state.build().read);
+}
+
 #[test]
 fn listed_files_show_until_read_then_their_sections() {
     let mut state = State::new("Review \u{b7} uncommitted \u{b7} oso".into());

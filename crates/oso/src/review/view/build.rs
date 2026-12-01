@@ -43,6 +43,7 @@ impl State {
                 pane_paint,
                 carried: std::mem::take(&mut self.carried),
                 reading,
+                read: self.read && !self.reading,
                 folded: self.folded,
                 highlighted: self.progress(),
             };
@@ -69,19 +70,8 @@ impl State {
             size += rendered.held();
             sections.push(rendered);
         }
-        for (path, gone) in &mut self.gone {
-            if filtered && gone.judged.hidden() {
-                continue;
-            }
-            let room = self.max_text.saturating_sub(size);
-            let (cards, withheld) = (&gone.cards, gone.withheld);
-            let rendered = section_in(&mut gone.rendered.unified, room, || {
-                section::gone(path, cards, room, folded, withheld)
-            });
-            size += rendered.held();
-            sections.push(rendered);
-        }
         let paths: Vec<Option<Box<[u8]>>> = paths.into_iter().map(|path| path.cloned()).collect();
+        self.lay_gone(&mut sections, size);
         let runs = self.lay_runs(&sections, paths);
         let laid: Vec<&section::Rendered> = sections.iter().map(|rendered| &**rendered).collect();
         let built = assemble::assemble(&laid, &runs, &self.text);
@@ -101,8 +91,27 @@ impl State {
             pane_paint,
             carried: std::mem::take(&mut self.carried),
             reading,
+            read: self.read && !self.reading,
             folded,
             highlighted: self.progress(),
+        }
+    }
+
+    /// Puts the section of each file gone from the listing, as the filter shows it, after
+    /// `sections`, which hold `size` bytes.
+    fn lay_gone(&mut self, sections: &mut Vec<Arc<section::Rendered>>, mut size: usize) {
+        let (filtered, folded) = (self.filtering.on(), self.folded);
+        for (path, gone) in &mut self.gone {
+            if filtered && gone.judged.hidden() {
+                continue;
+            }
+            let room = self.max_text.saturating_sub(size);
+            let (cards, withheld) = (&gone.cards, gone.withheld);
+            let rendered = section_in(&mut gone.rendered.unified, room, || {
+                section::gone(path, cards, room, folded, withheld)
+            });
+            size += rendered.held();
+            sections.push(rendered);
         }
     }
 
