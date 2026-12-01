@@ -247,7 +247,7 @@ impl App {
         if !found {
             self.editor.echo("The page is not open");
         }
-        self.write_page_texts();
+        self.write_page_placeholders();
         self.request_redraw();
     }
 

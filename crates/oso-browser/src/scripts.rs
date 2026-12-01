@@ -1,15 +1,18 @@
 //! The fixed scripts oso runs in a page's isolated world, and how each is called (ADR 0206,
 //! "Browsing", B4b): link hints, which label the clickable elements in view, narrow them as the
-//! person types, and say what the one left is. A script is oso's own text, built in; a call
-//! gives it only a few strings and flags, each escaped as a JSON string ([`json_string`], which
-//! `devtools` uses for what it writes too). The page's scripts
-//! cannot reach the world it runs in, only see what it draws.
+//! person types, and say what the one left is; and the page as text (B4c), which reads what it
+//! shows with its links marked. A script is oso's own text, built in; a call gives it only a
+//! few strings and flags, each escaped as a JSON string ([`json_string`], which `devtools` uses
+//! for what it writes too). The page's scripts cannot reach the world it runs in, only see what
+//! it draws.
 //!
 //! Must not depend on: `devtools`, `runtime` or `handlers`; this only writes an expression.
 
 /// The link hints' script: an object kept in the isolated world, with `show`, `type` and
 /// `cancel`.
 const HINTS: &str = include_str!("scripts/hints.js");
+/// The page-as-text script (B4c): an object kept in the isolated world, with `read`.
+const TEXT: &str = include_str!("scripts/text.js");
 
 /// A call of one of oso's scripts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +34,10 @@ pub enum Call<'a> {
     HintsType(&'a str),
     /// Take the labels away; answers `{}`.
     HintsCancel,
+    /// Read the page's text as it shows, links marked (B4c); answers `{"nonce": …, "address":
+    /// <the document's>, "parts": [text or link number, …], "links": [address, …], "cut": bool}`, at most 4 Mi characters
+    /// of text, 10,000 links and an address of 2 KiB, a longer one empty.
+    PageText { nonce: &'a str },
 }
 
 /// `text` as a JSON string, which is also a JavaScript string literal: `"` and `\` escaped,
@@ -54,20 +61,24 @@ pub(crate) fn json_string(text: &str) -> String {
 
 /// The expression that makes the call: the script, then the call with its arguments.
 pub(crate) fn expression(call: &Call<'_>) -> String {
-    let script = HINTS.trim_end().trim_end_matches(';');
-    match *call {
+    let (script, called) = match *call {
         Call::HintsShow {
             alphabet,
             links_only,
             nonce,
-        } => format!(
-            "{script}.show({}, {links_only}, {})",
-            json_string(alphabet),
-            json_string(nonce)
+        } => (
+            HINTS,
+            format!(
+                "show({}, {links_only}, {})",
+                json_string(alphabet),
+                json_string(nonce)
+            ),
         ),
-        Call::HintsType(typed) => format!("{script}.type({})", json_string(typed)),
-        Call::HintsCancel => format!("{script}.cancel()"),
-    }
+        Call::HintsType(typed) => (HINTS, format!("type({})", json_string(typed))),
+        Call::HintsCancel => (HINTS, "cancel()".to_owned()),
+        Call::PageText { nonce } => (TEXT, format!("read({})", json_string(nonce))),
+    };
+    format!("{}.{called}", script.trim_end().trim_end_matches(';'))
 }
 
 #[cfg(test)]
@@ -86,5 +97,8 @@ mod tests {
         let typed = expression(&Call::HintsType("a\");alert(1);(\""));
         assert!(typed.ends_with(r#".type("a\");alert(1);(\"")"#), "{typed}");
         assert!(expression(&Call::HintsCancel).ends_with(".cancel()"));
+        let text = expression(&Call::PageText { nonce: "n\"2" });
+        assert!(text.contains("osoText"), "{text}");
+        assert!(text.ends_with(r#".read("n\"2")"#), "{text}");
     }
 }

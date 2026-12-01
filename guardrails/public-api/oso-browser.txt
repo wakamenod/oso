@@ -41,6 +41,8 @@ pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
 pub oso_browser::scripts::Call::HintsShow::links_only: bool
 pub oso_browser::scripts::Call::HintsShow::nonce: &'a str
 pub oso_browser::scripts::Call::HintsType(&'a str)
+pub oso_browser::scripts::Call::PageText
+pub oso_browser::scripts::Call::PageText::nonce: &'a str
 impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>
 pub fn oso_browser::scripts::Call<'a>::clone(&self) -> oso_browser::scripts::Call<'a>
 impl<'a> core::cmp::Eq for oso_browser::scripts::Call<'a>

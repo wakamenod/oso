@@ -59,6 +59,15 @@ pub(super) fn note_title(title: &str) -> String {
     out.trim().to_owned()
 }
 
+/// A site's text as a buffer shows it on one line: control characters become spaces.
+pub(super) fn shown_text(text: &str) -> String {
+    text.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .trim()
+        .to_owned()
+}
+
 /// The most bytes of a title a modeline is given, as of a terminal's (ADR 0120).
 const NOTE_BYTES: usize = 256;
 

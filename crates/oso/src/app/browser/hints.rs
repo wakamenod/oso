@@ -27,10 +27,10 @@ use oso_browser::devtools::Request;
 use oso_browser::scripts::Call;
 use oso_core::buffer::BufferId;
 use oso_core::editor::BrowserRequest;
-use oso_core::frame::Way;
 use serde_json::Value;
 
 use super::super::App;
+use super::world::{carries, main_frame, nonce, value};
 
 /// The letters labels are made of, as Vimium's (the author's choice, 2026-12-01).
 pub(super) const ALPHABET: &str = "sadfjklewcmpgh";
@@ -292,26 +292,6 @@ impl App {
         }
     }
 
-    /// Opens `address`, a link's, in a new page buffer shown in the other window, which a
-    /// frame with one window gets by splitting; the selected window stays where it is.
-    fn open_page_in_other_window(&mut self, address: String) {
-        let fits = address.len() <= super::history::MAX_ADDRESS;
-        let web = address.starts_with("http://") || address.starts_with("https://");
-        if !fits || !web || !super::address::page_address(&address) {
-            return self.editor.echo("The link is not one a page opens");
-        }
-        let other = match self.editor.next_window() {
-            Some(other) => other,
-            None => match self.editor.split_window(Way::Down, false) {
-                Ok(other) => other,
-                Err(error) => return self.editor.message(error.to_string()),
-            },
-        };
-        let buffer = self.open_page_buffer(address);
-        self.editor.show_in(other, buffer);
-        self.request_redraw();
-    }
-
     /// Takes the labels away, if hints are up, saying `why` if given.
     pub(super) fn end_hints(&mut self, why: Option<&str>) {
         let Some(hinting) = self.browser.hinting.take() else {
@@ -381,35 +361,6 @@ impl App {
     }
 }
 
-/// A word for one session of hints that a page cannot guess: the standard library's hasher,
-/// whose keys are random for each process, over the time now.
-fn nonce() -> String {
-    use std::hash::{BuildHasher, Hasher};
-    let mut hasher = std::collections::hash_map::RandomState::new().build_hasher();
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-    hasher.write_u128(now.map_or(0, |since| since.as_nanos()));
-    format!("{:016x}", hasher.finish())
-}
-
-/// The main frame's id in a `Page.getFrameTree` answer.
-fn main_frame(answer: &Value) -> Option<String> {
-    let id = answer.get("frameTree")?.get("frame")?.get("id")?.as_str()?;
-    (!id.is_empty() && id.len() <= 128).then(|| id.to_owned())
-}
-
-/// The value a `Runtime.evaluate` answer gives back, unless the script threw.
-fn value(answer: &Value) -> Option<&Value> {
-    if answer.get("exceptionDetails").is_some() {
-        return None;
-    }
-    answer.get("result")?.get("value")
-}
-
-/// Whether the script's `value` carries this session's word, `nonce`.
-fn carries(value: &Value, nonce: &str) -> bool {
-    value.get("nonce").and_then(Value::as_str) == Some(nonce)
-}
-
 /// What the script's `type` said, if it is one of its shapes.
 fn typed_answer(value: &Value) -> Option<Typed> {
     let flag = |name: &str| value.get(name).and_then(Value::as_bool) == Some(true);
@@ -440,16 +391,11 @@ fn typed_answer(value: &Value) -> Option<Typed> {
 mod tests {
     use serde_json::json;
 
-    use super::{Typed, carries, main_frame, nonce, typed_answer, value};
+    use super::{Typed, typed_answer};
+    use crate::app::browser::world::value;
 
     #[test]
     fn only_the_expected_shapes_are_read() {
-        let frame = json!({"frameTree": {"frame": {"id": "A1B2"}, "childFrames": []}});
-        assert_eq!(main_frame(&frame).as_deref(), Some("A1B2"));
-        assert_eq!(
-            main_frame(&json!({"frameTree": {"frame": {"id": 3}}})),
-            None
-        );
         let answered = |inner| json!({"result": {"type": "object", "value": inner}});
         let read = |inner| value(&answered(inner)).and_then(typed_answer);
         assert_eq!(read(json!({"more": 3})), Some(Typed::More(3)));
@@ -466,17 +412,5 @@ mod tests {
         );
         assert_eq!(read(json!({"click": true, "x": "1", "y": 2})), None);
         assert_eq!(read(json!({"other": 1})), None);
-        let threw = json!({"result": {"value": {"count": 1}}, "exceptionDetails": {}});
-        assert_eq!(value(&threw), None);
-        // Only an answer with the session's word is the hints'.
-        let word = nonce();
-        assert_eq!(word.len(), 16);
-        assert_ne!(word, nonce());
-        assert!(carries(&json!({"nonce": word, "count": 1}), &word));
-        assert!(!carries(
-            &json!({"nonce": "0000000000000000", "count": 1}),
-            &word
-        ));
-        assert!(!carries(&json!({"count": 1}), &word));
     }
 }

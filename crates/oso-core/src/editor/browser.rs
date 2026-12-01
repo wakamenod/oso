@@ -2,9 +2,9 @@
 //! browser: an address to read, with the history as its completion, and to open in a new page
 //! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
 //! the history to forget, the next key to send to it as it is (B3a), link hints with the
-//! letters typed at them (B4b), its updater to look for a
-//! new CEF build now rather than at its next daily check, and, for installing a build (step
-//! B7b), the question, its answer, and a rollback.
+//! letters typed at them (B4b), its updater to look for a new CEF build now rather than at its
+//! next daily check, and, for installing a build (step B7b), the question, its answer, and a
+//! rollback.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -37,6 +37,11 @@ pub enum BrowserRequest {
     HintBack,
     /// Take the labels away, following nothing (`C-g`, or a key the labels do not take).
     HintCancel,
+    /// Read the page buffer's page as text, into its text buffer (`browser-page-text`, B4c).
+    PageText(BufferId),
+    /// Open the link whose mark, `[n]` in the text or its line in the list of links, holds the
+    /// byte `at` of the page text buffer `buffer`, in a new page (`browser-page-text-follow`).
+    FollowPageLink { buffer: BufferId, at: usize },
     /// Load the page buffer's page again (`browser-reload`, B3a).
     Reload(BufferId),
     /// Go back in the page buffer's page's history (`browser-back`).
@@ -77,8 +82,22 @@ impl Editor {
         Some(name)
     }
 
+    /// Adds a buffer for a web page's text (B4c), shown in no window yet, named `base`, or
+    /// `base<2>` and on when that is taken: internal, so never saved, copied in an emergency or
+    /// carried over a restart, but listed and killed as the person's; read-only, in
+    /// `Mode::PageText`, and withheld from agents, as it is a site's text from the person's page.
+    /// The host fills it with [`Editor::set_internal_text`].
+    pub fn add_page_text_buffer(&mut self, base: &str) -> BufferId {
+        let name = self.free_terminal_name(base, None);
+        let id = self.add_internal_buffer(name, crate::buffer::Mode::PageText);
+        if let Some(buffer) = self.buffer_mut(id) {
+            buffer.withhold_from_agents();
+        }
+        id
+    }
+
     /// Replaces the whole text of the page buffer `id` with `text`, what the host says of its
-    /// page, with no undo record, the cursors of its windows at its start. Nothing happens to
+    /// page (not a page's text buffer, B4c, which [`Editor::set_internal_reloaded`] fills), with no undo record, the cursors of its windows at its start. Nothing happens to
     /// another buffer.
     pub fn set_page_text(&mut self, id: BufferId, text: &str) {
         if self.buffer(id).is_some_and(Buffer::is_page) {
@@ -116,6 +135,30 @@ mod tests {
             ]
         );
         assert!(editor.take_browser_requests().is_empty());
+    }
+
+    #[test]
+    fn a_page_s_text_buffer_is_named_apart_read_only_and_withheld() {
+        use crate::buffer::Mode;
+        let mut editor = Editor::default();
+        let first = editor.add_page_text_buffer("*Page: Example*");
+        let second = editor.add_page_text_buffer("*Page: Example*");
+        assert_eq!(editor.buffer(second).unwrap().name(), "*Page: Example*<2>");
+        let buffer = editor.buffer(first).unwrap();
+        assert_eq!(buffer.mode(), Mode::PageText);
+        assert!(buffer.is_internal() && buffer.read_only().is_some());
+        assert!(buffer.withheld_from_agents());
+        assert!(editor.listed(first, editor.buffer(first).unwrap()));
+        editor.set_internal_text(first, "Example\nhttps://example.com/\n");
+        // The host draws its link marks.
+        let len = editor.buffer(first).unwrap().text().len();
+        let mut links = crate::syntax::Highlights::new(len);
+        links.replace(0..len, [(3, Some(crate::syntax::Highlight::Link))]);
+        assert!(editor.set_internal_highlights(first, links).is_none());
+        assert_eq!(
+            editor.buffer(first).unwrap().text().to_string(),
+            "Example\nhttps://example.com/\n"
+        );
     }
 
     #[test]

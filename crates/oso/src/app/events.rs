@@ -225,6 +225,8 @@ impl App {
         self.page_shots_due();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.hints_due();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.page_text_due();
         self.take_hidden_snapshots();
         self.handover_due();
         self.sessions_due();
@@ -371,6 +373,8 @@ impl App {
             self.page_shots_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             self.hints_deadline(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            self.page_text_deadline(),
         ];
         match earliest(deadlines) {
             Some(deadline) => event_loop.wake_at(deadline),

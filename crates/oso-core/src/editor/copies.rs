@@ -257,6 +257,7 @@ impl Editor {
             | Mode::Terminal
             | Mode::TerminalCopy
             | Mode::Page
+            | Mode::PageText
             | Mode::Directory
             | Mode::GitStatus
             | Mode::GitGraph

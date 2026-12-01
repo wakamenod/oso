@@ -1779,10 +1779,17 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   `--remote-debugging-port` and a `--load-extension` of anything but oso's. No native oso code
   runs in a renderer: oso acts in a page only through CDP from the browser process, with a cap
   on each answer's size and a fuzz target for the answers it parses, and only with the requests
-  `devtools::Request` writes. The only script of oso's a page runs is `oso-browser`'s built-in
-  link hints (B4b), in an isolated world the page's scripts cannot reach, called with escaped
-  strings; the page can see and remove what it draws, and may move an element after it was
+  `devtools::Request` writes. The only scripts of oso's a page runs are `oso-browser`'s built-in
+  link hints (B4b) and page text (B4c), in an isolated world the page's scripts cannot reach,
+  called with escaped strings; every answer must carry a word oso gave the session, and a page
+  text's must name the document the reading began on; the page can see and remove what it draws, and may move an element after it was
   labelled, which oso then does not click.
+- **A page as text** (B4c) goes into `*Page: HOST*`, named after the host and not the title, as
+  agents list buffers' names; the buffer is internal, read-only, never saved and withheld from
+  agents. Its text is what the page's elements give, hidden ones but `display: none` and
+  `visibility: hidden` included, so it may hold text the person never saw on the page. Only
+  the link marks oso wrote open anything, and only `http:` and `https:` addresses a page may
+  open; its answer is read off the UI thread and put in at O(1).
 - **Days behind Chromium.** CEF follows Chromium's fixes by a few days and has no Safe
   Browsing. What limits the harm: updates within days and the age warning (below), the sandbox,
   and the refusals below. *Proposed* (Q6, before B4): the first time a site is opened, the

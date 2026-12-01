@@ -1645,3 +1645,53 @@ after it was labelled, nothing is clicked.
   `Cef::devtools` and `Event::Answered` (`Cef::capture` and `Event::Captured` are gone); in
   oso-core, `BrowserRequest::Hints`, `HintKey`, `HintBack` and `HintCancel`. `guardrails/layers.txt`
   gains `scripts` below `devtools`.
+
+### B4c. A page as text
+
+The author's choices (2026-12-01, through the orchestrator): `t` reads the page into a buffer
+shown in the other window and selected; a second `t` on the same page reads it into the same
+buffer; `RET` on a link's mark or its line in the list opens it in a new page.
+
+- **`t`** (`browser-page-text`) reads the selected page's text as it shows, over the same path
+  as link hints (B4b): the main frame, an isolated world, and `oso-browser`'s fixed text script
+  there, in place of the main frame's `innerText` that "Browsing" planned, so that links can be
+  marked. The script walks the document's body in order, leaving out elements with
+  `display: none` or `visibility: hidden` and `script`, `style`, `noscript`, `template`,
+  `iframe` and `object`, ends a line at each block and `br`, folds white space but in `pre`,
+  and gives the text in parts with each link's number after its text, the links' addresses,
+  and the document's own address: at most 200,000 elements, 4 Mi characters, 10,000 links and
+  an address of 2 KiB, a longer one given empty.
+- **Off the UI thread:** the script's answer, at most 16 MiB, carrying the session's word and
+  naming the document the reading began on, is read on a thread of its own, `oso-page-text`
+  (the frame's and the world's answers, read on the UI thread, at most 64 KiB). The thread
+  builds the buffer's whole text and its highlights: the page's title and address, an empty
+  line, the text, its control characters but line ends and tabs as spaces, no more than one
+  empty line in a row, cut at 4 MiB with a note, then `Links:` and one line `[n] ADDRESS` for
+  each; a line's leading spaces go, in `pre` too. The UI thread puts them in at O(1)
+  (`Editor::set_internal_reloaded`). A load of the page ends a reading, and only the newest
+  reading's text is put in.
+- **The buffer,** `*Page: HOST*` (oso-core's `Editor::add_page_text_buffer`, `Mode::PageText`),
+  is named after the page's host in ASCII, as a page buffer is, not its title as first planned:
+  agents list buffers' names, and a title is a site's text. It is internal, so it is never
+  saved, written, copied in an emergency or carried over a restart, but listed and killed as
+  the person's; read-only; and withheld from agents, as it is a site's text from the person's
+  page. It belongs to its page: a second `t` reads the page into it again, and another page of
+  the same host gets `<2>`. It shows in the window after the page's, a frame with one window
+  split below, and is selected.
+- **`RET`** (`browser-page-text-follow`) on a mark `[n]` or a listed line opens that link in a
+  new page buffer in the other window, the text staying selected, if it is an `http:` or
+  `https:` address of at most 2 KiB that a page may open; the echo area names its host. Only
+  the marks oso wrote count, by their place in the text, and only they are drawn as links: text
+  the page wrote that looks like a mark opens nothing.
+- **Checked in the app** with `just dev-bundle` (CEF 158.0.6), a scratch state directory and
+  `post-native-keys`, on a `data:` page with links, a hidden paragraph, `pre`, a bell, bidi
+  controls and a `[2]` the page wrote, and `example.com/one` and `/two`: `t` showed
+  `*Page: data*` below, selected, the hidden paragraph left out, the bell a space, the bidi
+  controls boxed, and only oso's marks drawn as links; `RET` on the page's `[2]` said "No link
+  here", on a `javascript:` link's mark that it is not one a page opens, and on a mark and on a
+  listed line opened `example.com` in the other window, the text staying selected; a second `t`
+  read the page into the same buffer.
+- **New public items:** in oso-browser, `scripts::Call::PageText`; in oso-core,
+  `Mode::PageText`, `Editor::add_page_text_buffer`, and `BrowserRequest::PageText` and
+  `FollowPageLink`. oso-core's free name for a new terminal, page or page text now counts
+  internal buffers too.

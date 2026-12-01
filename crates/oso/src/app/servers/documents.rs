@@ -69,6 +69,7 @@ fn language_id(mode: Mode, path: &std::path::Path) -> &'static str {
         | Mode::Terminal
         | Mode::TerminalCopy
         | Mode::Page
+        | Mode::PageText
         | Mode::Directory
         | Mode::GitStatus
         | Mode::GitGraph
