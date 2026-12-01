@@ -33,6 +33,22 @@ pub struct Browser {
 /// list, which a test in builds with the browser checks this against.
 pub const EXTENSIONS: &[&str] = &["ublock-origin-lite"];
 
+/// oso's dev-only probe (ADR 0206, B5b), which only a dev build's `extensions` takes; a
+/// release build does not hold its name, which `just release-safety` checks.
+#[cfg(feature = "dev")]
+const PROBE: &str = "oso-probe";
+
+/// Whether `name` is the dev-only probe's, in a dev build.
+fn is_probe(name: &str) -> bool {
+    #[cfg(feature = "dev")]
+    return name == PROBE;
+    #[cfg(not(feature = "dev"))]
+    {
+        let _ = name;
+        false
+    }
+}
+
 /// The extensions that load unless `extensions` says (the author's choice, 2026-12-01).
 pub const DEFAULT_EXTENSIONS: &[&str] = &["ublock-origin-lite"];
 
@@ -141,7 +157,7 @@ fn extensions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<Vec<Str
     let mut kept: Vec<String> = Vec::new();
     for name in names {
         match name.get_ref() {
-            DeValue::String(text) if EXTENSIONS.contains(&text.as_ref()) => {
+            DeValue::String(text) if EXTENSIONS.contains(&text.as_ref()) || is_probe(text) => {
                 if !kept.iter().any(|k| k == text.as_ref()) {
                     kept.push(text.to_string());
                 }

@@ -349,7 +349,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions
   afresh (`oso_browser::extensions::prepare`, B5a); the UI thread starts CEF in
   `before_waiting`, when no event waits, and B1c's pump gives it time. Pages are made once CEF
-  says its context is ready (`Event::ContextReady`). A page is a buffer of its own (`app/browser/pages.rs`, oso-core's
+  says its context is ready (`Event::ContextReady`). A browser CEF makes itself, as for an
+  extension's new window, gets oso's foreign client (`GetDefaultClient`), loads nothing and is
+  closed, and what it would have loaded comes as `Event::Opened` (B5b). A page is a buffer of its own (`app/browser/pages.rs`, oso-core's
   `Buffer::is_page`), made by `browser-open`, whose page is a child view over the text of the
   window that shows the buffer, hidden while none does, and closed when the buffer is killed.
   On exit, the pages close and CEF ends in `Handler::exiting`, given time there, at most 1 s;

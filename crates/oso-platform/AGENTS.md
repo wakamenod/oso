@@ -35,7 +35,8 @@ signed this process, for CEF's framework, and gives a file's SHA-256, for a CEF 
 updater checks against its list, a SHA-256 fed a part at a time, and whether an RSA or P-256
 key, given as its `SubjectPublicKeyInfo`, signed a digest, for an extension's CRX3 proofs
 (ADR 0206). With it, the window layer also has what
-an embedded browser needs, knowing nothing of it: the app's `NSApplication` subclass
+an embedded browser needs, knowing nothing of it: hiding a window of the browser's own that oso
+does not show (`hide_foreign_window`), the app's `NSApplication` subclass
 (`appkit/app.rs`), child views and the keys oso takes from them first (`appkit/embed.rs`), and
 a message pump on the main run loop (`appkit/pump.rs`).
 

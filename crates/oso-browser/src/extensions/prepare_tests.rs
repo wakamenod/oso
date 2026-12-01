@@ -51,7 +51,7 @@ fn the_newest_package_is_unpacked_afresh_with_the_key_that_gives_its_id() {
     let browser = Scratch::new("extprepare");
     keep(browser.path(), "1.2.3", PACKAGE);
     keep(browser.path(), "1.2.4", NEWER);
-    let prepared = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert!(prepared.said.is_empty(), "{:?}", prepared.said);
     let [loaded] = &prepared.loaded[..] else {
         panic!("{prepared:?}");
@@ -84,12 +84,12 @@ fn the_newest_package_is_unpacked_afresh_with_the_key_that_gives_its_id() {
         .collect();
     assert_eq!(names, ["test"]);
     // The next start unpacks into another directory, and keeps this one while it is held.
-    let next = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let next = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert_ne!(next.loaded[0].dir, loaded.dir);
     assert!(loaded.dir.is_dir());
     let gone = loaded.dir.clone();
     drop(prepared);
-    let third = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let third = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert!(!gone.exists(), "a start no one holds is removed");
     drop((next, third));
 }
@@ -102,7 +102,7 @@ fn a_kept_package_that_fails_is_said_and_the_one_before_loads() {
     let last = changed.len() - 1;
     changed[last] ^= 1;
     keep(browser.path(), "1.2.4", &changed);
-    let prepared = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert_eq!(
         prepared.said,
         ["Test 1.2.4 was not loaded: a proof's signature does not verify"]
@@ -111,7 +111,7 @@ fn a_kept_package_that_fails_is_said_and_the_one_before_loads() {
     // A package kept under another version than its manifest's is refused too.
     let browser = Scratch::new("extprepare");
     keep(browser.path(), "1.2.5", PACKAGE);
-    let prepared = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert_eq!(
         prepared.said,
         ["Test 1.2.5 was not loaded: its manifest gives another version"]
@@ -121,7 +121,7 @@ fn a_kept_package_that_fails_is_said_and_the_one_before_loads() {
     // And one whose manifest names a key of its own.
     let browser = Scratch::new("extprepare");
     keep(browser.path(), "1.2.5", KEYED);
-    let prepared = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert_eq!(
         prepared.said,
         ["Test 1.2.5 was not loaded: its manifest names a key of its own"]
@@ -131,15 +131,15 @@ fn a_kept_package_that_fails_is_said_and_the_one_before_loads() {
 #[test]
 fn an_extension_not_fetched_yet_is_said_and_none_wanted_does_nothing() {
     let browser = Scratch::new("extprepare");
-    let prepared = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert!(prepared.loaded.is_empty());
     assert!(prepared.said[0].starts_with("Test is not fetched yet"));
     drop(prepared);
-    let left = prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let left = prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     let run = browser.path().join("extensions-run");
     let held = std::fs::read_dir(&run).unwrap().count();
     drop(left);
-    let none = prepare_with(browser.path(), &[], &[PUBLISHER]);
+    let none = prepare_with(browser.path(), &[]);
     assert!(none.loaded.is_empty() && none.said.is_empty() && !none.holds_a_run());
     // A start that loads none still sets aside the copies no one holds.
     let hex_named = |name: &str| name.len() == 16 && name.bytes().all(|b| b.is_ascii_hexdigit());
@@ -149,4 +149,49 @@ fn an_extension_not_fetched_yet_is_said_and_none_wanted_does_nothing() {
         .count();
     assert!(held >= 1);
     assert_eq!(copies, 0);
+}
+
+/// oso's dev-only probe, as a dev build gives it.
+const PROBE: crate::extensions::Probe = crate::extensions::Probe {
+    extension: crate::extensions::Extension {
+        name: "oso-probe",
+        title: "oso probe",
+        id: "igeikjelcenconobjbglhikgaennhdee",
+    },
+    publisher: PUBLISHER,
+    version: "1.0",
+    package: include_bytes!("testdata/probe.crx"),
+};
+
+/// The probe, but proved by another publisher.
+const STRANGER: crate::extensions::Probe = crate::extensions::Probe {
+    extension: crate::extensions::Extension {
+        name: "oso-probe",
+        title: "oso probe",
+        id: "igeikjelcenconobjbglhikgaennhdee",
+    },
+    publisher: [0; 32],
+    version: "1.0",
+    package: include_bytes!("testdata/probe.crx"),
+};
+
+#[test]
+fn the_probe_loads_with_its_stand_in_publisher_only() {
+    let browser = Scratch::new("extprobe");
+    let prepared = super::prepare(browser.path(), &[], Some(&PROBE));
+    assert!(prepared.said.is_empty(), "{:?}", prepared.said);
+    let [loaded] = &prepared.loaded[..] else {
+        panic!("{prepared:?}");
+    };
+    assert_eq!(loaded.id, PROBE.extension.id);
+    assert_eq!(loaded.pages[0].path, "page.html");
+    assert_eq!(loaded.pages[1].path, "options.html");
+    drop(prepared);
+    let other = Scratch::new("extprobe");
+    let refused = super::prepare(other.path(), &[], Some(&STRANGER));
+    assert!(refused.loaded.is_empty());
+    assert_eq!(
+        refused.said,
+        ["oso probe 1.0 was not loaded: it has no proof by the Chrome Web Store"]
+    );
 }

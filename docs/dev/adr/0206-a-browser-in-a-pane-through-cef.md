@@ -1941,3 +1941,59 @@ of several asks whether to choose another; an embedded page's dialog names its o
 - **New public items:** in oso-browser, `Dialog`, `Event::Dialog`, `Event::DialogsReset`,
   `Event::Auth`, `Event::FileChooser`, `Refusal::FileChooser`, `Cef::answer_dialog`,
   `Cef::answer_auth` and `Cef::choose_files`; in oso-core, `BrowserRequest::PageAnswer`.
+
+### B5b-1. What an extension opens, and no files
+
+Before 1Password could be turned on, the orchestrator asked that two things be closed: the
+browsers an extension makes, which had none of oso's handlers, and an unpacked extension's
+access to files. The author's choice (D1, 2026-12-01, through the orchestrator): a page of a
+loaded extension and an `http:` or `https:` page that an extension opens become page buffers
+in the other window, with an echo saying so; anything else is refused; the browser Chrome made
+is closed at once in every case. The orchestrator chose a dev-only probe extension to check it
+(D2).
+
+- **A browser oso did not make** (`handlers::foreign`): `chrome.windows.create` and
+  `chrome.runtime.openOptionsPage` make a browser of Chrome's own style, in a window of its own,
+  which CEF gives the client `GetDefaultClient` names; before, that was none, so the browser
+  was unmanaged. Now it is oso's foreign client: each address its main frame would load is
+  cancelled in `OnBeforeBrowse` and told to oso (`Event::Opened`, cut to 4,096 UTF-16 units),
+  and in `OnAfterCreated` its window is made fully clear, with no animation, and ordered out
+  (`oso_platform::window::hide_foreign_window`), then the browser is closed. Its popups and new
+  tabs are refused, its dialogs suppressed and its permissions refused, as a page's.
+  `chrome.tabs.create` throws in Alloy, which has no window of tabs, and opens nothing.
+- **What it would have loaded** (`app::browser::extensions`): a page of a loaded extension, or
+  an `http:` or `https:` page of at most 2 KiB, opens in a new page buffer in the other window,
+  and the echo area says "<extension> opened one of its pages" or "An extension opened
+  <host>"; anything else is refused, naming only its scheme.
+- **Chrome's window on screen:** sampled every 10 ms with the window list, before the change
+  two windows of 1,200 by 1,366 points were on screen, opaque for about 70 ms and closing for
+  about 350 ms in all. After it, on a fresh start and later, every sample of them was fully
+  clear; a window shown for less than 10 ms cannot be ruled out.
+- **No files:** Chromium gives an extension loaded unpacked access to files
+  (`extensions.settings.<ID>.newAllowFileAccess`), and with `<all_urls>` its service worker
+  read `file:///etc/hosts` (213 bytes). Setting the preference false in `Default/Preferences`
+  before the start did nothing: Chromium keeps extensions' settings in `Secure Preferences`,
+  whose values are guarded by a MAC, and dropped the ones oso wrote, keeping `true`. So when it
+  unpacks a package, oso takes files out of what the extension may reach
+  (`extensions::manifest`, `confine_hosts`): `<all_urls>` becomes `*://*/*`, `http:` and
+  `https:`, and a pattern of `file:` goes, in its permissions and hosts, the optional ones and
+  its content scripts' pages. Which pages may load its web-accessible resources is left as it
+  is. And no request of oso's own pages fetches a file (`navigation::may_fetch`, in
+  `OnBeforeResourceLoad`), an extension's page shown in a page buffer included. A handler of
+  the request context (`GetDefaultRequestContextHandler`) was tried and did not see a service
+  worker's requests; it was taken out.
+- **The probe** (dev builds only): `[browser] extensions` may name `oso-probe`, an extension of
+  oso's own in `oso-browser`'s test data (`src/extensions/testdata/probe/`, made into
+  `probe.crx` by `make.py` with a developer key of its own), proved by the tests' stand-in
+  publisher, whose hash only the dev build's `app::browser::probe` holds; `extensions::prepare`
+  takes it as a `Probe`. Its page reads a file from the page, its service worker and an
+  offscreen document, and calls `tabs.create` (its own page, a web page, a file),
+  `windows.create` and `openOptionsPage`, writing what came of each in its title. `just
+  release-safety` checks that a release build holds neither its name nor its ID.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state directory, a page
+  served from 127.0.0.1): the probe's three reads were refused; its window and options page
+  opened as `*web: oso probe*<2>` and `<3>`, saying "oso probe opened one of its pages"; its
+  three `tabs.create` threw; and uBlock Origin Lite, with `*://*/*` in place of `<all_urls>`,
+  still blocked the ad host's request.
+- **New public items:** `oso_platform::window::hide_foreign_window`;
+  `oso_browser::extensions::Probe` and `prepare`'s probe; `Event::Opened`.

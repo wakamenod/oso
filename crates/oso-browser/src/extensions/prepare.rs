@@ -2,7 +2,8 @@
 //! before `CefInitialize`: for each extension `[browser] extensions` names, its newest kept
 //! package is copied into this start's own directory, verified there as a CRX3 package with
 //! the pinned ID and the store's proof, unpacked afresh, and given its developer key in
-//! `manifest.json`, so that Chromium names it by the store's ID. A package that fails is said,
+//! `manifest.json`, so that Chromium names it by the store's ID; and files are taken out of
+//! what it may reach (B5b). A package that fails is said,
 //! and the one kept before it is tried. What a start unpacked is never used by another: the
 //! next start removes it.
 //!
@@ -13,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use super::manifest::{Manifest, Page, base64};
 use super::store::{Run, Runs, Store};
-use super::{Extension, PUBLISHER, Version, crx, unpack, wanted};
+use super::{Extension, PUBLISHER, Probe, Version, crx, unpack, wanted};
 
 /// How many kept packages of an extension are tried, newest first.
 const MOST_TRIED: usize = 2;
@@ -53,19 +54,50 @@ impl Prepared {
 }
 
 /// Gets the extensions `names` lists ready for this start of CEF, in `browser`, the `browser/`
-/// directory under oso's state directory. It verifies and unpacks tens of megabytes, so only on
-/// a worker thread.
+/// directory under oso's state directory, and, in a dev build, `probe` too. It verifies and
+/// unpacks tens of megabytes, so only on a worker thread.
 #[must_use]
-pub fn prepare(browser: &Path, names: &[String]) -> Prepared {
-    prepare_with(browser, &wanted(names), &[PUBLISHER])
+pub fn prepare(browser: &Path, names: &[String], probe: Option<&'static Probe>) -> Prepared {
+    let mut wanted: Vec<(&Extension, &[[u8; 32]])> = wanted(names)
+        .into_iter()
+        .map(|extension| (extension, &[PUBLISHER][..]))
+        .collect();
+    let mut said = Vec::new();
+    if let Some(probe) = probe {
+        match keep_probe(browser, probe) {
+            Ok(()) => wanted.push((&probe.extension, std::slice::from_ref(&probe.publisher))),
+            Err(why) => said.push(format!("{}: {why}", probe.extension.title)),
+        }
+    }
+    let mut prepared = prepare_with(browser, &wanted);
+    prepared.said.extend(said);
+    prepared
 }
 
-/// [`prepare`] of `extensions`, proved by one of `publishers`.
-pub(super) fn prepare_with(
-    browser: &Path,
-    extensions: &[&Extension],
-    publishers: &[[u8; 32]],
-) -> Prepared {
+/// Keeps `probe`'s package in the store, as fetched packages are, if it is not there.
+fn keep_probe(browser: &Path, probe: &Probe) -> Result<(), String> {
+    let version = Version::parse(probe.version).ok_or("its version is broken")?;
+    let store = Store::open(browser).map_err(|e| e.to_string())?;
+    if store
+        .versions(&probe.extension)
+        .map_err(|e| e.to_string())?
+        .contains(&version)
+    {
+        return Ok(());
+    }
+    let work = store
+        .work(std::time::SystemTime::now())
+        .map_err(|e| e.to_string())?;
+    let package = work.path().join("probe.crx");
+    fs::write(&package, probe.package).map_err(|e| e.to_string())?;
+    store
+        .keep(&probe.extension, &version, &package)
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
+/// [`prepare`] of `extensions`, each proved by one of its publishers.
+pub(super) fn prepare_with(browser: &Path, extensions: &[(&Extension, &[[u8; 32]])]) -> Prepared {
     let mut prepared = Prepared::default();
     if extensions.is_empty() {
         // The copies earlier starts left still go.
@@ -84,7 +116,7 @@ pub(super) fn prepare_with(
             return prepared;
         }
     };
-    for extension in extensions {
+    for &(extension, publishers) in extensions {
         if store.withdrawn(extension) {
             prepared.said.push(format!(
                 "{} is not loaded: the Chrome Web Store no longer has it",
@@ -139,7 +171,7 @@ fn unpacked(
         let verified = crx::verify(package, extension.id, publishers, Some(&zip))?;
         fs::create_dir(&dir).map_err(|e| e.to_string())?;
         unpack::extract(&zip, &dir, None)?;
-        let manifest = Manifest::read(&dir)?;
+        let mut manifest = Manifest::read(&dir)?;
         if manifest.version().as_ref() != Some(version) {
             return Err("its manifest gives another version".to_owned());
         }
@@ -147,6 +179,7 @@ fn unpacked(
             return Err("its manifest names a key of its own".to_owned());
         }
         let pages = manifest.pages();
+        manifest.confine_hosts();
         manifest.write_with_key(&dir, &base64(&verified.developer_key))?;
         Ok(Loaded {
             title: extension.title,

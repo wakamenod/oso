@@ -44,6 +44,21 @@ pub const EXTENSIONS: &[Extension] = &[Extension {
     id: "ddkjiahejlhfcafbddmgiahcphecmpfh",
 }];
 
+/// oso's dev-only probe (ADR 0206, B5b), which a dev build gives [`prepare`]: an extension of
+/// oso's own that tries what an extension may open and read outside oso's pages, proved by a
+/// stand-in publisher that only dev builds know.
+#[derive(Debug)]
+pub struct Probe {
+    /// The probe, by the ID its package's developer key gives.
+    pub extension: Extension,
+    /// The SHA-256 of the stand-in publisher's key.
+    pub publisher: [u8; 32],
+    /// Its version.
+    pub version: &'static str,
+    /// Its package.
+    pub package: &'static [u8],
+}
+
 /// The SHA-256 of the Chrome Web Store's publisher key, `ecdsa_2017_public`, as Chromium's
 /// `components/crx_file/crx_verifier.cc` names it: every package oso takes has a proof by it.
 const PUBLISHER: [u8; 32] = [

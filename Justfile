@@ -518,6 +518,11 @@ release-safety:
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"
+    # The browser's dev-only probe extension, by its name in `[browser] extensions`; and, in a
+    # build with the browser, by its ID, which comes with the stand-in publisher that proves it
+    # (ADR 0206, B5b).
+    markers="$markers oso-probe"
+    browser_markers="igeikjelcenconobjbglhikgaennhdee"
     # On macOS, the window layer's dev-only Carbon import, for the dev socket's secure input
     # check (ADR 0070, ADR 0073).
     if [ "$(uname -s)" = Darwin ]; then markers="$markers IsSecureEventInputEnabled"; fi
@@ -585,7 +590,7 @@ release-safety:
             browser_dev_bin=$(oso_bin -p oso --features dev,browser)
             browser_release_bin=$(oso_bin -p oso --release --features browser)
             # The browser reads the Carbon flag to tell a password field (ADR 0206, B3a).
-            for marker in $markers; do
+            for marker in $markers $browser_markers; do
                 [ "$marker" = IsSecureEventInputEnabled ] && continue
                 grep -qaF "$marker" "$browser_dev_bin" \
                     || { echo "error: no dev browser binary with the marker $marker; fix this check"; exit 1; }

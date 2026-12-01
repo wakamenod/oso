@@ -40,6 +40,27 @@ use super::pump::{Loop, Pump};
 use super::{Delivery, State, key_text, keys, secure};
 use crate::window::{ChildInput, MouseAction, MouseButton};
 
+/// Hides at once, with no animation, the window that holds `view`: an embedded browser's own
+/// window, which oso does not show, as one of Chrome's style an extension opens (ADR 0206, B5b).
+/// It is made fully clear first, so that nothing of it shows while it goes. Nothing happens for
+/// a view in no window.
+///
+/// # Safety
+///
+/// `view` is a live `NSView`, and this runs on the main thread.
+pub unsafe fn hide_foreign_window(view: NonNull<c_void>) {
+    // SAFETY: the caller's promise: a live `NSView`, which this call only borrows.
+    let view: &NSView = unsafe { view.cast::<NSView>().as_ref() };
+    let Some(window) = view.window() else {
+        return;
+    };
+    // `NSWindowAnimationBehaviorNone`: no animation when it orders out.
+    // SAFETY: a plain setter of a live window, on the main thread.
+    let _: () = unsafe { msg_send![&*window, setAnimationBehavior: 2_isize] };
+    window.setAlphaValue(0.0);
+    window.orderOut(None);
+}
+
 /// The window layer's part for embedding, in the state.
 #[derive(Default)]
 pub(super) struct Embed {

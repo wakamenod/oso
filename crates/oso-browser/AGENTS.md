@@ -34,5 +34,7 @@ isolated world (`scripts`, whose JavaScript is in `src/scripts/`).
   and unpacked afresh at each start of CEF. Adding an extension to the list is a decision of
   ADR 0206 (Q12), not a code change alone. CEF loads only them (`--load-extension` with
   `--disable-extensions-except`, or `--disable-extensions`), and a frame loads
-  `chrome-extension:` only with their IDs. `src/extensions/testdata/make.py` makes the test
+  `chrome-extension:` only with their IDs. An unpacked extension reaches no file: its
+  manifest's `<all_urls>` becomes `*://*/*` and `file:` patterns go. A browser oso did not make
+  gets `handlers::foreign`'s client, which loads nothing and closes it. `src/extensions/testdata/make.py` makes the test
   packages.

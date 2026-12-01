@@ -12,8 +12,8 @@ use std::time::Duration;
 
 use super::{Event, Hooks, data, give_back, leak};
 use crate::capi::{
-    _cef_app_t, _cef_browser_process_handler_t, cef_app_t, cef_browser_process_handler_t,
-    cef_command_line_t, cef_string_t,
+    _cef_app_t, _cef_browser_process_handler_t, _cef_client_t, cef_app_t,
+    cef_browser_process_handler_t, cef_client_t, cef_command_line_t, cef_string_t,
 };
 use crate::strings::{self, CefText};
 
@@ -68,10 +68,11 @@ const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 const DISABLED_FEATURES: &str = "MediaRouter,DialMediaRouteProvider";
 
 /// Makes the app and its browser process's handler, for good.
-pub(super) fn make(hooks: &'static Hooks) -> *mut cef_app_t {
+pub(super) fn make(hooks: &'static Hooks, foreign: *mut cef_client_t) -> *mut cef_app_t {
     let process = leak(
         cef_browser_process_handler_t {
             base: super::base::<cef_browser_process_handler_t>(),
+            get_default_client: Some(get_default_client),
             on_context_initialized: Some(on_context_initialized),
             on_before_child_process_launch: Some(on_before_child_process_launch),
             on_schedule_message_pump_work: Some(on_schedule_message_pump_work),
@@ -79,7 +80,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_app_t {
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },
-        hooks,
+        (hooks, foreign),
     );
     leak(
         cef_app_t {
@@ -205,8 +206,22 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
 /// CEF's context is ready, so pages may be made: oso is told.
 unsafe extern "C" fn on_context_initialized(this: *mut _cef_browser_process_handler_t) {
     // SAFETY: CEF calls it on the handler `make` made, with the hooks.
-    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    let hooks: &Hooks = unsafe { data::<_, ProcessData>(this) }.0;
     (hooks.events)(Event::ContextReady);
+}
+
+/// What oso keeps with the browser process's handler: the hooks, and the client of browsers oso
+/// did not make.
+type ProcessData = (&'static Hooks, *mut cef_client_t);
+
+/// The client CEF gives a browser it makes itself, as for an extension's new tab: oso's own
+/// for such browsers, which loads nothing and closes them (B5b). Without one, CEF would leave
+/// them unmanaged, in a window of Chrome's own.
+unsafe extern "C" fn get_default_client(
+    this: *mut _cef_browser_process_handler_t,
+) -> *mut _cef_client_t {
+    // SAFETY: CEF calls it on the handler `make` made, with this data.
+    unsafe { data::<_, ProcessData>(this) }.1
 }
 
 unsafe extern "C" fn on_before_child_process_launch(
@@ -214,7 +229,7 @@ unsafe extern "C" fn on_before_child_process_launch(
     line: *mut cef_command_line_t,
 ) {
     // SAFETY: CEF calls it on the handler `make` made, with the hooks.
-    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    let hooks: &Hooks = unsafe { data::<_, ProcessData>(this) }.0;
     if !line.is_null() {
         // SAFETY: a valid command line, for the call.
         let spawned = unsafe { program_for(hooks, line) };
@@ -272,7 +287,7 @@ unsafe extern "C" fn on_schedule_message_pump_work(
     delay_ms: i64,
 ) {
     // SAFETY: as in `on_before_child_process_launch`.
-    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    let hooks: &Hooks = unsafe { data::<_, ProcessData>(this) }.0;
     (hooks.schedule)(delay(delay_ms));
 }
 

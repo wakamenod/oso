@@ -171,7 +171,8 @@ fn an_extension_the_store_withdrew_is_marked_until_offered_again() {
     assert_eq!(withdrawn.withdrawn, ["Test"]);
     let store = Store::open(browser.path()).unwrap();
     assert!(store.withdrawn(&TEST));
-    let prepared = crate::extensions::prepare::prepare_with(browser.path(), &[&TEST], &[PUBLISHER]);
+    let prepared =
+        crate::extensions::prepare::prepare_with(browser.path(), &[(&TEST, &[PUBLISHER])]);
     assert!(prepared.loaded.is_empty());
     assert_eq!(
         prepared.said,
