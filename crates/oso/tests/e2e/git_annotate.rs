@@ -3,7 +3,8 @@
 //! `v` hides and shows the columns; `RET` goes to the line in the file; an edit of the file
 //! marks the annotation stale, and the person's save reads it again while it is shown. From
 //! step 2, `p`, `n`, `a`, `j` and `w` move between the file's revisions, `l` shows a line's
-//! commit in the graph and `D` reviews it.
+//! commit in the graph and `D` reviews it; from step 3 `f` shows the file as a line's commit
+//! holds it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The reading, the
 //! text and the keys have their own tests.
@@ -184,4 +185,42 @@ fn an_annotation_moves_between_revisions_and_shows_a_lines_commit() {
             .as_str()
             .is_some_and(|name| name.starts_with("*review"))
     });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn f_shows_the_file_as_a_lines_commit_holds_it_at_that_line() {
+    let scratch = Scratch::new("git-annotate-find");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "second"]);
+    // Line 1 taken out in the work tree: the buffer's line 1 is the file's line 2 in `second`.
+    std::fs::write(
+        &file,
+        std::fs::read_to_string(&file)
+            .unwrap()
+            .replacen("1\n", "", 1),
+    )
+    .unwrap();
+    let mut app = trusted_status(&scratch, &file);
+    app.send_keys("q");
+    app.wait_for("the file", |state| state["buffer"]["name"] == "a.txt");
+    app.send_keys("M-< C-x v g");
+    let shown = rows_until(&mut app, |rows| rows.len() >= 14 && committed(&rows[0]));
+    assert!(shown[0].ends_with(" │ two"), "{shown:?}");
+    let second = shown[0][..8].to_owned();
+    app.send_keys("M-< f");
+    let name = format!("*a.txt at {second}*");
+    app.wait_for("the file at its revision", |state| {
+        state["buffer"]["name"] == name
+    });
+    // At the line's line there, which `second` still holds first: line 2.
+    assert_eq!(super::cursor(&app.state()).0, 1);
+    let rows = super::review::rows(&mut app, 3);
+    assert_eq!(rows, ["1", "two", "3"]);
+    // It is read-only.
+    app.send_keys("x");
+    rows_until(&mut app, |rows| rows.get(1).is_some_and(|row| row == "two"));
 }

@@ -250,8 +250,8 @@ often, so it must rebuild within 2 s.
   `commands::vcs::graph` (step 4); what its keys do with a commit is `app/vcs/graph/acts.rs`,
   run on the run thread (`run/graph`) (step 4b). A file's annotation (ADR 0209) is `blame`'s:
   the porcelain and the file's history read, the text `blame/write` and its thread `blame/work`,
-  `oso-vcs-blame`, with `app/vcs/blame.rs`, what its keys ask of a line `app/vcs/blame/acts.rs`,
-  and `commands::vcs::blame`. Pull requests are `pr`'s: `gh`'s answers read,
+  `oso-vcs-blame`, with `app/vcs/blame.rs`, what its keys ask of a line `app/vcs/blame/acts.rs`
+  (a file at a revision shown in ADR 0122's side buffer, step 3), and `commands::vcs::blame`. Pull requests are `pr`'s: `gh`'s answers read,
   their texts `pr/write` and the repository's `gh` thread `pr/work`, `oso-vcs-gh`, through
   `git::Gh`, with `app/vcs/pr.rs` and `commands::vcs::pr` (step 5a); making and merging is
   `pr/create`, read for on the `gh` thread (`pr/work/create`) and run on the run thread

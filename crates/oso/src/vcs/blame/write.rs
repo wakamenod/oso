@@ -69,19 +69,29 @@ pub(crate) struct Laid {
 /// its commit (step 2).
 #[derive(Debug, Default)]
 pub(crate) struct Built {
-    /// Each line's commit and name, in `commits` and `names`.
-    lines: Vec<(u32, u32)>,
+    /// Each line's commit and name, in `commits` and `names`, and its line in that commit.
+    lines: Vec<(u32, u32, u32)>,
     commits: Vec<Commit>,
     names: Vec<Vec<u8>>,
 }
 
+/// What a line of an annotation is.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct At<'a> {
+    pub(crate) commit: &'a Commit,
+    /// The file's name in the commit.
+    pub(crate) name: &'a [u8],
+    /// The line's line in the commit's file, from 1.
+    pub(crate) orig: u32,
+}
+
 impl Built {
-    /// The commit of the line `line`, and the file's name in it, if the line is the file's.
-    pub(crate) fn line(&self, line: usize) -> Option<(&Commit, &[u8])> {
-        let (commit, name) = *self.lines.get(line)?;
+    /// What the line `line` is, if it is one of the file's.
+    pub(crate) fn line(&self, line: usize) -> Option<At<'_>> {
+        let (commit, name, orig) = *self.lines.get(line)?;
         let commit = self.commits.get(usize::try_from(commit).ok()?)?;
         let name = self.names.get(usize::try_from(name).ok()?)?;
-        Some((commit, name))
+        Some(At { commit, name, orig })
     }
 }
 
@@ -153,7 +163,7 @@ pub(crate) fn lay(
     let index = |at: usize| u32::try_from(at).unwrap_or(u32::MAX);
     let built = Built {
         lines: (blame.lines.iter())
-            .map(|line| (index(line.commit), index(line.name)))
+            .map(|line| (index(line.commit), index(line.name), line.orig))
             .collect(),
         commits: blame.commits.clone(),
         names: blame.names.clone(),

@@ -121,7 +121,23 @@ commit at the file, `D` the whole commit (ADR 0122's review, read-only). As buil
 ### The file at a revision (step 3)
 
 `f` shows the file as the line's commit holds it, in a read-only buffer with the file's
-highlighting.
+highlighting. As built:
+
+- **`f`** (`git-annotate-find-revision`) reads the file on the annotation's thread with `git
+  cat-file blob ID:NAME`, the line's commit's whole id and the file's name there, and builds it
+  as a file's text is loaded, off the UI thread. It goes into ADR 0122's side buffer, the one a
+  review's `M-RET` shows a side in: internal, read-only, highlighted as `Mode::for_path` names
+  the mode from the name, `*NAME at ID*`, in the selected window, at the line's line in that
+  commit, which `git blame --porcelain` gives first on each line's header.
+- **Secrets:** a name there that may hold secrets is not read (ADR 0044), as the buffer's text
+  is not withheld from the agent channel; the file's current name was judged when it was
+  annotated, and its earlier names are judged here.
+- **Size and kind:** at most 8 MiB, a review's side's bound (`MAX_BLOB`): past it, or with a NUL
+  in its first 8,000 bytes as git judges a binary file, it says so and shows nothing.
+- **Lifetime:** the annotation keeps the buffers `f` made and lets each go, freed off the UI
+  thread, once no window shows it, and all of them when it goes. Being internal, they are not
+  in `C-x b`'s list; `f` shows one again.
+- A line no commit has, and a read under way, are refused as for `j`. `f` is `Person`.
 
 ### Deviations from Emacs
 
@@ -155,7 +171,7 @@ The author approved these on 2026-12-01, through the coordinator:
 - `oso_core::editor::ReviewCells::ages`: an annotation's rows by age, which the host fills.
 - `oso_render::Face::{GitAge0..GitAge17, GitUncommitted}`.
 - Step 2: `BlameAct::{Step { by }, PreviousToLine, RevisionAtLine, Working, Log, Diff,
-  ChangesetDiff}`.
+  ChangesetDiff}`; step 3: `BlameAct::FindRevision`.
 
 ## Steps
 

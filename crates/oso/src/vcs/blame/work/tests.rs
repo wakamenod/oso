@@ -55,6 +55,7 @@ fn text(report: BlameReport) -> (u64, String, Option<String>) {
         } => (generation, laid.text.text().to_string(), commit),
         BlameReport::Failed { why, .. } => panic!("failed: {why}"),
         BlameReport::Said { said, .. } => panic!("said: {said}"),
+        BlameReport::File { .. } => panic!("a file"),
     }
 }
 
@@ -207,6 +208,7 @@ fn steps_go_through_a_renamed_files_history_and_stop_at_its_ends() {
         ),
         BlameReport::Failed { why, .. } => panic!("failed: {why}"),
         BlameReport::Said { said, .. } => panic!("said: {said}"),
+        BlameReport::File { .. } => panic!("a file"),
     };
     // From the buffer's text, `p` is the newest commit that changed the file.
     assert!(worker.ask(step(None, "new.txt", -1, 1)));
@@ -267,4 +269,48 @@ fn a_step_from_a_revision_that_did_not_change_the_file_starts_from_the_one_befor
         BlameReport::Laid { commit, .. } => assert_eq!(commit.as_deref(), Some(ids[1].as_str())),
         other => panic!("{other:?}"),
     }
+}
+
+#[test]
+fn a_file_at_a_revision_is_read_at_its_line_and_a_binary_one_is_not() {
+    let (repo, ids) = renamed("blame-show");
+    repo.write("bin.dat", b"a\0b\n");
+    repo.git(&["add", "-A"]);
+    repo.git(&["commit", "-q", "-m", "binary"]);
+    let head = String::from_utf8(repo.git(&["rev-parse", "HEAD"])).unwrap();
+    let (worker, got) = worker(TrustedRoot::for_tests(repo.root.clone()), &repo);
+    let show = |id: &str, name: &str, generation| BlameRequest::Show {
+        generation,
+        id: id.to_owned(),
+        name: name.as_bytes().to_vec(),
+        line: 2,
+    };
+    assert!(worker.ask(show(&ids[2], "old.txt", 1)));
+    match next(&got) {
+        BlameReport::File {
+            generation,
+            id,
+            name,
+            line,
+            text,
+        } => {
+            assert_eq!(
+                (generation, id, name, line),
+                (1, ids[2].clone(), b"old.txt".to_vec(), 2)
+            );
+            assert!(text.is_changed());
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(worker.ask(show(head.trim(), "bin.dat", 2)));
+    assert!(matches!(
+        next(&got),
+        BlameReport::Said { generation: 2, .. }
+    ));
+    // A name the commit does not hold is git's failure.
+    assert!(worker.ask(show(&ids[2], "new.txt", 3)));
+    assert!(matches!(
+        next(&got),
+        BlameReport::Failed { generation: 3, .. }
+    ));
 }

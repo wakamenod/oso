@@ -1478,6 +1478,7 @@ impl core::marker::StructuralPartialEq for oso_core::editor::Approval
 pub enum oso_core::editor::BlameAct
 pub oso_core::editor::BlameAct::ChangesetDiff
 pub oso_core::editor::BlameAct::Diff
+pub oso_core::editor::BlameAct::FindRevision
 pub oso_core::editor::BlameAct::Log
 pub oso_core::editor::BlameAct::PreviousToLine
 pub oso_core::editor::BlameAct::Refresh

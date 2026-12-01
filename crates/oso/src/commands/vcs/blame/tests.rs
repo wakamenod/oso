@@ -104,6 +104,8 @@ fn the_keys_are_emacss() {
         ("d", "git-annotate-diff"),
         ("=", "git-annotate-diff"),
         ("D", "git-annotate-changeset-diff"),
+        // Step 3's.
+        ("f", "git-annotate-find-revision"),
     ] {
         assert_eq!(key(keys), Some(name), "{keys}");
     }
@@ -124,6 +126,7 @@ fn the_revision_keys_ask_at_point_and_n_and_p_count_their_prefix() {
         ("git-annotate-log", Args::NONE),
         ("git-annotate-diff", Args::NONE),
         ("git-annotate-changeset-diff", Args::NONE),
+        ("git-annotate-find-revision", Args::NONE),
     ] {
         assert_eq!(run(&mut editor, name, args).0, Ok(()), "{name}");
     }
@@ -144,6 +147,7 @@ fn the_revision_keys_ask_at_point_and_n_and_p_count_their_prefix() {
             act(BlameAct::Log),
             act(BlameAct::Diff),
             act(BlameAct::ChangesetDiff),
+            act(BlameAct::FindRevision),
         ]
     );
 }

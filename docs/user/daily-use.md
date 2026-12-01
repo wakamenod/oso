@@ -771,7 +771,8 @@ annotates the file as a revision you name holds it. There `RET` goes to the line
 annotation is marked stale, and saving reads it again. `p` and `n` step to the previous and the
 next revision of the file, following renames, `a` to the revision before the line's commit,
 `j` to the line's commit and `w` back to your text; `l` shows the line's commit in the graph,
-`d` or `=` reviews it for this file and `D` for all its files.
+`d` or `=` reviews it for this file and `D` for all its files; `f` shows the file as the line's
+commit holds it, read-only, at that line.
 
 In the graph, `RET` reviews the commit at point, `w` copies its id, `a` shows every ref or the
 branch again, `g` reads it again, `n` and `p` move a line, and `q` leaves it. `m` marks a commit,
