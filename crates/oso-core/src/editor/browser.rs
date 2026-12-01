@@ -1,20 +1,20 @@
-//! What commands ask of the host for the browser (ADR 0206): its updater to look for a new
-//! CEF build now, rather than at its next daily check; in a dev build, a page to open or close;
-//! and, for installing a build (step B7b), the question, its answer, and a rollback.
+//! The browser's page buffers (ADR 0206, B2), and what commands ask of the host for the
+//! browser: a page to open, its updater to look for a new CEF build now rather than at its next
+//! daily check, and, for installing a build (step B7b), the question, its answer, and a
+//! rollback.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
-//! host fetches and verifies off the UI thread.
+//! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
 
 use super::Editor;
+use crate::buffer::{Buffer, BufferId};
 
 /// What a browser command asks of the host, which has CEF.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BrowserRequest {
-    /// Open the address in a page over the selected window, closing the one before
-    /// (`browser-dev-open`, ADR 0206, B1d). The command checked its scheme.
-    DevOpen(String),
-    /// Close that page (`browser-dev-close`).
-    DevClose,
+    /// Open the address in a new page buffer, in the selected window (`browser-open`, B2a).
+    /// The command checked its scheme.
+    Open(String),
     /// Look for a new CEF build now (`browser-update-check`, step B7).
     UpdateCheck,
     /// Ask the person now whether to install the build that waits (`browser-update-install`,
@@ -27,6 +27,33 @@ pub enum BrowserRequest {
 }
 
 impl Editor {
+    /// Adds a web page's buffer, shown in no window yet, named `base`, or `base<2>`, `base<3>`
+    /// and on when that is taken. It visits no file, is read-only, never saved and withheld
+    /// from agents.
+    pub fn add_page_buffer(&mut self, base: &str) -> BufferId {
+        let name = self.free_terminal_name(base, None);
+        self.add_buffer(Buffer::page(name))
+    }
+
+    /// Names the page buffer `id` `base`, or `base<2>` and on, as [`Editor::add_page_buffer`]
+    /// names a new one, when its page moves to another host. Gives the name it took, or `None`
+    /// for another buffer, which keeps its name.
+    pub fn rename_page_buffer(&mut self, id: BufferId, base: &str) -> Option<String> {
+        self.buffer(id).filter(|buffer| buffer.is_page())?;
+        let name = self.free_terminal_name(base, Some(id));
+        self.buffer_mut(id)?.set_name(name.clone());
+        Some(name)
+    }
+
+    /// Replaces the whole text of the page buffer `id` with `text`, what the host says of its
+    /// page, with no undo record, the cursors of its windows at its start. Nothing happens to
+    /// another buffer.
+    pub fn set_page_text(&mut self, id: BufferId, text: &str) {
+        if self.buffer(id).is_some_and(Buffer::is_page) {
+            self.replace_whole_text(id, text);
+        }
+    }
+
     /// Asks the host for `request`.
     pub fn request_browser(&mut self, request: BrowserRequest) {
         self.browser_requests.push(request);
@@ -45,17 +72,57 @@ mod tests {
     #[test]
     fn requests_are_taken_once_in_order() {
         let mut editor = Editor::default();
-        editor.request_browser(BrowserRequest::DevOpen("about:blank".into()));
-        editor.request_browser(BrowserRequest::DevClose);
+        editor.request_browser(BrowserRequest::Open("about:blank".into()));
+        editor.request_browser(BrowserRequest::UpdateCheck);
         editor.request_browser(BrowserRequest::InstallAnswer(true));
         assert_eq!(
             editor.take_browser_requests(),
             [
-                BrowserRequest::DevOpen("about:blank".into()),
-                BrowserRequest::DevClose,
+                BrowserRequest::Open("about:blank".into()),
+                BrowserRequest::UpdateCheck,
                 BrowserRequest::InstallAnswer(true)
             ]
         );
         assert!(editor.take_browser_requests().is_empty());
+    }
+
+    #[test]
+    fn a_page_buffer_is_named_apart_renamed_and_its_text_set() {
+        use crate::buffer::ReadOnly;
+        let mut editor = Editor::default();
+        let first = editor.add_page_buffer("*web: example.com*");
+        let second = editor.add_page_buffer("*web: example.com*");
+        assert_eq!(editor.buffer(first).unwrap().name(), "*web: example.com*");
+        assert_eq!(
+            editor.buffer(second).unwrap().name(),
+            "*web: example.com*<2>"
+        );
+        assert_eq!(
+            editor.buffer(first).unwrap().read_only(),
+            Some(ReadOnly::Page)
+        );
+        editor.set_page_text(first, "Example\nhttps://example.com/\n");
+        assert_eq!(
+            editor.buffer(first).unwrap().text().to_string(),
+            "Example\nhttps://example.com/\n"
+        );
+        assert_eq!(
+            editor
+                .rename_page_buffer(second, "*web: example.org*")
+                .as_deref(),
+            Some("*web: example.org*")
+        );
+        // Its own name is not a clash.
+        assert_eq!(
+            editor
+                .rename_page_buffer(first, "*web: example.com*")
+                .as_deref(),
+            Some("*web: example.com*")
+        );
+        // Not a page: neither renamed nor written.
+        let scratch = editor.current().0.buffer();
+        assert_eq!(editor.rename_page_buffer(scratch, "*web: x*"), None);
+        editor.set_page_text(scratch, "no");
+        assert_eq!(editor.buffer(scratch).unwrap().text().to_string(), "");
     }
 }

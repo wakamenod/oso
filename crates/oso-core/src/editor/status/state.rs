@@ -22,8 +22,9 @@ pub(super) fn push_state(
     footer: bool,
 ) -> Option<Range<usize>> {
     // A terminal has no position, no file and no encoding: its mode and what the host notes,
-    // such as its program's title (ADR 0120). A session's says `Session` (ADR 0132).
-    if buffer.is_terminal() {
+    // such as its program's title (ADR 0120). A session's says `Session` (ADR 0132). Nor has
+    // a web page's buffer (ADR 0206).
+    if buffer.is_terminal() || buffer.is_page() {
         out.push_str(if buffer.hosts_session() {
             SESSION
         } else {

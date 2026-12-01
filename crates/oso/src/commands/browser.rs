@@ -1,9 +1,8 @@
-//! The browser's commands (ADR 0206), in builds with the `browser` feature: looking for a new
-//! CEF build, and, in a dev build, opening and closing one page (B1d); and installing a build
-//! or rolling it back (step B7b). The commands only ask: the host's threads fetch, verify,
-//! sign and swap off the UI thread, load and start CEF, and say what they did in `*Messages*`.
-//! Each but the dev ones is `Person`: they start curl, tar and codesign, use the keychain, or
-//! restart oso.
+//! The browser's commands (ADR 0206), in builds with the `browser` feature: opening a page in a
+//! buffer of its own (B2), looking for a new CEF build, and installing a build or rolling it
+//! back (step B7b). The commands only ask: the host's threads fetch, verify, sign and swap off
+//! the UI thread, load and start CEF, and say what they did in `*Messages*`. Each is `Person`:
+//! they load CEF, start curl, tar and codesign, use the keychain, or restart oso.
 //!
 //! Must not depend on: processes, files or `bindings`; a command asks the host through the
 //! editor.
@@ -19,6 +18,18 @@ const ROLLBACK_CONFIRMED: &str = "browser-rollback-confirmed";
 
 /// The browser's commands.
 pub const COMMANDS: &[Command] = &[
+    Command {
+        name: "browser-open",
+        doc: "Open an address in a new web page buffer, in the selected window.\n\nTakes http:// and https:// addresses, data: and about:blank. The buffer is named *web: HOST*, after the host of the address the page shows, and follows it when the page moves to another host. The page shows over the window's text wherever the buffer is shown; C-x k closes it. The first page loads and starts the browser, which says \"Starting the browser…\".",
+        args: ArgSpec::Text {
+            prompt: "Open address: ",
+            history: "browser-open",
+        },
+        // It loads CEF, which starts helpers and reaches the network.
+        reach: Reach::Person,
+        run: open,
+        state: None,
+    },
     Command {
         name: "browser-update-check",
         doc: "Look for a new build of CEF, the browser's engine, now.\n\nFetches the list of builds from oso's repository with /usr/bin/curl and, if a newer build serves this oso, fetches it from Spotify's host, checks its size and SHA-256 against the list, and keeps it under the state directory's browser/cef/, waiting to be installed. *Messages* says what it found, also when there is nothing new. oso also looks about once a day unless [browser] update is \"off\" in config.toml.",
@@ -66,59 +77,25 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
-/// The dev build's commands: one page over the selected window, to check CEF's life in oso.
-#[cfg(feature = "dev")]
-pub const DEV_COMMANDS: &[Command] = &[
-    Command {
-        name: "browser-dev-open",
-        doc: "Open an address in a page over the selected window (dev builds only).\n\nLoads and starts CEF the first time, which says \"Starting the browser…\". Takes http:, https:, data: and about:blank only. A page opened before closes. The page has no keyboard, and nothing of it is kept. For checking the browser's life in oso (ADR 0206, B1d); page buffers come later.",
-        args: ArgSpec::Text {
-            prompt: "Open (dev): ",
-            history: "browser-dev-open",
-        },
-        // It loads CEF, which starts helpers and reaches the network.
-        reach: Reach::Person,
-        run: dev_open,
-        state: None,
-    },
-    Command {
-        name: "browser-dev-close",
-        doc: "Close the page `browser-dev-open` opened (dev builds only).\n\nCEF stays started until oso ends.",
-        args: ArgSpec::None,
-        reach: Reach::Person,
-        run: dev_close,
-        state: None,
-    },
-];
-
-#[cfg(feature = "dev")]
-fn dev_open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+fn open(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let Some(address) = ctx.answer().map(str::trim) else {
         return Err(CommandError::new("No address was read"));
     };
-    if !dev_address(address) {
+    if !page_address(address) {
         return Err(CommandError::new(
-            "browser-dev-open takes http:, https:, data: and about:blank only",
+            "browser-open takes http:, https:, data: and about:blank only",
         ));
     }
     ctx.editor
-        .request_browser(BrowserRequest::DevOpen(address.to_owned()));
+        .request_browser(BrowserRequest::Open(address.to_owned()));
     ctx.request_redraw();
     Ok(())
 }
 
-#[cfg(feature = "dev")]
-fn dev_close(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    ctx.editor.request_browser(BrowserRequest::DevClose);
-    ctx.request_redraw();
-    Ok(())
-}
-
-/// Whether the dev command takes `address`: a web address, an inline page or a blank one,
-/// which keep the checks off the network but for one page. The host asks it again before it
-/// opens one. This is the dev command's rule alone; which schemes a page buffer takes, and what
-/// it does with others, is B4's (ADR 0206, "Browsing").
-pub(crate) fn dev_address(address: &str) -> bool {
+/// Whether `browser-open` takes `address`: a web address, an inline page or a blank one. The
+/// host asks it again before it opens one. Addresses, searches and what is done with other
+/// schemes are B4's (ADR 0206, "Browsing").
+pub(crate) fn page_address(address: &str) -> bool {
     let scheme = address
         .split_once(':')
         .map(|(scheme, _)| scheme.to_ascii_lowercase());
@@ -190,17 +167,16 @@ mod tests {
     use oso_core::command::Args;
     use oso_core::editor::BrowserRequest;
 
-    #[cfg(feature = "dev")]
     #[test]
-    fn the_dev_page_takes_web_inline_and_blank_addresses_only() {
-        use super::dev_address;
+    fn a_page_takes_web_inline_and_blank_addresses_only() {
+        use super::page_address;
         for taken in [
             "https://example.com/",
             "HTTP://example.com",
             "data:text/html,<p>hi</p>",
             "about:blank",
         ] {
-            assert!(dev_address(taken), "{taken}");
+            assert!(page_address(taken), "{taken}");
         }
         for refused in [
             "file:///etc/passwd",
@@ -212,7 +188,7 @@ mod tests {
             "https:example.com",
             "",
         ] {
-            assert!(!dev_address(refused), "{refused}");
+            assert!(!page_address(refused), "{refused}");
         }
     }
 

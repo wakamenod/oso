@@ -432,7 +432,9 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Plan
         | Mode::Enghi
         | Mode::Sessions => true,
-        Mode::Fundamental
+        // A page's keys are B3's (ADR 0206).
+        Mode::Page
+        | Mode::Fundamental
         | Mode::SessionMove
         | Mode::Todo
         | Mode::Rust

@@ -108,6 +108,12 @@ pub struct Frame {
     pub height: u32,
 }
 
+/// Whether `buffer` holds no text of its own to hand over: a terminal's (ADR 0120), or a web
+/// page's, whose text is oso's of the moment (ADR 0206).
+fn holds_no_text(buffer: &oso_core::buffer::Buffer) -> bool {
+    buffer.is_terminal() || buffer.is_page()
+}
+
 /// The result of `export-state`, and the snapshot `export-text` reads its items from.
 /// `restores` are what the windows have yet to take from the previous instance: if a file
 /// is still loading, those positions are the real ones. `number` names this export. Every
@@ -140,7 +146,7 @@ pub fn export(
     // An ended terminal's buffer holds no text: it is not handed over (ADR 0120).
     for (id, buffer) in editor
         .buffers()
-        .filter(|(_, buffer)| !buffer.agent_pending() && !buffer.is_terminal())
+        .filter(|(_, buffer)| !buffer.agent_pending() && !holds_no_text(buffer))
     {
         buffers.push(buffer_state(id, buffer, &mut items)?);
     }
@@ -167,7 +173,7 @@ pub fn export(
         }
         // So does a window on an ended terminal, which is not handed over.
         let listed = editor.listing(id).is_some();
-        if (shown.is_terminal()
+        if (holds_no_text(shown)
             || (shown.is_internal() && !listed && behind_internal(editor, window).is_none()))
             && !stand_ins.contains(&id)
         {

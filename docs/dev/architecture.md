@@ -342,13 +342,15 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `/usr/bin/curl` and `/usr/bin/tar` through `oso-platform::process` with fixed arguments and
   bounds, and keeps a verified build in `browser/cef/<version>/`; the UI thread says what it
   found in `*Messages*`.
-- **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, step B1d), with the same
+- **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
   framework of `oso.app`; the UI thread starts CEF in `before_waiting`, when no event waits, and
-  B1c's pump gives it time. A page is a child view over a window's text. On exit, the pages
-  close and CEF ends in `Handler::exiting`, given time there, at most 1 s; before an
-  `oso-restart`, they close as the pump goes on, and CEF ends before the restart's thread
-  starts. No CEF starts while a restart holds.
+  B1c's pump gives it time. A page is a buffer of its own (`app/browser/pages.rs`, oso-core's
+  `Buffer::is_page`), made by `browser-open`, whose page is a child view over the text of the
+  window that shows the buffer, hidden while none does, and closed when the buffer is killed.
+  On exit, the pages close and CEF ends in `Handler::exiting`, given time there, at most 1 s;
+  an `oso-restart` ends CEF that way too, or, when it swaps a CEF build in, just before the
+  swap. No CEF starts while a restart holds.
 - **Installing a CEF build** (`app/browser_update/install.rs`, ADR 0206, step B7b): the updater's
   thread, at start and after a check that kept a build, sends what waits (`update::startup`,
   `update::waiting`). The UI thread asks "Install CEF <version> (SHA-256 …) and restart?" through

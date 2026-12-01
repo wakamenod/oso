@@ -95,7 +95,7 @@ impl Editor {
         for id in shown_before.chain(rest) {
             let kept = by_id.get(&id).is_some_and(|buffer| {
                 let users = !buffer.is_internal() || kept_as_users(buffer);
-                users && !(agent && buffer.is_terminal())
+                users && !(agent && (buffer.is_terminal() || buffer.is_page()))
             });
             if kept && seen.insert(id) {
                 ring.push(id);

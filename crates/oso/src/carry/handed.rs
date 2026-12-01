@@ -25,8 +25,9 @@ pub(super) fn comes_back(buffer: &Buffer) -> bool {
 /// How `buffer` is handed over, or an error naming it and quoting none of its text if the
 /// new instance would not end up with the same text.
 pub(super) fn handed(buffer: &Buffer) -> Result<Handed<'_>, String> {
-    // An ended terminal holds no text; a running one holds the restart in `held`.
-    if buffer.is_terminal() {
+    // An ended terminal holds no text; a running one holds the restart in `held`. A web page's
+    // text is oso's of the moment (ADR 0206).
+    if buffer.is_terminal() || buffer.is_page() {
         return Ok(Handed::Nothing);
     }
     // A native session's composer is made again with its session, empty: one that holds a
