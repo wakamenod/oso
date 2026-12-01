@@ -131,10 +131,30 @@ impl App {
         let mut judging = Vec::new();
         let mut scratch_text = None;
         let mut stand_for = Vec::new();
+        // Page buffers this build has no browser to show come back as `*scratch*` (ADR 0206,
+        // B2c).
+        #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+        let pages_left = (state.buffers.iter())
+            .filter(|entry| entry.page.is_some())
+            .count();
         for (entry, carried) in std::mem::take(&mut state.buffers).into_iter().zip(carried) {
             let (opened_by_agent, wraps, waits) = (entry.opened_by_agent, entry.wraps, entry.waits);
             if let Some(listing) = entry.listing {
                 named.push(self.listing_handed_over(listing, &mut added));
+                continue;
+            }
+            if let Some(page) = entry.page {
+                #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+                named.push(self.page_handed_over(page, &mut added));
+                #[cfg(not(all(
+                    feature = "browser",
+                    target_os = "macos",
+                    target_arch = "aarch64"
+                )))]
+                {
+                    let _ = page;
+                    named.push(scratch);
+                }
                 continue;
             }
             // A carried terminal's window, once its buffer is made below.
@@ -180,6 +200,12 @@ impl App {
             }
             carry::restore_wraps(&mut self.editor, buffer, wraps);
             named.push(buffer);
+        }
+        #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+        if pages_left > 0 {
+            self.editor.message(format!(
+                "{pages_left} web pages were not carried: this oso has no browser"
+            ));
         }
         // The terminals only once nothing can fail: their threads start here.
         self.place_terminals(carried_terminals, terminal_texts, &stand_for, &mut named);

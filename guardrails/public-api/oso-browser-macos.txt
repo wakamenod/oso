@@ -104,6 +104,12 @@ pub oso_browser::Event::Address
 pub oso_browser::Event::Address::address: alloc::string::String
 pub oso_browser::Event::Address::page: oso_browser::PageId
 pub oso_browser::Event::Closed(oso_browser::PageId)
+pub oso_browser::Event::Loading
+pub oso_browser::Event::Loading::loading: bool
+pub oso_browser::Event::Loading::page: oso_browser::PageId
+pub oso_browser::Event::Progress
+pub oso_browser::Event::Progress::page: oso_browser::PageId
+pub oso_browser::Event::Progress::percent: u8
 pub oso_browser::Event::RendererGone
 pub oso_browser::Event::RendererGone::code: i32
 pub oso_browser::Event::RendererGone::page: oso_browser::PageId
