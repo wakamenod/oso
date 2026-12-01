@@ -1,9 +1,10 @@
 //! Starting CEF (ADR 0206, "Loading"): a thread of its own finds `oso.app`, makes the state
 //! directory's `browser/` places, and checks and loads the framework, which may take seconds the
 //! first time the system sees it (E9), while another verifies and unpacks the extensions afresh
-//! (B5); then, when the loop is next idle, the UI thread starts the pump and CEF, once: 40 to 70
-//! ms with no extension, about 330 ms with uBlock Origin Lite, which Chromium loads inside it.
-//! The page that waited opens once CEF says its context is ready.
+//! (B5); then, when the loop is next idle and the person's input has paused for 300 ms, or 2 s
+//! after the load at most (B5c), the UI thread starts the pump and CEF, once: 40 to 70 ms with no
+//! extension, about 330 ms with uBlock Origin Lite, which Chromium loads inside it. The page that
+//! waited opens once CEF says its context is ready.
 //!
 //! Must not depend on: the pages beyond the one that waited; this only starts.
 
@@ -38,6 +39,51 @@ pub struct Loaded {
     /// The extensions ready for this start, and how long that took (B5).
     extensions: Prepared,
     prepared_in: Duration,
+    /// When the first page asked for the browser, and when the UI thread was told it loaded
+    /// (B5c).
+    asked: Instant,
+    arrived: Option<Instant>,
+}
+
+/// How long input must have paused before CEF starts (B5c): its `CefInitialize` holds the UI
+/// thread up to a third of a second, which a key typed then would wait out.
+const QUIET: Duration = Duration::from_millis(300);
+/// How long after it loaded CEF starts though input goes on, so that a page never waits for
+/// the person to stop (B5c).
+const AT_MOST: Duration = Duration::from_secs(2);
+
+/// When CEF, loaded at `loaded`, may start, with the person's last input at `input`.
+fn start_at(loaded: Instant, input: Option<Instant>) -> Instant {
+    let quiet = input.map_or(loaded, |input| input + QUIET);
+    quiet.max(loaded).min(loaded + AT_MOST)
+}
+
+/// How long one start of CEF took, from the first page's asking (B5c), logged once its
+/// context is ready.
+#[derive(Debug)]
+pub(super) struct Spans {
+    /// Checking and loading the framework, and getting the extensions ready, off the UI thread.
+    loading: Duration,
+    /// Waiting for input to pause.
+    waited: Duration,
+    /// `CefInitialize`, on the UI thread.
+    initialize: Duration,
+    /// When it returned.
+    initialized: Instant,
+}
+
+impl Spans {
+    /// The spans, with the time from `CefInitialize`'s return to now, when the context is
+    /// ready.
+    pub(super) fn ready(&self) -> String {
+        format!(
+            "loading {:?}, waiting for input to pause {:?}, CefInitialize {:?}, then {:?}",
+            self.loading,
+            self.waited,
+            self.initialize,
+            self.initialized.elapsed()
+        )
+    }
 }
 
 /// How long the instance before may take to go, after this one has taken over: its pages
@@ -47,9 +93,10 @@ const BEFORE_GOES: Duration = Duration::from_secs(5);
 /// Starts the thread that loads the framework; it tells the UI thread what came of it. `own`
 /// is this process's executable as read at start, before any swap (step B7b); `before`, the
 /// instance before's process id, if a restart started this one; `extensions`, the names of
-/// those to load (B5).
+/// those to load (B5). `asked` is when the first page asked for the browser.
 pub(super) fn load(
     waker: &Waker,
+    asked: Instant,
     own: Option<Identity>,
     before: Option<u32>,
     extensions: Vec<String>,
@@ -58,7 +105,7 @@ pub(super) fn load(
     let started = std::thread::Builder::new()
         .name("oso-browser-load".into())
         .spawn(move || {
-            let loaded = wait_for(before).and_then(|()| find_and_load(own, &extensions));
+            let loaded = wait_for(before).and_then(|()| find_and_load(own, &extensions, asked));
             waker.send(UserEvent::Browser(Told::Loaded(Box::new(loaded))));
         });
     if let Err(e) = started {
@@ -89,7 +136,11 @@ fn wait_for(before: Option<u32>) -> Result<(), String> {
 
 /// Finds `oso.app` and the state directory, and checks and loads the framework, after judging a
 /// build an install left on trial, while the extensions `names` lists are got ready.
-fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, String> {
+fn find_and_load(
+    own: Option<Identity>,
+    names: &[String],
+    asked: Instant,
+) -> Result<Loaded, String> {
     let probe = super::probe::wanted(names);
     let app = this_app()?;
     let browser = oso_platform::privacy::state_dir()
@@ -162,6 +213,8 @@ fn find_and_load(own: Option<Identity>, names: &[String]) -> Result<Loaded, Stri
         trial,
         extensions,
         prepared_in,
+        asked,
+        arrived: None,
     })
 }
 
@@ -271,7 +324,8 @@ impl App {
             return;
         }
         match loaded {
-            Ok(loaded) => {
+            Ok(mut loaded) => {
+                loaded.arrived = Some(Instant::now());
                 log::info!(
                     "the browser's framework was checked and loaded in {:?}, its extensions got ready in {:?}",
                     loaded.took,
@@ -298,8 +352,53 @@ impl App {
         }
     }
 
-    /// Before the loop waits, so with no event waiting: starts CEF if it is loaded, and opens
-    /// the page that waited (E9: the one long call is here, not in a key's frame).
+    /// The person's key, input method event, wheel turn or mouse button came: CEF, if it is to
+    /// start, waits for input to pause (B5c).
+    pub(in crate::app) fn note_browser_input(&mut self) {
+        self.browser.input_at = Some(Instant::now());
+    }
+
+    /// When the loaded CEF may start.
+    fn browser_may_start(&self, loaded: &Loaded) -> Instant {
+        start_at(
+            loaded.arrived.unwrap_or(loaded.asked),
+            self.browser.input_at,
+        )
+    }
+
+    /// The loaded CEF, if input has paused, its phase now `Running`; `browser_start_deadline`
+    /// wakes the loop for it otherwise.
+    fn take_browser_if_due(&self) -> Option<Box<Loaded>> {
+        let mut engine = self.browser.engine.borrow_mut();
+        let Phase::Loaded(loaded) = &engine.phase else {
+            return None;
+        };
+        if Instant::now() < self.browser_may_start(loaded) {
+            return None;
+        }
+        match std::mem::replace(&mut engine.phase, Phase::Running) {
+            Phase::Loaded(loaded) => Some(loaded),
+            _ => None,
+        }
+    }
+
+    /// When the loop must wake to start CEF, loaded and waiting for input to pause; none while
+    /// nothing would start it then, so that a deadline passed does not wake it again and again.
+    pub(in crate::app) fn browser_start_deadline(&self) -> Option<Instant> {
+        if self.restart_holds() {
+            return None;
+        }
+        let engine = self.browser.engine.borrow();
+        let Phase::Loaded(loaded) = &engine.phase else {
+            return None;
+        };
+        let at = self.browser_may_start(loaded);
+        (at > Instant::now()).then_some(at)
+    }
+
+    /// Before the loop waits, so with no event waiting: starts CEF if it is loaded and input
+    /// has paused (B5c), and opens the page that waited (E9: the one long call is here, not in
+    /// a key's frame).
     pub(in crate::app) fn start_browser_when_idle(&mut self, event_loop: &Loop<'_>) {
         // The pump of a CEF that has ended for a restart that stayed stops here, as nothing
         // else holds the loop then.
@@ -315,15 +414,8 @@ impl App {
         if self.restart_holds() || self.is_leaving(event_loop) {
             return;
         }
-        let loaded = {
-            let mut engine = self.browser.engine.borrow_mut();
-            if !matches!(engine.phase, Phase::Loaded(_)) {
-                return;
-            }
-            match std::mem::replace(&mut engine.phase, Phase::Running) {
-                Phase::Loaded(loaded) => loaded,
-                _ => return,
-            }
+        let Some(loaded) = self.take_browser_if_due() else {
+            return;
         };
         let work = Rc::clone(&self.browser.engine);
         // No fallback of the pump's own: the engine keeps one while a page is open.
@@ -342,6 +434,8 @@ impl App {
             trial,
             extensions,
             prepared_in: _,
+            asked,
+            arrived,
         } = *loaded;
         // Held while CEF runs, so that no other start removes what it loads.
         self.browser.engine.borrow_mut().extensions = extensions;
@@ -360,8 +454,17 @@ impl App {
                 },
             )
         };
-        log::info!("CEF's initialize took {:?}", started.elapsed());
+        let initialized = Instant::now();
+        let initialize = initialized - started;
+        log::info!("CEF's initialize took {initialize:?}");
         let mut engine = self.browser.engine.borrow_mut();
+        let arrived = arrived.unwrap_or(started);
+        engine.starting = Some(Spans {
+            loading: arrived.saturating_duration_since(asked),
+            waited: started.saturating_duration_since(arrived),
+            initialize,
+            initialized,
+        });
         if let Some(trial) = trial {
             let failed = cef.as_ref().err().map(ToString::to_string);
             settle(&self.waker, trial, failed);
@@ -394,7 +497,26 @@ mod tests {
     use oso_browser::Keychain;
     use oso_platform::signature::Signer;
 
-    use super::{app_of, keychain_for};
+    use std::time::{Duration, Instant};
+
+    use super::{AT_MOST, QUIET, app_of, keychain_for, start_at};
+
+    #[test]
+    fn cef_starts_once_input_has_paused_or_at_most_two_seconds_after_its_load() {
+        let loaded = Instant::now();
+        let ms = Duration::from_millis;
+        // No input, or input long before: at once.
+        assert_eq!(start_at(loaded, None), loaded);
+        assert_eq!(start_at(loaded + ms(400), Some(loaded)), loaded + ms(400));
+        // Input just before or after the load: 300 ms after it.
+        assert_eq!(start_at(loaded + ms(100), Some(loaded)), loaded + QUIET);
+        assert_eq!(
+            start_at(loaded, Some(loaded + ms(50))),
+            loaded + ms(50) + QUIET
+        );
+        // Input that goes on: 2 s after the load.
+        assert_eq!(start_at(loaded, Some(loaded + ms(1900))), loaded + AT_MOST);
+    }
 
     #[test]
     fn only_a_signed_installed_oso_on_its_own_state_uses_the_keychain() {

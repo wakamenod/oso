@@ -216,7 +216,7 @@ impl App {
         self.start_preview_read();
         // A list built here after a listing ends a wait with no report.
         self.run_held_completion(event_loop);
-        // CEF starts here, when no event waits (ADR 0206, E9).
+        // CEF starts here, when no event waits and input has paused (ADR 0206, E9, B5c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.start_browser_when_idle(event_loop);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -268,6 +268,13 @@ impl App {
             return;
         }
 
+        // A key, the input method, the wheel or the mouse holds CEF's start back (ADR 0206,
+        // B5c); a move of the pointer that did nothing returns before it counts.
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        let input = matches!(
+            event,
+            Event::Key(_) | Event::Ime(_) | Event::Wheel { .. } | Event::Mouse(_)
+        );
         match event {
             // ---- Close window ----
             Event::CloseRequested => self.close_requested(event_loop),
@@ -329,6 +336,10 @@ impl App {
             Event::InputSource(source) => self.input_source_chosen(source),
             Event::Other => {}
         }
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        if input {
+            self.note_browser_input();
+        }
         self.after_event(event_loop);
         self.note_logging();
     }
@@ -367,6 +378,8 @@ impl App {
             self.held_starts_deadline(),
             self.hosting.natives.restart_resumes_deadline(),
             self.dictation_watch_deadline(),
+            #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+            self.browser_start_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             self.browser_install_deadline(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
