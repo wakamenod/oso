@@ -1567,6 +1567,7 @@ pub oso_core::editor::BrowserRequest::PageText(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::QuoteNext
 pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::RollBack
+pub oso_core::editor::BrowserRequest::RollBackQuestion
 pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest

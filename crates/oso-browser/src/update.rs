@@ -27,8 +27,10 @@ pub use install::{
     stage, waiting,
 };
 pub use note::{Identity, own_identity};
-pub use trial::{Startup, Swapped, Trial, roll_back, startup, swap_in};
-pub use whole::{AppBuild, AppError, AppReport, TOKEN_SERVICE, check_app};
+pub use trial::{
+    Startup, Swapped, Trial, installed_by_oso, release_trial, roll_back, startup, swap_in,
+};
+pub use whole::{AppBuild, AppError, AppReport, TOKEN_SERVICE, check_app, stage_app, waiting_app};
 
 use std::fmt;
 use std::fs;

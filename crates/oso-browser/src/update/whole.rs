@@ -14,11 +14,14 @@
 //! a number above this install's and a CEF not older. A build that passes waits in
 //! `browser/dist/<N>/`.
 //!
-//! Must not depend on: `install`'s staging or `trial`: nothing here touches `oso.app`.
+//! Must not depend on: `trial`; only `stage` touches `oso.app.new`, and nothing here `oso.app`.
 
 mod answer;
 mod index;
 mod kept;
+mod stage;
+
+pub use stage::stage_app;
 
 use std::fs;
 use std::io;
@@ -63,7 +66,7 @@ const MOST_BYTES: u64 = 2 << 30;
 /// How long tar, or spctl, may take.
 const MOST_TIME: Duration = Duration::from_secs(600);
 /// `browser/dist/`, where a verified dist waits.
-const DIR: &str = "dist";
+pub(super) const DIR: &str = "dist";
 /// The system's spctl, never one on `PATH`.
 const SPCTL: &str = "/usr/sbin/spctl";
 
@@ -199,7 +202,7 @@ pub(super) trait Verify {
 }
 
 /// The real checks: B7b's of the bundle, with the team and notarization asked, then spctl.
-struct Signed;
+pub(super) struct Signed;
 
 impl Verify for Signed {
     fn verify(&self, app: &Path, team: &str, work: &Path) -> Result<(), String> {
@@ -254,8 +257,42 @@ pub fn check_app(browser: &Path, app: &Path, now: SystemTime) -> Result<AppRepor
     )
 }
 
+/// The dist waiting in `browser` to be installed into the bundle `app`, this process's: one a
+/// check verified, numbered above `app`'s and not rolled back from. It reads the disk only.
+#[must_use]
+pub fn waiting_app(browser: &Path, app: &Path) -> Option<AppBuild> {
+    let own = own(app).ok()?;
+    let dir = browser.join(DIR);
+    let bad = read_bad(&dir);
+    waiting_in(&dir).filter(|w| w.number > own.number && !bad.contains(&w.number))
+}
+
+/// Checks that the bundle at `path` is signed for this process's own team as oso, and
+/// notarized: what a swap of a dist, in or back, asks of the copy (ADR 0212). It reads and
+/// hashes the bundle: never on the UI thread.
+///
+/// # Errors
+///
+/// What is wrong, in words for the person.
+pub(super) fn check_copy(path: &Path) -> Result<(), String> {
+    let team = signature::own_team()
+        .map_err(|e| e.to_string())?
+        .ok_or("this oso is signed for no team")?;
+    signature::check_notarized_by_team(path, &team, IDENTIFIER).map_err(|e| e.to_string())
+}
+
+/// Adds the dist numbered `number` to `browser/dist/bad`, so that it is never fetched or
+/// installed again.
+///
+/// # Errors
+///
+/// If it could not be written, in words for the person.
+pub(super) fn mark_bad(browser: &Path, number: u32) -> Result<(), String> {
+    kept::mark_bad(&browser.join(DIR), number).map_err(|e| e.to_string())
+}
+
 /// What the bundle `app` is, if it is a dist that updates itself.
-fn own(app: &Path) -> Result<Own, AppError> {
+pub(super) fn own(app: &Path) -> Result<Own, AppError> {
     if !install::is_distribution(app) {
         return Err(AppError::NotADist);
     }
@@ -348,7 +385,7 @@ pub(super) fn check_with(
     }
     let run = || -> Result<(), String> {
         let app = fetch(get, work.path(), repository, token, line)?;
-        check_app_bundle(verify, &app, own, line, work.path())?;
+        check_app_bundle(verify, &app, own, &Expected::of(line), work.path())?;
         keep(&dir, &app, line)
     };
     match run() {
@@ -436,12 +473,29 @@ fn fetch(
     Ok(app)
 }
 
+/// What a dist must say it is: its index line's number, version and CEF.
+pub(super) struct Expected<'a> {
+    pub(super) number: u32,
+    pub(super) version: &'a str,
+    pub(super) cef: &'a Version,
+}
+
+impl<'a> Expected<'a> {
+    fn of(line: &'a Line) -> Self {
+        Self {
+            number: line.number,
+            version: &line.version,
+            cef: &line.cef,
+        }
+    }
+}
+
 /// Checks the unpacked `app` against `own` and its index `line`.
-fn check_app_bundle(
+pub(super) fn check_app_bundle(
     verify: &dyn Verify,
     app: &Path,
     own: &Own,
-    line: &Line,
+    line: &Expected<'_>,
     work: &Path,
 ) -> Result<(), String> {
     let plist = read_plist(app).map_err(|e| format!("its Info.plist could not be read: {e}"))?;
@@ -452,17 +506,17 @@ fn check_app_bundle(
     if says("CFBundleVersion").and_then(|n| number(&n)) != Some(line.number) {
         return Err("its build number is not the index's".to_owned());
     }
-    if says("CFBundleShortVersionString").as_deref() != Some(line.version.as_str()) {
+    if says("CFBundleShortVersionString").as_deref() != Some(line.version) {
         return Err("its version is not the index's".to_owned());
     }
     if !install::is_distribution(app) {
         return Err("it is not marked as a dist".to_owned());
     }
     let cef = install::installed_version(app).and_then(|v| Version::parse(&v));
-    if cef.as_ref() != Some(&line.cef) {
+    if cef.as_ref() != Some(line.cef) {
         return Err("its CEF is not the index's".to_owned());
     }
-    if own.cef.as_ref().is_some_and(|own| line.cef < *own) {
+    if own.cef.as_ref().is_some_and(|own| line.cef < own) {
         return Err(format!(
             "its CEF {} is older than this oso's",
             line.cef.as_str()
@@ -484,6 +538,8 @@ fn read_headers(path: &Path) -> Answer {
     parse_headers(&String::from_utf8_lossy(&bytes))
 }
 
+#[cfg(test)]
+mod stand_ins;
 #[cfg(test)]
 #[path = "whole_tests.rs"]
 mod tests;

@@ -1,6 +1,6 @@
 //! What a dist's check keeps (ADR 0212): a verified dist waiting in `browser/dist/<N>/`, moved
 //! in whole, found again by a later check, and removed once it is no longer the one to wait;
-//! the numbers in `browser/dist/bad`; and the bundle's `Info.plist`, read strictly.
+//! the numbers in `browser/dist/bad`, read and added to; and the bundle's `Info.plist`, read strictly.
 //!
 //! Must not depend on: the fetching, the keychain or the signatures.
 
@@ -101,6 +101,30 @@ pub(super) fn prune(dir: &Path, keep: Option<u32>) {
             let _ = remove_tree(&item.path());
         }
     }
+}
+
+/// Adds `number` to `browser/dist/bad`, with `dir` `browser/dist/`, made if missing: that dist
+/// is never fetched or installed again.
+///
+/// # Errors
+///
+/// If the file could not be written.
+pub(super) fn mark_bad(dir: &Path, number: u32) -> io::Result<()> {
+    use std::io::Write as _;
+    match fs::DirBuilder::new().mode(0o700).create(dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    if read_bad(dir).contains(&number) {
+        return Ok(());
+    }
+    let mut file = fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join(BAD))?;
+    writeln!(file, "{number}")?;
+    file.sync_all()
 }
 
 /// The numbers `browser/dist/bad` names.

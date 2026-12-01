@@ -3,7 +3,11 @@
 //! swap `trying` and, once it returns, `ok`; at start, rolling back a build whose first
 //! `CefInitialize` never returned, and never installing it again; and the person's own rollback.
 //! Every step reads and writes the disk, so each runs off the UI thread. See [`super::note`]
-//! for the note these move along.
+//! for the note these move along. The same steps install a whole dist (ADR 0212, step 3),
+//! named `dist-N` in the note: its copies are checked for this process's team and Apple's
+//! notarization rather than as signed like this app, a dist rolled back from goes to
+//! `dist/bad`, and the build before, opened by hand from `oso.app.new` while the dist it
+//! replaced waits to be tried, rolls back too.
 //!
 //! Must not depend on: `list`, `fetch`, `unpack` or `sign`.
 
@@ -14,6 +18,7 @@ use oso_platform::signature;
 
 use super::note::{self, Note, State, new_of};
 use super::store::Store;
+use super::whole;
 use crate::fetching::remove_tree;
 
 /// A swap made for a restart, to undo if the new instance does not take over.
@@ -80,7 +85,7 @@ pub fn swap_in(
             new_of(app).display()
         ));
     }
-    signature::check_signed_like_this_app(&new_of(app))
+    check_copy(&before, &new_of(app))
         .map_err(|e| format!("{}: {e}; nothing was swapped", new_of(app).display()))?;
     end_cef().map_err(|why| format!("{why}; nothing was swapped"))?;
     file_meta::swap(app, &new_of(app)).map_err(|e| format!("cannot swap: {e}"))?;
@@ -127,20 +132,36 @@ pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Start
         }
         return found;
     }
+    let named = named(&note.version);
     match note.state {
+        // This process marked it, at its start or before loading CEF: a second look.
+        State::Trying if note.trying_here() => {}
         State::Trying => {
+            let why = format!("{named} did not finish starting, and will not be installed again");
+            found.browser_off = Some(roll_back_now(browser, &note, &why, &mut found.said));
+        }
+        // The build before a dist, opened by hand from `oso.app.new` while the dist waits to
+        // be tried: the dist did not start, as the person says by opening this one.
+        State::Swapped if dist(&note.version).is_some() && own == Some(note.at_new) => {
             let why = format!(
-                "CEF {} did not finish starting, and will not be installed again",
-                note.version
+                "{named} was not kept, as the oso before it was opened, and will not be installed again"
             );
             found.browser_off = Some(roll_back_now(browser, &note, &why, &mut found.said));
+        }
+        // A dist is on trial from its own start (ADR 0212): marked `trying` by this process, it
+        // is rolled back by the next start if this one ends before its browser has started.
+        State::Swapped if dist(&note.version).is_some() && own == Some(note.at_app) => {
+            if note::write(browser, &note.tried_here()).is_ok() {
+                found.said.push(format!(
+                    "oso: this is {named}, on trial until its browser has started; browser-rollback goes back"
+                ));
+            }
         }
         // This process came from the build rolled back from: it keeps the browser off, and
         // the copy it runs from stays until the next start.
         State::Discard if own.is_some() && own == Some(note.at_new) => {
             found.browser_off = Some(format!(
-                "CEF {} was rolled back from; oso-restart runs the build before",
-                note.version
+                "{named} was rolled back from; oso-restart runs the build before"
             ));
         }
         State::Discard => {
@@ -149,17 +170,16 @@ pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Start
             }
         }
         State::Staged => found.said.push(format!(
-            "Browser: CEF {} is ready in {}; oso-restart installs it",
-            note.version,
+            "{}: {named} is ready in {}; oso-restart installs it",
+            prefix(&note.version),
             new_of(app).display()
         )),
         State::Back => found.said.push(format!(
-            "Browser: oso-restart rolls back from CEF {}",
-            note.version
+            "{}: oso-restart rolls back from {named}",
+            prefix(&note.version)
         )),
         State::Swapped => found.said.push(format!(
-            "Browser: oso.app holds CEF {} now; the first page starts it, and browser-rollback goes back",
-            note.version
+            "Browser: oso.app holds {named} now; the first page starts it, and browser-rollback goes back"
         )),
         State::Kept => {}
     }
@@ -169,16 +189,15 @@ pub fn startup(browser: &Path, app: &Path, own: Option<note::Identity>) -> Start
 /// Rolls back from the build `note` names, which failed: marks it bad, swaps `oso.app.new`
 /// back in if it is signed as this app is, and gives why the browser stays off, `why` first.
 fn roll_back_now(browser: &Path, note: &Note, why: &str, said: &mut Vec<String>) -> String {
-    let store = Store::open(browser);
-    if let Err(e) = store.as_ref().map(|s| s.mark_bad(&note.version)) {
+    let prefix = prefix(&note.version);
+    if let Err(e) = mark_bad(browser, &note.version) {
         said.push(format!(
-            "Browser: CEF {} could not be marked bad: {e}",
-            note.version
+            "{prefix}: {} could not be marked bad: {e}",
+            named(&note.version)
         ));
     }
     let new = new_of(&note.app);
-    let back = signature::check_signed_like_this_app(&new)
-        .map_err(|e| e.to_string())
+    let back = check_copy(note, &new)
         .and_then(|()| file_meta::swap(&note.app, &new).map_err(|e| e.to_string()));
     let off = match back {
         Ok(()) => {
@@ -187,11 +206,63 @@ fn roll_back_now(browser: &Path, note: &Note, why: &str, said: &mut Vec<String>)
         }
         Err(e) => {
             let _ = note::remove(browser);
-            format!("{why}; the build before could not be put back ({e}): run `just install`")
+            let again = if dist(&note.version).is_some() {
+                "unzip the dist before into ~/Applications"
+            } else {
+                "run `just install`"
+            };
+            format!("{why}; the build before could not be put back ({e}): {again}")
         }
     };
-    said.push(format!("Browser: {off}"));
+    said.push(format!("{prefix}: {off}"));
     off
+}
+
+/// A dist's number, if `version` names one as the note does, `dist-N`.
+fn dist(version: &str) -> Option<u32> {
+    version
+        .strip_prefix("dist-")
+        .and_then(|n| n.parse().ok())
+        .filter(|n| *n > 0)
+}
+
+/// What the note's `version` is, for the person: `CEF <version>`, or `oso dist-N`.
+fn named(version: &str) -> String {
+    if dist(version).is_some() {
+        format!("oso {version}")
+    } else {
+        format!("CEF {version}")
+    }
+}
+
+/// How a line about the note's `version` starts in `*Messages*`.
+fn prefix(version: &str) -> &'static str {
+    if dist(version).is_some() {
+        "oso"
+    } else {
+        "Browser"
+    }
+}
+
+/// Checks the copy at `path` of what `note` installs: a dist's for this process's team and
+/// Apple's notarization, a CEF build's as signed like this app.
+fn check_copy(note: &Note, path: &Path) -> Result<(), String> {
+    if dist(&note.version).is_some() {
+        whole::check_copy(path)
+    } else {
+        signature::check_signed_like_this_app(path).map_err(|e| e.to_string())
+    }
+}
+
+/// Marks what `note` names never to be installed again: a dist in `dist/bad`, a CEF build in
+/// `cef/bad`.
+fn mark_bad(browser: &Path, version: &str) -> Result<(), String> {
+    match dist(version) {
+        Some(number) => whole::mark_bad(browser, number),
+        None => Store::open(browser)
+            .and_then(|s| s.mark_bad(version))
+            .map_err(|e| e.to_string()),
+    }
 }
 
 /// The first `CefInitialize` after a build was swapped in, marked `trying` until it is
@@ -212,11 +283,19 @@ impl Trial {
     pub fn begin(browser: &Path, app: &Path) -> Option<Self> {
         let _lock = note::lock(browser).ok()?;
         let note = note::read(browser).ok()??;
-        if note.state != State::Swapped || !note.holds(app) {
+        if !note.holds(app) {
             return None;
         }
-        let trying = note.now(State::Trying);
-        note::write(browser, &trying).ok()?;
+        let trying = match note.state {
+            State::Swapped => {
+                let trying = note.tried_here();
+                note::write(browser, &trying).ok()?;
+                trying
+            }
+            // A dist this process marked at its start (ADR 0212).
+            State::Trying if note.trying_here() => note,
+            _ => return None,
+        };
         Some(Self {
             browser: browser.to_path_buf(),
             note: trying,
@@ -237,7 +316,9 @@ impl Trial {
             return;
         };
         let _ = note::write(&self.browser, &self.note.now(State::Kept));
-        if let Ok(store) = Store::open(&self.browser) {
+        if dist(&self.note.version).is_none()
+            && let Ok(store) = Store::open(&self.browser)
+        {
             let _ = store.installed(&self.note.version);
         }
     }
@@ -250,8 +331,8 @@ impl Trial {
         let mut said = Vec::new();
         if let Ok(_lock) = note::lock(&self.browser) {
             let why = format!(
-                "CEF {} failed to start ({why}), and will not be installed again",
-                self.note.version
+                "{} failed to start ({why}), and will not be installed again",
+                named(&self.note.version)
             );
             roll_back_now(&self.browser, &self.note, &why, &mut said);
         }
@@ -265,9 +346,41 @@ impl Drop for Trial {
             return;
         }
         if let Ok(_lock) = note::lock(&self.browser) {
-            let _ = note::write(&self.browser, &self.note.now(State::Swapped));
+            put_back_unsettled(&self.browser);
         }
     }
+}
+
+/// Puts back `swapped` if the note in `browser` is `trying` by this process, which ends with
+/// the trial unsettled; a note another process wrote, or this one settled, stays.
+fn put_back_unsettled(browser: &Path) {
+    if let Ok(Some(note)) = note::read(browser)
+        && note.trying_here()
+    {
+        let _ = note::write(browser, &note.now(State::Swapped));
+    }
+}
+
+/// At oso's exit: a trial this process holds and never settled, as when it ends before its
+/// browser started, goes back to `swapped`, to be tried again at the next start rather than
+/// taken for one that ended by failing. It tries the note's lock briefly, so as not to hold up
+/// the exit; an exit it misses rolls the build back at the next start.
+pub fn release_trial(browser: &Path) {
+    if let Ok(Some(_lock)) = note::try_lock(browser) {
+        put_back_unsettled(browser);
+    }
+}
+
+/// What oso installed last into the bundle `app`, as the note in `browser` names it (a CEF
+/// version, or `dist-N`), while it can be rolled back: for `browser-rollback`'s question to name.
+#[must_use]
+pub fn installed_by_oso(browser: &Path, app: &Path) -> Option<String> {
+    let _lock = note::lock(browser).ok()?;
+    note::read(browser)
+        .ok()
+        .flatten()
+        .filter(|n| matches!(n.state, State::Kept | State::Swapped) && n.holds(app))
+        .map(|n| n.version)
 }
 
 /// `browser-rollback`, once the person agreed: marks the build the bundle `app` holds bad, and
@@ -283,11 +396,9 @@ pub fn roll_back(browser: &Path, app: &Path) -> Result<String, String> {
         .map_err(|e| e.to_string())?
         .filter(|n| matches!(n.state, State::Kept | State::Swapped) && n.holds(app))
         .ok_or("no build installed by oso can be rolled back here: oso.app.new is not its copy")?;
-    signature::check_signed_like_this_app(&new_of(app))
-        .map_err(|e| format!("{}: {e}", new_of(app).display()))?;
-    Store::open(browser)
-        .and_then(|s| s.mark_bad(&note.version))
-        .map_err(|e| format!("cannot mark CEF {} bad: {e}", note.version))?;
+    check_copy(&note, &new_of(app)).map_err(|e| format!("{}: {e}", new_of(app).display()))?;
+    mark_bad(browser, &note.version)
+        .map_err(|e| format!("cannot mark {} bad: {e}", named(&note.version)))?;
     note::write(browser, &note.now(State::Back)).map_err(|e| e.to_string())?;
     Ok(note.version)
 }

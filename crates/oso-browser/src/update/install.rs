@@ -278,6 +278,7 @@ pub(super) fn stage_with(
                 app: app.to_path_buf(),
                 at_app,
                 at_new,
+                by: None,
             };
             let _lock = note::lock(store.browser()).map_err(|e| e.to_string())?;
             note::write(store.browser(), &note).map_err(|e| format!("the install's note: {e}"))
@@ -290,7 +291,7 @@ pub(super) fn stage_with(
 
 /// Removes `oso.app.new` if the note in `browser` names it as oso's own copy, a rollback
 /// kept or a staged build replaced; refuses one oso did not make.
-fn clear_new(browser: &Path, app: &Path, new: &Path) -> Result<(), String> {
+pub(super) fn clear_new(browser: &Path, app: &Path, new: &Path) -> Result<(), String> {
     if fs::symlink_metadata(new).is_err() {
         return Ok(());
     }

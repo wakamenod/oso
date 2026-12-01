@@ -1,6 +1,6 @@
 # 0212. A dist updates itself
 
-- Status: Accepted (the author, 2026-12-02); steps 1 and 2 built
+- Status: Accepted (the author, 2026-12-02); steps 1, 2 and 3 built
 - Date: 2026-12-02
 
 ## Context
@@ -116,8 +116,9 @@ In a new private directory of the state directory's `dist/`, all off the UI thre
 
 ### Installing, trying and rolling back
 
-- **Staging, on yes:** the kept app is checked again as above, then cloned (or copied, on
-  another volume) to `oso.app.new` beside the running bundle. It is not signed again. If the
+- **Staging, on yes:** the kept app is checked again as above, then moved, by a rename, to
+  `oso.app.new` beside the running bundle (oso-2's choice, 2026-12-02: on another volume than
+  the state directory, it says so and stops). It is not signed again. If the
   bundle's folder cannot be written (`/Applications` without admin rights), it says so and
   stops: a dist that updates itself lives in `~/Applications`.
 - **The swap:** B7b's, at `oso-restart`: the note (`browser/install`) gains the kind `app`;
@@ -130,8 +131,10 @@ In a new private directory of the state directory's `dist/`, all off the UI thre
 - **A dist that cannot start at all** cannot roll itself back. The build before is
   `oso.app.new` beside it until the next install, and opening it rolls back, as its own start
   finds `trying`. The docs say so.
-- **By hand:** `dist-rollback` (`Person`, `y`/`n`) marks N bad; the next `oso-restart` swaps the
-  build before in.
+- **By hand:** `browser-rollback` (`Person`, `y`/`n`) rolls back from whatever oso installed
+  last, a CEF build or a dist, naming it in its question (oso-2's choice, 2026-12-02, in place
+  of a `dist-rollback` of its own): it marks N bad, and the next `oso-restart` swaps the build
+  before in.
 - One install at a time, CEF's or the app's, under `browser/lock`.
 
 ### Where the code goes
@@ -145,8 +148,8 @@ In a new private directory of the state directory's `dist/`, all off the UI thre
   the account and the password; `oso_platform::signature::{own_team,
   check_notarized_by_team}`.
 - In oso: the wiring on the updater's thread, the question, and the commands
-  `dist-update-check`, `dist-update-install`, `dist-update-install-answer`, `dist-rollback`,
-  `dist-rollback-confirmed`, all `Person` and with no key.
+  `dist-update-check` and `dist-update-install`, both `Person` and with no key; the answer and
+  the rollback are B7b's `browser-update-install-answer` and `browser-rollback`.
 - `packaging/macos`: `OSO_DIST_NUMBER` in `just dist` and `app-bundle.sh assemble`, in
   `dist-build.sh` and in `dist-publish.sh`.
 
@@ -231,6 +234,65 @@ Each its own pull request:
   address. The real signature checks refuse an unsigned stand-in; the Security framework reads
   the `notarized` requirement. Not tried: GitHub, a real dist, and the keychain item's dialog
   on the work Mac (the "Unknown" above).
+
+#### As built (step 3, 2026-12-02)
+
+- **First, the token's copies:** `answer::request` writes the curl configuration into one
+  buffer of the length it needs, counted first, from borrowed pieces, so that no buffer grows
+  and leaves a copy of the token behind; a test checks the bytes.
+- **The note** stays as B7b wrote it: a version `dist-N` marks a dist's install. For one,
+  `swap_in`, the rollback at start and `browser-rollback` check the copy with
+  `check_notarized_by_team` and this process's team (`whole::check_copy`), not as signed like
+  this app, and mark N in `dist/bad`, not `cef/bad`; `Trial::done` takes no CEF build off
+  `pending`. Lines about a dist start `oso:` and name it `oso dist-N`.
+- **The question:** B7b's, with what it offers a CEF build or a dist (`install/offer.rs`). A
+  dist is asked about with no list fetched, its SHA-256 the verified one. A check that verified
+  a dist, and the updater's look at start (`update::waiting_app`), offer it. In a dist,
+  `browser-update-install` asks about the dist too, as a dist installs no CEF build by itself;
+  `dist-update-install` runs the same command. A `no` is kept by `dist-N`.
+- **Staging** (`update::stage_app`, `whole/stage.rs`), holding `browser/lock` and then the
+  note's lock: the dist still waits, is above this install and not in `dist/bad`; it is checked
+  again in full (signature, notarization, spctl, entitlements, `Info.plist`, `cef-version`);
+  `oso.app.new` is cleared only if the note names it as oso's (B7b's rule); the dist is renamed
+  there, an error saying another volume or a folder oso cannot write in words for the person;
+  it is checked again there, and the note says `staged`. Any failure after the rename removes
+  `oso.app.new`; one before leaves the dist waiting.
+- **Trying, as decided:** a dist is on trial from its own start until its first
+  `CefInitialize` returns. The new instance's `startup` finds the note `swapped`, with its own
+  executable the note's `oso.app`, and marks it `trying` with a new line, `by <pid>`, this
+  process's id; the loader's `Trial::begin` takes that trial over, and `done` marks it `ok`.
+  `startup` runs twice in a process (the updater's thread and the loader), so a `trying` by this
+  process is a second look and does nothing; one by another process is a process that ended
+  before its trial settled, and is rolled back: N to `dist/bad`, the build before swapped back,
+  the note `discard`. A clean exit with the trial unsettled (`update::release_trial`, from
+  `ending`, trying the note's lock for at most 250 ms) and a `Trial` dropped unsettled put
+  back `swapped` only if the note is still `trying` by this process, so that the next start
+  tries again; an exit that misses the lock rolls back at the next start. A later process that
+  gets the same id, which macOS rarely gives, tries the build once more rather than rolling it
+  back. CEF's trial marks its `trying` by process too, so a second `startup` after the loader's
+  `begin` no longer takes its own trial for a failed one; a note an older oso wrote, with no
+  `by`, is read as before. The build before, opened from `oso.app.new` while the dist is
+  `swapped` (its executable the note's `oso.app.new`), rolls the dist back too. The old instance
+  still undoes the swap if the new one does not take over. (oso-2 asked for this in place of a
+  first attempt that kept B7b's trial from `CefInitialize` only, 2026-12-02.)
+- **The rollback's question** is the host's now: `browser-rollback` asks it through
+  `BrowserRequest::RollBackQuestion`, naming what the note says oso installed last
+  (`update::installed_by_oso`, read by the updater's thread at start), `CEF <version>` or
+  `oso dist-N`.
+- **New public items:** `oso_browser::update::{stage_app, waiting_app, installed_by_oso,
+  release_trial}`;
+  oso-core's `BrowserRequest::RollBackQuestion`. Command: `dist-update-install` (`Person`, no
+  key).
+- **Checked** by unit tests: a waiting dist moved beside a stand-in running app and noted
+  staged as `dist-8`, and then no longer waiting; refused when not waiting, not above this
+  install, not checking out (left waiting), beside an `oso.app.new` oso did not make (left
+  there), or rolled back from; the build before, opened by hand, rolling the dist back and
+  marking it bad; a dist marked `trying` by its own start, a second look doing nothing, and the
+  trial settled by `begin` and `done`; a trial released at exit or dropped unsettled put back
+  to `swapped`, a release leaving another process's alone, and one by another process rolled
+  back; the note's `by` line; CEF's crash test with the next start another process; the
+  question's and the rollback's names. Not tried: a real swap of a signed, notarized dist, which needs the
+  author's key, and a window: no session ran the question.
 
 ## Changes to accepted ADRs
 

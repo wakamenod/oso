@@ -155,9 +155,19 @@ security set-generic-password-partition-list -S apple-tool:,teamid:TEAMID -s io.
 
 When a newer dist is listed, oso fetches it, checks its size and SHA-256 against the index,
 unpacks it, and checks that it is signed by the same team as the oso you run, notarized by
-Apple, and the build the index names. `*Messages*` then says that it waits; installing it comes
-with a later oso. It also says when the token expires within 14 days, and when GitHub refuses
-it. `[browser] update = "off"` stops the daily look, as it does for CEF.
+Apple, and the build the index names. `*Messages*` says so, and once you have typed nothing for
+a few seconds oso asks `Install oso VERSION (dist-N, CEF …, SHA-256 …) and restart?`;
+`dist-update-install` asks at once. On `yes` it checks the dist again, moves it to
+`oso.app.new` beside your `oso.app`, checks it there, and restarts into it. It also says when
+the token expires within 14 days, and when GitHub refuses it. `[browser] update = "off"` stops
+the daily look, as it does for CEF.
+
+The new dist is on trial until its browser has started once: if it ends before then, as by a
+crash, the next start puts the oso before back and never installs that dist again. The oso
+before stays in `oso.app.new`, and `browser-rollback` asks whether to roll back from
+`oso dist-N` and, on `y`, restarts into it. If the new dist cannot even start, open
+`~/Applications/oso.app.new`: the oso before, opened so while the new one is on trial, rolls
+it back itself.
 
 ## Run
 

@@ -1,5 +1,5 @@
-//! Installing a verified CEF build and rolling one back (ADR 0206, step B7b), on the UI
-//! thread: asking the person, as "Updates and signing" says (the one question that opens from a
+//! Installing a verified CEF build, or in a dist a verified newer dist (ADR 0212, step 3), and
+//! rolling one back (ADR 0206, step B7b), on the UI thread: asking the person, as "Updates and signing" says (the one question that opens from a
 //! background result, amending ADR 0072), only once oso's window has the keyboard and nothing
 //! was typed for [`IDLE`], with keys in its first [`DEAF`] and key repeats dropped; then the
 //! staging thread, `oso-browser-install`, and the restart that swaps the staged copy in. What
@@ -8,17 +8,20 @@
 //! Must not depend on: files or processes; the threads and oso-browser's updater touch them.
 
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use oso_browser::update::{self, Identity, Step, Waiting};
+use oso_browser::update::{self, AppBuild, Identity, Step, Waiting};
 use oso_core::editor::BrowserRequest;
 use oso_core::minibuffer::{Kind, PromptId};
 
 use crate::app::browser::Told;
 use crate::app::{App, UserEvent};
-use crate::carry::going::{Before, Undo};
 use crate::commands::browser::INSTALL_ANSWER;
+
+mod offer;
+mod swap;
+
+use offer::{Asked, Offer, named_installed};
 
 /// How long the person must have typed nothing before the question opens on its own.
 const IDLE: Duration = Duration::from_secs(3);
@@ -35,6 +38,10 @@ pub enum Event {
     Found {
         said: Vec<String>,
         waiting: Option<String>,
+        /// In a dist, the newer dist that waits (ADR 0212).
+        app: Option<AppBuild>,
+        /// What oso installed last and may roll back, as the note names it, when looked at.
+        installed: Option<Option<String>>,
         /// Whether this oso is a distribution, updated as a whole app (ADR 0205), when looked
         /// at.
         whole_app: Option<bool>,
@@ -45,8 +52,8 @@ pub enum Event {
     Confirmed(Result<Waiting, String>),
     /// Staging reached `Step`.
     Step(Step),
-    /// Staging ended: the version staged, or why not.
-    Staged(Result<String, String>),
+    /// Staging ended, or why not.
+    Staged(Result<(), String>),
     /// The person's rollback was prepared: the version rolled back from, or why not.
     RolledBack(Result<String, String>),
 }
@@ -54,8 +61,8 @@ pub enum Event {
 /// The install, as the UI thread holds it.
 #[derive(Default)]
 pub(in crate::app) struct BrowserInstall {
-    /// The version waiting, to ask about.
-    offered: Option<String>,
+    /// What waits, to ask about.
+    offered: Option<Offer>,
     /// What the list fetched for the question gave it, and when.
     confirmed: Option<(Waiting, Instant)>,
     /// The list is being fetched for the question.
@@ -63,8 +70,12 @@ pub(in crate::app) struct BrowserInstall {
     /// The list could not be fetched, or did not give the build: not asked on its own until
     /// the next check.
     unreachable: bool,
-    /// The versions the person said `no` to in this instance: not asked on their own again.
+    /// What the person said `no` to in this instance, by [`Offer::key`]: not asked on its own
+    /// again.
     declined: Vec<String>,
+    /// What oso installed last and may roll back, as the note names it: a CEF version or
+    /// `dist-N`.
+    installed: Option<String>,
     /// The question, while open.
     open: Option<Opened>,
     /// A command asked for the question: it opens at once.
@@ -72,7 +83,7 @@ pub(in crate::app) struct BrowserInstall {
     /// This oso is a distribution, updated as a whole app: no CEF build is installed by itself
     /// (ADR 0205).
     whole_app: bool,
-    /// The version being staged, and the step it reached.
+    /// What is being staged, for the person, and the step it reached.
     staging: Option<(String, Option<Step>)>,
     /// This process's executable as read at start, before any swap, for the loader's
     /// [`update::startup`].
@@ -86,7 +97,7 @@ pub(in crate::app) struct BrowserInstall {
 struct Opened {
     prompt: PromptId,
     at: Instant,
-    waiting: Waiting,
+    waiting: Asked,
 }
 
 /// `browser/` under the state directory.
@@ -95,6 +106,12 @@ fn browser_dir() -> Option<PathBuf> {
 }
 
 impl BrowserInstall {
+    /// A check verified `build`, a newer dist: it is what the question asks about (ADR 0212).
+    pub(in crate::app) fn offer_app(&mut self, build: AppBuild) {
+        self.offered = Some(Offer::App(build));
+        self.unreachable = false;
+    }
+
     /// This process's executable as read at start, before any swap: what the browser's loader
     /// gives [`update::startup`] before it loads CEF.
     pub(in crate::app) fn own(&self) -> Option<Identity> {
@@ -109,6 +126,8 @@ impl App {
             Event::Found {
                 said,
                 waiting,
+                app,
+                installed,
                 whole_app,
                 own,
             } => {
@@ -118,48 +137,58 @@ impl App {
                 if let Some(whole_app) = whole_app {
                     self.browser.install.whole_app = whole_app;
                 }
+                if let Some(installed) = installed {
+                    self.browser.install.installed = installed;
+                }
                 for line in said {
                     self.editor.message(line);
                 }
-                if waiting.is_some() {
-                    self.browser.install.offered = waiting;
+                let offer = app.map(Offer::App).or(waiting.map(Offer::Cef));
+                if offer.is_some() {
+                    self.browser.install.offered = offer;
                     self.browser.install.unreachable = false;
                 }
             }
             Event::Confirmed(result) => self.install_confirmed(result),
             Event::Step(step) => {
-                if let Some((version, at)) = &mut self.browser.install.staging {
+                if let Some((named, at)) = &mut self.browser.install.staging {
                     *at = Some(step);
                     self.editor
-                        .echo(format!("Browser: installing CEF {version}: {step}…"));
+                        .echo(format!("Browser: installing {named}: {step}…"));
                 }
             }
             Event::Staged(result) => {
-                let step = self
+                let (named, step) = self
                     .browser
                     .install
                     .staging
                     .take()
-                    .and_then(|(_, step)| step);
+                    .unwrap_or_else(|| ("the update".to_owned(), None));
+                let prefix = if named.starts_with("oso ") {
+                    "oso"
+                } else {
+                    "Browser"
+                };
                 match result {
-                    Ok(version) => {
+                    Ok(()) => {
                         self.browser.install.offered = None;
                         self.editor.message(format!(
-                            "Browser: CEF {version} is signed and checked in oso.app.new; restarting to install it"
+                            "{prefix}: {named} is checked in oso.app.new; restarting to install it"
                         ));
                         self.begin_restart();
                     }
                     Err(why) => {
                         let at = step.map_or_else(String::new, |s| format!(" while {s}"));
                         self.editor.message(format!(
-                            "Browser: installing CEF failed{at}: {why}; oso.app is unchanged"
+                            "{prefix}: installing {named} failed{at}: {why}; oso.app is unchanged"
                         ));
                     }
                 }
             }
             Event::RolledBack(Ok(version)) => {
+                let (prefix, named) = named_installed(&version);
                 self.editor.message(format!(
-                    "Browser: CEF {version} will not be installed again; restarting to roll back from it"
+                    "{prefix}: {named} will not be installed again; restarting to roll back from it"
                 ));
                 self.begin_restart();
             }
@@ -186,6 +215,7 @@ impl App {
                 BrowserRequest::InstallQuestion => self.browser.install.asked = true,
                 BrowserRequest::InstallAnswer(yes) => self.install_answered(*yes),
                 BrowserRequest::RollBack => self.start_rollback(),
+                BrowserRequest::RollBackQuestion => self.ask_rollback(),
                 BrowserRequest::AddressPrompt { .. }
                 | BrowserRequest::Open(_)
                 | BrowserRequest::Go { .. }
@@ -245,11 +275,16 @@ impl App {
         }
     }
 
-    fn declined(&mut self, waiting: &Waiting) {
-        self.browser.install.declined.push(waiting.version.clone());
+    fn declined(&mut self, waiting: &Asked) {
+        self.browser.install.declined.push(waiting.key());
+        let again = match waiting {
+            Asked::Cef(_) => "browser-update-install",
+            Asked::App(_) => "dist-update-install",
+        };
         self.editor.message(format!(
-            "Browser: CEF {} stays waiting; M-x browser-update-install asks again",
-            waiting.version
+            "{}: {} stays waiting; M-x {again} asks again",
+            waiting.prefix(),
+            waiting.named()
         ));
     }
 
@@ -267,14 +302,16 @@ impl App {
         let asked = install.asked;
         if asked && install.staging.is_some() {
             self.browser.install.asked = false;
-            self.editor
-                .message("Browser: a CEF build is being installed");
+            self.editor.message("Browser: an update is being installed");
             return;
         }
-        if asked && install.whole_app {
+        // A dist installs no CEF build by itself, only a newer dist (ADR 0212).
+        if asked && install.whole_app && !matches!(install.offered, Some(Offer::App(_))) {
             self.browser.install.asked = false;
-            self.editor
-                .message(format!("Browser: {}", update::DISTRIBUTION_SAYS));
+            self.editor.message(format!(
+                "oso: no verified dist waits; dist-update-check looks for one ({})",
+                update::DISTRIBUTION_SAYS
+            ));
             return;
         }
         if asked && install.offered.is_none() {
@@ -284,7 +321,7 @@ impl App {
             );
             return;
         }
-        let Some(version) = install.offered.clone() else {
+        let Some(offer) = install.offered.clone() else {
             return;
         };
         let busy = self.editor.prompt().is_some()
@@ -294,13 +331,22 @@ impl App {
             || install.staging.is_some();
         let now = Instant::now();
         let on_its_own = Asking {
-            declined: install.declined.contains(&version),
+            declined: install.declined.contains(&offer.key()),
             typed_at: install.typed_at,
             focused: self.terminals.focused,
         };
         if !(asked || (!install.unreachable && on_its_own.due(now))) || busy {
             return;
         }
+        // A dist was verified here, its SHA-256 with it: nothing is fetched for the question.
+        let version = match offer {
+            Offer::App(build) => {
+                self.browser.install.asked = false;
+                self.open_install_question(Asked::App(build));
+                return;
+            }
+            Offer::Cef(version) => version,
+        };
         let fresh = install
             .confirmed
             .as_ref()
@@ -309,7 +355,7 @@ impl App {
         match fresh {
             Some(waiting) => {
                 self.browser.install.asked = false;
-                self.open_install_question(waiting);
+                self.open_install_question(Asked::Cef(waiting));
             }
             None if !install.confirming => self.start_confirming(version),
             None => {}
@@ -326,7 +372,7 @@ impl App {
             Err(why) => {
                 install.unreachable = true;
                 install.confirmed = None;
-                let version = install.offered.clone().unwrap_or_default();
+                let version = install.offered.as_ref().map(Offer::key).unwrap_or_default();
                 let said = format!(
                     "Browser: CEF {version} waits, but oso does not ask about it now: {why}"
                 );
@@ -360,22 +406,36 @@ impl App {
     /// When the question would open on its own, if a build waits.
     pub(in crate::app) fn browser_install_deadline(&self) -> Option<Instant> {
         let install = &self.browser.install;
-        let version = install.offered.as_ref()?;
+        let key = install.offered.as_ref()?.key();
         let open = install.open.is_none()
             && install.staging.is_none()
             && !install.unreachable
-            && !install.declined.contains(version);
+            && !install.declined.contains(&key);
         open.then(|| install.typed_at.map(|at| at + IDLE)).flatten()
     }
 
-    fn open_install_question(&mut self, waiting: Waiting) {
-        let label = format!(
-            "Install CEF {} (SHA-256 {}) and restart? (yes or no) ",
-            waiting.version, waiting.sha256
-        );
+    fn open_install_question(&mut self, waiting: Asked) {
+        let label = match &waiting {
+            Asked::Cef(cef) => format!(
+                "Install CEF {} (SHA-256 {}) and restart? (yes or no) ",
+                cef.version, cef.sha256
+            ),
+            Asked::App(build) => format!(
+                "Install oso {} (dist-{}, CEF {}, SHA-256 {}) and restart? (yes or no) ",
+                build.version,
+                build.number,
+                build.cef,
+                build.sha256.get(..16).unwrap_or(&build.sha256)
+            ),
+        };
+        let sha256 = match &waiting {
+            Asked::Cef(cef) => &cef.sha256,
+            Asked::App(build) => &build.sha256,
+        };
         self.editor.note(format!(
-            "Browser: asked whether to install CEF {} (SHA-256 {})",
-            waiting.version, waiting.sha256
+            "{}: asked whether to install {} (SHA-256 {sha256})",
+            waiting.prefix(),
+            waiting.named()
         ));
         let opened = self
             .dispatcher
@@ -408,15 +468,14 @@ impl App {
     }
 
     /// Starts staging `waiting` on a thread of its own.
-    fn start_staging(&mut self, waiting: Waiting) {
+    fn start_staging(&mut self, waiting: Asked) {
         let (Some(browser), Some(app)) = (browser_dir(), update::own_bundle()) else {
             self.editor
                 .message("Browser: this oso is not an installed oso.app; nothing is installed");
             return;
         };
-        let version = waiting.version.clone();
+        let (named, prefix) = (waiting.named(), waiting.prefix());
         let waker = self.waker.clone();
-        let staged = version.clone();
         let started = std::thread::Builder::new()
             .name("oso-browser-install".into())
             .spawn(move || {
@@ -424,68 +483,27 @@ impl App {
                 let mut progress = |step| {
                     sender.send(UserEvent::Browser(Told::Install(Event::Step(step))));
                 };
-                let result = update::stage(&browser, &app, &waiting, &mut progress);
-                waker.send(UserEvent::Browser(Told::Install(Event::Staged(
-                    result.map(|()| staged),
-                ))));
+                let result = match &waiting {
+                    Asked::Cef(cef) => update::stage(&browser, &app, cef, &mut progress),
+                    // A dist is checked again and moved, not signed: no steps to tell.
+                    Asked::App(build) => {
+                        update::stage_app(&browser, &app, build.number).map(|_| ())
+                    }
+                };
+                waker.send(UserEvent::Browser(Told::Install(Event::Staged(result))));
             });
         match started {
             Ok(_) => {
-                self.browser.install.staging = Some((version.clone(), None));
                 self.editor
-                    .message(format!("Browser: installing CEF {version}…"));
+                    .message(format!("{prefix}: installing {named}…"));
+                self.browser.install.staging = Some((named, None));
             }
             Err(e) => self
                 .editor
                 .message(format!("Browser: the install did not start: {e}")),
         }
     }
-
-    /// Prepares the person's rollback on a thread of its own.
-    fn start_rollback(&mut self) {
-        let (Some(browser), Some(app)) = (browser_dir(), update::own_bundle()) else {
-            self.editor
-                .message("Browser: this oso is not an installed oso.app; nothing is rolled back");
-            return;
-        };
-        let waker = self.waker.clone();
-        let started = std::thread::Builder::new()
-            .name("oso-browser-rollback".into())
-            .spawn(move || {
-                let result = update::roll_back(&browser, &app);
-                waker.send(UserEvent::Browser(Told::Install(Event::RolledBack(result))));
-            });
-        if let Err(e) = started {
-            self.editor
-                .message(format!("Browser: the rollback did not start: {e}"));
-        }
-    }
-
-    /// What the restart's thread runs before the new instance starts: the swap of a staged
-    /// build, or of the build before for a rollback, undone if this instance stays. Only for a
-    /// swap that happens does it ask the UI thread to end CEF first, and wait for it: no helper
-    /// of this instance may start from the swapped bundle (ADR 0206, B2).
-    pub(in crate::app) fn browser_swap(&self) -> Option<Before> {
-        let (browser, app) = (browser_dir()?, update::own_bundle()?);
-        let waker = self.waker.clone();
-        Some(Before(Arc::new(move || {
-            let end_cef = || {
-                let (reply, ended) = std::sync::mpsc::channel();
-                waker.send(UserEvent::Browser(Told::EndForSwap(reply)));
-                ended
-                    .recv_timeout(END_FOR_SWAP)
-                    .map_err(|_| "the browser did not end".to_owned())?
-            };
-            Ok(update::swap_in(&browser, &app, end_cef)?
-                .map(|swapped| Box::new(move || swapped.undo()) as Undo))
-        })))
-    }
 }
-
-/// How long the restart's thread waits for the UI thread to end CEF before a swap: the pages'
-/// [`CLOSE_LIMIT`](crate::app::browser::CLOSE_LIMIT), `CefShutdown`, and room for the UI thread
-/// to come round.
-const END_FOR_SWAP: Duration = Duration::from_secs(10);
 
 /// What decides whether the question opens on its own.
 struct Asking {
@@ -521,15 +539,22 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
         return Event::Found {
             said: Vec::new(),
             waiting: None,
+            app: None,
+            installed: Some(None),
             whole_app: Some(false),
             own,
         };
     };
     let said = own.map_or_else(Vec::new, |own| update::startup(browser, &app, own).said);
+    let whole_app = update::is_distribution(&app);
     Event::Found {
         said,
         waiting: update::waiting(browser, &app),
-        whole_app: Some(update::is_distribution(&app)),
+        app: whole_app
+            .then(|| update::waiting_app(browser, &app))
+            .flatten(),
+        installed: Some(update::installed_by_oso(browser, &app)),
+        whole_app: Some(whole_app),
         own,
     }
 }
@@ -538,7 +563,41 @@ pub(super) fn found(browser: &std::path::Path, own: Option<Option<Identity>>) ->
 mod tests {
     use std::time::{Duration, Instant};
 
-    use super::{Asking, DEAF, IDLE, drops};
+    use oso_browser::update::{AppBuild, Waiting};
+
+    use super::{Asked, Asking, DEAF, IDLE, Offer, drops, named_installed};
+
+    #[test]
+    fn a_question_and_a_rollback_name_a_cef_build_or_a_dist() {
+        let build = AppBuild {
+            number: 8,
+            version: "0.1.0".to_owned(),
+            cef: "146.0.6+gabcdef0+chromium-146.0.7680.65".to_owned(),
+            sha256: "a".repeat(64),
+        };
+        let app = Asked::App(build.clone());
+        assert_eq!(app.named(), "oso 0.1.0 (dist-8)");
+        assert_eq!(app.prefix(), "oso");
+        assert_eq!(app.key(), Offer::App(build).key());
+        let cef = Asked::Cef(Waiting {
+            version: "146.0.6+gabcdef0+chromium-146.0.7680.65".to_owned(),
+            sha256: "b".repeat(64),
+        });
+        assert_eq!(cef.named(), "CEF 146.0.6+gabcdef0+chromium-146.0.7680.65");
+        assert_eq!(cef.prefix(), "Browser");
+        assert_eq!(
+            cef.key(),
+            Offer::Cef("146.0.6+gabcdef0+chromium-146.0.7680.65".to_owned()).key()
+        );
+        assert_eq!(named_installed("dist-8"), ("oso", "oso dist-8".to_owned()));
+        assert_eq!(
+            named_installed("146.0.6+gabcdef0+chromium-146.0.7680.65"),
+            (
+                "Browser",
+                "CEF 146.0.6+gabcdef0+chromium-146.0.7680.65".to_owned()
+            )
+        );
+    }
 
     #[test]
     fn the_question_opens_on_its_own_only_when_quiet_focused_and_not_declined() {

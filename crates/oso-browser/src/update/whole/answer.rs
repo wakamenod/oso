@@ -17,17 +17,40 @@ const API_VERSION: &str = "2022-11-28";
 /// The longest address a redirect may give.
 const MOST_LOCATION: usize = 4096;
 
-/// A curl configuration asking `address`, with `accept` and `token` when given.
+/// A curl configuration asking `address`, with `accept` and `token` when given. It is written
+/// into one buffer of the length it needs, taken first, so that no copy of the token is left
+/// behind by a buffer that grew; the buffer is a [`Secret`], overwritten when dropped.
 pub(super) fn request(address: &str, accept: Option<&str>, token: Option<&str>) -> Secret {
-    let mut config =
-        format!("url = \"{address}\"\nheader = \"X-GitHub-Api-Version: {API_VERSION}\"\n");
+    let parts = request_parts(address, accept, token);
+    let mut config = Vec::with_capacity(parts.iter().map(|p| p.len()).sum());
+    for part in &parts {
+        config.extend_from_slice(part.as_bytes());
+    }
+    debug_assert_eq!(config.len(), config.capacity());
+    Secret::from(config)
+}
+
+/// The pieces of [`request`]'s configuration, in order, borrowed: the token is never copied
+/// but into the one buffer.
+fn request_parts<'a>(
+    address: &'a str,
+    accept: Option<&'a str>,
+    token: Option<&'a str>,
+) -> Vec<&'a str> {
+    let mut parts = vec![
+        "url = \"",
+        address,
+        "\"\nheader = \"X-GitHub-Api-Version: ",
+        API_VERSION,
+        "\"\n",
+    ];
     if let Some(accept) = accept {
-        config.push_str(&format!("header = \"Accept: {accept}\"\n"));
+        parts.extend(["header = \"Accept: ", accept, "\"\n"]);
     }
     if let Some(token) = token {
-        config.push_str(&format!("header = \"Authorization: Bearer {token}\"\n"));
+        parts.extend(["header = \"Authorization: Bearer ", token, "\"\n"]);
     }
-    Secret::from(config.into_bytes())
+    parts
 }
 
 /// What the headers of an answer said that a check reads.
@@ -125,4 +148,28 @@ pub(super) fn day_of(date: &str) -> Option<i64> {
 pub(super) fn days_since_epoch(now: SystemTime) -> i64 {
     let seconds = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
     i64::try_from(seconds / 86_400).unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{API_VERSION, request};
+
+    #[test]
+    fn a_request_is_written_once_into_a_buffer_of_its_length() {
+        let config = request(
+            "https://api.github.com/repos/o/d/contents/dists.txt",
+            Some("application/vnd.github.raw"),
+            Some("github_pat_x"),
+        );
+        let text = std::str::from_utf8(config.expose()).unwrap();
+        assert_eq!(
+            text,
+            format!(
+                "url = \"https://api.github.com/repos/o/d/contents/dists.txt\"\nheader = \"X-GitHub-Api-Version: {API_VERSION}\"\nheader = \"Accept: application/vnd.github.raw\"\nheader = \"Authorization: Bearer github_pat_x\"\n"
+            )
+        );
+        let bare = request("https://release-assets.githubusercontent.com/x", None, None);
+        let text = std::str::from_utf8(bare.expose()).unwrap();
+        assert!(!text.contains("Authorization") && !text.contains("Accept"));
+    }
 }
