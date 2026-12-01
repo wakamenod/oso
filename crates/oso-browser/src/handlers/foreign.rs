@@ -33,7 +33,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_client_t {
     let life = leak(
         cef_life_span_handler_t {
             base: super::base::<cef_life_span_handler_t>(),
-            on_before_popup: Some(super::on_before_popup),
+            on_before_popup: Some(super::refuse_popup),
             on_after_created: Some(on_after_created),
             do_close: Some(do_close),
             on_before_close: Some(on_before_close),

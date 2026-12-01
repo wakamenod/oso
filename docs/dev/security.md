@@ -1815,7 +1815,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   authentications; a file is uploaded only after the person said yes to its real path, never
   one whose name, or the name it leads to, may hold secrets (ADR 0044), and never a folder; a
   save chooser is refused. CEF shows none of its own dialogs. A pop-up becomes a page buffer,
-  never a native window. Residual: files with secrets under other names (a shell history,
+  never a native window (B4e-2): CEF makes it in a hidden view of oso's, with oso's client and
+  settings, so all that is refused or asked of a page is of it too; only after the person's
+  click or key, at most three a load of its opener, one at a time. Residual: files with secrets under other names (a shell history,
   tokens in a tool's configuration) are not recognized, beyond the confirmation of the real
   path.
 - **Downloads** are never opened by oso. *Proposed* (Q5, before B4): they go to

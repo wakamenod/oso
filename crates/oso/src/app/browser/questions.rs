@@ -44,6 +44,40 @@ pub(super) struct PageQuestions {
 }
 
 impl App {
+    /// What CEF told of a page's question, routed here from the browser's events.
+    pub(super) fn page_question_told(&mut self, event: oso_browser::Event) {
+        use oso_browser::Event;
+        match event {
+            Event::Dialog {
+                page,
+                id,
+                origin,
+                dialog,
+            } => self.page_asked(page, id, Asked::Dialog { dialog, origin }),
+            Event::DialogsReset(page) => self.questions_dialogs_reset(page),
+            Event::Auth {
+                page,
+                id,
+                origin,
+                host,
+                realm,
+                proxy,
+            } => {
+                let asked = Asked::Auth {
+                    origin,
+                    host,
+                    realm,
+                    proxy,
+                };
+                self.page_asked(page, id, asked);
+            }
+            Event::FileChooser { page, id, multiple } => {
+                self.page_asked(page, id, Asked::Files { multiple });
+            }
+            _ => {}
+        }
+    }
+
     /// A page asked `asked`, `id` the question's.
     pub(super) fn page_asked(&mut self, page: PageId, id: u32, asked: Asked) {
         let questions = &mut self.browser.questions;

@@ -1997,3 +1997,35 @@ is closed at once in every case. The orchestrator chose a dev-only probe extensi
   still blocked the ad host's request.
 - **New public items:** `oso_platform::window::hide_foreign_window`;
   `oso_browser::extensions::Probe` and `prepare`'s probe; `Event::Opened`.
+
+### B4e-2. A page's new windows
+
+The author's choices (2026-12-01, through the orchestrator): CEF makes a new window and oso
+takes it, rather than opening its address again (P1 (a)); it shows in the other window, which is
+selected unless the page asked for it behind (P2 (a)); at most three a load of its opener (P3
+(a)); one that closes itself kills its buffer and leaves the window (P4 (a)); the echo area says
+"Opened a window from HOST" (P5 (a)).
+
+- **Made in a view of oso's** (`handlers::popups`): the app keeps one hidden child view aside
+  while CEF runs and is ready, the size of the selected window's text, and gives it to CEF
+  (`Cef::set_popup_parent`). `OnBeforePopup` puts the new window in it, a child view as every
+  page is, with Alloy's style and the clipboard settings every page has (B4d); the client is
+  the opener's, oso's. `OnAfterCreated` keeps the new browser as a page, with the reference CEF
+  gave, and tells oso (`Event::Popup { opener, page, address, foreground }`); the app takes the
+  view as that page's, in a page buffer `*web: HOST*` of its own, and sets aside another. So
+  `window.opener`, a form posted to a new window and what the opener writes into a blank one
+  stay as Chromium has them. If CEF gives one up (`OnBeforePopupAborted`), the view waits again.
+- **Refused** (`Refusal::Popup`), and said once a load in the echo area: a new window without the
+  person's click or key (`PopupRefused::NoGesture`), past three in one load of its opener's main
+  frame (`TooMany`, "The page's further windows are refused"), or while another is being made or
+  none is set aside (`Busy`). A Cmd-click on a link stays a new tab, refused (B4d).
+- **Shown** in the other window (`App::other_window`), selected unless CEF says it was asked for
+  behind (`NEW_BACKGROUND_TAB`); the echo area says "Opened a window from HOST", the new
+  address's host if it is `http:` or `https:`, else the opener's, in ASCII. Chromium itself
+  refuses a new window without a gesture before CEF asks oso (`window.open` gives `null`), so
+  `NoGesture` is a second guard.
+- **Closing itself:** a page whose browser closes when oso did not ask, as a new window does with
+  `window.close()`, kills its buffer; the windows that showed it show another. Pages oso closes
+  for a restart or an exit are marked as oso's closing first.
+- **New public items:** in oso-browser, `Event::Popup`, `Refusal::Popup`, `PopupRefused` and
+  `Cef::set_popup_parent`.

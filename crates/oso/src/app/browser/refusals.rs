@@ -1,11 +1,11 @@
 //! What a page was refused (ADR 0206, "Browsing", B4d): an address of a scheme no frame loads,
-//! a certificate error, a permission or a new tab, said in the echo area once for each page
+//! a certificate error, a permission, a new tab, a chooser or a new window (B4e), said in the echo area once for each page
 //! and each kind until the page loads again, so that a page that asks over and over says it
 //! once.
 //!
 //! Must not depend on: how a frame is drawn, or CEF's own types.
 
-use oso_browser::{PageId, Refusal};
+use oso_browser::{PageId, PopupRefused, Refusal};
 
 use super::super::App;
 
@@ -44,14 +44,33 @@ fn refused_line(refusal: &Refusal) -> String {
         Refusal::Permission(kind) => format!("The page asked for {kind}: refused"),
         Refusal::NewTab => "The page tried to open a new tab: refused".into(),
         Refusal::FileChooser => "The page asked for a folder or a file to save to: refused".into(),
+        Refusal::Popup(PopupRefused::NoGesture) => {
+            "The page tried to open a window without a click: refused".into()
+        }
+        Refusal::Popup(PopupRefused::TooMany) => "The page's further windows are refused".into(),
+        Refusal::Popup(PopupRefused::Busy) => {
+            "The page tried to open a window while another opens: refused".into()
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use oso_browser::Refusal;
+    use oso_browser::{PopupRefused, Refusal};
 
     use super::refused_line;
+
+    #[test]
+    fn a_refused_window_says_why() {
+        assert_eq!(
+            refused_line(&Refusal::Popup(PopupRefused::NoGesture)),
+            "The page tried to open a window without a click: refused"
+        );
+        assert_eq!(
+            refused_line(&Refusal::Popup(PopupRefused::TooMany)),
+            "The page's further windows are refused"
+        );
+    }
 
     #[test]
     fn each_refusal_is_said_plainly() {

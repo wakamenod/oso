@@ -13,10 +13,11 @@
 //!   is its own window (E1). oso takes the page's view out, and `OnBeforeClose` follows; the
 //!   questions of a page that closes are given back unanswered.
 //! - A browser oso did not make, as an extension's new tab, gets a client of its own, which
-//!   loads nothing, tells oso what it would have loaded and closes it (`foreign`, B5b).
-//! - Popups are refused: a page opens no native window (ADR 0206, "Browsing"); B4e-2 makes
-//!   them page buffers. A page's dialogs, authentications and file choosers are held for oso's
-//!   prompts (`dialogs`, B4e-1).
+//!   loads nothing, tells oso what it would have loaded and closes it (`foreign`, B5b); its
+//!   new windows are refused (`refuse_popup`).
+//! - A page's new window is made by CEF in a spare view of oso's, never as a native window, and
+//!   oso keeps it as a page of its own (`popups`, B4e-2). A page's dialogs, authentications and
+//!   file choosers are held for oso's prompts (`dialogs`, B4e-1).
 //! - A page's main frame's address and its title are told to oso, cut to a bound (`display`),
 //!   and whether it loads and how far (`load`, `display`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
@@ -38,6 +39,7 @@ mod foreign;
 mod load;
 mod navigation;
 mod permissions;
+pub(crate) mod popups;
 mod process;
 
 use std::ffi::c_int;
@@ -126,6 +128,16 @@ pub enum Event {
         id: u32,
         multiple: bool,
     },
+    /// The page `opener` opened a new window, which CEF made as `page` in the spare view oso
+    /// set aside ([`crate::Cef::set_popup_parent`]), now `page`'s (B4e-2). `address` is what it
+    /// was opened at, cut to 4096 UTF-16 units, a site's text; `foreground` unless it was asked
+    /// for behind. oso keeps the page from now on, as one it made.
+    Popup {
+        opener: PageId,
+        page: PageId,
+        address: String,
+        foreground: bool,
+    },
     /// A download of the page's, by CEF's id, and how it goes (B4d).
     Download {
         page: PageId,
@@ -160,6 +172,8 @@ pub enum Refusal {
     NewTab,
     /// A chooser of a folder, or of a file to save to (B4e).
     FileChooser,
+    /// A new window, and why (B4e-2).
+    Popup(popups::PopupRefused),
 }
 
 /// What the handlers share with `runtime`, made once and never freed.
@@ -216,6 +230,9 @@ pub(crate) struct Pages {
     /// oso's DevTools messages that wait for their answers, by page and id, the oldest first;
     /// at most `MOST_ASKED` a page.
     pub(crate) asked: Vec<(PageId, c_int)>,
+    /// The spare view for a page's next new window, the one being made, and how many each load
+    /// opened (B4e-2).
+    pub(crate) popups: popups::Popups,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.
@@ -255,10 +272,10 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
     let life = leak(
         cef_life_span_handler_t {
             base: base::<cef_life_span_handler_t>(),
-            on_before_popup: Some(on_before_popup),
-            on_before_popup_aborted: None,
+            on_before_popup: Some(popups::on_before_popup),
+            on_before_popup_aborted: Some(popups::on_before_popup_aborted),
             on_before_dev_tools_popup: None,
-            on_after_created: Some(on_after_created),
+            on_after_created: Some(popups::on_after_created),
             do_close: Some(do_close),
             on_before_close: Some(on_before_close),
         },
@@ -369,7 +386,8 @@ pub(crate) unsafe fn id_of(browser: *mut cef_browser_t) -> Option<PageId> {
     Some(PageId(unsafe { get(browser) }))
 }
 
-unsafe extern "C" fn on_before_popup(
+/// A new window of a browser oso did not make: refused (`foreign`, B5b).
+pub(super) unsafe extern "C" fn refuse_popup(
     _: *mut _cef_life_span_handler_t,
     browser: *mut cef_browser_t,
     frame: *mut _cef_frame_t,
@@ -391,15 +409,6 @@ unsafe extern "C" fn on_before_popup(
     unsafe { give_back(frame) };
     // True cancels the popup.
     1
-}
-
-unsafe extern "C" fn on_after_created(
-    _: *mut _cef_life_span_handler_t,
-    browser: *mut cef_browser_t,
-) {
-    // The page is kept from `create_browser_sync`, which gave a reference of its own.
-    // SAFETY: CEF gave it with a reference, which nothing else uses.
-    unsafe { give_back(browser) };
 }
 
 unsafe extern "C" fn do_close(
@@ -452,6 +461,7 @@ unsafe extern "C" fn on_before_close(
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
         pages.asked.retain(|(asked, _)| *asked != page);
+        popups::page_moved_away(&mut pages.popups, page);
         let at = pages
             .observed
             .iter()

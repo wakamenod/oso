@@ -143,6 +143,24 @@ impl App {
             .map_or_else(|| buffer_name(address), |title| format!("*web: {title}*"))
     }
 
+    /// A new page buffer for a page CEF made already, `id` in `view`, at `address`, as a new
+    /// window of a page's (B4e-2), shown in no window yet.
+    pub(super) fn adopt_page_buffer(
+        &mut self,
+        address: String,
+        id: PageId,
+        view: ChildView,
+    ) -> BufferId {
+        let buffer = self
+            .editor
+            .add_page_buffer(&self.page_buffer_name(&address));
+        let mut page = Page::new(buffer, address, String::new());
+        page.id = Some(id);
+        page.view = Some(view);
+        self.browser.engine.borrow_mut().pages.push(page);
+        buffer
+    }
+
     /// A new page buffer for `address`, which the caller checked, shown in no window yet.
     pub(super) fn open_page_buffer(&mut self, address: String) -> BufferId {
         let buffer = self
@@ -159,6 +177,7 @@ impl App {
         self.close_killed_pages();
         self.start_browser_for_pages();
         self.place_pages();
+        self.keep_popup_spare();
         self.sync_page_focus();
         self.discard_hidden_pages();
         self.write_page_placeholders();
@@ -281,7 +300,7 @@ impl App {
     }
 
     /// `window`'s text in pixels, from the window's top left, if it shows.
-    fn page_frame(&self, window: WindowId) -> Option<[u32; 4]> {
+    pub(super) fn page_frame(&self, window: WindowId) -> Option<[u32; 4]> {
         let regions = self.editor.frame().regions(window)?;
         let grid = self.view.as_ref()?.render_state.pixel_grid();
         let rect = grid.rect(regions.text);
