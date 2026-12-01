@@ -1804,7 +1804,8 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   load in oso (B4f): a page's main frame or new window going to one is stopped, and opens in
   Brave only after the person's click or key in the selected window's page, at most once a
   second; an address typed at one
-  opens there at once. Brave is started by `open -b` with its bundle ID, only for an `http` or
+  opens there at once. While sites are listed, an address oso cannot check for them, too long
+  to read its host or with a user or a password, is refused. Brave is started by `open -b` with its bundle ID, only for an `http` or
   `https` address of a URL's plain characters, the address left out of the spawn log, from one
   caller a guard keeps. No H.264 and no DRM (Q13), so such sites go to Brave.
 - **What a page may ask.** Certificate errors are refused, with no way past them. Other schemes

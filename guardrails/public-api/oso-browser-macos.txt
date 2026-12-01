@@ -378,6 +378,7 @@ pub oso_browser::Refusal::NewTab
 pub oso_browser::Refusal::Permission(&'static str)
 pub oso_browser::Refusal::Popup(oso_browser::PopupRefused)
 pub oso_browser::Refusal::Scheme(alloc::string::String)
+pub oso_browser::Refusal::Unchecked
 impl core::clone::Clone for oso_browser::Refusal
 pub fn oso_browser::Refusal::clone(&self) -> oso_browser::Refusal
 impl core::cmp::Eq for oso_browser::Refusal

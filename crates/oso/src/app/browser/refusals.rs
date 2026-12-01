@@ -1,5 +1,6 @@
 //! What a page was refused (ADR 0206, "Browsing", B4d): an address of a scheme no frame loads,
-//! a certificate error, a permission, a new tab, a chooser or a new window (B4e), said in the echo area once for each page
+//! a certificate error, a permission, a new tab, a chooser, a new window (B4e) or an address
+//! not checked for Brave (B4f), said in the echo area once for each page
 //! and each kind until the page loads again, so that a page that asks over and over says it
 //! once.
 //!
@@ -51,6 +52,7 @@ fn refused_line(refusal: &Refusal) -> String {
         Refusal::Popup(PopupRefused::Busy) => {
             "The page tried to open a window while another opens: refused".into()
         }
+        Refusal::Unchecked => "This address cannot be checked for Brave: refused here".into(),
     }
 }
 
@@ -85,6 +87,10 @@ mod tests {
         assert_eq!(
             refused_line(&Refusal::Permission("the camera")),
             "The page asked for the camera: refused"
+        );
+        assert_eq!(
+            refused_line(&Refusal::Unchecked),
+            "This address cannot be checked for Brave: refused here"
         );
     }
 }

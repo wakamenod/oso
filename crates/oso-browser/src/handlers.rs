@@ -185,6 +185,9 @@ pub enum Refusal {
     FileChooser,
     /// A new window, and why (B4e-2).
     Popup(popups::PopupRefused),
+    /// An address in the main frame or a new window that oso could not check for
+    /// `brave_sites`: cut before its host ended, or with a user or a password (B4f).
+    Unchecked,
 }
 
 /// What the handlers share with `runtime`, made once and never freed.

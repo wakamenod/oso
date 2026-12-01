@@ -2095,7 +2095,13 @@ brave_sites` (B5 (a)).
 - **In CEF** (`handlers::brave`): `OnBeforeBrowse` stops a main frame going to a listed site,
   redirects included, and `OnBeforePopup` a new window at one; oso is told
   (`Event::BraveSite { page, address, gesture }`). The main frame's whole address is read only
-  while sites are listed; else only its scheme, as before.
+  while sites are listed; else only its scheme, as before. While sites are listed, an `http:`
+  or `https:` address that cannot be checked goes nowhere, in oso or Brave: one longer than
+  what is read whose host did not end within it, or one with a user or a password, whatever
+  its host (approved by the orchestrator, 2026-12-01). The frame or window is stopped and the
+  echo area says "This address cannot be checked for Brave: refused here"
+  (`Refusal::Unchecked`); `brave_site` gives no host for such an address, so one typed goes to
+  the page, whose frame refuses it.
 - **In the app** (`app/browser/brave.rs`): a stopped site opens in Brave if the person's click or
   key started it in the page the selected window shows, at most once a second from pages, so one
   click cannot open many and a page in no window none; else the
@@ -2111,8 +2117,8 @@ brave_sites` (B5 (a)).
   its last argument); off macOS it says it cannot. It is waited for on `oso-brave`, as other
   openers are (`app/opener.rs`), and logged with its arguments left out. The openers' guard
   (`openers.rs`, ADR 0191) lets only `app/browser/brave.rs` call it, once.
-- **New public items:** in oso-browser, `Event::BraveSite`, `brave_site` and
-  `Cef::set_brave_sites`; in oso-platform, `process::open_in_brave`; in oso-core,
+- **New public items:** in oso-browser, `Event::BraveSite`, `Refusal::Unchecked`, `brave_site`
+  and `Cef::set_brave_sites`; in oso-platform, `process::open_in_brave`; in oso-core,
   `BrowserRequest::OpenInBrave`.
 
 ### B5c. Starting CEF after a pause in input

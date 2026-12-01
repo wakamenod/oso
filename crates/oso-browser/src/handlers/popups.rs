@@ -10,8 +10,8 @@
 //!   its opener's main frame, and only while a spare view waits: else it is refused, and oso told.
 //! - The new page is made with oso's client and settings, so everything refused or asked of a
 //!   page is refused or asked of it.
-//! - A new window at a site that goes to Brave is not made: oso is told, as for a main frame's
-//!   (`brave`, B4f).
+//! - A new window at a site that goes to Brave is not made, nor one at an address that cannot be
+//!   checked for it: oso is told, as for a main frame's (`brave`, B4f).
 //! - One new window is made at a time: the spare is taken from the time CEF is told where to put
 //!   it until CEF made it, or gave it up.
 
@@ -25,8 +25,10 @@ use crate::capi::{
     cef_window_open_disposition_t,
 };
 
-use super::display::{ADDRESS_UNITS, cut};
-use super::{Browser, Event, Hooks, PageId, Refusal, brave, data, give_back, id_of};
+use super::brave::{self, Rule};
+use super::display::ADDRESS_UNITS;
+use super::{Browser, Event, Hooks, PageId, Refusal, data, give_back, id_of};
+use crate::strings::units;
 
 /// The most new windows one load of a page's main frame opens; past them, the rest are refused.
 pub(crate) const MOST_A_LOAD: u8 = 3;
@@ -99,24 +101,32 @@ pub(super) unsafe extern "C" fn on_before_popup(
     unsafe { give_back(browser) };
     // SAFETY: as above.
     unsafe { give_back(frame) };
-    // SAFETY: CEF's string, for the call, if not null.
-    let address = if target.is_null() {
-        String::new()
-    } else {
-        // SAFETY: as above.
-        unsafe { cut(target, ADDRESS_UNITS) }
-    };
+    // SAFETY: CEF's string or null, for the call.
+    let target = unsafe { units(target) };
+    let whole = target.len() <= ADDRESS_UNITS;
+    let address = String::from_utf16_lossy(&target[..target.len().min(ADDRESS_UNITS)]);
     let Some(opener) = opener else {
         return 1;
     };
-    // A site that goes to Brave opens no window here (B4f).
-    if brave::brave_site(&address, &hooks.pages().brave_sites).is_some() {
-        (hooks.events)(Event::BraveSite {
-            page: opener,
-            address,
-            gesture: gesture != 0,
-        });
-        return 1;
+    // A site that goes to Brave opens no window here, nor an address not checked for it (B4f).
+    match brave::rule(&address, &hooks.pages().brave_sites, whole) {
+        Rule::Oso => {}
+        Rule::Brave(_) => {
+            (hooks.events)(Event::BraveSite {
+                page: opener,
+                address,
+                gesture: gesture != 0,
+            });
+            return 1;
+        }
+        Rule::Unchecked => {
+            let refusal = Refusal::Unchecked;
+            (hooks.events)(Event::Refused {
+                page: opener,
+                refusal,
+            });
+            return 1;
+        }
     }
     let taken = take_parent(hooks, opener, gesture != 0);
     let parent = match taken {
