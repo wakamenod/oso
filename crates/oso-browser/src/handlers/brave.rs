@@ -9,34 +9,64 @@
 //!   `www.example.com`, but not `badexample.com`.
 //! - Only an `http:` or `https:` address has a host that goes: another scheme stays as the
 //!   rest of oso's rules say.
+//! - While sites are listed, an `http:` or `https:` address that cannot be checked is refused,
+//!   opened neither in oso nor in Brave: one cut before its host ended, or one with a user or
+//!   a password.
+
+/// Where an address goes, by `[browser] brave_sites`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Rule {
+    /// It stays in oso.
+    Oso,
+    /// Its host, listed, goes to Brave.
+    Brave(String),
+    /// It could not be checked, so goes nowhere.
+    Unchecked,
+}
 
 /// The host of `address`, lowercased, if it is an `http:` or `https:` one whose host
-/// `sites` list, itself or as a subdomain of one.
+/// `sites` list, itself or as a subdomain of one, and that has no user or password.
 pub fn brave_site(address: &str, sites: &[String]) -> Option<String> {
-    if sites.is_empty() {
-        return None;
+    match rule(address, sites, true) {
+        Rule::Brave(host) => Some(host),
+        Rule::Oso | Rule::Unchecked => None,
     }
-    let host = web_host(address)?;
+}
+
+/// Where `address` goes; `whole` if it is all of the address, else its start.
+pub(crate) fn rule(address: &str, sites: &[String], whole: bool) -> Rule {
+    if sites.is_empty() {
+        return Rule::Oso;
+    }
+    let Some((scheme, rest)) = address.split_once("://") else {
+        return Rule::Oso;
+    };
+    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+        return Rule::Oso;
+    }
+    let end = rest.find(['/', '?', '#', '\\']);
+    if end.is_none() && !whole {
+        return Rule::Unchecked;
+    }
+    let authority = &rest[..end.unwrap_or(rest.len())];
+    if authority.contains('@') {
+        return Rule::Unchecked;
+    }
+    let Some(host) = web_host(authority) else {
+        return Rule::Oso;
+    };
     let listed = sites.iter().any(|site| {
         host == *site
             || (host.len() > site.len()
                 && host.ends_with(site.as_str())
                 && host.as_bytes()[host.len() - site.len() - 1] == b'.')
     });
-    listed.then_some(host)
+    if listed { Rule::Brave(host) } else { Rule::Oso }
 }
 
-/// The host of an `http:` or `https:` `address`, lowercased, without a user, a port or a
+/// The host of an address's `authority`, which has no user, lowercased, without a port or a
 /// trailing dot; an IPv6 one keeps its brackets.
-fn web_host(address: &str) -> Option<String> {
-    let (scheme, rest) = address.split_once("://")?;
-    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
-        return None;
-    }
-    let authority = rest.split(['/', '?', '#', '\\']).next()?;
-    let authority = authority
-        .rsplit_once('@')
-        .map_or(authority, |(_, host)| host);
+fn web_host(authority: &str) -> Option<String> {
     let host = if authority.starts_with('[') {
         authority.split_inclusive(']').next()?
     } else {
@@ -48,7 +78,7 @@ fn web_host(address: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::brave_site;
+    use super::{Rule, brave_site, rule};
 
     fn sites(list: &[&str]) -> Vec<String> {
         list.iter().map(|&site| site.to_owned()).collect()
@@ -61,7 +91,7 @@ mod tests {
             ("https://example.com/", "example.com"),
             ("http://www.example.com/a?b#c", "www.example.com"),
             ("HTTPS://Mail.Example.COM.", "mail.example.com"),
-            ("https://user:pw@example.com:8443/x", "example.com"),
+            ("https://example.com:8443/x", "example.com"),
             ("http://localhost:8765/a.html", "localhost"),
             ("http://[::1]:8443/", "[::1]"),
         ] {
@@ -87,5 +117,70 @@ mod tests {
             assert_eq!(brave_site(address, &listed), None, "{address}");
         }
         assert_eq!(brave_site("https://example.com/", &[]), None);
+    }
+
+    #[test]
+    fn an_address_with_a_user_or_a_password_is_refused_while_sites_are_listed() {
+        let listed = sites(&["example.com"]);
+        for address in [
+            "https://user:pw@example.com:8443/x",
+            "https://user@example.com/",
+            "https://user@evil.test/",
+            "http://example.com@evil.test",
+            "https://:@evil.test/?a",
+        ] {
+            assert_eq!(rule(address, &listed, true), Rule::Unchecked, "{address}");
+            assert_eq!(brave_site(address, &listed), None, "{address}");
+        }
+        assert_eq!(
+            rule("https://evil.test/@example.com", &listed, true),
+            Rule::Oso
+        );
+        assert_eq!(
+            rule("https://evil.test?@example.com", &listed, true),
+            Rule::Oso
+        );
+        assert_eq!(rule("https://user@example.com/", &[], true), Rule::Oso);
+    }
+
+    #[test]
+    fn a_start_cut_before_its_host_ended_is_refused() {
+        let listed = sites(&["example.com"]);
+        let long = "a".repeat(5000);
+        for start in [
+            format!("https://{long}"),
+            "https://www.example.co".to_owned(),
+            "https://example.com".to_owned(),
+            format!("http://{long}:pw"),
+        ] {
+            assert_eq!(rule(&start, &listed, false), Rule::Unchecked, "{start}");
+        }
+        assert_eq!(
+            rule(&format!("https://example.com/?q={long}"), &listed, false),
+            Rule::Brave("example.com".into())
+        );
+        assert_eq!(
+            rule(&format!("https://evil.test/{long}"), &listed, false),
+            Rule::Oso
+        );
+        assert_eq!(
+            rule(&format!("data:text/html,{long}"), &listed, false),
+            Rule::Oso
+        );
+        assert_eq!(rule(&format!("https://{long}"), &[], false), Rule::Oso);
+        assert_eq!(
+            rule("https://example.com", &listed, true),
+            Rule::Brave("example.com".into())
+        );
+    }
+
+    #[test]
+    fn a_typed_address_with_a_user_stays_out_of_brave_and_its_frame_refuses_it() {
+        let listed = sites(&["example.com"]);
+        // oso's own addresses, typed or from a link, go to Brave only with `brave_site`: this
+        // one is left to the page, whose main frame then reads it whole and refuses it.
+        let typed = "https://user@example.com/";
+        assert_eq!(brave_site(typed, &listed), None);
+        assert_eq!(rule(typed, &listed, true), Rule::Unchecked);
     }
 }
