@@ -1418,6 +1418,8 @@ name = "oso-browser"
 version = "0.1.0"
 dependencies = [
  "oso-platform",
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]

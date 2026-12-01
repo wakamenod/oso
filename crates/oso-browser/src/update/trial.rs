@@ -13,7 +13,8 @@ use oso_platform::file_meta;
 use oso_platform::signature;
 
 use super::note::{self, Note, State, new_of};
-use super::store::{Store, remove_tree};
+use super::store::Store;
+use crate::fetching::remove_tree;
 
 /// A swap made for a restart, to undo if the new instance does not take over.
 #[derive(Debug)]

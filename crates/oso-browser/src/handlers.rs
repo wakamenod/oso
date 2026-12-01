@@ -76,6 +76,9 @@ pub enum Event {
     Spawned { kind: String, program: PathBuf },
     /// A switch CEF's command line had that is not on oso's list, which was dropped.
     SwitchDropped(String),
+    /// CEF's context is ready (`OnContextInitialized`): pages may be made. One made before,
+    /// while the extensions load, may never load its first address (B5).
+    ContextReady,
     /// The page's main frame shows another address (`OnAddressChange`), cut to 4096 UTF-16
     /// units. A site's text.
     Address { page: PageId, address: String },
@@ -134,6 +137,11 @@ pub(crate) struct Hooks {
     /// The browser process asks for CEF's mock keychain, rather than oso's item in the
     /// person's (ADR 0206, Q2).
     pub(crate) mock_keychain: bool,
+    /// The extensions' directories, joined by commas, for `--load-extension` and
+    /// `--disable-extensions-except` (step B5): `None` loads none.
+    pub(crate) extensions: Option<String>,
+    /// The IDs of the extensions loaded, whose own pages a frame may load (step B5).
+    pub(crate) extension_ids: Vec<String>,
     pub(crate) pages: Mutex<Pages>,
 }
 
@@ -674,6 +682,8 @@ mod reference_tests {
             events: Box::new(move |event| told.lock().unwrap().push(format!("{event:?}"))),
             renderer: CefText::new("renderer"),
             mock_keychain: true,
+            extensions: None,
+            extension_ids: Vec::new(),
             pages: Mutex::new(Pages::default()),
         }))
     }

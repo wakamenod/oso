@@ -154,7 +154,8 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   - `cef/<version>/`: a verified download, the framework as Spotify built it, waiting to be
     installed into `oso.app`, or kept as the source `just install` takes it from; `bad` names
     versions never to install again.
-  - `extensions/<name>-<version>/`: the extensions, with a record of each file's SHA-256.
+  - `extensions/<name>/<version>.crx`: the extensions' packages as fetched (B5a; as first
+    planned, unpacked with a record of each file's SHA-256).
   - `profile/`: the person's profile (Q2).
   - `log/`: CEF's log, at warning level.
 - So a verify or dev instance with a scratch state directory never touches the author's profile.
@@ -257,6 +258,8 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 
 ### Extensions (Q12)
 
+B5a replaced the source, the check and the storage below: see its As built.
+
 - Only extensions oso's updater installed in `extensions/`, from the same list as CEF and with
   their files' SHA-256 recorded, are loaded, unpacked, with `--load-extension`. oso checks the
   hashes before loading, off the UI thread.
@@ -302,7 +305,8 @@ fetches and verifies them in the background, and asks the person to install them
 2. downloads each new minimal distribution, and checks it against the index's SHA-1;
 3. reads from its headers its CEF and Chromium versions and the API versions it serves
    (`CEF_API_VERSION_MIN` and `CEF_API_VERSION_LAST`);
-4. fetches uBlock Origin Lite's newest release and 1Password's Chrome Web Store package, and
+4. (as first planned; B5a fetches the extensions from the Chrome Web Store in oso instead)
+   fetches uBlock Origin Lite's newest release and 1Password's Chrome Web Store package, and
    checks the package's CRX3 signature;
 5. appends to a list on a branch of its own, one line per build or extension, as plain text:
    the kind, the version, the API versions served, the address, the size, the SHA-256, and the
@@ -338,8 +342,8 @@ B3a, 2026-12-01):
 - About once a day, and when the person asks, it fetches the list with `/usr/bin/curl`, started
   through `oso-platform::process` with fixed arguments: `--proto =https`, `--fail`, a size
   limit and a time limit, its output in a new empty directory. It reaches two hosts only: the
-  list's on GitHub and Spotify's for the builds; extensions come from the addresses the list
-  gives, on hosts the updater names. `config.toml` can turn it off.
+  list's on GitHub and Spotify's for the builds; extensions come from the Chrome Web Store's
+  update service (B5a). `config.toml` can turn it off.
 - **Fetching and verifying:** the download, by `curl`, into a new empty directory under
   `browser/`; its size and SHA-256 against the list; `/usr/bin/tar` extracts only the framework,
   and a walk refuses links that leave it; the directory is renamed to `cef/<version>/`. A
@@ -416,8 +420,8 @@ app by its path and bundle id.
 - Pages run in CEF's sandboxed renderers, days behind Chromium's fixes and without Safe
   Browsing. What limits the harm: the site rule of Q6, updates within days and the age warning,
   the sandbox always on, no debugging port, certificate errors refused, other schemes refused,
-  permissions refused, downloads never opened, extensions only from the list, the agent in a
-  context of its own.
+  permissions refused, downloads never opened, extensions only those oso pins, verified from
+  the store's signed packages (B5a), the agent in a context of its own.
 - `docs/dev/security.md` gets T11, "Web content", and its third principle and its "out of
   scope: any network features" change as below.
 
@@ -429,7 +433,7 @@ app by its path and bundle id.
   feature, two more things reach the network: CEF, loaded at run time and not a crate, for the
   pages the person opens and the agent's pages on its list; and `/usr/bin/curl`, which oso
   starts on its own about once a day, with fixed arguments, to the list's host and Spotify's,
-  and to the extensions' addresses the list gives.
+  and, for the extensions (B5a), to `clients2.google.com` and `clients2.googleusercontent.com`.
 - [ADR 0010](0010-process-and-network-policy.md) and [ADR 0047](0047-process-spawning-and-restart-handoff.md),
   "only `oso-platform::process` may spawn": CEF starts its helpers and 1Password's native
   messaging host itself. oso fixes their paths, writes the only host manifest, and logs each
@@ -1759,3 +1763,129 @@ experiments is refused; checks download into their own state directory.
 - **New public items:** in oso-browser, `Event::Refused` with `Refusal`, `Event::Download` with
   `DownloadState` (`Asked` gives the download's `address`, from which oso takes the host),
   `Cef::download_to` and `Cef::refuse_download`.
+
+### B5a. The extensions' packages, and uBlock Origin Lite
+
+The author's choices (2026-12-01, through the orchestrator): only uBlock Origin Lite and
+1Password, each installed with its signature verified (Q12 (a)); both from the Chrome Web
+Store's update service, trusting Google's signature, the store's publisher proof and the IDs
+oso pins, uBlock Origin Lite included, whose GitHub releases are unsigned ZIPs (C1); a new
+version that asks for more is said in `*Messages*` and used (C3); `M-x browser-extension` and no
+page key (C4); `[browser] extensions = ["ublock-origin-lite"]` unless `config.toml` says, with
+1Password and its host only when `"1password"` is listed (C5). The orchestrator chose to verify
+and unpack afresh at every start (C2). This replaces "Extensions" above where they differ: no
+list, no recorded hashes.
+
+- **The pinned list** is `oso_browser::extensions::EXTENSIONS`: a name for `config.toml`, a
+  title, and the store ID the package's developer key must give
+  (`ddkjiahejlhfcafbddmgiahcphecmpfh` for uBlock Origin Lite). `[browser] extensions` takes only
+  those names; an unknown one is said and skipped, and a value that is no list is said and loads
+  none. 1Password joins in B5b.
+- **Fetching** (`extensions::check`), on the updater's thread after each look for CEF, daily
+  unless `[browser] update = "off"`, and at `browser-update-check`: for each extension listed,
+  B7a's `curl` asks
+  `https://clients2.google.com/service/update2/crx?prodversion=<Chromium>&acceptformat=crx3&x=id%3D<ID>%26uc`,
+  with only the Chromium version of the CEF build `oso.app` holds, the format and the one ID,
+  at most 64 KiB in 60 s. The answer must be printable ASCII with one `app` for that ID and one
+  `updatecheck` whose `codebase` is on `https://clients2.googleusercontent.com/crx/blobs/`, of
+  plain characters, ending `.crx`; its size at most 96 MiB. A version not newer than the
+  newest kept is not fetched, so none goes back. The package's size and SHA-256 must be the
+  answer's, which only guards against a cut download: the trust is the package's own proofs. An
+  answer that the store has no such extension (`error-unknownApplication`) marks it withdrawn,
+  and none of its versions loads until the store offers it again. A failed look at the
+  extensions waits for the next daily look; only CEF's failure is retried after 3 hours.
+- **Verifying** (`extensions::crx`), as Chromium's `components/crx_file/crx_verifier.cc` does:
+  `Cr24`, format 3, a header of at most 64 KiB holding none of ZIP's end-of-directory tokens,
+  its protocol buffer read strictly (a signed header or a proof's key or signature given twice,
+  a group, a field cut short: refused), at most 16 proofs, every one verified over `CRX3
+  SignedData\0`, the signed header's length and bytes, and the archive, hashed once. The ID the
+  signed header declares must be the pinned one, a proof's key must give it, and a proof must be
+  by the store's publisher key (`ecdsa_2017_public`, SHA-256 `61f7f2a6…6367cf`). The Security
+  framework verifies each (`oso_platform::signature::verify_digest`, which reads the key's
+  `SubjectPublicKeyInfo`: RSA with PKCS #1 v1.5, a modulus of at most 8,192 bits and an exponent
+  of at most 33, or ECDSA over P-256, each only in its own field). The archive is written out
+  from the same reading that is verified, so what is unpacked is what was verified. Then the
+  manifest alone is taken out, and must give the version offered and no `key`.
+- **Kept** as `browser/extensions/<name>/<version>.crx`, the package as fetched, the two newest;
+  nothing unpacked is kept, as a process of the same user could change it. `extensions/lock`
+  keeps one check at a time, and its work directory `extensions/fetch-<random>/` goes once 2
+  hours old.
+- **At each start of CEF** (`extensions::prepare`), on a thread of its own,
+  `oso-browser-extensions`, beside `Framework::load` on `oso-browser-load`: the newest kept
+  package of each listed extension is verified while its archive is written into a new private
+  `browser/extensions-run/<random>/`, which must be a ZIP; `tar` extracts it and a walk allows
+  only directories and files with one name (at most 20,000 entries, 512 MiB and a depth of 32);
+  and its developer key is written into `manifest.json` as `key`, so that Chromium names the
+  unpacked copy by the store's ID. A package that fails is said, and the one kept before it is
+  tried. The instance holds `<random>.lock` while CEF runs; a start sets aside the directories
+  whose lock no one holds and deletes them on a thread of their own, also when it loads none,
+  as Chromium writes into a loaded extension's directory (`_metadata/generated_indexed_rulesets/`
+  again here).
+- **Loading:** `Settings::extensions` gives CEF the IDs and directories; the switches oso adds
+  are `--load-extension` and `--disable-extensions-except`, both with those directories (a path
+  holding a comma is refused), so an extension that an external provider or a policy names
+  stays off; with none, `--disable-extensions`. Any of these from elsewhere was dropped already,
+  as every switch not oso's. On every new CEF major, someone checks that `--load-extension`
+  still loads them: Chrome's own builds turned the switch off
+  (`DisableLoadExtensionCommandLineSwitch`), CEF's did not.
+- **Pages wait for CEF's context:** with an extension loaded, a page made right after
+  `CefInitialize` never loaded its first address (it stayed at 10%, and asked the server
+  nothing). `OnContextInitialized` now tells oso (`Event::ContextReady`), and pages are made
+  only after it.
+- **`chrome-extension:`** (B4d's `navigation::may_load`): a frame, the main one or another,
+  loads it, or a `blob:` of it, only with the ID of an extension this start loaded, which the
+  64 units read hold (`chrome-extension://` and 32 letters are 51). An address of another ID is
+  refused and said. uBlock Origin Lite's web-accessible pages use dynamic addresses, whose host
+  is a random GUID, not its ID: frames at them are refused too. So its "strict block" page does
+  not show, and oso says it refused a `chrome-extension:` address; the site stays blocked either
+  way. Its picker and zapper, which need a toolbar's tab, do not work in Alloy anyway. A web
+  page that goes to a page of the extension that is not web-accessible meets Chromium's own
+  refusal first (`chrome-extension://invalid/`).
+- **`browser-extension`** (`Person`, no key) reads, with completion, a page of a loaded
+  extension: its popup (`action.default_popup`) or its settings (`options_ui.page` or
+  `options_page`), a path of plain characters, and opens it in a page buffer named
+  `*web: <title>*`. A popup opened as a page does not know the person's page (`tabs.query`
+  finds none in Alloy), so a site's filtering is set in uBlock Origin Lite's settings. Before
+  the browser has started, it says the extensions load with the browser.
+- **What the person is told:** a version fetched and verified (echo area and `*Messages*`),
+  and what it asks to reach that the one before did not (its permissions and hosts, optional
+  ones, its scripts' pages and who may message it), or that it could not be compared; an
+  extension the store withdrew; a failed check (`*Messages*`, both when asked); at a start, an
+  extension not fetched yet, withdrawn, or a package refused.
+- **`fetching`,** a new module of `oso-browser` below `update` and `extensions`, holds what both
+  fetch and unpack with: B7a's `curl` and bounded runs, tar's arguments, and their files (work
+  directories, locks, random names, removing a tree). `extensions` reads from `update` only the
+  CEF build `oso.app` holds. oso-browser depends on `serde_json` (with `browser`), for the
+  manifest, and on `proptest` for its tests.
+- **Checked** by unit tests on three packages made for them by
+  `src/extensions/testdata/make.py` (a developer RSA key and a stand-in publisher EC key, not
+  kept): proofs, another ID, no publisher, no developer proof, a proof in the other kind's
+  field, a changed or cut package, CRX2, `CrOD`, a header too large, ZIP tokens, duplicate
+  fields, bounded RSA keys, a manifest with a `key`, a stand-in store's answers, a withdrawn
+  extension, an older version, the permissions added, the fallback to the version before, the
+  switches with extensions and with none, archives that climb out, hold a link or are no ZIP,
+  removing a start's directory no one holds; a proptest fuzz target on the header parser, and
+  one that changes any one byte of a package, refused each time. The real store packages of
+  uBlock Origin Lite (2026.1124.1811) and 1Password (8.12.46.29) verify; with another ID, they
+  are refused.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state directory, the daily
+  look off): the real check, run from an ignored test against the store only, fetched and
+  verified uBlock Origin Lite in 0.85 s; the browser loaded it by its store ID; on a page
+  served from 127.0.0.1, a `fetch` of `securepubads.g.doubleclick.net` failed in 2 to 16 ms and
+  its `gpt.js` did not load, while generic cosmetic filtering did not hide `.adsbygoogle` in
+  the extension's default mode; `browser-extension` opened the settings ("uBO Lite —
+  Dashboard") and the popup; a page sent to 1Password's ID was refused; no window but oso's
+  opened.
+- **Cost, accepted (the orchestrator, 2026-12-01),** measured on an Apple M5 Pro: verifying and
+  unpacking uBlock Origin Lite (9 MB, about 1,000 files) took 264 to 573 ms, beside the
+  framework's load (about 140 ms when cached), so the first page waits that much longer.
+  `CefInitialize` took 323 to 333 ms with it, against 37 ms without, on the UI thread, once a
+  process: Chromium loads the extension inside it, and CEF 158 has no call to load one after.
+  So a key typed while the browser starts may wait about a third of a second, once. Later, in a
+  small pull request of its own: profile how much of that is indexing the extension's rulesets,
+  which a fresh copy has none of, and start CEF only after 300 ms with no input.
+- **New public items:** `oso_platform::signature::{KeyKind, Sha256, verify_digest}`;
+  `oso_browser::extensions` (`EXTENSIONS`, `Extension`, `check`, `Report`, `Fetched`,
+  `prepare`, `Prepared`, `Loaded`, `Page`), `Settings::extensions` and `Event::ContextReady`;
+  oso-core's `BrowserRequest::{ExtensionPrompt, ExtensionPage}`. Commands: `browser-extension`,
+  `browser-extension-page`.

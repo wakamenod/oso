@@ -10,8 +10,8 @@ use std::time::{Duration, SystemTime};
 
 use oso_platform::process::{self, Executable, Sink, Source, Spawn};
 
-use super::fetch::Fetch;
 use super::{LIST, Report, check_with};
+use crate::fetching::Fetch;
 
 const NEW: &str = "158.0.9+gabcdef0+chromium-158.0.8127.99";
 const OLD: &str = "158.0.6+g23f1736+chromium-158.0.8127.89";

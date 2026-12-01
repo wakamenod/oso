@@ -14,14 +14,14 @@
 
 use std::fs;
 use std::io::{self, Read as _};
-use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
-use std::path::{Path, PathBuf};
+use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _};
+use std::path::Path;
 use std::time::{Duration, SystemTime};
 
 use oso_platform::privacy::PrivateDir;
 
-use super::hex;
 use super::list::{Entry, Version, distribution};
+use crate::fetching::{Work, random_name, remove_tree, try_lock_briefly};
 
 /// The prefix of a work directory's name.
 const WORK: &str = "fetch-";
@@ -154,8 +154,7 @@ impl Store {
             .browser
             .path()
             .join(format!("{WORK}{}", random_name()?));
-        fs::DirBuilder::new().mode(0o700).create(&path)?;
-        Ok(Work { path })
+        Work::create(path)
     }
 
     /// Removes removed builds, and work directories older than [`LEFTOVER`]. One that cannot
@@ -195,7 +194,7 @@ impl Store {
         tarball: &Path,
         entry: &Entry,
     ) -> io::Result<bool> {
-        let built = work.path.join(format!("build-{}", entry.version));
+        let built = work.path().join(format!("build-{}", entry.version));
         fs::DirBuilder::new().mode(0o700).create(&built)?;
         fs::rename(tarball, built.join(entry.file_name()))?;
         let source = format!("{}  {}\n", entry.sha256, entry.file_name());
@@ -236,75 +235,5 @@ impl Store {
             remove_tree(&aside)?;
         }
         Ok(())
-    }
-}
-
-/// How long [`try_lock_briefly`] tries, and how often.
-const LOCK_PATIENCE: Duration = Duration::from_millis(250);
-const LOCK_POLL: Duration = Duration::from_millis(10);
-
-/// Takes `file`'s lock if no one else holds it, trying again for [`LOCK_PATIENCE`]: whether it
-/// was taken. A lock belongs to the open file, which a child forked by another thread shares
-/// until it execs and its copy closes, so a lock just let go may look held for that moment.
-pub(super) fn try_lock_briefly(file: &fs::File) -> io::Result<bool> {
-    let started = std::time::Instant::now();
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(true),
-            Err(fs::TryLockError::WouldBlock) if started.elapsed() < LOCK_PATIENCE => {
-                std::thread::sleep(LOCK_POLL);
-            }
-            Err(fs::TryLockError::WouldBlock) => return Ok(false),
-            Err(fs::TryLockError::Error(e)) => return Err(e),
-        }
-    }
-}
-
-/// 16 random hex digits, for a directory's name no other instance takes.
-fn random_name() -> io::Result<String> {
-    let mut random = [0_u8; 8];
-    oso_platform::random::fill(&mut random)?;
-    Ok(hex(&random))
-}
-
-/// Removes the directory at `path` and what is in it, links not followed, after letting its
-/// owner change each directory inside, as an archive may have made one read-only.
-pub(super) fn remove_tree(path: &Path) -> io::Result<()> {
-    let mut pending = vec![path.to_path_buf()];
-    while let Some(dir) = pending.pop() {
-        let meta = fs::symlink_metadata(&dir)?;
-        if !meta.is_dir() {
-            continue;
-        }
-        let mode = meta.permissions().mode();
-        if mode & 0o700 != 0o700 {
-            fs::set_permissions(&dir, fs::Permissions::from_mode(mode | 0o700))?;
-        }
-        for item in fs::read_dir(&dir)? {
-            let item = item?;
-            if item.file_type()?.is_dir() {
-                pending.push(item.path());
-            }
-        }
-    }
-    fs::remove_dir_all(path)
-}
-
-/// A work directory, removed with what is in it when dropped.
-#[derive(Debug)]
-pub(super) struct Work {
-    path: PathBuf,
-}
-
-impl Work {
-    pub(super) fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for Work {
-    fn drop(&mut self) {
-        // One that stays is removed as a leftover by a later check.
-        let _ = remove_tree(&self.path);
     }
 }

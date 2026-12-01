@@ -6,18 +6,13 @@
 //!
 //! Must not depend on: `list`, `fetch` or `store`; callers give the distribution's name.
 
-use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
 use super::FRAMEWORK;
-use super::run::{Ended, run};
-
-/// The one tar the updater starts: the system's bsdtar, which refuses absolute names, `..`
-/// and extracting through a link unless asked otherwise (`-P`), never one on `PATH`.
-const TAR: &str = "/usr/bin/tar";
+use crate::fetching::{Ended, TAR, run, tar_arguments};
 
 /// At most this many entries in the framework: 158's has 233 files.
 const MOST_ENTRIES: usize = 20_000;
@@ -39,7 +34,7 @@ const MOST_TIME: Duration = Duration::from_secs(600);
 /// Why not, in words for the person.
 pub(super) fn unpack(tarball: &Path, distribution: &str, into: &Path) -> Result<PathBuf, String> {
     let member = format!("{distribution}/Release/{FRAMEWORK}");
-    let args = arguments(tarball, into, &member);
+    let args = tar_arguments(tarball, into, true, Some(&member));
     match run(TAR, &args, into, into, MOST_BYTES, MOST_TIME)? {
         Ended::Exited(0) => {}
         Ended::Exited(code) => {
@@ -54,27 +49,6 @@ pub(super) fn unpack(tarball: &Path, distribution: &str, into: &Path) -> Result<
     let framework = into.join(&member);
     check(&framework)?;
     Ok(framework)
-}
-
-/// tar's arguments: extract `member` only, with this user as owner, the modes masked, and no
-/// extended attributes, access lists, file flags or Mac metadata from the archive.
-fn arguments(tarball: &Path, into: &Path, member: &str) -> Vec<OsString> {
-    let mut args: Vec<OsString> = vec!["-x".into(), "-j".into(), "-f".into(), tarball.into()];
-    args.push("-C".into());
-    args.push(into.into());
-    for flag in [
-        "--no-same-owner",
-        "--no-same-permissions",
-        "--no-xattrs",
-        "--no-acls",
-        "--no-fflags",
-        "--no-mac-metadata",
-        "--",
-    ] {
-        args.push(flag.into());
-    }
-    args.push(member.into());
-    args
 }
 
 /// Checks the framework at `root`: a real directory, holding only directories its owner may

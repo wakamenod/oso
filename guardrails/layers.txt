@@ -127,14 +127,17 @@ event limits
 # (B1d), over `handlers`, the objects CEF calls back, `strings`, CEF's strings, and `table`,
 # the framework's functions found with `dlsym`. `devtools` writes what oso asks a page over the
 # DevTools protocol and reads the answers (B3c), over `scripts`, the fixed scripts oso runs in
-# a page's isolated world and how each is called (B4b).
+# a page's isolated world and how each is called (B4b). `extensions` fetches, verifies and
+# unpacks the extensions CEF loads (B5), reading from `update` only the CEF build oso.app holds.
+# `fetching` is what both fetch and unpack with: curl and tar, bounded, and their files.
 crate
+extensions
 helper update runtime
 handlers
 strings devtools
 scripts
 table
-loader
+loader fetching
 capi
 
 [oso-browser-helper]

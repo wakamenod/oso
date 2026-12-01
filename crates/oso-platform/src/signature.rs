@@ -4,7 +4,9 @@
 //! certificate, so for it the signature need only be valid. Also a file's SHA-256, for a
 //! download the browser's updater checks against its list before unpacking it; and, for
 //! installing a CEF build into a copy of `oso.app` (step B7b), who signed this process and
-//! whether code has the hardened runtime and exactly the entitlements asked for.
+//! whether code has the hardened runtime and exactly the entitlements asked for. And, for the
+//! browser's extensions (step B5), a SHA-256 fed a part at a time and whether a public key
+//! signed a digest, as a CRX's proofs are checked.
 //!
 //! Must not depend on: `clipboard`, `control`, `file_meta`, `privacy`, `process`, `text` or
 //! `window`.
@@ -18,8 +20,11 @@ use std::path::Path;
 use std::ptr::{self, NonNull};
 
 mod code;
+mod der;
+mod keys;
 
 pub use code::{Signer, check_entitlements, own_signer};
+pub use keys::{KeyKind, verify_digest};
 
 type OsStatus = i32;
 
@@ -210,13 +215,7 @@ fn static_code(path: &Path) -> Result<Cf, SignatureError> {
 /// If the file cannot be opened or read.
 pub fn file_sha256(path: &Path) -> io::Result<[u8; 32]> {
     let mut file = File::open(path)?;
-    let mut context = Sha256Context {
-        count: [0; 2],
-        hash: [0; 8],
-        wbuf: [0; 16],
-    };
-    // SAFETY: `context` is a live `CC_SHA256_CTX` that the call initializes.
-    unsafe { CC_SHA256_Init(&raw mut context) };
+    let mut hasher = Sha256::new();
     let mut chunk = vec![0_u8; SHA256_CHUNK];
     loop {
         let read = match file.read(&mut chunk) {
@@ -225,14 +224,55 @@ pub fn file_sha256(path: &Path) -> io::Result<[u8; 32]> {
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e),
         };
-        let length = u32::try_from(read).map_err(|_| io::Error::other("a read too long"))?;
-        // SAFETY: `context` was initialized above, and `chunk` holds `read` bytes.
-        unsafe { CC_SHA256_Update(&raw mut context, chunk.as_ptr().cast(), length) };
+        hasher.update(&chunk[..read]);
     }
-    let mut digest = [0_u8; 32];
-    // SAFETY: `digest` holds the 32 bytes SHA-256 writes, and `context` was initialized above.
-    unsafe { CC_SHA256_Final(digest.as_mut_ptr(), &raw mut context) };
-    Ok(digest)
+    Ok(hasher.finish())
+}
+
+/// A SHA-256 fed a part at a time, as a CRX's signed message is read from its file (ADR 0206,
+/// B5).
+pub struct Sha256 {
+    context: Sha256Context,
+}
+
+impl Sha256 {
+    /// A hash of nothing yet.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut context = Sha256Context {
+            count: [0; 2],
+            hash: [0; 8],
+            wbuf: [0; 16],
+        };
+        // SAFETY: `context` is a live `CC_SHA256_CTX` that the call initializes.
+        unsafe { CC_SHA256_Init(&raw mut context) };
+        Self { context }
+    }
+
+    /// Adds `bytes` to what is hashed.
+    pub fn update(&mut self, bytes: &[u8]) {
+        for part in bytes.chunks(SHA256_CHUNK) {
+            // A part is at most `SHA256_CHUNK` bytes, so its length fits.
+            let length = u32::try_from(part.len()).unwrap_or(u32::MAX);
+            // SAFETY: the context was initialized by `new`, and `part` holds `length` bytes.
+            unsafe { CC_SHA256_Update(&raw mut self.context, part.as_ptr().cast(), length) };
+        }
+    }
+
+    /// The hash of all that was added.
+    #[must_use]
+    pub fn finish(mut self) -> [u8; 32] {
+        let mut digest = [0_u8; 32];
+        // SAFETY: `digest` holds the 32 bytes SHA-256 writes, and the context was initialized.
+        unsafe { CC_SHA256_Final(digest.as_mut_ptr(), &raw mut self.context) };
+        digest
+    }
+}
+
+impl Default for Sha256 {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// The requirement "signed by the certificate whose SHA-1 is `leaf`".

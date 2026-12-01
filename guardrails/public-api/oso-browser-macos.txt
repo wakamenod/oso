@@ -33,6 +33,74 @@ impl<'a> core::marker::Copy for oso_browser::devtools::Request<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_browser::devtools::Request<'a>
 pub const oso_browser::devtools::MAX_ANSWER: usize
 pub fn oso_browser::devtools::screenshot_image(&[u8]) -> core::option::Option<alloc::vec::Vec<u8>>
+pub mod oso_browser::extensions
+pub struct oso_browser::extensions::Extension
+pub oso_browser::extensions::Extension::id: &'static str
+pub oso_browser::extensions::Extension::name: &'static str
+pub oso_browser::extensions::Extension::title: &'static str
+impl core::cmp::Eq for oso_browser::extensions::Extension
+impl core::cmp::PartialEq for oso_browser::extensions::Extension
+pub fn oso_browser::extensions::Extension::eq(&self, &oso_browser::extensions::Extension) -> bool
+impl core::fmt::Debug for oso_browser::extensions::Extension
+pub fn oso_browser::extensions::Extension::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::extensions::Extension
+pub struct oso_browser::extensions::Fetched
+pub oso_browser::extensions::Fetched::added_permissions: core::option::Option<alloc::vec::Vec<alloc::string::String>>
+pub oso_browser::extensions::Fetched::title: &'static str
+pub oso_browser::extensions::Fetched::version: alloc::string::String
+impl core::cmp::Eq for oso_browser::extensions::Fetched
+impl core::cmp::PartialEq for oso_browser::extensions::Fetched
+pub fn oso_browser::extensions::Fetched::eq(&self, &oso_browser::extensions::Fetched) -> bool
+impl core::fmt::Debug for oso_browser::extensions::Fetched
+pub fn oso_browser::extensions::Fetched::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::extensions::Fetched
+pub struct oso_browser::extensions::Loaded
+pub oso_browser::extensions::Loaded::dir: std::path::PathBuf
+pub oso_browser::extensions::Loaded::id: &'static str
+pub oso_browser::extensions::Loaded::pages: alloc::vec::Vec<oso_browser::extensions::Page>
+pub oso_browser::extensions::Loaded::title: &'static str
+pub oso_browser::extensions::Loaded::version: alloc::string::String
+impl core::clone::Clone for oso_browser::extensions::Loaded
+pub fn oso_browser::extensions::Loaded::clone(&self) -> oso_browser::extensions::Loaded
+impl core::cmp::Eq for oso_browser::extensions::Loaded
+impl core::cmp::PartialEq for oso_browser::extensions::Loaded
+pub fn oso_browser::extensions::Loaded::eq(&self, &oso_browser::extensions::Loaded) -> bool
+impl core::fmt::Debug for oso_browser::extensions::Loaded
+pub fn oso_browser::extensions::Loaded::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::extensions::Loaded
+pub struct oso_browser::extensions::Page
+pub oso_browser::extensions::Page::label: &'static str
+pub oso_browser::extensions::Page::path: alloc::string::String
+impl core::clone::Clone for oso_browser::extensions::Page
+pub fn oso_browser::extensions::Page::clone(&self) -> oso_browser::extensions::Page
+impl core::cmp::Eq for oso_browser::extensions::Page
+impl core::cmp::PartialEq for oso_browser::extensions::Page
+pub fn oso_browser::extensions::Page::eq(&self, &oso_browser::extensions::Page) -> bool
+impl core::fmt::Debug for oso_browser::extensions::Page
+pub fn oso_browser::extensions::Page::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::extensions::Page
+pub struct oso_browser::extensions::Prepared
+pub oso_browser::extensions::Prepared::loaded: alloc::vec::Vec<oso_browser::extensions::Loaded>
+pub oso_browser::extensions::Prepared::said: alloc::vec::Vec<alloc::string::String>
+impl core::default::Default for oso_browser::extensions::Prepared
+pub fn oso_browser::extensions::Prepared::default() -> oso_browser::extensions::Prepared
+impl core::fmt::Debug for oso_browser::extensions::Prepared
+pub fn oso_browser::extensions::Prepared::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub struct oso_browser::extensions::Report
+pub oso_browser::extensions::Report::failed: alloc::vec::Vec<alloc::string::String>
+pub oso_browser::extensions::Report::fetched: alloc::vec::Vec<oso_browser::extensions::Fetched>
+pub oso_browser::extensions::Report::withdrawn: alloc::vec::Vec<&'static str>
+impl core::cmp::Eq for oso_browser::extensions::Report
+impl core::cmp::PartialEq for oso_browser::extensions::Report
+pub fn oso_browser::extensions::Report::eq(&self, &oso_browser::extensions::Report) -> bool
+impl core::default::Default for oso_browser::extensions::Report
+pub fn oso_browser::extensions::Report::default() -> oso_browser::extensions::Report
+impl core::fmt::Debug for oso_browser::extensions::Report
+pub fn oso_browser::extensions::Report::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_browser::extensions::Report
+pub const oso_browser::extensions::EXTENSIONS: &[oso_browser::extensions::Extension]
+pub fn oso_browser::extensions::check(&std::path::Path, &[alloc::string::String], std::time::SystemTime) -> core::result::Result<oso_browser::extensions::Report, alloc::string::String>
+pub fn oso_browser::extensions::prepare(&std::path::Path, &[alloc::string::String]) -> oso_browser::extensions::Prepared
 pub mod oso_browser::scripts
 pub enum oso_browser::scripts::Call<'a>
 pub oso_browser::scripts::Call::HintsCancel
@@ -179,6 +247,7 @@ pub oso_browser::Event::Answered::answer: core::result::Result<alloc::vec::Vec<u
 pub oso_browser::Event::Answered::id: u32
 pub oso_browser::Event::Answered::page: oso_browser::PageId
 pub oso_browser::Event::Closed(oso_browser::PageId)
+pub oso_browser::Event::ContextReady
 pub oso_browser::Event::Download
 pub oso_browser::Event::Download::id: u32
 pub oso_browser::Event::Download::page: oso_browser::PageId
@@ -290,6 +359,7 @@ impl core::marker::Copy for oso_browser::PageId
 impl core::marker::StructuralPartialEq for oso_browser::PageId
 pub struct oso_browser::Settings
 pub oso_browser::Settings::app: std::path::PathBuf
+pub oso_browser::Settings::extensions: alloc::vec::Vec<(alloc::string::String, std::path::PathBuf)>
 pub oso_browser::Settings::keychain: oso_browser::Keychain
 pub oso_browser::Settings::log_file: std::path::PathBuf
 pub oso_browser::Settings::profile: std::path::PathBuf

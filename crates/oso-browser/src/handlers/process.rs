@@ -1,6 +1,7 @@
 //! oso's app for CEF, and its browser process's handler (ADR 0206, "Settings oso fixes"): the
 //! browser process's command line holds only switches on oso's list, the pump is asked for
-//! work when CEF wants it, every helper CEF starts is told to oso, renderers from the Renderer
+//! work when CEF wants it, oso is told once its context is ready, oso's extensions loaded and
+//! no other (B5), every helper CEF starts is told to oso, renderers from the Renderer
 //! helper (E1), and another process's start on the same profile opens nothing here.
 //!
 //! Must not depend on: `runtime`; this is one of the objects it starts CEF with.
@@ -40,6 +41,22 @@ const ALLOWED: &[&str] = &[
 /// checked.
 const ADDED: &[&str] = &["disable-component-update"];
 
+/// The switches oso gives its extensions' directories (step B5): those load, and every other
+/// extension, as one an external provider or a policy names, is turned off.
+const EXTENSION_SWITCHES: [&str; 2] = ["load-extension", "disable-extensions-except"];
+
+/// The switch that turns every extension off, when oso loads none.
+const NO_EXTENSIONS: &str = "disable-extensions";
+
+/// The extension switches oso adds, with their values, for `dirs`, the directories of those it
+/// loads joined by commas, or none.
+fn extension_switches(dirs: Option<&str>) -> Vec<(&'static str, Option<&str>)> {
+    match dirs {
+        Some(dirs) => EXTENSION_SWITCHES.map(|name| (name, Some(dirs))).to_vec(),
+        None => vec![(NO_EXTENSIONS, None)],
+    }
+}
+
 /// The switch for CEF's mock keychain, which oso adds where the profile is not to use the
 /// person's keychain (ADR 0206, Q2), and drops elsewhere.
 const MOCK_KEYCHAIN: &str = "use-mock-keychain";
@@ -53,6 +70,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_app_t {
     let process = leak(
         cef_browser_process_handler_t {
             base: super::base::<cef_browser_process_handler_t>(),
+            on_context_initialized: Some(on_context_initialized),
             on_before_child_process_launch: Some(on_before_child_process_launch),
             on_schedule_message_pump_work: Some(on_schedule_message_pump_work),
             on_already_running_app_relaunch: Some(on_already_running_app_relaunch),
@@ -156,6 +174,19 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
         // SAFETY: as above.
         unsafe { append(line, &cef.as_cef()) };
     }
+    // oso's extensions, and no other: any `--load-extension` from elsewhere was dropped above.
+    for (name, value) in extension_switches(hooks.extensions.as_deref()) {
+        let name = CefText::new(name);
+        match value {
+            Some(value) => {
+                let value = CefText::new(value);
+                // SAFETY: as above.
+                unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+            }
+            // SAFETY: as above.
+            None => unsafe { append(line, &name.as_cef()) },
+        }
+    }
     let name = CefText::new("disable-features");
     // SAFETY: as above; CEF gives a string to be freed by its taker.
     let before = unsafe { strings::take(table, get_value(line, &name.as_cef())) };
@@ -167,6 +198,13 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
     let value = CefText::new(&value);
     // SAFETY: as above.
     unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+}
+
+/// CEF's context is ready, so pages may be made: oso is told.
+unsafe extern "C" fn on_context_initialized(this: *mut _cef_browser_process_handler_t) {
+    // SAFETY: CEF calls it on the handler `make` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    (hooks.events)(Event::ContextReady);
 }
 
 unsafe extern "C" fn on_before_child_process_launch(
@@ -264,7 +302,27 @@ fn delay(ms: i64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use super::{MOCK_KEYCHAIN, added, delay, kept};
+    use super::{MOCK_KEYCHAIN, added, delay, extension_switches, kept};
+
+    #[test]
+    fn oso_s_extensions_load_and_no_other_or_none_at_all() {
+        assert_eq!(
+            extension_switches(Some("/r/a,/r/b")),
+            [
+                ("load-extension", Some("/r/a,/r/b")),
+                ("disable-extensions-except", Some("/r/a,/r/b")),
+            ]
+        );
+        assert_eq!(extension_switches(None), [("disable-extensions", None)]);
+        // From elsewhere, each is dropped before oso's are added.
+        for name in [
+            "load-extension",
+            "disable-extensions-except",
+            "disable-extensions",
+        ] {
+            assert!(!kept(name, true), "{name}");
+        }
+    }
 
     #[test]
     fn oso_s_own_switches_are_allowed_and_the_dangerous_are_not() {
@@ -287,6 +345,7 @@ mod tests {
             "remote-allow-origins",
             "no-sandbox",
             "load-extension",
+            "disable-extensions-except",
             "disable-web-security",
             "single-process",
         ] {

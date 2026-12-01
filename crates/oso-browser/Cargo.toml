@@ -9,13 +9,19 @@ rust-version.workspace = true
 
 [dependencies]
 oso-platform.workspace = true
+# An extension's manifest.json (ADR 0206, B5), read and given its key; only with `browser`.
+serde_json = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The CRX3 header parser's fuzz target (ADR 0206, B5).
+proptest.workspace = true
 
 [features]
 # CEF's bindings, loading its framework, and oso-platform's `library` and `signature` (ADR 0206).
 # Only `oso/browser` turns it on: were it on by default, or oso-platform's feature asked for
 # here unconditionally, a build of the whole workspace would turn oso-platform's on for oso too,
 # as Cargo unifies the features of crates built together.
-browser = ["oso-platform/browser"]
+browser = ["oso-platform/browser", "dep:serde_json"]
 
 [lints]
 workspace = true

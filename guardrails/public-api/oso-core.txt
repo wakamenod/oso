@@ -1532,6 +1532,8 @@ pub oso_core::editor::BrowserRequest::AddressPrompt::page: core::option::Option<
 pub oso_core::editor::BrowserRequest::Back(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ClearHistory
 pub oso_core::editor::BrowserRequest::CopyAddress(oso_core::buffer::BufferId)
+pub oso_core::editor::BrowserRequest::ExtensionPage(alloc::string::String)
+pub oso_core::editor::BrowserRequest::ExtensionPrompt
 pub oso_core::editor::BrowserRequest::FollowPageLink
 pub oso_core::editor::BrowserRequest::FollowPageLink::at: usize
 pub oso_core::editor::BrowserRequest::FollowPageLink::buffer: oso_core::buffer::BufferId

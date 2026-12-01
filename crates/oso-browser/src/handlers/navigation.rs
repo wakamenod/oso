@@ -8,6 +8,9 @@
 //! - A frame loads only [`PAGE_SCHEMES`] and `about:blank` or `about:srcdoc`: no `file:`,
 //!   `chrome:`, `devtools:`, `view-source:`, `mailto:` or an app's scheme. Only the scheme is
 //!   read of an address, at most [`SCHEME_UNITS`] of it, however long the address is.
+//! - And `chrome-extension:` only with the ID of an extension this start loaded (B5): their
+//!   own pages, and the frames they put in a page, as 1Password's menu in a field. Its ID is
+//!   within those units.
 
 use std::ffi::c_int;
 
@@ -25,20 +28,36 @@ use crate::table::Table;
 /// gives every request.
 pub(super) type RequestData = (&'static Hooks, *mut cef_resource_request_handler_t);
 
-/// The schemes a page's frames may load. ADR 0206's B5 adds `chrome-extension` here, for the
-/// extensions oso installs, and only for them.
+/// The schemes a page's frames may load; and [`EXTENSION_SCHEME`], for the extensions oso
+/// loaded only.
 pub(crate) const PAGE_SCHEMES: &[&str] = &["http", "https", "data", "blob"];
 /// The `about:` addresses a frame may load.
 const ABOUTS: &[&str] = &["about:blank", "about:srcdoc"];
-/// The most UTF-16 units of an address read for its scheme.
+/// The scheme of an extension's own pages (B5).
+const EXTENSION_SCHEME: &str = "chrome-extension";
+/// The most UTF-16 units of an address read for its scheme, and an extension's ID after it:
+/// `chrome-extension://`, 32 letters and `/` are 52.
 const SCHEME_UNITS: usize = 64;
 
-/// Whether a frame may load `start`, an address's first [`SCHEME_UNITS`] at most.
-pub(crate) fn may_load(start: &str) -> bool {
+/// Whether a frame may load `start`, an address's first [`SCHEME_UNITS`] at most, with
+/// `extensions` the IDs of the extensions loaded.
+pub(crate) fn may_load(start: &str, extensions: &[String]) -> bool {
     let lower = start.to_ascii_lowercase();
-    let Some((scheme, _)) = lower.split_once(':') else {
+    let Some((scheme, rest)) = lower.split_once(':') else {
         return false;
     };
+    // A blob is its creator's: one of an extension's page is held to the same rule.
+    if scheme == "blob" && rest.starts_with(EXTENSION_SCHEME) {
+        return may_load(rest, extensions);
+    }
+    if scheme == EXTENSION_SCHEME {
+        let id = rest
+            .strip_prefix("//")
+            .and_then(|rest| rest.split(['/', '?', '#']).next());
+        // Only a whole ID, ended within what was read, is one of oso's.
+        let ended = id.is_some_and(|id| rest.len() > id.len() + 2);
+        return ended && id.is_some_and(|id| extensions.iter().any(|known| known == id));
+    }
     PAGE_SCHEMES.contains(&scheme)
         || (scheme == "about" && ABOUTS.iter().any(|about| lower == *about))
 }
@@ -103,7 +122,7 @@ pub(super) unsafe extern "C" fn on_before_browse(
     let hooks: &Hooks = unsafe { data::<_, RequestData>(this) }.0;
     // SAFETY: a valid request of CEF's or null, on the UI thread.
     let start = unsafe { address_start(&hooks.table, request) };
-    let refused = !may_load(&start);
+    let refused = !may_load(&start, &hooks.extension_ids);
     // SAFETY: CEF hands a valid frame or null.
     let is_main = unsafe { frame.as_ref() }.and_then(|methods| methods.is_main);
     // SAFETY: a valid frame's own function, which takes the frame itself.
@@ -253,7 +272,7 @@ mod tests {
             "about:blank",
             "about:srcdoc",
         ] {
-            assert!(may_load(taken), "{taken}");
+            assert!(may_load(taken, &[]), "{taken}");
         }
         for refused in [
             "file:///etc/passwd",
@@ -267,9 +286,34 @@ mod tests {
             "",
             "nothing",
         ] {
-            assert!(!may_load(refused), "{refused}");
+            assert!(!may_load(refused, &[]), "{refused}");
         }
         assert_eq!(plain_scheme("MAILTO:a").as_deref(), Some("mailto"));
+    }
+
+    #[test]
+    fn an_extensions_pages_load_only_with_the_id_of_one_loaded() {
+        let ublock = "ddkjiahejlhfcafbddmgiahcphecmpfh";
+        let loaded = [ublock.to_owned()];
+        let page = format!("chrome-extension://{ublock}/dashboard.html");
+        // As the handler reads it: its first 64 units.
+        assert!(may_load(&page[..64.min(page.len())], &loaded));
+        assert!(may_load(&format!("Chrome-Extension://{ublock}/"), &loaded));
+        assert!(!may_load(&page, &[]));
+        assert!(may_load(
+            &format!("blob:chrome-extension://{ublock}/1"),
+            &loaded
+        ));
+        for refused in [
+            "chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/popup/index.html".to_owned(),
+            format!("chrome-extension://{ublock}"),
+            format!("chrome-extension://{ublock}x/"),
+            format!("chrome-extension:{ublock}/"),
+            "chrome-extension:///x".to_owned(),
+            "blob:chrome-extension://aeblfdkhhhdcdjpifhhbdiojplfjncoa/1".to_owned(),
+        ] {
+            assert!(!may_load(&refused, &loaded), "{refused}");
+        }
         assert_eq!(plain_scheme("a b:c"), None);
         assert_eq!(plain_scheme(&format!("{}:x", "a".repeat(40))), None);
     }

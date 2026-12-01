@@ -61,6 +61,9 @@ pub struct Settings {
     pub log_file: PathBuf,
     /// The key the profile's cookies are encrypted with.
     pub keychain: Keychain,
+    /// The extensions to load (step B5), each its ID and the directory it was unpacked in for
+    /// this start; no other extension loads.
+    pub extensions: Vec<(String, PathBuf)>,
 }
 
 /// The key CEF encrypts a profile's cookies with (ADR 0206, Q2).
@@ -151,12 +154,19 @@ impl Framework {
             log_file: text(&settings.log_file)?,
         };
         let args = main_args(&settings.app)?;
+        let extensions = extension_list(&settings.extensions)?;
         let hooks: &'static Hooks = Box::leak(Box::new(Hooks {
             table,
             schedule: Box::new(schedule),
             events: Box::new(events),
             renderer,
             mock_keychain: settings.keychain == Keychain::Mock,
+            extensions,
+            extension_ids: settings
+                .extensions
+                .iter()
+                .map(|(id, _)| id.clone())
+                .collect(),
             pages: Mutex::new(Pages::default()),
         }));
         let handlers = handlers::make(hooks);
@@ -506,6 +516,20 @@ fn text(path: &Path) -> Result<CefText, InitError> {
     CefText::of_path(path).ok_or_else(|| InitError::Path(path.to_owned()))
 }
 
+/// The directories of `extensions` as `--load-extension` takes them, joined by commas, or
+/// `None` for none. A directory whose path holds a comma, or is not UTF-8, is refused, as it
+/// would name other directories.
+fn extension_list(extensions: &[(String, PathBuf)]) -> Result<Option<String>, InitError> {
+    let mut dirs = Vec::new();
+    for (_, dir) in extensions {
+        match dir.to_str() {
+            Some(text) if !text.contains(',') && dir.is_absolute() => dirs.push(text),
+            _ => return Err(InitError::Path(dir.clone())),
+        }
+    }
+    Ok((!dirs.is_empty()).then(|| dirs.join(",")))
+}
+
 /// The browser process's arguments: only its program, as oso's own arguments are not CEF's.
 /// They live for good, as CEF may keep `argv`.
 fn main_args(app: &Path) -> Result<cef_main_args_t, InitError> {
@@ -527,8 +551,22 @@ fn main_args(app: &Path) -> Result<cef_main_args_t, InitError> {
 mod tests {
     use std::path::PathBuf;
 
-    use super::{ALREADY_RUNNING, InitError, Paths, main_args, text};
+    use super::{ALREADY_RUNNING, InitError, Paths, extension_list, main_args, text};
     use crate::capi::CEF_RESULT_CODE_NORMAL_EXIT_PROCESS_NOTIFIED;
+
+    #[test]
+    fn extensions_load_from_absolute_paths_without_commas() {
+        let one = |dir: &str| vec![("id".to_owned(), PathBuf::from(dir))];
+        assert_eq!(extension_list(&[]).unwrap(), None);
+        let two = [one("/s/run/a"), one("/s/run/b")].concat();
+        assert_eq!(
+            extension_list(&two).unwrap().as_deref(),
+            Some("/s/run/a,/s/run/b")
+        );
+        for refused in ["/s/a,b", "run/a"] {
+            assert!(extension_list(&one(refused)).is_err(), "{refused}");
+        }
+    }
 
     #[test]
     fn another_process_on_the_profile_is_said_plainly() {
