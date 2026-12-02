@@ -214,6 +214,10 @@ pub enum PaneContent<'a> {
     /// A picture, as wide as the pane from its top left, its height to scale and cut at the
     /// pane's bottom; what it leaves of the pane shows the background (ADR 0206, B3c).
     Image(ImageView<'a>),
+    /// A column of small pictures, one a row from the pane's top, such as the open web pages'
+    /// icons (ADR 0206): each as large as fits a row's height and the pane's width, to scale,
+    /// centred there. A row with none, or past the list, shows nothing.
+    Icons(&'a [Option<PaneImage>]),
 }
 
 /// What [`PaneContent::Image`] shows.

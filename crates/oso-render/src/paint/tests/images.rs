@@ -66,3 +66,25 @@ fn a_dimmed_picture_goes_half_way_to_the_background() {
     let half = [0.5 + 0.5 * paper[0], 0.0, 0.0, 1.0];
     assert_is(&pixels, (20, 40), half, "the picture's red, dimmed");
 }
+
+#[test]
+#[ignore = "needs a GPU"]
+fn icons_are_drawn_a_row_each_to_scale_and_rows_without_one_show_the_background() {
+    let image = red_then_blue();
+    let icons = [Some(image), None];
+    // Rows 0 and 1, columns 0 to 3: x 8..48, y 8..48. The picture, 2 x 1, fits the first row's
+    // 40 x 20 pixels as 40 x 20.
+    let column = Pane {
+        content: PaneContent::Icons(&icons),
+        ..pane(0, (0, 0, 2, 4), 0, Some(Face::Text), &[])
+    };
+    let pixels = draw(&[column]);
+    assert_is(
+        &pixels,
+        (14, 18),
+        [1.0, 0.0, 0.0, 1.0],
+        "the icon's left half",
+    );
+    assert_is(&pixels, (42, 18), [0.0, 0.0, 1.0, 1.0], "its right half");
+    assert_is(&pixels, (20, 38), PAPER(), "the row with none");
+}

@@ -10,8 +10,9 @@ use oso_core::frame::{CellRect, PixelRect};
 use oso_platform::text::CellMetrics;
 
 use super::highlight::RowCells;
+use super::text_pane::cursor_cells;
 use super::{Draws, panel};
-use crate::pane::{Face, Masked, TextView};
+use crate::pane::{Face, Masked, Pane, PaneContent, TextView};
 use crate::text::Layout;
 
 /// The line between side by side windows: one pixel, on a whole pixel, down the middle of
@@ -92,6 +93,21 @@ pub(super) fn fill_cursor(
         }
     } else {
         draws.fill(Some(rect), Face::Cursor);
+    }
+}
+
+/// The cells of `pane`'s cursor box, if its content has one.
+pub(super) fn pane_cursor(pane: &Pane<'_>) -> Option<CellRect> {
+    match &pane.content {
+        PaneContent::Text(view) => cursor_cells(view, pane.region),
+        PaneContent::Masked(masked) => masked_cursor(masked, pane.region),
+        PaneContent::Lines(_)
+        | PaneContent::Divider
+        | PaneContent::Grid(_)
+        | PaneContent::Signs(_)
+        | PaneContent::Rule { .. }
+        | PaneContent::Image(_)
+        | PaneContent::Icons(_) => None,
     }
 }
 

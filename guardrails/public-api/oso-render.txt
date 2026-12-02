@@ -284,6 +284,7 @@ impl core::marker::StructuralPartialEq for oso_render::GridCursorShape
 pub enum oso_render::PaneContent<'a>
 pub oso_render::PaneContent::Divider
 pub oso_render::PaneContent::Grid(oso_render::GridView<'a>)
+pub oso_render::PaneContent::Icons(&'a [core::option::Option<oso_render::PaneImage>])
 pub oso_render::PaneContent::Image(oso_render::ImageView<'a>)
 pub oso_render::PaneContent::Lines(&'a [&'a [oso_render::Span<'a>]])
 pub oso_render::PaneContent::Masked(oso_render::Masked<'a>)

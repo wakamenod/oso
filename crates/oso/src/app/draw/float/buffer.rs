@@ -12,9 +12,11 @@ use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
-    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, Panel, Rules, TextMarks, TextView,
+    Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, PaneImage, Panel, Rules, TextMarks,
+    TextView,
 };
 
+use crate::app::draw::LIST_ICON_CELLS;
 use crate::app::draw::tiled::{Grids, grid};
 
 /// The base of its panes, a range of its own past the description's at point.
@@ -26,6 +28,7 @@ const BUFFER_FLOAT_PANES: u32 = 1 << 25;
 pub(in crate::app::draw) fn buffer_float_panes<'a>(
     editor: &'a Editor,
     (screen, grids, menu_shown): (&'a Screen, &Grids<'a>, bool),
+    icons: &'a [Option<PaneImage>],
     list: &mut Vec<Pane<'a>>,
 ) {
     // A menu hides it, as a prompt does (ADR 0193).
@@ -41,25 +44,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     let bar = listed
         .then(|| point_bar(window, buffer, screen, &regions))
         .flatten();
-    list.push(Pane {
-        id: PaneId(BUFFER_FLOAT_PANES),
-        region: editor.frame().tiled(),
-        layer: Layer::FLOAT,
-        background: None,
-        panel: Some(Panel {
-            cells: regions.outer,
-            field: None,
-            field_room: regions.outer,
-            keys: &[],
-            selected: bar,
-            marked: None,
-            // A completion's float's looks: the text's background, framed, square corners.
-            border: true,
-        }),
-        bands: Bands::NONE,
-        rules: Rules::NONE,
-        content: PaneContent::Lines(&[]),
-    });
+    list.push(panel_pane(editor, &regions, bar));
     if buffer.is_terminal() {
         list.push(Pane {
             id: PaneId(BUFFER_FLOAT_PANES + 1),
@@ -106,6 +91,66 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         rules: Rules::NONE,
         content: PaneContent::Text(view),
     });
+    if listed {
+        icon_pane(
+            &regions,
+            icons.get(screen.top()..).unwrap_or_default(),
+            list,
+        );
+    }
+}
+
+/// The float's panel over the tiled panes, with `bar` on a list's chosen row.
+fn panel_pane(
+    editor: &Editor,
+    regions: &oso_core::frame::FloatRegions,
+    bar: Option<CellRect>,
+) -> Pane<'static> {
+    Pane {
+        id: PaneId(BUFFER_FLOAT_PANES),
+        region: editor.frame().tiled(),
+        layer: Layer::FLOAT,
+        background: None,
+        panel: Some(Panel {
+            cells: regions.outer,
+            field: None,
+            field_room: regions.outer,
+            keys: &[],
+            selected: bar,
+            marked: None,
+            // A completion's float's looks: the text's background, framed, square corners.
+            border: true,
+        }),
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        content: PaneContent::Lines(&[]),
+    }
+}
+
+/// The pane of a list's `icons`, from its top line shown, over the first cells of each line
+/// (ADR 0206). None without one.
+fn icon_pane<'a>(
+    regions: &oso_core::frame::FloatRegions,
+    icons: &'a [Option<PaneImage>],
+    list: &mut Vec<Pane<'a>>,
+) {
+    if icons.iter().all(Option::is_none) {
+        return;
+    }
+    let inner = regions.inner;
+    list.push(Pane {
+        id: PaneId(BUFFER_FLOAT_PANES + 2),
+        region: CellRect {
+            columns: LIST_ICON_CELLS.min(inner.columns),
+            ..inner
+        },
+        layer: Layer::FLOAT_CONTENT,
+        background: None,
+        panel: None,
+        bands: Bands::NONE,
+        rules: Rules::NONE,
+        content: PaneContent::Icons(icons),
+    });
 }
 
 /// The bar on the row of the float's point, as a completion's chosen candidate's, across the
@@ -124,4 +169,89 @@ fn point_bar(
         column: regions.outer.column,
         columns: regions.outer.columns,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use oso_core::buffer::{Buffer, BufferId, Mode};
+    use oso_core::editor::Editor;
+    use oso_core::frame::{CellRect, FloatPlace, FrameSize};
+    use oso_render::{PaneContent, PaneImage};
+
+    use crate::app::draw::{Cells, with_panes};
+
+    /// An editor whose buffer float shows three lines in `mode`.
+    fn float_in(mode: Mode) -> (Editor, BufferId) {
+        let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", ""));
+        editor.set_frame_size(FrameSize {
+            rows: 42,
+            columns: 200,
+        });
+        let id = editor.add_internal_buffer("*Pages*", mode);
+        editor.set_internal_text(id, "one\ntwo\nthree");
+        let place = FloatPlace::CompletionPlace { rows: 20 };
+        editor.open_buffer_float(id, place).unwrap();
+        (editor, id)
+    }
+
+    fn icon() -> Option<PaneImage> {
+        Some(PaneImage {
+            id: 1,
+            version: 1,
+            width: 1,
+            height: 1,
+            pixels: Arc::from(vec![0, 0, 0, 255]),
+        })
+    }
+
+    /// The region and the count of the icon pane, and the bar's cells, as drawn with `icons`.
+    fn drawn(
+        editor: &Editor,
+        icons: Vec<Option<PaneImage>>,
+    ) -> (Option<(CellRect, usize)>, Option<CellRect>) {
+        let mut cells = Cells::default();
+        cells.beneath.icons = icons;
+        with_panes(editor, &[], &mut cells, |panes| {
+            let icons = panes.iter().find_map(|pane| match pane.content {
+                PaneContent::Icons(icons) => Some((pane.region, icons.len())),
+                _ => None,
+            });
+            let bar = panes
+                .iter()
+                .find_map(|pane| pane.panel.as_ref().filter(|panel| panel.border))
+                .and_then(|panel| panel.selected);
+            (icons, bar)
+        })
+    }
+
+    /// The list of pages draws its icons over the first two cells of its lines, and a bar on its
+    /// point's row; another buffer float neither (ADR 0206).
+    #[test]
+    fn the_list_of_pages_has_its_icons_and_its_bar() {
+        let (mut editor, _) = float_in(Mode::PageList);
+        let regions = editor.buffer_float_layout().unwrap();
+        let inner = regions.inner;
+        let (icons, bar) = drawn(&editor, vec![icon(), None, icon()]);
+        let column = CellRect {
+            columns: 2,
+            ..inner
+        };
+        assert_eq!(icons, Some((column, 3)));
+        let row = |row| CellRect {
+            row,
+            rows: 1,
+            column: regions.outer.column,
+            columns: regions.outer.columns,
+        };
+        assert_eq!(bar, Some(row(inner.row)));
+        editor.current_mut().0.selections = oso_core::selection::SelectionSet::new(4);
+        assert_eq!(
+            drawn(&editor, vec![None, None]),
+            (None, Some(row(inner.row + 1)))
+        );
+        let (other, _) = float_in(Mode::Fundamental);
+        assert_eq!(drawn(&other, vec![icon()]), (None, None));
+    }
 }
