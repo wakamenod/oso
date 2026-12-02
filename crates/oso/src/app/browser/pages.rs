@@ -23,7 +23,7 @@ use oso_core::window::WindowId;
 use oso_platform::window::ChildView;
 
 use super::super::App;
-use super::names::{buffer_name, page_note, shown_text};
+use super::names::{page_name, page_note, shown_text};
 use super::{Phase, points, whole_pixels};
 
 /// The window a page's view covers the text of, and that text's place in pixels: x, y, width
@@ -69,6 +69,10 @@ pub(super) struct Page {
     pub(super) agent: Option<crate::channel::Connection>,
     /// The agent the person lent it to, a page of their own (B6c).
     pub(super) loan: Option<super::agent::Loan>,
+    /// Opened from text withheld from agents, as a native session's reply (ADR 0198), or by a
+    /// page that was: its buffer is named `*web*` whatever it shows, it is never in the
+    /// history, and what the echo area says of it is withheld from the channel.
+    pub(super) withheld: bool,
 }
 
 impl Page {
@@ -93,6 +97,7 @@ impl Page {
             shot: super::shots::Shot::default(),
             agent: None,
             loan: None,
+            withheld: false,
         }
     }
 
@@ -140,42 +145,44 @@ impl App {
         if self.sent_to_brave(&address) {
             return;
         }
-        let buffer = self.open_page_buffer(address);
+        let buffer = self.open_page_buffer(address, false);
         self.editor.show(buffer);
         self.request_redraw();
     }
 
     /// The name of a page buffer for `address`: `*web: <extension>*` for a loaded extension's
-    /// page (B5), else after its host.
-    fn page_buffer_name(&self, address: &str) -> String {
-        self.extension_title(address)
-            .map_or_else(|| buffer_name(address), |title| format!("*web: {title}*"))
+    /// page (B5), else after its host; `*web*` alone if the page is `withheld`.
+    fn page_buffer_name(&self, address: &str, withheld: bool) -> String {
+        page_name(address, withheld, self.extension_title(address))
     }
 
     /// A new page buffer for a page CEF made already, `id` in `view`, at `address`, as a new
-    /// window of a page's (B4e-2), shown in no window yet.
+    /// window of a page's (B4e-2), shown in no window yet; `withheld` if its opener was.
     pub(super) fn adopt_page_buffer(
         &mut self,
         address: String,
-        id: PageId,
-        view: ChildView,
+        (id, view): (PageId, ChildView),
+        withheld: bool,
     ) -> BufferId {
         let buffer = self
             .editor
-            .add_page_buffer(&self.page_buffer_name(&address));
+            .add_page_buffer(&self.page_buffer_name(&address, withheld));
         let mut page = Page::new(buffer, address, String::new());
         page.id = Some(id);
         page.view = Some(view);
+        page.withheld = withheld;
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
     }
 
-    /// A new page buffer for `address`, which the caller checked, shown in no window yet.
-    pub(super) fn open_page_buffer(&mut self, address: String) -> BufferId {
+    /// A new page buffer for `address`, which the caller checked, shown in no window yet,
+    /// `withheld` if it was read in text withheld from agents.
+    pub(super) fn open_page_buffer(&mut self, address: String, withheld: bool) -> BufferId {
         let buffer = self
             .editor
-            .add_page_buffer(&self.page_buffer_name(&address));
-        let page = Page::new(buffer, address, String::new());
+            .add_page_buffer(&self.page_buffer_name(&address, withheld));
+        let mut page = Page::new(buffer, address, String::new());
+        page.withheld = withheld;
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
     }
@@ -484,15 +491,19 @@ impl App {
     /// CEF said `id`'s main frame shows `address`: its buffer is named after its host when that
     /// changed.
     pub(super) fn page_address(&mut self, id: PageId, address: String) {
-        let name = self.page_buffer_name(&address);
-        let (buffer, name) = {
+        let found = {
             let mut engine = self.browser.engine.borrow_mut();
-            let Some(page) = engine.pages.iter_mut().find(|page| page.id == Some(id)) else {
-                return;
-            };
-            page.address = address;
-            (page.buffer, name)
+            (engine.pages.iter_mut())
+                .find(|page| page.id == Some(id))
+                .map(|page| {
+                    page.address.clone_from(&address);
+                    (page.buffer, page.withheld)
+                })
         };
+        let Some((buffer, withheld)) = found else {
+            return;
+        };
+        let name = self.page_buffer_name(&address, withheld);
         // `NAME<2>` and on are already named after it.
         let named =
             (self.editor.buffer(buffer)).is_some_and(|shown| shown.name().starts_with(&name));
@@ -644,6 +655,7 @@ mod tests {
             shot: super::super::shots::Shot::default(),
             agent: None,
             loan: None,
+            withheld: false,
         }
     }
 

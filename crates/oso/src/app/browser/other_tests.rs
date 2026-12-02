@@ -1,0 +1,95 @@
+//! The window split off for a page: at the right of a wide window, below a narrow one, the
+//! selection staying where it was, in the side window or a docked one too.
+//!
+//! Must not depend on: the app or CEF; only an editor's windows.
+
+use oso_core::buffer::{Buffer, Mode};
+use oso_core::editor::Editor;
+use oso_core::frame::{FrameSize, Side, Way};
+use oso_core::window::{DockSlot, WindowId};
+
+use super::{PAGE_ACROSS, split_for_page};
+
+/// An editor showing a transcript in one window `columns` wide, its composer docked under it.
+fn transcript(columns: usize) -> (Editor, WindowId) {
+    let lines: String = (0..60).map(|n| format!("line {n}\n")).collect();
+    let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", &lines));
+    editor.set_frame_size(FrameSize { rows: 40, columns });
+    let host = editor.add_native_session_buffer("*claude: s*");
+    editor.replace_native_rows(host, 0..0, &lines, &[]);
+    let composer = editor.add_internal_buffer("*compose: s*", Mode::Composer);
+    editor.show(host);
+    editor.set_dock(host, DockSlot::Composer, Some(composer));
+    let id = editor.window().id();
+    (editor, id)
+}
+
+/// Where window `id` starts, its row and its column.
+fn at(editor: &Editor, id: WindowId) -> (usize, usize) {
+    let text = editor.frame().regions(id).unwrap().area();
+    (text.row, text.column)
+}
+
+#[test]
+fn a_wide_window_splits_at_the_right_and_a_narrow_one_below() {
+    for (columns, way) in [
+        (PAGE_ACROSS + 40, Way::Across),
+        (PAGE_ACROSS + 1, Way::Across),
+        (PAGE_ACROSS - 1, Way::Down),
+        (100, Way::Down),
+    ] {
+        let (mut editor, here) = transcript(columns);
+        let buffer = editor.window().buffer();
+        let split = split_for_page(&mut editor).unwrap();
+        assert_ne!(split, here);
+        assert_eq!(editor.window().id(), here, "{columns}");
+        assert_eq!(editor.window().buffer(), buffer, "{columns}");
+        let ((row, column), (split_row, split_column)) = (at(&editor, here), at(&editor, split));
+        match way {
+            Way::Across => assert!(split_row == row && split_column > column, "{columns}"),
+            Way::Down => assert!(split_column == column && split_row > row, "{columns}"),
+        }
+    }
+}
+
+#[test]
+fn the_selection_stays_in_a_docked_window_or_the_side_window() {
+    // The composer selected: its host, the transcript's window, is split.
+    let (mut editor, host) = transcript(PAGE_ACROSS + 40);
+    editor.windmove(Side::Down).unwrap();
+    let composer = editor.window().id();
+    assert_ne!(composer, host);
+    let split = split_for_page(&mut editor).unwrap();
+    assert_eq!(editor.window().id(), composer);
+    assert_ne!(split, host);
+
+    // The transcript in the side window: the tree's window is split, the side one stays.
+    let lines: String = (0..60).map(|n| format!("line {n}\n")).collect();
+    let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", &lines));
+    editor.set_frame_size(FrameSize {
+        rows: 40,
+        columns: 240,
+    });
+    let tree = editor.window().id();
+    let session = editor.add_native_session_buffer("*claude: s*");
+    let side = editor.show_side_window(session, 80);
+    editor.select_window(side);
+    assert_eq!(editor.window().id(), side);
+    let split = split_for_page(&mut editor).unwrap();
+    assert_eq!(editor.window().id(), side);
+    assert_eq!(editor.window().buffer(), session);
+    assert!(split != tree && split != side);
+}
+
+#[test]
+fn no_room_splits_nothing() {
+    let (mut editor, here) = transcript(PAGE_ACROSS + 40);
+    editor.set_frame_size(FrameSize {
+        rows: 3,
+        columns: 6,
+    });
+    let before = editor.frame().windows().len();
+    assert_eq!(split_for_page(&mut editor), None);
+    assert_eq!(editor.window().id(), here);
+    assert_eq!(editor.frame().windows().len(), before);
+}

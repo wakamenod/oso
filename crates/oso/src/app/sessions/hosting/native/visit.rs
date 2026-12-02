@@ -5,10 +5,14 @@
 //! `oso-transcript-look` and `oso-transcript-link`, look at the disk and start the opener, never
 //! the UI thread.
 //!
-//! - **Addresses:** a plain `https` one opens with the system's opener, kept out of the spawn
-//!   line's log, as the transcript is withheld from agents; a plain `http` one is copied, and
-//!   any other is only said. A link's hidden target opens at once, and the echo area says it,
-//!   its host whole, as ECC does (the author's choice).
+//! - **Addresses:** in a build with the browser, a plain `https` or `http` one opens in oso's
+//!   browser (ADR 0206), in a new page buffer in a window split off the transcript's, the
+//!   selection staying (ADR 0198, as amended); a site for Brave opens there. Else a plain
+//!   `https` one opens with the system's opener, kept out of the spawn line's log, as the
+//!   transcript is withheld from agents, and a plain `http` one is copied. Any other is only
+//!   said. A link's hidden target opens at once, and the echo area says it, its host whole, as
+//!   ECC does (the author's choice); but a hidden `http` target, and an address whose host a
+//!   browser reads as another than it shows ([`act`]), are copied.
 //! - **Paths:** looked for as [`find`] says, in ECC's order. Only one that is there, a file or
 //!   a directory, opens; when several match, a prompt offers them (`choose`), and the one
 //!   picked is remembered for the session, at most [`MAX_PICKED`] of them. One outside the
@@ -75,6 +79,7 @@ struct Choosing {
 #[derive(Debug)]
 pub(crate) enum Done {
     /// The opener's word on an address.
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
     Said(String),
     /// Where a path written in a reply is, for the window `RET` was pressed in and the
     /// transcript it showed, or why it was not found.
@@ -124,7 +129,12 @@ impl App {
         let directory = native.rows.directory().to_path_buf();
         match found.flatten() {
             None => self.editor.message("No address or file here"),
-            Some(Found::Address(address)) => self.open_address(&address, &directory, secret),
+            Some(Found::Address(address)) => {
+                self.visit_address(&address, false, &directory, secret);
+            }
+            Some(Found::Target(address)) => {
+                self.visit_address(&address, true, &directory, secret);
+            }
             Some(Found::Path { path, line, column }) => {
                 // The files that match it wait for this key: it offers them.
                 if let Some(choosing) = (self.hosting.natives.visits.choosing.take())
@@ -161,24 +171,61 @@ impl App {
         true
     }
 
-    /// Opens `address`, written in a reply, if it is a plain `https` one; copies a plain `http`
-    /// one, as `secret` if the transcript is; else only says it.
-    fn open_address(&mut self, address: &str, directory: &Path, secret: bool) {
+    /// Opens `address`, written in a reply or, if `hidden`, a link's hidden target, as
+    /// [`act`] says: as `open_address` does, else copies it, as `secret` if the transcript is,
+    /// or only says it.
+    fn visit_address(&mut self, address: &str, hidden: bool, directory: &Path, secret: bool) {
         let shown = shown_address(address);
-        if !crate::vcs::pr::is_plain_link(address) {
-            let plain = address
-                .strip_prefix("http://")
-                .is_some_and(|rest| crate::vcs::pr::is_plain_link(&format!("https://{rest}")));
-            if !plain {
-                return self
-                    .editor
-                    .echo_withheld_text(format!("Not opened, not a plain address: {shown}"));
-            }
-            self.editor.kill_new(address, secret);
-            self.write_clipboard();
-            return self
+        match act(address, hidden) {
+            Act::Open(plain) => self.open_address(address, shown, plain, directory, secret),
+            Act::Copy(why) => self.copy_address(address, &format!("{why}; copied {shown}"), secret),
+            Act::Say => self
                 .editor
-                .echo_withheld_text(format!("Not https, so not opened; copied {shown}"));
+                .echo_withheld_text(format!("Not opened, not a plain address: {shown}")),
+        }
+    }
+
+    /// Puts `address` in the kill ring and the clipboard, as `secret` if the transcript is, and
+    /// says `said`.
+    fn copy_address(&mut self, address: &str, said: &str, secret: bool) {
+        self.editor.kill_new(address, secret);
+        self.write_clipboard();
+        self.editor.echo_withheld_text(said);
+    }
+
+    /// Opens `address`, a plain `http` or `https` one, in oso's browser, in a window split off
+    /// the transcript's, the selection staying (ADR 0206); a site for Brave opens there.
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    fn open_address(
+        &mut self,
+        address: &str,
+        shown: String,
+        // Each scheme opens alike, and no process starts nor is anything copied here.
+        _: Plain,
+        _: &Path,
+        _: bool,
+    ) {
+        self.open_page_in_split(
+            address.to_owned(),
+            crate::app::browser::Echo::Withheld,
+            Some(format!("Opening {shown}")),
+        );
+    }
+
+    /// Opens `address`, a plain `https` one, with the system's opener; copies a plain `http`
+    /// one, as `secret` if the transcript is.
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    fn open_address(
+        &mut self,
+        address: &str,
+        shown: String,
+        plain: Plain,
+        directory: &Path,
+        secret: bool,
+    ) {
+        if plain == Plain::Http {
+            let said = format!("Not https, so not opened; copied {shown}");
+            return self.copy_address(address, &said, secret);
         }
         let (url, project, waker) = (
             address.to_owned(),
@@ -250,6 +297,7 @@ impl App {
     /// Takes in what a thread of this module found.
     pub(in crate::app) fn transcript_visit_done(&mut self, done: Done) {
         match done {
+            #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
             Done::Said(said) => self.editor.echo_withheld_text(said),
             Done::Path {
                 key,
@@ -349,6 +397,81 @@ impl App {
             }
         }
     }
+}
+
+/// What `RET` does with an address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Act {
+    /// Opens it, a plain one of this scheme.
+    Open(Plain),
+    /// Copies it, which opening is not for, and says why.
+    Copy(&'static str),
+    /// Only says it: not a plain address.
+    Say,
+}
+
+/// What `RET` does with `address`, a link's hidden target if `hidden`: a plain one opens, but
+/// a hidden `http` target, which could reach this machine or its network with no address shown
+/// first, and one whose host a browser would read as another than it shows, which are copied.
+fn act(address: &str, hidden: bool) -> Act {
+    let Some(plain) = plain(address) else {
+        return Act::Say;
+    };
+    if hidden && plain == Plain::Http {
+        Act::Copy("A link's hidden http target is not opened")
+    } else if unclear_host(address) {
+        Act::Copy("Its host does not read plainly, so not opened")
+    } else {
+        Act::Open(plain)
+    }
+}
+
+/// Whether the host of `address`, a plain one, is one a browser reads as another than it
+/// shows: one with a `%` escape, or a number but four decimal parts each at most 255 with no
+/// leading zero, as `http://2130706433/` or `http://0x7f.1/`, which are `127.0.0.1`.
+fn unclear_host(address: &str) -> bool {
+    let rest = address.split_once("://").map_or("", |(_, rest)| rest);
+    let host = &rest[..rest.find(['/', '?', '#']).unwrap_or(rest.len())];
+    let host = host.split_once(':').map_or(host, |(host, _)| host);
+    if host.contains('%') {
+        return true;
+    }
+    let host = host.strip_suffix('.').unwrap_or(host);
+    let parts: Vec<&str> = host.split('.').collect();
+    // A browser reads a host as an IPv4 address when its last part is a number: decimal, octal
+    // or `0x` hexadecimal.
+    let number = |part: &str| {
+        part.bytes().all(|b| b.is_ascii_digit()) && !part.is_empty()
+            || part.get(..2).is_some_and(|x| x.eq_ignore_ascii_case("0x"))
+    };
+    if !parts.last().is_some_and(|last| number(last)) {
+        return false;
+    }
+    let decimal = |part: &&str| {
+        (1..=3).contains(&part.len())
+            && part.bytes().all(|b| b.is_ascii_digit())
+            && (part.len() == 1 || !part.starts_with('0'))
+            && part.parse::<u16>().is_ok_and(|n| n <= 255)
+    };
+    !(parts.len() == 4 && parts.iter().all(decimal))
+}
+
+/// A plain address's scheme: `https`, or `http`, which is plain as its `https` twin would be.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Plain {
+    Https,
+    Http,
+}
+
+/// Whether `address` is a plain one, as `open_link` takes it, and of which scheme.
+fn plain(address: &str) -> Option<Plain> {
+    if crate::vcs::pr::is_plain_link(address) {
+        return Some(Plain::Https);
+    }
+    address
+        .strip_prefix("http://")
+        .is_some_and(|rest| crate::vcs::pr::is_plain_link(&format!("https://{rest}")))
+        .then_some(Plain::Http)
 }
 
 /// `address` for the echo area: its scheme and host whole, which say where it leads, and of

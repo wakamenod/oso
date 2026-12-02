@@ -22,8 +22,8 @@ use oso_browser::PageId;
 use oso_core::buffer::BufferId;
 
 use super::super::{App, UserEvent};
-use super::Told;
 use super::names::host_of;
+use super::{Echo, Told};
 
 /// The shortest time between two pages' sites opened in Brave: a page whose click went to one
 /// cannot open more with the same click.
@@ -47,9 +47,14 @@ impl App {
     /// Opens `address` in Brave if its site is listed: true if so, when the caller opens
     /// nothing in oso.
     pub(super) fn sent_to_brave(&mut self, address: &str) -> bool {
+        self.sent_to_brave_saying(address, Echo::Shown)
+    }
+
+    /// As [`App::sent_to_brave`], the echo area saying it as `echo` says.
+    pub(super) fn sent_to_brave_saying(&mut self, address: &str, echo: Echo) -> bool {
         let listed = oso_browser::brave_site(address, self.configuration.brave_sites()).is_some();
         if listed {
-            self.start_brave(address);
+            self.start_brave(address, echo);
         }
         listed
     }
@@ -68,14 +73,17 @@ impl App {
         if guarded {
             self.lent_refused(page, "a site for Brave");
         }
+        let echo = if self.page_withheld(page) {
+            Echo::Withheld
+        } else {
+            Echo::Shown
+        };
         if gesture && !recent && !guarded && self.page_selected(page) {
             self.browser.brave_sent = Some(now);
-            self.start_brave(address);
+            self.start_brave(address, echo);
         } else {
-            self.editor.echo(format!(
-                "{} goes to Brave: refused here",
-                shown_host(address)
-            ));
+            let said = format!("{} goes to Brave: refused here", shown_host(address));
+            self.echo_as(echo, said);
         }
     }
 
@@ -90,14 +98,14 @@ impl App {
     pub(super) fn page_in_brave(&mut self, buffer: BufferId) {
         match self.page_address_of(buffer) {
             Some(address) if address.starts_with("http://") || address.starts_with("https://") => {
-                self.start_brave(&address);
+                self.start_brave(&address, Echo::Shown);
             }
             _ => self.editor.echo("This page cannot open in Brave"),
         }
     }
 
-    /// Opens `address` in Brave on a thread of its own, which says how it went.
-    fn start_brave(&mut self, address: &str) {
+    /// Opens `address` in Brave on a thread of its own, which says how it went as `echo` says.
+    fn start_brave(&mut self, address: &str, echo: Echo) {
         let shown = format!("{} in Brave", shown_host(address));
         let (url, said, waker) = (address.to_owned(), shown.clone(), self.waker.clone());
         let spawned = thread::Builder::new()
@@ -105,12 +113,13 @@ impl App {
             .spawn(move || {
                 let child = oso_platform::process::open_in_brave(&url);
                 let said = crate::app::opener::opened(child, &said);
-                waker.send(UserEvent::Browser(Told::Brave(said)));
+                waker.send(UserEvent::Browser(Told::Brave { said, echo }));
             });
-        match spawned {
-            Ok(_) => self.editor.echo(format!("Opening {shown}")),
-            Err(e) => self.editor.echo(format!("Cannot open {shown}: {e}")),
-        }
+        let said = match spawned {
+            Ok(_) => format!("Opening {shown}"),
+            Err(e) => format!("Cannot open {shown}: {e}"),
+        };
+        self.echo_as(echo, said);
         self.request_redraw();
     }
 }

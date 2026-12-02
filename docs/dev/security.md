@@ -572,7 +572,16 @@ features beyond the browser (T11).
   Every other address still opens only as `https`, through `open_link`; a task's or a
   project's own address from enghi, and one a native session's reply writes (ADR 0198), go
   through `open_link_unlogged`, which takes the same addresses and keeps them out of the spawn
-  line; an architecture guard (`openers`) allows only the callers it lists, once each. The task list (E3) opens a row's page only through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
+  line; an architecture guard (`openers`) allows only the callers it lists, once each. In a
+  build with the browser, a reply's plain `https` or `http` address (a loopback one too) opens
+  in oso's browser instead, in the person's context, through the checks `browser-open` applies
+  (`[browser] brave_sites`, the page address rule, 2 KiB), in a window split off the
+  transcript's, by `RET`, which is `Person`; what the echo area says of it is withheld from the
+  channel, Brave's too. The page, and a window it opens, is named `*web*`, never after its
+  host, as the channel lists buffers' names, and stays out of the history. In both builds a
+  link's hidden `http` target, which could reach this machine or its network unseen, and an
+  address whose host a browser reads as another than it shows (a `%` escape, a number such
+  as `2130706433` or `0x7f.1`), are copied, not opened. The task list (E3) opens a row's page only through `Route` (`/gtd/clarify/ID`, `/gtd/project/ID`). What it says outside its float, which
   the agent channel does not read (ADR 0193), an action's result, an opened address or why the
   lists did not come, goes to the echo area withheld from the channel, the dev socket, the log
   and `*Messages*`. `enghi-status` says its text unlogged. A change waits while any job that
@@ -1018,7 +1027,9 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
   `https` address opens with the system's opener, out of the log; a link whose words hide its
   target opens it at once (the author's choice), the echo area naming it with its host whole,
   and the target is the one the renderer read for those words, never another written in them.
-  A plain `http` address is copied; nothing else reaches the opener. A path opens in oso only if
+  A plain `http` address is copied; nothing else reaches the opener. In a build with the
+  browser, a plain `https` or `http` address opens in oso's browser instead, as above
+  ("Every other address"). A path opens in oso only if
   a file or directory is there, as `C-x C-f` would, outside the session's directory too (the
   echo area says so); it is looked for off the UI thread, at most four looks at once, and a path
   on another computer, an automounter's (`/net`, macOS's `/Network`) or a device's, a Windows

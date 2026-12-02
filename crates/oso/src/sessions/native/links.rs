@@ -7,7 +7,8 @@
 //! - Only a reply's lines are looked at, the one point is on when the key comes, read by
 //!   `marks` as the mark it is drawn with is (ADR 0207): a byte is marked exactly where `RET`
 //!   opens something, but in a link's words, which keep their own look and open their target.
-//! - A link's words give its target, the one `shown` read for them on their line.
+//! - A link's words give its target, the one `shown` read for them on their line: a hidden
+//!   target ([`Found::Target`]), unless the words show it whole.
 //! - Lines past [`MAX_LINE`] bytes are not read; finding which piece point is on walks the
 //!   whole reply once per key, as drawing it whole does: at most `wire`'s 1 MiB.
 
@@ -24,6 +25,8 @@ use super::shown::{self, LineStart, Style};
 pub enum Found {
     /// A web address, as written.
     Address(String),
+    /// A web address a link's words lead to, which does not show as they do: a hidden target.
+    Target(String),
     /// A path, as written, and the line and column written after it, from 1.
     Path {
         path: String,
@@ -63,8 +66,18 @@ pub fn in_reply(row: &Row, line: usize, drawn: &str, column: usize, width: usize
         Some(Placed {
             style: Some(Style::Link),
             from: Some(from),
+            range,
             ..
-        }) => target(text, *from).or_else(|| in_line(drawn, column)),
+        }) => match target(text, *from) {
+            // Words that show their target whole hide nothing.
+            Some(Found::Target(address))
+                if walked.text.get(range.clone()) == Some(address.as_str()) =>
+            {
+                Some(Found::Address(address))
+            }
+            Some(found) => Some(found),
+            None => in_line(drawn, column),
+        },
         Some(piece) => span_at(drawn, column)
             .filter(|(_, opens)| piece_opens(piece.style, piece.code, *opens))
             .map(|(range, opens)| written(drawn, range, opens)),
@@ -132,7 +145,7 @@ fn target(text: &str, from: usize) -> Option<Found> {
     }
     let written = shown::link_target(&text[start..end], from - start)?;
     if written.starts_with("https://") || written.starts_with("http://") {
-        return Some(Found::Address(written.to_owned()));
+        return Some(Found::Target(written.to_owned()));
     }
     let (path, line, column) = suffixed(written);
     is_path(path).then(|| Found::Path {

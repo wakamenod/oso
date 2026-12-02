@@ -9,6 +9,17 @@
 
 use oso_core::display_map::cell::is_invisible;
 
+/// The name of a page buffer for `address`: `*web*` alone if the page is `withheld` from agents
+/// (ADR 0198), whatever it shows; else `*web: <extension>*` for a loaded extension's page (B5),
+/// else after its host, as [`buffer_name`] says.
+pub(super) fn page_name(address: &str, withheld: bool, extension: Option<&str>) -> String {
+    match extension {
+        _ if withheld => "*web*".to_owned(),
+        Some(title) => format!("*web: {title}*"),
+        None => buffer_name(address),
+    }
+}
+
 /// The name of a page buffer for `address`: `*web: HOST*` after its host in ASCII, as CEF gives
 /// it, `*web: data*` and `*web: about:blank*` for those, and `*web*` when it has no such host.
 pub(super) fn buffer_name(address: &str) -> String {
@@ -126,7 +137,24 @@ pub(super) fn page_note(title: &str, address: &str, loading: Option<u8>, mark: &
 
 #[cfg(test)]
 mod tests {
-    use super::{buffer_name, host_of, one_line, page_note};
+    use super::{buffer_name, host_of, one_line, page_name, page_note};
+
+    #[test]
+    fn a_withheld_page_s_name_says_nothing_of_where_it_is() {
+        assert_eq!(
+            page_name("http://127.0.0.1:8765/", false, None),
+            "*web: 127.0.0.1*"
+        );
+        assert_eq!(page_name("http://127.0.0.1:8765/", true, None), "*web*");
+        assert_eq!(
+            page_name("chrome-extension://a/", false, Some("Ext")),
+            "*web: Ext*"
+        );
+        assert_eq!(
+            page_name("chrome-extension://a/", true, Some("Ext")),
+            "*web*"
+        );
+    }
 
     #[test]
     fn a_page_s_modeline_says_its_title_whether_it_is_secure_and_how_far_it_loaded() {

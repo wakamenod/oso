@@ -45,7 +45,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "native-session-visit",
-        doc: "Open the address or the file written in the reply at point of a native session's buffer, else show the whole result of the tool call at point.\n\nAn `https` address opens in the browser and stays out of the log; an `http` one is copied. A file opens in the next window, at the line and column written after it, relative to the session's directory or its repository's root, else as the end of a file the session worked on, oso visits or the project holds, and only if it is there; when several are, a prompt offers them, and the one picked opens at once next time. What opens is underlined, or for an address in a link's colour.",
+        doc: "Open the address or the file written in the reply at point of a native session's buffer, else show the whole result of the tool call at point.\n\nWith oso's browser, an `https` or `http` address opens there, in a window split off the transcript's; else an `https` one opens in the system's browser and stays out of the log, and an `http` one is copied. A file opens in the next window, at the line and column written after it, relative to the session's directory or its repository's root, else as the end of a file the session worked on, oso visits or the project holds, and only if it is there; when several are, a prompt offers them, and the one picked opens at once next time. What opens is underlined, or for an address in a link's colour.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: visit,

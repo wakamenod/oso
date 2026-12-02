@@ -492,6 +492,9 @@ app by its path and bundle id.
 - [ADR 0191](0191-local-tools-and-services.md), the openers' callers: a third opener,
   `open_in_brave`, which starts Brave on a page's address, logged without it, may be called only
   from `app/browser/brave.rs` (B4f).
+- [ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md) (2026-12-02): `RET` on a
+  plain `http` or `https` address in a native session's reply opens it here, in a window split
+  off the transcript's (`App::open_page_in_split`), its echo withheld from the channel.
 - [ADR 0009](0009-project-trust.md): unchanged. Opening a file or a project never loads CEF or
   a page; an `.html` file opens as text, and showing it in the browser is a command.
 

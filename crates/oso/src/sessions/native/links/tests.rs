@@ -38,6 +38,10 @@ fn address(text: &str) -> Option<Found> {
     Some(Found::Address(text.to_owned()))
 }
 
+fn hidden(text: &str) -> Option<Found> {
+    Some(Found::Target(text.to_owned()))
+}
+
 fn path(path: &str, line: Option<usize>, column: Option<usize>) -> Option<Found> {
     Some(Found::Path {
         path: path.to_owned(),
@@ -129,7 +133,22 @@ fn a_link_s_words_give_its_target() {
             "Read the [official docs](https://docs.example.com/a) first.\n",
             "official"
         ),
-        address("https://docs.example.com/a")
+        hidden("https://docs.example.com/a")
+    );
+    // Words that show their target whole hide nothing.
+    assert_eq!(
+        in_drawn(
+            "Read [http://127.0.0.1:8080/](http://127.0.0.1:8080/) first.\n",
+            "127"
+        ),
+        address("http://127.0.0.1:8080/")
+    );
+    assert_eq!(
+        in_drawn(
+            "Read [http://127.0.0.1/](http://192.168.1.1/) first.\n",
+            "127"
+        ),
+        hidden("http://192.168.1.1/")
     );
     // A target written as a path, shown in parentheses or not.
     assert_eq!(
@@ -153,7 +172,7 @@ fn a_link_opens_the_target_it_is_drawn_with() {
             "A [a \\](https://evil.example) b](https://good.example) c.\n",
             "a \\"
         ),
-        address("https://good.example")
+        hidden("https://good.example")
     );
 }
 
@@ -333,7 +352,7 @@ proptest! {
     #[test]
     fn any_line_finds_what_it_holds(line in "[ -~、。（）ａ-ｚ]{0,80}", column in 0usize..90) {
         match in_line(&line, column) {
-            Some(Found::Address(text)) => prop_assert!(line.contains(&text)),
+            Some(Found::Address(text) | Found::Target(text)) => prop_assert!(line.contains(&text)),
             Some(Found::Path { path, .. }) => prop_assert!(line.contains(&path)),
             None => {}
         }
