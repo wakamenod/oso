@@ -123,3 +123,19 @@ fn a_screenshot_is_an_image_beside_its_text() {
     let other = super::super::browser_tools::result("state", json!({ "image": "AAAA" }));
     assert_eq!(other["content"][0]["type"], "text");
 }
+
+#[test]
+fn only_a_build_with_the_browser_says_to_show_pages_with_it() {
+    let tools = super::super::tools::instructions;
+    let said = super::super::browser_tools::INSTRUCTIONS;
+    assert!(tools(true).ends_with(said));
+    assert!(tools(true).starts_with(super::super::INSTRUCTIONS));
+    assert!(!tools(false).contains("browser"));
+    let mut bridge = bridge(&Rc::default());
+    let init = response(
+        &mut bridge,
+        &json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+    );
+    let instructions = init["result"]["instructions"].as_str().unwrap();
+    assert_eq!(instructions.contains(said), super::super::tools::BROWSER);
+}

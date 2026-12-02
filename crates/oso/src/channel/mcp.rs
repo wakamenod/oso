@@ -560,8 +560,8 @@ pub(crate) fn listed_tools() -> Value {
 /// What the bridge tells the agent when it starts, for the sessions module's test that it
 /// names the tools' rate (ADR 0178).
 #[cfg(test)]
-pub(crate) const fn instructions() -> &'static str {
-    INSTRUCTIONS
+pub(crate) fn instructions() -> String {
+    tools::instructions(tools::BROWSER).into_owned()
 }
 
 use connecting::{Target, connect};
