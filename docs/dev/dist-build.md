@@ -154,6 +154,21 @@ is typed here, so do this at the Mac mini itself:
    ```
 
    The second command asks for the keychain's password, which is `dist`'s login password.
+
+   If `security find-identity -v -p codesigning` then lists no valid identity, while
+   `security find-identity -p codesigning` lists the Developer ID one, the keychain lacks
+   Apple's intermediate certificate, "Developer ID Certification Authority" (G2), as a new user
+   with no Xcode does. Fetch it from Apple, check it, and import it:
+
+   ```sh
+   curl --proto '=https' --tlsv1.2 -fsSO https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer
+   shasum -a 256 DeveloperIDG2CA.cer   # f16cd3c54c7f83cea4bf1a3e6a0819c8aaa8e4a1528fd144715f350643d2df3a
+   security import DeveloperIDG2CA.cer -k ~/Library/Keychains/login.keychain-db
+   ```
+
+   `dist-keychain-setup` does this itself, with that SHA-256 written in it. The SHA-256 is of
+   the file at that address on 2026-12-02, which is signed by Apple Root CA; the certificate
+   is valid until 2031-09-17.
 3. In App Store Connect → Users and Access → Integrations, make a team API key with the
    **Developer** role: it can notarize but cannot sign. Store it and delete the `.p8`:
 
