@@ -353,6 +353,7 @@ impl App {
                 | BrowserRequest::Stop(_)
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
+                | BrowserRequest::Scroll { .. }
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::Edit { .. }
                 | BrowserRequest::QuoteNext => self.page_request(&request),

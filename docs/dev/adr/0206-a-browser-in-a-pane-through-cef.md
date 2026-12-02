@@ -1,7 +1,8 @@
 # 0206. A browser in a pane, through CEF
 
 - Status: Accepted (the author, 2026-11-30, through the orchestrator); Q4's list amended
-  (2026-12-02, "An agent asks for a site off its list")
+  (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
+  "Vimium's keys")
 - Date: 2026-11-30
 
 ## Context
@@ -2579,3 +2580,60 @@ a page (below); the orchestrator let a keyboard macro's replay do them.
   echo area said why.
 - **New public items:** in oso-browser, `Cef::edit` and `Edit`; in oso-core,
   `BrowserRequest::Edit { page, edit }` and `PageEdit`.
+
+### Vimium's keys
+
+The author's choice (2026-12-02, through the orchestrator): a page gets Vimium's keys for
+scrolling and history, and the keys Q11 and B3a chose line up with Vimium's. Outside a field
+one types in:
+
+| Key | Command | Before |
+|---|---|---|
+| `j`, `k` | `browser-scroll-down`, `browser-scroll-up`: a step, 60 CSS pixels, Vimium's `scrollStepSize` | the page's |
+| `d`, `u` | `browser-scroll-half-down`, `browser-scroll-half-up`: half the view's height | the page's |
+| `g g` | `browser-scroll-top` | `g` was `browser-reload` |
+| `G` | `browser-scroll-bottom` | the page's |
+| `H`, `L` | `browser-back`, `browser-forward` | `l` and `r` |
+| `r` | `browser-reload` | `browser-forward` |
+
+`l` is the page's again. `f`, `F`, `&`, `w`, `o`, `O`, `t`, `a`, `C-q` and the Edit menu's keys
+stay as they were. In a field these letters are the page's, as B3a says.
+
+- **How a page scrolls:** a turn of the mouse wheel at the middle of the page's view
+  (`devtools::Request::Wheel`, `Input.dispatchMouseEvent` of type `mouseWheel`), sent with no
+  answer awaited, as a hint's click is. Chromium scrolls what is under that place as it does
+  for the person's wheel: an element that scrolls of its own, as many sites' main column, a
+  frame from another site, or the page, and it stops at the end. A fixed script in an isolated
+  world, calling `scrollBy` on the element it finds, was the other way: it would reach only the
+  main frame's elements, not a frame from another site, and a page that scrolls on its own
+  wheel handler, as a long list that draws only its rows in view, would not move. No script
+  runs for these keys. As for the person's wheel, a page sees the `wheel` event, and a map
+  under the middle of the view zooms instead.
+- **The amounts** (`wheel_delta` in `app/browser/input.rs`): a step is 60 CSS pixels; half the
+  view is half the height of the page's view, the window's text, in points, which are CSS
+  pixels as oso zooms no page; `g g` and `G` turn the wheel by 100,000,000 CSS pixels
+  (`devtools` bounds a turn to that), past the longest page Chromium lays out, so the scroll
+  stops at the end.
+- **`g` is a prefix** of the page buffer's keymap: `dispatch::page` takes it from the page, as
+  it takes every key the keymap binds or starts, and the next key is oso's in a field or not,
+  as any key of a sequence under way. The page keeps its focus meanwhile. `g g` goes to the
+  top; `g` and any other key runs nothing and sends the page nothing, and the echo area says
+  `g x is undefined`, as for oso's other prefixes; Vimium drops such a key too. `C-g` cancels.
+- **A site's own keys:** `j`, `k`, `d`, `u`, `G`, `H`, `L` and `r` no longer reach a page outside
+  a field. A site that binds them, as GitHub's and Gmail's `j` and `k`, gets them with `C-q`
+  first, as Vimium's users pass a key.
+- **Who:** the six scroll commands are `Person`, as the page's others are, so an agent never
+  runs them. On an agent's page (B6a) that the person shows with `C-x b`, they scroll as
+  `browser-reload` and `browser-back` act there: they read nothing of the page.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state and configuration
+  directory, pages on 127.0.0.1 whose script sent their `wheel`, `scroll`, `keydown` and load
+  events to their server, keys through `post-native-keys`): on a page 8,021 CSS pixels long in
+  a view 560 high, each key turned the wheel at the view's middle (396, 280) and the page saw no
+  `keydown`: `j` scrolled to 60 and `k` back to 0, `d` to 280 and 560, `u` back to 280, `G` to
+  7,461, the bottom, and `g g` to 0; `g x` said `g x is undefined` and the page saw nothing; `l`
+  went to the page. On a page whose document does not scroll and whose main column, a `div`
+  under a fixed header, does, `j`, `d`, `G` and `g g` scrolled the `div` to 60, 340, 7,480 and 0,
+  the document staying at 0. `H` went back to the long page and `L` forward again; `r` loaded
+  the page again. With a field's focus, `j` and `G` went to the page as `keydown`s.
+- **New public items:** in oso-core, `BrowserRequest::Scroll { page, by }` and `PageScroll`; in
+  oso-browser, `devtools::Request::Wheel { x, y, delta_y }`.

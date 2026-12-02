@@ -2,7 +2,7 @@
 //! browser: an address to read, with the history as its completion, and to open in a new page
 //! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
 //! the history to forget, the next key to send to it as it is (B3a), an Edit menu item to do in
-//! it, link hints with the letters typed at them (B4b), its updater to look for a new CEF build
+//! it, a scroll as Vimium's keys do, link hints with the letters typed at them (B4b), its updater to look for a new CEF build
 //! now rather than at its next daily check, and, for installing a build (step B7b), the
 //! question, its answer, and a rollback; and an extension's page to choose and open (B5).
 //!
@@ -51,6 +51,9 @@ pub enum BrowserRequest {
     Back(BufferId),
     /// Go forward in it (`browser-forward`).
     Forward(BufferId),
+    /// Scroll the page buffer's page `by` a step, half its view or to an end, as Vimium's keys
+    /// do (`browser-scroll-down` and its kin).
+    Scroll { page: BufferId, by: PageScroll },
     /// Copy the address the page buffer's page shows (`browser-copy-address`).
     CopyAddress(BufferId),
     /// Open the address the page buffer's page shows in Brave (`browser-open-in-brave`, B4f).
@@ -103,6 +106,24 @@ pub enum PageEdit {
     SelectAll,
     Undo,
     Redo,
+}
+
+/// How far [`BrowserRequest::Scroll`] scrolls a page, as Vimium's `j`, `k`, `d`, `u`, `gg` and
+/// `G` do: the host scrolls what is under the middle of the page's view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageScroll {
+    /// A step down, about three lines.
+    Down,
+    /// A step up.
+    Up,
+    /// Half the view's height down.
+    HalfDown,
+    /// Half the view's height up.
+    HalfUp,
+    /// To the top.
+    Top,
+    /// To the bottom.
+    Bottom,
 }
 
 impl Editor {

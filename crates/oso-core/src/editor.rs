@@ -107,7 +107,7 @@ mod yank_pop;
 pub use crate::search::{SearchJob, SearchReport};
 pub use agent::AgentChannel;
 pub use aids::{ViewSample, VisualAids};
-pub use browser::{BrowserRequest, PageEdit};
+pub use browser::{BrowserRequest, PageEdit, PageScroll};
 pub use buffer_float::FloatRefused;
 pub use completion::CompletionStyle;
 pub use copies::RecoveryAction;

@@ -1,9 +1,10 @@
 //! What oso asks of a page over the DevTools protocol, with no port (ADR 0206, "The crates"),
 //! and reading the answers: a snapshot of what the page shows, which oso draws under a float
 //! that covers the page's view (B3c), and, for link hints (B4b), the page's main frame, an
-//! isolated world in it, one of oso's fixed scripts called there (`scripts`), and a click. The
-//! message is sent, and its answer taken, by the browser process's observer (`handlers`); this
-//! module only writes the one and reads the snapshot's, with no CEF type.
+//! isolated world in it, one of oso's fixed scripts called there (`scripts`), and a click; and a
+//! turn of the wheel, which scrolls a page for the person's keys. The message is sent, and its
+//! answer taken, by the browser process's observer (`handlers`); this module only writes the
+//! one and reads the snapshot's, with no CEF type.
 //!
 //! Must not depend on: `runtime` or `handlers`.
 //!
@@ -61,10 +62,19 @@ pub enum Request<'a> {
     /// A left click at `x`, `y` in the page's CSS pixels: the mouse pressed and released there
     /// (`Input.dispatchMouseEvent`), two messages, the last of which is answered.
     Click { x: f64, y: f64 },
+    /// A turn of the mouse wheel at `x`, `y` in the page's CSS pixels, by `delta_y` CSS pixels,
+    /// down if positive, at most 100,000,000 either way, past the longest page Chromium lays
+    /// out (`Input.dispatchMouseEvent`): Chromium scrolls what is under that place as it does
+    /// for the person's wheel, an element of the page or the page itself.
+    Wheel { x: f64, y: f64, delta_y: f64 },
 }
 
 /// The furthest a click goes from the page's top left, in CSS pixels.
 const MOST_CLICK: f64 = 100_000.0;
+
+/// The most a wheel's turn scrolls, either way, in CSS pixels: past the longest page Chromium
+/// lays out, so that a turn by this much reaches the end.
+const MOST_WHEEL: f64 = 100_000_000.0;
 
 /// The messages that ask `request` of a page, each with the id `next` gives: one, or two for
 /// a click. None for a click at a place that is no finite number.
@@ -136,6 +146,19 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
                 )
             })
             .into()
+        }
+        Request::Wheel { x, y, delta_y } => {
+            if !x.is_finite() || !y.is_finite() || !delta_y.is_finite() {
+                return Vec::new();
+            }
+            let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
+            let delta_y = delta_y.clamp(-MOST_WHEEL, MOST_WHEEL);
+            vec![one(
+                "Input.dispatchMouseEvent",
+                format!(
+                    r#"{{"type":"mouseWheel","x":{x:.2},"y":{y:.2},"deltaX":0,"deltaY":{delta_y:.2}}}"#
+                ),
+            )]
         }
     }
 }
@@ -416,6 +439,26 @@ mod tests {
             )
             .is_empty()
         );
+        let wheel = messages(
+            &Request::Wheel {
+                x: 400.0,
+                y: 300.5,
+                delta_y: -1e12,
+            },
+            &mut next,
+        );
+        assert_eq!(wheel.len(), 1);
+        assert!(
+            wheel[0].1.contains(
+                r#""method":"Input.dispatchMouseEvent","params":{"type":"mouseWheel","x":400.00,"y":300.50,"deltaX":0,"deltaY":-100000000.00}"#
+            ),
+            "{}",
+            wheel[0].1
+        );
+        for (x, delta_y) in [(f64::NAN, 1.0), (1.0, f64::INFINITY)] {
+            let wheel = Request::Wheel { x, y: 1.0, delta_y };
+            assert!(messages(&wheel, &mut next).is_empty());
+        }
         assert_eq!(json_string("\u{7}é"), r#""\u0007é""#);
     }
 

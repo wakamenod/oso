@@ -34,6 +34,10 @@ pub oso_browser::devtools::Request::FrameTree
 pub oso_browser::devtools::Request::ResolveNode
 pub oso_browser::devtools::Request::ResolveNode::context: i64
 pub oso_browser::devtools::Request::ResolveNode::node: i64
+pub oso_browser::devtools::Request::Wheel
+pub oso_browser::devtools::Request::Wheel::delta_y: f64
+pub oso_browser::devtools::Request::Wheel::x: f64
+pub oso_browser::devtools::Request::Wheel::y: f64
 impl<'a> core::clone::Clone for oso_browser::devtools::Request<'a>
 pub fn oso_browser::devtools::Request<'a>::clone(&self) -> oso_browser::devtools::Request<'a>
 impl<'a> core::cmp::PartialEq for oso_browser::devtools::Request<'a>

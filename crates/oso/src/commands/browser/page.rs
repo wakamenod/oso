@@ -1,19 +1,20 @@
 //! A page's own commands (ADR 0206, B3a), on the letter keys oso takes from a page while its
-//! focus is outside a field one types in, as eww and Vimium name them (Q11): `g` loads it
-//! again, `l` and `r` go back and forward, `w` copies its address, and `C-q` sends the next key
-//! to it as it is; `o` reads an address for it, and `O` one for a new page (B4a). `f` and `F`
-//! label its links for link hints (B4b), whose own keys follow while they are up. `t` reads its
-//! text into a buffer of its own (B4c), whose `RET` follows a link mark. `&` opens it in Brave
-//! (B4f). `a` lends the page to an agent, or ends its loan (B6c). The Edit menu's items have
-//! the Mac's keys, Command being Meta, in a field or not: `M-c` copies, `M-v` pastes, `M-a`
-//! selects all, `M-z` undoes and `M-Z` redoes; `C-w` cuts, as `M-x` is oso's. Each is `Person`:
-//! it acts on a page, which agents never get.
+//! focus is outside a field one types in, as Vimium names them (Q11, and "Vimium's keys"): `j`
+//! and `k` scroll a step down and up, `d` and `u` half the view, `g g` to the top and `G` to the
+//! bottom; `H` and `L` go back and forward, `r` loads it again, `w` copies its address, and
+//! `C-q` sends the next key to it as it is; `o` reads an address for it, and `O` one for a new
+//! page (B4a). `f` and `F` label its links for link hints (B4b), whose own keys follow while
+//! they are up. `t` reads its text into a buffer of its own (B4c), whose `RET` follows a link
+//! mark. `&` opens it in Brave (B4f). `a` lends the page to an agent, or ends its loan (B6c).
+//! The Edit menu's items have the Mac's keys, Command being Meta, in a field or not: `M-c`
+//! copies, `M-v` pastes, `M-a` selects all, `M-z` undoes and `M-Z` redoes; `C-w` cuts, as `M-x`
+//! is oso's. Each is `Person`: it acts on a page, which agents never get.
 //!
 //! Must not depend on: CEF or the host's pages; a command asks the host through the editor.
 
 use oso_core::buffer::BufferId;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::{BrowserRequest, PageEdit};
+use oso_core::editor::{BrowserRequest, PageEdit, PageScroll};
 
 use super::{ADDRESS_HISTORY, typed};
 
@@ -46,9 +47,15 @@ pub const LEND_YES: &str = "browser-lend-page-confirmed";
 pub const KEYS: &[(&str, &str)] = &[
     ("f", "browser-link-hints"),
     ("F", "browser-link-hints-new-page"),
-    ("l", "browser-back"),
-    ("r", "browser-forward"),
-    ("g", "browser-reload"),
+    ("j", "browser-scroll-down"),
+    ("k", "browser-scroll-up"),
+    ("d", "browser-scroll-half-down"),
+    ("u", "browser-scroll-half-up"),
+    ("g g", "browser-scroll-top"),
+    ("G", "browser-scroll-bottom"),
+    ("H", "browser-back"),
+    ("L", "browser-forward"),
+    ("r", "browser-reload"),
     ("&", "browser-open-in-brave"),
     ("w", "browser-copy-address"),
     ("o", "browser-go"),
@@ -88,6 +95,54 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: forward,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-down",
+        doc: "Scroll the selected web page down a step, about three lines, as Vimium's j does.\n\nWhat scrolls is what is under the middle of the page's view, as the mouse wheel would scroll it there: a part of the page that scrolls of its own, or the page.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_down,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-up",
+        doc: "Scroll the selected web page up a step, about three lines, as Vimium's k does.\n\nWhat scrolls is what is under the middle of the page's view, as for browser-scroll-down.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_up,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-half-down",
+        doc: "Scroll the selected web page down by half its view's height, as Vimium's d does.\n\nWhat scrolls is what is under the middle of the page's view, as for browser-scroll-down.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_half_down,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-half-up",
+        doc: "Scroll the selected web page up by half its view's height, as Vimium's u does.\n\nWhat scrolls is what is under the middle of the page's view, as for browser-scroll-down.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_half_up,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-top",
+        doc: "Scroll the selected web page to its top, as Vimium's gg does.\n\nWhat scrolls is what is under the middle of the page's view, as for browser-scroll-down.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_top,
+        state: None,
+    },
+    Command {
+        name: "browser-scroll-bottom",
+        doc: "Scroll the selected web page to its bottom, as Vimium's G does.\n\nWhat scrolls is what is under the middle of the page's view, as for browser-scroll-down.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: scroll_bottom,
         state: None,
     },
     Command {
@@ -293,7 +348,10 @@ fn selected_page(ctx: &Ctx<'_>) -> Result<BufferId, CommandError> {
 }
 
 /// Asks the host for `request` on the selected page.
-fn ask(ctx: &mut Ctx<'_>, request: fn(BufferId) -> BrowserRequest) -> Result<(), CommandError> {
+fn ask(
+    ctx: &mut Ctx<'_>,
+    request: impl FnOnce(BufferId) -> BrowserRequest,
+) -> Result<(), CommandError> {
     let page = selected_page(ctx)?;
     ctx.editor.request_browser(request(page));
     ctx.request_redraw();
@@ -310,6 +368,35 @@ fn back(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn forward(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     ask(ctx, BrowserRequest::Forward)
+}
+
+/// Asks the host to scroll the selected page `by`.
+fn scroll(ctx: &mut Ctx<'_>, by: PageScroll) -> Result<(), CommandError> {
+    ask(ctx, |page| BrowserRequest::Scroll { page, by })
+}
+
+fn scroll_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::Down)
+}
+
+fn scroll_up(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::Up)
+}
+
+fn scroll_half_down(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::HalfDown)
+}
+
+fn scroll_half_up(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::HalfUp)
+}
+
+fn scroll_top(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::Top)
+}
+
+fn scroll_bottom(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    scroll(ctx, PageScroll::Bottom)
 }
 
 fn go(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -463,7 +550,7 @@ fn lend_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 mod tests {
     use crate::commands::tests::{editor, run};
     use oso_core::command::Args;
-    use oso_core::editor::{BrowserRequest, PageEdit};
+    use oso_core::editor::{BrowserRequest, PageEdit, PageScroll};
 
     #[test]
     fn a_page_s_commands_ask_the_host_for_the_selected_page_only() {
@@ -538,6 +625,35 @@ mod tests {
             }]
         );
         assert!(editor.take_browser_requests().is_empty());
+    }
+
+    #[test]
+    fn the_scroll_commands_ask_the_host_for_the_selected_page_only() {
+        let names = [
+            ("browser-scroll-down", PageScroll::Down),
+            ("browser-scroll-up", PageScroll::Up),
+            ("browser-scroll-half-down", PageScroll::HalfDown),
+            ("browser-scroll-half-up", PageScroll::HalfUp),
+            ("browser-scroll-top", PageScroll::Top),
+            ("browser-scroll-bottom", PageScroll::Bottom),
+        ];
+        let mut editor = editor("text");
+        for (name, _) in names {
+            let (result, _) = run(&mut editor, name, Args::NONE);
+            assert!(result.is_err(), "{name} outside a page");
+        }
+        assert!(editor.take_browser_requests().is_empty());
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (name, by) in names {
+            let (result, _) = run(&mut editor, name, Args::NONE);
+            assert_eq!(result, Ok(()), "{name}");
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Scroll { page, by }],
+                "{name}"
+            );
+        }
     }
 
     #[test]

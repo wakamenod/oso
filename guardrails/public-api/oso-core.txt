@@ -1568,6 +1568,9 @@ pub oso_core::editor::BrowserRequest::QuoteNext
 pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::RollBack
 pub oso_core::editor::BrowserRequest::RollBackQuestion
+pub oso_core::editor::BrowserRequest::Scroll
+pub oso_core::editor::BrowserRequest::Scroll::by: oso_core::editor::PageScroll
+pub oso_core::editor::BrowserRequest::Scroll::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
@@ -2328,6 +2331,22 @@ impl core::fmt::Debug for oso_core::editor::PageEdit
 pub fn oso_core::editor::PageEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PageEdit
 impl core::marker::StructuralPartialEq for oso_core::editor::PageEdit
+pub enum oso_core::editor::PageScroll
+pub oso_core::editor::PageScroll::Bottom
+pub oso_core::editor::PageScroll::Down
+pub oso_core::editor::PageScroll::HalfDown
+pub oso_core::editor::PageScroll::HalfUp
+pub oso_core::editor::PageScroll::Top
+pub oso_core::editor::PageScroll::Up
+impl core::clone::Clone for oso_core::editor::PageScroll
+pub fn oso_core::editor::PageScroll::clone(&self) -> oso_core::editor::PageScroll
+impl core::cmp::Eq for oso_core::editor::PageScroll
+impl core::cmp::PartialEq for oso_core::editor::PageScroll
+pub fn oso_core::editor::PageScroll::eq(&self, &oso_core::editor::PageScroll) -> bool
+impl core::fmt::Debug for oso_core::editor::PageScroll
+pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PageScroll
+impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
 pub enum oso_core::editor::PrAct
 pub oso_core::editor::PrAct::CopyLink
 pub oso_core::editor::PrAct::Open
