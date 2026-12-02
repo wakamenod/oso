@@ -1985,7 +1985,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   `autocomplete` names a payment card's part. Its picture shows what the page shows, values
   included. For a second after each of its acts, the page's new windows, downloads, dialogs
   (dismissed), file choosers and sites for Brave are refused, besides the user activation a
-  synthetic act never gives.
+  synthetic act never gives. An agent's `browser_show` opens an address as the person's page,
+  with their cookies, only after a `y` asked every time, which names the agent and shows the
+  whole address as it will load: printable ASCII with no space, its host and port at most 100
+  characters and the rest at most 120, so the question shows it all and nothing of the agent's
+  reads as oso's words. The agent gets no page of it.
 - **Updates.** The person's own responsibility for now (Q9):
   - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each
     against the SHA-1 of Spotify's build index, in a new empty directory, and appends the

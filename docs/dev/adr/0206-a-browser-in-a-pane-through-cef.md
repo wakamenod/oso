@@ -293,6 +293,8 @@ B5a replaced the source, the check and the storage below: see its As built.
   told; the agent may `browser_open` the address to ask.
 - **New commands on the agent channel**, with their reach (ADR 0085):
   - `browser_open` (`Change`): an address on the list, in a new or the agent's page.
+  - `browser_show` (`Change`): asks the person to open an address as a page of their own; see
+    "An agent shows the person a page".
   - `browser_text`, `browser_tree` (`Look`): the text of an agent's page, or its accessibility
     tree, fenced as untrusted text, capped.
   - `browser_click`, `browser_type`, `browser_scroll`, `browser_screenshot` (`Change`, on the
@@ -2439,6 +2441,39 @@ one question at a time; with CEF not started, one question asks both.
   person, before oso's one-question rule.
 - **New public items:** in oso-browser, `agent_host` and `Cef::set_agent_hosts`; in oso-core,
   `BrowserRequest::AgentSitesPrompt` and `ForgetAgentSite`.
+
+### An agent shows the person a page
+
+The author's choices (2026-12-02, through the orchestrator): an agent may ask to show the
+person an address as a page of the person's own, with their cookies, history and extensions,
+in a window split off the selected one every time, the selection staying. The person is asked
+every time, `y` or `n`, and nothing of an answer is remembered. An agent's own pages, which
+`browser_open` opens, are never shown to the person and carry none of their sign-ins: an agent
+that told the person it had "opened" a pull request it could not show was the reason.
+
+- **`browser_show`** (`Change`, held for the person as `browser_open` is): `{"address":
+  "https://github.com/o/r/pull/1"}`. Its description, and `browser_open`'s, say which one the
+  person sees.
+- **What may be shown** (`app/browser/agent/show.rs`): an `https:` address, or `http:` on the
+  person's own machine, with no user or password and a host of plain ASCII
+  (`oso_browser::agent_host`), all of it printable ASCII with no space or backslash, its host
+  and port at most 100 characters and what comes after them at most 120: an agent
+  percent-encodes the rest. `[browser] agent_sites` and the hosts let agents open play no part.
+  A site for Brave opens in Brave, as the person's link would.
+- **The question**, the channel's as B6a's (opened once the person is free, answered only
+  after a quiet moment, closed when its connection goes), names the agent as a lending does
+  and shows the whole address, as it will load, since the site gets it with the person's
+  cookies: "Agent: "claude" (pid 123) wants to show you ADDRESS as your page, signed in as
+  you. Open it in a new window? (y or n)", its keys' verbs `open` and `refuse`. With CEF not
+  started: "… wants to start the browser and show you ADDRESS as your page, signed in as you.
+  Start it and open it in a new window?", whose `y` starts it too. For a site for Brave: "…
+  wants to open ADDRESS in Brave. Open it?". One question at a time, shared with
+  `browser_open`'s: another call that needs one meanwhile is refused, to try again.
+- **`y`** opens the page and answers at once, without waiting for the load. The page is the
+  person's: the agent cannot read it, act on it or close it, and is told so, and that the
+  person may lend it (`browser-lend-page`). **`n`**, or closing the question, refuses it; the
+  author chose that the same address is asked about again the next time, not refused unasked.
+- `*Agent*` and `*Browser log*` name the host, never the rest of the address.
 
 ### `C-c w` for `browser-open`
 

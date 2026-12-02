@@ -13,6 +13,7 @@ use super::tools::{tool, tool_result};
 pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str])> {
     let arguments: &'static [&'static str] = match name {
         "browser_open" => &["address", "page"],
+        "browser_show" => &["address"],
         "browser_pages" => &[],
         "browser_text" | "browser_tree" => &["page", "offset"],
         "browser_close" | "browser_screenshot" => &["page"],
@@ -80,11 +81,21 @@ pub(super) fn acting() -> Vec<Value> {
         tool(
             "browser_open",
             &format!(
-                "Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. {PAGES}"
+                "Your pages are yours alone: the person does not see them, and they have none of the person's cookies or sign-ins. To show the person a page, use browser_show. Open an address in a new page of yours, at most 4 at once, or in your page `page`, and wait for it to load. Only https addresses, and http on the person's own machine (localhost, 127.0.0.1), with a plain ASCII host (an IDN in its xn-- form). A site the person did not list in [browser] agent_sites, nor let agents open before, is asked of them first: their y lets agents open that host from now on, their n refuses it for this connection. A link, a redirect or a frame elsewhere is stopped and said: browser_open its address to ask. No script, upload, download or dialog: a page's questions are dismissed. {PAGES}"
             ),
             json!({
                 "address": { "type": "string", "description": "An https address, or http on the person's own machine." },
                 "page": page(),
+            }),
+            &["address"],
+            false,
+            false,
+        ),
+        tool(
+            "browser_show",
+            "Ask the person to open an address in their own browser, so they see it: a page of theirs in oso, with their cookies, sign-ins, history and extensions (a private repository's pull request, say). Use this, not browser_open, when the person should see the page. They are asked every time, shown the whole address, y or n. Once it returns ok the page is open; you cannot read it or act on it. Only https, or http on the person's own machine, with a plain ASCII host and no user or password; after the host, at most 120 printable ASCII characters with no space (percent-encode the rest). A site the person sends to Brave opens in Brave.",
+            json!({
+                "address": { "type": "string", "description": "An https address, or http on the person's own machine." },
             }),
             &["address"],
             false,

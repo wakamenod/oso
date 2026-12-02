@@ -53,6 +53,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
         ],
         browser(&[
             "browser_open",
+            "browser_show",
             "browser_click",
             "browser_type",
             "browser_scroll",
@@ -74,6 +75,10 @@ fn browser_tools_become_the_channels_methods_of_their_names() {
         &mut bridge,
         &call("browser_open", &json!({ "address": "https://docs.rs/" })),
     );
+    response(
+        &mut bridge,
+        &call("browser_show", &json!({ "address": "https://docs.rs/" })),
+    );
     let calls = asked.borrow().calls.clone();
     assert_eq!(
         calls,
@@ -81,6 +86,10 @@ fn browser_tools_become_the_channels_methods_of_their_names() {
             ("browser_text".to_owned(), json!({ "page": 3, "offset": 5 })),
             (
                 "browser_open".to_owned(),
+                json!({ "address": "https://docs.rs/" })
+            ),
+            (
+                "browser_show".to_owned(),
                 json!({ "address": "https://docs.rs/" })
             ),
         ]
@@ -94,7 +103,7 @@ fn browser_tools_become_the_channels_methods_of_their_names() {
         ),
     );
     assert_eq!(script["error"]["code"], -32602);
-    assert_eq!(asked.borrow().calls.len(), 2);
+    assert_eq!(asked.borrow().calls.len(), 3);
 }
 
 #[test]

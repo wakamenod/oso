@@ -6,6 +6,8 @@
 //!
 //! - `browser_open`: `{"address": "https://docs.rs/serde", "page": 12}` opens an address the
 //!   agent's list holds in a new agent's page, or in its page `page`; `page` is optional.
+//! - `browser_show`: `{"address": "https://github.com/o/r/pull/1"}` asks the person to open an
+//!   address in a page of their own, which the agent does not get.
 //! - `browser_pages`: the agent's pages.
 //! - `browser_text`: `{"page": 12, "offset": 0}`, the text of an agent's page from the byte
 //!   `offset`.
@@ -24,8 +26,9 @@ use super::only;
 use super::sessions::Hold;
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 9] = [
+pub const METHODS: [&str; 10] = [
     "browser_open",
+    "browser_show",
     "browser_pages",
     "browser_text",
     "browser_tree",
@@ -47,6 +50,8 @@ pub const MAX_ADDRESS: usize = 4096;
 pub enum Call {
     /// Opens `address` in a new agent's page, or in the agent's page `page`.
     Open { address: String, page: Option<u64> },
+    /// Asks the person to open `address` in a page of their own.
+    Show { address: String },
     /// Lists the agent's pages.
     Pages,
     /// The text of the agent's page `page`, from the byte `offset`, as `next_offset` gives it.
@@ -79,6 +84,7 @@ impl Call {
     pub fn method(&self) -> &'static str {
         match self {
             Self::Open { .. } => "browser_open",
+            Self::Show { .. } => "browser_show",
             Self::Pages => "browser_pages",
             Self::Text { .. } => "browser_text",
             Self::Tree { .. } => "browser_tree",
@@ -90,21 +96,22 @@ impl Call {
         }
     }
 
-    /// How long the server holds its reply: `browser_open` as long as the person takes to
-    /// answer whether the browser starts, when it is not running; the others as any request.
+    /// How long the server holds its reply: `browser_open` and `browser_show` as long as the
+    /// person takes to answer them; the others as any request.
     pub fn hold(&self) -> Hold {
         match self {
-            Self::Open { .. } => Hold::Person,
+            Self::Open { .. } | Self::Show { .. } => Hold::Person,
             _ => Hold::Usual,
         }
     }
 
-    /// Whether it changes what the agent's pages show, as opening, closing and acting do; the
-    /// others only read.
+    /// Whether it changes what the agent's pages or the person's windows show, as opening,
+    /// showing, closing and acting do; the others only read.
     pub fn changes(&self) -> bool {
         matches!(
             self,
             Self::Open { .. }
+                | Self::Show { .. }
                 | Self::Close { .. }
                 | Self::Click { .. }
                 | Self::Type { .. }
@@ -117,18 +124,17 @@ impl Call {
 pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, String>> {
     Some(match method {
         "browser_open" => only(params, method, &["address", "page"]).and_then(|()| {
-            let address = match params.get("address") {
-                Some(Value::String(address)) if address.len() <= MAX_ADDRESS => address.clone(),
-                Some(Value::String(_)) => {
-                    return Err(format!("an address is at most {MAX_ADDRESS} bytes"));
-                }
-                _ => return Err(format!("{method} needs a string parameter \"address\"")),
-            };
+            let address = address(params, method)?;
             let page = match params.get("page") {
                 None | Some(Value::Null) => None,
                 Some(_) => Some(page(params, method)?),
             };
             Ok(Call::Open { address, page })
+        }),
+        "browser_show" => only(params, method, &["address"]).and_then(|()| {
+            Ok(Call::Show {
+                address: address(params, method)?,
+            })
         }),
         "browser_pages" => only(params, method, &[]).map(|()| Call::Pages),
         "browser_text" => only(params, method, &["page", "offset"]).and_then(|()| {
@@ -214,6 +220,15 @@ fn parse_scroll(params: &Map<String, Value>, method: &str) -> Result<Call, Strin
     })
 }
 
+/// The address `params` gives, of at most [`MAX_ADDRESS`] bytes.
+fn address(params: &Map<String, Value>, method: &str) -> Result<String, String> {
+    match params.get("address") {
+        Some(Value::String(address)) if address.len() <= MAX_ADDRESS => Ok(address.clone()),
+        Some(Value::String(_)) => Err(format!("an address is at most {MAX_ADDRESS} bytes")),
+        _ => Err(format!("{method} needs a string parameter \"address\"")),
+    }
+}
+
 /// The node `params` names by its `ref`, a number from 1, if it names one.
 fn reference(params: &Map<String, Value>, method: &str) -> Result<Option<usize>, String> {
     match params.get("ref") {
@@ -270,6 +285,7 @@ mod tests {
                 "browser_open",
                 json!({"address": "https://docs.rs/", "page": 3}),
             ),
+            call("browser_show", json!({"address": "https://docs.rs/"})),
             call("browser_pages", json!({})),
             call("browser_text", json!({"page": 3, "offset": 10})),
             call("browser_tree", json!({"page": 3})),
@@ -288,6 +304,9 @@ mod tests {
                 Ok(Call::Open {
                     address: "https://docs.rs/".into(),
                     page: Some(3)
+                }),
+                Ok(Call::Show {
+                    address: "https://docs.rs/".into()
                 }),
                 Ok(Call::Pages),
                 Ok(Call::Text {
@@ -352,6 +371,15 @@ mod tests {
                 "browser_open",
                 json!({"address": "https://docs.rs/", "script": "x"}),
             ),
+            ("browser_show", json!({})),
+            (
+                "browser_show",
+                json!({"address": "x".repeat(MAX_ADDRESS + 1)}),
+            ),
+            (
+                "browser_show",
+                json!({"address": "https://docs.rs/", "page": 3}),
+            ),
             ("browser_pages", json!({"page": 1})),
             ("browser_text", json!({})),
             ("browser_text", json!({"page": -1})),
@@ -381,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn only_open_and_close_change_anything() {
+    fn only_reads_change_nothing() {
         let open = Call::Open {
             address: String::new(),
             page: None,
@@ -397,6 +425,11 @@ mod tests {
         );
         assert!(!Call::Screenshot { page: 1 }.changes());
         assert_eq!(open.hold(), Hold::Person);
+        let show = Call::Show {
+            address: String::new(),
+        };
+        assert!(show.changes());
+        assert_eq!(show.hold(), Hold::Person);
         assert_eq!(Call::Pages.hold(), Hold::Usual);
         for reads in [
             Call::Pages,
