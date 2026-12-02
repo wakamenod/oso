@@ -19,12 +19,15 @@
 #       After a login to the dist user's desktop (step 3, or Screen Sharing), whose apps leave
 #       files the build refuses (dist-build.sh dot-names): lists the names starting with `.` in
 #       its home that the build does not take, with their kind, size and time, and, asked once,
-#       moves them, never deleting, into a new folder dist-home-<time> in the admin's home. The
-#       user must be logged out, and no build running.
+#       moves them, never deleting, into a new folder dist-home-<time> in the admin's home. It
+#       refuses while the user is logged in to the desktop or a build runs. macOS's per-user
+#       background processes (cfprefsd, distnoted and the like), which stay after a logout and
+#       start for an ssh build too, it offers to end first with `launchctl bootout user/UID`.
 #   packaging/macos/dist-setup.sh check WHAT ...
 #       The decisions above, alone and with no root, for dist-setup-test.sh: `key LINE`,
 #       `key-file FILE`, `zig VERSION WANTED`, `sshd FILE`, `file PATH WANTED`, `writable PATH`,
-#       `settings SHA1 PROFILE` and `stray DIR`.
+#       `settings SHA1 PROFILE`, `stray DIR` and `desktop USER WHO PS` (the files of `who`'s
+#       output and of the user's process names: `yes` when the user is on the desktop).
 #
 # It installs nothing that the build needs but does not own (just, minisign, Zig): those are the
 # admin's, through Homebrew, and a missing one stops it. It never takes a private key.
@@ -140,6 +143,19 @@ stray() {
     done
 }
 
+# `yes` when `user` is logged in to the desktop: `who` (the file `who`) lists it on the console,
+# or the names of its processes (the file `ps`, one a line) hold loginwindow, Dock or Finder,
+# which only a desktop session runs. macOS's background processes alone do not count.
+desktop() {
+    local user=$1 who=$2 ps=$3
+    if awk -v user="$user" '$1 == user && $2 == "console" { found = 1 } END { exit !found }' "$who" \
+        || grep -qxE 'loginwindow|Dock|Finder' "$ps"; then
+        echo yes
+    else
+        echo no
+    fi
+}
+
 check() {
     case "${1:-}:$#" in
         key:2) key_line "$2" ;;
@@ -150,6 +166,7 @@ check() {
         writable:2) owner_only "$2" ;;
         settings:3) settings_fit "$2" "$3" ;;
         stray:2) stray "$2" ;;
+        desktop:4) desktop "$2" "$3" "$4" ;;
         *) die "usage: see the comment at the top of $0" ;;
     esac
 }
@@ -432,12 +449,39 @@ clean_home() {
         || die "run it with sudo from your own admin account"
     export PATH=/usr/bin:/bin:/usr/sbin:/sbin
     id "$user" >/dev/null 2>&1 || die "there is no user $user"
-    ! pgrep -u "$user" >/dev/null || die "$user has processes running: log it out first"
-    local home admin_home
+    local home admin_home uid seen
     home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{ print $2 }')
     admin_home=$(dscl . -read "/Users/$SUDO_USER" NFSHomeDirectory | awk '{ print $2 }')
+    uid=$(id -u "$user")
     [ -d "$home" ] && [ -d "$admin_home" ] || die "a home is missing"
-    [ ! -e "$home/oso-dist/lock" ] || die "a build holds $home/oso-dist/lock"
+    [ ! -e "$home/oso-dist/lock" ] || die "a build holds $home/oso-dist/lock; wait for it to end"
+    seen=$(mktemp -d)
+    # shellcheck disable=SC2064 # the path is fixed now
+    trap "rm -rf '$seen'" EXIT
+    who > "$seen/who"
+    ps -U "$user" -o comm= | sed 's|.*/||' | sort -u > "$seen/ps"
+    [ "$(desktop "$user" "$seen/who" "$seen/ps")" = no ] \
+        || die "$user is logged in to the desktop: log it out (Apple menu > Log Out) first"
+    # macOS's per-user background processes stay after a logout, and start for an ssh build too;
+    # with no build running, they may be ended, so that nothing of the user's holds its files.
+    if [ -s "$seen/ps" ]; then
+        echo "$user has background processes left, with no desktop and no build:"
+        printf '  %s\n' "$(tr '\n' ' ' < "$seen/ps")"
+        if [ "$dry" = 1 ]; then
+            echo "  (--dry-run: they would be ended first, with launchctl bootout user/$uid)"
+        else
+            yes "End them, with launchctl bootout user/$uid?" || die "nothing was moved"
+            launchctl bootout "user/$uid" || true
+            local waited=0
+            while pgrep -u "$user" >/dev/null && [ "$waited" -lt 10 ]; do
+                sleep 1
+                waited=$((waited + 1))
+            done
+            ! pgrep -u "$user" >/dev/null \
+                || echo "note: some of $user's processes are still there; going on, as none is on the desktop"
+            [ ! -e "$home/oso-dist/lock" ] || die "a build started meanwhile; nothing was moved"
+        fi
+    fi
     local names=() name path kind
     while IFS= read -r name; do
         names+=("$name")
