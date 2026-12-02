@@ -1,6 +1,6 @@
 # 0213. A listing's project
 
-- Status: Proposed
+- Status: Accepted (the author, 2026-12-03)
 - Date: 2026-12-02
 
 ## Context
@@ -39,6 +39,10 @@ directory takes the same route.
 - **Trust is unchanged.** A listing in an untrusted project gets the same restricted answers as
   the project's files: `C-x g` says the project is restricted, and the mode line shows
   `RESTRICTED`. Listing a directory still runs nothing and needs no trust (ADR 0134).
+- **A new terminal or session started from a listing starts in the directory it lists**, as it
+  did before the listing had a project (the author, 2026-12-03). One started from a file still
+  starts at its project's root. The listing's project root is still kept out of the child's
+  `PATH`, as for a file's terminal.
 - No new public item: `Editor::add_listing` and `Editor::set_listing_text` ask for the project
   through the existing `take_project_requests`.
 
@@ -57,8 +61,8 @@ directory takes the same route.
   `untrust-project`, the review commands, worktree sessions, and the agent channel's notion of
   the selected window's project.
 - `C-x p f`, `C-x p g` and `M-s r` in a listing of a subdirectory now cover the whole project,
-  not only the listed directory. A new terminal or session started from such a listing starts at
-  the project's root, as one started from a file does.
+  not only the listed directory, as the author chose. A new terminal or session started from
+  such a listing still starts in the listed directory.
 - The mode line of a listing shows the project's name, and `RESTRICTED` when it is not trusted.
 - Each listing costs one request to the `oso-project` thread when it is made or moves, as a file
   does. Moving through directories in one listing asks once per directory. Only the newest

@@ -1,6 +1,6 @@
 # 0197. Switching projects
 
-- Status: Accepted (the author, 2026-11-29)
+- Status: Accepted (the author, 2026-11-29), amended by 0213
 - Date: 2026-11-29
 
 ## Context
