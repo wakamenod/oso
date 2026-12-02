@@ -1263,8 +1263,9 @@ are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
   buffer's directory or one above, and opens the page of the task named as the directory is
   (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;
   any other address is shown and put in the kill ring. In a build with the browser, the page
-  opens there, in the other window, as a link `F` follows, and your file stays selected; a
-  site on `[browser] brave_sites` opens in Brave. Without the browser, the system's browser
+  opens there, in the other window, and your file stays selected. With one window, the page
+  opens at its right, as `C-x 3` splits, if the window is at least 80 columns wide, else
+  below it. A site on `[browser] brave_sites` opens in Brave. Without the browser, the system's browser
   opens it.
 - `T` (`jejeje-template`) opens `je config template_dir`: the file named as the current one,
   else the directory's listing. A directory that is not there is made first.
