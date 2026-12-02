@@ -2,7 +2,7 @@
 
 - Status: Accepted (the author, 2026-11-30, through the orchestrator); Q4's list amended
   (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
-  "Vimium's keys")
+  "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth")
 - Date: 2026-11-30
 
 ## Context
@@ -246,7 +246,10 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   blocks them.
 - **Questions from pages:** JavaScript dialogs and HTTP authentication become oso prompts,
   marked as the page's. Camera, microphone, location, notifications, screen capture, USB, MIDI
-  and clipboard reads are refused without asking, so no entitlement or usage text is needed.
+  and clipboard reads are refused without asking, so no entitlement or usage text is needed for
+  them. Bluetooth is the exception: WebAuthn's hybrid transport asks macOS for it with no
+  switch to stop it, so `Info.plist` has a Bluetooth text asking the person to refuse, and the
+  other APIs that reach Bluetooth are off ("Bluetooth", 2026-12-03).
   A file chooser is an oso prompt the person answers; an agent's page never gets one.
 - **Certificate errors** are refused, with no way past them in oso.
 - **Other schemes** (`mailto:`, an app's scheme) are refused, and the echo area says which.
@@ -2719,3 +2722,78 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
 - **New public items:** in oso-core, `Mode::PageList`, `BrowserRequest::ListPages`,
   `BrowserRequest::PageList` and `PageListAct`; in oso-render, `PaneContent::Icons`; in oso-browser, `Event::FaviconAddresses`,
   `Event::Favicon`, `Favicon` and `Cef::download_favicon`.
+
+### Bluetooth
+
+Signing in to a Google site killed the installed oso (main 877e4c678, CEF 158.0.6): macOS ended
+it, as a page's sign-in made it ask for Bluetooth and its `Info.plist` had no
+`NSBluetoothAlwaysUsageDescription`. The author's decision (2026-12-03, through the
+orchestrator): oso's browser does not use Bluetooth, and nothing may end oso; WebAuthn stays,
+so that a security key over USB and a site's other ways in keep working.
+
+- **What asked:** the sign-in called WebAuthn, and Chrome's WebAuthn dialog went to the hybrid
+  transport (a phone, by QR code and Bluetooth), which asks macOS for Bluetooth when it has not
+  been answered (`AuthenticatorRequestDialogController::EnsureBleAdapterIsPoweredAndContinue`,
+  `BleAdapterManager::RequestBluetoothPermission`,
+  `BluetoothLowEnergyAdapterApple::RequestSystemPermission`); `BluetoothAdapterMac` asks by
+  calling `+[IOBluetoothDevice pairedDevices]` on a pool thread, which is where the crash
+  report's thread was. Read in Chromium 158.0.8127.89's source.
+- **Why Chromium's own guard let it through:** Chromium skips Bluetooth for WebAuthn when the
+  process's *responsible* process has no Bluetooth text
+  (`base::DoesResponsibleProcessHaveBluetoothMetadata`), for Chromium started from a terminal.
+  But a process responsible for itself is taken to be Chrome, whose `Info.plist` has the text,
+  and passes without a look; `oso.app` opened from the Finder or the Dock is responsible for
+  itself.
+- **No switch stops it:** content adds the hybrid transport to every request but immediate
+  mediation (`GetWebAuthnTransports`), Chrome gives every request with its dialog the hybrid
+  transport's key (`ChromeAuthenticatorRequestDelegate::ConfigureDiscoveries`), and the
+  discovery is left out only by the guard above, by `IsLowEnergySupported`, which is a constant
+  on macOS but for tests, or with no such key. No WebAuthn feature turns it off
+  (`device/fido/public/features.cc`), and `WebAuthenticationFilter` matches sites and
+  authenticators' IDs, not transports. The testing API's virtual authenticators would replace
+  USB keys too, and turning WebAuthn off (`--disable-blink-features=WebAuth`) loses USB keys
+  and passkeys.
+- **So macOS asks the person, once.** `Info.plist` holds
+  `NSBluetoothAlwaysUsageDescription`: "oso's browser does not use Bluetooth, so please choose
+  Don't Allow." With it, hybrid's question is macOS's, asked once for the app; the person
+  refuses, and Chrome's dialog says Bluetooth is not allowed, its other ways (a USB key,
+  another way to sign in) left. Allowing it would let hybrid use Bluetooth: the text says
+  not to. The key is checked by a unit test in `handlers::process`.
+- **The other ways a page reaches Bluetooth are off**, by switches oso adds to the browser
+  process, which Chromium copies to the renderers: `--disable-blink-features=WebBluetooth`
+  (`navigator.bluetooth` is gone; Web Bluetooth asks no permission, only a chooser, so the
+  permission handler never saw it), `WebIdentityDigitalCredentials` and
+  `WebIdentityDigitalCredentialsCreation` there too (digital credentials' cross-device flow
+  uses Bluetooth behind the same guard, `CrossDeviceTransactionImpl`), and `WebSerialAPI` added
+  to `--disable-features` (Web Serial lists Bluetooth serial ports when a page asks for one,
+  `SerialPortManagerImpl::GetDevices`). `--disable-blink-features` joined the list of
+  switches kept.
+- **The other usage texts** (those Chrome 158 ships, in its `InfoPlist.strings`):
+  - Camera and microphone (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`) and
+    system audio (`NSAudioCaptureUsageDescription`, only through screen capture): oso refuses a
+    media request in `OnRequestMediaAccessPermission`, and CEF then denies it with no device
+    (`media_access_query.cc`), before Chromium asks macOS; `--enable-media-stream`, which skips
+    the handler, is dropped as off the list. Neither is entitled under the hardened runtime
+    either (`oso.app` has no entitlements).
+  - Location (`NSLocationUsageDescription`): refused at the permission prompt, before Chromium
+    asks macOS, and not entitled either.
+  - Passkeys in iCloud Keychain (`NSWebBrowserPublicKeyCredentialUsageDescription`): Chromium
+    uses them only in a process with Apple's web-browser public-key-credential entitlement
+    (`icloud_keychain_sys.mm`, `ProcessHasEntitlement`), which oso lacks.
+  - The local network (`NSLocalNetworkUsageDescription`): no crash report names it; reports
+    from other apps say that without it macOS blocks local-network connections without asking,
+    which was not checked here. The media router, which looked for devices, is off (B1d); a
+    page the person opens on the local network is the one way left, and whether it loads is
+    a question of its own.
+  - `NSBluetoothPeripheralUsageDescription` is the key macOS used before
+    `NSBluetoothAlwaysUsageDescription`, below oso's macOS 11.
+  So only Bluetooth needs a text, for the reason above; the others are refused or unreachable.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state directory, opened
+  with `open -n` so that it was responsible for itself, pages on `localhost`, bound to
+  127.0.0.1): with the key taken out of the bundle's `Info.plist`, a page calling
+  `navigator.credentials.get` with an empty `allowCredentials`, and the phone chosen in
+  Chrome's dialog, ended oso as the installed one had (TCC,
+  `NSBluetoothAlwaysUsageDescription`, `+[IOBluetoothDevice pairedDevices]`). With the key,
+  macOS asked, oso went on, and the page got `NotAllowedError` once the dialog closed. A page
+  then found `navigator.bluetooth`, `navigator.serial` and `DigitalCredential` undefined, and
+  `navigator.credentials.get` with `digital` gave `NotSupportedError`.

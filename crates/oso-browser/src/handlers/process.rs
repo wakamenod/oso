@@ -34,6 +34,7 @@ const ALLOWED: &[&str] = &[
     "locales-dir-path",
     "enable-features",
     "disable-features",
+    "disable-blink-features",
     "disable-component-update",
     "disable-chrome-login-prompt",
 ];
@@ -64,8 +65,35 @@ fn extension_switches(dirs: Option<&str>) -> Vec<(&'static str, Option<&str>)> {
 const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 
 /// Features oso turns off: the media router looks for devices on the local network, which
-/// macOS asks the person about.
-const DISABLED_FEATURES: &str = "MediaRouter,DialMediaRouteProvider";
+/// macOS asks the person about, and Web Serial lists Bluetooth serial ports, which reaches
+/// Bluetooth (ADR 0206, "Bluetooth").
+const DISABLED_FEATURES: &[&str] = &["MediaRouter", "DialMediaRouteProvider", "WebSerialAPI"];
+
+/// The page APIs oso takes out of Blink, so that no page reaches Bluetooth through them (ADR
+/// 0206, "Bluetooth"): Web Bluetooth, and digital credentials, whose cross-device flow uses
+/// Bluetooth as WebAuthn's hybrid transport does.
+const DISABLED_BLINK_FEATURES: &[&str] = &[
+    "WebBluetooth",
+    "WebIdentityDigitalCredentials",
+    "WebIdentityDigitalCredentialsCreation",
+];
+
+/// The switches whose value oso adds names to, with those names: what the line held before
+/// stays, oso's come after it.
+const NAME_LISTS: [(&str, &[&str]); 2] = [
+    ("disable-features", DISABLED_FEATURES),
+    ("disable-blink-features", DISABLED_BLINK_FEATURES),
+];
+
+/// The value of a name-list switch that held `before`, with oso's `names` added.
+fn with_names(before: &str, names: &[&str]) -> String {
+    let ours = names.join(",");
+    if before.is_empty() {
+        ours
+    } else {
+        format!("{before},{ours}")
+    }
+}
 
 /// Makes the app and its browser process's handler, for good.
 pub(super) fn make(hooks: &'static Hooks, foreign: *mut cef_client_t) -> *mut cef_app_t {
@@ -190,17 +218,14 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
             None => unsafe { append(line, &name.as_cef()) },
         }
     }
-    let name = CefText::new("disable-features");
-    // SAFETY: as above; CEF gives a string to be freed by its taker.
-    let before = unsafe { strings::take(table, get_value(line, &name.as_cef())) };
-    let value = if before.is_empty() {
-        DISABLED_FEATURES.to_owned()
-    } else {
-        format!("{before},{DISABLED_FEATURES}")
-    };
-    let value = CefText::new(&value);
-    // SAFETY: as above.
-    unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+    for (switch, names) in NAME_LISTS {
+        let name = CefText::new(switch);
+        // SAFETY: as above; CEF gives a string to be freed by its taker.
+        let before = unsafe { strings::take(table, get_value(line, &name.as_cef())) };
+        let value = CefText::new(&with_names(&before, names));
+        // SAFETY: as above.
+        unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+    }
 }
 
 /// CEF's context is ready, so pages may be made: oso is told.
@@ -319,7 +344,64 @@ fn delay(ms: i64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use super::{MOCK_KEYCHAIN, added, delay, extension_switches, kept};
+    use super::{MOCK_KEYCHAIN, NAME_LISTS, added, delay, extension_switches, kept, with_names};
+
+    /// The names oso adds to the switch `switch`.
+    fn names_of(switch: &str) -> &'static [&'static str] {
+        (NAME_LISTS.iter())
+            .find(|(name, _)| *name == switch)
+            .map_or(&[], |(_, names)| names)
+    }
+
+    #[test]
+    fn the_page_apis_that_reach_bluetooth_are_off() {
+        // Chromium 158 asks macOS for Bluetooth through these without checking that oso's
+        // Info.plist allows it, which macOS answers by ending the process (ADR 0206,
+        // "Bluetooth").
+        for api in [
+            "WebBluetooth",
+            "WebIdentityDigitalCredentials",
+            "WebIdentityDigitalCredentialsCreation",
+        ] {
+            assert!(names_of("disable-blink-features").contains(&api), "{api}");
+        }
+        assert!(names_of("disable-features").contains(&"WebSerialAPI"));
+        // The media router's local network search stays off.
+        for feature in ["MediaRouter", "DialMediaRouteProvider"] {
+            assert!(names_of("disable-features").contains(&feature), "{feature}");
+        }
+        // WebAuthn stays: a security key over USB keeps working.
+        assert!(!names_of("disable-blink-features").contains(&"WebAuth"));
+    }
+
+    #[test]
+    fn the_bundle_lets_macos_ask_about_bluetooth() {
+        // WebAuthn's hybrid transport still asks macOS for Bluetooth, as no switch stops it;
+        // without a usage text macOS ends oso when it does (ADR 0206, "Bluetooth").
+        let plist = include_str!("../../../../packaging/macos/Info.plist");
+        let key = "<key>NSBluetoothAlwaysUsageDescription</key>";
+        let after = plist.split_once(key).map(|(_, after)| after.trim_start());
+        let text = after
+            .and_then(|after| after.strip_prefix("<string>"))
+            .and_then(|after| after.split_once("</string>"))
+            .map(|(text, _)| text);
+        assert!(
+            text.is_some_and(|text| text.contains("does not use Bluetooth")),
+            "{text:?}"
+        );
+    }
+
+    #[test]
+    fn oso_s_names_follow_those_the_line_held() {
+        for (switch, names) in NAME_LISTS {
+            assert!(kept(switch, false), "{switch}");
+            assert_eq!(with_names("", names), names.join(","));
+            assert_eq!(
+                with_names("Other", names),
+                format!("Other,{}", names.join(","))
+            );
+        }
+    }
 
     #[test]
     fn oso_s_extensions_load_and_no_other_or_none_at_all() {
