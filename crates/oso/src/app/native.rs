@@ -148,13 +148,7 @@ impl Window {
         self.0.post_click(x, y)
     }
 
-    /// Whether a view inside a child view has the keyboard (ADR 0206, B3a).
-    #[cfg(all(feature = "browser", target_arch = "aarch64"))]
-    pub(super) fn child_has_focus(&self) -> bool {
-        self.0.child_has_focus()
-    }
-
-    /// Gives the keyboard back to oso's own view.
+    /// Gives the keyboard back to oso's own view, unless it has it (ADR 0206, B3a).
     #[cfg(all(feature = "browser", target_arch = "aarch64"))]
     pub(super) fn focus_oso(&self) {
         self.0.focus_oso();

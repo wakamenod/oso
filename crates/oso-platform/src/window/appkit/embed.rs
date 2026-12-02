@@ -13,6 +13,9 @@
 //!   drops it, as for any other. So text being composed in oso's view is the app's to commit
 //!   before it gives the keyboard to a child, as before it turns the input method off
 //!   (ADR 0077).
+//! - A child view that has the keyboard and is hidden leaves it to the window itself, which
+//!   takes no key and beeps: the app's first look at a key-down or a change of the modifiers
+//!   in oso's window gives it to oso's view then, before AppKit sends the event on.
 //! - While a child view has the keyboard, the app's first look at a key-down asks the handler
 //!   (`Handler::claims_key`): a key it claims takes oso's own path, input method included, and
 //!   the child never sees it. A change of the modifiers is noted for oso and still goes on.
@@ -145,11 +148,10 @@ impl Window {
         }
     }
 
-    /// Gives the keyboard back to oso's own view.
+    /// Gives the keyboard back to oso's own view, from whatever has it, the window itself too;
+    /// nothing happens if oso's view has it.
     pub fn focus_oso(&self) {
-        if let Some((window, oso, _)) = self.state.window.get() {
-            window.makeFirstResponder(Some(oso));
-        }
+        self.state.focus_oso();
     }
 
     /// Whether a child view, or a view inside one, has the keyboard.
@@ -255,7 +257,13 @@ impl State {
         let ours = event
             .window(self.mtm)
             .is_some_and(|target| ptr::eq(&*target, &**window));
-        if !ours || !self.child_has_focus() {
+        if !ours {
+            return false;
+        }
+        // A child view that had the keyboard and was hidden leaves it to the window itself,
+        // which takes no key and beeps: oso's view takes it back before the key goes on.
+        self.focus_oso_if_no_view_has_it();
+        if !self.child_has_focus() {
             return false;
         }
         let held = keys::held(event.modifierFlags());
@@ -335,6 +343,40 @@ impl State {
         ChildInput {
             text_field: context || secure,
             composing,
+        }
+    }
+
+    /// Makes oso's view the first responder, unless it is.
+    fn focus_oso(&self) {
+        let Some((window, oso, _)) = self.window.get() else {
+            return;
+        };
+        let oso_has_it = window.firstResponder().is_some_and(|responder| {
+            responder.downcast_ref::<NSView>().is_some_and(|view| {
+                let oso: &NSView = oso;
+                ptr::eq(view, oso)
+            })
+        });
+        if !oso_has_it {
+            window.makeFirstResponder(Some(oso));
+        }
+    }
+
+    /// Makes oso's view the first responder when neither it nor a view inside it is: the window
+    /// itself, or nothing.
+    fn focus_oso_if_no_view_has_it(&self) {
+        let Some((window, oso, _)) = self.window.get() else {
+            return;
+        };
+        let held = window.firstResponder().is_some_and(|responder| {
+            responder.downcast_ref::<NSView>().is_some_and(|view| {
+                let oso: &NSView = oso;
+                ptr::eq(view, oso) || view.isDescendantOf(oso)
+            })
+        });
+        if !held {
+            log::debug!("no view had the keyboard: oso's takes it");
+            window.makeFirstResponder(Some(oso));
         }
     }
 
