@@ -2637,3 +2637,49 @@ stay as they were. In a field these letters are the page's, as B3a says.
   the page again. With a field's focus, `j` and `G` went to the page as `keydown`s.
 - **New public items:** in oso-core, `BrowserRequest::Scroll { page, by }` and `PageScroll`; in
   oso-browser, `devtools::Request::Wheel { x, y, delta_y }`.
+
+### The list of pages
+
+The author's choices (2026-12-02, through the orchestrator), each the recommended one: the open
+pages are listed in a buffer float, as enghi's task list (ADR 0193), not a completion or a
+buffer of its own (Q1); the agents' pages are listed, marked (Q2); `RET` on a page another
+window shows selects that window (Q3); and a page's icon is the one the page names, Blink's
+`/favicon.ico` when it names none (Q4), in later pull requests: the first draws a letter in its
+place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the open tabs.
+
+- **`browser-list-pages`** (`Person`, `app/browser/page_list.rs`) shows `*Pages*` in a buffer
+  float at the completion's place, 20 rows tall: a row a page buffer, then a blank line and the
+  keys. A row is the page's icon, for now its host's first letter or digit in capitals, or `·`
+  for an address with none; its title; its address; and its marks. The person's pages come
+  first, as `C-x b` orders buffers (ADR 0171), then the agents' pages, marked `agent`; a page
+  lent to an agent is marked `lent`. A page the window beneath the float shows is marked
+  `here`, one another window shows `shown`. The row chosen first is the first not marked
+  `here`, so `C-c b RET` goes back to the page before, as `C-x b RET` does. The chosen row is
+  a bar across the float, as a completion's chosen candidate, and no cursor shows: a buffer
+  float in `Mode::PageList` draws its point's row so (`draw::float::buffer`).
+- **Its keys** (`Mode::PageList`): `RET` goes to the chosen page: nothing more if the window
+  beneath shows it, else the window whose text its view covers, else another that shows it, else
+  it shows in the window beneath, and the float closes. `k` closes the chosen page, as a kill of
+  its buffer does, and the next row is chosen; `g` writes the list again; `n`, `p`, `C-n`, `C-p`
+  and the arrows choose; `q` and `C-g` close it, as any buffer float's. With no page open, the
+  echo area says so and no float opens.
+- **What it shows of a page withheld from agents** (ADR 0198): its title and address, as of the
+  others. `*Pages*` is withheld from agents whether the float shows or not, and the channel's
+  state names only the float's buffer, never a row.
+- **A site's text:** a title and an address lose their control, bidi and invisible characters,
+  as a prompt's label takes them (`names::one_line`), and each is cut with `…` to its column, by
+  the cells oso draws. A title takes the room the addresses leave, and at least 45% of it.
+- **The rows** are written again after each event while the float is open, only where they
+  changed, and only those that fit: a title that changes, a page that closes or another that
+  opens shows at once. The chosen page stays chosen as rows move, and its row stays in view.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state directory and
+  configuration, pages on 127.0.0.1, a test client of the channel): with three of the person's
+  pages, one in two windows side by side, and the client's page, `C-c b` listed the person's
+  three, the most recent first, then the client's marked `agent`; a title with U+202E showed
+  without it, cut with `…`. The row chosen first was the page before. `n` and `RET` showed
+  that page in the selected window and closed the float; `C-c b RET` on a page marked `shown`
+  selected the other window, which showed it. `k` on the agent's page closed it, the next row
+  chosen; `q` and `C-g` closed the float, its buffer gone; `T` on a page opened it, and the
+  dev socket's state named the float's buffer and none of its rows.
+- **New public items:** in oso-core, `Mode::PageList`, `BrowserRequest::ListPages`,
+  `BrowserRequest::PageList` and `PageListAct`.

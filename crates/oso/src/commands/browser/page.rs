@@ -62,6 +62,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("O", "browser-open"),
     ("t", "browser-page-text"),
     ("a", "browser-lend-page"),
+    ("T", "browser-list-pages"),
     ("C-q", "browser-quote-key"),
     ("M-c", "browser-copy"),
     ("C-w", "browser-cut"),

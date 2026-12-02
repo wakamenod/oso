@@ -1,6 +1,7 @@
-//! The web browser's keymaps (ADR 0206): its global key, `C-c w` for `browser-open`, a page
-//! buffer's own keys (B3a), link hints' while they are up (B4b), and a page's text's (B4c). Each
-//! is in a build with the browser only, or empty without it.
+//! The web browser's keymaps (ADR 0206): its global keys, `C-c w` for `browser-open` and `C-c b`
+//! for `browser-list-pages`, a page buffer's own keys (B3a), link hints' while they are up
+//! (B4b), a page's text's (B4c), and the list of the open pages'. Each is in a build with the
+//! browser only, or empty without it.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -8,9 +9,10 @@ use oso_core::command::Registry;
 use oso_core::keymap::Keymap;
 
 /// The global keys: `browser-open`, so that the first page opens from any buffer, and `M-x`
-/// lists it there too, as it lists no command bound only in a keymap not active.
+/// lists it there too, as it lists no command bound only in a keymap not active; and
+/// `browser-list-pages`, to go to a page from any buffer.
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-pub const BINDINGS: &[(&str, &str)] = &[("C-c w", "browser-open")];
+pub const BINDINGS: &[(&str, &str)] = &[("C-c w", "browser-open"), ("C-c b", "browser-list-pages")];
 
 /// The keymap of a page's link hints while they are up, in place of the others, with its text
 /// command (ADR 0206, B4b). Empty in a build without the browser, and for a registry without
@@ -37,6 +39,19 @@ pub fn hints_keymap(registry: &Registry) -> Keymap {
 pub fn page_text_keymap(registry: &Registry) -> Keymap {
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     return Keymap::from_table(registry, crate::commands::browser::page::TEXT_KEYS)
+        .unwrap_or_default();
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = registry;
+        Keymap::default()
+    }
+}
+
+/// The list of the open pages' own keymap, above the float's (ADR 0206). Empty in a build
+/// without the browser, and for a registry without its commands.
+pub fn page_list_keymap(registry: &Registry) -> Keymap {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    return Keymap::from_table(registry, crate::commands::browser::page_list::KEYS)
         .unwrap_or_default();
     #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
     {

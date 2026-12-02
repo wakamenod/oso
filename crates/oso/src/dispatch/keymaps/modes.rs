@@ -62,6 +62,8 @@ pub(super) struct Modes {
     page: Keymap,
     /// A web page's text's own keys, above the global ones (ADR 0206, B4c).
     page_text: Keymap,
+    /// The list of the open web pages' own keys, above the float's (ADR 0206).
+    page_list: Keymap,
     /// A terminal's own keys, above the global ones in a terminal's buffer (ADR 0120).
     terminal: Keymap,
     /// A terminal's copy's keys, above the global ones in copy mode's buffer (ADR 0203).
@@ -111,6 +113,7 @@ impl Modes {
             review_commits: bindings::review_commits_keymap(registry),
             page: bindings::page_keymap(registry),
             page_text: bindings::page_text_keymap(registry),
+            page_list: bindings::page_list_keymap(registry),
             terminal: bindings::terminal_keymap(registry),
             terminal_copy: bindings::terminal_copy_keymap(registry),
             session: bindings::session_keymap(registry),
@@ -126,7 +129,7 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 37] {
+    pub(super) fn all(&self) -> [&Keymap; 38] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -152,6 +155,7 @@ impl Modes {
             review_commits,
             page,
             page_text,
+            page_list,
             terminal,
             terminal_copy,
             session,
@@ -191,6 +195,7 @@ impl Modes {
             review_commits,
             page,
             page_text,
+            page_list,
             terminal,
             terminal_copy,
             session,
@@ -259,6 +264,7 @@ impl Modes {
             Mode::CopyView => Some(&self.copy[1]),
             Mode::Page => Some(&self.page),
             Mode::PageText => Some(&self.page_text),
+            Mode::PageList => Some(&self.page_list),
             Mode::Terminal => Some(self.terminal_keys(buffer)),
             Mode::TerminalCopy => Some(&self.terminal_copy),
         }

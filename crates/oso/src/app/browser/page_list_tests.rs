@@ -1,0 +1,121 @@
+//! The list of the open pages as text: a row a page with its icon's letter, its title, its
+//! address and its marks, a site's text cleaned and cut to its column, only the rows that fit,
+//! and the key line.
+//!
+//! Must not depend on: the app or CEF; rows in, text out.
+
+use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::editor::Editor;
+
+use super::{Look, Row, Shown, Size, Whose, draw, scrolled};
+
+/// A buffer's id, the `n`th of a new editor's.
+fn id(n: u64) -> BufferId {
+    let mut editor = Editor::with_buffer(Buffer::from_text("a", ""));
+    let mut id = editor.add_internal_buffer("b", Mode::PageList);
+    for _ in 0..n {
+        id = editor.add_internal_buffer("b", Mode::PageList);
+    }
+    id
+}
+
+fn row(n: u64, title: &str, address: &str) -> Row {
+    Row {
+        buffer: id(n),
+        title: title.into(),
+        address: address.into(),
+        whose: Whose::Person,
+        shown: Shown::Nowhere,
+    }
+}
+
+const SIZE: Size = Size {
+    columns: 60,
+    rows: 6,
+};
+
+/// The lines of `text`.
+fn lines(text: &str) -> Vec<&str> {
+    text.split('\n').collect()
+}
+
+#[test]
+fn a_row_shows_an_icon_s_letter_the_title_and_the_address() {
+    let rows = [
+        row(1, "Docs", "https://docs.rs/regex"),
+        row(2, "Example", "http://127.0.0.1:8765/a"),
+    ];
+    let drawn = draw(&rows, 1, 0, SIZE);
+    let lines = lines(&drawn.text);
+    assert_eq!(lines[0], "D  Docs     https://docs.rs/regex");
+    assert_eq!(lines[1], "1  Example  http://127.0.0.1:8765/a");
+    assert_eq!(lines[2], "");
+    assert_eq!(lines[3], "RET Go  k Close  g Refresh  q Quit");
+    let second = drawn.text.find("1  Example").unwrap();
+    assert_eq!(drawn.cursor, second);
+    assert!(drawn.looks.contains(&(second..second + 1, Look::Icon)));
+}
+
+#[test]
+fn marks_say_whose_a_page_is_and_where_it_shows() {
+    let mut rows = [
+        row(1, "Mine", "https://a.example/"),
+        row(2, "Lent", "https://b.example/"),
+        row(3, "Theirs", "https://c.example/"),
+    ];
+    rows[0].shown = Shown::Here;
+    rows[1].whose = Whose::Lent;
+    rows[1].shown = Shown::Elsewhere;
+    rows[2].whose = Whose::Agent;
+    let drawn = draw(&rows, 2, 0, SIZE);
+    let lines = lines(&drawn.text);
+    assert!(lines[0].ends_with("here"), "{:?}", lines[0]);
+    assert!(lines[1].ends_with("lent shown"), "{:?}", lines[1]);
+    assert!(lines[2].trim_end().ends_with("agent"), "{:?}", lines[2]);
+}
+
+#[test]
+fn a_site_s_text_loses_its_controls_and_bidi_and_is_cut_to_its_column() {
+    let long = "A".repeat(200);
+    let rows = [row(
+        1,
+        &format!("x\u{202e}y\u{7}z{long}"),
+        &format!("https://e.example/{long}"),
+    )];
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let first = lines(&drawn.text)[0];
+    assert!(!first.contains('\u{202e}') && !first.contains('\u{7}'));
+    assert!(first.starts_with("E  xy zA"), "{first:?}");
+    assert_eq!(first.matches('…').count(), 2, "{first:?}");
+    assert_eq!(first.chars().count(), 60, "{first:?}");
+}
+
+#[test]
+fn only_the_rows_that_fit_are_written_from_the_top_shown() {
+    let rows: Vec<Row> = (0..10)
+        .map(|at| row(at, &format!("Page {at}"), "https://a.example/"))
+        .collect();
+    let drawn = draw(&rows, 7, 5, SIZE);
+    let lines = lines(&drawn.text);
+    // Six rows: four pages, a blank line and the keys.
+    assert_eq!(lines.len(), 6);
+    assert!(lines[0].starts_with("A  Page 5"));
+    assert!(lines[3].starts_with("A  Page 8"));
+}
+
+#[test]
+fn the_top_row_moves_only_to_keep_the_chosen_one_in_view() {
+    assert_eq!(scrolled(0, 3, 4), 0);
+    assert_eq!(scrolled(0, 4, 4), 1);
+    assert_eq!(scrolled(5, 2, 4), 2);
+    assert_eq!(scrolled(2, 5, 4), 2);
+}
+
+#[test]
+fn an_address_with_no_plain_host_has_a_dot_for_its_icon() {
+    let rows = [row(1, "", "data:text/html,hi"), row(2, "", "about:blank")];
+    let drawn = draw(&rows, 0, 0, SIZE);
+    let lines = lines(&drawn.text);
+    assert!(lines[0].starts_with("D "), "{:?}", lines[0]);
+    assert!(lines[1].starts_with("A "), "{:?}", lines[1]);
+}

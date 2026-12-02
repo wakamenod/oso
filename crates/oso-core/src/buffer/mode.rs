@@ -198,6 +198,9 @@ pub enum Mode {
     /// `*usage*`, Claude Code's plan usage as a CLI's `get_usage` answers it, which oso writes
     /// and a buffer float shows (ADR 0208): `g` asks again, `b` turns the breakdown on or off.
     Usage,
+    /// `*Pages*`, the list of the open web pages (ADR 0206), which oso writes and a buffer
+    /// float shows: a row a page, with its title and its address; `RET` goes to one.
+    PageList,
 }
 
 impl Mode {
@@ -321,6 +324,7 @@ impl Mode {
             Self::Plan => "Plan",
             Self::Jejeje => "je",
             Self::Usage => "Usage",
+            Self::PageList => "Pages",
         }
     }
 
@@ -381,6 +385,7 @@ impl Mode {
             | Self::GitLog
             | Self::Jejeje
             | Self::Usage
+            | Self::PageList
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -458,6 +463,7 @@ impl Mode {
             | Self::GitLog
             | Self::Jejeje
             | Self::Usage
+            | Self::PageList
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove

@@ -87,6 +87,7 @@ pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Markdown
 pub oso_core::buffer::Mode::NativeSession
 pub oso_core::buffer::Mode::Page
+pub oso_core::buffer::Mode::PageList
 pub oso_core::buffer::Mode::PageText
 pub oso_core::buffer::Mode::Plan
 pub oso_core::buffer::Mode::RenamePreview
@@ -1558,11 +1559,13 @@ pub oso_core::editor::BrowserRequest::InstallQuestion
 pub oso_core::editor::BrowserRequest::Lend(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::LendConfirmed
 pub oso_core::editor::BrowserRequest::LendTo(alloc::string::String)
+pub oso_core::editor::BrowserRequest::ListPages
 pub oso_core::editor::BrowserRequest::Open(alloc::string::String)
 pub oso_core::editor::BrowserRequest::OpenInBrave(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::PageAnswer
 pub oso_core::editor::BrowserRequest::PageAnswer::ok: bool
 pub oso_core::editor::BrowserRequest::PageAnswer::text: core::option::Option<alloc::string::String>
+pub oso_core::editor::BrowserRequest::PageList(oso_core::editor::PageListAct)
 pub oso_core::editor::BrowserRequest::PageText(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::QuoteNext
 pub oso_core::editor::BrowserRequest::Reload(oso_core::buffer::BufferId)
@@ -2331,6 +2334,21 @@ impl core::fmt::Debug for oso_core::editor::PageEdit
 pub fn oso_core::editor::PageEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PageEdit
 impl core::marker::StructuralPartialEq for oso_core::editor::PageEdit
+pub enum oso_core::editor::PageListAct
+pub oso_core::editor::PageListAct::Close
+pub oso_core::editor::PageListAct::Next
+pub oso_core::editor::PageListAct::Previous
+pub oso_core::editor::PageListAct::Refresh
+pub oso_core::editor::PageListAct::Visit
+impl core::clone::Clone for oso_core::editor::PageListAct
+pub fn oso_core::editor::PageListAct::clone(&self) -> oso_core::editor::PageListAct
+impl core::cmp::Eq for oso_core::editor::PageListAct
+impl core::cmp::PartialEq for oso_core::editor::PageListAct
+pub fn oso_core::editor::PageListAct::eq(&self, &oso_core::editor::PageListAct) -> bool
+impl core::fmt::Debug for oso_core::editor::PageListAct
+pub fn oso_core::editor::PageListAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PageListAct
+impl core::marker::StructuralPartialEq for oso_core::editor::PageListAct
 pub enum oso_core::editor::PageScroll
 pub oso_core::editor::PageScroll::Bottom
 pub oso_core::editor::PageScroll::Down
