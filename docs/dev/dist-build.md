@@ -28,7 +28,42 @@ to. None of these, nor the identity, the Team ID or a token, go into the reposit
 - On your own Mac: an ssh key to log in with, and an ssh key that signs your git tags. They
   can be one key. `gh`, logged in to your GitHub account, to publish.
 
+## Steps 1 to 4 with two scripts
+
+Steps 1, 2 and 4 are one script an admin runs from a clone of the repository, and step 3 one
+that `dist` runs at the console. Each says what it will do and asks first; run again, it does
+only what differs. The steps below say the same by hand.
+
+1. On the Mac mini, as an admin, in a clone at the commit you reviewed (no changes, at
+   `origin/main` or a `dist-N` tag you signed: the script shows which, and asks if neither),
+   look first, then do it:
+
+   ```sh
+   sudo packaging/macos/dist-setup.sh --dry-run --signer-key SIGNING_KEY.pub --login-key LOGIN_KEY.pub
+   sudo packaging/macos/dist-setup.sh --signer-key SIGNING_KEY.pub --login-key LOGIN_KEY.pub
+   ```
+
+   Copy the two `.pub` files from your own Mac first, or leave the options out and paste each
+   key's line when asked; never a private key. It checks `just`, `minisign`, Zig and Remote
+   Login and stops if one is missing, creates `dist` (`sysadminctl` asks for its password),
+   installs the command and its files as root's, writes sshd's settings, installs the
+   toolchain, and checks sshd and the toolchain. It ends with what it leaves to you, such as
+   adding `dist` to Remote Login's "Allow access for".
+2. Pause both runners, log `ci` out, log in as `dist` at the console, and run:
+
+   ```sh
+   /usr/local/libexec/oso-dist/dist-keychain-setup
+   ```
+
+   It asks for the `.p12`, the `.p8`, its key ID and issuer; `security` asks for the
+   passwords. It ends with one line for an admin:
+   `sudo packaging/macos/dist-setup.sh settings SHA1 PROFILE`, and asks whether to delete the
+   `.p12` and the `.p8`.
+3. Log `dist` out, log `ci` back in and start the runners; then, as the admin, type that line.
+
 ## 1. Create the user (as an admin)
+
+`dist-setup.sh` does this step (above).
 
 ```sh
 sudo sysadminctl -addUser dist -fullName "oso dist" -password -
@@ -43,6 +78,8 @@ or a `gh` login. In Remote Login's "Allow access for", add `dist`.
 what sshd runs for it.
 
 ## 2. Install the command and its files (as an admin)
+
+`dist-setup.sh` does this step (above), from the clone it runs in.
 
 Take `packaging/macos/dist-build.sh` from a commit you have reviewed, and install it so that
 only root can change it:
@@ -100,6 +137,8 @@ The settings file comes in step 3, once the identity's SHA-1 is known.
 
 ## 3. The key and the profile (as `dist`, at the console)
 
+`dist-keychain-setup` does this step (above).
+
 macOS makes a user's login keychain at its first login at the console, and the key's password
 is typed here, so do this at the Mac mini itself:
 
@@ -150,6 +189,8 @@ The identity is upper-case hex, as `find-identity` prints it.
 
 ## 4. The Rust toolchain (as an admin)
 
+`dist-setup.sh` does this step (above), and again when `rust-toolchain.toml` changes.
+
 Builds use one toolchain that root owns, so no build can change it for the next one
 (ADR 0210, "Nothing shared between builds"). rustup's home is `/usr/local/oso-dist/rustup`
 and its proxies (`cargo`, `rustc`) are in `/usr/local/oso-dist/cargo/bin`.
@@ -163,6 +204,10 @@ and its proxies (`cargo`, `rustc`) are in `/usr/local/oso-dist/cargo/bin`.
        | sed 's|  .*|  rustup-init|' | shasum -a 256 -c -
    chmod +x rustup-init
    ```
+
+   The SHA-256 comes from the same server as rustup-init, over HTTPS, so it only catches a
+   download that went wrong on the way; what vouches for rustup-init is that server, and
+   HTTPS's check that it is that server. `dist-setup.sh` checks it the same way.
 
 2. Install rustup there, with no toolchain and without touching any shell profile:
 

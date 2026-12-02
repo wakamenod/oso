@@ -530,11 +530,12 @@ snapshots-pending:
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
 # keychain or codesigns, the dist build's tag check fetches from a temporary repository, and
 # the dists index is written to temporary files
-# Test the packaging scripts that read what other programs print, the dist tag check and the dists index
+# Test the packaging scripts that read what other programs print, the dist tag check, the dists index and the dist setup's checks
 script-tests:
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-publish-test.sh
+    bash packaging/macos/dist-setup-test.sh
 
 # Rewrite the text-grid snapshots; review the result with `git diff`, like code
 snapshots:
