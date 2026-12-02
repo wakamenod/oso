@@ -205,6 +205,50 @@ fn both_refuse_in_a_buffer_with_no_project_or_with_no_record_read() {
     assert_eq!(editor.take_trust_changes(), []);
 }
 
+/// A listing of a directory inside a repository is in its project, as the repository's files
+/// are (ADR 0213): `git-status` there says the project is restricted rather than that there is
+/// none, `trust-project` asks about the root and `untrust-project` takes it out again.
+#[cfg(unix)]
+#[test]
+fn a_listing_inside_a_repository_is_in_its_project_for_trust_and_git_status() {
+    let (mut d, mut editor) = in_oso(Some(""));
+    let root = editor.tiled().1.project().unwrap();
+    let listing = editor.add_listing(PathBuf::from("/home/me/src/oso/crates"));
+    editor.show(listing);
+    let request = editor.take_project_requests().pop().unwrap();
+    let found = Found {
+        root: RootIdentity {
+            path: PathBuf::from("/home/me/src/oso"),
+            identity: Some(oso_core::project::DirIdentity::Device {
+                device: 1,
+                inode: 7,
+            }),
+        },
+        worktree_of: None,
+        checked_main: None,
+    };
+    editor.project_found(&request, Some(found));
+    assert_eq!(
+        editor.tiled().1.project(),
+        Some(root),
+        "the files' own project"
+    );
+    m_x(&mut d, &mut editor, "git-status", "");
+    assert_eq!(echo(&editor), crate::commands::vcs::RESTRICTED);
+    assert!(editor.take_git_requests().is_empty());
+    m_x(&mut d, &mut editor, "trust-project", "y");
+    assert!(trusted(&editor));
+    assert_eq!(echo(&editor), "Trusted ~/src/oso");
+    m_x(&mut d, &mut editor, "git-status", "");
+    assert_eq!(
+        editor.take_git_requests(),
+        [oso_core::editor::GitRequest::Status { project: root }]
+    );
+    m_x(&mut d, &mut editor, "untrust-project", "");
+    assert!(!trusted(&editor));
+    assert_eq!(echo(&editor), "~/src/oso is restricted again");
+}
+
 /// Opens `C-x p f` and hands it a walk of `paths`, ended.
 fn listed(d: &mut Dispatcher, editor: &mut Editor, paths: &[&str]) {
     send(d, editor, "C-x p f");

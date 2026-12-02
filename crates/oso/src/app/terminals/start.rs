@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::Editor;
 use oso_platform::process::pty::Size;
 
 use super::{NAME, palette_of};
@@ -156,23 +157,15 @@ impl App {
     }
 
     /// Where a new terminal starts, and a new session (ADR 0121), from the selected buffer:
-    /// its project root, else the directory it stands in (ADR 0141). From a terminal that is
-    /// its own, where it started, as what its program says of its directory (OSC 7) never
-    /// chooses where a process starts.
+    /// [`buffer_directory`].
     pub(in crate::app) fn buffer_directory(&self) -> Option<PathBuf> {
-        if let Some(root) = self.terminal_project() {
-            return Some(root);
-        }
-        let (window, buffer) = self.editor.current();
-        if buffer.is_terminal() && !buffer.hosts_session() {
-            return buffer.directory().map(std::path::Path::to_path_buf);
-        }
-        Some(self.editor.default_directory(window.buffer()))
+        buffer_directory(&self.editor)
     }
 
+    /// The project root a new terminal's child keeps out of its `PATH`: the selected buffer's,
+    /// a listing's too, though it starts in the directory it lists (ADR 0213).
     pub(super) fn terminal_project(&self) -> Option<PathBuf> {
-        let project = self.editor.current().1.project()?;
-        Some(self.editor.project(project)?.root().to_path_buf())
+        project_root(&self.editor)
     }
 
     /// The theme's colours as a terminal's engine takes them.
@@ -215,5 +208,80 @@ impl App {
         self.editor.set_running(buffer, false);
         self.editor
             .message(format!("The terminal could not start: {why}"));
+    }
+}
+
+/// Where a new terminal starts, and a new session (ADR 0121), from the selected buffer: the
+/// directory a listing lists, which is in a project only for its commands (ADR 0213); else its
+/// project root, else the directory it stands in (ADR 0141). From a terminal that is its own,
+/// where it started, as what its program says of its directory (OSC 7) never chooses where a
+/// process starts.
+fn buffer_directory(editor: &Editor) -> Option<PathBuf> {
+    let (window, buffer) = editor.current();
+    if let Some(listing) = editor.listing(window.buffer()) {
+        return Some(listing.directory.clone());
+    }
+    if let Some(root) = project_root(editor) {
+        return Some(root);
+    }
+    if buffer.is_terminal() && !buffer.hosts_session() {
+        return buffer.directory().map(std::path::Path::to_path_buf);
+    }
+    Some(editor.default_directory(window.buffer()))
+}
+
+/// The selected buffer's project root.
+fn project_root(editor: &Editor) -> Option<PathBuf> {
+    let project = editor.current().1.project()?;
+    Some(editor.project(project)?.root().to_path_buf())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use oso_core::buffer::{Baseline, Buffer};
+    use oso_core::editor::Editor;
+    use oso_core::project::{Found, RootIdentity};
+
+    use super::{buffer_directory, project_root};
+
+    fn found_oso(editor: &mut Editor, id: oso_core::buffer::BufferId) {
+        editor.request_project(id);
+        let request = editor.take_project_requests().pop().unwrap();
+        let found = Found {
+            root: RootIdentity {
+                path: PathBuf::from("/w/oso"),
+                identity: None,
+            },
+            worktree_of: None,
+            checked_main: None,
+        };
+        editor.project_found(&request, Some(found));
+    }
+
+    /// A terminal or session started from a file starts at its project's root; from a listing
+    /// in that project, in the directory it lists, with the root still kept out of `PATH`
+    /// (ADR 0213).
+    #[test]
+    fn a_listing_starts_a_terminal_where_it_lists_and_a_file_at_its_root() {
+        let mut file = Buffer::visiting(PathBuf::from("/w/oso/crates/a.rs"));
+        file.set_baseline(Baseline {
+            location: PathBuf::from("/w/oso/crates/a.rs"),
+            file: None,
+        });
+        let mut editor = Editor::with_buffer(file);
+        let id = editor.tiled().0.buffer();
+        found_oso(&mut editor, id);
+        assert_eq!(buffer_directory(&editor), Some(PathBuf::from("/w/oso")));
+        let listing = editor.add_listing(PathBuf::from("/w/oso/crates"));
+        editor.show(listing);
+        found_oso(&mut editor, listing);
+        assert!(editor.current().1.project().is_some());
+        assert_eq!(
+            buffer_directory(&editor),
+            Some(PathBuf::from("/w/oso/crates"))
+        );
+        assert_eq!(project_root(&editor), Some(PathBuf::from("/w/oso")));
     }
 }

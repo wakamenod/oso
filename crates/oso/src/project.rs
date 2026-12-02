@@ -177,13 +177,15 @@ impl Detector {
     }
 }
 
-/// The name oso-core asks a session's directory under (ADR 0132), which names no file.
+/// The name oso-core asks a session's directory, or a listing's, under (ADR 0132, ADR 0213),
+/// which names no file.
 const DIRECTORY_STANDIN: &str = "*session*";
 
 /// `location` with its directory resolved to the real place it leads, on this thread. A
 /// file's already is, and a new file's directories may not exist yet, so it stays as it is if
-/// they do not. A session's directory (ADR 0132) is a path as typed or remembered: one that does
-/// not exist, or does not resolve, is in no project, as the walk would pass over what is missing.
+/// they do not. A session's or a listing's directory (ADR 0132, ADR 0213) is a path as typed or
+/// remembered: one that does not exist, or does not resolve, is in no project, as the walk would
+/// pass over what is missing.
 fn real_place(location: &Path) -> Option<PathBuf> {
     let resolved = location
         .parent()

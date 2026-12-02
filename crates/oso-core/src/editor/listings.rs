@@ -260,7 +260,8 @@ impl Editor {
     }
 
     /// Adds an empty listing buffer for `directory`, named after it, shown in no window yet,
-    /// which does not wrap.
+    /// which does not wrap, and asks the host for the project of the directory, as a file's
+    /// (ADR 0213).
     pub fn add_listing(&mut self, directory: PathBuf) -> BufferId {
         let id = self.add_internal_buffer(String::new(), Mode::Directory);
         // Judged by its path's words until its real place is known, so that no text of it shows
@@ -277,6 +278,7 @@ impl Editor {
         };
         self.listings.records.insert(id, record);
         self.name_listings();
+        self.request_project(id);
         id
     }
 
@@ -442,7 +444,8 @@ impl Editor {
     /// the line `lines` gives for it, else of `line`, and a window that will come back to it
     /// at `line` too. No undo. It names the buffer after the directory, and judges it from the
     /// directory's real place, `resolved` (`None` if that could not be found), as a file is
-    /// judged: a listing inside `.ssh` is withheld as such a file's buffer is. The host keeps
+    /// judged: a listing inside `.ssh` is withheld as such a file's buffer is. A listing that lists
+    /// another directory now leaves its project and asks for the new one's. The host keeps
     /// the highlights given back, which replaced, to free them off the UI thread.
     pub fn set_listing_text(
         &mut self,
@@ -499,6 +502,12 @@ impl Editor {
         self.listings.records.insert(id, record);
         if moved {
             self.name_listings();
+            // In the project of the directory it lists now, once the host finds it; in none
+            // until then, so that no command acts on the one it left (ADR 0213).
+            if let Some(buffer) = self.buffer_mut(id) {
+                buffer.set_project(None);
+            }
+            self.request_project(id);
         }
         self.loaded(id);
         if self.window().buffer() == id {
