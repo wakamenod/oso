@@ -781,7 +781,9 @@ The UI thread never blocks on I/O or parsing:
   ([ADR 0114](adr/0114-projects-trust-finding-files-and-searching-a-project.md)). A hosted
   session's terminal has no file: it is asked about by its session's directory, under a stand-in
   file name, which the thread resolves to its real place first; a directory that does not exist
-  is in no project ([ADR 0132](adr/0132-a-session-mode-for-hosted-sessions.md)).
+  is in no project ([ADR 0132](adr/0132-a-session-mode-for-hosted-sessions.md)). A dired listing
+  is asked about the same way, by the directory it lists, when it is made and each time it lists
+  another ([ADR 0213](adr/0213-a-listing-s-project.md)).
 - `C-c p p` looks for projects on a thread of its own, `oso-scan` (`crates/oso/src/project/scan.rs`,
   glue in `app/project_lists.rs`; [ADR 0197](adr/0197-switching-projects.md)): it checks the
   roots oso knows and finds the recent files' projects by detection's rules, then looks under

@@ -430,6 +430,37 @@ fn a_session_s_request_names_the_stand_in() {
     );
 }
 
+/// A listing of a repository's directory, reached through a link to it as `~/Dropbox` is to
+/// cloud storage, is found in that repository's project as its files are, by the detector's
+/// own thread (ADR 0213).
+#[cfg(unix)]
+#[test]
+fn a_listing_through_a_link_is_in_its_repository_s_project() {
+    use std::os::unix::fs::symlink;
+    let scratch = Scratch::new("listing");
+    let real = scratch.dir("cloud/notes");
+    fs::create_dir(real.join(".git")).unwrap();
+    scratch.dir("cloud/notes/config");
+    let link = scratch.0.join("link");
+    symlink(scratch.0.join("cloud"), &link).unwrap();
+    let (woken, wakes) = mpsc::channel();
+    let mut detector = Detector::new(None, move || woken.send(()).is_ok());
+    let mut editor = Editor::default();
+    for listed in [link.join("notes"), link.join("notes/config")] {
+        let id = editor.add_listing(listed.clone());
+        let request = editor.take_project_requests().pop().unwrap();
+        assert_eq!(request.location, listed.join(DIRECTORY_STANDIN));
+        detector.find(request, Arc::from([]));
+        wakes.recv_timeout(Duration::from_secs(10)).unwrap();
+        let (answers, _) = detector.take();
+        let (request, found) = answers.into_iter().next().unwrap();
+        assert_eq!(found.as_ref().map(|found| &found.root.path), Some(&real));
+        editor.project_found(&request, found);
+        let project = editor.buffer(id).unwrap().project().expect("a project");
+        assert_eq!(editor.project(project).unwrap().root(), real);
+    }
+}
+
 #[test]
 fn a_root_asked_about_is_found_only_as_the_root_it_is() {
     let scratch = Scratch::new("root-asked");

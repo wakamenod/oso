@@ -55,9 +55,9 @@ pub struct ProjectRequest {
     pub location: PathBuf,
 }
 
-/// The name a session's directory is asked about under: detection starts from a location's
-/// directory, and looks nothing up by this name (ADR 0132). The host resolves that directory
-/// to the real place it leads before it looks.
+/// The name a session's directory, or a listing's, is asked about under: detection starts from a
+/// location's directory, and looks nothing up by this name (ADR 0132, ADR 0213). The host
+/// resolves that directory to the real place it leads before it looks.
 const DIRECTORY_STANDIN: &str = "*session*";
 
 /// Adds `request` to `requests`, where only a buffer's newest stays.
@@ -69,13 +69,13 @@ pub(super) fn ask(requests: &mut Vec<ProjectRequest>, request: ProjectRequest) {
 impl Editor {
     /// The request for `id`'s file, once where its path leads is known; for a session's
     /// terminal, which has none, a stand-in file in the directory its session runs in
-    /// (ADR 0132).
+    /// (ADR 0132); for a listing, one in the directory it lists (ADR 0213).
     pub(super) fn file_request(&self, id: BufferId) -> Option<ProjectRequest> {
         let buffer = self.buffer(id)?;
         let location = match buffer.baseline() {
             Some(baseline) => baseline.location.clone(),
             None if buffer.hosts_session() => buffer.session_directory()?.join(DIRECTORY_STANDIN),
-            None => return None,
+            None => self.listing(id)?.directory.join(DIRECTORY_STANDIN),
         };
         Some(ProjectRequest {
             buffer: id,
@@ -83,8 +83,9 @@ impl Editor {
         })
     }
 
-    /// Asks the host to find the project of `id`'s file, once where its path leads is known.
-    /// A buffer with no such place is in no project.
+    /// Asks the host to find the project of `id`'s file, once where its path leads is known, or
+    /// of the directory a session's terminal or a listing stands for. A buffer with no such
+    /// place is in no project.
     pub fn request_project(&mut self, id: BufferId) {
         if let Some(request) = self.file_request(id) {
             ask(&mut self.project_requests, request);
@@ -195,7 +196,11 @@ impl Editor {
             .iter()
             .filter(|(_, buffer)| match buffer.project() {
                 Some(id) => self.project(id).is_some_and(claims_changed),
-                None => buffer.baseline().is_some() || buffer.hosts_session(),
+                None => {
+                    buffer.baseline().is_some()
+                        || buffer.hosts_session()
+                        || super::listings::is_listing(buffer)
+                }
             })
             .map(|(id, _)| *id)
             .collect();
@@ -619,5 +624,61 @@ mod tests {
         assert!(editor.take_project_requests().is_empty());
         editor.project_found(&request, Some(found("/w/wt", 8)));
         assert!(editor.buffer(terminal).unwrap().project().is_none());
+    }
+
+    /// A listing is in the project of the directory it lists, asked for as a session's
+    /// directory is (ADR 0213): it asks when it is made and again when it lists another
+    /// directory, in none meanwhile, and drops an answer for the one it left.
+    #[test]
+    fn a_listing_is_in_the_project_of_the_directory_it_lists() {
+        use crate::editor::{Listing, ListingOrder, ListingShown};
+        let mut editor = Editor::default();
+        let listing = editor.add_listing(PathBuf::from("/w/oso/crates"));
+        let request = editor.take_project_requests().pop().unwrap();
+        assert_eq!(request.buffer, listing);
+        assert_eq!(
+            request.location,
+            PathBuf::from("/w/oso/crates").join(super::DIRECTORY_STANDIN)
+        );
+        editor.project_found(&request, Some(found("/w/oso", 7)));
+        let project = editor.buffer(listing).unwrap().project().unwrap();
+        assert_eq!(
+            editor.project(project).unwrap().root(),
+            PathBuf::from("/w/oso")
+        );
+        // Listed again in place, it stays; listing another directory leaves it.
+        let shown = |directory: &str| ListingShown {
+            record: Listing {
+                directory: PathBuf::from(directory),
+                header_lines: 1,
+                name_column: 2,
+                rows: 0,
+                details: true,
+                order: ListingOrder::Name,
+                marked: 0,
+            },
+            highlights: crate::syntax::Highlights::new(0),
+            resolved: None,
+            line: 0,
+            lines: Vec::new(),
+        };
+        let text = || crate::load::decode_all(b"", Default::default());
+        editor.set_listing_text(listing, text(), shown("/w/oso/crates"));
+        assert!(editor.take_project_requests().is_empty());
+        assert_eq!(editor.buffer(listing).unwrap().project(), Some(project));
+        editor.set_listing_text(listing, text(), shown("/w/other"));
+        assert_eq!(editor.buffer(listing).unwrap().project(), None);
+        let moved = editor.take_project_requests().pop().unwrap();
+        assert_eq!(
+            moved.location,
+            PathBuf::from("/w/other").join(super::DIRECTORY_STANDIN)
+        );
+        editor.project_found(&request, Some(found("/w/oso", 7)));
+        assert_eq!(editor.buffer(listing).unwrap().project(), None, "stale");
+        // In no project, it is asked again when the record of trusted projects changes.
+        editor.set_trust_list(Some(TrustList::parse("/w/oso\tdev=1 ino=7\n").0));
+        assert_eq!(editor.take_project_requests(), std::slice::from_ref(&moved));
+        editor.project_found(&moved, Some(found("/w/other", 8)));
+        assert!(editor.buffer(listing).unwrap().project().is_some());
     }
 }
