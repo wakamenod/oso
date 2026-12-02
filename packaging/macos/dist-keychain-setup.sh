@@ -193,6 +193,9 @@ setup() {
         rm -f "$p8"
     fi
     echo "Then log out, log ci back in at the console, and start both runners again."
+    echo "Apps that ran while you were logged in may have left files in this home that a build"
+    echo "refuses; once logged out, an admin moves them away:"
+    echo "  sudo packaging/macos/dist-setup.sh clean-home --dry-run   # then without --dry-run"
 }
 
 case "${1:-}" in

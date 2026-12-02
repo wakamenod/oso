@@ -15,10 +15,16 @@
 #       it leaves to the person.
 #   sudo packaging/macos/dist-setup.sh settings SHA1 PROFILE
 #       Writes /usr/local/etc/oso-dist/settings, as dist-keychain-setup.sh says to at its end.
+#   sudo packaging/macos/dist-setup.sh clean-home [--user NAME] [--dry-run]
+#       After a login to the dist user's desktop (step 3, or Screen Sharing), whose apps leave
+#       files the build refuses (dist-build.sh dot-names): lists the names starting with `.` in
+#       its home that the build does not take, with their kind, size and time, and, asked once,
+#       moves them, never deleting, into a new folder dist-home-<time> in the admin's home. The
+#       user must be logged out, and no build running.
 #   packaging/macos/dist-setup.sh check WHAT ...
 #       The decisions above, alone and with no root, for dist-setup-test.sh: `key LINE`,
-#       `key-file FILE`, `zig VERSION WANTED`, `sshd FILE`, `file PATH WANTED`, `writable PATH` and
-#       `settings SHA1 PROFILE`.
+#       `key-file FILE`, `zig VERSION WANTED`, `sshd FILE`, `file PATH WANTED`, `writable PATH`,
+#       `settings SHA1 PROFILE` and `stray DIR`.
 #
 # It installs nothing that the build needs but does not own (just, minisign, Zig): those are the
 # admin's, through Homebrew, and a missing one stops it. It never takes a private key.
@@ -123,6 +129,17 @@ settings_fit() {
     [[ "$2" =~ ^[A-Za-z0-9._-]+$ ]] || die "the profile is not a profile name"
 }
 
+# The entries of `dir` starting with `.` that dist-build.sh's dot-names does not take, one a
+# line, by name.
+stray() {
+    local dir=$1 entry allowed
+    allowed=$(bash "$here/dist-build.sh" dot-names)
+    for entry in "$dir"/.[!.]* "$dir"/..?*; do
+        [ -e "$entry" ] || [ -L "$entry" ] || continue
+        grep -qxF -- "${entry##*/}" <<< "$allowed" || printf '%s\n' "${entry##*/}"
+    done
+}
+
 check() {
     case "${1:-}:$#" in
         key:2) key_line "$2" ;;
@@ -132,6 +149,7 @@ check() {
         file:3) file_state "$2" "$3" ;;
         writable:2) owner_only "$2" ;;
         settings:3) settings_fit "$2" "$3" ;;
+        stray:2) stray "$2" ;;
         *) die "usage: see the comment at the top of $0" ;;
     esac
 }
@@ -397,6 +415,60 @@ setup() {
         "When rust-toolchain.toml or dist-build.sh changes, run this again from the new commit."
 }
 
+# Moves what the build does not take out of the dist user's home, into the admin's.
+clean_home() {
+    local dry=0 user=dist
+    while [ $# -gt 0 ]; do
+        case $1 in
+            --dry-run) dry=1 ;;
+            --user) user=${2:?}; shift ;;
+            *) die "unknown argument $1: see the comment at the top of $0" ;;
+        esac
+        shift
+    done
+    [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,30}$ ]] || die "the user name is not one"
+    [ "$(id -u)" = 0 ] || die "run it with sudo"
+    [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ] && [ "$SUDO_USER" != "$user" ] \
+        || die "run it with sudo from your own admin account"
+    export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+    id "$user" >/dev/null 2>&1 || die "there is no user $user"
+    ! pgrep -u "$user" >/dev/null || die "$user has processes running: log it out first"
+    local home admin_home
+    home=$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{ print $2 }')
+    admin_home=$(dscl . -read "/Users/$SUDO_USER" NFSHomeDirectory | awk '{ print $2 }')
+    [ -d "$home" ] && [ -d "$admin_home" ] || die "a home is missing"
+    [ ! -e "$home/oso-dist/lock" ] || die "a build holds $home/oso-dist/lock"
+    local names=() name path kind
+    while IFS= read -r name; do
+        names+=("$name")
+    done < <(stray "$home")
+    if [ ${#names[@]} = 0 ]; then
+        echo "$home holds nothing the build refuses"
+        return
+    fi
+    echo "In $home, the build refuses:"
+    for name in "${names[@]}"; do
+        path=$home/$name
+        if [ -L "$path" ]; then kind="link"; elif [ -d "$path" ]; then kind="folder"; else kind="file"; fi
+        printf '  %-40s %-6s %8s KiB  %s\n' "$(printf '%q' "$name")" "$kind" \
+            "$(du -sk "$path" 2>/dev/null | awk '{ print $1 }')" \
+            "$(stat -f '%Sm' -t '%Y-%m-%d %H:%M' "$path")"
+    done
+    if [ "$dry" = 1 ]; then
+        echo "(--dry-run: nothing was moved)"
+        return
+    fi
+    local into
+    into=$admin_home/dist-home-$(date +%Y%m%d-%H%M%S)
+    yes "Move them into $into?" || die "nothing was moved"
+    mkdir -m 700 "$into"
+    for name in "${names[@]}"; do
+        mv -- "$home/$name" "$into/$name"
+    done
+    chown -R "$SUDO_USER" "$into"
+    echo "moved ${#names[@]} into $into; look at them there, and remove it when done"
+}
+
 # Writes the settings dist-build.sh reads.
 settings() {
     [ "$(id -u)" = 0 ] || die "run it with sudo"
@@ -411,5 +483,6 @@ profile $2" 644
 case "${1:-}" in
     check) shift; check "$@" ;;
     settings) [ $# = 3 ] || die "usage: settings SHA1 PROFILE"; settings "$2" "$3" ;;
+    clean-home) shift; clean_home "$@" ;;
     *) setup "$@" ;;
 esac

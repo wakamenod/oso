@@ -159,6 +159,27 @@ expect "a profile with a newline" 1 "" "not a profile name" $s check settings "$
 x"
 
 expect "settings needs root" 1 "" "run it with sudo" $s settings "$sha" oso-notary
+expect "clean-home needs root" 1 "" "run it with sudo" $s clean-home --dry-run
+
+# A home after a login to the desktop: what the build takes, and what it does not.
+home=$tmp/home
+mkdir -p "$home/.Trash" "$home/.zsh_sessions" "$home/.claude" "$home/.config/iterm2" "$home/Library"
+touch "$home/.CFUserTextEncoding" "$home/.DS_Store" "$home/.lesshst" "$home/.claude.json" \
+    "$home/..odd" "$home/visible"
+ln -s /etc/hosts "$home/.linked"
+stray_got=$(bash "$here/dist-setup.sh" check stray "$home" | LC_ALL=C sort | tr '\n' ' ')
+stray_want=$(printf '%s\n' ..odd .claude .claude.json .config .linked | LC_ALL=C sort | tr '\n' ' ')
+if [ "$stray_got" = "$stray_want" ]; then
+    echo "ok   what a home holds that the build refuses"
+else
+    echo "FAIL what a home holds that the build refuses: [$stray_got], not [$stray_want]"
+    failed=1
+fi
+mkdir "$tmp/taken"
+while IFS= read -r name; do touch "$tmp/taken/$name"; done < <(bash "$here/dist-build.sh" dot-names)
+expect "a home of what dist-build takes, alone" 0 "" "" $s check stray "$tmp/taken"
+mkdir "$tmp/empty-home"
+expect "an empty home" 0 "" "" $s check stray "$tmp/empty-home"
 expect "unknown check" 1 "" "usage" $s check nothing
 expect "set up without root or on another system" 1 "" "error:" $s --dry-run \
     --signer-key "$tmp/ed25519.pub" --login-key "$tmp/ed25519.pub"

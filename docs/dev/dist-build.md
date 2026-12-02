@@ -59,7 +59,10 @@ only what differs. The steps below say the same by hand.
    passwords. It ends with one line for an admin:
    `sudo packaging/macos/dist-setup.sh settings SHA1 PROFILE`, and asks whether to delete the
    `.p12` and the `.p8`.
-3. Log `dist` out, log `ci` back in and start the runners; then, as the admin, type that line.
+3. Log `dist` out, log `ci` back in and start the runners; then, as the admin, type that line,
+   and move away what apps left in `dist`'s home while it was logged in, which a build
+   refuses (below): `sudo packaging/macos/dist-setup.sh clean-home --dry-run`, then without
+   `--dry-run`.
 
 ## 1. Create the user (as an admin)
 
@@ -140,7 +143,17 @@ The settings file comes in step 3, once the identity's SHA-1 is known.
 `dist-keychain-setup` does this step (above).
 
 macOS makes a user's login keychain at its first login at the console, and the key's password
-is typed here, so do this at the Mac mini itself:
+is typed here, so do this at the Mac mini itself. Use macOS's own Terminal there: other apps,
+such as iTerm2 and what it starts, leave settings in `dist`'s home (`.config/iterm2`,
+`.claude`), which the build refuses. After any login to `dist`'s desktop, step 3 or Screen
+Sharing, log it out, and an admin moves those files away, never deleting them, into a new
+`dist-home-<time>` folder in the admin's home:
+
+```sh
+sudo packaging/macos/dist-setup.sh clean-home --dry-run   # lists them
+sudo packaging/macos/dist-setup.sh clean-home             # asks, then moves them
+```
+
 
 1. Pause both runners and log `ci` out (ci-runner.md, "Pausing them"), then log in as `dist`.
 2. Bring the Developer ID Application certificate with its private key as a `.p12`
