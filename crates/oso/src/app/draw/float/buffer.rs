@@ -127,6 +127,10 @@ fn panel_pane(
     }
 }
 
+/// The layer of a list's icons: over the float's text, whose first cells they cover, as panes
+/// in one layer must not overlap.
+const OVER_CONTENT: Layer = Layer(Layer::FLOAT_CONTENT.0 + 1);
+
 /// The pane of a list's `icons`, from its top line shown, over the first cells of each line
 /// (ADR 0206). None without one.
 fn icon_pane<'a>(
@@ -144,7 +148,7 @@ fn icon_pane<'a>(
             columns: LIST_ICON_CELLS.min(inner.columns),
             ..inner
         },
-        layer: Layer::FLOAT_CONTENT,
+        layer: OVER_CONTENT,
         background: None,
         panel: None,
         bands: Bands::NONE,
@@ -178,7 +182,7 @@ mod tests {
     use oso_core::buffer::{Buffer, BufferId, Mode};
     use oso_core::editor::Editor;
     use oso_core::frame::{CellRect, FloatPlace, FrameSize};
-    use oso_render::{PaneContent, PaneImage};
+    use oso_render::{Layer, PaneContent, PaneImage};
 
     use crate::app::draw::{Cells, with_panes};
 
@@ -215,7 +219,10 @@ mod tests {
         cells.beneath.icons = icons;
         with_panes(editor, &[], &mut cells, |panes| {
             let icons = panes.iter().find_map(|pane| match pane.content {
-                PaneContent::Icons(icons) => Some((pane.region, icons.len())),
+                PaneContent::Icons(icons) => {
+                    assert!(pane.layer > Layer::FLOAT_CONTENT, "over the text it covers");
+                    Some((pane.region, icons.len()))
+                }
                 _ => None,
             });
             let bar = panes

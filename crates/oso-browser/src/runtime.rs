@@ -23,12 +23,15 @@ use std::time::Duration;
 mod agent;
 mod downloads;
 pub(crate) mod edit;
+mod favicons;
+mod navigate;
 mod questions;
 
 use crate::capi::{
     CEF_RUNTIME_STYLE_ALLOY, LOGSEVERITY_WARNING, STATE_DISABLED, cef_browser_host_t,
     cef_browser_settings_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
-    cef_main_args_t, cef_request_context_t, cef_settings_t, cef_window_info_t,
+    cef_download_image_callback_t, cef_main_args_t, cef_request_context_t, cef_settings_t,
+    cef_window_info_t,
 };
 use crate::devtools::{self, Request};
 use crate::handlers::{self, Browser, Event, Hooks, PageId, Pages, Registration, give_back, id_of};
@@ -113,6 +116,8 @@ pub struct Cef {
     client: *mut cef_client_t,
     /// The observer of pages' DevTools answers, registered with a page at its first message.
     observer: *mut cef_dev_tools_message_observer_t,
+    /// The callback every icon's download ends in.
+    favicon: *mut cef_download_image_callback_t,
     /// The id of oso's next DevTools message.
     next_id: Cell<c_int>,
     /// The agent's client and its context's handler (B6a).
@@ -192,6 +197,7 @@ impl Framework {
             hooks,
             client: handlers.client,
             observer: handlers.observer,
+            favicon: handlers.favicon,
             next_id: Cell::new(1),
             agent: handlers.agent,
             _main_thread: PhantomData,
@@ -317,72 +323,6 @@ impl Cef {
             if let Some(was_hidden) = unsafe { (*host).was_hidden } {
                 // SAFETY: as above.
                 unsafe { was_hidden(host, c_int::from(hidden)) };
-            }
-        });
-    }
-
-    /// Goes back in `page`'s history, if it can.
-    pub fn go_back(&self, page: PageId) {
-        self.with_browser(page, |browser| {
-            // SAFETY: a browser oso holds a reference to, on the main thread.
-            if let Some(go) = unsafe { (*browser).go_back } {
-                // SAFETY: as above.
-                unsafe { go(browser) };
-            }
-        });
-    }
-
-    /// Goes forward in `page`'s history, if it can.
-    pub fn go_forward(&self, page: PageId) {
-        self.with_browser(page, |browser| {
-            // SAFETY: a browser oso holds a reference to, on the main thread.
-            if let Some(go) = unsafe { (*browser).go_forward } {
-                // SAFETY: as above.
-                unsafe { go(browser) };
-            }
-        });
-    }
-
-    /// Loads `page` again.
-    pub fn reload(&self, page: PageId) {
-        self.with_browser(page, |browser| {
-            // SAFETY: a browser oso holds a reference to, on the main thread.
-            if let Some(reload) = unsafe { (*browser).reload } {
-                // SAFETY: as above.
-                unsafe { reload(browser) };
-            }
-        });
-    }
-
-    /// Loads `address` in `page`'s main frame, as if typed into its address bar (B4a). The
-    /// caller decides which addresses a page may load.
-    pub fn load(&self, page: PageId, address: &str) {
-        let address = CefText::new(address);
-        self.with_browser(page, |browser| {
-            // SAFETY: a browser oso holds a reference to, on the main thread.
-            let get_main_frame = unsafe { (*browser).get_main_frame };
-            // SAFETY: as above; CEF gives the frame with a reference, given back below.
-            let frame = get_main_frame.map_or(std::ptr::null_mut(), |get| unsafe { get(browser) });
-            if frame.is_null() {
-                return;
-            }
-            // SAFETY: a frame CEF gave, on the main thread.
-            if let Some(load_url) = unsafe { (*frame).load_url } {
-                // SAFETY: as above; CEF copies the address, which lives over the call.
-                unsafe { load_url(frame, &address.as_cef()) };
-            }
-            // SAFETY: the frame's reference, used no more.
-            unsafe { give_back(frame) };
-        });
-    }
-
-    /// Stops `page`'s load, if it loads (B4a).
-    pub fn stop(&self, page: PageId) {
-        self.with_browser(page, |browser| {
-            // SAFETY: a browser oso holds a reference to, on the main thread.
-            if let Some(stop) = unsafe { (*browser).stop_load } {
-                // SAFETY: as above.
-                unsafe { stop(browser) };
             }
         });
     }

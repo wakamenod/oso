@@ -72,6 +72,15 @@ pub(super) struct Cells {
     pub(super) covered: Vec<WindowId>,
 }
 
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+impl Cells {
+    /// The pictures of the buffer float's lines, which the host gives before a frame: the open
+    /// web pages' icons (ADR 0206).
+    pub(super) fn float_icons(&mut self) -> &mut Vec<Option<PaneImage>> {
+        &mut self.beneath.icons
+    }
+}
+
 /// The cells a list's icon takes at the start of its line, in a buffer float (ADR 0206).
 pub(super) const LIST_ICON_CELLS: usize = 2;
 
@@ -403,12 +412,12 @@ impl App {
             return;
         };
         let mut pages = std::mem::take(&mut view.cells.pages);
-        let mut icons = std::mem::take(&mut view.cells.beneath.icons);
+        let mut icons = std::mem::take(view.cells.float_icons());
         self.page_draws(&mut pages);
         self.page_list_icons(&mut icons);
         if let Some(view) = self.view.as_mut() {
             view.cells.pages = pages;
-            view.cells.beneath.icons = icons;
+            *view.cells.float_icons() = icons;
         }
     }
 

@@ -246,7 +246,7 @@ impl App {
                     address: address.to_owned(),
                     whose,
                     shown,
-                    icon: page.icon.clone().map(Icon),
+                    icon: page.icon.image.clone().map(Icon),
                 }
             })
             .collect()

@@ -66,6 +66,12 @@ pub(crate) struct Table {
     pub(crate) string_list_append: unsafe extern "C" fn(cef_string_list_t, *const cef_string_t),
     /// `void cef_string_list_free(cef_string_list_t)`.
     pub(crate) string_list_free: unsafe extern "C" fn(cef_string_list_t),
+    /// `size_t cef_string_list_size(cef_string_list_t)`.
+    pub(crate) string_list_size: unsafe extern "C" fn(cef_string_list_t) -> usize,
+    /// `int cef_string_list_value(cef_string_list_t, size_t index, cef_string_t* value)`: a
+    /// copy the caller clears.
+    pub(crate) string_list_value:
+        unsafe extern "C" fn(cef_string_list_t, usize, *mut cef_string_t) -> c_int,
     /// `cef_request_context_t* cef_request_context_create_context(const
     /// cef_request_context_settings_t*, cef_request_context_handler_t*)` (B6a).
     pub(crate) request_context_create_context: unsafe extern "C" fn(
@@ -108,6 +114,8 @@ impl Table {
             string_list_alloc: find!(c"cef_string_list_alloc"),
             string_list_append: find!(c"cef_string_list_append"),
             string_list_free: find!(c"cef_string_list_free"),
+            string_list_size: find!(c"cef_string_list_size"),
+            string_list_value: find!(c"cef_string_list_value"),
             request_context_create_context: find!(c"cef_request_context_create_context"),
         })
     }
