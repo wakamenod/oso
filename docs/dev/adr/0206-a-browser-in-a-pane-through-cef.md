@@ -2459,7 +2459,12 @@ that told the person it had "opened" a pull request it could not show was the re
   (`oso_browser::agent_host`), all of it printable ASCII with no space or backslash, its host
   and port at most 100 characters and what comes after them at most 120: an agent
   percent-encodes the rest. The cap on the host, the orchestrator's (2026-12-02), keeps a long
-  host from pushing the path out of the question's three rows. `[browser] agent_sites` and the hosts let agents open play no part.
+  host from pushing the path out of the question's three rows. As the question would open, it
+  is not asked if the frame as it is would cut it with `…`, which a narrow one does (in a
+  frame 800 pixels wide, its float is about 58 columns, and a path of 120 characters was cut):
+  the agent is told to give a shorter address (the orchestrator's choice, to keep the
+  author's "the whole address"; `Editor::agent_question_fits`, which lays the label out as
+  the question would be). A frame made narrower while it is open may cut it still. `[browser] agent_sites` and the hosts let agents open play no part.
   A site for Brave opens in Brave, as the person's link would.
 - **The question**, the channel's as B6a's (opened once the person is free, answered only
   after a quiet moment, closed when its connection goes), names the agent as a lending does
@@ -2478,6 +2483,17 @@ that told the person it had "opened" a pull request it could not show was the re
   person may lend it (`browser-lend-page`). **`n`**, or closing the question, refuses it; the
   author chose that the same address is asked about again the next time, not refused unasked.
 - `*Agent*` and `*Browser log*` name the host, never the rest of the address.
+- **Checked in the app** (`just dev-bundle`, a frame of 800 by 600, a scratch state directory and
+  configuration, pages on 127.0.0.1, two test clients): with CEF not started, one question
+  asked to start it and show the page; `y` started it and split the selected window below,
+  which stayed selected, for `*web: 127.0.0.1*`. A cookie a shown page set was sent by the
+  next shown page, and not by the agent's own `browser_open` of the same address; the agent's
+  `browser_pages` listed none of the shown pages, and reading one was refused. After `n`, the
+  same address was asked about again. Another client's call while the question was open was
+  refused by the channel's own wait. A site for Brave was asked about as such, and refused
+  with `n`, so Brave did not start. A path of 120 characters was cut in the question, which
+  led to the check above.
+- **New public items:** in oso-core, `Editor::agent_question_fits`.
 
 ### `C-c w` for `browser-open`
 

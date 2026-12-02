@@ -70,16 +70,7 @@ impl Editor {
         self.close_completion_popup();
         let depth = self.prompts.len() + 1;
         let from_agent = self.runs_for_agent();
-        let mut label = label.into();
-        if let Kind::Question { third, .. } = kind {
-            label.push_str(minibuffer::question_end(third.is_some()));
-        }
-        if from_agent {
-            label.insert_str(0, super::agent::AGENT_LABEL);
-        }
-        if depth > 1 {
-            label = format!("[{depth}] {label}");
-        }
+        let label = super::agent::prompt_label(label.into(), kind, from_agent, depth);
         let around_secret = self.shows_secret();
         let passphrase = kind == Kind::Passphrase;
         if passphrase {

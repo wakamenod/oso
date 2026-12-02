@@ -178,6 +178,14 @@ impl App {
                 return;
             }
             let (label, verbs) = self.question_of(&question.asked);
+            // An address shown is shown whole, or not asked about.
+            let shows = matches!(question.asked.wants, Wants::Show { .. });
+            if shows && !self.editor.agent_question_fits(&label, verbs) {
+                if let Some(question) = self.browser.agent.start.take() {
+                    self.agent_show_too_long(question.asked);
+                }
+                return;
+            }
             match (self.editor).ask_for_agent(label, "agent-channel-allow", verbs) {
                 Ok(id) => {
                     let connection = question.asked.connection;

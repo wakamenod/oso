@@ -486,3 +486,25 @@ fn an_agent_s_question_still_runs_nothing_on_n() {
     assert!(editor.take_prompt_outcome().is_none());
     assert!(!editor.take_agents_answer());
 }
+
+#[test]
+fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
+    let mut editor = editor(3);
+    let verbs = ["open", "refuse"];
+    let long = format!("Show {}? ", "x".repeat(200));
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 400,
+    });
+    assert!(editor.agent_question_fits("Show it?", verbs));
+    assert!(editor.agent_question_fits(&long, verbs));
+    editor.set_frame_size(FrameSize {
+        rows: 12,
+        columns: 80,
+    });
+    assert!(editor.agent_question_fits("Show it?", verbs));
+    assert!(!editor.agent_question_fits(&long, verbs));
+    // As asked, it is cut the same.
+    editor.ask_for_agent(&long, "exit-now", verbs).unwrap();
+    assert!(editor.prompt_layout().unwrap().label_cut);
+}

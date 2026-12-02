@@ -12,7 +12,9 @@
 //!   most [`MOST_HOST`] characters, and what comes after them at most [`MOST_AFTER_HOST`], each
 //!   printable ASCII with no space or backslash, so the question shows all of it, with nothing
 //!   of the agent's that reads as oso's words. `[browser] agent_sites` plays no part.
-//! - The question waits as `browser_open`'s do (`start`), one at a time with them.
+//! - The question waits as `browser_open`'s do (`start`), one at a time with them. When it
+//!   would open, it is not asked if the frame as it is would cut it: the agent is told to give
+//!   a shorter address.
 //! - The agent gets no page: it cannot read, act on or close it, unless the person lends it.
 //! - Nothing is remembered of an answer: the next `browser_show` asks again.
 
@@ -33,6 +35,9 @@ const MOST_HOST: usize = 100;
 
 /// The most characters of an address after its host and port.
 const MOST_AFTER_HOST: usize = 120;
+
+/// What the agent is told when the question would not show the whole address.
+const TOO_LONG: &str = "the address is too long for the person's window to show it whole in the question: give a shorter one";
 
 /// What the agent is told once the person's page opened.
 const THEIRS: &str = "Shown to the person in a page of theirs. It is theirs, not yours: you cannot read, act on or close it. If you need to, ask them to lend it (browser-lend-page).";
@@ -71,6 +76,19 @@ impl App {
                 let _ = reply.send(Err(why));
             }
         }
+    }
+
+    /// `asked`'s question would be cut in the frame as it is: it is not asked, and the agent is
+    /// told to give a shorter address.
+    pub(super) fn agent_show_too_long(&mut self, asked: Asked) {
+        let host = match &asked.wants {
+            Wants::Show { host, .. } => host.as_str(),
+            Wants::Open { .. } => "an address",
+        };
+        self.agent_log(&format!(
+            "browser_show: {host} not asked, as its question would not show whole"
+        ));
+        let _ = asked.reply.send(Err(TOO_LONG.into()));
     }
 
     /// The person said `y` to showing `address`, of `host`: it opens as their page, or in
