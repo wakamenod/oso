@@ -8,6 +8,7 @@ use serde_json::{Map, Value, json};
 use super::super::wire::short;
 use super::{INSTRUCTIONS, MCP_VERSIONS};
 use super::{browser_tools, session_tools};
+use std::borrow::Cow;
 
 /// The channel's method and parameters for the tool `name`.
 pub(super) fn channel_request(
@@ -62,8 +63,17 @@ pub(super) fn initialize(params: &Map<String, Value>) -> Value {
         "protocolVersion": version,
         "capabilities": { "tools": { "listChanged": false } },
         "serverInfo": { "name": "oso", "version": env!("CARGO_PKG_VERSION") },
-        "instructions": INSTRUCTIONS,
+        "instructions": instructions(BROWSER),
     })
+}
+
+/// What the bridge tells the agent when it starts, with the browser's part if `browser`.
+pub(super) fn instructions(browser: bool) -> Cow<'static, str> {
+    if browser {
+        Cow::Owned(format!("{INSTRUCTIONS} {}", browser_tools::INSTRUCTIONS))
+    } else {
+        Cow::Borrowed(INSTRUCTIONS)
+    }
 }
 
 /// A tool: its name, what it does, the properties it takes, which of them it needs, and

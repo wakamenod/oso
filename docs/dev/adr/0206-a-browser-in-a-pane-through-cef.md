@@ -2453,7 +2453,10 @@ that told the person it had "opened" a pull request it could not show was the re
 
 - **`browser_show`** (`Change`, held for the person as `browser_open` is): `{"address":
   "https://github.com/o/r/pull/1"}`. Its description, and `browser_open`'s, say which one the
-  person sees.
+  person sees. *Added (2026-12-02, the author's wish):* in a build with the browser,
+  `oso mcp`'s instructions say to show the person a page, or open a link they ask for, with
+  `browser_show`, never `open` or another browser, and `browser_show`'s description says it is
+  the tool for a link the person asks to open: the person wants such a link in oso's browser.
 - **What may be shown** (`app/browser/agent/show.rs`): an `https:` address, or `http:` on the
   person's own machine, with no user or password and a host of plain ASCII
   (`oso_browser::agent_host`), all of it printable ASCII with no space or backslash, its host
