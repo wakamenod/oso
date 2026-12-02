@@ -38,6 +38,8 @@ use std::process::{Command, Stdio};
 mod archive_cache;
 #[path = "build/patch_check.rs"]
 mod patch_check;
+#[path = "build/zig_git.rs"]
+mod zig_git;
 
 const OPTIMIZE_MODES: [&str; 4] = ["Debug", "ReleaseSafe", "ReleaseFast", "ReleaseSmall"];
 
@@ -59,6 +61,7 @@ fn main() {
     println!("cargo:rerun-if-changed=ghostty-vt.lock");
     println!("cargo:rerun-if-changed=build/patch_check.rs");
     println!("cargo:rerun-if-changed=build/archive_cache.rs");
+    println!("cargo:rerun-if-changed=build/zig_git.rs");
     for name in [
         "OSO_TERM_ENGINE",
         "OSO_GHOSTTY_VT_DIR",
@@ -386,6 +389,14 @@ fn zig_build(zig: &std::ffi::OsStr, src: &Path, deps: &Path, out: &Path) -> Path
     fs::create_dir_all(&global_cache).expect("create Zig's global cache");
     let mut command = Command::new(zig);
     command.arg("build");
+    // ghostty's build reads git for its version; never oso's repository, which holds the source.
+    let real = fs::canonicalize(src).expect("resolve libghostty-vt's source");
+    for (name, value) in zig_git::environment(&real) {
+        match value {
+            Some(value) => command.env(name, value),
+            None => command.env_remove(name),
+        };
+    }
     if let Some(target) = zig_target() {
         command.arg(format!("-Dtarget={target}"));
     }
