@@ -174,4 +174,42 @@ expect "a profile" 0 "" "" $k check profile oso-notary
 expect "a profile with a slash" 1 "" "not a profile name" $k check profile oso/notary
 expect "an unknown keychain check" 1 "" "usage" $k check nothing
 
+# What `security find-identity -p codesigning` prints, with -v (valid only) and without.
+dev=0123456789ABCDEF0123456789ABCDEF01234567
+cat > "$tmp/valid-none" <<'TEXT'
+  1) 1111111111111111111111111111111111111111 "Apple Development: Sample Person (AAAAAAAAAA)"
+     1 valid identities found
+TEXT
+cat > "$tmp/valid-one" <<TEXT
+  1) $dev "Developer ID Application: Sample Person (BBBBBBBBBB)"
+     1 valid identities found
+TEXT
+cat > "$tmp/all-untrusted" <<TEXT
+Policy: Code Signing
+  Matching identities
+  1) 1111111111111111111111111111111111111111 "Apple Development: Sample Person (AAAAAAAAAA)"
+  2) $dev "Developer ID Application: Sample Person (BBBBBBBBBB)" (CSSMERR_TP_NOT_TRUSTED)
+     2 identities found
+
+  Valid identities only
+  1) 1111111111111111111111111111111111111111 "Apple Development: Sample Person (AAAAAAAAAA)"
+     1 valid identities found
+TEXT
+cat > "$tmp/all-none" <<'TEXT'
+Policy: Code Signing
+  Matching identities
+  1) 1111111111111111111111111111111111111111 "Apple Development: Sample Person (AAAAAAAAAA)"
+     1 identities found
+
+  Valid identities only
+     0 valid identities found
+TEXT
+: > "$tmp/empty"
+expect "held but not valid: the intermediate" 0 yes "" $k check intermediate \
+    "$tmp/valid-none" "$tmp/all-untrusted"
+expect "nothing valid and nothing there" 0 no "" $k check intermediate \
+    "$tmp/valid-none" "$tmp/all-none"
+expect "valid already" 0 no "" $k check intermediate "$tmp/valid-one" "$tmp/all-untrusted"
+expect "no output at all" 0 no "" $k check intermediate "$tmp/empty" "$tmp/empty"
+
 exit "$failed"
