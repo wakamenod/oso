@@ -12,9 +12,9 @@
 //! - The keys of a browser's Edit menu, the Mac's with Command as Meta, are oso's in a field or
 //!   not ([`edit_key`]): oso has no Edit menu, which Chromium on macOS runs them through, so the
 //!   page buffer's keymap runs them in the page (ADR 0206, "Copy and paste on a page").
-//! - Outside a field one types in, the keys a page buffer's keymap binds are oso's too: the
-//!   letters for link hints, history, reloading, copying the address and Brave (Q11), and for
-//!   reading an address (B4a).
+//! - Outside a field one types in, the keys a page buffer's keymap binds or starts are oso's
+//!   too: the letters for link hints, history, reloading, copying the address and Brave (Q11),
+//!   for reading an address (B4a), and Vimium's for scrolling, `g` being the prefix of `g g`.
 
 use oso_core::editor::Editor;
 use oso_core::key::{Key, KeyPress, Modifiers};
@@ -139,20 +139,22 @@ mod tests {
         let page = editor.add_page_buffer("*web: example.com*");
         editor.show(page);
         for name in [
-            "f", "F", "l", "r", "g", "&", "w", "o", "O", "t", "a", "C-q", "C-x",
+            "f", "F", "j", "k", "d", "u", "g", "G", "H", "L", "r", "&", "w", "o", "O", "t", "a",
+            "C-q", "C-x",
         ] {
             assert!(
                 d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
             );
         }
-        for name in ["b", "j", "SPC", "RET", "C-a", "M-b", "<down>"] {
+        // `l` went back before Vimium's keys (ADR 0206); now it is the page's.
+        for name in ["b", "l", "h", "SPC", "RET", "C-a", "M-b", "<down>"] {
             assert!(
                 !d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
             );
         }
-        for name in ["f", "g", "w", "a", "M-b", "C-v"] {
+        for name in ["f", "g", "j", "G", "H", "r", "w", "a", "M-b", "C-v"] {
             assert!(!d.page_takes(&editor, key(name), true), "{name} in a field");
         }
         for name in ["C-x", "M-x", "C-g", "C-q"] {
@@ -205,6 +207,88 @@ mod tests {
     }
 
     #[test]
+    fn the_page_s_keys_are_vimium_s() {
+        let d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        let bound = |d: &Dispatcher, keys: &str| {
+            let keys: Vec<KeyPress> = keys.split(' ').map(key).collect();
+            match d.keymaps.page().lookup(&keys) {
+                Some(oso_core::keymap::Binding::Command(id)) => d.registry.get(id).map(|c| c.name),
+                _ => None,
+            }
+        };
+        for (keys, command) in [
+            ("j", "browser-scroll-down"),
+            ("k", "browser-scroll-up"),
+            ("d", "browser-scroll-half-down"),
+            ("u", "browser-scroll-half-up"),
+            ("g g", "browser-scroll-top"),
+            ("G", "browser-scroll-bottom"),
+            ("H", "browser-back"),
+            ("L", "browser-forward"),
+            ("r", "browser-reload"),
+        ] {
+            assert_eq!(bound(&d, keys), Some(command), "{keys}");
+            assert_eq!(d.where_is(&editor, command), keys, "{command}");
+        }
+        // The old keys of history and reloading are gone, and `g` alone is a prefix.
+        for keys in ["l", "g", "R"] {
+            assert_eq!(bound(&d, keys), None, "{keys}");
+        }
+    }
+
+    #[test]
+    fn the_scroll_keys_ask_the_host_and_g_waits_for_a_second_key() {
+        use oso_core::editor::{BrowserRequest, PageScroll};
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        for (keys, by) in [
+            ("j", PageScroll::Down),
+            ("k", PageScroll::Up),
+            ("d", PageScroll::HalfDown),
+            ("u", PageScroll::HalfUp),
+            ("G", PageScroll::Bottom),
+        ] {
+            let _ = d.handle_key(&mut editor, key(keys));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Scroll { page, by }],
+                "{keys}"
+            );
+        }
+        // `g` waits for the next key, which oso takes in a field or not, and the page keeps
+        // its focus meanwhile.
+        let _ = d.handle_key(&mut editor, key("g"));
+        assert!(editor.take_browser_requests().is_empty());
+        assert!(d.page_takes(&editor, key("x"), true));
+        assert!(!d.page_kept_from_keys(&editor));
+        let _ = d.handle_key(&mut editor, key("g"));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::Scroll {
+                page,
+                by: PageScroll::Top
+            }]
+        );
+        // `g` and another key runs nothing, sends nothing to the page, and ends the prefix.
+        for second in ["x", "j", "G", "ESC"] {
+            let _ = d.handle_key(&mut editor, key("g"));
+            let _ = d.handle_key(&mut editor, key(second));
+            assert!(editor.take_browser_requests().is_empty(), "g {second}");
+            assert!(!d.page_takes(&editor, key("x"), false), "after g {second}");
+        }
+        // C-g cancels it.
+        let _ = d.handle_key(&mut editor, key("g"));
+        let _ = d.handle_key(&mut editor, key("C-g"));
+        assert!(editor.take_browser_requests().is_empty());
+        assert!(!d.page_takes(&editor, key("x"), false));
+    }
+
+    #[test]
     fn link_hints_read_every_key_until_they_end() {
         use oso_core::editor::BrowserRequest;
         let mut d = Dispatcher::new();
@@ -227,6 +311,6 @@ mod tests {
         }
         d.set_page_hints(false);
         assert!(!d.page_kept_from_keys(&editor));
-        assert!(!d.page_takes(&editor, key("j"), false));
+        assert!(!d.page_takes(&editor, key("b"), false));
     }
 }

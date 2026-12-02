@@ -234,6 +234,7 @@ impl App {
                 | BrowserRequest::Reload(_)
                 | BrowserRequest::Back(_)
                 | BrowserRequest::Forward(_)
+                | BrowserRequest::Scroll { .. }
                 | BrowserRequest::CopyAddress(_)
                 | BrowserRequest::Edit { .. }
                 | BrowserRequest::OpenInBrave(_)

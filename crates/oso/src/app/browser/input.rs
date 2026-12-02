@@ -19,10 +19,16 @@
 //! - **The Edit menu's items** (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are CEF's, done in the
 //!   frame with the page's focus: oso has no Edit menu, which Chromium on macOS runs them
 //!   through. Not on an agent's page, nor copy, cut or paste on a lent page under its guard.
+//! - **Scrolling** (`j`, `k`, `d`, `u`, `g g`, `G`, as Vimium's) is a turn of the wheel at the
+//!   middle of the page's view (`devtools::Request::Wheel`), with no script: Chromium scrolls
+//!   what is under it as it does for the person's wheel, an element that scrolls of its own, a
+//!   frame from another site or the page itself, and a page that handles the wheel itself sees
+//!   one.
 
+use oso_browser::devtools::Request;
 use oso_browser::{Edit, PageId};
 use oso_core::buffer::BufferId;
-use oso_core::editor::{BrowserRequest, PageEdit};
+use oso_core::editor::{BrowserRequest, PageEdit, PageScroll};
 use oso_platform::window::{ChildInput, Held, KeyInput};
 
 use super::super::App;
@@ -135,7 +141,34 @@ impl App {
             BrowserRequest::CopyAddress(buffer) => self.copy_page_address(buffer),
             BrowserRequest::Edit { page, edit } => self.page_edit(page, edit),
             BrowserRequest::QuoteNext => self.browser.quoted = true,
+            BrowserRequest::Scroll { page, by } => self.scroll_page(page, by),
             _ => {}
+        }
+    }
+
+    /// Scrolls `buffer`'s page `by`, as [the module](self) says.
+    fn scroll_page(&mut self, buffer: BufferId, by: PageScroll) {
+        let scale = (self.view.as_ref()).map_or(1.0, |view| view.window.scale_factor());
+        let sent = {
+            let engine = self.browser.engine.borrow();
+            let page = (engine.pages.iter())
+                .find(|page| page.buffer == buffer && !page.gone && !page.closing)
+                .and_then(|page| Some((page.id?, page.frame()?)));
+            match (&engine.cef, page) {
+                (Some(cef), Some((id, [_, _, width, height]))) if scale > 0.0 => {
+                    let (width, height) = (f64::from(width) / scale, f64::from(height) / scale);
+                    let wheel = Request::Wheel {
+                        x: width / 2.0,
+                        y: height / 2.0,
+                        delta_y: wheel_delta(by, height),
+                    };
+                    cef.devtools(id, wheel).is_some()
+                }
+                _ => false,
+            }
+        };
+        if !sent {
+            self.editor.echo("The page is not open");
         }
     }
 
@@ -205,6 +238,23 @@ impl App {
     }
 }
 
+/// A step of `j` or `k`, in CSS pixels: Vimium's `scrollStepSize`, about three lines.
+const SCROLL_STEP: f64 = 60.0;
+
+/// How far the wheel turns to scroll `by` in a view `height` CSS pixels high, down if positive:
+/// a step, half the view, or as far as a turn goes, which reaches the end
+/// (`devtools::Request::Wheel` bounds it).
+fn wheel_delta(by: PageScroll, height: f64) -> f64 {
+    match by {
+        PageScroll::Down => SCROLL_STEP,
+        PageScroll::Up => -SCROLL_STEP,
+        PageScroll::HalfDown => height / 2.0,
+        PageScroll::HalfUp => -height / 2.0,
+        PageScroll::Top => f64::MIN,
+        PageScroll::Bottom => f64::MAX,
+    }
+}
+
 /// What becomes of the keyboard after an event, as [`keyboard_moves`] says.
 #[derive(Debug, PartialEq, Eq)]
 struct KeyboardMoves {
@@ -245,9 +295,29 @@ fn edit_refused(agent: bool, guarded: bool, edit: PageEdit) -> Option<&'static s
 
 #[cfg(test)]
 mod tests {
-    use oso_core::editor::PageEdit;
+    use oso_core::editor::{PageEdit, PageScroll};
 
-    use super::{KeyboardMoves, edit_refused, keyboard_moves};
+    use super::{KeyboardMoves, SCROLL_STEP, edit_refused, keyboard_moves, wheel_delta};
+
+    #[test]
+    fn a_scroll_turns_the_wheel_a_step_half_the_view_or_to_an_end() {
+        assert!((SCROLL_STEP - 60.0).abs() < f64::EPSILON);
+        for (by, delta) in [
+            (PageScroll::Down, 60.0),
+            (PageScroll::Up, -60.0),
+            (PageScroll::HalfDown, 351.5),
+            (PageScroll::HalfUp, -351.5),
+        ] {
+            assert!(
+                (wheel_delta(by, 703.0) - delta).abs() < f64::EPSILON,
+                "{by:?}"
+            );
+        }
+        // A step is the same in any view; the ends are past any page, either way.
+        assert!((wheel_delta(PageScroll::Down, 90.0) - SCROLL_STEP).abs() < f64::EPSILON);
+        assert!(wheel_delta(PageScroll::Top, 703.0) <= -1e8);
+        assert!(wheel_delta(PageScroll::Bottom, 703.0) >= 1e8);
+    }
 
     #[test]
     fn an_agent_s_page_takes_no_edit_and_a_guarded_one_no_clipboard_edit() {

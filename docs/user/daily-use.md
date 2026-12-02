@@ -1361,6 +1361,33 @@ whose name may hold secrets, such as `.env` or anything under `~/.ssh`, and it n
 file's text. A file you choose that is gone leaves the list. An agent cannot read the list.
 To empty it, delete `recent-files` in the state directory below.
 
+## Web pages
+
+In a build with oso's browser, `C-c w` opens a web page in a buffer, from an address or words to
+search for. Outside a field you type in, a page takes these keys, as Vimium names them; in a
+field every letter is the page's.
+
+| Key | What it does |
+|---|---|
+| `j` / `k` | Scroll down / up a little, about three lines |
+| `d` / `u` | Scroll down / up half the page's height |
+| `g g` / `G` | Go to the top / bottom |
+| `H` / `L` | Back / forward in the page's history |
+| `r` | Load the page again |
+| `f` / `F` | Link hints: type a label to follow a link, or open it in a new page |
+| `o` / `O` | Open an address or a search in this page / in a new page |
+| `t` | The page's text in a buffer of its own |
+| `w` | Copy the page's address |
+| `&` | Open the page in Brave |
+| `a` | Lend the page to an agent, or end its loan |
+| `C-q` | Send the next key to the page as it is |
+| `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
+
+The keys scroll what is under the middle of the page, as your mouse wheel would there: a column
+that scrolls on its own, or the whole page. A site's own keys on these letters, such as
+GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
+always oso's.
+
 ## Where things live
 
 - The program: `~/.local/bin/oso`. On macOS that is a link into the app,
