@@ -244,6 +244,8 @@ impl App {
                 | BrowserRequest::LendConfirmed
                 | BrowserRequest::AgentSitesPrompt
                 | BrowserRequest::ForgetAgentSite(_)
+                | BrowserRequest::ListPages
+                | BrowserRequest::PageList(_)
                 | BrowserRequest::QuoteNext => {}
             }
         }

@@ -109,6 +109,8 @@ const TABLES: &[&[Command]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::page::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::page_list::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::answers::COMMANDS,
     calendar::COMMANDS,
     complete::COMMANDS,
@@ -977,6 +979,13 @@ mod tests {
             // An extension's own page, which may change what it does (B5).
             "browser-extension",
             "browser-extension-page",
+            // The list of the open pages shows the addresses of pages withheld from agents.
+            "browser-list-pages",
+            "browser-pages-go",
+            "browser-pages-close",
+            "browser-pages-refresh",
+            "browser-pages-next",
+            "browser-pages-previous",
         ]);
         expected.sort_unstable();
         assert_eq!(person, expected);

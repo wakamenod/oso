@@ -1380,6 +1380,7 @@ field every letter is the page's.
 | `w` | Copy the page's address |
 | `&` | Open the page in Brave |
 | `a` | Lend the page to an agent, or end its loan |
+| `T` | The list of the open pages, as `C-c b` |
 | `C-q` | Send the next key to the page as it is |
 | `M-c` `M-v` `C-w` `M-a` `M-z` `M-Z` | Copy, paste, cut, select all, undo, redo, in a field or not |
 
@@ -1387,6 +1388,12 @@ The keys scroll what is under the middle of the page, as your mouse wheel would 
 that scrolls on its own, or the whole page. A site's own keys on these letters, such as
 GitHub's `j` and `k`, reach it after `C-q`. `C-x`, `M-x`, `C-c`, `C-g`, `C-u` and `C-h` are
 always oso's.
+
+`C-c b`, or `T` on a page, lists the open pages in a float, a row each with its title and its
+address, the most recently used first. `RET` goes to the chosen page: to the window that shows
+it, or else into the window you were in. `n` and `p` choose, `k` closes the chosen page, `g`
+writes the list again and `q` closes it. Pages an agent opened come last, marked `agent`; a page
+you lent is marked `lent`, and a page shown in your window or another one `here` or `shown`.
 
 ## Where things live
 

@@ -8,7 +8,7 @@
 
 mod agent_sessions;
 mod browser;
-pub use browser::{hints_keymap, page_keymap, page_text_keymap};
+pub use browser::{hints_keymap, page_keymap, page_list_keymap, page_text_keymap};
 mod buffer_float;
 mod buffers;
 mod calendar;

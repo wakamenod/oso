@@ -109,6 +109,7 @@ impl Table {
             | Mode::GitLog
             | Mode::Jejeje
             | Mode::Usage
+            | Mode::PageList
             | Mode::GitDiscarded
             | Mode::Conversation
             | Mode::RenamePreview

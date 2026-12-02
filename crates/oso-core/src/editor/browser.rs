@@ -4,7 +4,8 @@
 //! the history to forget, the next key to send to it as it is (B3a), an Edit menu item to do in
 //! it, a scroll as Vimium's keys do, link hints with the letters typed at them (B4b), its updater to look for a new CEF build
 //! now rather than at its next daily check, and, for installing a build (step B7b), the
-//! question, its answer, and a rollback; and an extension's page to choose and open (B5).
+//! question, its answer, and a rollback; an extension's page to choose and open (B5); and the
+//! list of the open pages, with what its keys do.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or processes; the
 //! host maps a page buffer's id to its page, fetches and verifies off the UI thread.
@@ -95,6 +96,26 @@ pub enum BrowserRequest {
     AgentSitesPrompt,
     /// Forget the host the prompt's row names: agents are asked again before they open it.
     ForgetAgentSite(String),
+    /// Show the list of the open pages, `*Pages*`, in a buffer float (`browser-list-pages`).
+    ListPages,
+    /// Do `act` in that list, while its float shows.
+    PageList(PageListAct),
+}
+
+/// What [`BrowserRequest::PageList`] does in the list of the open pages.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PageListAct {
+    /// Choose the next row.
+    Next,
+    /// Choose the row before.
+    Previous,
+    /// Go to the chosen row's page: select the window that shows it, else show it in the
+    /// window beneath the float. The float closes.
+    Visit,
+    /// Close the chosen row's page, as a kill of its buffer does.
+    Close,
+    /// Write the list again.
+    Refresh,
 }
 
 /// What [`BrowserRequest::Edit`] does in a page, as the Edit menu's items do in a browser.

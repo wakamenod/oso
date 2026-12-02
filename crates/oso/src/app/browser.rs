@@ -42,6 +42,7 @@ mod history;
 mod input;
 mod names;
 mod other;
+mod page_list;
 mod pages;
 mod popups;
 mod probe;
@@ -159,6 +160,8 @@ pub(super) struct Browser {
     input_at: Option<std::time::Instant>,
     /// What agents' pages wait for, and what was read of them (B6a).
     agent: agent::AgentWork,
+    /// The list of the open pages, while its float shows.
+    page_list: Option<page_list::PageList>,
 }
 
 impl Browser {
@@ -185,6 +188,7 @@ impl Browser {
             brave_sent: None,
             input_at: None,
             agent: agent::AgentWork::new(directory),
+            page_list: None,
         }
     }
 }
@@ -365,6 +369,8 @@ impl App {
                 BrowserRequest::AgentSitesPrompt | BrowserRequest::ForgetAgentSite(_) => {
                     self.agent_sites_request(request);
                 }
+                BrowserRequest::ListPages => self.list_pages(),
+                BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck
                 | BrowserRequest::InstallQuestion
                 | BrowserRequest::InstallAnswer(_)
@@ -376,6 +382,7 @@ impl App {
         self.sync_hints();
         self.sync_page_texts();
         self.sync_questions();
+        self.settle_page_list();
     }
 
     /// Loads CEF if a page waits for it and nothing holds it back. Says nothing: each page's

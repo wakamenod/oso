@@ -11,6 +11,7 @@
 
 pub(crate) mod answers;
 pub(crate) mod page;
+pub(crate) mod page_list;
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::BrowserRequest;

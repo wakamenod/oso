@@ -7,7 +7,9 @@
 //!
 //! It shares the floats' layers with a prompt's, which hides it, as do isearch and a menu.
 
+use oso_core::buffer::Mode;
 use oso_core::editor::Editor;
+use oso_core::frame::CellRect;
 use oso_core::window::Screen;
 use oso_render::{
     Bands, CursorStyle, Layer, Pane, PaneContent, PaneId, Panel, Rules, TextMarks, TextView,
@@ -35,6 +37,10 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
     };
     // While it shows, its window is the selected one.
     let (window, buffer) = editor.current();
+    let listed = buffer.mode() == Mode::PageList;
+    let bar = listed
+        .then(|| point_bar(window, buffer, screen, &regions))
+        .flatten();
     list.push(Pane {
         id: PaneId(BUFFER_FLOAT_PANES),
         region: editor.frame().tiled(),
@@ -45,7 +51,7 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
             field: None,
             field_room: regions.outer,
             keys: &[],
-            selected: None,
+            selected: bar,
             marked: None,
             // A completion's float's looks: the text's background, framed, square corners.
             border: true,
@@ -75,7 +81,11 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         revision: buffer.revision(),
         screen,
         cursor,
-        cursor_style: CursorStyle::Box,
+        cursor_style: if listed {
+            CursorStyle::None
+        } else {
+            CursorStyle::Box
+        },
         others: &[],
         preedit: None,
         fills: &[],
@@ -96,4 +106,22 @@ pub(in crate::app::draw) fn buffer_float_panes<'a>(
         rules: Rules::NONE,
         content: PaneContent::Text(view),
     });
+}
+
+/// The bar on the row of the float's point, as a completion's chosen candidate's, across the
+/// panel: a list whose point marks its row draws it so, and no cursor, as the open web pages'
+/// (ADR 0206). None while that row is out of view.
+fn point_bar(
+    window: &oso_core::window::Window,
+    buffer: &oso_core::buffer::Buffer,
+    screen: &Screen,
+    regions: &oso_core::frame::FloatRegions,
+) -> Option<CellRect> {
+    let row = (window.cursor_point(&buffer.display()).row).checked_sub(screen.top())?;
+    (row < regions.inner.rows).then(|| CellRect {
+        row: regions.inner.row + row,
+        rows: 1,
+        column: regions.outer.column,
+        columns: regions.outer.columns,
+    })
 }

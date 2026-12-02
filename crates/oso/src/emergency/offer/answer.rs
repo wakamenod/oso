@@ -145,6 +145,7 @@ impl Offer {
             | Mode::GitLog
             | Mode::Jejeje
             | Mode::Usage
+            | Mode::PageList
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove
