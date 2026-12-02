@@ -154,6 +154,12 @@ sudo packaging/macos/dist-setup.sh clean-home --dry-run   # lists them
 sudo packaging/macos/dist-setup.sh clean-home             # asks, then moves them
 ```
 
+It refuses while `dist` is logged in to the desktop or a build runs. macOS's per-user
+background processes (`cfprefsd`, `distnoted`, `trustd` and the like) stay after a logout, and
+start for every ssh build too; with no desktop and no build, it lists them and asks to end them
+first with `launchctl bootout user/UID`, `dist`'s numeric id. To do that by hand:
+`sudo launchctl bootout user/$(id -u dist)`.
+
 
 1. Pause both runners and log `ci` out (ci-runner.md, "Pausing them"), then log in as `dist`.
 2. Bring the Developer ID Application certificate with its private key as a `.p12`

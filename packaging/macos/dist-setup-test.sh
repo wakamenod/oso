@@ -180,6 +180,22 @@ while IFS= read -r name; do touch "$tmp/taken/$name"; done < <(bash "$here/dist-
 expect "a home of what dist-build takes, alone" 0 "" "" $s check stray "$tmp/taken"
 mkdir "$tmp/empty-home"
 expect "an empty home" 0 "" "" $s check stray "$tmp/empty-home"
+
+# Whether the user is on the desktop, from `who` and its process names.
+printf 'jun      console  Dec  2 09:00\njun      ttys001  Dec  2 09:05\n' > "$tmp/who-admin"
+printf 'dist     console  Dec  2 10:00\n' > "$tmp/who-dist"
+printf 'dist     ttys002  Dec  2 10:05\n' > "$tmp/who-dist-ssh"
+printf '%s\n' cfprefsd distnoted lsd secinitd trustd ctkd > "$tmp/ps-daemons"
+printf '%s\n' cfprefsd Dock Finder loginwindow Terminal > "$tmp/ps-desktop"
+printf '%s\n' cfprefsd loginwindow > "$tmp/ps-loginwindow"
+: > "$tmp/ps-none"
+expect "background processes alone" 0 no "" $s check desktop dist "$tmp/who-admin" "$tmp/ps-daemons"
+expect "on the console" 0 yes "" $s check desktop dist "$tmp/who-dist" "$tmp/ps-daemons"
+expect "a desktop's processes" 0 yes "" $s check desktop dist "$tmp/who-admin" "$tmp/ps-desktop"
+expect "loginwindow alone" 0 yes "" $s check desktop dist "$tmp/who-admin" "$tmp/ps-loginwindow"
+expect "over ssh, not the desktop" 0 no "" $s check desktop dist "$tmp/who-dist-ssh" "$tmp/ps-daemons"
+expect "another user on the console" 0 no "" $s check desktop dist "$tmp/who-admin" "$tmp/ps-none"
+expect "nothing at all" 0 no "" $s check desktop dist "$tmp/ps-none" "$tmp/ps-none"
 expect "unknown check" 1 "" "usage" $s check nothing
 expect "set up without root or on another system" 1 "" "error:" $s --dry-run \
     --signer-key "$tmp/ed25519.pub" --login-key "$tmp/ed25519.pub"
