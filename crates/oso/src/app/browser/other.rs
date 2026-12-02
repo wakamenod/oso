@@ -6,14 +6,15 @@
 //!
 //! - **The other window:** a link `F` or a page's text follows, in a new page, and a page's
 //!   text itself; and a judge's page that `jejeje-browse-problem` opens beside the solution
-//!   (ADR 0191). A frame with one window gets one below.
+//!   (ADR 0191). A frame with one window gets one below; for a judge's page, at the right if
+//!   the window is at least [`PROBLEM_ACROSS`] columns wide, as `C-x 3` splits, else below.
 //! - **A split:** an address in a native session's reply opens in a window split off the
 //!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
 //!   below; the selection stays where it was, in the side window or a docked one too (ADR
 //!   0121, ADR 0170). A window too small to split opens nothing.
 
 use oso_core::editor::Editor;
-use oso_core::frame::Way;
+use oso_core::frame::{TooSmall, Way};
 use oso_core::window::WindowId;
 
 use super::super::App;
@@ -22,14 +23,21 @@ use super::Echo;
 /// The fewest columns of a window split at the right for a page, not below: two halves of 80.
 const PAGE_ACROSS: usize = 160;
 
+/// The fewest columns of the only window split at the right for a judge's problem page beside
+/// the solution, not below: two halves of 40.
+const PROBLEM_ACROSS: usize = 80;
+
 impl App {
     /// The window after the selected one, or a new one below it when the frame has one; the
     /// selection stays.
     pub(super) fn other_window(&mut self) -> Option<WindowId> {
-        if let Some(other) = self.editor.next_window() {
-            return Some(other);
-        }
-        match self.editor.split_window(Way::Down, false) {
+        self.other_window_split(None)
+    }
+
+    /// The window after the selected one, or a new one [`other_or_split`] splits off it, `across`
+    /// as there; the selection stays. A frame with no room says so.
+    fn other_window_split(&mut self, across: Option<usize>) -> Option<WindowId> {
+        match other_or_split(&mut self.editor, across) {
             Ok(other) => Some(other),
             Err(error) => {
                 self.editor.message(error.to_string());
@@ -42,10 +50,23 @@ impl App {
     /// staying, if it is an `http:` or `https:` address of at most 2 KiB that a page may open;
     /// the echo area names its host. A site for Brave opens there. Whether a page buffer opened.
     pub(in crate::app) fn open_page_in_other_window(&mut self, address: String) -> bool {
+        self.open_page_beside(address, None)
+    }
+
+    /// Opens `address`, a judge's problem page, as [`App::open_page_in_other_window`] does, but
+    /// in a frame with one window, at the right of it if it is at least [`PROBLEM_ACROSS`]
+    /// columns wide, as `C-x 3` splits, else below (ADR 0191).
+    pub(in crate::app) fn open_problem_page(&mut self, address: String) -> bool {
+        self.open_page_beside(address, Some(PROBLEM_ACROSS))
+    }
+
+    /// Opens `address` in a new page buffer in the other window, split off `across` as
+    /// [`other_or_split`] says when there is none.
+    fn open_page_beside(&mut self, address: String, across: Option<usize>) -> bool {
         if !self.left_for_a_page(&address, Echo::Shown) {
             return false;
         }
-        let Some(other) = self.other_window() else {
+        let Some(other) = self.other_window_split(across) else {
             return false;
         };
         self.show_new_page(other, address, Echo::Shown, None);
@@ -104,6 +125,27 @@ impl App {
         }
         self.request_redraw();
     }
+}
+
+/// The window after the selected one, or, when the frame has one, a new one split off it,
+/// the selection staying: at the right if `across` is given and the window is at least that
+/// many columns wide, else below, as also when the window is too small to split at the right.
+///
+/// # Errors
+///
+/// No other window, and none to split off below.
+fn other_or_split(editor: &mut Editor, across: Option<usize>) -> Result<WindowId, TooSmall> {
+    if let Some(other) = editor.next_window() {
+        return Ok(other);
+    }
+    let columns =
+        (editor.frame().regions(editor.tree_window())).map_or(0, |regions| regions.area().columns);
+    if across.is_some_and(|across| columns >= across)
+        && let Ok(other) = editor.split_window(Way::Across, false)
+    {
+        return Ok(other);
+    }
+    editor.split_window(Way::Down, false)
 }
 
 /// Splits the window the selected one stands for, the tree's (ADR 0121, ADR 0170), at the

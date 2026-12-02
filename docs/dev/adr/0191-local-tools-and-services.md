@@ -239,10 +239,16 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
 - **`w` in oso's browser** (2026-12-02, the author's ask): in a build with the browser (ADR
   0206), a judge's page that passes the check above goes from jejeje's thread to the UI thread
   (`Done::Browse`) and opens as a link `F` follows: a new page buffer in the person's context, in
-  the other window (one below if the frame has one), the solution's window staying selected, so
-  that the problem shows beside the code. A site on `[browser] brave_sites` opens in Brave, and
-  the first page starts CEF, as for `browser-open`. A build without the browser keeps
-  `open_link`. The other addresses are copied or shown as before.
+  the other window, the solution's window staying selected, so that the problem shows beside the
+  code. A site on `[browser] brave_sites` opens in Brave, and the first page starts CEF, as for
+  `browser-open`. A build without the browser keeps `open_link`. The other addresses are copied
+  or shown as before.
+- **At the right of a lone window** (2026-12-02, the author's ask, the orchestrator's choice of
+  the narrow case): when the frame has one window, the problem's is split off at its right, as
+  `C-x 3` splits, if that window is at least 80 columns wide, two halves of 40; a narrower one,
+  or one too small to split at the right, is split below as before. An other window already
+  there is taken as it is. A link `F` follows still splits a lone window below
+  (`App::open_problem_page`, `other_or_split` in `app/browser/other.rs`).
 
 ## jejeje-test and jejeje-info (step 3, J2), as built
 

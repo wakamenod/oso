@@ -1,5 +1,6 @@
 //! The window split off for a page: at the right of a wide window, below a narrow one, the
-//! selection staying where it was, in the side window or a docked one too.
+//! selection staying where it was, in the side window or a docked one too; and the other window
+//! a page opens in, split off a lone window below, or at the right for a judge's problem page.
 //!
 //! Must not depend on: the app or CEF; only an editor's windows.
 
@@ -8,7 +9,7 @@ use oso_core::editor::Editor;
 use oso_core::frame::{FrameSize, Side, Way};
 use oso_core::window::{DockSlot, WindowId};
 
-use super::{PAGE_ACROSS, split_for_page};
+use super::{PAGE_ACROSS, PROBLEM_ACROSS, other_or_split, split_for_page};
 
 /// An editor showing a transcript in one window `columns` wide, its composer docked under it.
 fn transcript(columns: usize) -> (Editor, WindowId) {
@@ -92,4 +93,69 @@ fn no_room_splits_nothing() {
     assert_eq!(split_for_page(&mut editor), None);
     assert_eq!(editor.window().id(), here);
     assert_eq!(editor.frame().windows().len(), before);
+}
+
+/// An editor showing a file in one window `columns` wide.
+fn lone(columns: usize) -> (Editor, WindowId) {
+    let lines: String = (0..60).map(|n| format!("line {n}\n")).collect();
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", &lines));
+    editor.set_frame_size(FrameSize { rows: 40, columns });
+    let id = editor.window().id();
+    (editor, id)
+}
+
+#[test]
+fn a_problem_page_splits_a_lone_window_at_the_right_if_wide_enough_else_below() {
+    for (columns, way) in [
+        (PROBLEM_ACROSS + 40, Way::Across),
+        (PROBLEM_ACROSS, Way::Across),
+        (PROBLEM_ACROSS - 1, Way::Down),
+        (40, Way::Down),
+    ] {
+        let (mut editor, here) = lone(columns);
+        let buffer = editor.window().buffer();
+        let other = other_or_split(&mut editor, Some(PROBLEM_ACROSS)).unwrap();
+        assert_ne!(other, here);
+        assert_eq!(editor.window().id(), here, "{columns}");
+        assert_eq!(editor.window().buffer(), buffer, "{columns}");
+        let ((row, column), (other_row, other_column)) = (at(&editor, here), at(&editor, other));
+        match way {
+            Way::Across => assert!(other_row == row && other_column > column, "{columns}"),
+            Way::Down => assert!(other_column == column && other_row > row, "{columns}"),
+        }
+    }
+}
+
+#[test]
+fn a_link_s_page_splits_a_lone_window_below_however_wide() {
+    let (mut editor, here) = lone(PAGE_ACROSS + 40);
+    let other = other_or_split(&mut editor, None).unwrap();
+    assert_eq!(editor.window().id(), here);
+    let ((row, column), (other_row, other_column)) = (at(&editor, here), at(&editor, other));
+    assert!(other_column == column && other_row > row);
+}
+
+#[test]
+fn an_other_window_there_is_taken_as_it_is() {
+    let (mut editor, here) = lone(PROBLEM_ACROSS + 40);
+    let below = editor.split_window(Way::Down, false).unwrap();
+    let windows = editor.frame().windows().len();
+    for across in [None, Some(PROBLEM_ACROSS)] {
+        assert_eq!(other_or_split(&mut editor, across), Ok(below));
+        assert_eq!(editor.window().id(), here);
+        assert_eq!(editor.frame().windows().len(), windows);
+    }
+}
+
+#[test]
+fn no_room_below_either_gives_no_other_window() {
+    let (mut editor, here) = lone(PROBLEM_ACROSS + 40);
+    editor.set_frame_size(FrameSize {
+        rows: 3,
+        columns: 6,
+    });
+    let windows = editor.frame().windows().len();
+    assert!(other_or_split(&mut editor, Some(PROBLEM_ACROSS)).is_err());
+    assert_eq!(editor.window().id(), here);
+    assert_eq!(editor.frame().windows().len(), windows);
 }

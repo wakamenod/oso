@@ -238,8 +238,9 @@ impl App {
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             Done::Browse { url, missing_task } => {
                 // As a link `F` follows: the problem beside the solution, which stays
-                // selected; a site for Brave opens there, and the first page starts CEF.
-                if self.open_page_in_other_window(url)
+                // selected, but at the right of a lone window wide enough; a site for Brave
+                // opens there, and the first page starts CEF.
+                if self.open_problem_page(url)
                     && let Some(task) = missing_task
                 {
                     self.editor
