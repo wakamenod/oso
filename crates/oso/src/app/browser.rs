@@ -37,6 +37,7 @@ mod carried;
 mod downloads;
 mod ending;
 mod extensions;
+mod favicons;
 mod hints;
 mod history;
 mod input;
@@ -458,6 +459,9 @@ impl App {
             Event::Refused { page, refusal } => self.refused_told(page, &refusal),
             event @ Event::AgentRefused { .. } => self.agent_page_refused(event),
             Event::AgentReady => self.sync_pages(),
+            event @ (Event::FaviconAddresses { .. } | Event::Favicon { .. }) => {
+                self.favicon_told(event);
+            }
             event @ Event::Dialog { .. } => self.page_question_told(event),
             event @ Event::DialogsReset(_) => self.page_question_told(event),
             event @ Event::Auth { .. } => self.page_question_told(event),

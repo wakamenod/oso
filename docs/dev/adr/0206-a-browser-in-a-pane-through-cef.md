@@ -2689,5 +2689,33 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
   each page's icon, once one came (`Page::icon`, the third pull request's), to the frame for
   the lines it wrote (`draw::Beneath::icons`), and the float draws them over each line's first
   two cells, where the row then has no letter. A buffer float of another mode draws none.
+- **The icons fetched** (the third pull request): a page's `OnFaviconURLChange` tells oso the
+  addresses it names for its icon, Blink's `/favicon.ico` among them when it names none, at
+  most 8, the one it prefers first; one longer than 4096 UTF-16 units is dropped, not cut. For a
+  person's page, oso asks CEF for the first over `http:`, `https:` or `data:`
+  (`Cef::download_favicon`, `DownloadImage` as a favicon, brought down to 32 points), then the
+  next while one fails. CEF fetches it as the page's renderer would and decodes it there, in
+  the sandbox; the browser process reads the picture at twice the scale, as premultiplied RGBA,
+  and keeps it only if each side is from 1 to 64 pixels and its bytes are four a pixel. Only
+  the last asked of a page is told, and only while it is open. An agent's page fetches no icon.
+  Icons are kept in memory only, on their pages, at most 128 of them, about 2 MiB. The list's
+  icons are drawn a layer above the float's text, whose first cells they cover.
+- **Chromium fetches icons too:** its own favicon service fetches every page's icon, an
+  agent's page's as well, and keeps the person's pages' in the profile's `Favicons` database,
+  as Chrome does; this was so before the list. CEF does not hand that copy out, so oso asks
+  for its own: an icon is fetched twice, the second time mostly from the HTTP cache. An agent's
+  page fetches only from the agent's sites, so its icon reaches no further than its page.
+- **Left open, withheld pages' icons on disk:** that database maps each page's address to its
+  icon's (`icon_mapping.page_url`), so a page withheld from agents (ADR 0198), which oso keeps
+  out of its history, leaves its address and its icon's there, in the person's profile: what
+  oso promises of a withheld page does not hold for Chromium's own records. Not checked with a
+  withheld page itself, which uses the same profile. Whether a profile setting stops it is
+  looked into apart from the list.
+- **Checked in the app** (icons, on 127.0.0.1): a 16-pixel PNG, an ICO of 16 and 32 pixels
+  (its 32 taken) and a 2000-pixel PNG (brought down to 64) each drew in its row; a broken file
+  and a page with none (`/favicon.ico` 404) kept the row's letter; with icons sent `no-store`,
+  each was fetched twice, by Chromium and by oso; an agent's page's icon was fetched by
+  Chromium only, never asked by oso; nothing panicked.
 - **New public items:** in oso-core, `Mode::PageList`, `BrowserRequest::ListPages`,
-  `BrowserRequest::PageList` and `PageListAct`; in oso-render, `PaneContent::Icons`.
+  `BrowserRequest::PageList` and `PageListAct`; in oso-render, `PaneContent::Icons`; in oso-browser, `Event::FaviconAddresses`,
+  `Event::Favicon`, `Favicon` and `Cef::download_favicon`.

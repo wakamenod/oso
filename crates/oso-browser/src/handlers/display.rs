@@ -23,6 +23,7 @@ pub(super) fn make(hooks: &'static Hooks) -> *mut cef_display_handler_t {
             on_address_change: Some(on_address_change),
             on_title_change: Some(on_title_change),
             on_loading_progress_change: Some(on_loading_progress_change),
+            on_favicon_urlchange: Some(super::favicons::on_favicon_urlchange),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
         },

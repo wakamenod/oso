@@ -408,6 +408,12 @@ pub oso_browser::Event::Download
 pub oso_browser::Event::Download::id: u32
 pub oso_browser::Event::Download::page: oso_browser::PageId
 pub oso_browser::Event::Download::state: oso_browser::DownloadState
+pub oso_browser::Event::Favicon
+pub oso_browser::Event::Favicon::icon: core::option::Option<oso_browser::Favicon>
+pub oso_browser::Event::Favicon::page: oso_browser::PageId
+pub oso_browser::Event::FaviconAddresses
+pub oso_browser::Event::FaviconAddresses::addresses: alloc::vec::Vec<alloc::string::String>
+pub oso_browser::Event::FaviconAddresses::page: oso_browser::PageId
 pub oso_browser::Event::FileChooser
 pub oso_browser::Event::FileChooser::id: u32
 pub oso_browser::Event::FileChooser::multiple: bool
@@ -518,26 +524,37 @@ pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
 pub fn oso_browser::Cef::devtools(&self, oso_browser::PageId, oso_browser::devtools::Request<'_>) -> core::option::Option<u32>
 pub fn oso_browser::Cef::do_work(&self)
-pub fn oso_browser::Cef::go_back(&self, oso_browser::PageId)
-pub fn oso_browser::Cef::go_forward(&self, oso_browser::PageId)
-pub fn oso_browser::Cef::load(&self, oso_browser::PageId, &str)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize
-pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::set_brave_sites(&self, &[alloc::string::String])
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
 pub fn oso_browser::Cef::set_popup_parent(&self, core::option::Option<(core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32)>)
 pub fn oso_browser::Cef::shutdown(self) -> core::result::Result<(), Self>
-pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
 impl oso_browser::Cef
 pub fn oso_browser::Cef::answer_auth(&self, u32, core::option::Option<(&str, &str)>)
 pub fn oso_browser::Cef::answer_dialog(&self, u32, bool, core::option::Option<&str>)
 pub fn oso_browser::Cef::choose_files(&self, u32, &[std::path::PathBuf])
 impl oso_browser::Cef
+pub fn oso_browser::Cef::download_favicon(&self, oso_browser::PageId, &str)
+impl oso_browser::Cef
 pub fn oso_browser::Cef::download_to(&self, u32, &std::path::Path)
 pub fn oso_browser::Cef::refuse_download(&self, u32)
 impl oso_browser::Cef
 pub fn oso_browser::Cef::edit(&self, oso_browser::PageId, oso_browser::Edit)
+impl oso_browser::Cef
+pub fn oso_browser::Cef::go_back(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::go_forward(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::load(&self, oso_browser::PageId, &str)
+pub fn oso_browser::Cef::reload(&self, oso_browser::PageId)
+pub fn oso_browser::Cef::stop(&self, oso_browser::PageId)
+pub struct oso_browser::Favicon
+pub oso_browser::Favicon::height: u32
+pub oso_browser::Favicon::pixels: alloc::vec::Vec<u8>
+pub oso_browser::Favicon::width: u32
+impl core::clone::Clone for oso_browser::Favicon
+pub fn oso_browser::Favicon::clone(&self) -> oso_browser::Favicon
+impl core::fmt::Debug for oso_browser::Favicon
+pub fn oso_browser::Favicon::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_browser::Framework
 impl oso_browser::Framework
 pub unsafe fn oso_browser::Framework::initialize(self, &oso_browser::Settings, impl core::ops::function::Fn(core::time::Duration) + core::marker::Send + core::marker::Sync + 'static, impl core::ops::function::Fn(oso_browser::Event) + core::marker::Send + core::marker::Sync + 'static) -> core::result::Result<oso_browser::Cef, oso_browser::InitError>

@@ -19,7 +19,8 @@
 //!   oso keeps it as a page of its own (`popups`, B4e-2). A page's dialogs, authentications and
 //!   file choosers are held for oso's prompts (`dialogs`, B4e-1).
 //! - A page's main frame's address and its title are told to oso, cut to a bound (`display`),
-//!   and whether it loads and how far (`load`, `display`).
+//!   and whether it loads and how far (`load`, `display`); the addresses of its icon, and the
+//!   icon oso asked for, read within bounds (`favicons`).
 //! - A null browser from CEF is ignored: what CEF hands over is checked, not trusted.
 //! - A page takes the keyboard only when oso lets it (`focus`, B3a).
 //! - The agent's pages have a client of their own, over a request context of their own, which
@@ -40,6 +41,7 @@ pub(crate) mod dialogs;
 mod display;
 pub(crate) mod downloads;
 pub(crate) mod far;
+pub(crate) mod favicons;
 mod focus;
 mod foreign;
 mod load;
@@ -47,6 +49,7 @@ mod navigation;
 mod permissions;
 pub(crate) mod popups;
 mod process;
+mod refusal;
 
 use std::ffi::c_int;
 use std::path::PathBuf;
@@ -58,12 +61,14 @@ use crate::capi::{
     _cef_browser_settings_t, _cef_client_t, _cef_dictionary_value_t, _cef_frame_t,
     _cef_life_span_handler_t, _cef_request_handler_t, _cef_window_info_t, cef_app_t,
     cef_base_ref_counted_t, cef_browser_t, cef_client_t, cef_dev_tools_message_observer_t,
-    cef_life_span_handler_t, cef_popup_features_t, cef_registration_t, cef_request_handler_t,
-    cef_string_t, cef_task_t, cef_termination_status_t, cef_window_open_disposition_t,
+    cef_download_image_callback_t, cef_life_span_handler_t, cef_popup_features_t,
+    cef_registration_t, cef_request_handler_t, cef_string_t, cef_task_t, cef_termination_status_t,
+    cef_window_open_disposition_t,
 };
 use crate::strings::CefText;
 use crate::table::Table;
 use client::ClientData;
+pub use refusal::Refusal;
 
 /// A page: one browser of CEF's, by the id CEF gave it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -175,35 +180,24 @@ pub enum Event {
     },
     /// The agent's request context is ready: its pages may be made (B6a).
     AgentReady,
+    /// The page names other addresses for its icon (`OnFaviconURLChange`), at most 8, each at
+    /// most 4096 UTF-16 units, the one it prefers first; [`crate::Cef::download_favicon`]
+    /// fetches one. A site's text.
+    FaviconAddresses {
+        page: PageId,
+        addresses: Vec<String>,
+    },
+    /// The icon oso last asked of the page, or none if it could not be fetched, decoded, or
+    /// read at most 64 pixels a side. A site's pixels.
+    Favicon {
+        page: PageId,
+        icon: Option<favicons::Favicon>,
+    },
 }
 
 /// The most DevTools messages of one page that wait for their answers: past it, the oldest is
 /// no longer awaited.
 pub(crate) const MOST_ASKED: usize = 16;
-
-/// What oso refused a page (B4d).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Refusal {
-    /// An address of this scheme, in the main frame: plain letters, at most 32, or empty for
-    /// one that is not plain.
-    Scheme(String),
-    /// A certificate error.
-    Certificate,
-    /// A permission, in words, such as "the camera".
-    Permission(&'static str),
-    /// A new tab, as with Cmd and a click.
-    NewTab,
-    /// A chooser of a folder, or of a file to save to (B4e).
-    FileChooser,
-    /// A new window, and why (B4e-2).
-    Popup(popups::PopupRefused),
-    /// An address in the main frame or a new window that oso could not check for
-    /// `brave_sites`: cut before its host ended, or with a user or a password (B4f).
-    Unchecked,
-    /// What a page lent to an agent tried, in words, such as "a new window", within a second
-    /// of the agent's act on it ([`crate::Cef::guard_page`], B6c).
-    Guarded(&'static str),
-}
 
 /// What the handlers share with `runtime`, made once and never freed.
 pub(crate) struct Hooks {
@@ -274,6 +268,8 @@ pub(crate) struct Pages {
     /// The person's pages an agent acted on, lent to it, each with when its guard ends: no new
     /// window, download, dialog or chooser of it goes through until then (B6c).
     pub(crate) guarded: Vec<(PageId, Instant)>,
+    /// The icon oso last asked of each page, by its address, until CEF gives it.
+    pub(crate) favicons: Vec<(PageId, String)>,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.
@@ -301,6 +297,8 @@ pub(crate) struct Handlers {
     pub(crate) observer: *mut cef_dev_tools_message_observer_t,
     /// The agent's client and its context's handler (`agent`).
     pub(crate) agent: agent::AgentObjects,
+    /// The callback an icon's download ends in (`favicons`).
+    pub(crate) favicon: *mut cef_download_image_callback_t,
 }
 
 /// One of oso's objects: CEF's structure first, as CEF knows it, then what oso keeps with it.
@@ -359,6 +357,7 @@ pub(crate) fn make(hooks: &'static Hooks) -> Handlers {
         far: far::make(&hooks.table),
         observer: devtools::make(hooks),
         agent,
+        favicon: favicons::make(hooks),
     }
 }
 
@@ -521,6 +520,7 @@ unsafe extern "C" fn on_before_close(
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
         pages.asked.retain(|(asked, _)| *asked != page);
+        pages.favicons.retain(|(asked, _)| *asked != page);
         popups::page_moved_away(&mut pages.popups, page);
         let at = pages
             .observed
@@ -708,6 +708,16 @@ mod reference_tests {
     }
     unsafe extern "C" fn list_append(_: crate::capi::cef_string_list_t, _: *const cef_string_t) {}
     unsafe extern "C" fn list_free(_: crate::capi::cef_string_list_t) {}
+    unsafe extern "C" fn list_size(_: crate::capi::cef_string_list_t) -> usize {
+        0
+    }
+    unsafe extern "C" fn list_value(
+        _: crate::capi::cef_string_list_t,
+        _: usize,
+        _: *mut cef_string_t,
+    ) -> c_int {
+        0
+    }
     unsafe extern "C" fn context(
         _: *const crate::capi::cef_request_context_settings_t,
         _: *mut crate::capi::cef_request_context_handler_t,
@@ -733,6 +743,8 @@ mod reference_tests {
             string_list_alloc: list,
             string_list_append: list_append,
             string_list_free: list_free,
+            string_list_size: list_size,
+            string_list_value: list_value,
             request_context_create_context: context,
         };
         Box::leak(Box::new(Hooks {

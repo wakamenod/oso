@@ -502,10 +502,12 @@ impl App {
         }
         // What a web page's window shows, as the window's frame has it (ADR 0206, B3c).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        let pages = {
+        let (pages, icons) = {
             let mut pages = Vec::new();
             self.page_draws(&mut pages);
-            pages
+            let mut icons = Vec::new();
+            self.page_list_icons(&mut icons);
+            (pages, icons)
         };
         // Only the GPU submission happens here; the rest runs on a
         // background thread, which replies.
@@ -521,6 +523,7 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {
             cells.pages = pages;
+            *cells.float_icons() = icons;
         }
         let open_menu = self.dispatcher.menu();
         let capture = with_frame(

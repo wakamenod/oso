@@ -46,6 +46,8 @@ pub use handlers::dialogs::Dialog;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub use handlers::downloads::DownloadState;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
+pub use handlers::favicons::Favicon;
+#[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub use handlers::popups::PopupRefused;
 #[cfg(all(target_os = "macos", target_arch = "aarch64", feature = "browser"))]
 pub use handlers::{Event, PageId, Refusal};
