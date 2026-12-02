@@ -1,9 +1,11 @@
 //! Checks every struct, constant and packed bit position `ffi` and `layout` declare against
 //! the linked library's own type manifest (`ghostty_type_json`), so a layout mistake or a
 //! renumbering in a new release fails here, not at run time (ADR 0120). It also tests
-//! `build.rs`'s check of oso's patches (`patches`).
+//! `build.rs`'s check of oso's patches (`patches`), and the environment it gives `zig build`
+//! (`zig_git`).
 //!
-//! Must not depend on: anything but `ffi`, `raw`, `layout` and `build.rs`'s `patch_check`.
+//! Must not depend on: anything but `ffi`, `raw`, `layout` and `build.rs`'s `patch_check` and
+//! `zig_git`.
 
 mod enums;
 mod mouse;
@@ -11,6 +13,10 @@ mod mouse;
 mod patch_check;
 mod patches;
 mod snapshot;
+#[path = "../../../build/zig_git.rs"]
+mod zig_git;
+#[path = "manifest_tests/zig_git.rs"]
+mod zig_git_tests;
 
 use std::ffi::c_int;
 use std::mem::offset_of;
