@@ -5,8 +5,10 @@
 //!
 //! - **The keyboard:** after each event, a page has it only when its buffer shows in the
 //!   selected window, whose text its view covers, and nothing of oso's that reads keys is open
-//!   (a prompt, a search, a menu); otherwise oso's view has it. CEF is told the same, so that a
-//!   page's own wish to take it, from a script or a load, is refused.
+//!   (a prompt, a search, a menu); otherwise oso's view has it, whoever had it: a page's view
+//!   that had it and was hidden, as when its window was deleted, leaves it to the window
+//!   itself, which takes no key. CEF is told the same, so that a page's own wish to take it,
+//!   from a script or a load, is refused.
 //! - **A click** in a page reaches oso first, as a click in oso's view would (the window layer),
 //!   and selects the page's window unless oso holds input; the keyboard follows after the event,
 //!   before the page sees the click (B3b).
@@ -80,23 +82,26 @@ impl App {
         let mut engine = self.browser.engine.borrow_mut();
         let engine = &mut *engine;
         let changed = engine.focus != wanted;
-        if changed {
-            engine.focus = wanted;
-            self.browser.quoted = false;
-        }
         let page_view = wanted.and_then(|id| {
             (engine.pages.iter())
                 .find(|page| page.id == Some(id))
                 .and_then(|page| page.view.as_ref())
         });
-        // CEF puts the keyboard in the view inside the page that takes keys.
-        let gives = page_view.is_some_and(|page_view| !page_view.has_focus());
-        if (changed || gives)
+        let moves = keyboard_moves(
+            engine.focus,
+            wanted,
+            page_view.map(oso_platform::window::ChildView::has_focus),
+        );
+        if changed {
+            engine.focus = wanted;
+            self.browser.quoted = false;
+        }
+        if moves.tell_cef
             && let Some(cef) = &engine.cef
         {
             cef.allow_focus(wanted);
         }
-        if wanted.is_none() && view.window.child_has_focus() {
+        if moves.oso_takes {
             view.window.focus_oso();
         }
         if changed {
@@ -200,6 +205,32 @@ impl App {
     }
 }
 
+/// What becomes of the keyboard after an event, as [`keyboard_moves`] says.
+#[derive(Debug, PartialEq, Eq)]
+struct KeyboardMoves {
+    /// CEF is told which page has it, if any.
+    tell_cef: bool,
+    /// oso's view takes it, unless it has it already.
+    oso_takes: bool,
+}
+
+/// What becomes of the keyboard when `wanted` should have it, `before` had it, and the view of
+/// `wanted`'s page has it (`Some(true)`), has not (`Some(false)`), or there is none. CEF is told
+/// when the page changes, and again while the page's view lacks the keyboard, as CEF puts it in
+/// the view inside the page that takes keys. oso's view takes it whenever no page should have
+/// it, whoever has it: a page's view, or the window itself, which takes no key and beeps, as a
+/// view that had it and was hidden leaves it there.
+fn keyboard_moves<P: PartialEq>(
+    before: Option<P>,
+    wanted: Option<P>,
+    view_has_it: Option<bool>,
+) -> KeyboardMoves {
+    KeyboardMoves {
+        tell_cef: before != wanted || view_has_it == Some(false),
+        oso_takes: wanted.is_none(),
+    }
+}
+
 /// Why the person's `edit` is not done in a page, if it is not: an agent's page takes none, so
 /// that the person's clipboard goes to no agent; and while a lent page is guarded after its
 /// agent's act (B6c), it takes no copy, cut or paste, as the agent may have moved its focus to
@@ -216,7 +247,7 @@ fn edit_refused(agent: bool, guarded: bool, edit: PageEdit) -> Option<&'static s
 mod tests {
     use oso_core::editor::PageEdit;
 
-    use super::edit_refused;
+    use super::{KeyboardMoves, edit_refused, keyboard_moves};
 
     #[test]
     fn an_agent_s_page_takes_no_edit_and_a_guarded_one_no_clipboard_edit() {
@@ -239,5 +270,44 @@ mod tests {
         for edit in [PageEdit::SelectAll, PageEdit::Undo, PageEdit::Redo] {
             assert_eq!(edit_refused(false, true, edit), None, "{edit:?}");
         }
+    }
+
+    #[test]
+    fn oso_takes_the_keyboard_whenever_no_page_should_have_it() {
+        // The page's window was deleted while its page had the keyboard: its view was hidden,
+        // which left the keyboard to the window itself, and no view inside a page has it.
+        assert_eq!(
+            keyboard_moves(Some(1), None, None),
+            KeyboardMoves {
+                tell_cef: true,
+                oso_takes: true,
+            }
+        );
+        // Still none on the next event, wherever the keyboard went meanwhile.
+        assert_eq!(
+            keyboard_moves(None::<u32>, None, None),
+            KeyboardMoves {
+                tell_cef: false,
+                oso_takes: true,
+            }
+        );
+    }
+
+    #[test]
+    fn a_page_that_should_have_the_keyboard_is_given_it_until_its_view_has_it() {
+        let given = KeyboardMoves {
+            tell_cef: true,
+            oso_takes: false,
+        };
+        assert_eq!(keyboard_moves(None, Some(1), Some(false)), given);
+        assert_eq!(keyboard_moves(Some(2), Some(1), Some(true)), given);
+        assert_eq!(keyboard_moves(Some(1), Some(1), Some(false)), given);
+        assert_eq!(
+            keyboard_moves(Some(1), Some(1), Some(true)),
+            KeyboardMoves {
+                tell_cef: false,
+                oso_takes: false,
+            }
+        );
     }
 }

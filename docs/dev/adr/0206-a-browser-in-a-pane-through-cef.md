@@ -834,7 +834,8 @@ Built in `oso-platform::window`, behind `oso-platform`'s `browser` feature, with
   the views inside to fill it; `set_hidden`, `focus` (to the first view inside), and `remove`,
   as dropping it does, act at once, so that `Handler::exiting` can take a page's view out
   before pumping for `OnBeforeClose`. `Window::focus_oso` gives the keyboard back, and
-  `Window::child_has_focus` says where it is.
+  `Window::child_has_focus` says where it is. A key that comes while no view has the keyboard,
+  the window itself having it after AppKit hid the view that had it, goes to oso's view (B3a).
 
 ### B7a. Fetching and verifying a build
 
@@ -1448,6 +1449,16 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   from `about:blank` and forward again; in an `input`, a `textarea`, a `contenteditable` and a
   password field, `f`, `g`, `w` and `a` went to the page, and `C-x b` opened oso's prompt, which
   took the keyboard from the page and gave it back on `C-g`.
+- **A hidden page's keyboard** (fixed 2026-12-02, after the author lost every key): AppKit
+  gives the keyboard of a view it hides to the window itself, which takes no key and beeps,
+  and `C-x 0` in a page's window hid the page's view before oso looked at the keyboard, so oso
+  saw no child view holding it and left it there. Now oso's view takes it after each event
+  whenever no page should have it, whoever has it (`Window::focus_oso` does nothing when
+  oso's view has it), and the window layer gives oso's view a key that comes while the window
+  itself or nothing has the keyboard, before AppKit sends it on. Checked with `just
+  dev-bundle` and `post-native-keys`: `C-x 0` in the page's window and in the other one,
+  `C-x b` away from the page and `kill-buffer` on it each left the keys working in oso, and
+  in the page when it was selected.
 
 ### B3b. The mouse, the selected window and the input method
 
