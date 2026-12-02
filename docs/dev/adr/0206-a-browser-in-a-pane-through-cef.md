@@ -2470,7 +2470,10 @@ that told the person it had "opened" a pull request it could not show was the re
   Start it and open it in a new window?", whose `y` starts it too. For a site for Brave: "…
   wants to open ADDRESS in Brave. Open it?". One question at a time, shared with
   `browser_open`'s: another call that needs one meanwhile is refused, to try again.
-- **`y`** opens the page and answers at once, without waiting for the load. The page is the
+- **`y`** opens the page in a window split off the selected one, at the right if it is at least
+  160 columns wide, else below, as a transcript's address opens (ADR 0198,
+  `open_page_in_split`), the page named as the person's are; a window too small to split opens
+  nothing, and the agent is told. It answers at once, without waiting for the load. The page is the
   person's: the agent cannot read it, act on it or close it, and is told so, and that the
   person may lend it (`browser-lend-page`). **`n`**, or closing the question, refuses it; the
   author chose that the same address is asked about again the next time, not refused unasked.
