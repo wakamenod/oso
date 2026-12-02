@@ -18,6 +18,9 @@
 #       its name, an annotated tag that names itself TAG and points at a commit, an ssh
 #       signature that SIGNERS allows, and N above LAST. Prints the commit's id. Builds
 #       nothing; dist-build-test.sh tests it.
+#   dist-build.sh dot-names
+#       The names starting with `.` that the dist user's home may hold, one a line: those macOS
+#       and a shell make. Any other stops a build; `dist-setup.sh clean-home` moves them away.
 #
 # /bin/bash, not `env bash`: the build runs before any PATH of its own is trusted.
 set -euo pipefail
@@ -82,6 +85,13 @@ check_tag() {
     echo "$object"
 }
 
+# The names starting with `.` the home may hold, which no build's tool reads: macOS's, Finder's
+# and a shell's history.
+dot_names() {
+    printf '%s\n' .CFUserTextEncoding .DS_Store .Trash .sh_history .bash_history .zsh_history \
+        .zsh_sessions .lesshst
+}
+
 # Root owns it and nobody else can write it, so `dist` cannot change it.
 root_only() {
     local owner mode
@@ -144,11 +154,8 @@ build() {
     # a build could leave for the next: only those macOS and a shell make may be there.
     for key in "$HOME"/.[!.]* "$HOME"/..?*; do
         [ -e "$key" ] || [ -L "$key" ] || continue
-        case ${key##*/} in
-            .CFUserTextEncoding | .DS_Store | .Trash | .sh_history | .bash_history \
-                | .zsh_history | .zsh_sessions | .lesshst) ;;
-            *) die "$key is there: a build's tools may read it; an admin looks and removes it" ;;
-        esac
+        dot_names | grep -qxF -- "${key##*/}" \
+            || die "$key is there: a build's tools may read it; an admin moves it away (dist-setup.sh clean-home)"
     done
     export CARGO_HOME=$work/cargo OSO_VENDOR_DIR=$work/vendor TMPDIR=$work/tmp \
         ZIG_GLOBAL_CACHE_DIR=$work/zig-global ZIG_LOCAL_CACHE_DIR=$work/zig-local \
@@ -199,5 +206,6 @@ case "${1:-}:$#" in
             *) build ;;
         esac ;;
     check-tag:6) shift; check_tag "$@" ;;
+    dot-names:1) dot_names ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac

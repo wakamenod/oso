@@ -106,4 +106,23 @@ expect "a last that is no number" 1 "" "'4x' is not a number" dist-5 4x
 mkdir "$tmp/work-$((runs + 1))"
 expect "the directory is there already" 1 "" "work-$((runs + 1)) is there already" dist-5
 
+# dot-names is a word of the script's arguments, never of the forced command: from ssh, it is
+# taken as a tag and refused, and prints nothing.
+names=$(bash "$here/dist-build.sh" dot-names)
+if grep -qxF .CFUserTextEncoding <<< "$names" && grep -qxF .Trash <<< "$names"; then
+    echo "ok   dot-names lists what the home may hold"
+else
+    echo "FAIL dot-names lists what the home may hold: [$names]"
+    failed=1
+fi
+got_status=0
+got_out=$(SSH_ORIGINAL_COMMAND=dot-names bash "$here/dist-build.sh" < /dev/null 2>"$tmp/err") \
+    || got_status=$?
+if [ "$got_status" = 1 ] && [ -z "$got_out" ] && grep -q '^error:' "$tmp/err"; then
+    echo "ok   dot-names from ssh is refused"
+else
+    echo "FAIL dot-names from ssh: status $got_status, stdout [$got_out], stderr [$(cat "$tmp/err")]"
+    failed=1
+fi
+
 exit "$failed"
