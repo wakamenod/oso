@@ -28,6 +28,11 @@
 	<string>public.app-category.developer-tools</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<!-- No Chromium switch keeps a page's sign-in (WebAuthn's hybrid transport) from asking
+	     macOS for Bluetooth, and without this key macOS ends oso when it asks (ADR 0206,
+	     "Bluetooth"). oso's other privacy uses need none: see that section. -->
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>oso's browser does not use Bluetooth, so please choose Don't Allow.</string>
 	<key>LSEnvironment</key>
 	<dict>
 		<key>OSO_LAUNCHED_AS_APP</key>

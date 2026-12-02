@@ -1905,7 +1905,12 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
 - **What a page may ask.** Certificate errors are refused, with no way past them. Other schemes
   (`mailto:`, an app's scheme) are refused, and the echo area says which. Camera, microphone,
   location, notifications, screen capture, USB, MIDI and clipboard reads are refused without
-  asking, so the bundle needs no usage-description key. JavaScript dialogs and HTTP
+  asking, before Chromium asks macOS, so they need no usage-description key. Bluetooth does:
+  WebAuthn's hybrid transport asks macOS for it, with no Chromium switch to stop it and a
+  Chromium guard that takes a self-responsible process for Chrome, and without the key macOS
+  ends oso. The bundle's text tells the person to refuse; Web Bluetooth, digital credentials
+  and Web Serial, the other ways a page reaches Bluetooth, are off (ADR 0206, "Bluetooth").
+  JavaScript dialogs and HTTP
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
   person answers (B4e): they open only while the page is selected and oso has the keyboard,
   their first 500 ms of keys dropped and no macro replay answering them; a dialog names the
