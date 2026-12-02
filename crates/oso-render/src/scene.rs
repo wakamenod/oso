@@ -46,16 +46,16 @@ mod panel;
 mod rules;
 mod text_pane;
 
-use boxes::{draw_divider, fill_cursor, line_width, masked_cursor, outline, outline_others};
+use boxes::{draw_divider, fill_cursor, line_width, outline, outline_others, pane_cursor};
 
 use bands::fill_bands;
 use highlight::{CellRows, RowFaces};
-use image_pane::draw_image;
+use image_pane::{draw_icons, draw_image};
 use labels::{Covered, Keys, Over, draw_labels};
 use marks::{Fade, draw_signs};
 
 use rules::{between, draw_rule, draw_rules};
-use text_pane::{cursor_cells, draw_fills, draw_text, preedit_lines, underline_preedit};
+use text_pane::{draw_fills, draw_text, preedit_lines, underline_preedit};
 
 /// Where a frame's glyphs come from, as an atlas gives them.
 pub(crate) trait GlyphSource {
@@ -436,16 +436,7 @@ fn draw_pane<G: GlyphSource>(
     let unscrolled = Layout::new(metrics, pane.region, ViewTop::default());
     // A text pane's cursor box is filled last, over its background and boxes, and
     // none of them can take its place.
-    let cursor = match &pane.content {
-        PaneContent::Text(view) => cursor_cells(view, pane.region),
-        PaneContent::Masked(masked) => masked_cursor(masked, pane.region),
-        PaneContent::Lines(_)
-        | PaneContent::Divider
-        | PaneContent::Grid(_)
-        | PaneContent::Signs(_)
-        | PaneContent::Rule { .. }
-        | PaneContent::Image(_) => None,
-    };
+    let cursor = pane_cursor(pane);
     let hollow = matches!(&pane.content, PaneContent::Text(view) if view.cursor_style == CursorStyle::Hollow);
     let held = held_rects(pane, cursor, hollow);
     draws.held += held;
@@ -484,9 +475,10 @@ fn draw_pane<G: GlyphSource>(
             let layout = between(layout, pane.rules, metrics);
             draw_lines(draws, lines, &layout, rows_shown, rows, system, glyphs);
         }
-        PaneContent::Divider | PaneContent::Signs(_) | PaneContent::Rule { .. } => {
-            draw_shapes(draws, pane, &unscrolled, metrics);
-        }
+        PaneContent::Divider
+        | PaneContent::Signs(_)
+        | PaneContent::Rule { .. }
+        | PaneContent::Icons(_) => draw_shapes(draws, pane, &unscrolled, metrics),
         PaneContent::Image(view) => draw_image(draws, view, &unscrolled, pane.region),
         PaneContent::Grid(view) => {
             let layout = (&unscrolled, held, metrics);
@@ -532,11 +524,12 @@ fn draw_behind(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: Cel
     }
 }
 
-/// Draws a pane whose content has no text in `layout`.
+/// Draws a pane whose content has no text in `layout`: shapes, or a list's icons.
 fn draw_shapes(draws: &mut Draws, pane: &Pane<'_>, layout: &Layout, metrics: CellMetrics) {
     match pane.content {
         PaneContent::Divider => draw_divider(draws, layout, pane.region),
         PaneContent::Signs(signs) => draw_signs(draws, signs, layout, pane.region),
+        PaneContent::Icons(icons) => draw_icons(draws, icons, layout, pane.region),
         PaneContent::Rule { ink, above, below } => {
             draw_rule(draws, layout, pane.region, [above, ink, below], metrics);
         }

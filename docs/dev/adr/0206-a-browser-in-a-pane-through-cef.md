@@ -2681,5 +2681,13 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
   selected the other window, which showed it. `k` on the agent's page closed it, the next row
   chosen; `q` and `C-g` closed the float, its buffer gone; `T` on a page opened it, and the
   dev socket's state named the float's buffer and none of its rows.
+- **Icons in the rows** (the second pull request): `oso-render` draws a column of small
+  pictures, `PaneContent::Icons`, one a row from its pane's top, each as large as fits the row's
+  height and the pane's width, to scale and centred, on whole pixels; a row with none shows
+  nothing. A frame draws at most 64 pictures, up from 16, the windows' snapshots and a list's
+  icons together, each its own texture, dropped once no pane shows it. The list of pages gives
+  each page's icon, once one came (`Page::icon`, the third pull request's), to the frame for
+  the lines it wrote (`draw::Beneath::icons`), and the float draws them over each line's first
+  two cells, where the row then has no letter. A buffer float of another mode draws none.
 - **New public items:** in oso-core, `Mode::PageList`, `BrowserRequest::ListPages`,
-  `BrowserRequest::PageList` and `PageListAct`.
+  `BrowserRequest::PageList` and `PageListAct`; in oso-render, `PaneContent::Icons`.

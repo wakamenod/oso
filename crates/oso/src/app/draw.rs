@@ -17,7 +17,7 @@ use std::time::Instant;
 use oso_core::editor::{Editor, MatchCells, Status};
 use oso_core::frame::CellRect;
 use oso_core::window::{Screen, WindowId};
-use oso_render::{Face, GridRow, Pane, Redraw, RenderState};
+use oso_render::{Face, GridRow, Pane, PaneImage, Redraw, RenderState};
 
 use super::App;
 use super::shell::{Loop, Window};
@@ -72,6 +72,9 @@ pub(super) struct Cells {
     pub(super) covered: Vec<WindowId>,
 }
 
+/// The cells a list's icon takes at the start of its line, in a buffer float (ADR 0206).
+pub(super) const LIST_ICON_CELLS: usize = 2;
+
 /// The rows of the floats over the tiled panes and under a prompt's, kept from frame to frame.
 #[derive(Default)]
 struct Beneath {
@@ -81,6 +84,9 @@ struct Beneath {
     hover_named: Vec<CellRect>,
     /// A float that shows a buffer (ADR 0193).
     buffer_float: Screen,
+    /// The pictures of its lines, from its first, which the host gives: the open web pages'
+    /// icons (ADR 0206). Empty for a float with none.
+    icons: Vec<Option<PaneImage>>,
 }
 
 /// `room`'s allocation, emptied, for elements that differ from its own only in their
@@ -213,7 +219,8 @@ pub(super) fn with_frame<R>(
 
 /// The floats over the tiled panes and under a prompt's, into `list`: a description at point,
 /// which a prompt closes anyway, and a buffer float, which a prompt or a menu, `menu_shown`,
-/// hides (ADR 0138, ADR 0193), the floating terminal's with its grid from `drawn` (ADR 0202).
+/// hides (ADR 0138, ADR 0193), the floating terminal's with its grid from `drawn` (ADR 0202),
+/// and a list's icons beside its lines (ADR 0206).
 fn floats_beneath_prompt<'a>(
     editor: &'a Editor,
     beneath: &'a Beneath,
@@ -223,7 +230,7 @@ fn floats_beneath_prompt<'a>(
 ) {
     float::hover_panes(editor, (&beneath.hover, &beneath.hover_named), list);
     let shown = (&beneath.buffer_float, &drawn.terminals, menu_shown);
-    float::buffer_float_panes(editor, shown, list);
+    float::buffer_float_panes(editor, shown, &beneath.icons, list);
 }
 
 /// What a frame's first footer says, for the dev socket (ADR 0170).
@@ -389,16 +396,19 @@ impl App {
     }
 
     /// Before a frame: gives it the windows web pages' views cover, and what shows there
-    /// (ADR 0206, B3c).
+    /// (ADR 0206, B3c), and the icons of the list of pages, while its float is open.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     fn give_page_draws(&mut self) {
         let Some(view) = self.view.as_mut() else {
             return;
         };
         let mut pages = std::mem::take(&mut view.cells.pages);
+        let mut icons = std::mem::take(&mut view.cells.beneath.icons);
         self.page_draws(&mut pages);
+        self.page_list_icons(&mut icons);
         if let Some(view) = self.view.as_mut() {
             view.cells.pages = pages;
+            view.cells.beneath.icons = icons;
         }
     }
 
@@ -569,6 +579,7 @@ mod tests {
                             | PaneContent::Signs(_)
                             | PaneContent::Rule { .. }
                             | PaneContent::Image(_)
+                            | PaneContent::Icons(_)
                             | PaneContent::Divider => Vec::new(),
                             PaneContent::Lines(lines) => lines[0]
                                 .iter()
@@ -1014,6 +1025,7 @@ mod tests {
                         PaneContent::Masked(_) => String::new(),
                         PaneContent::Grid(_) => "grid".to_owned(),
                         PaneContent::Image(_) => "image".to_owned(),
+                        PaneContent::Icons(icons) => format!("icons {}", icons.len()),
                         PaneContent::Signs(signs) => format!("signs {signs:?}"),
                     };
                     (pane.id, pane.region, pane.background, what)

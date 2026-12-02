@@ -7,7 +7,9 @@
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
 
-use super::{Look, Row, Shown, Size, Whose, draw, scrolled};
+use oso_render::PaneImage;
+
+use super::{Icon, Look, Row, Shown, Size, Whose, draw, scrolled};
 
 /// A buffer's id, the `n`th of a new editor's.
 fn id(n: u64) -> BufferId {
@@ -26,6 +28,7 @@ fn row(n: u64, title: &str, address: &str) -> Row {
         address: address.into(),
         whose: Whose::Person,
         shown: Shown::Nowhere,
+        icon: None,
     }
 }
 
@@ -118,4 +121,23 @@ fn an_address_with_no_plain_host_has_a_dot_for_its_icon() {
     let lines = lines(&drawn.text);
     assert!(lines[0].starts_with("D "), "{:?}", lines[0]);
     assert!(lines[1].starts_with("A "), "{:?}", lines[1]);
+}
+
+#[test]
+fn a_row_with_an_icon_leaves_its_cells_blank_for_it() {
+    let mut rows = [
+        row(1, "Docs", "https://docs.rs/regex"),
+        row(2, "Example", "https://example.com/"),
+    ];
+    rows[0].icon = Some(Icon(PaneImage {
+        id: 1,
+        version: 1,
+        width: 1,
+        height: 1,
+        pixels: std::sync::Arc::from(vec![0, 0, 0, 255]),
+    }));
+    let drawn = draw(&rows, 1, 0, SIZE);
+    let lines = lines(&drawn.text);
+    assert_eq!(lines[0], "   Docs     https://docs.rs/regex");
+    assert_eq!(lines[1], "E  Example  https://example.com/");
 }

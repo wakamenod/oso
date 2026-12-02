@@ -1,7 +1,7 @@
-//! Pictures panes show (ADR 0206, B3c), such as a web page's snapshot under a float: one
-//! texture each, kept by the picture's id while panes show it and uploaded again when its
-//! version changes, and one instanced quad a picture, drawn over the layer's rectangles and
-//! under its text.
+//! Pictures panes show (ADR 0206, B3c), such as a web page's snapshot under a float or a page's
+//! icon in a list: one texture each, kept by the picture's id while panes show it and uploaded
+//! again when its version changes, and one instanced quad a picture, drawn over the layer's
+//! rectangles and under its text.
 //!
 //! Must not depend on: `text`, `scene` or `paint`; it knows pictures and textures.
 //!
@@ -17,8 +17,9 @@ use wgpu::util::DeviceExt;
 use crate::pane::PaneImage;
 use crate::shape::Uniforms;
 
-/// The most pictures a frame draws: one a window at most.
-pub(crate) const MAX_IMAGES: usize = 16;
+/// The most pictures a frame draws: a page's snapshot a window, and a list's icons, which a
+/// float shows a row each (ADR 0206).
+pub(crate) const MAX_IMAGES: usize = 64;
 
 /// A picture as the GPU takes it (see `image.wgsl`).
 #[repr(C)]

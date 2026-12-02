@@ -73,6 +73,8 @@ pub(super) struct Page {
     /// page that was: its buffer is named `*web*` whatever it shows, it is never in the
     /// history, and what the echo area says of it is withheld from the channel.
     pub(super) withheld: bool,
+    /// Its icon, as the list of pages draws it, once one came.
+    pub(super) icon: Option<oso_render::PaneImage>,
 }
 
 impl Page {
@@ -98,6 +100,7 @@ impl Page {
             agent: None,
             loan: None,
             withheld: false,
+            icon: None,
         }
     }
 
@@ -656,6 +659,7 @@ mod tests {
             agent: None,
             loan: None,
             withheld: false,
+            icon: None,
         }
     }
 
