@@ -76,6 +76,25 @@ pub(super) use start::Loaded;
 /// With no page, CEF is called only when it asks (B2): a call can hold the main thread 10 ms.
 const PUMP_FALLBACK: Duration = Duration::from_millis(1000 / 30);
 
+/// How the echo area says what a page or Brave opens: `Shown`, as the browser's own commands
+/// say it, or `Withheld`, out of what the channel reads, for an address out of a buffer withheld
+/// from agents, as a native session's reply (ADR 0198).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Echo {
+    Shown,
+    Withheld,
+}
+
+impl App {
+    /// Says `said` in the echo area as `echo` says.
+    pub(super) fn echo_as(&mut self, echo: Echo, said: String) {
+        match echo {
+            Echo::Shown => self.editor.echo(said),
+            Echo::Withheld => self.editor.echo_withheld_text(said),
+        }
+    }
+}
+
 /// What a thread tells the UI thread of the browser.
 #[derive(Debug)]
 pub enum Told {
@@ -101,8 +120,8 @@ pub enum Told {
     PageText(Result<Box<text::Built>, &'static str>),
     /// An agent's page's text or tree was read and shaped, or why it could not be (B6a).
     AgentRead(Box<agent::Done>),
-    /// A site's page opened in Brave, or did not, as the echo area says it (B4f).
-    Brave(String),
+    /// A site's page opened in Brave, or did not, as the echo area says it (B4f), and how.
+    Brave { said: String, echo: Echo },
     /// The restart's thread is about to swap a CEF build into `oso.app`: CEF is to end first,
     /// and the answer says whether it did (B2).
     EndForSwap(std::sync::mpsc::Sender<Result<(), String>>),
@@ -300,8 +319,8 @@ impl App {
             Told::DownloadPlaced(placed) => self.download_placed(placed),
             Told::FileChecked(checked) => self.page_file_checked(checked),
             Told::EndForSwap(reply) => self.end_browser_for_swap(reply),
-            Told::Brave(said) => {
-                self.editor.echo(said);
+            Told::Brave { said, echo } => {
+                self.echo_as(echo, said);
                 self.request_redraw();
             }
         }
@@ -482,8 +501,9 @@ impl App {
         let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id)) else {
             return;
         };
-        // An agent's page is never in the history (B6a).
-        if page.loading.is_none() && page.agent.is_none() {
+        // An agent's page is never in the history (B6a), nor one opened from text withheld
+        // from agents (ADR 0198).
+        if page.loading.is_none() && page.agent.is_none() && !page.withheld {
             let (address, title) = page.carried();
             self.browser.history.visit(address, title);
         }
@@ -495,6 +515,7 @@ impl App {
         let engine = self.browser.engine.borrow();
         if let Some(page) = (engine.pages.iter()).find(|page| page.id == Some(id))
             && page.agent.is_none()
+            && !page.withheld
         {
             let (address, title) = page.carried();
             self.browser.history.retitle(address, title);

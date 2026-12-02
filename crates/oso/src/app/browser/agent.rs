@@ -226,7 +226,7 @@ impl App {
                 return;
             }
             None => {
-                let buffer = self.open_page_buffer(address.clone());
+                let buffer = self.open_page_buffer(address.clone(), false);
                 if let Some(page) = self.browser.engine.borrow_mut().pages.last_mut() {
                     page.agent = Some(connection);
                 }

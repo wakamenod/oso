@@ -125,7 +125,7 @@ impl App {
                 .echo("That is no page of an extension the browser loaded");
             return;
         };
-        let buffer = self.open_page_buffer(address);
+        let buffer = self.open_page_buffer(address, false);
         self.editor.show(buffer);
         self.request_redraw();
     }
@@ -147,7 +147,7 @@ impl App {
                 let Some(other) = self.other_window() else {
                     return;
                 };
-                let buffer = self.open_page_buffer(address);
+                let buffer = self.open_page_buffer(address, false);
                 self.editor.show_in(other, buffer);
                 self.editor.echo(said);
                 self.request_redraw();

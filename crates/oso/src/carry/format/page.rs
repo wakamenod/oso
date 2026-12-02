@@ -1,5 +1,5 @@
 //! A web page's buffer as a restart carries it (ADR 0206, B2c): its name, the address its page
-//! showed and its title, which the new instance puts back, to load when the buffer is shown.
+//! showed, its title and whether it is withheld from agents (ADR 0198), which the new instance puts back, to load when the buffer is shown.
 //! Nothing else of a page is carried: its history, its scroll and its forms stay behind.
 //!
 //! Must not depend on: `app`; this only reads the state.
@@ -18,6 +18,9 @@ pub struct PageEntry {
     pub name: String,
     pub address: String,
     pub title: String,
+    /// Opened from text withheld from agents: false when an instance before this one left it
+    /// out.
+    pub withheld: bool,
 }
 
 /// The page `entry`, a buffer's, holds, if any.
@@ -37,6 +40,11 @@ pub(super) fn parse(entry: &Map<String, Value>) -> Result<Option<PageEntry>, Str
         name: text("name", MOST_NAME)?,
         address: text("address", MOST_ADDRESS)?,
         title: text("title", MOST_TITLE)?,
+        withheld: match page.get("withheld") {
+            None => false,
+            Some(Value::Bool(withheld)) => *withheld,
+            Some(_) => return Err("a page's withheld is not a boolean".into()),
+        },
     }))
 }
 
@@ -59,7 +67,22 @@ mod tests {
                 name: "*web: x*".into(),
                 address: "https://x/".into(),
                 title: "X".into(),
+                withheld: false,
             }))
+        );
+        // Withheld, as a page from a native session's reply is (ADR 0198).
+        assert_eq!(
+            read(entry(
+                json!({ "name": "*web*", "address": "http://x/", "title": "", "withheld": true })
+            ))
+            .map(|page| page.map(|page| page.withheld)),
+            Ok(Some(true))
+        );
+        assert!(
+            read(entry(
+                json!({ "name": "*web*", "address": "http://x/", "title": "", "withheld": 1 })
+            ))
+            .is_err()
         );
         assert!(read(entry(json!("https://x/"))).is_err());
         assert!(read(entry(json!({ "name": "*web*", "address": "https://x/" }))).is_err());

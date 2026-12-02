@@ -1,15 +1,26 @@
-//! The other window, for what a page opens beside itself (ADR 0206, B4b, B4c): a link `F` or a
-//! page's text follows, in a new page, and a page's text itself; and for a judge's page that
-//! `jejeje-browse-problem` opens beside the solution (ADR 0191). A frame with one window gets
-//! one below.
+//! The other window, for what a page opens beside itself (ADR 0206, B4b, B4c), and a window
+//! split off the selected one, for a page opened beside what the person reads (ADR 0198).
 //!
 //! Must not depend on: CEF or how a frame is drawn; this only picks windows and opens a page
 //! buffer.
+//!
+//! - **The other window:** a link `F` or a page's text follows, in a new page, and a page's
+//!   text itself; and a judge's page that `jejeje-browse-problem` opens beside the solution
+//!   (ADR 0191). A frame with one window gets one below.
+//! - **A split:** an address in a native session's reply opens in a window split off the
+//!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
+//!   below; the selection stays where it was, in the side window or a docked one too (ADR
+//!   0121, ADR 0170). A window too small to split opens nothing.
 
+use oso_core::editor::Editor;
 use oso_core::frame::Way;
 use oso_core::window::WindowId;
 
 use super::super::App;
+use super::Echo;
+
+/// The fewest columns of a window split at the right for a page, not below: two halves of 80.
+const PAGE_ACROSS: usize = 160;
 
 impl App {
     /// The window after the selected one, or a new one below it when the frame has one; the
@@ -31,25 +42,96 @@ impl App {
     /// staying, if it is an `http:` or `https:` address of at most 2 KiB that a page may open;
     /// the echo area names its host. A site for Brave opens there. Whether a page buffer opened.
     pub(in crate::app) fn open_page_in_other_window(&mut self, address: String) -> bool {
-        let fits = address.len() <= super::history::MAX_ADDRESS;
-        let web = address.starts_with("http://") || address.starts_with("https://");
-        if !fits || !web || !super::address::page_address(&address) {
-            self.editor.echo("The link is not one a page opens");
-            return false;
-        }
-        if self.sent_to_brave(&address) {
+        if !self.left_for_a_page(&address, Echo::Shown) {
             return false;
         }
         let Some(other) = self.other_window() else {
             return false;
         };
-        let host = super::names::host_of(&address);
-        let buffer = self.open_page_buffer(address);
-        self.editor.show_in(other, buffer);
-        if let Some(host) = host {
-            self.editor.echo(format!("Opening {host}"));
-        }
-        self.request_redraw();
+        self.show_new_page(other, address, Echo::Shown, None);
         true
     }
+
+    /// Opens `address` in a new page buffer shown in a new window split off the selected one,
+    /// at the right or below ([`split_for_page`]), the selection staying, if it is an `http:` or
+    /// `https:` address of at most 2 KiB that a page may open. A site for Brave opens there,
+    /// and no window is split. The echo area says `said`, else the host, as `echo` says; a
+    /// window too small to split opens nothing. Whether a page buffer opened.
+    pub(in crate::app) fn open_page_in_split(
+        &mut self,
+        address: String,
+        echo: Echo,
+        said: Option<String>,
+    ) -> bool {
+        if !self.left_for_a_page(&address, echo) {
+            return false;
+        }
+        let Some(split) = split_for_page(&mut self.editor) else {
+            self.echo_as(echo, "No room to split the window for the page".into());
+            return false;
+        };
+        self.show_new_page(split, address, echo, said);
+        true
+    }
+
+    /// Whether a page here is still to open `address`: not if it is not one a link's page
+    /// opens, which the echo area says, nor if its site is for Brave, which this starts.
+    fn left_for_a_page(&mut self, address: &str, echo: Echo) -> bool {
+        let fits = address.len() <= super::history::MAX_ADDRESS;
+        let web = address.starts_with("http://") || address.starts_with("https://");
+        if !fits || !web || !super::address::page_address(address) {
+            self.echo_as(echo, "The link is not one a page opens".into());
+            return false;
+        }
+        !self.sent_to_brave_saying(address, echo)
+    }
+
+    /// Shows a new page buffer for `address` in `window`; the echo area says `said`, else the
+    /// host, as `echo` says.
+    fn show_new_page(
+        &mut self,
+        window: WindowId,
+        address: String,
+        echo: Echo,
+        said: Option<String>,
+    ) {
+        let said =
+            said.or_else(|| super::names::host_of(&address).map(|host| format!("Opening {host}")));
+        let buffer = self.open_page_buffer(address, echo == Echo::Withheld);
+        self.editor.show_in(window, buffer);
+        if let Some(said) = said {
+            self.echo_as(echo, said);
+        }
+        self.request_redraw();
+    }
 }
+
+/// Splits the window the selected one stands for, the tree's (ADR 0121, ADR 0170), at the
+/// right if it is at least [`PAGE_ACROSS`] columns wide, else below, and selects again the
+/// window selected before, as a split from the side window or a docked one selects the tree's.
+/// The new window, or none when there is no room, which the log says.
+fn split_for_page(editor: &mut Editor) -> Option<WindowId> {
+    let here = editor.window().id();
+    let columns =
+        (editor.frame().regions(editor.tree_window())).map_or(0, |regions| regions.area().columns);
+    let way = if columns >= PAGE_ACROSS {
+        Way::Across
+    } else {
+        Way::Down
+    };
+    let split = match editor.split_window(way, false) {
+        Ok(split) => split,
+        Err(error) => {
+            log::debug!("no window split for a page: {error}");
+            return None;
+        }
+    };
+    if editor.window().id() != here {
+        editor.select_window(here);
+    }
+    Some(split)
+}
+
+#[cfg(test)]
+#[path = "other_tests.rs"]
+mod tests;

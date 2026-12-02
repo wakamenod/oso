@@ -1,6 +1,6 @@
 # 0198. Opening links and paths in a native transcript
 
-- Status: Accepted (the author, 2026-11-29), amended by 0207
+- Status: Accepted (the author, 2026-11-29), amended by 0207 and on 2026-12-02 (addresses in oso's browser)
 - Date: 2026-11-29
 
 ## Context
@@ -58,6 +58,27 @@ conversation. ECC is GPL: its behaviour was read, and none of its code is here.
 - **The echo area** says what was opened, copied or not found with `echo_withheld_text`: out of
   `*Messages*`, the log and the channel's reads, as the text comes from a withheld buffer.
 - **Public item:** `oso_core::editor::NativeAction::Visit(usize)`, the byte of point's line.
+- **Addresses in oso's browser** (2026-12-02, the author's ask): in a build with the browser
+  ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md)), a plain `https` address and a plain
+  `http` one, as plain as its `https` twin, a loopback one too, open in a new page buffer in
+  the person's context, in a window split off the transcript's: at the right if that window is
+  at least 160 columns wide, else below. The selection stays in the transcript, or in the side
+  window or the composer if one of them was selected (ADR 0121, ADR 0170), whose split is the
+  tree's or the host's; a window too small to split opens nothing. A site on
+  `[browser] brave_sites` opens in Brave, and no window is split; the first page starts CEF, as
+  for `browser-open` (`App::open_page_in_split`). What the echo area says of it, here and of
+  Brave, goes there withheld from the channel, as above. Such a page, and a new window it
+  opens, is named `*web*` whatever it shows, never after its host, as the channel lists buffers'
+  names; it is never in the browser's history; and an `oso-restart` carries that with it.
+  Another address is only said, and paths open as before. A build without the browser keeps
+  the opener and the copy above, and `open_address`, whose version for that build makes the
+  one call to `open_link_unlogged` the openers guard finds in the file.
+- **What is copied, not opened** (2026-12-02, in both builds): a link's hidden target that is
+  `http` (words that show it whole hide nothing), which would reach this machine or its
+  network with no address shown first; and an address whose host a browser reads as another
+  than it shows, one with a `%` escape or a number but four decimal parts, each at most 255
+  and with no leading zero (`http://2130706433/`, `http://0x7f.1/` and `http://127.1/` are
+  all `127.0.0.1`). The echo area says why.
 
 ## Changes to accepted ADRs
 

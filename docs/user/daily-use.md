@@ -1039,7 +1039,9 @@ question's header and your answer (`Scope → The whole workspace · Lang → Ru
 window's edge; `TAB` opens it on the whole questions, their options and your answers. In the
 session's buffer, `TAB` folds
 or unfolds the row at point, `RET` on an address in a reply opens it in your browser (an
-`http` one is copied) and on a file's path opens the file in the next window, at the line written
+`http` one is copied; in a build with oso's browser, both open there, in a window split off the
+transcript's, at the right of a wide one, and the transcript stays selected; an `http` address
+hidden behind a link's words, or one whose host is written as a bare number, is copied instead) and on a file's path opens the file in the next window, at the line written
 after it, and elsewhere shows a tool call's whole result in `*result: NAME*`, which agents cannot
 read, `w` copies a reply as the Markdown Claude wrote, `n` and `p` move between
 your messages, and `]` and `[` between tool rows and the lines of folded turns. Replies show without their Markdown's marks,

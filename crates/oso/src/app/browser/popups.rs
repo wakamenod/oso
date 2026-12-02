@@ -17,7 +17,7 @@ use oso_core::buffer::BufferId;
 
 use super::super::App;
 use super::names::host_of;
-use super::{Phase, points};
+use super::{Echo, Phase, points};
 
 impl App {
     /// After each event: sets a spare view aside for a page's next new window, if CEF runs and
@@ -67,17 +67,30 @@ impl App {
         };
         log::debug!("the browser's page {opener:?} opened {id:?}");
         let host = opened_from(&address, self.host_of_page(opener));
-        let buffer = self.adopt_page_buffer(address, id, spare);
+        // A new window of a page opened from withheld text is withheld too (ADR 0198).
+        let withheld = self.page_withheld(opener);
+        let buffer = self.adopt_page_buffer(address, (id, spare), withheld);
         if let Some(other) = self.other_window() {
             self.editor.show_in(other, buffer);
             if foreground {
                 self.editor.select_window(other);
             }
         }
-        self.editor.echo(format!("Opened a window from {host}"));
+        let echo = if withheld {
+            Echo::Withheld
+        } else {
+            Echo::Shown
+        };
+        self.echo_as(echo, format!("Opened a window from {host}"));
         self.keep_popup_spare();
         self.sync_pages();
         self.request_redraw();
+    }
+
+    /// Whether `page` was opened from text withheld from agents, or by a page that was.
+    pub(super) fn page_withheld(&self, page: PageId) -> bool {
+        let engine = self.browser.engine.borrow();
+        (engine.pages.iter()).any(|shown| shown.id == Some(page) && shown.withheld)
     }
 
     /// The host of the address `page` shows, in ASCII.

@@ -1,5 +1,5 @@
 //! The page buffers an `oso-restart` carries (ADR 0206, B2c, the author's V4): each as its
-//! buffer's name, its page's address and its title, added to the state's buffers once the
+//! buffer's name, its page's address and its title, and whether it is withheld (ADR 0198), added to the state's buffers once the
 //! state is exported, and made again in the new instance, where a page loads when its buffer is
 //! shown, once the instance before has gone. Nothing else of a page is carried, and the state
 //! goes only over the restart's pair or the dev socket, never to disk.
@@ -25,7 +25,12 @@ impl App {
                 .filter_map(|page| {
                     let name = self.editor.buffer(page.buffer)?.name();
                     let (address, title) = page.carried();
-                    let entry = json!({ "name": name, "address": address, "title": title });
+                    let entry = json!({
+                        "name": name,
+                        "address": address,
+                        "title": title,
+                        "withheld": page.withheld,
+                    });
                     Some((page.buffer, entry))
                 })
                 .collect()
@@ -53,7 +58,8 @@ impl App {
     ) -> BufferId {
         let buffer = self.editor.add_page_buffer(&entry.name);
         added.push(buffer);
-        let page = Page::new(buffer, entry.address, entry.title);
+        let mut page = Page::new(buffer, entry.address, entry.title);
+        page.withheld = entry.withheld;
         self.browser.engine.borrow_mut().pages.push(page);
         buffer
     }
