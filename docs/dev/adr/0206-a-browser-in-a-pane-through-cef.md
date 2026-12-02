@@ -2458,7 +2458,8 @@ that told the person it had "opened" a pull request it could not show was the re
   person's own machine, with no user or password and a host of plain ASCII
   (`oso_browser::agent_host`), all of it printable ASCII with no space or backslash, its host
   and port at most 100 characters and what comes after them at most 120: an agent
-  percent-encodes the rest. `[browser] agent_sites` and the hosts let agents open play no part.
+  percent-encodes the rest. The cap on the host, the orchestrator's (2026-12-02), keeps a long
+  host from pushing the path out of the question's three rows. `[browser] agent_sites` and the hosts let agents open play no part.
   A site for Brave opens in Brave, as the person's link would.
 - **The question**, the channel's as B6a's (opened once the person is free, answered only
   after a quiet moment, closed when its connection goes), names the agent as a lending does
