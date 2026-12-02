@@ -3468,6 +3468,7 @@ pub fn oso_core::editor::Editor::take_terminal_requests(&mut self) -> alloc::vec
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::agent_channel(&self) -> oso_core::editor::AgentChannel
 pub fn oso_core::editor::Editor::agent_log(&mut self, &str)
+pub fn oso_core::editor::Editor::agent_question_fits(&self, &str, [&'static str; 2]) -> bool
 pub fn oso_core::editor::Editor::allow_agent(&mut self)
 pub fn oso_core::editor::Editor::ask_for_agent(&mut self, impl core::convert::Into<alloc::string::String>, &'static str, [&'static str; 2]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::browser_log(&mut self, &str)

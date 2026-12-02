@@ -19,6 +19,7 @@
 //!   its connection goes.
 //! - Only `browser_open` asks: a link, a redirect or a frame off the list is stopped and told,
 //!   and the agent may `browser_open` the address to ask.
+//! - `browser_show`'s question (`show`) waits here too, one at a time with these.
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -46,14 +47,24 @@ const REMEMBER_VERBS: [&str; 2] = ["remember", "refuse"];
 /// The most hosts refused to connections kept.
 const MOST_REFUSED_HOSTS: usize = 256;
 
-/// A `browser_open` that waits for the person.
+/// A `browser_open` or a `browser_show` that waits for the person.
 pub(in crate::app) struct Asked {
     pub(in crate::app) connection: Connection,
     pub(in crate::app) address: String,
-    pub(in crate::app) page: Option<u64>,
     pub(in crate::app) reply: Sender<Reply>,
-    /// The host off the list the person is asked to let agents open, if any.
-    pub(in crate::app) host: Option<String>,
+    pub(in crate::app) wants: Wants,
+}
+
+/// What the agent asked for.
+pub(in crate::app) enum Wants {
+    /// To open the address in its page `page`, or a new one, and if `host` is given, to open
+    /// that host off the list.
+    Open {
+        page: Option<u64>,
+        host: Option<String>,
+    },
+    /// To show the person the address, of `host`, in a page of their own, or in Brave.
+    Show { host: String, brave: bool },
 }
 
 /// The question, before and while it is asked.
@@ -131,7 +142,15 @@ impl App {
     /// The question about `asked`: what it says, and the verbs after `y` and `n`.
     fn question_of(&self, asked: &Asked) -> (String, [&'static str; 2]) {
         let off = matches!(self.browser.engine.borrow().phase, Phase::Off);
-        let Some(host) = &asked.host else {
+        let host = match &asked.wants {
+            Wants::Open { host, .. } => host,
+            Wants::Show { brave, .. } => {
+                let name = self.agent_named(asked.connection);
+                let label = super::show::question(&name, &asked.address, off && !brave, *brave);
+                return (label, super::show::VERBS);
+            }
+        };
+        let Some(host) = host else {
             let host = super::super::names::host_of(&asked.address)
                 .unwrap_or_else(|| "a listed site".into());
             let label = format!("An agent asks to start the browser for {host}. Start it?");
@@ -159,6 +178,14 @@ impl App {
                 return;
             }
             let (label, verbs) = self.question_of(&question.asked);
+            // An address shown is shown whole, or not asked about.
+            let shows = matches!(question.asked.wants, Wants::Show { .. });
+            if shows && !self.editor.agent_question_fits(&label, verbs) {
+                if let Some(question) = self.browser.agent.start.take() {
+                    self.agent_show_too_long(question.asked);
+                }
+                return;
+            }
             match (self.editor).ask_for_agent(label, "agent-channel-allow", verbs) {
                 Ok(id) => {
                     let connection = question.asked.connection;
@@ -192,7 +219,13 @@ impl App {
     /// The person said `y`: the host is kept, the browser starts if it has not, and the page
     /// opens.
     fn agent_allowed(&mut self, asked: Asked) {
-        match &asked.host {
+        let (page, host) = match asked.wants {
+            Wants::Open { page, host } => (page, host),
+            Wants::Show { host, brave } => {
+                return self.agent_shown(asked.address, &host, brave, asked.reply);
+            }
+        };
+        match &host {
             Some(host) => {
                 let kept = self.browser.agent.remembered.add(host);
                 self.agent_log(&format!("browser_open: the person let agents open {host}"));
@@ -209,14 +242,23 @@ impl App {
             }
             None => self.agent_log("browser_open: the person started the browser"),
         }
-        self.agent_open_now(asked.connection, asked.address, asked.page, asked.reply);
+        self.agent_open_now(asked.connection, asked.address, page, asked.reply);
     }
 
     /// The person said `n`, or closed the question: a host is refused the connection unasked
     /// from now on.
     fn agent_refused(&mut self, asked: Asked) {
-        let why = match &asked.host {
-            Some(host) => {
+        let why = match &asked.wants {
+            Wants::Show { host, .. } => {
+                self.agent_log(&format!("browser_show: the person refused {host}"));
+                format!(
+                    "the person refused to see {}; that is their decision: do not reach it another way",
+                    asked.address
+                )
+            }
+            Wants::Open {
+                host: Some(host), ..
+            } => {
                 let refused = &mut self.browser.agent.refused_hosts;
                 if refused.len() >= MOST_REFUSED_HOSTS {
                     refused.remove(0);
@@ -227,7 +269,7 @@ impl App {
                     "the person refused agents {host}; that is their decision: do not reach it another way"
                 )
             }
-            None => {
+            Wants::Open { host: None, .. } => {
                 self.agent_log("browser_open: the person did not start the browser");
                 REFUSED.into()
             }

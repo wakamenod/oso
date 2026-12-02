@@ -8,7 +8,7 @@
 
 use super::Editor;
 use crate::buffer::{Buffer, BufferId};
-use crate::minibuffer::{PromptError, PromptId};
+use crate::minibuffer::{self, Kind, PromptError, PromptId};
 
 /// The name of the internal buffer that lists the channel's requests.
 pub(crate) const AGENT_LOG: &str = "*Agent*";
@@ -16,6 +16,26 @@ pub(crate) const AGENT_LOG: &str = "*Agent*";
 /// What a label of a prompt the channel caused starts with, after its depth, so that the
 /// person can tell it from oso's own.
 pub(crate) const AGENT_LABEL: &str = "Agent: ";
+
+/// The label a prompt of `kind` shows for `label`, at `depth` from 1: a question's ends with
+/// its keys, and one the channel caused, `from_agent`, starts with [`AGENT_LABEL`].
+pub(super) fn prompt_label(
+    mut label: String,
+    kind: Kind,
+    from_agent: bool,
+    depth: usize,
+) -> String {
+    if let Kind::Question { third, .. } = kind {
+        label.push_str(minibuffer::question_end(third.is_some()));
+    }
+    if from_agent {
+        label.insert_str(0, AGENT_LABEL);
+    }
+    if depth > 1 {
+        label = format!("[{depth}] {label}");
+    }
+    label
+}
 
 /// The most rows `*Agent*` keeps; the oldest goes first.
 pub(crate) const MAX_AGENT_LOG: usize = 1000;
@@ -126,6 +146,20 @@ impl Editor {
     ) -> Result<PromptId, PromptError> {
         self.agent.allowed = false;
         self.for_agent(|editor| editor.ask_with(question, yes, verbs))
+    }
+
+    /// Whether `question`, asked now with [`Self::ask_for_agent`] and `verbs`, would show whole
+    /// in the frame as it is, not cut with `…`: for a question whose every word the person
+    /// must see before answering, as an address an agent shows them (ADR 0206).
+    pub fn agent_question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
+        let kind = Kind::Question {
+            yes: "",
+            verbs,
+            third: None,
+            no: None,
+        };
+        let label = prompt_label(question.to_owned(), kind, true, self.prompts.len() + 1);
+        !minibuffer::layout(&self.frame, &label, kind, None).label_cut
     }
 
     /// Adds a row to `*Agent*`, which is made the first time. `row` is one line, which the

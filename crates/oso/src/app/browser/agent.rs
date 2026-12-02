@@ -26,6 +26,7 @@ mod lending;
 mod logging;
 mod reading;
 mod remembered;
+mod show;
 mod start;
 mod tree;
 
@@ -120,6 +121,7 @@ impl App {
             Call::Open { address, page } => {
                 return self.agent_open_page(connection, address, page, reply);
             }
+            Call::Show { address } => return self.agent_show(connection, address, reply),
             Call::Pages => Ok(self.agent_pages_listed(connection)),
             Call::Text { page, offset } => {
                 return self.agent_read(connection, page, reading::Kind::Text, offset, reply);
@@ -188,9 +190,8 @@ impl App {
             return self.ask_to_start_for_agent(start::Asked {
                 connection,
                 address,
-                page,
                 reply,
-                host,
+                wants: start::Wants::Open { page, host },
             });
         }
         self.agent_open_now(connection, address, page, reply);
