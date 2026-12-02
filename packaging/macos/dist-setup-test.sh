@@ -89,6 +89,33 @@ good=(
 )
 printf '%s\n' "${good[@]}" > "$tmp/sshd-good"
 expect "sshd as set" 0 "" "" $s check sshd "$tmp/sshd-good"
+# macOS's sshd (OpenSSH 10.5p1) prints each key as written in sshd_config's manual.
+mac=(
+    "Port 22"
+    "AddressFamily any"
+    "UsePAM yes"
+    "ForceCommand /usr/local/libexec/oso-dist/dist-build"
+    "AuthorizedKeysFile /usr/local/etc/oso-dist/authorized_keys"
+    "PasswordAuthentication no"
+    "KbdInteractiveAuthentication no"
+    "AllowAgentForwarding no"
+    "AllowTcpForwarding no"
+    "AllowStreamLocalForwarding no"
+    "X11Forwarding no"
+    "PermitTunnel no"
+    "PermitUserRC no"
+)
+printf '%s\n' "${mac[@]}" > "$tmp/sshd-mac"
+expect "sshd as set, as macOS prints it" 0 "" "" $s check sshd "$tmp/sshd-mac"
+sed 's|^ForceCommand .*|ForceCommand /usr/local/libexec/oso-dist/DIST-BUILD|' "$tmp/sshd-mac" \
+    > "$tmp/sshd-mac-value"
+expect "a value in another case, as macOS prints it" 1 "" '"forcecommand /usr/local/libexec/oso-dist/dist-build"' \
+    $s check sshd "$tmp/sshd-mac-value"
+sed 's|^AllowTcpForwarding no|AllowTcpForwarding yes|' "$tmp/sshd-mac" > "$tmp/sshd-mac-forwarding"
+expect "sshd forwarding, as macOS prints it" 1 "" '"allowtcpforwarding no"' $s check sshd \
+    "$tmp/sshd-mac-forwarding"
+sed 's|^ForceCommand |ForceCommandX |' "$tmp/sshd-mac" > "$tmp/sshd-mac-key"
+expect "a longer key that starts the same" 1 "" '"forcecommand' $s check sshd "$tmp/sshd-mac-key"
 grep -v forcecommand "$tmp/sshd-good" > "$tmp/sshd-no-force"
 expect "sshd with no forced command" 1 "" '"forcecommand /usr/local/libexec/oso-dist/dist-build"' \
     $s check sshd "$tmp/sshd-no-force"

@@ -81,11 +81,17 @@ sshd_wanted() {
         "permituserrc no"
 }
 
-# `sshd -T`'s output in `file` holds every line sshd_wanted gives.
+# `sshd -T`'s output in `file` holds every line sshd_wanted gives: its key, the first word, in
+# any case (macOS's sshd prints `ForceCommand`, others `forcecommand`), and its value as it is.
 sshd_fits() {
-    local file=$1 line missing=()
+    local file=$1 line key value missing=()
     while IFS= read -r line; do
-        grep -qxF -- "$line" "$file" || missing+=("$line")
+        key=${line%% *}
+        value=${line#* }
+        awk -v key="$key" -v value="$value" '
+            tolower($1) == key { sub(/^[^ ]+ /, ""); if ($0 == value) found = 1 }
+            END { exit !found }
+        ' "$file" || missing+=("$line")
     done < <(sshd_wanted)
     [ ${#missing[@]} = 0 ] || die "sshd does not say: $(printf '"%s" ' "${missing[@]}")"
 }
