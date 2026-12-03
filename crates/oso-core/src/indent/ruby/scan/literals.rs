@@ -8,6 +8,40 @@ use super::super::{Ends, Heredoc, ID_BYTES, Inside, MAX_HEREDOCS};
 use super::{Before, Command, OPERATOR_NAME, Ruby, Scan};
 use crate::indent::pass::is_word_byte;
 
+/// Whether a value goes at `at`, in an interpolation's code, as `value_here` tells in code:
+/// after an operator or an opener, or after a method's name with a blank between and none
+/// after `<<`, as its argument; not after a variable, a closer or a string.
+fn value_before(bytes: &[u8], at: usize) -> bool {
+    let before = &bytes[..at];
+    let spaced = before
+        .last()
+        .is_some_and(|&byte| matches!(byte, b' ' | b'\t'));
+    let code = before.trim_ascii_end();
+    match code.last() {
+        None => true,
+        Some(&byte) if is_word_byte(byte) => {
+            let name = code.iter().rev().take_while(|&&b| is_word_byte(b)).count();
+            let sigil = code.len() > name && matches!(code[code.len() - name - 1], b'@' | b'$');
+            spaced
+                && !sigil
+                && !after_word(bytes, at, b"class")
+                && !matches!(bytes.get(at + 2), None | Some(b' ' | b'\t'))
+        }
+        Some(b')' | b']' | b'}' | b'"' | b'\'' | b'`') => false,
+        Some(_) => true,
+    }
+}
+
+/// Whether the code before `at`, past blanks, ends with the word `word`.
+fn after_word(bytes: &[u8], at: usize, word: &[u8]) -> bool {
+    let code = bytes[..at.min(bytes.len())].trim_ascii_end();
+    code.ends_with(word)
+        && code
+            .len()
+            .checked_sub(word.len() + 1)
+            .is_none_or(|before| !is_word_byte(code[before]) && code[before] != b'.')
+}
+
 impl Ruby {
     /// A `?`: a character literal such as `?a` where an operand starts, a ternary's otherwise.
     pub(super) fn question(&mut self, scan: &mut Scan<'_>) {
@@ -170,6 +204,13 @@ impl Ruby {
     /// A `<<` that starts a heredoc: `<<~ID`, `<<-ID`, `<<ID` or with a quoted terminator,
     /// whose body follows this line. Returns false if it is a `<<` operator.
     pub(super) fn heredoc(&mut self, scan: &mut Scan<'_>) -> bool {
+        // `class <<self` opens a singleton class, never a heredoc.
+        let value = scan.value_here(2) && !after_word(scan.bytes, scan.at, b"class");
+        self.heredoc_if(scan, value)
+    }
+
+    /// A `<<` that starts a heredoc where a value goes, if `value`.
+    fn heredoc_if(&mut self, scan: &mut Scan<'_>, value: bool) -> bool {
         let mut at = scan.at + 2;
         let indented = matches!(scan.bytes.get(at), Some(b'~' | b'-'));
         if indented {
@@ -179,12 +220,11 @@ impl Ruby {
             Some(&quote @ (b'\'' | b'"' | b'`')) => Some(quote),
             _ => None,
         };
-        let bare_ok = match scan.bytes.get(at) {
-            Some(byte) if indented => is_word_byte(*byte) || quote.is_some(),
-            Some(byte) => byte.is_ascii_uppercase() || *byte == b'_' || quote.is_some(),
-            None => false,
-        };
-        if !bare_ok || !scan.value_here(2) {
+        let bare_ok = scan
+            .bytes
+            .get(at)
+            .is_some_and(|&byte| is_word_byte(byte) || quote.is_some());
+        if !bare_ok || !value {
             return false;
         }
         let (start, end, after) = match quote {
@@ -237,6 +277,15 @@ impl Ruby {
                 b'#' if interpolates && scan.peek(0) == Some(b'{') => {
                     scan.at += 1;
                     interpolation += 1;
+                }
+                // A heredoc named in the interpolation, whose body follows the line.
+                b'<' if interpolation > 0 && scan.peek(0) == Some(b'<') => {
+                    let at = scan.at - 1;
+                    let value = value_before(scan.bytes, at);
+                    scan.at = at;
+                    if !self.heredoc_if(scan, value) {
+                        scan.at = at + 2;
+                    }
                 }
                 b'{' if interpolation > 0 => interpolation += 1,
                 b'}' if interpolation > 0 => interpolation -= 1,

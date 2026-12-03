@@ -220,6 +220,9 @@ fn crafted_lines_cost_their_length() {
         format!("x\n{}{}\n", "{ ".repeat(256), ";;".repeat(30_000)),
         format!("x\n{}{}\n", "( ".repeat(256), "};".repeat(30_000)),
         format!("x\n{}{}\n", "$(".repeat(256), "<a".repeat(30_000)),
+        format!("x\n\"{}\n", "$(".repeat(30_000)),
+        format!("x\n\"$({}\n", "a <<b ".repeat(10_000)),
+        format!("x\n{}\n", "`cat <<a ".repeat(6_000)),
     ];
     for text in cases {
         let rope = Rope::from(text.as_str());
@@ -364,4 +367,51 @@ fn a_closing_word_alone_on_its_line_is_an_anchor() {
         let text = format!("x\n{anchor}\n  END\n");
         assert_eq!(row(&text, 2), Answer::Keep, "{anchor}");
     }
+}
+
+/// Whether every line of `text` from `from` to `to` keeps its indentation, and the line
+/// after `to` is answered column 0: where a heredoc's body ends as Bash reads it.
+#[track_caller]
+fn body_ends_after(text: &str, from: usize, to: usize) {
+    let answers = answers(text);
+    assert!(
+        answers[from..=to]
+            .iter()
+            .all(|&answer| answer == Answer::Keep),
+        "{answers:?}"
+    );
+    assert_eq!(answers[to + 1], column(0), "{answers:?}");
+}
+
+/// A heredoc's body is where Bash reads it: named in a command substitution in a string,
+/// after a line a `\` joins to the next, and with a terminator a `\r` is part of.
+#[test]
+fn a_heredoc_s_body_is_where_bash_reads_it() {
+    body_ends_after(
+        "x=\"$(cat <<END\nsaid \"hi\n  END\nmore\nEND\n)\"\ny\n",
+        1,
+        5,
+    );
+    body_ends_after("x=`cat <<END\n  a\nEND\n`\ny\n", 1, 3);
+    body_ends_after("cat <<END\nx\\\nEND\n  END\nmore\nEND\ny\n", 1, 5);
+    body_ends_after("cat <<'END'\nx\\\nEND\ny\n", 1, 2);
+    body_ends_after("cat <<END \\\nEND\nx\n  END\nmore\nEND\ny\n", 2, 5);
+    // A blank line ends the line a `\` joins to the one naming the heredoc.
+    let blank = answers("cat <<END \\\n\nEND\ny\n");
+    assert_eq!(blank[2], Answer::Keep);
+    assert_ne!(blank[3], Answer::Keep);
+    // An anchor on the line a `\` joins, read on through, drops no heredoc.
+    let rope = Rope::from("cat <<END \\\n}\n  two words\nEND\ny\n");
+    let rows = [Line::Row(0), Line::Row(2)];
+    assert_eq!(
+        bash(&rope, two(), &rows, &mut Budget::new())[1],
+        Answer::Keep
+    );
+    body_ends_after("cat <<END\nEND\r\n  END\nmore\nEND\ny\n", 1, 4);
+    body_ends_after("cat <<END\r\na\r\nEND\r\ny\r\n", 1, 2);
+    // A `\` that joins a line to a command substitution's text where a heredoc waits.
+    let joined = answers("x=\"$(cat <<END \\\n  a\nEND\n)\"\ny\n");
+    assert!(joined[1..].iter().all(|&answer| answer == Answer::Keep));
+    // A shift in arithmetic in a string names no heredoc.
+    assert_eq!(answers("x=\"$((1 << 2))\"\ny\n")[1], column(0));
 }

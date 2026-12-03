@@ -161,6 +161,14 @@ named gains `amended by 0215`.
   from the buffer's start reindents it as ever. Past 16 heredocs waited for at once, or a
   terminator longer than the 64 bytes kept, every line after keeps its indentation until
   the pass starts afresh.
+- A heredoc's body starts and ends where Bash and Ruby read it. In Bash: one named in a
+  command substitution in a `"` or `` ` `` string's text; a body that starts after the line
+  a `\` joins to the line naming it; a body's line that a `\` joins to the next, under an
+  unquoted terminator; a terminator compared as written, a `\r` and all. In Ruby: a bare
+  terminator in lower case; one named in an interpolation; a body that starts on the next
+  line though a string goes on past it. Where the lexer would have to read more than it
+  keeps to tell, as past 32 command substitutions open in a string or a string in one that
+  goes on past its line, every line after keeps its indentation until the pass starts afresh.
 
 ## Alternatives considered
 
@@ -287,9 +295,11 @@ named gains `amended by 0215`.
   goes), `bash/scan.rs` (reading a line's tokens: words, operators and brackets),
   `bash/scan/words.rs` (reserved words where a command starts, and a case's patterns),
   `bash/scan/literals.rs` (quotes, `$'`, `$(`, `$((` and `${`, heredocs' terminators and
-  redirections) and `bash/line.rs` (reserved words read from a line alone: anchors, the
-  answer past the reach, and `RET`'s closing words, which the editor reads through the
-  crate's `indent::bash_starts_with_closing_word`). New public item: `indent::bash`. `Mode::indent_rules` names it for Bash; the editor's
+  redirections), `bash/bodies.rs` (where heredocs' bodies start and end) and `bash/line.rs`
+  (reserved words read from a line alone: anchors, the answer past the reach, and `RET`'s
+  closing words, which the editor reads through the crate's
+  `indent::bash_starts_with_closing_word`).
+  New public item: `indent::bash`. `Mode::indent_rules` names it for Bash; the editor's
   `reindenting` takes it, `RET` opens a line between `{|}` and `(|)`, and `RET` reindents a
   line it leaves that starts with `fi`, `done`, `esac`, `then`, `elif`, `else`, `do` or `;;`.
 - **What sh-mode does, found by indenting probe files in Emacs 32** (the author's Emacs maps
@@ -332,7 +342,7 @@ named gains `amended by 0215`.
   random-text property tests.
 - **Checked against Emacs:** reindented as is and from flush left, 104 shell scripts vendored
   by crates this repository builds and this repository's own (8,702 lines) differ from
-  sh-mode in 29 lines of 12 files: 9 in `for`'s word lists, 8 after assignments before a
+  sh-mode in 28 lines of 11 files: 8 in `for`'s word lists, 8 after assignments before a
   command, 8 in one project's pipelines on a `then`'s line, and 4 alone (a `;;` after a
   command whose quotes hold `\(`, a comment's `\`, a subshell's `) \`, a tab kept at the
   same column). The author's own scripts (26 files, 61 lines) do not differ.

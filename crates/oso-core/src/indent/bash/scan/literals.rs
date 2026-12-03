@@ -4,7 +4,7 @@
 //! Must not depend on: `buffer`; it reads one line's text.
 
 use super::super::line::ends_word;
-use super::super::{Bash, Heredoc, ID_BYTES, Inside, Kind, MAX_HEREDOCS};
+use super::super::{Bash, Heredoc, ID_BYTES, Inside, Kind, MAX_HEREDOCS, Nest, ends_with_a_join};
 use super::Scan;
 
 /// Where a string quoted by `close` that goes on from `from` closes, past its quote, or none
@@ -33,7 +33,7 @@ impl Bash {
         if scan.rest().starts_with(b"<<") && scan.peek(2) != Some(b'<') && !in_arith {
             self.word_start(scan);
             scan.at += 2;
-            self.heredoc(scan);
+            self.heredoc(scan, false);
             return;
         }
         self.redirection(scan);
@@ -51,8 +51,9 @@ impl Bash {
         scan.in_word = true;
     }
 
-    /// Past `<<`: the heredoc's terminator, unquoted, whose body follows the line.
-    fn heredoc(&mut self, scan: &mut Scan<'_>) {
+    /// Past `<<`: the heredoc's terminator, unquoted, whose body follows the line; `in_string`
+    /// if it is named in a command substitution in a quoted string's text.
+    fn heredoc(&mut self, scan: &mut Scan<'_>, in_string: bool) {
         let tabs = scan.peek(0) == Some(b'-');
         if tabs {
             scan.at += 1;
@@ -69,6 +70,7 @@ impl Bash {
             len = len.saturating_add(1);
         };
         let mut quote = None;
+        let mut quoted = false;
         // A terminator that goes on past the line, by a `\` or a quote, has an end the lexer
         // does not read.
         let mut goes_on = false;
@@ -76,9 +78,16 @@ impl Bash {
             match quote {
                 Some(close) if byte == close => quote = None,
                 Some(_) => keep(byte),
-                None if ends_word(byte) => break,
-                None if matches!(byte, b'\'' | b'"') => quote = Some(byte),
+                // A `\r` is part of the terminator, as Bash reads it.
+                None if ends_word(byte) && byte != b'\r' => break,
+                // A `` ` `` closes the substitution the heredoc is named in.
+                None if in_string && byte == b'`' => break,
+                None if matches!(byte, b'\'' | b'"') => {
+                    quote = Some(byte);
+                    quoted = true;
+                }
                 None if byte == b'\\' => {
+                    quoted = true;
                     scan.at += 1;
                     match scan.peek(0) {
                         Some(b'\r') | None => goes_on = true,
@@ -92,7 +101,13 @@ impl Bash {
         if goes_on || quote.is_some() || len > ID_BYTES || self.heredocs.len() >= MAX_HEREDOCS {
             self.lost = true;
         } else if len > 0 {
-            self.heredocs.push(Heredoc { id, len, tabs });
+            self.heredocs.push(Heredoc {
+                id,
+                len,
+                tabs,
+                quoted,
+                in_string,
+            });
         }
         scan.in_word = true;
     }
@@ -131,6 +146,12 @@ impl Bash {
         close: u8,
         escapes: bool,
     ) -> bool {
+        if close != b'\'' {
+            scan.at = from;
+            let closed = self.string_text(scan, close, Nest::default());
+            scan.in_word = true;
+            return closed;
+        }
         match quote_end(scan.bytes, from, close, escapes) {
             Some(end) => {
                 scan.at = end;
@@ -138,9 +159,79 @@ impl Bash {
                 true
             }
             None => {
-                self.inside = Inside::Quoted { close, escapes };
+                self.inside = Inside::Quoted {
+                    close,
+                    escapes,
+                    nest: Nest::default(),
+                };
                 false
             }
         }
+    }
+
+    /// Reads a `"` or `` ` `` string's text from here, closed by `close`, with `nest` open in
+    /// it: a heredoc named in a command substitution there is waited for as one in code.
+    /// True if it closes on the line, past its quote; else the lexer stays inside it.
+    pub(super) fn string_text(&mut self, scan: &mut Scan<'_>, close: u8, mut nest: Nest) -> bool {
+        let len = scan.bytes.len();
+        while let Some(byte) = scan.peek(0) {
+            let code = if nest.depth > 0 {
+                !nest.in_arith()
+            } else {
+                close == b'`' || nest.tick
+            };
+            let mut step = 1;
+            match byte {
+                b'\\' => step = 2,
+                _ if byte == close && nest.depth == 0 && !nest.tick => {
+                    scan.at += 1;
+                    return true;
+                }
+                b'$' if scan.peek(1) == Some(b'(') => {
+                    let arith = scan.peek(2) == Some(b'(');
+                    if !nest.push(arith) {
+                        self.lost = true;
+                    }
+                    step = if arith { 3 } else { 2 };
+                }
+                b'(' if nest.depth > 0 => {
+                    if !nest.push(nest.in_arith()) {
+                        self.lost = true;
+                    }
+                }
+                b')' if nest.depth > 0 => nest.pop(),
+                b'`' if close == b'"' && nest.depth == 0 => nest.tick = !nest.tick,
+                // A string in a command substitution, which must close on its line.
+                b'"' | b'\'' if nest.depth > 0 => {
+                    match quote_end(scan.bytes, scan.at + 1, byte, byte == b'"') {
+                        Some(end) => step = end - scan.at,
+                        None => {
+                            self.lost = true;
+                            step = len - scan.at;
+                        }
+                    }
+                }
+                b'<' if code && scan.rest().starts_with(b"<<") && scan.peek(2) != Some(b'<') => {
+                    scan.at += 2;
+                    self.heredoc(scan, true);
+                    continue;
+                }
+                _ => {}
+            }
+            scan.at = (scan.at + step).min(len);
+        }
+        // A `\` that joins the next line to a command substitution's text, where a heredoc
+        // named in it waits: where its body starts is more than the lexer reads.
+        let in_code = nest.depth > 0 || nest.tick || close == b'`';
+        if in_code && ends_with_a_join(scan.bytes) && self.heredocs.iter().any(|doc| doc.in_string)
+        {
+            self.lost = true;
+        }
+        self.inside = Inside::Quoted {
+            close,
+            escapes: true,
+            nest,
+        };
+        false
     }
 }

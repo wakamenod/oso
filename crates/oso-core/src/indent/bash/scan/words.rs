@@ -4,7 +4,7 @@
 //! Must not depend on: `buffer`; it reads one line's text.
 
 use super::super::line::is_keyword_at;
-use super::super::{Bash, Inside, Kind};
+use super::super::{Bash, Inside, Kind, Nest};
 use super::{Scan, body_of, quote_end};
 
 impl Bash {
@@ -109,6 +109,7 @@ impl Bash {
                             self.inside = Inside::Quoted {
                                 close: byte,
                                 escapes,
+                                nest: Nest::default(),
                             };
                             return false;
                         }
