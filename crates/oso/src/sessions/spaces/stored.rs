@@ -176,11 +176,32 @@ impl Stored {
     /// may be named otherwise than the space: `space-rename` leaves it where it is, and a name
     /// changed, or taken, while it was made is kept.
     pub fn orchestrated_from(&self, root: &Path, runs_in: &Path) -> bool {
+        self.not_orchestrated_from(Some(root), runs_in).is_none()
+    }
+
+    /// Why a session running in `runs_in` is not this space's orchestrator in its own right,
+    /// as [`Stored::orchestrated_from`] judges it with `root` the `[spaces] root` now, if any:
+    /// what an agent is told of its part (ADR 0223). `None` when it is.
+    pub fn not_orchestrated_from(
+        &self,
+        root: Option<&Path>,
+        runs_in: &Path,
+    ) -> Option<&'static str> {
         let made = self.directory_identity.is_some() || !cfg!(unix);
-        let directory = self.directory.as_deref();
-        !self.archived
-            && made
-            && directory.is_some_and(|dir| super::dir::made_under(root, dir) && same(dir, runs_in))
+        let Some(directory) = self.directory.as_deref() else {
+            return Some("its space has no directory");
+        };
+        if self.archived {
+            Some("its space is closed")
+        } else if !made {
+            Some("its space was made before oso kept its directory's identity")
+        } else if !root.is_some_and(|root| super::dir::made_under(root, directory)) {
+            Some("its space's directory is not one oso makes under [spaces] root now")
+        } else if !same(directory, runs_in) {
+            Some("it does not run in its space's directory")
+        } else {
+            None
+        }
     }
 
     /// The root of its repository a session may also read `dir` of (ADR 0136, step 4b): `dir`

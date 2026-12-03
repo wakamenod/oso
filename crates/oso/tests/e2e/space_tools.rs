@@ -32,7 +32,9 @@
 //! is refused while that session holds a draft, naming it and its space, and once it is idle
 //! asks the person, naming it; `y` stops and archives it, and that space forgets the worktree
 //! and stays open (ADR 0221). A worker's removal of a worktree that holds a session outside its
-//! own space asks the same way.
+//! own space asks the same way. An orchestrator the person replaced, resumed, is told by
+//! `space_status` it is a former one and why, and a call that needs a project says it runs in
+//! none instead of calling its project untrusted (ADR 0223).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -1000,5 +1002,61 @@ fn a_workers_removal_of_another_spaces_session_asks_the_person() {
     let state = app.state();
     let archived = super::worktrees::session_archived(&state, "e2e-other");
     assert_eq!(archived, Some(true), "{state}");
+    flow.exit_with(0);
+}
+
+/// An orchestrator the person replaced, resumed, is told it is a former one and why, by
+/// `space_status`, and a call that needs a project says it runs in none, with what it may
+/// still name, instead of calling its project untrusted (ADR 0223).
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_former_orchestrator_is_told_its_part_and_why_it_has_no_project() {
+    let spaces = PrivateRoot::new("space-former");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-former", &config, FAKE);
+    let (mut app, mut bridge, _) = orchestrated(&flow, &spaces);
+    let (status, _) = bridge.tool("space_status", json!({}));
+    assert_eq!(status["your_role"], "orchestrator", "{status}");
+    let old = status["sessions"][0]["id"].as_str().unwrap().to_owned();
+    let dir = spaces.0.join("fix-login");
+    fs::write(dir.join("handoff.md"), "Where things are.\n").unwrap();
+    let old_run = run_in(&flow, &dir);
+    app.run_command("space-orchestrator-replace", None).unwrap();
+    flow.scratch.write(&format!("go.{}", old_run.pid), b"0");
+    app.wait_for("the successor", |state| {
+        space(state, "fix-login")
+            .is_some_and(|s| s["orchestrator"].as_str().is_some_and(|id| id != old))
+    });
+    // The old one keeps its buffer's name; the successor's is the second.
+    app.wait_for("the old one stopped", |state| {
+        super::worktrees::terminal(state, "*claude: fix-login*")
+            .is_some_and(|terminal| terminal["ended"].is_string())
+    });
+    app.send_keys(&format!(
+        "C-x b {} RET",
+        super::worktrees::keys("*claude: fix-login*")
+    ));
+    app.wait_for("its buffer", |state| {
+        state["buffer"]["name"] == "*claude: fix-login*"
+    });
+    app.run_command("session-resume", None).unwrap();
+    let mut former = Bridge::start(&flow, &resumed_run(&flow, &old));
+
+    let (status, error) = former.tool("space_status", json!({}));
+    assert!(!error, "{status}");
+    assert_eq!(status["your_role"], "former orchestrator", "{status}");
+    let because = status["former_because"].as_str().unwrap_or_default();
+    assert!(because.contains("replaced"), "{status}");
+    for call in [json!({}), json!({ "repo": "repo" })] {
+        let (said, error) = former.tool("worktree_list", call);
+        let said = said.to_string();
+        assert!(error, "{said}");
+        assert!(
+            said.contains("no longer its space's orchestrator"),
+            "{said}"
+        );
+        assert!(said.contains("replaced"), "{said}");
+        assert!(!said.contains("not trusted"), "{said}");
+    }
     flow.exit_with(0);
 }

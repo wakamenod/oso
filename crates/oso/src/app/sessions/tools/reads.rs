@@ -166,6 +166,9 @@ impl App {
             // The workers' address: SendMessage (to: this name).
             "orchestrator": orchestrator.map(|name| name.unwrap_or_else(|| stored.name.clone())),
             "you_orchestrate": caller.orchestrator(),
+            // Your part, and why a former orchestrator is one (ADR 0223).
+            "your_role": space.role.word(),
+            "former_because": space.former,
             "repositories": repositories,
             "instructions_file": instructions,
             "sessions": sessions,

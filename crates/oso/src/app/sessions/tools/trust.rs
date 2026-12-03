@@ -30,9 +30,18 @@ impl App {
     /// The trust `caller`'s worktree jobs run under: that of an open project whose root is the
     /// session's, as it is now, else the one the session started with.
     pub(super) fn caller_trust(&self, caller: &Caller) -> Result<Trust, String> {
-        let root = self.caller_root(caller).ok_or(
-            "your session's project is not trusted; the person trusts it with trust-project",
-        )?;
+        let root = match self.caller_root(caller) {
+            Some(root) => root,
+            // No project, which trust would not help (ADR 0223).
+            None if caller.root.is_none() => return Err(self.no_project(caller)),
+            None => {
+                return Err(
+                    "your session's project is not trusted; the person trusts it with \
+                     trust-project"
+                        .to_owned(),
+                );
+            }
+        };
         Ok(Trust {
             root,
             trusted: self.trusted_list(),

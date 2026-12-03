@@ -1,6 +1,6 @@
 # 0136. Issue spaces
 
-- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221 and 0222; "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30)
+- Status: Accepted, amended by 0140, 0143, 0151, 0153, 0155, 0159, 0161, 0162 (also 2026-11-27), 0163, 0173, 0176, 0177, 0185, 0194, 0204, 0219, 0221, 0222 and 0223; "A chosen space is closed, as amended" (2026-11-24); "A first entry, as amended" (2026-11-30); "Session switches, as amended" (2026-11-30)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the
   agents menu's `v`, `C-c a v`, and the review menu its `V`, `C-c a V`.
 - Date: 2026-11-15
