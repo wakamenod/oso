@@ -377,7 +377,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   string in a prompt opened through `Dispatcher::read_for_host`, whose keys are
   `Keymaps::page_find` while `Dispatcher::set_page_find` names it, and gives the strings
   `Editor::page_find` makes of it to `oso-browser`'s fixed find script, in an isolated world
-  made the same way. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
+  made the same way. They, and an agent's reads and acts, make the world and await its
+  answers through one `world::Calls` (`app/browser/world.rs`): each keeps only its own steps. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
   B4e) is held by `oso-browser` with CEF's callback and asked in a prompt opened through
   `Dispatcher::read_for_host` or `Editor::ask` while the page is selected and oso has the
   keyboard; a file's path is checked on `oso-page-file`, and the answer goes back through

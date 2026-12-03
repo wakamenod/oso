@@ -13,7 +13,8 @@
 //!   same address and has not loaded since; else the agent reads the tree again.
 //! - What an agent types goes to the page only as a JSON string argument of the fixed act.
 //! - Answers are read in their expected shape only, carrying the word given the act; small
-//!   ones on the UI thread, at most [`MOST_SMALL`]; the picture on `oso-agent-shot`, at most
+//!   ones on the UI thread, at most [`MOST_SMALL`] (the frame's and the world's as `world`
+//!   reads them); the picture on `oso-agent-shot`, at most
 //!   [`MOST_SHOT`], given back only if its base64 is at most [`MOST_IMAGE`].
 //! - One act a page at a time; a load of the page ends it.
 //! - On a page the person lent (B6c), no password or payment card field is filled, and the
@@ -28,7 +29,7 @@ use oso_browser::scripts::Call as Script;
 use oso_core::buffer::BufferId;
 use serde_json::{Value, json};
 
-use super::super::world::{carries, main_frame, nonce, value};
+use super::super::world::{Answered, Calls, carries, nonce, value};
 use super::lending::GUARD;
 use super::{NO_PAGE, WAIT, fence};
 use crate::app::App;
@@ -71,11 +72,9 @@ impl Act {
     }
 }
 
-/// Which answer an act awaits.
+/// Which of the act's own answers it awaits, once its world is made.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Frame,
-    World,
     Resolve,
     Act,
     Submit,
@@ -85,15 +84,14 @@ enum Step {
 
 /// An act on its way.
 pub(in crate::app) struct Acting {
-    page: PageId,
+    /// The calls to the page's world.
+    calls: Calls<Step>,
     buffer: BufferId,
     act: Act,
     word: String,
-    step: Step,
-    awaited: Option<(u32, Instant)>,
+    /// The last of its own steps sent, `None` while its world is made.
+    step: Option<Step>,
     reply: Sender<Reply>,
-    frame: String,
-    context: Option<i64>,
     object: String,
     /// The clip a picture is taken at: width, height and scale.
     clip: (f64, f64, f64),
@@ -113,26 +111,29 @@ impl App {
         match self.agent_act_start(connection, page, act, reference) {
             Ok((id, buffer, act, context)) => {
                 let lent = self.lent_buffer(id).is_some();
-                let first = if context.is_some() {
-                    after_world(&act)
-                } else {
-                    Step::Frame
-                };
+                let first = context.map(|_| after_world(&act));
                 self.browser.agent.acting.push(Acting {
-                    page: id,
+                    calls: Calls::new(id, context),
                     buffer,
                     act,
                     word: nonce(),
-                    step: first,
-                    awaited: None,
+                    step: None,
                     reply,
-                    frame: String::new(),
-                    context,
                     object: String::new(),
                     clip: (0.0, 0.0, 1.0),
                     lent,
                 });
-                self.act_send(self.browser.agent.acting.len() - 1, first);
+                let at = self.browser.agent.acting.len() - 1;
+                match first {
+                    Some(first) => self.act_send(at, first),
+                    None => {
+                        let engine = self.browser.engine.borrow();
+                        let calls = &mut self.browser.agent.acting[at].calls;
+                        let sent = calls.make_world(engine.cef.as_ref());
+                        drop(engine);
+                        self.act_sent(at, sent);
+                    }
+                }
             }
             Err(why) => {
                 let _ = reply.send(Err(why.into()));
@@ -185,13 +186,13 @@ impl App {
     /// Sends the request of `step` for the act at `at`, awaiting its answer.
     fn act_send(&mut self, at: usize, step: Step) {
         let acting = &self.browser.agent.acting[at];
-        let (page, word, frame, object) = (
-            acting.page,
+        let (page, word, object) = (
+            acting.calls.page(),
             acting.word.clone(),
-            acting.frame.clone(),
             acting.object.clone(),
         );
-        let (context, act, clip) = (acting.context.unwrap_or(0), acting.act.clone(), acting.clip);
+        let context = acting.calls.context().unwrap_or(0);
+        let (act, clip) = (acting.act.clone(), acting.clip);
         let guarded = acting.lent;
         // A lent page is guarded from before the act until its end, and [`GUARD`] after.
         if guarded && matches!(step, Step::Act | Step::Submit) && act != Act::Shot {
@@ -202,8 +203,6 @@ impl App {
             call,
         };
         let request = match (step, &act) {
-            (Step::Frame, _) => Request::FrameTree,
-            (Step::World, _) => Request::CreateWorld { frame: &frame },
             (Step::Resolve, act) => Request::ResolveNode {
                 node: act.node().unwrap_or(0),
                 context,
@@ -233,18 +232,20 @@ impl App {
                 scale: clip.2,
             },
         };
-        let sent = {
-            let engine = self.browser.engine.borrow();
-            (engine.cef.as_ref()).and_then(|cef| cef.devtools(page, request))
-        };
+        let engine = self.browser.engine.borrow();
         let acting = &mut self.browser.agent.acting[at];
-        acting.step = step;
-        match sent {
-            Some(id) => {
-                acting.awaited = Some((id, Instant::now()));
-                self.wake_after(WAIT);
-            }
-            None => self.act_failed(at, "the page could not be acted on"),
+        acting.step = Some(step);
+        let sent = acting.calls.call(engine.cef.as_ref(), request, step);
+        drop(engine);
+        self.act_sent(at, sent);
+    }
+
+    /// The act at `at` waits for the answer it asked, or, if it could not ask, ends.
+    fn act_sent(&mut self, at: usize, sent: bool) {
+        if sent {
+            self.wake_after(WAIT);
+        } else {
+            self.act_failed(at, "the page could not be acted on");
         }
     }
 
@@ -255,33 +256,44 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let found = self.browser.agent.acting.iter().position(|acting| {
-            acting.page == page && acting.awaited.is_some_and(|(asked, _)| asked == id)
-        });
+        let found =
+            (self.browser.agent.acting.iter()).position(|acting| acting.calls.awaits(page, id));
         let Some(at) = found else {
             return Err(answer);
         };
-        self.browser.agent.acting[at].awaited = None;
-        let step = self.browser.agent.acting[at].step;
-        let most = if step == Step::Capture {
-            MOST_SHOT
-        } else {
-            MOST_SMALL
-        };
-        let Some(bytes) = answer.ok().filter(|bytes| bytes.len() <= most) else {
-            self.act_failed(at, "the page could not be acted on");
-            return Ok(());
-        };
-        if step == Step::Capture {
-            let acting = self.browser.agent.acting.remove(at);
-            let fields = self.agent_act_fields(acting.buffer, "pictured");
-            self.agent_logged(acting.buffer, "browser_screenshot", "");
-            shot_off_thread(acting.reply, fields, bytes);
-            return Ok(());
-        }
-        match serde_json::from_slice::<Value>(&bytes) {
-            Ok(answer) => self.act_answered(at, step, &answer),
-            Err(_) => self.act_failed(at, "the page could not be acted on"),
+        let engine = self.browser.engine.borrow();
+        let calls = &mut self.browser.agent.acting[at].calls;
+        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer, |step| {
+            if step == Step::Capture {
+                MOST_SHOT
+            } else {
+                MOST_SMALL
+            }
+        });
+        drop(engine);
+        match answered {
+            Answered::Not(answer) => return Err(answer),
+            Answered::Making => self.wake_after(WAIT),
+            Answered::Made(context) => {
+                // The page's world is kept for its next act, until it loads.
+                let acting = &self.browser.agent.acting[at];
+                let (buffer, next) = (acting.buffer, after_world(&acting.act));
+                let worlds = &mut self.browser.agent.worlds;
+                worlds.retain(|(world, _)| *world != buffer);
+                worlds.push((buffer, context));
+                self.act_send(at, next);
+            }
+            Answered::Own(Step::Capture, bytes) => {
+                let acting = self.browser.agent.acting.remove(at);
+                let fields = self.agent_act_fields(acting.buffer, "pictured");
+                self.agent_logged(acting.buffer, "browser_screenshot", "");
+                shot_off_thread(acting.reply, fields, bytes);
+            }
+            Answered::Own(step, bytes) => match serde_json::from_slice::<Value>(&bytes) {
+                Ok(answer) => self.act_answered(at, step, &answer),
+                Err(_) => self.act_failed(at, "the page could not be acted on"),
+            },
+            Answered::Failed => self.act_failed(at, "the page could not be acted on"),
         }
         Ok(())
     }
@@ -290,17 +302,6 @@ impl App {
     fn act_answered(&mut self, at: usize, step: Step, answer: &Value) {
         let acting = &mut self.browser.agent.acting[at];
         let next = match step {
-            Step::Frame => main_frame(answer).map(|frame| {
-                acting.frame = frame;
-                Step::World
-            }),
-            Step::World => answer
-                .get("executionContextId")
-                .and_then(Value::as_i64)
-                .map(|context| {
-                    acting.context = Some(context);
-                    after_world(&acting.act)
-                }),
             Step::Resolve => answer
                 .get("object")
                 .and_then(|object| object.get("objectId"))
@@ -315,14 +316,6 @@ impl App {
             }
             Step::Capture => None,
         };
-        if step == Step::World
-            && let Some(context) = acting.context
-        {
-            let buffer = acting.buffer;
-            let worlds = &mut self.browser.agent.worlds;
-            worlds.retain(|(world, _)| *world != buffer);
-            worlds.push((buffer, context));
-        }
         match next {
             Some(next) => self.act_send(at, next),
             // A node the world no longer knows: the page moved on since its tree was read.
@@ -420,19 +413,17 @@ impl App {
 
     /// `acting` ended: a lent page it was done on stays guarded for [`GUARD`] more.
     fn act_ended(&mut self, acting: &Acting) {
-        let began = matches!(acting.step, Step::Act | Step::Submit);
+        let began = matches!(acting.step, Some(Step::Act | Step::Submit));
         if acting.lent && began && acting.act != Act::Shot {
-            self.guard_lent(acting.page, Instant::now() + GUARD);
+            self.guard_lent(acting.calls.page(), Instant::now() + GUARD);
         }
     }
 
     /// Ends the acts whose answer has not come in [`WAIT`].
     pub(super) fn agent_acting_due(&mut self, now: Instant) {
-        while let Some(at) = (self.browser.agent.acting.iter()).position(|acting| {
-            acting
-                .awaited
-                .is_some_and(|(_, since)| now.duration_since(since) >= WAIT)
-        }) {
+        while let Some(at) = (self.browser.agent.acting.iter())
+            .position(|acting| acting.calls.deadline(WAIT).is_some_and(|at| at <= now))
+        {
             self.act_failed(at, "the page did not answer");
         }
     }
@@ -441,10 +432,11 @@ impl App {
     /// one whose own click or form began the load has done what it was asked.
     pub(super) fn agent_acts_load(&mut self, id: PageId, buffer: BufferId) {
         (self.browser.agent.worlds).retain(|(world, _)| *world != buffer);
-        while let Some(at) = (self.browser.agent.acting.iter()).position(|acting| acting.page == id)
+        while let Some(at) =
+            (self.browser.agent.acting.iter()).position(|acting| acting.calls.page() == id)
         {
             let acting = &self.browser.agent.acting[at];
-            let moved = matches!(acting.step, Step::Act | Step::Submit)
+            let moved = matches!(acting.step, Some(Step::Act | Step::Submit))
                 && matches!(acting.act, Act::Click(_) | Act::Type { .. });
             if moved {
                 let acting = self.browser.agent.acting.remove(at);

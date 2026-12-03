@@ -11,7 +11,7 @@
 //! - What the page gives is a site's text (T3): the script's answer is read off the UI thread,
 //!   at most [`MOST_ANSWER`] bytes, only in its expected shape, carrying the session's word and
 //!   naming the document the reading began on; the frame's and the world's answers, read on
-//!   the UI thread, at most [`MOST_SMALL`]. Control characters but line ends and tabs become
+//!   the UI thread, as `world` reads them. Control characters but line ends and tabs become
 //!   spaces, and the text is cut at [`MOST_TEXT`] with a note. Bidi and invisible characters
 //!   show as in any buffer. The buffer's name holds only the page's host, in ASCII, as a page
 //!   buffer's does: agents list buffers' names.
@@ -36,21 +36,18 @@ use serde_json::Value;
 use super::super::{App, UserEvent, Waker};
 use super::Told;
 use super::names::{host_of, note_title, shown_text};
-use super::world::{carries, main_frame, nonce, value};
+use super::world::{Answered, Calls, carries, nonce, value};
 
 /// The longest an answer is waited for.
 const WAIT: Duration = Duration::from_secs(3);
 /// The most bytes of the script's answer read: the text, escaped, and its links.
 const MOST_ANSWER: usize = 16 << 20;
-/// The most bytes of the frame's or the world's answer read, on the UI thread.
-const MOST_SMALL: usize = 64 << 10;
 /// The most bytes of the page's text kept.
 pub(super) const MOST_TEXT: usize = 4 << 20;
 
 /// A page's text on its way.
 pub(super) struct Reading {
-    page: PageId,
-    awaited: Option<(u32, Step, Instant)>,
+    calls: Calls<Step>,
     source: Source,
 }
 
@@ -64,11 +61,9 @@ struct Source {
     generation: u64,
 }
 
-/// What an awaited message was.
+/// What a call of the script was: there is one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Frame,
-    World,
     Text,
 }
 
@@ -130,8 +125,7 @@ impl App {
         };
         self.browser.text_generation += 1;
         self.browser.text_reading = Some(Reading {
-            page,
-            awaited: None,
+            calls: Calls::new(page, None),
             source: Source {
                 buffer,
                 nonce: nonce(),
@@ -141,29 +135,12 @@ impl App {
             },
         });
         self.editor.echo("Reading the page's text…");
-        self.ask_text(Request::FrameTree, Step::Frame);
-    }
-
-    /// Sends `request` to the page being read, awaiting its answer as `step`.
-    fn ask_text(&mut self, request: Request<'_>, step: Step) {
-        let Some(page) = self
-            .browser
-            .text_reading
-            .as_ref()
-            .map(|reading| reading.page)
-        else {
-            return;
-        };
-        let sent = {
-            let engine = self.browser.engine.borrow();
-            engine
-                .cef
-                .as_ref()
-                .and_then(|cef| cef.devtools(page, request))
-        };
-        match (sent, &mut self.browser.text_reading) {
-            (Some(id), Some(reading)) => reading.awaited = Some((id, step, Instant::now())),
-            _ => self.end_text(Some("The page's text could not be read")),
+        let engine = self.browser.engine.borrow();
+        let sent = (self.browser.text_reading.as_mut())
+            .is_some_and(|reading| reading.calls.make_world(engine.cef.as_ref()));
+        drop(engine);
+        if !sent {
+            self.end_text(Some("The page's text could not be read"));
         }
     }
 
@@ -174,49 +151,37 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let awaited = self.browser.text_reading.as_ref().and_then(|reading| {
-            let (asked, step, _) = reading.awaited?;
-            (reading.page == page && asked == id).then_some(step)
-        });
-        let Some(step) = awaited else {
+        let Some(reading) = &mut self.browser.text_reading else {
             return Err(answer);
         };
-        if let Some(reading) = &mut self.browser.text_reading {
-            reading.awaited = None;
-        }
-        let most = if step == Step::Text {
-            MOST_ANSWER
-        } else {
-            MOST_SMALL
-        };
-        let Some(bytes) = answer.ok().filter(|bytes| bytes.len() <= most) else {
-            self.end_text(Some("The page's text could not be read"));
-            return Ok(());
-        };
-        if step == Step::Text {
-            if let Some(reading) = self.browser.text_reading.take() {
-                build_off_thread(&self.waker, reading.source, bytes);
+        let engine = self.browser.engine.borrow();
+        let answered =
+            (reading.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        let sent = match &answered {
+            Answered::Made(context) => {
+                let call = Call::PageText {
+                    nonce: &reading.source.nonce,
+                };
+                let request = Request::Evaluate {
+                    context: *context,
+                    call,
+                };
+                reading.calls.call(engine.cef.as_ref(), request, Step::Text)
             }
-            return Ok(());
-        }
-        let answer = serde_json::from_slice::<Value>(&bytes).ok();
-        let next = answer.and_then(|answer| match step {
-            Step::Frame => main_frame(&answer).map(Err),
-            _ => answer
-                .get("executionContextId")
-                .and_then(Value::as_i64)
-                .map(Ok),
-        });
-        match next {
-            Some(Err(frame)) => self.ask_text(Request::CreateWorld { frame: &frame }, Step::World),
-            Some(Ok(context)) => {
-                let nonce = (self.browser.text_reading.as_ref())
-                    .map(|reading| reading.source.nonce.clone())
-                    .unwrap_or_default();
-                let call = Call::PageText { nonce: &nonce };
-                self.ask_text(Request::Evaluate { context, call }, Step::Text);
+            _ => true,
+        };
+        drop(engine);
+        match answered {
+            Answered::Not(answer) => return Err(answer),
+            Answered::Making | Answered::Made(_) if sent => {}
+            Answered::Own(Step::Text, bytes) => {
+                if let Some(reading) = self.browser.text_reading.take() {
+                    build_off_thread(&self.waker, reading.source, bytes);
+                }
             }
-            None => self.end_text(Some("The page's text could not be read")),
+            Answered::Making | Answered::Made(_) | Answered::Failed => {
+                self.end_text(Some("The page's text could not be read"));
+            }
         }
         Ok(())
     }
@@ -231,7 +196,8 @@ impl App {
 
     /// A load of `page` started: a reading of it ends, as its document goes.
     pub(super) fn text_page_loads(&mut self, page: PageId) {
-        if (self.browser.text_reading.as_ref()).is_some_and(|reading| reading.page == page) {
+        if (self.browser.text_reading.as_ref()).is_some_and(|reading| reading.calls.page() == page)
+        {
             self.end_text(Some("The page loaded again while its text was read"));
         }
     }
@@ -315,7 +281,7 @@ impl App {
     }
 
     /// Gives up a reading whose answer has not come in [`WAIT`].
-    pub(in crate::app) fn page_text_due(&mut self) {
+    pub(super) fn page_text_due(&mut self) {
         if self
             .page_text_deadline()
             .is_some_and(|at| at <= Instant::now())
@@ -325,9 +291,8 @@ impl App {
     }
 
     /// When [`App::page_text_due`] has something to do.
-    pub(in crate::app) fn page_text_deadline(&self) -> Option<Instant> {
-        let (_, _, at) = self.browser.text_reading.as_ref()?.awaited?;
-        Some(at + WAIT)
+    pub(super) fn page_text_deadline(&self) -> Option<Instant> {
+        self.browser.text_reading.as_ref()?.calls.deadline(WAIT)
     }
 }
 

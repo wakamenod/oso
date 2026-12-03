@@ -22,8 +22,8 @@
 //!   open by `browser-extension` (`extensions`, B5).
 //! - Link hints label a page's links in a world of oso's own in it, and follow the one typed
 //!   (`hints`, B4b), a page's text is read there into a buffer of its own (`text`, B4c), and
-//!   a find marks what matches a string typed in a prompt (`find`, "Find in a page"), all over
-//!   what `world` reads of the answers.
+//!   a find marks what matches a string typed in a prompt (`find`, "Find in a page"), all
+//!   through `world`'s calls, which make the world and await its answers.
 //! - The sites `[browser] brave_sites` lists open in Brave, as does a page with `&` (`brave`,
 //!   B4f).
 //! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a

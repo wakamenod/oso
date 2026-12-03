@@ -30,7 +30,7 @@ use oso_core::editor::BrowserRequest;
 use serde_json::Value;
 
 use super::super::App;
-use super::world::{carries, main_frame, nonce, value};
+use super::world::{Answered, Calls, carries, nonce, value};
 
 /// The letters labels are made of, as Vimium's (the author's choice, 2026-12-01).
 pub(super) const ALPHABET: &str = "sadfjklewcmpgh";
@@ -44,12 +44,9 @@ const MOST_TYPED: usize = 8;
 /// Hints that are up, or on their way.
 pub(super) struct Hinting {
     buffer: BufferId,
-    page: PageId,
     new_page: bool,
-    /// The message awaited, what it was, and since when.
-    awaited: Option<(u32, Step, Instant)>,
-    /// The isolated world's context, once made.
-    context: Option<i64>,
+    /// The calls to the page's world.
+    calls: Calls<Step>,
     typed: String,
     /// What is typed changed since the script was last told.
     untold: bool,
@@ -59,11 +56,9 @@ pub(super) struct Hinting {
     address: String,
 }
 
-/// What an awaited message was.
+/// What a call of the script was.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Frame,
-    World,
     Show,
     Type,
 }
@@ -121,35 +116,36 @@ impl App {
         };
         self.browser.hinting = Some(Hinting {
             buffer,
-            page,
             new_page,
-            awaited: None,
-            context: None,
+            calls: Calls::new(page, None),
             typed: String::new(),
             untold: false,
             nonce: nonce(),
             address,
         });
         self.dispatcher.set_page_hints(true);
-        self.ask_hints(Request::FrameTree, Step::Frame);
+        let engine = self.browser.engine.borrow();
+        let sent = (self.browser.hinting.as_mut())
+            .is_some_and(|hinting| hinting.calls.make_world(engine.cef.as_ref()));
+        drop(engine);
+        if !sent {
+            self.end_hints(Some("The page could not be labelled"));
+        }
     }
 
-    /// Sends `request` to the hinted page, awaiting its answer as `step`; ends the hints if
-    /// it cannot be sent.
-    fn ask_hints(&mut self, request: Request<'_>, step: Step) {
-        let Some(page) = self.browser.hinting.as_ref().map(|hinting| hinting.page) else {
-            return;
-        };
-        let sent = {
-            let engine = self.browser.engine.borrow();
-            engine
-                .cef
-                .as_ref()
-                .and_then(|cef| cef.devtools(page, request))
-        };
-        match (sent, &mut self.browser.hinting) {
-            (Some(id), Some(hinting)) => hinting.awaited = Some((id, step, Instant::now())),
-            _ => self.end_hints(Some("The page could not be labelled")),
+    /// Calls the script with `call`, awaiting its answer as `step`; ends the hints if it cannot
+    /// be sent.
+    fn ask_hints(&mut self, call: Call<'_>, step: Step) {
+        let engine = self.browser.engine.borrow();
+        let sent = (self.browser.hinting.as_mut()).is_some_and(|hinting| {
+            hinting.calls.context().is_some_and(|context| {
+                let request = Request::Evaluate { context, call };
+                hinting.calls.call(engine.cef.as_ref(), request, step)
+            })
+        });
+        drop(engine);
+        if !sent {
+            self.end_hints(Some("The page could not be labelled"));
         }
     }
 
@@ -158,15 +154,15 @@ impl App {
         let Some(hinting) = &mut self.browser.hinting else {
             return;
         };
-        let (Some(context), None, true) = (hinting.context, hinting.awaited, hinting.untold) else {
+        let ready = hinting.calls.context().is_some() && !hinting.calls.awaiting();
+        if !ready || !hinting.untold {
             return;
-        };
+        }
         hinting.untold = false;
         let typed = hinting.typed.clone();
         self.editor
             .echo(format!("Hint: {}", typed.to_ascii_uppercase()));
-        let call = Call::HintsType(&typed);
-        self.ask_hints(Request::Evaluate { context, call }, Step::Type);
+        self.ask_hints(Call::HintsType(&typed), Step::Type);
     }
 
     /// The answer `id` of `page`, if the hints await it; else gives it back.
@@ -176,41 +172,36 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let awaited = self.browser.hinting.as_ref().and_then(|hinting| {
-            let (asked, step, _) = hinting.awaited?;
-            (hinting.page == page && asked == id).then_some(step)
-        });
-        let Some(step) = awaited else {
+        let Some(hinting) = &mut self.browser.hinting else {
             return Err(answer);
         };
-        if let Some(hinting) = &mut self.browser.hinting {
-            hinting.awaited = None;
-        }
-        let answer = answer.ok().filter(|bytes| bytes.len() <= MOST_ANSWER);
-        let answer = answer.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-        let Some(answer) = answer else {
-            self.end_hints(Some("The page could not be labelled"));
-            return Ok(());
-        };
-        match step {
-            Step::Frame => match main_frame(&answer) {
-                Some(frame) => self.ask_hints(Request::CreateWorld { frame: &frame }, Step::World),
-                None => self.end_hints(Some("The page could not be labelled")),
-            },
-            Step::World => self.world_made(&answer),
-            Step::Show => self.hints_shown(&answer),
-            Step::Type => self.hints_typed(&answer),
+        let engine = self.browser.engine.borrow();
+        let answered =
+            (hinting.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        drop(engine);
+        let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
+        match answered {
+            Answered::Not(answer) => return Err(answer),
+            Answered::Making => {}
+            Answered::Made(_) => self.world_made(),
+            Answered::Own(Step::Show, bytes) if let Some(answer) = own(&bytes) => {
+                self.hints_shown(&answer);
+            }
+            Answered::Own(Step::Type, bytes) if let Some(answer) = own(&bytes) => {
+                self.hints_typed(&answer);
+            }
+            Answered::Own(..) | Answered::Failed => {
+                self.end_hints(Some("The page could not be labelled"));
+            }
         }
         Ok(())
     }
 
     /// The world is made: the script labels the page in it.
-    fn world_made(&mut self, answer: &Value) {
-        let context = answer.get("executionContextId").and_then(Value::as_i64);
-        let (Some(context), Some(hinting)) = (context, &mut self.browser.hinting) else {
-            return self.end_hints(Some("The page could not be labelled"));
+    fn world_made(&mut self) {
+        let Some(hinting) = &self.browser.hinting else {
+            return;
         };
-        hinting.context = Some(context);
         let links_only = hinting.new_page;
         let nonce = hinting.nonce.clone();
         let call = Call::HintsShow {
@@ -218,7 +209,7 @@ impl App {
             links_only,
             nonce: &nonce,
         };
-        self.ask_hints(Request::Evaluate { context, call }, Step::Show);
+        self.ask_hints(call, Step::Show);
     }
 
     /// The script's value in `answer`, if it carries this session's word.
@@ -269,9 +260,10 @@ impl App {
                 // another address. The labels go only after the click.
                 let still = self.browser.hinting.as_ref().and_then(|hinting| {
                     let engine = self.browser.engine.borrow();
-                    let page = (engine.pages.iter()).find(|page| page.id == Some(hinting.page))?;
+                    let id = hinting.calls.page();
+                    let page = (engine.pages.iter()).find(|page| page.id == Some(id))?;
                     let same = page.loading.is_none() && page.address() == hinting.address;
-                    same.then_some(hinting.page)
+                    same.then_some(id)
                 });
                 match still {
                     Some(page) => {
@@ -298,11 +290,11 @@ impl App {
             return;
         };
         self.dispatcher.set_page_hints(false);
-        if let Some(context) = hinting.context {
+        if let Some(context) = hinting.calls.context() {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
                 let call = Call::HintsCancel;
-                cef.devtools(hinting.page, Request::Evaluate { context, call });
+                cef.devtools(hinting.calls.page(), Request::Evaluate { context, call });
             }
         }
         match why {
@@ -326,7 +318,7 @@ impl App {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter()).any(|page| {
                 page.buffer == hinting.buffer
-                    && page.id == Some(hinting.page)
+                    && page.id == Some(hinting.calls.page())
                     && !page.closing
                     && page.covers(window)
             })
@@ -340,24 +332,23 @@ impl App {
     /// so the script is not called again: the id of its context may name another's by then.
     pub(super) fn hints_page_loads(&mut self, page: PageId) {
         if let Some(hinting) = &mut self.browser.hinting
-            && hinting.page == page
+            && hinting.calls.page() == page
         {
-            hinting.context = None;
+            hinting.calls.forget();
             self.end_hints(None);
         }
     }
 
     /// Ends the hints whose answer has not come in [`WAIT`].
-    pub(in crate::app) fn hints_due(&mut self) {
+    pub(super) fn hints_due(&mut self) {
         if self.hints_deadline().is_some_and(|at| at <= Instant::now()) {
             self.end_hints(Some("The page did not answer"));
         }
     }
 
     /// When [`App::hints_due`] has something to do.
-    pub(in crate::app) fn hints_deadline(&self) -> Option<Instant> {
-        let (_, _, at) = self.browser.hinting.as_ref()?.awaited?;
-        Some(at + WAIT)
+    pub(super) fn hints_deadline(&self) -> Option<Instant> {
+        self.browser.hinting.as_ref()?.calls.deadline(WAIT)
     }
 }
 
