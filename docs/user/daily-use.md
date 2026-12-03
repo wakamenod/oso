@@ -228,6 +228,20 @@ modifier such as `x if y`, on a line that closes itself (`if a then b end`, `def
 inside a string, comment or heredoc. `C-z` takes the `end` back with the line break. Turning
 `electric-indent-mode` off turns it off too.
 
+Brackets and quotes go in pairs, as with Emacs's `electric-pair-mode` or smartparens: typing `(`
+gives `(|)` with the cursor between, typing `)` there steps over the closer, and `DEL` between an
+empty pair deletes both. With a region shown, `(` or `"` wraps it. `'` pairs only in languages
+whose strings or characters it quotes (not Rust, not prose), and `` ` `` in Markdown, Go,
+JavaScript, TypeScript, Ruby and shell scripts. Nothing pairs before a letter or a digit, or a
+quote inside a string. It is on by default; turn it off with:
+
+```toml
+[editing]
+auto-pair = false
+```
+
+`M-x electric-pair-mode` turns it off and on until oso quits.
+
 ## Saving
 
 `C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,

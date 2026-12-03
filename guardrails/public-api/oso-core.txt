@@ -3873,6 +3873,11 @@ pub fn oso_core::editor::Editor::indent_for_tab(&mut self) -> core::result::Resu
 pub fn oso_core::editor::Editor::indent_typed_closers(&mut self) -> core::result::Result<(), oso_core::buffer::EditError>
 pub fn oso_core::editor::Editor::set_electric_indent(&mut self, bool)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::electric_pair(&self) -> bool
+pub fn oso_core::editor::Editor::empty_pair_at(&self, usize) -> bool
+pub fn oso_core::editor::Editor::set_electric_pair(&mut self, bool)
+pub fn oso_core::editor::Editor::type_paired(&mut self, char) -> core::result::Result<bool, oso_core::buffer::EditError>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::file_directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::editor::Editor::file_listed(&mut self, std::path::PathBuf, core::option::Option<alloc::sync::Arc<[oso_core::complete::Name]>>, bool)
 pub fn oso_core::editor::Editor::file_looked(&mut self, &std::path::Path, alloc::vec::Vec<(alloc::string::String, oso_core::editor::Looked)>)

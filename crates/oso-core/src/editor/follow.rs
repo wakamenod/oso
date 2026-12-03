@@ -2,7 +2,8 @@
 //! and are put where a cursor can be afterwards (ADR 0053, ADR 0071), how isearch and
 //! a jump are kept true to the text they show before the host waits (ADR 0082, ADR 0116), and
 //! how the other places the editor marks in a buffer follow each edit: servers' answers
-//! (ADR 0138), dictation's spans (ADR 0175) and the global mark ring (ADR 0190).
+//! (ADR 0138), dictation's spans (ADR 0175), the global mark ring (ADR 0190) and the closers
+//! typing brought (ADR 0218).
 //!
 //! Must not depend on: `command` or `keymap`; it works out sets of selections from
 //! offsets and a display snapshot, and the editor swaps them in.
@@ -23,6 +24,7 @@ impl Editor {
         self.answers_follow(buffer, steps);
         self.global_marks.follow(buffer, steps);
         self.dictation_spans_follow(buffer, steps);
+        self.brought_closers.follow(buffer, steps);
     }
 
     /// `buffer` was read again, its offsets moved through `map`: servers' answers move or go,
@@ -31,6 +33,7 @@ impl Editor {
         self.global_marks.map(buffer, &mut map);
         self.answers_reloaded(buffer, map);
         self.forget_dictation_spans(buffer);
+        self.brought_closers.forget(buffer);
     }
 
     /// The places marked in `buffer` follow what a sliced undo's step did since `before`, as
@@ -44,6 +47,8 @@ impl Editor {
         before: u64,
         span_steps: Option<&[Vec<OffsetEdit>]>,
     ) {
+        // An undone or redone step may bring back text no typing brought (ADR 0218).
+        self.brought_closers.forget(buffer);
         let batch = self.buffer(buffer).and_then(|shown| {
             let splices = shown.edits_since(before)?;
             let mut edits: Vec<OffsetEdit> = splices

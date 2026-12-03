@@ -27,6 +27,7 @@ impl Editor {
             join: false,
             apart: false,
             crossed: false,
+            join_kept: false,
         });
     }
 
@@ -69,8 +70,34 @@ impl Editor {
         let Some(scope) = self.undo_scope.take() else {
             return;
         };
-        self.join_ready = may_join && scope.join && !scope.crossed && !scope.touched.is_empty();
+        self.join_ready = may_join
+            && scope.join
+            && !scope.crossed
+            && (!scope.touched.is_empty() || scope.join_kept);
         for id in scope.touched {
+            self.seal_undo_group(id);
+        }
+    }
+
+    /// Keeps the typing before the running command joinable after it, though the command only
+    /// moved the selected window's cursors, as a closer typed over its pair's does (ADR 0218):
+    /// the newest group of `id` then ends with the cursors as they are now. Only where the
+    /// command asked to join, edited nothing, and its edits could have joined that group.
+    pub(super) fn keep_undo_join(&mut self, id: BufferId) {
+        let Some(scope) = &self.undo_scope else {
+            return;
+        };
+        let joinable = scope.join
+            && self.join_ready
+            && scope.touched.is_empty()
+            && scope.before.0 == id
+            && self
+                .buffer(id)
+                .is_some_and(|buffer| buffer.can_join_undo(Some(&scope.before.1)));
+        if joinable {
+            if let Some(scope) = &mut self.undo_scope {
+                scope.join_kept = true;
+            }
             self.seal_undo_group(id);
         }
     }

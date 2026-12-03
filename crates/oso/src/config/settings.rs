@@ -36,6 +36,8 @@ pub struct Settings {
     pub search: Search,
     /// `[jump]`.
     pub jump: Jump,
+    /// `[editing]` (ADR 0218).
+    pub editing: super::editing::Editing,
     /// `[indent]` (ADR 0115).
     pub indent: Indent,
     /// `[modes.<mode>]`'s indentation (ADR 0115).

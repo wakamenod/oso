@@ -23,6 +23,7 @@ mod checked;
 mod claude_settings;
 mod defaults;
 mod dictation;
+mod editing;
 mod enghi;
 mod git;
 mod in_force;
@@ -240,6 +241,7 @@ fn apply(
             "save" => settings.save = save::save(value, found),
             "search" => settings.search = settings::search(value, found),
             "jump" => settings.jump = settings::jump(value, found),
+            "editing" => settings.editing = editing::editing(value, found),
             "indent" => settings.indent = indentation::indent(value, found),
             "modes" => settings.modes = indentation::modes(value, found),
             "sessions" => settings.sessions = settings::sessions(value, found),
@@ -358,6 +360,8 @@ where
 
 #[cfg(test)]
 mod dictation_tests;
+#[cfg(test)]
+mod editing_tests;
 #[cfg(test)]
 mod enghi_tests;
 #[cfg(test)]

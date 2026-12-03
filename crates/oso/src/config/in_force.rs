@@ -34,6 +34,9 @@ pub struct Changes {
     pub aids: Option<VisualAids>,
     /// Whether `RET` indents, if `[indent] electric` changed (ADR 0115).
     pub electric_indent: Option<bool>,
+    /// Whether typed brackets and quotes go in pairs, if `[editing] auto-pair` changed (ADR
+    /// 0218).
+    pub electric_pair: Option<bool>,
     /// Whether a mode's indentation changed, for the buffers in it.
     pub mode_indents: bool,
     /// The theme to switch to, quietly, if the configured default changed.
@@ -132,6 +135,8 @@ pub struct InForce {
     pub jump: JumpInForce,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
     pub electric_indent: bool,
+    /// Whether typed brackets and quotes go in pairs (`electric-pair-mode`, ADR 0218).
+    pub electric_pair: bool,
     /// Each mode's indentation, in the order of `config::MODES`, with where each property
     /// came from: the file or the compiled-in default.
     pub mode_indents: [(indent::Settings, indent::Origins); super::MODE_COUNT],
@@ -198,6 +203,7 @@ impl InForce {
                 timeout: JUMP_TIMEOUT,
             },
             electric_indent: true,
+            electric_pair: true,
             // Each mode's own default (ADR 0164): two spaces in HTML or JavaScript, a tab in Go.
             mode_indents: std::array::from_fn(|index| {
                 (super::MODES[index].1.default_indent(), Default::default())
@@ -251,6 +257,7 @@ impl InForce {
                 timeout: settings.jump.timeout.unwrap_or(compiled.jump.timeout),
             },
             electric_indent: or(settings.indent.electric, compiled.electric_indent),
+            electric_pair: or(settings.editing.auto_pair, compiled.electric_pair),
             mode_indents: std::array::from_fn(|index| {
                 let mode = settings.modes[index];
                 (mode.over(compiled.mode_indents[index].0), mode.origins())
@@ -286,14 +293,15 @@ impl InForce {
     /// applies from the next start. The toggle's pair is applied on every look, as switching
     /// the theme sets it again.
     pub fn changes(&self, before: &Self, current: VisualAids, look: Look, name: &str) -> Changes {
-        let (aids, theme, electric_indent) = if look.handed_over {
-            (None, None, None)
+        let (aids, theme, electric_indent, electric_pair) = if look.handed_over {
+            (None, None, None, None)
         } else {
             let aids = self.aids_over(before, current);
             (
                 (aids != current).then_some(aids),
                 (self.theme != before.theme).then(|| self.theme.clone()),
                 (self.electric_indent != before.electric_indent).then_some(self.electric_indent),
+                (self.electric_pair != before.electric_pair).then_some(self.electric_pair),
             )
         };
         let start = self.agent_channel_start;
@@ -321,6 +329,7 @@ impl InForce {
         Changes {
             aids,
             electric_indent,
+            electric_pair,
             mode_indents: self.mode_indents != before.mode_indents,
             theme,
             start_channel,
@@ -421,6 +430,7 @@ mod tests {
                     timeout: JUMP_TIMEOUT,
                 },
                 electric_indent: true,
+                electric_pair: true,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
@@ -492,6 +502,7 @@ mod tests {
                     timeout: Duration::from_secs(1),
                 },
                 electric_indent: true,
+                electric_pair: true,
                 // Each mode's own default: two spaces in HTML, a tab in Go (ADR 0164).
                 mode_indents: crate::config::MODES
                     .map(|(_, mode)| (mode.default_indent(), indent::Origins::default())),
@@ -535,6 +546,7 @@ mod tests {
         let none = Changes {
             aids: None,
             electric_indent: None,
+            electric_pair: None,
             mode_indents: false,
             theme: None,
             start_channel: false,
@@ -702,6 +714,21 @@ mod tests {
                  in a group can change it"
             )
         );
+    }
+
+    #[test]
+    fn electric_pair_applies_when_it_changes_and_the_handoffs_wins() {
+        let before = InForce::compiled(THEMES);
+        assert!(before.electric_pair, "on unless the file says");
+        let mut now = before.clone();
+        now.electric_pair = false;
+        assert_eq!(changes(&now, &before, LATER).electric_pair, Some(false));
+        assert_eq!(changes(&now, &now, LATER).electric_pair, None);
+        let look = Look {
+            handed_over: true,
+            ..LAUNCH
+        };
+        assert_eq!(changes(&now, &before, look).electric_pair, None);
     }
 
     #[test]

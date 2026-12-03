@@ -39,6 +39,7 @@ use std::sync::atomic::AtomicU64;
 mod agent;
 mod aids;
 mod apply;
+mod auto_pair;
 mod browser;
 mod buffer_float;
 mod click;
@@ -178,6 +179,9 @@ struct UndoScope {
     apart: bool,
     /// The command undid or redid something.
     crossed: bool,
+    /// The command only moved the cursors as typing does, over a closer typed before
+    /// (ADR 0218), and the typing before it may still join what comes next.
+    join_kept: bool,
 }
 
 /// All editor state that commands read and change.
@@ -342,6 +346,10 @@ pub struct Editor {
     font_lock: bool,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
     electric_indent: bool,
+    /// Whether typed brackets and quotes go in pairs (`electric-pair-mode`, ADR 0218).
+    electric_pair: bool,
+    /// The closers typed openers brought, which a typed closer steps over (ADR 0218).
+    brought_closers: auto_pair::BroughtClosers,
     /// What a save reindents, `[save] indent` (ADR 0216).
     indent_on_save: IndentOnSave,
     /// Each mode's indentation, as the configuration gives it (ADR 0115).
@@ -465,6 +473,8 @@ impl Editor {
             aids: VisualAids::default(),
             font_lock: true,
             electric_indent: true,
+            electric_pair: true,
+            brought_closers: auto_pair::BroughtClosers::default(),
             indent_on_save: IndentOnSave::Off,
             mode_indents: indent::compiled_mode_indents(),
             editorconfig_requests: Vec::new(),

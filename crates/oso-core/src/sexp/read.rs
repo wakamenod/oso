@@ -110,6 +110,9 @@ pub(super) fn around(
                 break 'back;
             }
             if back.len() == LINE_MAX {
+                // What was read is charged, so that many cursors on a long line stop at the
+                // budget (ADR 0218).
+                charge(budget, back.len())?;
                 return Ok(None);
             }
             back.push(b);
@@ -121,6 +124,7 @@ pub(super) fn around(
     'ahead: for piece in display.text_in(offset..display.len()) {
         for &b in piece.as_bytes() {
             if line.len() == LINE_MAX {
+                charge(budget, line.len())?;
                 return Ok(None);
             }
             line.push(b);
