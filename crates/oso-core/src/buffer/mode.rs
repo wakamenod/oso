@@ -428,8 +428,10 @@ impl Mode {
             Self::TypeScript => Some(indent::typescript),
             Self::Go => Some(indent::go),
             Self::Yaml => Some(indent::yaml),
-            // LaTeX, Swift, C, C++, Ruby and Bash have no rules of their own yet: lines keep the
-            // one before's.
+            // ADR 0215.
+            Self::Ruby => Some(indent::ruby),
+            // LaTeX, Swift, C, C++ and Bash have no rules of their own yet: lines keep the one
+            // before's.
             Self::Fundamental
             | Self::Brief
             | Self::Composer
@@ -440,7 +442,6 @@ impl Mode {
             | Self::Swift
             | Self::C
             | Self::Cpp
-            | Self::Ruby
             | Self::Bash => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView

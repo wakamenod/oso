@@ -1,6 +1,6 @@
 # 0115. Indentation
 
-- Status: Accepted, amended by 0138, 0157, 0164 and 0192
+- Status: Accepted, amended by 0138, 0157, 0164, 0192 and 0215
 - Date: 2026-11-12
 
 ## Context

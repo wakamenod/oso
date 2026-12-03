@@ -1,7 +1,8 @@
 //! `RET` at every cursor of the selected window (ADR 0115): the line break, the spaces and tabs
-//! around the cursor that go, the new line's indentation by its mode's rules, and the line it
-//! opens between an opener and its closer; and `C-o`'s `open-line`, the breaks with the cursors
-//! left before them.
+//! around the cursor that go, the line it leaves reindented when it starts with a closing word
+//! (ADR 0215), the new line's indentation by its mode's rules, and the line it opens between an
+//! opener and its closer; and `C-o`'s `open-line`, the breaks with the cursors left before
+//! them.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -11,7 +12,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use super::{SCAN, blanks_before, text_of};
+use super::{SCAN, blanks_before, closing_words, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
 use crate::editor::Editor;
 use crate::indent::{self, Answer, Budget, Line, MAX_COLUMN, Settings};
@@ -54,10 +55,16 @@ impl Editor {
             return Err(EditError::ReadOnly(reason));
         }
         // What could go in at most, each cursor's indentation at its deepest, twice between
-        // brackets: checked before anything changes, the region too.
+        // brackets, and once more on the line left in a mode with closing words: checked
+        // before anything changes, the region too.
+        let left = if closing_words(self.current().1.mode()).is_some() {
+            MAX_COLUMN
+        } else {
+            0
+        };
         let set = &self.window().selections;
         let deepest = if indent {
-            2 * (ending.len() + MAX_COLUMN)
+            2 * (ending.len() + MAX_COLUMN) + left
         } else {
             0
         };
@@ -79,8 +86,13 @@ impl Editor {
                 .collect();
             self.apply_edits(id, &deletes)?;
         }
+        // The line left and the new lines are read within one budget, as one command's.
+        let mut budget = Budget::new();
+        if indent {
+            self.reindent_lines_left(&mut budget)?;
+        }
         let breaks = ending.repeat(count);
-        let planned = self.planned_breaks(&breaks, ending, indent);
+        let planned = self.planned_breaks(&breaks, ending, indent, &mut budget);
         let edits: Vec<_> = planned
             .iter()
             .map(|planned| Replacement {
@@ -164,9 +176,49 @@ impl Editor {
         Ok(true)
     }
 
+    /// Before `RET`'s breaks, in a mode with closing words: reindents each line a cursor leaves
+    /// whose text before the cursor starts with one, as Emacs's `electric-indent-mode` does, so
+    /// that an `end` typed at a body's indentation goes back to its block (ADR 0215).
+    fn reindent_lines_left(&mut self, budget: &mut Budget) -> Result<(), EditError> {
+        let (window, buffer) = self.current();
+        let Some((rules, closes)) = reindenting(buffer).zip(closing_words(buffer.mode())) else {
+            return Ok(());
+        };
+        let rope = buffer.text();
+        let tab_width = buffer.tab_width();
+        let mut word = [0; CLOSING_WORD];
+        let mut rows: Vec<usize> = window
+            .selections
+            .iter()
+            .filter_map(|selection| {
+                let at = selection.cursor;
+                let row = rope.offset_to_point(at).row;
+                let start = rope.line_start(row);
+                // Only the indentation before the cursor is read: a cursor in it leaves no word.
+                let blanks = rope.clip_offset(at.min(start + SCAN), Bias::Left);
+                let from =
+                    start + indent::indentation(rope.chunks_in_range(start..blanks), tab_width).0;
+                let to = rope.clip_offset((from + CLOSING_WORD).min(at), Bias::Left);
+                let left = read_into(rope, from..to.max(from), &mut word);
+                closes(left).then_some(row)
+            })
+            .collect();
+        rows.dedup();
+        if rows.is_empty() {
+            return Ok(());
+        }
+        self.reindent_rows(rules, &rows, budget).map(|_| ())
+    }
+
     /// For each cursor, what `RET` inserts and replaces, and how far back from the end of
     /// what it inserts the cursor goes.
-    fn planned_breaks<'a>(&self, breaks: &'a str, ending: &str, indent: bool) -> Vec<Planned<'a>> {
+    fn planned_breaks<'a>(
+        &self,
+        breaks: &'a str,
+        ending: &str,
+        indent: bool,
+        budget: &mut Budget,
+    ) -> Vec<Planned<'a>> {
         let (window, buffer) = self.current();
         let rope = buffer.text();
         let settings = buffer.indent_settings();
@@ -192,7 +244,7 @@ impl Editor {
             }
             lines.push(Line::New(at));
         }
-        let mut answers = rules(rope, settings, &lines, &mut Budget::new()).into_iter();
+        let mut answers = rules(rope, settings, &lines, budget).into_iter();
         let mut all = Vec::with_capacity(cursors.len());
         for (&at, spot) in cursors.iter().zip(&spots) {
             let middle = if spot.between { answers.next() } else { None };
@@ -206,6 +258,10 @@ impl Editor {
         all
     }
 }
+
+/// The most bytes read at a line's start for the closing word it starts with: longer than
+/// the longest, `ensure`, and what may follow it.
+const CLOSING_WORD: usize = 8;
 
 /// What `RET` inserts at the cursor `at`, given where it is, the answer for the empty line
 /// between brackets if it is between them, and the answer for the last new line.
@@ -245,7 +301,7 @@ fn planned<'a>(
 /// Where `RET` breaks the line at each of `cursors`, in order, in a buffer in `mode`: the
 /// spaces and tabs around it, no further than the cursors beside it, and whether it is between
 /// an opener and its closer, which Rust, TOML's arrays and the languages of ADR 0164 open a line
-/// between, in HTML and JSX a start tag and its end tag too.
+/// between (Ruby's too, ADR 0215), in HTML and JSX a start tag and its end tag too.
 pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
     let mut spots: Vec<Break> = Vec::with_capacity(cursors.len());
     for (index, &at) in cursors.iter().enumerate() {
@@ -275,7 +331,7 @@ pub(super) fn spots(rope: &Rope, cursors: &[usize], mode: Mode) -> Vec<Break> {
         let brackets = [(b'{', b'}'), (b'(', b')'), (b'[', b']')];
         // TOML's inline tables cannot span lines, and `(` means nothing in it; nor in JSON.
         let between = match mode {
-            Mode::Rust | Mode::Css | Mode::TypeScript | Mode::Go => pair(&brackets),
+            Mode::Rust | Mode::Css | Mode::TypeScript | Mode::Go | Mode::Ruby => pair(&brackets),
             Mode::JavaScript | Mode::Tsx => {
                 pair(&brackets) || tag_pair(rope, start, range.clone(), false)
             }

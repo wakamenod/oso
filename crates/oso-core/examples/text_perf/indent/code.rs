@@ -1,6 +1,6 @@
-//! The rules of the languages of brackets and tags (ADR 0164) in 2 MiB files: `RET` at one
-//! cursor and at 1000, every line as `indent-region` asks, files with no anchor past their
-//! first line, and crafted nesting.
+//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's (ADR 0215), in 2 MiB
+//! files: `RET` at one cursor and at 1000, every line as `indent-region` asks, files with no
+//! anchor past their first line, and crafted nesting.
 //!
 //! Must not depend on: crate internals; it uses only the public API, and the timing helpers
 //! of `text_perf`.
@@ -19,6 +19,7 @@ const CSS: &str = "/* Cards */\n.card > .title:hover,\n.card::after {\n  color: 
 const JSON_ITEM: &str = "    {\n      \"name\": \"item { [\",\n      \"values\": [1, 2, 3],\n      \"nested\": {\n        \"ok\": true\n      }\n    },\n";
 const TSX: &str = "export function Card({ items }: Props) {\n  const total = items\n    .map((i) => i.value)\n    .reduce((a, b) => a + b, 0);\n  switch (total) {\n    case 0:\n      return null;\n    default:\n      break;\n  }\n  return (\n    <div className=\"card\">\n      {items.map((i) => (\n        <Item key={i.id} onClick={() => go(`/${i.id}`)} />\n      ))}\n      <p>Don't {total}</p>\n    </div>\n  );\n}\n\n";
 const GO: &str = "func compute(items []Item) (int, error) {\n\ttotal := 0\n\tfor _, i := range items {\n\t\tswitch i.Kind {\n\t\tcase 1:\n\t\t\ttotal += i.Value\n\t\tdefault:\n\t\t\treturn 0, fmt.Errorf(`raw {\n%d`, i.Kind)\n\t\t}\n\t}\n\treturn total, nil\n}\n\n";
+const RUBY: &str = "class Solver < Base\n  attr_reader :items, :memo\n\n  def initialize(items)\n    @items = items\n    @memo = Hash.new { |h, k|\n      h[k] = k * 2\n    }\n  end\n\n  def solve(n)\n    return 0 if n.zero?\n    total = items\n              .select(&:even?)\n              .sum\n    case total\n    when 0 then nil\n    else\n      puts format(\"%d end\", total),\n           <<~EOS\n        done #{total}\n      EOS\n    end\n    total.times do |i|\n      memo[i] ||= i / 2 + %w[a b].size\n    end\n  end\nend\n\n";
 const HTML_ITEM: &str = "    <section class=\"card\">\n      <h2>Title &amp; more</h2>\n      <img src=\"a.png\">\n      <ul>\n        <li>One</li>\n        <li><a href=\"#\">Two</a></li>\n      </ul>\n      <!-- a comment -->\n    </section>\n";
 
 fn two() -> Settings {
@@ -104,7 +105,7 @@ fn costs(label: &str, rules: Rules, settings: Settings, text: &str) {
 
 /// Crafted nesting past the depth kept, and a line of tags, in 2 MiB.
 fn crafted() {
-    let cases: [(&str, Rules, String); 5] = [
+    let cases: [(&str, Rules, String); 6] = [
         ("{ x 2 MiB", indent::css, "{\n".repeat(MB)),
         (
             "[ x 2 MiB",
@@ -114,6 +115,11 @@ fn crafted() {
         ("<a> x 2 MiB", indent::html, "<a>\n".repeat(MB / 2)),
         ("${` x 2 MiB", indent::javascript, "`${\n".repeat(MB / 2)),
         ("<a {x}", indent::javascript, "x = <a b={(\n".repeat(MB / 6)),
+        (
+            "do |x| x 2 MiB",
+            indent::ruby,
+            "a.each do |x|\n".repeat(MB / 7),
+        ),
     ];
     for (label, rules, text) in cases {
         let rope = Rope::from(text.as_str());
@@ -126,9 +132,14 @@ fn crafted() {
         let (p50, p99) = percentiles(&mut samples);
         println!("crafted {label:<12} RET p50 {p50:>9.2?}  p99 {p99:>9.2?}");
     }
-    // One long line each, `RET` after it: a regular expression that never closes, a class that
-    // never closes, and end tags of no open element under a full stack.
-    let lines: [(&str, Rules, String); 3] = [
+    crafted_lines();
+}
+
+/// One long line each, `RET` after it: a regular expression that never closes, a class that
+/// never closes, end tags of no open element under a full stack, and Ruby's literals,
+/// operators, names and `end`s.
+fn crafted_lines() {
+    let lines: [(&str, Rules, String); 9] = [
         (
             "/\\ 64 KiB line",
             indent::javascript,
@@ -143,6 +154,36 @@ fn crafted() {
             "</> 64 KiB line",
             indent::html,
             format!("{}{}", "<a>\n".repeat(256), "</>".repeat(21_000)),
+        ),
+        (
+            "Ruby /a 64 KiB",
+            indent::ruby,
+            format!("x = 1\n{}", "puts /a".repeat(9_300)),
+        ),
+        (
+            "Ruby /[/, 64 KiB",
+            indent::ruby,
+            format!("x = 1\n{}", "/[/,".repeat(16_000)),
+        ),
+        (
+            "Ruby + 64 KiB",
+            indent::ruby,
+            format!("x = 1\n{}", "+".repeat(64_000)),
+        ),
+        (
+            "Ruby a 64 KiB",
+            indent::ruby,
+            format!("x = 1\n{}", "a ".repeat(32_000)),
+        ),
+        (
+            "Ruby <<~A 64 KiB",
+            indent::ruby,
+            format!("x = 1\n{}", "<<~A ".repeat(13_000)),
+        ),
+        (
+            "Ruby ( end 64 KiB",
+            indent::ruby,
+            format!("{}\n{}", "(".repeat(300), "end ".repeat(16_000)),
         ),
     ];
     for (label, rules, text) in lines {
@@ -205,7 +246,7 @@ fn yaml_costs() {
 }
 
 pub(super) fn code_costs() {
-    println!("== Languages of brackets and tags (ADR 0164)");
+    println!("== Languages of brackets and tags (ADR 0164), and Ruby (ADR 0215)");
     yaml_costs();
     costs("CSS", indent::css, two(), &CSS.repeat(2 * MB / CSS.len()));
     costs("JSON", indent::json, two(), &json_file(2 * MB));
@@ -217,5 +258,11 @@ pub(super) fn code_costs() {
     );
     costs("Go", indent::go, tabs(), &GO.repeat(2 * MB / GO.len()));
     costs("HTML", indent::html, two(), &html_file(2 * MB));
+    costs(
+        "Ruby",
+        indent::ruby,
+        two(),
+        &RUBY.repeat(2 * MB / RUBY.len()),
+    );
     crafted();
 }

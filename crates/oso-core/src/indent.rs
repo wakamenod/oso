@@ -10,14 +10,15 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, a level more after an opener and one less before a closer,
-//! ADR 0164), and an existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, a level more after an opener and one less
+//! before a closer, ADR 0164 and ADR 0215), and an existing line keeps its own.
 
 mod fundamental;
 mod markdown;
 mod nesting;
 mod origin;
 mod pass;
+mod ruby;
 mod rust;
 mod toml;
 mod yaml;
@@ -267,6 +268,14 @@ pub fn go(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) 
     pass::answers::<nesting::Nesting<nesting::Go>>(rope, settings, lines, budget)
 }
 
+/// The answers of Ruby's rules for `lines`, as [`rust`] (ADR 0215), as Emacs's ruby-mode
+/// indents: a block's body one level past where it starts and its `end` back there, a
+/// bracket's elements by the bracket or lined up with the first, and a line that goes on with
+/// a statement lined up with its value.
+pub fn ruby(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<ruby::Ruby>(rope, settings, lines, budget)
+}
+
 /// The answers of YAML's rules for `lines` (ADR 0164): an existing line keeps its
 /// indentation, as YAML's structure is in it; a new one follows the line before, one level
 /// deeper after a line that opens a block. `TAB` cycles through [`yaml_stops`].
@@ -323,9 +332,12 @@ mod fixed_point;
 #[cfg(test)]
 mod nesting_tests;
 #[cfg(test)]
+mod ruby_tests;
+#[cfg(test)]
 mod rust_tests;
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use pass::MAX_COLUMN;
+pub(crate) use ruby::starts_with_closing_word as ruby_starts_with_closing_word;
 
 /// Whether each of `offsets`, ascending, of a Markdown buffer is inside a fenced code block,
 /// within the budget: false past it.
