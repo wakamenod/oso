@@ -2977,6 +2977,21 @@ impl core::fmt::Debug for oso_core::editor::Toward
 pub fn oso_core::editor::Toward::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Toward
 impl core::marker::StructuralPartialEq for oso_core::editor::Toward
+pub enum oso_core::editor::TrimOnSave
+pub oso_core::editor::TrimOnSave::All
+pub oso_core::editor::TrimOnSave::Edited
+pub oso_core::editor::TrimOnSave::Off
+impl core::clone::Clone for oso_core::editor::TrimOnSave
+pub fn oso_core::editor::TrimOnSave::clone(&self) -> oso_core::editor::TrimOnSave
+impl core::cmp::Eq for oso_core::editor::TrimOnSave
+impl core::cmp::PartialEq for oso_core::editor::TrimOnSave
+pub fn oso_core::editor::TrimOnSave::eq(&self, &oso_core::editor::TrimOnSave) -> bool
+impl core::default::Default for oso_core::editor::TrimOnSave
+pub fn oso_core::editor::TrimOnSave::default() -> oso_core::editor::TrimOnSave
+impl core::fmt::Debug for oso_core::editor::TrimOnSave
+pub fn oso_core::editor::TrimOnSave::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::TrimOnSave
+impl core::marker::StructuralPartialEq for oso_core::editor::TrimOnSave
 pub enum oso_core::editor::TrustRefused
 pub oso_core::editor::TrustRefused::Already
 pub oso_core::editor::TrustRefused::NoProject
@@ -3771,7 +3786,7 @@ pub fn oso_core::editor::Editor::set_buffer_directory(&mut self, oso_core::buffe
 pub fn oso_core::editor::Editor::set_reported_directory(&mut self, oso_core::buffer::BufferId, std::path::PathBuf)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::delete_trailing_whitespace(&mut self) -> core::result::Result<bool, oso_core::buffer::EditError>
-pub fn oso_core::editor::Editor::set_trim_whitespace(&mut self, bool)
+pub fn oso_core::editor::Editor::set_trim_whitespace(&mut self, oso_core::editor::TrimOnSave)
 pub fn oso_core::editor::Editor::take_agent_trim_saves(&mut self) -> alloc::vec::Vec<oso_core::buffer::BufferId>
 pub fn oso_core::editor::Editor::take_trim_jobs(&mut self) -> alloc::vec::Vec<oso_core::editor::TrimJob>
 pub fn oso_core::editor::Editor::trim_failed(&mut self, oso_core::editor::TrimId)

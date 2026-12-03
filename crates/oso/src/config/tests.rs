@@ -145,7 +145,10 @@ timeout = 0.3
         }
     );
     assert_eq!(settings.agent_channel_start, Some(true));
-    assert_eq!(settings.save.trim_whitespace, Some(true));
+    assert_eq!(
+        settings.save.trim_whitespace,
+        Some(oso_core::editor::TrimOnSave::Edited)
+    );
     assert_eq!(settings.search.migemo, Some(false));
     assert_eq!(
         settings.search.migemo_dictionary.as_deref(),
@@ -240,7 +243,7 @@ fn a_table_that_is_a_value_is_reported() {
             "1:8: [keys] must be a table",
             "2:8: [aids] must be a table",
             "4:9: [agent-channel] start takes true or false, not a string",
-            "6:19: [save] trim-whitespace takes true or false, not a number",
+            "6:19: [save] trim-whitespace takes true, false or \"all\", not a number",
             "8:10: [search] migemo takes true or false, not a number",
         ]
     );

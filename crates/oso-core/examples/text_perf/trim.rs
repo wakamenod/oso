@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, Replacement};
 use oso_core::display_map::TabWidth;
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, TrimOnSave};
 use oso_core::load::decode_all;
 use oso_core::selection::{Selection, SelectionSet};
 
@@ -21,7 +21,7 @@ fn visiting(text: &str) -> Editor {
     let mut buffer = Buffer::visiting(PathBuf::from("/nowhere/notes.txt"));
     buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
     let mut editor = Editor::with_buffer(buffer);
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     editor
 }
 

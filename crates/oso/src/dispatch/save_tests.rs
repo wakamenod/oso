@@ -9,7 +9,7 @@ use std::path::Path;
 
 use oso_core::buffer::Buffer;
 use oso_core::command::Effects;
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, TrimOnSave};
 use oso_core::key::KeySequence;
 use oso_core::window::ViewSize;
 
@@ -188,7 +188,7 @@ fn with_trim_whitespace_a_save_cleans_the_lines_edited_and_undoes_as_one_step() 
     let scratch = Scratch::new("dispatch-trim");
     let path = scratch.file("notes.txt", b"keep  \nedit");
     let (mut dispatcher, mut editor) = (Dispatcher::new(), visiting(&path));
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     // A space typed on the second line, then the cursor back to the first.
     send(&mut dispatcher, &mut editor, "C-n C-e SPC SPC M-<");
     send(&mut dispatcher, &mut editor, "C-x C-s");
@@ -204,6 +204,30 @@ fn with_trim_whitespace_a_save_cleans_the_lines_edited_and_undoes_as_one_step() 
         text(&editor),
         "keep  \nedit  ",
         "the cleanup and the line break together"
+    );
+}
+
+#[test]
+fn with_trim_whitespace_all_a_save_cleans_the_whole_buffer_and_undoes_as_one_step() {
+    let scratch = Scratch::new("dispatch-trim-all");
+    let path = scratch.file("notes.txt", b"keep  \nedit\n\n");
+    let (mut dispatcher, mut editor) = (Dispatcher::new(), visiting(&path));
+    editor.set_trim_whitespace(TrimOnSave::All);
+    // A space typed on the second line, then the cursor back to the first.
+    send(&mut dispatcher, &mut editor, "C-n C-e SPC SPC M-<");
+    send(&mut dispatcher, &mut editor, "C-x C-s");
+    assert_eq!(
+        text(&editor),
+        "keep\nedit\n",
+        "the line not edited is cleaned too"
+    );
+    finish_saves(&mut editor);
+    assert_eq!(fs::read(&path).unwrap(), b"keep\nedit\n");
+    send(&mut dispatcher, &mut editor, "C-z");
+    assert_eq!(
+        text(&editor),
+        "keep  \nedit  \n\n",
+        "the cleanup is one step"
     );
 }
 

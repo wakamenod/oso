@@ -1,6 +1,6 @@
 //! Whitespace cleanup (ADR 0113): on save, of the lines edited since the file was read or
-//! saved, when the setting is on; and `delete-trailing-whitespace`, of a whole buffer or its
-//! regions.
+//! saved or of the whole buffer, as the setting says; and `delete-trailing-whitespace`, of a
+//! whole buffer or its regions. Each gives its ranges to one cleanup, [`Editor::trim`].
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads. Past
 //! [`TRIM_ON_THE_UI_THREAD`] of work, the scan is a [`TrimJob`] the host runs on a thread of
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use super::Editor;
 use super::follow::clip_selections;
-use super::save::{Elsewhere, SaveRefused};
+use super::save::{Elsewhere, SaveRefused, TrimOnSave};
 use crate::buffer::{
     Buffer, BufferId, EditError, Mode, Reads, Replacement, Tracking, Trim, TrimRules, as_spans,
     trailing_whitespace,
@@ -130,7 +130,7 @@ struct Waiting {
 /// The setting, the scans to run and what waits for them.
 #[derive(Debug, Default)]
 pub(super) struct Trims {
-    on_save: bool,
+    on_save: TrimOnSave,
     next_id: Tracking,
     jobs: Vec<TrimJob>,
     waiting: Vec<Waiting>,
@@ -205,9 +205,19 @@ impl Editor {
         self.trims.next_id
     }
 
-    /// Turns whitespace cleanup on save on or off. It applies from the next save.
-    pub fn set_trim_whitespace(&mut self, on: bool) {
-        self.trims.on_save = on;
+    /// Sets what a save cleans. It applies from the next save.
+    pub fn set_trim_whitespace(&mut self, on_save: TrimOnSave) {
+        self.trims.on_save = on_save;
+    }
+
+    /// The ranges of `buffer` a save cleans, as the setting says: none, the lines edited since
+    /// its file was read or saved, or the whole text.
+    fn save_ranges(&self, buffer: &Buffer) -> Vec<Range<usize>> {
+        match self.trims.on_save {
+            TrimOnSave::Off => Vec::new(),
+            TrimOnSave::Edited => buffer.edited_ranges(),
+            TrimOnSave::All => std::iter::once(0..buffer.text().len()).collect(),
+        }
     }
 
     /// Deletes the trailing spaces and tabs of the selected window's regions, if they show,
@@ -241,15 +251,16 @@ impl Editor {
         }
     }
 
-    /// Cleans the lines of `id` edited since its file was read or saved, if the setting is
-    /// on, for `then`, a save. The cursors of the windows showing it keep what is before them
-    /// on their lines. The save forgets where the buffer was edited once it takes the text.
+    /// Cleans what the setting says of `id`, the lines edited since its file was read or
+    /// saved or the whole text, for `then`, a save. The cursors of the windows showing it keep
+    /// what is before them on their lines. The save forgets where the buffer was edited once
+    /// it takes the text.
     pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then) -> Trimmed {
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };
-        let ranges = buffer.edited_ranges();
-        if !self.trims.on_save || ranges.is_empty() {
+        let ranges = self.save_ranges(buffer);
+        if ranges.is_empty() {
             return Trimmed::NOTHING;
         }
         // A write to a new place follows the rule of the name it takes.
@@ -537,8 +548,8 @@ impl Editor {
         self.message("Not saved: the whitespace scan could not start");
     }
 
-    /// Scans the waiting entry at `index` again, over the text as it is now: the ranges edited
-    /// since, for a save, or its own ranges as the edits moved them, for the command.
+    /// Scans the waiting entry at `index` again, over the text as it is now: what the setting
+    /// says, for a save, or its own ranges as the edits moved them, for the command.
     fn trim_again(&mut self, index: usize) {
         let Waiting {
             id: scan,
@@ -555,8 +566,8 @@ impl Editor {
                 buffer.tracked(scan.0).unwrap_or_default(),
                 is_markdown(buffer),
             ),
-            Then::Save { .. } => (buffer.edited_ranges(), is_markdown(buffer)),
-            Then::Write { path, .. } => (buffer.edited_ranges(), names_markdown(path)),
+            Then::Save { .. } => (self.save_ranges(buffer), is_markdown(buffer)),
+            Then::Write { path, .. } => (self.save_ranges(buffer), names_markdown(path)),
         };
         let keep = if matches!(then, Then::Command) {
             Vec::new()
