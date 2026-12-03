@@ -10,9 +10,10 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, a level more after an opener and one less
-//! before a closer, ADR 0164 and ADR 0215), and an existing line keeps its own.
+//! languages of brackets and tags, and in Ruby, C and C++, a level more after an opener and
+//! one less before a closer, ADR 0164 and ADR 0215), and an existing line keeps its own.
 
+mod c;
 mod fundamental;
 mod markdown;
 mod nesting;
@@ -268,6 +269,20 @@ pub fn go(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) 
     pass::answers::<nesting::Nesting<nesting::Go>>(rope, settings, lines, budget)
 }
 
+/// The answers of C's rules for `lines`, as [`rust`] (ADR 0215), as Emacs's cc-mode indents
+/// in the Stroustrup style: a block's body one level past its statement, a body without braces
+/// one level past its header, a bracket's elements lined up with the first, and a statement
+/// that goes on one level past its start.
+pub fn c(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<c::C<false>>(rope, settings, lines, budget)
+}
+
+/// The answers of C++'s rules for `lines`, as [`c`] with C++'s raw strings, classes' access
+/// labels, namespaces, templates and lambdas.
+pub fn cpp(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<c::C<true>>(rope, settings, lines, budget)
+}
+
 /// The answers of Ruby's rules for `lines`, as [`rust`] (ADR 0215), as Emacs's ruby-mode
 /// indents: a block's body one level past where it starts and its `end` back there, a
 /// bracket's elements by the bracket or lined up with the first, and a line that goes on with
@@ -325,6 +340,8 @@ pub fn fundamental(
     pass::answers::<fundamental::Fundamental>(rope, settings, lines, budget)
 }
 
+#[cfg(test)]
+mod c_tests;
 #[cfg(test)]
 mod every_mode;
 #[cfg(test)]

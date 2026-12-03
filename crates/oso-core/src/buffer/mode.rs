@@ -335,9 +335,9 @@ impl Mode {
 
     /// The indentation a buffer in this mode takes when neither the configuration nor
     /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
-    /// JavaScript and TypeScript, as Prettier writes them, and in Ruby and Bash (ADR 0192); a
-    /// tab a level in Go, as gofmt does; four spaces elsewhere, C and C++ among them. Tabs are
-    /// eight columns wide.
+    /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), and in
+    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215); a tab a level in Go, as gofmt
+    /// does; four spaces elsewhere. Tabs are eight columns wide.
     pub fn default_indent(self) -> Settings {
         let given = match self {
             Self::Html
@@ -349,6 +349,8 @@ impl Mode {
             | Self::Tsx => Settings::new(2, Style::Spaces, 8),
             // Ruby's and the shell's usual style (ADR 0192).
             Self::Ruby | Self::Bash => Settings::new(2, Style::Spaces, 8),
+            // The author's usual style, Stroustrup at two spaces (ADR 0215).
+            Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
             Self::Fundamental
             | Self::CopyList
@@ -359,8 +361,6 @@ impl Mode {
             | Self::Toml
             | Self::Latex
             | Self::Swift
-            | Self::C
-            | Self::Cpp
             | Self::Brief
             | Self::Composer
             | Self::Worktrees
@@ -430,7 +430,9 @@ impl Mode {
             Self::Yaml => Some(indent::yaml),
             // ADR 0215.
             Self::Ruby => Some(indent::ruby),
-            // LaTeX, Swift, C, C++ and Bash have no rules of their own yet: lines keep the one
+            Self::C => Some(indent::c),
+            Self::Cpp => Some(indent::cpp),
+            // LaTeX, Swift and Bash have no rules of their own yet: lines keep the one
             // before's.
             Self::Fundamental
             | Self::Brief
@@ -440,8 +442,6 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Swift
-            | Self::C
-            | Self::Cpp
             | Self::Bash => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
@@ -583,7 +583,7 @@ mod tests {
     }
 
     #[test]
-    fn ruby_and_shell_indent_by_two_spaces_and_c_by_four() {
+    fn ruby_shell_c_and_cpp_indent_by_two_spaces() {
         use crate::indent::{Settings, Style};
         assert_eq!(
             Mode::Ruby.default_indent(),
@@ -595,11 +595,11 @@ mod tests {
         );
         assert_eq!(
             Mode::C.default_indent(),
-            Settings::new(4, Style::Spaces, 8).unwrap()
+            Settings::new(2, Style::Spaces, 8).unwrap()
         );
         assert_eq!(
             Mode::Cpp.default_indent(),
-            Settings::new(4, Style::Spaces, 8).unwrap()
+            Settings::new(2, Style::Spaces, 8).unwrap()
         );
         for mode in [Mode::C, Mode::Cpp, Mode::Ruby, Mode::Bash] {
             assert!(mode.indent_rules().is_some(), "{mode:?}");

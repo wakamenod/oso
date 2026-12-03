@@ -388,9 +388,9 @@ item notes when it must be settled.
   highlighted a bracket in a string, a character or a `//` comment there counts as code
   (`#define LP '('`), where step 1's lexing of the line had it right. A fix would lex the plain
   runs of a directive's value with C's table.
-- After ADR 0192: indentation rules for C, C++ and Bash
-  ([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md) steps 2 and 3; Ruby's are
-  step 1); range formatting and format on save; Ruby's `def … end` as one sexp; a configured
+- After ADR 0192: indentation rules for Bash
+  ([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md) step 3; Ruby's and C's and
+  C++'s are steps 1 and 2); range formatting and format on save; Ruby's `def … end` as one sexp; a configured
   table of file names to modes, for a C header.
 - After ADR 0164's indentation: rules for LaTeX and Swift; `style` attributes and Markdown's raw
   HTML as CSS and HTML; the layouts Prettier writes that the rules do not know (a long condition

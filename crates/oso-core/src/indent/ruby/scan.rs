@@ -12,7 +12,7 @@ mod literals;
 mod words;
 
 use super::{Ends, Inside, Kind, Ruby, Start, Statement, Word, is_keyword_at};
-use crate::indent::pass::{is_word_byte, width};
+use crate::indent::pass::{Columns, is_word_byte};
 
 /// The operators read as one token, longest first among those that share a start.
 const OPERATORS: [&[u8]; 31] = [
@@ -72,27 +72,6 @@ enum Def {
     After,
     /// In its parameters, whose `(` left this many frames open.
     Params(usize),
-}
-
-/// The display columns of a line's bytes, read forward.
-struct Columns<'a> {
-    text: &'a str,
-    at: usize,
-    column: usize,
-    tab: crate::display_map::TabWidth,
-}
-
-impl Columns<'_> {
-    /// The column byte `offset` of the line starts at; `offset` at or past the last asked.
-    fn at(&mut self, offset: usize) -> usize {
-        if offset > self.at
-            && let Some(piece) = self.text.get(self.at..offset)
-        {
-            self.column = width(piece, self.column, self.tab);
-            self.at = offset;
-        }
-        self.column
-    }
 }
 
 /// The state of one line's reading.
@@ -188,12 +167,7 @@ impl Ruby {
             bytes,
             at: lead,
             indent,
-            columns: Columns {
-                text,
-                at: lead,
-                column: indent,
-                tab: self.settings.tab_width(),
-            },
+            columns: Columns::new(text, lead, indent, self.settings.tab_width()),
             before: Before::Start,
             spaced_name: false,
             next_spaced: false,

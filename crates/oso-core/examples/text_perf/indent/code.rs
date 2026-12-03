@@ -1,6 +1,6 @@
-//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's (ADR 0215), in 2 MiB
-//! files: `RET` at one cursor and at 1000, every line as `indent-region` asks, files with no
-//! anchor past their first line, and crafted nesting.
+//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's and C++'s (ADR
+//! 0215), in 2 MiB files: `RET` at one cursor and at 1000, every line as `indent-region` asks,
+//! files with no anchor past their first line, and crafted nesting.
 //!
 //! Must not depend on: crate internals; it uses only the public API, and the timing helpers
 //! of `text_perf`.
@@ -20,6 +20,7 @@ const JSON_ITEM: &str = "    {\n      \"name\": \"item { [\",\n      \"values\":
 const TSX: &str = "export function Card({ items }: Props) {\n  const total = items\n    .map((i) => i.value)\n    .reduce((a, b) => a + b, 0);\n  switch (total) {\n    case 0:\n      return null;\n    default:\n      break;\n  }\n  return (\n    <div className=\"card\">\n      {items.map((i) => (\n        <Item key={i.id} onClick={() => go(`/${i.id}`)} />\n      ))}\n      <p>Don't {total}</p>\n    </div>\n  );\n}\n\n";
 const GO: &str = "func compute(items []Item) (int, error) {\n\ttotal := 0\n\tfor _, i := range items {\n\t\tswitch i.Kind {\n\t\tcase 1:\n\t\t\ttotal += i.Value\n\t\tdefault:\n\t\t\treturn 0, fmt.Errorf(`raw {\n%d`, i.Kind)\n\t\t}\n\t}\n\treturn total, nil\n}\n\n";
 const RUBY: &str = "class Solver < Base\n  attr_reader :items, :memo\n\n  def initialize(items)\n    @items = items\n    @memo = Hash.new { |h, k|\n      h[k] = k * 2\n    }\n  end\n\n  def solve(n)\n    return 0 if n.zero?\n    total = items\n              .select(&:even?)\n              .sum\n    case total\n    when 0 then nil\n    else\n      puts format(\"%d end\", total),\n           <<~EOS\n        done #{total}\n      EOS\n    end\n    total.times do |i|\n      memo[i] ||= i / 2 + %w[a b].size\n    end\n  end\nend\n\n";
+const CPP: &str = "namespace solve {\ntemplate <typename T>\nclass Grid : public Base\n{\npublic:\n  Grid(int w)\n    : w_(w)\n  {\n  }\n  int area() const {\n    return w_ * w_;\n  }\nprivate:\n  T w_;\n};\n}\n\nint\nmain(int argc, char** argv)\n{\n  /* a {\n   * comment */\n  std::vector<int> v = {1, 2,\n                        3};\n  for (int i = 0; i < argc; i++)\n    if (i % 2 == 0)\n      v.push_back(i);\n    else\n      v.pop_back();\n  auto f = [&](int x) {\n    return x * 2;\n  };\n  switch (argc) {\n  case 1:\n    std::cout << \"one {\"\n              << f(1);\n    break;\n  }\n  return 0;\n}\n\n";
 const HTML_ITEM: &str = "    <section class=\"card\">\n      <h2>Title &amp; more</h2>\n      <img src=\"a.png\">\n      <ul>\n        <li>One</li>\n        <li><a href=\"#\">Two</a></li>\n      </ul>\n      <!-- a comment -->\n    </section>\n";
 
 fn two() -> Settings {
@@ -105,7 +106,7 @@ fn costs(label: &str, rules: Rules, settings: Settings, text: &str) {
 
 /// Crafted nesting past the depth kept, and a line of tags, in 2 MiB.
 fn crafted() {
-    let cases: [(&str, Rules, String); 6] = [
+    let cases: [(&str, Rules, String); 8] = [
         ("{ x 2 MiB", indent::css, "{\n".repeat(MB)),
         (
             "[ x 2 MiB",
@@ -120,6 +121,8 @@ fn crafted() {
             indent::ruby,
             "a.each do |x|\n".repeat(MB / 7),
         ),
+        ("C++ { x 2 MiB", indent::cpp, "f() {\n".repeat(MB / 3)),
+        ("C++ if x 2 MiB", indent::cpp, "if (a)\n".repeat(MB / 4)),
     ];
     for (label, rules, text) in cases {
         let rope = Rope::from(text.as_str());
@@ -136,10 +139,10 @@ fn crafted() {
 }
 
 /// One long line each, `RET` after it: a regular expression that never closes, a class that
-/// never closes, end tags of no open element under a full stack, and Ruby's literals,
-/// operators, names and `end`s.
+/// never closes, end tags of no open element under a full stack, Ruby's literals,
+/// operators, names and `end`s, and C++'s brackets, `if`s and raw strings.
 fn crafted_lines() {
-    let lines: [(&str, Rules, String); 9] = [
+    let lines: [(&str, Rules, String); 12] = [
         (
             "/\\ 64 KiB line",
             indent::javascript,
@@ -184,6 +187,21 @@ fn crafted_lines() {
             "Ruby ( end 64 KiB",
             indent::ruby,
             format!("{}\n{}", "(".repeat(300), "end ".repeat(16_000)),
+        ),
+        (
+            "C++ ( 64 KiB",
+            indent::cpp,
+            format!("int x;\n{}", "(".repeat(64_000)),
+        ),
+        (
+            "C++ if else 64 KiB",
+            indent::cpp,
+            format!("int x;\n{}", "if (a) b; else ".repeat(4_300)),
+        ),
+        (
+            "C++ R\"a( 64 KiB",
+            indent::cpp,
+            format!("int x;\n{}", "R\"a(".repeat(16_000)),
         ),
     ];
     for (label, rules, text) in lines {
@@ -246,7 +264,7 @@ fn yaml_costs() {
 }
 
 pub(super) fn code_costs() {
-    println!("== Languages of brackets and tags (ADR 0164), and Ruby (ADR 0215)");
+    println!("== Languages of brackets and tags (ADR 0164), and Ruby and C++ (ADR 0215)");
     yaml_costs();
     costs("CSS", indent::css, two(), &CSS.repeat(2 * MB / CSS.len()));
     costs("JSON", indent::json, two(), &json_file(2 * MB));
@@ -264,5 +282,6 @@ pub(super) fn code_costs() {
         two(),
         &RUBY.repeat(2 * MB / RUBY.len()),
     );
+    costs("C++", indent::cpp, two(), &CPP.repeat(2 * MB / CPP.len()));
     crafted();
 }
