@@ -14,6 +14,7 @@ mod aids;
 pub(crate) mod browser;
 mod buffers;
 pub(crate) mod calendar;
+mod case;
 mod complete;
 mod cursors;
 mod defun;
@@ -113,6 +114,7 @@ const TABLES: &[&[Command]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::answers::COMMANDS,
     calendar::COMMANDS,
+    case::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
     defun::COMMANDS,

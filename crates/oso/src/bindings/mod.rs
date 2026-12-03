@@ -12,6 +12,7 @@ pub use browser::{hints_keymap, page_keymap, page_list_keymap, page_text_keymap}
 mod buffer_float;
 mod buffers;
 mod calendar;
+mod case;
 mod complete;
 mod cursors;
 mod defun;
@@ -70,6 +71,7 @@ use oso_core::keymap::Keymap;
 const TABLES: &[&[(&str, &str)]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::BINDINGS,
+    case::BINDINGS,
     complete::BINDINGS,
     cursors::BINDINGS,
     defun::BINDINGS,

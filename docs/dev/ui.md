@@ -1061,6 +1061,24 @@ As Emacs's transposes ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-pa
   "Don't have two things to transpose". They work at every cursor, and a cursor whose swap
   would take text another's moved swaps nothing.
 
+## Case
+
+As Emacs's case commands ([ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md)):
+
+- `M-u`, `M-l` and `M-c` put the word after point in upper case, in lower case, or capitalize
+  it, and point goes past it. With N, N words; with a negative N, the words before point, and
+  point stays. Words are `M-f`'s, so `fooBar` is two. `M-c` inside a word titles the character
+  at point. In isearch `M-c` toggles case folding, and on a web page it copies.
+- `C-x C-u` and `C-x C-l` put the region in upper or lower case, with no question, and
+  `M-x capitalize-region` capitalizes each word in it. Point and the mark keep their places;
+  with no mark, "No mark set in this buffer".
+- Case is Unicode's, with no locale. A character may become several (`ß` to `SS`, `ﬁ` to `FI`),
+  title case keeps digraphs and ligatures to one capital (`ǆ` to `ǅ`, `ß` to `Ss`), and a capital
+  sigma at a word's end becomes `ς`. Japanese has no case and stays: point moves, and nothing is
+  edited. Full-width Latin letters change.
+- They work at every cursor as one undo step, and only what changes is replaced, so cursors
+  and marks keep their places. Past 16 MiB of text, "Too much text to change case".
+
 ## Expressions
 
 As Emacs's motion by balanced expressions
@@ -1336,7 +1354,8 @@ step 3):
   shows the float again.
 - Keys are encoded on the terminal's thread against the program's modes, in xterm's forms, or
   the kitty keyboard protocol's once the program pushes it, so `S-RET` reaches a program that
-  reads it. `M-` is sent as Alt, with an `ESC` before the key.
+  reads it. `M-` is sent as Alt, with an `ESC` before the key. `C-i` is sent as a tab, and
+  under the kitty protocol as its own key ([ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md)).
 - `C-y` pastes the newest kill, or what another app put on the clipboard; `C-u N C-y` the Nth.
   Control characters but tab and new line are removed first, and line breaks of every kind
   become new lines. With bracketed paste on, the text goes between its brackets. With it off,

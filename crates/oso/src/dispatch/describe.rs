@@ -36,9 +36,20 @@ impl DescribeKey {
     }
 }
 
+/// How the keys that run a command were read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Read {
+    /// As they are bound.
+    Bound,
+    /// Without Shift on the last key (ADR 0071).
+    Unshifted,
+    /// With the last key, `C-i`, as `TAB` (ADR 0214).
+    AsTab,
+}
+
 /// What a sequence `describe-key` read turned out to be.
 enum Found {
-    Runs(CommandId, bool),
+    Runs(CommandId, Read),
     Says(&'static str),
     Menu(oso_core::menu::MenuId),
     Quit,
@@ -93,6 +104,14 @@ impl Dispatcher {
             let reading = self.keymaps.reading(editor);
             let pending = !self.resolver.pending().is_empty();
             let (layers, fed) = (self.keymaps).for_key(&reading, self.prefix, pending, editor, key);
+            // The sequence as pressed, to tell a `C-i` that ran as `TAB` from one bound.
+            let mut pressed = self.resolver.pending().to_vec();
+            pressed.push(fed);
+            let as_tab = |id| {
+                fed.key == oso_core::key::Key::Char('i')
+                    && fed.modifiers.contains(oso_core::key::Modifiers::CONTROL)
+                    && layers.lookup(&pressed) != Some(oso_core::keymap::Binding::Command(id))
+            };
             match self.resolver.feed(&layers, fed) {
                 // A key to what the host hides is undefined, as it is where it resolves
                 // (ADR 0191).
@@ -102,8 +121,9 @@ impl Dispatcher {
                     Some(Found::Says("is undefined"))
                 }
                 Resolution::Pending => None,
-                Resolution::Command(id) => Some(Found::Runs(id, false)),
-                Resolution::Shifted(id) => Some(Found::Runs(id, true)),
+                Resolution::Command(id) if as_tab(id) => Some(Found::Runs(id, Read::AsTab)),
+                Resolution::Command(id) => Some(Found::Runs(id, Read::Bound)),
+                Resolution::Shifted(id) => Some(Found::Runs(id, Read::Unshifted)),
                 Resolution::Menu(menu) => Some(Found::Menu(menu)),
                 Resolution::Unbound(_) => Some(Found::Says("is undefined")),
                 Resolution::Cancelled => Some(Found::Quit),
@@ -114,8 +134,8 @@ impl Dispatcher {
             return Some(Effects::default());
         };
         match found {
-            Found::Runs(id, shifted) => {
-                let text = self.described(&shown(), id, shifted);
+            Found::Runs(id, read) => {
+                let text = self.described(&shown(), id, read);
                 if show_internal(editor, &mut self.describe.buffer, HELP, &text, false)
                     && let Some(id) = self.describe.buffer
                 {
@@ -138,15 +158,15 @@ impl Dispatcher {
     }
 
     /// What `*Help*` says of `keys`, which run `id`.
-    fn described(&self, keys: &str, id: CommandId, shifted: bool) -> String {
+    fn described(&self, keys: &str, id: CommandId, read: Read) -> String {
         let Some(command) = self.registry.get(id) else {
             return format!("{keys} runs a command that is gone\n");
         };
         let name = command.name;
-        let how = if shifted {
-            ", bound to the key without Shift; Shift makes a motion select"
-        } else {
-            ""
+        let how = match read {
+            Read::Bound => "",
+            Read::Unshifted => ", bound to the key without Shift; Shift makes a motion select",
+            Read::AsTab => ", bound to TAB, which C-i is as in Emacs",
         };
         format!("{keys} runs the command {name}{how}.\n\n{}\n", command.doc)
     }

@@ -506,7 +506,9 @@ A panicking command is caught at the command boundary
   composition at the cursor, and drops the excerpt when the IME goes off.
 - `Layers` holds the active keymaps, highest priority first: keymap at
   point, minor modes, major mode, the user's, global. The first keymap that binds the
-  whole key sequence, or leaves it undefined, decides. So far the global layer exists, a
+  whole key sequence, or leaves it undefined, decides. A sequence none binds is read again
+  without Shift on its last key ([ADR 0071](adr/0071-mark-and-region.md)), then with a last
+  `C-i` as `TAB`, as Emacs reads it ([ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md)). So far the global layer exists, a
   minor mode layer of digits while a prefix argument is typed, another while the layer of
   `C-x TAB` is open, whose arrows shift the region until another key closes it
   ([ADR 0115](adr/0115-indentation.md)), or in its place while a server's description shows at
