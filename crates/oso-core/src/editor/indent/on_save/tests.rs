@@ -6,7 +6,7 @@
 
 use std::path::PathBuf;
 
-use super::{all_rows, edited_runs, holds_cursor, within_budget};
+use super::{holds_cursor, row_count, rows_through, rows_within, touched};
 use crate::buffer::{Buffer, Mode, ReadOnly};
 use crate::display_map::TabWidth;
 use crate::editor::TRIM_ON_THE_UI_THREAD;
@@ -165,7 +165,8 @@ fn a_save_that_waits_for_the_cleanups_scan_joins_the_reindent_in_its_step() {
     put_cursor(&mut editor, 0);
     let pasted = large_function();
     edit(&mut editor, 0..0, &pasted);
-    assert_eq!(save(&mut editor), Ok(true));
+    // It waits, as a save whose cleanup waits says.
+    assert_eq!(save(&mut editor), Ok(false));
     assert!(editor.take_save_jobs().is_empty());
     assert!(text(&editor).starts_with("fn f() {\n    x; \n"));
     let report = editor.take_trim_jobs().pop().unwrap().run();
@@ -265,22 +266,31 @@ fn a_second_save_with_nothing_edited_reindents_nothing() {
 }
 
 #[test]
-fn edited_ranges_give_the_rows_they_touch() {
+fn edited_ranges_touch_the_lines_they_reach() {
     let rope = Rope::from("a\nbb\nccc\ndd\ne\n");
+    let mut leads = Vec::new();
+    super::leads_of(&rope, 0..5, TabWidth::default(), &mut leads);
+    let rows = |edited: &[std::ops::Range<usize>]| -> Vec<usize> {
+        let touched = touched(&leads, edited, rope.len());
+        (0..5).filter(|&row| touched[row]).collect()
+    };
     // A word in row 1; row 2 inserted whole, at row 3's start, and with the start of row 3; a
     // deletion in row 4.
-    assert_eq!(edited_runs(&rope, &ranges(&[(3, 4)])), ranges(&[(1, 2)]));
-    assert_eq!(edited_runs(&rope, &ranges(&[(5, 9)])), ranges(&[(2, 3)]));
-    assert_eq!(edited_runs(&rope, &ranges(&[(5, 10)])), ranges(&[(2, 4)]));
-    assert_eq!(edited_runs(&rope, &ranges(&[(13, 13)])), ranges(&[(4, 5)]));
-    // Rows next to each other are one run.
-    assert_eq!(
-        edited_runs(&rope, &[0..1, 3..4, 13..13]),
-        ranges(&[(0, 2), (4, 5)])
-    );
-    assert_eq!(all_rows(&rope), ranges(&[(0, 5)]));
-    assert_eq!(all_rows(&Rope::from("a")), ranges(&[(0, 1)]));
-    assert!(all_rows(&Rope::from("")).is_empty());
+    assert_eq!(rows(&ranges(&[(3, 4)])), [1]);
+    assert_eq!(rows(&ranges(&[(5, 9)])), [2]);
+    assert_eq!(rows(&ranges(&[(5, 10)])), [2, 3]);
+    assert_eq!(rows(&ranges(&[(13, 13)])), [4]);
+    assert_eq!(rows(&[0..1, 3..4, 13..13]), [0, 1, 4]);
+    // Ranges past the lines read are not looked at.
+    leads.truncate(2);
+    let touched = touched(&leads, &[3..4, 13..13], rope.len());
+    assert_eq!(touched, [false, true]);
+    assert_eq!(rows_through(&rope, &(5..9)), 3);
+    assert_eq!(rows_through(&rope, &(5..10)), 4);
+    assert_eq!(rows_through(&rope, &(14..14)), 5);
+    assert_eq!(row_count(&rope), 5);
+    assert_eq!(row_count(&Rope::from("a")), 1);
+    assert_eq!(row_count(&Rope::from("")), 0);
 }
 
 #[test]
@@ -288,19 +298,27 @@ fn past_the_budget_the_rows_left_keep_their_indentation() {
     let rope = Rope::from("aaaa\n".repeat(100).as_str());
     // A row costs its five bytes and at least `LINE_COST`.
     let row = 5 + crate::indent::LINE_COST;
-    assert_eq!(
-        within_budget(&rope, ranges(&[(0, 100)]), row * 100),
-        ranges(&[(0, 100)])
+    assert_eq!(rows_within(&rope, 100, row * 100), 100);
+    assert_eq!(rows_within(&rope, 100, row * 10 + 1), 10);
+    assert_eq!(rows_within(&rope, 40, row * 100), 40);
+    assert_eq!(rows_within(&rope, 100, row - 1), 0);
+}
+
+#[test]
+fn with_all_lines_past_the_budget_keep_their_indentation() {
+    // Past `REGION_LIMIT` of short lines, each wrong.
+    let body = "x;\n".repeat(super::READ_LIMIT / (3 + crate::indent::LINE_COST) + 100);
+    let content = format!("fn f() {{\n{body}}}\n");
+    let mut editor = visiting_with("lib.rs", &content, IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 0..0, "\n");
+    save(&mut editor).unwrap();
+    let text = text(&editor);
+    assert!(text.starts_with("\nfn f() {\n    x;\n"));
+    assert!(
+        text.ends_with("\nx;\nx;\n}\n"),
+        "the end is past the budget"
     );
-    assert_eq!(
-        within_budget(&rope, ranges(&[(0, 100)]), row * 10 + 1),
-        ranges(&[(0, 10)])
-    );
-    assert_eq!(
-        within_budget(&rope, ranges(&[(0, 5), (10, 20), (30, 40)]), row * 8),
-        [0..5, 10..13]
-    );
-    assert!(within_budget(&rope, ranges(&[(0, 100)]), row - 1).is_empty());
 }
 
 #[test]
@@ -320,4 +338,39 @@ fn a_mode_set_by_hand_is_the_one_reindented_by() {
     edit(&mut editor, 9..9, "b");
     save(&mut editor).unwrap();
     assert_eq!(text(&editor), "fn f() {\n    ba();\n}\n");
+}
+
+#[test]
+fn an_edited_line_inside_a_raw_string_does_not_move() {
+    // A column-0 `fn` inside the string looks like where code starts.
+    let content = "fn t() {\n    let src = r#\"\nfn main() {\n  let x = 1;\n}\n\"#;\n}\n";
+    let mut editor = visiting_with("lib.rs", content, IndentOnSave::Edited);
+    put_cursor(&mut editor, 0);
+    let one = content.find('1').unwrap();
+    edit(&mut editor, one..one + 1, "2");
+    save(&mut editor).unwrap();
+    assert_eq!(text(&editor), content.replace('1', "2"));
+}
+
+#[test]
+fn a_write_under_a_new_name_reindents_by_the_mode_the_buffer_has_before_it() {
+    // Rust's rules, though the new name gives Markdown; the cleanup follows the new name.
+    let mut editor = visiting_with("lib.rs", CROOKED, IndentOnSave::Edited);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 21..21, "c");
+    editor.begin_undo_group();
+    let wrote = editor.start_write(PathBuf::from("/nowhere/notes.md"), false);
+    editor.end_undo_group();
+    assert_eq!(wrote, Ok(true));
+    assert_eq!(text(&editor), "fn f() {\n      a();\n    bc();\n}\n");
+    // A text file written as Rust is not reindented by this write.
+    let mut editor = visiting_with("notes.txt", CROOKED, IndentOnSave::All);
+    put_cursor(&mut editor, 0);
+    edit(&mut editor, 21..21, "c");
+    editor.begin_undo_group();
+    editor
+        .start_write(PathBuf::from("/nowhere/main.rs"), false)
+        .unwrap();
+    editor.end_undo_group();
+    assert_eq!(text(&editor), "fn f() {\n      a();\nbc();\n}\n");
 }

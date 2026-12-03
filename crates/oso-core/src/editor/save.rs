@@ -225,8 +225,9 @@ impl Editor {
 
     /// Starts saving the buffer `id`, as [`Editor::start_save`] does the selected window's, for
     /// a buffer no window need show, as a review's reject saves the file it reverted in (ADR
-    /// 0122, step 5). A file changed on disk is not saved over. It does not reindent (ADR 0216): the text a
-    /// reject put back is the file's as the review read it.
+    /// 0122, step 5). A file changed on disk is not saved over. Unlike the person's save, it
+    /// never reindents, whatever `[save] indent` says (ADR 0216): the reject's text is the
+    /// file's as the review read it, and every caller gets this, not only the reject.
     ///
     /// # Errors
     ///
@@ -277,17 +278,9 @@ impl Editor {
             // Its text goes back as it was: nothing to reindent or clean.
             (false, Vec::new())
         } else {
-            let reindented = if reindent {
-                self.reindent_before_save(id)
-            } else {
-                None
-            };
-            match self.trim_for_save(id, Then::Save { over }) {
-                Trimmed::Done { changed, kept } => (changed || reindented.is_some(), kept),
-                Trimmed::Waiting => {
-                    self.join_reindent_with_trim(id, reindented);
-                    return Ok(reindented.is_some());
-                }
+            match self.trim_for_save(id, Then::Save { over }, reindent) {
+                Trimmed::Done { changed, kept } => (changed, kept),
+                Trimmed::Waiting => return Ok(false),
             }
         };
         let newline = self.finish_save(id, found, only_if_gone, kept);

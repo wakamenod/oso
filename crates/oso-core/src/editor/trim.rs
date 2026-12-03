@@ -132,7 +132,7 @@ struct Waiting {
 }
 
 /// Where a buffer's undo history stands, as [`Buffer::undo_mark`] gives it.
-type UndoMark = (ContentId, u64);
+pub(super) type UndoMark = (ContentId, u64);
 
 /// The setting, the scans to run and what waits for them.
 #[derive(Debug, Default)]
@@ -238,47 +238,33 @@ impl Editor {
         ranges.sort_unstable_by_key(|range| range.start);
         let id = window.buffer();
         let markdown = is_markdown(buffer);
-        match self.trim(id, ranges, Vec::new(), markdown, Then::Command) {
+        match self.trim(id, ranges, Vec::new(), markdown, Then::Command, None) {
             Trimmed::Done { changed, .. } => Ok(changed),
             Trimmed::Waiting => Ok(false),
         }
     }
 
-    /// Reindents `id` for a save, as `[save] indent` says (ADR 0216). Returns the undo state
-    /// before, if the text changed, for [`Editor::join_reindent_with_trim`].
-    pub(super) fn reindent_before_save(&mut self, id: BufferId) -> Option<UndoMark> {
-        let before = self.buffer(id)?.undo_mark();
-        self.reindent_for_save(id).then_some(before)
-    }
-
-    /// A save of `id` that reindented from the undo state `before` waits for its cleanup's
-    /// scan: the cleanup joins the reindent's undo step, if nothing comes between.
-    pub(super) fn join_reindent_with_trim(&mut self, id: BufferId, before: Option<UndoMark>) {
-        let Some(before) = before else {
-            return;
+    /// With `reindent`, reindents `id` as `[save] indent` says (ADR 0216), by its mode as it
+    /// is, before a write to a new name too; then cleans what `trim-whitespace` says of it,
+    /// the lines edited since its file was read or saved or the whole text, for `then`, a
+    /// save. The scan sees the reindented text, and a cleanup that waits for it joins the
+    /// reindent's undo step. The cursors of the windows showing it keep what is before them on
+    /// their lines. The save forgets where the buffer was edited once it takes the text.
+    pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then, reindent: bool) -> Trimmed {
+        let reindented = if reindent {
+            self.reindent_for_save(id)
+        } else {
+            None
         };
-        let Some(after) = self.buffer(id).map(Buffer::undo_mark) else {
-            return;
-        };
-        if let Some(waiting) = (self.trims.waiting.iter_mut())
-            .rev()
-            .find(|waiting| waiting.buffer == id)
-        {
-            waiting.reindented = Some((before, after));
-        }
-    }
-
-    /// Cleans what the setting says of `id`, the lines edited since its file was read or
-    /// saved or the whole text, for `then`, a save. The cursors of the windows showing it keep
-    /// what is before them on their lines. The save forgets where the buffer was edited once
-    /// it takes the text.
-    pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then) -> Trimmed {
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };
         let ranges = self.save_ranges(buffer);
         if ranges.is_empty() {
-            return Trimmed::NOTHING;
+            return Trimmed::Done {
+                changed: reindented.is_some(),
+                kept: Vec::new(),
+            };
         }
         // A write to a new place follows the rule of the name it takes.
         let markdown = match &then {
@@ -286,18 +272,24 @@ impl Editor {
             Then::Save { .. } | Then::Command => is_markdown(buffer),
         };
         let keep = self.cursors_of(id);
-        let trimmed = self.trim(id, ranges, keep, markdown, then);
-        if trimmed == Trimmed::Waiting
-            && let Some(buffer) = self.buffer_mut(id)
-        {
-            // A second save is refused while this one waits, as while one runs (ADR 0059).
-            buffer.set_saving(true);
+        match self.trim(id, ranges, keep, markdown, then, reindented) {
+            Trimmed::Done { changed, kept } => Trimmed::Done {
+                changed: changed || reindented.is_some(),
+                kept,
+            },
+            Trimmed::Waiting => {
+                if let Some(buffer) = self.buffer_mut(id) {
+                    // A second save is refused while this one waits, as while one runs (ADR
+                    // 0059).
+                    buffer.set_saving(true);
+                }
+                Trimmed::Waiting
+            }
         }
-        trimmed
     }
 
     /// Cleans `ranges` of `id`, at once within the budget or else through a scan on a thread,
-    /// which `then` waits for.
+    /// which `then` waits for, after a reindent from the undo state `reindented` if it did.
     fn trim(
         &mut self,
         id: BufferId,
@@ -305,6 +297,7 @@ impl Editor {
         keep: Vec<usize>,
         markdown: bool,
         then: Then,
+        reindented: Option<UndoMark>,
     ) -> Trimmed {
         let scan = TrimId(self.next_tracking());
         let Some(buffer) = self.buffer(id) else {
@@ -334,7 +327,7 @@ impl Editor {
             })
             .flatten();
         let Some(trim) = found else {
-            self.wait_for(job, then);
+            self.wait_for(job, then, reindented);
             return Trimmed::Waiting;
         };
         let changed = self.delete_ranges(id, &trim.deletions, None);
@@ -344,9 +337,13 @@ impl Editor {
         }
     }
 
-    /// Leaves `job` for the host, with `then` waiting for it.
-    fn wait_for(&mut self, job: TrimJob, then: Then) {
+    /// Leaves `job` for the host, with `then` waiting for it, after a reindent from the undo
+    /// state `reindented` if it did, which the cleanup joins.
+    fn wait_for(&mut self, job: TrimJob, then: Then, reindented: Option<UndoMark>) {
         let (id, buffer) = (job.id, job.buffer);
+        // Nothing has edited the buffer since the reindent.
+        let after = self.buffer(buffer).map(Buffer::undo_mark);
+        let reindented = reindented.zip(after);
         let for_agent = self.runs_for_agent();
         if for_agent && !matches!(then, Then::Command) {
             self.trims.agent_saves.push(buffer);
@@ -362,7 +359,7 @@ impl Editor {
             buffer,
             then,
             for_agent,
-            reindented: None,
+            reindented,
         });
         self.message("Cleaning up whitespace…");
     }

@@ -1,9 +1,13 @@
 //! Reindenting on save (ADR 0216): before the whitespace cleanup and the final newline, a save
 //! reindents the lines edited since the file was read or saved, or every line, as `[save]
-//! indent` says, by the buffer's mode's rules, as `indent-region` does.
+//! indent` says, by the buffer's mode's rules, as `C-x h C-M-\` does.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads: it runs on the UI thread,
 //! within `indent-region`'s budget, and lines past it keep their indentation.
+//!
+//! The rules read one pass from the buffer's start, as over a whole-buffer region, so that no
+//! line is placed from an anchor that may sit inside a string; with `true` only the edited lines
+//! of it change.
 
 use std::ops::Range;
 
@@ -11,9 +15,14 @@ use super::leads::{Lead, leads_of, read_cost};
 use super::region::{MAX_CHANGED_LINES, REGION_INSERT, REGION_LIMIT, is_right, push_indentation};
 use super::reindenting;
 use crate::buffer::{BufferId, Replacement};
+use crate::editor::trim::UndoMark;
 use crate::editor::{Editor, IndentOnSave};
 use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line};
 use crate::rope::Rope;
+
+/// What the lines of one save may cost to read, as [`read_cost`] counts it, leaving the rules'
+/// budget room for a lookback.
+const READ_LIMIT: usize = REGION_LIMIT - LINE_LOOKBACK;
 
 impl Editor {
     /// Sets what a save reindents. It applies from the next save.
@@ -25,47 +34,61 @@ impl Editor {
     /// by and a buffer that may be edited: each line answered a column it does not have gets
     /// it, in one edit. A line the rules keep, as inside a string or a heredoc, stays; so does
     /// a blank line with a cursor on it, so the person can save and type on, and every line
-    /// past the budget. Returns whether the text changed. It never refuses: the save goes on
-    /// whatever it did.
-    pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> bool {
-        let Some(buffer) = self.buffer(id) else {
-            return false;
-        };
-        if self.indent_on_save == IndentOnSave::Off || buffer.read_only().is_some() {
-            return false;
+    /// past the budget. Returns the undo state before, if the text changed. It never refuses:
+    /// the save goes on whatever it did.
+    pub(in crate::editor) fn reindent_for_save(&mut self, id: BufferId) -> Option<UndoMark> {
+        let buffer = self.buffer(id)?;
+        if buffer.read_only().is_some() {
+            return None;
         }
-        let Some(rules) = reindenting(buffer) else {
-            return false;
-        };
+        let rules = reindenting(buffer)?;
         let rope = buffer.text();
-        let runs = match self.indent_on_save {
-            IndentOnSave::Off => return false,
-            IndentOnSave::Edited => edited_runs(rope, &buffer.edited_ranges()),
-            IndentOnSave::All => all_rows(rope),
+        let edited = match self.indent_on_save {
+            IndentOnSave::Off => return None,
+            IndentOnSave::Edited => Some(buffer.edited_ranges()),
+            IndentOnSave::All => None,
         };
-        let runs = within_budget(rope, runs, REGION_LIMIT - LINE_LOOKBACK);
-        if runs.is_empty() {
-            return false;
+        // From the start, to the last edited line, or to the end.
+        let wanted = match &edited {
+            Some(ranges) => rows_through(rope, ranges.last()?),
+            None => row_count(rope),
+        };
+        let end = rows_within(rope, wanted, READ_LIMIT);
+        if end == 0 {
+            return None;
         }
         let settings = buffer.indent_settings();
         let mut leads: Vec<Lead> = Vec::new();
-        for run in &runs {
-            leads_of(rope, run.clone(), settings.tab_width(), &mut leads);
-        }
+        leads_of(rope, 0..end, settings.tab_width(), &mut leads);
+        let mut touched = match &edited {
+            Some(ranges) => touched(&leads, ranges, rope.len()),
+            None => vec![true; leads.len()],
+        };
+        // A line whose indentation is longer than the scan reads is left as it is, and not
+        // asked about, as `indent-region` leaves it.
+        let mut index = 0;
+        touched.retain(|_| {
+            index += 1;
+            !leads[index - 1].long
+        });
+        leads.retain(|lead| !lead.long);
         // Blank lines are asked too, so that the pass reads on from each line to the next.
         let lines: Vec<Line> = leads.iter().map(|lead| Line::Row(lead.row)).collect();
-        let mut budget = Budget::with_limit(REGION_LIMIT);
-        let answers = rules(rope, settings, &lines, &mut budget);
+        let answers = rules(
+            rope,
+            settings,
+            &lines,
+            &mut Budget::with_limit(REGION_LIMIT),
+        );
         let cursors = self.cursors_of(id);
         let mut texts = String::new();
         let mut changes: Vec<(Range<usize>, Range<usize>)> = Vec::new();
-        for (lead, answer) in leads.iter().zip(answers) {
+        for ((lead, answer), touched) in leads.iter().zip(answers).zip(touched) {
             // Past the budget, an existing line is answered `Keep`.
             let Answer::Column(column) = answer else {
                 continue;
             };
-            // A line whose indentation is longer than the scan reads is left as it is.
-            if lead.long || is_right(lead, column, settings) {
+            if !touched || is_right(lead, column, settings) {
                 continue;
             }
             if lead.blank && holds_cursor(&cursors, lead.start..lead.start + lead.bytes) {
@@ -83,8 +106,9 @@ impl Editor {
             changes.push((lead.start..lead.start + lead.bytes, from..texts.len()));
         }
         if changes.is_empty() {
-            return false;
+            return None;
         }
+        let before = buffer.undo_mark();
         let edits: Vec<_> = changes
             .into_iter()
             .map(|(range, text)| Replacement {
@@ -92,75 +116,81 @@ impl Editor {
                 text: &texts[text],
             })
             .collect();
-        self.apply_edits(id, &edits).is_ok()
+        self.apply_edits(id, &edits).ok().map(|()| before)
     }
 }
 
-/// The rows of every line `ranges` touch, as ascending runs apart: from the row a range starts
-/// on to the one it ends on, but for the row a range ends at the start of, after a line break it
-/// inserted. An empty range, where a deletion was, counts its row, as the whitespace cleanup
-/// counts it (ADR 0113).
-fn edited_runs(rope: &Rope, ranges: &[Range<usize>]) -> Vec<Range<usize>> {
-    let mut runs: Vec<Range<usize>> = Vec::with_capacity(ranges.len());
-    for range in ranges {
-        let first = rope.offset_to_point(range.start).row;
-        let last = rope.offset_to_point(range.end).row;
-        let end = if range.end > range.start && range.end == rope.line_start(last) {
-            last
-        } else {
-            last + 1
-        };
-        match runs.last_mut() {
-            Some(run) if first <= run.end => run.end = run.end.max(end),
-            _ => runs.push(first..end),
-        }
-    }
-    runs
-}
-
-/// Every row of `rope`, as one run: an empty last line after a final line break is none.
-fn all_rows(rope: &Rope) -> Vec<Range<usize>> {
+/// How many rows `rope` has: an empty last line after a final line break is none.
+fn row_count(rope: &Rope) -> usize {
     let last = rope.offset_to_point(rope.len()).row;
-    let end = if rope.len() > rope.line_start(last) {
+    if rope.len() > rope.line_start(last) {
         last + 1
     } else {
         last
-    };
-    std::iter::once(0..end)
-        .filter(|rows| !rows.is_empty())
-        .collect()
+    }
 }
 
-/// The first rows of `runs`, in order, whose reading costs at most `limit`, as
-/// [`read_cost`] counts it: the rows past it are left out, and keep their indentation.
-fn within_budget(rope: &Rope, runs: Vec<Range<usize>>, limit: usize) -> Vec<Range<usize>> {
-    let mut kept = Vec::with_capacity(runs.len());
-    let mut spent = 0usize;
-    for run in runs {
-        let cost = read_cost(rope, std::slice::from_ref(&run));
-        if spent.saturating_add(cost) <= limit {
-            spent += cost;
-            kept.push(run);
-            continue;
-        }
-        // The longest start of the run that fits: what it costs grows with its end.
-        let left = limit - spent;
-        let fits = |end: usize| read_cost(rope, std::slice::from_ref(&(run.start..end))) <= left;
-        let (mut low, mut high) = (run.start, run.end);
-        while low < high {
-            let middle = low + (high - low).div_ceil(2);
-            if fits(middle) {
-                low = middle;
-            } else {
-                high = middle - 1;
-            }
-        }
-        if low > run.start {
-            kept.push(run.start..low);
-        }
-        break;
+/// The rows from the start through the last one `range` touches, as [`touched`] counts them.
+fn rows_through(rope: &Rope, range: &Range<usize>) -> usize {
+    let last = rope.offset_to_point(range.end).row;
+    let through = if range.end > range.start && range.end == rope.line_start(last) {
+        last
+    } else {
+        last + 1
+    };
+    through.min(row_count(rope))
+}
+
+/// The most of the first `rows` rows whose reading costs at most `limit`, as [`read_cost`]
+/// counts it: the rows past it are not read, and keep their indentation.
+fn rows_within(rope: &Rope, rows: usize, limit: usize) -> usize {
+    let fits = |end: usize| read_cost(rope, std::slice::from_ref(&(0..end))) <= limit;
+    if fits(rows) {
+        return rows;
     }
-    kept
+    // What the rows cost grows with their count.
+    let (mut low, mut high) = (0, rows);
+    while low < high {
+        let middle = low + (high - low).div_ceil(2);
+        if fits(middle) {
+            low = middle;
+        } else {
+            high = middle - 1;
+        }
+    }
+    low
+}
+
+/// Whether each of `leads`, the lines from the buffer's start in order, is one `ranges` touch:
+/// from the line a range starts on to the one it ends on, but for the line a range ends at the
+/// start of, after a line break it inserted. An empty range, where a deletion was, counts its
+/// line, as the whitespace cleanup counts it (ADR 0113). One walk over both, ascending, with no
+/// seek: the ranges past the leads are not looked at. `len` is the text's.
+fn touched(leads: &[Lead], ranges: &[Range<usize>], len: usize) -> Vec<bool> {
+    let mut touched = vec![false; leads.len()];
+    // Where the line after lead `at` starts.
+    let next_start = |at: usize| leads.get(at + 1).map_or(len + 1, |lead| lead.start);
+    let mut at = 0;
+    for range in ranges {
+        while at < leads.len() && next_start(at) <= range.start {
+            at += 1;
+        }
+        if at == leads.len() {
+            break;
+        }
+        let mut line = at;
+        loop {
+            touched[line] = true;
+            let next = next_start(line);
+            let ends_here = range.end < next || (range.end == next && range.end > range.start);
+            if ends_here || line + 1 == leads.len() {
+                break;
+            }
+            line += 1;
+        }
+        at = line;
+    }
+    touched
 }
 
 /// Whether a cursor of `cursors`, ascending, is in `range`, its ends included.

@@ -16,7 +16,7 @@ use toml::de::DeValue;
 use super::indentation::{Indent, Modes};
 use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
-pub use super::save::Save;
+use super::save::Save;
 use super::{table, type_name, unknown, whole_in};
 use crate::sessions::tools::StartLimit;
 use crate::sessions::width;

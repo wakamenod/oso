@@ -397,7 +397,8 @@ mod tests {
 
     use oso_core::jump::Keys;
 
-    use crate::config::settings::{Aids, Jump, Save, Search, ThemeSetting};
+    use crate::config::save::Save;
+    use crate::config::settings::{Aids, Jump, Search, ThemeSetting};
 
     const THEMES: &[&str] = &["dusk", "light", "dark"];
 

@@ -252,9 +252,11 @@ indent = true      # only the lines edited since the file was read or saved
 It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript,
 Go, Ruby, C, C++ and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
 or a heredoc stay as they are, and so does a blank line with the cursor on it. It reindents first,
-then cleans whitespace, and one `C-z` puts back both. An `.editorconfig`'s `indent_style` and
-`indent_size` apply. In a file past about 6 MB, `"all"` reindents only its first part, as `C-M-\`
-can reindent no more at once; the save goes on either way.
+then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
+waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `indent_style` and
+`indent_size` apply. `C-x C-w` reindents by the mode the buffer had before it. In a file past
+about 6 MB, only its first part is reindented, as `C-M-\` can reindent no more at once; the save
+goes on either way.
 
 ## Switch projects
 

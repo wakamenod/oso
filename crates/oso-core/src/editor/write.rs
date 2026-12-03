@@ -88,16 +88,12 @@ impl Editor {
             path: path.clone(),
             elsewhere: elsewhere.clone(),
         };
-        let reindented = self.reindent_before_save(id);
-        let (cleaned, kept) = match self.trim_for_save(id, then) {
-            Trimmed::Done { changed, kept } => (changed || reindented.is_some(), kept),
-            Trimmed::Waiting => {
-                self.join_reindent_with_trim(id, reindented);
-                return Ok(reindented.is_some());
-            }
+        let (trimmed, kept) = match self.trim_for_save(id, then, true) {
+            Trimmed::Done { changed, kept } => (changed, kept),
+            Trimmed::Waiting => return Ok(false),
         };
         let newline = self.write_after_trim(id, path, elsewhere, kept)?;
-        Ok(cleaned || newline)
+        Ok(trimmed || newline)
     }
 
     /// Goes on with a write of `id` to `path` that may have waited for whitespace cleanup:

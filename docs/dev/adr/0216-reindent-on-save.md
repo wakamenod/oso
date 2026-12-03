@@ -42,6 +42,14 @@ Any other value, a string such as `"All"` included, is a problem reported with i
 - **`true`: the lines the edited ranges touch,** the same ranges and lines the whitespace cleanup
   takes (ADR 0113): a deletion counts its line, and a range that ends just after a line break it
   inserted does not count the line after. **`"all"`: every line.**
+- **One pass from the buffer's start, either way.** The rules are asked about every line from the
+  first to the last edited one, as over a region from the buffer's start, and only the edited
+  lines change. Asked about an edited line alone, the rules would start from the nearest line
+  that looks like an anchor, a column-0 `fn` or `}` that may sit inside a raw string, a
+  backtick string or a TOML `"""` string, and would move a line inside it: on save, with
+  nothing on screen to show it. Read from the start, the pass knows it is in the string, as
+  `C-x h C-M-\` does. `TAB` still asks about its lines alone, at the keystroke, where the
+  person sees the change.
 - **Each line as `indent-region` sets it:** to the column the rules answer, in the buffer's
   indentation style; a line already right is not touched; a line of only spaces and tabs becomes
   empty. A line the rules answer `Keep` (inside a string, a raw string, a heredoc, or past the
@@ -67,6 +75,11 @@ Any other value, a string such as `"All"` included, is a problem reported with i
   gives for the cleanup: it changes text oso already has and starts nothing. Not for the save of
   an unmodified buffer whose file has gone, which writes its text as it was, nor for the
   emergency save, which writes the text exactly.
+- **`C-x C-w` reindents by the buffer's mode and indentation setting as they are before the
+  write,** where the cleanup follows the new name's Markdown rule (ADR 0113). The text was
+  written in that mode; the new name's mode and EditorConfig come with the write, and the next
+  save reindents by them. So `lib.rs` written as `notes.md` is reindented as Rust once, and
+  `notes.txt` written as `main.rs` is not reindented until its next save.
 - **Not for a review's reject** (ADR 0122, step 5), which saves the text it put back: that text
   is the file's as the review read it, and reindenting it would write something else. The
   whitespace cleanup does run there, as before; that is in `open-questions.md`.
@@ -75,26 +88,39 @@ Any other value, a string such as `"All"` included, is a problem reported with i
 
 ### Cost
 
-- **On the UI thread, within `indent-region`'s budget** (ADR 0115, step 3): the lines are read
-  in order, as `C-M-\` reads a region, until their reading would pass `REGION_LIMIT` (6 MiB of
-  bytes plus 32 a line, less one lookback); the rules share one budget of that size. Past it,
-  lines keep their indentation, as the rules answer `Keep` for an existing line past the budget.
-  At most `MAX_CHANGED_LINES` (30,000) lines change and `REGION_INSERT` (4 MiB) is inserted;
-  the lines after keep theirs. So with `"all"` a file past about 6 MiB is reindented from its
-  start only, and the rest keeps its indentation. `true` reads only the edited lines.
+- **On the UI thread, within `indent-region`'s budget** (ADR 0115, step 3): the lines from the
+  start are read in one pass, as `C-M-\` reads a region, up to where their reading would pass
+  `REGION_LIMIT` (6 MiB of bytes plus 32 a line, less one lookback); the rules get one budget of
+  that size. Past it, lines keep their indentation. At most `MAX_CHANGED_LINES` (30,000) lines
+  change and `REGION_INSERT` (4 MiB) is inserted; the lines after keep theirs. So in a file past
+  about 6 MiB, `"all"` reindents its first part only, and `true` only the edited lines in it.
+- **`true` reads from the start to the last edited line,** not only the edited lines: a line
+  edited at the end of a 5 MiB file costs a read of all of it. The edited ranges are matched to
+  the lines in the same walk, with no seek each; the ranges past the lines read are not looked
+  at. The set of ranges is copied once, as the cleanup copies it.
+- **A save is an exception to the 8 ms key budget** (`docs/dev/roadmap.md`), as `C-M-\` is: the
+  person chose the setting, and a save is a key pressed now and then, not while typing. In a file
+  of ordinary size it costs well under it.
+- **Many lines changed move the cleanup to its worker:** with `trim-whitespace = true`, every
+  line the reindent changed is an edited line, and past about 4,000 of them the cleanup's scan
+  runs on its worker (ADR 0113's 256 KiB), so the save waits for it, as after a large paste.
 - **Measured** with `text_perf -- indent-save`, release build, Apple M-series laptop, the whole
-  save command on the UI thread with no cleanup:
+  save command on the UI thread (the cleanup's scan, when it goes to its worker, not counted):
 
   | Save | p50 | p99 |
   |---|---|---|
-  | `"all"`, 1 MiB Rust, already right | 6.1 ms | 6.2 ms |
-  | `"all"`, 1 MiB Rust, every line at the margin | 32.6 ms | 34.9 ms |
-  | `"all"`, 6 MiB, right / at the margin | 15.8 ms / 44.7 ms | 16.2 ms / 44.8 ms |
-  | `"all"`, 100 MiB, right / at the margin (budget reached) | 16.0 ms / 48.8 ms | 18.9 ms / 53.0 ms |
-  | `true`, 1000 lines edited in 100 MiB at the margin | 4.2 ms | 4.5 ms |
+  | `"all"`, 1 MiB Rust, already right | 7.6 ms | 11.5 ms |
+  | `"all"`, 1 MiB Rust, every line at the margin | 31.1 ms | 35.4 ms |
+  | `"all"`, 6 MiB, right / at the margin | 14.5 ms / 42.0 ms | 15.2 ms / 42.1 ms |
+  | `"all"`, 100 MiB, right / at the margin (budget reached) | 14.5 ms / 43.7 ms | 15.0 ms / 43.8 ms |
+  | `true`, 1000 lines edited in 100 MiB at the margin, cleanup off / on | 13.7 ms / 14.7 ms | 13.8 ms / 14.8 ms |
+  | `true`, every other line (2.1 M) edited in 100 MiB at the margin, off / on | 51.1 ms / 57.5 ms | 54.8 ms / 57.6 ms |
+  | `true`, 1000 / 1.8 M lines edited in one 100 MiB `impl` block | 15.2 ms / 54.5 ms | 15.3 ms / 54.9 ms |
+  | `true`, the last line of a 1 / 5 MiB file edited | 4.7 ms / 14.1 ms | 4.9 ms / 14.2 ms |
 
-  The worst, a large file every line of which is wrong, costs what `C-M-\` over the most it
-  accepts costs. No worker is needed.
+  The worst, a large file every line of which is wrong or edited, costs about what `C-M-\` over
+  the most it accepts costs; past it, two million edited ranges cost their copy and a walk.
+  No worker is needed.
 
 ### Files elsewhere
 
@@ -111,9 +137,11 @@ Any other value, a string such as `"All"` included, is a problem reported with i
 
 - **`oso-core`:** a public enum `editor::IndentOnSave` (`Off`, `Edited`, `All`) and
   `Editor::set_indent_on_save`; the reindent in a private module `editor/indent/on_save.rs`,
-  over the region commands' line reading; the save and the write call it before the cleanup,
-  and a waiting cleanup carries the undo states to join.
-- **`oso`:** `config` reads `[save] indent` and applies it with `trim-whitespace`.
+  over the region commands' line reading; the cleanup's entry for a save reindents first, and a
+  cleanup that waits carries the undo states to join. `editor/trim.rs` gives its deletions to
+  a module of their own, `editor/trim/deletions.rs`, to stay within the file size limit.
+- **`oso`:** `config` reads `[save]`, both keys, in a module of its own, `config/save.rs`, and
+  applies `indent` with `trim-whitespace`.
 - `text_perf` gains `-- indent-save`.
 - No new crate, crate edge, dependency, public module or public trait.
 
@@ -123,9 +151,11 @@ Any other value, a string such as `"All"` included, is a problem reported with i
   touched only, so a diff stays the person's.
 - With `"all"`, a file in another style is rewritten to the rules' on its first save, and a
   file past the budget only in part. `C-z` puts it back.
-- The rules' known limits (ADR 0215's Consequences: an anchor misread inside a heredoc's body,
-  one-word lines from a later anchor) now apply on every save, not only at `TAB`; each such line
-  is answered `Keep` where the rules are unsure.
+- The rules' known limits now apply on every save, not only at `TAB`, though only those of a
+  pass from the buffer's start: ADR 0215's lines inside a heredoc that the rules are unsure of
+  are answered `Keep`, and a construct a lexer does not know (ADR 0215's Consequences) is
+  reindented by the bracket rules.
+- In a file past about 6 MiB, lines edited past its first part are not reindented on save.
 - A save whose cleanup could not start its scan leaves the reindent done, unsaved, a step of
   its own, as the save says it did not happen.
 
@@ -140,6 +170,9 @@ Any other value, a string such as `"All"` included, is a problem reported with i
 - **Refusing to reindent a file past the budget, as `C-M-\` says "Region too large"**: the save
   would have to say so each time; reindenting what fits, and leaving the rest, is what the rules
   already do past their budget for `TAB`.
+- **Asking the rules about the edited lines alone,** as `TAB` does: cheaper in a large file, but a
+  line inside a raw or multi-line string, past a column-0 line that looks like code, would be
+  moved on save, unseen.
 - **The reindent on the worker, as the cleanup's scan past 256 KiB:** the rules are bounded to
   about 50 ms on the UI thread, as `C-M-\` is; a worker would add a wait and a scan again after
   every edit for no gain within that bound.
