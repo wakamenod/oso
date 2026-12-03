@@ -619,6 +619,8 @@ mod buffer_float_tests;
 #[cfg(test)]
 mod buffer_tests;
 #[cfg(test)]
+mod case_tests;
+#[cfg(test)]
 mod complete_tests;
 #[cfg(test)]
 mod composer_tests;

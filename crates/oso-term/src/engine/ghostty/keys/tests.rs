@@ -50,6 +50,9 @@ fn control_and_meta_in_the_legacy_encoding() {
     let mut e = engine(80, 24);
     sends(&mut e, "C-a", b"\x01");
     sends(&mut e, "C-c", b"\x03");
+    // `C-i` is the tab, as a terminal has always sent it, and Emacs reads it (ADR 0214).
+    sends(&mut e, "C-i", b"\t");
+    sends(&mut e, "C-M-i", b"\x1b\t");
     sends(&mut e, "C-SPC", b"\x00");
     sends(&mut e, "M-b", b"\x1bb");
     sends(&mut e, "M-B", b"\x1bB");
@@ -108,6 +111,8 @@ fn return_with_shift_or_control_in_the_kitty_protocol() {
     sends(&mut e, "A", b"A");
     sends(&mut e, "あ", "あ".as_bytes());
     sends(&mut e, "C-a", b"\x1b[97;5u");
+    // The kitty protocol tells `C-i` from `TAB`, for a program that asks for it.
+    sends(&mut e, "C-i", b"\x1b[105;5u");
     sends(&mut e, "M-b", b"\x1b[98;3u");
     e.feed(b"\x1b[<u\x1b[>31u");
     sends(&mut e, "S-RET", b"\x1b[13;2u");

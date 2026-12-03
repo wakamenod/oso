@@ -208,6 +208,19 @@ of the current buffer's file, or of a session's own buffer, so run it from one o
 a plain terminal or `*Spaces*`.
 A git worktree is trusted while its main repository is. `M-x untrust-project` takes it back.
 
+## Editing keys as in Emacs
+
+The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Two that are easy to miss:
+
+| Key | What it does |
+| --- | --- |
+| `M-u` / `M-l` / `M-c` | Upper case, lower case or capitalize the next word, and move past it. `M--` first changes the word before point and stays. |
+| `C-x C-u` / `C-x C-l` | Upper or lower case the region. They run with no question; `C-z` undoes them. |
+| `C-i` | `TAB`, as in Emacs: it indents, completes in a prompt, and folds where `TAB` folds. In a terminal it is a tab; on a web page it is the page's. |
+
+Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
+several cursors, each changes its own word or region, and one `C-z` undoes all of them.
+
 ## Switch projects
 
 `C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then

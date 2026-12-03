@@ -322,7 +322,8 @@ impl Engine for Ghostty {
     }
 
     fn encode_key(&mut self, key: KeyPress, out: &mut [u8; limits::KEY_BYTES_MAX]) -> usize {
-        self.vt.encode_key(&keys::input(key), out)
+        let kitty = self.vt.state().kitty_keyboard != 0;
+        self.vt.encode_key(&keys::input(key, kitty), out)
     }
 
     fn encode_pointer(

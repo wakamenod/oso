@@ -17,6 +17,8 @@
 //! - A key may open a menu ([`Keymap::bind_menu`]), named by its [`MenuId`] (ADR 0117).
 //! - A keymap may leave a sequence undefined ([`Keymap::unbind`]), which hides what
 //!   a lower layer binds it to, as the user's layer does (ADR 0108).
+//! - A key no layer binds is read again as Emacs's translations read it: without Shift
+//!   (ADR 0071), then `C-i` as `TAB`, which a terminal sends for it (ADR 0214).
 //!
 //! Bindings refer to commands by [`CommandId`], resolved from names once,
 //! when the keymap is built, so a key press costs a few hash lookups and no
@@ -26,7 +28,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 use crate::command::{CommandId, Registry};
-use crate::key::{KeyPress, KeySequence};
+use crate::key::{Key, KeyPress, KeySequence, Modifiers, NamedKey};
 use crate::menu::MenuId;
 
 /// What a key is bound to in a keymap.
@@ -410,7 +412,8 @@ impl<'a> Layers<'a> {
 /// The result of feeding one key to a [`KeyResolver`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resolution<'a> {
-    /// The keys so far form a command: run it. The prefix is cleared.
+    /// The keys so far form a command: run it. The prefix is cleared. A last `C-i` that
+    /// forms nothing but as `TAB` forms what `TAB` does (ADR 0214).
     Command(CommandId),
     /// The keys so far are bound to nothing, but with Shift taken off the last
     /// one they form a command, as Emacs's shift translation finds: run it as
@@ -508,12 +511,45 @@ impl KeyResolver {
                     Resolution::Menu(menu)
                 }
                 Some(Binding::Prefix(_)) => Resolution::Pending,
-                Some(Binding::Undefined) | None => {
-                    self.reported = true;
-                    Resolution::Unbound(&self.keys)
-                }
+                Some(Binding::Undefined) | None => match self.tab_for_last(layers, key) {
+                    Some(Binding::Command(id)) => {
+                        self.keys.clear();
+                        Resolution::Command(id)
+                    }
+                    Some(Binding::Menu(menu)) => {
+                        self.keys.clear();
+                        Resolution::Menu(menu)
+                    }
+                    Some(Binding::Prefix(_)) => Resolution::Pending,
+                    Some(Binding::Undefined) | None => {
+                        self.reported = true;
+                        Resolution::Unbound(&self.keys)
+                    }
+                },
             },
         }
+    }
+
+    /// What the pending keys form with `key`, their last, read as `TAB` if it is `C-i`, as
+    /// Emacs reads it, where the character `C-i` types is the tab (ADR 0214). Meta and Super
+    /// stay: `C-M-i` is `M-TAB`. As with [`Self::unshift_last`], what forms something keeps
+    /// `TAB` among the pending keys, and a sequence left undefined forms nothing.
+    fn tab_for_last<'a>(&mut self, layers: &Layers<'a>, key: KeyPress) -> Option<Binding<'a>> {
+        if key.key != Key::Char('i') || !key.modifiers.contains(Modifiers::CONTROL) {
+            return None;
+        }
+        let last = self.keys.len() - 1;
+        self.keys[last] = KeyPress {
+            modifiers: key.modifiers.without(Modifiers::CONTROL),
+            key: Key::Named(NamedKey::Tab),
+        };
+        let found = layers
+            .lookup(&self.keys)
+            .filter(|binding| *binding != Binding::Undefined);
+        if found.is_none() {
+            self.keys[last] = key;
+        }
+        found
     }
 
     /// What the pending keys form with `key`, their last, taken without Shift, as
@@ -820,6 +856,54 @@ mod tests {
         let fed = feed_all(&mut resolver, &layers, &registry, "C-X C-B C-B");
         assert_eq!(fed, ["pending", "unbound C-x C-B", "shifted backward-char"]);
         assert!(resolver.pending().is_empty());
+    }
+
+    #[test]
+    fn c_i_bound_to_nothing_runs_what_tab_runs_as_emacs_reads_it() {
+        let registry = registry(&["indent", "rigid", "complete", "own", "self-insert-command"]);
+        let table = [
+            ("TAB", "indent"),
+            ("C-x TAB", "rigid"),
+            ("M-TAB", "complete"),
+        ];
+        let mut map = Keymap::from_table(&registry, &table).unwrap();
+        map.set_text_command(registry.lookup("self-insert-command").unwrap());
+        let layers = Layers::global(&map);
+        let mut resolver = KeyResolver::new();
+        let fed = feed_all(&mut resolver, &layers, &registry, "C-i C-x C-i C-M-i C-s-i");
+        assert_eq!(
+            fed,
+            ["indent", "pending", "rigid", "complete", "unbound C-s-i"]
+        );
+        assert!(resolver.pending().is_empty());
+        // `i` with no Control, and `C-I`, are no tab.
+        let fed = feed_all(&mut resolver, &layers, &registry, "i M-i C-I");
+        assert_eq!(fed, ["self-insert-command", "unbound M-i", "unbound C-I"]);
+        // A layer that binds `C-i` itself wins, and one that leaves it undefined still
+        // reads the tab, as an undefined key is read without Shift (ADR 0110).
+        let mut own = Keymap::new();
+        own.bind(&keys("C-i"), registry.lookup("own").unwrap())
+            .unwrap();
+        let layers = Layers {
+            user: Some(&own),
+            ..Layers::global(&map)
+        };
+        assert_eq!(feed_all(&mut resolver, &layers, &registry, "C-i"), ["own"]);
+        let mut undefined = Keymap::new();
+        undefined.unbind(&keys("C-i")).unwrap();
+        let layers = Layers {
+            user: Some(&undefined),
+            ..Layers::global(&map)
+        };
+        assert_eq!(
+            feed_all(&mut resolver, &layers, &registry, "C-i"),
+            ["indent"]
+        );
+        // With no `TAB` either, the report names the key pressed.
+        let empty = Keymap::new();
+        let layers = Layers::global(&empty);
+        let fed = feed_all(&mut resolver, &layers, &registry, "C-i");
+        assert_eq!(fed, ["unbound C-i"]);
     }
 
     #[test]

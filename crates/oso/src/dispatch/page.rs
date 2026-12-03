@@ -148,13 +148,14 @@ mod tests {
             );
         }
         // `l` went back before Vimium's keys (ADR 0206); now it is the page's.
-        for name in ["b", "l", "h", "SPC", "RET", "C-a", "M-b", "<down>"] {
+        // `C-i` too, which the page reads as Ctrl-I, not as `TAB` (ADR 0214).
+        for name in ["b", "l", "h", "SPC", "RET", "C-a", "M-b", "<down>", "C-i"] {
             assert!(
                 !d.page_takes(&editor, key(name), false),
                 "{name} outside a field"
             );
         }
-        for name in ["f", "g", "j", "G", "H", "r", "w", "a", "M-b", "C-v"] {
+        for name in ["f", "g", "j", "G", "H", "r", "w", "a", "M-b", "C-v", "C-i"] {
             assert!(!d.page_takes(&editor, key(name), true), "{name} in a field");
         }
         for name in ["C-x", "M-x", "C-g", "C-q"] {

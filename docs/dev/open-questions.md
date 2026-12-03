@@ -530,3 +530,6 @@ item notes when it must be settled.
 - Encodings other than UTF-8 (Shift_JIS, EUC-JP), when they are needed:
   detection, and conversion at the load and save boundary
   ([ADR 0022](adr/0022-text-buffer-and-file-loading.md)).
+- `C-m` and `C-[` as `RET` and `ESC`, as Emacs reads them, and in a terminal's legacy encoding,
+  where libghostty-vt sends them as `CSI 109;5u` and `CSI 91;5u`. `C-i` is decided in
+  [ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md).
