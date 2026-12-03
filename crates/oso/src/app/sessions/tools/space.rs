@@ -24,11 +24,18 @@ use crate::sessions::spaces::stored::same;
 use crate::sessions::tools::repo::{self, Named};
 use crate::sessions::worktree::jobs::Trust;
 
+/// Why an earlier orchestrator is a former one.
+const REPLACED: &str = "the person replaced it with a new orchestrator";
+/// Why a session in a space's directory that its record does not name is a former orchestrator.
+const NOT_RECORDED: &str = "its space's record names another session, or none, its orchestrator; only the person changes that";
+
 /// A caller's space, and its part there.
 #[derive(Clone, Debug)]
 pub(in crate::app) struct InSpace {
     pub(super) id: SpaceId,
     pub(super) role: Role,
+    /// Why a [`Role::Former`] is one, for the agent (ADR 0223).
+    pub(super) former: Option<&'static str>,
 }
 
 /// What a caller reaches of a session, as a rename and an archive judge it (ADR 0155,
@@ -59,6 +66,17 @@ pub(in crate::app) enum Role {
     Worker,
 }
 
+impl Role {
+    /// What `space_status` calls it (ADR 0223).
+    pub(super) const fn word(self) -> &'static str {
+        match self {
+            Self::Orchestrator => "orchestrator",
+            Self::Former => "former orchestrator",
+            Self::Worker => "worker",
+        }
+    }
+}
+
 impl App {
     /// The caller hosted session `session` is, with its space and its part there.
     pub(super) fn caller_of(&self, session: &Hosted) -> Caller {
@@ -66,20 +84,18 @@ impl App {
         let spaces = self.watch.spaces();
         let root = self.spaces_root_now();
         let current = spaces.orchestrated_by(&session.id).map(|at| {
-            let here = |stored: &crate::sessions::spaces::Stored| {
-                (root.as_deref())
-                    .is_some_and(|root| stored.orchestrated_from(root, &session.directory))
-            };
-            let role = match spaces.stored(at) {
-                Some(stored) if here(stored) => Role::Orchestrator,
-                _ => Role::Former,
-            };
-            (at, role)
+            let not_here = (spaces.stored(at)).map_or(Some("its space is gone"), |stored| {
+                stored.not_orchestrated_from(root.as_deref(), &session.directory)
+            });
+            match not_here {
+                None => (at, Role::Orchestrator, None),
+                why => (at, Role::Former, why),
+            }
         });
         let earlier = || {
             (0..spaces.iter().count())
                 .find(|&at| (spaces.stored(at)).is_some_and(|s| s.earlier.contains(&session.id)))
-                .map(|at| (at, Role::Former))
+                .map(|at| (at, Role::Former, Some(REPLACED)))
         };
         // A session in a space's own directory is no worker: one its record no longer names
         // as an earlier orchestrator is a former one still.
@@ -87,14 +103,17 @@ impl App {
             let at = self.space_of_session(session)?;
             let here = (spaces.stored(at)?.directory.as_deref())
                 .is_some_and(|dir| same(dir, &session.directory));
-            Some((at, if here { Role::Former } else { Role::Worker }))
+            Some(match here {
+                true => (at, Role::Former, Some(NOT_RECORDED)),
+                false => (at, Role::Worker, None),
+            })
         };
         caller.space = current
             .or_else(earlier)
             .or_else(worker)
-            .and_then(|(at, role)| {
+            .and_then(|(at, role, former)| {
                 let id = spaces.stored(at)?.id.clone();
-                Some(InSpace { id, role })
+                Some(InSpace { id, role, former })
             });
         caller
     }
@@ -188,6 +207,9 @@ impl App {
         caller: Caller,
         repo: Option<&str>,
     ) -> Result<Caller, String> {
+        if repo.is_some() && !caller.orchestrator() && caller.root.is_none() {
+            return Err(self.no_project(&caller));
+        }
         let members = self.caller_members(&caller);
         let named = if caller.orchestrator() {
             repo::for_orchestrator(repo, &members)?
@@ -296,6 +318,25 @@ impl App {
                 )
             })?;
         Ok(acting(caller, trusted))
+    }
+
+    /// Why `caller`, whose session runs in no project, has no repository of its own to act in
+    /// (ADR 0223): as a former orchestrator, and why it is one, or as a session whose directory
+    /// is no project's root; with what it may still name.
+    pub(super) fn no_project(&self, caller: &Caller) -> String {
+        let hint = "; worktree_list takes a path in any repository oso trusts as \"repo\", and \
+             worktree_remove a worktree's path in one";
+        match (caller.space.as_ref()).filter(|space| space.role == Role::Former) {
+            Some(space) => format!(
+                "your session is no longer its space's orchestrator: {}. So it reaches no \
+                 repository of the space by name, and it runs in no project{hint}",
+                space.former.unwrap_or("oso does not know why")
+            ),
+            None => format!(
+                "your session runs in no project: oso found none whose root is {}{hint}",
+                quoted_path(&caller.runs_in)
+            ),
+        }
     }
 
     /// The name of the space `caller` orchestrates, for its workers' briefs.

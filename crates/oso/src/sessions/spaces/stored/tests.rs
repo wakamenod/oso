@@ -1,10 +1,15 @@
 //! A space's names: a slug is never a device's, a description holds no invisible character, a
 //! display name keeps what is drawn and drops what is hidden, and the fallback names a space
-//! from its description's ASCII words, else its repository (ADR 0136, ADR 0159).
+//! from its description's ASCII words, else its repository (ADR 0136, ADR 0159). A session is
+//! told why it is not its space's orchestrator (ADR 0223).
 //!
 //! Must not depend on: threads or `app`; plain functions in, text out.
 
-use super::{MAX_DISPLAY, clean_description, clean_display, fallback_names, slug};
+use std::path::Path;
+
+use super::{
+    MAX_DISPLAY, Member, SpaceId, Stored, clean_description, clean_display, fallback_names, slug,
+};
 
 #[test]
 fn names_are_never_a_device_and_descriptions_hold_no_invisible_characters() {
@@ -99,4 +104,37 @@ fn names_are_compared_with_invisible_characters_dropped_and_ascii_case_aside() {
     use super::skeleton;
     assert_eq!(skeleton("ログ\u{fe0f}イン"), skeleton("ログイン"));
     assert_eq!(skeleton("Fix\u{200b}Login"), "fixlogin");
+}
+
+#[test]
+fn a_session_is_told_why_it_is_not_its_spaces_orchestrator() {
+    let root = Path::new("/home/u/spaces");
+    let mut stored = Stored::of_repository(
+        SpaceId::from_random([1; 16]),
+        "fix".into(),
+        Member::at(Path::new("/r")),
+        1,
+    );
+    let place = root.join("fix");
+    let why = |stored: &Stored, root: Option<&Path>, at: &Path| {
+        stored.not_orchestrated_from(root, at).unwrap_or_default()
+    };
+    assert_eq!(
+        why(&stored, Some(root), &place),
+        "its space has no directory"
+    );
+    stored.directory = Some(place.clone());
+    if cfg!(unix) {
+        assert!(why(&stored, Some(root), &place).contains("before oso kept"));
+    }
+    stored.directory_identity = Some(oso_core::project::DirIdentity::Device {
+        device: 1,
+        inode: 2,
+    });
+    assert_eq!(stored.not_orchestrated_from(Some(root), &place), None);
+    assert!(why(&stored, None, &place).contains("[spaces] root"));
+    assert!(why(&stored, Some(Path::new("/elsewhere")), &place).contains("[spaces] root"));
+    assert!(why(&stored, Some(root), Path::new("/r")).contains("does not run"));
+    stored.archived = true;
+    assert_eq!(why(&stored, Some(root), &place), "its space is closed");
 }

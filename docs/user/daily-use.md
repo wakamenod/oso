@@ -605,7 +605,11 @@ already running as Claude Code's TUI stays one until you switch it (`C-c a t`) o
 The orchestrator works through sessions: its tools name a repository of the space with
 `repo`, and it sees the space's sessions only. A worker it starts belongs to the space, and
 its brief says to report to the orchestrator by the space's name. `space_status` gives any
-session of the space the space, its repositories with their trust, and its sessions. With
+session of the space the space, its repositories with their trust, and its sessions, and
+tells it its own part: orchestrator, worker, or former orchestrator. A former orchestrator,
+such as one you replaced and resumed, or one of a closed space, names no repository of the
+space; its refusals say why it is a former one, and it can still give a trusted repository's
+path to `worktree_list` and `worktree_remove`. With
 `with_dirs`, the orchestrator lets a worker also read another trusted repository of the space or
 one of its worktrees; the question you answer lists them.
 
