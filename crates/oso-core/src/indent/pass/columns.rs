@@ -1,5 +1,5 @@
 //! The display columns of a line's bytes, for the lexers that line text up with a column on
-//! the line (ADR 0115, ADR 0215): Rust's, Ruby's and C's.
+//! the line (ADR 0115, ADR 0215): Rust's, Ruby's, C's and Bash's.
 //!
 //! Must not depend on: `buffer` or `editor`; it reads one line's text.
 

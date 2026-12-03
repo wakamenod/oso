@@ -10,9 +10,10 @@
 //! outside any string or comment, at most [`LINE_LOOKBACK`] back from the line; the lines of one
 //! command share one pass, in order, and at most [`COMMAND_READ`] across all of them. Past
 //! either, a new line takes the indentation of the nearest non-blank line before it (in the
-//! languages of brackets and tags, and in Ruby, C and C++, a level more after an opener and
+//! languages of brackets and tags, and in Ruby, C, C++ and Bash, a level more after an opener and
 //! one less before a closer, ADR 0164 and ADR 0215), and an existing line keeps its own.
 
+mod bash;
 mod c;
 mod fundamental;
 mod markdown;
@@ -291,6 +292,14 @@ pub fn ruby(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
     pass::answers::<ruby::Ruby>(rope, settings, lines, budget)
 }
 
+/// The answers of Bash's rules for `lines`, as [`rust`] (ADR 0215), as Emacs's sh-mode
+/// indents: a block's body one level past its first word's line and its closing word back
+/// there, a case's patterns and their commands, a line after `&&`, `||` or `|` one level
+/// in, and one after `\` lined up with the command's first argument.
+pub fn bash(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    pass::answers::<bash::Bash>(rope, settings, lines, budget)
+}
+
 /// The answers of YAML's rules for `lines` (ADR 0164): an existing line keeps its
 /// indentation, as YAML's structure is in it; a new one follows the line before, one level
 /// deeper after a line that opens a block. `TAB` cycles through [`yaml_stops`].
@@ -341,6 +350,8 @@ pub fn fundamental(
 }
 
 #[cfg(test)]
+mod bash_tests;
+#[cfg(test)]
 mod c_tests;
 #[cfg(test)]
 mod every_mode;
@@ -352,6 +363,7 @@ mod nesting_tests;
 mod ruby_tests;
 #[cfg(test)]
 mod rust_tests;
+pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use pass::MAX_COLUMN;
 pub(crate) use ruby::starts_with_closing_word as ruby_starts_with_closing_word;

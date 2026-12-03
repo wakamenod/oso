@@ -88,7 +88,7 @@ fn ret_leaves_a_closing_word_alone_where_the_rules_keep_the_line() {
     assert_eq!(done, Ok(true));
     assert_eq!(marked(&editor, id), "def f\n  x\n  end\n|");
     // Nor in another mode.
-    let (mut editor, id) = editor_with(Mode::Bash, two(), "  end|");
+    let (mut editor, id) = editor_with(Mode::Swift, two(), "  end|");
     ret(&mut editor);
     assert_eq!(marked(&editor, id), "  end\n  |");
 }

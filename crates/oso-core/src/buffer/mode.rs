@@ -432,7 +432,8 @@ impl Mode {
             Self::Ruby => Some(indent::ruby),
             Self::C => Some(indent::c),
             Self::Cpp => Some(indent::cpp),
-            // LaTeX, Swift and Bash have no rules of their own yet: lines keep the one
+            Self::Bash => Some(indent::bash),
+            // LaTeX and Swift have no rules of their own yet: lines keep the one
             // before's.
             Self::Fundamental
             | Self::Brief
@@ -441,8 +442,7 @@ impl Mode {
             | Self::GitPrMessage
             | Self::ReviewMessage
             | Self::Latex
-            | Self::Swift
-            | Self::Bash => Some(indent::fundamental),
+            | Self::Swift => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees

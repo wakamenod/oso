@@ -461,7 +461,8 @@ const PIECES: &[&str] = &[
     "if ", "else", "when ", "<<~A", "A\n", "%w(", "=begin", "=end", "__END__", "#{", "?a", ":x",
     "\\\n", "R\"x(", ")x\"", "template <", "public:", "#define ", "namespace ", "class ", "enum ",
     "struct ", "extern \"C\" ", "operator=", "goto ", "->", "<<", "/**", "while ", "for (",
-    "switch ", "try ", "catch ", "[&]",
+    "switch ", "try ", "catch ", "[&]", "then", "fi", "esac", "done", ";;", "$(", "$((", "))",
+    "<<-A", "<<'A'", "f() ", "a) ", "$'", "|| ", "{ ",
 ];
 
 fn text_strategy() -> impl Strategy<Value = String> {
