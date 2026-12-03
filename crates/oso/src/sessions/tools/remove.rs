@@ -1,6 +1,6 @@
 //! `worktree_remove`'s question (ADR 0220): an agent's removal of a worktree whose branch is
 //! not merged asks the person each time, whatever their configuration lets agents do without
-//! asking, and so does an orchestrator's of a worktree that holds another space's session,
+//! asking, and so does one of a worktree that holds a session outside the caller's own space,
 //! naming each and what the removal does to it (ADR 0221). Only the person's `y` removes it;
 //! the branch is kept.
 //!
@@ -47,7 +47,7 @@ impl Fate {
     }
 }
 
-/// A session of another space in a worktree an orchestrator asks to remove.
+/// A session outside the caller's own space in a worktree an agent asks to remove.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Other {
     pub name: String,
@@ -71,7 +71,7 @@ fn named(name: &str, space: Option<&str>) -> String {
     }
 }
 
-/// Why an orchestrator's removal is refused: session `name` of another space, `space`, is in
+/// Why an agent's removal is refused: session `name` of another space, `space`, is in
 /// the worktree and `why` ("is working or needs input").
 pub fn other_refuses(name: &str, space: Option<&str>, why: &str) -> String {
     format!("{} is in that worktree and {why}", named(name, space))

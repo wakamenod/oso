@@ -31,7 +31,8 @@
 //! `worktree_remove` of a worktree that holds the person's session of the repository's space
 //! is refused while that session holds a draft, naming it and its space, and once it is idle
 //! asks the person, naming it; `y` stops and archives it, and that space forgets the worktree
-//! and stays open (ADR 0221).
+//! and stays open (ADR 0221). A worker's removal of a worktree that holds a session outside its
+//! own space asks the same way.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -952,5 +953,52 @@ fn an_orchestrators_removal_of_another_spaces_session_asks_the_person() {
         space(&state, "repo").is_some_and(|s| s["archived"] != true),
         "the other space was closed"
     );
+    flow.exit_with(0);
+}
+
+/// A worker's `worktree_remove` of a worktree that holds a session outside the worker's own
+/// space asks the person too (ADR 0221): its listing says so, and `y` stops and archives that
+/// session and removes the worktree.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_workers_removal_of_another_spaces_session_asks_the_person() {
+    let spaces = PrivateRoot::new("space-remove-worker");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-remove-worker", &config, FAKE);
+    let mut place = PathBuf::new();
+    let (mut app, mut bridge, _) = orchestrated_after(&flow, &spaces, |app| {
+        place = persons_worktree(app, &flow, "e2e-other");
+    });
+    let run = run_in(&flow, &place);
+    let (_, run_w) = worker(&flow, &mut bridge, "wa", Some(&mut app));
+    let mut worker = Bridge::start(&flow, &run_w);
+    turn_ends_empty(&mut app, &flow, &run, "e2e-other");
+    registered(&flow, &run, &place, "idle");
+
+    let (listed, error) = worker.tool_when_free("worktree_list", &json!({}));
+    assert!(!error, "{listed}");
+    let row = (listed["worktrees"].as_array().into_iter().flatten())
+        .find(|row| row["branch"] == "e2e-other")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(row["asks_person"], json!(true), "{row}");
+
+    thread::sleep(Duration::from_millis(1200));
+    let id = worker.call(
+        "worktree_remove",
+        json!({ "path": place.display().to_string() }),
+    );
+    let question = answer(&mut app, &worker, "y");
+    assert!(
+        question.contains("\"e2e-other\" of space \"repo\""),
+        "{question}"
+    );
+    let (removed, error) = worker.result(id);
+    assert!(!error, "{removed}");
+    assert_eq!(removed["asked"], true, "{removed}");
+    assert_eq!(removed["archived"], 1, "{removed}");
+    assert!(!place.exists(), "the worktree is still there");
+    let state = app.state();
+    let archived = super::worktrees::session_archived(&state, "e2e-other");
+    assert_eq!(archived, Some(true), "{state}");
     flow.exit_with(0);
 }

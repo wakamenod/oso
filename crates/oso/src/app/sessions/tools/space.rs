@@ -276,24 +276,39 @@ impl App {
     /// only: any other is counted, not named (Q7).
     pub(super) fn space_sessions_in(&self, path: &Path, id: &SpaceId) -> Vec<String> {
         let mut named = self.sessions_in_where(path, |s| self.session_in_space(s, id));
-        let others = self.others_counted(path, id);
+        let others = self.others_counted(path, Some(id));
         if others > 0 {
             named.push(format!("{others} outside your space"));
         }
         named
     }
 
-    /// How many sessions in the worktree at `path` are outside space `id`, archived ones too.
-    pub(super) fn others_counted(&self, path: &Path, id: &SpaceId) -> usize {
+    /// How many sessions in the worktree at `path` are outside space `id`, or in a space when
+    /// `id` is `None`, archived ones too.
+    pub(super) fn others_counted(&self, path: &Path, id: Option<&SpaceId>) -> usize {
         self.others_in(id, path).len()
     }
 
-    /// The sessions in `path` outside space `id`, archived ones too.
-    pub(super) fn others_in(&self, id: &SpaceId, path: &Path) -> Vec<&Hosted> {
+    /// The sessions in `path` outside space `id`, archived ones too: for `None`, a caller in no
+    /// space, those in any space.
+    pub(super) fn others_in(&self, id: Option<&SpaceId>, path: &Path) -> Vec<&Hosted> {
         let table = self.hosting.table.all();
         (table.iter())
-            .filter(|s| in_place(&s.directory, path) && !self.session_in_space(s, id))
+            .filter(|s| in_place(&s.directory, path) && !self.session_in(s, id))
             .collect()
+    }
+
+    /// Whether `session` is one of space `id`'s, or for `None` in no space.
+    fn session_in(&self, session: &Hosted, id: Option<&SpaceId>) -> bool {
+        match id {
+            Some(id) => self.session_in_space(session, id),
+            None => {
+                let spaces = self.watch.spaces();
+                (self.space_of_session(session))
+                    .and_then(|at| spaces.stored(at))
+                    .is_none()
+            }
+        }
     }
 
     /// Whether `session` is one of space `id`'s.

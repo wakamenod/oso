@@ -207,11 +207,9 @@ impl Caller {
         (self.space.as_ref()).is_some_and(|space| space.role != space::Role::Worker)
     }
 
-    /// Its space, when it sees that space's sessions only.
-    fn scope(&self) -> Option<&SpaceId> {
-        (self.space.as_ref())
-            .filter(|_| self.scoped())
-            .map(|space| &space.id)
+    /// Its space, whatever its part there.
+    fn own_space(&self) -> Option<&SpaceId> {
+        self.space.as_ref().map(|space| &space.id)
     }
 }
 

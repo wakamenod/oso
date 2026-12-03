@@ -48,6 +48,9 @@ pub(in crate::app) struct Listing {
     /// The caller's own space, whatever its part there: the only sessions a merged row of this
     /// listing makes idle (ADR 0121, "Merged work is not ready for review, as amended").
     own_space: Option<SpaceId>,
+    /// Whether a hosted session asks: its `worktree_remove` asks the person about a worktree
+    /// that holds a session outside its own space (ADR 0221).
+    hosted: bool,
 }
 
 #[derive(Debug)]
@@ -55,7 +58,7 @@ struct ListedRow {
     looked: Looked,
     held: Held,
     sessions: Vec<String>,
-    /// For an orchestrator's listing, how many sessions of other spaces are in it: its
+    /// For a hosted session's listing, how many sessions outside its own space are in it: its
     /// `worktree_remove` asks the person (ADR 0221).
     others: usize,
 }
@@ -322,6 +325,7 @@ impl App {
                 expected: None,
                 rows: Vec::new(),
                 scope,
+                hosted: caller.is_some(),
                 own_space,
             }),
         );
@@ -360,12 +364,14 @@ impl App {
             Report::Row { looked, .. } => {
                 let path = &looked.listed.path;
                 let held = self.held_at(path);
-                let (sessions, others) = match &listing.scope {
-                    Some(space) => (
-                        self.space_sessions_in(path, space),
-                        self.others_counted(path, space),
-                    ),
-                    None => (self.sessions_in(path), 0),
+                let sessions = match &listing.scope {
+                    Some(space) => self.space_sessions_in(path, space),
+                    None => self.sessions_in(path),
+                };
+                let others = if listing.hosted {
+                    self.others_counted(path, listing.own_space.as_ref())
+                } else {
+                    0
                 };
                 listing.rows.push(ListedRow {
                     looked: *looked,
