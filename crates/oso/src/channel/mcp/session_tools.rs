@@ -76,9 +76,9 @@ pub(super) fn reading() -> Vec<Value> {
         ),
         tool(
             "worktree_list",
-            "The linked worktrees of your session's repository, or of `repo` for a space's orchestrator: each one's branch, its uncommitted and untracked files, whether its branch is merged and how that was found, the sessions in it, and whether worktree_remove would take it, would ask the person first as its branch is not merged or a session outside your space is in it (asks_person), or why not. Needs a trusted project.",
+            "The linked worktrees of your session's repository, of `repo` for a space's orchestrator, or of any repository oso trusts that `repo` names by an absolute path, such as its root or one of its worktrees: each one's branch, its uncommitted and untracked files, whether its branch is merged and how that was found, the sessions in it, and whether worktree_remove would take it, would ask the person first as its branch is not merged or a session outside your space is in it (asks_person), or why not. Needs a trusted project.",
             json!({
-                "repo": repo(),
+                "repo": { "type": "string", "description": "A repository of your space, by its name from space_status: needed from a space's orchestrator; any other session may name only its own repository by name. Any session may instead name any repository oso trusts by an absolute path: its root, or a path inside it or one of its worktrees." },
             }),
             &[],
             true,
@@ -129,9 +129,9 @@ pub(super) fn acting() -> Vec<Value> {
     let mut tools = vec![
         tool(
             "worktree_remove",
-            "Remove a finished linked worktree of your session's repository: only when it has no uncommitted or untracked files, nothing unsaved in oso, and no busy session. A merged branch's worktree is removed with no question. One whose branch is not merged is removed only after the person says yes to oso's question, which they answer themselves, and the call waits for it; remove one only when the person asked you to. A removal of a worktree that holds a session of a space other than yours (of any space, if you are in none) asks the person too, merged or not; that session must not be working, need input or hold a draft. It never forces and never deletes the branch. The files git ignores there, such as build output, are deleted with it. A refusal names the check that failed, or says the person refused: report it, and do not remove the worktree another way.",
+            "Remove a finished linked worktree of any repository oso trusts, your session's or another: only when it has no uncommitted or untracked files, nothing unsaved in oso, and no busy session. A merged branch's worktree is removed with no question. One whose branch is not merged is removed only after the person says yes to oso's question, which they answer themselves, and the call waits for it; remove one only when the person asked you to. A removal of a worktree that holds a session of a space other than yours (of any space, if you are in none) asks the person too, merged or not; that session must not be working, need input or hold a draft. It never forces and never deletes the branch. The files git ignores there, such as build output, are deleted with it. A refusal names the check that failed, or says the person refused: report it, and do not remove the worktree another way.",
             json!({
-                "path": { "type": "string", "description": "The worktree's absolute path, from worktree_list." },
+                "path": { "type": "string", "description": "The worktree's absolute path, from worktree_list; the repository oso trusts that holds it is the one acted in. A worktree inside its repository's root, as oso makes them, is always found; one outside it only while oso's worktree pane lists that repository." },
             }),
             &["path"],
             false,

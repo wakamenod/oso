@@ -1,12 +1,15 @@
 //! Which repository a session tool's call reaches in an issue space (ADR 0136, step 4): a
 //! space's orchestrator names one of the space's repositories with `repo`, as `space_status`
 //! gives their names; any other session may leave `repo` out or name its own repository only.
-//! And which repository the project commands use from an orchestrator's buffer.
+//! And which repository the project commands use from an orchestrator's buffer, and which
+//! trusted repository a worktree's path is in, for any caller (ADR 0222).
 //!
 //! Must not depend on: `app`, threads or the disk; these are plain functions over names and
 //! paths the app hands in.
 
 use std::path::{Path, PathBuf};
+
+use oso_core::project::RootIdentity;
 
 use super::quoted;
 use crate::sessions::spaces::stored::{last_component, same};
@@ -94,6 +97,22 @@ pub fn holding<'a>(members: &'a [(String, PathBuf)], path: &Path) -> Option<&'a 
         .max_by_key(|root| root.components().count())
 }
 
+/// The trusted repository, of `roots`, that a worktree at `path` is of (ADR 0222): the one
+/// git `listed` it under, if trusted, else the deepest whose root holds it, by ADR 0114's
+/// comparison of each part.
+pub fn trusted_holding<'a>(
+    roots: &'a [RootIdentity],
+    listed: Option<&Path>,
+    path: &Path,
+) -> Option<&'a RootIdentity> {
+    let listed = listed.and_then(|listed| roots.iter().find(|root| same(&root.path, listed)));
+    listed.or_else(|| {
+        (roots.iter())
+            .filter(|root| path.ancestors().any(|above| same(above, &root.path)))
+            .max_by_key(|root| root.path.components().count())
+    })
+}
+
 /// The repository the project commands use from an orchestrator's buffer: the space's one
 /// trusted repository, else the one `space-use-repo` chose, `chosen`, while it is still one
 /// of the `trusted`.
@@ -123,7 +142,47 @@ pub fn for_commands(
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{Named, for_commands, for_orchestrator, for_other, holding};
+    use oso_core::project::RootIdentity;
+
+    use super::{Named, for_commands, for_orchestrator, for_other, holding, trusted_holding};
+
+    fn roots(paths: &[&str]) -> Vec<RootIdentity> {
+        (paths.iter())
+            .map(|path| RootIdentity {
+                path: PathBuf::from(path),
+                identity: None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_worktree_is_of_the_trusted_repository_git_listed_it_under_else_the_deepest_holding_it() {
+        let roots = roots(&["/src/api", "/src/web", "/src/web/vendor/lib"]);
+        let found = |listed: Option<&str>, path: &str| {
+            trusted_holding(&roots, listed.map(Path::new), Path::new(path))
+                .map(|root| root.path.display().to_string())
+        };
+        // Inside a root, where oso makes its worktrees.
+        assert_eq!(
+            found(None, "/src/web/.claude/worktrees/fix"),
+            Some("/src/web".to_owned())
+        );
+        // The deepest root that holds it.
+        assert_eq!(
+            found(None, "/src/web/vendor/lib/.claude/worktrees/x"),
+            Some("/src/web/vendor/lib".to_owned())
+        );
+        // Outside every root: only git's listing finds it, and only under a trusted root.
+        assert_eq!(
+            found(Some("/src/api"), "/elsewhere/api-fix"),
+            Some("/src/api".to_owned())
+        );
+        assert_eq!(found(None, "/elsewhere/api-fix"), None);
+        assert_eq!(found(Some("/src/db"), "/elsewhere/db-fix"), None);
+        // Each part compared whole: a sibling that shares a prefix is not held.
+        assert_eq!(found(None, "/src/website/.claude/worktrees/x"), None);
+        assert_eq!(trusted_holding(&[], None, Path::new("/src/api/x")), None);
+    }
 
     fn members() -> Vec<(String, PathBuf)> {
         vec![

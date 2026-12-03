@@ -275,10 +275,12 @@ impl App {
             (Call::State { session }, caller) => {
                 pending.answer(self.session_state(caller.as_ref(), &session))
             }
-            (Call::WorktreeList { repo }, caller) => match self.scoped(caller, repo.as_deref()) {
-                Ok(caller) => self.tool_worktree_list(pending, caller),
-                Err(why) => pending.answer(Err(why)),
-            },
+            (Call::WorktreeList { repo }, caller) => {
+                match self.scoped_listing(caller, repo.as_deref()) {
+                    Ok(caller) => self.tool_worktree_list(pending, caller),
+                    Err(why) => pending.answer(Err(why)),
+                }
+            }
             (Call::WorktreeRemove { path }, Some(caller)) => {
                 match self.scoped_to_path(caller, &path) {
                     Ok(caller) => self.tool_worktree_remove(pending, &tool, &caller, path),
