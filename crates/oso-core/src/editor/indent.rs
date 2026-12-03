@@ -3,8 +3,8 @@
 //! takes when it takes the mode; and what the commands in the modules below share: `RET`
 //! (`newline`), the region's commands (`region`), a line's (`line`) and Markdown's
 //! (`markdown`), over lines read in one pass (`leads`); and each mode's closing words, which
-//! `RET` reindents the line it leaves for (ADR 0215); and a save's reindent (`on_save`, ADR
-//! 0216). The rules are the buffer's mode's, in `indent`; these apply their answers as one
+//! `RET` reindents the line it leaves for (ADR 0215); Ruby's `end` that `RET` adds after a line
+//! that opens a block (`endwise`, ADR 0217); and a save's reindent (`on_save`, ADR 0216). The rules are the buffer's mode's, in `indent`; these apply their answers as one
 //! edit.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
@@ -26,6 +26,7 @@ use crate::sum_tree::Bias;
 /// bound on what it reads at a line's start is the same).
 const SCAN: usize = 4096;
 
+mod endwise;
 mod leads;
 mod line;
 mod markdown;

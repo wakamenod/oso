@@ -366,6 +366,10 @@ mod rust_tests;
 pub(crate) use bash::starts_with_closing_word as bash_starts_with_closing_word;
 pub(crate) use nesting::{is_void, tag_name_of};
 pub(crate) use pass::MAX_COLUMN;
+#[cfg(test)]
+pub(crate) use ruby::ENDS_SCAN_READ as ruby_ends_scan_read;
+pub(crate) use ruby::ends as ruby_ends;
+pub(crate) use ruby::may_open as ruby_may_open;
 pub(crate) use ruby::starts_with_closing_word as ruby_starts_with_closing_word;
 
 /// Whether each of `offsets`, ascending, of a Markdown buffer is inside a fenced code block,
