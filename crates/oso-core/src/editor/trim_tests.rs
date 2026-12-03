@@ -5,24 +5,24 @@
 
 use std::path::PathBuf;
 
-use super::{Editor, SaveRefused, TRIM_ON_THE_UI_THREAD};
+use super::{Editor, SaveRefused, TRIM_ON_THE_UI_THREAD, TrimOnSave};
 use crate::buffer::{Buffer, EditError, Mode, ReadOnly, Replacement};
 use crate::display_map::TabWidth;
 use crate::load::decode_all;
 use crate::selection::{MarkActive, Selection, SelectionSet};
 use crate::window::ViewSize;
 
-fn visiting(name: &str, content: &str) -> Editor {
+pub(super) fn visiting(name: &str, content: &str) -> Editor {
     let mut buffer = Buffer::visiting(PathBuf::from("/nowhere").join(name));
     buffer.apply_load(decode_all(content.as_bytes(), TabWidth::default()));
     let mut editor = Editor::with_buffer(buffer);
     editor.set_view_size(ViewSize::new(5, 20));
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     editor
 }
 
 /// Replaces `range` with `text`, as one command.
-fn edit(editor: &mut Editor, range: std::ops::Range<usize>, text: &str) {
+pub(super) fn edit(editor: &mut Editor, range: std::ops::Range<usize>, text: &str) {
     let id = editor.window().buffer();
     editor.begin_undo_group();
     editor
@@ -32,18 +32,18 @@ fn edit(editor: &mut Editor, range: std::ops::Range<usize>, text: &str) {
 }
 
 /// Saves, as the command does: in an undo group of its own.
-fn save(editor: &mut Editor) -> Result<bool, SaveRefused> {
+pub(super) fn save(editor: &mut Editor) -> Result<bool, SaveRefused> {
     editor.begin_undo_group();
     let saved = editor.start_save();
     editor.end_undo_group();
     saved
 }
 
-fn text(editor: &Editor) -> String {
+pub(super) fn text(editor: &Editor) -> String {
     editor.current().1.text().to_string()
 }
 
-fn put_cursor(editor: &mut Editor, offset: usize) {
+pub(super) fn put_cursor(editor: &mut Editor, offset: usize) {
     editor.current_mut().0.selections = SelectionSet::new(offset);
 }
 
@@ -66,7 +66,7 @@ fn a_save_cleans_only_the_lines_edited_since_the_file_was_read() {
     assert_eq!(text(&editor), "a  \nB\nc\n");
 }
 
-fn stamp() -> crate::buffer::FileStamp {
+pub(super) fn stamp() -> crate::buffer::FileStamp {
     crate::buffer::FileStamp {
         modified: std::time::SystemTime::UNIX_EPOCH,
         len: 0,
@@ -129,13 +129,13 @@ fn the_markdown_rule_follows_a_mode_set_by_hand_not_the_name() {
 #[test]
 fn with_the_setting_off_only_the_final_newline_goes_in() {
     let mut editor = visiting("notes.txt", "a\nb");
-    editor.set_trim_whitespace(false);
+    editor.set_trim_whitespace(TrimOnSave::Off);
     put_cursor(&mut editor, 0);
     edit(&mut editor, 1..1, "  ");
     save(&mut editor).unwrap();
     assert_eq!(text(&editor), "a  \nb\n");
     // Turned on later, a save looks only at edits made since the last one.
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     editor.save_finished(
         editor.window().buffer(),
         editor.current().1.content_id(),
@@ -162,7 +162,7 @@ fn a_write_under_a_new_name_cleans_as_a_save_does() {
 }
 
 /// A paste past the budget, with trailing whitespace on its lines.
-fn large() -> String {
+pub(super) fn large() -> String {
     "line \n".repeat(TRIM_ON_THE_UI_THREAD / 6 + 1)
 }
 
@@ -217,7 +217,7 @@ fn an_edit_during_the_scan_scans_again() {
 #[test]
 fn the_command_cleans_the_whole_buffer_or_its_regions() {
     let mut editor = visiting("notes.txt", "a  \nb  \nc  \n\n\n");
-    editor.set_trim_whitespace(false);
+    editor.set_trim_whitespace(TrimOnSave::Off);
     assert_eq!(editor.delete_trailing_whitespace(), Ok(true));
     assert_eq!(text(&editor), "a\nb\nc\n");
 
@@ -332,14 +332,14 @@ fn a_write_follows_the_markdown_rule_of_its_new_name() {
 #[test]
 fn a_failed_write_leaves_the_lines_edited_for_the_next_save() {
     let mut editor = visiting("notes.txt", "a\n");
-    editor.set_trim_whitespace(false);
+    editor.set_trim_whitespace(TrimOnSave::Off);
     put_cursor(&mut editor, 0);
     edit(&mut editor, 1..1, "  ");
     save(&mut editor).unwrap();
     let id = editor.window().buffer();
     editor.take_save_jobs();
     editor.save_failed(id);
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     save(&mut editor).unwrap();
     assert_eq!(text(&editor), "a\n");
 }
@@ -435,7 +435,7 @@ fn a_command_waiting_for_its_scan_follows_the_edits_made_meanwhile() {
 fn a_buffer_with_no_file_written_as_markdown_follows_its_rule() {
     let mut editor = Editor::with_buffer(Buffer::new("*scratch*"));
     editor.set_view_size(ViewSize::new(5, 20));
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     edit(&mut editor, 0..0, "a  \nb ");
     put_cursor(&mut editor, 0);
     editor.begin_undo_group();
@@ -449,7 +449,7 @@ fn a_buffer_with_no_file_written_as_markdown_follows_its_rule() {
 #[test]
 fn a_write_under_a_new_name_that_lands_forgets_the_lines_it_took() {
     let mut editor = visiting("notes.txt", "a\nb\n");
-    editor.set_trim_whitespace(false);
+    editor.set_trim_whitespace(TrimOnSave::Off);
     edit(&mut editor, 1..1, "  ");
     put_cursor(&mut editor, 0);
     let to = PathBuf::from("/nowhere/other.txt");
@@ -460,7 +460,7 @@ fn a_write_under_a_new_name_that_lands_forgets_the_lines_it_took() {
     let id = editor.window().buffer();
     editor.written_elsewhere(id, to.clone(), job.content, to, stamp(), |_| {});
     // A later save cleans only what was edited after the write.
-    editor.set_trim_whitespace(true);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
     edit(&mut editor, 5..5, "c ");
     save(&mut editor).unwrap();
     assert_eq!(text(&editor), "a  \nbc\n");

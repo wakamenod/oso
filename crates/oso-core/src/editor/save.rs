@@ -23,6 +23,18 @@ use super::trim::{Then, Trimmed};
 use crate::buffer::{Baseline, Buffer, BufferId, ContentId, FileStamp, ReadOnly, Replacement};
 use crate::rope::Rope;
 
+/// What a save cleans, `[save] trim-whitespace` (ADR 0113).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TrimOnSave {
+    /// Nothing: `false`, the default.
+    #[default]
+    Off,
+    /// The lines edited since the file was read or saved, as `ws-butler`: `true`.
+    Edited,
+    /// The whole buffer, as Emacs's `whitespace-cleanup` before a save: `"all"`.
+    All,
+}
+
 /// One save for the host to run. Its text is an O(1) snapshot, which later edits do
 /// not change. It has no `Debug`, so that its text cannot reach a log.
 pub struct SaveJob {

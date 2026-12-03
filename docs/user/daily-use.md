@@ -221,6 +221,25 @@ The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Two that are easy
 Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
 
+## Saving
+
+`C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,
+as `[save]` in `config.toml` says:
+
+```toml
+[save]
+trim-whitespace = "all"   # every line, and the blank lines at the end
+# trim-whitespace = true  # only the lines edited since the file was read or saved
+# trim-whitespace = false # nothing (the default)
+```
+
+`true` leaves the lines you did not touch alone, so a diff of someone else's file holds only
+your changes. `"all"` cleans the whole buffer on every save, as Emacs's `whitespace-cleanup`
+before a save does. Either way, whitespace before a cursor on its own line stays, so you can save
+and type on. In a Markdown file, two or more spaces after text stay, as they are a line break
+there. One `C-z` after a save puts back what the cleanup deleted. `M-x delete-trailing-whitespace`
+cleans the buffer, or the region, once, whatever the setting.
+
 ## Switch projects
 
 `C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then

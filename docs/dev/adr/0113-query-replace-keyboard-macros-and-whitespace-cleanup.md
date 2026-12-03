@@ -1,6 +1,6 @@
 # 0113. query-replace, keyboard macros and whitespace cleanup on save
 
-- Status: Accepted, amended by 0115 and 0119
+- Status: Accepted, amended by 0115 and 0119; "Whitespace cleanup of the whole buffer, as amended" (2026-12-03)
 - Date: 2026-11-12
 
 ## Context
@@ -656,3 +656,35 @@ accepted, the status of each ADR named gains `amended by 0113`.
   the buffer would differ from the disk after a save, which ADR 0059 rules out.
 - **Treating every Unicode space as whitespace to clean:** a full-width space may be meant in
   Japanese text.
+
+## Whitespace cleanup of the whole buffer, as amended
+
+Amended on 2026-12-03, with the author's choice through the coordinator. Q13's option (b) becomes
+a value of the setting beside (a): the author's Emacs cleans the whole buffer on every save
+(`global-whitespace-mode` with `whitespace-action` set to `auto-cleanup`).
+
+- **`[save] trim-whitespace` takes three values:** `false`, the default, cleans nothing; `true`
+  cleans the lines edited since the file was read or saved, as decided above; `"all"` cleans the
+  trailing spaces and tabs of every line, and the blank lines at the end. Any other value, a
+  string such as `"All"` included, is a problem reported with its line, as `config.toml`'s others
+  are, and the setting is then as if unset.
+- **One code path.** `"all"` gives the edited-lines path the whole text, `0..len`, as its one
+  range, as `delete-trailing-whitespace` does without a region. The save, the write under a new
+  name, the scan again after an edit, and the command all go through the same cleanup. Every rule
+  above holds as it is: the Markdown rule (Q15); whitespace before a cursor on its line stays
+  (Q16), on any line, edited or not; the final newline; a read-only buffer, refused before any
+  cleanup; one undo step with the final newline; the worker's scan past 256 KiB; and no cleanup
+  for an unmodified buffer whose file has gone, or for the emergency save.
+- **Cost.** A save reads the whole buffer, not only its edited lines. Up to 256 KiB it does so on
+  the UI thread. Past that, every save of the buffer waits for the worker's scan before its
+  snapshot, which is the cost Q13 (b) named. `true` stays for large files.
+- **Secrets and the agent, as with `true`.** In a buffer that may hold secrets the cleanup runs as
+  anywhere: nothing leaves the buffer. An agent's save cleans the whole buffer as the person's
+  does, as it cleans the edited lines under `true`: the person chose the setting, and nothing
+  starts a process. An agent's save that waits for a scan replies once written, as before.
+- **Whitespace a cursor kept stays marked as edited,** so a later save cleans it once the cursor
+  has left the line, under either value.
+- **`oso-core`** gains a public enum `editor::TrimOnSave` (`Off`, `Edited`, `All`), and
+  `Editor::set_trim_whitespace` takes it instead of a `bool`.
+- The Consequences' "Whitespace cleanup never touches lines the person did not edit" holds for
+  `true` only.

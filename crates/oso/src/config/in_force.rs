@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use oso_core::editor::VisualAids;
+use oso_core::editor::{TrimOnSave, VisualAids};
 use oso_core::indent;
 use oso_core::jump::Keys;
 
@@ -116,9 +116,9 @@ pub struct InForce {
     pub aids: VisualAids,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
-    /// Whether a save cleans the whitespace of the lines edited since (ADR 0113). It has no
-    /// run-time switch, so the value in force is the one that applies.
-    pub trim_whitespace: bool,
+    /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
+    /// (ADR 0113). It has no run-time switch, so the value in force is the one that applies.
+    pub trim_whitespace: TrimOnSave,
     /// Whether isearch starts with migemo on, and jumps match by it (ADR 0116). `M-m` turns it
     /// for one search, so the value in force is the one that applies.
     pub migemo: bool,
@@ -186,7 +186,7 @@ impl InForce {
             pair: [first.to_owned(), second.to_owned()],
             aids: VisualAids::default(),
             agent_channel_start: false,
-            trim_whitespace: false,
+            trim_whitespace: TrimOnSave::Off,
             migemo: true,
             migemo_dictionary: None,
             jump: JumpInForce {
@@ -382,7 +382,7 @@ impl InForce {
 
 #[cfg(test)]
 mod tests {
-    use oso_core::editor::VisualAids;
+    use oso_core::editor::{TrimOnSave, VisualAids};
     use oso_core::indent;
 
     use super::{AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, Look};
@@ -406,7 +406,7 @@ mod tests {
                 pair: ["dusk".to_owned(), "light".to_owned()],
                 aids: VisualAids::default(),
                 agent_channel_start: false,
-                trim_whitespace: false,
+                trim_whitespace: TrimOnSave::Off,
                 migemo: true,
                 migemo_dictionary: None,
                 jump: JumpInForce {
@@ -451,7 +451,7 @@ mod tests {
             },
             agent_channel_start: Some(true),
             save: Save {
-                trim_whitespace: Some(true),
+                trim_whitespace: Some(TrimOnSave::All),
             },
             search: Search {
                 migemo: Some(false),
@@ -475,7 +475,7 @@ mod tests {
                     line_numbers: true,
                 },
                 agent_channel_start: true,
-                trim_whitespace: true,
+                trim_whitespace: TrimOnSave::All,
                 migemo: false,
                 migemo_dictionary: Some("~/dict/migemo-dict".to_owned()),
                 jump: JumpInForce {

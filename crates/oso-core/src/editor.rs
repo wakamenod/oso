@@ -142,7 +142,7 @@ pub use recent_files::{AskedVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChan
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use reviews::*;
-pub use save::{Elsewhere, ExitRefused, Over, SaveJob, SaveRefused};
+pub use save::{Elsewhere, ExitRefused, Over, SaveJob, SaveRefused, TrimOnSave};
 pub use servers::*;
 pub use sessions::*;
 pub use status::{ServerFace, Status};
@@ -1080,6 +1080,8 @@ mod save_tests;
 mod starts_tests;
 #[cfg(test)]
 mod test_buffers;
+#[cfg(test)]
+mod trim_all_tests;
 #[cfg(test)]
 mod trim_tests;
 #[cfg(test)]

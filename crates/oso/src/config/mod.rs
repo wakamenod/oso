@@ -372,6 +372,8 @@ mod menus_tests;
 #[cfg(test)]
 mod projects_tests;
 #[cfg(test)]
+mod save_tests;
+#[cfg(test)]
 mod search_tests;
 #[cfg(test)]
 mod session_keys_tests;

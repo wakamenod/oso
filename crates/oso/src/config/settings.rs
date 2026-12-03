@@ -9,6 +9,7 @@
 
 use std::time::Duration;
 
+use oso_core::editor::TrimOnSave;
 use oso_core::jump::Keys;
 use toml::Spanned;
 use toml::de::DeValue;
@@ -128,8 +129,9 @@ pub struct Jump {
 /// `[save]`: what a save does besides writing (ADR 0113).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Save {
-    /// `trim-whitespace`: clean the lines edited since the file was read or saved.
-    pub trim_whitespace: Option<bool>,
+    /// `trim-whitespace`: `true` cleans the lines edited since the file was read or saved,
+    /// `"all"` the whole buffer.
+    pub trim_whitespace: Option<TrimOnSave>,
 }
 
 /// `[search]`: how isearch and jumps search (ADR 0116).
@@ -477,12 +479,27 @@ pub(super) fn save(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Save {
     for (name, value) in entries {
         match name.get_ref().as_ref() {
             "trim-whitespace" => {
-                save.trim_whitespace = switch(value, "[save]", "trim-whitespace", found);
+                save.trim_whitespace = trim_on_save(value, found);
             }
             other => unknown(found, name.span().start, other, "[save]"),
         }
     }
     save
+}
+
+/// `[save] trim-whitespace`: `false`, `true` for the lines edited, or `"all"` for the whole
+/// buffer (ADR 0113).
+fn trim_on_save(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<TrimOnSave> {
+    const TAKES: &str = "[save] trim-whitespace takes true, false or \"all\"";
+    let not = match value.get_ref() {
+        DeValue::Boolean(true) => return Some(TrimOnSave::Edited),
+        DeValue::Boolean(false) => return Some(TrimOnSave::Off),
+        DeValue::String(text) if text.as_ref() == "all" => return Some(TrimOnSave::All),
+        DeValue::String(text) => quoted(&cut(text.as_ref())).to_string(),
+        other => type_name(other).to_owned(),
+    };
+    found.at(value.span().start, format_args!("{TAKES}, not {not}"));
+    None
 }
 
 /// `[jump]`.
