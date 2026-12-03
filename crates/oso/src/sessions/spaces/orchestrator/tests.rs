@@ -104,9 +104,10 @@ fn the_header_names_the_space_its_description_and_its_repositories_with_their_tr
 }
 
 #[test]
-fn the_text_lets_the_orchestrator_push_but_not_remove_an_unmerged_worktree() {
+fn the_text_lets_the_orchestrator_push_and_remove_an_unmerged_worktree_only_when_asked() {
     // The author's request of 2026-11-27 (ADR 0162): pushing is the orchestrator's to do.
-    assert!(TEXT.contains("- Never remove a worktree that is not merged; tell the person"));
+    // A worktree not merged goes only when the person asks, and oso asks them (ADR 0220).
+    assert!(TEXT.contains("- Remove a worktree that is not merged only when the person asks you"));
     assert!(!TEXT.contains("permission prompt"));
     assert!(!TEXT.contains("Never approve"));
     // Reviewers still must not push.

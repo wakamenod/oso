@@ -1,6 +1,6 @@
 # 0126. Sessions and worktrees in depth
 
-- Status: Accepted, amended by 0131 and 0143
+- Status: Accepted, amended by 0131, 0143 and 0220
 - Date: 2026-11-13
 
 ## Context

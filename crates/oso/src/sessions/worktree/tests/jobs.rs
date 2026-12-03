@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use oso_core::project::TrustList;
 
+use super::super::checks;
 use super::super::jobs::{Asked, Jobs, MAIN_UNTRUSTED, Report, Snapshot, Trust};
 use super::super::prepare::Prepare;
 use super::{Scratch, order};
@@ -177,56 +178,35 @@ fn a_removal_runs_every_check_again() {
     jobs.check(1, trust(), made.path.clone(), Snapshot::default());
     match next(&got) {
         Report::Checked {
-            result: Ok(ignored),
+            result: Ok(checked),
             ..
-        } => assert!(ignored.is_empty(), "{ignored:?}"),
+        } => {
+            assert!(checked.ignored.is_empty(), "{checked:?}");
+            assert_eq!(checked.unmerged, None, "merged");
+        }
         other => panic!("{other:?}"),
     }
     // A file made after the question.
     fs::write(made.path.join("new.txt"), "n").unwrap();
-    jobs.remove(
-        2,
-        trust(),
-        made.path.clone(),
-        Snapshot::default(),
-        Asked::Named(0),
-    );
+    jobs.remove(2, trust(), made.path.clone(), Snapshot::default(), named(0));
     let why = removed(2).unwrap_err();
     assert!(why.contains("untracked"), "{why}");
     fs::remove_file(made.path.join("new.txt")).unwrap();
     // A file git ignores, which the question did not name.
     fs::write(made.path.join(".env"), "x").unwrap();
-    jobs.remove(
-        3,
-        trust(),
-        made.path.clone(),
-        Snapshot::default(),
-        Asked::Named(0),
-    );
+    jobs.remove(3, trust(), made.path.clone(), Snapshot::default(), named(0));
     let why = removed(3).unwrap_err();
     assert!(why.contains("ignores more"), "{why}");
     assert!(made.path.is_dir(), "nothing was removed");
     // The checks hold: the app is asked to clear it, and calls it off.
-    jobs.remove(
-        4,
-        trust(),
-        made.path.clone(),
-        Snapshot::default(),
-        Asked::Named(1),
-    );
+    jobs.remove(4, trust(), made.path.clone(), Snapshot::default(), named(1));
     match next(&got) {
         Report::Clear { token: 4, go, .. } => drop(go),
         other => panic!("{other:?}"),
     }
     assert!(removed(4).unwrap_err().contains("called off"));
     assert!(made.path.is_dir(), "nothing was removed");
-    jobs.remove(
-        5,
-        trust(),
-        made.path.clone(),
-        Snapshot::default(),
-        Asked::Named(1),
-    );
+    jobs.remove(5, trust(), made.path.clone(), Snapshot::default(), named(1));
     match next(&got) {
         Report::Clear { token: 5, path, go } => {
             assert_eq!(path, made.path);
@@ -236,6 +216,91 @@ fn a_removal_runs_every_check_again() {
     }
     assert_eq!(removed(5), Ok(vec![std::path::PathBuf::from(".env")]));
     assert!(!made.path.exists());
+}
+
+/// What a question asked about a merged branch named: `ignored` of what git ignores there.
+fn named(ignored: usize) -> Asked {
+    Asked::Named {
+        ignored,
+        unmerged: None,
+    }
+}
+
+/// A removal whose branch is not merged (ADR 0220): an agent's, asked about nothing, removes
+/// nothing and says so; one after the person's `y` takes the branch as the question named it,
+/// and refuses one whose tip moved or that the question called merged.
+#[test]
+fn a_branch_not_merged_is_removed_only_as_the_question_named_it() {
+    let s = Scratch::new("unmerged");
+    s.with_origin();
+    let made = s.create("open").unwrap();
+    fs::write(made.path.join("b.txt"), "b\n").unwrap();
+    s.git_in(&made.path, &["add", "b.txt"]);
+    s.git_in(&made.path, &["commit", "-q", "-m", "work"]);
+    let (jobs, got) = jobs(&s);
+    let trust = || trust(&s.root, &[&s.root]);
+    let removed = |token| match next(&got) {
+        Report::Removed {
+            token: t, result, ..
+        } if t == token => result,
+        other => panic!("{other:?}"),
+    };
+    jobs.remove(
+        1,
+        trust(),
+        made.path.clone(),
+        Snapshot::default(),
+        Asked::Unasked,
+    );
+    let unmerged = match next(&got) {
+        Report::Checked {
+            token: 1,
+            result: Ok(checked),
+            ..
+        } => checked.unmerged.unwrap(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(unmerged.branch, "open");
+    assert_eq!(
+        unmerged.words,
+        "has 1 commit not merged into \"origin/main\""
+    );
+    assert!(
+        made.path.is_dir(),
+        "nothing was removed before the question"
+    );
+    // A question that called it merged does not take it.
+    jobs.remove(2, trust(), made.path.clone(), Snapshot::default(), named(0));
+    let why = removed(2).unwrap_err();
+    assert!(why.contains("not merged now"), "{why}");
+    // Its tip moved since the question.
+    let moved = Asked::Named {
+        ignored: 0,
+        unmerged: Some(checks::Unmerged {
+            tip: "0".repeat(40),
+            ..unmerged.clone()
+        }),
+    };
+    jobs.remove(3, trust(), made.path.clone(), Snapshot::default(), moved);
+    let why = removed(3).unwrap_err();
+    assert!(why.contains("changed since the question"), "{why}");
+    assert!(made.path.is_dir(), "nothing was removed");
+    // As the question named it.
+    let asked = Asked::Named {
+        ignored: 0,
+        unmerged: Some(unmerged),
+    };
+    jobs.remove(4, trust(), made.path.clone(), Snapshot::default(), asked);
+    match next(&got) {
+        Report::Clear { token: 4, go, .. } => go.proceed(),
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(removed(4), Ok(Vec::new()));
+    assert!(!made.path.exists());
+    assert!(
+        !s.git(&["branch", "--list", "open"]).is_empty(),
+        "the branch is kept"
+    );
 }
 
 /// Worktrees on branches `names`, each with work of its own, merged and pushed: every check

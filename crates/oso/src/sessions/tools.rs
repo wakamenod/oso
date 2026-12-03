@@ -22,6 +22,7 @@ pub mod answer;
 mod archive;
 pub mod close;
 mod guard;
+mod remove;
 mod rename;
 pub mod repo;
 
@@ -31,6 +32,7 @@ pub use archive::{
     registry_idle, stops_without_asking,
 };
 pub use guard::{Guard, Refusal};
+pub use remove::{REMOVE_DETAILS, remove_question};
 pub use rename::{Renamable, renamable, rename_clash, rename_note, renamed_said};
 
 use super::identity::Origin;
@@ -100,7 +102,8 @@ pub const TOOLS: [Tool; 15] = [
         outside: false,
         ..reads("space_status")
     },
-    // No question once every check holds (Q14).
+    // No question once every check holds (Q14). A branch not merged asks the person each time,
+    // whatever their configuration, after the job's checks (ADR 0220).
     Tool {
         name: "worktree_remove",
         reach: Reach::Change,

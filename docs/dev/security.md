@@ -1444,7 +1444,13 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     own space waits, in memory, for oso to see the caller at work after the call and then settled, at most 10 minutes
     and never past the channel's stop, then is checked again in full; a prompt injection's worst is stopping idle sessions the person resumes.
   - An agent's `worktree_remove` asks nothing once every check holds (the author's choice), and
-    `worktree_list` runs git and `gh` without a question; both need a trusted project.
+    `worktree_list` runs git and `gh` without a question; both need a trusted project. A
+    worktree whose branch check 5 finds not merged is removed only after the person's `y` to an
+    `Agent:` question, asked every time whatever the configuration, that only the window answers
+    and `session_answer` never reaches; the removal after it refuses a branch or tip other than
+    the one asked about, and a session ready for review the question did not name. The question
+    quotes the names in it and says what `y` does before them ([ADR
+    0220](adr/0220-removing-an-unmerged-worktree-asks-the-person.md)).
   - The person's `n` refuses the same call from a session for 60 s. It is kept by session, so a
     new connection does not reset it, and a branch's refusal by the name git resolved it to.
     No count of calls waits for the person ([ADR 0177](adr/0177-no-loop-guard-on-the-session-tools.md)),

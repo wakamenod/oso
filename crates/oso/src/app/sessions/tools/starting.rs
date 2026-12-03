@@ -109,6 +109,8 @@ impl App {
             Plan::AddRepo(adding) => self.carry_out_add(pending, *adding, said),
             // Only the person's `y` carries it out here; its echo is said once it is archived.
             Plan::Archive(archiving) => self.carry_out_archive(pending, archiving),
+            // Only the person's `y` carries it out (ADR 0220).
+            Plan::Remove(removal) => self.carry_out_remove(pending, *removal),
             Plan::Start(mut begin, _) => {
                 // As the directories to read stand at the person's `y`.
                 begin.space = self.space_now(begin.space.take());

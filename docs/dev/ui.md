@@ -1577,11 +1577,15 @@ a switch made with its command stands until that setting changes in the file
     review and Claude Code's registry calls it idle, in an entry whose start time matches its
     process; none oso did not start runs in it, the registry was read in full, and each such
     session there has a directory oso can read;
-  - its branch is merged, into a remote's main branch or through a merged pull request that
-    `gh` knows of.
+  - a branch is checked out, and its tip can be read.
 
-  It then asks, naming what git ignores there and will delete with it, such as `target/`. `y`
-  runs every check again before it removes the worktree. It never uses `--force`, and the branch
+  It then asks, naming what git ignores there and will delete with it, such as `target/`. When
+  the branch is not merged, into a remote's main branch or through a merged pull request that
+  `gh` knows of, the question begins with what only the branch holds ("Branch "B" has 2 commits
+  not merged into "origin/main"", or "has no commits of its own") and the sessions ready for review
+  that `y` stops and archives, then "Keep the branch and remove worktree P?" (ADR 0220). `y`
+  runs every check again before it removes the worktree, and refuses a branch whose tip moved
+  since the question. It never uses `--force`, and the branch
   is kept. git has no time limit there, as a large `target/` takes time to delete. Once git
   removed it, the sessions that were in it are archived, of every space, and the echo area ends
   "; N sessions in it archived": else each would show under the repository's main checkout,

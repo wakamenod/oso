@@ -56,6 +56,7 @@ mod trust;
 pub(in crate::app) use add_repo::AddLook;
 pub(in crate::app) use question::Question;
 use reads::Listing;
+pub(in crate::app) use remove::held_still;
 #[cfg(test)]
 pub(in crate::app) use trust::tool_trust;
 
@@ -448,6 +449,8 @@ impl App {
             report => report,
         };
         let token = match &report {
+            // An agent's removal whose branch is not merged ends with `Checked` (ADR 0220); the
+            // person's checks are given back below.
             Report::Prepared { token, .. }
             | Report::Step { token, .. }
             | Report::Created { token, .. }
@@ -455,9 +458,9 @@ impl App {
             | Report::Row { token, .. }
             | Report::Merged { token, .. }
             | Report::ListEnded { token }
-            | Report::Removed { token, .. } => *token,
+            | Report::Removed { token, .. }
+            | Report::Checked { token, .. } => *token,
             Report::Branches { .. }
-            | Report::Checked { .. }
             | Report::Clear { .. }
             | Report::Tree { .. }
             | Report::TreePulls { .. }
