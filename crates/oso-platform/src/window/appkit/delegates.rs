@@ -167,6 +167,7 @@ define_class!(
 
         #[unsafe(method(windowDidBecomeKey:))]
         fn did_become_key(&self, _notification: &NSNotification) {
+            log::debug!("oso's window has the keyboard");
             let state = self.ivars().state;
             state.read_focus_for_secure_input();
             state.deliver(Delivery::Window(Event::Focused));
@@ -175,6 +176,7 @@ define_class!(
         /// Keys released elsewhere never reach the window, so no modifier counts as held.
         #[unsafe(method(windowDidResignKey:))]
         fn did_resign_key(&self, _notification: &NSNotification) {
+            log::debug!("oso's window lost the keyboard");
             let state = self.ivars().state;
             state.read_focus_for_secure_input();
             if let Some((_, view, _)) = state.window.get() {
