@@ -59,8 +59,10 @@ fn a_chosen_space_is_closed_and_one_at_work_is_refused_by_name() {
     let flow = Flow::with_fake("space-close", &config, FAKE);
     let (mut app, _) = flow.start();
     new_space(&mut app, "Fix login", "fix-login");
-    // Its orchestrator alone runs now, so the screen is its.
-    flow.scratch.write("screen", WORKING.as_bytes());
+    // Its orchestrator alone runs now, so the screen is its. Without the blank rows that pad it
+    // to a tall terminal, which in a short window would scroll what it says out of sight.
+    let working = format!("{}\n", WORKING.trim_end());
+    flow.scratch.write("screen", working.as_bytes());
     app.wait_for("at work", |state| is(state, "fix-login", "working"));
     new_space(&mut app, "Second", "second");
     new_space(&mut app, "Third", "third");

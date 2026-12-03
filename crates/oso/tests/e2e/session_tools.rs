@@ -470,9 +470,12 @@ fn an_idle_session_carried_over_a_restart_is_judged_and_its_worktree_removed() {
 
 const WORKING: &str = include_str!("../../src/sessions/screens/working.txt");
 const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
+const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
 
-/// Has `run` of the fake print `screen`.
+/// Has `run` of the fake print `screen`, without the blank rows that pad it to a tall
+/// terminal's height: in a short window they would scroll what it says out of sight.
 fn print(flow: &Flow, run: &Run, screen: &str) {
+    let screen = format!("{}\n", screen.trim_end());
     let staged = flow
         .scratch
         .write(&format!("screen.{}.new", run.pid), screen.as_bytes());
@@ -506,6 +509,21 @@ pub(super) fn turn(app: &mut App, flow: &Flow, run: &Run, name: &str) -> String 
         state_of(state, name).is_some_and(|s| s != "working")
     });
     state_of(&state, name).unwrap()
+}
+
+/// As [`turn`], and then the TUI waits at its prompt with nothing in its input box, as
+/// `done.txt`'s draft is gone; or the session was stopped once it showed that.
+pub(super) fn turn_ends_empty(app: &mut App, flow: &Flow, run: &Run, name: &str) {
+    turn(app, flow, run, name);
+    print(flow, run, IDLE);
+    let buffer = format!("*claude: {name}*");
+    app.wait_for("its turn ended, with an empty input box", |state| {
+        terminal(state, &buffer).is_some_and(|terminal| {
+            let empty = terminal["rows"].to_string().contains("write a test for");
+            terminal["running"] == false
+                || empty && state_of(state, name).as_deref() != Some("working")
+        })
+    });
 }
 
 /// Starts a worktree session on `branch` from the session at the repository's root, idle in

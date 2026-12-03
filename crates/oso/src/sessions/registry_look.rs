@@ -1,5 +1,6 @@
 //! One look at a hosted session's own entry in Claude Code's registry, on a short thread of
-//! its own, `oso-session-idle`, before an agent's `session_archive` stops it (ADR 0179):
+//! its own, `oso-session-idle`, before an agent's `session_archive` stops it (ADR 0179), and
+//! of each running session of a space before an agent's `space_close` stops them (ADR 0219):
 //! `registry` reads, but has no threads of its own, and `sessions::tools::registry_idle`
 //! judges what this found.
 //!
@@ -26,6 +27,22 @@ pub fn spawn_look(pid: u32, send: impl FnOnce(Found) + Send + 'static) -> io::Re
     thread::Builder::new()
         .name("oso-session-idle".into())
         .spawn(move || send(look(pid)))
+        .map(drop)
+}
+
+/// Reads the registry entries of processes `pids`, as [`spawn_look`] reads one, on one
+/// `oso-session-idle` thread, and calls `send` with them in the same order.
+///
+/// # Errors
+///
+/// If no thread starts.
+pub fn spawn_looks(
+    pids: Vec<u32>,
+    send: impl FnOnce(Vec<Found>) + Send + 'static,
+) -> io::Result<()> {
+    thread::Builder::new()
+        .name("oso-session-idle".into())
+        .spawn(move || send(pids.into_iter().map(look).collect()))
         .map(drop)
 }
 

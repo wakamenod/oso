@@ -8,6 +8,7 @@
 
 mod add_dir;
 mod agent;
+mod closing;
 mod handover;
 mod lists;
 mod members;
@@ -27,7 +28,7 @@ use std::path::{Path, PathBuf};
 use oso_core::editor::{ListingRequest, SpaceRequest};
 
 use crate::app::App;
-use crate::sessions::spaces::edit::{NotAdded, NotNamed, kept_open, sessions_to_stop};
+use crate::sessions::spaces::edit::NotAdded;
 use crate::sessions::spaces::probe::Made;
 use crate::sessions::spaces::probe::RepoCheck;
 use crate::sessions::spaces::stored::MAX_MEMBERS;
@@ -395,63 +396,6 @@ impl App {
         }
     }
 
-    /// `space-close`: the open space its answer names is closed.
-    fn close_named_space(&mut self, name: &str) {
-        match self.watch.spaces().open_named(name) {
-            Ok(at) => self.close_space(at),
-            Err(NotNamed::Nothing) => self
-                .editor
-                .message(format!("No open space {}", printable(name))),
-            Err(NotNamed::Several) => self.editor.message(format!(
-                "Two open spaces are called {}: A on a row of *Spaces* closes that one",
-                printable(name)
-            )),
-        }
-    }
-
-    /// Closes open space `at`, in front or not: refused while a session of it works or needs
-    /// input; its idle ones are stopped, and the space is archived. Closing one that is not in
-    /// front leaves the front as it is. One closed already stays so.
-    pub(in crate::app) fn close_space(&mut self, at: usize) {
-        if !(self.watch.spaces().get(at)).is_some_and(crate::sessions::spaces::Space::is_open) {
-            return;
-        }
-        let sessions: Vec<_> = self
-            .hosting
-            .table()
-            .iter()
-            .filter(|session| session.runs() && self.space_of_session(session) == Some(at))
-            // The state the list shows: a session whose screen was not judged yet is idle.
-            .map(|session| (session.key, session.name.clone(), self.shown_state(session)))
-            .collect();
-        let idle = match sessions_to_stop(sessions) {
-            Ok(idle) => idle,
-            Err(who) => {
-                let space = self.space_label(at);
-                return self
-                    .editor
-                    .message(kept_open(&printable(&who), &printable(&space)));
-            }
-        };
-        let name = self.space_label(at);
-        if self
-            .watch
-            .spaces_mut()
-            .archive(&mut self.editor, at, now_ms())
-            .is_err()
-        {
-            return self.editor.message(PROMPT_OPEN.to_owned());
-        }
-        for key in idle {
-            self.hang_up_session(key);
-        }
-        // Nothing starts in it any more: no successor, and no orchestrator after its directory.
-        self.forget_space_starts(at);
-        self.sessions_touched();
-        self.editor
-            .message(format!("Space {name} closed; space-reopen opens it again"));
-    }
-
     /// `space-reopen`.
     fn reopen_space(&mut self, name: &str) {
         let Some(at) = self.watch.spaces().archived_named(name) else {
@@ -564,7 +508,7 @@ impl App {
     }
 
     /// Space `at` as the person sees it called (ADR 0159).
-    fn space_label(&self, at: usize) -> String {
+    pub(in crate::app) fn space_label(&self, at: usize) -> String {
         self.watch
             .spaces()
             .get(at)

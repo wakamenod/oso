@@ -1433,6 +1433,16 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     read again, and a connection that goes meanwhile drops the stop, saying so. The stop is the
     watch's (`App::stop_quietly`), outside the tools' files, which the guard test keeps from
     terminals, as a removal's stop is. Its worktree, branch and images stay.
+  - `space_close` ([ADR 0219](adr/0219-agents-close-spaces.md)) lets any hosted session close
+    any open space with no question, as `space-reopen` undoes it. Each running session of the
+    space must be settled on screen and `idle` in its own registry entry, `session_archive`'s
+    rule, read on `oso-session-idle` and judged again on the UI thread; a background shell, a
+    draft in an input box, a starting or stopping session, or an unknown process keeps the
+    space open. Every call counts toward the rate before the space is looked up, as a refusal
+    names another space's session. The stops and the
+    archive are `space-close`'s (`App::archive_space`, outside the tools' files). The caller's
+    own space waits, in memory, for oso to see the caller at work after the call and then settled, at most 10 minutes
+    and never past the channel's stop, then is checked again in full; a prompt injection's worst is stopping idle sessions the person resumes.
   - An agent's `worktree_remove` asks nothing once every check holds (the author's choice), and
     `worktree_list` runs git and `gh` without a question; both need a trusted project.
   - The person's `n` refuses the same call from a session for 60 s. It is kept by session, so a

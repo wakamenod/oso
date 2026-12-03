@@ -24,7 +24,10 @@
 //! never the caller or an archived row; a worker that runs is stopped first only once its turn
 //! ended and its registry entry says idle, not while a background shell runs: without asking
 //! as the configuration allows, and after `agent-starts-ask` on the person's `y`, `n` refusing
-//! it for a minute (ADR 0179).
+//! it for a minute (ADR 0179). `space_close` of an unknown space, and of one whose worker's
+//! turn has not ended, holds a draft or runs a background shell, is refused, naming it; the orchestrator's
+//! close of its own space is answered at once and closes the space, stopping both sessions and
+//! keeping the worktree, only once the orchestrator's turn ends, with no question (ADR 0219).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -36,7 +39,9 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::session_tools::{Bridge, FAKE, Run, answer, registered, run_in, runs, turn};
+use super::session_tools::{
+    Bridge, FAKE, Run, answer, registered, run_in, runs, turn, turn_ends_empty,
+};
 use super::sessions::live_elsewhere;
 use super::spaces::{PrivateRoot, answer as reply_with, echo, space, trust_restricted};
 use super::worktrees::{DEADLINE, Flow, asks, keys, terminal};
@@ -770,4 +775,72 @@ fn archives_asked_after_agent_starts_ask(
         (json!(true), json!(true))
     );
     stopped_and_archived(app, bridge, "wc");
+}
+
+/// The refusal of closing `space`, which must say `why`.
+fn refused_close(bridge: &mut Bridge, space: &str, why: &str) {
+    let (said, error) = bridge.tool_when_free("space_close", &json!({ "space": space }));
+    assert!(error && said.to_string().contains(why), "{said}");
+}
+
+/// Whether session `name`'s terminal stopped as `k` stops it.
+fn hung_up(state: &Value, name: &str) -> bool {
+    terminal(state, &format!("*claude: {name}*"))
+        .is_some_and(|terminal| terminal["ended"] == "stopped: session-resume to continue")
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_orchestrator_closes_its_own_space_once_its_turn_ends() {
+    let spaces = PrivateRoot::new("space-close-tool");
+    let config = format!(
+        "agents_start_without_asking = true\nagents_start_limit = 4\n\n[spaces]\nroot = \"{}\"\n",
+        spaces.0.display()
+    );
+    let flow = Flow::with_fake("space-close-tool", &config, FAKE);
+    let (mut app, mut bridge, _) = orchestrated(&flow, &spaces);
+    let own_place = spaces.0.join("fix-login");
+    let own = run_in(&flow, &own_place);
+    let (_, run_w) = worker(&flow, &mut bridge, "wa", None);
+    refused_close(&mut bridge, "no-such-space", "no open space");
+
+    // A worker whose turn has not ended keeps the space open; so does its background shell.
+    refused_close(&mut bridge, "fix-login", "session \\\"wa\\\" of space");
+    let place_w = flow.repo.join(".claude/worktrees/wa");
+    turn(&mut app, &flow, &run_w, "wa");
+    // `done.txt` holds a draft at the prompt, which a stop would lose.
+    refused_close(&mut bridge, "fix-login", "has text in its input box");
+    turn_ends_empty(&mut app, &flow, &run_w, "wa");
+    registered(&flow, &run_w, &place_w, "shell");
+    refused_close(&mut bridge, "fix-login", "background shell");
+    registered(&flow, &run_w, &place_w, "idle");
+
+    // Its own space: answered at once, with no question, and still open while its turn goes on.
+    let (said, error) = bridge.tool_when_free("space_close", &json!({ "space": "fix-login" }));
+    assert!(!error, "{said}");
+    assert_eq!(
+        (said["closed"].clone(), said["closes"].clone()),
+        (json!(false), json!("after this turn"))
+    );
+    let state = app.state();
+    assert_eq!(state["prompts"], json!([]), "nobody was asked");
+    assert!(
+        echo(&state).contains("once its turn ends"),
+        "{}",
+        echo(&state)
+    );
+    assert!(space(&state, "fix-login").is_some_and(|s| s["archived"] != true));
+
+    // Its turn ends, idle in the registry: the space closes, both sessions stopped.
+    registered(&flow, &own, &own_place, "idle");
+    turn_ends_empty(&mut app, &flow, &own, "fix-login");
+    let state = app.wait_for("the space closed", |state| {
+        space(state, "fix-login").is_some_and(|s| s["archived"] == true)
+    });
+    assert!(echo(&state).contains("after its turn"), "{}", echo(&state));
+    app.wait_for("its sessions stopped", |state| {
+        hung_up(state, "wa") && hung_up(state, "fix-login")
+    });
+    assert!(place_w.is_dir(), "its worktree is kept");
+    flow.exit_with(0);
 }

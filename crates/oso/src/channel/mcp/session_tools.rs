@@ -44,6 +44,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "space_add_repo" => &["path"],
         "session_archive" => &["session"],
         "session_answer" => &["session", "request", "tool", "answer", "reason"],
+        "space_close" => &["space"],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -197,7 +198,22 @@ pub(super) fn acting() -> Vec<Value> {
     tools.push(add_repo());
     tools.push(archive());
     tools.push(answer());
+    tools.push(close());
     tools
+}
+
+/// `space_close`, which closes an open space as the person's `space-close` does (ADR 0219).
+fn close() -> Value {
+    tool(
+        "space_close",
+        "Close an open oso space, as the person's space-close does: its idle sessions are stopped and the space is archived; its worktrees, branches, directory and sessions' conversations are kept, and the person opens it again with space-reopen. It asks no one, and the person sees which session closed it. Refused while a session of the space works, needs input, is starting, or still runs a background shell by Claude Code's registry: the refusal names it. Closing your own space waits for your turn to end: the reply says so, end your turn then; if a session of it works by then, it stays open. Closing it is never a way around a refusal: tell the person instead.",
+        json!({
+            "space": { "type": "string", "description": "The open space: its display_name or its space (slug), as space_status gives them." },
+        }),
+        &["space"],
+        false,
+        false,
+    )
 }
 
 /// `session_answer`, a space's orchestrator's answer to a native worker's tool call (ADR 0186).

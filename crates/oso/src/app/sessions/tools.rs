@@ -42,6 +42,7 @@ mod add_repo;
 mod answer;
 mod archive;
 mod asks;
+mod close;
 mod moving;
 mod question;
 mod reads;
@@ -91,6 +92,9 @@ pub(in crate::app) struct Tools {
     archive_looks: HashMap<u64, archive::Looking>,
     /// The last look's token.
     archive_token: u64,
+    /// The agents' space closes: their registry looks, and those that wait for the caller's
+    /// turn to end (ADR 0219). Memory only.
+    closes: close::Closes,
 }
 
 /// A call whose reply waits.
@@ -283,6 +287,9 @@ impl App {
             }
             (Call::SpaceAddRepo { path }, Some(caller)) => {
                 self.tool_space_add_repo(pending, &tool, &caller, path);
+            }
+            (Call::SpaceClose { space }, Some(caller)) => {
+                self.tool_space_close(pending, &tool, &caller, &space);
             }
             (
                 Call::Answer {
@@ -524,6 +531,9 @@ impl App {
         }
         // An add's look the person has not allowed yet (ADR 0161).
         self.abandon_agent_looks(|look| ours(look.connection()));
+        // A close's look; a close that waits for its caller's turn stays, unless the channel
+        // stopped (ADR 0219).
+        self.drop_close_looks(ours, connection.is_none());
         let tools = &mut self.hosting.tools;
         // An archive's look whose call is gone stops nothing, even one the person allowed,
         // which the echo area says (ADR 0179).
@@ -559,6 +569,7 @@ impl App {
         self.ask_about_a_tool();
         self.end_slow_jobs();
         self.end_slow_archive_looks();
+        self.sync_space_closes();
         self.sync_moves();
     }
 }
