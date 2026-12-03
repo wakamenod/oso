@@ -227,6 +227,8 @@ fn crafted_lines_cost_their_length() {
         format!("x = 1\n{}\n", "puts /a".repeat(10_000)),
         format!("x = 1\n{}\n", "/[/,".repeat(16_000)),
         format!("x = 1\n{}\n", "+".repeat(60_000)),
+        format!("x = 1\n\"#{{{}\n", " <<a".repeat(15_000)),
+        format!("x = 1\n\"#{{{}\n", " <<\"a".repeat(15_000)),
         format!("x = 1\n{}\n", "a ".repeat(30_000)),
         format!("x = 1\n{}\n", "a = %w(".repeat(10_000)),
         format!("x = 1\n{}\n", "<<~A ".repeat(12_000)),
@@ -297,4 +299,34 @@ fn past_a_later_anchor_the_pass_stays_unsure() {
         &mut Budget::new(),
     );
     assert_eq!(answers[1], Answer::Keep);
+}
+
+/// Whether every line of `text` from `from` to `to` keeps its indentation, and the line
+/// after `to` is answered column 0: where a heredoc's body ends as Ruby reads it.
+#[track_caller]
+fn body_ends_after(text: &str, from: usize, to: usize) {
+    let answers = answers(text);
+    assert!(
+        answers[from..=to]
+            .iter()
+            .all(|&answer| answer == Answer::Keep),
+        "{answers:?}"
+    );
+    assert_eq!(answers[to + 1], column(0), "{answers:?}");
+}
+
+/// A heredoc's body is where Ruby reads it: with a terminator in lower case, named in an
+/// interpolation, and on the next line though a string goes on past it.
+#[test]
+fn a_heredoc_s_body_is_where_ruby_reads_it() {
+    body_ends_after("x = <<eos\n  eos\nmore\neos\ny\n", 1, 3);
+    body_ends_after("y = \"#{<<END}\"\n  END\nmore\nEND\nz\n", 1, 3);
+    body_ends_after("y = \"#{<<END}\n  text\nEND\n  more\"\nz\n", 1, 3);
+    body_ends_after("y = <<END + \"a\nEND\n  END\nb\"\nz\n", 1, 3);
+    // A shift names no heredoc, nor does a singleton class.
+    for shift in ["a << b", "@a <<b", "f(1) <<b", "f(\" <<b\")"] {
+        let text = format!("x = \"#{{{shift}}}\"\ny\n");
+        assert_eq!(answers(&text)[1], column(0), "{shift}");
+    }
+    assert_eq!(answers("class <<self\ndef x\nend\nend\n")[1], column(2));
 }

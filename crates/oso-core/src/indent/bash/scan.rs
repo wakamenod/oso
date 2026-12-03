@@ -105,10 +105,19 @@ impl Bash {
             ends: None,
         };
         if !code {
-            let Inside::Quoted { close, escapes } = self.inside else {
+            let Inside::Quoted {
+                close,
+                escapes,
+                nest,
+            } = self.inside
+            else {
                 return None;
             };
-            scan.at = quote_end(bytes, 0, close, escapes)?;
+            if close == b'\'' {
+                scan.at = quote_end(bytes, 0, close, escapes)?;
+            } else if !self.string_text(&mut scan, close, nest) {
+                return None;
+            }
             self.inside = Inside::Code;
             scan.in_word = true;
             scan.any = true;
@@ -136,6 +145,9 @@ impl Bash {
             return false;
         }
         if byte == b'\\' && ends_line(scan.bytes, scan.at + 1) {
+            // Only a `\` right before the line break joins the next line, for where a
+            // heredoc's body starts; one before a `\r` escapes it.
+            self.joins = scan.at + 1 == scan.bytes.len();
             // After an operator, the line after goes on with the statement all the same; after
             // `;`, `then` and their kin, it starts one.
             if scan.ends != Some(Ends::Operator) && !scan.fresh && !scan.restart {

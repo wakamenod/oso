@@ -220,6 +220,9 @@ pub(super) struct Ruby {
     /// Whether the pass started at an anchor past the buffer's start, so that the lexer
     /// cannot tell whether a heredoc it never saw open goes on around it.
     unsure: bool,
+    /// What the lexer goes back inside once the heredocs' bodies end: code, or a string
+    /// that goes on past the line they were named on.
+    resume: Inside,
 }
 
 impl Lexer for Ruby {
@@ -236,6 +239,7 @@ impl Lexer for Ruby {
             previous: None,
             lost: false,
             unsure: false,
+            resume: Inside::Code,
         }
     }
 
@@ -283,7 +287,7 @@ impl Lexer for Ruby {
                 if self.heredocs.first().is_some_and(|doc| doc.ends_at(bytes)) {
                     self.heredocs.remove(0);
                     if self.heredocs.is_empty() {
-                        self.inside = Inside::Code;
+                        self.inside = self.resume;
                     }
                 }
                 return;
@@ -344,9 +348,13 @@ impl Lexer for Ruby {
                 ends,
             });
         }
+        // The bodies start on the next line, though a string goes on past this one.
         if self.lost {
             self.inside = Inside::Lost;
-        } else if self.inside == Inside::Code && !self.heredocs.is_empty() {
+        } else if matches!(self.inside, Inside::Code | Inside::Str { .. })
+            && !self.heredocs.is_empty()
+        {
+            self.resume = self.inside;
             self.inside = Inside::Heredoc;
         }
     }

@@ -22,9 +22,11 @@
 //!   its opener, lines up with the first after the opener.
 //! - A line inside a quoted string or a heredoc keeps its indentation.
 
+mod bodies;
 mod line;
 mod scan;
 
+use bodies::{Heredoc, Nest, ends_with_a_join};
 pub(crate) use line::starts_with_closing_word;
 use line::{closes, ends_pattern, is_code_word, is_keyword_at, opens};
 
@@ -43,10 +45,12 @@ const ID_BYTES: usize = 64;
 enum Inside {
     Code,
     /// A string quoted by `close` that goes on past its line: `'`, `"` or `` ` ``. With
-    /// `escapes`, a `\` escapes the byte after it, as in `"`, `` ` `` and `$'`.
+    /// `escapes`, a `\` escapes the byte after it, as in `"`, `` ` `` and `$'`; `nest` holds
+    /// the command substitutions open in a `"` or `` ` `` string's text.
     Quoted {
         close: u8,
         escapes: bool,
+        nest: Nest,
     },
     /// The bodies of the heredocs waiting, the first one's now.
     Heredoc,
@@ -55,30 +59,6 @@ enum Inside {
     /// after it keeps its indentation till the pass starts afresh, so that no line Bash reads
     /// as a body's is moved, which could make it the body's end.
     Lost,
-}
-
-/// A heredoc whose body follows the line it is named on.
-#[derive(Clone, Copy, Debug)]
-struct Heredoc {
-    /// Its terminator, and its length.
-    id: [u8; ID_BYTES],
-    len: usize,
-    /// Whether tabs may come before the terminator: `<<-`.
-    tabs: bool,
-}
-
-impl Heredoc {
-    /// Whether `line`, a body's line without its line break, ends it.
-    fn ends_at(&self, line: &[u8]) -> bool {
-        let line = line.strip_suffix(b"\r").unwrap_or(line);
-        let line = if self.tabs {
-            let tabs = line.iter().take_while(|&&byte| byte == b'\t').count();
-            &line[tabs..]
-        } else {
-            line
-        };
-        line.len() == self.len && self.id.get(..self.len).is_some_and(|id| line == id)
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -247,6 +227,13 @@ pub(super) struct Bash {
     /// Whether the pass started at an anchor past the buffer's start, so that the lexer
     /// cannot tell whether a heredoc it never saw open goes on around it.
     unsure: bool,
+    /// What the lexer goes back inside once the heredocs' bodies end.
+    resume: Inside,
+    /// Whether the line at hand's code ends with a `\` that joins the next line to it.
+    joins: bool,
+    /// Whether the body line before ended with a `\` that joins this one to it, so that
+    /// this one ends no heredoc.
+    joined: bool,
 }
 
 impl Lexer for Bash {
@@ -262,6 +249,9 @@ impl Lexer for Bash {
             command_start: true,
             lost: false,
             unsure: false,
+            resume: Inside::Code,
+            joins: false,
+            joined: false,
         }
     }
 
@@ -297,8 +287,10 @@ impl Lexer for Bash {
         column
     }
 
+    /// Inside a string or a body, or waiting, after a `\`, for the line the heredocs' bodies
+    /// start after.
     fn is_inside(&self) -> bool {
-        self.inside != Inside::Code
+        self.inside != Inside::Code || !self.heredocs.is_empty()
     }
 
     fn line(&mut self, text: &str, indent: usize) {
@@ -307,12 +299,7 @@ impl Lexer for Bash {
             return;
         }
         if self.inside == Inside::Heredoc {
-            if self.heredocs.first().is_some_and(|doc| doc.ends_at(bytes)) {
-                self.heredocs.remove(0);
-                if self.heredocs.is_empty() {
-                    self.inside = Inside::Code;
-                }
-            }
+            self.body_line(bytes);
             return;
         }
         let lead = bytes
@@ -321,6 +308,9 @@ impl Lexer for Bash {
             .count();
         let rest = &bytes[lead..];
         if rest.iter().all(|&byte| byte == b'\r') {
+            // A blank line ends the line a `\` joined, and the bodies start after it.
+            self.joins = false;
+            self.bodies_start();
             return;
         }
         let code = self.inside == Inside::Code;
@@ -329,17 +319,14 @@ impl Lexer for Bash {
             *self.statement_mut() = Statement::at(indent);
             self.command_start = true;
         }
+        self.joins = false;
         if let Some(ends) = self.lex(text, lead, indent, code) {
             self.previous = Some(Previous {
                 depth: self.depth(),
                 ends,
             });
         }
-        if self.lost {
-            self.inside = Inside::Lost;
-        } else if self.inside == Inside::Code && !self.heredocs.is_empty() {
-            self.inside = Inside::Heredoc;
-        }
+        self.bodies_start();
     }
 
     fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
