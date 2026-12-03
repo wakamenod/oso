@@ -319,3 +319,49 @@ fn past_the_reach_block_words_comments_and_patterns_count() {
         assert_eq!(answer, [column(after)], "{before:?}");
     }
 }
+
+/// The answer for row `row` of `text` alone, as `TAB` asks it: from the nearest anchor.
+fn row(text: &str, row: usize) -> Answer {
+    let rope = Rope::from(text);
+    bash(&rope, two(), &[Line::Row(row)], &mut Budget::new())[0]
+}
+
+/// Read from an anchor past the buffer's start, a line that is one word, which could end a
+/// heredoc the pass never saw open, keeps its indentation; reserved words, lines of more
+/// than one word, and a pass from the buffer's start answer as ever.
+#[test]
+fn from_an_anchor_a_line_of_one_word_keeps_its_indentation() {
+    let text = "cat <<END\ntext\n}\n  END\nmore\nEND\n";
+    assert_eq!(row(text, 3), Answer::Keep);
+    let text = "f() {\n  a\n}\ng() {\n      b\n  if a; then\n      c d\n      fi\n}\n";
+    assert_eq!(row(text, 4), Answer::Keep);
+    assert_eq!(row(text, 6), column(4));
+    assert_eq!(row(text, 7), column(2));
+    fixed("f() {\n  a\n}\ng() {\n  b\n}\n");
+}
+
+/// A pass that started at an anchor past the buffer's start stays unsure past the anchors
+/// it reads on through.
+#[test]
+fn past_a_later_anchor_the_pass_stays_unsure() {
+    let rope = Rope::from("x\n}\ny z\n}\n  END\n");
+    let answers = bash(
+        &rope,
+        two(),
+        &[Line::Row(2), Line::Row(4)],
+        &mut Budget::new(),
+    );
+    assert_eq!(answers[1], Answer::Keep);
+}
+
+/// A line that is only a closing word is an anchor when the pass looks back for one, as when
+/// it reads on to it.
+#[test]
+fn a_closing_word_alone_on_its_line_is_an_anchor() {
+    for anchor in ["}", "fi", "done", "esac"] {
+        // From the anchor, a line of one word keeps its indentation; from the buffer's
+        // start, it would not.
+        let text = format!("x\n{anchor}\n  END\n");
+        assert_eq!(row(&text, 2), Answer::Keep, "{anchor}");
+    }
+}

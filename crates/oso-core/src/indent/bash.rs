@@ -26,7 +26,7 @@ mod line;
 mod scan;
 
 pub(crate) use line::starts_with_closing_word;
-use line::{closes, ends_pattern, is_keyword_at, opens};
+use line::{closes, ends_pattern, is_code_word, is_keyword_at, opens};
 
 use super::pass::{Head, Lexer, MAX_DEPTH};
 use super::{Answer, Settings};
@@ -244,6 +244,9 @@ pub(super) struct Bash {
     command_start: bool,
     /// Whether a heredoc on the line at hand has an end the lexer cannot tell.
     lost: bool,
+    /// Whether the pass started at an anchor past the buffer's start, so that the lexer
+    /// cannot tell whether a heredoc it never saw open goes on around it.
+    unsure: bool,
 }
 
 impl Lexer for Bash {
@@ -258,6 +261,7 @@ impl Lexer for Bash {
             previous: None,
             command_start: true,
             lost: false,
+            unsure: false,
         }
     }
 
@@ -266,9 +270,15 @@ impl Lexer for Bash {
         let mut heredocs = std::mem::take(&mut self.heredocs);
         open.clear();
         heredocs.clear();
+        let unsure = self.unsure;
         *self = Self::fresh(settings);
         self.open = open;
         self.heredocs = heredocs;
+        self.unsure = unsure;
+    }
+
+    fn starts_at_anchor(&mut self) {
+        self.unsure = true;
     }
 
     fn is_anchor(line: &[u8]) -> bool {
@@ -332,8 +342,12 @@ impl Lexer for Bash {
         }
     }
 
-    fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
         if self.inside != Inside::Code {
+            return Some(Answer::Keep);
+        }
+        // A heredoc's end, maybe, in one the lexer never saw open.
+        if self.unsure && !new && head.lone_word().is_some_and(|word| !is_code_word(word)) {
             return Some(Answer::Keep);
         }
         if self.deeper > 0 {

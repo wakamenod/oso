@@ -10,11 +10,12 @@ const CLOSING_WORDS: [&[u8]; 8] = [
     b"fi", b"done", b"esac", b"else", b"elif", b"then", b"do", b";;",
 ];
 
-/// Whether `byte` ends a word: a blank, or one of the bytes that make up an operator.
+/// Whether `byte` ends a word: a blank, a line's end (which an anchor's head, read from the
+/// buffer, holds), or one of the bytes that make up an operator.
 pub(super) fn ends_word(byte: u8) -> bool {
     matches!(
         byte,
-        b' ' | b'\t' | b'\r' | b';' | b'&' | b'|' | b'(' | b')' | b'<' | b'>'
+        b' ' | b'\t' | b'\r' | b'\n' | b';' | b'&' | b'|' | b'(' | b')' | b'<' | b'>'
     )
 }
 
@@ -36,6 +37,40 @@ pub(super) fn is_keyword_at(text: &[u8], word: &[u8]) -> bool {
 /// that `RET` reindents the line by as it leaves it (ADR 0215).
 pub(crate) fn starts_with_closing_word(head: &[u8]) -> bool {
     CLOSING_WORDS.iter().any(|word| is_keyword_at(head, word))
+}
+
+/// Bash's reserved words.
+const RESERVED: [&[u8]; 21] = [
+    b"if",
+    b"then",
+    b"elif",
+    b"else",
+    b"fi",
+    b"case",
+    b"in",
+    b"esac",
+    b"for",
+    b"select",
+    b"while",
+    b"until",
+    b"do",
+    b"done",
+    b"function",
+    b"time",
+    b"coproc",
+    b"{",
+    b"}",
+    b"[[",
+    b"]]",
+];
+
+/// Whether a line that is the one word `word` is read as code wherever it stands: it starts
+/// with a reserved word, or with an operator's byte.
+pub(super) fn is_code_word(word: &[u8]) -> bool {
+    word.first().is_some_and(|&byte| ends_word(byte))
+        || RESERVED
+            .iter()
+            .any(|reserved| is_keyword_at(word, reserved))
 }
 
 /// Whether a line at column 0 that starts with `line` is an anchor: a function's head, as

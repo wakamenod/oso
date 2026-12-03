@@ -154,6 +154,13 @@ named gains `amended by 0215`.
   `=begin` comment or text after `__END__` with `def` or `end` at column 0 is read as code
   when the pass starts there, so `TAB` or `RET` on a line below it in the same body may
   reindent it. The change shows and is undone as any edit.
+- Where what is inside a heredoc is unsure, the rules move no line that could end one
+  (Ruby and Bash). A pass that starts at an anchor past the buffer's start has not seen
+  what came before it, so a line there that is one word, other than a keyword or reserved
+  word, keeps its indentation: `TAB` on it from there does nothing, and `indent-region`
+  from the buffer's start reindents it as ever. Past 16 heredocs waited for at once, or a
+  terminator longer than the 64 bytes kept, every line after keeps its indentation until
+  the pass starts afresh.
 
 ## Alternatives considered
 
@@ -306,12 +313,13 @@ named gains `amended by 0215`.
 - **Anchors:** a line at column 0 that starts a function (`f() {`, `function f`) or closes a
   block at the top (`}`, `fi`, `done`, `esac`) is an anchor by its line alone. In a
   heredoc's body or a quoted string, such a line is read as code when the pass starts there,
-  as Ruby's and C's anchors are.
+  as Ruby's and C's anchors are; a line of one word that is not a reserved word then keeps
+  its indentation, as in Ruby (see Consequences).
 - **Bounds:** blocks and brackets past ADR 0115's depth are counted, not kept, and no word
   read past it changes a frame kept; at most 16 heredocs are waited for at once and 64 bytes
   of a terminator kept. Past either, or after a terminator that goes on past its line, the
   lexer cannot tell where a body ends, and every line after it keeps its indentation until
-  the pass starts afresh: a line Bash reads as a body's is never moved. Each frame kept holds
+  the pass starts afresh. Each frame kept holds
   where the innermost frame of each kind is, so a closing word, `;;`, `}` and `<` find their
   frame without a search through the stack: one such token after 256 frames costs what it
   costs after one.
