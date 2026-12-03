@@ -1451,8 +1451,8 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the one asked about, and a session ready for review the question did not name. The question
     quotes the names in it and says what `y` does before them ([ADR
     0220](adr/0220-removing-an-unmerged-worktree-asks-the-person.md)).
-  - A space's orchestrator's `worktree_remove` of a worktree that holds a session of another
-    space asks the person the same way, merged or not, naming each such session, its space and
+  - An agent's `worktree_remove` of a worktree that holds a session of a space other than the
+    caller's own (of any space, for a caller in no space) asks the person the same way, merged or not, naming each such session, its space and
     what `y` does to it (stopped and archived, archived, or only its directory gone); one that
     starts, works, needs input, holds a draft, is being stopped or runs a process oso does not
     know refuses, naming it. A label the frame would cut is asked in a short form that counts

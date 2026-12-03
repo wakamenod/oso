@@ -10,8 +10,8 @@
 //! starts a removal that runs every check again and refuses a branch or tip other than the one
 //! asked about; `n` or `C-g` refuses the same call for a minute. Only the person answers it.
 //!
-//! An orchestrator's removal of a worktree that holds a session of another space asks the same
-//! way, merged or not, naming each such session, its space and what the removal does to it
+//! A removal of a worktree that holds a session of a space other than the caller's (of any
+//! space, for a caller in none) asks the same way, merged or not, naming each such session, its space and what the removal does to it
 //! (ADR 0221). One that starts, works, needs input or has text in its input box refuses
 //! instead; after `y`, one the question did not name as it is now calls the removal off.
 
@@ -56,9 +56,9 @@ pub(in crate::app) struct Removing {
     /// The sessions of other spaces in it that the person's `y` let it stop or archive: any
     /// other calls it off.
     others: Named,
-    /// The space whose sessions alone it may stop unasked, for an orchestrator's call, as it
-    /// was when the removal started: judged again from it, not from the caller's connection,
-    /// which may be gone by then.
+    /// The caller's own space, as it was when the removal started, whose sessions alone it may
+    /// stop unasked (none: in no space, so only those in no space): judged again from it, not
+    /// from the caller's connection, which may be gone by then.
     scope: Option<SpaceId>,
 }
 
@@ -93,13 +93,14 @@ impl App {
             Ok(others) => others,
             Err(why) => return pending.answer(Err(why)),
         };
-        // Another space's session in it: the person is asked, merged or not.
+        // A session of a space other than the caller's in it: the person is asked, merged or
+        // not.
         let asked = if others.is_empty() {
             Asked::Unasked
         } else {
             Asked::Asking
         };
-        let scope = caller.scope().cloned();
+        let scope = caller.own_space().cloned();
         self.start_tool_removal(pending, trust, path, asked, (Vec::new(), scope));
     }
 
@@ -111,12 +112,12 @@ impl App {
         if caller.runs_in.starts_with(path) {
             return Err("that worktree is your own session's".into());
         }
-        // An orchestrator's removal stops, or archives, no session of another space unasked
-        // (Q7): so not before the sessions an earlier oso remembered are known.
-        if caller.scoped() && !self.hosting.adopting.recalled {
+        // A removal stops, or archives, no session of another space unasked: so not before the
+        // sessions an earlier oso remembered are known.
+        if !self.hosting.adopting.recalled {
             return Err("oso is still reading its sessions: try again".into());
         }
-        let others = self.others_at(caller.scope(), path)?;
+        let others = self.others_at(caller.own_space(), path)?;
         // What the UI holds is looked at before the job, which looks at the rest.
         if let Some(check) = checks::held_refusal(&self.held_at(path)) {
             return Err(format!("kept: {}", check.why()));
@@ -124,8 +125,8 @@ impl App {
         Ok(others)
     }
 
-    /// The sessions in the worktree at `path` outside space `scope`, an orchestrator's, each
-    /// with what its removal does to it; none for another caller, whose `scope` is `None`.
+    /// The sessions in the worktree at `path` outside space `scope`, the caller's own (for
+    /// `None`, those in any space), each with what its removal does to it.
     ///
     /// # Errors
     ///
@@ -137,9 +138,6 @@ impl App {
         scope: Option<&SpaceId>,
         path: &Path,
     ) -> Result<Vec<(SessionId, Other)>, String> {
-        let Some(scope) = scope else {
-            return Ok(Vec::new());
-        };
         let spaces = self.watch.spaces();
         let mut others = Vec::new();
         for session in self.others_in(scope, path) {
@@ -241,7 +239,7 @@ impl App {
                 Ok(trust) => trust,
                 Err(why) => return pending.answer(Err(why)),
             };
-            let scope = caller.scope().cloned();
+            let scope = caller.own_space().cloned();
             return self.start_tool_removal(
                 pending,
                 trust,
@@ -327,7 +325,7 @@ impl App {
             "Removing worktree {}…",
             printable(&shown(&path), 200)
         ));
-        let scope = caller.scope().cloned();
+        let scope = caller.own_space().cloned();
         self.start_tool_removal(pending, trust, path, asked, (others, scope));
     }
 
@@ -368,9 +366,8 @@ impl App {
             return;
         }
         // Another space's session may have come in, or started, since the call or the
-        // question: an orchestrator's removal stops or archives only those the person's `y`
-        // let it, judged by the space it had when it started, whether its call is still there
-        // or not.
+        // question: a removal stops or archives only those the person's `y` let it, judged by
+        // the caller's space when it started, whether its call is still there or not.
         let others = (self.others_at(scope, path)).and_then(|now| still_named(named, &now));
         if let Err(why) = others {
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)

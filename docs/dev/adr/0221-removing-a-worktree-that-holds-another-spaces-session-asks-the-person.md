@@ -1,6 +1,6 @@
 # 0221. Removing a worktree that holds another space's session asks the person
 
-- Status: Accepted
+- Status: Accepted; "Every caller's own space, as amended" (2026-12-03)
 - Date: 2026-12-03
 
 ## Context
@@ -133,3 +133,25 @@ Each passage stays in its ADR as written; what holds now follows it.
 - **Leave the other space's sessions running and remove the worktree under them:** git would
   delete the directory of a live process; the stop and the archive are what the person's own
   removal does.
+
+## Every caller's own space, as amended
+
+Amended on 2026-12-03, with the author's choice through the coordinator. The question above was
+for a space's orchestrator; a worker, a former orchestrator and a session in no space can call
+`worktree_remove` too, on a worktree of their own repository that may hold sessions of other
+spaces.
+
+- **Whose sessions are "other":** for every hosted caller, a session whose space is not the
+  caller's own, whatever the caller's part there. For a caller in no space, every session in a
+  space. Sessions of the caller's own space, and for a caller in no space those in no space,
+  are treated as before: check 4 judges them, and the removal stops the settled ones.
+- Everything above holds for such a caller as for an orchestrator: the question and its short
+  form, the refusals that name the session and its space, and the judgment after `y` by the
+  caller's space kept with the removal.
+- Every caller's removal waits until the sessions an earlier oso remembered are read ("oso is
+  still reading its sessions: try again").
+- `worktree_list` from any hosted session gives a worktree that holds a session outside its
+  space `asks_person: true` and `removable: false`. Only an orchestrator's listing counts such
+  sessions instead of naming them, as before.
+- `worktree_remove`'s description says a removal of a worktree that holds a session outside the
+  caller's space asks the person, merged or not.
