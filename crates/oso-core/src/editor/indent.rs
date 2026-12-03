@@ -2,7 +2,8 @@
 //! cursors' lines, and the line a typed closer starts; each mode's indentation, which a buffer
 //! takes when it takes the mode; and what the commands in the modules below share: `RET`
 //! (`newline`), the region's commands (`region`), a line's (`line`) and Markdown's
-//! (`markdown`), over lines read in one pass (`leads`). The rules are the buffer's mode's, in
+//! (`markdown`), over lines read in one pass (`leads`); and each mode's closing words, which
+//! `RET` reindents the line it leaves for (ADR 0215). The rules are the buffer's mode's, in
 //! `indent`; these apply their answers as one edit.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
@@ -83,9 +84,9 @@ impl From<EditError> for IndentError {
 type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
 
 /// The rules `TAB`, `indent-region` and a typed closer reindent a buffer's lines by, in a
-/// buffer of the person's: Rust's and TOML's, and those of ADR 0164's languages of brackets and
-/// tags. Markdown's and YAML's `TAB` cycle through their stops instead, and Fundamental mode
-/// keeps the tab stops.
+/// buffer of the person's: Rust's and TOML's, those of ADR 0164's languages of brackets and
+/// tags, and Ruby's (ADR 0215). Markdown's and YAML's `TAB` cycle through their stops
+/// instead, and Fundamental mode keeps the tab stops.
 fn reindenting(buffer: &Buffer) -> Option<Rules> {
     let language = matches!(
         buffer.mode(),
@@ -98,8 +99,19 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
             | Mode::TypeScript
             | Mode::Tsx
             | Mode::Go
+            | Mode::Ruby
     ) && !buffer.is_internal();
     buffer.mode().indent_rules().filter(|_| language)
+}
+
+/// What tells, in a buffer in `mode`, a line that `RET` reindents as it leaves it: in Ruby, one
+/// that starts with `end` or a middle word such as `else` (ADR 0215), as Emacs's
+/// `electric-indent-mode` reindents it.
+fn closing_words(mode: Mode) -> Option<fn(&[u8]) -> bool> {
+    match mode {
+        Mode::Ruby => Some(indent::ruby_starts_with_closing_word),
+        _ => None,
+    }
 }
 
 /// Whether a buffer in `mode` has elements whose end tag a typed `</` reindents: HTML, and
@@ -147,7 +159,7 @@ impl Editor {
             .map(|selection| rope.offset_to_point(selection.cursor).row)
             .collect();
         rows.dedup();
-        let answered = self.reindent_rows(rules, &rows)?;
+        let answered = self.reindent_rows(rules, &rows, &mut Budget::new())?;
         // A cursor inside the indentation of a line answered goes to the end of it; one in a
         // string the rules keep stays where it is.
         self.cursors_past_indentation(&answered);
@@ -205,21 +217,22 @@ impl Editor {
         if rows.is_empty() {
             return Ok(());
         }
-        self.reindent_rows(rules, &rows).map(|_| ())
+        self.reindent_rows(rules, &rows, &mut Budget::new())
+            .map(|_| ())
     }
 
     /// Reindents `rows` by `rules`, as one edit: each line answered a column it does not
     /// have gets that indentation, in the buffer's style. Returns the rows answered a column,
-    /// in order.
-    fn reindent_rows(&mut self, rules: Rules, rows: &[usize]) -> Result<Vec<usize>, EditError> {
+    /// in order. The rules read within `budget`, which a command's passes share.
+    fn reindent_rows(
+        &mut self,
+        rules: Rules,
+        rows: &[usize],
+        budget: &mut Budget,
+    ) -> Result<Vec<usize>, EditError> {
         let buffer = self.current().1;
         let lines: Vec<_> = rows.iter().map(|&row| Line::Row(row)).collect();
-        let answers = rules(
-            buffer.text(),
-            buffer.indent_settings(),
-            &lines,
-            &mut Budget::new(),
-        );
+        let answers = rules(buffer.text(), buffer.indent_settings(), &lines, budget);
         let columns: Vec<(usize, usize)> = rows
             .iter()
             .zip(answers)
@@ -327,5 +340,7 @@ fn text_of(rope: &Rope, range: Range<usize>) -> String {
 mod languages_tests;
 #[cfg(test)]
 mod open_line_tests;
+#[cfg(test)]
+mod ruby_tests;
 #[cfg(test)]
 mod tests;

@@ -457,6 +457,8 @@ const PIECES: &[&str] = &[
     "    ", "\t", "\n", "\r\n", "\r", "日本", "\u{3000}", "é", "👍", "\0", "<", ">", "</", "/>",
     "<a", "<p>", "<br>", "<!--", "-->", "`", "${", "/", "<script>", "</script", "<style>",
     "</style>", "<pre>", "</pre>", "case ", "default:", "?", ".", "|", ":", "&&", "=", "return ",
+    "do ", "end", "def ", "if ", "else", "when ", "<<~A", "A\n", "%w(", "=begin", "=end",
+    "__END__", "#{", "?a", ":x", "\\\n",
 ];
 
 fn text_strategy() -> impl Strategy<Value = String> {
