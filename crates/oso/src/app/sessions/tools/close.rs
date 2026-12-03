@@ -177,8 +177,9 @@ impl App {
         (self.hosting.table().get(key)).is_some_and(|s| settled(hosted_state(s, &self.watch)))
     }
 
-    /// How running session `key` stands for a close.
-    fn close_standing(&self, key: SessionKey) -> Standing {
+    /// How running session `key` stands for a close, or for a removal of its worktree (ADR
+    /// 0221).
+    pub(super) fn close_standing(&self, key: SessionKey) -> Standing {
         let Some(session) = self.hosting.table().get(key) else {
             return Standing::NoProcess;
         };

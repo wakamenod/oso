@@ -9,6 +9,11 @@
 //! job removes nothing and says so, and the question opens once the person is free. Their `y`
 //! starts a removal that runs every check again and refuses a branch or tip other than the one
 //! asked about; `n` or `C-g` refuses the same call for a minute. Only the person answers it.
+//!
+//! An orchestrator's removal of a worktree that holds a session of another space asks the same
+//! way, merged or not, naming each such session, its space and what the removal does to it
+//! (ADR 0221). One that starts, works, needs input or has text in its input box refuses
+//! instead; after `y`, one the question did not name as it is now calls the removal off.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -22,12 +27,20 @@ use super::reads::JOB_WITHIN;
 use super::{Caller, Job, Pending, QUESTION_WAITS, shown};
 use crate::channel::{Connection, Reply};
 use crate::git::printable;
+use crate::sessions::hosted::Run;
+use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::SpaceId;
+use crate::sessions::tools::close::Standing;
+use crate::sessions::tools::remove::{Fate, OTHER_UNNAMED, OTHERS_DETAILS, Other, other_refuses};
 use crate::sessions::tools::{self as rules, Tool};
 use crate::sessions::worktree::checks::{self, Check};
 use crate::sessions::worktree::jobs::{self, Asked, Checked, Go, Report};
 
 /// The most names of what git ignored a reply gives.
 const NAMES: usize = 20;
+
+/// The sessions of other spaces in a worktree, by id, with what its removal does to each.
+type Named = Vec<(SessionId, Fate)>;
 
 /// A removal an agent asked for.
 #[derive(Debug)]
@@ -40,14 +53,24 @@ pub(in crate::app) struct Removing {
     /// The branch not merged that the person's `y` let it take (ADR 0220): no session ready
     /// for review that the question did not name is stopped.
     unmerged: Option<checks::Unmerged>,
+    /// The sessions of other spaces in it that the person's `y` let it stop or archive: any
+    /// other calls it off.
+    others: Named,
+    /// The space whose sessions alone it may stop unasked, for an orchestrator's call, as it
+    /// was when the removal started: judged again from it, not from the caller's connection,
+    /// which may be gone by then.
+    scope: Option<SpaceId>,
 }
 
-/// A removal of a worktree whose branch is not merged, which waits for the person's `y`.
+/// A removal of a worktree whose branch is not merged, or that holds sessions of other spaces,
+/// which waits for the person's `y`.
 #[derive(Debug)]
 pub(in crate::app) struct AskedRemoval {
     path: PathBuf,
     /// What the job's checks found, which the question names.
     checked: Checked,
+    /// The sessions of other spaces the question named.
+    others: Named,
 }
 
 impl App {
@@ -66,32 +89,87 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return pending.answer(Err(why)),
         };
-        if let Err(why) = self.may_remove(caller, &path) {
-            return pending.answer(Err(why));
-        }
-        self.start_tool_removal(pending, trust, path, Asked::Unasked);
+        let others = match self.may_remove(caller, &path) {
+            Ok(others) => others,
+            Err(why) => return pending.answer(Err(why)),
+        };
+        // Another space's session in it: the person is asked, merged or not.
+        let asked = if others.is_empty() {
+            Asked::Unasked
+        } else {
+            Asked::Asking
+        };
+        let scope = caller.scope().cloned();
+        self.start_tool_removal(pending, trust, path, asked, (Vec::new(), scope));
     }
 
     /// What refuses `caller`'s removal of the worktree at `path` before its job, if anything:
-    /// its own session's, sessions not all known yet, another space's session in it, or what
-    /// the UI holds.
-    fn may_remove(&self, caller: &Caller, path: &Path) -> Result<(), String> {
+    /// its own session's, sessions not all known yet, a session of another space in it that
+    /// is not settled, or what the UI holds. Else the sessions of other spaces in it, which the
+    /// person is asked about.
+    fn may_remove(&self, caller: &Caller, path: &Path) -> Result<Vec<(SessionId, Other)>, String> {
         if caller.runs_in.starts_with(path) {
             return Err("that worktree is your own session's".into());
         }
-        // An orchestrator's removal would stop, or archive, no session of another space (Q7):
-        // so not before the sessions an earlier oso remembered are known.
+        // An orchestrator's removal stops, or archives, no session of another space unasked
+        // (Q7): so not before the sessions an earlier oso remembered are known.
         if caller.scoped() && !self.hosting.adopting.recalled {
             return Err("oso is still reading its sessions: try again".into());
         }
-        if self.others_in(caller, path) {
-            return Err("a session outside your space is in that worktree".into());
-        }
-        // What the UI holds is looked at first, and the job looks at the rest.
+        let others = self.others_at(caller.scope(), path)?;
+        // What the UI holds is looked at before the job, which looks at the rest.
         if let Some(check) = checks::held_refusal(&self.held_at(path)) {
             return Err(format!("kept: {}", check.why()));
         }
-        Ok(())
+        Ok(others)
+    }
+
+    /// The sessions in the worktree at `path` outside space `scope`, an orchestrator's, each
+    /// with what its removal does to it; none for another caller, whose `scope` is `None`.
+    ///
+    /// # Errors
+    ///
+    /// Why the removal is refused: one is starting, works, needs input or has text in its
+    /// input box, which a stop would lose, judged as `space_close` judges it (ADR 0219). A
+    /// background shell is the job's to read (check 4).
+    fn others_at(
+        &self,
+        scope: Option<&SpaceId>,
+        path: &Path,
+    ) -> Result<Vec<(SessionId, Other)>, String> {
+        let Some(scope) = scope else {
+            return Ok(Vec::new());
+        };
+        let spaces = self.watch.spaces();
+        let mut others = Vec::new();
+        for session in self.others_in(scope, path) {
+            let space = (self.space_of_session(session))
+                .and_then(|at| spaces.get(at))
+                .map(|space| space.label().to_owned());
+            let refused = |why: &str| other_refuses(&session.name, space.as_deref(), why);
+            let fate = match session.run {
+                _ if session.archived && !session.runs() => Fate::Archived,
+                Run::Stopped | Run::Failed => Fate::Stopped,
+                Run::Starting | Run::Running { .. } => match self.close_standing(session.key) {
+                    Standing::Starting => return Err(refused("is starting")),
+                    Standing::Busy => return Err(refused("is working or needs input")),
+                    Standing::Drafting => return Err(refused("has text in its input box")),
+                    // As `space_close` judges them, failing closed.
+                    Standing::Stopping => return Err(refused("is being stopped")),
+                    Standing::NoProcess => {
+                        return Err(refused("runs a process oso does not know"));
+                    }
+                    Standing::Settled { .. } => Fate::Runs,
+                },
+            };
+            let other = Other {
+                name: session.name.clone(),
+                space,
+                fate,
+            };
+            others.push((session.id.clone(), other));
+        }
+        Ok(others)
     }
 
     /// Starts the removal job of the worktree at `path`, as `asked`, whose end answers `pending`.
@@ -101,12 +179,13 @@ impl App {
         trust: jobs::Trust,
         path: PathBuf,
         asked: Asked,
+        (others, scope): (Named, Option<SpaceId>),
     ) {
         let token = self.worktree_token();
         let snapshot = self.worktree_snapshot();
         let unmerged = match &asked {
             Asked::Named { unmerged, .. } => unmerged.clone(),
-            Asked::Unasked => None,
+            Asked::Unasked | Asked::Asking => None,
         };
         self.worktree_jobs()
             .remove(token, trust, path.clone(), snapshot, asked);
@@ -119,13 +198,16 @@ impl App {
                 started: Instant::now(),
                 path,
                 unmerged,
+                others,
+                scope,
             }),
         );
     }
 
-    /// The agent's removal of the worktree at `path` found its branch not merged, and removed
-    /// nothing: the person is asked, each time and whatever their configuration (ADR 0220).
-    fn ask_to_remove_unmerged(
+    /// The agent's removal of the worktree at `path` found its branch not merged, or was one
+    /// that asks as sessions of other spaces are in it, and removed nothing: the person is
+    /// asked, each time and whatever their configuration (ADR 0220).
+    fn ask_to_remove(
         &mut self,
         connection: Connection,
         pending: Option<Pending>,
@@ -137,46 +219,94 @@ impl App {
             // Its call went, or ran out of time: no one is asked.
             self.agent_log("worktree_remove: kept");
             return self.editor.message(format!(
-                "Worktree {place} kept: its branch is not merged, and the agent's call ended \
-                 before you were asked"
+                "Worktree {place} kept: the agent's call ended before you were asked"
             ));
         };
         let checked = match result {
-            Ok(checked) if checked.unmerged.is_some() => checked,
-            Ok(_) => return pending.answer(Err("the removal ended unexpectedly".into())),
+            Ok(checked) => checked,
             Err(check) => return pending.answer(Err(format!("kept: {}", check.why()))),
         };
         let caller = match self.removal_caller(connection, &path) {
             Ok(caller) => caller,
             Err(why) => return pending.answer(Err(why)),
         };
-        if let Err(why) = self.may_remove(&caller, &path) {
-            return pending.answer(Err(why));
+        let others = match self.may_remove(&caller, &path) {
+            Ok(others) => others,
+            Err(why) => return pending.answer(Err(why)),
+        };
+        if others.is_empty() && checked.unmerged.is_none() {
+            // The sessions of other spaces went meanwhile, and its branch is merged: it goes
+            // with no question (Q14), its checks run again.
+            let trust = match self.caller_trust(&caller) {
+                Ok(trust) => trust,
+                Err(why) => return pending.answer(Err(why)),
+            };
+            let scope = caller.scope().cloned();
+            return self.start_tool_removal(
+                pending,
+                trust,
+                path,
+                Asked::Unasked,
+                (Vec::new(), scope),
+            );
         }
         if self.agent_question_waits() {
             return pending.answer(Err(QUESTION_WAITS.into()));
         }
-        let said = checked.unmerged.as_ref().map(checks::Unmerged::said);
-        let label = rules::remove_question(&caller.name, &shown(&path), &said.unwrap_or_default());
+        let (named, shown_others): (Named, Vec<Other>) = (others.into_iter())
+            .map(|(id, other)| ((id, other.fate), other))
+            .unzip();
+        let said = [
+            rules::remove::others_said(&shown_others),
+            (checked.unmerged.as_ref()).map_or_else(String::new, checks::Unmerged::said),
+        ];
+        let label = rules::remove_question(&caller.name, &shown(&path), &said);
+        let of_others = if named.is_empty() { "" } else { OTHERS_DETAILS };
         let more = deleted_details(&checked.ignored);
         let details = details(
             &caller.name,
             &label,
-            &format!("{}{more}", rules::REMOVE_DETAILS),
+            &format!("{}{of_others}{more}", rules::REMOVE_DETAILS),
         );
-        self.agent_log("worktree_remove: asking, its branch is not merged");
-        self.queue_question(
-            pending,
-            (caller.id.clone(), target(&path)),
-            (label, details),
-            Plan::Remove(Box::new(AskedRemoval { path, checked })),
-        );
+        self.agent_log(if named.is_empty() {
+            "worktree_remove: asking, its branch is not merged"
+        } else {
+            "worktree_remove: asking, sessions of other spaces are in it"
+        });
+        let ids = (caller.id.clone(), target(&path));
+        // What the frame shows if it would cut a label that names sessions of other spaces:
+        // what goes first, then the names, so that a cut loses names, never a consequence (ADR
+        // 0221). ADR 0220's question alone already puts what `y` does before its names.
+        let short = (!named.is_empty()).then(|| {
+            rules::remove::remove_question_short(
+                &caller.name,
+                &shown(&path),
+                &shown_others,
+                (checked.unmerged.as_ref()).map(|u| (&*u.words, u.review.len())),
+            )
+        });
+        let plan = Plan::Remove(Box::new(AskedRemoval {
+            path,
+            checked,
+            others: named,
+        }));
+        match short {
+            Some(short) => {
+                self.queue_question_or_short(pending, ids, (label, short, details), plan)
+            }
+            None => self.queue_question(pending, ids, (label, details), plan),
+        }
     }
 
-    /// The person's `y` to an agent's removal of a worktree whose branch is not merged: a
-    /// removal that runs every check again, as the question named it (ADR 0220).
+    /// The person's `y` to an agent's removal of a worktree whose branch is not merged, or
+    /// that holds sessions of other spaces: a removal that runs every check again, as the
+    /// question named it (ADR 0220).
     pub(super) fn carry_out_remove(&mut self, pending: Pending, asked: AskedRemoval) {
-        let AskedRemoval { path, checked } = asked;
+        let AskedRemoval {
+            path,
+            checked,
+            others,
+        } = asked;
         let caller = match self.removal_caller(pending.connection, &path) {
             Ok(caller) => caller,
             Err(why) => return pending.answer(Err(why)),
@@ -185,7 +315,8 @@ impl App {
             Ok(trust) => trust,
             Err(why) => return pending.answer(Err(why)),
         };
-        if let Err(why) = self.may_remove(&caller, &path) {
+        let now = self.may_remove(&caller, &path);
+        if let Err(why) = now.and_then(|now| still_named(&others, &now)) {
             return pending.answer(Err(why));
         }
         let asked = Asked::Named {
@@ -196,7 +327,8 @@ impl App {
             "Removing worktree {}…",
             printable(&shown(&path), 200)
         ));
-        self.start_tool_removal(pending, trust, path, asked);
+        let scope = caller.scope().cloned();
+        self.start_tool_removal(pending, trust, path, asked, (others, scope));
     }
 
     /// The session of `connection` as it calls on the worktree at `path` now: an orchestrator's
@@ -218,10 +350,14 @@ impl App {
         if self.removal_was_stopped(token) {
             return;
         }
-        let asked = match self.hosting.tools.jobs.get(&token) {
-            Some(Job::Removing(removing)) => removing.unmerged.as_ref(),
-            _ => None,
+        let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get(&token) else {
+            return;
         };
+        let (asked, named, scope) = (
+            removing.unmerged.as_ref(),
+            &removing.others[..],
+            removing.scope.as_ref(),
+        );
         if let Err(why) = held_still(&self.held_at(path), asked) {
             // Its call hears why now; the job's end then says only that it was called off.
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)
@@ -231,21 +367,16 @@ impl App {
             }
             return;
         }
-        // Another space's session may have come in since the call: an orchestrator's removal
-        // archives none of them.
-        let caller = (self.hosting.tools.jobs.get(&token))
-            .and_then(|job| match job {
-                Job::Removing(removing) => self.hosting.table.by_connection(removing.connection),
-                _ => None,
-            })
-            .map(|session| self.caller_of(session));
-        if caller.is_some_and(|caller| self.others_in(&caller, path)) {
+        // Another space's session may have come in, or started, since the call or the
+        // question: an orchestrator's removal stops or archives only those the person's `y`
+        // let it, judged by the space it had when it started, whether its call is still there
+        // or not.
+        let others = (self.others_at(scope, path)).and_then(|now| still_named(named, &now));
+        if let Err(why) = others {
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)
                 && let Some(pending) = removing.pending.take()
             {
-                pending.answer(Err(
-                    "a session outside your space is in that worktree".into()
-                ));
+                pending.answer(Err(why));
             }
             return;
         }
@@ -266,7 +397,7 @@ impl App {
         let asked = unmerged.is_some();
         let report = match report {
             Report::Checked { result, .. } => {
-                return self.ask_to_remove_unmerged(connection, pending, path, result);
+                return self.ask_to_remove(connection, pending, path, result);
             }
             report => report,
         };
@@ -352,6 +483,24 @@ pub(in crate::app) fn held_still(
     Ok(())
 }
 
+/// Whether the sessions of other spaces in a worktree `now` are all among those the person's
+/// question `named`, each as far along as it was then: one that runs now, named as stopped,
+/// would be stopped unasked.
+///
+/// # Errors
+///
+/// Why the removal is called off.
+fn still_named(named: &[(SessionId, Fate)], now: &[(SessionId, Other)]) -> Result<(), String> {
+    let asked = |(id, other): &(SessionId, Other)| {
+        (named.iter()).any(|(was, fate)| was == id && fate.covers(other.fate))
+    };
+    if now.iter().all(asked) {
+        Ok(())
+    } else {
+        Err(OTHER_UNNAMED.into())
+    }
+}
+
 /// What `?` adds of what git ignores in the worktree, which goes with it.
 fn deleted_details(ignored: &[PathBuf]) -> String {
     if ignored.is_empty() {
@@ -375,9 +524,39 @@ fn deleted_details(ignored: &[PathBuf]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{held_still, target};
+    use super::{held_still, still_named, target};
+    use crate::sessions::identity::SessionId;
+    use crate::sessions::tools::remove::{Fate, Other};
     use crate::sessions::worktree::checks::{Held, Unmerged};
     use std::path::Path;
+
+    #[test]
+    fn a_session_of_another_space_the_question_did_not_name_as_it_is_calls_the_removal_off() {
+        let (one, two) = (
+            SessionId::from_random([1; 16]),
+            SessionId::from_random([2; 16]),
+        );
+        let now = |id: &SessionId, fate| {
+            let other = Other {
+                name: "x".into(),
+                space: Some("s".into()),
+                fate,
+            };
+            (id.clone(), other)
+        };
+        let named = [(one.clone(), Fate::Stopped)];
+        assert_eq!(still_named(&named, &[now(&one, Fate::Stopped)]), Ok(()));
+        // Archived since, or gone: nothing more is done to it than asked.
+        assert_eq!(still_named(&named, &[now(&one, Fate::Archived)]), Ok(()));
+        assert_eq!(still_named(&named, &[]), Ok(()));
+        // Resumed since: `y` did not let the removal stop it.
+        assert!(still_named(&named, &[now(&one, Fate::Runs)]).is_err());
+        // Come in since.
+        let both = [now(&one, Fate::Stopped), now(&two, Fate::Archived)];
+        assert!(still_named(&named, &both).is_err());
+        // A question about the branch alone named none.
+        assert!(still_named(&[], &[now(&two, Fate::Archived)]).is_err());
+    }
 
     #[test]
     fn a_call_is_one_target_however_its_path_is_spelled() {

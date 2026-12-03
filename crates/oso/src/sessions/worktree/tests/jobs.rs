@@ -303,6 +303,32 @@ fn a_branch_not_merged_is_removed_only_as_the_question_named_it() {
     );
 }
 
+/// An orchestrator's removal of a worktree that holds another space's session asks the person
+/// even when its branch is merged (ADR 0221): its job removes nothing and says what its checks
+/// found.
+#[test]
+fn a_removal_that_asks_removes_nothing_though_merged() {
+    let s = Scratch::new("asking");
+    let [made] = merged(&s, ["done"]);
+    let (jobs, got) = jobs(&s);
+    jobs.remove(
+        1,
+        trust(&s.root, &[&s.root]),
+        made.clone(),
+        Snapshot::default(),
+        Asked::Asking,
+    );
+    match next(&got) {
+        Report::Checked {
+            token: 1,
+            result: Ok(checked),
+            ..
+        } => assert_eq!(checked.unmerged, None, "merged"),
+        other => panic!("{other:?}"),
+    }
+    assert!(made.is_dir(), "nothing was removed before the question");
+}
+
 /// Worktrees on branches `names`, each with work of its own, merged and pushed: every check
 /// of their removal holds.
 pub(super) fn merged<const N: usize>(s: &Scratch, names: [&str; N]) -> [PathBuf; N] {

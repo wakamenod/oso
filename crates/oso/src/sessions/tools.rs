@@ -22,7 +22,7 @@ pub mod answer;
 mod archive;
 pub mod close;
 mod guard;
-mod remove;
+pub mod remove;
 mod rename;
 pub mod repo;
 
@@ -103,7 +103,8 @@ pub const TOOLS: [Tool; 15] = [
         ..reads("space_status")
     },
     // No question once every check holds (Q14). A branch not merged asks the person each time,
-    // whatever their configuration, after the job's checks (ADR 0220).
+    // whatever their configuration, after the job's checks (ADR 0220), and so does an
+    // orchestrator's removal of a worktree that holds a session of another space (ADR 0221).
     Tool {
         name: "worktree_remove",
         reach: Reach::Change,

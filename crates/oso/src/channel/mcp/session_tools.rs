@@ -76,7 +76,7 @@ pub(super) fn reading() -> Vec<Value> {
         ),
         tool(
             "worktree_list",
-            "The linked worktrees of your session's repository, or of `repo` for a space's orchestrator: each one's branch, its uncommitted and untracked files, whether its branch is merged and how that was found, the sessions in it, and whether worktree_remove would take it, would ask the person first as its branch is not merged (asks_person), or why not. Needs a trusted project.",
+            "The linked worktrees of your session's repository, or of `repo` for a space's orchestrator: each one's branch, its uncommitted and untracked files, whether its branch is merged and how that was found, the sessions in it, and whether worktree_remove would take it, would ask the person first as its branch is not merged or, for an orchestrator, a session of another space is in it (asks_person), or why not. Needs a trusted project.",
             json!({
                 "repo": repo(),
             }),
@@ -129,7 +129,7 @@ pub(super) fn acting() -> Vec<Value> {
     let mut tools = vec![
         tool(
             "worktree_remove",
-            "Remove a finished linked worktree of your session's repository: only when it has no uncommitted or untracked files, nothing unsaved in oso, and no busy session. A merged branch's worktree is removed with no question. One whose branch is not merged is removed only after the person says yes to oso's question, which they answer themselves, and the call waits for it; remove one only when the person asked you to. It never forces and never deletes the branch. The files git ignores there, such as build output, are deleted with it. A refusal names the check that failed, or says the person refused: report it, and do not remove the worktree another way.",
+            "Remove a finished linked worktree of your session's repository: only when it has no uncommitted or untracked files, nothing unsaved in oso, and no busy session. A merged branch's worktree is removed with no question. One whose branch is not merged is removed only after the person says yes to oso's question, which they answer themselves, and the call waits for it; remove one only when the person asked you to. A space's orchestrator's removal of a worktree that holds a session of another space asks the person too, merged or not; that session must not be working, need input or hold a draft. It never forces and never deletes the branch. The files git ignores there, such as build output, are deleted with it. A refusal names the check that failed, or says the person refused: report it, and do not remove the worktree another way.",
             json!({
                 "path": { "type": "string", "description": "The worktree's absolute path, from worktree_list." },
             }),

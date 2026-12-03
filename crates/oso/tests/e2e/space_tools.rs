@@ -28,6 +28,10 @@
 //! turn has not ended, holds a draft or runs a background shell, is refused, naming it; the orchestrator's
 //! close of its own space is answered at once and closes the space, stopping both sessions and
 //! keeping the worktree, only once the orchestrator's turn ends, with no question (ADR 0219).
+//! `worktree_remove` of a worktree that holds the person's session of the repository's space
+//! is refused while that session holds a draft, naming it and its space, and once it is idle
+//! asks the person, naming it; `y` stops and archives it, and that space forgets the worktree
+//! and stays open (ADR 0221).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: which repository
 //! `repo` names and the scope have their own tests.
@@ -52,10 +56,20 @@ pub(super) fn orchestrated(
     flow: &Flow,
     spaces: &PrivateRoot,
 ) -> (crate::harness::App, Bridge, PathBuf) {
+    orchestrated_after(flow, spaces, |_| {})
+}
+
+/// As [`orchestrated`], once `before` has run in the instance, in the repository's space.
+fn orchestrated_after(
+    flow: &Flow,
+    spaces: &PrivateRoot,
+    before: impl FnOnce(&mut crate::harness::App),
+) -> (crate::harness::App, Bridge, PathBuf) {
     let other = flow.scratch.path().join("other");
     fs::create_dir(&other).unwrap();
     flow.git(&other, &["init", "-q", "-b", "main"]);
     let (mut app, _) = flow.start();
+    before(&mut app);
     app.send_keys("C-c a O");
     reply_with(&mut app, "Describe the space:", "Fix login");
     // `space-new` starts its orchestrator (ADR 0159) once its directory is made.
@@ -842,5 +856,101 @@ fn an_orchestrator_closes_its_own_space_once_its_turn_ends() {
         hung_up(state, "wa") && hung_up(state, "fix-login")
     });
     assert!(place_w.is_dir(), "its worktree is kept");
+    flow.exit_with(0);
+}
+
+/// The person's `C-c a w` on `branch`, in the space in front: the worktree's place.
+fn persons_worktree(app: &mut crate::harness::App, flow: &Flow, branch: &str) -> PathBuf {
+    app.send_keys("C-c a w");
+    app.wait_for("the branch prompt", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Worktree branch"))
+    });
+    app.send_keys(&format!("{} RET", keys(branch)));
+    app.wait_for("*Brief*", |state| state["buffer"]["name"] == "*Brief*");
+    app.send_keys(&keys("Work."));
+    app.send_keys("C-c C-c");
+    let buffer = format!("*claude: {branch}*");
+    app.wait_for("the session's terminal", |state| {
+        terminal(state, &buffer).is_some()
+    });
+    flow.repo.join(".claude/worktrees").join(branch)
+}
+
+/// An orchestrator's `worktree_remove` of a worktree that holds a session of another space asks
+/// the person instead of refusing (ADR 0221): a draft in that session's input box refuses,
+/// naming it and its space; settled, the question names it, its space and what `y` does to it,
+/// with the branch's commits; `y` stops and archives it and removes the worktree, which that
+/// space forgets, and the space stays open.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_orchestrators_removal_of_another_spaces_session_asks_the_person() {
+    let spaces = PrivateRoot::new("space-remove-other");
+    let config = format!("\n[spaces]\nroot = \"{}\"\n", spaces.0.display());
+    let flow = Flow::with_fake("space-remove-other", &config, FAKE);
+    let mut place = PathBuf::new();
+    let (mut app, mut bridge, _) = orchestrated_after(&flow, &spaces, |app| {
+        place = persons_worktree(app, &flow, "e2e-other");
+    });
+    let run = run_in(&flow, &place);
+    let held = |state: &Value| {
+        space(state, "repo")
+            .and_then(|s| s["worktrees"].as_array().cloned())
+            .is_some_and(|w| w.contains(&json!(place.display().to_string())))
+    };
+    assert!(held(&app.state()), "the repository's space holds it");
+    let call = json!({ "path": place.display().to_string() });
+
+    // `done.txt` leaves a draft at its prompt, which a stop would lose.
+    turn(&mut app, &flow, &run, "e2e-other");
+    let (said, error) = bridge.tool_when_free("worktree_remove", &call);
+    assert!(
+        error
+            && said.to_string().contains(
+                "session \\\"e2e-other\\\" of space \\\"repo\\\" is in that worktree and has text in \
+                 its input box"
+            ),
+        "{said}"
+    );
+    turn_ends_empty(&mut app, &flow, &run, "e2e-other");
+    registered(&flow, &run, &place, "idle");
+    // The orchestrator's listing counts it, and says the removal asks.
+    let (listed, error) = bridge.tool("worktree_list", json!({ "repo": "repo" }));
+    assert!(!error, "{listed}");
+    let row = (listed["worktrees"].as_array().into_iter().flatten())
+        .find(|row| row["branch"] == "e2e-other")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(
+        (row["removable"].clone(), row["asks_person"].clone()),
+        (json!(false), json!(true)),
+        "{row}"
+    );
+    assert_eq!(row["sessions"], json!(["1 outside your space"]), "{row}");
+
+    thread::sleep(Duration::from_millis(1200));
+    let id = bridge.call("worktree_remove", call);
+    let question = answer(&mut app, &bridge, "y");
+    // Whole, or in the short form a frame too narrow for it asks: both say what goes.
+    for said in [
+        "\"e2e-other\" of space \"repo\"",
+        "stopped",
+        "archived",
+        "has no commits of its own",
+    ] {
+        assert!(question.contains(said), "{said}: {question}");
+    }
+    let (removed, error) = bridge.result(id);
+    assert!(!error, "{removed}");
+    assert_eq!(removed["asked"], true, "{removed}");
+    assert_eq!(removed["archived"], 1, "{removed}");
+    assert!(!place.exists(), "the worktree is still there");
+    let listed = flow.git(&flow.repo, &["branch", "--list", "e2e-other"]);
+    assert!(listed.contains("e2e-other"), "the branch went");
+    let state = app.wait_for("the other space forgot it", |state| !held(state));
+    let archived = super::worktrees::session_archived(&state, "e2e-other");
+    assert_eq!(archived, Some(true), "{state}");
+    assert!(
+        space(&state, "repo").is_some_and(|s| s["archived"] != true),
+        "the other space was closed"
+    );
     flow.exit_with(0);
 }

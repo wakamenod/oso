@@ -331,7 +331,8 @@ impl Jobs {
     /// ignores more there than the `asked` names the question was asked about, or its branch is
     /// not merged and the question did not name it as it is now (ADR 0220). An agent's removal
     /// asked about nothing ends at a branch not merged with [`Report::Checked`], removing
-    /// nothing, so that the person is asked.
+    /// nothing, so that the person is asked, and an [`Asked::Asking`] one ends so whatever its
+    /// branch (ADR 0221).
     pub fn remove(
         &self,
         token: u64,
@@ -380,6 +381,8 @@ impl Jobs {
                             Ok(Ok(checked.ignored))
                         }
                         (checked, Asked::Unasked) => Ok(Ok(checked.ignored)),
+                        // Another space's session is in it: the person is asked, merged or not.
+                        (checked, Asked::Asking) => Ok(Err(checked)),
                     }
                 });
                 let ready = match ready {
