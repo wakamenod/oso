@@ -244,3 +244,57 @@ fn crafted_lines_cost_their_length() {
         assert!(took < Duration::from_millis(250), "{took:?}");
     }
 }
+
+/// The answer for row `row` of `text` alone, as `TAB` asks it: from the nearest anchor.
+fn row(text: &str, row: usize) -> Answer {
+    let rope = Rope::from(text);
+    ruby(&rope, two(), &[Line::Row(row)], &mut Budget::new())[0]
+}
+
+/// Read from an anchor past the buffer's start, a line that is one word, which could end a
+/// heredoc the pass never saw open, keeps its indentation; keywords, lines of more than one
+/// word, and a pass from the buffer's start answer as ever.
+#[test]
+fn from_an_anchor_a_line_of_one_word_keeps_its_indentation() {
+    let text = "x = <<END\ntext\nend\n  END\nmore\nEND\n";
+    assert_eq!(row(text, 3), Answer::Keep);
+    let text = "def f\n  a\nend\ndef g\n      b\n  if a\n      c d\n      end\nend\n";
+    assert_eq!(row(text, 4), Answer::Keep);
+    assert_eq!(row(text, 6), column(4));
+    assert_eq!(row(text, 7), column(2));
+    fixed("def f\n  a\nend\ndef g\n  b\nend\n");
+}
+
+/// Past what the lexer keeps of heredocs, every line after keeps its indentation.
+#[test]
+fn heredocs_past_what_is_kept_keep_every_line_after_them() {
+    let names: Vec<String> = (0..17).map(|n| format!("H{n}")).collect();
+    let mut text = format!("x = [<<{}]\n", names.join(", <<"));
+    for name in &names[..16] {
+        text.push_str(&format!("{name}\n"));
+    }
+    text.push_str("    H16\ny\nH16\n");
+    let many = answers(&text);
+    assert!(many[17..].iter().all(|&answer| answer == Answer::Keep));
+    let long = "A".repeat(80);
+    let text = format!("x = <<{long}X\n{long}Y\n    {long}X\ny\n{long}X\nz\n");
+    assert!(
+        answers(&text)[1..]
+            .iter()
+            .all(|&answer| answer == Answer::Keep)
+    );
+}
+
+/// A pass that started at an anchor past the buffer's start stays unsure past the anchors
+/// it reads on through.
+#[test]
+fn past_a_later_anchor_the_pass_stays_unsure() {
+    let rope = Rope::from("x\nend\ny z\nend\n  END\n");
+    let answers = ruby(
+        &rope,
+        two(),
+        &[Line::Row(2), Line::Row(4)],
+        &mut Budget::new(),
+    );
+    assert_eq!(answers[1], Answer::Keep);
+}

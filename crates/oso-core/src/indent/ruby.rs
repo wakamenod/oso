@@ -25,17 +25,17 @@ mod line;
 mod scan;
 
 pub(crate) use line::starts_with_closing_word;
-use line::{ANCHOR_WORDS, MIDDLE_WORDS, closes, is_keyword_at, opens};
+use line::{ANCHOR_WORDS, MIDDLE_WORDS, closes, is_code_word, is_keyword_at, opens};
 
 use super::pass::{Head, Lexer, MAX_DEPTH, starts_with_word};
 use super::{Answer, Settings};
 
-/// The most heredocs whose bodies the lexer waits for at once; past them, a body is read as
-/// code.
+/// The most heredocs whose bodies the lexer waits for at once; past them, it cannot tell
+/// where the bodies end, and every line after them keeps its indentation.
 const MAX_HEREDOCS: usize = 16;
 
-/// The most bytes of a heredoc's terminator kept.
-const ID_BYTES: usize = 32;
+/// The most bytes of a heredoc's terminator kept; past them, as past [`MAX_HEREDOCS`].
+const ID_BYTES: usize = 64;
 
 /// What the lexer is inside at a line's start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,12 +57,16 @@ enum Inside {
     Comment,
     /// The text after `__END__`, which is not code.
     Data,
+    /// Past a heredoc whose end the lexer cannot tell: one past [`MAX_HEREDOCS`], or with a
+    /// terminator longer than [`ID_BYTES`]. Every line after it keeps its indentation till
+    /// the pass starts afresh.
+    Lost,
 }
 
 /// A heredoc whose body follows the line it is named on.
 #[derive(Clone, Copy, Debug)]
 struct Heredoc {
-    /// Its terminator, as far as [`ID_BYTES`], and its whole length.
+    /// Its terminator, and its length.
     id: [u8; ID_BYTES],
     len: usize,
     /// Whether the terminator may be indented: `<<~` and `<<-`.
@@ -78,8 +82,7 @@ impl Heredoc {
         } else {
             line
         };
-        let kept = self.len.min(ID_BYTES);
-        line.len() == self.len && line[..kept] == self.id[..kept]
+        line.len() == self.len && self.id.get(..self.len).is_some_and(|id| line == id)
     }
 }
 
@@ -212,6 +215,11 @@ pub(super) struct Ruby {
     /// The indentation of the nearest non-blank line before.
     last_indent: usize,
     previous: Option<Previous>,
+    /// Whether a heredoc on the line at hand has an end the lexer cannot tell.
+    lost: bool,
+    /// Whether the pass started at an anchor past the buffer's start, so that the lexer
+    /// cannot tell whether a heredoc it never saw open goes on around it.
+    unsure: bool,
 }
 
 impl Lexer for Ruby {
@@ -226,6 +234,8 @@ impl Lexer for Ruby {
             top: Statement::default(),
             last_indent: 0,
             previous: None,
+            lost: false,
+            unsure: false,
         }
     }
 
@@ -234,9 +244,15 @@ impl Lexer for Ruby {
         let mut heredocs = std::mem::take(&mut self.heredocs);
         open.clear();
         heredocs.clear();
+        let unsure = self.unsure;
         *self = Self::fresh(settings);
         self.open = open;
         self.heredocs = heredocs;
+        self.unsure = unsure;
+    }
+
+    fn starts_at_anchor(&mut self) {
+        self.unsure = true;
     }
 
     fn is_anchor(line: &[u8]) -> bool {
@@ -278,7 +294,7 @@ impl Lexer for Ruby {
                 }
                 return;
             }
-            Inside::Data => return,
+            Inside::Data | Inside::Lost => return,
             Inside::Code => {
                 if starts_with_word(bytes, b"=begin") {
                     self.inside = Inside::Comment;
@@ -328,13 +344,19 @@ impl Lexer for Ruby {
                 ends,
             });
         }
-        if self.inside == Inside::Code && !self.heredocs.is_empty() {
+        if self.lost {
+            self.inside = Inside::Lost;
+        } else if self.inside == Inside::Code && !self.heredocs.is_empty() {
             self.inside = Inside::Heredoc;
         }
     }
 
-    fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
+    fn answer(&self, head: &Head, new: bool) -> Option<Answer> {
         if self.inside != Inside::Code {
+            return Some(Answer::Keep);
+        }
+        // A heredoc's end, maybe, in one the lexer never saw open.
+        if self.unsure && !new && head.lone_word().is_some_and(|word| !is_code_word(word)) {
             return Some(Answer::Keep);
         }
         if self.deeper > 0 {

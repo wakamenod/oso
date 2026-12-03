@@ -32,6 +32,11 @@ pub(super) trait Lexer: Sized {
         *self = Self::fresh(settings);
     }
 
+    /// Tells the lexer that the pass starts at an anchor past the buffer's start, so that a
+    /// heredoc it never saw open may be around it: a mode with heredocs keeps then the lines
+    /// that could end one (ADR 0215).
+    fn starts_at_anchor(&mut self) {}
+
     /// Whether any line is an anchor; with none, only the buffer's start is, and no line
     /// looks back for one.
     const HAS_ANCHORS: bool = true;
@@ -107,6 +112,14 @@ impl Head {
     /// is blank.
     pub(super) fn text(&self) -> &[u8] {
         &self.bytes[..self.len]
+    }
+
+    /// The line's text, if it is one word with no blank inside it, or more than this holds
+    /// with none: what a heredoc's end could be.
+    pub(super) fn lone_word(&self) -> Option<&[u8]> {
+        let word = self.text().trim_ascii_end();
+        let lone = !word.is_empty() && !word.iter().any(|&byte| matches!(byte, b' ' | b'\t'));
+        lone.then_some(word)
     }
 
     /// The first byte past the line's spaces and tabs.
@@ -474,11 +487,17 @@ pub(super) fn pass_at<'a, L: Lexer>(
     };
     let mut pass = match (anchor, carried) {
         (Some(anchor), Some(pass)) if anchor <= pass.reader.at => pass,
-        (Some(anchor), _) => Pass {
-            reader: Reader::new(rope, anchor),
-            lexer: L::fresh(settings),
-            indent: None,
-        },
+        (Some(anchor), _) => {
+            let mut lexer = L::fresh(settings);
+            if anchor > 0 {
+                lexer.starts_at_anchor();
+            }
+            Pass {
+                reader: Reader::new(rope, anchor),
+                lexer,
+                indent: None,
+            }
+        }
         (None, carried) => carried?,
     };
     pass.read(settings, target, budget, false)?;

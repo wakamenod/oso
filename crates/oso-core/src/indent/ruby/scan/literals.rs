@@ -201,10 +201,11 @@ impl Ruby {
             }
         };
         let id = &scan.bytes[start..end];
-        if self.heredocs.len() < MAX_HEREDOCS {
+        if self.heredocs.len() >= MAX_HEREDOCS || id.len() > ID_BYTES {
+            self.lost = true;
+        } else {
             let mut kept = [0; ID_BYTES];
-            let length = id.len().min(ID_BYTES);
-            kept[..length].copy_from_slice(&id[..length]);
+            kept[..id.len()].copy_from_slice(id);
             self.heredocs.push(Heredoc {
                 id: kept,
                 len: id.len(),

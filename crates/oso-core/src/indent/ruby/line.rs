@@ -28,6 +28,57 @@ const CLOSING_WORDS: [&[u8]; 7] = [
 pub(super) const MIDDLE_WORDS: [&[u8]; 6] =
     [b"else", b"elsif", b"when", b"in", b"rescue", b"ensure"];
 
+/// Ruby's keywords that can stand alone on a line, but `BEGIN` and `END`, which cannot.
+const KEYWORDS: [&[u8]; 38] = [
+    b"alias",
+    b"and",
+    b"begin",
+    b"break",
+    b"case",
+    b"class",
+    b"def",
+    b"defined?",
+    b"do",
+    b"else",
+    b"elsif",
+    b"end",
+    b"ensure",
+    b"false",
+    b"for",
+    b"if",
+    b"in",
+    b"module",
+    b"next",
+    b"nil",
+    b"not",
+    b"or",
+    b"redo",
+    b"rescue",
+    b"retry",
+    b"return",
+    b"self",
+    b"super",
+    b"then",
+    b"true",
+    b"undef",
+    b"unless",
+    b"until",
+    b"when",
+    b"while",
+    b"yield",
+    b"__FILE__",
+    b"__LINE__",
+];
+
+/// Whether a line that is the one word `word` is read as code wherever it stands: it starts
+/// with a keyword, or with a byte no identifier starts with.
+pub(super) fn is_code_word(word: &[u8]) -> bool {
+    word.first().is_none_or(|&byte| !is_word_byte(byte))
+        || KEYWORDS
+            .iter()
+            .any(|keyword| starts_with_word(word, keyword))
+}
+
 /// Whether `text` starts with the keyword `word`: the word alone, not a longer one, a
 /// method name such as `end?`, or a hash's key such as `end:`.
 pub(super) fn is_keyword_at(text: &[u8], word: &[u8]) -> bool {
