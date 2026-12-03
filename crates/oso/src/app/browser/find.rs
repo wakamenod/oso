@@ -12,8 +12,8 @@
 //!   string, or with migemo, every string its pattern matches, with smart case.
 //! - One call of the script is awaited at a time; a string typed or a step asked meanwhile waits
 //!   for it, and only the newest string is sent.
-//! - An answer is untrusted: at most [`MOST_ANSWER`] bytes are read, and only the expected
-//!   shape, carrying the find's word, which only oso's world was given.
+//! - An answer is untrusted: at most [`MOST_ANSWER`] bytes of the script's are read (the
+//!   frame's and the world's as `world` reads them), and only the expected shape, carrying the find's word, which only oso's world was given.
 //! - Nothing here logs the string or what the page holds.
 //! - A load of the page once the find reached it stops the find there: nothing of it goes to
 //!   the new document, which may be another site's. The find ends with its prompt, when its
@@ -32,7 +32,7 @@ use oso_core::minibuffer::{Kind, PromptId};
 use serde_json::Value;
 
 use super::super::App;
-use super::world::{carries, main_frame, nonce, value};
+use super::world::{self, Answered, Calls, carries, nonce, value};
 use crate::commands::browser::find::{FIND_ANSWER, FIND_HISTORY};
 
 /// The longest an answer is waited for.
@@ -47,15 +47,12 @@ const MOST_TYPED: usize = 4096;
 /// A find under way.
 pub(super) struct Finding {
     buffer: BufferId,
-    page: PageId,
     /// The prompt that reads the string.
     prompt: PromptId,
     /// The way the find began, which the script searches from.
     backward: bool,
-    /// The message awaited, what it was, and since when.
-    awaited: Option<(u32, Step, Instant)>,
-    /// The isolated world's context, once made.
-    context: Option<i64>,
+    /// The calls to the page's world.
+    calls: Calls<Step>,
     /// The world is to be made: at the start, and after a load.
     world_wanted: bool,
     /// The string the script was last given, `None` before any.
@@ -76,11 +73,9 @@ pub(super) struct Finding {
     nonce: String,
 }
 
-/// What an awaited message was.
+/// What a call of the script was: there is one, which says what it found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Frame,
-    World,
     Found,
 }
 
@@ -179,11 +174,9 @@ impl App {
         };
         self.browser.finding = Some(Finding {
             buffer,
-            page,
             prompt,
             backward,
-            awaited: None,
-            context: None,
+            calls: Calls::new(page, None),
             world_wanted: true,
             told: None,
             read_at: None,
@@ -197,19 +190,21 @@ impl App {
         self.request_redraw();
     }
 
-    /// Sends `request` to the page found in, awaiting its answer as `step`. Says so in the
-    /// prompt if it cannot be sent.
-    fn ask_find(&mut self, request: Request<'_>, step: Step) {
-        let Some(page) = self.browser.finding.as_ref().map(|finding| finding.page) else {
-            return;
-        };
-        let sent = {
-            let engine = self.browser.engine.borrow();
-            (engine.cef.as_ref()).and_then(|cef| cef.devtools(page, request))
-        };
-        match (sent, &mut self.browser.finding) {
-            (Some(id), Some(finding)) => finding.awaited = Some((id, step, Instant::now())),
-            _ => self.say_in_find("The page could not be searched"),
+    /// Calls the script with `call` in the page's world, or with none, asks for the main frame
+    /// to make it. Says so in the prompt if it cannot be sent.
+    fn ask_find(&mut self, call: Option<Call<'_>>) {
+        let engine = self.browser.engine.borrow();
+        let cef = engine.cef.as_ref();
+        let sent = (self.browser.finding.as_mut()).is_some_and(|finding| match call {
+            None => finding.calls.make_world(cef),
+            Some(call) => finding.calls.context().is_some_and(|context| {
+                let request = Request::Evaluate { context, call };
+                finding.calls.call(cef, request, Step::Found)
+            }),
+        });
+        drop(engine);
+        if !sent {
+            self.say_in_find("The page could not be searched");
         }
     }
 
@@ -229,30 +224,18 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let awaited = self.browser.finding.as_ref().and_then(|finding| {
-            let (asked, step, _) = finding.awaited?;
-            (finding.page == page && asked == id).then_some(step)
-        });
-        let Some(step) = awaited else {
+        let Some(finding) = &mut self.browser.finding else {
             return Err(answer);
         };
-        if let Some(finding) = &mut self.browser.finding {
-            finding.awaited = None;
-        }
-        let answer = answer.ok().filter(|bytes| bytes.len() <= MOST_ANSWER);
-        let answer = answer.and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok());
-        match (step, answer) {
-            (Step::Frame, Some(answer)) if let Some(frame) = main_frame(&answer) => {
-                self.ask_find(Request::CreateWorld { frame: &frame }, Step::World);
-            }
-            (Step::World, Some(answer))
-                if let Some(context) = answer.get("executionContextId").and_then(Value::as_i64) =>
-            {
-                if let Some(finding) = &mut self.browser.finding {
-                    finding.context = Some(context);
-                }
-            }
-            (Step::Found, Some(answer)) => {
+        let engine = self.browser.engine.borrow();
+        let answered =
+            (finding.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        drop(engine);
+        let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
+        match answered {
+            Answered::Not(answer) => return Err(answer),
+            Answered::Making | Answered::Made(_) => {}
+            Answered::Own(Step::Found, bytes) if let Some(answer) = own(&bytes) => {
                 let nonce = self.browser.finding.as_ref().map(|f| f.nonce.clone());
                 let said = value(&answer)
                     .filter(|value| nonce.is_some_and(|nonce| carries(value, &nonce)))
@@ -271,7 +254,9 @@ impl App {
                     None => self.say_in_find("The page could not be searched"),
                 }
             }
-            _ => self.say_in_find("The page could not be searched"),
+            Answered::Own(..) | Answered::Failed => {
+                self.say_in_find("The page could not be searched");
+            }
         }
         self.sync_find();
         Ok(())
@@ -293,11 +278,11 @@ impl App {
             // `C-g`, or anything else that closed the prompt but `RET`.
             return self.end_find(false);
         }
-        if finding.awaited.is_some() {
+        if finding.calls.awaiting() {
             return;
         }
         // `RET` before the script has the page, or once it has left it, ends the find at once.
-        if finding.done.is_some() && (finding.left || finding.context.is_none()) {
+        if finding.done.is_some() && (finding.left || finding.calls.context().is_none()) {
             return self.end_find(true);
         }
         if finding.left {
@@ -320,11 +305,11 @@ impl App {
             if let Some(finding) = &mut self.browser.finding {
                 finding.world_wanted = false;
             }
-            return self.ask_find(Request::FrameTree, Step::Frame);
+            return self.ask_find(None);
         }
-        let Some(context) = finding.context else {
+        if finding.calls.context().is_none() {
             return;
-        };
+        }
         let unchanged = finding.done.is_none() && revision.is_some() && revision == finding.read_at;
         if !unchanged {
             let typed = match &finding.done {
@@ -335,7 +320,7 @@ impl App {
                 if let Some(finding) = &mut self.browser.finding {
                     finding.read_at = revision;
                 }
-                return self.tell_find(context, typed);
+                return self.tell_find(typed);
             }
             if let Some(finding) = &mut self.browser.finding {
                 finding.read_at = revision;
@@ -356,7 +341,7 @@ impl App {
                 backward,
                 nonce: &nonce,
             };
-            self.ask_find(Request::Evaluate { context, call }, Step::Found);
+            self.ask_find(Some(call));
         }
     }
 
@@ -368,7 +353,7 @@ impl App {
         let engine = self.browser.engine.borrow();
         let page = (engine.pages.iter()).find(|page| {
             page.buffer == finding.buffer
-                && page.id == Some(finding.page)
+                && page.id == Some(finding.calls.page())
                 && !page.closing
                 && page.covers(window)
         })?;
@@ -402,8 +387,8 @@ impl App {
             .unwrap_or_default()
     }
 
-    /// Gives the script `typed` to find, in the world `context`.
-    fn tell_find(&mut self, context: i64, typed: String) {
+    /// Gives the script `typed` to find, in the page's world.
+    fn tell_find(&mut self, typed: String) {
         if typed.len() > MOST_TYPED {
             if let Some(finding) = &mut self.browser.finding {
                 finding.told = Some(typed);
@@ -428,7 +413,7 @@ impl App {
             backward,
             nonce: &nonce,
         };
-        self.ask_find(Request::Evaluate { context, call }, Step::Found);
+        self.ask_find(Some(call));
         if sought.is_none() {
             self.say_in_find("");
         }
@@ -441,11 +426,11 @@ impl App {
             return;
         };
         self.dispatcher.set_page_find(None);
-        if let Some(context) = finding.context {
+        if let Some(context) = finding.calls.context() {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
                 let call = Call::FindEnd { keep };
-                cef.devtools(finding.page, Request::Evaluate { context, call });
+                cef.devtools(finding.calls.page(), Request::Evaluate { context, call });
             }
         }
         self.request_redraw();
@@ -458,12 +443,11 @@ impl App {
         let Some(finding) = &mut self.browser.finding else {
             return;
         };
-        if finding.page != page {
+        if finding.calls.page() != page {
             return;
         }
         let reached = !finding.world_wanted;
-        finding.context = None;
-        finding.awaited = None;
+        finding.calls.forget();
         finding.steps.clear();
         if reached {
             finding.left = true;
@@ -473,28 +457,28 @@ impl App {
 
     /// Gives up on an answer that has not come in [`WAIT`]. Nothing is asked again until the
     /// prompt's text changes.
-    pub(in crate::app) fn find_due(&mut self) {
-        if self.find_deadline().is_some_and(|at| at <= Instant::now()) {
-            let revision = (self.browser.finding.as_ref())
-                .and_then(|finding| self.find_revision(finding.prompt));
-            if let Some(finding) = &mut self.browser.finding {
-                let step = finding.awaited.take().map(|(_, step, _)| step);
-                if step != Some(Step::Found) {
-                    finding.world_wanted = true;
-                }
-                // The string is sent again once the text changes, even back to this.
-                finding.told = None;
-                finding.read_at = revision;
-                finding.stalled = Some(revision);
-            }
-            self.say_in_find("The page did not answer");
+    pub(super) fn find_due(&mut self) {
+        let revision =
+            (self.browser.finding.as_ref()).and_then(|finding| self.find_revision(finding.prompt));
+        let Some(finding) = &mut self.browser.finding else {
+            return;
+        };
+        let Some(step) = finding.calls.give_up(Instant::now(), WAIT) else {
+            return;
+        };
+        if step != world::Step::Own(Step::Found) {
+            finding.world_wanted = true;
         }
+        // The string is sent again once the text changes, even back to this.
+        finding.told = None;
+        finding.read_at = revision;
+        finding.stalled = Some(revision);
+        self.say_in_find("The page did not answer");
     }
 
     /// When [`App::find_due`] has something to do.
-    pub(in crate::app) fn find_deadline(&self) -> Option<Instant> {
-        let (_, _, at) = self.browser.finding.as_ref()?.awaited?;
-        Some(at + WAIT)
+    pub(super) fn find_deadline(&self) -> Option<Instant> {
+        self.browser.finding.as_ref()?.calls.deadline(WAIT)
     }
 }
 

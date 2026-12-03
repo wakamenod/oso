@@ -5,8 +5,8 @@
 //!
 //! Must not depend on: CEF's own types; the browser crate writes the requests.
 //!
-//! - The frame's and the world's answers are read on the UI thread, at most [`MOST_SMALL`]
-//!   bytes; the script's, at most [`MOST_TEXT_ANSWER`], and the tree's, at most
+//! - The frame's and the world's answers are read on the UI thread, as `world` reads them;
+//!   the script's, at most [`MOST_TEXT_ANSWER`] bytes, and the tree's, at most
 //!   [`MOST_TREE_ANSWER`], on a thread of their own.
 //! - A load of the page ends a reading and drops what was kept of it.
 //! - The tree of a page the person lent gives no field's value (B6c).
@@ -23,12 +23,10 @@ use serde_json::{Value, json};
 use super::super::super::{App, UserEvent};
 use super::super::Told;
 use super::super::text::{Read as TextRead, agent_text};
-use super::super::world::{main_frame, nonce};
+use super::super::world::{Answered, Calls, nonce};
 use super::{MOST_PART, NO_PAGE, WAIT, fence, tree};
 use crate::channel::{Connection, Reply};
 
-/// The most bytes of the frame's or the world's answer read, on the UI thread.
-const MOST_SMALL: usize = 64 << 10;
 /// The most bytes of the text script's answer read.
 const MOST_TEXT_ANSWER: usize = 16 << 20;
 /// The most bytes of a tree's answer read: read whole as JSON, it takes many times its size.
@@ -41,18 +39,17 @@ pub(in crate::app) enum Kind {
     Tree,
 }
 
-/// Which answer a reading awaits.
+/// Which of the reading's own answers it awaits: the text script's, or the tree's.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Step {
-    Frame,
-    World,
     Script,
     Tree,
 }
 
 /// A reading on its way.
 pub(super) struct Reading {
-    page: PageId,
+    /// The calls to the page, and to its world for its text.
+    calls: Calls<Step>,
     buffer: BufferId,
     kind: Kind,
     offset: usize,
@@ -60,7 +57,6 @@ pub(super) struct Reading {
     word: String,
     address: String,
     title: String,
-    awaited: Option<(u32, Step, Instant)>,
     reply: Sender<Reply>,
     /// The page is one the person lent: its fields' values are left out (B6c).
     lent: bool,
@@ -147,45 +143,42 @@ impl App {
             return;
         }
         self.browser.agent.reading.push(Reading {
-            page: id,
+            calls: Calls::new(id, None),
             buffer,
             kind,
             offset,
             word: nonce(),
             address,
             title,
-            awaited: None,
             reply,
             lent,
         });
-        let (request, step) = match kind {
-            Kind::Text => (Request::FrameTree, Step::Frame),
-            Kind::Tree => (Request::AxTree, Step::Tree),
-        };
-        self.agent_ask(buffer, request, step);
+        match kind {
+            Kind::Text => self.agent_ask(buffer, None),
+            Kind::Tree => self.agent_ask(buffer, Some((Request::AxTree, Step::Tree))),
+        }
     }
 
-    /// Sends `request` to the page `buffer`'s reading reads, awaiting its answer as `step`.
-    fn agent_ask(&mut self, buffer: BufferId, request: Request<'_>, step: Step) {
+    /// Sends what the reading of the page `buffer` asks next: `request`, awaiting its answer as
+    /// `step`, or with none, the main frame, to make the world.
+    fn agent_ask(&mut self, buffer: BufferId, ask: Option<(Request<'_>, Step)>) {
         let Some(at) =
             (self.browser.agent.reading.iter()).position(|reading| reading.buffer == buffer)
         else {
             return;
         };
-        let page = self.browser.agent.reading[at].page;
-        let sent = {
-            let engine = self.browser.engine.borrow();
-            (engine.cef.as_ref()).and_then(|cef| cef.devtools(page, request))
+        let engine = self.browser.engine.borrow();
+        let cef = engine.cef.as_ref();
+        let calls = &mut self.browser.agent.reading[at].calls;
+        let sent = match ask {
+            None => calls.make_world(cef),
+            Some((request, step)) => calls.call(cef, request, step),
         };
-        match sent {
-            Some(id) => {
-                self.browser.agent.reading[at].awaited = Some((id, step, Instant::now()));
-                self.wake_after(WAIT);
-            }
-            None => {
-                let reading = self.browser.agent.reading.remove(at);
-                let _ = reading.reply.send(Err("the page could not be read".into()));
-            }
+        drop(engine);
+        if sent {
+            self.wake_after(WAIT);
+        } else {
+            self.agent_read_failed(at);
         }
     }
 
@@ -196,51 +189,33 @@ impl App {
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let found = self.browser.agent.reading.iter().position(|reading| {
-            reading.page == page && reading.awaited.is_some_and(|(asked, _, _)| asked == id)
-        });
+        let found =
+            (self.browser.agent.reading.iter()).position(|reading| reading.calls.awaits(page, id));
         let Some(at) = found else {
             return self.agent_act_answered(page, id, answer);
         };
-        let step = self.browser.agent.reading[at]
-            .awaited
-            .take()
-            .map_or(Step::Frame, |(_, step, _)| step);
-        let most = match step {
-            Step::Frame | Step::World => MOST_SMALL,
+        let engine = self.browser.engine.borrow();
+        let calls = &mut self.browser.agent.reading[at].calls;
+        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer, |step| match step {
             Step::Script => MOST_TEXT_ANSWER,
             Step::Tree => MOST_TREE_ANSWER,
-        };
-        let Some(bytes) = answer.ok().filter(|bytes| bytes.len() <= most) else {
-            let reading = self.browser.agent.reading.remove(at);
-            let _ = reading.reply.send(Err("the page could not be read".into()));
-            return Ok(());
-        };
-        if matches!(step, Step::Script | Step::Tree) {
-            let reading = self.browser.agent.reading.remove(at);
-            read_off_thread(&self.waker, reading, bytes);
-            return Ok(());
-        }
-        let buffer = self.browser.agent.reading[at].buffer;
-        let answer = serde_json::from_slice::<Value>(&bytes).ok();
-        match (step, answer) {
-            (Step::Frame, Some(answer)) => match main_frame(&answer) {
-                Some(frame) => {
-                    self.agent_ask(buffer, Request::CreateWorld { frame: &frame }, Step::World)
-                }
-                None => self.agent_read_failed(at),
-            },
-            (Step::World, Some(answer)) => {
-                match answer.get("executionContextId").and_then(Value::as_i64) {
-                    Some(context) => {
-                        let word = self.browser.agent.reading[at].word.clone();
-                        let call = Script::PageText { nonce: &word };
-                        self.agent_ask(buffer, Request::Evaluate { context, call }, Step::Script);
-                    }
-                    None => self.agent_read_failed(at),
-                }
+        });
+        drop(engine);
+        match answered {
+            Answered::Not(answer) => return Err(answer),
+            Answered::Making => self.wake_after(WAIT),
+            Answered::Made(context) => {
+                let reading = &self.browser.agent.reading[at];
+                let (buffer, word) = (reading.buffer, reading.word.clone());
+                let call = Script::PageText { nonce: &word };
+                let request = Request::Evaluate { context, call };
+                self.agent_ask(buffer, Some((request, Step::Script)));
             }
-            _ => self.agent_read_failed(at),
+            Answered::Own(_, bytes) => {
+                let reading = self.browser.agent.reading.remove(at);
+                read_off_thread(&self.waker, reading, bytes);
+            }
+            Answered::Failed => self.agent_read_failed(at),
         }
         Ok(())
     }
@@ -323,11 +298,7 @@ impl App {
         let (late, waiting): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
                 .into_iter()
-                .partition(|reading| {
-                    reading
-                        .awaited
-                        .is_some_and(|(_, _, since)| now.duration_since(since) >= WAIT)
-                });
+                .partition(|reading| reading.calls.deadline(WAIT).is_some_and(|at| at <= now));
         self.browser.agent.reading = waiting;
         for reading in late {
             let _ = reading.reply.send(Err("the page did not answer".into()));
@@ -377,7 +348,7 @@ impl App {
         let (ended, going): (Vec<Reading>, Vec<Reading>) =
             std::mem::take(&mut self.browser.agent.reading)
                 .into_iter()
-                .partition(|reading| reading.page == id);
+                .partition(|reading| reading.calls.page() == id);
         self.browser.agent.reading = going;
         for reading in ended {
             let _ = reading.reply.send(Err(
