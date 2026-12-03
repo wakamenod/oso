@@ -1,4 +1,5 @@
-//! Whether a worktree's branch is merged, the fifth check before `worktree-remove` (ADR 0121):
+//! Whether a worktree's branch is merged, the fifth check before `worktree-remove` (ADR 0121),
+//! which asks the person when it is not (ADR 0220), naming what only the branch holds:
 //! by ancestry against the remotes' main branches as they were last fetched, else by a merged
 //! pull request `gh` knows of, which covers squash merges. Nothing is fetched.
 //!
@@ -156,6 +157,71 @@ pub fn work_merged(repo: &Repo, dir: &Path, tree: &Id) -> Merged {
         || no("not merged, as far as the remotes show"),
         Merged::Ancestor,
     )
+}
+
+/// What `branch`, whose tip is `tip`, holds that no remote's main line does, after its name, for
+/// the question of a removal that takes its worktree unmerged (ADR 0220): "has 3 commits not
+/// merged into "origin/main"", "has no commits of its own" when it has none such, or "is " and
+/// `why`, check 5's words, when no main line can be counted against. A merge `gh` could not be
+/// asked about is added, as a squash merge holds none of the commits. Only a count says "no
+/// commits": a reflog can be empty, or gone, on a branch that holds work. The main line's name
+/// is quoted, and a reason that is not plain ASCII is not given, as both come from refs and
+/// error text that any process writing the repository can shape.
+pub fn unmerged_words(
+    repo: &Repo,
+    facts: &RepoFacts,
+    branch: &str,
+    tip: &str,
+    why: &str,
+) -> String {
+    let why = if why.bytes().all(|b| b == b' ' || b.is_ascii_graphic()) {
+        why
+    } else {
+        "not known to be merged"
+    };
+    let Some(main) = first_main(facts, branch) else {
+        return format!("is {why}");
+    };
+    let range = format!("{main}..{tip}");
+    let args = ["rev-list", "--count", "--end-of-options", &range, "--"];
+    let count = run(repo.git(), &args, MAX_SHORT)
+        .ok()
+        .and_then(|out| String::from_utf8(out).ok())
+        .and_then(|out| out.trim().parse::<u64>().ok());
+    let Some(count) = count else {
+        return format!("is {why}");
+    };
+    if count == 0 {
+        return "has no commits of its own".to_owned();
+    }
+    let line = crate::sessions::tools::quoted(main.trim_start_matches("refs/remotes/"));
+    let commits = if count == 1 { "commit" } else { "commits" };
+    let mut words = format!("has {count} {commits} not merged into {line}");
+    if why.starts_with("not known") {
+        words.push_str(&format!(" ({why})"));
+    }
+    words
+}
+
+/// The main line a branch not merged is counted against: the first remote's, `origin` first,
+/// then by name, and never the branch's own copy that a remote's `HEAD` may point to.
+fn first_main(facts: &RepoFacts, branch: &str) -> Option<String> {
+    let mains = facts.mains.as_ref().ok()?;
+    facts.remotes.iter().find_map(|remote| {
+        let prefix = format!("refs/remotes/{remote}/");
+        let mut lines: Vec<&String> = (mains.iter())
+            .filter(|name| {
+                name.strip_prefix(&prefix)
+                    .is_some_and(|line| line != branch)
+            })
+            .collect();
+        lines.sort_by_key(|name| {
+            let line = &name[prefix.len()..];
+            let rank = MAIN_BRANCHES.iter().position(|main| *main == line);
+            (rank.unwrap_or(MAIN_BRANCHES.len()), line.to_owned())
+        });
+        lines.first().map(|name| (*name).clone())
+    })
 }
 
 /// The tree of the commit `commit`, by its full name.

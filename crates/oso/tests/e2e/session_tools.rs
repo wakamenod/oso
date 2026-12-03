@@ -4,7 +4,8 @@
 //! The bridge is let in unasked as that session's. `session_list` and `session_state` read the
 //! hosted sessions, `start_worktree_session` asks the person and starts a session in a new
 //! worktree on `y`, `n` refuses it and the same call for a minute after, and `worktree_remove`
-//! removes a finished worktree with no question and keeps its branch, also one whose session,
+//! removes a finished worktree with no question and keeps its branch, asks the person for one
+//! whose work is not merged (ADR 0220), and removes one whose session,
 //! idle at its prompt, was carried over a restart and judged idle there. With
 //! `[sessions] agents_start_without_asking`, the start asks nothing up to the limit, says so and
 //! marks the row, asks past the limit, asks again after `agent-starts-ask`, and asks for a
@@ -644,10 +645,6 @@ fn a_removal_takes_a_worktree_whose_reviewable_work_was_merged() {
     });
     thread::sleep(AFTER_TYPING);
     let path = place.display().to_string();
-    let (kept, error) = bridge.tool("worktree_remove", json!({ "path": path }));
-    assert!(error, "{kept}");
-    assert!(place.exists(), "work not merged was removed");
-
     merge(&flow, name);
     let (removed, error) = bridge.tool("worktree_remove", json!({ "path": path }));
     assert!(!error, "{removed}");
@@ -656,6 +653,66 @@ fn a_removal_takes_a_worktree_whose_reviewable_work_was_merged() {
         terminal(state, &format!("*claude: {name}*"))
             .is_some_and(|terminal| terminal["ended"] == "stopped: session-resume to continue")
     });
+    flow.exit_with(0);
+}
+
+/// An agent's removal of a worktree whose work is not merged asks the person each time, naming
+/// the commits only its branch holds and the session ready for review it stops (ADR 0220): `n`
+/// keeps it, and the same call is refused unasked for a minute; `y` removes it, stops and
+/// archives that session, and keeps the branch.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_removal_of_work_not_merged_asks_the_person() {
+    let flow = Flow::with_fake("session-tools-unmerged-remove", "", FAKE);
+    let (mut app, mut bridge) = hosted(&flow);
+    let ready = |app: &mut App, flow: &Flow, bridge: &mut Bridge, name: &str| {
+        let (place, run) = worktree_with_work(app, bridge, flow, name);
+        turn(app, flow, &run, name);
+        app.wait_for("ready for review", |state| {
+            state_of(state, name).as_deref() == Some("ready for review")
+        });
+        thread::sleep(AFTER_TYPING);
+        place
+    };
+
+    let kept = ready(&mut app, &flow, &mut bridge, "e2e-kept");
+    let call = json!({ "path": kept.display().to_string() });
+    let id = bridge.call("worktree_remove", call.clone());
+    let question = answer(&mut app, &bridge, "n");
+    assert!(
+        question.contains("Branch \"e2e-kept\" has 1 commit not merged into \"origin/main\"")
+            && question
+                .contains("it stops and archives the session ready for review in it, \"e2e-kept\""),
+        "{question}"
+    );
+    let (said, error) = bridge.result(id);
+    assert!(error, "{said}");
+    assert!(
+        said.as_str().is_some_and(|said| said.contains("decision")),
+        "{said}"
+    );
+    assert!(kept.exists(), "the worktree went on n");
+    let (said, error) = bridge.tool("worktree_remove", call);
+    assert!(error, "{said}");
+    assert_eq!(app.state()["prompts"], json!([]), "asked again");
+
+    let gone = ready(&mut app, &flow, &mut bridge, "e2e-gone");
+    let id = bridge.call(
+        "worktree_remove",
+        json!({ "path": gone.display().to_string() }),
+    );
+    answer(&mut app, &bridge, "y");
+    let (removed, error) = bridge.result(id);
+    assert!(!error, "{removed}");
+    assert_eq!(removed["asked"], true, "{removed}");
+    assert_eq!(removed["branch_kept"], true, "{removed}");
+    assert_eq!(removed["archived"], 1, "{removed}");
+    assert!(!gone.exists(), "the worktree is still there");
+    let listed = flow.git(&flow.repo, &["branch", "--list", "e2e-gone"]);
+    assert!(listed.contains("e2e-gone"), "the branch went");
+    let state = app.state();
+    let archived = super::worktrees::session_archived(&state, "e2e-gone");
+    assert_eq!(archived, Some(true), "{state}");
     flow.exit_with(0);
 }
 

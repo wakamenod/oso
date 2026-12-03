@@ -679,12 +679,17 @@ removes the worktree at point. `M-x worktree-remove` removes a worktree only whe
 
 - it has no uncommitted or untracked files,
 - no buffer under it has unsaved changes and no brief for it is unsent,
-- no session in it is busy,
-- and its branch is merged. A pull request merged on GitHub counts, when `gh` is set up. A
-  branch with no commit of its own does not.
+- and no session in it is busy.
 
-It asks first, naming the git-ignored files that go with the worktree. It stops the idle
-sessions there, never forces, and never deletes the branch. Once git has removed the worktree,
+It asks first, naming the git-ignored files that go with the worktree. When its branch is not
+merged, the question says so: how many commits only the branch holds, or that it has no commit
+of its own, and which sessions there are ready for review, which `y` stops and archives. A pull
+request merged on GitHub counts as merged, when `gh` is set up. A worktree with no branch checked
+out is kept. It stops the idle sessions there, never forces, and never deletes the branch.
+
+An agent's `worktree_remove` removes a worktree whose branch is merged with no question. For one
+whose branch is not merged, it asks you each time, whatever your configuration lets agents do
+without asking, and only your `y` removes it; `n` or `C-g` refuses it. Once git has removed the worktree,
 the sessions that were in it are archived, and the echo area says how many: they wait under
 `Archived` in `*Spaces*`, where `A` brings one back. As oso starts, it also archives the stopped
 sessions whose directory is gone from inside one of your spaces' repositories, such as a

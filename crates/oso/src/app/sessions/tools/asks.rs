@@ -55,6 +55,8 @@ pub(super) enum Plan {
     AddRepo(Box<super::add_repo::Adding>),
     /// An idle session to stop and archive (ADR 0179).
     Archive(super::archive::Archiving),
+    /// A worktree whose branch is not merged to remove (ADR 0220).
+    Remove(Box<super::remove::AskedRemoval>),
 }
 
 impl Plan {
@@ -68,6 +70,8 @@ impl Plan {
             // Its call's `unasked` says it: a resume keeps the session's origin (ADR 0153),
             // and an add starts no session (ADR 0161).
             Self::Resume(_) | Self::AddRepo(_) | Self::Archive(_) => {}
+            // It always asks, and starts no session (ADR 0220).
+            Self::Remove(_) => {}
         }
     }
 }

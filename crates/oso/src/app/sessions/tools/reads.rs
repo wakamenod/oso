@@ -497,15 +497,22 @@ fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
         "sessions": row.sessions,
         "other_sessions": looked.external,
         "unsaved_buffers": row.held.unsaved,
-        "removable": removable.is_ok(),
+        "removable": removable == Ok(checks::Removal::Merged),
+        // Its branch is not merged: worktree_remove asks the person (ADR 0220).
+        "asks_person": matches!(removable, Ok(checks::Removal::Unmerged(_))),
         // An orchestrator's listing names no session outside its space (Q7).
-        "kept_because": removable.err().map(|check| match check {
-            checks::Check::Busy(_) if scoped => "a session in it is busy".to_owned(),
-            checks::Check::Shell(_) if scoped => {
-                "a session in it still runs a background shell".to_owned()
+        "kept_because": match removable {
+            Ok(checks::Removal::Merged) => None,
+            Ok(checks::Removal::Unmerged(unmerged)) => Some(format!(
+                "its branch {}: worktree_remove asks the person",
+                unmerged.words
+            )),
+            Err(checks::Check::Busy(_)) if scoped => Some("a session in it is busy".to_owned()),
+            Err(checks::Check::Shell(_)) if scoped => {
+                Some("a session in it still runs a background shell".to_owned())
             }
-            check => check.why(),
-        }),
+            Err(check) => Some(check.why()),
+        },
     })
 }
 

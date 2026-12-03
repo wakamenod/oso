@@ -55,7 +55,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "worktree-remove",
-        doc: "Remove a linked worktree whose work is done: the one at point in `*Worktrees*`, else the selected buffer's.\n\nIt removes it only when it has no uncommitted or untracked files, no buffer under it has unsaved changes and no brief for it is unsent, no session in it is busy, and its branch is merged. It asks first, naming what git ignores there and will be deleted with it. `y` runs every check again, then `git worktree remove`, never with `--force`. It never deletes the branch. It needs a trusted project whose main repository is trusted too.",
+        doc: "Remove a linked worktree whose work is done: the one at point in `*Worktrees*`, else the selected buffer's.\n\nIt removes it only when it has no uncommitted or untracked files, no buffer under it has unsaved changes and no brief for it is unsent, and no session in it is busy. It asks first, naming what git ignores there and will be deleted with it; when its branch is not merged, the question says how many commits only the branch holds and names the sessions ready for review that it stops and archives. `y` runs every check again, then `git worktree remove`, never with `--force`. It never deletes the branch. It needs a trusted project whose main repository is trusted too.",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: worktree_remove,

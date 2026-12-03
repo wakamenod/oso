@@ -36,7 +36,7 @@ use crate::sessions::identity::SessionId;
 use crate::sessions::state::State;
 use crate::sessions::worktree::checks::{Held, HostedSession};
 use crate::sessions::worktree::create::Handover;
-use crate::sessions::worktree::jobs::{Jobs, Report, Snapshot, Trust};
+use crate::sessions::worktree::jobs::{Checked, Jobs, Report, Snapshot, Trust};
 use crate::sessions::worktree::list::{Row, RowText, Shown};
 pub(super) use removal::{archived_note, sessions_counted};
 
@@ -99,8 +99,9 @@ struct Removing {
     token: u64,
     project: ProjectId,
     path: PathBuf,
-    /// What git ignores there, once checked: the question names it.
-    ignored: Option<Vec<PathBuf>>,
+    /// What its checks found, once they held: the question names what git ignores there, and
+    /// its branch if it is not merged (ADR 0220).
+    checked: Option<Checked>,
 }
 
 impl App {
@@ -294,17 +295,21 @@ impl App {
             .chain(worktrees.creating.values())
             .any(|brief| brief.place.starts_with(path));
         let stale_screen = |session: &Hosted| self.stale_screen(session);
-        let busy = running_sessions(self.hosting.table.all(), &self.watch, &stale_screen)
-            .into_iter()
-            .filter(|session| !session.settled && session.directory.starts_with(path))
-            .map(|session| session.shown())
-            .collect();
+        let (busy, settled): (Vec<HostedSession>, Vec<HostedSession>) =
+            running_sessions(self.hosting.table.all(), &self.watch, &stale_screen)
+                .into_iter()
+                .filter(|session| session.directory.starts_with(path))
+                .partition(|session| !session.settled);
         // The registry's half, and with it a background shell's, is the job's to read.
         Held {
             unsaved,
             unsent,
-            busy,
+            busy: busy.iter().map(HostedSession::shown).collect(),
             shell: Vec::new(),
+            review: (settled.into_iter())
+                .filter(|session| session.review)
+                .map(|session| session.name)
+                .collect(),
         }
     }
 
@@ -407,6 +412,7 @@ fn running_sessions(
                     _ => None,
                 },
                 settled: settled(state),
+                review: state == Some(State::ReadyForReview),
                 stale_screen: stale_screen(session),
             })
         })

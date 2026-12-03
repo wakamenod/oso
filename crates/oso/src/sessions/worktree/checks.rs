@@ -7,6 +7,10 @@
 //! worktree job's thread, and what only the UI thread knows (buffers, hosted sessions) comes
 //! with the job as [`Held`].
 //!
+//! The fifth no longer refuses by itself (ADR 0220): once the first four hold, a branch not
+//! known to be merged is [`Removal::Unmerged`], which only the person's `y` removes. No branch
+//! checked out, or a tip that cannot be read, still refuses: the branch is what keeps the work.
+//!
 //! A check that cannot be run refuses: a worktree is removed only when every check holds.
 
 use std::ffi::OsStr;
@@ -37,6 +41,9 @@ pub struct Held {
     /// The hosted sessions in it settled on screen that count as busy only as a shell each
     /// runs in the background still runs, which Claude Code's registry calls `shell`, by name.
     pub shell: Vec<String>,
+    /// The hosted sessions in it, not busy, whose state is ready for review, by name: a removal
+    /// of it unmerged names them in its question (ADR 0220).
+    pub review: Vec<String>,
 }
 
 /// A hosted session that runs, as the UI thread sees it when a job is asked for. A failed or
@@ -48,8 +55,12 @@ pub struct HostedSession {
     /// Its `claude`'s process id, while it runs.
     pub pid: Option<u32>,
     /// The state its screen gives is idle, done or ready for review. A session ready for
-    /// review in a worktree checks 2 and 5 let go has its work committed and merged.
+    /// review in a worktree checks 2 and 5 let go has its work committed and merged; one whose
+    /// branch is not merged is named in the person's question (ADR 0220).
     pub settled: bool,
+    /// Its state is ready for review: a removal that takes its worktree unmerged names it in
+    /// the person's question (ADR 0220).
+    pub review: bool,
     /// Its state may be old: its terminal is scrolled back and its live screen could not be
     /// read (ADR 0121, Q6 as amended).
     pub stale_screen: bool,
@@ -69,8 +80,9 @@ impl HostedSession {
 /// Whether a hosted session that runs is busy, for check 4 (the author's choice, ADR 0121):
 /// unless its screen's state is idle, done or ready for review *and* Claude Code's registry
 /// says `idle` for its process (`registry_idle`). Each half alone can miss a turn or a
-/// background task. Ready for review is settled because checks 2 and 5 refuse its work unless
-/// it is committed and merged ("Merged work is not ready for review, as amended"). A session
+/// background task. Ready for review is settled because check 2 refuses its work unless it is
+/// committed, and check 5 lets it go only merged ("Merged work is not ready for review, as
+/// amended") or after the person's `y` to a question that names it (ADR 0220). A session
 /// whose screen could not be read is busy whatever its last state, as a check that cannot be
 /// run refuses ("A scrolled-back terminal's state, as amended").
 pub fn busy(session: &HostedSession, registry_idle: bool) -> bool {
@@ -98,7 +110,8 @@ pub enum Check {
     Shell(Vec<String>),
     /// 4: these sessions oso did not start run in it.
     External(Vec<String>),
-    /// 5: its branch is not known to be merged, and why.
+    /// 5: it has no branch whose tip could be read, so its branch is not known to be merged,
+    /// and why: a branch not known to be merged is [`Removal::Unmerged`] instead.
     NotMerged(String),
 }
 
@@ -140,6 +153,11 @@ pub struct Looked {
     pub status: Option<Status>,
     /// Its branch's merge, once asked.
     pub merged: Option<Merged>,
+    /// The tip of its branch, once its merge was asked and the tip read.
+    pub tip: Option<String>,
+    /// What its branch holds that no main line does, for a removal's question when it is not
+    /// merged (see [`merged::unmerged_words`]); a listing does not read it.
+    pub ahead: Option<String>,
     /// What git ignores in it, which a removal deletes: directories end with `/`.
     pub ignored: Vec<PathBuf>,
     /// Sessions oso did not start that run in it, by name or process id.
@@ -173,6 +191,99 @@ impl Looked {
     pub fn work_merged(&self) -> bool {
         self.clean() && self.merged.as_ref().is_some_and(Merged::is_merged)
     }
+
+    /// Its branch, when it is checked out, its tip was read and it is not known to be merged:
+    /// what a removal takes only after the person's `y` (ADR 0220), with `review` the sessions
+    /// ready for review in it.
+    pub fn unmerged(&self, review: &[String]) -> Option<Unmerged> {
+        let Some(Merged::No(why)) = &self.merged else {
+            return None;
+        };
+        Some(Unmerged {
+            branch: self.listed.branch.clone()?,
+            tip: self.tip.clone()?,
+            words: self.ahead.clone().unwrap_or_else(|| format!("is {why}")),
+            review: review.to_vec(),
+        })
+    }
+}
+
+/// A branch not known to be merged, whose worktree a removal takes only after the person's `y`
+/// (ADR 0220). The branch is kept.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unmerged {
+    pub branch: String,
+    /// Its tip when the question was asked: a removal after the `y` refuses another.
+    pub tip: String,
+    /// What it holds that no main line does, after its name: "has 3 commits not merged into
+    /// origin/main", "has no commits of its own", or why it is not known to be merged.
+    pub words: String,
+    /// The sessions in its worktree ready for review, by name, which the removal stops and
+    /// archives.
+    pub review: Vec<String>,
+}
+
+impl Unmerged {
+    /// What the question says of it, starting with a capital: its branch's commits, then the
+    /// sessions ready for review that the removal stops. Names are quoted, as an agent may
+    /// have chosen them.
+    pub fn said(&self) -> String {
+        let quoted = crate::sessions::tools::quoted;
+        let mut said = format!("Branch {} {}", quoted(&self.branch), self.words);
+        let names: Vec<String> = (self.review.iter())
+            .take(MAX_NAMED)
+            .map(|name| quoted(name))
+            .collect();
+        let more = self.review.len().saturating_sub(MAX_NAMED);
+        let named = match more {
+            0 => names.join(", "),
+            more => format!("{} and {more} more", names.join(", ")),
+        };
+        // What `y` does comes before the names, which a cut question may lose.
+        match self.review.len() {
+            0 => {}
+            1 => said.push_str(&format!(
+                "; it stops and archives the session ready for review in it, {named}"
+            )),
+            n => said.push_str(&format!(
+                "; it stops and archives the {n} sessions ready for review in it, {named}"
+            )),
+        }
+        said
+    }
+
+    /// Whether a removal may take `now`, found by its checks after the person's `y` to `self`:
+    /// the same branch at the same tip, and no session ready for review that the question did
+    /// not name. Why not, if not.
+    ///
+    /// # Errors
+    ///
+    /// What changed since the question.
+    pub fn still(&self, now: &Unmerged) -> Result<(), String> {
+        if now.branch != self.branch || now.tip != self.tip {
+            return Err("its branch changed since the question: run worktree-remove again".into());
+        }
+        if now.review.iter().any(|name| !self.review.contains(name)) {
+            return Err(
+                "a session in it became ready for review since the question: run \
+                        worktree-remove again"
+                    .into(),
+            );
+        }
+        Ok(())
+    }
+}
+
+/// The most sessions ready for review a question names.
+const MAX_NAMED: usize = 5;
+
+/// What a removal takes once no check refuses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Removal {
+    /// Its branch is merged: no question is about it.
+    Merged,
+    /// Its branch is not known to be merged: only the person's `y` removes it (ADR 0220).
+    Unmerged(Unmerged),
 }
 
 /// How far [`look`] goes.
@@ -201,6 +312,8 @@ pub fn look(
         listed,
         status: None,
         merged: None,
+        tip: None,
+        ahead: None,
         ignored: Vec::new(),
         external: Vec::new(),
         registry_untold: None,
@@ -236,15 +349,25 @@ pub fn look(
     let merged = match (&looked.listed.branch, &looked.listed.head) {
         (Some(branch), Some(_)) => match merged::tip(repo, branch) {
             Some(tip) if depth == Depth::Local => {
-                match merged::locally(repo, facts, branch, &tip, gh.is_some()) {
+                let merged = match merged::locally(repo, facts, branch, &tip, gh.is_some()) {
                     Local::Done(merged) => merged,
                     Local::AskGh => {
-                        looked.gh_pending = Some(tip);
+                        looked.gh_pending = Some(tip.clone());
                         Merged::No("not known yet: gh is being asked".to_owned())
                     }
-                }
+                };
+                looked.tip = Some(tip);
+                merged
             }
-            Some(tip) => merged::merged(repo, gh, facts, branch, &tip),
+            Some(tip) => {
+                let merged = merged::merged(repo, gh, facts, branch, &tip);
+                // What the person's question names of it.
+                if let Merged::No(why) = &merged {
+                    looked.ahead = Some(merged::unmerged_words(repo, facts, branch, &tip, why));
+                }
+                looked.tip = Some(tip);
+                merged
+            }
             None => Merged::No("not known: its tip cannot be read".to_owned()),
         },
         _ => Merged::No("not merged: no branch is checked out".to_owned()),
@@ -317,8 +440,11 @@ pub fn first(looked: &Looked, held: &Held) -> Option<Check> {
     if !looked.external.is_empty() {
         return Some(Check::External(looked.external.clone()));
     }
+    // A branch not known to be merged asks the person instead (ADR 0220).
     match &looked.merged {
-        Some(Merged::No(why)) => Some(Check::NotMerged(why.clone())),
+        Some(Merged::No(why)) if looked.unmerged(&[]).is_none() => {
+            Some(Check::NotMerged(why.clone()))
+        }
         _ => None,
     }
 }
@@ -338,8 +464,9 @@ pub fn held_refusal(held: &Held) -> Option<Check> {
     (!held.shell.is_empty()).then(|| Check::Shell(held.shell.clone()))
 }
 
-/// Whether every check holds: each fact was read, and none refuses.
-pub fn removable(looked: &Looked, held: &Held) -> Result<(), Check> {
+/// Whether every check holds: each fact was read, and none refuses. A branch not known to be
+/// merged is [`Removal::Unmerged`], naming the sessions ready for review that `held` holds.
+pub fn removable(looked: &Looked, held: &Held) -> Result<Removal, Check> {
     if let Some(check) = first(looked, held) {
         return Err(check);
     }
@@ -348,10 +475,13 @@ pub fn removable(looked: &Looked, held: &Held) -> Result<(), Check> {
             "its changes cannot be read, so it is not known to be clean".to_owned(),
         ));
     }
-    if !looked.merged.as_ref().is_some_and(Merged::is_merged) {
-        return Err(Check::NotMerged("not known to be merged".to_owned()));
+    if looked.merged.as_ref().is_some_and(Merged::is_merged) {
+        return Ok(Removal::Merged);
     }
-    Ok(())
+    looked
+        .unmerged(&held.review)
+        .map(Removal::Unmerged)
+        .ok_or_else(|| Check::NotMerged("not known to be merged".to_owned()))
 }
 
 /// Removes the linked worktree at `path` with `git worktree remove`, never `--force`: git
@@ -395,6 +525,7 @@ mod tests {
             name: "a".to_owned(),
             pid: Some(42),
             settled,
+            review: false,
             stale_screen: false,
         }
     }
@@ -416,6 +547,8 @@ mod tests {
             linked: Ok(()),
             status: Some(Status::default()),
             merged: None,
+            tip: None,
+            ahead: None,
             ignored: Vec::new(),
             external: Vec::new(),
             registry_untold: None,
@@ -454,10 +587,10 @@ mod tests {
     #[test]
     fn a_registry_not_listed_in_full_refuses_after_check_3_and_before_busy() {
         use super::super::merged::Merged;
-        use super::{Check, Held, removable};
+        use super::{Check, Held, Removal, removable};
         let mut looked = looked();
         looked.merged = Some(Merged::Ancestor("origin/main".to_owned()));
-        assert_eq!(removable(&looked, &Held::default()), Ok(()));
+        assert_eq!(removable(&looked, &Held::default()), Ok(Removal::Merged));
         looked.registry_untold = Some("not listed");
         let unknown = Err(Check::Unknown("not listed".to_owned()));
         assert_eq!(removable(&looked, &Held::default()), unknown);
@@ -474,6 +607,66 @@ mod tests {
             ..Held::default()
         };
         assert_eq!(removable(&looked, &unsaved), Err(Check::Unsaved(1)));
+    }
+
+    #[test]
+    fn a_branch_not_merged_is_said_with_the_sessions_its_removal_stops() {
+        use super::Unmerged;
+        let mut unmerged = Unmerged {
+            branch: "fix\"x".to_owned(),
+            tip: "a".repeat(40),
+            words: "has 2 commits not merged into origin/main".to_owned(),
+            review: Vec::new(),
+        };
+        assert_eq!(
+            unmerged.said(),
+            "Branch \"fix\\\"x\" has 2 commits not merged into origin/main"
+        );
+        unmerged.review = vec!["one".to_owned()];
+        assert!(
+            unmerged
+                .said()
+                .ends_with("; it stops and archives the session ready for review in it, \"one\"")
+        );
+        unmerged.review = (0..7).map(|n| format!("s{n}")).collect();
+        let said = unmerged.said();
+        assert!(
+            said.contains("the 7 sessions ready for review in it, \"s0\"")
+                && said.ends_with("\"s4\" and 2 more"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn a_removal_after_the_question_takes_only_what_it_named() {
+        use super::Unmerged;
+        let asked = Unmerged {
+            branch: "b".to_owned(),
+            tip: "a".repeat(40),
+            words: "has no commits of its own".to_owned(),
+            review: vec!["one".to_owned()],
+        };
+        assert_eq!(asked.still(&asked), Ok(()));
+        let fewer = Unmerged {
+            review: Vec::new(),
+            ..asked.clone()
+        };
+        assert_eq!(asked.still(&fewer), Ok(()), "a session stopped meanwhile");
+        let more = Unmerged {
+            review: vec!["one".to_owned(), "two".to_owned()],
+            ..asked.clone()
+        };
+        assert!(asked.still(&more).is_err());
+        let moved = Unmerged {
+            tip: "b".repeat(40),
+            ..asked.clone()
+        };
+        assert!(asked.still(&moved).is_err());
+        let other = Unmerged {
+            branch: "c".to_owned(),
+            ..asked.clone()
+        };
+        assert!(asked.still(&other).is_err());
     }
 
     #[test]

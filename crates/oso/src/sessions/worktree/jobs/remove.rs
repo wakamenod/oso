@@ -22,8 +22,8 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use super::{Asked, Go, Jobs, Report, Snapshot, Trust, check};
-use crate::sessions::worktree::checks::{self, Check};
+use super::{Asked, Checked, Go, Jobs, Report, Snapshot, Trust, check};
+use crate::sessions::worktree::checks::{self, Check, Unmerged};
 use crate::sessions::worktree::git::Repo;
 
 /// How long a removal whose checks hold waits for the app's word to go on.
@@ -327,8 +327,11 @@ impl Jobs {
     }
 
     /// Runs every check of a removal of the worktree at `path` again, then, once the app has
-    /// cleared it and said [`Go`], removes it, never with `--force`, unless a check fails or git
-    /// ignores more there than the `asked` names the question was asked about.
+    /// cleared it and said [`Go`], removes it, never with `--force`, unless a check fails, git
+    /// ignores more there than the `asked` names the question was asked about, or its branch is
+    /// not merged and the question did not name it as it is now (ADR 0220). An agent's removal
+    /// asked about nothing ends at a branch not merged with [`Report::Checked`], removing
+    /// nothing, so that the person is asked.
     pub fn remove(
         &self,
         token: u64,
@@ -362,26 +365,45 @@ impl Jobs {
                         registry.as_deref(),
                         &path,
                         &snapshot,
-                    );
-                    match (checked, asked) {
-                        (Err(check), _) => Err(check.why()),
-                        (Ok(ignored), Asked::Named(named)) if ignored.len() > named => Err(
-                            "git ignores more there than the question named: run worktree-remove \
-                             again"
-                                .to_owned(),
-                        ),
-                        // A removal stopped during its checks clears nothing.
-                        (Ok(_), _) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
-                        // One stopped while the app was to clear it is called off there.
-                        (Ok(ignored), _) => match cleared(token, &path, send) {
-                            Err(_) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
-                            cleared => cleared.map(|()| ignored),
-                        },
+                    )
+                    .map_err(|check| check.why())?;
+                    match (checked, &asked) {
+                        // The person is asked first: nothing is cleared.
+                        (
+                            checked @ Checked {
+                                unmerged: Some(_), ..
+                            },
+                            Asked::Unasked,
+                        ) => Ok(Err(checked)),
+                        (checked, Asked::Named { ignored, unmerged }) => {
+                            agreed(&checked, *ignored, unmerged.as_ref())?;
+                            Ok(Ok(checked.ignored))
+                        }
+                        (checked, Asked::Unasked) => Ok(Ok(checked.ignored)),
                     }
                 });
+                let ready = match ready {
+                    // A removal stopped during its checks clears nothing.
+                    Ok(Ok(_)) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
+                    // One stopped while the app was to clear it is called off there.
+                    Ok(Ok(ignored)) => match cleared(token, &path, send) {
+                        Err(_) if held.stopped() => Err(STOPPED_BEFORE_GIT.to_owned()),
+                        cleared => cleared.map(|()| Ok(ignored)),
+                    },
+                    Ok(Err(checked)) => Ok(Err(checked)),
+                    Err(why) => Err(why),
+                };
                 match ready {
-                    Ok(ignored) => {
+                    Ok(Ok(ignored)) => {
                         removing(repo.clone(), token, path, ignored, held, report_later);
+                    }
+                    Ok(Err(checked)) => {
+                        drop(held);
+                        send(Report::Checked {
+                            token,
+                            path,
+                            result: Ok(checked),
+                        });
                     }
                     Err(why) => {
                         // Let go of the entry first, as `removing` does, so that what the app
@@ -401,6 +423,24 @@ impl Jobs {
                 result: Err(why),
             },
         );
+    }
+}
+
+/// Whether what a removal's checks found after the person's `y` is what the question named:
+/// at most `ignored` of what git ignores there, and a branch not merged only as `unmerged`
+/// named it (ADR 0220).
+fn agreed(checked: &Checked, ignored: usize, unmerged: Option<&Unmerged>) -> Result<(), String> {
+    if checked.ignored.len() > ignored {
+        return Err(
+            "git ignores more there than the question named: run worktree-remove again".to_owned(),
+        );
+    }
+    match (&checked.unmerged, unmerged) {
+        (None, _) => Ok(()),
+        (Some(_), None) => {
+            Err("its branch is not merged now: run worktree-remove again".to_owned())
+        }
+        (Some(now), Some(asked)) => asked.still(now),
     }
 }
 

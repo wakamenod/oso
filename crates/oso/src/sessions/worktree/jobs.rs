@@ -23,7 +23,7 @@ use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::SyncSender;
 use std::time::Instant;
 
-use super::checks::{self, Check, Depth, Held, HostedSession, Looked};
+use super::checks::{self, Check, Depth, Held, HostedSession, Looked, Removal, Unmerged};
 use super::create::{self, Created, Order, Step};
 use super::facts::RepoFacts;
 use super::git::{Repo, said};
@@ -74,11 +74,22 @@ impl Snapshot {
                 session.settled && session.pid.is_some_and(|p| shell.contains(&p))
             });
         let names = |sessions: Vec<&HostedSession>| sessions.iter().map(|s| s.shown()).collect();
+        let review = (self.sessions.iter())
+            .filter(|session| session.review && session.directory.starts_with(path))
+            .filter(|session| {
+                !busy
+                    .iter()
+                    .chain(&shells)
+                    .any(|b| std::ptr::eq(*b, *session))
+            })
+            .map(|session| session.name.clone())
+            .collect();
         Held {
             unsaved: self.unsaved.iter().filter(|f| f.starts_with(path)).count(),
             unsent: self.briefs.iter().any(|b| b.starts_with(path)),
             busy: names(busy),
             shell: names(shells),
+            review,
         }
     }
 }
@@ -176,12 +187,14 @@ pub enum Report {
     },
     /// A removal's checks held again: the app clears the worktree, then says [`Go`].
     Clear { token: u64, path: PathBuf, go: Go },
-    /// A removal's checks: what git ignores there, which the removal deletes, or the first
-    /// check that refuses.
+    /// A removal's checks: what git ignores there, which the removal deletes, and its branch
+    /// if it is not known to be merged; or the first check that refuses. An agent's removal
+    /// whose branch is not merged ends with it too, having removed nothing, so that the person
+    /// is asked (ADR 0220).
     Checked {
         token: u64,
         path: PathBuf,
-        result: Result<Vec<PathBuf>, Check>,
+        result: Result<Checked, Check>,
     },
     /// A removal ended, with what git ignored there, which went with it; the branch is kept
     /// either way.
@@ -207,13 +220,28 @@ pub enum Report {
     },
 }
 
+/// What a removal's checks found, once none refuses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    /// What git ignores there, which the removal deletes.
+    pub ignored: Vec<PathBuf>,
+    /// Its branch, if it is not known to be merged: only the person's `y` removes it.
+    pub unmerged: Option<Unmerged>,
+}
+
 /// How a removal was asked for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Asked {
-    /// The person's question named this many of what git ignores there: a removal that would
-    /// delete more is refused.
-    Named(usize),
-    /// An agent's `worktree_remove`, which asks no question once every check holds (Q14).
+    /// The person's question named this many of what git ignores there, and the branch not
+    /// merged, if it named one (ADR 0220): a removal that would delete more, or take a branch
+    /// not merged that the question did not name as it was, is refused.
+    Named {
+        ignored: usize,
+        unmerged: Option<Unmerged>,
+    },
+    /// An agent's `worktree_remove`, which asks no question once every check holds (Q14). One
+    /// whose branch is not merged removes nothing and ends with [`Report::Checked`], so that the
+    /// person is asked (ADR 0220).
     Unasked,
 }
 
@@ -458,15 +486,15 @@ fn main_of(project: &Path, hooks: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// The checks of a removal of the worktree at `path`: what git ignores there, or the first
-/// check that refuses.
+/// The checks of a removal of the worktree at `path`: what git ignores there and its branch if
+/// not merged, or the first check that refuses.
 fn check(
     repo: &Repo,
     gh_host: Option<&str>,
     registry: Option<&Path>,
     path: &Path,
     snapshot: &Snapshot,
-) -> Result<Vec<PathBuf>, Check> {
+) -> Result<Checked, Check> {
     let listed = repo.worktrees().map_err(Check::Unknown)?;
     let Some(listed) = listed
         .into_iter()
@@ -488,7 +516,14 @@ fn check(
         &held,
         Depth::UntilRefused,
     );
-    checks::removable(&looked, &held).map(|()| looked.ignored)
+    let unmerged = match checks::removable(&looked, &held)? {
+        Removal::Merged => None,
+        Removal::Unmerged(unmerged) => Some(unmerged),
+    };
+    Ok(Checked {
+        ignored: looked.ignored,
+        unmerged,
+    })
 }
 
 mod judge;
@@ -516,6 +551,7 @@ mod tests {
             name: name.to_owned(),
             pid: Some(pid),
             settled,
+            review: false,
             stale_screen: false,
         }
     }
@@ -565,6 +601,31 @@ mod tests {
             "session r2b (its terminal is scrolled back and its screen could not be read) in it \
              is busy"
         );
+    }
+
+    /// A session ready for review that is not busy is named for a removal's question about a
+    /// branch not merged (ADR 0220); one the registry keeps busy is busy, not named.
+    #[test]
+    fn a_session_ready_for_review_and_not_busy_is_named_for_the_question() {
+        let review = |name, pid| HostedSession {
+            review: true,
+            ..session(name, pid, true)
+        };
+        let snapshot = Snapshot {
+            sessions: vec![
+                review("done", 1),
+                review("still-busy", 2),
+                session("idle", 3, true),
+            ],
+            ..Snapshot::default()
+        };
+        let idle: HashSet<u32> = [1, 3].into();
+        let held = snapshot.held(
+            &PathBuf::from("/r/.claude/worktrees/w"),
+            (&idle, &HashSet::new()),
+        );
+        assert_eq!(held.review, ["done"]);
+        assert_eq!(held.busy, ["still-busy"]);
     }
 
     /// A session settled on screen whose registry says `shell` is named apart, so that the

@@ -96,7 +96,11 @@ pub fn row_lines(main: &Path, row: &Row) -> RowText {
         (None, false) => "(no branch)".to_owned(),
     };
     let verdict = match checks::removable(looked, &row.held) {
-        Ok(()) => "removable".to_owned(),
+        Ok(checks::Removal::Merged) => "removable".to_owned(),
+        // Only the person's `y` removes it (ADR 0220).
+        Ok(checks::Removal::Unmerged(unmerged)) => {
+            format!("removable after a question: its branch {}", unmerged.words)
+        }
         Err(checks::Check::Removing) => "removing…".to_owned(),
         Err(check) => format!("kept: {}", check.why()),
     };
@@ -174,6 +178,8 @@ mod tests {
                 linked: Ok(()),
                 status: Some(status),
                 merged: Some(merged),
+                tip: None,
+                ahead: None,
                 ignored: Vec::new(),
                 external: Vec::new(),
                 registry_untold: None,

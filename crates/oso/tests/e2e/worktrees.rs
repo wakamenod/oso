@@ -505,12 +505,16 @@ fn a_worktree_is_kept_until_its_work_is_merged_then_removed_with_its_branch_kept
     );
     assert!(place.is_dir(), "the worktree went");
 
-    // Its work committed, merged into main and pushed.
+    // Its work committed, not merged: the question says what only the branch holds, and `n`
+    // keeps it (ADR 0220).
     fs::remove_file(note).unwrap();
     flow.scratch
         .write("repo/.claude/worktrees/e2e-work/work.txt", b"work\n");
     flow.git(&place, &["add", "work.txt"]);
     flow.git(&place, &["commit", "-q", "--no-gpg-sign", "-m", "work"]);
+    refuse_unmerged(&mut app, &place);
+
+    // Merged into main and pushed.
     flow.git(&flow.repo, &["merge", "-q", "--ff-only", BRANCH]);
     flow.git(&flow.repo, &["push", "-q", "origin", "main"]);
     app.send_keys("g");
@@ -549,6 +553,30 @@ fn a_worktree_is_kept_until_its_work_is_merged_then_removed_with_its_branch_kept
         lines.iter().any(|line| line == "No linked worktrees.")
     });
     assert!(!lines.iter().any(|line| is_row(line)), "{lines:?}");
+}
+
+/// `D` on the row of the worktree at `place`, whose branch has one commit not merged, asks
+/// saying so, and `n` keeps it (ADR 0220).
+fn refuse_unmerged(app: &mut App, place: &Path) {
+    app.send_keys("g");
+    text_until(app, "the commit", |lines| {
+        lines
+            .iter()
+            .any(|line| line.contains("removable after a question"))
+    });
+    app.send_keys("M-< C-n C-n D");
+    let state = app.wait_for("the question", |state| asks(state).is_some());
+    let question = asks(&state).unwrap_or_default();
+    assert!(
+        question.starts_with(&format!(
+            "Branch \"{BRANCH}\" has 1 commit not merged into \"origin/main\". Keep the branch and \
+             remove worktree "
+        )),
+        "{question}"
+    );
+    app.send_keys("n");
+    app.wait_for("the question's end", |state| asks(state).is_none());
+    assert!(place.is_dir(), "the worktree went on n");
 }
 
 #[test]

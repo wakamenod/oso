@@ -1,6 +1,7 @@
 //! `worktree-remove` (ADR 0121): the worktree to remove, its checks on a job, the question
-//! that names what git ignores there, and the removal, never with `--force`, which keeps the
-//! branch. The person's `y` runs every check again, in the job that removes it; once they hold,
+//! that names what git ignores there, and its branch if that is not merged with the sessions
+//! ready for review the removal stops (ADR 0220), and the removal, never with `--force`, which
+//! keeps the branch. The person's `y` runs every check again, in the job that removes it; once they hold,
 //! the worktree's idle sessions are stopped before git removes it, and once it has, the space
 //! that held it forgets it (ADR 0136) and its sessions are archived.
 //!
@@ -15,7 +16,7 @@ use super::{QUESTION_NAMES, Removing, hosted_state, settled};
 use crate::git::printable;
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worktree::checks::{self, Check};
-use crate::sessions::worktree::jobs::{Asked, Go};
+use crate::sessions::worktree::jobs::{Asked, Checked, Go};
 use crate::sessions::worktree::list;
 
 impl App {
@@ -44,7 +45,7 @@ impl App {
             token,
             project,
             path,
-            ignored: None,
+            checked: None,
         });
     }
 
@@ -79,7 +80,7 @@ impl App {
         &mut self,
         token: u64,
         path: &Path,
-        result: Result<Vec<PathBuf>, Check>,
+        result: Result<Checked, Check>,
     ) {
         if self
             .hosting
@@ -92,12 +93,12 @@ impl App {
         }
         let shown = printable(&path.display().to_string(), 200);
         // What the UI holds is looked at again now, as it may have changed during the checks.
-        let checked = result.and_then(|ignored| match checks::held_refusal(&self.held_at(path)) {
+        let checked = result.and_then(|checked| match checks::held_refusal(&self.held_at(path)) {
             Some(check) => Err(check),
-            None => Ok(ignored),
+            None => Ok(checked),
         });
-        let ignored = match checked {
-            Ok(ignored) => ignored,
+        let checked = match checked {
+            Ok(checked) => checked,
             Err(check) => {
                 self.hosting.worktrees.removing = None;
                 return self
@@ -105,9 +106,9 @@ impl App {
                     .message(format!("Worktree {shown} kept: {}", check.why()));
             }
         };
-        let question = question(&shown, &ignored);
+        let question = question(&shown, &checked);
         if let Some(removing) = self.hosting.worktrees.removing.as_mut() {
-            removing.ignored = Some(ignored);
+            removing.checked = Some(checked);
         }
         if let Err(e) = self.editor.ask(question, "worktree-remove-confirmed") {
             self.hosting.worktrees.removing = None;
@@ -121,7 +122,10 @@ impl App {
         let Some(removing) = self.hosting.worktrees.removing.take() else {
             return self.editor.message("No worktree waits to be removed");
         };
-        let Some(asked) = removing.ignored.as_ref().map(Vec::len) else {
+        let Some(asked) = removing.checked.as_ref().map(|checked| Asked::Named {
+            ignored: checked.ignored.len(),
+            unmerged: checked.unmerged.clone(),
+        }) else {
             return self
                 .editor
                 .message("The worktree's checks have not finished");
@@ -138,13 +142,8 @@ impl App {
         };
         let token = self.worktree_token();
         let snapshot = self.worktree_snapshot();
-        self.worktree_jobs().remove(
-            token,
-            trust,
-            removing.path.clone(),
-            snapshot,
-            Asked::Named(asked),
-        );
+        self.worktree_jobs()
+            .remove(token, trust, removing.path.clone(), snapshot, asked);
         self.editor.message(format!("Removing worktree {shown}…"));
         self.hosting.worktrees.removing = Some(Removing { token, ..removing });
     }
@@ -166,12 +165,13 @@ impl App {
         if self.removal_was_stopped(token) {
             return;
         }
-        if let Some(check) = checks::held_refusal(&self.held_at(path)) {
+        let asked = (self.hosting.worktrees.removing.as_ref())
+            .and_then(|removing| removing.checked.as_ref())
+            .and_then(|checked| checked.unmerged.as_ref());
+        if let Err(why) = super::super::tools::held_still(&self.held_at(path), asked) {
             self.hosting.worktrees.removing = None;
             let shown = printable(&path.display().to_string(), 200);
-            return self
-                .editor
-                .message(format!("Worktree {shown} kept: {}", check.why()));
+            return self.editor.message(format!("Worktree {shown} kept: {why}"));
         }
         self.stop_idle_sessions_in(path);
         go.proceed();
@@ -287,8 +287,10 @@ pub(in crate::app) fn sessions_counted(count: usize) -> String {
     }
 }
 
-/// The removal's question for the worktree shown as `shown`, naming what git ignores there.
-fn question(shown: &str, ignored: &[PathBuf]) -> String {
+/// The removal's question for the worktree shown as `shown`, naming its branch if that is not
+/// merged, with the sessions ready for review it stops (ADR 0220), and what git ignores there.
+fn question(shown: &str, checked: &Checked) -> String {
+    let ignored = &checked.ignored;
     let names: Vec<String> = ignored
         .iter()
         .take(QUESTION_NAMES)
@@ -306,5 +308,11 @@ fn question(shown: &str, ignored: &[PathBuf]) -> String {
             names.join(", ")
         ),
     };
-    format!("Remove worktree {shown}? Its branch is kept.{deletes}")
+    match &checked.unmerged {
+        Some(unmerged) => format!(
+            "{}. Keep the branch and remove worktree {shown}?{deletes}",
+            unmerged.said()
+        ),
+        None => format!("Remove worktree {shown}? Its branch is kept.{deletes}"),
+    }
 }

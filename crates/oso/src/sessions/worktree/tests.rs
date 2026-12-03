@@ -16,7 +16,7 @@ use std::sync::atomic::AtomicBool;
 use oso_platform::privacy::PrivateDir;
 use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
-use super::checks::{self, Check, Depth, Held};
+use super::checks::{self, Check, Depth, Held, Removal, Unmerged};
 use super::create::{self, Order};
 use super::facts::RepoFacts;
 use super::git::Repo;
@@ -150,6 +150,11 @@ impl Scratch {
 
     /// The first check of a removal of `path` that refuses, with `held` from the UI.
     fn refusal(&self, path: &Path, held: &Held, gh: Option<&Gh>) -> Option<Check> {
+        self.removal(path, held, gh).err()
+    }
+
+    /// What a removal of `path` takes, with `held` from the UI, or the first check that refuses.
+    fn removal(&self, path: &Path, held: &Held, gh: Option<&Gh>) -> Result<Removal, Check> {
         let repo = self.repo();
         let facts = self.facts();
         let looked = checks::look(
@@ -160,7 +165,7 @@ impl Scratch {
             held,
             Depth::UntilRefused,
         );
-        checks::removable(&looked, held).err()
+        checks::removable(&looked, held)
     }
 
     /// A fake `gh` that prints `answer` and exits with `status`.
@@ -318,11 +323,29 @@ fn the_checks_refuse_in_order() {
         s.refusal(&path, &busy, None),
         Some(Check::Busy(vec!["work".into()]))
     );
-    // 5: no commit made on the branch, so not merged, though its tip is in origin/main.
-    assert!(matches!(
-        s.refusal(&path, &Held::default(), None),
-        Some(Check::NotMerged(_))
-    ));
+    // 5: no commit made on the branch, so not merged, though its tip is in origin/main: it
+    // asks the person (ADR 0220), naming the sessions ready for review there.
+    let review = Held {
+        review: vec!["work".into()],
+        ..Held::default()
+    };
+    let tip = merged::tip(&s.repo(), "work").unwrap();
+    assert_eq!(
+        s.removal(&path, &review, None),
+        Ok(Removal::Unmerged(Unmerged {
+            branch: "work".into(),
+            tip,
+            words: "has no commits of its own".into(),
+            review: vec!["work".into()],
+        }))
+    );
+    // No branch checked out still refuses: the branch is what keeps the work.
+    s.git_in(&path, &["checkout", "-q", "--detach"]);
+    let detached = s.refusal(&path, &Held::default(), None);
+    assert!(
+        matches!(&detached, Some(Check::NotMerged(why)) if why.contains("no branch")),
+        "{detached:?}"
+    );
 }
 
 #[test]
@@ -333,12 +356,19 @@ fn a_merged_branch_is_removed_and_kept() {
     fs::write(made.path.join("b.txt"), "b\n").unwrap();
     s.git_in(&made.path, &["add", "b.txt"]);
     s.git_in(&made.path, &["commit", "-q", "-m", "work"]);
-    // Not merged yet.
-    let refused = s.refusal(&made.path, &Held::default(), None);
-    assert!(matches!(refused, Some(Check::NotMerged(_))), "{refused:?}");
+    // Not merged yet: the person is asked, naming what only the branch holds.
+    let asks = s.removal(&made.path, &Held::default(), None);
+    assert!(
+        matches!(&asks, Ok(Removal::Unmerged(unmerged))
+            if unmerged.words == "has 1 commit not merged into \"origin/main\""),
+        "{asks:?}"
+    );
     s.git(&["merge", "-q", "done"]);
     s.git(&["push", "-q", "origin", "main"]);
-    assert_eq!(s.refusal(&made.path, &Held::default(), None), None);
+    assert_eq!(
+        s.removal(&made.path, &Held::default(), None),
+        Ok(Removal::Merged)
+    );
     let repo = s.repo();
     let tip = merged::tip(&repo, "done").unwrap();
     assert_eq!(
@@ -447,62 +477,6 @@ fn git_refuses_a_worktree_that_changed_after_its_checks() {
 }
 
 #[test]
-fn a_squash_merge_is_found_by_its_pull_request() {
-    let s = Scratch::new("squash");
-    s.with_origin();
-    let made = s.create("sq").unwrap();
-    fs::write(made.path.join("b.txt"), "b\n").unwrap();
-    s.git_in(&made.path, &["add", "b.txt"]);
-    s.git_in(&made.path, &["commit", "-q", "-m", "work"]);
-    s.git(&["push", "-q", "origin", "sq"]);
-    s.git(&["remote", "set-url", "origin", "https://github.com/o/r.git"]);
-    let repo = s.repo();
-    let facts = s.facts();
-    let tip = merged::tip(&repo, "sq").unwrap();
-    let answer = |head: &str, base: &str| {
-        format!(r#"[{{"number":7,"headRefOid":"{head}","baseRefName":"{base}"}}]"#)
-    };
-    let gh = s.fake_gh(&answer(&tip, "main"), 0);
-    assert_eq!(
-        merged::merged(&repo, Some(&gh), &facts, "sq", &tip),
-        Merged::PullRequest(7)
-    );
-    assert_eq!(s.refusal(&made.path, &Held::default(), Some(&gh)), None);
-    for (gh, why) in [
-        (
-            s.fake_gh(&answer(&"0".repeat(40), "main"), 0),
-            "no merged pull request",
-        ),
-        (
-            s.fake_gh(&answer(&tip, "feature"), 0),
-            "no merged pull request",
-        ),
-        (s.fake_gh("not json", 0), "unexpected answer"),
-        (s.fake_gh("[]", 1), "gh failed"),
-    ] {
-        let found = merged::merged(&repo, Some(&gh), &facts, "sq", &tip);
-        assert!(
-            matches!(&found, Merged::No(said) if said.contains(why)),
-            "{found:?}"
-        );
-    }
-    let found = merged::merged(&repo, None, &facts, "sq", &tip);
-    assert!(matches!(&found, Merged::No(said) if said.contains("gh is not found")));
-}
-
-#[test]
-fn no_remote_is_not_merged() {
-    let s = Scratch::new("no-remote");
-    let repo = s.repo();
-    let tip = merged::tip(&repo, "main").unwrap();
-    let found = merged::merged(&repo, None, &s.facts(), "main", &tip);
-    assert!(
-        matches!(&found, Merged::No(said) if said.contains("no remote")),
-        "{found:?}"
-    );
-}
-
-#[test]
 fn a_directory_that_is_no_linked_worktree_is_refused() {
     let s = Scratch::new("not-linked");
     let made = s.create("real").unwrap();
@@ -587,3 +561,4 @@ mod jobs;
 mod prepare;
 mod registry;
 mod stop;
+mod unmerged;
