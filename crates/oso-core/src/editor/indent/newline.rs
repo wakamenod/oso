@@ -1,8 +1,8 @@
 //! `RET` at every cursor of the selected window (ADR 0115): the line break, the spaces and tabs
 //! around the cursor that go, the line it leaves reindented when it starts with a closing word
-//! (ADR 0215), the new line's indentation by its mode's rules, and the line it opens between an
-//! opener and its closer; and `C-o`'s `open-line`, the breaks with the cursors left before
-//! them.
+//! (ADR 0215), the new line's indentation by its mode's rules, the line it opens between an
+//! opener and its closer, and in Ruby the `end` of a block the line it leaves opens (ADR 0217);
+//! and `C-o`'s `open-line`, the breaks with the cursors left before them.
 //!
 //! Must not depend on: `command` or `keymap`; the commands call this.
 //!
@@ -12,7 +12,7 @@
 use std::borrow::Cow;
 use std::ops::Range;
 
-use super::{SCAN, blanks_before, closing_words, reindenting, text_of};
+use super::{SCAN, blanks_before, closing_words, endwise, reindenting, text_of};
 use crate::buffer::{EditError, Mode, Replacement};
 use crate::editor::Editor;
 use crate::indent::{self, Answer, Budget, Line, MAX_COLUMN, Settings};
@@ -41,8 +41,9 @@ impl Editor {
     /// after it, as two at a line's end break it) and the last new line takes its rules'
     /// indentation; between an opener and its closer (or a start tag and its end tag, ADR 0164),
     /// in the modes that open a line there, the closer goes to a
-    /// line of its own and the cursor to an indented line between. A shown region is deleted
-    /// first. Returns false, changing nothing, if more than `limit` bytes could go in.
+    /// line of its own and the cursor to an indented line between; in Ruby, after a line that
+    /// opens a block with no `end` of its own, an `end` goes on a line after the new one (ADR
+    /// 0217). A shown region is deleted first. Returns false, changing nothing, if more than `limit` bytes could go in.
     pub fn newline(
         &mut self,
         ending: &str,
@@ -57,11 +58,20 @@ impl Editor {
         // What could go in at most, each cursor's indentation at its deepest, twice between
         // brackets, and once more on the line left in a mode with closing words: checked
         // before anything changes, the region too.
-        let left = if closing_words(self.current().1.mode()).is_some() {
+        let mode = self.current().1.mode();
+        let left = if closing_words(mode).is_some() {
             MAX_COLUMN
         } else {
             0
         };
+        // And in Ruby, the `end` it may add after the new line, on a line of its own (ADR
+        // 0217): its indentation is counted in the second new line's above.
+        let left = left
+            + if mode == Mode::Ruby {
+                endwise::END.len()
+            } else {
+                0
+            };
         let set = &self.window().selections;
         let deepest = if indent {
             2 * (ending.len() + MAX_COLUMN) + left
@@ -245,12 +255,23 @@ impl Editor {
             lines.push(Line::New(at));
         }
         let mut answers = rules(rope, settings, &lines, budget).into_iter();
+        // Ruby's `end` after a line that opens a block (ADR 0217), read after the new lines'
+        // answers so that it never takes their budget.
+        let ends = endwise::ends(rope, settings, mode, &cursors, &spots, budget);
         let mut all = Vec::with_capacity(cursors.len());
-        for (&at, spot) in cursors.iter().zip(&spots) {
+        for ((&at, spot), end) in cursors.iter().zip(&spots).zip(ends) {
             let middle = if spot.between { answers.next() } else { None };
             // The rules answer every line asked; were one missing, a plain break.
             let planned = match answers.next() {
-                Some(last) => planned(breaks, ending, settings, (at, spot), middle, last),
+                Some(last) => {
+                    let planned = planned(breaks, ending, settings, (at, spot), middle, last);
+                    match (end, last) {
+                        (Some(column), Answer::Column(_)) => {
+                            closed(planned, ending, settings, column)
+                        }
+                        _ => planned,
+                    }
+                }
                 None => plain(at),
             };
             all.push(planned);
@@ -295,6 +316,27 @@ fn planned<'a>(
             range: at..at,
             back: 0,
         },
+    }
+}
+
+/// `planned`, with a line holding Ruby's `end` at `column` after the new line, and the cursor
+/// back on the new line (ADR 0217).
+fn closed<'a>(
+    planned: Planned<'a>,
+    ending: &str,
+    settings: Settings,
+    column: usize,
+) -> Planned<'a> {
+    let closer = settings.indentation(column);
+    let mut text = planned.text.into_owned();
+    text.reserve(ending.len() + closer.len() + endwise::END.len());
+    text.push_str(ending);
+    text.push_str(&closer);
+    text.push_str(endwise::END);
+    Planned {
+        text: Cow::Owned(text),
+        range: planned.range,
+        back: planned.back + ending.len() + closer.len() + endwise::END.len(),
     }
 }
 

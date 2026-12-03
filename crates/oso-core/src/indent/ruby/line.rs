@@ -133,3 +133,21 @@ pub(super) fn closes(head: &[u8]) -> bool {
 pub(crate) fn starts_with_closing_word(head: &[u8]) -> bool {
     CLOSING_WORDS.iter().any(|word| is_keyword_at(head, word))
 }
+
+/// Whether `text`, the part of a line before a cursor, holds a word that may open a block
+/// that `end` closes, as a word of its own: a check before the lexer reads the line, so that
+/// `RET` after a line with none reads nothing more (ADR 0217). It may say so of a word in a
+/// string or of a modifier; the lexer tells.
+pub(crate) fn may_open(text: &[u8]) -> bool {
+    const OPENERS: [&[u8]; 11] = [
+        b"def", b"class", b"module", b"begin", b"case", b"do", b"if", b"unless", b"while",
+        b"until", b"for",
+    ];
+    text.iter().enumerate().any(|(at, &byte)| {
+        matches!(byte, b'b' | b'c' | b'd' | b'f' | b'i' | b'm' | b'u' | b'w')
+            && (at == 0 || !is_word_byte(text[at - 1]))
+            && OPENERS
+                .iter()
+                .any(|word| starts_with_word(&text[at..], word))
+    })
+}

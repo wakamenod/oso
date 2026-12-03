@@ -294,6 +294,8 @@ fn editor_costs() {
 
 #[path = "indent/code.rs"]
 mod code;
+#[path = "indent/endwise.rs"]
+mod endwise;
 #[path = "indent/region.rs"]
 mod region;
 #[path = "indent/save.rs"]
@@ -315,6 +317,7 @@ pub(crate) fn indent_costs() {
     region::reviewed_costs();
     region::reviewed_edit_costs();
     code::code_costs();
+    endwise::endwise_costs();
     // Every line, as `indent-region` asks.
     for size in [2 * MB, 4 * MB, 8 * MB] {
         let rope = Rope::from(rust_file(size).as_str());
@@ -338,6 +341,12 @@ pub(crate) fn indent_costs() {
             lines.len()
         );
     }
+}
+
+/// Ruby's `end` that `RET` adds (ADR 0217), also part of `-- indent`. Run with
+/// `-- indent-endwise`.
+pub(crate) fn endwise_costs() {
+    endwise::endwise_costs();
 }
 
 /// Reindenting on save (ADR 0216). Run with `-- indent-save`.

@@ -221,6 +221,13 @@ The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Two that are easy
 Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
 
+In Ruby, `RET` at the end of a line that opens a block (`def f`, `if a`, `xs.each do |x|` and
+their kin) adds the block's `end` on a line below and leaves the cursor on the indented line
+between, as Vim's endwise does. It adds none where the block already has its `end`, after a
+modifier such as `x if y`, on a line that closes itself (`if a then b end`, `def f = 1`), and
+inside a string, comment or heredoc. `C-z` takes the `end` back with the line break. Turning
+`electric-indent-mode` off turns it off too.
+
 ## Saving
 
 `C-x C-s` adds a final newline if the file lacks one. It can also delete trailing spaces and tabs,

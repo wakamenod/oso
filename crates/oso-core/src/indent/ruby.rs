@@ -20,12 +20,18 @@
 //!   up with the elements.
 //! - A line inside a string, a heredoc, a `%` literal or an `=begin` comment keeps its
 //!   indentation.
+//!
+//! `endwise` tells, by the same lexer, where `RET` adds an `end` (ADR 0217).
 
+mod endwise;
 mod line;
 mod scan;
 
-pub(crate) use line::starts_with_closing_word;
+#[cfg(test)]
+pub(crate) use endwise::SCAN_READ as ENDS_SCAN_READ;
+pub(crate) use endwise::ends;
 use line::{ANCHOR_WORDS, MIDDLE_WORDS, closes, is_code_word, is_keyword_at, opens};
+pub(crate) use line::{may_open, starts_with_closing_word};
 
 use super::pass::{Head, Lexer, MAX_DEPTH, starts_with_word};
 use super::{Answer, Settings};
@@ -200,6 +206,7 @@ enum Start {
     New,
 }
 
+#[derive(Clone)]
 pub(super) struct Ruby {
     settings: Settings,
     inside: Inside,
@@ -210,6 +217,8 @@ pub(super) struct Ruby {
     /// How many of `open` are blocks a keyword opened, so that an `end` with none finds so
     /// without a search.
     blocks: usize,
+    /// How many of `open` the line at hand has left as they were: those past it opened on it.
+    kept: usize,
     /// The statement at hand at top level.
     top: Statement,
     /// The indentation of the nearest non-blank line before.
@@ -234,6 +243,7 @@ impl Lexer for Ruby {
             open: Vec::new(),
             deeper: 0,
             blocks: 0,
+            kept: 0,
             top: Statement::default(),
             last_indent: 0,
             previous: None,
@@ -282,6 +292,7 @@ impl Lexer for Ruby {
 
     fn line(&mut self, text: &str, indent: usize) {
         let bytes = text.as_bytes();
+        self.kept = self.open.len();
         match self.inside {
             Inside::Heredoc => {
                 if self.heredocs.first().is_some_and(|doc| doc.ends_at(bytes)) {
@@ -524,6 +535,7 @@ impl Ruby {
             .is_some_and(|frame| kinds.contains(&frame.kind))
         {
             self.open.pop();
+            self.kept = self.kept.min(self.open.len());
         }
     }
 
@@ -542,6 +554,7 @@ impl Ruby {
             .rposition(|frame| matches!(frame.kind, Kind::Word(_)))
         {
             self.open.truncate(at);
+            self.kept = self.kept.min(at);
             self.blocks -= 1;
         }
     }
