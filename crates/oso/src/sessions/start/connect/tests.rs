@@ -325,6 +325,7 @@ fn order(scratch: &Scratch, remote: Leave, trusted: Option<TrustedRoot>) -> Orde
         check_shared: false,
         space: None,
         model: None,
+        find_project: false,
     }
 }
 

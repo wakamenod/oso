@@ -20,6 +20,8 @@
 //! trusted, and no more once it is not. A session started with a model runs it, and its
 //! resume does too; a model that could pass for an option is refused (ADR 0121, "A start's
 //! model, as amended").
+//! A session started from `*scratch*` at the repository's root has that project, and its tools
+//! act under its trust (ADR 0226).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the tools' table,
 //! the questions' wording and the refusals have their own tests.
@@ -1177,6 +1179,43 @@ fn a_worktree_session_with_no_file_open_loses_its_tools_trust_with_its_main_repo
     }
     assert!(!flow.repo.join(".claude/worktrees/e2e-next").exists());
     assert_eq!(runs(&flow).len(), 2, "a third fake ran");
+    flow.exit_with(0);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_session_started_from_scratch_at_a_projects_root_has_that_project() {
+    let flow = Flow::with_fake("session-tools-found-project", "", FAKE);
+    let (mut app, _) = flow.start();
+    app.send_keys(&format!("C-x b {} RET", keys("*scratch*")));
+    app.wait_for("the scratch buffer", |state| {
+        state["buffer"]["name"] == "*scratch*"
+    });
+    app.send_keys("C-u C-c a c");
+    app.wait_for("the directory question", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Session in directory:"))
+    });
+    let repo = flow.repo.to_str().unwrap();
+    app.send_keys(&format!("C-a C-k {} RET", keys(repo)));
+    app.wait_for("the name question", |state| {
+        asks(state).is_some_and(|prompt| prompt.starts_with("Session name:"))
+    });
+    app.send_keys(&format!("{} RET", keys("found")));
+    let run = run_in(&flow, &flow.repo);
+    app.wait_for("the session's terminal", |state| {
+        terminal(state, "*claude: found*").is_some()
+    });
+    let mut bridge = Bridge::start(&flow, &run);
+
+    let (list, error) = bridge.tool("session_list", json!({}));
+    assert!(!error, "{list}");
+    let ours = &list["sessions"][0];
+    assert_eq!(ours["name"], "found", "{list}");
+    assert!(ours["project"].is_string(), "{list}");
+    assert_eq!(ours["project"], ours["directory"], "{list}");
+    // The open README's trust of the project, as from a buffer of it.
+    let (listed, error) = bridge.tool_when_free("worktree_list", &json!({}));
+    assert!(!error, "{listed}");
     flow.exit_with(0);
 }
 

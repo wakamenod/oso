@@ -165,6 +165,7 @@ impl App {
             check_shared: false,
             space,
             model,
+            find_project: false,
         });
     }
 

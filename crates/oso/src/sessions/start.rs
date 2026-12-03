@@ -124,6 +124,9 @@ pub struct Order {
     /// model, as amended"): its `--model` on every line of its own, unless a native session's
     /// choice since, or what it handed the TUI, names one.
     pub model: Option<String>,
+    /// Whether the start thread looks for the project whose root `directory` is, when the
+    /// order names none, for the session's record: never in a space's own directory (ADR 0226).
+    pub find_project: bool,
 }
 
 /// What an orchestrator starts with, looked at again just before it starts (ADR 0136, step 3).
@@ -351,6 +354,8 @@ fn prepare(mut order: Order, send: &(dyn Fn(Report) + Sync)) {
         Ok(claim) => claim,
         Err(why) => return refuse(why),
     };
+    // Its project, if the UI found none open (ADR 0226).
+    find_project(&mut order);
     // Under the trust just judged, before the line it changes.
     let remote = connect::settle(&mut order, gate.as_ref());
     let launch = match launch_of(&order, &id, &found.executable, &extra, gate.is_some()) {
@@ -462,6 +467,25 @@ fn trusted_root(order: &mut Order) -> Result<Option<trust::Admitted>, String> {
     let claim = trust::settle(order)?;
     root_kept(order)?;
     Ok(claim)
+}
+
+/// The project `order`'s directory is the root of, if its order names none and asks: the
+/// session's own, as its record keeps it, and where its executables are not looked for
+/// (ADR 0226). This start's own trust stays as judged before; the session's tools then take
+/// an open buffer's trust of it, as any session's do of its project.
+fn find_project(order: &mut Order) {
+    if order.find_project && order.project.is_none() {
+        order.project = project_root(&order.directory);
+    }
+}
+
+/// `directory`, if it is a project's root as the detector finds projects, never the home
+/// directory. It looks at the disk.
+fn project_root(directory: &Path) -> Option<PathBuf> {
+    let home = oso_platform::privacy::home().and_then(|home| std::fs::canonicalize(home).ok());
+    // As the directory is spelled: one through a link names no root.
+    let found = crate::project::detect_root(directory, home.as_deref(), &[])?;
+    (found.root.path == directory).then(|| directory.to_path_buf())
 }
 
 /// What a session whose root is another directory than the one trusted says.
@@ -676,6 +700,31 @@ mod tests {
         }
     }
 
+    /// A start that names no project finds the one whose root its directory is, and only that
+    /// (ADR 0226): a directory inside a project, or in none, has none.
+    #[test]
+    fn a_start_finds_the_project_whose_root_its_directory_is() {
+        let dir = std::fs::canonicalize(std::env::temp_dir())
+            .unwrap()
+            .join(format!("oso-start-project-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let repo = dir.join("repo");
+        std::fs::create_dir_all(repo.join(".git")).unwrap();
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::create_dir_all(dir.join("plain")).unwrap();
+        assert_eq!(super::project_root(&repo), Some(repo.clone()));
+        assert_eq!(super::project_root(&repo.join("src")), None);
+        assert_eq!(super::project_root(&dir.join("plain")), None);
+        // Through a link, the directory names no root as it is spelled.
+        #[cfg(unix)]
+        {
+            let link = dir.join("link");
+            std::os::unix::fs::symlink(&repo, &link).unwrap();
+            assert_eq!(super::project_root(&link), None);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
     /// A hosted session's start reports its `claude`'s process id: `Terminal::start` returns
     /// before the spawn, and a record with none took its own `claude` for another's.
     #[cfg(unix)]
@@ -714,6 +763,7 @@ mod tests {
             check_shared: false,
             space: None,
             model: None,
+            find_project: false,
         };
         let (tx, reports) = std::sync::mpsc::channel();
         let tx = std::sync::Mutex::new(tx);
