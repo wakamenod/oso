@@ -26,7 +26,7 @@ use super::question::details;
 use super::reads::JOB_WITHIN;
 use super::{Caller, Job, Pending, QUESTION_WAITS, shown};
 use crate::channel::{Connection, Reply};
-use crate::git::printable;
+use crate::git::{TrustedRoot, printable};
 use crate::sessions::hosted::Run;
 use crate::sessions::identity::SessionId;
 use crate::sessions::spaces::SpaceId;
@@ -60,6 +60,9 @@ pub(in crate::app) struct Removing {
     /// stop unasked (none: in no space, so only those in no space): judged again from it, not
     /// from the caller's connection, which may be gone by then.
     scope: Option<SpaceId>,
+    /// The repository a call by path acts in, from the trust list (ADR 0222): asked again just
+    /// before git runs, as the person may have stopped trusting it meanwhile.
+    acting: Option<Box<TrustedRoot>>,
 }
 
 /// A removal of a worktree whose branch is not merged, or that holds sessions of other spaces,
@@ -101,7 +104,8 @@ impl App {
             Asked::Asking
         };
         let scope = caller.own_space().cloned();
-        self.start_tool_removal(pending, trust, path, asked, (Vec::new(), scope));
+        let acting = caller.acting_at.clone();
+        self.start_tool_removal(pending, trust, path, asked, (Vec::new(), scope, acting));
     }
 
     /// What refuses `caller`'s removal of the worktree at `path` before its job, if anything:
@@ -177,7 +181,7 @@ impl App {
         trust: jobs::Trust,
         path: PathBuf,
         asked: Asked,
-        (others, scope): (Named, Option<SpaceId>),
+        (others, scope, acting): (Named, Option<SpaceId>, Option<TrustedRoot>),
     ) {
         let token = self.worktree_token();
         let snapshot = self.worktree_snapshot();
@@ -198,6 +202,7 @@ impl App {
                 unmerged,
                 others,
                 scope,
+                acting: acting.map(Box::new),
             }),
         );
     }
@@ -245,7 +250,7 @@ impl App {
                 trust,
                 path,
                 Asked::Unasked,
-                (Vec::new(), scope),
+                (Vec::new(), scope, caller.acting_at.clone()),
             );
         }
         if self.agent_question_waits() {
@@ -326,7 +331,8 @@ impl App {
             printable(&shown(&path), 200)
         ));
         let scope = caller.own_space().cloned();
-        self.start_tool_removal(pending, trust, path, asked, (others, scope));
+        let acting = caller.acting_at.clone();
+        self.start_tool_removal(pending, trust, path, asked, (others, scope, acting));
     }
 
     /// The session of `connection` as it calls on the worktree at `path` now: an orchestrator's
@@ -356,7 +362,12 @@ impl App {
             &removing.others[..],
             removing.scope.as_ref(),
         );
-        if let Err(why) = held_still(&self.held_at(path), asked) {
+        let untrusted = (removing.acting.as_ref()).filter(|root| !self.still_trusted(root));
+        let held = match untrusted {
+            Some(_) => Err("its repository is no longer trusted".to_owned()),
+            None => held_still(&self.held_at(path), asked),
+        };
+        if let Err(why) = held {
             // Its call hears why now; the job's end then says only that it was called off.
             if let Some(Job::Removing(removing)) = self.hosting.tools.jobs.get_mut(&token)
                 && let Some(pending) = removing.pending.take()

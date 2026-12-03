@@ -285,8 +285,9 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
         "session_state" => only(params, method, &["session"])
             .and_then(|()| text(params, method, "session", MAX_NAME))
             .map(|session| Call::State { session }),
+        // A space's repository by name, or any trusted one by an absolute path (ADR 0222).
         "worktree_list" => only(params, method, &["repo"])
-            .and_then(|()| optional(params, method, "repo", MAX_NAME))
+            .and_then(|()| optional(params, method, "repo", MAX_PATH))
             .map(|repo| Call::WorktreeList { repo }),
         "worktree_remove" => only(params, method, &["path"])
             .and_then(|()| path(params, method, "path"))
@@ -700,6 +701,12 @@ mod tests {
         assert_eq!(repo(call("session_start", json!({})).unwrap()), None);
         assert!(call("worktree_list", json!({ "repo": "" })).is_err());
         let long = "r".repeat(MAX_NAME + 1);
+        let start = json!({ "branch": "x", "brief": "b", "repo": long });
+        assert!(call("start_worktree_session", start).is_err());
+        // `worktree_list`'s may be a path (ADR 0222), as long as any other path.
+        let path = format!("/{}", "r".repeat(MAX_NAME));
+        assert!(call("worktree_list", json!({ "repo": path })).is_ok());
+        let long = "r".repeat(super::MAX_PATH + 1);
         assert!(call("worktree_list", json!({ "repo": long })).is_err());
         assert!(call("space_status", json!({ "repo": "api" })).is_err());
         assert_eq!(call("space_status", json!({})).unwrap().hold(), Hold::Usual);

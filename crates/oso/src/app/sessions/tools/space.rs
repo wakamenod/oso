@@ -1,6 +1,8 @@
 //! The session tools in an issue space (ADR 0136, step 4): a space's orchestrator acts only on
 //! its space's sessions and on its repositories, named by `repo`, each by its trust as oso has
-//! it now, by path and identity; any other caller keeps its repository's scope.
+//! it now, by path and identity; any other caller keeps its repository's scope. A worktree's
+//! removal, and a listing naming a path, reach any repository oso trusts, from any caller
+//! (ADR 0222).
 //!
 //! Must not depend on: key presses or how a frame is drawn. Nothing here touches the disk.
 //!
@@ -8,12 +10,14 @@
 //!   made for the space under `[spaces] root`, whatever the space is called since
 //!   (`Stored::orchestrated_from`): the record is one agents can write, so it makes no session
 //!   elsewhere one. A closed space's orchestrator, an earlier one, and one elsewhere still see
-//!   only the space's sessions, start nothing, and reach no repository of the space.
+//!   only the space's sessions, start nothing, and reach no repository of the space by name;
+//!   by a worktree's path, as any caller does (ADR 0222).
 
 use std::path::{Path, PathBuf};
 
 use super::super::super::App;
 use super::Caller;
+use crate::git::TrustedRoot;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::spaces::SpaceId;
 use crate::sessions::spaces::stored::same;
@@ -147,6 +151,33 @@ impl App {
         }
     }
 
+    /// As [`App::scoped`], for `worktree_list`, whose `repo` may also be an absolute path in
+    /// any repository oso trusts, from any hosted caller, which then lists that repository's
+    /// worktrees (ADR 0222).
+    ///
+    /// # Errors
+    ///
+    /// Why the call is refused, for the agent.
+    pub(super) fn scoped_listing(
+        &self,
+        caller: Option<Caller>,
+        repo: Option<&str>,
+    ) -> Result<Option<Caller>, String> {
+        let path = repo.map(Path::new).filter(|path| path.is_absolute());
+        match (caller, path) {
+            (Some(caller), Some(path)) => {
+                if self.trusted_repository_of(path).is_none() {
+                    return Err(format!(
+                        "{} is in no repository oso trusts",
+                        quoted_path(path)
+                    ));
+                }
+                self.scoped_to_path(caller, path).map(Some)
+            }
+            (caller, _) => self.scoped(caller, repo),
+        }
+    }
+
     /// As [`App::scoped`], for a hosted session's call.
     ///
     /// # Errors
@@ -208,28 +239,50 @@ impl App {
         Ok((self.scoped_caller(caller, repo)?, with))
     }
 
-    /// An orchestrator's call on the worktree at `path` acts in the space's repository git
-    /// listed it under, else the one whose root holds it.
+    /// A call on the worktree at `path`, `worktree_remove`'s or a `worktree_list` naming a
+    /// path, acts in the repository it is in (ADR 0222): for an orchestrator, the space's
+    /// repository git listed it under, else the one whose root holds it, as before; else, from
+    /// any caller, any repository oso trusts now by path and identity
+    /// ([`App::trusted_repository_of`]). A path in none refuses an orchestrator, and leaves
+    /// another caller in its own repository's scope, whose job then refuses it.
     ///
     /// # Errors
     ///
     /// Why the call is refused, for the agent.
     pub(super) fn scoped_to_path(&self, caller: Caller, path: &Path) -> Result<Caller, String> {
-        if !caller.orchestrator() {
-            return Ok(caller);
+        if caller.orchestrator() {
+            let members = self.caller_members(&caller);
+            let listed = (self.listed_repository_of(path))
+                .filter(|root| members.iter().any(|(_, member)| same(member, root)));
+            let member = listed.or_else(|| repo::holding(&members, path).map(Path::to_path_buf));
+            if let Some(root) = member {
+                return self.at_member(caller, &root);
+            }
         }
-        let members = self.caller_members(&caller);
-        let listed = (self.listed_repository_of(path))
-            .filter(|root| members.iter().any(|(_, member)| same(member, root)));
-        let root = listed
-            .or_else(|| repo::holding(&members, path).map(Path::to_path_buf))
-            .ok_or("that path is in no repository of your space")?;
-        self.at_member(caller, &root)
+        match self.trusted_repository_of(path) {
+            Some(trusted) => Ok(acting(caller, trusted)),
+            None if caller.orchestrator() => {
+                Err("that path is in no repository of your space nor any other oso trusts".into())
+            }
+            None => Ok(caller),
+        }
+    }
+
+    /// The repository oso trusts now that the worktree at `path` is of, by the trust list's
+    /// path and identity, which the job checks again on the disk: the one git listed it under
+    /// for the worktree pane, else the deepest whose root holds it, where oso makes its
+    /// worktrees. Nothing here touches the disk, so a worktree outside its repository's root
+    /// that no listing holds is not found.
+    fn trusted_repository_of(&self, path: &Path) -> Option<TrustedRoot> {
+        let list = self.editor.trust_list()?;
+        let listed = self.listed_repository_of(path);
+        let root = repo::trusted_holding(list.roots(), listed.as_deref(), path)?;
+        TrustedRoot::of_member(list, &root.path, root.identity)
     }
 
     /// `caller`, an orchestrator, acting at its space's repository `root`, which oso must
     /// trust now by path and identity.
-    fn at_member(&self, mut caller: Caller, root: &Path) -> Result<Caller, String> {
+    fn at_member(&self, caller: Caller, root: &Path) -> Result<Caller, String> {
         let spaces = self.watch.spaces();
         let member = (caller.space.as_ref())
             .and_then(|space| spaces.stored(spaces.find(&space.id)?))
@@ -242,10 +295,7 @@ impl App {
                     quoted_path(root)
                 )
             })?;
-        caller.directory = trusted.path().to_path_buf();
-        caller.root = Some(trusted.path().to_path_buf());
-        caller.acting_at = Some(trusted);
-        Ok(caller)
+        Ok(acting(caller, trusted))
     }
 
     /// The name of the space `caller` orchestrates, for its workers' briefs.
@@ -323,6 +373,14 @@ impl App {
 /// Whether `place` is `path` or inside it, by ADR 0114's comparison of each part.
 pub(super) fn in_place(place: &Path, path: &Path) -> bool {
     place.ancestors().any(|above| same(above, path))
+}
+
+/// `caller` acting at the repository `trusted`, as from its main checkout.
+fn acting(mut caller: Caller, trusted: TrustedRoot) -> Caller {
+    caller.directory = trusted.path().to_path_buf();
+    caller.root = Some(trusted.path().to_path_buf());
+    caller.acting_at = Some(trusted);
+    caller
 }
 
 /// A path as the agent is told it.

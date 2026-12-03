@@ -5,7 +5,8 @@
 //! hosted sessions, `start_worktree_session` asks the person and starts a session in a new
 //! worktree on `y`, `n` refuses it and the same call for a minute after, and `worktree_remove`
 //! removes a finished worktree with no question and keeps its branch, asks the person for one
-//! whose work is not merged (ADR 0220), and removes one whose session,
+//! whose work is not merged (ADR 0220), removes a finished worktree of another repository oso
+//! trusts, which `worktree_list` lists by its path (ADR 0222), and removes one whose session,
 //! idle at its prompt, was carried over a restart and judged idle there. With
 //! `[sessions] agents_start_without_asking`, the start asks nothing up to the limit, says so and
 //! marks the row, asks past the limit, asks again after `agent-starts-ask`, and asks for a
@@ -565,6 +566,16 @@ fn merge(flow: &Flow, branch: &str) {
     flow.git(&flow.repo, &["push", "-q", "origin", "main"]);
 }
 
+/// Work on `e2e-far` in the worktree at `place` of the clone `other`, merged into its main and
+/// pushed.
+fn merge_far(flow: &Flow, other: &Path, place: &Path) {
+    fs::write(place.join("work.txt"), "work\n").unwrap();
+    flow.git(place, &["add", "work.txt"]);
+    flow.git(place, &["commit", "-q", "--no-gpg-sign", "-m", "work"]);
+    flow.git(other, &["merge", "-q", "--ff-only", "e2e-far"]);
+    flow.git(other, &["push", "-q", "origin", "main"]);
+}
+
 /// Work not merged is ready for review; once merged, the person's listing makes it idle, a
 /// turn that ends on it leaves it done, new work makes it ready for review again until an agent
 /// of its space lists it merged, and its worktree is removed.
@@ -653,6 +664,64 @@ fn a_removal_takes_a_worktree_whose_reviewable_work_was_merged() {
         terminal(state, &format!("*claude: {name}*"))
             .is_some_and(|terminal| terminal["ended"] == "stopped: session-resume to continue")
     });
+    flow.exit_with(0);
+}
+
+/// A session's `worktree_list` and `worktree_remove` reach a worktree of another repository oso
+/// trusts, by an absolute path (ADR 0222): the listing names it removable, and its merged,
+/// clean worktree goes with no question, its branch kept. A path in no trusted repository is
+/// refused.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_session_removes_a_finished_worktree_of_another_trusted_repository() {
+    let flow = Flow::with_fake("session-tools-other-repo", "", FAKE);
+    let (mut app, mut bridge) = hosted(&flow);
+    let other = flow.scratch.path().join("other");
+    let origin = flow.scratch.path().join("origin.git");
+    let origin = origin.to_str().expect("scratch paths are UTF-8");
+    flow.git(
+        flow.scratch.path(),
+        &["clone", "-q", "-b", "main", origin, "other"],
+    );
+    let place = other.join(".claude/worktrees/e2e-far");
+    let place_text = place.to_str().expect("scratch paths are UTF-8");
+    flow.git(
+        &other,
+        &["worktree", "add", "-q", "-b", "e2e-far", place_text],
+    );
+    // Its work is merged into main and pushed, as a finished worktree's is.
+    merge_far(&flow, &other, &place);
+    let call = json!({ "repo": other.display().to_string() });
+    let (said, error) = bridge.tool("worktree_list", call.clone());
+    assert!(
+        error && said.to_string().contains("in no repository oso trusts"),
+        "{said}"
+    );
+
+    app.open_file(&other.join("README.md"));
+    super::spaces::trust_restricted(&mut app, "other");
+    app.wait_for("the trust", |state| {
+        state["echo"]
+            .as_str()
+            .is_some_and(|echo| echo.starts_with("Trusted "))
+    });
+    let (listed, error) = bridge.tool("worktree_list", call);
+    assert!(!error, "{listed}");
+    let row = (listed["worktrees"].as_array().into_iter().flatten())
+        .find(|row| row["branch"] == "e2e-far")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(row["removable"], json!(true), "{row}");
+
+    // The person's `y` was a key: changes wait until they stop typing.
+    thread::sleep(AFTER_TYPING);
+    let path = json!({ "path": place.display().to_string() });
+    let (removed, error) = bridge.tool("worktree_remove", path);
+    assert!(!error, "{removed}");
+    assert_eq!(removed["asked"], json!(false), "{removed}");
+    assert_eq!(removed["branch_kept"], true, "{removed}");
+    assert!(!place.exists(), "the worktree is still there");
+    let branches = flow.git(&other, &["branch", "--list", "e2e-far"]);
+    assert!(branches.contains("e2e-far"), "the branch went");
     flow.exit_with(0);
 }
 
