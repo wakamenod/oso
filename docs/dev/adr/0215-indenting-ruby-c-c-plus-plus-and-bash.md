@@ -104,7 +104,8 @@ their own: see "Step 2, as built"), at two spaces by default (Q2):
 - `if`, `then`, `elif`, `else` and `fi`; `for`, `while`, `until` and `select` with `do` and
   `done`; `case`, its patterns one level in and their commands and `;;` two; a function's
   `{`, a group's `{`, a subshell's `(` and `$(` over lines.
-- A line after one that ends with `\`, `&&`, `||` or `|` one level in, once.
+- A line after one that ends with `\`, `&&`, `||` or `|` one level in, once (as built,
+  as sh-mode lines them up: see "Step 3, as built").
 - Kept: a heredoc's body (`<<EOF`, `<<-EOF`, quoted), and a string over lines. `#` starts a
   comment only at a word's start; a keyword counts only where a command starts.
 
@@ -173,7 +174,7 @@ named gains `amended by 0215`.
 1. Ruby: the rules, `RET`'s reindenting of the line it leaves, and the editor's keys.
 2. C and C++: the `nesting` dialect (as built, rules of their own), and the two-space
    default.
-3. Bash: the rules, and its closing words for `RET`.
+3. Bash: the rules, and its closing words for `RET`. Its default stays two spaces (ADR 0192).
 
 ## Step 1, as built
 
@@ -268,3 +269,68 @@ named gains `amended by 0215`.
   1.1 / 3.2 / 29 µs, at 1000 cursors 1.2 ms, every line 19 ms (156,047 lines). Crafted, one
   `RET`, p50: 2 MiB of `f() {` lines 47 µs and of `if (a)` lines 48 µs; a 64 KiB line of `(`
   372 µs, of `if (a) b; else` 296 µs, of `R"a(` 37 µs.
+
+## Step 3, as built
+
+- **Rules of their own:** `oso_core::indent::bash`, a lexer of its own, as Ruby's: sh-mode's
+  layout hangs on which word starts a command, a case's patterns, the line a block's first
+  word is on and the operators a statement goes on after, which ADR 0164's lexer does not
+  keep. Zsh's files, which ADR 0192 gives Bash's mode, take the same rules.
+- **Where the code lives:** `indent/bash.rs` (blocks and brackets kept open, where a line
+  goes), `bash/scan.rs` (reading a line's tokens: words, operators and brackets),
+  `bash/scan/words.rs` (reserved words where a command starts, and a case's patterns),
+  `bash/scan/literals.rs` (quotes, `$'`, `$(`, `$((` and `${`, heredocs' terminators and
+  redirections) and `bash/line.rs` (reserved words read from a line alone: anchors, the
+  answer past the reach, and `RET`'s closing words, which the editor reads through the
+  crate's `indent::bash_starts_with_closing_word`). New public item: `indent::bash`. `Mode::indent_rules` names it for Bash; the editor's
+  `reindenting` takes it, `RET` opens a line between `{|}` and `(|)`, and `RET` reindents a
+  line it leaves that starts with `fi`, `done`, `esac`, `then`, `elif`, `else`, `do` or `;;`.
+- **What sh-mode does, found by indenting probe files in Emacs 32** (the author's Emacs maps
+  shell scripts to `bash-ts-mode`, which indents with sh-mode's rules): a line after `\`
+  lines up with the command's first argument (`cmd --a \` puts `--b` under `--a`), or with
+  none, goes one level past the command; a line after `&&`, `||` or `|` goes one level past
+  its statement, one more each time the operator at a line's end changes, but from `|` to
+  `&&` or `||`, while one that starts with an operator stays with the lines before it; in a
+  condition of `if`, `while` or `until` such a line goes two levels past the word, or one
+  past its test's `[` or `[[`; a body with more after `then`, `do`, `else`, a pattern's `)`
+  or `{` on its line lines up with it, and that `{`'s `}` goes under the `{`; a block after
+  `;` on a line starts where its word is (`x=1; if a; then`); lists in `=( )`, `$(( ))` and
+  `${ }`, and a `$( )` or `( )` with more after its opener, line up with the first after
+  the opener; a `\` after `;` or `then` goes on with nothing.
+- **Where the rules part from Emacs on purpose:** a `$(`'s `)` on its own line goes back to
+  the line the `$(` is on, where sh-mode puts it under one of the line's words, which one
+  changing with the line; a `for`'s words after `\`, and a command after assignments
+  (`CC=cc \`), go one level past the line, where sh-mode lines them up with a word it
+  chooses by rules it does not keep the same; a `\` at the end of a comment goes on with
+  nothing, as Bash reads it, where sh-mode reads the next line as going on.
+- **Anchors:** a line at column 0 that starts a function (`f() {`, `function f`) or closes a
+  block at the top (`}`, `fi`, `done`, `esac`) is an anchor by its line alone. In a
+  heredoc's body or a quoted string, such a line is read as code when the pass starts there,
+  as Ruby's and C's anchors are.
+- **Bounds:** blocks and brackets past ADR 0115's depth are counted, not kept, and no word
+  read past it changes a frame kept; at most 16 heredocs are waited for at once and 64 bytes
+  of a terminator kept. Past either, or after a terminator that goes on past its line, the
+  lexer cannot tell where a body ends, and every line after it keeps its indentation until
+  the pass starts afresh: a line Bash reads as a body's is never moved. Each frame kept holds
+  where the innermost frame of each kind is, so a closing word, `;;`, `}` and `<` find their
+  frame without a search through the stack: one such token after 256 frames costs what it
+  costs after one.
+- **Tests:** a script as Emacs 32's sh-mode indents it at two spaces reindents to itself,
+  and so does it with every line flush left (`indent/bash_tests/emacs.sh`); the differences
+  above; new lines; operators and backslashes; bodies that line up with their opener's line;
+  strings, heredocs and comments; tabs; the answer past the reach; brackets past the depth
+  kept; the deepest column; crafted lines; the keys in the editor (`TAB`, `indent-region`,
+  `RET`'s closing words, `RET` between brackets, typed closers); Bash's tokens in the
+  random-text property tests.
+- **Checked against Emacs:** reindented as is and from flush left, 104 shell scripts vendored
+  by crates this repository builds and this repository's own (8,702 lines) differ from
+  sh-mode in 29 lines of 12 files: 9 in `for`'s word lists, 8 after assignments before a
+  command, 8 in one project's pipelines on a `then`'s line, and 4 alone (a `;;` after a
+  command whose quotes hold `\(`, a comment's `\`, a subshell's `) \`, a tab kept at the
+  same column). The author's own scripts (26 files, 61 lines) do not differ.
+- **Measured** with `cargo run --release -p oso-core --example text_perf -- indent`, on the
+  author's Mac, 2 MiB of Bash as sh-mode writes it: `RET` at one cursor p50 / p99 / max
+  1.0 / 2.2 / 12 µs, at 1000 cursors 0.9 ms, every line 11 ms (128,536 lines). Crafted, one
+  `RET`, p50: 2 MiB of `f() {` lines 0.5 µs and of `if a; then` lines 42 µs; a 64 KiB line
+  of `$(` 189 µs, of `a &&` 167 µs, of `<<a` 106 µs, and after 256 open frames of `;;`
+  177 µs and of `};` 234 µs.

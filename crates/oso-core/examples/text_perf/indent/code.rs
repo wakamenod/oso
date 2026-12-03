@@ -1,5 +1,5 @@
-//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's and C++'s (ADR
-//! 0215), in 2 MiB files: `RET` at one cursor and at 1000, every line as `indent-region` asks,
+//! The rules of the languages of brackets and tags (ADR 0164), and Ruby's, C++'s and Bash's
+//! (ADR 0215), in 2 MiB files: `RET` at one cursor and at 1000, every line as `indent-region` asks,
 //! files with no anchor past their first line, and crafted nesting.
 //!
 //! Must not depend on: crate internals; it uses only the public API, and the timing helpers
@@ -21,6 +21,7 @@ const TSX: &str = "export function Card({ items }: Props) {\n  const total = ite
 const GO: &str = "func compute(items []Item) (int, error) {\n\ttotal := 0\n\tfor _, i := range items {\n\t\tswitch i.Kind {\n\t\tcase 1:\n\t\t\ttotal += i.Value\n\t\tdefault:\n\t\t\treturn 0, fmt.Errorf(`raw {\n%d`, i.Kind)\n\t\t}\n\t}\n\treturn total, nil\n}\n\n";
 const RUBY: &str = "class Solver < Base\n  attr_reader :items, :memo\n\n  def initialize(items)\n    @items = items\n    @memo = Hash.new { |h, k|\n      h[k] = k * 2\n    }\n  end\n\n  def solve(n)\n    return 0 if n.zero?\n    total = items\n              .select(&:even?)\n              .sum\n    case total\n    when 0 then nil\n    else\n      puts format(\"%d end\", total),\n           <<~EOS\n        done #{total}\n      EOS\n    end\n    total.times do |i|\n      memo[i] ||= i / 2 + %w[a b].size\n    end\n  end\nend\n\n";
 const CPP: &str = "namespace solve {\ntemplate <typename T>\nclass Grid : public Base\n{\npublic:\n  Grid(int w)\n    : w_(w)\n  {\n  }\n  int area() const {\n    return w_ * w_;\n  }\nprivate:\n  T w_;\n};\n}\n\nint\nmain(int argc, char** argv)\n{\n  /* a {\n   * comment */\n  std::vector<int> v = {1, 2,\n                        3};\n  for (int i = 0; i < argc; i++)\n    if (i % 2 == 0)\n      v.push_back(i);\n    else\n      v.pop_back();\n  auto f = [&](int x) {\n    return x * 2;\n  };\n  switch (argc) {\n  case 1:\n    std::cout << \"one {\"\n              << f(1);\n    break;\n  }\n  return 0;\n}\n\n";
+const BASH: &str = "build() {\n  local target=$1\n  if [ -z \"$target\" ]; then\n    echo \"no target {\" >&2\n    return 1\n  fi\n  for f in src/*.c; do\n    case \"$f\" in\n      *_test.c) continue ;;\n      *)\n        cc -c \"$f\" \\\n           -o \"${f%.c}.o\"\n        ;;\n    esac\n  done\n  find . -name '*.o' |\n    xargs ar rcs \"lib$target.a\"\n}\n\n";
 const HTML_ITEM: &str = "    <section class=\"card\">\n      <h2>Title &amp; more</h2>\n      <img src=\"a.png\">\n      <ul>\n        <li>One</li>\n        <li><a href=\"#\">Two</a></li>\n      </ul>\n      <!-- a comment -->\n    </section>\n";
 
 fn two() -> Settings {
@@ -106,7 +107,7 @@ fn costs(label: &str, rules: Rules, settings: Settings, text: &str) {
 
 /// Crafted nesting past the depth kept, and a line of tags, in 2 MiB.
 fn crafted() {
-    let cases: [(&str, Rules, String); 8] = [
+    let cases: [(&str, Rules, String); 10] = [
         ("{ x 2 MiB", indent::css, "{\n".repeat(MB)),
         (
             "[ x 2 MiB",
@@ -123,6 +124,12 @@ fn crafted() {
         ),
         ("C++ { x 2 MiB", indent::cpp, "f() {\n".repeat(MB / 3)),
         ("C++ if x 2 MiB", indent::cpp, "if (a)\n".repeat(MB / 4)),
+        ("Bash { x 2 MiB", indent::bash, "f() {\n".repeat(MB / 3)),
+        (
+            "Bash if x 2 MiB",
+            indent::bash,
+            "if a; then\n".repeat(MB / 6),
+        ),
     ];
     for (label, rules, text) in cases {
         let rope = Rope::from(text.as_str());
@@ -140,7 +147,8 @@ fn crafted() {
 
 /// One long line each, `RET` after it: a regular expression that never closes, a class that
 /// never closes, end tags of no open element under a full stack, Ruby's literals,
-/// operators, names and `end`s, and C++'s brackets, `if`s and raw strings.
+/// operators, names and `end`s, C++'s brackets, `if`s and raw strings, and Bash's brackets,
+/// operators and heredocs.
 fn crafted_lines() {
     let lines: [(&str, Rules, String); 12] = [
         (
@@ -204,6 +212,42 @@ fn crafted_lines() {
             format!("int x;\n{}", "R\"a(".repeat(16_000)),
         ),
     ];
+    time_lines(lines.into_iter().chain(crafted_bash_lines()));
+}
+
+/// Bash's long lines: closers after 256 open frames, brackets, operators and heredocs.
+fn crafted_bash_lines() -> [(&'static str, Rules, String); 5] {
+    [
+        (
+            "Bash { ;; 64 KiB",
+            indent::bash,
+            format!("x\n{}{}", "{ ".repeat(256), ";;".repeat(32_000)),
+        ),
+        (
+            "Bash ( }; 64 KiB",
+            indent::bash,
+            format!("x\n{}{}", "( ".repeat(256), "};".repeat(32_000)),
+        ),
+        (
+            "Bash $( 64 KiB",
+            indent::bash,
+            format!("x\n{}", "$(".repeat(32_000)),
+        ),
+        (
+            "Bash a && 64 KiB",
+            indent::bash,
+            format!("x\n{}", "a && ".repeat(13_000)),
+        ),
+        (
+            "Bash <<a 64 KiB",
+            indent::bash,
+            format!("x\n{}", "<<a ".repeat(16_000)),
+        ),
+    ]
+}
+
+/// `RET` after each of `lines`, the last line of a text.
+fn time_lines(lines: impl Iterator<Item = (&'static str, Rules, String)>) {
     for (label, rules, text) in lines {
         let rope = Rope::from(text.as_str());
         let mut samples: Vec<Duration> = (0..50)
@@ -264,7 +308,7 @@ fn yaml_costs() {
 }
 
 pub(super) fn code_costs() {
-    println!("== Languages of brackets and tags (ADR 0164), and Ruby and C++ (ADR 0215)");
+    println!("== Languages of brackets and tags (ADR 0164), and Ruby, C++ and Bash (ADR 0215)");
     yaml_costs();
     costs("CSS", indent::css, two(), &CSS.repeat(2 * MB / CSS.len()));
     costs("JSON", indent::json, two(), &json_file(2 * MB));
@@ -283,5 +327,11 @@ pub(super) fn code_costs() {
         &RUBY.repeat(2 * MB / RUBY.len()),
     );
     costs("C++", indent::cpp, two(), &CPP.repeat(2 * MB / CPP.len()));
+    costs(
+        "Bash",
+        indent::bash,
+        two(),
+        &BASH.repeat(2 * MB / BASH.len()),
+    );
     crafted();
 }

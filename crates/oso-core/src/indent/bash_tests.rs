@@ -1,0 +1,321 @@
+//! Tests of Bash's indentation rules (ADR 0215): text as Emacs's sh-mode indents it at two
+//! spaces reindents to itself, and so does the same text with its indentation taken away.
+//!
+//! Must not depend on: `buffer` or `editor`; they run on ropes alone.
+
+use super::pass::measure;
+use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, MAX_COLUMN, Settings, Style, bash};
+use crate::display_map::TabWidth;
+use crate::rope::Rope;
+use std::time::{Duration, Instant};
+
+fn two() -> Settings {
+    Settings::new(2, Style::Spaces, 8).unwrap()
+}
+
+/// The answer for every line of `text` at two spaces a level, asked in one pass.
+fn answers(text: &str) -> Vec<Answer> {
+    let rope = Rope::from(text);
+    let lines: Vec<_> = (0..rope.line_count()).map(Line::Row).collect();
+    let needed = rope.len() + lines.len() * LINE_COST + LINE_LOOKBACK;
+    let mut budget = Budget::with_limit(needed);
+    let answers = bash(&rope, two(), &lines, &mut budget);
+    assert!(!budget.is_spent(), "the budget ran out");
+    answers
+}
+
+/// `text` with each line indented as the rules answer, in one pass as `indent-region` does.
+fn reindent(text: &str) -> String {
+    text.split('\n')
+        .zip(answers(text))
+        .map(|(line, answer)| match answer {
+            Answer::Column(column) if !measure(line, TabWidth::default()).blank => {
+                format!(
+                    "{}{}",
+                    " ".repeat(column),
+                    line.trim_start_matches([' ', '\t'])
+                )
+            }
+            _ => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// `text` with the indentation of each line the rules answer a column for taken away.
+fn flattened(text: &str) -> String {
+    text.split('\n')
+        .zip(answers(text))
+        .map(|(line, answer)| match answer {
+            Answer::Column(_) => line.trim_start_matches([' ', '\t']).to_owned(),
+            Answer::Keep => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// Asserts that `text` reindents to itself, and so does it flattened.
+#[track_caller]
+fn fixed(text: &str) {
+    assert_eq!(reindent(text), text);
+    assert_eq!(reindent(&flattened(text)), text, "flattened");
+}
+#[test]
+fn as_emacs_indents_it() {
+    fixed(include_str!("bash_tests/emacs.sh"));
+}
+
+/// The answers for new lines at each `|` of `marked`, which the text holds without them.
+fn new_lines(marked: &str) -> Vec<Answer> {
+    let text = marked.replace('|', "");
+    let mut offsets = Vec::new();
+    for (index, _) in marked.match_indices('|') {
+        offsets.push(index - offsets.len());
+    }
+    let rope = Rope::from(text.as_str());
+    let lines: Vec<_> = offsets.iter().map(|&at| Line::New(at)).collect();
+    bash(&rope, two(), &lines, &mut Budget::new())
+}
+
+fn column(column: usize) -> Answer {
+    Answer::Column(column)
+}
+
+/// Where oso's rules part from Emacs's on purpose: a `$(`'s `)` on its own line goes back to
+/// the line the `$(` is on; a `for`'s words, and a command's after an assignment, go one level
+/// past the line before; a `\` at the end of a comment goes on with nothing.
+#[test]
+fn where_the_rules_part_from_emacs() {
+    fixed("x=$(\n  ls\n)\n");
+    fixed("for i in a \\\n  b; do\n  c\ndone\n");
+    fixed("CC=cc \\\n  make all\n");
+    fixed("x=1 # a comment \\\ny=2\n");
+}
+
+#[test]
+fn a_new_line_goes_where_the_rules_say() {
+    let nested = new_lines(concat!(
+        "f() {|\n",
+        "  if a; then|\n",
+        "    case b in|\n",
+        "      c)|\n",
+        "        d &&|\n",
+        "          e|\n",
+        "        ;;|\n",
+        "    esac|\n",
+        "  fi|\n",
+        "}|\n",
+    ));
+    assert_eq!(nested, [2, 4, 6, 8, 10, 8, 6, 4, 2, 0].map(column));
+    // What follows the cursor counts: a closing word goes back to its block.
+    assert_eq!(new_lines("if a; then\n  b|fi\n"), [column(0)]);
+    assert_eq!(new_lines("while a; do\n  b|done\n"), [column(0)]);
+    assert_eq!(new_lines("case a in\n  b) c ;;|esac\n"), [column(0)]);
+    assert_eq!(new_lines("if a; then\n  b|else\n"), [column(0)]);
+    assert_eq!(new_lines("f() {\n  a|}\n"), [column(0)]);
+    // A line that starts with an operator goes on with the statement.
+    assert_eq!(new_lines("find . \\\n  |&& b\n"), [column(2)]);
+    assert_eq!(
+        answers("find .\n&& b\na; b &&\nc\n")[1..],
+        [2, 0, 2, 0].map(column)
+    );
+}
+
+#[test]
+fn operators_and_backslashes_go_on_with_the_statement() {
+    // One level, and one more each time the operator changes, but from `|` to `&&` or `||`.
+    fixed("a &&\n  b ||\n    c\na |\n  b &&\n  c\na | b ||\n  c\n");
+    // A line that starts with an operator stays with those before it.
+    fixed("[ a ] && [ b ] \\\n  && [ c ] \\\n  || d\n");
+    // In a condition, two levels past `if`, or one past its test's `[`.
+    fixed("if a &&\n    b; then\n  c\nfi\nif [ a ] ||\n     [ b ]; then\n  c\nfi\n");
+    fixed("while [[ a ]] &&\n        [[ b ]]; do\n  c\ndone\n");
+    // A command's lines line up with its first argument, or go a level past it.
+    fixed("cmd --a \\\n    --b \\\n    --c\ncmd \\\n  --a\n");
+    fixed("echo a |\n  sed b \\\n      c\n");
+    // After `;`, a `\` goes on with nothing.
+    fixed("while a; \\\ndo b; \\\n   c; \\\ndone\n");
+}
+
+#[test]
+fn bodies_line_up_with_what_follows_their_opener_on_its_line() {
+    fixed("if a; then b\n           c\nfi\nfor i in a; do b\n               c\ndone\n");
+    fixed("case a in\n  b) c\n     d ;;\nesac\n");
+    fixed("f() { a\n      b\n    }\n( a\n  b )\n");
+    fixed("x=(a b\n   c d)\ny=$((1 +\n     2))\necho ${a:-\n       b}\n");
+    // An `if` after `;` on a line starts there.
+    fixed("x=1; if a; then\n       b\n     fi\n");
+}
+
+#[test]
+fn strings_heredocs_and_comments_keep_their_lines() {
+    let text = concat!(
+        "cat <<EOF; cat <<-'END'\n",
+        "  if\n",
+        "EOF\n",
+        "\t\tdone\n",
+        "\tEND\n",
+        "  tr a b\n",
+        "s='a\n",
+        "  b'\n",
+        "t=$'c\\'\n",
+        "  d'\n",
+        "u=`e\n",
+        "  f`\n",
+        "x <<< \"$y\"\n",
+        "echo $# ${#a} a#b # if )\n",
+        "z\n",
+    );
+    let (k, z) = (Answer::Keep, column(0));
+    assert_eq!(
+        answers(text),
+        [z, k, k, k, k, z, z, k, z, k, z, k, z, z, z, z]
+    );
+}
+
+#[test]
+fn tabs_count_as_their_columns() {
+    let tabs = Settings::new(8, Style::Tabs, 8).unwrap();
+    let rope = Rope::from("f() {\n\tcmd\ta \\\n\t\t\tb\n}\n");
+    let lines: Vec<_> = (0..4).map(Line::Row).collect();
+    let answers = bash(&rope, tabs, &lines, &mut Budget::new());
+    assert_eq!(answers, [0, 8, 16, 0].map(column));
+}
+
+/// Past the reach, a new line follows the line before: a level in after a line that opens a
+/// block, and one out before one that closes it (ADR 0164's rule, ADR 0215).
+#[test]
+fn past_the_reach_a_new_line_follows_its_blocks() {
+    let mut text = String::from("cat <<EOF\n");
+    while text.len() < LINE_LOOKBACK + 4096 {
+        text.push_str("  body\n");
+    }
+    text.push_str("EOF\n  if a; then\n");
+    let offset = text.len();
+    text.push_str("fi");
+    let rope = Rope::from(text.as_str());
+    let after = bash(&rope, two(), &[Line::New(offset - 1)], &mut Budget::new());
+    assert_eq!(after, [column(4)]);
+    let before_close = bash(&rope, two(), &[Line::New(offset)], &mut Budget::new());
+    assert_eq!(before_close, [column(2)]);
+}
+
+/// Crafted lines cost their length: brackets and blocks past the depth kept, strings that
+/// never close, heredocs past those waited for, and long chains.
+#[test]
+fn crafted_lines_cost_their_length() {
+    let cases = [
+        format!("x\n{}\n", "(".repeat(60_000)),
+        format!("x\n{}\n", "$(".repeat(30_000)),
+        format!("x\n{}\n", "${".repeat(30_000)),
+        format!("x\n{}\n", "{ ".repeat(30_000)),
+        format!("x\n{}\n", "if a; then ".repeat(6_000)),
+        format!("x\n{}\n", "case a in b) ".repeat(5_000)),
+        format!("x\n{}\n", "<<a ".repeat(15_000)),
+        format!("x\n{}\n", "a && ".repeat(12_000)),
+        format!("x\n{}\n", "\"\\".repeat(30_000)),
+        format!("x\n{}\n", "f() ".repeat(15_000)),
+        // Closing words that look through every block kept.
+        format!("x\n{}{}\n", "{ ".repeat(256), "fi; ".repeat(14_000)),
+        format!("x\n{}{}\n", "{ ".repeat(256), ";;".repeat(30_000)),
+        format!("x\n{}{}\n", "( ".repeat(256), "};".repeat(30_000)),
+        format!("x\n{}{}\n", "$(".repeat(256), "<a".repeat(30_000)),
+    ];
+    for text in cases {
+        let rope = Rope::from(text.as_str());
+        let started = Instant::now();
+        let answers = bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new());
+        let took = started.elapsed();
+        assert_eq!(answers.len(), 1);
+        assert!(took < Duration::from_millis(250), "{took:?}");
+    }
+}
+
+/// Past the depth kept, closers close nothing kept, and the line after them goes where it
+/// would after one.
+#[test]
+fn brackets_past_the_depth_kept_close_nothing_kept() {
+    let deep = format!(
+        "f() {{\n  x=$({}a{})\n  y\n",
+        "(".repeat(300),
+        ")".repeat(300)
+    );
+    let one = "f() {\n  x=$((a))\n  y\n";
+    assert_eq!(answers(&deep)[2], answers(one)[2]);
+}
+
+#[test]
+fn no_column_past_the_deepest_is_answered() {
+    let text = format!("{}if a; then\n", " ".repeat(MAX_COLUMN));
+    let rope = Rope::from(text.as_str());
+    let answers = bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new());
+    assert_eq!(answers, [Answer::Keep]);
+}
+
+/// Past what the lexer keeps of heredocs, every line after keeps its indentation: moving a
+/// line Bash reads as a body's could make it the body's end.
+#[test]
+fn heredocs_past_what_is_kept_keep_every_line_after_them() {
+    let names: Vec<String> = (0..17).map(|n| format!("h{n}")).collect();
+    let mut text = format!("cat <<{}\n", names.join(" <<"));
+    for name in &names[..16] {
+        text.push_str(&format!("{name}\n"));
+    }
+    text.push_str("    h16\nx\nh16\n");
+    let many = answers(&text);
+    assert!(many[17..].iter().all(|&answer| answer == Answer::Keep));
+    // A terminator longer than the bytes kept, and one a `\` goes on past its line.
+    let long = "A".repeat(80);
+    let text = format!("cat <<{long}X\n{long}Y\n    {long}X\nx\n{long}X\ny\n");
+    assert!(
+        answers(&text)[1..]
+            .iter()
+            .all(|&answer| answer == Answer::Keep)
+    );
+    let split = answers("cat <<E\\\nOF\nE\n    EOF\nx\n");
+    assert!(split[1..].iter().all(|&answer| answer == Answer::Keep));
+}
+
+/// A `\` before a character of more than one byte escapes it whole.
+#[test]
+fn a_backslash_escapes_a_wide_character() {
+    fixed("cmd a\\é \\\n    b\ncase x in\n  \\あ) y ;;\nesac\n");
+}
+
+/// A `for`'s `((` is arithmetic: its `<<` is a shift, no heredoc.
+#[test]
+fn a_for_s_arithmetic_holds_no_heredoc() {
+    fixed("for ((i = 1; i < n; i <<= 1)); do\n  x\ndone\ny\n");
+}
+
+/// Past the depth kept, `;;` and the words that start a block's part change none of the
+/// frames kept.
+#[test]
+fn case_and_if_words_past_the_depth_kept_change_nothing_kept() {
+    for inner in ["case a in b) c ;; esac", "if a; then b; else c; fi"] {
+        let deep = format!(
+            "case x in\n  y)\n    z=$({}{inner}{})\n    w\n",
+            "(".repeat(300),
+            ")".repeat(300)
+        );
+        let one = "case x in\n  y)\n    z=$((a))\n    w\n";
+        assert_eq!(answers(&deep)[3], answers(one)[3], "{inner}");
+    }
+}
+
+/// Past the reach, a line after a block's first word, a comment's `then` or a pattern's `;;`
+/// goes where its own line tells.
+#[test]
+fn past_the_reach_block_words_comments_and_patterns_count() {
+    for (before, after) in [("  if a\n", 4), ("  x # then\n", 2), ("    c\n    ;;\n", 2)] {
+        let mut text = String::from("cat <<EOF\n");
+        while text.len() < LINE_LOOKBACK + 4096 {
+            text.push_str("  body\n");
+        }
+        text.push_str("EOF\n");
+        text.push_str(before);
+        let rope = Rope::from(text.as_str());
+        let answer = bash(&rope, two(), &[Line::New(rope.len())], &mut Budget::new());
+        assert_eq!(answer, [column(after)], "{before:?}");
+    }
+}
