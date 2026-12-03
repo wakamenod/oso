@@ -1463,6 +1463,26 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   dev-bundle` and `post-native-keys`: `C-x 0` in the page's window and in the other one,
   `C-x b` away from the page and `kill-buffer` on it each left the keys working in oso, and
   in the page when it was selected.
+- **A key sent to a window the person cannot see** (fixed 2026-12-03, after the author lost
+  every key with a page shown in another window, no prompt open and a click bringing them
+  back; nothing reached the lossage). Inside oso's window a page cannot keep the keys: a key
+  over a page that should not have them is oso's (`claims_key`), and oso's view takes the
+  keyboard after the event. But AppKit sends keys to the key window, and oso's process has
+  windows of the browser's own: Chrome's dialogs, as WebAuthn's, and the windows of
+  extensions, which oso makes fully clear and orders out (B5b-1). Should one the person cannot
+  see be the key window, or none be, every key goes there or nowhere, never through oso's
+  path. Now the window layer's first look at a key-down or a change of the modifiers sent to
+  no window, or to a window of the app that is ordered out, in the Dock or fully clear, makes
+  oso's window the key window again, if it is shown, and goes on as if the key had been sent
+  to it; it logs which window it was (its class, number and whether it is shown), the clue
+  should it happen again, and the window delegate logs oso's window gaining and losing the
+  keyboard. A window the person sees, such as Chrome's WebAuthn dialog, keeps its keys.
+  Checked with `just dev-bundle` and `post-native-keys` aimed at the key window, through a
+  probe not kept: with a clear window ordered in and key, `C-p` was lost before (the cursor
+  stayed, the lossage had nothing) and moved the cursor after, the log naming the window;
+  after a WebAuthn dialog on `localhost` closed, oso's window was key again when no such
+  window was there, and the clear one was when it was. Which window took the author's keys
+  is not known: their log was not kept.
 
 ### B3b. The mouse, the selected window and the input method
 

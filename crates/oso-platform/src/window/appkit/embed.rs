@@ -16,6 +16,12 @@
 //! - A child view that has the keyboard and is hidden leaves it to the window itself, which
 //!   takes no key and beeps: the app's first look at a key-down or a change of the modifiers
 //!   in oso's window gives it to oso's view then, before AppKit sends the event on.
+//! - A key-down or a change of the modifiers that AppKit sends to no window, or to another
+//!   window of the app that the person cannot see, as one of an embedded browser's own that
+//!   was hidden (`hide_foreign_window`) after it took the keyboard, makes oso's window the key
+//!   window again, if it is shown, and goes on as if sent to it: else every key would be lost
+//!   until a click, with nothing on screen to say where they went. Which window it was is
+//!   logged. A window the person sees, such as an embedded browser's dialog, keeps the keys.
 //! - While a child view has the keyboard, the app's first look at a key-down asks the handler
 //!   (`Handler::claims_key`): a key it claims takes oso's own path, input method included, and
 //!   the child never sees it. A change of the modifiers is noted for oso and still goes on.
@@ -254,22 +260,44 @@ impl State {
         let Some((window, oso, _)) = self.window.get() else {
             return false;
         };
-        let ours = event
-            .window(self.mtm)
-            .is_some_and(|target| ptr::eq(&*target, &**window));
-        if !ours {
+        let target = event.window(self.mtm);
+        let ours = target
+            .as_deref()
+            .is_some_and(|target| ptr::eq(target, &**window));
+        let taken_back = !ours && takes_back(shown(window), target.as_deref().map(shown));
+        if !ours && !taken_back {
             return false;
+        }
+        if taken_back {
+            // Which window it was is the clue, should a key go astray again.
+            log::info!(
+                "a key went to {}: oso's window takes the keyboard back",
+                target
+                    .as_deref()
+                    .map_or_else(|| "no window".to_owned(), describe)
+            );
+            window.makeKeyWindow();
         }
         // A child view that had the keyboard and was hidden leaves it to the window itself,
         // which takes no key and beeps: oso's view takes it back before the key goes on.
         self.focus_oso_if_no_view_has_it();
-        if !self.child_has_focus() {
-            return false;
-        }
         let held = keys::held(event.modifierFlags());
+        if !self.child_has_focus() {
+            // A key taken back goes where oso's window would have sent it: to oso's view.
+            if taken_back {
+                self.during_event(|| match kind {
+                    NSEventType::FlagsChanged => oso.note_modifiers(held),
+                    _ => oso.route_key(event),
+                });
+            }
+            return taken_back;
+        }
         if kind == NSEventType::FlagsChanged {
             self.during_event(|| oso.note_modifiers(held));
-            return false;
+            if taken_back {
+                window.sendEvent(event);
+            }
+            return taken_back;
         }
         self.embed.claimed.set(false);
         autoreleasepool(|pool| {
@@ -277,11 +305,15 @@ impl State {
             let key = key_text::key_input(event, pool);
             self.deliver(Delivery::ClaimKey(held, key, child));
         });
-        if !self.embed.claimed.take() {
-            return false;
+        if self.embed.claimed.take() {
+            self.during_event(|| oso.route_key(event));
+            return true;
         }
-        self.during_event(|| oso.route_key(event));
-        true
+        // The page's, which oso's window gives the view inside it that has the keyboard.
+        if taken_back {
+            window.sendEvent(event);
+        }
+        taken_back
     }
 
     /// Tells the handler of a press of `button` over a child view, as oso's view would of one
@@ -393,6 +425,31 @@ impl State {
     }
 }
 
+/// Whether the person can see `window`: ordered in and not fully clear.
+fn shown(window: &NSWindow) -> bool {
+    window.isVisible() && !window.isMiniaturized() && window.alphaValue() > 0.0
+}
+
+/// `window` for the log: its class, whether it is shown, and its number.
+fn describe(window: &NSWindow) -> String {
+    format!(
+        "a window of class {} (shown: {}, number {})",
+        window.class().name().to_string_lossy(),
+        shown(window),
+        window.windowNumber()
+    )
+}
+
+/// Whether oso's window takes the keyboard back for a key AppKit sends to another window of
+/// the app, shown or not (`elsewhere`), or to none (`None`): when oso's window is shown and the
+/// window with the keyboard is not. Such is the window of an embedded browser's own that oso
+/// hid (`hide_foreign_window`), had it taken the keyboard, or none, once that window went: the
+/// person sees oso's window alone, and every key would be lost until a click. A window the
+/// person sees, such as an embedded browser's dialog, keeps it.
+fn takes_back(oso_shown: bool, elsewhere: Option<bool>) -> bool {
+    oso_shown && elsewhere != Some(true)
+}
+
 /// The button an event of `kind` presses (`true`) or releases, if it is a button's.
 fn button_of(kind: NSEventType) -> Option<(MouseButton, bool)> {
     match kind {
@@ -414,7 +471,20 @@ fn points(pixels: [u32; 4], scale: f64) -> NSRect {
 mod tests {
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-    use super::points;
+    use super::{points, takes_back};
+
+    #[test]
+    fn oso_s_window_takes_back_a_key_sent_to_a_window_the_person_cannot_see() {
+        // A hidden window of the embedded browser's has the keyboard, or none does.
+        assert!(takes_back(true, Some(false)));
+        assert!(takes_back(true, None));
+        // A window the person sees keeps it, such as the browser's dialog.
+        assert!(!takes_back(true, Some(true)));
+        // oso's own window hidden or in the Dock takes none.
+        assert!(!takes_back(false, Some(false)));
+        assert!(!takes_back(false, None));
+        assert!(!takes_back(false, Some(true)));
+    }
 
     #[test]
     fn a_frame_in_pixels_is_in_points_at_the_scale() {
