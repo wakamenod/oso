@@ -1354,8 +1354,9 @@ step 3):
   shows the float again.
 - Keys are encoded on the terminal's thread against the program's modes, in xterm's forms, or
   the kitty keyboard protocol's once the program pushes it, so `S-RET` reaches a program that
-  reads it. `M-` is sent as Alt, with an `ESC` before the key. `C-i` is sent as a tab, and
-  under the kitty protocol as its own key ([ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md)).
+  reads it. `M-` is sent as Alt, with an `ESC` before the key. `C-i`, `C-m` and `C-[` are sent
+  as a tab, a carriage return and an escape, so `C-[` leaves vim's insert mode, and under the
+  kitty protocol as keys of their own ([ADR 0214](adr/0214-case-commands-and-c-i-as-tab.md)).
 - `C-y` pastes the newest kill, or what another app put on the clipboard; `C-u N C-y` the Nth.
   Control characters but tab and new line are removed first, and line breaks of every kind
   become new lines. With bracketed paste on, the text goes between its brackets. With it off,

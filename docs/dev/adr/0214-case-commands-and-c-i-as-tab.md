@@ -78,7 +78,7 @@ shells do not read, so `C-i` was no tab there either.
 - **The lossage and a keyboard macro keep `C-i`,** the key pressed; a macro's replay reads it as
   `TAB` again. `describe-key` says `C-i runs the command indent-for-tab-command, bound to TAB,
   which C-i is as in Emacs`.
-- **A terminal's program gets `C-i` as a tab.** The terminal's routing comes before the
+- **A terminal's program gets `C-i` as a tab** (and `C-m` and `C-[` as `RET` and `ESC`, below). The terminal's routing comes before the
   resolver, so `C-i` goes to the program as the key it is, and the terminal's key encoding,
   without the kitty keyboard protocol, sends it as `TAB` (`\t`), and `C-M-i` as `ESC \t`, as
   terminals always have. A program that pushed kitty keyboard flags gets the protocol's
@@ -92,12 +92,25 @@ shells do not read, so `C-i` was no tab there either.
 - `C-i` needs no binding in any table, and a new keymap that binds `TAB` gets `C-i` with it.
 - The key resolver's public API is unchanged: a `C-i` read as `TAB` resolves as
   `Resolution::Command`, and `describe-key` finds the difference itself by looking `C-i` up.
-- `C-m` and `C-[`, which Emacs reads as `RET` and `ESC`, still arrive as keys of their own, and
-  libghostty-vt still sends them to a terminal's program as `CSI 109;5u` and `CSI 91;5u`. They
-  are left for a decision of their own.
+- `C-m` and `C-[`, which Emacs reads as `RET` and `ESC`, still arrive in oso's keymaps as keys
+  of their own. That is left for a decision of their own. In a terminal they are decided below.
 - The title case table and the Case_Ignorable list are written by hand for Unicode 17. A newer
   Unicode with new title case letters needs them updated; the test that the table is sorted does
   not catch a missing row.
+
+## `C-m` and `C-[` in a terminal (2026-12-03)
+
+The orchestrator asked, after this ADR was merged, for the same fix for `C-m` and `C-[`, which
+libghostty-vt also sent as `CSI 109;5u` and `CSI 91;5u` in the legacy encoding, so that `C-[`
+did not leave vim's insert mode.
+
+- **Without kitty keyboard flags, `C-m` is sent as `RET` (`\r`) and `C-[` as `ESC` (`\x1b`),**
+  in the same place as `C-i`, with Meta as `ESC \r` and `ESC ESC`. They send what `RET` and
+  `ESC` send under the modes vim sets in xterm: application cursor keys and keypad, and
+  modifyOtherKeys at level 2.
+- **Under the kitty protocol they keep its forms,** `CSI 109;5u` and `CSI 91;5u`, which the program
+  asked for.
+- oso's own keymaps are unchanged: there `C-m` and `C-[` are still keys of their own.
 
 ## Alternatives considered
 
