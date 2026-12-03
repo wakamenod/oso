@@ -141,6 +141,16 @@ pub oso_browser::scripts::Call::AgentSubmit
 pub oso_browser::scripts::Call::AgentSubmit::nonce: &'a str
 pub oso_browser::scripts::Call::AgentViewport
 pub oso_browser::scripts::Call::AgentViewport::nonce: &'a str
+pub oso_browser::scripts::Call::FindEnd
+pub oso_browser::scripts::Call::FindEnd::keep: bool
+pub oso_browser::scripts::Call::FindSet
+pub oso_browser::scripts::Call::FindSet::backward: bool
+pub oso_browser::scripts::Call::FindSet::ignore_case: bool
+pub oso_browser::scripts::Call::FindSet::nonce: &'a str
+pub oso_browser::scripts::Call::FindSet::strings: oso_browser::scripts::FindStrings<'a>
+pub oso_browser::scripts::Call::FindStep
+pub oso_browser::scripts::Call::FindStep::backward: bool
+pub oso_browser::scripts::Call::FindStep::nonce: &'a str
 pub oso_browser::scripts::Call::HintsCancel
 pub oso_browser::scripts::Call::HintsShow
 pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
@@ -158,6 +168,16 @@ impl<'a> core::fmt::Debug for oso_browser::scripts::Call<'a>
 pub fn oso_browser::scripts::Call<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for oso_browser::scripts::Call<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::Call<'a>
+pub struct oso_browser::scripts::FindStrings<'a>(pub &'a [alloc::boxed::Box<str>])
+impl core::fmt::Debug for oso_browser::scripts::FindStrings<'_>
+pub fn oso_browser::scripts::FindStrings<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for oso_browser::scripts::FindStrings<'a>
+pub fn oso_browser::scripts::FindStrings<'a>::clone(&self) -> oso_browser::scripts::FindStrings<'a>
+impl<'a> core::cmp::Eq for oso_browser::scripts::FindStrings<'a>
+impl<'a> core::cmp::PartialEq for oso_browser::scripts::FindStrings<'a>
+pub fn oso_browser::scripts::FindStrings<'a>::eq(&self, &oso_browser::scripts::FindStrings<'a>) -> bool
+impl<'a> core::marker::Copy for oso_browser::scripts::FindStrings<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::FindStrings<'a>
 pub mod oso_browser::update
 pub enum oso_browser::update::AppError
 pub oso_browser::update::AppError::Busy

@@ -1,6 +1,6 @@
 //! The web browser's keymaps (ADR 0206): its global keys, `C-c w` for `browser-open` and `C-c b`
 //! for `browser-list-pages`, a page buffer's own keys (B3a), link hints' while they are up
-//! (B4b), a page's text's (B4c), and the list of the open pages'. Each is in a build with the
+//! (B4b), a page's find's prompt's ("Find in a page"), a page's text's (B4c), and the list of the open pages'. Each is in a build with the
 //! browser only, or empty without it.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
@@ -26,6 +26,26 @@ pub fn hints_keymap(registry: &Registry) -> Keymap {
             keymap.set_text_command(typing);
         }
         keymap
+    }
+    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
+    {
+        let _ = registry;
+        Keymap::default()
+    }
+}
+
+/// The keymap of a page's find's prompt (ADR 0206, "Find in a page"): the minibuffer's keys,
+/// with `C-s` and `C-r` for the next match and the one before, and of one line. Empty in a
+/// build without the browser, and for a registry without its commands.
+pub fn page_find_keymap(registry: &Registry) -> Keymap {
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    {
+        let table = [
+            super::minibuffer::MINIBUFFER,
+            crate::commands::browser::find::FIND_KEYS,
+        ]
+        .concat();
+        super::one_line_keymap(registry, &table)
     }
     #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
     {

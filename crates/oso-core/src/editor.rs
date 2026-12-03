@@ -132,6 +132,7 @@ pub use kill::{ClipboardWrite, YankError};
 pub use listings::{Listing, ListingOrder, ListingRequest, ListingShown, RowMark};
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
+pub use migemo::PageFind;
 pub use pairs::NoPair;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
 pub use project_list::ProjectScanRequest;

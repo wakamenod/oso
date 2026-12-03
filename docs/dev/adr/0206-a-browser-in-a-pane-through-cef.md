@@ -2,7 +2,8 @@
 
 - Status: Accepted (the author, 2026-11-30, through the orchestrator); Q4's list amended
   (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
-  "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth")
+  "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
+  page added (2026-12-03, "Find in a page")
 - Date: 2026-11-30
 
 ## Context
@@ -2817,3 +2818,127 @@ so that a security key over USB and a site's other ways in keep working.
   macOS asked, oso went on, and the page got `NotAllowedError` once the dialog closed. A page
   then found `navigator.bluetooth`, `navigator.serial` and `DigitalCredential` undefined, and
   `navigator.credentials.get` with `digital` gave `NotSupportedError`.
+
+### Find in a page
+
+The author's choices (2026-12-03, through the orchestrator): a page has a find, started with
+`/` as Vimium's and with `C-s` and `C-r` as isearch's; what is typed goes to a prompt, and the
+page marks the matches and scrolls to the current one as it is typed, the prompt saying which
+it is of how many (`3/17`). It is oso's own script, not CEF's `Find`, so that it finds as
+isearch does, migemo included; open shadow roots are searched; the matches are drawn as boxes
+in a closed shadow root, Chrome's find's yellow and its orange for the current one, not with
+`CSS.highlights`.
+
+- **The keys:** `/` (`browser-find`) outside a field, as the page buffer's other letters;
+  `C-s` (`browser-find`) and `C-r` (`browser-find-backward`) in a field or not, as the Edit
+  menu's keys (`dispatch::page::find_key`), as Chromium's own find is its Command-F. Each is
+  `Person`, and on an agent's page (B6a) the echo area says that a find works only on the
+  person's own pages. A page the person lent (B6c) is theirs, so it can be searched; while it
+  is lent, the agent's screenshots and reads see the marks, the scroll and the selection, and
+  so may tell what was looked for.
+- **The prompt:** a text prompt, `Find in page: ` (or `Find backward in page: `), with the
+  history `browser-find`, so the input method, `DEL`, `C-y` and `M-p` work in it as in any.
+  While it is open, its keymap is the minibuffer's with `C-s` (`browser-find-next`) and `C-r`
+  (`browser-find-previous`), the next match and the one before, round the ends; with nothing
+  typed, either takes the last string found, as isearch does. `RET` (`browser-find-done`) ends
+  the find there and selects the current match, which the page keeps (and `M-c` copies);
+  `C-g`, or anything else that closes the prompt, takes the marks away and scrolls the page and
+  what scrolled in it back to where they were. The prompt says `3/17`, `1/10000+` past the
+  script's bounds, or `No match`.
+- **What it looks for** (`Editor::page_find`, in oso-core): as isearch with migemo on
+  (ADR 0116, `[search] migemo`): romaji that gives kana looks for every string migemo's pattern
+  matches, the string, its kana in each form and its full-width letters, and a dictionary's
+  words while they fit, at most 1,024 strings besides the words, 2,048 with them, as many as
+  the script takes, and 64 KiB in all; past that the words go, and past it without them the
+  string is looked for as it is. Anything else is looked for as it is, and a string of more
+  than 4 KiB is not looked for (the prompt says it is too long). Case is ignored unless an upper-case letter is typed. The pattern is not
+  handed to the page as a regular expression: migemo's is written for the `regex` crate, whose
+  escapes JavaScript's `u` flag refuses, so the script gets the strings, escapes them itself
+  and joins them with `|`. A string that would use a dictionary oso has not read asks for the
+  person's, as isearch's does, and not while a buffer that may hold secrets shows (ADR 0044).
+  That regular expression is JavaScript's, not the `regex` crate's, though AGENTS.md has oso
+  use only that crate: it runs in the page's renderer, not in oso's process, is made only of
+  escaped literal strings, and its runs are bounded (below), so the rule, which is for the
+  linear time of oso's own matching, does not reach it.
+- **The script** (`oso-browser/src/scripts/find.js`), in an isolated world of the page's main
+  frame made as link hints' is (B4b), called with `Runtime.evaluate`, the strings escaped as
+  JSON strings: it reads the text nodes of the document and of its open shadow roots, leaving
+  out `script`, `style`, `textarea`, `select`, frames and the like, into one string with a line
+  break at the start and the end of each block element and between a shadow root's text and
+  its host's children, so that a match runs across inline elements (`nee<b>dle</b>`) but not
+  across blocks or into a shadow tree. Frames and closed shadow roots are not searched. A match
+  whose element `checkVisibility` says is hidden is not counted. The first call finds where the
+  view's text starts (or backward, ends), and every string is found from there, as isearch
+  finds from where it began: the current match is the first at or after it, or backward the
+  last before it.
+- **Bounds:** 2 Mi characters of text and 200,000 text nodes are read, of at most 1,000,000
+  nodes looked at, 10,000 matches kept, 2,048 strings and 128 Ki characters taken, and one call
+  matches for at most 50 ms, looked at between windows of the text and every 256 matches; a
+  window is 16 Ki characters for up to 16 strings and less for more (down to 1 Ki), so that
+  one regular expression's run is bounded; past any of them the count is what was found, with
+  `+`. At most 1,000 boxes are drawn, those in view, their places all read before any is made,
+  so the page lays out once; again on each scroll and resize, from an animation frame, and
+  100 ms after the page changes. The text is read again on the next call after the page
+  changes (a `MutationObserver`), but not more often than every 500 ms, so a page that changes
+  all the time is not read at every key; the current match is kept by its place.
+- **Drawing:** a box over each part of a match in view, in a closed shadow root of an element
+  of oso's over the page, as link hints' labels are: `rgba(255, 235, 0, 0.45)` and
+  `rgba(255, 140, 0, 0.6)` for the current one. The boxes are in a box of the shadow root's that
+  takes no pointer and clips them (`contain: strict`): the page's scripts can restyle oso's
+  element, as it is in the document, but neither hit-testing it (`elementFromPoint`) nor its
+  size tells them where the boxes are. `CSS.highlights` would have painted under the
+  text, but its registry is the document's, shared by every world, so the page's scripts could
+  read the ranges marked, which is what the person typed; and its `::highlight()` rule would
+  have had to go in the document's style sheets, which the page reads too, and in each shadow
+  root's to reach the text there.
+- **Under the prompt:** the prompt is a float over the top of the page, so the page shows as
+  its snapshot (B3c) while the find goes on. After an answer of the script's that says the
+  view changed (other boxes, or the same ones elsewhere), the snapshot is taken again
+  (`Shot::retake`), so the marks and the scroll show under the prompt, some 30 ms later; at
+  most one is taken at a time.
+- **What the page sees:** an element of oso's at the end of the document while the find is up
+  (not what it holds), the page and its scrolling elements scrolled as each key moves the
+  current match, and after `RET` the current match as the document's selection, which
+  `getSelection()` reads, as Chrome selects the match when its find closes. A match in what the
+  page lets the person edit (`contenteditable`) is not selected, so that the keys typed next
+  do not go into it. It is not given the string, the strings migemo made or the marks, but as
+  with Chrome's own find, a page made for it can guess from where it was scrolled at each key,
+  and from the selection, what was looked for. Nothing of the page's text leaves the page but
+  the counts, and neither the string nor the page's text is logged; `PageFind` and
+  `FindStrings` print only how many strings they hold.
+- **Answers** are read as link hints' are: one awaited at a time, at most 4 KiB, only the
+  expected shape, carrying the find's word. A string typed or a step asked meanwhile waits for
+  it; only the newest string is sent. One not answered in 3 s is given up, and nothing is
+  asked again until the prompt's text changes. A find started while the page loads waits for
+  the load; a load once the find has reached the page stops it there, the prompt saying so,
+  and nothing of it goes to the new document, which may be another site's. `RET` before the
+  script has the page ends the find at once. The find ends with its prompt, or when its page
+  closes or leaves the window beneath the prompt.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state and configuration
+  directory, a page on 127.0.0.1 whose script sent its scroll, selection, `keydown`s and the
+  count of the document's children to its server, keys through `post-native-keys` and the dev
+  socket): `/` opened the prompt; `needle` found 6, `Needle` among them, one across a `b`, one
+  in a scrolling `div` and one in an open shadow root, and not one in a `display: none`
+  paragraph; `C-s` stepped to 2/6, 3/6 and 4/6, the page scrolling to 1,268 and then to 2,929
+  with the `div` at 530; `C-r` went back, and `C-s` went round; `C-g` scrolled the page and the
+  `div` back to 0 and took oso's element away; `kana` found かな and カナ, and `RET` left the page
+  at 1,305 with カナ selected; with the focus in an `input`, `x` went to the page and `C-s`
+  opened the prompt, where `C-s` took `kana`, the last string found; `C-r` from the top found
+  the first match and then went round to the last. The dev socket's screenshot showed the
+  current match orange and the others yellow under the prompt. After the reviews: a page whose
+  script gave oso's element `pointer-events: auto`, a `transform`, `overflow: scroll` and a
+  size, and hit-tested the view every 0.7 s, hit only that element's own box (the same 50
+  points) and read the same scroll size whatever the marks were; `a.b`, `(x)`, `$1`, `\d` and
+  `a/b` each found only their own text, `a.b` not `axb`; a match in a `contenteditable` box was
+  scrolled to but not selected after `RET`, and the focus stayed out of it; a page that
+  reloaded itself during a find left the prompt saying the find stopped, and its new document
+  got no element of oso's, then or for the keys after.
+- **Measured** (the same build, timings taken in the script for the check and then taken out,
+  a 2.9 MB page of 40,000 paragraphs, `kana` typed and `C-s` five times): the first call read
+  the page in 66 ms, every later key took at most 7 ms in the page and every step at most 1 ms,
+  with `1/10000+` past the bound; oso's key latency stayed at 1.3–2.9 ms (unoptimized build).
+  While the prompt covers the page, its view is hidden, and Chromium gives it no animation
+  frames but the ones a snapshot takes.
+- **New public items:** in oso-core, `BrowserRequest::Find { page, backward }`, `FindStep {
+  backward }` and `FindDone(String)`, `Editor::page_find` and `PageFind`; in oso-browser,
+  `scripts::Call::FindSet`, `FindStep` and `FindEnd`, and `scripts::FindStrings`.

@@ -17,6 +17,8 @@
 //!   hidden meanwhile: it goes on drawing, unseen.
 //! - **Another window** that shows the page while one has its view shows the snapshot dimmed
 //!   (B3d), taken when such a window first shows it, after each load, and with each float's.
+//! - **Again** while hidden, when oso changed the page under the float: a find's marks and
+//!   scroll ("Find in a page") show in a snapshot taken after each of its answers.
 //! - **Kept** only while a window shows the page: a page shown nowhere, or closed, drops it.
 
 use std::sync::Arc;
@@ -62,6 +64,9 @@ pub(super) struct Shot {
     /// The page changed since the snapshot: a load ended, or another window began to show
     /// it.
     stale: bool,
+    /// The page changed under the float, as a find marks and scrolls it: the snapshot is taken
+    /// again while the view is hidden.
+    again: bool,
 }
 
 impl Shot {
@@ -74,6 +79,12 @@ impl Shot {
     /// A load of the page ended: a snapshot shown elsewhere is taken again.
     pub(super) fn loaded(&mut self) {
         self.stale = true;
+    }
+
+    /// oso changed the page under a float covering it ("Find in a page"): the snapshot is
+    /// taken again at the next frame, once none is awaited.
+    pub(super) fn retake(&mut self) {
+        self.again = true;
     }
 }
 
@@ -147,7 +158,9 @@ impl App {
                 shot.stale |= elsewhere && !shot.elsewhere;
                 shot.elsewhere = elsewhere;
                 let for_elsewhere = elsewhere && (shot.image.is_none() || shot.stale);
-                if (shot.covered || for_elsewhere) && !shot.hidden && shot.asked.is_none() {
+                let fresh = !shot.hidden || shot.again;
+                if (shot.covered || for_elsewhere) && fresh && shot.asked.is_none() {
+                    shot.again = false;
                     if let Some(asked) =
                         cef.devtools(id, Request::Capture(CaptureFormat::Jpeg(QUALITY)))
                     {

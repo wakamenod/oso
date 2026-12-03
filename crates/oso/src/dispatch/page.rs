@@ -12,6 +12,8 @@
 //! - The keys of a browser's Edit menu, the Mac's with Command as Meta, are oso's in a field or
 //!   not ([`edit_key`]): oso has no Edit menu, which Chromium on macOS runs them through, so the
 //!   page buffer's keymap runs them in the page (ADR 0206, "Copy and paste on a page").
+//! - `C-s` and `C-r`, which start a find in the page as isearch, are oso's in a field or not
+//!   ([`find_key`]), as Chromium's own find is its Command-F (ADR 0206, "Find in a page").
 //! - Outside a field one types in, the keys a page buffer's keymap binds or starts are oso's
 //!   too: the letters for link hints, history, reloading, copying the address and Brave (Q11),
 //!   for reading an address (B4a), and Vimium's for scrolling, `g` being the prefix of `g g`.
@@ -30,6 +32,7 @@ impl Dispatcher {
             || editor.prompt().is_some()
             || oso_keeps(key)
             || edit_key(key)
+            || find_key(key)
             || (!text_field && self.keymaps.page().lookup(&[key]).is_some())
     }
 
@@ -37,6 +40,12 @@ impl Dispatcher {
     /// every key, and the page does not have the keyboard.
     pub(crate) fn set_page_hints(&mut self, on: bool) {
         self.keymaps.hinting = on;
+    }
+
+    /// A page's find reads its string in `prompt`, or none does ("Find in a page"): its prompt
+    /// gets the find's `C-s` and `C-r`.
+    pub(crate) fn set_page_find(&mut self, prompt: Option<oso_core::minibuffer::PromptId>) {
+        self.keymaps.finding = prompt;
     }
 
     /// A web page's question opened in `prompt`, or none is open (B4e): a keyboard macro's
@@ -91,6 +100,12 @@ pub(crate) fn oso_keeps(key: KeyPress) -> bool {
         || (key.key == Key::Char('`') && key.modifiers == Modifiers::CONTROL | Modifiers::META);
     let kept = ['x', 'c', 'g', 'u', 'h', 'q'].into_iter().any(control);
     kept || meta_x || float || key.modifiers.contains(Modifiers::SUPER)
+}
+
+/// The keys that start a page's find, as isearch's, which oso takes in a page, in a field or
+/// not: `C-s` and `C-r` ("Find in a page").
+pub(crate) fn find_key(key: KeyPress) -> bool {
+    key.modifiers == Modifiers::CONTROL && matches!(key.key, Key::Char('s' | 'r'))
 }
 
 /// The keys of a browser's Edit menu, which oso takes in a page, in a field or not, for the
@@ -313,5 +328,65 @@ mod tests {
         d.set_page_hints(false);
         assert!(!d.page_kept_from_keys(&editor));
         assert!(!d.page_takes(&editor, key("b"), false));
+    }
+
+    #[test]
+    fn a_find_starts_with_slash_outside_a_field_and_c_s_or_c_r_anywhere() {
+        use crate::commands::browser::find::{FIND_ANSWER, FIND_HISTORY};
+        use oso_core::editor::BrowserRequest;
+        use oso_core::minibuffer::Kind;
+        let mut d = Dispatcher::new();
+        let mut editor = Editor::default();
+        let page = editor.add_page_buffer("*web: example.com*");
+        editor.show(page);
+        assert!(d.page_takes(&editor, key("/"), false));
+        assert!(!d.page_takes(&editor, key("/"), true));
+        for name in ["C-s", "C-r"] {
+            assert!(super::find_key(key(name)), "{name}");
+            assert!(d.page_takes(&editor, key(name), true), "{name} in a field");
+        }
+        for name in ["s", "C-M-s", "M-s", "C-S"] {
+            assert!(!super::find_key(key(name)), "{name}");
+        }
+        for (name, backward) in [("/", false), ("C-s", false), ("C-r", true)] {
+            let _ = d.handle_key(&mut editor, key(name));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::Find { page, backward }],
+                "{name}"
+            );
+        }
+        // The host opens the prompt: C-s and C-r there step, and RET ends the find.
+        let kind = Kind::Text {
+            history: Some(FIND_HISTORY),
+        };
+        let prompt = d.read_for_host(&mut editor, FIND_ANSWER, |editor| {
+            editor.open_prompt("Find in page: ", kind)
+        });
+        d.set_page_find(prompt);
+        assert!(d.page_kept_from_keys(&editor));
+        // C-o, which would break the prompt's line, is undefined there, as in any prompt.
+        for name in ["a", "b", "C-o"] {
+            let _ = d.handle_key(&mut editor, key(name));
+        }
+        assert!(editor.take_browser_requests().is_empty());
+        let typed = (editor.prompt().map(|p| p.buffer()))
+            .and_then(|buffer| editor.buffer(buffer))
+            .map(|buffer| buffer.text().to_string());
+        assert_eq!(typed.as_deref(), Some("ab"));
+        for (name, backward) in [("C-s", false), ("C-r", true)] {
+            let _ = d.handle_key(&mut editor, key(name));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [BrowserRequest::FindStep { backward }],
+                "{name}"
+            );
+        }
+        let _ = d.handle_key(&mut editor, key("RET"));
+        assert_eq!(
+            editor.take_browser_requests(),
+            [BrowserRequest::FindDone("ab".to_owned())]
+        );
+        assert!(editor.prompt().is_none());
     }
 }

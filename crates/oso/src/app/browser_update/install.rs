@@ -227,6 +227,9 @@ impl App {
                 | BrowserRequest::HintKey(_)
                 | BrowserRequest::HintBack
                 | BrowserRequest::HintCancel
+                | BrowserRequest::Find { .. }
+                | BrowserRequest::FindStep { .. }
+                | BrowserRequest::FindDone(_)
                 | BrowserRequest::PageAnswer { .. }
                 | BrowserRequest::PageText(_)
                 | BrowserRequest::FollowPageLink { .. }

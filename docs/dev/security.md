@@ -1865,10 +1865,19 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   runs in a renderer: oso acts in a page only through CDP from the browser process, with a cap
   on each answer's size and a fuzz target for the answers it parses, and only with the requests
   `devtools::Request` writes. The only scripts of oso's a page runs are `oso-browser`'s built-in
-  link hints (B4b) and page text (B4c), in an isolated world the page's scripts cannot reach,
+  link hints (B4b), page text (B4c), find in a page ("Find in a page"), and the acts an agent's
+  pages are read and driven with (B6), in an isolated world the page's scripts cannot reach,
   called with escaped strings; every answer must carry a word oso gave the session, and a page
   text's must name the document the reading began on; the page can see and remove what it draws, and may move an element after it was
   labelled, which oso then does not click.
+- **Find in a page** runs only on the person's pages, never an agent's. The string goes to the
+  page's isolated world, never into the page's own scripts, as escaped strings; the page sees
+  oso's element come and go, the scroll as each key moves the current match, and after `RET`
+  the selection, from which a page made for it may guess what was looked for, as with
+  Chrome's find. Its marks are clipped in a closed shadow root and take no pointer, so
+  restyling oso's element tells the page nothing of where they are. Neither the string nor the
+  page's text is logged, and nothing of the text leaves the page but the counts. A load once
+  the find reached the page stops it, so nothing goes to another site's document.
 - **A page as text** (B4c) goes into `*Page: HOST*`, named after the host and not the title, as
   agents list buffers' names; the buffer is internal, read-only, never saved and withheld from
   agents. Its text is what the page's elements give, hidden ones but `display: none` and
