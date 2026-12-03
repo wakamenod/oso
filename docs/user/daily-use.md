@@ -240,6 +240,24 @@ and type on. In a Markdown file, two or more spaces after text stay, as they are
 there. One `C-z` after a save puts back what the cleanup deleted. `M-x delete-trailing-whitespace`
 cleans the buffer, or the region, once, whatever the setting.
 
+A save can also reindent, by the same rules as `TAB` and `C-M-\`:
+
+```toml
+[save]
+indent = true      # only the lines edited since the file was read or saved
+# indent = "all"   # every line, as C-x h C-M-\ does
+# indent = false   # nothing (the default)
+```
+
+It works in the modes `TAB` reindents in (Rust, TOML, CSS, JSON, HTML, JavaScript, TypeScript,
+Go, Ruby, C, C++ and shell scripts), never in Markdown, YAML or plain text. Lines inside a string
+or a heredoc stay as they are, and so does a blank line with the cursor on it. It reindents first,
+then cleans whitespace, and one `C-z` puts back both (in a file past 256 KB, where the cleanup
+waits, an edit made while it waits keeps them apart). An `.editorconfig`'s `indent_style` and
+`indent_size` apply. `C-x C-w` reindents by the mode the buffer had before it. In a file past
+about 6 MB, only its first part is reindented, as `C-M-\` can reindent no more at once; the save
+goes on either way.
+
 ## Switch projects
 
 `C-c p p` lists the projects oso knows: those of your spaces, sessions and open buffers, then

@@ -88,7 +88,7 @@ impl Editor {
             path: path.clone(),
             elsewhere: elsewhere.clone(),
         };
-        let (trimmed, kept) = match self.trim_for_save(id, then) {
+        let (trimmed, kept) = match self.trim_for_save(id, then, true) {
             Trimmed::Done { changed, kept } => (changed, kept),
             Trimmed::Waiting => return Ok(false),
         };

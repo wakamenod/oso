@@ -1,7 +1,7 @@
 //! The file's settings: the theme, the visual aids, the agent channel at launch (ADR 0108),
-//! whitespace cleanup on save (ADR 0113), migemo in isearch and jumps, and jumps' keys and
-//! timeout (ADR 0116), and how hosted sessions start (ADR 0121). Indentation's are in
-//! `indentation` (ADR 0115), and terminals' in `terminal` (ADR 0120).
+//! migemo in isearch and jumps, and jumps' keys and timeout (ADR 0116), and how hosted sessions
+//! start (ADR 0121). Indentation's are in `indentation` (ADR 0115), a save's in `save` (ADR
+//! 0113, ADR 0216), and terminals' in `terminal` (ADR 0120).
 //! Each is `None` where the file leaves it out or gives a bad value, so the caller keeps its own.
 //!
 //! Must not depend on: `app` or `dispatch`; applying a setting, and when, is the caller's
@@ -9,7 +9,6 @@
 
 use std::time::Duration;
 
-use oso_core::editor::TrimOnSave;
 use oso_core::jump::Keys;
 use toml::Spanned;
 use toml::de::DeValue;
@@ -17,6 +16,7 @@ use toml::de::DeValue;
 use super::indentation::{Indent, Modes};
 use super::paths::user_path;
 use super::problems::{Found, cut, quoted};
+use super::save::Save;
 use super::{table, type_name, unknown, whole_in};
 use crate::sessions::tools::StartLimit;
 use crate::sessions::width;
@@ -124,14 +124,6 @@ pub struct Jump {
     pub keys: Option<Keys>,
     /// `timeout`: how long a jump reads its string after the last key.
     pub timeout: Option<Duration>,
-}
-
-/// `[save]`: what a save does besides writing (ADR 0113).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Save {
-    /// `trim-whitespace`: `true` cleans the lines edited since the file was read or saved,
-    /// `"all"` the whole buffer.
-    pub trim_whitespace: Option<TrimOnSave>,
 }
 
 /// `[search]`: how isearch and jumps search (ADR 0116).
@@ -468,38 +460,6 @@ pub(super) fn env_names(
         }
     }
     kept
-}
-
-/// `[save]`.
-pub(super) fn save(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Save {
-    let mut save = Save::default();
-    let Some(entries) = table(value, "[save]", found) else {
-        return save;
-    };
-    for (name, value) in entries {
-        match name.get_ref().as_ref() {
-            "trim-whitespace" => {
-                save.trim_whitespace = trim_on_save(value, found);
-            }
-            other => unknown(found, name.span().start, other, "[save]"),
-        }
-    }
-    save
-}
-
-/// `[save] trim-whitespace`: `false`, `true` for the lines edited, or `"all"` for the whole
-/// buffer (ADR 0113).
-fn trim_on_save(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<TrimOnSave> {
-    const TAKES: &str = "[save] trim-whitespace takes true, false or \"all\"";
-    let not = match value.get_ref() {
-        DeValue::Boolean(true) => return Some(TrimOnSave::Edited),
-        DeValue::Boolean(false) => return Some(TrimOnSave::Off),
-        DeValue::String(text) if text.as_ref() == "all" => return Some(TrimOnSave::All),
-        DeValue::String(text) => quoted(&cut(text.as_ref())).to_string(),
-        other => type_name(other).to_owned(),
-    };
-    found.at(value.span().start, format_args!("{TAKES}, not {not}"));
-    None
 }
 
 /// `[jump]`.

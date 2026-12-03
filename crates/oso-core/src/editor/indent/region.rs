@@ -311,7 +311,7 @@ fn region_runs(rope: &Rope, set: &SelectionSet, partial: bool) -> Vec<Range<usiz
 
 /// Whether `lead` already is the indentation `column` makes in `settings`, or for a blank line,
 /// whether it is empty. It reads nothing: the scan noted what the indentation is made of.
-fn is_right(lead: &Lead, column: usize, settings: Settings) -> bool {
+pub(super) fn is_right(lead: &Lead, column: usize, settings: Settings) -> bool {
     if lead.blank {
         return lead.bytes == 0;
     }
@@ -323,7 +323,7 @@ fn is_right(lead: &Lead, column: usize, settings: Settings) -> bool {
 }
 
 /// Adds to `texts` the indentation that reaches `column` in `settings`' style.
-fn push_indentation(texts: &mut String, settings: Settings, column: usize) {
+pub(super) fn push_indentation(texts: &mut String, settings: Settings, column: usize) {
     let (tabs, spaces) = match settings.style() {
         Style::Spaces => (0, column),
         Style::Tabs => {

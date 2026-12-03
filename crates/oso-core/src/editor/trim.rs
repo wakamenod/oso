@@ -11,15 +11,12 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use super::Editor;
-use super::follow::clip_selections;
 use super::save::{Elsewhere, SaveRefused, TrimOnSave};
 use crate::buffer::{
-    Buffer, BufferId, EditError, Mode, Reads, Replacement, Tracking, Trim, TrimRules, as_spans,
+    Buffer, BufferId, ContentId, EditError, Mode, Reads, Tracking, Trim, TrimRules, as_spans,
     trailing_whitespace,
 };
 use crate::rope::Rope;
-use crate::selection::{OffsetEdit, SelectionSet, follow_ranges};
-use crate::sum_tree::Bias;
 
 /// The most work a cleanup does on the UI thread, in bytes of text, as isearch's budget for
 /// a key (ADR 0082): the ranges' text, [`PER_RANGE`] for each range, and what it reads back
@@ -32,6 +29,10 @@ const PER_RANGE: usize = 64;
 /// Past this many deletions, a cleanup goes in as a few replacements of spans, built off the
 /// UI thread when the scan ran on one, rather than as a splice each.
 const MANY_DELETIONS: usize = 4096;
+
+mod deletions;
+
+use deletions::after_deletions;
 
 /// Names a scan, so that its report goes to what waits for it, however many wait for one
 /// buffer.
@@ -125,7 +126,13 @@ struct Waiting {
     then: Then,
     /// The agent channel ran what waits, so the save is the agent's.
     for_agent: bool,
+    /// The undo states before and after the save reindented (ADR 0216): the cleanup joins
+    /// that step if nothing came between.
+    reindented: Option<(UndoMark, UndoMark)>,
 }
+
+/// Where a buffer's undo history stands, as [`Buffer::undo_mark`] gives it.
+pub(super) type UndoMark = (ContentId, u64);
 
 /// The setting, the scans to run and what waits for them.
 #[derive(Debug, Default)]
@@ -184,20 +191,6 @@ fn is_markdown(buffer: &Buffer) -> bool {
     buffer.mode() == Mode::Markdown
 }
 
-/// `ranges` moved through `deletions`, both ascending and apart.
-fn after_deletions(mut ranges: Vec<Range<usize>>, deletions: &[Range<usize>]) -> Vec<Range<usize>> {
-    let edits: Vec<OffsetEdit> = deletions
-        .iter()
-        .map(|deletion| OffsetEdit {
-            start: deletion.start,
-            old_len: deletion.len(),
-            new_len: 0,
-        })
-        .collect();
-    follow_ranges(&mut ranges, &edits);
-    ranges
-}
-
 impl Editor {
     /// A new id for ranges tracked in a buffer, shared by cleanup commands and query-replace.
     pub(super) fn next_tracking(&mut self) -> Tracking {
@@ -245,23 +238,33 @@ impl Editor {
         ranges.sort_unstable_by_key(|range| range.start);
         let id = window.buffer();
         let markdown = is_markdown(buffer);
-        match self.trim(id, ranges, Vec::new(), markdown, Then::Command) {
+        match self.trim(id, ranges, Vec::new(), markdown, Then::Command, None) {
             Trimmed::Done { changed, .. } => Ok(changed),
             Trimmed::Waiting => Ok(false),
         }
     }
 
-    /// Cleans what the setting says of `id`, the lines edited since its file was read or
-    /// saved or the whole text, for `then`, a save. The cursors of the windows showing it keep
-    /// what is before them on their lines. The save forgets where the buffer was edited once
-    /// it takes the text.
-    pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then) -> Trimmed {
+    /// With `reindent`, reindents `id` as `[save] indent` says (ADR 0216), by its mode as it
+    /// is, before a write to a new name too; then cleans what `trim-whitespace` says of it,
+    /// the lines edited since its file was read or saved or the whole text, for `then`, a
+    /// save. The scan sees the reindented text, and a cleanup that waits for it joins the
+    /// reindent's undo step. The cursors of the windows showing it keep what is before them on
+    /// their lines. The save forgets where the buffer was edited once it takes the text.
+    pub(super) fn trim_for_save(&mut self, id: BufferId, then: Then, reindent: bool) -> Trimmed {
+        let reindented = if reindent {
+            self.reindent_for_save(id)
+        } else {
+            None
+        };
         let Some(buffer) = self.buffer(id) else {
             return Trimmed::NOTHING;
         };
         let ranges = self.save_ranges(buffer);
         if ranges.is_empty() {
-            return Trimmed::NOTHING;
+            return Trimmed::Done {
+                changed: reindented.is_some(),
+                kept: Vec::new(),
+            };
         }
         // A write to a new place follows the rule of the name it takes.
         let markdown = match &then {
@@ -269,18 +272,24 @@ impl Editor {
             Then::Save { .. } | Then::Command => is_markdown(buffer),
         };
         let keep = self.cursors_of(id);
-        let trimmed = self.trim(id, ranges, keep, markdown, then);
-        if trimmed == Trimmed::Waiting
-            && let Some(buffer) = self.buffer_mut(id)
-        {
-            // A second save is refused while this one waits, as while one runs (ADR 0059).
-            buffer.set_saving(true);
+        match self.trim(id, ranges, keep, markdown, then, reindented) {
+            Trimmed::Done { changed, kept } => Trimmed::Done {
+                changed: changed || reindented.is_some(),
+                kept,
+            },
+            Trimmed::Waiting => {
+                if let Some(buffer) = self.buffer_mut(id) {
+                    // A second save is refused while this one waits, as while one runs (ADR
+                    // 0059).
+                    buffer.set_saving(true);
+                }
+                Trimmed::Waiting
+            }
         }
-        trimmed
     }
 
     /// Cleans `ranges` of `id`, at once within the budget or else through a scan on a thread,
-    /// which `then` waits for.
+    /// which `then` waits for, after a reindent from the undo state `reindented` if it did.
     fn trim(
         &mut self,
         id: BufferId,
@@ -288,6 +297,7 @@ impl Editor {
         keep: Vec<usize>,
         markdown: bool,
         then: Then,
+        reindented: Option<UndoMark>,
     ) -> Trimmed {
         let scan = TrimId(self.next_tracking());
         let Some(buffer) = self.buffer(id) else {
@@ -317,7 +327,7 @@ impl Editor {
             })
             .flatten();
         let Some(trim) = found else {
-            self.wait_for(job, then);
+            self.wait_for(job, then, reindented);
             return Trimmed::Waiting;
         };
         let changed = self.delete_ranges(id, &trim.deletions, None);
@@ -327,9 +337,13 @@ impl Editor {
         }
     }
 
-    /// Leaves `job` for the host, with `then` waiting for it.
-    fn wait_for(&mut self, job: TrimJob, then: Then) {
+    /// Leaves `job` for the host, with `then` waiting for it, after a reindent from the undo
+    /// state `reindented` if it did, which the cleanup joins.
+    fn wait_for(&mut self, job: TrimJob, then: Then, reindented: Option<UndoMark>) {
         let (id, buffer) = (job.id, job.buffer);
+        // Nothing has edited the buffer since the reindent.
+        let after = self.buffer(buffer).map(Buffer::undo_mark);
+        let reindented = reindented.zip(after);
         let for_agent = self.runs_for_agent();
         if for_agent && !matches!(then, Then::Command) {
             self.trims.agent_saves.push(buffer);
@@ -345,12 +359,13 @@ impl Editor {
             buffer,
             then,
             for_agent,
+            reindented,
         });
         self.message("Cleaning up whitespace…");
     }
 
     /// The cursors of every window showing `id`, ascending.
-    fn cursors_of(&self, id: BufferId) -> Vec<usize> {
+    pub(super) fn cursors_of(&self, id: BufferId) -> Vec<usize> {
         let mut cursors: Vec<usize> = self
             .windows
             .iter()
@@ -359,71 +374,6 @@ impl Editor {
             .collect();
         cursors.sort_unstable();
         cursors
-    }
-
-    /// Deletes `deletions` from `id`, as one edit. Many go in as `spans`, or spans built
-    /// here, and every window's cursors and marks then follow the deletions themselves, not
-    /// the spans, which would take them to a span's edge. Returns whether the text changed.
-    fn delete_ranges(
-        &mut self,
-        id: BufferId,
-        deletions: &[Range<usize>],
-        spans: Option<Vec<(Range<usize>, String)>>,
-    ) -> bool {
-        if deletions.is_empty() {
-            return false;
-        }
-        if deletions.len() <= MANY_DELETIONS {
-            let edits: Vec<Replacement<'_>> = deletions
-                .iter()
-                .map(|range| Replacement {
-                    range: range.clone(),
-                    text: "",
-                })
-                .collect();
-            return self.apply_edits(id, &edits).is_ok();
-        }
-        let Some(buffer) = self.buffer(id) else {
-            return false;
-        };
-        let spans = spans.unwrap_or_else(|| as_spans(buffer.text(), deletions));
-        let steps: Vec<OffsetEdit> = deletions
-            .iter()
-            .map(|deletion| OffsetEdit {
-                start: deletion.start,
-                old_len: deletion.len(),
-                new_len: 0,
-            })
-            .collect();
-        let followed: Vec<(usize, SelectionSet)> = self
-            .windows
-            .iter()
-            .enumerate()
-            .filter(|(_, window)| window.buffer() == id)
-            .map(|(index, window)| {
-                let mut selections = window.selections.clone();
-                selections.follow_edits(&steps, Bias::Left);
-                (index, selections)
-            })
-            .collect();
-        let edits: Vec<Replacement<'_>> = spans
-            .iter()
-            .map(|(range, text)| Replacement {
-                range: range.clone(),
-                text,
-            })
-            .collect();
-        if self.apply_edits(id, &edits).is_err() {
-            return false;
-        }
-        let Some(display) = self.buffer(id).map(crate::buffer::Buffer::display) else {
-            return true;
-        };
-        for (index, mut selections) in followed {
-            clip_selections(&mut selections, &display, &[], true, None);
-            self.windows[index].selections = selections;
-        }
-        true
     }
 
     /// The buffers whose save, run for the agent channel, waits for a scan since the last
@@ -480,12 +430,18 @@ impl Editor {
             self.trim_again(index);
             return None;
         }
+        let mark = buffer.undo_mark();
         let Waiting {
             id: scan,
             buffer: id,
             then,
             for_agent,
+            reindented,
         } = self.trims.waiting.swap_remove(index);
+        // The reindent's step, if nothing came after it.
+        let joins = reindented
+            .filter(|(_, after)| mark == *after)
+            .map(|(before, _)| before);
         let Trim { deletions, kept } = report.trim;
         self.begin_undo_group();
         self.delete_ranges(id, &deletions, report.spans);
@@ -511,6 +467,11 @@ impl Editor {
             }
         };
         self.end_undo_group();
+        if let Some(before) = joins
+            && let Some(buffer) = self.buffer_mut(id)
+        {
+            buffer.join_undo_since(before, None);
+        }
         let refused = went.err();
         if let Some(refused) = refused {
             self.message(format!("Not saved: {refused}"));

@@ -35,6 +35,19 @@ pub enum TrimOnSave {
     All,
 }
 
+/// What a save reindents, `[save] indent` (ADR 0216), by the buffer's mode's rules, in a mode
+/// that has rules to reindent lines by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum IndentOnSave {
+    /// Nothing: `false`, the default.
+    #[default]
+    Off,
+    /// The lines edited since the file was read or saved: `true`.
+    Edited,
+    /// Every line, as `C-x h C-M-\` does: `"all"`.
+    All,
+}
+
 /// One save for the host to run. Its text is an O(1) snapshot, which later edits do
 /// not change. It has no `Debug`, so that its text cannot reach a log.
 pub struct SaveJob {
@@ -212,27 +225,31 @@ impl Editor {
 
     /// Starts saving the buffer `id`, as [`Editor::start_save`] does the selected window's, for
     /// a buffer no window need show, as a review's reject saves the file it reverted in (ADR
-    /// 0122, step 5). A file changed on disk is not saved over.
+    /// 0122, step 5). A file changed on disk is not saved over. Unlike the person's save, it
+    /// never reindents, whatever `[save] indent` says (ADR 0216): the reject's text is the
+    /// file's as the review read it, and every caller gets this, not only the reject.
     ///
     /// # Errors
     ///
     /// Why the save did not start, [`SaveRefused::NoFile`] for no such buffer. Nothing changes.
     pub fn start_save_of(&mut self, id: BufferId) -> Result<bool, SaveRefused> {
-        self.queue_save_of(id, false, false)
+        self.queue_save_of(id, false, false, false)
     }
 
     pub(super) fn queue_save(&mut self, over: bool) -> Result<bool, SaveRefused> {
-        self.queue_save_of(self.window().buffer(), over, true)
+        self.queue_save_of(self.window().buffer(), over, true, true)
     }
 
     /// Queues the save of `id`, over a file changed on disk if `over`. Only a save the person
     /// asked for in the selected window, `asking`, takes or leaves the agreement to save over a
-    /// changed file, which belongs to the question asked of that buffer.
+    /// changed file, which belongs to the question asked of that buffer. With `reindent`, the
+    /// lines `[save] indent` names are reindented first (ADR 0216).
     fn queue_save_of(
         &mut self,
         id: BufferId,
         over: bool,
         asking: bool,
+        reindent: bool,
     ) -> Result<bool, SaveRefused> {
         let persons = !self.runs_for_agent();
         let buffer = self.buffer(id).ok_or(SaveRefused::NoFile)?;
@@ -257,17 +274,17 @@ impl Editor {
             }
             return Err(SaveRefused::ChangedOnDisk);
         }
-        let (trimmed, kept) = if only_if_gone {
-            // Its text goes back as it was: nothing to clean.
+        let (cleaned, kept) = if only_if_gone {
+            // Its text goes back as it was: nothing to reindent or clean.
             (false, Vec::new())
         } else {
-            match self.trim_for_save(id, Then::Save { over }) {
+            match self.trim_for_save(id, Then::Save { over }, reindent) {
                 Trimmed::Done { changed, kept } => (changed, kept),
                 Trimmed::Waiting => return Ok(false),
             }
         };
         let newline = self.finish_save(id, found, only_if_gone, kept);
-        Ok(trimmed || newline)
+        Ok(cleaned || newline)
     }
 
     /// Goes on with a save of `id` that waited for whitespace cleanup, as

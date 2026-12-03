@@ -425,6 +425,8 @@ impl App {
         let stand_in_refused = configuration.take_stand_in(look.group_writes);
         self.editor
             .set_trim_whitespace(configuration.in_force.trim_whitespace);
+        self.editor
+            .set_indent_on_save(configuration.in_force.indent_on_save);
         self.editor.set_migemo(configuration.in_force.migemo);
         // On every look, as neither has a run-time switch (ADR 0116).
         let jump = &configuration.in_force.jump;

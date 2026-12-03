@@ -1,9 +1,9 @@
-//! The tests of `[save]` in [`parse`](super::parse): `trim-whitespace`'s three values, and
-//! what is reported of another (ADR 0113).
+//! The tests of `[save]` in [`parse`](super::parse): `trim-whitespace`'s and `indent`'s three
+//! values, and what is reported of another (ADR 0113, ADR 0216).
 //!
 //! Must not depend on: `app`, `dispatch` or the file system; these run on strings alone.
 
-use oso_core::editor::TrimOnSave;
+use oso_core::editor::{IndentOnSave, TrimOnSave};
 
 use super::tests::{Fixture, messages};
 
@@ -30,4 +30,29 @@ fn trim_whitespace_takes_true_false_or_all() {
         [r#"2:19: [save] trim-whitespace takes true, false or "all", not "All""#,]
     );
     assert_eq!(loaded.settings.save.trim_whitespace, None);
+}
+
+#[test]
+fn indent_takes_true_false_or_all() {
+    let f = Fixture::new();
+    for (value, expected) in [
+        ("true", IndentOnSave::Edited),
+        ("false", IndentOnSave::Off),
+        ("\"all\"", IndentOnSave::All),
+    ] {
+        let loaded = f.parse(&format!("[save]\nindent = {value}\n"));
+        assert_eq!(messages(&loaded), Vec::<String>::new(), "{value}");
+        assert_eq!(loaded.settings.save.indent, Some(expected), "{value}");
+    }
+    let loaded = f.parse("[save]\nindent = 2\ntrim-whitespace = true\n");
+    assert_eq!(
+        messages(&loaded),
+        [r#"2:10: [save] indent takes true, false or "all", not a number"#,]
+    );
+    assert_eq!(loaded.settings.save.indent, None);
+    // The other key of the table is read all the same.
+    assert_eq!(
+        loaded.settings.save.trim_whitespace,
+        Some(TrimOnSave::Edited)
+    );
 }
