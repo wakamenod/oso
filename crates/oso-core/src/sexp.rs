@@ -358,6 +358,41 @@ pub fn forward_list(
     Ok(())
 }
 
+/// What holds `offset`, past its first byte, as expressions read it: a string, a comment, or
+/// neither (`None`), which is also the answer past `budget`. A comment, or a string with no
+/// closing quote, that ends at `offset` holds it too, as text typed there goes on in it. Typed
+/// quotes go by it (ADR 0218).
+pub(crate) fn literal_at(
+    syntax: &Syntax<'_>,
+    offset: usize,
+    budget: &mut WalkBudget,
+) -> Option<Literal> {
+    let kind = |found: Result<Option<(Range<usize>, Kind)>, ScanError>| match found {
+        Ok(Some((range, Kind::Str))) => Some((range, Literal::Str)),
+        Ok(Some((range, Kind::Comment))) => Some((range, Literal::Comment)),
+        Ok(Some((_, Kind::Code)) | None) | Err(_) => None,
+    };
+    if let Some((_, literal)) = kind(read::around(syntax, offset, budget)) {
+        return Some(literal);
+    }
+    let (range, literal) = kind(read::around(syntax, offset.checked_sub(1)?, budget))?;
+    if range.end != offset {
+        return None;
+    }
+    let closed = || {
+        let last = syntax.display.text_in(offset - 1..offset).next();
+        range.len() >= 2 && last.is_some_and(|last| matches!(last, "\"" | "'" | "`"))
+    };
+    (literal == Literal::Comment || !closed()).then_some(literal)
+}
+
+/// A string or a comment, for [`literal_at`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Literal {
+    Str,
+    Comment,
+}
+
 /// Moves `selection` out of `n` levels of brackets: past the closer if `n` is positive, as
 /// Emacs's `up-list`, and to the opener if negative, as `backward-up-list`. Inside a string or
 /// a comment, the first level is leaving it.

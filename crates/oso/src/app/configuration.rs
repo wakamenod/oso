@@ -408,6 +408,24 @@ impl App {
         self.refresh_hidden();
     }
 
+    /// Switches `electric-indent-mode` and `electric-pair-mode` where the file changed them (ADR
+    /// 0115, ADR 0218), and gives the modes their indentation again if it changed.
+    fn apply_typing(&mut self, indent: Option<bool>, pair: Option<bool>, mode_indents: bool) {
+        if let Some(on) = indent {
+            self.editor.set_electric_indent(on);
+        }
+        if let Some(on) = pair {
+            self.editor.set_electric_pair(on);
+        }
+        if mode_indents {
+            let indents = self.configuration.in_force.mode_indents;
+            self.editor.set_mode_indents(std::array::from_fn(|index| {
+                let (settings, origins) = indents[index];
+                (MODES[index].1, settings, origins)
+            }));
+        }
+    }
+
     /// Carries out what `settings` come to on this `look`, against those in force
     /// (`InForce::changes`). Returns what to say of changes that apply only at the next start,
     /// and of agents' starts without asking at this one.
@@ -439,16 +457,11 @@ impl App {
             .set_spinner(!configuration.in_force.sessions.no_spinner);
         self.watch
             .set_blink(!configuration.in_force.sessions.no_blink);
-        if let Some(on) = changes.electric_indent {
-            self.editor.set_electric_indent(on);
-        }
-        if changes.mode_indents {
-            let indents = configuration.in_force.mode_indents;
-            self.editor.set_mode_indents(std::array::from_fn(|index| {
-                let (settings, origins) = indents[index];
-                (MODES[index].1, settings, origins)
-            }));
-        }
+        self.apply_typing(
+            changes.electric_indent,
+            changes.electric_pair,
+            changes.mode_indents,
+        );
         if let Some(aids) = changes.aids {
             self.editor.set_visual_aids(aids);
         }

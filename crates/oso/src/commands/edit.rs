@@ -1,6 +1,7 @@
 //! Commands that change text: typing, deleting and undoing (ADR 0030, ADR 0051,
-//! ADR 0056, ADR 0058). With the region shown, typing replaces it and deleting a
-//! character deletes it (`delete-selection-mode`, ADR 0074).
+//! ADR 0056, ADR 0058), and `electric-pair-mode`, which typing and `DEL` follow (ADR 0218).
+//! With the region shown, typing replaces it and deleting a character deletes it
+//! (`delete-selection-mode`, ADR 0074).
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
@@ -8,13 +9,16 @@
 //! Each makes one edit with one replacement per cursor of the selected window
 //! (ADR 0007), through `Editor::apply_edits`, which moves the cursors and refuses
 //! a read-only buffer; a typed closer first on its line then reindents that line
-//! (ADR 0115). The dispatcher opens and closes the undo group around a command, so
+//! (ADR 0115). A bracket or quote typed in pairs goes through `Editor::type_paired`, whose
+//! edit has two replacements at a wrapped region and none where a closer is stepped over,
+//! and `DEL` between an empty pair replaces both. The dispatcher opens and closes the undo group around a command, so
 //! one command is one undo step across all cursors. The line breaks are in `indent`.
 
 use std::borrow::Cow;
 
 use oso_core::buffer::{EditError, Replacement};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
+use oso_core::editor::Editor;
 use oso_core::motion::{self, Edge, WalkBudget};
 
 use super::replace::refuse_secret;
@@ -28,7 +32,7 @@ pub const MAX_CROSSINGS: usize = 256;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "self-insert-command",
-        doc: "Insert the typed character at every cursor, N times, in place of the region if it shows.\n\nSingle characters typed in a row undo together, up to 20 of them. A count over 1, text of several characters, or an input method's commit, is an undo step of its own. A negative N signals an error.",
+        doc: "Insert the typed character at every cursor, N times, in place of the region if it shows.\n\nSingle characters typed in a row undo together, up to 20 of them. A count over 1, text of several characters, or an input method's commit, is an undo step of its own. A negative N signals an error.\n\nWith `electric-pair-mode` on, a bracket or quote typed once brings its closer, the cursor between; typed over a region it wraps the region; and a closer typed before one it brought steps over it.",
         args: ArgSpec::Key,
         reach: Reach::Person,
         run: self_insert_command,
@@ -55,7 +59,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-backward-char",
-        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nCharacters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".",
+        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: delete_backward_char,
@@ -93,7 +97,30 @@ pub const COMMANDS: &[Command] = &[
         run: undo_redo,
         state: None,
     },
+    Command {
+        name: "electric-pair-mode",
+        doc: "Toggle typing brackets and quotes in pairs.\n\nA positive prefix argument turns it on, zero or a negative one off. While it is on, `(`, `[` and `{`, and the quotes the buffer's mode pairs, bring their closer, the cursor between; a closer typed before one it brought steps over it; `DEL` between an empty pair deletes both; and an opener typed over a region wraps it. It is on by default; `[editing] auto-pair` in the configuration sets it at start.",
+        args: ArgSpec::Count,
+        reach: Reach::Look,
+        run: electric_pair_mode,
+        state: Some(electric_pair_on),
+    },
 ];
+
+/// Turns typing in pairs on or off as Emacs's minor modes read their argument: none toggles,
+/// a positive one turns it on and zero or a negative one off. Says what it is now.
+fn electric_pair_mode(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    let now = super::minor_mode_on(args, ctx.editor.electric_pair());
+    ctx.editor.set_electric_pair(now);
+    ctx.editor
+        .message(super::minor_mode_said("Electric-Pair", now));
+    Ok(())
+}
+
+/// Whether typed brackets and quotes go in pairs, for a menu's `[x]` (ADR 0117).
+fn electric_pair_on(editor: &Editor) -> bool {
+    editor.electric_pair()
+}
 
 /// Inserts `text` at every cursor of the selected window, `count` times, in place of
 /// the region if it shows. Asks for a redraw if that changes anything.
@@ -154,13 +181,30 @@ fn self_insert_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError
     if input.is_empty() {
         return Err(CommandError::new("No text to insert"));
     }
-    type_text(ctx, input, args.count())?;
+    if !type_paired(ctx, input, args.count())? {
+        type_text(ctx, input, args.count())?;
+    }
     // A closer typed first on its line goes under its opener's line (ADR 0115), and the `/`
     // of an end tag's `</` under its element's line (ADR 0164).
     if matches!(input, "}" | ")" | "]" | "/") {
         ctx.editor.indent_typed_closers()?;
     }
     Ok(())
+}
+
+/// Types `text` as `electric-pair-mode` does (ADR 0218), if it is one character typed once
+/// and pairing changes what it does at a cursor; else says `false`, having changed nothing.
+fn type_paired(ctx: &mut Ctx<'_>, text: &str, count: isize) -> Result<bool, CommandError> {
+    let mut chars = text.chars();
+    let (Some(typed), None, 1) = (chars.next(), chars.next(), count) else {
+        return Ok(false);
+    };
+    ctx.editor.allow_undo_join();
+    let paired = ctx.editor.type_paired(typed)?;
+    if paired {
+        ctx.request_redraw();
+    }
+    Ok(paired)
 }
 
 /// Inserts `text` as typing does: a single character with a count under 2 asks to
@@ -182,10 +226,11 @@ fn insert_full_width_space(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandE
 }
 
 /// Deletes `n` display clusters at every cursor of the selected window, after
-/// it, or before it if `n` is negative. A cursor that cannot pass them all
+/// it, or before it if `n` is negative; with `pairs` and an `n` of -1, a cursor between an
+/// empty pair deletes both (ADR 0218). A cursor that cannot pass them all
 /// deletes nothing, as Emacs's `delete-char` does, and the first such cursor's
 /// edge is reported after the others have deleted.
-fn delete_clusters(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
+fn delete_clusters(ctx: &mut Ctx<'_>, n: isize, pairs: bool) -> Result<(), CommandError> {
     let (window, buffer) = ctx.editor.current();
     if let Some(reason) = buffer.read_only() {
         return Err(EditError::ReadOnly(reason).into());
@@ -204,6 +249,14 @@ fn delete_clusters(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
     let mut edits = Vec::with_capacity(window.selections.len());
     let mut edge = None;
     for selection in window.selections.iter() {
+        // Between an empty pair, `DEL` deletes both (ADR 0218): each is one byte.
+        if pairs && n == -1 && ctx.editor.empty_pair_at(selection.cursor) {
+            edits.push(Replacement {
+                range: selection.cursor - 1..selection.cursor + 1,
+                text: "",
+            });
+            continue;
+        }
         let mut moved = *selection;
         // A cluster takes at least a byte, so a count past the buffer's edge
         // needs no walk there.
@@ -260,11 +313,12 @@ fn delete_regions(ctx: &mut Ctx<'_>) -> Result<(), CommandError> {
 }
 
 fn delete_backward_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    delete_clusters(ctx, args.count().saturating_neg())
+    // Only `DEL` deletes a pair (ADR 0218), not `C-d` with a negative count.
+    delete_clusters(ctx, args.count().saturating_neg(), true)
 }
 
 fn delete_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    delete_clusters(ctx, args.count())
+    delete_clusters(ctx, args.count(), false)
 }
 
 fn tab_to_tab_stop(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

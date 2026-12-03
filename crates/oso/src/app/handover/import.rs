@@ -296,6 +296,10 @@ impl App {
         if let Some(on) = state.electric_indent {
             self.editor.set_electric_indent(on);
         }
+        // Whether typed brackets and quotes go in pairs (ADR 0218).
+        if let Some(on) = state.electric_pair {
+            self.editor.set_electric_pair(on);
+        }
         // Before positions, so that what the aids lay out is there first (ADR 0097).
         if let Some(aids) = state.visual_aids {
             self.editor.set_visual_aids(aids);

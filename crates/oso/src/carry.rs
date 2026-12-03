@@ -209,10 +209,6 @@ pub fn export(
         "theme": editor.theme_name(),
         // The visual aids, which nothing else remembers until configuration (ADR 0097).
         "visual_aids": aids_state(editor.visual_aids()),
-        // Whether buffers are highlighted (`global-font-lock-mode`, ADR 0111).
-        "font_lock": editor.font_lock(),
-        // Whether `RET` indents (`electric-indent-mode`, ADR 0115).
-        "electric_indent": editor.electric_indent(),
         "frame": frame.map(|frame| json!({
             "x": frame.position.map(|position| position.0),
             "y": frame.position.map(|position| position.1),
@@ -222,13 +218,24 @@ pub fn export(
         "kills": kills,
         "histories": histories,
     });
+    add_switches(editor, &mut state);
+    add_reviews(editor, &mut state, reviews);
+    fits(&state)?;
+    Ok((state, Exported::new(number, items)))
+}
+
+/// Adds to `state` the editor's switches that nothing else remembers until configuration.
+fn add_switches(editor: &Editor, state: &mut Value) {
+    // Whether buffers are highlighted (`global-font-lock-mode`, ADR 0111).
+    state["font_lock"] = json!(editor.font_lock());
+    // Whether `RET` indents (`electric-indent-mode`, ADR 0115).
+    state["electric_indent"] = json!(editor.electric_indent());
+    // Whether typed brackets and quotes pair (`electric-pair-mode`, ADR 0218).
+    state["electric_pair"] = json!(editor.electric_pair());
     // Said only while off: an instance from before reads the same state (ADR 0194).
     if !editor.spaces_on() {
         state["spaces"] = json!("off");
     }
-    add_reviews(editor, &mut state, reviews);
-    fits(&state)?;
-    Ok((state, Exported::new(number, items)))
 }
 
 /// Adds to `state` the reviews of `shown` its windows show, which open again (ADR 0122, step

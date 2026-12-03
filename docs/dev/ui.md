@@ -1106,6 +1106,23 @@ As Emacs's motion by balanced expressions
   `M-g M-n`, `M-g M-p`), as Emacs's `next-error`.
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
+## Pairs
+
+As Emacs's `electric-pair-mode`, on by default
+([ADR 0218](adr/0218-brackets-and-quotes-typed-in-pairs.md)):
+
+- `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
+  `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby and Bash, never after a letter or in a
+  comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash. No quote pairs inside a
+  string, next to the same quote, or before a letter.
+- A closer typed right before the one an opener brought steps over it. `DEL` between an empty
+  pair deletes both. An opener typed over the region wraps it.
+- Each cursor decides for itself, and one key is one undo step, joined with the typing around it.
+- Not in a terminal, a buffer oso writes, a read-only buffer or a prompt, nor with a count or
+  an input method's commit of other text. `M-x electric-pair-mode` turns it off and on;
+  `[editing] auto-pair = false` starts with it off.
+
 ## Multiple cursors
 
 As multiple-cursors.el ([ADR 0091](adr/0091-multiple-cursor-keys-and-m-y.md)):
@@ -1384,7 +1401,8 @@ step 3):
 - The cursor box goes where the input method's caret is: usually just after the
   preedit, on the text it pushed.
 - The OS candidate window is placed just below the cursor, as in other macOS apps.
-- Each commit undoes as one step.
+- Each commit undoes as one step. A commit of `（` or `「` is typed as it is: only a key or a
+  commit of one ASCII bracket or quote pairs ([ADR 0218](adr/0218-brackets-and-quotes-typed-in-pairs.md)).
 - The IME is switched off automatically in a jump, query-replace's answers, a menu,
   the list of emergency copies and a question, since those use single keys, and in the prompts
   that read a number or a passphrase. In isearch and in

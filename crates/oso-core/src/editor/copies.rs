@@ -395,8 +395,9 @@ impl Editor {
             buffer.commit_recovery(staged, opening, after, verdict);
         }
         self.commit_views(target, views);
-        // A dictation's spans marked text that is gone.
+        // A dictation's spans, and the closers typing brought, marked text that is gone.
         self.forget_dictation_spans(target);
+        self.brought_closers.forget(target);
         for window in &mut self.windows {
             if window.buffer() == target {
                 window.selections = start.clone();
