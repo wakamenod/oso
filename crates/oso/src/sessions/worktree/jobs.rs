@@ -243,6 +243,11 @@ pub enum Asked {
     /// whose branch is not merged removes nothing and ends with [`Report::Checked`], so that the
     /// person is asked (ADR 0220).
     Unasked,
+    /// An orchestrator's `worktree_remove` of a worktree that holds another space's session,
+    /// which the person is asked about whatever its branch (ADR 0221): it removes nothing and
+    /// ends with [`Report::Checked`] once every check holds, unlike [`Asked::Unasked`], which
+    /// ends so only for a branch not merged.
+    Asking,
 }
 
 /// The jobs, run on a pool of their own.

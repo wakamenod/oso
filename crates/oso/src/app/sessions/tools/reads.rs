@@ -55,6 +55,9 @@ struct ListedRow {
     looked: Looked,
     held: Held,
     sessions: Vec<String>,
+    /// For an orchestrator's listing, how many sessions of other spaces are in it: its
+    /// `worktree_remove` asks the person (ADR 0221).
+    others: usize,
 }
 
 impl App {
@@ -357,14 +360,18 @@ impl App {
             Report::Row { looked, .. } => {
                 let path = &looked.listed.path;
                 let held = self.held_at(path);
-                let sessions = match &listing.scope {
-                    Some(space) => self.space_sessions_in(path, space),
-                    None => self.sessions_in(path),
+                let (sessions, others) = match &listing.scope {
+                    Some(space) => (
+                        self.space_sessions_in(path, space),
+                        self.others_counted(path, space),
+                    ),
+                    None => (self.sessions_in(path), 0),
                 };
                 listing.rows.push(ListedRow {
                     looked: *looked,
                     held,
                     sessions,
+                    others,
                 });
             }
             Report::Merged { path, merged, .. } => {
@@ -477,6 +484,15 @@ fn reached<'a>(
         .collect()
 }
 
+/// `count` sessions of other spaces in a worktree, in words.
+fn others_in_it(count: usize) -> String {
+    if count == 1 {
+        "1 session of another space is in it".to_owned()
+    } else {
+        format!("{count} sessions of other spaces are in it")
+    }
+}
+
 fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
     let looked = &row.looked;
     let path: &Path = &looked.listed.path;
@@ -497,15 +513,26 @@ fn worktree_row_json(row: &ListedRow, cut: bool, scoped: bool) -> Value {
         "sessions": row.sessions,
         "other_sessions": looked.external,
         "unsaved_buffers": row.held.unsaved,
-        "removable": removable == Ok(checks::Removal::Merged),
-        // Its branch is not merged: worktree_remove asks the person (ADR 0220).
-        "asks_person": matches!(removable, Ok(checks::Removal::Unmerged(_))),
+        "removable": removable == Ok(checks::Removal::Merged) && row.others == 0,
+        // Its branch is not merged, or sessions of other spaces are in it: worktree_remove
+        // asks the person (ADR 0220).
+        "asks_person": matches!(removable, Ok(checks::Removal::Unmerged(_)))
+            || (removable.is_ok() && row.others > 0),
         // An orchestrator's listing names no session outside its space (Q7).
         "kept_because": match removable {
-            Ok(checks::Removal::Merged) => None,
-            Ok(checks::Removal::Unmerged(unmerged)) => Some(format!(
+            Ok(checks::Removal::Merged) if row.others == 0 => None,
+            Ok(checks::Removal::Merged) => Some(format!(
+                "{}: worktree_remove asks the person",
+                others_in_it(row.others)
+            )),
+            Ok(checks::Removal::Unmerged(unmerged)) if row.others == 0 => Some(format!(
                 "its branch {}: worktree_remove asks the person",
                 unmerged.words
+            )),
+            Ok(checks::Removal::Unmerged(unmerged)) => Some(format!(
+                "its branch {}, and {}: worktree_remove asks the person",
+                unmerged.words,
+                others_in_it(row.others)
             )),
             Err(checks::Check::Busy(_)) if scoped => Some("a session in it is busy".to_owned()),
             Err(checks::Check::Shell(_)) if scoped => {

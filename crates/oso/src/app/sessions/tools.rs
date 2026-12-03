@@ -34,6 +34,7 @@ use crate::git::printable;
 use crate::sessions::hosted::Hosted;
 use crate::sessions::identity::Origin;
 use crate::sessions::identity::SessionId;
+use crate::sessions::spaces::SpaceId;
 use crate::sessions::tools::{self as rules, Asks, Guard, Tool};
 use crate::sessions::worker::SessionKey;
 use crate::sessions::worktree::jobs::Report;
@@ -204,6 +205,13 @@ impl Caller {
     /// Whether it sees its space's sessions only: an orchestrator, current or not.
     fn scoped(&self) -> bool {
         (self.space.as_ref()).is_some_and(|space| space.role != space::Role::Worker)
+    }
+
+    /// Its space, when it sees that space's sessions only.
+    fn scope(&self) -> Option<&SpaceId> {
+        (self.space.as_ref())
+            .filter(|_| self.scoped())
+            .map(|space| &space.id)
     }
 }
 

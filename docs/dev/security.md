@@ -1451,6 +1451,17 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     the one asked about, and a session ready for review the question did not name. The question
     quotes the names in it and says what `y` does before them ([ADR
     0220](adr/0220-removing-an-unmerged-worktree-asks-the-person.md)).
+  - A space's orchestrator's `worktree_remove` of a worktree that holds a session of another
+    space asks the person the same way, merged or not, naming each such session, its space and
+    what `y` does to it (stopped and archived, archived, or only its directory gone); one that
+    starts, works, needs input, holds a draft, is being stopped or runs a process oso does not
+    know refuses, naming it. A label the frame would cut is asked in a short form that counts
+    the consequences, `?` showing it whole. Its `y` is judged again before the job and as the
+    app clears the worktree, by the caller's space kept with the removal, not its connection: a
+    session of another space the question did not name, or one that runs now though it was
+    named stopped, calls the removal off. A prompt injection's worst is a question to the
+    person; no space is closed ([ADR
+    0221](adr/0221-removing-a-worktree-that-holds-another-spaces-session-asks-the-person.md)).
   - The person's `n` refuses the same call from a session for 60 s. It is kept by session, so a
     new connection does not reset it, and a branch's refusal by the name git resolved it to.
     No count of calls waits for the person ([ADR 0177](adr/0177-no-loop-guard-on-the-session-tools.md)),

@@ -276,23 +276,24 @@ impl App {
     /// only: any other is counted, not named (Q7).
     pub(super) fn space_sessions_in(&self, path: &Path, id: &SpaceId) -> Vec<String> {
         let mut named = self.sessions_in_where(path, |s| self.session_in_space(s, id));
-        let table = self.hosting.table.all();
-        let others = (table.iter())
-            .filter(|s| in_place(&s.directory, path) && !self.session_in_space(s, id))
-            .count();
+        let others = self.others_counted(path, id);
         if others > 0 {
             named.push(format!("{others} outside your space"));
         }
         named
     }
 
-    /// Whether a session outside `caller`'s space, for an orchestrator, is in `path`.
-    pub(super) fn others_in(&self, caller: &Caller, path: &Path) -> bool {
-        let Some(space) = caller.space.as_ref().filter(|_| caller.scoped()) else {
-            return false;
-        };
+    /// How many sessions in the worktree at `path` are outside space `id`, archived ones too.
+    pub(super) fn others_counted(&self, path: &Path, id: &SpaceId) -> usize {
+        self.others_in(id, path).len()
+    }
+
+    /// The sessions in `path` outside space `id`, archived ones too.
+    pub(super) fn others_in(&self, id: &SpaceId, path: &Path) -> Vec<&Hosted> {
         let table = self.hosting.table.all();
-        (table.iter()).any(|s| in_place(&s.directory, path) && !self.session_in_space(s, &space.id))
+        (table.iter())
+            .filter(|s| in_place(&s.directory, path) && !self.session_in_space(s, id))
+            .collect()
     }
 
     /// Whether `session` is one of space `id`'s.

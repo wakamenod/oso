@@ -30,6 +30,9 @@ pub(in crate::app) struct Question {
     /// What the refusal is kept for: the branch, or the directory.
     pub(super) target: String,
     pub(super) label: String,
+    /// What is asked instead of `label` when the frame would cut `label` with `…`: the same
+    /// consequences, counted, whose names `?` gives (ADR 0221).
+    pub(super) short: Option<String>,
     /// What `?` shows.
     pub(super) details: String,
     pub(super) plan: Plan,
@@ -42,8 +45,30 @@ impl App {
     pub(super) fn queue_question(
         &mut self,
         pending: Pending,
-        (caller, target): (SessionId, String),
+        ids: (SessionId, String),
         (label, details): (String, String),
+        plan: Plan,
+    ) {
+        self.queue_asked(pending, ids, (label, None, details), plan);
+    }
+
+    /// As [`App::queue_question`], asking `short` instead of `label` if the frame would cut
+    /// `label` when the question opens.
+    pub(super) fn queue_question_or_short(
+        &mut self,
+        pending: Pending,
+        ids: (SessionId, String),
+        (label, short, details): (String, String, String),
+        plan: Plan,
+    ) {
+        self.queue_asked(pending, ids, (label, Some(short), details), plan);
+    }
+
+    fn queue_asked(
+        &mut self,
+        pending: Pending,
+        (caller, target): (SessionId, String),
+        (label, short, details): (String, Option<String>, String),
         plan: Plan,
     ) {
         self.hosting.tools.question = Some(Question {
@@ -51,6 +76,7 @@ impl App {
             caller,
             target,
             label,
+            short,
             details,
             plan,
             asked: None,
@@ -69,7 +95,17 @@ impl App {
                 if !self.agent_question_may_open() {
                     return;
                 }
-                let label = question.label.clone();
+                let label = match &question.short {
+                    Some(short)
+                        if !(self.editor).agent_question_fits(
+                            &question.label,
+                            crate::app::agent::AGENT_VERBS,
+                        ) =>
+                    {
+                        short.clone()
+                    }
+                    _ => question.label.clone(),
+                };
                 match self.editor.ask_for_agent(
                     label,
                     "agent-channel-allow",
