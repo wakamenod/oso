@@ -128,6 +128,15 @@ fn quotes_pair_as_each_mode_quotes() {
         (Mode::Markdown, "|", "\"", "\"|\""),
         (Mode::Fundamental, "|", "\"", "\"|\""),
         (Mode::Fundamental, "|", "`", "`|"),
+        // The messages read as Markdown pair it too, but a native session's answer does not.
+        (Mode::GitCommit, "|", "`", "`|`"),
+        (Mode::GitPrMessage, "|", "`", "`|`"),
+        (Mode::ReviewMessage, "|", "`", "`|`"),
+        (Mode::Composer, "|", "`", "`|`"),
+        (Mode::Brief, "|", "`", "`|`"),
+        (Mode::GitCommit, "see|", "`", "see`|"),
+        (Mode::GitCommit, "|", "'", "'|"),
+        (Mode::Answer, "|", "`", "`|"),
         (Mode::Composer, "|", "'", "'|"),
         (Mode::Latex, "|", "\"", "\"|"),
         // After a word's character, `'` and `` ` `` stay single.

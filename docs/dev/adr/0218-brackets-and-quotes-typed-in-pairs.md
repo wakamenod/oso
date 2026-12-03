@@ -1,6 +1,6 @@
 # 0218. Brackets and quotes typed in pairs
 
-- Status: Accepted
+- Status: Accepted; "Backticks in messages, as amended" (2026-12-03)
 - Date: 2026-12-03
 
 ## Context
@@ -158,3 +158,17 @@ on a line still reindents it (Q5); one stepped over is already in place.
   file name, a regexp or a command's name more than code.
 - **Waiting with the region's wrap.** It costs little next to pairing, and both `electric-pair-mode`
   and smartparens do it.
+
+## Backticks in messages, as amended
+
+Amended on 2026-12-03, by the author's choice, put through the coordinator. As first decided,
+`` ` `` paired only in Markdown and the languages that quote with it. But a commit's message, a
+pull request's, a review's message to a session, a native session's composer and a worktree
+session's brief are read as Markdown by GitHub or Claude, and code in them is quoted with
+backticks. Typed there, a backtick went in alone.
+
+Now `` ` `` also pairs in those modes: Git Commit, the pull request's message, the review's
+message, the composer and the brief. The other rules stay: not after or before a word's
+character, nor after the same backtick, so `` see`foo` `` and a fence's three backticks type as
+before. `'` still never pairs there, and Fundamental and a native session's answer still pair
+`"` and the brackets only.
