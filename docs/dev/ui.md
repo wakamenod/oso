@@ -1114,8 +1114,9 @@ As Emacs's `electric-pair-mode`, on by default
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
   HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby and Bash, never after a letter or in a
-  comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash. No quote pairs inside a
-  string, next to the same quote, or before a letter.
+  comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
+  a pull request's and a review's message, a session's composer and a brief. No quote pairs
+  inside a string, next to the same quote, or before a letter.
 - A closer typed right before the one an opener brought steps over it. `DEL` between an empty
   pair deletes both. An opener typed over the region wraps it.
 - Each cursor decides for itself, and one key is one undo step, joined with the typing around it.

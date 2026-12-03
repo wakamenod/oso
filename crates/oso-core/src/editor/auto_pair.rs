@@ -50,7 +50,9 @@ impl Quotes {
 /// What a buffer in `mode` pairs, or `None` if it pairs nothing: a terminal, a list oso
 /// writes, and every other buffer whose text is not the person's to type. `'` pairs only in
 /// languages whose strings or characters it delimits, never in Rust or Swift (lifetimes,
-/// characters) or in prose, where it is an apostrophe; `` ` `` only where it quotes code. The
+/// characters) or in prose, where it is an apostrophe; `` ` `` only where it quotes code: in
+/// those languages, and in Markdown and the messages read as Markdown (a commit's, a pull
+/// request's, a review's, a composer's and a brief). The
 /// quotes that make strings for expressions are `sexp`'s lexer's own table, which answers
 /// another question: a new language goes in both.
 fn quotes(mode: Mode) -> Option<Quotes> {
@@ -67,6 +69,10 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         double: true,
         ..Quotes::NONE
     };
+    let markdown = Quotes {
+        backtick: true,
+        ..prose
+    };
     match mode {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
         Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml | Mode::C | Mode::Cpp => Some(code),
@@ -74,17 +80,14 @@ fn quotes(mode: Mode) -> Option<Quotes> {
             Some(backticks)
         }
         // A plan is Markdown (ADR 0165, part 3d).
-        Mode::Markdown | Mode::Plan => Some(Quotes {
-            backtick: true,
-            ..prose
-        }),
-        Mode::Fundamental
-        | Mode::Brief
+        Mode::Markdown | Mode::Plan => Some(markdown),
+        // Messages that GitHub or Claude read as Markdown (ADR 0218, amended 2026-12-03).
+        Mode::Brief
         | Mode::Composer
-        | Mode::Answer
         | Mode::GitCommit
         | Mode::GitPrMessage
-        | Mode::ReviewMessage => Some(prose),
+        | Mode::ReviewMessage => Some(markdown),
+        Mode::Fundamental | Mode::Answer => Some(prose),
         // TeX quotes with `` and '', and `"` is no quote there.
         Mode::Latex => Some(Quotes::NONE),
         Mode::CopyList
