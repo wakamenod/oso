@@ -2,9 +2,9 @@
 //! holds Shift in its character, so a character is sent as its text with the key and the
 //! unshifted character it has on a US layout, Shift marked as used for the text; a character
 //! outside ASCII has no key, only its text. Named keys keep Shift. Meta, Command on macOS, is
-//! sent as Alt; Super as the library's super. Without the kitty keyboard protocol, `C-i` is
-//! sent as `TAB`, the tab a terminal has always sent for it, where the library would send a
-//! `CSI u` form most programs do not read (ADR 0214).
+//! sent as Alt; Super as the library's super. Without the kitty keyboard protocol, `C-i`, `C-m`
+//! and `C-[` are sent as `TAB`, `RET` and `ESC`, the bytes a terminal has always sent for
+//! them, where the library would send a `CSI u` form most programs do not read (ADR 0214).
 //!
 //! Must not depend on: the policy or the thread. This file is safe code over `ffi`'s
 //! constants.
@@ -55,7 +55,7 @@ pub(super) fn mods(modifiers: Modifiers) -> ffi::Mods {
 /// The key event for `press`, in the legacy encoding unless a program pushed kitty keyboard
 /// flags (`kitty`).
 pub(super) fn input(press: KeyPress, kitty: bool) -> KeyInput {
-    let press = if kitty { press } else { tab_for_c_i(press) };
+    let press = if kitty { press } else { legacy_named(press) };
     let mods = mods(press.modifiers);
     let mut input = KeyInput {
         key: ffi::KEY_UNIDENTIFIED,
@@ -81,18 +81,22 @@ pub(super) fn input(press: KeyPress, kitty: bool) -> KeyInput {
     input
 }
 
-/// `press` with `C-i`, and `C-M-i`, as `TAB` and `M-TAB`: Control on `i` is the tab.
-fn tab_for_c_i(press: KeyPress) -> KeyPress {
+/// `press` with `C-i`, `C-m` and `C-[` as `TAB`, `RET` and `ESC`, with Meta if it is held:
+/// Control on those keys types the tab, the carriage return and the escape.
+fn legacy_named(press: KeyPress) -> KeyPress {
     let control_meta = Modifiers::CONTROL | Modifiers::META;
-    let c_i = press.key == Key::Char('i')
-        && press.modifiers.contains(Modifiers::CONTROL)
-        && control_meta.contains(press.modifiers);
-    if !c_i {
+    if !press.modifiers.contains(Modifiers::CONTROL) || !control_meta.contains(press.modifiers) {
         return press;
     }
+    let named = match press.key {
+        Key::Char('i') => NamedKey::Tab,
+        Key::Char('m') => NamedKey::Return,
+        Key::Char('[') => NamedKey::Escape,
+        _ => return press,
+    };
     KeyPress {
         modifiers: press.modifiers.without(Modifiers::CONTROL),
-        key: Key::Named(NamedKey::Tab),
+        key: Key::Named(named),
     }
 }
 

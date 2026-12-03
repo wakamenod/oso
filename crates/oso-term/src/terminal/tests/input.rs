@@ -53,6 +53,21 @@ fn keys_are_encoded_against_the_programs_modes() {
 }
 
 #[test]
+fn c_bracket_c_m_and_c_i_reach_a_program_in_vim_s_modes_as_esc_ret_and_tab() {
+    // The modes vim sets in xterm: application cursor keys and keypad, and modifyOtherKeys at
+    // level 2 (ADR 0214).
+    let mut seen = ready("\\033[?1h\\033=\\033[>4;2m", 3);
+    key(&seen, "C-[");
+    key(&seen, "C-m");
+    key(&seen, "C-i");
+    got(&mut seen, "1b0d09");
+    // A program that pushed the kitty keyboard flags gets them apart from the named keys.
+    let mut seen = ready("\\033[>1u", 7);
+    key(&seen, "C-[");
+    got(&mut seen, "1b5b39313b3575");
+}
+
+#[test]
 fn a_paste_goes_in_brackets_while_the_program_asks() {
     let mut seen = ready("\\033[?2004h", 15);
     let text = "a\r\nb\x1b".to_owned();

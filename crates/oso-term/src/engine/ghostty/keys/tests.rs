@@ -50,9 +50,14 @@ fn control_and_meta_in_the_legacy_encoding() {
     let mut e = engine(80, 24);
     sends(&mut e, "C-a", b"\x01");
     sends(&mut e, "C-c", b"\x03");
-    // `C-i` is the tab, as a terminal has always sent it, and Emacs reads it (ADR 0214).
+    // `C-i`, `C-m` and `C-[` are the tab, the carriage return and the escape, as a terminal
+    // has always sent them, and Emacs reads them (ADR 0214).
     sends(&mut e, "C-i", b"\t");
     sends(&mut e, "C-M-i", b"\x1b\t");
+    sends(&mut e, "C-m", b"\r");
+    sends(&mut e, "C-M-m", b"\x1b\r");
+    sends(&mut e, "C-[", b"\x1b");
+    sends(&mut e, "C-M-[", b"\x1b\x1b");
     sends(&mut e, "C-SPC", b"\x00");
     sends(&mut e, "M-b", b"\x1bb");
     sends(&mut e, "M-B", b"\x1bB");
@@ -111,8 +116,11 @@ fn return_with_shift_or_control_in_the_kitty_protocol() {
     sends(&mut e, "A", b"A");
     sends(&mut e, "あ", "あ".as_bytes());
     sends(&mut e, "C-a", b"\x1b[97;5u");
-    // The kitty protocol tells `C-i` from `TAB`, for a program that asks for it.
+    // The kitty protocol tells `C-i`, `C-m` and `C-[` from `TAB`, `RET` and `ESC`, for a
+    // program that asks for it.
     sends(&mut e, "C-i", b"\x1b[105;5u");
+    sends(&mut e, "C-m", b"\x1b[109;5u");
+    sends(&mut e, "C-[", b"\x1b[91;5u");
     sends(&mut e, "M-b", b"\x1b[98;3u");
     e.feed(b"\x1b[<u\x1b[>31u");
     sends(&mut e, "S-RET", b"\x1b[13;2u");
@@ -123,4 +131,23 @@ fn return_with_shift_or_control_in_the_kitty_protocol() {
     e.feed(b"\x1b[<u");
     sends(&mut e, "S-RET", b"\x1b[27;2;13~");
     sends(&mut e, "C-a", b"\x01");
+    sends(&mut e, "C-[", b"\x1b");
+}
+
+#[test]
+fn c_i_c_m_and_c_bracket_send_what_tab_ret_and_esc_do_under_vim_s_modes() {
+    // The modes vim sets in xterm: application cursor keys and keypad, then modifyOtherKeys
+    // at level 2 (its `t_ks` and `t_TI`). In each, `C-[` must leave insert mode as `ESC` does.
+    let mut e = engine(80, 24);
+    for modes in [&b""[..], b"\x1b[?1h\x1b=", b"\x1b[>4;2m"] {
+        e.feed(modes);
+        for (control, named) in [("C-i", "TAB"), ("C-m", "RET"), ("C-[", "ESC")] {
+            let named_bytes = encode(&mut e, named);
+            sends(&mut e, control, &named_bytes);
+        }
+    }
+    let mut e = engine(80, 24);
+    e.feed(b"\x1b[?1h\x1b=\x1b[>4;2m");
+    sends(&mut e, "C-[", b"\x1b");
+    sends(&mut e, "C-m", b"\r");
 }
