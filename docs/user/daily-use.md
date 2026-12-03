@@ -935,6 +935,7 @@ tools besides oso's editing ones:
 | `worktree_list` | List the repository's worktrees, as `M-x worktree-list` does. |
 | `worktree_remove` | Remove a finished worktree, under the same rules as `M-x worktree-remove`. |
 | `space_status` | Read the session's issue space: its repositories, their trust, the orchestrator's name, its sessions. |
+| `space_close` | Close an open space by its name, as `space-close` does: its idle sessions stop, the space is archived, and its worktrees, branches, directory and conversations stay; `space-reopen` opens it again. Asks nothing; the echo area says which session closed which space. Refused, naming the session, while one of the space's sessions works, needs input, has text in its input box or still runs a shell in the background. A session closing its own space closes it once its turn ends, checked again then; such a close is dropped if the turn does not end within 10 minutes, or if you turn the agent channel off or oso restarts. |
 | `draft_set` | Give back the commit message draft `C-c C-d` asked for. It goes in your message buffer; nothing is committed. |
 
 A tool that starts a session, or adds a repository to a space, asks you in oso first. The question names the session that asks

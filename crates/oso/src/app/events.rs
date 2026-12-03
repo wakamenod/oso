@@ -154,6 +154,7 @@ impl App {
             UserEvent::Adoptable(found) => self.adoptable_found(*found),
             UserEvent::MoveLooked(token, found) => self.move_looked(token, *found),
             UserEvent::ArchiveLooked(token, found) => self.archive_looked(token, *found),
+            UserEvent::SpaceCloseLooked(token, found) => self.space_close_looked(token, found),
             UserEvent::MoveWaited(token, step) => self.move_waited(token, step),
             UserEvent::SessionChanges(key, changed) => self.session_changes(key, changed),
             UserEvent::Worktree(report) => self.worktree_reported(event_loop, *report),
@@ -238,6 +239,7 @@ impl App {
         self.review_watch_due();
         self.review_ask_due();
         self.add_dirs_due(std::time::Instant::now());
+        self.space_closes_due();
         self.held_starts_due();
         self.sync_restart_resumes();
         self.stopped_pasts_due();

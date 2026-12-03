@@ -35,6 +35,8 @@
 //! - `session_answer`: `{"session": "ID or name", "request": "r17", "tool": "Edit", "answer":
 //!   "allow", "reason": "…"}`, a space's orchestrator's answer to the request a native worker
 //!   of its space shows the person; `reason` is a deny's, and optional (ADR 0186).
+//! - `space_close`: `{"space": "fix-login"}`, an open space to close, by the name the person
+//!   sees or its slug, as `space_status` gives them (ADR 0219).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -44,7 +46,7 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, only, short};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 14] = [
+pub const METHODS: [&str; 15] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -59,6 +61,7 @@ pub const METHODS: [&str; 14] = [
     "space_add_repo",
     "session_archive",
     "session_answer",
+    "space_close",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -69,6 +72,9 @@ pub const MAX_NAME: usize = 255;
 pub const MAX_DRAFT: usize = 16 * 1024;
 /// The longest space name taken, in bytes, as a space's name is (ADR 0136).
 pub const MAX_SPACE_NAME: usize = 48;
+/// The longest name a space is called by taken, in bytes, as the person's name for one is
+/// (ADR 0159).
+pub const MAX_SPACE_LABEL: usize = 100;
 /// The longest request id taken, in bytes.
 const MAX_ID: usize = 64;
 /// The most directories a call's `with_dirs` names.
@@ -163,6 +169,10 @@ pub enum Call {
         answer: String,
         reason: Option<String>,
     },
+    /// An open space to close, by the name the person sees or its slug (ADR 0219).
+    SpaceClose {
+        space: String,
+    },
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -214,18 +224,21 @@ impl Call {
             Self::SpaceAddRepo { .. } => "space_add_repo",
             Self::Archive { .. } => "session_archive",
             Self::Answer { .. } => "session_answer",
+            Self::SpaceClose { .. } => "space_close",
         }
     }
 
     /// How long the server holds its reply.
     pub fn hold(&self) -> Hold {
         match self {
+            // `space_close` waits at most for a short look at Claude Code's registry (ADR 0219).
             Self::List { .. }
             | Self::State { .. }
             | Self::SpaceStatus
             | Self::DraftSet { .. }
             | Self::Rename { .. }
-            | Self::Answer { .. } => Hold::Usual,
+            | Self::Answer { .. }
+            | Self::SpaceClose { .. } => Hold::Usual,
             Self::WorktreeList { .. } | Self::WorktreeRemove { .. } => Hold::Job(JOB_REPLY_WITHIN),
             // An archive that stops a session may ask (ADR 0179).
             Self::StartWorktree { .. }
@@ -303,6 +316,9 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
             .and_then(|()| text(params, method, "session", MAX_NAME))
             .map(|session| Call::Archive { session }),
         "session_answer" => parse_answer(params),
+        "space_close" => only(params, method, &["space"])
+            .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
+            .map(|space| Call::SpaceClose { space }),
         _ => return None,
     })
 }
@@ -575,12 +591,25 @@ mod tests {
                 "session_answer",
                 json!({ "session": "api", "request": "r1", "tool": "Edit", "answer": "allow" }),
             ),
+            call("space_close", json!({ "space": "fix-login" })),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
             assert_eq!(call.unwrap().name(), method);
         }
         assert!(parse("state", &Map::new()).is_none());
+    }
+
+    /// A space is named by the name the person sees, up to its 100 bytes, or by its slug, and
+    /// by nothing else (ADR 0219).
+    #[test]
+    fn a_close_names_one_space_within_a_label_s_bytes() {
+        let close = call("space_close", json!({ "space": "ログイン 🔧" })).unwrap();
+        assert!(matches!(close, Call::SpaceClose { space } if space == "ログイン 🔧"));
+        let long = "a".repeat(super::MAX_SPACE_LABEL + 1);
+        assert!(call("space_close", json!({ "space": long })).is_err());
+        assert!(call("space_close", json!({})).is_err());
+        assert!(call("space_close", json!({ "space": "x", "force": true })).is_err());
     }
 
     #[test]
@@ -896,6 +925,8 @@ mod tests {
         let abs = std::env::temp_dir().join("web").display().to_string();
         let adding = call("space_add_repo", json!({ "path": abs })).unwrap();
         assert_eq!(adding.hold(), Hold::Person, "it may ask");
+        let close = call("space_close", json!({ "space": "fix-login" })).unwrap();
+        assert_eq!(close.hold(), Hold::Usual, "it asks nothing");
         assert!(matches!(
             call("worktree_list", json!({})).unwrap().hold(),
             Hold::Job(_)

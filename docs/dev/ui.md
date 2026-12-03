@@ -1958,7 +1958,12 @@ a switch made with its command stands until that setting changes in the file
   `space-close` (`C-c a S` `c`) reads the open space to close, the one in front first, so that
   `RET` alone closes it; closing another leaves the front, its windows and the selected window
   as they are, and a refusal names the session at work and the space
-  ([ADR 0136](adr/0136-issue-spaces.md)).
+  ([ADR 0136](adr/0136-issue-spaces.md)). An agent's `space_close` closes one the same way, but
+  also refuses while a session still runs a shell in the background or holds text in its input
+  box, and waits while the person types; and the echo area says `Agent: session "X" closed space
+  "Y"; space-reopen opens it again`; for the agent's own space, first that it `closes space
+  "Y" once its turn ends`, then that it closed it `after its turn`, or why that close was
+  dropped ([ADR 0219](adr/0219-agents-close-spaces.md)).
   `C-c a z` (`space-zoom`) shows the selected window alone, and back. Under `oso dev`, a
   restart keeps only the windows in front: the other spaces' windows go, and a zoomed
   window stays alone.
