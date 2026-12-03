@@ -2,7 +2,8 @@
 //! browser: an address to read, with the history as its completion, and to open in a new page
 //! or in a page (B4a), a page to load again, back or forward, or to stop, its address to copy,
 //! the history to forget, the next key to send to it as it is (B3a), an Edit menu item to do in
-//! it, a scroll as Vimium's keys do, link hints with the letters typed at them (B4b), its updater to look for a new CEF build
+//! it, a scroll as Vimium's keys do, link hints with the letters typed at them (B4b), a string to
+//! find in it and the steps of the find, its updater to look for a new CEF build
 //! now rather than at its next daily check, and, for installing a build (step B7b), the
 //! question, its answer, and a rollback; an extension's page to choose and open (B5); and the
 //! list of the open pages, with what its keys do.
@@ -96,6 +97,15 @@ pub enum BrowserRequest {
     AgentSitesPrompt,
     /// Forget the host the prompt's row names: agents are asked again before they open it.
     ForgetAgentSite(String),
+    /// Read a string to find in the page buffer's page, finding it as it is typed, forward or
+    /// `backward` from the top of its view (`browser-find`, `browser-find-backward`).
+    Find { page: BufferId, backward: bool },
+    /// Go to the next match of the find under way, or with `backward` to the one before
+    /// (`C-s` and `C-r` in its prompt).
+    FindStep { backward: bool },
+    /// End the find under way where it is, its match selected: the prompt gave `typed`
+    /// (`RET`).
+    FindDone(String),
     /// Show the list of the open pages, `*Pages*`, in a buffer float (`browser-list-pages`).
     ListPages,
     /// Do `act` in that list, while its float shows.

@@ -1,5 +1,5 @@
-//! Migemo on the editor (ADR 0116), for isearch and jumps, and the dictionary for a project's
-//! search and completion: the `[search] migemo` setting,
+//! Migemo on the editor (ADR 0116), for isearch and jumps, the strings a web page's find looks
+//! for (ADR 0206), and the dictionary for a project's search and completion: the `[search] migemo` setting,
 //! the dictionary the host read, what a string looks for, migemo's needle or the literal
 //! string, and the needles of the last romaji strings, so `DEL`, a repeat and `C-s C-s`
 //! compile no pattern again.
@@ -189,6 +189,35 @@ impl Migemo {
     }
 }
 
+/// The most strings a web page's find looks for besides a dictionary's words, and the most
+/// bytes they take with the words: past them, the words go, and past them without the words,
+/// the string is looked for as it is.
+const PAGE_FIND_STRINGS: (usize, usize) = (1024, 64 * 1024);
+
+/// The most strings a web page's find looks for, the words included, as many as its script
+/// takes: past it, the words go.
+const PAGE_FIND_MOST: usize = 2048;
+
+/// What a web page's find looks for (ADR 0206, "Find in a page"): strings, each matched as it
+/// is, any of them, ignoring case or not. `Debug` prints none of them (ADR 0044).
+#[derive(Clone, PartialEq, Eq)]
+pub struct PageFind {
+    /// The strings, at most 1,024 besides a dictionary's words, 2,048 in all and 64 KiB in
+    /// all, none empty.
+    pub strings: Vec<Box<str>>,
+    /// Whether case is ignored: unless the string typed holds an upper-case letter.
+    pub ignore_case: bool,
+}
+
+impl fmt::Debug for PageFind {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PageFind")
+            .field("strings", &self.strings.len())
+            .field("ignore_case", &self.ignore_case)
+            .finish()
+    }
+}
+
 impl Editor {
     /// Whether a search starts with migemo on, as `[search] migemo` says (ADR 0116). A search
     /// under way keeps what it has.
@@ -222,6 +251,51 @@ impl Editor {
         self.migemo.starts_on
     }
 
+    /// What a web page's find for `string` looks for (ADR 0206, "Find in a page"), as isearch
+    /// would: with the setting on, romaji that gives kana looks for every string migemo's
+    /// pattern matches, a dictionary's words among them while they fit, else the string as it
+    /// is; with smart case. `None` for an empty string. As for isearch, it asks the host for
+    /// the person's dictionary only while no buffer that may hold secrets is shown, nor was
+    /// when the prompt it was typed in opened (ADR 0044).
+    pub fn page_find(&mut self, string: &str) -> Option<PageFind> {
+        if string.is_empty() {
+            return None;
+        }
+        let ignore_case = !search::smart_case(string);
+        let literal = || PageFind {
+            strings: vec![string.into()],
+            ignore_case,
+        };
+        if !self.migemo.starts_on {
+            return Some(literal());
+        }
+        let Some(romaji) = migemo::Romaji::new(string) else {
+            return Some(literal());
+        };
+        let words = match self.migemo.dictionary.as_deref() {
+            Some(dictionary) => {
+                dictionary
+                    .pattern_words_with_budget(&romaji, migemo::Budget::PATTERN)
+                    .0
+            }
+            None => {
+                let around = self
+                    .prompt()
+                    .is_some_and(crate::minibuffer::Prompt::around_secret);
+                self.migemo
+                    .wanted_without(Cache::unless(around || self.shows_secret()));
+                Vec::new()
+            }
+        };
+        let strings = migemo::alternatives(string, &words, PAGE_FIND_STRINGS)
+            .filter(|strings| strings.len() <= PAGE_FIND_MOST)
+            .or_else(|| migemo::alternatives(string, &[], PAGE_FIND_STRINGS));
+        Some(strings.map_or_else(literal, |strings| PageFind {
+            strings: strings.into_iter().filter(|s| !s.is_empty()).collect(),
+            ignore_case,
+        }))
+    }
+
     /// What a jump's `string` looks for (ADR 0116): migemo's needle if the setting is on and
     /// the string is romaji that gives kana, else the literal string, with smart case. `None`
     /// for an empty string. The needle is kept unless a buffer that may hold secrets shows
@@ -233,5 +307,46 @@ impl Editor {
         (self.migemo)
             .string_needle(string, case_sensitive, on, cache)
             .map(Sought::into_needle)
+    }
+}
+
+#[cfg(test)]
+mod page_find_tests {
+    use crate::editor::Editor;
+
+    #[test]
+    fn a_page_s_find_looks_for_migemo_s_strings_or_the_string_with_smart_case() {
+        let mut editor = Editor::default();
+        assert_eq!(editor.page_find(""), None);
+        let found = editor.page_find("kana").unwrap();
+        assert!(found.ignore_case);
+        for wanted in ["kana", "かな", "カナ", "ｶﾅ", "ｋａｎａ"] {
+            assert!(
+                found.strings.iter().any(|s| &**s == wanted),
+                "{wanted} in {:?}",
+                found.strings
+            );
+        }
+        // With no dictionary, the host is asked for the person's, but not around a secret.
+        assert!(editor.take_migemo_dictionary_wanted());
+        let secret = editor.add_buffer(super::super::test_buffers::secret_buffer());
+        editor.show(secret);
+        assert!(editor.shows_secret());
+        assert!(editor.page_find("kana").is_some());
+        assert!(!editor.take_migemo_dictionary_wanted());
+        // Not romaji, or a letter that starts no spelling: the string as it is.
+        let upper = editor.page_find("Kana").unwrap();
+        assert!(!upper.ignore_case);
+        assert_eq!(upper.strings, vec!["Kana".into()]);
+        let word = editor.page_find("struct").unwrap();
+        assert_eq!(word.strings, vec!["struct".into()]);
+        // With the setting off, romaji too.
+        editor.set_migemo(false);
+        assert_eq!(
+            editor.page_find("kana").unwrap().strings,
+            vec!["kana".into()]
+        );
+        // Debug prints none of them (ADR 0044).
+        assert!(!format!("{upper:?}").contains("Kana"));
     }
 }

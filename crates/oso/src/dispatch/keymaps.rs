@@ -1,5 +1,6 @@
 //! The keymaps a dispatcher holds, and which of them are active at a moment: a prefix
-//! argument's, the layer `C-x TAB` opens, a prompt's, a completion's, a review comment's
+//! argument's, the layer `C-x TAB` opens, a prompt's, a web page's find's prompt's (ADR 0206),
+//! a completion's, a review comment's
 //! draft's or a question's, a jump's, isearch's, the `lsp` minor mode's in a buffer a language
 //! server follows, a mode's, a session's terminal's with the user's `[keys.session]` over it,
 //! the user's and the global one (ADR 0034, ADR 0072, ADR 0076, ADR 0082, ADR 0108, ADR 0115,
@@ -16,7 +17,7 @@ use oso_core::command::{CommandId, Prefix, Registry};
 use oso_core::editor::Editor;
 use oso_core::key::KeyPress;
 use oso_core::keymap::{CANCEL, Keymap, Layers, is_cancel};
-use oso_core::minibuffer::Kind;
+use oso_core::minibuffer::{Kind, PromptId};
 
 use crate::bindings;
 
@@ -57,6 +58,10 @@ pub(super) struct Keymaps {
     /// B4b), and whether they are.
     pub(super) hints: Keymap,
     pub(super) hinting: bool,
+    /// The keys of a page's find's prompt, with the minibuffer's, above the global ones
+    /// (ADR 0206, "Find in a page"), and the prompt, while it is open.
+    pub(super) page_find: Keymap,
+    pub(super) finding: Option<PromptId>,
     /// The keys of the layer `C-x TAB` opens, first while it is open (ADR 0115).
     pub(super) rigid: Keymap,
     /// The commands the layer runs rather than closes for.
@@ -114,6 +119,8 @@ impl Keymaps {
             replace: bindings::replace_keymap(registry),
             hints: bindings::hints_keymap(registry),
             hinting: false,
+            page_find: bindings::page_find_keymap(registry),
+            finding: None,
             rigid: bindings::rigid_keymap(registry),
             rigid_commands: bindings::rigid_commands(registry),
             popup,
@@ -148,6 +155,8 @@ impl Keymaps {
             replace,
             hints,
             hinting: _,
+            page_find,
+            finding: _,
             rigid,
             rigid_commands: _,
             popup: [popup, popup_moved],
@@ -177,6 +186,7 @@ impl Keymaps {
             jump,
             replace,
             hints,
+            page_find,
             rigid,
             popup,
             popup_moved,
@@ -309,6 +319,8 @@ impl Keymaps {
                 Kind::Draft => Some(&self.draft),
                 // The calendar's keys move its day (ADR 0193).
                 Kind::Date { .. } => Some(&self.date),
+                // A page's find's `C-s` and `C-r` (ADR 0206).
+                Kind::Text { .. } if self.finding == Some(prompt.id()) => Some(&self.page_find),
                 _ => Some(&self.minibuffer),
             }
         } else {

@@ -8,7 +8,9 @@
 
 mod agent_sessions;
 mod browser;
-pub use browser::{hints_keymap, page_keymap, page_list_keymap, page_text_keymap};
+pub use browser::{
+    hints_keymap, page_find_keymap, page_keymap, page_list_keymap, page_text_keymap,
+};
 mod buffer_float;
 mod buffers;
 mod calendar;
@@ -151,16 +153,7 @@ pub fn prefix_keymaps(registry: &Registry) -> (Keymap, Keymap) {
 /// as in tests that bring their own.
 pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
     let keymap = |table: &[(&str, &str)]| Keymap::from_table(registry, table).unwrap_or_default();
-    // A prompt of one line leaves the keys that would break it undefined.
-    let one_line = |table: &[(&str, &str)]| {
-        let mut keymap = keymap(table);
-        for keys in minibuffer::UNDEFINED {
-            if let Ok(keys) = keys.parse::<KeySequence>() {
-                let _ = keymap.unbind(&keys.0);
-            }
-        }
-        keymap
-    };
+    let one_line = |table: &[(&str, &str)]| one_line_keymap(registry, table);
     let completing = [minibuffer::MINIBUFFER, complete::COMPLETION].concat();
     let date = [minibuffer::MINIBUFFER, calendar::DATE].concat();
     [
@@ -170,6 +163,18 @@ pub fn prompt_keymaps(registry: &Registry) -> [Keymap; 5] {
         keymap(minibuffer::DRAFT),
         one_line(&date),
     ]
+}
+
+/// The keymap of a prompt of one line, from `table`: it leaves the keys that would break its
+/// line undefined (ADR 0072).
+pub(crate) fn one_line_keymap(registry: &Registry, table: &[(&str, &str)]) -> Keymap {
+    let mut keymap = Keymap::from_table(registry, table).unwrap_or_default();
+    for keys in minibuffer::UNDEFINED {
+        if let Ok(keys) = keys.parse::<KeySequence>() {
+            let _ = keymap.unbind(&keys.0);
+        }
+    }
+    keymap
 }
 
 /// The keymap of a search under way, in place of the others (ADR 0082), with its text

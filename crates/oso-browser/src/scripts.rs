@@ -1,7 +1,8 @@
 //! The fixed scripts oso runs in a page's isolated world, and how each is called (ADR 0206,
 //! "Browsing", B4b): link hints, which label the clickable elements in view, narrow them as the
 //! person types, and say what the one left is; and the page as text (B4c), which reads what it
-//! shows with its links marked; and an agent's acts (B6b), each synthetic, with no user
+//! shows with its links marked; a find in a page ("Find in a page"), which marks the matches of
+//! strings, steps between them and ends; and an agent's acts (B6b), each synthetic, with no user
 //! activation: a click, a field filled, a form sent and a scroll. A script is oso's own text, built in; a call gives it only a
 //! few strings and flags, each escaped as a JSON string ([`json_string`], which `devtools` uses
 //! for what it writes too). The page's scripts cannot reach the world it runs in, only see what
@@ -17,6 +18,20 @@ const TEXT: &str = include_str!("scripts/text.js");
 /// The agent's acts (B6b): an object kept in the isolated world, with `click`, `fill`,
 /// `submit`, `scroll`, `scrollPage` and `viewport`.
 const AGENT: &str = include_str!("scripts/agent.js");
+/// A find in the page ("Find in a page"): an object kept in the isolated world, with `set`,
+/// `step` and `end`.
+const FIND: &str = include_str!("scripts/find.js");
+
+/// The strings a find looks for, any of them, each as it is: what the person typed or what
+/// migemo makes of it. `Debug` prints how many, never what they are.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct FindStrings<'a>(pub &'a [Box<str>]);
+
+impl std::fmt::Debug for FindStrings<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "FindStrings({})", self.0.len())
+    }
+}
 
 /// A call of one of oso's scripts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -69,6 +84,24 @@ pub enum Call<'a> {
     /// The page's view in CSS pixels and its device pixel ratio; answers `{"nonce": …,
     /// "width": …, "height": …, "ratio": …}`.
     AgentViewport { nonce: &'a str },
+    /// Find `strings` in the page's text, ignoring case or not, and mark the matches; the
+    /// current one is the first after the top of the view when the find began, or with
+    /// `backward` the last before it, and is scrolled into view. A `nonce` other than the last
+    /// call's begins a new find, which remembers where the page was scrolled. Answers
+    /// `{"nonce": …, "count": n, "current": i, "more": bool}`, `current` from 1, 0 with no
+    /// match, and `more` when the page's text or its matches were past the script's bounds.
+    FindSet {
+        strings: FindStrings<'a>,
+        ignore_case: bool,
+        backward: bool,
+        nonce: &'a str,
+    },
+    /// Go to the next match, or with `backward` the one before, round the ends; answers as
+    /// [`Call::FindSet`].
+    FindStep { backward: bool, nonce: &'a str },
+    /// End the find: take the marks away, and with `keep` select the current match where the
+    /// page is, else scroll back to where it was when the find began; answers `{}`.
+    FindEnd { keep: bool },
 }
 
 /// `text` as a JSON string, which is also a JavaScript string literal: `"` and `\` escaped,
@@ -112,6 +145,26 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
             (AGENT, format!("scrollPage({down}, {})", json_string(nonce)))
         }
         Call::AgentViewport { nonce } => (AGENT, format!("viewport({})", json_string(nonce))),
+        Call::FindSet {
+            strings,
+            ignore_case,
+            backward,
+            nonce,
+        } => {
+            let strings: Vec<String> = strings.0.iter().map(|s| json_string(s)).collect();
+            (
+                FIND,
+                format!(
+                    "set([{}], {ignore_case}, {backward}, {})",
+                    strings.join(","),
+                    json_string(nonce)
+                ),
+            )
+        }
+        Call::FindStep { backward, nonce } => {
+            (FIND, format!("step({backward}, {})", json_string(nonce)))
+        }
+        Call::FindEnd { keep } => (FIND, format!("end({keep})")),
         Call::AgentClick { .. }
         | Call::AgentFill { .. }
         | Call::AgentSubmit { .. }
@@ -153,7 +206,7 @@ pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Call, HINTS, expression, on_element};
+    use super::{Call, FIND, FindStrings, HINTS, expression, on_element};
 
     #[test]
     fn a_call_is_the_script_then_the_call_with_its_arguments_escaped() {
@@ -206,5 +259,36 @@ mod tests {
         ] {
             assert!(on_element(&call).is_some(), "{call:?}");
         }
+    }
+
+    #[test]
+    fn a_find_s_strings_go_only_in_its_call_escaped_and_debug_prints_none() {
+        let strings: Vec<Box<str>> = vec!["a\"]);alert(1);(\"".into(), "かな".into()];
+        let set = expression(&Call::FindSet {
+            strings: FindStrings(&strings),
+            ignore_case: true,
+            backward: false,
+            nonce: "n1",
+        });
+        assert!(set.starts_with(FIND.trim_end().trim_end_matches(';')));
+        assert!(
+            set.ends_with(r#".set(["a\"]);alert(1);(\"","かな"], true, false, "n1")"#),
+            "{set}"
+        );
+        let none = expression(&Call::FindSet {
+            strings: FindStrings(&[]),
+            ignore_case: false,
+            backward: true,
+            nonce: "n1",
+        });
+        assert!(none.ends_with(r#".set([], false, true, "n1")"#), "{none}");
+        let step = expression(&Call::FindStep {
+            backward: true,
+            nonce: "n2",
+        });
+        assert!(step.contains("osoFind") && step.ends_with(r#".step(true, "n2")"#));
+        assert!(expression(&Call::FindEnd { keep: true }).ends_with(".end(true)"));
+        assert!(on_element(&Call::FindEnd { keep: false }).is_none());
+        assert_eq!(format!("{:?}", FindStrings(&strings)), "FindStrings(2)");
     }
 }

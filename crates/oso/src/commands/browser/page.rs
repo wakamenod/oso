@@ -6,6 +6,8 @@
 //! page (B4a). `f` and `F` label its links for link hints (B4b), whose own keys follow while
 //! they are up. `t` reads its text into a buffer of its own (B4c), whose `RET` follows a link
 //! mark. `&` opens it in Brave (B4f). `a` lends the page to an agent, or ends its loan (B6c).
+//! `/` and `C-s` find a string in it as it is typed, `C-r` backward, `C-s` and `C-r` in a field
+//! too ("Find in a page", whose commands are in [`super::find`]).
 //! The Edit menu's items have the Mac's keys, Command being Meta, in a field or not: `M-c`
 //! copies, `M-v` pastes, `M-a` selects all, `M-z` undoes and `M-Z` redoes; `C-w` cuts, as `M-x`
 //! is oso's. Each is `Person`: it acts on a page, which agents never get.
@@ -41,8 +43,8 @@ pub const LEND_ANSWER: &str = "browser-lend-to";
 /// The command `y` to the host's question whether to lend a page runs.
 pub const LEND_YES: &str = "browser-lend-page-confirmed";
 
-/// The keys of a page buffer, above the global ones. The letters are oso's only while the
-/// page's focus is outside a field; `C-q` and the Edit menu's keys always are
+/// The keys of a page buffer, above the global ones. The letters and `/` are oso's only while
+/// the page's focus is outside a field; `C-q`, `C-s`, `C-r` and the Edit menu's keys always are
 /// (`dispatch::page`).
 pub const KEYS: &[(&str, &str)] = &[
     ("f", "browser-link-hints"),
@@ -63,6 +65,9 @@ pub const KEYS: &[(&str, &str)] = &[
     ("t", "browser-page-text"),
     ("a", "browser-lend-page"),
     ("T", "browser-list-pages"),
+    ("/", "browser-find"),
+    ("C-s", "browser-find"),
+    ("C-r", "browser-find-backward"),
     ("C-q", "browser-quote-key"),
     ("M-c", "browser-copy"),
     ("C-w", "browser-cut"),
@@ -349,7 +354,7 @@ fn selected_page(ctx: &Ctx<'_>) -> Result<BufferId, CommandError> {
 }
 
 /// Asks the host for `request` on the selected page.
-fn ask(
+pub(super) fn ask(
     ctx: &mut Ctx<'_>,
     request: impl FnOnce(BufferId) -> BrowserRequest,
 ) -> Result<(), CommandError> {

@@ -373,7 +373,11 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Event::Answered`; while they are up, the dispatcher reads every key with their keymap
   (`Keymaps::hints`) and the page does not have the keyboard. A page's text (`app/browser/text.rs`,
   B4c) is read the same way, built into `*Page: TITLE*` on `oso-page-text`, and its marks open
-  links in new pages. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
+  links in new pages. A find in a page (`app/browser/find.rs`, "Find in a page") reads its
+  string in a prompt opened through `Dispatcher::read_for_host`, whose keys are
+  `Keymaps::page_find` while `Dispatcher::set_page_find` names it, and gives the strings
+  `Editor::page_find` makes of it to `oso-browser`'s fixed find script, in an isolated world
+  made the same way. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
   B4e) is held by `oso-browser` with CEF's callback and asked in a prompt opened through
   `Dispatcher::read_for_host` or `Editor::ask` while the page is selected and oso has the
   keyboard; a file's path is checked on `oso-page-file`, and the answer goes back through

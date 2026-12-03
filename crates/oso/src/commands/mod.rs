@@ -110,6 +110,8 @@ const TABLES: &[&[Command]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::page::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browser::find::COMMANDS,
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::page_list::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::answers::COMMANDS,
@@ -903,6 +905,16 @@ mod tests {
         "kmacro-start-macro",
     ];
 
+    /// A page's find, which reads and marks the person's page (ADR 0206, "Find in a page").
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_FIND: [&str; 5] = [
+        "browser-find",
+        "browser-find-backward",
+        "browser-find-next",
+        "browser-find-previous",
+        "browser-find-done",
+    ];
+
     /// The commands the agent channel refuses (ADR 0085). A change here is a change to what an
     /// agent may do in a person's editor, so it shows in review.
     #[test]
@@ -989,6 +1001,8 @@ mod tests {
             "browser-pages-next",
             "browser-pages-previous",
         ]);
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        expected.extend(BROWSER_FIND);
         expected.sort_unstable();
         assert_eq!(person, expected);
     }

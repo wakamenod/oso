@@ -1,5 +1,5 @@
 //! What oso reads of a page's answers when it runs one of its scripts in an isolated world of
-//! the page's main frame (ADR 0206, B4b, B4c): the main frame's id, the value a script gave
+//! the page's main frame (ADR 0206, B4b, B4c, "Find in a page"): the main frame's id, the value a script gave
 //! back, and the word oso gives each session, which every answer must carry, so that an answer
 //! from a world whose script a page wrote is not taken.
 //!
@@ -7,7 +7,7 @@
 
 use serde_json::Value;
 
-/// A word for one session of hints or of a page's text that a page cannot guess: the standard library's hasher,
+/// A word for one session of hints, of a page's text or of a find that a page cannot guess: the standard library's hasher,
 /// whose keys are random for each process, over the time now.
 pub(super) fn nonce() -> String {
     use std::hash::{BuildHasher, Hasher};

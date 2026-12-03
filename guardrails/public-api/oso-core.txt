@@ -1540,6 +1540,12 @@ pub oso_core::editor::BrowserRequest::Edit::page: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::EndLoan(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::ExtensionPage(alloc::string::String)
 pub oso_core::editor::BrowserRequest::ExtensionPrompt
+pub oso_core::editor::BrowserRequest::Find
+pub oso_core::editor::BrowserRequest::Find::backward: bool
+pub oso_core::editor::BrowserRequest::Find::page: oso_core::buffer::BufferId
+pub oso_core::editor::BrowserRequest::FindDone(alloc::string::String)
+pub oso_core::editor::BrowserRequest::FindStep
+pub oso_core::editor::BrowserRequest::FindStep::backward: bool
 pub oso_core::editor::BrowserRequest::FollowPageLink
 pub oso_core::editor::BrowserRequest::FollowPageLink::at: usize
 pub oso_core::editor::BrowserRequest::FollowPageLink::buffer: oso_core::buffer::BufferId
@@ -4078,6 +4084,11 @@ pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::Xre
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::page_find(&mut self, &str) -> core::option::Option<oso_core::editor::PageFind>
+pub fn oso_core::editor::Editor::set_migemo(&mut self, bool)
+pub fn oso_core::editor::Editor::set_migemo_dictionary(&mut self, core::option::Option<alloc::sync::Arc<oso_core::migemo::Dictionary>>)
+pub fn oso_core::editor::Editor::take_migemo_dictionary_wanted(&mut self) -> bool
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::pair_of(&self, oso_core::window::WindowId) -> core::option::Option<oso_core::window::WindowId>
 pub fn oso_core::editor::Editor::pair_window(&mut self, oso_core::frame::Way, oso_core::buffer::BufferId, oso_core::window::RowMap) -> core::result::Result<oso_core::window::WindowId, oso_core::editor::NoPair>
 pub fn oso_core::editor::Editor::set_row_map(&mut self, oso_core::window::WindowId, oso_core::window::RowMap) -> bool
@@ -4125,10 +4136,6 @@ pub fn oso_core::editor::Editor::set_last_scope(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Option<oso_core::project::ProjectId>)
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
-impl oso_core::editor::Editor
-pub fn oso_core::editor::Editor::set_migemo(&mut self, bool)
-pub fn oso_core::editor::Editor::set_migemo_dictionary(&mut self, core::option::Option<alloc::sync::Arc<oso_core::migemo::Dictionary>>)
-pub fn oso_core::editor::Editor::take_migemo_dictionary_wanted(&mut self) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
 impl oso_core::editor::Editor
@@ -4405,6 +4412,17 @@ pub fn oso_core::editor::Over::eq(&self, &oso_core::editor::Over) -> bool
 impl core::fmt::Debug for oso_core::editor::Over
 pub fn oso_core::editor::Over::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::Over
+pub struct oso_core::editor::PageFind
+pub oso_core::editor::PageFind::ignore_case: bool
+pub oso_core::editor::PageFind::strings: alloc::vec::Vec<alloc::boxed::Box<str>>
+impl core::clone::Clone for oso_core::editor::PageFind
+pub fn oso_core::editor::PageFind::clone(&self) -> oso_core::editor::PageFind
+impl core::cmp::Eq for oso_core::editor::PageFind
+impl core::cmp::PartialEq for oso_core::editor::PageFind
+pub fn oso_core::editor::PageFind::eq(&self, &oso_core::editor::PageFind) -> bool
+impl core::fmt::Debug for oso_core::editor::PageFind
+pub fn oso_core::editor::PageFind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::PageFind
 pub struct oso_core::editor::ProjectRequest
 pub oso_core::editor::ProjectRequest::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ProjectRequest::location: std::path::PathBuf

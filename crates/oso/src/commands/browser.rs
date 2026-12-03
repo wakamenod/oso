@@ -10,6 +10,7 @@
 //! editor.
 
 pub(crate) mod answers;
+pub(crate) mod find;
 pub(crate) mod page;
 pub(crate) mod page_list;
 
