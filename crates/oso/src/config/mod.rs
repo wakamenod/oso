@@ -36,6 +36,7 @@ mod outcome;
 mod paths;
 mod problems;
 mod projects;
+mod save;
 mod session_mode;
 mod settings;
 mod source;
@@ -236,7 +237,7 @@ fn apply(
             "theme" => settings.theme = settings::theme(value, themes, found),
             "aids" => settings.aids = settings::aids(value, found),
             "agent-channel" => settings.agent_channel_start = settings::agent_channel(value, found),
-            "save" => settings.save = settings::save(value, found),
+            "save" => settings.save = save::save(value, found),
             "search" => settings.search = settings::search(value, found),
             "jump" => settings.jump = settings::jump(value, found),
             "indent" => settings.indent = indentation::indent(value, found),

@@ -296,6 +296,8 @@ fn editor_costs() {
 mod code;
 #[path = "indent/region.rs"]
 mod region;
+#[path = "indent/save.rs"]
+mod save;
 
 pub(crate) fn indent_costs() {
     println!("== Indentation rules (ADR 0115)");
@@ -336,4 +338,10 @@ pub(crate) fn indent_costs() {
             lines.len()
         );
     }
+}
+
+/// Reindenting on save (ADR 0216). Run with `-- indent-save`.
+pub(crate) fn save_costs() {
+    println!("== Reindenting on save (ADR 0216)");
+    save::save_costs();
 }

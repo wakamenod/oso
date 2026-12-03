@@ -9,7 +9,7 @@ use std::path::Path;
 
 use oso_core::buffer::Buffer;
 use oso_core::command::Effects;
-use oso_core::editor::{Editor, TrimOnSave};
+use oso_core::editor::{Editor, IndentOnSave, TrimOnSave};
 use oso_core::key::KeySequence;
 use oso_core::window::ViewSize;
 
@@ -229,6 +229,49 @@ fn with_trim_whitespace_all_a_save_cleans_the_whole_buffer_and_undoes_as_one_ste
         "keep  \nedit  \n\n",
         "the cleanup is one step"
     );
+}
+
+#[test]
+fn with_indent_a_save_reindents_the_lines_edited_then_cleans_them_in_one_step() {
+    let scratch = Scratch::new("dispatch-indent");
+    let path = scratch.file("lib.rs", b"fn f() {\n      keep();\nx\n}\n");
+    let (mut dispatcher, mut editor) = (Dispatcher::new(), visiting(&path));
+    editor.set_indent_on_save(IndentOnSave::Edited);
+    editor.set_trim_whitespace(TrimOnSave::Edited);
+    // `;` and two spaces typed on the third line, then the cursor back to the start.
+    send(&mut dispatcher, &mut editor, "C-n C-n C-e ; SPC SPC M-<");
+    send(&mut dispatcher, &mut editor, "C-x C-s");
+    assert_eq!(
+        text(&editor),
+        "fn f() {\n      keep();\n    x;\n}\n",
+        "the line not edited keeps its indentation"
+    );
+    finish_saves(&mut editor);
+    assert_eq!(
+        fs::read(&path).unwrap(),
+        b"fn f() {\n      keep();\n    x;\n}\n"
+    );
+    send(&mut dispatcher, &mut editor, "C-z");
+    assert_eq!(
+        text(&editor),
+        "fn f() {\n      keep();\nx;  \n}\n",
+        "the reindent and the cleanup together"
+    );
+}
+
+#[test]
+fn with_indent_all_the_line_ret_just_indented_stays_with_its_cursor() {
+    let scratch = Scratch::new("dispatch-indent-ret");
+    let path = scratch.file("lib.rs", b"fn f() {\n  a();\n}\n");
+    let (mut dispatcher, mut editor) = (Dispatcher::new(), visiting(&path));
+    editor.set_indent_on_save(IndentOnSave::All);
+    editor.set_trim_whitespace(TrimOnSave::All);
+    send(&mut dispatcher, &mut editor, "C-n C-e RET C-x C-s");
+    assert_eq!(text(&editor), "fn f() {\n    a();\n    \n}\n");
+    let cursor = editor.window().selections.primary().cursor;
+    assert_eq!(cursor, "fn f() {\n    a();\n    ".len(), "it did not move");
+    send(&mut dispatcher, &mut editor, "b ( ) ;");
+    assert_eq!(text(&editor), "fn f() {\n    a();\n    b();\n}\n");
 }
 
 #[test]

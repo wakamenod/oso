@@ -2010,6 +2010,21 @@ impl core::fmt::Display for oso_core::editor::IndentError
 pub fn oso_core::editor::IndentError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::IndentError
 impl core::marker::StructuralPartialEq for oso_core::editor::IndentError
+pub enum oso_core::editor::IndentOnSave
+pub oso_core::editor::IndentOnSave::All
+pub oso_core::editor::IndentOnSave::Edited
+pub oso_core::editor::IndentOnSave::Off
+impl core::clone::Clone for oso_core::editor::IndentOnSave
+pub fn oso_core::editor::IndentOnSave::clone(&self) -> oso_core::editor::IndentOnSave
+impl core::cmp::Eq for oso_core::editor::IndentOnSave
+impl core::cmp::PartialEq for oso_core::editor::IndentOnSave
+pub fn oso_core::editor::IndentOnSave::eq(&self, &oso_core::editor::IndentOnSave) -> bool
+impl core::default::Default for oso_core::editor::IndentOnSave
+pub fn oso_core::editor::IndentOnSave::default() -> oso_core::editor::IndentOnSave
+impl core::fmt::Debug for oso_core::editor::IndentOnSave
+pub fn oso_core::editor::IndentOnSave::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::IndentOnSave
+impl core::marker::StructuralPartialEq for oso_core::editor::IndentOnSave
 pub enum oso_core::editor::IssueAct
 pub oso_core::editor::IssueAct::CopyLink
 pub oso_core::editor::IssueAct::Open
@@ -4136,6 +4151,8 @@ pub fn oso_core::editor::Editor::set_last_scope(&mut self, oso_core::project::Pr
 pub fn oso_core::editor::Editor::set_review_target(&mut self, core::option::Option<oso_core::project::ProjectId>)
 pub fn oso_core::editor::Editor::set_scope_count(&mut self, oso_core::project::ProjectId, u64, oso_core::editor::ScopeKind, oso_core::editor::Count) -> bool
 pub fn oso_core::editor::Editor::start_scope_counts(&mut self, oso_core::project::ProjectId, &[oso_core::editor::ScopeKind]) -> u64
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::set_indent_on_save(&mut self, oso_core::editor::IndentOnSave)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, &mut oso_core::editor::Status)
 impl oso_core::editor::Editor

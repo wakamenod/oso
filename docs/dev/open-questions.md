@@ -475,6 +475,11 @@ item notes when it must be settled.
 
 ## Later
 
+- A review's reject (ADR 0122, step 5) saves the text it put back with `[save]
+  trim-whitespace` on, so trailing whitespace the file had is cleaned from the lines it reverted
+  and the file is not quite what the review read; `[save] indent` does not run there
+  ([ADR 0216](adr/0216-reindent-on-save.md)). Decide whether the reject's save skips the
+  cleanup too.
 - A directory's identity that a restart keeps on Linux and Windows
   ([ADR 0204](adr/0204-a-directorys-identity-that-a-restart-keeps.md)): Linux's `st_dev` can
   change at boot too (btrfs subvolumes, device-mapper, NVMe order), where `statfs`'s `f_fsid`

@@ -143,7 +143,7 @@ pub use recent_files::{AskedVisit, MAX_RECENT_FILES, MAX_RECENT_PATH, RecentChan
 pub use reload::{Leftover, ReloadOutcome};
 pub use replace::{Replace, ReplaceAnswer, ReplaceError};
 pub use reviews::*;
-pub use save::{Elsewhere, ExitRefused, Over, SaveJob, SaveRefused, TrimOnSave};
+pub use save::{Elsewhere, ExitRefused, IndentOnSave, Over, SaveJob, SaveRefused, TrimOnSave};
 pub use servers::*;
 pub use sessions::*;
 pub use status::{ServerFace, Status};
@@ -342,6 +342,8 @@ pub struct Editor {
     font_lock: bool,
     /// Whether `RET` and typed closers indent (`electric-indent-mode`, ADR 0115).
     electric_indent: bool,
+    /// What a save reindents, `[save] indent` (ADR 0216).
+    indent_on_save: IndentOnSave,
     /// Each mode's indentation, as the configuration gives it (ADR 0115).
     mode_indents: indent::ModeIndents,
     /// Files whose EditorConfig the host should read, after `C-x C-w` named them (ADR 0115).
@@ -463,6 +465,7 @@ impl Editor {
             aids: VisualAids::default(),
             font_lock: true,
             electric_indent: true,
+            indent_on_save: IndentOnSave::Off,
             mode_indents: indent::compiled_mode_indents(),
             editorconfig_requests: Vec::new(),
             rigid: None,
