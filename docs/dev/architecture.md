@@ -1308,8 +1308,8 @@ read. See [ADR 0019](adr/0019-configuration.md).
   a dialect each, and YAML has rules of its own that never reindent a line
   ([ADR 0164](adr/0164-indenting-the-web-languages-and-go.md)). Ruby has a lexer and rules of
   its own, as Emacs's ruby-mode indents, and `RET` reindents a line it leaves that starts with
-  `end` or a middle word such as `else`
-  ([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md)).
+  `end` or a middle word such as `else`; C and C++ share one, as cc-mode's Stroustrup style
+  at two spaces indents ([ADR 0215](adr/0215-indenting-ruby-c-c-plus-plus-and-bash.md)).
 
 ### Persistence
 

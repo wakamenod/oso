@@ -451,14 +451,17 @@ fn lines_that_end_with_cr_lf_are_reindented_as_any_other() {
 
 /// Pieces of text random tests are built from: what each lexer reacts to, and the atoms of
 /// the rope's own tests.
+#[rustfmt::skip]
 const PIECES: &[&str] = &[
     "{", "}", "(", ")", "[", "]", "\"", "'", "r#\"", "\"#", "/*", "*/", "//", "#", "#[", ";", ",",
-    "\\", "fn ", "where ", "b'", "'a", "\"\"\"", "'''", "- ", "1. ", "```", "~~~", "x", " ",
-    "    ", "\t", "\n", "\r\n", "\r", "日本", "\u{3000}", "é", "👍", "\0", "<", ">", "</", "/>",
-    "<a", "<p>", "<br>", "<!--", "-->", "`", "${", "/", "<script>", "</script", "<style>",
-    "</style>", "<pre>", "</pre>", "case ", "default:", "?", ".", "|", ":", "&&", "=", "return ",
-    "do ", "end", "def ", "if ", "else", "when ", "<<~A", "A\n", "%w(", "=begin", "=end",
-    "__END__", "#{", "?a", ":x", "\\\n",
+    "\\", "fn ", "where ", "b'", "'a", "\"\"\"", "'''", "- ", "1. ", "```", "~~~", "x", " ", "    ",
+    "\t", "\n", "\r\n", "\r", "日本", "\u{3000}", "é", "👍", "\0", "<", ">", "</", "/>", "<a", "<p>",
+    "<br>", "<!--", "-->", "`", "${", "/", "<script>", "</script", "<style>", "</style>", "<pre>",
+    "</pre>", "case ", "default:", "?", ".", "|", ":", "&&", "=", "return ", "do ", "end", "def ",
+    "if ", "else", "when ", "<<~A", "A\n", "%w(", "=begin", "=end", "__END__", "#{", "?a", ":x",
+    "\\\n", "R\"x(", ")x\"", "template <", "public:", "#define ", "namespace ", "class ", "enum ",
+    "struct ", "extern \"C\" ", "operator=", "goto ", "->", "<<", "/**", "while ", "for (",
+    "switch ", "try ", "catch ", "[&]",
 ];
 
 fn text_strategy() -> impl Strategy<Value = String> {

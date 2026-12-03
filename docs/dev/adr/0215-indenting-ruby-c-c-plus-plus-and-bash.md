@@ -82,8 +82,8 @@ Where oso parts from ruby-mode, mostly where Emacs is inconsistent:
 
 ### C and C++ (Q2, Q5), as cc-mode
 
-`oso_core::indent::c` and `cpp`, a dialect of ADR 0164's `nesting` lexer, at two spaces by
-default (Q2):
+`oso_core::indent::c` and `cpp`, a dialect of ADR 0164's `nesting` lexer (as built, rules of
+their own: see "Step 2, as built"), at two spaces by default (Q2):
 
 - Braces by block indent, K&R: a block's `{` at its statement, never half a level in as GNU
   style writes; a braceless body of `if`, `for`, `while`, `else` or `do` one level in, once.
@@ -171,7 +171,8 @@ named gains `amended by 0215`.
 ## Steps
 
 1. Ruby: the rules, `RET`'s reindenting of the line it leaves, and the editor's keys.
-2. C and C++: the `nesting` dialect, and the two-space default.
+2. C and C++: the `nesting` dialect (as built, rules of their own), and the two-space
+   default.
 3. Bash: the rules, and its closing words for `RET`.
 
 ## Step 1, as built
@@ -201,3 +202,69 @@ named gains `amended by 0215`.
   `RET`, p50: 2 MiB of `do |x|` lines 29 µs; a 64 KiB line of `puts /a` 149 µs, of `/[/,`
   353 µs, of `+` 247 µs, of `a ` 763 µs, of `<<~A` 562 µs, of `end` under 300 open `(`
   132 µs.
+
+## Step 2, as built
+
+- **Rules of their own, not a `nesting` dialect:** cc-mode's bodies without braces, an
+  `else` that goes with the innermost `if` it belongs to, a `do`'s `while`, labels, a
+  constructor's initializers and a statement that goes on need state per statement, which
+  ADR 0164's lexer does not keep. C and C++ share one lexer, `C<CPP>`; C++ adds raw
+  strings, access labels, namespaces, `class`, templates and lambdas. Bodies without braces
+  nest, as cc-mode's do: `for (...) if (a) b;` puts `b` two levels in, not "once".
+- **Where the code lives:** `oso_core::indent::c` (statements, brackets and bodies kept open),
+  `indent/c/answer.rs` (where a line goes), `c/scan.rs` (reading a line's tokens and the heads
+  of statements), `c/scan/literals.rs` (strings, raw strings, comments and lines a `\` goes
+  on to), `c/braces.rs` (what a `{` opens and its `}` ends) and `c/line.rs` (labels, and the
+  answer past the reach). New public items: `indent::c` and `indent::cpp`.
+  `Mode::indent_rules` names them for C and C++ (a `.h` file is C++, as ADR 0192 has it);
+  the editor's `reindenting` takes them, and `RET` opens a line between their brackets.
+- **Shared with the other modes:** `pass::Columns`, the columns of a line's bytes, moves from
+  Ruby's lexer to `indent/pass/columns.rs`. `Head` tells whether a line starts at its column
+  0 (`is_flush`), so a comment there stays, as cc-mode leaves it; and it holds 64 bytes of a
+  line, not 16, so a `goto`'s label with a long name is told by its `:`. Every mode reads the
+  longer head: measured before and after on the same build, the rows of the other modes stay
+  within noise, and those that reindent every line of a file (every line, `indent-region`)
+  take 1–8% longer. What the answer past the reach reads of a new line stays 80 bytes, so
+  a fallback draws on the reserve as before.
+- **Anchors, as in Rust and Ruby:** a line at column 0 that starts with `}` or a word a
+  declaration starts with (`int`, `static`, `void` and their kin) is an anchor by its line
+  alone. Inside a raw string, a `/* */` comment or a macro's lines that `\` goes on to, such
+  a line is read as code when the pass starts there, so `TAB` on a line below it in the same
+  string may reindent that line; `indent-region` from above the string keeps it.
+- **What cc-mode does that the decision did not name**, found by indenting probe files in
+  Emacs 32: a `)` on its own line goes one level past its opener's line, as the arguments
+  do; a `{` on its own line goes with its statement after a control's head, but one level in
+  for a member function in a class and for a brace list after `=` in a function; a brace
+  list in brackets closes a level past its line for each bracket; a line starting with `,`
+  among a constructor's initializers lines up with the `:`; a `goto`'s label goes with its
+  block's `}`; `case 2: {` closes at the `case`; a `/* */` comment's lines go under the line
+  before when it started with stars, its first under the `*` of `/*`, text under the text
+  after `/*`, and a closing `*/` after text under the `/`; an ideographic space is a space.
+  A compound literal's `(T) {` opens a list, not a lambda: a lambda's parameters follow `]`.
+  Qt's `signals:` and `private slots:` are access labels too.
+- **Where the rules part from Emacs on purpose:** after a macro's call with no `;`, the
+  next line starts a statement, where cc-mode reads it as going on and indents everything
+  after it one level further; an old-style C function's parameter declarations go with its
+  head, not one level in; the lines a `\` goes on to keep their indentation, and their `\`
+  stays where it is, where cc-mode moves it to a column; a `//` comment line that goes on
+  from a comment at the end of the line before goes where code would, where cc-mode keeps it
+  under that comment when it is already there.
+- **Tests:** fixtures of C++ and C as Emacs 32's cc-mode indents them in the Stroustrup
+  style at two spaces reindent to themselves, and so do they with every line flush left
+  (`indent/c_tests/emacs.cpp`, `emacs.c`); the differences above; new lines; kept lines;
+  comments; braces, `extern` and compound literals; tabs; the answer past the reach; template
+  brackets past the depth kept; the deepest column; crafted lines;
+  the keys in the editor (`TAB`, `indent-region`, `RET` after openers and between brackets,
+  typed closers, the two-space default); C++'s tokens in the random-text property tests.
+- **Checked against Emacs:** reindented as is and from flush left, 255 files of C and C++
+  vendored by crates this repository builds (62,612 lines; c-mode for `.c`, c++-mode for the
+  rest) differ from cc-mode in 380 lines of 21 files: 306 after macros' calls with no `;`,
+  60 old-style parameter declarations, 7 in one file's conditions whose lines start with
+  `) && (`, 5 comments that go on from a line's end, one argument whose line starts with a
+  `/* */` comment and one line after an inline assembler block. The author's own C++ (3,098
+  files, 61,678 lines) differs in 4 lines of one file, unfinished code with no `;`.
+- **Measured** with `cargo run --release -p oso-core --example text_perf -- indent`, on the
+  author's Mac, 2 MiB of C++ as cc-mode writes it: `RET` at one cursor p50 / p99 / max
+  1.1 / 3.2 / 29 µs, at 1000 cursors 1.2 ms, every line 19 ms (156,047 lines). Crafted, one
+  `RET`, p50: 2 MiB of `f() {` lines 47 µs and of `if (a)` lines 48 µs; a 64 KiB line of `(`
+  372 µs, of `if (a) b; else` 296 µs, of `R"a(` 37 µs.

@@ -11,12 +11,14 @@
 //! no farther than [`LINE_LOOKBACK`].
 
 use super::{Answer, Budget, LINE_COST, LINE_LOOKBACK, Line, Settings};
-use crate::display_map::{CellKind, Clusters, TabWidth};
+use crate::display_map::TabWidth;
 use crate::rope::{Chunks, Rope};
 use crate::sum_tree::Bias;
 
+mod columns;
 mod fallback;
 
+pub(super) use columns::{Columns, width};
 pub(super) use fallback::fallback;
 
 /// What a mode's rules keep while reading forward, and what they answer. Private to this
@@ -65,7 +67,7 @@ pub(super) trait Lexer: Sized {
 pub(super) const MAX_DEPTH: usize = 256;
 
 /// The most bytes [`Head`] holds of a line's text, and that an anchor is told by.
-pub(super) const HEAD_BYTES: usize = 16;
+pub(super) const HEAD_BYTES: usize = 64;
 
 /// How far a line may be from the one before for the pass to read on to it without looking
 /// back for an anchor in between.
@@ -87,6 +89,8 @@ pub(crate) const MAX_COLUMN: usize = 4096;
 pub(super) struct Head {
     bytes: [u8; HEAD_BYTES],
     len: usize,
+    /// Whether the line's text starts at its start, with no spaces or tabs before it.
+    flush: bool,
 }
 
 impl Head {
@@ -95,6 +99,7 @@ impl Head {
         Self {
             bytes: [0; HEAD_BYTES],
             len: 0,
+            flush: true,
         }
     }
 
@@ -107,6 +112,11 @@ impl Head {
     /// The first byte past the line's spaces and tabs.
     pub(super) fn first(&self) -> Option<u8> {
         self.text().first().copied()
+    }
+
+    /// Whether the line's text starts at column 0, with no spaces or tabs before it.
+    pub(super) fn is_flush(&self) -> bool {
+        self.flush
     }
 }
 
@@ -162,17 +172,6 @@ pub(super) fn measure(text: &str, tab_width: TabWidth) -> Indentation {
         column,
         blank,
     }
-}
-
-/// The display column `text` ends at, starting at `column`.
-pub(super) fn width(text: &str, column: usize, tab_width: TabWidth) -> usize {
-    if text.is_ascii() && !text.contains('\t') {
-        return column.saturating_add(text.len());
-    }
-    Clusters::new(text).fold(column, |column, (_, _, kind, cells)| match kind {
-        CellKind::Tab => tab_width.next_stop(column),
-        _ => column.saturating_add(cells),
-    })
 }
 
 /// The budget ran out.
@@ -268,6 +267,7 @@ impl<'a> Reader<'a> {
         let mut head = Head {
             bytes: [0; HEAD_BYTES],
             len: 0,
+            flush: true,
         };
         // Past the chunk at hand, from the rope: rare, so a seek is fine.
         let after = self.at + self.rest.len();
@@ -281,7 +281,7 @@ impl<'a> Reader<'a> {
                     b'\n' => break 'pieces,
                     b'\r' => {}
                     b' ' | b'\t' if head.len == 0 && read > MAX_LEAD => return None,
-                    b' ' | b'\t' if head.len == 0 => {}
+                    b' ' | b'\t' if head.len == 0 => head.flush = false,
                     _ => {
                         head.bytes[head.len] = byte;
                         head.len += 1;

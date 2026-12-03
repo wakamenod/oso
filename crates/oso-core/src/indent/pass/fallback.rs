@@ -12,8 +12,11 @@ use crate::sum_tree::Bias;
 /// What looking for the line a fallback copies may read back: a little first, then more.
 const FALLBACK_BACK: [usize; 2] = [128, 1024];
 
-/// The most bytes read after a new line's start to see what it starts with.
-const HEAD_READ: usize = HEAD_BYTES + 64;
+/// The most bytes read after a new line's start to see what it starts with: its
+/// indentation and the first bytes of its text, which the answer past the reach reads.
+/// Fixed, not [`HEAD_BYTES`] past the indentation, so a fallback costs the reserve the same
+/// whatever a head holds.
+const HEAD_READ: usize = 80;
 
 /// The answer for a line past the budget: an existing line keeps its indentation, and a
 /// new one takes that of the nearest non-blank line it follows, as Helix's `simple` does.
@@ -70,7 +73,8 @@ fn head_after(rope: &Rope, at: usize) -> Head {
         for &byte in chunk.as_bytes() {
             match byte {
                 b'\n' => break 'chunks,
-                b' ' | b'\t' | b'\r' if head.len == 0 => {}
+                b' ' | b'\t' if head.len == 0 => head.flush = false,
+                b'\r' if head.len == 0 => {}
                 _ if head.len == HEAD_BYTES => break 'chunks,
                 _ => {
                     head.bytes[head.len] = byte;
