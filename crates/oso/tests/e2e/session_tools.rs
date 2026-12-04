@@ -476,10 +476,24 @@ const WORKING: &str = include_str!("../../src/sessions/screens/working.txt");
 const DONE: &str = include_str!("../../src/sessions/screens/done.txt");
 const IDLE: &str = include_str!("../../src/sessions/screens/idle-start.txt");
 
-/// Has `run` of the fake print `screen`, without the blank rows that pad it to a tall
-/// terminal's height: in a short window they would scroll what it says out of sight.
-fn print(flow: &Flow, run: &Run, screen: &str) {
-    let screen = format!("{}\n", screen.trim_end());
+/// Has `run` of the fake, session `name`, print `screen`, without the blank rows that pad it to
+/// a tall terminal's height: in a short window they would scroll what it says out of sight. Its
+/// rules are cut to the terminal's width, as Claude Code draws them: the screens' are 100
+/// columns, and a narrower terminal, as a space's pane and windows leave one, would wrap each
+/// rule over two rows, so that its prompt box would be read between the halves of one.
+fn print(app: &mut App, flow: &Flow, run: &Run, name: &str, screen: &str) {
+    let columns = columns_of(app, name);
+    let rows: Vec<String> = (screen.trim_end().lines())
+        .map(|row| {
+            let rule = !row.is_empty() && row.chars().all(|c| c == '─');
+            if rule {
+                "─".repeat(row.chars().count().min(columns))
+            } else {
+                row.to_owned()
+            }
+        })
+        .collect();
+    let screen = format!("{}\n", rows.join("\n"));
     let staged = flow
         .scratch
         .write(&format!("screen.{}.new", run.pid), screen.as_bytes());
@@ -488,6 +502,16 @@ fn print(flow: &Flow, run: &Run, screen: &str) {
         flow.scratch.path().join(format!("screen.{}", run.pid)),
     )
     .unwrap();
+}
+
+/// The columns of session `name`'s terminal, once it has a size.
+fn columns_of(app: &mut App, name: &str) -> usize {
+    let buffer = format!("*claude: {name}*");
+    let columns = |state: &Value| {
+        terminal(state, &buffer).and_then(|terminal| terminal["size"]["columns"].as_u64())
+    };
+    let state = app.wait_for("its terminal's size", |state| columns(state).is_some());
+    usize::try_from(columns(&state).unwrap_or_default()).unwrap_or(usize::MAX)
 }
 
 /// Session `name`'s state in the dev state.
@@ -504,11 +528,11 @@ fn state_of(state: &Value, name: &str) -> Option<String> {
 /// with changes not merged, ready for review. Returns the first state seen after working:
 /// done can be passed unseen on the way to ready for review.
 pub(super) fn turn(app: &mut App, flow: &Flow, run: &Run, name: &str) -> String {
-    print(flow, run, WORKING);
+    print(app, flow, run, name, WORKING);
     app.wait_for("working", |state| {
         state_of(state, name).as_deref() == Some("working")
     });
-    print(flow, run, DONE);
+    print(app, flow, run, name, DONE);
     let state = app.wait_for("the turn's end", |state| {
         state_of(state, name).is_some_and(|s| s != "working")
     });
@@ -519,7 +543,7 @@ pub(super) fn turn(app: &mut App, flow: &Flow, run: &Run, name: &str) -> String 
 /// `done.txt`'s draft is gone; or the session was stopped once it showed that.
 pub(super) fn turn_ends_empty(app: &mut App, flow: &Flow, run: &Run, name: &str) {
     turn(app, flow, run, name);
-    print(flow, run, IDLE);
+    print(app, flow, run, name, IDLE);
     let buffer = format!("*claude: {name}*");
     app.wait_for("its turn ended, with an empty input box", |state| {
         terminal(state, &buffer).is_some_and(|terminal| {
