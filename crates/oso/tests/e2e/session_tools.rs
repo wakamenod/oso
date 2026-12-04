@@ -68,9 +68,6 @@ if [ -f "$dir/go.$$" ]; then exit "$(cat "$dir/go.$$")"; fi
 exit "$(cat "$dir/go")"
 "#;
 
-/// How long the app takes no answer to the agent's question after a key, and a moment more.
-const QUIET: Duration = Duration::from_millis(700);
-
 /// How long the channel waits after the person's last key before it changes anything, and a
 /// moment more.
 const AFTER_TYPING: Duration = Duration::from_millis(1200);
@@ -341,8 +338,14 @@ fn hosted_with_readme(flow: &Flow) -> (App, Bridge, Value) {
 }
 
 /// Waits for the question an agent's call on `bridge` asks, and answers it with `key` as the
-/// person. One that does not come fails with what was asked instead, the echo area and what
-/// the bridge said, which tell a call that never reached the app from another question.
+/// person once it takes an answer, again while it refuses one. One that does not come fails
+/// with what was asked instead, the echo area and what the bridge said, which tell a call that
+/// never reached the app from another question.
+///
+/// On X11, winit holds its report that oso turned the IME off as the question opened until the
+/// next X event, which may be a finished session's urgency hint, hundreds of milliseconds
+/// later: the report counts as typing and restarts the question's quiet moment, so a fixed
+/// wait from its opening is not enough. A refused key answers nothing and restarts the wait.
 pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
     let deadline = Instant::now() + DEADLINE;
     let state = loop {
@@ -359,9 +362,18 @@ pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
         );
         thread::sleep(Duration::from_millis(100));
     };
-    thread::sleep(QUIET);
-    app.send_keys(key);
-    asks(&state).unwrap_or_default()
+    for _ in 0..3 {
+        app.wait_for("the agent's question to take an answer", |state| {
+            // Null for a question the agent did not cause, which takes one at once.
+            state["agent_question"]["takes_answer"] != false
+        });
+        match app.try_call("send-keys", Some(json!({ "keys": key }))) {
+            Ok(_) => return asks(&state).unwrap_or_default(),
+            Err(why) if why.contains("takes no answer yet") => {}
+            Err(why) => panic!("{why}"),
+        }
+    }
+    panic!("the agent's question took no {key}, sent three times as it took answers");
 }
 
 #[test]
