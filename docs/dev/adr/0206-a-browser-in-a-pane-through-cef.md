@@ -2214,6 +2214,46 @@ thread about 300 ms with uBlock Origin Lite, so it now waits for the person's in
 - **Proposed, for the author:** leaving the rulesets the manifest does not enable out of the
   unpacked manifest would save about 130 ms, but the extension's settings could then no longer
   turn those filter lists on. Nothing changes until the author decides.
+- **Decided (the author, 2026-12-04), and built** (`extensions::rulesets`, called by
+  `prepare`): the unpacked copy declares only the rulesets the extension enables. The entries of
+  the manifest's `declarative_net_request.rule_resources` whose `enabled` is `false` go, and
+  the ruleset files stay on disk, unread. uBlock Origin Lite's own `rulesets/ruleset-details.json`
+  loses the same entries; each kept entry stays as it was, read and written as JSON. This is the
+  one file oso writes besides the manifest, approved by the orchestrator for this reason: the
+  extension checks a ruleset's ID against that file, not the manifest. Chromium installs an
+  unpacked extension again at each start, so the rulesets it enables go back to the manifest's
+  each time, and the extension sends its whole stored choice to `updateEnabledRulesets` in one
+  call. With the manifest alone changed, an ID the person had turned on before stayed in that
+  call, and Chromium refused all of it. So a default list the person had turned off was on
+  again at each start. That was checked in a scratch profile, with EasyPrivacy off and `jpn-1`
+  on in the extension's stored choice. With both files changed, the extension drops the unknown
+  ID from its stored choice by itself, and the call goes through.
+- **Only together, and only when both are as expected:** the manifest's rulesets must be in the
+  form Chromium reads (a list of objects, each with an ID of its own and `enabled` true or
+  false). `ruleset-details.json`, at most 1 MiB, must be a JSON list of objects that names the
+  same IDs, each once. Otherwise neither file changes and the extension loads all its rulesets,
+  as it would on its own, so a new version in another form starts slower but never with fewer
+  filters. The package and its proofs are untouched: they are verified as fetched, and the
+  files are written only in the copy. 1Password 8.12.48.25 declares one ruleset, enabled, and
+  has no such file, so it loads as before.
+- **Measured again** the same way (Apple M5 Pro, a dev bundle with CEF 158.0.6 on a scratch
+  state, uBlock Origin Lite 2026.1127.1828, a page served from 127.0.0.1, no input). For
+  "before", the call was taken out. `CefInitialize` took 291 to 369 ms with the 56 rulesets
+  (5 runs) and 152 to 175 ms with the 6 (11 runs), about 160 ms less. The loading thread's
+  time did not change (212 to 226 ms). The copy holds 6 indexes and is 39 MB once loaded. On
+  the page, a request to `/pogoadkit.js` (an EasyList rule) failed in under 15 ms both ways,
+  and one to `/ad/js/lpjs.js` (only in the Japanese list, `jpn-1`) reached the server with
+  the 6.
+- **A list the person turned on before** is in the extension's stored choice
+  (`rulesetConfig.enabledRulesets` in its storage), which oso does not touch. With `jpn-1`
+  written there in a scratch profile and all 56 rulesets declared, `jpn-1` was on and
+  `/ad/js/lpjs.js` was blocked. With the 6, the extension starts and filters with the lists
+  it keeps, and its stored choice loses `jpn-1` at that start. EasyPrivacy, turned off
+  beside it, stayed off, and a rule only it has (`/__ssobj/core.js`) let the request through
+  once the extension had started. Its settings list only the 6 lists ("Default 3/4",
+  "Malware protection, security 2/2", no regional ones), so there is nothing to turn on that
+  would fail. CEF's locale is `en-US` here (`navigator.languages` gave `en-US,en`), so the
+  extension's defaults by language add no list.
 - **No new public items.**
 
 ### B6a. The agent's pages, its list, and what it reads

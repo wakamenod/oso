@@ -35,7 +35,9 @@ isolated world (`scripts`, whose JavaScript is in `src/scripts/`).
   ADR 0206 (Q12), not a code change alone. CEF loads only them (`--load-extension` with
   `--disable-extensions-except`, or `--disable-extensions`), and a frame loads
   `chrome-extension:` only with their IDs. An unpacked extension reaches no file: its
-  manifest's `<all_urls>` becomes `*://*/*` and `file:` patterns go. A browser oso did not make
+  manifest's `<all_urls>` becomes `*://*/*` and `file:` patterns go. The declarative rulesets
+  it does not enable go from its manifest and uBlock Origin Lite's `ruleset-details.json`
+  (`extensions::rulesets`, B5c), only when both are as expected. A browser oso did not make
   gets `handlers::foreign`'s client, which loads nothing and closes it. The only native
   messaging manifest is 1Password's (`extensions::host`), written only while it is listed and
   its helper is signed by its team. `src/extensions/testdata/make.py` makes the test

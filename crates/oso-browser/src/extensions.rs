@@ -5,8 +5,9 @@
 //! day; [`prepare`] verifies the newest kept package again at each start of CEF and unpacks it
 //! afresh into a directory of that start's own, for `--load-extension`: Chromium writes into a
 //! loaded extension's directory, and a process of the same user could change one kept, so
-//! nothing unpacked is trusted from one start to the next. [`native_hosts`] writes the one native
-//! messaging manifest oso allows, 1Password's, only while 1Password is listed (B5b).
+//! nothing unpacked is trusted from one start to the next, and leaves out of that copy the
+//! declarative rulesets the extension does not enable (B5c). [`native_hosts`] writes the one
+//! native messaging manifest oso allows, 1Password's, only while 1Password is listed (B5b).
 //!
 //! Must not depend on: `crate`, the root, which only wires.
 
@@ -16,6 +17,7 @@ mod crx;
 mod host;
 mod manifest;
 mod prepare;
+mod rulesets;
 mod store;
 #[cfg(test)]
 mod testing;

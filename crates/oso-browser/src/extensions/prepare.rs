@@ -2,10 +2,10 @@
 //! before `CefInitialize`: for each extension `[browser] extensions` names, its newest kept
 //! package is copied into this start's own directory, verified there as a CRX3 package with
 //! the pinned ID and the store's proof, unpacked afresh, and given its developer key in
-//! `manifest.json`, so that Chromium names it by the store's ID; and files are taken out of
-//! what it may reach (B5b). A package that fails is said,
-//! and the one kept before it is tried. What a start unpacked is never used by another: the
-//! next start removes it.
+//! `manifest.json`, so that Chromium names it by the store's ID; files are taken out of what it
+//! may reach (B5b), and the declarative rulesets it does not enable are left out (B5c,
+//! `rulesets`). A package that fails is said, and the one kept before it is tried. What a start
+//! unpacked is never used by another: the next start removes it.
 //!
 //! Must not depend on: `check` or `answer`; this only reads what is kept.
 
@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use super::manifest::{Manifest, Page, base64};
 use super::store::{Run, Runs, Store};
-use super::{Extension, PUBLISHER, Probe, Version, crx, unpack, wanted};
+use super::{Extension, PUBLISHER, Probe, Version, crx, rulesets, unpack, wanted};
 
 /// How many kept packages of an extension are tried, newest first.
 const MOST_TRIED: usize = 2;
@@ -215,6 +215,7 @@ fn unpacked(
         }
         let pages = manifest.pages();
         manifest.confine_hosts();
+        rulesets::leave_out_disabled(&dir, &mut manifest);
         manifest.write_with_key(&dir, &base64(&verified.developer_key))?;
         Ok(Loaded {
             title: extension.title,

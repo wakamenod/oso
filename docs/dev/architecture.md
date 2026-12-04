@@ -355,7 +355,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
 - **CEF itself** (`app/browser.rs`, `app/browser/`, ADR 0206, steps B1d and B2), with the same
   feature: the first page asked for starts `oso-browser-load`, which checks and loads the
   framework of `oso.app` while `oso-browser-extensions` verifies and unpacks the extensions
-  afresh (`oso_browser::extensions::prepare`, B5a); the UI thread starts CEF in
+  afresh (`oso_browser::extensions::prepare`, B5a), leaving out the declarative rulesets they
+  do not enable (`extensions::rulesets`, B5c); the UI thread starts CEF in
   `before_waiting`, when no event waits, and B1c's pump gives it time. Pages are made once CEF
   says its context is ready (`Event::ContextReady`). A browser CEF makes itself, as for an
   extension's new window, gets oso's foreign client (`GetDefaultClient`), loads nothing and is
