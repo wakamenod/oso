@@ -544,6 +544,18 @@ features beyond the browser (T11).
   page's CEF start apply as for `browser-open`, and the command stays `Person`, so no agent
   opens a page this way; else through `open_link`. Another `http(s)` address of those characters
   is shown and put in the kill ring; anything else is only shown, written out.
+  `jejeje-submit` ([ADR 0227](adr/0227-filling-a-judges-submit-page.md)) fills an AtCoder
+  task's submit page with the buffer's text, at most 512 KiB, never a buffer that may hold
+  secrets, and never clicks or sends: the person does. It acts only on a page of the person's
+  own (not an agent's, not lent, not withheld), loaded, at `https://atcoder.jp` and the task's
+  submit path exactly, as oso knows the address and as the script checks the document's
+  location. The languages are read in an isolated world (at most 500, printable, never
+  logged); the fill is one fixed script, `judge.js`'s `fill`, run in the page's main world,
+  the only one of oso's there, with the code and the language as JSON arguments, never in its
+  text, and no user activation. The page sees the filled form and can see the fill itself; the
+  answer is one word oso only says. A page sent to `/login` is left alone: oso never signs in.
+  A dev build may name a `127.0.0.1` stand-in origin (`OSO_DEV_JUDGE_ORIGIN`); a release has
+  none.
   `jejeje-template` makes `je config template_dir` if it is not there (mode 0700 on Unix), an
   absolute path of printable characters only, and opens a file there by the current file's
   name, else its listing.
@@ -1892,9 +1904,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   runs in a renderer: oso acts in a page only through CDP from the browser process, with a cap
   on each answer's size and a fuzz target for the answers it parses, and only with the requests
   `devtools::Request` writes. The only scripts of oso's a page runs are `oso-browser`'s built-in
-  link hints (B4b), page text (B4c), find in a page ("Find in a page"), and the acts an agent's
-  pages are read and driven with (B6), in an isolated world the page's scripts cannot reach,
-  called with escaped strings; every answer must carry a word oso gave the session, and a page
+  link hints (B4b), page text (B4c), find in a page ("Find in a page"), the acts an agent's
+  pages are read and driven with (B6), and jejeje's submit's languages (ADR 0227), in an
+  isolated world the page's scripts cannot reach, called with escaped strings; and the submit's
+  fill, the one script of oso's in a page's own world, only through `Request::FillOn`, on an
+  AtCoder submit page, from the person's command; every answer must carry a word oso gave the session, and a page
   text's must name the document the reading began on; the page can see and remove what it draws, and may move an element after it was
   labelled, which oso then does not click.
 - **Find in a page** runs only on the person's pages, never an agent's. The string goes to the

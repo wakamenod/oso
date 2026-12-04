@@ -3,7 +3,8 @@
 - Status: Accepted (the author, 2026-11-30, through the orchestrator); Q4's list amended
   (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
-  page added (2026-12-03, "Find in a page")
+  page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
+  submit (the author, 2026-12-04, ADR 0227)
 - Date: 2026-11-30
 
 ## Context

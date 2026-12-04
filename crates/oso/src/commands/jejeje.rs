@@ -9,7 +9,7 @@ use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 use oso_core::editor::JejejeRequest;
 
 /// The names the host hides while no `je` is found: the commands and their menu.
-pub const HIDDEN: [&str; 10] = [
+pub const HIDDEN: [&str; 12] = [
     "jejeje-prepare",
     "jejeje-prepare-contest",
     "jejeje-prepare-query",
@@ -17,6 +17,8 @@ pub const HIDDEN: [&str; 10] = [
     "jejeje-test-again",
     "jejeje-info",
     "jejeje-browse-problem",
+    "jejeje-submit",
+    "jejeje-submit-language",
     "jejeje-template",
     "jejeje-version",
     "jejeje",
@@ -33,13 +35,20 @@ pub const CONTEST_COMMAND: &str = "jejeje-prepare-contest";
 /// The prompt the host opens when no contest could be listed.
 pub const QUERY_COMMAND: &str = "jejeje-prepare-query";
 
+/// The list `jejeje-submit-language` completes over: the languages the submit page offers.
+pub const LANGUAGES_LIST: &str = "jejeje-languages";
+/// The prompt the host opens once the submit page's languages are read.
+pub const LANGUAGE_COMMAND: &str = "jejeje-submit-language";
+
 /// Whether the prompt over `list`, one of jejeje's, shows its rows in the order given: the
-/// judges as jejeje.el offers them, the contests as `je` lists them, newest first.
+/// judges as jejeje.el offers them, the contests as `je` lists them, newest first, and the
+/// languages the last picked first, then those the file's extension suggests.
 pub fn listed_in_given_order(list: &str) -> bool {
-    list == JUDGES_LIST || list == CONTESTS_LIST
+    list == JUDGES_LIST || list == CONTESTS_LIST || list == LANGUAGES_LIST
 }
 
-/// jejeje's commands. Each needs the person: it runs `je` or the system's opener.
+/// jejeje's commands. Each needs the person: it runs `je` or the system's opener, or fills a
+/// judge's page with the person's code.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "jejeje-prepare",
@@ -109,6 +118,26 @@ pub const COMMANDS: &[Command] = &[
         args: ArgSpec::None,
         reach: Reach::Person,
         run: browse_problem,
+        state: None,
+    },
+    Command {
+        name: "jejeje-submit",
+        doc: "Fill the AtCoder task's submit page in oso's browser with this buffer's code; the submit button is left to you.\n\nReads the `.je-meta.json` that `je prepare` wrote, in this buffer's directory or the nearest one above, for the task named as the directory is, and opens its submit page on https://atcoder.jp in the other window, or takes the page already there. Once it has loaded, a prompt completes over the languages the page offers, the one picked last for this file's extension first, then those the extension suggests. The language and the buffer's text, saved or not, at most 512 KiB, go in the page's form, and the page scrolls to the code.\n\nNothing is clicked or sent: check the form and press its submit button yourself. oso never signs in: if the page asks you to, sign in there and run this again. Only AtCoder is filled, and not from a buffer that may hold secrets.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: submit,
+        state: None,
+    },
+    Command {
+        name: LANGUAGE_COMMAND,
+        doc: "Fill the submit page jejeje-submit opened with the language read in a prompt: what jejeje-submit asks once the page's languages are read.\n\nOnly a language the page offers is taken.",
+        args: ArgSpec::Listed {
+            list: LANGUAGES_LIST,
+            prompt: "Language: ",
+            history: "jejeje-language",
+        },
+        reach: Reach::Person,
+        run: submit_language,
         state: None,
     },
     Command {
@@ -217,6 +246,30 @@ fn browse_problem(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+fn submit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::not_in_prompt(ctx)?;
+    if ctx.editor.current().1.is_secret() {
+        return Err(CommandError::new(
+            "A buffer that may hold secrets is not put in a page",
+        ));
+    }
+    ask(ctx, |buffer| JejejeRequest::Submit { buffer });
+    Ok(())
+}
+
+/// The language picked for the submit page under way.
+fn submit_language(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::refuse_secret_answer(ctx, "What may be secret is not put in a page")?;
+    let language = ctx.answer().unwrap_or_default().to_owned();
+    if language.is_empty() {
+        return Err(CommandError::new("No language was picked"));
+    }
+    ctx.editor
+        .request_jejeje(JejejeRequest::SubmitLanguage { language });
+    ctx.request_redraw();
+    Ok(())
+}
+
 fn template(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     super::not_in_prompt(ctx)?;
     ask(ctx, |buffer| JejejeRequest::Template { buffer });
@@ -251,6 +304,35 @@ mod tests {
                 JejejeRequest::Version { buffer },
             ]
         );
+    }
+
+    #[test]
+    fn a_submit_asks_for_the_buffer_and_then_with_the_language_picked() {
+        use oso_core::command::{Ctx, Invocation};
+        let mut editor = editor("int main() {}");
+        let buffer = editor.window().buffer();
+        assert_eq!(run(&mut editor, "jejeje-submit", Args::NONE).0, Ok(()));
+        let registry = crate::commands::registry();
+        let id = registry.lookup(super::LANGUAGE_COMMAND).unwrap();
+        for typed in ["Rust (rustc 1.70.0)", ""] {
+            let invocation = Invocation {
+                answer: Some(typed),
+                ..Invocation::default()
+            };
+            let mut ctx = Ctx::invoked(&mut editor, invocation);
+            let ran = registry.execute(id, &mut ctx, Args::NONE);
+            assert_eq!(ran.is_ok(), !typed.is_empty(), "{typed:?}");
+        }
+        assert_eq!(
+            editor.take_jejeje_requests(),
+            [
+                JejejeRequest::Submit { buffer },
+                JejejeRequest::SubmitLanguage {
+                    language: "Rust (rustc 1.70.0)".into()
+                },
+            ]
+        );
+        assert!(super::listed_in_given_order(super::LANGUAGES_LIST));
     }
 
     #[test]

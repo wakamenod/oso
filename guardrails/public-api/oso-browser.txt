@@ -30,7 +30,11 @@ pub oso_browser::devtools::Request::CreateWorld::frame: &'a str
 pub oso_browser::devtools::Request::Evaluate
 pub oso_browser::devtools::Request::Evaluate::call: oso_browser::scripts::Call<'a>
 pub oso_browser::devtools::Request::Evaluate::context: i64
+pub oso_browser::devtools::Request::FillOn
+pub oso_browser::devtools::Request::FillOn::document: &'a str
+pub oso_browser::devtools::Request::FillOn::fill: oso_browser::scripts::JudgeFill<'a>
 pub oso_browser::devtools::Request::FrameTree
+pub oso_browser::devtools::Request::MainDocument
 pub oso_browser::devtools::Request::ResolveNode
 pub oso_browser::devtools::Request::ResolveNode::context: i64
 pub oso_browser::devtools::Request::ResolveNode::node: i64
@@ -81,6 +85,10 @@ pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
 pub oso_browser::scripts::Call::HintsShow::links_only: bool
 pub oso_browser::scripts::Call::HintsShow::nonce: &'a str
 pub oso_browser::scripts::Call::HintsType(&'a str)
+pub oso_browser::scripts::Call::JudgeLanguages
+pub oso_browser::scripts::Call::JudgeLanguages::nonce: &'a str
+pub oso_browser::scripts::Call::JudgeLanguages::origin: &'a str
+pub oso_browser::scripts::Call::JudgeLanguages::path: &'a str
 pub oso_browser::scripts::Call::PageText
 pub oso_browser::scripts::Call::PageText::nonce: &'a str
 impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>
@@ -102,6 +110,22 @@ impl<'a> core::cmp::PartialEq for oso_browser::scripts::FindStrings<'a>
 pub fn oso_browser::scripts::FindStrings<'a>::eq(&self, &oso_browser::scripts::FindStrings<'a>) -> bool
 impl<'a> core::marker::Copy for oso_browser::scripts::FindStrings<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::FindStrings<'a>
+pub struct oso_browser::scripts::JudgeFill<'a>
+pub oso_browser::scripts::JudgeFill::code: &'a str
+pub oso_browser::scripts::JudgeFill::language: &'a str
+pub oso_browser::scripts::JudgeFill::nonce: &'a str
+pub oso_browser::scripts::JudgeFill::origin: &'a str
+pub oso_browser::scripts::JudgeFill::path: &'a str
+pub oso_browser::scripts::JudgeFill::task: &'a str
+impl core::fmt::Debug for oso_browser::scripts::JudgeFill<'_>
+pub fn oso_browser::scripts::JudgeFill<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for oso_browser::scripts::JudgeFill<'a>
+pub fn oso_browser::scripts::JudgeFill<'a>::clone(&self) -> oso_browser::scripts::JudgeFill<'a>
+impl<'a> core::cmp::Eq for oso_browser::scripts::JudgeFill<'a>
+impl<'a> core::cmp::PartialEq for oso_browser::scripts::JudgeFill<'a>
+pub fn oso_browser::scripts::JudgeFill<'a>::eq(&self, &oso_browser::scripts::JudgeFill<'a>) -> bool
+impl<'a> core::marker::Copy for oso_browser::scripts::JudgeFill<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::JudgeFill<'a>
 pub enum oso_browser::LoadError
 pub oso_browser::LoadError::NotCef
 pub oso_browser::LoadError::Open(std::io::error::Error)

@@ -1,6 +1,7 @@
 //! oso's calls to an isolated world of a page's main frame, where its scripts run (ADR 0206,
-//! B4b, B4c, B6, "Find in a page"), which link hints, a page's text, an agent's reads and acts
-//! and a find share: [`Calls`] asks for the main frame, makes the world on it and awaits one
+//! B4b, B4c, B6, "Find in a page"), which link hints, a page's text, an agent's reads and acts,
+//! a find and jejeje's submit share (the submit's fill, in the page's own world, is awaited the
+//! same way, ADR 0227): [`Calls`] asks for the main frame, makes the world on it and awaits one
 //! answer at a time; when the person's features' calls are given up, which the event loop asks;
 //! and what oso reads of the answers: the main frame's id, the value a script gave back, and
 //! the word oso gives each session, which every answer must carry, so that an answer from a
@@ -159,12 +160,14 @@ impl<S: Copy> Calls<S> {
 }
 
 impl App {
-    /// Gives up the calls of hints, a page's text and a find whose answer is late. An agent's
+    /// Gives up the calls of hints, a page's text, a find and a submit whose answer is late, and
+    /// a submit whose page has not loaded. An agent's
     /// reads and acts give theirs up with the agent's own due work.
     pub(in crate::app) fn page_calls_due(&mut self) {
         self.hints_due();
         self.find_due();
         self.page_text_due();
+        self.submission_due();
     }
 
     /// When [`App::page_calls_due`] has something to do.
@@ -173,6 +176,7 @@ impl App {
             self.hints_deadline(),
             self.find_deadline(),
             self.page_text_deadline(),
+            self.submission_deadline(),
         ];
         deadlines.into_iter().flatten().min()
     }
@@ -221,8 +225,8 @@ fn context_of(answer: &Value) -> Option<i64> {
     answer.get("executionContextId").and_then(Value::as_i64)
 }
 
-/// A word for one session of hints, of a page's text, of an agent's read or act or of a find
-/// that a page cannot guess: the standard library's hasher, whose keys are random for each
+/// A word for one session of hints, of a page's text, of an agent's read or act, of a find or
+/// of a submit that a page cannot guess: the standard library's hasher, whose keys are random for each
 /// process, over the time now.
 pub(super) fn nonce() -> String {
     use std::hash::{BuildHasher, Hasher};

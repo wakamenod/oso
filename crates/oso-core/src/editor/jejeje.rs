@@ -34,6 +34,13 @@ pub enum JejejeRequest {
     /// Run `je prepare` in `buffer`'s directory, on the contest `query` names, the one its
     /// prompt listed, else what the person typed.
     Prepare { buffer: BufferId, query: String },
+    /// Fill the AtCoder task's submit page, which `.je-meta.json` names from `buffer`'s
+    /// directory up, with `buffer`'s text, in oso's browser, and leave its submit button to the
+    /// person (ADR 0227).
+    Submit { buffer: BufferId },
+    /// The language picked in the submit's prompt, among those the page offers, to fill the
+    /// page with.
+    SubmitLanguage { language: String },
 }
 
 impl Editor {

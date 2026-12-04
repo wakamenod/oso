@@ -387,7 +387,7 @@ const AGENTS: BuiltInMenu = BuiltInMenu {
 };
 
 /// jejeje's (ADR 0191), on `C-c j` once `je` is found: preparing a contest, the test, the
-/// contest's info, the problem's page, the template and the version.
+/// contest's info, the problem's page, filling its submit page, the template and the version.
 const JEJEJE: BuiltInMenu = BuiltInMenu {
     name: "jejeje",
     title: "jejeje",
@@ -399,6 +399,7 @@ const JEJEJE: BuiltInMenu = BuiltInMenu {
                 exit("t", "jejeje-test", "test"),
                 exit("i", "jejeje-info", "info"),
                 exit("w", "jejeje-browse-problem", "problem's page"),
+                exit("s", "jejeje-submit", "submit"),
             ],
         ),
         (

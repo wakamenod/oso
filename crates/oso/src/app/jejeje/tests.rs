@@ -226,6 +226,43 @@ fn a_judge_s_page_is_the_task_s_else_the_contest_s() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// A submit's page is the AtCoder task's submit page; a directory that names no task, or
+/// another judge's task, is said and opens nothing.
+#[cfg(unix)]
+#[test]
+fn a_submit_s_page_is_the_atcoder_task_s_submit_page() {
+    let (dir, task) = judge_contest("submit");
+    let done = super::submit::submit_page(&run(Kind::Submit(3), None, &task, None), 3);
+    let Done::SubmitPage { number, page } = done else {
+        panic!("{done:?}");
+    };
+    assert_eq!(number, 3);
+    assert_eq!(
+        page.address(),
+        "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a"
+    );
+    let other = dir.join("z");
+    fs::create_dir_all(&other).unwrap();
+    let done = super::submit::submit_page(&run(Kind::Submit(4), None, &other, None), 4);
+    assert!(said(done).starts_with("No task z in the contest"));
+    fs::write(
+        dir.join(".je-meta.json"),
+        r#"{"tasks": [{"id": "a", "url": "https://codeforces.com/contest/1900/problem/A"}]}"#,
+    )
+    .unwrap();
+    let done = super::submit::submit_page(&run(Kind::Submit(5), None, &task, None), 5);
+    assert!(said(done).starts_with("Only AtCoder's tasks"));
+    // An address that is not a judge's is said, not copied: there is nothing to submit to.
+    fs::write(
+        dir.join(".je-meta.json"),
+        r#"{"tasks": [{"id": "a", "url": "http://127.0.0.1:8000/"}]}"#,
+    )
+    .unwrap();
+    let done = super::submit::submit_page(&run(Kind::Submit(6), None, &task, None), 6);
+    assert!(said(done).starts_with("Not a judge's https page"));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// In a build with the browser, a judge's page goes to the UI thread, to open in oso's browser,
 /// and nothing opens on jejeje's thread; any other address is still only copied.
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
