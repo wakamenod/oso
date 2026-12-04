@@ -244,8 +244,8 @@ on Linux with the dev features, so:
   everything in it can run here.
 
 **The time budget** is 30 seconds for the whole test run on the author's Mac.
-`just test-time` runs `just test` once to build and times a second run, so
-compiling does not count, and neither do coverage and benchmark runs. On the reference Mac
+`just test-time` builds `just test`'s two runs without running a test
+(`cargo test --no-run`) and then times `just test`, so compiling does not count, and neither do coverage and benchmark runs. On the reference Mac
 it takes about 4.6 s today. CI runs it on Linux and warns past 60 s, where the
 same run takes about twice as long as on the Mac. A warning there never fails
 the build, and it is a reason to run `just test-time` on the Mac, which decides.

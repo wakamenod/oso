@@ -90,8 +90,10 @@ from CI can stand for a budget set on another machine.
 
 ### The time budget
 
-- `just test-time` runs `just test` once to build and times a second run, so the
-  number leaves out compiling, coverage and benchmarks.
+- `just test-time` builds `just test`'s two runs with `cargo test --no-run`, then
+  times `just test`, so the number leaves out compiling, coverage and benchmarks.
+  It once ran `just test` to build; after `just ci` that ran the whole suite a
+  third time, for 3.6 to 6 minutes of a Linux job (2026-12).
 - The author's Mac decides. It takes 4.6 s, against the budget of 30 s.
 - Linux CI runs it after `just ci` and warns past 60 s. The same commit took 7.6
   to 9.4 s on `ubuntu-latest` over 18 runs, so about twice the Mac. A slow run
