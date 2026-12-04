@@ -148,7 +148,10 @@ pub(in crate::editor::reviews) fn go(editor: &mut Editor, line: usize) {
 }
 
 /// The line the primary cursor of `window` is on, and the buffer it shows.
-fn at(editor: &Editor, window: WindowId) -> (usize, crate::buffer::BufferId) {
+pub(in crate::editor::reviews) fn at(
+    editor: &Editor,
+    window: WindowId,
+) -> (usize, crate::buffer::BufferId) {
     let window = editor.window_by_id(window).unwrap();
     let text = editor.shown(window).text();
     (

@@ -150,6 +150,9 @@ Steps 1 and 2 add none.
   one side, all added or all removed, has only filler rows in that side's pane and starts in the
   other. There the cursor, which does not stay on a filler row, goes to the other pane, selected,
   as ediff goes to the buffer that has the difference.
+- **`|` from a hunk's header**, where `n` leaves the cursor in the stream, goes to the hunk's first
+  row in the panes, which show no header, in the pane that has a line there; not to the file's
+  header, which the place fell back to at first.
 - **The modeline** says what was decided of the current hunk after its count, `diff 3 of 8 ·
   accepted · viewed`, in the stream as in the panes.
 

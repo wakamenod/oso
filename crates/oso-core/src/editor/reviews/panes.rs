@@ -10,7 +10,8 @@
 //!   no window shows either.
 //! - A switch carries the cursor and each window's top by place: a line of a side, or the same
 //!   row of a file's header, a hunk's header, a note or a card. A filler row is placed by the
-//!   other pane's row beside it.
+//!   other pane's row beside it. A hunk's header the panes do not show, as whole files have
+//!   none (ADR 0201), goes to the hunk's first row, in the pane that has a line there.
 //! - On a switch to the panes, the pane of the cursor's side holds it, and is selected when the
 //!   window was; a header, a note or a card's row of both sides goes to the new pane.
 //! - After each command, a cursor of the selected pane on a filler row moves on the way the
@@ -527,7 +528,8 @@ impl Editor {
 
 /// The pane and its line that `place` of the file at `path` goes to: a side's line to its own
 /// pane, any other row to the new pane, or to the old one when only it holds the row, as an
-/// old side's card; the file's header when neither does.
+/// old side's card; a hunk's header the panes do not show, as they show whole files with none
+/// (ADR 0201), to the hunk's first row; the file's header when neither does.
 fn pane_line(panes: &Panes, path: &[u8], place: Place) -> Option<(usize, usize)> {
     let order = match place {
         Place::Line { side, .. } => [side_index(side), side_index(side)],
@@ -538,7 +540,26 @@ fn pane_line(panes: &Panes, path: &[u8], place: Place) -> Option<(usize, usize)>
             return Some((side, line));
         }
     }
+    if let Place::Row {
+        kind: RowKind::Hunk { hunk },
+        ..
+    } = place
+        && let Some(found) = hunk_start(panes, path, hunk)
+    {
+        return Some(found);
+    }
     Some((order[0], panes.rows[order[0]].file_start(path)?))
+}
+
+/// The pane and line where hunk `hunk` of the file at `path` starts, as `n` goes to it: the
+/// earlier of the two panes' starts, the new one's on a tie. A pane's hunk starts at a line of
+/// its side, so the line is never a filler row; one with no line of a side starts only in the
+/// other pane.
+fn hunk_start(panes: &Panes, path: &[u8], hunk: usize) -> Option<(usize, usize)> {
+    [NEW, OLD]
+        .into_iter()
+        .filter_map(|side| Some((side, panes.rows[side].hunk_lines(path, hunk)?.start)))
+        .min_by_key(|&(_, line)| line)
 }
 
 fn is_filler(rows: &Rows, line: usize) -> bool {
@@ -558,3 +579,7 @@ fn off_filler(rows: &Rows, line: usize, up: bool) -> Option<usize> {
 #[cfg(test)]
 #[path = "panes_tests.rs"]
 pub(super) mod tests;
+
+#[cfg(test)]
+#[path = "panes_whole_tests.rs"]
+mod whole_tests;
