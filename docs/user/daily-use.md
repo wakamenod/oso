@@ -908,7 +908,7 @@ project must be trusted.
 | `k` | Discard it, after a question; a copy is kept for two weeks (`M-x git-discarded`) |
 | `c` | The commit menu: `c` commit, `a` amend, `e` extend, `w` reword, and `f` fixup or `s` squash for the commit at point |
 | `P` | The push menu: `p` where git pushes, `u` the upstream, `e` elsewhere; `- f` forces with a lease, after a question |
-| `F u` | Pull the upstream, fast-forward only; `- r` rebases onto it, `- m` merges it |
+| `F` | The pull menu: `p` from where git pushes (refused with no push target: set `branch.NAME.pushRemote` or `remote.pushDefault`), `u` the upstream, `e` elsewhere, read as `REMOTE/BRANCH`; fast-forward only, `- r` rebases, `- m` merges |
 | `C-c C-c` | Go on with a merge, rebase, cherry-pick, revert or `git am` that stopped |
 | `C-c C-s` / `C-c C-k` | Skip the commit it stopped at, or abort it, after a question |
 | `z` | The stash menu: `z` stash, `a` apply, `p` pop, `k` drop the stash at point; `- u` takes untracked files |

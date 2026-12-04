@@ -1,7 +1,8 @@
 //! A repository's thread for git's long runs, `oso-vcs-run` (ADR 0127, step 1b): a commit with
 //! the repository's hooks, which has no time limit, the message an amend starts from, and, from
 //! step 1c, reading the record of what discards kept and writing a copy back; from step 2,
-//! pushes, pulls and fetches (`remotes`), and planning where a push goes; from step 3a,
+//! pushes, pulls and fetches (`remotes`), and planning where a push goes, and from ADR 0225
+//! listing what a pull's `e` picks from; from step 3a,
 //! continuing, skipping and aborting what is stopped (`sequence`); from step 3b, stashing
 //! (`stash`) and branches (`branch`); from step 4b, a graph's tags, cherry-picks and reverts
 //! (`graph`); from step 5a-2, making and merging pull requests, `gh`'s long runs (`pr`).
@@ -57,7 +58,7 @@ mod sequence;
 mod stash;
 mod stream;
 
-pub(crate) use remotes::{Planned, Want};
+pub(crate) use remotes::{Planned, Source, Want};
 pub(crate) use stash::StashRun;
 use stream::stream;
 
@@ -120,10 +121,16 @@ pub(crate) enum RunRequest {
 pub(crate) enum RemoteRun {
     /// Find where the push `want` asks for goes, with `switches`.
     Plan { want: Want, switches: PushSwitches },
+    /// List the remote branches a pull's `e` picks from (ADR 0225).
+    PullSources,
     /// Run `push`, planned.
     Push { push: Push, pass: Vec<String> },
-    /// Pull the upstream as `how` says.
-    Pull { how: PullHow, pass: Vec<String> },
+    /// Pull from `from` as `how` says.
+    Pull {
+        how: PullHow,
+        from: Source,
+        pass: Vec<String>,
+    },
     /// Fetch from `from`, pruning.
     Fetch { from: FetchFrom, pass: Vec<String> },
 }
@@ -155,8 +162,11 @@ pub(crate) enum RunReport {
     },
     /// What discards in this repository kept, newest first, or why it could not be read.
     Discarded(Result<Vec<Entry>, String>),
-    /// Where a push goes, or why it goes nowhere (step 2).
+    /// Where a push goes, or why it goes nowhere (step 2); a pull's list is `Sources`.
     Planned(Result<Planned, String>),
+    /// The remote branches a pull's `e` picks from, each `REMOTE/BRANCH`, or why there are
+    /// none (ADR 0225).
+    Sources(Result<Vec<String>, String>),
     /// The branches a branch's prompt lists, or why they could not be read (step 3b).
     Branches(Result<Branches, String>),
     /// Whether deleting `name` asks first, or why it is refused (step 3b).
@@ -190,6 +200,7 @@ impl std::fmt::Debug for RunReport {
             Self::Subjects { subjects, .. } => write!(f, "Subjects({})", subjects.len()),
             Self::Discarded(_) => f.write_str("Discarded"),
             Self::Planned(_) => f.write_str("Planned"),
+            Self::Sources(_) => f.write_str("Sources"),
             Self::Branches(_) => f.write_str("Branches"),
             Self::DeletePlanned { .. } => f.write_str("DeletePlanned"),
             Self::Progress(_) => f.write_str("Progress"),
@@ -343,9 +354,7 @@ fn answer(
             let done = keep::restore(&git, root, (&entry, secret), state, watch.stop);
             vec![RunReport::Restored(done)]
         }
-        (Err(why), RunRequest::Remote(RemoteRun::Plan { .. })) => {
-            vec![RunReport::Planned(Err(why))]
-        }
+        (found, RunRequest::Remote(request)) => vec![remote(found, request, watch, &mut send)],
         (found, RunRequest::BranchRead(read)) => vec![branch::read(found, read)],
         (Err(why), RunRequest::RemoveLock { .. }) => vec![RunReport::LockRemoved {
             said: format!("git: {why}"),
@@ -385,9 +394,6 @@ fn answer(
             let end = pr::run(&git, (root, state), &run, watch, &mut send);
             vec![ended(watch, end)]
         }
-        (Ok(git), RunRequest::Remote(request)) => {
-            vec![remote(&git, request, watch, &mut send)]
-        }
         (Ok(git), RunRequest::Message) => vec![RunReport::Message(message(&git))],
         (
             Ok(git),
@@ -414,17 +420,30 @@ fn answer(
 
 /// What a remote's `request` comes to: a push's plan, or how its run ended.
 fn remote(
-    git: &Git,
+    found: Result<Git, String>,
     request: RemoteRun,
     watch: &Watch<'_>,
     send: &mut impl FnMut(RunReport) -> bool,
 ) -> RunReport {
+    let git = match found {
+        Ok(git) => git,
+        // A plan or a list says why there is none; a run did not start.
+        Err(why) => {
+            return match request {
+                RemoteRun::Plan { .. } => RunReport::Planned(Err(why)),
+                RemoteRun::PullSources => RunReport::Sources(Err(why)),
+                _ => RunReport::Ended(RunEnd::Refused(why)),
+            };
+        }
+    };
+    let git = &git;
     let end = match request {
         RemoteRun::Plan { want, switches } => {
             return RunReport::Planned(remotes::plan(git, want, switches));
         }
+        RemoteRun::PullSources => return RunReport::Sources(remotes::pull_sources(git)),
         RemoteRun::Push { push, pass } => remotes::push(git, &push, &pass, watch, send),
-        RemoteRun::Pull { how, pass } => remotes::pull(git, how, &pass, watch, send),
+        RemoteRun::Pull { how, from, pass } => remotes::pull(git, (how, &from), &pass, watch, send),
         RemoteRun::Fetch { from, pass } => remotes::fetch(git, from, &pass, watch, send),
     };
     ended(watch, end)

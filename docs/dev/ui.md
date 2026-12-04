@@ -731,8 +731,14 @@ status is read again after.
   pull menu's `- r` it rebases onto the upstream (`git pull --rebase`), and with `- m` merges
   it, a fast-forward when it can be and else a merge commit with git's message (`git pull
   --no-rebase --ff --no-edit`); both on is refused (step 3a). A pull that stops on a conflict
-  says so, and the status shows it stopped. `f u` fetches the upstream's remote and `f a`
-  every remote, pruning what each deleted.
+  says so, and the status shows it stopped. `F p` pulls the same way from where `P p` pushes,
+  and is refused, setting nothing, when the branch has no push target; `F e` from a
+  `REMOTE/BRANCH` read in a prompt over the remote branches the repository tracks, which takes
+  one not fetched yet as typed, with the switches the menu had when it opened; a list that comes
+  back once the person left the status says to press `F e` again. A remote whose name starts
+  with `-` is refused: `git pull` would hand it to `git fetch` as an option
+  ([ADR 0225](adr/0225-pull-from-the-push-target-or-elsewhere.md)).
+  `f u` fetches the upstream's remote and `f a` every remote, pruning what each deleted.
 - git runs with no terminal: a password, a passphrase or a key it cannot get fails at once, and
   the echo area says to set up a credential helper or `ssh-agent`, or to push from a terminal.
   The proxy variables (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`, either case) are

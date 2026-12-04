@@ -82,6 +82,20 @@ pub enum PullHow {
     Merge,
 }
 
+/// Where the pull menu's head pulls from (ADR 0127, step 2; `p` and `e` from ADR 0225).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PullFrom {
+    /// The upstream (`u`).
+    Upstream,
+    /// Where the push menu's `p` pushes, `@{push}`, the branch's own name there when git names
+    /// only its remote (`p`); with none, the pull is refused.
+    PushRemote,
+    /// A remote's branch read in a prompt (`e`).
+    Elsewhere,
+    /// What the prompt `Elsewhere` opened read: `REMOTE/BRANCH`.
+    Named(String),
+}
+
 /// What the stash menu's head asks, or what a prompt or a question it opened gave back (ADR
 /// 0127, step 3b).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -335,9 +349,13 @@ pub enum GitRequest {
         target: PushTarget,
         switches: PushSwitches,
     },
-    /// Pull the upstream into the branch checked out, as `how` says (`F u`, step 2; the
-    /// switches from step 3a).
-    Pull { buffer: BufferId, how: PullHow },
+    /// Pull `from` into the branch checked out, as `how` says (`F u`, step 2; the switches
+    /// from step 3a; `F p` and `F e` from ADR 0225).
+    Pull {
+        buffer: BufferId,
+        how: PullHow,
+        from: PullFrom,
+    },
     /// Fetch from `from`, pruning what the remote deleted (`f u`, `f a`, step 2).
     Fetch { buffer: BufferId, from: FetchFrom },
     /// Go on with the merge, rebase, pick, revert or `git am` stopped in the repository of the

@@ -60,6 +60,10 @@ const REFUSED: &[(&str, &str)] = &[
         "A branch or name holding what may be secret is not given to git",
     ),
     (
+        "git-pull-from",
+        "A remote or branch holding what may be secret is not given to git",
+    ),
+    (
         "git-push-to",
         "A remote or branch holding what may be secret is not given to git",
     ),

@@ -15,7 +15,12 @@
 //!   transaction's), the proxies and no controlling terminal ([`Git::for_remote`]).
 //! - A pull fast-forwards only, unless the menu's `-r` rebases or `-m` merges (step 3a); one
 //!   that stops on a conflict says so, and the status shows it stopped.
+//! - A pull from the push target (`F p`, ADR 0225) goes where `p` pushes: `@{push}`, or the
+//!   branch's own name on the push remote git names, as [`plan`] reads them; with none, it is
+//!   refused and nothing is written to the configuration. One from elsewhere (`F e`) takes
+//!   `REMOTE/BRANCH` as `e` does. Each names its remote and ref after `--`.
 
+use std::collections::HashSet;
 use std::ffi::OsStr;
 
 use oso_core::editor::{FetchFrom, PullHow, PushSwitches, row_text};
@@ -25,7 +30,8 @@ use super::stream::{ended_as, stream};
 use super::{RunEnd, RunReport, Watch};
 use crate::git::{Git, MAX_SHORT, trim_line};
 use crate::vcs::remote::{
-    self, MAX_DROPPED, Push, Tracking, check_branch, fetch_title, pull_title, split_target,
+    self, MAX_DROPPED, Push, Tracking, check_branch, fetch_title, pull_source, pull_title,
+    pull_title_from, shown_remote, split_target,
 };
 use crate::vcs::sequence;
 
@@ -37,7 +43,7 @@ const MAX_LIST: usize = 1024 * 1024;
 /// The most characters of a dropped commit's subject a question names.
 const MAX_SUBJECT: usize = 60;
 
-/// Where a push was asked to go.
+/// Where a push was asked to go (a pull's `e` lists its own, [`pull_sources`]).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Want {
     PushRemote,
@@ -51,6 +57,17 @@ pub(crate) enum Want {
         set_upstream: bool,
     },
     /// `REMOTE/BRANCH`, typed or picked in a prompt.
+    Branch(String),
+}
+
+/// Where a pull comes from (ADR 0225).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Source {
+    /// The upstream, as git's own `pull` finds it (`u`).
+    Upstream,
+    /// Where `p` pushes (`p`).
+    PushRemote,
+    /// `REMOTE/BRANCH`, typed or picked in a prompt (`e`).
     Branch(String),
 }
 
@@ -85,12 +102,12 @@ pub(super) fn plan(git: &Git, want: Want, switches: PushSwitches) -> Result<Plan
     let (remote, (there, track), set_upstream) = match want {
         Want::PushRemote | Want::Upstream => {
             let set_upstream = want == Want::Upstream;
-            let end = if set_upstream {
-                tracking.upstream
+            let place = if set_upstream {
+                tracking.upstream.map(|end| end.place(&branch))
             } else {
-                tracking.push
+                tracking.push_place(&branch)
             };
-            let Some(end) = end else {
+            let Some((remote, there, track)) = place else {
                 let remotes = remotes(git)?;
                 if remotes.is_empty() {
                     return Err("The repository has no remote: git remote add makes one".into());
@@ -100,14 +117,9 @@ pub(super) fn plan(git: &Git, want: Want, switches: PushSwitches) -> Result<Plan
                     set_upstream,
                 });
             };
-            let there = end.there.unwrap_or_else(|| refs.clone());
-            (end.remote, (there, end.track), false)
+            (remote, (there, track), false)
         }
-        Want::Elsewhere => {
-            return Ok(Planned::Branch {
-                targets: targets(git, &branch)?,
-            });
-        }
+        Want::Elsewhere => return targets(git, &branch).map(|targets| Planned::Branch { targets }),
         Want::Remote {
             remote,
             set_upstream,
@@ -178,10 +190,10 @@ pub(super) fn push(
     )
 }
 
-/// Pulls the upstream as `how` says, with the names `pass` passes on to its hooks.
+/// Pulls from `from` as `how` says, with the names `pass` passes on to its hooks.
 pub(super) fn pull(
     git: &Git,
-    how: PullHow,
+    (how, from): (PullHow, &Source),
     pass: &[String],
     watch: &Watch<'_>,
     send: &mut impl FnMut(RunReport) -> bool,
@@ -190,9 +202,10 @@ pub(super) fn pull(
         Ok(branch) => branch,
         Err(why) => return RunEnd::Refused(why),
     };
-    if tracking(git, &branch).upstream.is_none() {
-        return RunEnd::Refused(format!("{branch} has no upstream: P u sets one"));
-    }
+    let (remote, there) = match pull_end(git, &branch, from) {
+        Ok(end) => end,
+        Err(why) => return RunEnd::Refused(why),
+    };
     // Each says how in whole, so that neither `pull.rebase` nor `pull.ff` changes it:
     // `--no-rebase` keeps a fast-forward from rebasing, an explicit `--rebase` is never
     // interactive, and `--ff` merges where `pull.ff=only` would refuse.
@@ -201,16 +214,66 @@ pub(super) fn pull(
         PullHow::Rebase => &["pull", "--rebase", "--progress"],
         PullHow::Merge => &["pull", "--no-rebase", "--ff", "--no-edit", "--progress"],
     };
-    let words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+    let mut words: Vec<String> = words.iter().map(|word| (*word).to_owned()).collect();
+    let title = match (remote, there) {
+        (Some(remote), Some(there)) => {
+            let title = pull_title_from(how, &pull_source(&remote, &there));
+            // After `--`, so that neither is read as an option; the ref in full, so that it is
+            // not read as a pattern or a tag.
+            words.extend(["--".to_owned(), remote, there]);
+            title
+        }
+        _ => pull_title(how).to_owned(),
+    };
     // A rebase or a merge may stop: the read after it is a read's, with the plain git.
     let reads = (how != PullHow::FfOnly).then_some(git);
-    run(
-        &git.for_remote(pass),
-        &words,
-        pull_title(how),
-        watch,
-        send,
-        reads,
+    run(&git.for_remote(pass), &words, &title, watch, send, reads)
+}
+
+/// The remote and the ref there that `branch` pulls from `from`, nothing for the upstream,
+/// which git's own `pull` finds; or why there is none.
+fn pull_end(
+    git: &Git,
+    branch: &str,
+    from: &Source,
+) -> Result<(Option<String>, Option<String>), String> {
+    match from {
+        Source::Upstream => match tracking(git, branch).upstream {
+            Some(_) => Ok((None, None)),
+            None => Err(format!("{branch} has no upstream: P u sets one")),
+        },
+        // As `plan` reads `p`'s target, so that `F p` pulls from where `P p` pushes.
+        Source::PushRemote => match tracking(git, branch).push_place(branch) {
+            Some((remote, there, _)) => Ok((Some(pullable(remote)?), Some(there))),
+            None => Err(no_push_target(branch)),
+        },
+        Source::Branch(answer) => {
+            let remotes = remotes(git)?;
+            let (remote, name) = split_target(answer.trim(), &remotes)?;
+            let remote = pullable(remote.to_owned())?;
+            Ok((Some(remote), Some(format!("refs/heads/{name}"))))
+        }
+    }
+}
+
+/// `remote`, unless it starts with `-`: `git pull` hands it to `git fetch` with no `--` before
+/// it, which would read it as an option, `--upload-pack=COMMAND` among them, though a push
+/// takes it after its own `--`.
+fn pullable(remote: String) -> Result<String, String> {
+    if remote.starts_with('-') {
+        return Err(format!(
+            "git pull would read the remote {} as an option: pull from a shell",
+            row_text(&shown_remote(&remote))
+        ));
+    }
+    Ok(remote)
+}
+
+/// Why `branch` cannot pull from its push target: it has none, and oso sets none.
+fn no_push_target(branch: &str) -> String {
+    format!(
+        "{branch} has no push target: git config branch.{branch}.pushRemote or \
+         remote.pushDefault sets one; F e pulls from a branch named"
     )
 }
 
@@ -308,17 +371,7 @@ fn remotes(git: &Git) -> Result<Vec<String>, String> {
 /// What `e` picks from: `REMOTE/BRANCH` for `branch` on each remote, then each remote branch
 /// the repository tracks, but `HEAD`s.
 fn targets(git: &Git, branch: &str) -> Result<Vec<String>, String> {
-    let remotes = remotes(git)?;
-    if remotes.is_empty() {
-        return Err("The repository has no remote: git remote add makes one".into());
-    }
-    let words = [
-        "for-each-ref",
-        "--format=%(refname:lstrip=2)",
-        "refs/remotes",
-    ]
-    .map(OsStr::new);
-    let out = git.run(&words, &[], MAX_LIST).unwrap_or_default();
+    let (remotes, out) = tracked_branches(git)?;
     let mut targets: Vec<String> = (remotes.iter())
         .map(|remote| format!("{remote}/{branch}"))
         .collect();
@@ -332,15 +385,56 @@ fn targets(git: &Git, branch: &str) -> Result<Vec<String>, String> {
     Ok(targets)
 }
 
+/// What a pull's `e` picks from (ADR 0225): each remote branch the repository tracks, but
+/// `HEAD`s, the branch checked out's own name on each remote first, at most [`MAX_LISTED`].
+pub(super) fn pull_sources(git: &Git) -> Result<Vec<String>, String> {
+    let branch = current_branch(git)?;
+    let (remotes, out) = tracked_branches(git)?;
+    let own: HashSet<String> = (remotes.iter())
+        .map(|remote| format!("{remote}/{branch}"))
+        .collect();
+    // In the order `for-each-ref` sorts them, the branch's own names first, cut only after, so
+    // that none of them is lost past the cut.
+    let (mut sources, others): (Vec<&str>, Vec<&str>) =
+        lines(&out, |name| !name.ends_with("/HEAD")).partition(|name| own.contains(*name));
+    sources.extend(others);
+    Ok(sources
+        .into_iter()
+        .take(MAX_LISTED)
+        .map(str::to_owned)
+        .collect())
+}
+
+/// The remotes, refused when there are none, and what `for-each-ref` lists of the remote
+/// branches the repository tracks, one `REMOTE/BRANCH` a line, at most [`MAX_LIST`] bytes.
+fn tracked_branches(git: &Git) -> Result<(Vec<String>, Vec<u8>), String> {
+    let remotes = remotes(git)?;
+    if remotes.is_empty() {
+        return Err("The repository has no remote: git remote add makes one".into());
+    }
+    let words = [
+        "for-each-ref",
+        "--format=%(refname:lstrip=2)",
+        "refs/remotes",
+    ]
+    .map(OsStr::new);
+    let out = git.run(&words, &[], MAX_LIST).unwrap_or_default();
+    Ok((remotes, out))
+}
+
 /// The lines of `out` that are UTF-8 with no control character, that `keep` keeps, at most
 /// [`MAX_LISTED`].
 fn listed(out: &[u8], keep: impl Fn(&str) -> bool) -> Vec<String> {
-    (out.split(|&byte| byte == b'\n'))
-        .filter_map(|line| std::str::from_utf8(line).ok())
-        .filter(|line| !line.is_empty() && remote::plain(line) && keep(line))
-        .take(MAX_LISTED)
+    (lines(out, keep).take(MAX_LISTED))
         .map(str::to_owned)
         .collect()
+}
+
+/// The lines of `out` that are UTF-8 with no control character, that `keep` keeps.
+fn lines(out: &[u8], keep: impl Fn(&str) -> bool) -> impl Iterator<Item = &str> {
+    (out.split(|&byte| byte == b'\n'))
+        .filter_map(|line| std::str::from_utf8(line).ok())
+        .filter(move |line| !line.is_empty() && remote::plain(line) && keep(line))
 }
 
 /// The commit the local ref `track` is at, as hex, if it is one.

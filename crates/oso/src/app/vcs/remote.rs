@@ -14,36 +14,47 @@
 //! - A plan that asks the person, a prompt or a question, opens it only while they are still
 //!   in the status with no prompt open; one that comes back late says to ask again.
 //! - One run at a time in a repository, a plan waiting counted as one.
+//! - A pull's `e` (ADR 0225) asks the run thread for the remote branches to pick from, waiting
+//!   as a push's plan does, and its prompt (`git-pull-from`) is held as a push's, with how the
+//!   menu said to pull; each prompt takes only its own kind's answer.
 
 use std::sync::Arc;
 
 use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
-use oso_core::editor::{FetchFrom, GitRequest, PullHow, PushSwitches, PushTarget};
+use oso_core::editor::{FetchFrom, GitRequest, PullFrom, PullHow, PushSwitches, PushTarget};
 use oso_core::minibuffer::PromptId;
 
 use super::super::App;
 use super::pr::AfterRun;
 use super::runs::{MAX_SAID, RUNNING};
 use crate::commands::review::one_line;
-use crate::commands::vcs::remote::{REMOTES_LIST, TARGETS_LIST};
+use crate::commands::vcs::remote::{REMOTES_LIST, SOURCES_LIST, TARGETS_LIST};
 use crate::git::printable;
-use crate::vcs::remote::{Push, fetch_title, pull_title};
-use crate::vcs::run::{Planned, RemoteRun, RunRequest, Want};
+use crate::vcs::remote::{Push, fetch_title, pull_title, pull_title_from};
+use crate::vcs::run::{Planned, RemoteRun, RunRequest, Source, Want};
 
-/// A push being planned, asked from the status `status`.
+/// A push being planned, or a pull's list being read, asked from the status `status`.
 pub(super) struct Planning {
     status: BufferId,
-    switches: PushSwitches,
-    /// For a pull request's push (step 5a-2): the branch it must push, and what follows it.
-    then: Option<(String, AfterRun)>,
+    plans: Plans,
 }
 
-/// A push waiting for the answer to the prompt `prompt` it opened over the status `status`.
+/// What the run thread is asked to plan.
+enum Plans {
+    /// A push from the push menu, with its `switches`.
+    Push(PushSwitches),
+    /// A pull request's push (step 5a-2): the branch it must push, and what follows it.
+    PrPush(String, AfterRun),
+    /// The remote branches a pull's `e` picks from, to pull as `how` says (ADR 0225).
+    PullSources(PullHow),
+}
+
+/// A push or a pull waiting for the answer to the prompt `prompt` it opened over the status
+/// `status`.
 pub(super) struct Prompted {
     status: BufferId,
     prompt: PromptId,
-    switches: PushSwitches,
     reads: Reads,
 }
 
@@ -54,18 +65,30 @@ pub(super) struct Asked {
     push: Push,
 }
 
-/// What a push's prompt reads.
+/// What a push's or a pull's prompt reads, and how what it reads is pushed or pulled.
 #[derive(Clone, Copy)]
 enum Reads {
-    /// A remote, to the branch's own name there, set as the upstream if `set_upstream`.
-    Remote { set_upstream: bool },
-    /// `REMOTE/BRANCH`.
-    Branch,
+    /// A remote, to push to the branch's own name there with `switches`, set as the upstream if
+    /// `set_upstream`.
+    Remote {
+        set_upstream: bool,
+        switches: PushSwitches,
+    },
+    /// `REMOTE/BRANCH` to push to with `switches`.
+    Branch { switches: PushSwitches },
+    /// `REMOTE/BRANCH` to pull from, as `how` says (ADR 0225).
+    Source { how: PullHow },
 }
 
-/// A repository's pushes waiting: one being planned, its prompt, and the question asked. A
-/// prompt or a question closed without its answer is forgotten, so that nothing runs what was
-/// refused, and an answer runs only for the status it was asked over.
+impl Reads {
+    fn pulls(self) -> bool {
+        matches!(self, Reads::Source { .. })
+    }
+}
+
+/// A repository's pushes and pulls waiting: one being planned, its prompt, and the question
+/// asked. A prompt or a question closed without its answer is forgotten, so that nothing runs
+/// what was refused, and an answer runs only for the status it was asked over.
 #[derive(Default)]
 pub(super) struct Pushes {
     pub(super) planning: Option<Planning>,
@@ -82,7 +105,7 @@ impl App {
                 target,
                 switches,
             } => self.push_git(buffer, target, switches),
-            GitRequest::Pull { buffer, how } => self.pull_git(buffer, how),
+            GitRequest::Pull { buffer, how, from } => self.pull_git(buffer, how, from),
             GitRequest::Fetch { buffer, from } => self.fetch_git(buffer, from),
             // The others are not a remote's (`requests::concern`).
             _ => {}
@@ -128,7 +151,8 @@ impl App {
         };
         let pushes = &mut self.gits.commits.repos[index].pushes;
         pushes.asked = None;
-        let prompted = pushes.prompt.take();
+        // A pull's prompt takes no push's answer, and stays.
+        let prompted = pushes.prompt.take_if(|wait| !wait.reads.pulls());
         let (want, switches) = match target {
             PushTarget::PushRemote => (Want::PushRemote, switches),
             PushTarget::Upstream => (Want::Upstream, switches),
@@ -138,11 +162,10 @@ impl App {
                     .editor
                     .message("That prompt was for another status's push: P again there");
             }
-            PushTarget::Named(answer) => match prompted {
-                Some(Prompted {
+            PushTarget::Named(answer) => match prompted.map(|wait| wait.reads) {
+                Some(Reads::Remote {
+                    set_upstream,
                     switches,
-                    reads: Reads::Remote { set_upstream },
-                    ..
                 }) => (
                     Want::Remote {
                         remote: answer,
@@ -150,7 +173,8 @@ impl App {
                     },
                     switches,
                 ),
-                Some(Prompted { switches, .. }) => (Want::Branch(answer), switches),
+                Some(Reads::Branch { switches }) => (Want::Branch(answer), switches),
+                Some(Reads::Source { .. }) => return,
                 // Run by name, with no menu before it: a `/` names a branch.
                 None if answer.contains('/') => (Want::Branch(answer), switches),
                 None => (
@@ -169,8 +193,7 @@ impl App {
         ) {
             self.gits.commits.repos[index].pushes.planning = Some(Planning {
                 status: buffer,
-                switches,
-                then: None,
+                plans: Plans::Push(switches),
             });
         }
     }
@@ -201,8 +224,7 @@ impl App {
             let pushes = &mut self.gits.commits.repos[index].pushes;
             pushes.planning = Some(Planning {
                 status: buffer,
-                switches,
-                then: Some((branch, then)),
+                plans: Plans::PrPush(branch, then),
             });
         }
         asked
@@ -223,29 +245,17 @@ impl App {
 
     /// The run thread planned a push in the repository at `index`.
     pub(super) fn push_planned(&mut self, index: usize, planned: Result<Planned, String>) {
-        let Some(mut wait) = self.gits.commits.repos[index].pushes.planning.take() else {
+        let Some(wait) = self.gits.commits.repos[index].pushes.planning.take() else {
             return;
         };
-        // A pull request's push runs only as planned for it: that branch, to its own name there.
-        if let Some((branch, then)) = wait.then.take() {
-            return match planned {
-                Ok(Planned::Ready(push)) if push.branch == branch => {
-                    self.run_push_then(index, push, Some(then));
-                }
-                Ok(Planned::Ready(push)) => self.editor.message(format!(
-                    "{} is checked out, not {}: the pull request is not made",
-                    printable(&push.branch, 80),
-                    printable(&branch, 80)
-                )),
-                Err(why) => self.editor.message(format!(
-                    "git: {}; the pull request is not made",
-                    one_line(&why, MAX_SAID)
-                )),
-                Ok(_) => self
-                    .editor
-                    .message("The push is not planned as asked: the pull request is not made"),
-            };
-        }
+        let switches = match wait.plans {
+            Plans::Push(switches) => switches,
+            Plans::PrPush(branch, then) => {
+                return self.pr_push_planned(index, planned, (branch, then));
+            }
+            // A pull's list comes as its own report, not as a push's plan.
+            Plans::PullSources(_) => return,
+        };
         let (list, command, reads, items) = match planned {
             Err(why) => {
                 // Echoed, not logged: git's words may quote the repository.
@@ -279,32 +289,109 @@ impl App {
             }) => (
                 REMOTES_LIST,
                 "git-push-to-remote",
-                Reads::Remote { set_upstream },
+                Reads::Remote {
+                    set_upstream,
+                    switches,
+                },
                 remotes,
             ),
-            Ok(Planned::Branch { targets }) => {
-                (TARGETS_LIST, "git-push-to", Reads::Branch, targets)
-            }
+            Ok(Planned::Branch { targets }) => (
+                TARGETS_LIST,
+                "git-push-to",
+                Reads::Branch { switches },
+                targets,
+            ),
         };
-        if !self.still_at(wait.status) {
-            return self.editor.message("The push is planned: P asks again");
+        self.open_remote_prompt(index, wait.status, (list, command, reads), &items);
+    }
+
+    /// The run thread listed the remote branches a pull's `e` picks from (ADR 0225).
+    pub(super) fn pull_sources_listed(
+        &mut self,
+        index: usize,
+        sources: Result<Vec<String>, String>,
+    ) {
+        let pushes = &mut self.gits.commits.repos[index].pushes;
+        let waiting = pushes
+            .planning
+            .take_if(|wait| matches!(wait.plans, Plans::PullSources(_)));
+        let Some(Planning {
+            status,
+            plans: Plans::PullSources(how),
+        }) = waiting
+        else {
+            return;
+        };
+        match sources {
+            Err(why) => self
+                .editor
+                .message(format!("git: {}", one_line(&why, MAX_SAID))),
+            Ok(sources) => {
+                let opens = (SOURCES_LIST, "git-pull-from", Reads::Source { how });
+                self.open_remote_prompt(index, status, opens, &sources);
+            }
+        }
+    }
+
+    /// Opens `command`'s prompt over the status `status`, which reads as `reads`, completing
+    /// over `items` as `list`; only while the person is still in that status with no prompt
+    /// open, as a plan that comes back late opens nothing over what they do now.
+    fn open_remote_prompt(
+        &mut self,
+        index: usize,
+        status: BufferId,
+        (list, command, reads): (&'static str, &'static str, Reads),
+        items: &[String],
+    ) {
+        if !self.still_at(status) {
+            return self.editor.message(if reads.pulls() {
+                "The pull is planned: F e asks again"
+            } else {
+                "The push is planned: P asks again"
+            });
         }
         let items: Arc<[Candidate]> = (items.iter())
             .map(|item| Candidate::new(item.as_str(), "", ""))
             .collect();
         self.editor.set_listed(list, items);
-        // Only a prompt this opened takes the push's answer.
+        // Only a prompt this opened takes the answer.
         if let Some(prompt) = self.open_host_prompt(command) {
             self.gits.commits.repos[index].pushes.prompt = Some(Prompted {
-                status: wait.status,
+                status,
                 prompt,
-                switches: wait.switches,
                 reads,
             });
         }
     }
 
-    /// After the requests: forgets each push's prompt or question that closed without its
+    /// A pull request's push runs only as planned for it: `branch`, to its own name there, with
+    /// `then` after it.
+    fn pr_push_planned(
+        &mut self,
+        index: usize,
+        planned: Result<Planned, String>,
+        (branch, then): (String, AfterRun),
+    ) {
+        match planned {
+            Ok(Planned::Ready(push)) if push.branch == branch => {
+                self.run_push_then(index, push, Some(then));
+            }
+            Ok(Planned::Ready(push)) => self.editor.message(format!(
+                "{} is checked out, not {}: the pull request is not made",
+                printable(&push.branch, 80),
+                printable(&branch, 80)
+            )),
+            Err(why) => self.editor.message(format!(
+                "git: {}; the pull request is not made",
+                one_line(&why, MAX_SAID)
+            )),
+            Ok(_) => self
+                .editor
+                .message("The push is not planned as asked: the pull request is not made"),
+        }
+    }
+
+    /// After the requests: forgets each push's or pull's prompt, or a push's question, that closed without its
     /// answer, by `n`, `C-g` or another prompt over it.
     pub(super) fn forget_closed_pushes(&mut self) {
         let editor = &self.editor;
@@ -346,19 +433,65 @@ impl App {
         }
     }
 
-    fn pull_git(&mut self, buffer: BufferId, how: PullHow) {
+    fn pull_git(&mut self, buffer: BufferId, how: PullHow, from: PullFrom) {
         let no_upstream = "The branch has no upstream: P u sets one";
-        let Some(index) = self.remote_repo(buffer, Some(no_upstream), true) else {
+        let upstream = (from == PullFrom::Upstream).then_some(no_upstream);
+        let Some(index) = self.remote_repo(buffer, upstream, true) else {
             return;
+        };
+        let pushes = &mut self.gits.commits.repos[index].pushes;
+        pushes.asked = None;
+        // A push's prompt takes no pull's answer, and stays.
+        let prompted = pushes.prompt.take_if(|wait| wait.reads.pulls());
+        let (how, source, title) = match from {
+            PullFrom::Upstream => (how, Source::Upstream, pull_title(how).to_owned()),
+            // The run thread finds where `P p` pushes, and names it in the log.
+            PullFrom::PushRemote => (
+                how,
+                Source::PushRemote,
+                format!("{} from the push target", pull_title(how)),
+            ),
+            PullFrom::Elsewhere => return self.plan_pull_sources(index, buffer, how),
+            PullFrom::Named(_) if prompted.as_ref().is_some_and(|p| p.status != buffer) => {
+                return self
+                    .editor
+                    .message("That prompt was for another status's pull: F e again there");
+            }
+            PullFrom::Named(answer) => {
+                let how = match prompted.map(|wait| wait.reads) {
+                    Some(Reads::Source { how }) => how,
+                    // Run by name, with no menu before it.
+                    _ => how,
+                };
+                let title = pull_title_from(how, &printable(answer.trim(), 80));
+                (how, Source::Branch(answer), title)
+            }
         };
         let pass = self.pass_env();
         let done = match how {
             PullHow::FfOnly => "Pulled, fast-forward",
-            PullHow::Rebase => "Pulled, rebased onto the upstream",
+            PullHow::Rebase if source == Source::Upstream => "Pulled, rebased onto the upstream",
+            PullHow::Rebase => "Pulled, rebased onto what came",
             PullHow::Merge => "Pulled, merged",
         };
-        if self.ask_runner(index, RunRequest::Remote(RemoteRun::Pull { how, pass })) {
-            self.run_began(index, pull_title(how).to_owned(), done.to_owned());
+        let run = RemoteRun::Pull {
+            how,
+            from: source,
+            pass,
+        };
+        if self.ask_runner(index, RunRequest::Remote(run)) {
+            self.run_began(index, title, done.to_owned());
+        }
+    }
+
+    /// Asks the run thread for the remote branches a pull's `e` picks from, to pull as `how`
+    /// says (ADR 0225).
+    fn plan_pull_sources(&mut self, index: usize, buffer: BufferId, how: PullHow) {
+        if self.ask_runner(index, RunRequest::Remote(RemoteRun::PullSources)) {
+            self.gits.commits.repos[index].pushes.planning = Some(Planning {
+                status: buffer,
+                plans: Plans::PullSources(how),
+            });
         }
     }
 
