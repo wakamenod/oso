@@ -210,16 +210,23 @@ A git worktree is trusted while its main repository is. `M-x untrust-project` ta
 
 ## Editing keys as in Emacs
 
-The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Two that are easy to miss:
+The editing keys are Emacs's, and `docs/dev/ui.md` lists them. Some that are easy to miss:
 
 | Key | What it does |
 | --- | --- |
 | `M-u` / `M-l` / `M-c` | Upper case, lower case or capitalize the next word, and move past it. `M--` first changes the word before point and stays. |
 | `C-x C-u` / `C-x C-l` | Upper or lower case the region. They run with no question; `C-z` undoes them. |
+| `M-;` (`Cmd-;` on macOS) | Comment the region out, or back in if it is all commented. With no region, add a comment after the code, or go to the line's comment; `C-u M-;` kills it. |
+| `C-x C-;` | Comment or uncomment the line, and move to the next. |
 | `C-i` | `TAB`, as in Emacs: it indents, completes in a prompt, and folds where `TAB` folds. In a terminal it is a tab; on a web page it is the page's. |
 
 Case follows Unicode, so `ß` becomes `SS`. Japanese has no case and does not change. With
 several cursors, each changes its own word or region, and one `C-z` undoes all of them.
+
+Comments use the language's own markers: `//`, `#` or `%`, and in CSS, HTML and Markdown `/* */`
+or `<!-- -->` around each line. They go at the region's least indentation, with a space after.
+A new comment after code goes one space after it. JSON and plain text have no comments, so `M-;`
+says so and changes nothing.
 
 In Ruby, `RET` at the end of a line that opens a block (`def f`, `if a`, `xs.each do |x|` and
 their kin) adds the block's `end` on a line below and leaves the cursor on the indented line

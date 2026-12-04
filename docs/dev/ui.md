@@ -1106,6 +1106,26 @@ As Emacs's motion by balanced expressions
   `M-g M-n`, `M-g M-p`), as Emacs's `next-error`.
 - macOS may take `C-M-SPC` (Emoji & Symbols) and `C-M-d` (Look Up) before oso sees them.
 
+## Comments
+
+As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
+
+- `M-;` (`comment-dwim`) with the region shown comments its lines, or uncomments them if every
+  line with text is commented. With none, on a line with code, it goes to the line's comment, or
+  adds one a space after the code; on a blank line it indents as the mode's rules say (Markdown,
+  YAML, LaTeX and Swift keep the line's blanks) and starts a comment. `C-u M-;`
+  kills the line's comment (`comment-kill`), and `M-3 M-;` the comments of three lines.
+- `C-x C-;` (`comment-line`) toggles the line, or N lines, and moves to the next; with the region
+  shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
+  comment or uncomment.
+- The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift), `#` (Ruby,
+  Bash, TOML, YAML), `%` (LaTeX), or around each line `/* */` (CSS) and `<!-- -->` (HTML,
+  Markdown). They go at the region's least indentation with one space after; uncommenting takes
+  the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
+  syntax is defined in this mode".
+- Each cursor changes its own lines, and regions that overlap are decided together; it is all
+  one undo step. `M-x comment-or-uncomment-region` toggles a region not shown.
+
 ## Pairs
 
 As Emacs's `electric-pair-mode`, on by default

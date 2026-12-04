@@ -279,23 +279,31 @@ impl Editor {
 /// from the first row that starts in it, as Emacs's `indent-region` and `indent-rigidly` take
 /// them. An empty region has none.
 fn region_runs(rope: &Rope, set: &SelectionSet, partial: bool) -> Vec<Range<usize>> {
-    let mut rows: Vec<Range<usize>> = set
+    let rows = set
         .iter()
-        .filter_map(|selection| {
-            let range = selection.range();
-            let mut first = rope.offset_to_point(range.start).row;
-            if !partial && range.start > rope.line_start(first) {
-                first += 1;
-            }
-            let last = rope.offset_to_point(range.end).row;
-            let end = if range.end > rope.line_start(last) {
-                last + 1
-            } else {
-                last
-            };
-            (!range.is_empty() && first < end).then_some(first..end)
-        })
+        .filter_map(|selection| region_rows(rope, selection.range(), partial))
         .collect();
+    join_runs(rows)
+}
+
+/// The rows of a region over `range`: every row that starts before its end, from its start's row
+/// if `partial`, and otherwise from the first row that starts in it. None for an empty region.
+pub(super) fn region_rows(rope: &Rope, range: Range<usize>, partial: bool) -> Option<Range<usize>> {
+    let mut first = rope.offset_to_point(range.start).row;
+    if !partial && range.start > rope.line_start(first) {
+        first += 1;
+    }
+    let last = rope.offset_to_point(range.end).row;
+    let end = if range.end > rope.line_start(last) {
+        last + 1
+    } else {
+        last
+    };
+    (!range.is_empty() && first < end).then_some(first..end)
+}
+
+/// `rows`, in order, with overlapping ones joined.
+pub(super) fn join_runs(mut rows: Vec<Range<usize>>) -> Vec<Range<usize>> {
     rows.sort_by_key(|rows| rows.start);
     let mut runs: Vec<Range<usize>> = Vec::with_capacity(rows.len());
     for next in rows {

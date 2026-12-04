@@ -15,6 +15,7 @@ mod buffer_float;
 mod buffers;
 mod calendar;
 mod case;
+mod comment;
 mod complete;
 mod cursors;
 mod defun;
@@ -74,6 +75,7 @@ const TABLES: &[&[(&str, &str)]] = &[
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::BINDINGS,
     case::BINDINGS,
+    comment::BINDINGS,
     complete::BINDINGS,
     cursors::BINDINGS,
     defun::BINDINGS,
