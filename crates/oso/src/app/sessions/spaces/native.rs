@@ -55,10 +55,7 @@ enum Whom {
 
 impl App {
     /// The space whose recorded directory is `directory`, open or closed.
-    pub(in crate::app::sessions::spaces) fn space_at_directory(
-        &self,
-        directory: &Path,
-    ) -> Option<usize> {
+    pub(in crate::app::sessions) fn space_at_directory(&self, directory: &Path) -> Option<usize> {
         let spaces = self.watch.spaces();
         spaces.iter().position(|space| {
             (space.stored.directory.as_deref()).is_some_and(|its| same(its, directory))

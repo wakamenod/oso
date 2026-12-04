@@ -397,6 +397,11 @@ it oso's own tools through `oso mcp`.
 
 So `C-c a r` resumes a session, and `C-c a S` opens the space menu.
 
+A session's project is the one whose root it starts in, whichever buffer you started it from:
+`C-c a c` from `*scratch*` with `C-u` and a project's root as the directory gives the session
+that project, and its tools act under the project's trust as they would from a buffer of it.
+A directory inside a project, or a space's own directory, gives none.
+
 A space's orchestrator can be let answer some of its native workers' permission requests for
 you. In `config.toml`, `[spaces] orchestrator-answers = ["Read", "Grep", "Glob", "Edit", "Write"]`
 lists the tools it may allow; none are listed unless you set it. It sees each worker's request

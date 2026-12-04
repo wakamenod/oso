@@ -345,6 +345,7 @@ impl App {
             check_shared: begin.check_shared,
             space,
             model: begin.model,
+            find_project: false,
         });
         Some(key)
     }
@@ -528,6 +529,14 @@ impl App {
             }
             self.space_session_started(key);
             self.prune_sessions();
+        } else if let Some(project) = &ready.project
+            && let Some(session) = self.hosting.table.get_mut(key)
+            && session.root.is_none()
+        {
+            // A session its record kept in no project, resumed where the start thread found
+            // one: its own from now on (ADR 0226).
+            session.root = Some(project.clone());
+            self.hosting.unsaved = true;
         }
         if let Some(tree) = &ready.baseline {
             self.session_baseline_to_review(key, tree);

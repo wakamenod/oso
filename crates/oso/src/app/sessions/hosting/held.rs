@@ -14,7 +14,11 @@ use crate::sessions::start::{self, Kind, Order, Report, Runs};
 impl App {
     /// Gives `order` to a start thread of its own, or keeps it until the configuration's
     /// first look.
-    pub(super) fn order_session(&mut self, order: Order) {
+    pub(super) fn order_session(&mut self, mut order: Order) {
+        // A session in no project the UI found looks for its own, but in a space's own
+        // directory, which is no project (ADR 0226).
+        order.find_project =
+            order.project.is_none() && self.space_at_directory(&order.directory).is_none();
         // A native resume whose project's trust waits for the record of trusted projects
         // waits with them (ADR 0165, part 4a).
         if self.starts_wait() || start::trust::waits(&order) || start::space_gate::waits(&order) {

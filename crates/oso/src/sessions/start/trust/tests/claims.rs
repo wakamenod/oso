@@ -395,6 +395,7 @@ mod looks {
             check_shared: false,
             space: None,
             model: None,
+            find_project: false,
         }
     }
 

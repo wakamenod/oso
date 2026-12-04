@@ -92,6 +92,7 @@ fn line(
         check_shared: false,
         space: None,
         model: model.map(str::to_owned),
+        find_project: false,
     };
     let launch = launch_of(&order, &id(1), &shell, &Extra::default(), gated).unwrap();
     (launch.args.iter())
