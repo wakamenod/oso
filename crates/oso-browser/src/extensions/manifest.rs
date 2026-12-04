@@ -1,8 +1,8 @@
 //! An unpacked extension's `manifest.json` (ADR 0206, step B5): its version, the pages oso can
-//! open of it (its popup and its settings), the permissions it asks for, and the `key` oso adds
-//! so that the unpacked copy keeps the package's ID. The file comes from a verified package,
-//! but is still read with bounds: at most [`MOST_MANIFEST`] bytes, and only paths of plain
-//! characters become pages.
+//! open of it (its popup and its settings), the permissions it asks for, the `key` oso adds
+//! so that the unpacked copy keeps the package's ID, and its declarative rulesets, some of which
+//! `rulesets` leaves out (B5c). The file comes from a verified package, but is still read with
+//! bounds: at most [`MOST_MANIFEST`] bytes, and only paths of plain characters become pages.
 //!
 //! Must not depend on: `crx`, `store` or `answer`; it reads and writes one file.
 
@@ -170,6 +170,41 @@ impl Manifest {
         }
     }
 
+    /// The IDs of its declarative rulesets (`declarative_net_request.rule_resources`), in
+    /// order, with whether each is enabled: none if it declares none, and `None` if they are
+    /// not in the form Chromium reads (a list of objects, each with an ID of its own and
+    /// `enabled` true or false).
+    pub(super) fn rulesets(&self) -> Option<Vec<(String, bool)>> {
+        let Some(rules) = self.0.get("declarative_net_request") else {
+            return Some(Vec::new());
+        };
+        let Some(rulesets) = rules.as_object()?.get("rule_resources") else {
+            return Some(Vec::new());
+        };
+        let mut out: Vec<(String, bool)> = Vec::new();
+        for ruleset in rulesets.as_array()? {
+            let id = ruleset.get("id")?.as_str()?;
+            let enabled = ruleset.get("enabled")?.as_bool()?;
+            if out.iter().any(|(seen, _)| seen == id) {
+                return None;
+            }
+            out.push((id.to_owned(), enabled));
+        }
+        Some(out)
+    }
+
+    /// Keeps only the declarative rulesets whose IDs `keep` holds (B5c).
+    pub(super) fn keep_rulesets(&mut self, keep: &BTreeSet<&str>) {
+        let rulesets = (self.0.get_mut("declarative_net_request"))
+            .and_then(|rules| rules.get_mut("rule_resources"))
+            .and_then(Value::as_array_mut);
+        if let Some(rulesets) = rulesets {
+            rulesets.retain(|ruleset| {
+                (ruleset.get("id").and_then(Value::as_str)).is_some_and(|id| keep.contains(id))
+            });
+        }
+    }
+
     /// Whether it names a `key` already: a package from the store never does.
     pub(super) fn has_key(&self) -> bool {
         self.0.get("key").is_some()
@@ -303,6 +338,46 @@ mod tests {
             value["web_accessible_resources"][0]["matches"],
             serde_json::json!(["<all_urls>"])
         );
+    }
+
+    #[test]
+    fn rulesets_are_read_strictly_and_kept_by_id() {
+        let scratch = dir(
+            "{\"declarative_net_request\":{\"rule_resources\":[{\"id\":\"a\",\"enabled\":true,\"path\":\"/a.json\"},{\"id\":\"b\",\"enabled\":false,\"path\":\"/b.json\"},{\"id\":\"e\",\"enabled\":true,\"path\":\"/e.json\"}]},\"permissions\":[\"declarativeNetRequest\"]}",
+        );
+        let mut manifest = Manifest::read(scratch.path()).unwrap();
+        assert_eq!(
+            manifest.rulesets().unwrap(),
+            [("a".into(), true), ("b".into(), false), ("e".into(), true)]
+        );
+        manifest.keep_rulesets(&["a", "e"].into());
+        assert_eq!(
+            manifest.0["declarative_net_request"]["rule_resources"],
+            serde_json::json!([
+                {"id": "a", "enabled": true, "path": "/a.json"},
+                {"id": "e", "enabled": true, "path": "/e.json"},
+            ])
+        );
+        assert_eq!(
+            manifest.0["permissions"],
+            serde_json::json!(["declarativeNetRequest"])
+        );
+        let read = |text: &str| {
+            fs::write(scratch.path().join("manifest.json"), text).unwrap();
+            Manifest::read(scratch.path()).unwrap().rulesets()
+        };
+        assert_eq!(read("{\"version\":\"1\"}"), Some(Vec::new()));
+        assert_eq!(read("{\"declarative_net_request\":{}}"), Some(Vec::new()));
+        for odd in [
+            "{\"declarative_net_request\":[]}",
+            "{\"declarative_net_request\":{\"rule_resources\":{}}}",
+            "{\"declarative_net_request\":{\"rule_resources\":[{\"id\":\"a\",\"path\":\"/a.json\"}]}}",
+            "{\"declarative_net_request\":{\"rule_resources\":[{\"id\":\"a\",\"enabled\":\"true\"}]}}",
+            "{\"declarative_net_request\":{\"rule_resources\":[{\"id\":1,\"enabled\":true}]}}",
+            "{\"declarative_net_request\":{\"rule_resources\":[{\"id\":\"a\",\"enabled\":true},{\"id\":\"a\",\"enabled\":false}]}}",
+        ] {
+            assert_eq!(read(odd), None, "{odd}");
+        }
     }
 
     #[test]

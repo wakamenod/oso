@@ -1498,6 +1498,12 @@ it, or else into the window you were in. `n` and `p` choose, `k` closes the chos
 writes the list again and `q` closes it. Pages an agent opened come last, marked `agent`; a page
 you lent is marked `lent`, and a page shown in your window or another one `here` or `shown`.
 
+Pages load with the extensions `[browser] extensions` lists: `["ublock-origin-lite"]` unless
+`config.toml` says, and `"1password"` may join it. `M-x browser-extension` opens an extension's
+popup or settings. uBlock Origin Lite filters with its default lists only: oso leaves the
+others out so that the browser starts faster, so its settings no longer offer them, and a
+list you turned on there before is off.
+
 ## Where things live
 
 - The program: `~/.local/bin/oso`. On macOS that is a link into the app,

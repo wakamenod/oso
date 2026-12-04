@@ -1990,6 +1990,10 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   opens is a browser of Chrome's own that loads nothing and is closed at once, its window hidden
   first; what it would have loaded opens in a page buffer if it is the extension's own page or a
   web page, and is refused otherwise.
+  The unpacked copy also drops the declarative rulesets the extension does not enable, from
+  its manifest and from uBlock Origin Lite's `rulesets/ruleset-details.json`, both read with a
+  bound and as JSON. It does so only when both files are as expected; otherwise it changes
+  neither, so the extension never gets fewer filters than it asks for (B5c).
 - **What CEF spawns.** CEF starts its helpers itself, and, with 1Password, 1Password's native
   messaging host, outside `oso-platform::process` (ADRs 0010 and 0047, as amended by 0206). oso
   fixes the helpers' paths and logs each helper's launch to the spawn log, and writes the only
