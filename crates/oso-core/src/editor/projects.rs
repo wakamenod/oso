@@ -675,10 +675,14 @@ mod tests {
         );
         editor.project_found(&request, Some(found("/w/oso", 7)));
         assert_eq!(editor.buffer(listing).unwrap().project(), None, "stale");
-        // In no project, it is asked again when the record of trusted projects changes.
-        editor.set_trust_list(Some(TrustList::parse("/w/oso\tdev=1 ino=7\n").0));
-        assert_eq!(editor.take_project_requests(), std::slice::from_ref(&moved));
-        editor.project_found(&moved, Some(found("/w/other", 8)));
-        assert!(editor.buffer(listing).unwrap().project().is_some());
+        // In no project, it is asked again when the record of trusted projects changes. The
+        // line is a Unix one: elsewhere a line with an identity, or of a path not absolute
+        // there, is skipped, so the record would not change.
+        if cfg!(unix) {
+            editor.set_trust_list(Some(TrustList::parse("/w/oso\tdev=1 ino=7\n").0));
+            assert_eq!(editor.take_project_requests(), std::slice::from_ref(&moved));
+            editor.project_found(&moved, Some(found("/w/other", 8)));
+            assert!(editor.buffer(listing).unwrap().project().is_some());
+        }
     }
 }
