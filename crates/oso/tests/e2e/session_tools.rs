@@ -218,19 +218,26 @@ impl Bridge {
         )
     }
 
+    /// The response to request `id`, if it is there yet.
+    fn replied(&self, id: u64) -> Option<Value> {
+        let text = fs::read_to_string(&self.output).unwrap_or_default();
+        text.lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .find(|response| response["id"] == id)
+    }
+
     /// The response to request `id`, once it is there.
     fn reply(&self, id: u64) -> Value {
         let deadline = Instant::now() + DEADLINE;
         loop {
-            let text = fs::read_to_string(&self.output).unwrap_or_default();
-            let found = text
-                .lines()
-                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-                .find(|response| response["id"] == id);
-            if let Some(response) = found {
+            if let Some(response) = self.replied(id) {
                 return response;
             }
-            assert!(Instant::now() < deadline, "no reply to {id}: {text}");
+            assert!(
+                Instant::now() < deadline,
+                "no reply to {id}: {}",
+                self.said()
+            );
             thread::sleep(Duration::from_millis(50));
         }
     }
@@ -275,6 +282,39 @@ impl Bridge {
                 || Instant::now() > deadline
             {
                 return (said, error);
+            }
+            thread::sleep(Duration::from_millis(300));
+        }
+    }
+
+    /// As [`Bridge::call`], for a call that may wait for the person's answer: called again,
+    /// as an agent does, while the channel says the person is busy, typing or so (ADR 0085),
+    /// for at most [`DEADLINE`]. Returns the id of the call that was not refused so, once
+    /// `app` asks an agent's question or the call has a reply. On Xvfb, oso's last IME change
+    /// can reach it as the IME's end long after it was made, with the next event of the window
+    /// system, which counts as typing: no sleep before the call keeps it from that.
+    pub(super) fn call_when_free(&mut self, app: &mut App, name: &str, arguments: &Value) -> u64 {
+        let deadline = Instant::now() + DEADLINE;
+        loop {
+            let id = self.call(name, arguments.clone());
+            let busy = loop {
+                if let Some(response) = self.replied(id) {
+                    let result = &response["result"];
+                    break result["isError"] == true
+                        && result["content"][0]["text"]
+                            .as_str()
+                            .is_some_and(|text| text.contains("try again in a moment"));
+                }
+                let state = app.state();
+                if asks(&state).is_some_and(|prompt| prompt.starts_with("Agent: "))
+                    || Instant::now() > deadline
+                {
+                    break false;
+                }
+                thread::sleep(Duration::from_millis(50));
+            };
+            if !busy || Instant::now() > deadline {
+                return id;
             }
             thread::sleep(Duration::from_millis(300));
         }

@@ -929,8 +929,7 @@ fn an_orchestrators_removal_of_another_spaces_session_asks_the_person() {
     );
     assert_eq!(row["sessions"], json!(["1 outside your space"]), "{row}");
 
-    thread::sleep(Duration::from_millis(1200));
-    let id = bridge.call("worktree_remove", call);
+    let id = bridge.call_when_free(&mut app, "worktree_remove", &call);
     let question = answer(&mut app, &bridge, "y");
     // Whole, or in the short form a frame too narrow for it asks: both say what goes.
     for said in [
@@ -984,11 +983,8 @@ fn a_workers_removal_of_another_spaces_session_asks_the_person() {
         .unwrap_or_else(|| panic!("{listed}"));
     assert_eq!(row["asks_person"], json!(true), "{row}");
 
-    thread::sleep(Duration::from_millis(1200));
-    let id = worker.call(
-        "worktree_remove",
-        json!({ "path": place.display().to_string() }),
-    );
+    let call = json!({ "path": place.display().to_string() });
+    let id = worker.call_when_free(&mut app, "worktree_remove", &call);
     let question = answer(&mut app, &worker, "y");
     assert!(
         question.contains("\"e2e-other\" of space \"repo\""),
