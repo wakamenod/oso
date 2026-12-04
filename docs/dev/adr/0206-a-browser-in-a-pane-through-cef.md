@@ -789,7 +789,10 @@ Other risks:
 - `oso-browser` holds CEF's C API as 99 generated files under `src/capi/`, one module per
   header, the largest split in parts to keep each file under the 600-line limit (`types` in
   four; `browser`, `v8` and `values` in two), from 158.0.6's headers
-  with `CEF_API_VERSION=15800` and bindgen 0.73.2, by `capi/generate.py`. Functions are left
+  with `CEF_API_VERSION=15800` and bindgen 0.73.2, by `capi/generate.py`; since regenerated
+  from 158.0.7's, whose headers differ from 158.0.6's only in `cef_version.h`'s numbers and
+  two dated comments in `cef_api_versions.h`, so only `capi.rs`'s line naming the version
+  changed. A build under the same API version needs no regeneration. Functions are left
   out: an `extern` block would break the rule that keeps them in `oso-platform`, so CEF's
   functions are found with `dlsym` and called through pointers. bindgen's own checks of each
   struct's size, alignment and field offsets are kept. A test checks that the bindings were
