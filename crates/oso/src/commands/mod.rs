@@ -15,6 +15,7 @@ pub(crate) mod browser;
 mod buffers;
 pub(crate) mod calendar;
 mod case;
+mod comment;
 mod complete;
 mod cursors;
 mod defun;
@@ -117,6 +118,7 @@ const TABLES: &[&[Command]] = &[
     browser::answers::COMMANDS,
     calendar::COMMANDS,
     case::COMMANDS,
+    comment::COMMANDS,
     complete::COMMANDS,
     cursors::COMMANDS,
     defun::COMMANDS,

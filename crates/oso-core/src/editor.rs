@@ -125,7 +125,7 @@ pub use files::Looked;
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
-pub use indent::{IndentError, Shift};
+pub use indent::{CommentAct, CommentError, IndentError, Shift};
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
 pub use jump::{Chose, JumpActionError, JumpCells, LabelCells};

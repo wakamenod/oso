@@ -39,6 +39,8 @@ impl core::cmp::PartialEq for oso_core::buffer::EditError
 pub fn oso_core::buffer::EditError::eq(&self, &oso_core::buffer::EditError) -> bool
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::command::CommandError
 pub fn oso_core::command::CommandError::from(oso_core::buffer::EditError) -> Self
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::IndentError
 pub fn oso_core::editor::IndentError::from(oso_core::buffer::EditError) -> Self
 impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::YankError
@@ -1619,6 +1621,39 @@ impl core::fmt::Debug for oso_core::editor::Chose
 pub fn oso_core::editor::Chose::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Chose
 impl core::marker::StructuralPartialEq for oso_core::editor::Chose
+pub enum oso_core::editor::CommentAct
+pub oso_core::editor::CommentAct::Comment
+pub oso_core::editor::CommentAct::Toggle
+pub oso_core::editor::CommentAct::Uncomment
+impl core::clone::Clone for oso_core::editor::CommentAct
+pub fn oso_core::editor::CommentAct::clone(&self) -> oso_core::editor::CommentAct
+impl core::cmp::Eq for oso_core::editor::CommentAct
+impl core::cmp::PartialEq for oso_core::editor::CommentAct
+pub fn oso_core::editor::CommentAct::eq(&self, &oso_core::editor::CommentAct) -> bool
+impl core::fmt::Debug for oso_core::editor::CommentAct
+pub fn oso_core::editor::CommentAct::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::CommentAct
+impl core::marker::StructuralPartialEq for oso_core::editor::CommentAct
+pub enum oso_core::editor::CommentError
+pub oso_core::editor::CommentError::Edit(oso_core::buffer::EditError)
+pub oso_core::editor::CommentError::NoMark
+pub oso_core::editor::CommentError::NoSyntax
+pub oso_core::editor::CommentError::TooLarge
+pub oso_core::editor::CommentError::TooMuchText
+impl core::clone::Clone for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::clone(&self) -> oso_core::editor::CommentError
+impl core::cmp::Eq for oso_core::editor::CommentError
+impl core::cmp::PartialEq for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::eq(&self, &oso_core::editor::CommentError) -> bool
+impl core::convert::From<oso_core::buffer::EditError> for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::from(oso_core::buffer::EditError) -> Self
+impl core::error::Error for oso_core::editor::CommentError
+impl core::fmt::Debug for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::editor::CommentError
+pub fn oso_core::editor::CommentError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::CommentError
+impl core::marker::StructuralPartialEq for oso_core::editor::CommentError
 pub enum oso_core::editor::CommitKind
 pub oso_core::editor::CommitKind::Amend
 pub oso_core::editor::CommitKind::Extend
@@ -3732,6 +3767,11 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::code_action_disabled(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::open_code_actions(&mut self, &[oso_core::editor::CodeActionItem]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_code_action_hit(&mut self) -> core::option::Option<usize>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::comment_dwim(&mut self, usize) -> core::result::Result<(), oso_core::editor::CommentError>
+pub fn oso_core::editor::Editor::comment_kill(&mut self, isize) -> core::result::Result<(), oso_core::editor::CommentError>
+pub fn oso_core::editor::Editor::comment_line(&mut self, isize, usize) -> core::result::Result<(), oso_core::editor::CommentError>
+pub fn oso_core::editor::Editor::comment_region(&mut self, oso_core::editor::CommentAct, usize) -> core::result::Result<(), oso_core::editor::CommentError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_failed(&mut self)
 pub fn oso_core::editor::Editor::completion_pending(&self) -> bool
