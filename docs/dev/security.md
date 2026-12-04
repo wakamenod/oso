@@ -544,6 +544,18 @@ features beyond the browser (T11).
   page's CEF start apply as for `browser-open`, and the command stays `Person`, so no agent
   opens a page this way; else through `open_link`. Another `http(s)` address of those characters
   is shown and put in the kill ring; anything else is only shown, written out.
+  `jejeje-submit` ([ADR 0227](adr/0227-filling-a-judges-submit-page.md)) fills an AtCoder
+  task's submit page with the buffer's text, at most 512 KiB, never a buffer that may hold
+  secrets, and never clicks or sends: the person does. It acts only on a page of the person's
+  own (not an agent's, not lent, not withheld), loaded, at `https://atcoder.jp` and the task's
+  submit path exactly, as oso knows the address and as the script checks the document's
+  location. The languages are read in an isolated world (at most 500, printable, never
+  logged); the fill is one fixed script, `judge.js`'s `fill`, run in the page's main world,
+  the only one of oso's there, with the code and the language as JSON arguments, never in its
+  text, and no user activation. The page sees the filled form and can see the fill itself; the
+  answer is one word oso only says. A page sent to `/login` is left alone: oso never signs in.
+  A dev build may name a `127.0.0.1` stand-in origin (`OSO_DEV_JUDGE_ORIGIN`); a release has
+  none.
   `jejeje-template` makes `je config template_dir` if it is not there (mode 0700 on Unix), an
   absolute path of printable characters only, and opens a file there by the current file's
   name, else its listing.

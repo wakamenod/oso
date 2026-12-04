@@ -313,6 +313,11 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   cleans, paints and sums up the lines (`results.rs`). `jejeje-prepare` (J3) lists a judge's
   contests and runs `je prepare` on the thread (`prepare.rs`); the host opens the contest's
   prompt over them, or a text one, with `set_listed` and `open_host_prompt` (`preparing.rs`).
+  `jejeje-submit` ([ADR 0227](adr/0227-filling-a-judges-submit-page.md)) takes the buffer's
+  text (`submitting.rs`), finds the AtCoder task's submit page on the thread (`submit.rs`), and
+  hands both to the browser (`app/browser/judge.rs`), which reads the page's languages in a
+  world of oso's, asks for one, and fills the form with `oso-browser`'s `judge.js` in the
+  page's main world.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
   client of the person's local wiki and GTD server. `app/enghi/api.rs` holds the calls of the first
   milestone and what an answer is taken to say; `app/enghi/route.rs` the pages oso opens. The

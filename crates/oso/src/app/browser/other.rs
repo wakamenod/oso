@@ -7,12 +7,14 @@
 //! - **The other window:** a link `F` or a page's text follows, in a new page, and a page's
 //!   text itself; and a judge's page that `jejeje-browse-problem` opens beside the solution
 //!   (ADR 0191). A frame with one window gets one below; for a judge's page, at the right if
-//!   the window is at least [`PROBLEM_ACROSS`] columns wide, as `C-x 3` splits, else below.
+//!   the window is at least [`PROBLEM_ACROSS`] columns wide, as `C-x 3` splits, else below; and
+//!   so a task's submit page that `jejeje-submit` fills (ADR 0227).
 //! - **A split:** an address in a native session's reply opens in a window split off the
 //!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
 //!   below; the selection stays where it was, in the side window or a docked one too (ADR
 //!   0121, ADR 0170). A window too small to split opens nothing.
 
+use oso_core::buffer::BufferId;
 use oso_core::editor::Editor;
 use oso_core::frame::{TooSmall, Way};
 use oso_core::window::WindowId;
@@ -58,6 +60,18 @@ impl App {
     /// columns wide, as `C-x 3` splits, else below (ADR 0191).
     pub(in crate::app) fn open_problem_page(&mut self, address: String) -> bool {
         self.open_page_beside(address, Some(PROBLEM_ACROSS))
+    }
+
+    /// Opens `address`, a judge's submit page, as [`App::open_problem_page`] does, for
+    /// `jejeje-submit` to fill (ADR 0227): its page buffer, unless it opened nothing, which
+    /// the echo area says, or opened in Brave.
+    pub(super) fn open_submit_page(&mut self, address: String) -> Option<BufferId> {
+        if !self.left_for_a_page(&address, Echo::Shown) {
+            return None;
+        }
+        let other = self.other_window_split(Some(PROBLEM_ACROSS))?;
+        let said = "Opening the task's submit page…".to_owned();
+        Some(self.show_new_page(other, address, Echo::Shown, Some(said)))
     }
 
     /// Opens `address` in a new page buffer in the other window, split off `across` as
@@ -107,15 +121,15 @@ impl App {
         !self.sent_to_brave_saying(address, echo)
     }
 
-    /// Shows a new page buffer for `address` in `window`; the echo area says `said`, else the
-    /// host, as `echo` says.
+    /// Shows a new page buffer for `address` in `window`, and gives it; the echo area says
+    /// `said`, else the host, as `echo` says.
     fn show_new_page(
         &mut self,
         window: WindowId,
         address: String,
         echo: Echo,
         said: Option<String>,
-    ) {
+    ) -> BufferId {
         let said =
             said.or_else(|| super::names::host_of(&address).map(|host| format!("Opening {host}")));
         let buffer = self.open_page_buffer(address, echo == Echo::Withheld);
@@ -124,6 +138,7 @@ impl App {
             self.echo_as(echo, said);
         }
         self.request_redraw();
+        buffer
     }
 }
 

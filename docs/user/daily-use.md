@@ -1345,7 +1345,7 @@ oso looks at start and each time `config.toml` changes; until it finds one, the 
 are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
 
 - `C-c j` opens the jejeje menu: `p` prepare, `t` the test, `i` the contest's info, `w` the
-  problem's page, `T` the template, `V` the version.
+  problem's page, `s` submit, `T` the template, `V` the version.
 - `p` (`jejeje-prepare`) asks for the judge (AtCoder, Codeforces, yukicoder or AOJ), lists its
   contests with `je contests`, and completes over them: type a word of the id or the name. When
   the list cannot be fetched, it asks for an address, an id such as `abc300` or a query
@@ -1370,6 +1370,14 @@ are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
   opens at its right, as `C-x 3` splits, if the window is at least 80 columns wide, else
   below it. A site on `[browser] brave_sites` opens in Brave. Without the browser, the system's browser
   opens it.
+- `s` (`jejeje-submit`), in a build with the browser, fills the AtCoder task's submit page
+  with the current buffer's code, saved or not, at most 512 KiB; you press the submit button.
+  It reads `.je-meta.json` as `w` does, opens the task's submit page in the other window (or
+  takes the one already there), and once it has loaded asks for the language among those the
+  page offers: the one you picked last for the file's extension first, then those the
+  extension suggests, so `RET` usually does. The language and the code go in the page's form,
+  and the page scrolls to the code. oso never clicks or sends the form, and never signs in: if
+  AtCoder shows its sign-in page, sign in there and press `s` again. Only AtCoder is filled.
 - `T` (`jejeje-template`) opens `je config template_dir`: the file named as the current one,
   else the directory's listing. A directory that is not there is made first.
 - `V` (`jejeje-version`) shows `je -V`.

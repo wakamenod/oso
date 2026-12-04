@@ -3,10 +3,13 @@
 //! person types, and say what the one left is; and the page as text (B4c), which reads what it
 //! shows with its links marked; a find in a page ("Find in a page"), which marks the matches of
 //! strings, steps between them and ends; and an agent's acts (B6b), each synthetic, with no user
-//! activation: a click, a field filled, a form sent and a scroll. A script is oso's own text, built in; a call gives it only a
-//! few strings and flags, each escaped as a JSON string ([`json_string`], which `devtools` uses
-//! for what it writes too). The page's scripts cannot reach the world it runs in, only see what
-//! it draws.
+//! activation: a click, a field filled, a form sent and a scroll; and jejeje's submit (ADR
+//! 0227), which reads the languages of an AtCoder task's submit form and fills it, but never
+//! sends it. A script is oso's own text, built in; a call gives it only a few strings and
+//! flags, each escaped as a JSON string ([`json_string`], which `devtools` uses for what it
+//! writes too). The page's scripts cannot reach the world it runs in, only see what it draws;
+//! but for [`Call::JudgeFill`], which runs in the page's main world, as the page's editor is
+//! only there, and is given what it puts in the form only as arguments.
 //!
 //! Must not depend on: `devtools`, `runtime` or `handlers`; this only writes an expression.
 
@@ -21,6 +24,10 @@ const AGENT: &str = include_str!("scripts/agent.js");
 /// A find in the page ("Find in a page"): an object kept in the isolated world, with `set`,
 /// `step` and `end`.
 const FIND: &str = include_str!("scripts/find.js");
+
+/// jejeje's submit (ADR 0227): an object made anew at each call, with `languages`, called in an
+/// isolated world, and `fill`, called in the page's main world on its document.
+const JUDGE: &str = include_str!("scripts/judge.js");
 
 /// The strings a find looks for, any of them, each as it is: what the person typed or what
 /// migemo makes of it. `Debug` prints how many, never what they are.
@@ -102,6 +109,39 @@ pub enum Call<'a> {
     /// End the find: take the marks away, and with `keep` select the current match where the
     /// page is, else scroll back to where it was when the find began; answers `{}`.
     FindEnd { keep: bool },
+    /// Read the languages the submit form of the document at `origin` and `path` offers (ADR
+    /// 0227); answers `{"nonce": …, "languages": [[value, label], …], "cut": bool}`, at most
+    /// 500, each value and label at most 200 characters, or `"wrongPage"` or `"noForm"` true.
+    JudgeLanguages {
+        origin: &'a str,
+        path: &'a str,
+        nonce: &'a str,
+    },
+    /// Put the task `task`, the language of value `language` and `code` in the submit form of
+    /// the document the call is made on, if it is at `origin` and `path`, and bring the code
+    /// into view; nothing is clicked or sent (ADR 0227). Made in the page's main world, where
+    /// its editor is. Answers `{"nonce": …, "filled": true, "language": bool}`, or
+    /// `"wrongPage"`, `"tooLong"`, `"noForm"` or `"noEditor"` true. `Debug` prints how long
+    /// the code is, never what it is.
+    JudgeFill {
+        origin: &'a str,
+        path: &'a str,
+        task: &'a str,
+        language: &'a str,
+        code: Code<'a>,
+        nonce: &'a str,
+    },
+}
+
+/// The code jejeje's submit puts in a form (ADR 0227). `Debug` prints how many bytes, never
+/// what it is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Code<'a>(pub &'a str);
+
+impl std::fmt::Debug for Code<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Code({} bytes)", self.0.len())
+    }
 }
 
 /// `text` as a JSON string, which is also a JavaScript string literal: `"` and `\` escaped,
@@ -165,6 +205,20 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
             (FIND, format!("step({backward}, {})", json_string(nonce)))
         }
         Call::FindEnd { keep } => (FIND, format!("end({keep})")),
+        Call::JudgeLanguages {
+            origin,
+            path,
+            nonce,
+        } => (
+            JUDGE,
+            format!(
+                "languages({}, {}, {})",
+                json_string(origin),
+                json_string(path),
+                json_string(nonce)
+            ),
+        ),
+        Call::JudgeFill { .. } => (JUDGE, "constructor".to_owned()),
         Call::AgentClick { .. }
         | Call::AgentFill { .. }
         | Call::AgentSubmit { .. }
@@ -173,28 +227,43 @@ pub(crate) fn expression(call: &Call<'_>) -> String {
     format!("{}.{called}", script.trim_end().trim_end_matches(';'))
 }
 
-/// For a call made on an element (`Runtime.callFunctionOn`), its function, which runs the
-/// script and calls the act on `this`, and its arguments, as JSON; `None` for a call made in
-/// the world (`Runtime.evaluate`). What a caller gives goes only in the arguments, never in the
-/// function.
+/// For a call made on an element or a document (`Runtime.callFunctionOn`), its function, which
+/// runs the script and calls the act on `this`, and its arguments, as JSON; `None` for a call
+/// made in the world (`Runtime.evaluate`). What a caller gives goes only in the arguments,
+/// never in the function.
 pub(crate) fn on_element(call: &Call<'_>) -> Option<(String, String)> {
-    let (act, arguments) = match *call {
-        Call::AgentClick { nonce } => ("click", vec![json_string(nonce)]),
+    let (script, act, arguments) = match *call {
+        Call::AgentClick { nonce } => (AGENT, "click", vec![json_string(nonce)]),
         Call::AgentFill {
             text,
             guarded,
             nonce,
         } => (
+            AGENT,
             "fill",
             vec![json_string(text), guarded.to_string(), json_string(nonce)],
         ),
-        Call::AgentSubmit { nonce } => ("submit", vec![json_string(nonce)]),
-        Call::AgentScroll { nonce } => ("scroll", vec![json_string(nonce)]),
+        Call::AgentSubmit { nonce } => (AGENT, "submit", vec![json_string(nonce)]),
+        Call::AgentScroll { nonce } => (AGENT, "scroll", vec![json_string(nonce)]),
+        Call::JudgeFill {
+            origin,
+            path,
+            task,
+            language,
+            code,
+            nonce,
+        } => (
+            JUDGE,
+            "fill",
+            [origin, path, task, language, code.0, nonce]
+                .map(json_string)
+                .into(),
+        ),
         _ => return None,
     };
     let function = format!(
         "function(...given) {{ return ({}).{act}(this, ...given); }}",
-        AGENT.trim_end().trim_end_matches(';')
+        script.trim_end().trim_end_matches(';')
     );
     let arguments = arguments
         .iter()
@@ -259,6 +328,61 @@ mod tests {
         ] {
             assert!(on_element(&call).is_some(), "{call:?}");
         }
+    }
+
+    #[test]
+    fn a_submit_s_code_goes_only_in_the_arguments_and_debug_prints_its_length() {
+        use super::{Code, JUDGE};
+        let code = "\"); fetch('//x'); (\"\u{2028}\n#include <x>";
+        let fill = Call::JudgeFill {
+            origin: "https://atcoder.jp",
+            path: "/contests/abc300/submit",
+            task: "abc300_a",
+            language: "5001",
+            code: Code(code),
+            nonce: "n",
+        };
+        let (function, arguments) = on_element(&fill).unwrap();
+        assert!(function.starts_with("function(...given) { return ("));
+        assert!(
+            function.contains(JUDGE.trim_end()) && function.ends_with(".fill(this, ...given); }")
+        );
+        assert!(!function.contains("fetch('//x')"), "{function}");
+        assert_eq!(
+            arguments,
+            r#"[{"value":"https://atcoder.jp"},{"value":"/contests/abc300/submit"},{"value":"abc300_a"},{"value":"5001"},{"value":"\"); fetch('//x'); (\"\u2028\u000a#include <x>"},{"value":"n"}]"#
+        );
+        #[cfg(feature = "browser")]
+        {
+            let parsed: serde_json::Value = serde_json::from_str(&arguments).unwrap();
+            assert_eq!(parsed[4]["value"], code);
+        }
+        let debug = format!("{fill:?}");
+        assert!(
+            debug.contains("Code(36 bytes)") && !debug.contains("include"),
+            "{debug}"
+        );
+        // The languages are read in the world, by a call with oso's strings only.
+        let read = expression(&Call::JudgeLanguages {
+            origin: "https://atcoder.jp",
+            path: "/contests/abc300/submit",
+            nonce: "n\"",
+        });
+        assert!(read.starts_with(JUDGE.trim_end()));
+        assert!(
+            read.ends_with(r#".languages("https://atcoder.jp", "/contests/abc300/submit", "n\"")"#),
+            "{read}"
+        );
+        assert!(
+            on_element(&Call::JudgeLanguages {
+                origin: "",
+                path: "",
+                nonce: ""
+            })
+            .is_none()
+        );
+        // The script keeps no name in the page's main world.
+        assert!(!JUDGE.contains("globalThis") && !JUDGE.contains("window."));
     }
 
     #[test]

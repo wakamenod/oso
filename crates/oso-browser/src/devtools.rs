@@ -49,9 +49,13 @@ pub enum Request<'a> {
     /// The DOM node of backend id `node` as an object of the world `context`
     /// (`DOM.resolveNode`), whose answer gives its object id (B6b).
     ResolveNode { node: i64, context: i64 },
-    /// One of oso's scripts' acts called on the object `object`, an element, its value given
-    /// back as JSON (`Runtime.callFunctionOn`, B6b). Only a call that is made on an element
-    /// writes a message.
+    /// The page's document as an object of its main frame's main world, the page's own, whose
+    /// answer gives its object id (`Runtime.evaluate` of `document` in no context of oso's),
+    /// for jejeje's submit to fill its form there, where the page's editor is (ADR 0227).
+    MainDocument,
+    /// One of oso's scripts' acts called on the object `object`, an element, or for jejeje's
+    /// submit the main world's document, its value given back as JSON
+    /// (`Runtime.callFunctionOn`, B6b). Only a call that is made on an object writes a message.
     CallOn {
         object: &'a str,
         call: crate::scripts::Call<'a>,
@@ -113,6 +117,11 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
                 r#"{{"expression":{},"contextId":{context},"returnByValue":true,"awaitPromise":false,"silent":true}}"#,
                 crate::scripts::json_string(&crate::scripts::expression(&call))
             ),
+        )],
+        Request::MainDocument => vec![one(
+            "Runtime.evaluate",
+            r#"{"expression":"document","returnByValue":false,"awaitPromise":false,"silent":true}"#
+                .into(),
         )],
         Request::ResolveNode { node, context } => vec![one(
             "DOM.resolveNode",
@@ -377,6 +386,41 @@ mod tests {
             scale: 1.0,
         };
         assert!(messages(&nan, &mut || 54).is_empty());
+    }
+
+    #[test]
+    fn a_submit_finds_the_main_world_s_document_and_fills_it_with_no_activation() {
+        let document = messages(&Request::MainDocument, &mut || 60);
+        assert_eq!(
+            document[0].1,
+            r#"{"id":60,"method":"Runtime.evaluate","params":{"expression":"document","returnByValue":false,"awaitPromise":false,"silent":true}}"#
+        );
+        // No context: the page's own world, not one of oso's.
+        assert!(!document[0].1.contains("contextId"));
+        let call = crate::scripts::Call::JudgeFill {
+            origin: "https://atcoder.jp",
+            path: "/contests/abc300/submit",
+            task: "abc300_a",
+            language: "5001",
+            code: crate::scripts::Code("int main() {}\n"),
+            nonce: "n",
+        };
+        let fill = messages(
+            &Request::CallOn {
+                object: "doc",
+                call,
+            },
+            &mut || 61,
+        );
+        assert_eq!(fill.len(), 1);
+        assert!(fill[0].1.contains(r#""method":"Runtime.callFunctionOn""#));
+        assert!(fill[0].1.contains(r#""objectId":"doc""#));
+        assert!(fill[0].1.contains(r#""userGesture":false"#));
+        assert!(
+            fill[0].1.contains(r#"{"value":"int main() {}\u000a"}"#),
+            "{}",
+            fill[0].1
+        );
     }
 
     #[test]

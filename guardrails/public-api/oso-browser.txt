@@ -31,6 +31,7 @@ pub oso_browser::devtools::Request::Evaluate
 pub oso_browser::devtools::Request::Evaluate::call: oso_browser::scripts::Call<'a>
 pub oso_browser::devtools::Request::Evaluate::context: i64
 pub oso_browser::devtools::Request::FrameTree
+pub oso_browser::devtools::Request::MainDocument
 pub oso_browser::devtools::Request::ResolveNode
 pub oso_browser::devtools::Request::ResolveNode::context: i64
 pub oso_browser::devtools::Request::ResolveNode::node: i64
@@ -81,6 +82,17 @@ pub oso_browser::scripts::Call::HintsShow::alphabet: &'a str
 pub oso_browser::scripts::Call::HintsShow::links_only: bool
 pub oso_browser::scripts::Call::HintsShow::nonce: &'a str
 pub oso_browser::scripts::Call::HintsType(&'a str)
+pub oso_browser::scripts::Call::JudgeFill
+pub oso_browser::scripts::Call::JudgeFill::code: oso_browser::scripts::Code<'a>
+pub oso_browser::scripts::Call::JudgeFill::language: &'a str
+pub oso_browser::scripts::Call::JudgeFill::nonce: &'a str
+pub oso_browser::scripts::Call::JudgeFill::origin: &'a str
+pub oso_browser::scripts::Call::JudgeFill::path: &'a str
+pub oso_browser::scripts::Call::JudgeFill::task: &'a str
+pub oso_browser::scripts::Call::JudgeLanguages
+pub oso_browser::scripts::Call::JudgeLanguages::nonce: &'a str
+pub oso_browser::scripts::Call::JudgeLanguages::origin: &'a str
+pub oso_browser::scripts::Call::JudgeLanguages::path: &'a str
 pub oso_browser::scripts::Call::PageText
 pub oso_browser::scripts::Call::PageText::nonce: &'a str
 impl<'a> core::clone::Clone for oso_browser::scripts::Call<'a>
@@ -92,6 +104,16 @@ impl<'a> core::fmt::Debug for oso_browser::scripts::Call<'a>
 pub fn oso_browser::scripts::Call<'a>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl<'a> core::marker::Copy for oso_browser::scripts::Call<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::Call<'a>
+pub struct oso_browser::scripts::Code<'a>(pub &'a str)
+impl core::fmt::Debug for oso_browser::scripts::Code<'_>
+pub fn oso_browser::scripts::Code<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for oso_browser::scripts::Code<'a>
+pub fn oso_browser::scripts::Code<'a>::clone(&self) -> oso_browser::scripts::Code<'a>
+impl<'a> core::cmp::Eq for oso_browser::scripts::Code<'a>
+impl<'a> core::cmp::PartialEq for oso_browser::scripts::Code<'a>
+pub fn oso_browser::scripts::Code<'a>::eq(&self, &oso_browser::scripts::Code<'a>) -> bool
+impl<'a> core::marker::Copy for oso_browser::scripts::Code<'a>
+impl<'a> core::marker::StructuralPartialEq for oso_browser::scripts::Code<'a>
 pub struct oso_browser::scripts::FindStrings<'a>(pub &'a [alloc::boxed::Box<str>])
 impl core::fmt::Debug for oso_browser::scripts::FindStrings<'_>
 pub fn oso_browser::scripts::FindStrings<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result

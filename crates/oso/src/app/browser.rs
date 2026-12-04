@@ -24,6 +24,8 @@
 //!   (`hints`, B4b), a page's text is read there into a buffer of its own (`text`, B4c), and
 //!   a find marks what matches a string typed in a prompt (`find`, "Find in a page"), all
 //!   through `world`'s calls, which make the world and await its answers.
+//! - jejeje's submit fills an AtCoder task's submit page in the page's own world, and leaves its
+//!   submit button to the person (`judge`, ADR 0227).
 //! - The sites `[browser] brave_sites` lists open in Brave, as does a page with `&` (`brave`,
 //!   B4f).
 //! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a
@@ -43,6 +45,7 @@ mod find;
 mod hints;
 mod history;
 mod input;
+mod judge;
 mod names;
 mod other;
 mod page_list;
@@ -148,6 +151,8 @@ pub(super) struct Browser {
     hinting: Option<hints::Hinting>,
     /// A find in a page under way ("Find in a page").
     finding: Option<find::Finding>,
+    /// jejeje's submit under way, and each extension's language picked last (ADR 0227).
+    submits: judge::Submits,
     /// A page's text on its way, the pages' text buffers with their links, and how many
     /// readings began, so that only the newest's text is put in (B4c).
     text_reading: Option<text::Reading>,
@@ -185,6 +190,7 @@ impl Browser {
             reading_for: None,
             hinting: None,
             finding: None,
+            submits: judge::Submits::default(),
             text_reading: None,
             texts: Vec::new(),
             text_generation: 0,
@@ -391,6 +397,7 @@ impl App {
         self.sync_hints();
         self.sync_find();
         self.sync_page_texts();
+        self.sync_judging();
         self.sync_questions();
         self.settle_page_list();
     }
@@ -421,6 +428,7 @@ impl App {
     fn page_load_told(&mut self, page: PageId, loading: bool) {
         self.page_loading(page, loading);
         self.agent_page_loading(page, loading);
+        self.judge_page_loads(page, loading);
         self.remember_visit(page);
         if loading {
             self.hints_page_loads(page);
@@ -455,12 +463,13 @@ impl App {
             Event::Loading { page, loading } => self.page_load_told(page, loading),
             Event::Progress { page, percent } => self.page_progress(page, percent),
             Event::Answered { page, id, answer } => {
-                // A hint's answer, else a find's, else a page text's, else an agent's, else a
-                // snapshot's.
+                // A hint's answer, else a find's, else a page text's, else a submit's, else an
+                // agent's, else a snapshot's.
                 let answer = self
                     .hint_answered(page, id, answer)
                     .or_else(|answer| self.find_answered(page, id, answer))
                     .or_else(|answer| self.text_answered(page, id, answer))
+                    .or_else(|answer| self.judge_answered(page, id, answer))
                     .or_else(|answer| self.agent_answered(page, id, answer));
                 if let Err(answer) = answer {
                     self.page_captured(page, id, answer);

@@ -14,6 +14,10 @@
 //!   kill ring, and anything else to the echo area alone, as text.
 //! - `jejeje-template` asks `je config template_dir`, makes the directory if it is not there,
 //!   and opens the file of the buffer's file name there, else the directory's listing.
+//! - `jejeje-submit` takes the buffer's text, reads `.je-meta.json` for the task's address,
+//!   and hands the task's AtCoder submit page and the text to the browser (`submit`, and
+//!   `browser::judge`, ADR 0227), which fills its form and leaves the submit button to the
+//!   person. A build with no browser says so.
 //! - `jejeje-version` shows `je -V`'s first line.
 //! - `jejeje-prepare` lists the judge's contests with `je contests` for a prompt, else reads
 //!   what to prepare as text, and runs `je prepare` in the buffer's directory, its output shown
@@ -32,6 +36,8 @@ mod prepare;
 mod preparing;
 mod results;
 mod stream;
+pub(super) mod submit;
+mod submitting;
 mod testing;
 
 use std::ffi::OsString;
@@ -72,6 +78,28 @@ pub(super) struct Jejeje {
     last_test: Option<(oso_core::buffer::BufferId, Option<String>)>,
     /// `jejeje-prepare`'s fetch, prompt and run (`preparing`).
     preparing: preparing::Preparing,
+    /// The number of the last submit asked: an older one's page is dropped.
+    submits: u64,
+    /// What the last submit asked takes to the page, while the thread reads its task.
+    submitting: Option<Submitting>,
+}
+
+/// What a submit takes to the page: the buffer's text when it was asked, and the buffer's
+/// file's extension. `Debug` prints how long the text is, never what it is.
+pub(in crate::app) struct Submitting {
+    pub(in crate::app) number: u64,
+    pub(in crate::app) code: String,
+    pub(in crate::app) extension: Option<String>,
+}
+
+impl std::fmt::Debug for Submitting {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Submitting")
+            .field("number", &self.number)
+            .field("code", &self.code.len())
+            .field("extension", &self.extension)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Jejeje {
@@ -116,6 +144,8 @@ struct Run {
 #[derive(Clone, Copy)]
 enum Kind {
     BrowseProblem,
+    /// The submit page of the task, for the submit of this number.
+    Submit(u64),
     Template,
     Version,
 }
@@ -135,6 +165,11 @@ pub enum Done {
     Browse {
         url: String,
         missing_task: Option<String>,
+    },
+    /// The submit page of the task, for the submit of this number.
+    SubmitPage {
+        number: u64,
+        page: submit::SubmitPage,
     },
     /// The template's file to visit, else its directory to list, and whether it was made.
     Template {
@@ -198,6 +233,20 @@ impl App {
                     self.start_prepare(buffer, &query);
                     continue;
                 }
+                JejejeRequest::Submit {
+                    buffer: _,
+                    language: Some(language),
+                } => {
+                    self.submit_language_picked(&language);
+                    continue;
+                }
+                JejejeRequest::Submit {
+                    buffer,
+                    language: None,
+                } => match self.take_for_submit(buffer) {
+                    Some(number) => (Kind::Submit(number), buffer),
+                    None => continue,
+                },
             };
             let Some(shown) = self.editor.buffer(buffer) else {
                 continue;
@@ -245,6 +294,13 @@ impl App {
                 {
                     self.editor
                         .echo(format!("No task {task} in the contest; opening its page"));
+                }
+            }
+            Done::SubmitPage { number, page } => {
+                let wanted =
+                    (self.jejeje.submitting.take()).filter(|wanted| wanted.number == number);
+                if let Some(wanted) = wanted {
+                    self.submit_to(wanted, page);
                 }
             }
             Done::Template {
@@ -350,6 +406,7 @@ fn work(jobs: &mpsc::Receiver<Job>, waker: &Waker) {
             },
             Job::Run(run) => match run.kind {
                 Kind::BrowseProblem => browse_problem(&run),
+                Kind::Submit(number) => submit::submit_page(&run, number),
                 Kind::Template => template(&run),
                 Kind::Version => version(&run),
             },

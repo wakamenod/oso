@@ -159,12 +159,14 @@ impl<S: Copy> Calls<S> {
 }
 
 impl App {
-    /// Gives up the calls of hints, a page's text and a find whose answer is late. An agent's
+    /// Gives up the calls of hints, a page's text, a find and a submit whose answer is late, and
+    /// a submit whose page has not loaded. An agent's
     /// reads and acts give theirs up with the agent's own due work.
     pub(in crate::app) fn page_calls_due(&mut self) {
         self.hints_due();
         self.find_due();
         self.page_text_due();
+        self.judging_due();
     }
 
     /// When [`App::page_calls_due`] has something to do.
@@ -173,6 +175,7 @@ impl App {
             self.hints_deadline(),
             self.find_deadline(),
             self.page_text_deadline(),
+            self.judging_deadline(),
         ];
         deadlines.into_iter().flatten().min()
     }

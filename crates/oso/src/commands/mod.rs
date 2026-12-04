@@ -386,6 +386,8 @@ mod tests {
         "jejeje-prepare",
         "jejeje-prepare-contest",
         "jejeje-prepare-query",
+        "jejeje-submit",
+        "jejeje-submit-language",
         "jejeje-template",
         "jejeje-test",
         "jejeje-test-again",
