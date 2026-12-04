@@ -1,15 +1,17 @@
 //! What oso asks of a page over the DevTools protocol, with no port (ADR 0206, "The crates"),
 //! and reading the answers: a snapshot of what the page shows, which oso draws under a float
 //! that covers the page's view (B3c), and, for link hints (B4b), the page's main frame, an
-//! isolated world in it, one of oso's fixed scripts called there (`scripts`), and a click; and a
-//! turn of the wheel, which scrolls a page for the person's keys. The message is sent, and its
+//! isolated world in it, one of oso's fixed scripts called there (`scripts`), and a click; a
+//! turn of the wheel, which scrolls a page for the person's keys; and, for jejeje's submit (ADR
+//! 0227), the page's own world's document and the one fill called on it. The message is sent, and its
 //! answer taken, by the browser process's observer (`handlers`); this module only writes the
 //! one and reads the snapshot's, with no CEF type.
 //!
 //! Must not depend on: `runtime` or `handlers`.
 //!
 //! - Only the requests of [`Request`] are written: no other method, and no script but
-//!   `scripts`'. What a caller gives, a frame's id or a script's argument, is escaped as a JSON
+//!   `scripts`'. Only the submit's fill is called in a page's own world: [`Request::FillOn`]
+//!   carries nothing else, and [`Request::CallOn`] cannot carry it. What a caller gives, a frame's id or a script's argument, is escaped as a JSON
 //!   string, and a click's place is a finite number in a bound.
 //! - An answer comes from Chromium's browser process, but holds the page's pixels or what a
 //!   script read of the page: it is read as untrusted bytes, bounded by its caller, and anything
@@ -53,12 +55,19 @@ pub enum Request<'a> {
     /// answer gives its object id (`Runtime.evaluate` of `document` in no context of oso's),
     /// for jejeje's submit to fill its form there, where the page's editor is (ADR 0227).
     MainDocument,
-    /// One of oso's scripts' acts called on the object `object`, an element, or for jejeje's
-    /// submit the main world's document, its value given back as JSON
-    /// (`Runtime.callFunctionOn`, B6b). Only a call that is made on an object writes a message.
+    /// One of oso's scripts' acts called on the object `object`, an element of an isolated
+    /// world, its value given back as JSON (`Runtime.callFunctionOn`, B6b). Only a call that is
+    /// made on an object writes a message.
     CallOn {
         object: &'a str,
         call: crate::scripts::Call<'a>,
+    },
+    /// jejeje's submit's fill, the one script of oso's that runs in a page's own world, called
+    /// on `document`, the object [`Request::MainDocument`] gave (`Runtime.callFunctionOn`, ADR
+    /// 0227); nothing else is called there.
+    FillOn {
+        document: &'a str,
+        fill: crate::scripts::JudgeFill<'a>,
     },
     /// A JPEG snapshot, at quality 70, of the page's view from its top left, `width` x `height`
     /// CSS pixels, scaled by `scale` (`Page.captureScreenshot` with a clip, B6b).
@@ -127,10 +136,22 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             "DOM.resolveNode",
             format!(r#"{{"backendNodeId":{node},"executionContextId":{context}}}"#),
         )],
-        Request::CallOn { object, call } => call_on_params(object, &call)
-            .map(|params| one("Runtime.callFunctionOn", params))
+        Request::CallOn { object, call } => crate::scripts::on_element(&call)
+            .map(|(function, arguments)| {
+                one(
+                    "Runtime.callFunctionOn",
+                    call_on_params(object, &function, &arguments),
+                )
+            })
             .into_iter()
             .collect(),
+        Request::FillOn { document, fill } => {
+            let (function, arguments) = crate::scripts::fill_on_document(&fill);
+            vec![one(
+                "Runtime.callFunctionOn",
+                call_on_params(document, &function, &arguments),
+            )]
+        }
         Request::CaptureClip {
             width,
             height,
@@ -139,48 +160,53 @@ pub(crate) fn messages(request: &Request<'_>, mut next: impl FnMut() -> i32) -> 
             .map(|params| one("Page.captureScreenshot", params))
             .into_iter()
             .collect(),
-        Request::Click { x, y } => {
-            if !x.is_finite() || !y.is_finite() {
-                return Vec::new();
-            }
-            let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
-            [
-                r#""type":"mousePressed","button":"left","buttons":1,"clickCount":1"#,
-                r#""type":"mouseReleased","button":"left","buttons":0,"clickCount":1"#,
-            ]
-            .map(|kind| {
-                one(
-                    "Input.dispatchMouseEvent",
-                    format!(r#"{{{kind},"x":{x:.2},"y":{y:.2}}}"#),
-                )
-            })
-            .into()
-        }
-        Request::Wheel { x, y, delta_y } => {
-            if !x.is_finite() || !y.is_finite() || !delta_y.is_finite() {
-                return Vec::new();
-            }
-            let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
-            let delta_y = delta_y.clamp(-MOST_WHEEL, MOST_WHEEL);
-            vec![one(
-                "Input.dispatchMouseEvent",
-                format!(
-                    r#"{{"type":"mouseWheel","x":{x:.2},"y":{y:.2},"deltaX":0,"deltaY":{delta_y:.2}}}"#
-                ),
-            )]
-        }
+        Request::Click { x, y } => click_params(x, y)
+            .into_iter()
+            .flatten()
+            .map(|params| one("Input.dispatchMouseEvent", params))
+            .collect(),
+        Request::Wheel { x, y, delta_y } => wheel_params(x, y, delta_y)
+            .map(|params| one("Input.dispatchMouseEvent", params))
+            .into_iter()
+            .collect(),
     }
 }
 
-/// The parameters of a call of one of oso's scripts' acts on the object `object`; none for a
-/// call that is not made on an element.
-fn call_on_params(object: &str, call: &crate::scripts::Call<'_>) -> Option<String> {
-    let (function, arguments) = crate::scripts::on_element(call)?;
+/// The parameters of a left click's press and release at `x`, `y`; none unless both are finite.
+fn click_params(x: f64, y: f64) -> Option<[String; 2]> {
+    if !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
+    Some(
+        [
+            r#""type":"mousePressed","button":"left","buttons":1,"clickCount":1"#,
+            r#""type":"mouseReleased","button":"left","buttons":0,"clickCount":1"#,
+        ]
+        .map(|kind| format!(r#"{{{kind},"x":{x:.2},"y":{y:.2}}}"#)),
+    )
+}
+
+/// The parameters of a turn of the wheel at `x`, `y` by `delta_y`; none unless each is finite.
+fn wheel_params(x: f64, y: f64, delta_y: f64) -> Option<String> {
+    if !x.is_finite() || !y.is_finite() || !delta_y.is_finite() {
+        return None;
+    }
+    let (x, y) = (x.clamp(0.0, MOST_CLICK), y.clamp(0.0, MOST_CLICK));
+    let delta_y = delta_y.clamp(-MOST_WHEEL, MOST_WHEEL);
     Some(format!(
-        r#"{{"functionDeclaration":{},"objectId":{},"arguments":{arguments},"returnByValue":true,"awaitPromise":false,"userGesture":false,"silent":true}}"#,
-        crate::scripts::json_string(&function),
-        crate::scripts::json_string(object)
+        r#"{{"type":"mouseWheel","x":{x:.2},"y":{y:.2},"deltaX":0,"deltaY":{delta_y:.2}}}"#
     ))
+}
+
+/// The parameters of a call of `function` on the object `object` with `arguments`, JSON
+/// already, with no user activation.
+fn call_on_params(object: &str, function: &str, arguments: &str) -> String {
+    format!(
+        r#"{{"functionDeclaration":{},"objectId":{},"arguments":{arguments},"returnByValue":true,"awaitPromise":false,"userGesture":false,"silent":true}}"#,
+        crate::scripts::json_string(function),
+        crate::scripts::json_string(object)
+    )
 }
 
 /// The parameters of a JPEG snapshot of `width` x `height` CSS pixels from the view's top left,
@@ -397,18 +423,18 @@ mod tests {
         );
         // No context: the page's own world, not one of oso's.
         assert!(!document[0].1.contains("contextId"));
-        let call = crate::scripts::Call::JudgeFill {
+        let fill = crate::scripts::JudgeFill {
             origin: "https://atcoder.jp",
             path: "/contests/abc300/submit",
             task: "abc300_a",
             language: "5001",
-            code: crate::scripts::Code("int main() {}\n"),
+            code: "int main() {}\n",
             nonce: "n",
         };
         let fill = messages(
-            &Request::CallOn {
-                object: "doc",
-                call,
+            &Request::FillOn {
+                document: "doc",
+                fill,
             },
             &mut || 61,
         );
@@ -417,7 +443,7 @@ mod tests {
         assert!(fill[0].1.contains(r#""objectId":"doc""#));
         assert!(fill[0].1.contains(r#""userGesture":false"#));
         assert!(
-            fill[0].1.contains(r#"{"value":"int main() {}\u000a"}"#),
+            fill[0].1.contains(r#"{"value":"int main() {}\n"}"#),
             "{}",
             fill[0].1
         );

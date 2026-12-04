@@ -25,7 +25,7 @@
 //!   a find marks what matches a string typed in a prompt (`find`, "Find in a page"), all
 //!   through `world`'s calls, which make the world and await its answers.
 //! - jejeje's submit fills an AtCoder task's submit page in the page's own world, and leaves its
-//!   submit button to the person (`judge`, ADR 0227).
+//!   submit button to the person (`submit`, ADR 0227).
 //! - The sites `[browser] brave_sites` lists open in Brave, as does a page with `&` (`brave`,
 //!   B4f).
 //! - What a page is refused, a scheme, a certificate, a permission or a new tab, is said once a
@@ -45,7 +45,6 @@ mod find;
 mod hints;
 mod history;
 mod input;
-mod judge;
 mod names;
 mod other;
 mod page_list;
@@ -57,6 +56,7 @@ mod questions;
 mod refusals;
 mod shots;
 mod start;
+mod submit;
 mod text;
 mod times;
 mod world;
@@ -152,7 +152,7 @@ pub(super) struct Browser {
     /// A find in a page under way ("Find in a page").
     finding: Option<find::Finding>,
     /// jejeje's submit under way, and each extension's language picked last (ADR 0227).
-    submits: judge::Submits,
+    submits: submit::Submits,
     /// A page's text on its way, the pages' text buffers with their links, and how many
     /// readings began, so that only the newest's text is put in (B4c).
     text_reading: Option<text::Reading>,
@@ -190,7 +190,7 @@ impl Browser {
             reading_for: None,
             hinting: None,
             finding: None,
-            submits: judge::Submits::default(),
+            submits: submit::Submits::default(),
             text_reading: None,
             texts: Vec::new(),
             text_generation: 0,
@@ -397,7 +397,7 @@ impl App {
         self.sync_hints();
         self.sync_find();
         self.sync_page_texts();
-        self.sync_judging();
+        self.sync_submission();
         self.sync_questions();
         self.settle_page_list();
     }
@@ -428,7 +428,7 @@ impl App {
     fn page_load_told(&mut self, page: PageId, loading: bool) {
         self.page_loading(page, loading);
         self.agent_page_loading(page, loading);
-        self.judge_page_loads(page, loading);
+        self.submit_page_loads(page, loading);
         self.remember_visit(page);
         if loading {
             self.hints_page_loads(page);
@@ -469,7 +469,7 @@ impl App {
                     .hint_answered(page, id, answer)
                     .or_else(|answer| self.find_answered(page, id, answer))
                     .or_else(|answer| self.text_answered(page, id, answer))
-                    .or_else(|answer| self.judge_answered(page, id, answer))
+                    .or_else(|answer| self.submit_answered(page, id, answer))
                     .or_else(|answer| self.agent_answered(page, id, answer));
                 if let Err(answer) = answer {
                     self.page_captured(page, id, answer);

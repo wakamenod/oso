@@ -31,7 +31,7 @@ use std::time::{Duration, Instant};
 
 use oso_browser::PageId;
 use oso_browser::devtools::Request;
-use oso_browser::scripts::{Call, Code};
+use oso_browser::scripts::{Call, JudgeFill};
 use oso_core::buffer::BufferId;
 use oso_core::complete::Candidate;
 use oso_core::minibuffer::PromptId;
@@ -60,7 +60,7 @@ const MAX_LABEL: usize = 200;
 const MAX_OBJECT: usize = 256;
 
 /// A submit under way.
-pub(super) struct Judging {
+pub(super) struct Submission {
     /// The solution's text, its buffer and its file's extension.
     wanted: Submitting,
     /// The submit page.
@@ -76,10 +76,10 @@ pub(super) struct Judging {
     languages: Vec<(String, String)>,
 }
 
-impl std::fmt::Debug for Judging {
+impl std::fmt::Debug for Submission {
     /// What the submit is at: never the code, nor the page's languages.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Judging")
+        f.debug_struct("Submission")
             .field("wanted", &self.wanted)
             .field("stage", &self.stage)
             .field("languages", &self.languages.len())
@@ -110,17 +110,27 @@ enum Step {
 
 /// The submit under way, and the language picked last for each file extension in this run of
 /// oso.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct Submits {
-    judging: Option<Judging>,
+    under_way: Option<Submission>,
     picked: HashMap<String, String>,
+}
+
+/// The labels picked are the page's text, which is never logged: only how many there are.
+impl std::fmt::Debug for Submits {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Submits")
+            .field("under_way", &self.under_way)
+            .field("picked", &self.picked.len())
+            .finish()
+    }
 }
 
 impl App {
     /// Opens `page`, or takes the person's page that shows it, to fill its form with `wanted`'s
     /// text once it has loaded. A submit under way ends.
-    pub(in crate::app) fn start_judge_fill(&mut self, wanted: Submitting, page: SubmitPage) {
-        self.end_judging(None);
+    pub(in crate::app) fn start_submission(&mut self, wanted: Submitting, page: SubmitPage) {
+        self.end_submission(None);
         let shown = {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter())
@@ -146,7 +156,7 @@ impl App {
                 (buffer, stage)
             }
         };
-        self.browser.submits.judging = Some(Judging {
+        self.browser.submits.under_way = Some(Submission {
             wanted,
             page,
             buffer,
@@ -160,9 +170,15 @@ impl App {
         }
     }
 
+    /// A new submit was asked for: the one under way ends, whether or not the new one finds
+    /// its page.
+    pub(in crate::app) fn end_submission_for_another(&mut self) {
+        self.end_submission(None);
+    }
+
     /// Ends the submit, saying `why` if given.
-    fn end_judging(&mut self, why: Option<&str>) {
-        if self.browser.submits.judging.take().is_some()
+    fn end_submission(&mut self, why: Option<&str>) {
+        if self.browser.submits.under_way.take().is_some()
             && let Some(why) = why
         {
             self.editor.message(why);
@@ -171,7 +187,7 @@ impl App {
     }
 
     /// The page buffer's page, if it may still be filled: its id, and the address it shows.
-    fn judged_page(&self, buffer: BufferId) -> Option<(PageId, String)> {
+    fn submission_page(&self, buffer: BufferId) -> Option<(PageId, String)> {
         let engine = self.browser.engine.borrow();
         (engine.pages.iter())
             .find(|open| open.buffer == buffer && fillable(open))
@@ -182,19 +198,19 @@ impl App {
     /// oso's; if the judge asks the person to sign in, or it is another page, the echo area
     /// says so and nothing is done.
     fn read_languages(&mut self) {
-        let Some(judging) = &self.browser.submits.judging else {
+        let Some(judging) = &self.browser.submits.under_way else {
             return;
         };
-        let Some((id, address)) = self.judged_page(judging.buffer) else {
-            return self.end_judging(Some("The submit page is gone: nothing was filled"));
+        let Some((id, address)) = self.submission_page(judging.buffer) else {
+            return self.end_submission(Some("The submit page is gone: nothing was filled"));
         };
         if judging.page.is_sign_in(&address) {
-            return self.end_judging(Some(
+            return self.end_submission(Some(
                 "Sign in to AtCoder on the page, then run jejeje-submit (C-c j s) again",
             ));
         }
         if !judging.page.is_at(&address) {
-            return self.end_judging(Some(
+            return self.end_submission(Some(
                 "The page is not the task's submit page: nothing was filled",
             ));
         }
@@ -203,9 +219,9 @@ impl App {
         let sent = calls.make_world(engine.cef.as_ref());
         drop(engine);
         if !sent {
-            return self.end_judging(Some("The submit page could not be read"));
+            return self.end_submission(Some("The submit page could not be read"));
         }
-        if let Some(judging) = &mut self.browser.submits.judging {
+        if let Some(judging) = &mut self.browser.submits.under_way {
             judging.stage = Stage::Languages;
             judging.calls = Some(calls);
         }
@@ -213,13 +229,13 @@ impl App {
     }
 
     /// The answer `id` of `page`, if the submit awaits it; else gives it back.
-    pub(super) fn judge_answered(
+    pub(super) fn submit_answered(
         &mut self,
         page: PageId,
         id: u32,
         answer: Result<Vec<u8>, String>,
     ) -> Result<(), Result<Vec<u8>, String>> {
-        let Some(judging) = &mut self.browser.submits.judging else {
+        let Some(judging) = &mut self.browser.submits.under_way else {
             return Err(answer);
         };
         let Some(calls) = &mut judging.calls else {
@@ -253,7 +269,7 @@ impl App {
             Answered::Own(Step::Document, bytes) => self.document_found(&bytes),
             Answered::Own(Step::Fill, bytes) => self.filled(&bytes),
             Answered::Making | Answered::Made(_) | Answered::Failed => {
-                self.end_judging(Some("The submit page could not be read"));
+                self.end_submission(Some("The submit page could not be read"));
             }
         }
         Ok(())
@@ -261,7 +277,7 @@ impl App {
 
     /// The script read the page's languages, or said why not: the prompt opens over them.
     fn languages_read(&mut self, bytes: &[u8]) {
-        let Some(judging) = &mut self.browser.submits.judging else {
+        let Some(judging) = &mut self.browser.submits.under_way else {
             return;
         };
         judging.calls = None;
@@ -271,16 +287,16 @@ impl App {
             .and_then(value)
             .filter(|v| carries(v, &judging.nonce))
         else {
-            return self.end_judging(Some("The submit page could not be read"));
+            return self.end_submission(Some("The submit page could not be read"));
         };
         if said.get("wrongPage").is_some() {
-            return self.end_judging(Some(
+            return self.end_submission(Some(
                 "The page is not the task's submit page: nothing was filled",
             ));
         }
         let languages = languages_of(said);
         if languages.is_empty() {
-            return self.end_judging(Some(
+            return self.end_submission(Some(
                 "The page has no submit form: is the contest open to you?",
             ));
         }
@@ -298,102 +314,126 @@ impl App {
             .collect();
         judging.languages = languages;
         if self.editor.prompt().is_some() {
-            return self.end_judging(Some(
+            return self.end_submission(Some(
                 "The page's languages are read, but a prompt is open: run jejeje-submit again",
             ));
         }
         self.editor.set_listed(LANGUAGES_LIST, rows);
         match self.open_host_prompt(LANGUAGE_COMMAND) {
             Some(prompt) => {
-                if let Some(judging) = &mut self.browser.submits.judging {
+                if let Some(judging) = &mut self.browser.submits.under_way {
                     judging.stage = Stage::Prompt(prompt);
                 }
                 self.editor.message("");
             }
-            None => self.end_judging(Some("The language prompt could not open")),
+            None => self.end_submission(Some("The language prompt could not open")),
         }
     }
 
     /// The language prompt gave `label`: the page's document is asked for in its main world, to
     /// fill the form, if the page is still the submit page.
-    pub(in crate::app) fn judge_language_picked(&mut self, label: &str) {
-        let Some(judging) = &self.browser.submits.judging else {
+    pub(in crate::app) fn fill_with_language(&mut self, label: &str) {
+        let Some(judging) = &self.browser.submits.under_way else {
             return self.editor.message("No submit page waits for a language");
         };
         if !matches!(judging.stage, Stage::Prompt(_)) {
             return self.editor.message("No submit page waits for a language");
         }
         if !judging.languages.iter().any(|(_, known)| known == label) {
-            return self.end_judging(Some("The page offers no such language: nothing was filled"));
+            return self
+                .end_submission(Some("The page offers no such language: nothing was filled"));
         }
-        let picked = judged_language(judging, label);
-        let Some((id, address)) = self.judged_page(judging.buffer) else {
-            return self.end_judging(Some("The submit page is gone: nothing was filled"));
+        let picked = language_value(judging, label);
+        let Some(id) = self.still_at_submit_page() else {
+            return;
         };
-        let loading = {
-            let engine = self.browser.engine.borrow();
-            (engine.pages.iter()).any(|open| open.id == Some(id) && open.loading.is_some())
-        };
-        if loading || !judging.page.is_at(&address) {
-            return self.end_judging(Some(
-                "The page moved from the task's submit page: nothing was filled",
-            ));
-        }
         let engine = self.browser.engine.borrow();
         let mut calls = Calls::new(id, None);
         let sent = calls.call(engine.cef.as_ref(), Request::MainDocument, Step::Document);
         drop(engine);
         if !sent {
-            return self.end_judging(Some("The submit page could not be filled"));
+            return self.end_submission(Some("The submit page could not be filled"));
         }
-        if let Some(judging) = &mut self.browser.submits.judging {
+        if let Some(judging) = &mut self.browser.submits.under_way {
             judging.stage = Stage::Fill;
             judging.calls = Some(calls);
             judging.languages.retain(|(value, _)| *value == picked);
         }
     }
 
-    /// The page's document came, as an object of its main world: the form is filled there.
+    /// The submit page's id, if it may still be filled, has not started another load and is
+    /// still at the task's submit page; else the submit ends, saying why.
+    fn still_at_submit_page(&mut self) -> Option<PageId> {
+        let judging = self.browser.submits.under_way.as_ref()?;
+        let Some((id, address)) = self.submission_page(judging.buffer) else {
+            self.end_submission(Some("The submit page is gone: nothing was filled"));
+            return None;
+        };
+        let loading = {
+            let engine = self.browser.engine.borrow();
+            (engine.pages.iter()).any(|open| open.id == Some(id) && open.loading.is_some())
+        };
+        if loading || !judging.page.is_at(&address) {
+            self.end_submission(Some(
+                "The page moved from the task's submit page: nothing was filled",
+            ));
+            return None;
+        }
+        Some(id)
+    }
+
+    /// The page's document came, as an object of its main world: the form is filled there, if
+    /// the page is still the submit page, which oso checks again, not trusting the order of its
+    /// events alone.
     fn document_found(&mut self, bytes: &[u8]) {
-        let Some(judging) = &mut self.browser.submits.judging else {
+        let Some(id) = self.still_at_submit_page() else {
             return;
         };
+        let Some(judging) = &mut self.browser.submits.under_way else {
+            return;
+        };
+        if judging.calls.as_ref().map(Calls::page) != Some(id) {
+            return self.end_submission(Some("The submit page could not be filled"));
+        }
         let read = serde_json::from_slice::<Value>(bytes).ok();
         let object = (read.as_ref())
             .filter(|answer| answer.get("exceptionDetails").is_none())
             .and_then(|answer| answer.get("result")?.get("objectId")?.as_str())
             .filter(|object| !object.is_empty() && object.len() <= MAX_OBJECT);
         let Some(object) = object else {
-            return self.end_judging(Some("The submit page could not be filled"));
+            return self.end_submission(Some("The submit page could not be filled"));
         };
         let language = (judging.languages.first())
             .map(|(value, _)| value.as_str())
             .unwrap_or_default();
-        let call = Call::JudgeFill {
+        let fill = JudgeFill {
             origin: &judging.page.origin,
             path: &judging.page.path,
             task: &judging.page.task,
             language,
-            code: Code(&judging.wanted.code),
+            code: &judging.wanted.code,
             nonce: &judging.nonce,
         };
         let engine = self.browser.engine.borrow();
         let sent = (judging.calls.as_mut()).is_some_and(|calls| {
             calls.call(
                 engine.cef.as_ref(),
-                Request::CallOn { object, call },
+                Request::FillOn {
+                    document: object,
+                    fill,
+                },
                 Step::Fill,
             )
         });
         drop(engine);
         if !sent {
-            self.end_judging(Some("The submit page could not be filled"));
+            self.end_submission(Some("The submit page could not be filled"));
         }
     }
 
     /// The script filled the form, or said why not: the echo area says which.
     fn filled(&mut self, bytes: &[u8]) {
-        let Some(judging) = self.browser.submits.judging.take() else {
+        let Some(judging) = self.browser.submits.under_way.take() else {
             return;
         };
         let read = serde_json::from_slice::<Value>(bytes).ok();
@@ -406,14 +446,16 @@ impl App {
         let label = (judging.languages.first())
             .map(|(_, label)| label.clone())
             .unwrap_or_default();
+        if flag("filled") {
+            log::info!(
+                "jejeje: filled the submit form with {} bytes of code",
+                judging.wanted.code.len()
+            );
+        }
         let message = if flag("filled") {
             if flag("language") {
                 let extension = judging.wanted.extension.clone().unwrap_or_default();
                 self.browser.submits.picked.insert(extension, label.clone());
-                log::info!(
-                    "jejeje: filled the submit form with {} bytes of code",
-                    judging.wanted.code.len()
-                );
                 format!(
                     "Filled the form in {label}: check it, then press its submit button yourself"
                 )
@@ -432,16 +474,16 @@ impl App {
         } else {
             "The submit page could not be filled".to_owned()
         };
-        // The echo area only: the label is the page's text.
-        self.editor.echo(message);
+        // The echo area only, withheld from agents: the label is the page's text.
+        self.editor.echo_withheld_text(message);
         self.request_redraw();
     }
 
     /// A load of `page` started or ended: the submit page's first load's end has its languages
     /// read; a load while they are read or the form is filled ends the submit, as the document
     /// goes.
-    pub(super) fn judge_page_loads(&mut self, page: PageId, loading: bool) {
-        let Some(judging) = &mut self.browser.submits.judging else {
+    pub(super) fn submit_page_loads(&mut self, page: PageId, loading: bool) {
+        let Some(judging) = &mut self.browser.submits.under_way else {
             return;
         };
         let ours = {
@@ -460,7 +502,7 @@ impl App {
             }
             (Stage::Load { started: true, .. }, false) => self.read_languages(),
             (Stage::Languages | Stage::Fill, true) => {
-                self.end_judging(Some(
+                self.end_submission(Some(
                     "The submit page loaded again before it was filled: run jejeje-submit again",
                 ));
             }
@@ -469,9 +511,10 @@ impl App {
     }
 
     /// After each event: a submit whose prompt closed with no answer, or whose page buffer was
-    /// killed, ends.
-    pub(super) fn sync_judging(&mut self) {
-        let Some(judging) = &self.browser.submits.judging else {
+    /// killed, ends. It runs after `sync_jejeje` (`events.rs`), which has already taken a
+    /// prompt's answer into [`Stage::Fill`]; run before it, every pick would be dropped.
+    pub(super) fn sync_submission(&mut self) {
+        let Some(judging) = &self.browser.submits.under_way else {
             return;
         };
         let editor = &self.editor;
@@ -480,22 +523,22 @@ impl App {
             _ => false,
         };
         if closed {
-            self.browser.submits.judging = None;
+            self.browser.submits.under_way = None;
         } else if editor.buffer(judging.buffer).is_none() {
-            self.end_judging(Some("The submit page was closed: nothing was filled"));
+            self.end_submission(Some("The submit page was closed: nothing was filled"));
         }
     }
 
     /// Ends the submit whose page has not loaded in [`LOAD_WAIT`], or whose answer has not come
     /// in [`WAIT`].
-    pub(super) fn judging_due(&mut self) {
+    pub(super) fn submission_due(&mut self) {
         if self
-            .judging_deadline()
+            .submission_deadline()
             .is_some_and(|at| at <= Instant::now())
         {
-            let loading = (self.browser.submits.judging.as_ref())
+            let loading = (self.browser.submits.under_way.as_ref())
                 .is_some_and(|judging| matches!(judging.stage, Stage::Load { .. }));
-            self.end_judging(Some(if loading {
+            self.end_submission(Some(if loading {
                 "The submit page did not load: nothing was filled"
             } else {
                 "The submit page did not answer: nothing was filled"
@@ -503,9 +546,9 @@ impl App {
         }
     }
 
-    /// When [`App::judging_due`] has something to do.
-    pub(super) fn judging_deadline(&self) -> Option<Instant> {
-        let judging = self.browser.submits.judging.as_ref()?;
+    /// When [`App::submission_due`] has something to do.
+    pub(super) fn submission_deadline(&self) -> Option<Instant> {
+        let judging = self.browser.submits.under_way.as_ref()?;
         match judging.stage {
             Stage::Load { since, .. } => Some(since + LOAD_WAIT),
             _ => judging.calls.as_ref()?.deadline(WAIT),
@@ -520,7 +563,7 @@ fn fillable(open: &super::pages::Page) -> bool {
 }
 
 /// The value of the language labelled `label` among those `judging` read.
-fn judged_language(judging: &Judging, label: &str) -> String {
+fn language_value(judging: &Submission, label: &str) -> String {
     (judging.languages.iter())
         .find(|(_, known)| known == label)
         .map(|(value, _)| value.clone())

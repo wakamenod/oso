@@ -315,7 +315,7 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   prompt over them, or a text one, with `set_listed` and `open_host_prompt` (`preparing.rs`).
   `jejeje-submit` ([ADR 0227](adr/0227-filling-a-judges-submit-page.md)) takes the buffer's
   text (`submitting.rs`), finds the AtCoder task's submit page on the thread (`submit.rs`), and
-  hands both to the browser (`app/browser/judge.rs`), which reads the page's languages in a
+  hands both to the browser (`app/browser/submit.rs`), which reads the page's languages in a
   world of oso's, asks for one, and fills the form with `oso-browser`'s `judge.js` in the
   page's main world.
 - **enghi** (`app/enghi.rs`, [ADR 0191](adr/0191-local-tools-and-services.md), step 4) is the
@@ -383,8 +383,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   string in a prompt opened through `Dispatcher::read_for_host`, whose keys are
   `Keymaps::page_find` while `Dispatcher::set_page_find` names it, and gives the strings
   `Editor::page_find` makes of it to `oso-browser`'s fixed find script, in an isolated world
-  made the same way. They, and an agent's reads and acts, make the world and await its
-  answers through one `world::Calls` (`app/browser/world.rs`): each keeps only its own steps. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
+  made the same way. They, an agent's reads and acts, and jejeje's submit (`app/browser/submit.rs`, ADR 0227,
+  which also asks for the page's own world's document and fills it there), make the world and
+  await its answers through one `world::Calls` (`app/browser/world.rs`): each keeps only its
+  own steps. What a page asks (`app/browser/questions.rs` over `questions/state.rs`,
   B4e) is held by `oso-browser` with CEF's callback and asked in a prompt opened through
   `Dispatcher::read_for_host` or `Editor::ask` while the page is selected and oso has the
   keyboard; a file's path is checked on `oso-page-file`, and the answer goes back through

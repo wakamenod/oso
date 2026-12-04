@@ -50,7 +50,8 @@ impl App {
         self.sync_ime_after_event(event_loop);
         // What commands asked of dictation, and its text once a composition ended (ADR 0175).
         self.sync_dictation();
-        // What commands asked of jejeje (ADR 0191).
+        // What commands asked of jejeje (ADR 0191). Before the browser's: a submit's language,
+        // picked in its prompt, is taken here before `sync_submission` sees the prompt closed.
         self.sync_jejeje();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();

@@ -6,6 +6,8 @@
 // of oso's. Every answer carries the word oso gave the call. The code and the language come as
 // arguments, never in this text.
 (() => {
+  // Strict, so that no function of the page's, called from here, reaches these arguments.
+  "use strict";
   // The most languages read, and the most characters of a language's label or value.
   const MOST_LANGUAGES = 500;
   const MOST_LABEL = 200;
@@ -67,9 +69,10 @@
   // Puts the task `task`, the language of value `language` and `code` in the form of `doc`,
   // the page's document, and brings the code into view. The code goes in the page's editor
   // (Ace, which keeps itself as its element's `env.editor`) and in the form's own text area,
-  // which the form sends.
+  // which the form sends. Where the document is comes first, from its location, which no code
+  // of a page's can redefine, before anything a page could have replaced is called.
   function fill(doc, origin, path, task, language, code, nonce) {
-    if (!(doc instanceof Document) || !at(doc, origin, path)) return { nonce, wrongPage: true };
+    if (!at(doc, origin, path)) return { nonce, wrongPage: true };
     if (typeof code !== "string" || code.length > MOST_CODE) return { nonce, tooLong: true };
     const tasks = doc.querySelector('select[name="data.TaskScreenName"]');
     if (tasks && !tasks.disabled && task && tasks.value !== task

@@ -2089,7 +2089,8 @@ pub oso_core::editor::JejejeRequest::Prepare::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::JejejeRequest::Prepare::query: alloc::string::String
 pub oso_core::editor::JejejeRequest::Submit
 pub oso_core::editor::JejejeRequest::Submit::buffer: oso_core::buffer::BufferId
-pub oso_core::editor::JejejeRequest::Submit::language: core::option::Option<alloc::string::String>
+pub oso_core::editor::JejejeRequest::SubmitLanguage
+pub oso_core::editor::JejejeRequest::SubmitLanguage::language: alloc::string::String
 pub oso_core::editor::JejejeRequest::Template
 pub oso_core::editor::JejejeRequest::Template::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::JejejeRequest::Test

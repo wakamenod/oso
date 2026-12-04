@@ -7,7 +7,8 @@ builds, `extensions`, which fetches, verifies and unpacks the extensions CEF loa
 which starts CEF over a loaded framework, gives it time when the window layer's pump asks,
 opens and closes its pages and ends it, with the objects CEF calls back in `handlers`, and
 asks pages over CDP with no port (`devtools`): snapshots, and oso's fixed scripts in an
-isolated world (`scripts`, whose JavaScript is in `src/scripts/`).
+isolated world (`scripts`, whose JavaScript is in `src/scripts/`), but jejeje's submit's fill,
+the one called in a page's own world (`devtools::Request::FillOn`, ADR 0227).
 
 - May depend on `oso-platform` only, and, with `browser`, on `serde_json` for an extension's
   `manifest.json` (B5a); only the tip crate depends on it, through its `browser`

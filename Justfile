@@ -585,9 +585,9 @@ release-safety:
     markers="$markers export-text import-state hand-over-terminals import-terminals"
     # The dev hooks that stop an `oso-restart` short, name a stand-in `gh`, delay the
     # configuration's first look, make dictation's watches quick and hide stand-in commands,
-    # for end-to-end flows.
+    # for end-to-end flows; and the stand-in judge page jejeje's submit fills (ADR 0227).
     markers="$markers OSO_DEV_RESTART_FAIL OSO_DEV_GH OSO_DEV_CONFIG_DELAY_MS"
-    markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS"
+    markers="$markers OSO_DEV_DICTATION_QUICK OSO_DEV_HIDDEN_COMMANDS OSO_DEV_JUDGE_ORIGIN"
     # The dev socket's keys and clicks posted to oso's own event queue, through a web page's keys
     # and into its view (ADR 0206).
     markers="$markers post-native-keys post-native-click"

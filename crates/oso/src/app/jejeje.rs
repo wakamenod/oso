@@ -16,7 +16,7 @@
 //!   and opens the file of the buffer's file name there, else the directory's listing.
 //! - `jejeje-submit` takes the buffer's text, reads `.je-meta.json` for the task's address,
 //!   and hands the task's AtCoder submit page and the text to the browser (`submit`, and
-//!   `browser::judge`, ADR 0227), which fills its form and leaves the submit button to the
+//!   `browser::submit`, ADR 0227), which fills its form and leaves the submit button to the
 //!   person. A build with no browser says so.
 //! - `jejeje-version` shows `je -V`'s first line.
 //! - `jejeje-prepare` lists the judge's contests with `je contests` for a prompt, else reads
@@ -233,17 +233,11 @@ impl App {
                     self.start_prepare(buffer, &query);
                     continue;
                 }
-                JejejeRequest::Submit {
-                    buffer: _,
-                    language: Some(language),
-                } => {
+                JejejeRequest::SubmitLanguage { language } => {
                     self.submit_language_picked(&language);
                     continue;
                 }
-                JejejeRequest::Submit {
-                    buffer,
-                    language: None,
-                } => match self.take_for_submit(buffer) {
+                JejejeRequest::Submit { buffer } => match self.take_for_submit(buffer) {
                     Some(number) => (Kind::Submit(number), buffer),
                     None => continue,
                 },

@@ -47,7 +47,8 @@ pub fn listed_in_given_order(list: &str) -> bool {
     list == JUDGES_LIST || list == CONTESTS_LIST || list == LANGUAGES_LIST
 }
 
-/// jejeje's commands. Each needs the person: it runs `je` or the system's opener.
+/// jejeje's commands. Each needs the person: it runs `je` or the system's opener, or fills a
+/// judge's page with the person's code.
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "jejeje-prepare",
@@ -252,10 +253,7 @@ fn submit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
             "A buffer that may hold secrets is not put in a page",
         ));
     }
-    ask(ctx, |buffer| JejejeRequest::Submit {
-        buffer,
-        language: None,
-    });
+    ask(ctx, |buffer| JejejeRequest::Submit { buffer });
     Ok(())
 }
 
@@ -266,11 +264,8 @@ fn submit_language(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if language.is_empty() {
         return Err(CommandError::new("No language was picked"));
     }
-    let buffer = ctx.editor.window().buffer();
-    ctx.editor.request_jejeje(JejejeRequest::Submit {
-        buffer,
-        language: Some(language),
-    });
+    ctx.editor
+        .request_jejeje(JejejeRequest::SubmitLanguage { language });
     ctx.request_redraw();
     Ok(())
 }
@@ -331,13 +326,9 @@ mod tests {
         assert_eq!(
             editor.take_jejeje_requests(),
             [
-                JejejeRequest::Submit {
-                    buffer,
-                    language: None
-                },
-                JejejeRequest::Submit {
-                    buffer,
-                    language: Some("Rust (rustc 1.70.0)".into())
+                JejejeRequest::Submit { buffer },
+                JejejeRequest::SubmitLanguage {
+                    language: "Rust (rustc 1.70.0)".into()
                 },
             ]
         );

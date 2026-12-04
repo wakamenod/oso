@@ -1904,9 +1904,11 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   runs in a renderer: oso acts in a page only through CDP from the browser process, with a cap
   on each answer's size and a fuzz target for the answers it parses, and only with the requests
   `devtools::Request` writes. The only scripts of oso's a page runs are `oso-browser`'s built-in
-  link hints (B4b), page text (B4c), find in a page ("Find in a page"), and the acts an agent's
-  pages are read and driven with (B6), in an isolated world the page's scripts cannot reach,
-  called with escaped strings; every answer must carry a word oso gave the session, and a page
+  link hints (B4b), page text (B4c), find in a page ("Find in a page"), the acts an agent's
+  pages are read and driven with (B6), and jejeje's submit's languages (ADR 0227), in an
+  isolated world the page's scripts cannot reach, called with escaped strings; and the submit's
+  fill, the one script of oso's in a page's own world, only through `Request::FillOn`, on an
+  AtCoder submit page, from the person's command; every answer must carry a word oso gave the session, and a page
   text's must name the document the reading began on; the page can see and remove what it draws, and may move an element after it was
   labelled, which oso then does not click.
 - **Find in a page** runs only on the person's pages, never an agent's. The string goes to the

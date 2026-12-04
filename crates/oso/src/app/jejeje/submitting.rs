@@ -1,6 +1,6 @@
 //! `jejeje-submit` on the UI thread (ADR 0227): the buffer's text taken when the command runs,
 //! the task's page read on the thread, and both handed to the browser, which fills the page's
-//! form (`browser::judge`). A build with no browser says it cannot.
+//! form (`browser::submit`). A build with no browser says it cannot.
 //!
 //! Must not depend on: processes or the file system; the thread reads `.je-meta.json`.
 //!
@@ -59,6 +59,8 @@ impl App {
             return None;
         }
         let code = shown.text().to_string();
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        self.end_submission_for_another();
         self.jejeje.submits += 1;
         let number = self.jejeje.submits;
         self.jejeje.submitting = Some(Submitting {
@@ -72,7 +74,7 @@ impl App {
     /// The thread found the task's submit page: the browser opens it and fills it.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(super) fn submit_to(&mut self, wanted: Submitting, page: super::submit::SubmitPage) {
-        self.start_judge_fill(wanted, page);
+        self.start_submission(wanted, page);
     }
 
     /// A build with no browser never asks the thread for a page.
@@ -82,7 +84,7 @@ impl App {
     /// The language prompt's answer, for the submit page under way.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(super) fn submit_language_picked(&mut self, language: &str) {
-        self.judge_language_picked(language);
+        self.fill_with_language(language);
     }
 
     /// A build with no browser opens no language prompt.

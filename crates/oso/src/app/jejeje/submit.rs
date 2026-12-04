@@ -9,6 +9,9 @@
 //!   page's address and path are oso's own text.
 //! - A dev build may take another origin from `OSO_DEV_JUDGE_ORIGIN`, `http://127.0.0.1:PORT`
 //!   only, for a stand-in page in checks; a release build has no such name.
+//! - What the browser checks of a page's address, and the languages' order, are kept here, with
+//!   no browser type, so that their tests run in every build, CI's with no browser among them;
+//!   only `browser::submit` calls them.
 
 use super::{Done, MAX_SAID, Run};
 use crate::git::printable;
