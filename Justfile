@@ -549,10 +549,13 @@ ci: check lint fmt-check script-tests test
 # Time the whole test run, built beforehand, and warn past the limit (ADR 0037, ADR 0050)
 test-time limit=test_budget_s:
     #!/usr/bin/env bash
-    # Failing tests fail this. Being slow only warns. The first run is there to
-    # build, so that the number leaves out compiling.
+    # Failing tests fail this. Being slow only warns. Both of `just test`'s
+    # builds are made first, without running a test, so that the number leaves
+    # out compiling; after `just ci`, as in CI, there is nothing left to build.
+    # A failed build shows in the timed run.
     set -euo pipefail
-    {{just_executable()}} test >/dev/null 2>&1 || true
+    cargo test --locked --workspace --no-run >/dev/null 2>&1 || true
+    cargo test --locked --workspace --all-features --no-run >/dev/null 2>&1 || true
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     # `time` is bash's keyword: macOS's date has no fractions of a second.
