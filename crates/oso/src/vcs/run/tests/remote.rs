@@ -8,9 +8,9 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use oso_core::editor::{CommitKind, CommitSwitches, FetchFrom, PushSwitches};
+use oso_core::editor::{CommitKind, CommitSwitches, FetchFrom, PullHow, PushSwitches};
 
-use super::super::{Planned, RemoteRun, RunEnd, RunReport, RunRequest, Want};
+use super::super::{Planned, RemoteRun, RunEnd, RunReport, RunRequest, Source, Want};
 use super::{repo, runner, subject, until_end};
 use crate::review::tests::Repo;
 
@@ -163,6 +163,7 @@ fn a_forced_push_names_what_it_drops_and_git_refuses_it_once_the_remote_moved() 
     assert_eq!(end, RunEnd::Done, "{output}");
     assert!(runner.ask(RunRequest::Remote(RemoteRun::Pull {
         how: oso_core::editor::PullHow::FfOnly,
+        from: crate::vcs::run::Source::Upstream,
         pass: Vec::new(),
     })));
     let (end, _, _) = until_end(&got);
@@ -195,6 +196,7 @@ fn a_fetch_and_a_fast_forward_pull_take_the_remote_s_commits() {
     assert_eq!(subject(&repo), "first");
     assert!(runner.ask(RunRequest::Remote(RemoteRun::Pull {
         how: oso_core::editor::PullHow::FfOnly,
+        from: crate::vcs::run::Source::Upstream,
         pass: Vec::new(),
     })));
     let (end, output, _) = until_end(&got);
@@ -303,4 +305,146 @@ fn a_remote_named_like_an_option_is_still_the_remote() {
     );
     let pushed = String::from_utf8(repo.git(&["--git-dir", &bare, "log", "-1", "--format=%s"]));
     assert_eq!(pushed.unwrap().trim(), "first");
+}
+
+fn pull(how: PullHow, from: Source) -> RunRequest {
+    RunRequest::Remote(RemoteRun::Pull {
+        how,
+        from,
+        pass: Vec::new(),
+    })
+}
+
+/// A clone of `bare` beside `repo` that commits `file` as `subject` on `branch` and pushes it
+/// there.
+fn commit_there(repo: &Repo, bare: &str, (branch, file, subject): (&str, &str, &str)) {
+    let other = crate::git::for_git(&repo.dir.join(format!("other-{subject}")));
+    let other = other.to_str().unwrap();
+    repo.git(&["clone", "-q", bare, other]);
+    repo.git(&["-C", other, "checkout", "-q", "-B", branch]);
+    std::fs::write(std::path::Path::new(other).join(file), "x\n").unwrap();
+    repo.git(&["-C", other, "add", file]);
+    repo.git(&["-C", other, "commit", "-q", "-m", subject]);
+    repo.git(&["-C", other, "push", "-q", "origin", branch]);
+}
+
+#[test]
+fn a_pull_from_the_push_target_takes_where_p_pushes() {
+    let (repo, bare) = with_remote("run-pull-push-remote");
+    repo.git(&["push", "-q", "-u", "origin", "main"]);
+    // A second remote, the push remote, a commit ahead of the upstream.
+    let fork = crate::git::for_git(&repo.dir.join("fork.git"));
+    let fork = fork.to_str().unwrap().to_owned();
+    repo.git(&["clone", "-q", "--bare", &bare, &fork]);
+    repo.git(&["remote", "add", "fork", &fork]);
+    commit_there(&repo, &fork, ("main", "b.txt", "forked"));
+    repo.git(&["config", "remote.pushDefault", "fork"]);
+    let (runner, got) = runner(&repo);
+    // `P p` would push to fork/main: `F p` pulls from there, not from the upstream.
+    let none = PushSwitches::default();
+    let Ok(Planned::Ready(push)) = plan(&runner, &got, Want::PushRemote, none) else {
+        panic!("no push target");
+    };
+    assert_eq!(push.destination(), "fork/main");
+    assert!(runner.ask(pull(PullHow::FfOnly, Source::PushRemote)));
+    let (end, output, _) = until_end(&got);
+    assert_eq!(end, RunEnd::Done, "{output}");
+    assert!(
+        output.contains("$ git pull --ff-only --no-rebase --progress -- fork refs/heads/main"),
+        "{output}"
+    );
+    assert_eq!(subject(&repo), "forked");
+    assert_eq!(text(&repo, &["config", "remote.pushDefault"]), "fork");
+}
+
+#[test]
+fn with_no_push_target_a_pull_from_it_is_refused_and_sets_nothing() {
+    let (repo, _) = with_remote("run-pull-no-push-remote");
+    let before = text(&repo, &["config", "--list", "--local"]);
+    let (runner, got) = runner(&repo);
+    assert!(runner.ask(pull(PullHow::FfOnly, Source::PushRemote)));
+    let (end, _, began) = until_end(&got);
+    let RunEnd::Refused(why) = end else {
+        panic!("not refused: {end:?}");
+    };
+    assert!(why.contains("branch.main.pushRemote"), "{why}");
+    assert!(!began);
+    assert_eq!(text(&repo, &["config", "--list", "--local"]), before);
+}
+
+#[test]
+fn a_pull_from_elsewhere_lists_the_tracked_branches_and_pulls_the_one_named() {
+    let (repo, bare) = with_remote("run-pull-elsewhere");
+    repo.git(&["push", "-q", "-u", "origin", "main"]);
+    commit_there(&repo, &bare, ("feature", "c.txt", "featured"));
+    repo.git(&["fetch", "-q", "origin"]);
+    let (runner, got) = runner(&repo);
+    // The branch's own name first, then the others: only the ones the repository tracks.
+    assert!(runner.ask(RunRequest::Remote(RemoteRun::PullSources)));
+    let sources = loop {
+        if let RunReport::Sources(sources) = got.recv_timeout(Duration::from_secs(30)).unwrap() {
+            break sources;
+        }
+    };
+    let want: Vec<String> = vec!["origin/main".into(), "origin/feature".into()];
+    assert_eq!(sources, Ok(want));
+    // A remote that is not one, or a branch git would refuse, is refused before git runs.
+    for answer in ["nowhere/feature", "origin/-f"] {
+        assert!(runner.ask(pull(PullHow::FfOnly, Source::Branch(answer.into()))));
+        let (end, _, began) = until_end(&got);
+        assert!(matches!(end, RunEnd::Refused(_)), "{answer}: {end:?}");
+        assert!(!began, "{answer}");
+    }
+    let from = Source::Branch("origin/feature".into());
+    assert!(runner.ask(pull(PullHow::Merge, from)));
+    let (end, output, _) = until_end(&got);
+    assert_eq!(end, RunEnd::Done, "{output}");
+    let line = "$ git pull --no-rebase --ff --no-edit --progress -- origin refs/heads/feature";
+    assert!(output.contains(line), "{output}");
+    assert_eq!(subject(&repo), "featured");
+}
+
+#[test]
+fn a_remote_named_like_an_option_is_not_pulled_from() {
+    // `git pull` hands the remote to `git fetch` with no `--`: `-x` would be a switch there.
+    let (repo, bare) = with_remote("run-pull-dash");
+    repo.git(&["config", "remote.-x.url", &bare]);
+    repo.git(&[
+        "config",
+        "remote.-x.fetch",
+        "+refs/heads/*:refs/remotes/-x/*",
+    ]);
+    repo.git(&["config", "remote.pushDefault", "-x"]);
+    let (runner, got) = runner(&repo);
+    for from in [Source::Branch("-x/main".into()), Source::PushRemote] {
+        assert!(runner.ask(pull(PullHow::FfOnly, from.clone())));
+        let (end, _, began) = until_end(&got);
+        let RunEnd::Refused(why) = end else {
+            panic!("{from:?} not refused: {end:?}");
+        };
+        assert!(why.contains("as an option"), "{why}");
+        assert!(!began, "{from:?}");
+    }
+}
+
+#[test]
+fn a_pull_s_log_line_leaves_out_the_address_s_user_and_password() {
+    let (repo, bare) = with_remote("run-pull-address");
+    repo.git(&["push", "-q", "-u", "origin", "main"]);
+    // A push target given as an address with a user and password; nothing listens there.
+    repo.git(&[
+        "config",
+        "remote.pushDefault",
+        "https://me:secret@127.0.0.1:9/r.git",
+    ]);
+    let _ = bare;
+    let (runner, got) = runner(&repo);
+    assert!(runner.ask(pull(PullHow::FfOnly, Source::PushRemote)));
+    let (end, output, began) = until_end(&got);
+    assert!(began, "{end:?}");
+    assert!(
+        output.contains("-- https://127.0.0.1:9/r.git refs/heads/main"),
+        "{output}"
+    );
+    assert!(!output.contains("secret"), "{output}");
 }

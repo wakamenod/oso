@@ -257,6 +257,7 @@ impl App {
             RunReport::Elapsed(seconds) => self.echo_run(index, Some(seconds), None),
             RunReport::Progress(progress) => self.echo_run(index, None, Some(progress)),
             RunReport::Planned(planned) => self.push_planned(index, planned),
+            RunReport::Sources(sources) => self.pull_sources_listed(index, sources),
             RunReport::Branches(read) => self.branches_listed(index, read),
             RunReport::DeletePlanned { name, plan } => self.delete_planned(index, name, plan),
             RunReport::Ended(end) => self.run_ended(index, end),

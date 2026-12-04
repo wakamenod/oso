@@ -1,6 +1,6 @@
 # 0127. Source control and GitHub
 
-- Status: Accepted, amended by 0168, 0177 and 0191; "A message that a secret was yanked into, as
+- Status: Accepted, amended by 0168, 0177, 0191 and 0225; "A message that a secret was yanked into, as
   amended" (2026-11-28); extended by [ADR 0209](0209-annotating-a-file-with-git-blame.md), a
   file's annotation (`C-x v g`)
 - Key changed by [ADR 0184](0184-continue-a-review-where-it-was-left.md): the review key is the

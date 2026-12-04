@@ -737,6 +737,10 @@ mod tests {
         "git-fetch",
         "git-fetch-all",
         "git-pull",
+        // Pulling from the push target and from a branch read in a prompt (ADR 0225).
+        "git-pull-elsewhere",
+        "git-pull-from",
+        "git-pull-push-remote",
         "git-push",
         "git-push-confirmed",
         "git-push-elsewhere",

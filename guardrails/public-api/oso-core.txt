@@ -1936,6 +1936,7 @@ pub oso_core::editor::GitRequest::PrView::number: core::option::Option<u64>
 pub oso_core::editor::GitRequest::PrView::project: oso_core::project::ProjectId
 pub oso_core::editor::GitRequest::Pull
 pub oso_core::editor::GitRequest::Pull::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::GitRequest::Pull::from: oso_core::editor::PullFrom
 pub oso_core::editor::GitRequest::Pull::how: oso_core::editor::PullHow
 pub oso_core::editor::GitRequest::Push
 pub oso_core::editor::GitRequest::Push::buffer: oso_core::buffer::BufferId
@@ -2481,6 +2482,19 @@ impl core::fmt::Debug for oso_core::editor::PreviewAt
 pub fn oso_core::editor::PreviewAt::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PreviewAt
 impl core::marker::StructuralPartialEq for oso_core::editor::PreviewAt
+pub enum oso_core::editor::PullFrom
+pub oso_core::editor::PullFrom::Elsewhere
+pub oso_core::editor::PullFrom::Named(alloc::string::String)
+pub oso_core::editor::PullFrom::PushRemote
+pub oso_core::editor::PullFrom::Upstream
+impl core::clone::Clone for oso_core::editor::PullFrom
+pub fn oso_core::editor::PullFrom::clone(&self) -> oso_core::editor::PullFrom
+impl core::cmp::Eq for oso_core::editor::PullFrom
+impl core::cmp::PartialEq for oso_core::editor::PullFrom
+pub fn oso_core::editor::PullFrom::eq(&self, &oso_core::editor::PullFrom) -> bool
+impl core::fmt::Debug for oso_core::editor::PullFrom
+pub fn oso_core::editor::PullFrom::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::PullFrom
 pub enum oso_core::editor::PullHow
 pub oso_core::editor::PullHow::FfOnly
 pub oso_core::editor::PullHow::Merge

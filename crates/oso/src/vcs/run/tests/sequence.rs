@@ -47,6 +47,7 @@ fn blank(doing: Doing) -> Stop {
 fn pull(how: PullHow) -> RunRequest {
     RunRequest::Remote(RemoteRun::Pull {
         how,
+        from: crate::vcs::run::Source::Upstream,
         pass: Vec::new(),
     })
 }

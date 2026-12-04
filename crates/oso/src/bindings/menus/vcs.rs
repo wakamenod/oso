@@ -77,7 +77,8 @@ pub(super) const PUSH: BuiltInMenu = BuiltInMenu {
 };
 
 /// Pulling (ADR 0127, step 2), from a git status's `F`: fast-forward only, unless `-r` rebases
-/// or `-m` merges (step 3a).
+/// or `-m` merges (step 3a), from the push target, the upstream or elsewhere, as magit's pull
+/// transient (ADR 0225).
 pub(super) const PULL: BuiltInMenu = BuiltInMenu {
     name: "pull",
     title: "Pull",
@@ -91,7 +92,11 @@ pub(super) const PULL: BuiltInMenu = BuiltInMenu {
         ),
         (
             "Pull into the branch from",
-            &[exit("u", "git-pull", "its upstream")],
+            &[
+                exit("p", "git-pull-push-remote", "its push target"),
+                exit("u", "git-pull", "its upstream"),
+                exit("e", "git-pull-elsewhere", "elsewhere"),
+            ],
         ),
     ],
     describe: None,

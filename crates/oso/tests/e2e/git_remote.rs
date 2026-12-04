@@ -2,7 +2,8 @@
 //! repository beside the project: `P u` with no upstream asks for a remote and sets it, the
 //! commit sections show what is unpushed and recent, `P p` pushes to `@{push}`, `c f` makes a
 //! fixup commit for the commit at point, `P - f p` asks before a forced push, and `f u` then
-//! `F u` fetch and pull what another clone pushed.
+//! `F u` fetch and pull what another clone pushed; `F p` pulls from where `P p` pushes, and `F e`
+//! from a branch read in a prompt (ADR 0225).
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Planning a push,
 //! its arguments, the lease and the sections have their own tests.
@@ -157,4 +158,62 @@ fn a_fixup_is_force_pushed_after_a_question_and_a_pull_takes_another_clone_s_com
     rows_until(&mut app, |rows| {
         rows.first().is_some_and(|head| head.ends_with(" theirs"))
     });
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn f_p_pulls_from_where_p_pushes_and_f_e_from_a_branch_read() {
+    let scratch = Scratch::new("git-remote-pull-from");
+    let file = project(&scratch);
+    let root = scratch.path().join("proj-git");
+    identity(&root);
+    let bare = remote(&scratch, &root);
+    git(&root, &["push", "-q", "-u", "origin", "main"]);
+    // Another clone pushes to main, then to a branch made from it.
+    let other = scratch.path().join("other");
+    let clone = [
+        "clone",
+        "-q",
+        bare.to_str().unwrap(),
+        other.to_str().unwrap(),
+    ];
+    git(&root, &clone);
+    identity(&other);
+    std::fs::write(other.join("b.txt"), "b\n").unwrap();
+    git(&other, &["add", "b.txt"]);
+    git(&other, &["commit", "-q", "-m", "theirs"]);
+    git(&other, &["push", "-q", "origin", "main"]);
+    git(&other, &["checkout", "-q", "-b", "feature"]);
+    std::fs::write(other.join("c.txt"), "c\n").unwrap();
+    git(&other, &["add", "c.txt"]);
+    git(&other, &["commit", "-q", "-m", "featured"]);
+    git(&other, &["push", "-q", "origin", "feature"]);
+    let mut app = trusted_status(&scratch, &file);
+    rows_until(&mut app, |rows| has(rows, "Recent commits (1)"));
+    // `p` pulls from `@{push}`, the upstream's place here, as `P p` would push there.
+    app.send_keys("F p");
+    wait_echo(&mut app, "the pull", "Pulled, fast-forward");
+    rows_until(&mut app, |rows| {
+        rows.first().is_some_and(|head| head.ends_with(" theirs"))
+    });
+    // `e` reads REMOTE/BRANCH; one not fetched yet is taken as typed, and pulled as the menu's
+    // switches said when the prompt opened.
+    app.send_keys("F - r e");
+    app.wait_for("the branch's prompt", |state| {
+        state["prompts"][0]["prompt"]
+            .as_str()
+            .is_some_and(|label| label.starts_with("Pull from (REMOTE/BRANCH):"))
+    });
+    app.send_keys(&typing("origin/feature"));
+    app.send_keys("RET");
+    rows_until(&mut app, |rows| {
+        rows.first().is_some_and(|head| head.ends_with(" featured"))
+    });
+    app.send_keys("$");
+    app.wait_for("the log", |state| {
+        state["buffer"]["name"] == "*git log: proj-git*"
+    });
+    let shown = super::review::rows(&mut app, 40);
+    let line = "$ git pull --rebase --progress -- origin refs/heads/feature";
+    assert!(shown.iter().any(|row| row.starts_with(line)), "{shown:?}");
 }

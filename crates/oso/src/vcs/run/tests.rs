@@ -67,6 +67,7 @@ pub(super) fn until_end(got: &mpsc::Receiver<RunReport>) -> (RunEnd, String, boo
             RunReport::Elapsed(_)
             | RunReport::Progress(_)
             | RunReport::Planned(_)
+            | RunReport::Sources(_)
             | RunReport::Branches(_)
             | RunReport::DeletePlanned { .. }
             | RunReport::Message(_)

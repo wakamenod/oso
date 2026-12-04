@@ -64,7 +64,11 @@ pub(super) fn stream(
     let long = git
         .start_long(&args, &[], input)
         .map_err(|e| e.to_string())?;
-    let line = format!("$ git {}\n", words.join(" "));
+    // An address's user and password, a remote's from git's configuration, are not logged.
+    let shown: Vec<String> = (words.iter())
+        .map(|word| crate::vcs::remote::shown_remote(word))
+        .collect();
+    let line = format!("$ git {}\n", shown.join(" "));
     Ok(stream_long(long, line, watch, send, progress))
 }
 

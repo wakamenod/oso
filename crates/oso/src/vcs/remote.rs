@@ -23,13 +23,26 @@ pub(crate) const MAX_LOOKED: usize = 16 * 1024;
 /// The most characters of progress the echo area shows.
 const MAX_PROGRESS: usize = 60;
 
-/// What the log and the echo area call a pull.
+/// What the log and the echo area call a pull of the upstream.
 pub(crate) fn pull_title(how: oso_core::editor::PullHow) -> &'static str {
     match how {
         oso_core::editor::PullHow::FfOnly => "git pull --ff-only",
         oso_core::editor::PullHow::Rebase => "git pull --rebase",
         oso_core::editor::PullHow::Merge => "git pull --no-rebase",
     }
+}
+
+/// What the log and the echo area call a pull from `from`, `REMOTE/BRANCH` as
+/// [`pull_source`] names it (ADR 0225).
+pub(crate) fn pull_title_from(how: oso_core::editor::PullHow, from: &str) -> String {
+    format!("{} {from}", pull_title(how))
+}
+
+/// A remote's branch a pull comes from, `REMOTE/BRANCH`, as the echo area names it: an
+/// address's user and password left out, and `there`'s `refs/heads/` too.
+pub(crate) fn pull_source(remote: &str, there: &str) -> String {
+    let there = there.strip_prefix("refs/heads/").unwrap_or(there);
+    format!("{}/{there}", shown_remote(remote))
 }
 
 /// What the log and the echo area call a fetch from `from`.
@@ -58,6 +71,15 @@ pub(crate) struct End {
     pub(crate) track: Option<String>,
 }
 
+impl End {
+    /// The remote, its ref there, or `branch`'s own name when neither git nor the local ref that
+    /// tracks it says, and that local ref.
+    pub(crate) fn place(self, branch: &str) -> (String, String, Option<String>) {
+        let there = (self.there).unwrap_or_else(|| format!("refs/heads/{branch}"));
+        (self.remote, there, self.track)
+    }
+}
+
 /// Where the branch checked out pushes and pulls, as git's configuration says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tracking {
@@ -67,6 +89,13 @@ pub(crate) struct Tracking {
 }
 
 impl Tracking {
+    /// Where `P p` pushes `branch` and `F p` pulls it from (ADR 0225), one reading for both:
+    /// `@{push}`'s remote and its ref there, the branch's own name when git names only the
+    /// remote, and the local ref that tracks it; nothing with no push target.
+    pub(crate) fn push_place(self, branch: &str) -> Option<(String, String, Option<String>)> {
+        self.push.map(|end| end.place(branch))
+    }
+
     /// Reads what `for-each-ref` printed with [`TRACKING_FORMAT`] for one branch. A part that is
     /// not UTF-8, empty or does not name a branch leaves its end unset.
     pub(crate) fn parse(out: &[u8]) -> Tracking {

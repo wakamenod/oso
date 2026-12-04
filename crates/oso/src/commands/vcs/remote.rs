@@ -1,6 +1,7 @@
 //! Source control's commands for remotes (ADR 0127, step 2): the push menu's heads, which read
 //! its switches, the prompts a push opens when it has no target, the question before a forced
-//! one, pulling, with the pull menu's `-r` and `-m` from step 3a, and fetching.
+//! one, pulling, with the pull menu's `-r` and `-m` from step 3a and its `p` and `e` from ADR
+//! 0225, and fetching.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which runs git on
 //! the repository's own thread. Every command here is `Person`: each makes the host run git,
@@ -9,7 +10,7 @@
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
 
 use super::request;
-use oso_core::editor::{FetchFrom, GitRequest, PullHow, PushSwitches, PushTarget};
+use oso_core::editor::{FetchFrom, GitRequest, PullFrom, PullHow, PushSwitches, PushTarget};
 
 /// The push menu's switches, by name, as its heads flip them.
 pub const FORCE_WITH_LEASE: &str = "push-force-with-lease";
@@ -22,10 +23,14 @@ pub const PULL_MERGE: &str = "pull-merge";
 pub const REMOTES_LIST: &str = "git-remotes";
 /// The list of `REMOTE/BRANCH`es the host gives `P e` to pick from, which takes any typed.
 pub const TARGETS_LIST: &str = "git-push-targets";
+/// The list of `REMOTE/BRANCH`es the host gives `F e` to pick from, which takes any typed, as a
+/// branch the repository has not fetched yet (ADR 0225).
+pub const SOURCES_LIST: &str = "git-pull-sources";
 
-/// Whether the prompt over `list` takes what is typed, as a new branch on a remote.
+/// Whether the prompt over `list` takes what is typed, as a new branch on a remote, or one not
+/// fetched yet.
 pub fn listed_takes_input(list: &str) -> bool {
-    list == TARGETS_LIST
+    list == TARGETS_LIST || list == SOURCES_LIST
 }
 
 macro_rules! command {
@@ -94,6 +99,28 @@ pub const COMMANDS: &[Command] = &[
         pull
     ),
     command!(
+        "git-pull-push-remote",
+        "In a git status, pull into the branch checked out from where `git-push` pushes it (the pull menu's `p`), with the menu's `-r` and `-m` as `git-pull` takes them.\n\nIt pulls from `@{push}`, or the branch of the same name on the push remote git names: the place the push menu's `p` pushes to. With no push target it is refused, naming `branch.NAME.pushRemote` and `remote.pushDefault`; it writes nothing to git's configuration.",
+        ArgSpec::None,
+        pull_push_remote
+    ),
+    command!(
+        "git-pull-elsewhere",
+        "In a git status, pull into the branch checked out from a remote's branch read in a prompt as REMOTE/BRANCH (the pull menu's `e`), with the menu's `-r` and `-m` as `git-pull` takes them.\n\nIt completes over the remotes' branches the repository tracks, the branch's own name on each remote first, and takes one not fetched yet as typed.",
+        ArgSpec::None,
+        pull_elsewhere
+    ),
+    command!(
+        "git-pull-from",
+        "Pull into the branch checked out from the REMOTE/BRANCH read in a prompt: what `git-pull-elsewhere` asks.",
+        ArgSpec::Listed {
+            list: SOURCES_LIST,
+            prompt: "Pull from (REMOTE/BRANCH): ",
+            history: "git-pull-source",
+        },
+        pull_named
+    ),
+    command!(
         "git-fetch",
         "In a git status, fetch from the upstream's remote, pruning the branches it deleted (the fetch menu's `u`).",
         ArgSpec::None,
@@ -157,8 +184,9 @@ fn push_confirmed(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     push_to(ctx, PushTarget::Asked)
 }
 
-fn pull(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let how = match (ctx.switch(PULL_REBASE), ctx.switch(PULL_MERGE)) {
+/// How the pull menu's switches on say to pull.
+fn pull_how(ctx: &Ctx<'_>) -> Result<PullHow, CommandError> {
+    Ok(match (ctx.switch(PULL_REBASE), ctx.switch(PULL_MERGE)) {
         (true, true) => {
             return Err(CommandError::new(
                 "Both -r and -m are on: a pull rebases or merges, not both",
@@ -167,8 +195,36 @@ fn pull(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
         (true, false) => PullHow::Rebase,
         (false, true) => PullHow::Merge,
         (false, false) => PullHow::FfOnly,
-    };
-    request(ctx, |buffer| GitRequest::Pull { buffer, how })
+    })
+}
+
+fn pull_from(ctx: &mut Ctx<'_>, from: PullFrom) -> Result<(), CommandError> {
+    let how = pull_how(ctx)?;
+    request(ctx, |buffer| GitRequest::Pull { buffer, how, from })
+}
+
+fn pull(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    pull_from(ctx, PullFrom::Upstream)
+}
+
+fn pull_push_remote(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    pull_from(ctx, PullFrom::PushRemote)
+}
+
+fn pull_elsewhere(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    pull_from(ctx, PullFrom::Elsewhere)
+}
+
+fn pull_named(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    super::super::refuse_secret_answer(
+        ctx,
+        "A remote or branch holding what may be secret is not given to git",
+    )?;
+    let answer = ctx.answer().unwrap_or_default().trim().to_owned();
+    if answer.is_empty() {
+        return Err(CommandError::new("No branch was named"));
+    }
+    pull_from(ctx, PullFrom::Named(answer))
 }
 
 fn fetch(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
