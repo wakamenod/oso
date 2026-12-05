@@ -12,19 +12,20 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::limits::{
-    EXIT_WAIT, FLOOD_BYTES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW, PROGRESS_TOKENS_MAX,
-    SHUTDOWN_WAIT, WRITER_QUEUE_BYTES_MAX,
+    FLOOD_BYTES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW, PROGRESS_TOKENS_MAX, WRITER_QUEUE_BYTES_MAX,
 };
 use crate::protocol::{self, Progress, Token};
 
-use super::super::State;
 use super::super::pipes::{Credit, Stderr, Writer};
 use super::super::policy::Flood;
+use super::super::{State, Waits};
 use super::{After, Asked, Phase};
 
 /// One run's state.
 pub(super) struct Run {
     pub(super) id: u64,
+    /// The session's waits, for this run's stop.
+    pub(super) waits: Waits,
     pub(super) writer: Option<Writer>,
     pub(super) credit: Arc<Credit>,
     pub(super) stderr: Arc<Stderr>,
@@ -182,8 +183,9 @@ impl Run {
         }
         self.pulls.stop();
         if self.ready && self.writer.is_some() {
-            self.stopping = Some((Phase::Shutdown, now + SHUTDOWN_WAIT, after));
-            let _ = self.request(Asked::Shutdown, "shutdown", Value::Null, SHUTDOWN_WAIT);
+            let wait = self.waits.shutdown;
+            self.stopping = Some((Phase::Shutdown, now + wait, after));
+            let _ = self.request(Asked::Shutdown, "shutdown", Value::Null, wait);
         } else {
             self.stopping = Some((Phase::Shutdown, now, after));
             self.exit(now);
@@ -199,7 +201,7 @@ impl Run {
             return;
         }
         *phase = Phase::Exit;
-        *deadline = now + EXIT_WAIT;
+        *deadline = now + self.waits.exit;
         self.pending
             .retain(|_, (asked, _)| *asked != Asked::Shutdown);
         let _ = self.send(&protocol::notification("exit", Value::Null));

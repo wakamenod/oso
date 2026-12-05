@@ -30,7 +30,7 @@ use std::path::PathBuf;
 use oso_core::buffer::{BufferId, ServerMark};
 use oso_core::editor::ServerRequest;
 use oso_core::project::ProjectId;
-use oso_lsp::server::{Server, State};
+use oso_lsp::server::{Server, State, Waits};
 
 use gate::{gate, start_of};
 
@@ -188,6 +188,7 @@ impl App {
             Box::new(move || {
                 waker.send(UserEvent::Servers);
             }),
+            Waits::default(),
         );
         match started {
             Ok(server) => {

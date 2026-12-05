@@ -127,6 +127,9 @@ pub const WRITER_QUEUE_BYTES_MAX: usize = 64 << 20;
 /// (step 6).
 pub const KEPT_VERSIONS_MAX: usize = 16;
 
+// The waits for an answer and a stop, and the delays after a crash, reach a session as
+// `server::Waits`, whose `Default` is these; the tip crate's tests pass shorter ones.
+
 /// How long `initialize` may take (step 3).
 pub const INITIALIZE_WAIT: Duration = Duration::from_secs(60);
 /// How long a definition or references request may take (step 8), and a code action's

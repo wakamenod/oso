@@ -7,18 +7,17 @@
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-use crate::limits::{
-    CRASH_WINDOW, CRASHES_MAX, FLOOD_BYTES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW, RESTART_DELAYS,
-};
+use crate::limits::{CRASH_WINDOW, CRASHES_MAX, FLOOD_BYTES_MAX, FLOOD_MESSAGES_MAX, FLOOD_WINDOW};
 
 /// The crashes within [`CRASH_WINDOW`].
 #[derive(Debug, Default)]
 pub(super) struct Crashes(VecDeque<Instant>);
 
 impl Crashes {
-    /// A crash at `now`: how long to wait before starting again, or `None` when this is the
-    /// [`CRASHES_MAX`]th within the window, and the server stops for the session.
-    pub(super) fn record(&mut self, now: Instant) -> Option<Duration> {
+    /// A crash at `now`: how long to wait before starting again, of `delays` (the first, the
+    /// second and every later one; `limits::RESTART_DELAYS` but in tests), or `None` when this
+    /// is the [`CRASHES_MAX`]th within the window, and the server stops for the session.
+    pub(super) fn record(&mut self, now: Instant, delays: &[Duration; 3]) -> Option<Duration> {
         while self
             .0
             .front()
@@ -30,8 +29,8 @@ impl Crashes {
         if self.0.len() >= CRASHES_MAX {
             return None;
         }
-        let index = (self.0.len() - 1).min(RESTART_DELAYS.len() - 1);
-        Some(RESTART_DELAYS[index])
+        let index = (self.0.len() - 1).min(delays.len() - 1);
+        Some(delays[index])
     }
 
     /// Forgets them, as `lsp-restart` does.

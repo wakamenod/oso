@@ -1,6 +1,6 @@
 //! A server's session thread (ADR 0138, Threads and Lifetime): the gate, the spawn in a
 //! process group of its own, `initialize`, the messages of the run, and its end. A crash ends
-//! the run with `SIGTERM` to the group, then `SIGKILL` after [`EXIT_WAIT`], and starts it again
+//! the run with `SIGTERM` to the group, then `SIGKILL` after [`Waits::exit`], and starts it again
 //! after the policy's wait, or stops it for the session; a stop the person asked for sends
 //! `shutdown` and `exit` first. What the thread learns goes to the outbox.
 //!
@@ -11,24 +11,24 @@ use std::collections::HashMap;
 use std::io;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread;
 use std::time::{Duration, Instant};
 
 use oso_platform::process::{self, Child, Executable, Signal, Sink, Source, Spawn};
 
-use crate::limits::{EXIT_WAIT, GROUP_GRACE, INITIALIZE_WAIT, LIVENESS_INTERVAL};
+use crate::limits::{INITIALIZE_WAIT, LIVENESS_INTERVAL};
 use crate::protocol::{self, Initialize, Severity};
 use crate::uri;
 
 use super::outbox::Reporter;
 use super::pipes::{self};
 use super::policy::{Crashes, Flood};
-use super::{Diagnosed, Event, Gate, Start, State};
+use super::{Diagnosed, Event, Gate, Start, State, Waits, shown_wait};
 
 mod actions;
 mod apply;
 mod asks;
 mod edits;
+mod ending;
 mod format;
 mod incoming;
 mod pulls;
@@ -40,9 +40,6 @@ use run::Run;
 
 /// How often the writer's queue is looked at while whole texts wait for room in it.
 const WAITING_POLL: Duration = Duration::from_millis(20);
-
-/// How often the end of a process is looked for while waiting for it.
-const POLL: Duration = Duration::from_millis(10);
 
 /// What the session does after a run, or a wait.
 enum Next {
@@ -96,6 +93,8 @@ pub(in crate::server) struct Session {
     sender: Sender<Event>,
     child: Arc<Mutex<Option<Child>>>,
     crashes: Crashes,
+    /// How long it waits for answers, a stop and a start after a crash.
+    waits: Waits,
     run: u64,
     /// The documents the server knows, across its runs.
     documents: super::documents::Documents,
@@ -114,6 +113,7 @@ impl Session {
         events: Receiver<Event>,
         sender: Sender<Event>,
         child: Arc<Mutex<Option<Child>>>,
+        waits: Waits,
     ) -> Self {
         Self {
             start,
@@ -123,6 +123,7 @@ impl Session {
             sender,
             child,
             crashes: Crashes::default(),
+            waits,
             run: 0,
             documents: super::documents::Documents::default(),
             apply_serial: 0,
@@ -139,7 +140,7 @@ impl Session {
                 Next::After(delay) => {
                     // The line first: the state's wake then carries it.
                     self.reporter
-                        .log(format!("starting again in {} s", delay.as_secs()));
+                        .log(format!("starting again in {}", shown_wait(delay)));
                     self.reporter.state(State::Waiting);
                     self.idle(Some(Instant::now() + delay))
                 }
@@ -229,7 +230,10 @@ impl Session {
             End::Crashed(why) => {
                 self.reporter.log(format!("crashed: {why}"));
                 self.end_process();
-                match self.crashes.record(Instant::now()) {
+                match self
+                    .crashes
+                    .record(Instant::now(), &self.waits.restart_delays)
+                {
                     Some(delay) => Next::After(delay),
                     None => {
                         self.say(format!(
@@ -292,6 +296,7 @@ impl Session {
         let now = Instant::now();
         let mut run = Run {
             id: self.run,
+            waits: self.waits,
             writer: Some(writer),
             credit,
             stderr,
@@ -415,7 +420,7 @@ impl Session {
                     self.signal(Signal::Terminate);
                     if let Some(stopping) = &mut run.stopping {
                         stopping.0 = Phase::Terminate;
-                        stopping.1 = now + EXIT_WAIT;
+                        stopping.1 = now + self.waits.exit;
                     }
                 }
                 Phase::Terminate => {
@@ -484,83 +489,6 @@ impl Session {
             Event::Frame(..) | Event::ReadEnd(..) | Event::WriteFailed(..) => {}
         }
         None
-    }
-
-    /// Sends `signal` to the process's group, if it runs.
-    fn signal(&self, signal: Signal) {
-        if let Some(child) = self
-            .child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-        {
-            let _ = child.signal_group(signal);
-        }
-    }
-
-    /// Whether the process has ended, without reaping it.
-    fn exited(&self) -> bool {
-        self.child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .as_mut()
-            // A look that fails is no end: the process is still signalled and waited for.
-            .is_none_or(|child| child.exited().unwrap_or(false))
-    }
-
-    /// Ends the process and what it started: `SIGTERM` to its group, then `SIGKILL` to the
-    /// group, after [`EXIT_WAIT`] if the process still runs, or after [`GROUP_GRACE`] once it
-    /// ended, for what it left there that ignores `SIGTERM`. Both go before the process is
-    /// reaped, while its group's number is still its own. One that does not end even then is
-    /// reaped by a thread of its own, so that it never runs unreaped beside the next.
-    fn end_process(&mut self) {
-        self.signal(Signal::Terminate);
-        let ended = self.wait_for_end(EXIT_WAIT);
-        if ended {
-            thread::sleep(GROUP_GRACE);
-        }
-        self.signal(Signal::Kill);
-        let ended = ended || self.wait_for_end(EXIT_WAIT);
-        let child = self
-            .child
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take();
-        let Some(mut child) = child else {
-            return;
-        };
-        if !ended {
-            self.reporter
-                .log("did not end after SIGKILL; it is reaped when it does".into());
-            let reaper = thread::Builder::new()
-                .name(format!("oso-lsp-{}-k", self.start.number))
-                .spawn(move || {
-                    let _ = child.wait();
-                });
-            if reaper.is_err() {
-                self.reporter.log("no thread could wait for it".into());
-            }
-            return;
-        }
-        match child.try_wait() {
-            Ok(Some(status)) => self.reporter.log(format!("ended: {status}")),
-            Ok(None) => self.reporter.log("its end is not known".into()),
-            Err(error) => self.reporter.log(format!("its end is not known: {error}")),
-        }
-    }
-
-    /// Waits up to `wait` for the process to end; whether it did.
-    fn wait_for_end(&self, wait: Duration) -> bool {
-        let deadline = Instant::now() + wait;
-        loop {
-            if self.exited() {
-                return true;
-            }
-            if Instant::now() >= deadline {
-                return false;
-            }
-            thread::sleep(POLL);
-        }
     }
 }
 
