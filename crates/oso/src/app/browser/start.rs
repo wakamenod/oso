@@ -163,9 +163,11 @@ fn find_and_load(
     for dir in [&browser, &profile, &log] {
         PrivateDir::open(dir.as_path()).map_err(|e| e.to_string())?;
     }
-    // Before CEF reads the profile (B4d).
+    // Before CEF reads the profile (B4d), and Chromium's own records of the pages last shown
+    // gone (ADR 0206, "Chromium's own records").
     super::profile::no_experiments(&profile)?;
-    super::profile::credentials_off(&profile)?;
+    super::profile::preferences_set(&profile)?;
+    super::profile::forget_records(&profile)?;
     // The one native messaging host CEF may start, 1Password's, only while it is listed (B5b).
     let hosts_said = extensions::native_hosts(&profile, names);
     // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads:
@@ -484,6 +486,7 @@ impl App {
             Ok(cef) => {
                 engine.cef = Some(cef);
                 engine.pump = Some(pump);
+                engine.profile = Some(settings.profile);
                 drop(engine);
             }
             Err(why) => {

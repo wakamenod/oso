@@ -230,6 +230,8 @@ struct Engine {
     brave_sites: Option<Vec<String>>,
     /// How long this start of CEF took, until its context is ready (B5c).
     starting: Option<start::Spans>,
+    /// The profile CEF runs with, whose records of the pages go once it ends.
+    profile: Option<std::path::PathBuf>,
 }
 
 /// Where CEF is in its life.

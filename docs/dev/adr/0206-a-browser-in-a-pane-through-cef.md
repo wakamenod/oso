@@ -235,7 +235,7 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   completion; words go to a search engine named in `config.toml`. Back, forward, reload and
   stop are commands.
 - **History** is a file in `browser/`, mode 0600: address, title and time. The agent's pages
-  (below) are not recorded.
+  (below) are not recorded. Chromium keeps none of its own (since "Chromium's own records").
 - **Link hints:** a script in an isolated world (CDP `Page.createIsolatedWorld`) finds the
   clickable elements in view and draws labels in a closed shadow root; oso reads the typed
   letters through `OnPreKeyEvent` and clicks the element with CDP's `Input.dispatchMouseEvent`
@@ -2891,15 +2891,13 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
   icons are drawn a layer above the float's text, whose first cells they cover.
 - **Chromium fetches icons too:** its own favicon service fetches every page's icon, an
   agent's page's as well, and keeps the person's pages' in the profile's `Favicons` database,
-  as Chrome does; this was so before the list. CEF does not hand that copy out, so oso asks
+  as Chrome does; this was so before the list (until "Chromium's own records", which deletes
+  that database at each start and end). CEF does not hand that copy out, so oso asks
   for its own: an icon is fetched twice, the second time mostly from the HTTP cache. An agent's
   page fetches only from the agent's sites, so its icon reaches no further than its page.
-- **Left open, withheld pages' icons on disk:** that database maps each page's address to its
-  icon's (`icon_mapping.page_url`), so a page withheld from agents (ADR 0198), which oso keeps
-  out of its history, leaves its address and its icon's there, in the person's profile: what
-  oso promises of a withheld page does not hold for Chromium's own records. Not checked with a
-  withheld page itself, which uses the same profile. Whether a profile setting stops it is
-  looked into apart from the list.
+- **Withheld pages' icons on disk:** that database maps each page's address to its icon's
+  (`icon_mapping.page_url`), so a page withheld from agents (ADR 0198) left its address there.
+  *Amended:* settled by "Chromium's own records".
 - **Checked in the app** (icons, on 127.0.0.1): a 16-pixel PNG, an ICO of 16 and 32 pixels
   (its 32 taken) and a 2000-pixel PNG (brought down to 64) each drew in its row; a broken file
   and a page with none (`/favicon.ico` 404) kept the row's letter; with icons sent `no-store`,
@@ -3187,4 +3185,44 @@ and for it to stop (2026-12-05, through the orchestrator).
 - **Still open:** a profile signed in to a site, or with the person's own extensions, was not
   checked; 1Password's extension talks to 1Password, as it must. The check ran with
   `[browser] update = "off"`; oso's own update checks are recorded in their steps (B1, B5).
+- **No new public items.**
+
+### Chromium's own records
+
+The page list's notes left open that Chromium's `Favicons` database keeps the address of a page
+withheld from agents (ADR 0198). Its other records do more: the author chose to stop them and
+delete them (2026-12-05, through the orchestrator).
+
+- **What Chromium kept** in the profile's `Default` directory, read from a scratch profile:
+  `History` held every page shown, its address, title and visit count, and its visits; `Top
+  Sites` listed the same addresses; `Network Action Predictor` kept their hosts; `Favicons`
+  mapped page addresses to their icons. oso uses none of them: its history is its own file,
+  which keeps a withheld page out. So a withheld page's address and title stayed in the
+  profile.
+- **The change** (`app/browser/profile.rs`):
+  - the preference `history.saving_disabled` is set true with those oso turns off (B4d), so
+    Chromium saves no history, top sites or visited links;
+  - on the loading thread before `CefInitialize`, and on a thread of its own once `CefShutdown`
+    returns, oso deletes `Favicons`, `History`, `Top Sites`, `Network Action Predictor`,
+    `Shortcuts` and `Visited Links`, each with its `-journal`, from the profile's `Default`
+    directory. The list is fixed: no pattern, no walk. Each is deleted only if it is a regular
+    file, by its own name in the opened directory, never through a link; a name that is anything
+    else is left, and keeps the browser off with a message, as a profile file oso cannot read
+    does. An exit waits for the deletion at most 250 ms; a crash leaves them to the next start.
+- **What it costs:** a visited link's colour does not last past a restart; Chromium fetches a
+  page's icon again at each start (mostly from the HTTP cache), as its database no longer
+  holds it.
+- **What stays:** the HTTP cache, cookies and sites' storage hold what any page left, a
+  withheld page's among them; they are what a profile is for, and stay. While CEF runs,
+  `Favicons` maps a page shown to its icon: the preference does not stop that, so the database
+  goes at the end.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.6, a scratch state and configuration
+  with `agent_sites = ["127.0.0.1"]`, pages on 127.0.0.1, the files read with `sqlite3`
+  read-only): the profile came with three pages and their titles in `History` and in `Top
+  Sites` from earlier builds; at the start they were gone, and Chromium made its files anew,
+  empty. With a person's page with an icon shown for 15 s, `History` held no page, `Top Sites`
+  only Chromium's own web store entry and the predictor none; `Favicons` mapped the page to its
+  icon. An agent's page, opened through `oso mcp`, left its title, address and icon nowhere in
+  the profile, its cache included. After the exit, which `CefShutdown` ended in 38 ms, none of
+  the six files nor their journals was there, and nothing was refused.
 - **No new public items.**
