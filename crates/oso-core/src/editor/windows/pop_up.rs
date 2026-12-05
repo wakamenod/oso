@@ -4,7 +4,8 @@
 //! the tree put back as it was before. With no room to split, the list goes where Emacs's
 //! `display-buffer` puts it then (`places`): the window below; a window split off another;
 //! else the window used least recently, the selected one among them, whose buffer, point and
-//! scroll come back after.
+//! scroll come back after. That last one and the selected one are evened while the question is
+//! open, as Emacs's `even-window-sizes` evens them, and put back as they were after it.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window. The host keeps the pop-up
 //! while its question is open; this splits the window and puts the tree back.
@@ -13,7 +14,7 @@ use std::fmt;
 
 use super::super::Editor;
 use crate::buffer::BufferId;
-use crate::frame::{Splits, TooSmall};
+use crate::frame::{Splits, TooSmall, Way};
 use crate::selection::SelectionSet;
 use crate::window::{Scroll, WindowId};
 
@@ -34,12 +35,22 @@ enum How {
         from: WindowId,
         scroll: Scroll,
     },
-    /// A window there already, and what it showed: its buffer, cursors and scroll.
+    /// A window there already, and what it showed: its buffer, cursors and scroll; and the
+    /// tree before it was evened with the selected one, if it was.
     Reused {
         buffer: BufferId,
         selections: SelectionSet,
         scroll: Scroll,
+        evened: Option<Evened>,
     },
+}
+
+/// The tree before a window shown in place and the selected one were evened, and the selected
+/// one's name and scroll then.
+struct Evened {
+    splits: Splits,
+    selected: WindowId,
+    scroll: Scroll,
 }
 
 impl fmt::Debug for PopUp {
@@ -81,7 +92,7 @@ impl Editor {
             return Ok(self.take_pop_up(splits, from, buffer));
         }
         if let Some(below) = self.pop_up_window_below() {
-            return self.pop_up_reused(below, buffer);
+            return self.pop_up_reused(below, buffer, false);
         }
         let split_off = [self.pop_up_largest(), self.pop_up_least_recent()];
         for at in split_off.into_iter().flatten() {
@@ -90,7 +101,7 @@ impl Editor {
             }
         }
         let some = self.pop_up_least_recent().ok_or(TooSmall)?;
-        self.pop_up_reused(some, buffer)
+        self.pop_up_reused(some, buffer, true)
     }
 
     /// Takes `splits`, which hold the next new window split off `from`, and shows `buffer` there.
@@ -118,22 +129,71 @@ impl Editor {
         }
     }
 
-    /// Shows `buffer` in `window`, there already, keeping what it showed to put back.
-    fn pop_up_reused(&mut self, window: WindowId, buffer: BufferId) -> Result<PopUp, TooSmall> {
+    /// Shows `buffer` in `window`, there already, keeping what it showed to put back, and with
+    /// `even` evens it with the selected one, as Emacs's `display-buffer-use-some-window` does.
+    fn pop_up_reused(
+        &mut self,
+        window: WindowId,
+        buffer: BufferId,
+        even: bool,
+    ) -> Result<PopUp, TooSmall> {
         let index = self.window_index(window).ok_or(TooSmall)?;
         let shown = &self.windows[index];
-        let how = How::Reused {
-            buffer: shown.buffer(),
-            selections: shown.selections.clone(),
-            scroll: shown.scroll(),
-        };
+        let (shown_buffer, selections, scroll) =
+            (shown.buffer(), shown.selections.clone(), shown.scroll());
         self.isearch_exit();
         self.window_moves_on();
         self.window_shows_unrecorded(index, buffer);
+        let evened = if even {
+            self.even_with_selected(window)
+        } else {
+            None
+        };
+        let how = How::Reused {
+            buffer: shown_buffer,
+            selections,
+            scroll,
+            evened,
+        };
         Ok(PopUp {
             window,
             list: buffer,
             how,
+        })
+    }
+
+    /// Evens the selected window and `window` as Emacs's `window--even-window-sizes` does under
+    /// `even-window-sizes`' default, `t`: when they are the only two windows of a run and the
+    /// selected one is the larger, it gives `window` half the difference in rows or columns,
+    /// rounded toward zero, a modeline or a divider included. Returns the tree before, if it
+    /// changed.
+    fn even_with_selected(&mut self, window: WindowId) -> Option<Evened> {
+        let selected = self.tree_id();
+        let way = self.splits.only_two(selected, window)?;
+        let extent = |id: WindowId| {
+            let outer = self.frame.regions(id)?.outer();
+            let cells = match way {
+                Way::Down => outer.rows,
+                Way::Across => outer.columns,
+            };
+            isize::try_from(cells).ok()
+        };
+        let (mine, theirs) = (extent(selected)?, extent(window)?);
+        let cells = (theirs - mine) / 2;
+        if cells >= 0 {
+            return None;
+        }
+        let scroll = self.window_by_id(selected)?.scroll();
+        let before = self.splits.clone();
+        self.set_split_gutter();
+        if self.splits.resize(selected, way, cells, &self.frame) == 0 {
+            return None;
+        }
+        self.lay_out(self.frame.size());
+        Some(Evened {
+            splits: before,
+            selected,
+            scroll,
         })
     }
 
@@ -143,7 +203,10 @@ impl Editor {
     /// `delete-window` takes one. Nothing for a window gone already.
     ///
     /// A window it took that was there already shows what it showed again, with its cursors and
-    /// scroll, while it still shows the list and what it showed is still there.
+    /// scroll, while it still shows the list and what it showed is still there; evened with the
+    /// selected one, both take back the cells they had, while the tree is as it was. Emacs leaves
+    /// stacked windows evened after its question; the person's layout comes back whole here, as
+    /// after a split (ADR 0228, step 6).
     pub fn close_pop_up(&mut self, pop_up: PopUp) {
         let PopUp { window, list, how } = pop_up;
         match how {
@@ -156,18 +219,42 @@ impl Editor {
                 buffer,
                 selections,
                 scroll,
+                evened,
             } => {
                 let index = (self.window_index(window))
                     .filter(|&index| self.windows[index].buffer() == list);
-                if let Some(index) = index
-                    && self.buffer(buffer).is_some()
-                {
+                let back = index.filter(|_| self.buffer(buffer).is_some());
+                if let Some(index) = back {
                     self.isearch_exit();
                     self.window_moves_on();
                     self.window_shows_unrecorded(index, buffer);
+                }
+                if let Some(evened) = evened {
+                    self.uneven(evened);
+                }
+                if back.is_some() {
                     self.restore_positions_in(window, selections, scroll);
                 }
             }
+        }
+    }
+
+    /// Puts back the tree before a window shown in place was evened with the selected one, and
+    /// the selected one's scroll, while the tree holds the same windows.
+    fn uneven(&mut self, evened: Evened) {
+        let Evened {
+            splits,
+            selected,
+            scroll,
+        } = evened;
+        if !self.splits.iter().eq(splits.iter()) {
+            return;
+        }
+        self.splits = splits;
+        self.lay_out(self.frame.size());
+        if let Some(index) = self.window_index(selected) {
+            let selections = self.windows[index].selections.clone();
+            self.restore_positions_in(selected, selections, scroll);
         }
     }
 

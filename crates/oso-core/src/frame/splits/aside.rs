@@ -4,7 +4,7 @@
 //! window or a whole pair, a given number of rows tall, and given back to the area below it;
 //! the floating terminal's window (ADR 0202), below the whole tree, a share of its rows; and a
 //! question's pop-up window (ADR 0228, step 6), split below a window or a whole pair, as tall as
-//! what it lists.
+//! what it lists, and the run of two windows alone that one shown in place is evened with.
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
@@ -79,6 +79,33 @@ impl Splits {
         self.root
             .split(at, Way::Down, new, [total - second, second], false, layout);
         Ok(())
+    }
+
+    /// The way the run lays out `a` and `b` when they are its only two children, each a window,
+    /// as Emacs's `window--even-window-sizes` asks of a window shown in place and the selected
+    /// one (ADR 0228, step 6). None otherwise, and for a pair, which keeps its halves even.
+    pub(crate) fn only_two(&self, a: WindowId, b: WindowId) -> Option<Way> {
+        fn find(node: &Node, a: WindowId, b: WindowId) -> Option<Way> {
+            let Node::Run(run) = node else {
+                return None;
+            };
+            let window = |child: &Child| match child.node {
+                Node::Window(id) => Some(id),
+                Node::Run(_) => None,
+            };
+            if let [one, two] = &run.children[..]
+                && !run.pair
+            {
+                let pair = (window(one), window(two));
+                if pair == (Some(a), Some(b)) || pair == (Some(b), Some(a)) {
+                    return Some(run.way);
+                }
+            }
+            run.children
+                .iter()
+                .find_map(|child| find(&child.node, a, b))
+        }
+        find(&self.root, a, b)
     }
 
     /// Puts `new` below the whole tree, across its whole width, taking `share` of its rows, a

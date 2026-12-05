@@ -266,3 +266,61 @@ fn a_window_shown_in_place_is_one_as_wide_as_the_tree_before_a_narrower_one() {
     editor.close_pop_up(pop_up);
     assert_ne!(editor.window_by_id(middle).unwrap().buffer(), buffer);
 }
+
+#[test]
+fn a_window_shown_in_place_is_evened_with_the_larger_selected_one_and_both_come_back() {
+    // Stacked, 3 rows above and the selected 5 below, which cannot split: Emacs's
+    // `even-window-sizes` gives the one above half the difference, rounded toward zero.
+    let mut editor = editor(&lines(200), (9, 80));
+    let top = selected(&editor);
+    let bottom = editor.split_window(Way::Down, true).unwrap();
+    editor.resize_window(Way::Down, 1).unwrap();
+    let before = heights(&editor);
+    assert_eq!(before, [(top, 3), (bottom, 5)]);
+    let tiling = editor.tiling();
+    let buffer = listed(&mut editor, 3);
+    let pop_up = editor.pop_up_below(buffer, 3).unwrap();
+    assert_eq!(heights(&editor), [(top, 4), (bottom, 4)]);
+    assert_eq!(shown(&editor)[0], buffer);
+    assert_eq!(selected(&editor), bottom);
+    editor.close_pop_up(pop_up);
+    // Emacs leaves them evened; here the layout comes back whole.
+    assert_eq!(heights(&editor), before);
+    assert_eq!(editor.tiling(), tiling);
+    // A difference of one row moves nothing, as (3 - 4) / 2 is 0.
+    let mut close = super::tests::editor(&lines(200), (8, 80));
+    close.split_window(Way::Down, true).unwrap();
+    close.resize_window(Way::Down, 1).unwrap();
+    let before = heights(&close);
+    assert_eq!(
+        before.iter().map(|(_, rows)| *rows).collect::<Vec<_>>(),
+        [3, 4]
+    );
+    let buffer = listed(&mut close, 3);
+    let pop_up = close.pop_up_below(buffer, 3).unwrap();
+    assert_eq!(heights(&close), before);
+    close.close_pop_up(pop_up);
+    assert_eq!(heights(&close), before);
+}
+
+#[test]
+fn side_by_side_the_widths_are_evened_while_the_question_is_open() {
+    // Emacs's 50 and 30 columns become 40 and 40, and 50 and 30 again after.
+    let mut editor = editor(&lines(200), (5, 80));
+    let left = selected(&editor);
+    let right = editor.split_window(Way::Across, false).unwrap();
+    editor.resize_window(Way::Across, 10).unwrap();
+    let before = areas(&editor);
+    assert_eq!((before[0].1[3], before[1].1[3]), (50, 30));
+    let tiling = editor.tiling();
+    let buffer = listed(&mut editor, 3);
+    let pop_up = editor.pop_up_below(buffer, 3).unwrap();
+    let during = areas(&editor);
+    assert_eq!((during[0].1[3], during[1].1[3]), (40, 40));
+    assert_eq!(editor.window_by_id(right).unwrap().buffer(), buffer);
+    assert_eq!(selected(&editor), left);
+    editor.close_pop_up(pop_up);
+    assert_eq!(areas(&editor), before);
+    assert_eq!(editor.tiling(), tiling);
+    assert_ne!(editor.window_by_id(right).unwrap().buffer(), buffer);
+}
