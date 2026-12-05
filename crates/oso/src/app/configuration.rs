@@ -17,6 +17,9 @@ use super::{App, UserEvent};
 use crate::config::{InForce, Look, MODES, Reader, Report, Settings, Source, outcome};
 use crate::sessions::native::stand_in::Rules;
 
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+mod browser;
+
 /// The configuration's thread, what has been said of the file, and the settings in force.
 pub(super) struct Configuration {
     reader: Option<Reader>,
@@ -114,43 +117,6 @@ impl Configuration {
     /// `[jejeje]` in force, for the next look for `je` and the next jejeje command (ADR 0191).
     pub(super) fn jejeje(&self) -> &crate::config::Jejeje {
         &self.in_force.jejeje
-    }
-
-    /// `[browser] update` in force: whether the CEF updater looks about once a day (ADR 0206).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn browser_daily_check(&self) -> bool {
-        self.in_force.browser_daily_check
-    }
-
-    /// `[browser] hidden_pages`: how many pages shown in no window stay open (ADR 0206, B2b).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn hidden_pages(&self) -> usize {
-        self.in_force.hidden_pages
-    }
-
-    /// `[browser] search`: the search engine's address, `%s` where the words go (ADR 0206, B4a).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn browser_search(&self) -> &str {
-        &self.in_force.browser_search
-    }
-
-    /// `[browser] brave_sites`: the hosts that open in Brave, not in oso (ADR 0206, B4f).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn brave_sites(&self) -> &[String] {
-        &self.in_force.brave_sites
-    }
-
-    /// `[browser] agent_sites`: the hosts an agent's pages may load (ADR 0206, B6a).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn agent_sites(&self) -> &[String] {
-        &self.in_force.agent_sites
-    }
-
-    /// `[browser] extensions`: the extensions to load from the browser's next start (ADR
-    /// 0206, B5).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    pub(super) fn browser_extensions(&self) -> &[String] {
-        &self.in_force.browser_extensions
     }
 
     /// `[enghi]` in force: whether enghi is set up, and for its next call (ADR 0191).

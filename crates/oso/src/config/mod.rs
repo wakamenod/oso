@@ -58,7 +58,7 @@ use toml::de::{DeTable, DeValue};
 use crate::bindings;
 
 pub use agent_rules::RulesReport;
-pub use browser::Browser;
+pub use browser::{Browser, BrowserStart};
 pub use checked::read_checked;
 pub use dictation::Dictation;
 pub use enghi::Enghi;

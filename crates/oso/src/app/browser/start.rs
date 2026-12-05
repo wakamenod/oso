@@ -330,6 +330,9 @@ impl App {
         }
         match loaded {
             Ok(mut loaded) => {
+                drop(engine);
+                let silent = self.browser_start_silent();
+                let mut engine = self.browser.engine.borrow_mut();
                 loaded.arrived = Some(Instant::now());
                 log::info!(
                     "the browser's framework was checked and loaded in {:?}, its extensions got ready in {:?}",
@@ -343,14 +346,22 @@ impl App {
                 engine.phase = Phase::Loaded(Box::new(loaded));
                 drop(engine);
                 for why in said {
-                    self.editor.message(format!("Browser: {why}"));
+                    if silent {
+                        log::warn!("the browser, started ahead: {why}");
+                    } else {
+                        self.editor.message(format!("Browser: {why}"));
+                    }
                 }
             }
             Err(why) => {
                 engine.phase = Phase::Failed(why.clone());
                 drop(engine);
-                self.editor
-                    .message(format!("The browser did not load: {why}"));
+                if self.browser_start_silent() {
+                    log::warn!("the browser, started ahead, did not load: {why}");
+                } else {
+                    self.editor
+                        .message(format!("The browser did not load: {why}"));
+                }
                 self.sync_pages();
                 self.request_redraw();
             }
@@ -367,22 +378,26 @@ impl App {
         }
     }
 
-    /// When the loaded CEF may start.
-    fn browser_may_start(&self, loaded: &Loaded) -> Instant {
-        start_at(
-            loaded.arrived.unwrap_or(loaded.asked),
-            self.browser.input_at,
-        )
+    /// When the loaded CEF may start: as B5c says while a page `wanted` it now, else once input
+    /// has paused for longer ("Starting ahead").
+    fn browser_may_start(&self, loaded: &Loaded, wanted: bool) -> Instant {
+        let arrived = loaded.arrived.unwrap_or(loaded.asked);
+        if wanted {
+            start_at(arrived, self.browser.input_at)
+        } else {
+            arrived.max(self.browser_quiet_at())
+        }
     }
 
     /// The loaded CEF, if input has paused, its phase now `Running`; `browser_start_deadline`
     /// wakes the loop for it otherwise.
     fn take_browser_if_due(&self) -> Option<Box<Loaded>> {
+        let wanted = self.browser_wanted_now();
         let mut engine = self.browser.engine.borrow_mut();
         let Phase::Loaded(loaded) = &engine.phase else {
             return None;
         };
-        if Instant::now() < self.browser_may_start(loaded) {
+        if Instant::now() < self.browser_may_start(loaded, wanted) {
             return None;
         }
         match std::mem::replace(&mut engine.phase, Phase::Running) {
@@ -397,32 +412,37 @@ impl App {
         if self.restart_holds() {
             return None;
         }
+        let wanted = self.browser_wanted_now();
         let engine = self.browser.engine.borrow();
         let Phase::Loaded(loaded) = &engine.phase else {
-            return None;
+            drop(engine);
+            return self.browser_ahead_deadline();
         };
-        let at = self.browser_may_start(loaded);
+        let at = self.browser_may_start(loaded, wanted);
         (at > Instant::now()).then_some(at)
+    }
+
+    /// Stops the pump of a CEF that has ended for a restart that stayed, as nothing else holds
+    /// the loop then.
+    fn stop_ended_pump(&self, event_loop: &Loop<'_>) {
+        let mut engine = self.browser.engine.borrow_mut();
+        if engine.cef.is_none() && engine.pump.take().is_some() {
+            event_loop.stop_pump();
+        }
     }
 
     /// Before the loop waits, so with no event waiting: starts CEF if it is loaded and input
     /// has paused (B5c), and opens the page that waited (E9: the one long call is here, not in
     /// a key's frame).
     pub(in crate::app) fn start_browser_when_idle(&mut self, event_loop: &Loop<'_>) {
-        // The pump of a CEF that has ended for a restart that stayed stops here, as nothing
-        // else holds the loop then.
-        {
-            let mut engine = self.browser.engine.borrow_mut();
-            if engine.cef.is_none() && engine.pump.take().is_some() {
-                event_loop.stop_pump();
-            }
-        }
+        self.stop_ended_pump(event_loop);
         // An instance going, or still taking over, starts no CEF: the profile and the bundle
         // are the other instance's then (ADR 0206). It starts once the restart has stayed. Nor
         // does one that is leaving.
         if self.restart_holds() || self.is_leaving(event_loop) {
             return;
         }
+        self.start_browser_ahead();
         let Some(loaded) = self.take_browser_if_due() else {
             return;
         };
@@ -493,8 +513,12 @@ impl App {
                 event_loop.stop_pump();
                 engine.phase = Phase::Failed(why.to_string());
                 drop(engine);
-                self.editor
-                    .message(format!("The browser did not start: {why}"));
+                if self.browser_start_silent() {
+                    log::warn!("the browser, started ahead, did not start: {why}");
+                } else {
+                    self.editor
+                        .message(format!("The browser did not start: {why}"));
+                }
             }
         }
         // The pages that waited open now, in the windows that show them.

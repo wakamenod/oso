@@ -1,8 +1,8 @@
 //! `[browser]`: whether oso looks for a new CEF build about once a day (ADR 0206, "Updates and
 //! signing"), how many hidden pages stay open (ADR 0206, "Pages", B2b), the search engine
 //! words typed for an address go to (B4a), which of oso's extensions load (B5), the sites
-//! that open in Brave rather than in oso (B4f), and the sites the agent's pages may load (B6a).
-//! Read in every
+//! that open in Brave rather than in oso (B4f), the sites the agent's pages may load (B6a),
+//! and whether CEF starts ahead of the first page ("Starting ahead"). Read in every
 //! build, so that one file serves builds with and without the `browser` feature; only a build
 //! with it acts on it.
 //!
@@ -35,6 +35,18 @@ pub struct Browser {
     /// `agent_sites`: the hosts an agent's pages may load, each with its subdomains, in ASCII
     /// and lowercased, each once, at most [`MOST_BRAVE_SITES`] (B6a). None, unless listed.
     pub agent_sites: Option<Vec<String>>,
+    /// `start`: whether CEF starts ahead of the first page, once oso has had no input for a
+    /// while; unless it says, it does for a person who uses the browser.
+    pub start: Option<BrowserStart>,
+}
+
+/// `[browser] start` (ADR 0206, "Starting ahead").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BrowserStart {
+    /// `"ahead"`: CEF starts ahead whether the browser was used lately or not.
+    Ahead,
+    /// `"first-page"`: CEF starts only when a page asks for it.
+    FirstPage,
 }
 
 /// The extensions oso may load, by their names in `extensions` (ADR 0206, Q12): oso-browser's
@@ -97,6 +109,7 @@ pub(super) fn browser(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Browse
             "agent_sites" => {
                 browser.agent_sites = sites(value, found, "agent_sites").or(browser.agent_sites);
             }
+            "start" => browser.start = start(value, found).or(browser.start),
             other => unknown(found, name.span().start, other, "[browser]"),
         }
     }
@@ -276,9 +289,28 @@ fn update(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<bool> {
     }
 }
 
+/// `start`'s value: `"ahead"` or `"first-page"`.
+fn start(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Option<BrowserStart> {
+    match value.get_ref() {
+        DeValue::String(text) if text == "ahead" => Some(BrowserStart::Ahead),
+        DeValue::String(text) if text == "first-page" => Some(BrowserStart::FirstPage),
+        other => {
+            let what = match other {
+                DeValue::String(text) => quoted(cut(text.as_ref())).to_string(),
+                other => type_name(other).to_owned(),
+            };
+            found.at(
+                value.span().start,
+                format_args!("[browser] start takes \"ahead\" or \"first-page\", not {what}"),
+            );
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Browser;
+    use super::{Browser, BrowserStart};
     use crate::config::tests::{Fixture, messages};
 
     #[test]
@@ -422,6 +454,34 @@ mod tests {
         let (browser, said) = parsed("[browser]\nupdate = 1\n");
         assert_eq!(browser.update, None);
         assert!(said.contains("not a number"), "{said}");
+    }
+
+    #[test]
+    fn start_is_ahead_or_first_page_and_anything_else_is_a_problem() {
+        assert_eq!(parsed("").0.start, None);
+        assert_eq!(
+            parsed("[browser]\nstart = \"ahead\"\n"),
+            (
+                Browser {
+                    start: Some(BrowserStart::Ahead),
+                    ..Browser::default()
+                },
+                String::new()
+            )
+        );
+        assert_eq!(
+            parsed("[browser]\nstart = \"first-page\"\n").0.start,
+            Some(BrowserStart::FirstPage)
+        );
+        let (browser, said) = parsed("[browser]\nstart = \"early\"\n");
+        assert_eq!(browser.start, None);
+        assert!(
+            said.contains("[browser] start takes \"ahead\" or \"first-page\", not \"early\""),
+            "{said}"
+        );
+        let (browser, said) = parsed("[browser]\nstart = true\n");
+        assert_eq!(browser.start, None);
+        assert!(said.contains("not true or false"), "{said}");
     }
 
     #[test]
