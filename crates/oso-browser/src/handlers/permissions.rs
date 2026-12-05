@@ -1,8 +1,10 @@
 //! What a page asks permission for (ADR 0206, "Browsing", B4d): the camera, the microphone,
 //! the screen, a place, notifications, MIDI, USB, reading the clipboard and every other
-//! permission Chromium asks about, all refused without asking, so that oso needs no
-//! entitlement or usage text for them; Bluetooth asks no permission here, and has its own
-//! text (ADR 0206, "Bluetooth"). oso is told what was refused, by the first kind asked.
+//! permission Chromium asks about, the local network's among them, all refused without asking,
+//! so that oso needs no entitlement or usage text for them; Bluetooth asks no permission here,
+//! and has its own text (ADR 0206, "Bluetooth"), as the local network has for the pages the
+//! person opens there (ADR 0206, "Devices and the local network"). oso is told what was
+//! refused, by the first kind asked.
 //!
 //! Must not depend on: `runtime`; this is one of the objects it starts CEF with.
 

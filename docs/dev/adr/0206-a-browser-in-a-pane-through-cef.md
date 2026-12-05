@@ -5,7 +5,8 @@
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
-  (2026-12-05, a fix: "Pop-ups")
+  (2026-12-05, a fix: "Pop-ups"); a local network text, and more device APIs off (the author,
+  2026-12-05, "Devices and the local network")
 - Date: 2026-11-30
 
 ## Context
@@ -255,7 +256,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   and clipboard reads are refused without asking, so no entitlement or usage text is needed for
   them. Bluetooth is the exception: WebAuthn's hybrid transport asks macOS for it with no
   switch to stop it, so `Info.plist` has a Bluetooth text asking the person to refuse, and the
-  other APIs that reach Bluetooth are off ("Bluetooth", 2026-12-03).
+  other APIs that reach Bluetooth are off ("Bluetooth", 2026-12-03). The local network has a
+  text naming its one use, and WebUSB, WebHID and Web Share are off ("Devices and the local
+  network", 2026-12-05).
   A file chooser is an oso prompt the person answers; an agent's page never gets one.
 - **Certificate errors** are refused, with no way past them in oso.
 - **Other schemes** (`mailto:`, an app's scheme) are refused, and the echo area says which.
@@ -2963,7 +2966,8 @@ so that a security key over USB and a site's other ways in keep working.
     from other apps say that without it macOS blocks local-network connections without asking,
     which was not checked here. The media router, which looked for devices, is off (B1d); a
     page the person opens on the local network is the one way left, and whether it loads is
-    a question of its own.
+    a question of its own. (2026-12-05: macOS asked without the key, so it has a text now,
+    "Devices and the local network".)
   - `NSBluetoothPeripheralUsageDescription` is the key macOS used before
     `NSBluetoothAlwaysUsageDescription`, below oso's macOS 11.
   So only Bluetooth needs a text, for the reason above; the others are refused or unreachable.
@@ -3100,3 +3104,33 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
 - **New public items:** in oso-core, `BrowserRequest::Find { page, backward }`, `FindStep {
   backward }` and `FindDone(String)`, `Editor::page_find` and `PageFind`; in oso-browser,
   `scripts::Call::FindSet`, `FindStep` and `FindEnd`, and `scripts::FindStrings`.
+
+### Devices and the local network
+
+The device APIs Chromium 158 still gave pages after "Bluetooth", and the local network, which
+macOS 15 and later ask the person about. The author's decisions (2026-12-05, through the
+orchestrator): the local network gets a usage text naming its one use; Web Share is off.
+
+- **The local network.** macOS asks before an app reaches the local network: a page on a
+  local address or a `.local` name, and a page's WebRTC, whose host candidates Chromium names
+  over multicast DNS, so an ordinary site's video call can ask too. Unlike Bluetooth, macOS
+  never ends the app for it. Apple's note (TN3179) does not say what it does for an app with
+  no text; seen in use, macOS asked without the key, and each differently signed build of
+  oso is listed on its own in its settings, as it knows an app by its signature. It asks for
+  the app that started the helper, and CEF 158 starts its network service as oso's, so the
+  text is in `oso.app`'s `Info.plist` only: "oso's browser needs your local network only for
+  pages you open on it, such as a router's page. If you do not open such pages in oso, choose
+  Don't Allow." A unit test in `handlers::process` checks it. An ad-hoc-signed dev bundle may
+  be asked again after a rebuild.
+- **A page's requests to the local network** are Chromium's to check (Local Network Access):
+  on by default for its own requests, WebSockets and WebTransport, each asking a permission
+  that oso refuses (`OnShowPermissionPrompt`). Its WebRTC check is off by default; oso turns
+  it on, `LocalNetworkAccessChecksWebRTC` in `--enable-features`, which joined the switches oso
+  adds names to. So once the person allows the local network for the pages they open there,
+  another site still does not reach it.
+- **Off:** WebUSB (`WebUSB` in `--disable-features` and `--disable-blink-features`), WebHID
+  (`WebHID` in `--disable-features`), and Web Share (`WebShare` in `--disable-blink-features`),
+  which opens macOS's share sheet. oso's browser has no use for them.
+- **Kept:** Gamepad, which reads only game controllers, asks macOS nothing and has no switch;
+  Web MIDI, whose permission oso refuses. Web NFC, Smart Card, Web Printing and Direct Sockets
+  are not given to pages on macOS.

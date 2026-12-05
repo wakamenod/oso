@@ -30,9 +30,14 @@
 	<true/>
 	<!-- No Chromium switch keeps a page's sign-in (WebAuthn's hybrid transport) from asking
 	     macOS for Bluetooth, and without this key macOS ends oso when it asks (ADR 0206,
-	     "Bluetooth"). oso's other privacy uses need none: see that section. -->
+	     "Bluetooth"). oso's other privacy uses need none but the local network's, below. -->
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>oso's browser does not use Bluetooth, so please choose Don't Allow.</string>
+	<!-- A page the person opens on the local network, or any page's WebRTC, makes macOS ask
+	     about the local network for oso; this text names the one use (ADR 0206, "Devices and
+	     the local network"). -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>oso's browser needs your local network only for pages you open on it, such as a router's page. If you do not open such pages in oso, choose Don't Allow.</string>
 	<key>LSEnvironment</key>
 	<dict>
 		<key>OSO_LAUNCHED_AS_APP</key>
