@@ -11,6 +11,7 @@
 
 use crate::lexer::tokenize;
 use crate::openers::names;
+use crate::parallel;
 
 /// Where the reader is defined, which may name it anywhere.
 pub const DEFINED: &str = "crates/oso-platform/src/keychain";
@@ -24,14 +25,21 @@ pub const CALLERS: [(&str, &[&str]); 1] = [(
 /// What is wrong with `files`, given as paths and sources: the reader named outside its
 /// caller, or named in it other than once, which would also mean the walk missed it.
 pub fn problems(files: &[(String, String)]) -> Vec<String> {
+    let found = parallel::map(files, |(at, src)| {
+        if at.starts_with(DEFINED) {
+            return None;
+        }
+        let tokens = tokenize(src);
+        Some(CALLERS.map(|(reader, _)| names(&tokens, reader)))
+    });
     let mut problems = Vec::new();
-    for (reader, callers) in CALLERS {
+    for (which, (reader, callers)) in CALLERS.iter().enumerate() {
         let mut calls = vec![0; callers.len()];
-        for (at, src) in files {
-            if at.starts_with(DEFINED) {
+        for ((at, _), found) in files.iter().zip(&found) {
+            let Some(found) = found else {
                 continue;
-            }
-            let lines = names(&tokenize(src), reader);
+            };
+            let lines = &found[which];
             if let Some(index) = callers.iter().position(|caller| at == caller) {
                 calls[index] += lines.len();
                 continue;

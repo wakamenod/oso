@@ -11,6 +11,7 @@
 //! manifest text.
 
 use crate::lexer::{Token, tokenize};
+use crate::parallel;
 
 /// The files outside `oso-platform` that may declare `extern` blocks.
 pub const EXTERN_ALLOWED: [&str; 3] = [
@@ -42,36 +43,42 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
             problems.push(format!("the walk did not see {allowed}"));
         }
     }
-    for (at, src) in files {
-        let tokens = tokenize(src);
-        let platform = at.starts_with("crates/oso-platform/");
-        if !platform && !EXTERN_ALLOWED.contains(&at.as_str()) {
-            for line in extern_block_lines(&tokens) {
-                problems.push(format!(
-                    "{at}:{line}: an `extern` block outside oso-platform and oso-term's ffi (ADR 0120)"
-                ));
-            }
-        }
-        for line in safe_foreign_lines(&tokens) {
+    let found = parallel::map(files, |(at, src)| file_problems(at, src));
+    problems.extend(found.into_iter().flatten());
+    problems
+}
+
+/// What is wrong with the file `at`, whose source is `src`.
+fn file_problems(at: &str, src: &str) -> Vec<String> {
+    let mut problems = Vec::new();
+    let tokens = tokenize(src);
+    let platform = at.starts_with("crates/oso-platform/");
+    if !platform && !EXTERN_ALLOWED.contains(&at) {
+        for line in extern_block_lines(&tokens) {
             problems.push(format!(
-                "{at}:{line}: a `safe` foreign item can be called without `unsafe` (ADR 0120)"
+                "{at}:{line}: an `extern` block outside oso-platform and oso-term's ffi (ADR 0120)"
             ));
         }
-        let build_script = at.ends_with("/build.rs") && !at.contains("/src/");
-        if build_script && at != BUILD_SCRIPT {
-            problems.push(format!("{at}: only oso-term has a build script (ADR 0120)"));
-        }
-        if at != BUILD_SCRIPT && links_natively(src) {
+    }
+    for line in safe_foreign_lines(&tokens) {
+        problems.push(format!(
+            "{at}:{line}: a `safe` foreign item can be called without `unsafe` (ADR 0120)"
+        ));
+    }
+    let build_script = at.ends_with("/build.rs") && !at.contains("/src/");
+    if build_script && at != BUILD_SCRIPT {
+        problems.push(format!("{at}: only oso-term has a build script (ADR 0120)"));
+    }
+    if at != BUILD_SCRIPT && links_natively(src) {
+        problems.push(format!(
+            "{at}: only oso-term's build script links a native library (ADR 0120)"
+        ));
+    }
+    if at.starts_with("crates/oso-term/") && !UNSAFE_ALLOWED.contains(&at) {
+        for line in unsafe_lines(&tokens) {
             problems.push(format!(
-                "{at}: only oso-term's build script links a native library (ADR 0120)"
+                "{at}:{line}: `unsafe` in oso-term outside engine/ghostty's ffi and raw (ADR 0120)"
             ));
-        }
-        if at.starts_with("crates/oso-term/") && !UNSAFE_ALLOWED.contains(&at.as_str()) {
-            for line in unsafe_lines(&tokens) {
-                problems.push(format!(
-                    "{at}:{line}: `unsafe` in oso-term outside engine/ghostty's ffi and raw (ADR 0120)"
-                ));
-            }
         }
     }
     problems

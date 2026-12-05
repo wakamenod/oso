@@ -7,6 +7,7 @@
 //! tokens.
 
 use crate::lexer::{Token, tokenize};
+use crate::parallel;
 
 /// The files that may silence the ban: the process module, its start by hand on
 /// Unix (ADR 0137), its terminals' child-side hook on macOS (ADR 0120, ADR 0137),
@@ -30,8 +31,8 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
             problems.push(format!("the walk did not see {allowed}"));
         }
     }
-    for (at, src) in files {
-        let lines = silencing_lines(&tokenize(src));
+    let found = parallel::map(files, |(_, src)| silencing_lines(&tokenize(src)));
+    for ((at, _), lines) in files.iter().zip(found) {
         if ALLOWED.contains(&at.as_str()) {
             if lines.is_empty() {
                 problems.push(format!("{at} spawns, so it must say so"));
