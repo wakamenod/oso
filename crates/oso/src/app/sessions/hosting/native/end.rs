@@ -228,6 +228,8 @@ impl App {
         self.settle_empty_composers();
         self.sync_slash_commands();
         self.sync_remote_question();
+        // Before the replies are asked for: those a slice of earlier turns drew wait last.
+        self.sync_native_earlier();
         // After the sweep: nothing is opened for a session that is gone.
         self.sync_reply_markdown();
         self.sync_todo_strips();

@@ -10,8 +10,9 @@
 //!   at once, and what a reply that streams drew; then the newest [`NEWEST`] tables, or
 //!   [`MOST_CELLS`] of them, [`SLICE_BYTES`] of their replies an event, those in view among them;
 //!   the others as they come into view.
-//! - A session's earlier turns are put in at once, so past [`MOST_CELLS`] a reply's tables
-//!   are as written, as at no width, until they are drawn as above.
+//! - A session's earlier turns are drawn the newest first, in slices (`past`), so past
+//!   [`MOST_CELLS`] an older reply's tables are as written, as at no width, until they are drawn
+//!   as above.
 //! - Of a reply, only its tables' lines are drawn again, in one change, so the rest keeps its
 //!   highlights.
 //! - Only a session that a window shows is looked at.

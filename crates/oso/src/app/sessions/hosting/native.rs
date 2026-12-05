@@ -230,6 +230,8 @@ struct Native {
     may_have_gone_on: bool,
     /// Brought back stopped, where the read of its earlier turns is (part 5c).
     stopped_past: stopped::StoppedPast,
+    /// Rows of its earlier turns not drawn yet, drawn in slices, the newest first (ADR 0207).
+    earlier: past::Earlier,
 }
 
 impl Native {

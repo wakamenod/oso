@@ -243,7 +243,7 @@ fn a_box_is_at_most_a_hundred_columns_and_in_the_window_at_any_depth() {
 }
 
 #[test]
-fn earlier_turns_past_the_bound_come_in_as_written_and_are_drawn_after() {
+fn the_oldest_earlier_turns_past_the_bound_come_in_as_written_and_the_newest_are_drawn() {
     let (mut editor, mut native) = shown(80);
     let rows = "| a | b | c | d |\n".repeat(300);
     let text = format!("| a | b | c | d |\n|---|---|---|---|\n{rows}");
@@ -260,7 +260,9 @@ fn earlier_turns_past_the_bound_come_in_as_written_and_are_drawn_after() {
     };
     let first = boxes(&editor);
     assert!((1..80).contains(&first), "{first}");
-    assert_eq!(native.row_width(79), 0);
+    // The newest first, as they are in view.
+    assert_eq!(native.row_width(79), native.rows.width());
+    assert_eq!(native.row_width(0), 0);
     let mut events = 0;
     while sync(&mut editor, &mut native) {
         events += 1;
