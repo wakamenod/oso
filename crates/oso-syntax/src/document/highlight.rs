@@ -5,10 +5,10 @@
 //! the worker.
 //!
 //! - A piece is whole lines of at most [`PIECE`] bytes; a longer line is cut at a character,
-//!   so a window on a long line waits only for the part it shows. In Markdown and HTML, a piece
-//!   widens to the nodes of text another grammar parses it meets ([`super::nested`]): inline
-//!   text, fences with a language, `<script>` and `<style>` elements. An edit can change such
-//!   text's highlights past its line.
+//!   so a window on a long line waits only for the part it shows. In Markdown, HTML and Org, a
+//!   piece widens to the text another grammar parses it meets ([`super::nested`]): inline
+//!   text, fences with a language, `<script>` and `<style>` elements, Org's src blocks. An edit
+//!   can change such text's highlights past its line.
 //! - A query that passes its match limit leaves its piece plain. One stopped by the slice's
 //!   end stays to do, unless it had most of a slice: then pieces halve, back up to [`PIECE`]
 //!   after a few fit in a row. The document fails as too slow, as after a slow parse, if a
@@ -33,7 +33,7 @@ use tree_sitter::{
     StreamingIterator, Tree,
 };
 
-use super::nested::{Nested, widen};
+use super::nested::{Nested, own_ranges, widen};
 use super::{Clock, Document, Failure, Parsed, Spent, Stopwatch, until};
 use crate::language::Language;
 use crate::paint::{Capture, paint};
@@ -89,8 +89,9 @@ pub(super) enum Piece {
     Limit,
     /// The slice ran out.
     Stopped,
-    /// It met code, a fence's or an HTML element's, whose grammar's query was compiled for it:
-    /// the piece is done again, and not judged by the time the compiling took (ADR 0147).
+    /// It met code, a fence's, an HTML element's or an Org block's, whose grammar's query was
+    /// compiled for it: the piece is done again, and not judged by the time the compiling took
+    /// (ADR 0147).
     Compiled,
 }
 
@@ -201,8 +202,8 @@ impl Document {
                     }
                 }
                 Piece::Limit => self.leave_plain(piece),
-                // A piece widened past the limit, to a fence or an element, would not shrink
-                // with it.
+                // A piece widened past the limit, to a fence, an element or a block, would not
+                // shrink with it.
                 Piece::Stopped
                     if had_a_slice
                         && self.max_piece > MIN_PIECE
@@ -335,17 +336,16 @@ impl Document {
     }
 
     /// Runs the queries over `piece` until `deadline`, and says what range they ran over: in
-    /// Markdown, `piece` widened to whole inline nodes and fences, and in HTML to whole
-    /// `<script>` and `<style>` elements.
+    /// Markdown, `piece` widened to whole inline nodes and fences, in HTML to whole `<script>`
+    /// and `<style>` elements, and in Org to whole src blocks.
     pub(super) fn highlight_piece(
         &mut self,
         queries: &mut Queries,
         piece: Range<usize>,
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
-        if let Some(table) = &self.org {
-            let runs = table.paint(&self.text, piece.clone());
-            return (piece, Piece::Done(runs, Vec::new(), None));
+        if self.org.is_some() {
+            return self.highlight_org(queries, piece, deadline);
         }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {
@@ -416,12 +416,12 @@ impl Document {
         let inlines = nested
             .inlines
             .iter()
-            .map(|&node| (node, Language::MarkdownInline));
+            .map(|&node| (own_ranges(node), Language::MarkdownInline));
         let layers = [(1, inlines.collect()), (2, nested.code)];
-        for (layer, nodes) in layers {
+        for (layer, texts) in layers {
             let at = (piece.clone(), layer);
             if let Some(outcome) =
-                self.highlight_nested(queries, nodes, at, deadline, &mut captures)
+                self.highlight_nested(queries, texts, at, deadline, &mut captures)
             {
                 return outcome;
             }

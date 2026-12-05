@@ -70,7 +70,8 @@ the author through the orchestrator.
   highlighted, as in every grammar.
 - **Src blocks are parsed with oso's grammars** through `document/nested`, which is given byte
   ranges from Org's parser rather than tree-sitter nodes. A piece widens to the whole of each
-  block it meets, as for a fence. The block's language word picks a grammar by a fixed alias
+  block it meets, as for a fence (step 4 bounds it to one block past a piece's own bytes: see
+  "Step 4 as built"). The block's language word picks a grammar by a fixed alias
   table, ignoring ASCII case: `sh`, `shell` and `bash` are Bash; `js` JavaScript; `toml`,
   `json`, `yaml`, `html` and the other compiled-in names themselves; `emacs-lisp` and `elisp`
   Emacs Lisp and `lua` Lua once their grammars land (5). Any other word stays plain, and so does
@@ -83,7 +84,7 @@ the author through the orchestrator.
   name, many blocks at the cap in one view and typing inside one, and **drops the cap to
   32 KiB if the worst of them does not stay within the slice and time budgets at 64 KiB**
   (32 KiB still holds 17.6 KB with 1.8× headroom). The measurement and the number chosen are
-  recorded here as step 4's as-built section.
+  recorded here as step 4's as-built section. (Step 4 set 32 KiB: see "Step 4 as built".)
 - **Literal `<<name>>` text in a block with no `:noweb`** is code like any other and is
   highlighted as its grammar reads it.
 
@@ -326,7 +327,7 @@ No new crate or crate edge. The new public module `org` is decided here (ADR 003
 The items above left their types open; step 2 gave them these, approved through the
 orchestrator (2026-12-05). Offsets are bytes; those of `Element` and `Outline` are in the rope.
 
-- `MAX_SRC_BYTES: usize = 64 * 1024`.
+- `MAX_SRC_BYTES: usize = 64 * 1024`, set to `32 * 1024` by step 4.
 - `Element::Heading { level: usize, todo: Option<Range<usize>>, tags: Option<Range<usize>> }`:
   `todo` is Org's default `TODO` or `DONE` (`#+TODO` lines are not read), and `tags` the
   `:a:b:` at the line's end, colons included. The other variants hold nothing.
@@ -397,6 +398,85 @@ Approved through the orchestrator (2026-12-05).
   pale levels 3 and 4 are the closest, 0.047.
 - The key benchmark gains `syntax_org_*`, typing in the middle of a 1 MiB synthetic `.org`,
   reported and not gated.
+
+#### Step 4 as built: src blocks in their languages
+
+Approved through the orchestrator (2026-12-06).
+
+- **The cap is 32 KiB** (`org::MAX_SRC_BYTES = 32 * 1024`), the fallback above: at 64 KiB plain
+  code outlasts half a slice in some grammars (below). The 17.6 KB JSON block is highlighted.
+- **The blocks.** The pass that reads an Org text (step 3) also notes each src block whose
+  language word names a grammar, its range as `MAX_SRC_BYTES` measures it and its body. The
+  word is read by a copy, in oso-syntax, of the rule `org::Outline` reads it with, which is
+  private to oso-core; a property test and fixed cases (CRLF lines, blocks on consecutive
+  lines, a last block with no line break) hold the two to the same blocks. `document/nested`
+  now parses a list of byte ranges with points, rather than a node: Markdown's and HTML's nodes
+  give theirs as before, and an Org block its body, none for an empty one (given none,
+  tree-sitter would read the whole text). The block's grammar paints a layer over Org's, and
+  the blocks go where fences go, so one whose word changes, that grows past the cap or that a
+  typed `#+end_src` cuts short loses its old colours outside the edited line. A block's
+  grammar's query is compiled when a block of it is first met. Nothing inside a body is read as
+  Org, a literal `<<name>>` included, and nothing is unescaped (a `,*` line stays as it is).
+- **A piece holds one block, or the blocks within its own bytes.** A piece that starts inside a
+  block within the cap, or at one that runs past its end, is that block's whole lines alone; a
+  piece that meets a block starting later and running past its end ends at that block's first
+  line, and the next piece starts there. So no piece parses more than one block's code past
+  its own 16 KiB, which the measures below assume, and a piece of many small blocks is no
+  larger than a piece, and still shrinks when it is slow. Widening to every block a piece met,
+  as a Markdown piece does to its fences, let two neighbouring blocks at the cap and the text
+  between share one piece, as the review found.
+- **The words**, ignoring ASCII case, at most 16 bytes, from Org's `org-src-lang-modes` and the
+  `<word>-mode` Emacs opens otherwise: `emacs-lisp` and `elisp` are Emacs Lisp; `sh`, `shell`,
+  `bash` and `zsh` Bash (Org opens all four in `sh-mode`; its other shells, `csh`, `fish` and
+  the rest, are not POSIX ones); `toml`, `json`, `lua`, `yaml`, `html`, `css`, `c`, `ruby`,
+  `rust`, `go` and `tsx` themselves; `js` and `javascript` JavaScript; `ts` and `typescript`
+  TypeScript; `c++` and `cpp` C++. `markdown` and any other word stay plain. The table is Org's
+  own, apart from a fence's: a fence's other spellings (`rs`, `golang`, `yml`, `jsonc`, `mjs`)
+  name no Emacs mode, and stay plain in a block.
+- **Measured** in a release build (`src_block_cost.rs`'s ignored `measure`), on the author's Mac
+  while other builds ran (a load average near 17), with the wall clock, so the times are high
+  if anything; plain code is the least of five runs, and each block is parsed and highlighted
+  in one call:
+
+  | Plain code, one block | 64 KiB | 32 KiB |
+  |---|---|---|
+  | Ruby | 16.4 ms | 8.1 ms |
+  | Bash | 15.1 ms | 7.2 ms |
+  | YAML | 14.9 ms | 7.3 ms |
+  | Lua, JavaScript | 13.4 ms | 6.4, 6.8 ms |
+  | JSON | 12.5 ms | 6.1 ms |
+  | TSX, C++, Rust | 10.6–11.6 ms | 5.3–5.8 ms |
+  | TypeScript, TOML, Emacs Lisp, Go | 9.4–9.8 ms | 4.2–5.2 ms |
+  | C, CSS, HTML | 7.9–8.2 ms | 3.9–4.1 ms |
+
+  The cost is linear in the block, and a key typed inside one costs the block again, as the
+  block is parsed again whole; so does a key at the start of the line after its `#+end_src`,
+  as an edit's piece takes in the line before, as for a fence. Sixteen blocks of Rust at the cap in one view took 8 slices and
+  158 ms in all at 64 KiB, 4 slices and 69 ms at 32 KiB, no slice past 20.3 ms.
+- **Why not 64 KiB: the half-slice rule.** A piece that the slice stops after it ran half a slice
+  fails the document as too slow when it was widened past the size pieces shrink to (ADR
+  0111), and a block's piece may start with only half a slice left. So a 64 KiB block of
+  plain Ruby, Bash or YAML (15 to 16 ms) can make a whole Org file plain, depending on where in
+  a slice its piece starts; under the load above, plain Ruby, Go and HTML blocks and sixteen
+  Rust blocks did. At 32 KiB the slowest plain block is 8.1 ms.
+- **Crafted bodies** (52 openers of every grammar, each alone and in pairs of the worst five,
+  72 bodies a grammar and size) fail as too slow in their first slice in every grammar at 64
+  and at 32 KiB, as they do in a Markdown fence at 16 KiB and in a file of that text: the parse
+  stays linear (64 KiB of `[` as JSON in 7.7 ms), but the highlight query costs the square of
+  the nesting's depth, which the slices and the too-slow failure bound (ADR 0111). Lowering the
+  cap does not make crafted text highlight; it bounds what plain code costs.
+- **Tests:** each word with its grammar, case and header arguments, an indented block, the words
+  that stay plain and other raw blocks, the 17.6 KB JSON block, the cap counted with both
+  delimiter lines, a literal `<<f>>`, an empty block, a CRLF block, blocks on consecutive
+  lines and a last block, a typed `#+end_src` that returns the rest to Org, edits in and around
+  a block against a fresh document (a comment opened, the word changed or removed, either
+  delimiter removed, a heading inside, a block above, a block grown past the cap), the range a
+  piece paints around two blocks, a property test of random edits against a fresh document and
+  one of the table's blocks against `Outline`'s; and on a thread of 1 MiB, an eighth of the
+  worker's stack, crafted bodies at the cap in every grammar, on one line and in lines of
+  4 KiB, sixteen blocks at the cap and 256 KiB of tiny blocks, within the limits and with no
+  call past 1 s (5 s in a debug build). The e2e flow that opens an `.org` checks that its `sh`
+  block's comment is highlighted.
 
 #### Step 5 as built: `org::tangle`
 
@@ -608,9 +688,10 @@ beside steps 3 and 4.
   outside oso. A `git pull` or a sync of an approved file so means one more `y` before its next
   tangle. A process of the same user, an agent's shell among them, can write the remembered
   record, as it can `browser/agent-sites`.
-- An Org src block of up to 64 KiB costs the worker about four times a fence's highlighting; a
-  machine slow enough to make that outlast a slice stops the document's highlighting as too
-  slow (ADR 0111), unless step 4 sets 32 KiB.
+- An Org src block of up to 32 KiB (step 4) costs the worker up to about 8 ms, under half a
+  slice on the machine measured; a machine slow enough to make that outlast half a slice stops
+  the document's highlighting as too slow (ADR 0111), as it would a Markdown fence's at 16 KiB
+  on a slower one still.
 - Concealed link targets are a spoofing surface (T3): with point on a link the echo area shows
   its target, and the whole link shows on point's line; invisible and bidi characters stay
   boxed inside concealed text.

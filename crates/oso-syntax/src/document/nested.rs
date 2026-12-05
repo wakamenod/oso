@@ -1,17 +1,18 @@
-//! Text another grammar parses inside a host's tree: Markdown's inline text and fenced code
-//! (ADR 0111), and HTML's `<script>` and `<style>` elements (ADR 0157). A piece widens to the
-//! whole of each node of such text it meets; each text is parsed on its own with its grammar and
-//! highlighted over the host's captures; and the blocks of code another grammar painted are
-//! kept, so that one that no longer holds such code is highlighted again.
+//! Text another grammar parses inside a host's text: Markdown's inline text and fenced code
+//! (ADR 0111), HTML's `<script>` and `<style>` elements (ADR 0157), and Org's src blocks (ADR
+//! 0228). A piece widens to the whole of each such text it meets; each text is parsed on its own
+//! with its grammar and highlighted over the host's captures; and the blocks of code another
+//! grammar painted are kept, so that one that no longer holds such code is highlighted again.
 //!
 //! Must not depend on: buffers, windows or faces; it sees a rope and splices, and runs only on
 //! the worker.
 //!
-//! - Which nodes hold such text, and in which language, is each host's rule: [`super::inline`]
-//!   for Markdown, [`super::embedded`] for HTML. This module only follows it.
-//! - A nested text is parsed in its node's range less its named children (Markdown's block
-//!   continuations), as Markdown's injection query says. It is read from the rope, and its tree
-//!   is not kept.
+//! - Which text is such text, and in which language, is each host's rule: [`super::inline`]
+//!   for Markdown, [`super::embedded`] for HTML, and [`super::org`]'s table for Org, which
+//!   gives byte ranges rather than nodes. This module only follows it.
+//! - A nested text is parsed in its ranges: a node's range less its named children (Markdown's
+//!   block continuations), as Markdown's injection query says, or an Org block's body. It is
+//!   read from the rope, and its tree is not kept.
 //! - Children are walked with a `TreeCursor`, never by recursion.
 
 use std::cell::Cell;
@@ -23,16 +24,21 @@ use tree_sitter::{Node, ParseOptions, ParseState, Parser, Tree};
 
 use super::highlight::{Piece, lines, run};
 use super::{Document, embedded, inline, reader, until};
+use crate::edit::point;
 use crate::language::Language;
 use crate::paint::Capture;
 use crate::queries::{Host, Kind, Queries};
 
+/// The ranges of one nested text, in order, and the grammar it is in.
+pub(super) type NestedText = (Vec<tree_sitter::Range>, Language);
+
 /// What other grammars parse in a piece, in order: Markdown's inline nodes, and the code
-/// (fenced code's content, or an HTML element's text) with the language each is in.
+/// (fenced code's content, an HTML element's text or an Org block's body) with the language
+/// each is in.
 #[derive(Default)]
 pub(super) struct Nested<'tree> {
     pub(super) inlines: Vec<Node<'tree>>,
-    pub(super) code: Vec<(Node<'tree>, Language)>,
+    pub(super) code: Vec<NestedText>,
     /// Each piece of code's whole block: a fence with its delimiters and info string, an
     /// element with its tags.
     pub(super) blocks: Vec<Range<usize>>,
@@ -77,10 +83,10 @@ pub(super) fn widen<'tree>(
         |node, _, _| {
             match rule(text, node) {
                 Found::Code(content, language) => {
-                    if nested.code.last() == Some(&(content, language)) {
+                    if nested.blocks.last() == Some(&node.byte_range()) {
                         return;
                     }
-                    nested.code.push((content, language));
+                    nested.code.push((own_ranges(content), language));
                     nested.blocks.push(node.byte_range());
                 }
                 Found::Inline(node) => {
@@ -102,30 +108,33 @@ pub(super) fn widen<'tree>(
 }
 
 impl Document {
-    /// Adds the captures of the nested texts of `nodes`, each with its grammar, which `widen`
-    /// found, cut to `piece`, to `captures` as of `layer`. `None` when every one ran to its
-    /// end, or how the piece went if one did not.
+    /// Adds the captures of the nested texts `texts`, each with its grammar, which `widen` or
+    /// Org's table found, cut to `piece`, to `captures` as of `layer`. `None` when every one
+    /// ran to its end, or how the piece went if one did not.
     pub(super) fn highlight_nested(
         &mut self,
         queries: &Queries,
-        nodes: Vec<(Node<'_>, Language)>,
+        texts: Vec<NestedText>,
         (piece, layer): (Range<usize>, u8),
         deadline: Instant,
         captures: &mut Vec<Capture>,
     ) -> Option<Piece> {
-        for (node, language) in nodes {
+        for (ranges, language) in texts {
             // Code whose grammar's query did not compile stays plain, as code of a language
             // oso does not parse does (ADR 0147). The hosts' own are compiled before any piece.
             let Some(prepared) = queries.get(Kind::Highlights(language)) else {
                 continue;
             };
-            let Some(nested) = self.parse_nested(language, node, deadline) else {
+            let (Some(first), Some(last)) = (ranges.first(), ranges.last()) else {
+                continue;
+            };
+            let range = first.start_byte.max(piece.start)..last.end_byte.min(piece.end);
+            let Some(nested) = self.parse_nested(language, &ranges, deadline) else {
                 if Instant::now() >= deadline {
                     return Some(Piece::Stopped);
                 }
                 continue;
             };
-            let range = node.start_byte().max(piece.start)..node.end_byte().min(piece.end);
             let found = |node: Node, pattern, index: u32| {
                 if let Some(&Some(class)) = prepared.classes.get(index as usize) {
                     captures.push(Capture {
@@ -144,13 +153,14 @@ impl Document {
         None
     }
 
-    /// Parses one nested text, `node`'s, with `language` until `deadline`; `None` if it did not
-    /// finish, or its ranges could not be set.
-    fn parse_nested(&mut self, language: Language, node: Node, deadline: Instant) -> Option<Tree> {
-        let ranges = own_ranges(node);
-        if ranges.is_empty() {
-            return None;
-        }
+    /// Parses one nested text, in `ranges`, with `language` until `deadline`; `None` if it did
+    /// not finish, or its ranges could not be set.
+    fn parse_nested(
+        &mut self,
+        language: Language,
+        ranges: &[tree_sitter::Range],
+        deadline: Instant,
+    ) -> Option<Tree> {
         let at = match self.nested.iter().position(|(made, _)| *made == language) {
             Some(at) => at,
             None => {
@@ -161,7 +171,7 @@ impl Document {
             }
         };
         let parser = &mut self.nested[at].1;
-        parser.set_included_ranges(&ranges).ok()?;
+        parser.set_included_ranges(ranges).ok()?;
         let stopped = Cell::new(false);
         let mut progress = until::<ParseState>(deadline, &stopped);
         let mut read = reader(&self.text);
@@ -214,10 +224,24 @@ pub(super) fn short_text<'buffer>(
     buffer.get_mut(..len)
 }
 
+/// `range` of `text` as the ranges a parser includes: an Org block's body. None when it is
+/// empty, as tree-sitter reads no ranges as the whole text.
+pub(super) fn included(text: &Rope, range: Range<usize>) -> Vec<tree_sitter::Range> {
+    if range.is_empty() {
+        return Vec::new();
+    }
+    vec![tree_sitter::Range {
+        start_byte: range.start,
+        end_byte: range.end,
+        start_point: point(text.offset_to_point(range.start)),
+        end_point: point(text.offset_to_point(range.end)),
+    }]
+}
+
 /// `node`'s range less its named children's, Markdown's block continuations, in order. Its
 /// unnamed children are the block grammar's view of delimiters in the text, and stay in. An
 /// HTML element's text has no children.
-fn own_ranges(node: Node) -> Vec<tree_sitter::Range> {
+pub(super) fn own_ranges(node: Node) -> Vec<tree_sitter::Range> {
     let mut ranges = Vec::new();
     let (mut byte, mut point) = (node.start_byte(), node.start_position());
     let mut cursor = node.walk();

@@ -27,8 +27,9 @@ pub use markup::{Inline, inline};
 pub use outline::{Headline, Outline, SrcBlock};
 
 /// The most bytes of an Org src block that is highlighted as its language, its `#+begin_src`
-/// and `#+end_src` lines included (ADR 0228): a larger one stays plain.
-pub const MAX_SRC_BYTES: usize = 64 * 1024;
+/// and `#+end_src` lines included (ADR 0228): a larger one stays plain. A block at 64 KiB took
+/// up to 16 ms, past half the worker's slice, which can stop a document as too slow (step 4).
+pub const MAX_SRC_BYTES: usize = 32 * 1024;
 
 /// The kind of one line of Org. Offsets are bytes in the rope.
 #[derive(Clone, Debug, PartialEq, Eq)]
