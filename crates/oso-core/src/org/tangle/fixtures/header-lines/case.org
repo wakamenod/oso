@@ -1,0 +1,10 @@
+#+NAME: named
+#+HEADER: :tangle one.txt
+#+HEADERS: :tangle two.txt :padline no
+#+begin_src text :tangle line.txt
+x
+#+end_src
+#+header: :mkdirp yes
+#+begin_src text :tangle d/three.txt
+y
+#+end_src

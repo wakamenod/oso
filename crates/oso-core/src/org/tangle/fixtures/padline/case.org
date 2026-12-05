@@ -1,0 +1,12 @@
+#+begin_src text :tangle pad.txt
+one
+#+end_src
+#+begin_src text :tangle pad.txt :padline no
+two
+#+end_src
+#+begin_src text :tangle pad.txt :padline yes
+three
+#+end_src
+#+begin_src text :tangle pad.txt
+four
+#+end_src

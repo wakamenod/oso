@@ -1,0 +1,22 @@
+#+NAME: b
+#+begin_src sh
+body
+#+end_src
+#+begin_src sh :tangle tangle.txt :noweb tangle
+<<b>>
+#+end_src
+#+begin_src sh :tangle no-export.txt :noweb no-export
+<<b>>
+#+end_src
+#+begin_src sh :tangle strip-export.txt :noweb strip-export
+<<b>>
+#+end_src
+#+begin_src sh :tangle eval.txt :noweb eval
+<<b>>
+#+end_src
+#+begin_src sh :tangle strip.txt :noweb strip-tangle
+keep <<b>> this <<anything at all>> line
+#+end_src
+#+begin_src sh :tangle literal.txt
+(format "<<f>>" x)
+#+end_src

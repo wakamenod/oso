@@ -1,0 +1,12 @@
+#+begin_src sh :tangle first-mode.sh :tangle-mode o600
+a
+#+end_src
+#+begin_src sh :tangle first-mode.sh :shebang #!/bin/sh
+b
+#+end_src
+#+begin_src sh :tangle shebang-first.sh :shebang #!/bin/sh :padline no
+c
+#+end_src
+#+begin_src sh :tangle shebang-first.sh :tangle-mode (identity #o700)
+d
+#+end_src

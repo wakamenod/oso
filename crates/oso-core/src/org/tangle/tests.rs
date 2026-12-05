@@ -1,0 +1,449 @@
+//! Tangle planning: each refusal, the target set's normalization, CRLF files, and the readers
+//! of header values, modes and paths. The bytes Emacs writes are checked by `golden_tests`.
+//!
+//! Must not depend on: `buffer`, `syntax` or `display_map`.
+
+use std::path::{Path, PathBuf};
+
+use super::header::{Value, is_number};
+use super::path::{PathError, target};
+use super::{Plan, Reason, Refusal, Scope, TargetSet, plan};
+use crate::rope::Rope;
+
+/// Where the tests' Org file is.
+const SOURCE: &str = "/w/d/c.org";
+/// The tests' home directory.
+const HOME: &str = "/h";
+
+fn plan_in(text: &str, scope: Scope) -> Result<Plan, Refusal> {
+    plan(&Rope::from(text), Path::new(SOURCE), Path::new(HOME), scope)
+}
+
+fn planned(text: &str) -> Plan {
+    plan_in(text, Scope::File).expect("a plan")
+}
+
+/// The refusal for `text`, tangled whole.
+fn refusal(text: &str) -> Refusal {
+    plan_in(text, Scope::File).expect_err("a refusal")
+}
+
+/// A block tangled to `a.txt` with `args` and `body`.
+fn block(args: &str, body: &str) -> String {
+    format!("#+begin_src sh :tangle a.txt {args}\n{body}\n#+end_src\n")
+}
+
+/// The byte offset where line `line`, counted from 1, starts.
+fn line_start(text: &str, line: usize) -> usize {
+    Rope::from(text).line_start(line - 1)
+}
+
+#[test]
+fn header_values_refused() {
+    let cases = [
+        (":comments link", Reason::Comments),
+        (":comments noweb", Reason::Comments),
+        (":var x=1", Reason::Var),
+        (":prologue x", Reason::Prologue),
+        (":epilogue x", Reason::Epilogue),
+        (":padline (if t \"no\")", Reason::Lisp),
+        (":dir 'attach", Reason::Lisp),
+        (":mkdirp 1", Reason::Number),
+        (":shebang \"#!/bin/sh\\q\"", Reason::Escape),
+        (":tangle-mode o999", Reason::Mode),
+        (":tangle-mode u+s", Reason::Mode),
+        (":tangle-mode +x", Reason::Mode),
+        (":tangle-mode (identity 493)", Reason::Lisp),
+    ];
+    for (args, reason) in cases {
+        let got = refusal(&block(args, "x"));
+        assert_eq!(got, Refusal { line: 1, reason }, "{args}");
+    }
+}
+
+#[test]
+fn tangle_values_refused() {
+    let cases = [
+        (":tangle yes", Reason::TangleYes),
+        (":tangle (concat \"a\" \".txt\")", Reason::Lisp),
+        (":tangle 12", Reason::Number),
+        (":tangle \"a\\qb\"", Reason::Escape),
+        (":tangle c.org", Reason::TargetIsSource),
+        (":tangle ../d/c.org", Reason::TargetIsSource),
+        (":tangle sub/", Reason::Directory),
+        (":tangle ~", Reason::Directory),
+        (":tangle sub/..", Reason::Directory),
+        (":tangle ~nobody/x", Reason::Path),
+        (":tangle //host/x", Reason::Path),
+        (":tangle /../x", Reason::Path),
+    ];
+    for (args, reason) in cases {
+        let text = format!("text\n#+begin_src sh {args}\nx\n#+end_src\n");
+        assert_eq!(refusal(&text), Refusal { line: 2, reason }, "{args}");
+    }
+}
+
+#[test]
+fn a_language_less_yes_is_left_out_as_org_leaves_it() {
+    let plan = planned("#+begin_src :tangle yes\nx\n#+end_src\n");
+    assert!(plan.targets().is_empty());
+}
+
+#[test]
+fn code_references_refused() {
+    let text = "#+begin_src sh -r :tangle a.txt\nx (ref:a)\n#+end_src\n";
+    assert_eq!(refusal(text).reason, Reason::CodeReferences);
+}
+
+#[test]
+fn noweb_refusals() {
+    let unresolved = block(":noweb yes", "<<missing>>");
+    assert_eq!(
+        refusal(&unresolved),
+        Refusal {
+            line: 1,
+            reason: Reason::Unresolved
+        }
+    );
+
+    let call = block(":noweb yes", "<<f(x=1)>>");
+    assert_eq!(refusal(&call).reason, Reason::NowebCall);
+
+    let ambiguous = format!(
+        "#+NAME: n\n#+begin_src sh\nA\n#+end_src\n\
+         #+begin_src sh :noweb-ref n\nB\n#+end_src\n{}",
+        block(":noweb yes", "<<n>>")
+    );
+    assert_eq!(
+        refusal(&ambiguous),
+        Refusal {
+            line: 8,
+            reason: Reason::Ambiguous
+        }
+    );
+
+    let heading = format!(
+        "* H\n:PROPERTIES:\n:ID: Ref\n:END:\n{}",
+        block(":noweb yes", "<<ref>>")
+    );
+    assert_eq!(refusal(&heading).reason, Reason::HeadingReference);
+
+    let cycle = "#+NAME: a\n#+begin_src sh :tangle a.txt :noweb yes\n<<b>>\n#+end_src\n\
+                 #+NAME: b\n#+begin_src sh :noweb yes\n<<a>>\n#+end_src\n";
+    assert_eq!(refusal(cycle).reason, Reason::NowebCycle);
+
+    let own = "#+NAME: a\n#+begin_src sh :tangle a.txt :noweb yes\n<<a>>\n#+end_src\n";
+    assert_eq!(
+        refusal(own),
+        Refusal {
+            line: 2,
+            reason: Reason::NowebCycle
+        }
+    );
+}
+
+#[test]
+fn file_refusals() {
+    let tangled = block("", "x");
+    let cases = [
+        (
+            format!("#+SETUPFILE: other.org\n{tangled}"),
+            1,
+            Reason::SetupFile,
+        ),
+        (
+            format!("#+TODO: A | B\n{tangled}* COMMENT h\n"),
+            1,
+            Reason::TodoKeywords,
+        ),
+        (
+            format!("-*- eval: (x) -*-\n{tangled}"),
+            1,
+            Reason::LocalVariables,
+        ),
+        (
+            format!("{tangled}# Local Variables:\n# fill-column: 70\n# End:\n"),
+            4,
+            Reason::LocalVariables,
+        ),
+        (
+            format!("-*- coding: latin-1 -*-\n{tangled}"),
+            1,
+            Reason::Coding,
+        ),
+        (
+            format!("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n{tangled}"),
+            1,
+            Reason::Coding,
+        ),
+        (format!("{tangled}x\ry\n"), 4, Reason::CarriageReturn),
+        (
+            format!("{tangled}#+begin_src sh\nnever ended\n"),
+            4,
+            Reason::StrayBlockLine,
+        ),
+    ];
+    for (text, line, reason) in cases {
+        assert_eq!(refusal(&text), Refusal { line, reason }, "{text:?}");
+    }
+}
+
+#[test]
+fn file_checks_wait_for_something_to_tangle() {
+    let plan = planned("#+SETUPFILE: other.org\n#+begin_src sh\nx\n#+end_src\n");
+    assert!(plan.targets().is_empty());
+}
+
+#[test]
+fn harmless_cookies_are_read() {
+    let tangled = block("", "x");
+    for head in [
+        "-*- mode: org -*-",
+        "-*- org -*-",
+        "-*- mode: org; coding: utf-8 -*-",
+    ] {
+        let plan = planned(&format!("{head}\n{tangled}"));
+        assert_eq!(plan.targets().len(), 1, "{head}");
+    }
+}
+
+#[test]
+fn a_target_naming_another_coding_is_refused() {
+    for body in [
+        "# -*- coding: euc-jp -*-\nx",
+        "# -*- coding: utf-8-dos -*-\nx",
+        "#!/bin/sh\n# -*- coding: latin-1 -*-\nx",
+        "<?xml version=\"1.0\" encoding='iso-8859-1'?>\n<a/>",
+        "<html><meta charset=\"shift_jis\"></html>",
+        "x\n# Local Variables:\n# coding: euc-jp\n# End:",
+    ] {
+        // Text after the block, so the Org file's own last 3,000 characters hold no Local
+        // Variables block.
+        let text = format!("text\n{}{}", block("", body), "filler\n".repeat(500));
+        assert_eq!(
+            refusal(&text),
+            Refusal {
+                line: 2,
+                reason: Reason::Coding
+            },
+            "{body:?}"
+        );
+    }
+    for body in [
+        "# -*- coding: utf-8 -*-\nx",
+        "<?xml version=\"1.0\"?>\n<a/>",
+        "plain",
+    ] {
+        assert_eq!(planned(&block("", body)).targets().len(), 1, "{body:?}");
+    }
+}
+
+#[test]
+fn a_scoped_target_starting_with_a_cookie_is_refused() {
+    // Whole, the cookie is on the target's third line, which Emacs does not read for it.
+    let text = format!(
+        "{}{}",
+        block("", "first"),
+        block("", "# -*- coding: latin-1 -*-\nx")
+    );
+    assert_eq!(planned(&text).targets().len(), 1);
+    let scoped = plan_in(&text, Scope::Block(line_start(&text, 5)));
+    assert_eq!(
+        scoped,
+        Err(Refusal {
+            line: 4,
+            reason: Reason::Coding
+        })
+    );
+}
+
+#[test]
+fn scope_refusals() {
+    let text = "text\n* COMMENT h\n#+begin_src sh :tangle a.txt\nx\n#+end_src\n";
+    assert_eq!(
+        plan_in(text, Scope::Block(0)),
+        Err(Refusal {
+            line: 1,
+            reason: Reason::NotInBlock
+        })
+    );
+    assert_eq!(
+        plan_in(text, Scope::Block(line_start(text, 4))),
+        Err(Refusal {
+            line: 3,
+            reason: Reason::Skipped
+        })
+    );
+    let yes = "#+begin_src sh :tangle yes\nx\n#+end_src\n";
+    assert_eq!(
+        plan_in(yes, Scope::Block(0)).map_err(|r| r.reason),
+        Err(Reason::TangleYes)
+    );
+    // `C-u C-u` on a block that is not tangled writes the blocks whose `:tangle` is `no`:
+    // none, as in Emacs.
+    let untangled = "#+begin_src sh\nx\n#+end_src\n";
+    let plan = plan_in(untangled, Scope::TargetOf(0)).expect("a plan");
+    assert!(plan.targets().is_empty());
+    assert_eq!(
+        plan_in(&format!("text\n{untangled}"), Scope::TargetOf(0)).map_err(|r| r.reason),
+        Err(Reason::NotInBlock)
+    );
+}
+
+#[test]
+fn too_many_targets_are_refused() {
+    let text: String = (0..=super::MAX_TARGETS)
+        .map(|i| format!("#+begin_src sh :tangle t{i}\nx\n#+end_src\n"))
+        .collect();
+    let last = super::MAX_TARGETS * 3 + 1;
+    assert_eq!(
+        refusal(&text),
+        Refusal {
+            line: last,
+            reason: Reason::Targets
+        }
+    );
+
+    let most: String = (0..super::MAX_TARGETS)
+        .map(|i| format!("#+begin_src sh :tangle t{i}\nx\n#+end_src\n"))
+        .collect();
+    assert_eq!(planned(&most).targets().len(), super::MAX_TARGETS);
+}
+
+#[test]
+fn the_target_set_is_normalized_sorted_and_whole() {
+    let text = [
+        ":tangle z.txt",
+        ":tangle ./a.txt",
+        ":tangle ~/m.txt",
+        ":tangle ../up/x.txt",
+        ":tangle sub/../a.txt",
+        ":tangle \"a b.txt\"",
+        ":tangle /abs//y.txt",
+        ":tangle ~/./n/../m.txt",
+    ]
+    .iter()
+    .map(|args| format!("#+begin_src sh {args}\nx\n#+end_src\n"))
+    .collect::<String>();
+    let plan = planned(&text);
+    let paths = |list: &[&str]| list.iter().map(PathBuf::from).collect::<Vec<_>>();
+    assert_eq!(
+        plan.target_set().paths(),
+        paths(&[
+            "/abs/y.txt",
+            "/h/m.txt",
+            "/w/d/a b.txt",
+            "/w/d/a.txt",
+            "/w/d/z.txt",
+            "/w/up/x.txt",
+        ])
+    );
+    let order: Vec<PathBuf> = plan.targets().iter().map(|t| t.path.clone()).collect();
+    assert_eq!(
+        order,
+        paths(&[
+            "/w/d/z.txt",
+            "/w/d/a.txt",
+            "/h/m.txt",
+            "/w/up/x.txt",
+            "/w/d/a b.txt",
+            "/abs/y.txt",
+        ])
+    );
+    let a = &plan.targets()[1];
+    assert_eq!((a.blocks, a.bytes.as_slice()), (2, b"x\n\nx\n".as_slice()));
+
+    // A scope writes fewer targets but the set stays the whole file's.
+    let scoped = plan_in(&text, Scope::Block(line_start(&text, 2))).expect("a plan");
+    assert_eq!(scoped.targets().len(), 1);
+    assert_eq!(scoped.target_set(), plan.target_set());
+}
+
+#[test]
+fn a_target_set_sorts_and_holds_each_path_once() {
+    let set: TargetSet = ["/b", "/a/z", "/b", "/a"]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+    assert_eq!(set.len(), 3);
+    assert_eq!(set.paths()[0], PathBuf::from("/a"));
+    assert!(set.contains(Path::new("/a/z")));
+    assert!(!set.contains(Path::new("/c")));
+    assert!(TargetSet::default().is_empty());
+}
+
+#[test]
+fn a_crlf_file_is_read_with_lf_line_breaks() {
+    let text = "#+begin_src sh :tangle a.txt\r\nx\r\n  y\r\n#+end_src\r\n\
+                #+begin_src sh :tangle b.txt\r\nz\r\n#+end_src\r\n";
+    let plan = planned(text);
+    assert_eq!(plan.targets()[0].bytes, b"x\n  y\n");
+    let scoped = plan_in(text, Scope::Block(line_start(text, 6))).expect("a plan");
+    assert_eq!(scoped.targets().len(), 1);
+    assert_eq!(scoped.targets()[0].bytes, b"z\n");
+}
+
+#[test]
+fn the_plan_is_pure() {
+    // Targets that cannot exist here are planned all the same: nothing is read or written.
+    let text = block(":mkdirp yes", "x").replace("a.txt", "/nonexistent/dir/a.txt");
+    let plan = planned(&text);
+    assert_eq!(
+        plan.targets()[0].path,
+        PathBuf::from("/nonexistent/dir/a.txt")
+    );
+    assert!(plan.targets()[0].mkdirp);
+    assert!(!Path::new("/nonexistent/dir").exists());
+}
+
+#[test]
+fn numbers_are_read_as_lisp_reads_them() {
+    for yes in [
+        "1", "-1", "+1", "1.", "1.5", ".5", "-.5", "1e3", "1.5e-3", "1.e3",
+    ] {
+        assert!(is_number(yes), "{yes}");
+    }
+    for no in [
+        "", "e", "1e", "e1", "1-2", "+", "-", ".", "1.2.3", "0x1", "1a",
+    ] {
+        assert!(!is_number(no), "{no}");
+    }
+}
+
+#[test]
+fn modes_are_read_as_org_reads_them() {
+    let text = |t: &str| super::mode::mode(&Value::Text(t.to_owned()));
+    assert_eq!(text("o755"), Some(0o755));
+    assert_eq!(text("O0750"), Some(0o750));
+    assert_eq!(text("rwxr-x---"), Some(0o750));
+    assert_eq!(text("u+x"), Some(0o744));
+    assert_eq!(text("a=r"), Some(0o444));
+    assert_eq!(text("go-r,u+x"), Some(0o700));
+    assert_eq!(text("---------"), None);
+    assert_eq!(text("o75"), None);
+    assert_eq!(text("755"), None);
+    let number = |t: &str| super::mode::mode(&Value::Number(t.to_owned()));
+    assert_eq!(number("420"), Some(0o644));
+    assert_eq!(number("7"), None);
+    assert_eq!(number("512"), None);
+    let lisp = |t: &str| super::mode::mode(&Value::Lisp(t.to_owned()));
+    assert_eq!(lisp("(identity #o700)"), Some(0o700));
+    assert_eq!(lisp("(identity #o7000)"), None);
+    assert_eq!(lisp("#o700"), None);
+}
+
+#[test]
+fn paths_are_made_as_org_makes_them() {
+    let dir = Path::new("/w/d");
+    let home = Path::new(HOME);
+    let ok = |v: &str| target(v, dir, home).map(|p| p.to_string_lossy().into_owned());
+    assert_eq!(ok("a"), Ok("/w/d/a".to_owned()));
+    assert_eq!(ok("~/a"), Ok("/h/a".to_owned()));
+    assert_eq!(ok("../../a"), Ok("/a".to_owned()));
+    assert_eq!(ok("x//y"), Ok("/w/d/x/y".to_owned()));
+    assert_eq!(ok("../../../a"), Err(PathError::Unusual));
+    assert_eq!(ok("a\0b"), Err(PathError::Unusual));
+    assert_eq!(ok("~root/a"), Err(PathError::Unusual));
+    assert_eq!(ok("a/."), Err(PathError::Directory));
+    assert_eq!(ok("."), Err(PathError::Directory));
+}
