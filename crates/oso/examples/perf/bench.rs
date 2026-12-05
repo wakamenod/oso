@@ -160,6 +160,7 @@ pub fn run_all(exe: &Path, scale: &Scale) -> Result<Report, String> {
     finding::finding(exe, scale.key_runs, scale.keys, &mut report)?;
     dired::dired(exe, scale.key_runs, scale.keys, &mut report)?;
     syntax::highlighted_typing(exe, scale.key_runs, scale.keys, &mut report)?;
+    syntax::highlighted_org_typing(exe, scale.key_runs, scale.keys, &mut report)?;
     syntax::indented_returns(exe, scale.key_runs, scale.keys, &mut report)?;
     review::review(exe, scale.key_runs, scale.keys, &mut report)?;
     review_commits::review_commits(exe, scale.key_runs, &mut report)?;

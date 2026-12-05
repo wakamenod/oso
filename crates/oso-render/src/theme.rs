@@ -559,6 +559,21 @@ pub(crate) mod tests {
         (Face::Card, 7.0),
     ];
 
+    /// Quiet highlighted text, Org's markers and what it says of its text (ADR 0228), is read
+    /// where highlighted text is, as a label.
+    const QUIET_SYNTAX_PAIRS: [(Face, f32); 10] = [
+        (Face::Text, 4.5),
+        (SYNTAX_FILLS[0], 4.5),
+        (Face::Float, 4.5),
+        (Face::DiffAdded, 4.5),
+        (Face::DiffRemoved, 4.5),
+        (Face::DiffChanged, 4.5),
+        (Face::DiffAddedCurrent, 4.5),
+        (Face::DiffRemovedCurrent, 4.5),
+        (Face::DiffChangedCurrent, 4.5),
+        (Face::Card, 4.5),
+    ];
+
     /// An escape's label sits wherever text can: on every fill behind buffer text, a review's
     /// bands among them, in a modeline's name and on a float.
     const ESCAPE_PAIRS: [(Face, f32); 44] = [
@@ -738,6 +753,29 @@ pub(crate) mod tests {
             | Face::SyntaxHeading
             | Face::SyntaxLink
             | Face::SyntaxMarkup => &SYNTAX_PAIRS,
+            // Org's text is read as highlighted text is (ADR 0228); what it says of the text
+            // and what is struck, dim, as a quiet label.
+            Face::OrgHeading1
+            | Face::OrgHeading2
+            | Face::OrgHeading3
+            | Face::OrgHeading4
+            | Face::OrgHeading5
+            | Face::OrgHeading6
+            | Face::OrgHeading7
+            | Face::OrgHeading8
+            | Face::OrgTitle
+            | Face::OrgProperty
+            | Face::OrgVerbatim
+            | Face::OrgCode
+            | Face::OrgStrong
+            | Face::OrgEmphasis
+            | Face::OrgUnderline
+            | Face::OrgBullet
+            | Face::OrgTable
+            | Face::OrgTodo
+            | Face::OrgDate
+            | Face::OrgCheckbox => &SYNTAX_PAIRS,
+            Face::OrgMeta | Face::OrgStrike | Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
             // the text's glyphs under a label are not drawn: no escape or mark lists its fill.
             Face::JumpLabel => &[(Face::JumpLabel, READ)],
@@ -1009,9 +1047,10 @@ pub(crate) mod tests {
         }
     }
 
-    /// Of every face, only a session's own six have a font style or a line (ADR 0165).
+    /// Of every face, only a session's own six (ADR 0165) and Org's five (ADR 0228) have a font
+    /// style or a line.
     #[test]
-    fn only_a_replys_classes_and_a_thoughts_have_a_look() {
+    fn only_a_replys_classes_a_thoughts_and_orgs_have_a_look() {
         use crate::pane::Look;
         use oso_platform::text::FontStyle::{Bold, Italic, Regular};
         let looks: Vec<_> = (FACES.iter())
@@ -1028,8 +1067,135 @@ pub(crate) mod tests {
                 (Face::SessionEmphasis, Italic, false),
                 (Face::SessionLink, Regular, true),
                 (Face::SessionThinking, Italic, false),
+                (Face::OrgHeading1, Bold, false),
+                (Face::OrgStrong, Bold, false),
+                (Face::OrgEmphasis, Italic, false),
+                (Face::OrgUnderline, Regular, true),
+                (Face::OrgTodo, Bold, false),
             ]
         );
+    }
+
+    /// Org's faces (ADR 0228), in the order of their classes.
+    const ORG: [Face; 24] = [
+        Face::OrgHeading1,
+        Face::OrgHeading2,
+        Face::OrgHeading3,
+        Face::OrgHeading4,
+        Face::OrgHeading5,
+        Face::OrgHeading6,
+        Face::OrgHeading7,
+        Face::OrgHeading8,
+        Face::OrgMeta,
+        Face::OrgTitle,
+        Face::OrgProperty,
+        Face::OrgVerbatim,
+        Face::OrgCode,
+        Face::OrgStrong,
+        Face::OrgEmphasis,
+        Face::OrgUnderline,
+        Face::OrgStrike,
+        Face::OrgBullet,
+        Face::OrgTable,
+        Face::OrgTodo,
+        Face::OrgDone,
+        Face::OrgTag,
+        Face::OrgDate,
+        Face::OrgCheckbox,
+    ];
+
+    #[test]
+    fn every_org_class_has_its_own_face_and_levels_repeat_past_eight() {
+        use oso_core::syntax::Highlight;
+        let classes = [
+            Highlight::OrgHeading(1),
+            Highlight::OrgHeading(2),
+            Highlight::OrgHeading(3),
+            Highlight::OrgHeading(4),
+            Highlight::OrgHeading(5),
+            Highlight::OrgHeading(6),
+            Highlight::OrgHeading(7),
+            Highlight::OrgHeading(8),
+            Highlight::OrgMeta,
+            Highlight::OrgTitle,
+            Highlight::OrgProperty,
+            Highlight::Verbatim,
+            Highlight::Code,
+            Highlight::Strong,
+            Highlight::Emphasis,
+            Highlight::Underline,
+            Highlight::Strike,
+            Highlight::Bullet,
+            Highlight::Table,
+            Highlight::Todo,
+            Highlight::Done,
+            Highlight::Tag,
+            Highlight::Date,
+            Highlight::Checkbox,
+        ];
+        assert_eq!(classes.map(Face::of_highlight), ORG);
+        assert_eq!(
+            Face::of_highlight(Highlight::OrgHeading(9)),
+            Face::OrgHeading1
+        );
+        assert_eq!(
+            Face::of_highlight(Highlight::OrgHeading(16)),
+            Face::OrgHeading8
+        );
+        assert_eq!(
+            Face::of_highlight(Highlight::OrgHeading(0)),
+            Face::OrgHeading1
+        );
+    }
+
+    /// Each heading level stands apart from the levels beside it, the eighth from the first that
+    /// follows it too, in every theme (ADR 0228). Dusk's pale hues, light enough for 7:1 on its
+    /// grey, leave its levels 3 and 4 the nearest.
+    #[test]
+    fn org_heading_levels_stand_apart_from_their_neighbours() {
+        for theme in &themes() {
+            let levels = &ORG[..8];
+            for (n, pair) in levels
+                .iter()
+                .chain(&levels[..1])
+                .collect::<Vec<_>>()
+                .windows(2)
+                .enumerate()
+            {
+                let apart = distance(theme.foreground(*pair[0]), theme.foreground(*pair[1]));
+                assert!(
+                    apart >= 0.04,
+                    "{}: levels {} and {} {apart:.3}",
+                    theme.name(),
+                    n + 1,
+                    n % 8 + 2,
+                );
+            }
+        }
+    }
+
+    /// Org's text, quiet or not, is never taken for a question, a mark or an escape, as
+    /// highlighted text is not.
+    #[test]
+    fn org_text_is_in_no_colour_a_question_a_mark_or_an_escape_is_drawn_in() {
+        for theme in &themes() {
+            for org in ORG {
+                let ink = theme.foreground(org);
+                for (face, floor) in [
+                    (Face::Question, 0.05),
+                    (Face::Whitespace, 0.05),
+                    (Face::WrapMark, 0.05),
+                    (Face::Escape, 0.10),
+                ] {
+                    let apart = distance(ink, theme.foreground(face));
+                    assert!(
+                        apart >= floor,
+                        "{}: {org:?} and {face:?} {apart:.3}",
+                        theme.name()
+                    );
+                }
+            }
+        }
     }
 
     #[test]

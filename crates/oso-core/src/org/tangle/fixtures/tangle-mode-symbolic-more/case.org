@@ -1,0 +1,9 @@
+#+begin_src sh :tangle a.sh :tangle-mode u=rw,g=,o=
+a
+#+end_src
+#+begin_src sh :tangle b.sh :tangle-mode ug+x,o-r
+b
+#+end_src
+#+begin_src sh :tangle c.sh :tangle-mode rw-------
+c
+#+end_src

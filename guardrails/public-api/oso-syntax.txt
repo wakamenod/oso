@@ -39,6 +39,7 @@ pub oso_syntax::Language::Json
 pub oso_syntax::Language::Lua
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
+pub oso_syntax::Language::Org
 pub oso_syntax::Language::Ruby
 pub oso_syntax::Language::Rust
 pub oso_syntax::Language::Toml

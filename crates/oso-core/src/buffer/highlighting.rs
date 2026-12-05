@@ -257,6 +257,7 @@ impl Buffer {
     /// point (ADR 0138) and a review's side (ADR 0122) are, and not one that may hold secrets.
     fn may_highlight(&self) -> bool {
         // A commit's message is highlighted by the host as it changes, not parsed (ADR 0127).
+        // Org's is an engine with no grammar (ADR 0228).
         let language = match self.mode {
             Mode::Rust
             | Mode::Markdown
@@ -276,13 +277,12 @@ impl Buffer {
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::GitCommit
-            | Mode::Plan => true,
-            // These modes of ADR 0138 have no grammar yet, and Org's engine comes with ADR
-            // 0228's step 3.
+            | Mode::Plan
+            | Mode::Org => true,
+            // These modes of ADR 0138 have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
-            | Mode::Org
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

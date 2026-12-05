@@ -1,5 +1,5 @@
 //! The font style a face's text is shaped in, and whether a line is drawn under it (ADR 0165,
-//! "The look: styles"): a native session's own classes alone have any.
+//! "The look: styles"): a native session's own classes and Org's (ADR 0228) alone have any.
 //!
 //! Must not depend on: `atlas`, `cells`, `grid`, `rows`, `scene`, `shape`, `text` or the
 //! GPU, as the rest of the pane's types.
@@ -27,13 +27,18 @@ impl Look {
     /// The look of text in `face`. A test over every face says which have one.
     pub(crate) fn of_face(face: Face) -> Self {
         let style = match face {
-            Face::SessionHeading | Face::SessionStrong | Face::SessionStrongCode => FontStyle::Bold,
-            Face::SessionEmphasis | Face::SessionThinking => FontStyle::Italic,
+            Face::SessionHeading
+            | Face::SessionStrong
+            | Face::SessionStrongCode
+            | Face::OrgHeading1
+            | Face::OrgStrong
+            | Face::OrgTodo => FontStyle::Bold,
+            Face::SessionEmphasis | Face::SessionThinking | Face::OrgEmphasis => FontStyle::Italic,
             _ => FontStyle::Regular,
         };
         Self {
             style,
-            underlined: face == Face::SessionLink,
+            underlined: matches!(face, Face::SessionLink | Face::OrgUnderline),
         }
     }
 }

@@ -1,0 +1,9 @@
+#+begin_src text :tangle sub//x/../d.txt :mkdirp yes
+2
+#+end_src
+#+begin_src text :tangle ./sub/d.txt
+3
+#+end_src
+#+begin_src text :tangle ~/a/./b/../c.txt :mkdirp yes
+4
+#+end_src

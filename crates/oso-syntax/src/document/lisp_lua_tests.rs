@@ -273,7 +273,7 @@ fn long_lisp_and_lua_fences_stay_plain() {
 /// from every place makes the square of the text's length.
 fn bytes_read(language: Language, text: &str) -> usize {
     let mut parser = Parser::new();
-    parser.set_language(&language.grammar()).unwrap();
+    parser.set_language(&language.grammar().unwrap()).unwrap();
     let bytes = text.as_bytes();
     let mut read = 0;
     let mut chunk = |at: usize, _: Point| {
@@ -345,7 +345,9 @@ fn valid_lua_parses_as_before() {
                 for i = 1, 10 do if i % 2 == 0 then break end end\n\
                 local function f(...) return select('#', ...) end\n";
     let mut parser = Parser::new();
-    parser.set_language(&Language::Lua.grammar()).unwrap();
+    parser
+        .set_language(&Language::Lua.grammar().unwrap())
+        .unwrap();
     let tree = parser.parse(text, None).unwrap();
     assert!(!tree.root_node().has_error());
     assert_eq!(tree.root_node().to_sexp(), VALID_LUA_TREE);

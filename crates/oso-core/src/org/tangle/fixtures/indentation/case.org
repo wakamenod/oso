@@ -1,0 +1,21 @@
+* H
+  #+begin_src sh :tangle out.txt
+
+
+      ,* star
+	tab line
+    ,,#+x
+      
+    ,#+begin_src
+    last   
+
+  #+end_src
+#+begin_src text :tangle mixed.txt
+  	mixed
+    four
+	  tab then two
+#+end_src
+#+begin_src text :tangle zero.txt
+zero
+    four
+#+end_src

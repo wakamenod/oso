@@ -1,0 +1,12 @@
+#+title: relative targets
+* One
+#+begin_src sh :tangle out.sh
+echo one
+#+end_src
+* Two
+#+begin_src sh :tangle out.sh
+echo two
+#+end_src
+#+begin_src sh :tangle other.txt
+other
+#+end_src

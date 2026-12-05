@@ -370,6 +370,55 @@ pub enum Face {
     TerminalColor14,
     /// A terminal's colour 15, bright white.
     TerminalColor15,
+    /// An Org heading's title at level 1, in bold, and every eighth level below it (ADR 0228).
+    OrgHeading1,
+    /// An Org heading's title at level 2, and every eighth below it.
+    OrgHeading2,
+    /// At level 3.
+    OrgHeading3,
+    /// At level 4.
+    OrgHeading4,
+    /// At level 5.
+    OrgHeading5,
+    /// At level 6.
+    OrgHeading6,
+    /// At level 7.
+    OrgHeading7,
+    /// At level 8.
+    OrgHeading8,
+    /// What Org says of its text, dim: `#+KEY:` lines, block and drawer lines, and the
+    /// markers, stars, brackets and link targets around its text.
+    OrgMeta,
+    /// An Org document's title, the value of `#+title:`.
+    OrgTitle,
+    /// A property's key in an Org drawer.
+    OrgProperty,
+    /// Org's `=verbatim=` text.
+    OrgVerbatim,
+    /// Org's `~code~` text.
+    OrgCode,
+    /// Org's strong text, in bold.
+    OrgStrong,
+    /// Org's emphasis, in italic.
+    OrgEmphasis,
+    /// Org's underlined text, underlined.
+    OrgUnderline,
+    /// Org's struck text, dim until the renderer strikes text through.
+    OrgStrike,
+    /// An Org list item's bullet.
+    OrgBullet,
+    /// An Org table's row.
+    OrgTable,
+    /// An Org heading's `TODO`, in bold.
+    OrgTodo,
+    /// An Org heading's `DONE`, dim.
+    OrgDone,
+    /// An Org heading's tags, dim.
+    OrgTag,
+    /// An Org timestamp.
+    OrgDate,
+    /// An Org list item's checkbox.
+    OrgCheckbox,
 }
 
 #[cfg(test)]

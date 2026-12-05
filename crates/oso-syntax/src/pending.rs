@@ -150,7 +150,7 @@ impl Pending {
 }
 
 /// Maps ascending offsets through a batch, one pass for them all.
-struct Mapper<'a> {
+pub(crate) struct Mapper<'a> {
     splices: &'a [Splice],
     /// The splices passed so far, and how much they moved what follows them.
     passed: usize,
@@ -158,7 +158,7 @@ struct Mapper<'a> {
 }
 
 impl<'a> Mapper<'a> {
-    fn new(splices: &'a [Splice]) -> Self {
+    pub(crate) fn new(splices: &'a [Splice]) -> Self {
         Self {
             splices,
             passed: 0,
@@ -187,7 +187,7 @@ impl<'a> Mapper<'a> {
     }
 
     /// Where a range starting at `offset` starts after the batch: past a splice that holds it.
-    fn start(&mut self, offset: usize) -> usize {
+    pub(crate) fn start(&mut self, offset: usize) -> usize {
         // Text inserted at the start is the splice's own, not the range's.
         match self.pass(offset, |splice| splice.start + splice.old_len <= offset) {
             Some(splice) => self.shifted(splice.start) + splice.new_len,
@@ -196,7 +196,7 @@ impl<'a> Mapper<'a> {
     }
 
     /// Where a range ending at `offset` ends after the batch: before a splice that holds it.
-    fn end(&mut self, offset: usize) -> usize {
+    pub(crate) fn end(&mut self, offset: usize) -> usize {
         // Text inserted at the end is the splice's own, not the range's.
         let passes =
             |splice: &Splice| splice.start < offset && splice.start + splice.old_len <= offset;

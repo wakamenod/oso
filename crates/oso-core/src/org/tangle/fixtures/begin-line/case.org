@@ -1,0 +1,9 @@
+#+BEGIN_SRC sh :tangle upper.txt
+upper
+#+END_SRC
+  #+begin_src  sh   :tangle   spaced.txt   :padline   no
+spaced
+  #+end_src   
+#+begin_src sh :tangle trailing.txt   
+trailing blanks after the value
+#+end_src

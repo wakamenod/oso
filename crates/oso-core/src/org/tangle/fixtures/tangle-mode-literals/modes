@@ -1,0 +1,9 @@
+444	work/all.sh
+700	work/identity.sh
+644	work/integer.sh
+750	work/ls.sh
+755	work/multi.sh
+750	work/o0750.sh
+600	work/o600.sh
+704	work/symbolic.sh
+640	work/upper.sh

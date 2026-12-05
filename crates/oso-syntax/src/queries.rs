@@ -168,7 +168,8 @@ impl Defined {
             | Language::Html
             | Language::Css
             | Language::Json
-            | Language::Yaml => None,
+            | Language::Yaml
+            | Language::Org => None,
         }
     }
 }
@@ -206,7 +207,8 @@ impl Host {
             | Language::Ruby
             | Language::Bash
             | Language::Elisp
-            | Language::Lua => None,
+            | Language::Lua
+            | Language::Org => None,
         }
     }
 }
@@ -242,12 +244,18 @@ impl Queries {
         Self::default()
     }
 
-    /// Compiles the query if it is not yet, and says whether it compiled.
+    /// Compiles the query if it is not yet, and says whether it compiled. Org has none, as
+    /// `oso_core::org` reads it.
     pub(crate) fn prepare(&mut self, kind: Kind) -> bool {
-        let compiled = self.compiled[slot(kind)].get_or_insert_with(|| {
-            let (language, source) = source(kind);
+        let Some(slot) = slot(kind) else {
+            return false;
+        };
+        let compiled = self.compiled[slot].get_or_insert_with(|| {
+            let Some((grammar, source)) = source(kind) else {
+                return Compiled::Broken;
+            };
             // A unit test compiles every query, so this fails only with a broken build.
-            match Query::new(&language.grammar(), source) {
+            match Query::new(&grammar, source) {
                 Ok(query) => {
                     let classes = query
                         .capture_names()
@@ -273,14 +281,15 @@ impl Queries {
         matches!(compiled, Compiled::Ready(_))
     }
 
-    /// Whether [`Self::prepare`] has tried to compile the query, whether or not it compiled.
+    /// Whether [`Self::prepare`] has tried to compile the query, whether or not it compiled: a
+    /// query that cannot be, Org's, counts as tried.
     pub(crate) fn tried(&self, kind: Kind) -> bool {
-        self.compiled[slot(kind)].is_some()
+        slot(kind).is_none_or(|slot| self.compiled[slot].is_some())
     }
 
     /// The query, once [`Self::prepare`] compiled it.
     pub(crate) fn get(&self, kind: Kind) -> Option<&Prepared> {
-        match &self.compiled[slot(kind)] {
+        match &self.compiled[slot(kind)?] {
             Some(Compiled::Ready(prepared)) => Some(prepared),
             Some(Compiled::Broken) | None => None,
         }
@@ -288,9 +297,9 @@ impl Queries {
 }
 
 /// Where a query is kept in [`Queries`]: each of [`Kind::ALL`] its own place, which a test
-/// checks.
-fn slot(kind: Kind) -> usize {
-    match kind {
+/// checks; none for Org's highlights, as Org has no grammar.
+fn slot(kind: Kind) -> Option<usize> {
+    Some(match kind {
         Kind::Highlights(Language::Rust) => 0,
         Kind::Highlights(Language::Markdown) => 1,
         Kind::Highlights(Language::MarkdownInline) => 2,
@@ -322,12 +331,13 @@ fn slot(kind: Kind) -> usize {
         Kind::Definitions(Defined::Elisp) => 28,
         Kind::Highlights(Language::Lua) => 29,
         Kind::Definitions(Defined::Lua) => 30,
-    }
+        Kind::Highlights(Language::Org) => return None,
+    })
 }
 
-/// The grammar a query is for, and its text.
-fn source(kind: Kind) -> (Language, &'static str) {
-    match kind {
+/// The grammar a query is for, and its text; none for Org, which has no grammar.
+fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
+    let (language, text) = match kind {
         Kind::Highlights(Language::Rust) => (Language::Rust, RUST),
         Kind::Highlights(Language::Markdown) => (Language::Markdown, MARKDOWN),
         Kind::Highlights(Language::MarkdownInline) => (Language::MarkdownInline, MARKDOWN_INLINE),
@@ -359,7 +369,9 @@ fn source(kind: Kind) -> (Language, &'static str) {
         Kind::Definitions(Defined::Elisp) => (Language::Elisp, ELISP_DEFINITIONS),
         Kind::Highlights(Language::Lua) => (Language::Lua, LUA),
         Kind::Definitions(Defined::Lua) => (Language::Lua, LUA_DEFINITIONS),
-    }
+        Kind::Highlights(Language::Org) => return None,
+    };
+    Some((language.grammar()?, text))
 }
 
 /// The class a capture names, or none for a name that is not one.

@@ -6413,6 +6413,122 @@ pub fn oso_core::motion::prev_cluster(&oso_core::display_map::DisplaySnapshot, u
 pub fn oso_core::motion::toggle_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, core::option::Option<&oso_core::syntax::Highlights>, &mut oso_core::motion::WalkBudget)
 pub fn oso_core::motion::toggle_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget)
 pub mod oso_core::org
+pub mod oso_core::org::tangle
+pub enum oso_core::org::tangle::Reason
+pub oso_core::org::tangle::Reason::Ambiguous
+pub oso_core::org::tangle::Reason::CarriageReturn
+pub oso_core::org::tangle::Reason::CodeReferences
+pub oso_core::org::tangle::Reason::Coding
+pub oso_core::org::tangle::Reason::Comments
+pub oso_core::org::tangle::Reason::Directory
+pub oso_core::org::tangle::Reason::Epilogue
+pub oso_core::org::tangle::Reason::Escape
+pub oso_core::org::tangle::Reason::HeadingReference
+pub oso_core::org::tangle::Reason::Lisp
+pub oso_core::org::tangle::Reason::LocalVariables
+pub oso_core::org::tangle::Reason::Mode
+pub oso_core::org::tangle::Reason::NotInBlock
+pub oso_core::org::tangle::Reason::NowebCall
+pub oso_core::org::tangle::Reason::NowebCycle
+pub oso_core::org::tangle::Reason::NowebDepth
+pub oso_core::org::tangle::Reason::Number
+pub oso_core::org::tangle::Reason::Output
+pub oso_core::org::tangle::Reason::Path
+pub oso_core::org::tangle::Reason::Prologue
+pub oso_core::org::tangle::Reason::SetupFile
+pub oso_core::org::tangle::Reason::Skipped
+pub oso_core::org::tangle::Reason::StrayBlockLine
+pub oso_core::org::tangle::Reason::TangleYes
+pub oso_core::org::tangle::Reason::TargetIsSource
+pub oso_core::org::tangle::Reason::Targets
+pub oso_core::org::tangle::Reason::TodoKeywords
+pub oso_core::org::tangle::Reason::Unresolved
+pub oso_core::org::tangle::Reason::Var
+impl core::clone::Clone for oso_core::org::tangle::Reason
+pub fn oso_core::org::tangle::Reason::clone(&self) -> oso_core::org::tangle::Reason
+impl core::cmp::Eq for oso_core::org::tangle::Reason
+impl core::cmp::PartialEq for oso_core::org::tangle::Reason
+pub fn oso_core::org::tangle::Reason::eq(&self, &oso_core::org::tangle::Reason) -> bool
+impl core::fmt::Debug for oso_core::org::tangle::Reason
+pub fn oso_core::org::tangle::Reason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::fmt::Display for oso_core::org::tangle::Reason
+pub fn oso_core::org::tangle::Reason::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::tangle::Reason
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::Reason
+pub enum oso_core::org::tangle::Scope
+pub oso_core::org::tangle::Scope::Block(usize)
+pub oso_core::org::tangle::Scope::File
+pub oso_core::org::tangle::Scope::TargetOf(usize)
+impl core::clone::Clone for oso_core::org::tangle::Scope
+pub fn oso_core::org::tangle::Scope::clone(&self) -> oso_core::org::tangle::Scope
+impl core::cmp::Eq for oso_core::org::tangle::Scope
+impl core::cmp::PartialEq for oso_core::org::tangle::Scope
+pub fn oso_core::org::tangle::Scope::eq(&self, &oso_core::org::tangle::Scope) -> bool
+impl core::fmt::Debug for oso_core::org::tangle::Scope
+pub fn oso_core::org::tangle::Scope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::tangle::Scope
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::Scope
+pub struct oso_core::org::tangle::Plan
+impl oso_core::org::tangle::Plan
+pub fn oso_core::org::tangle::Plan::target_set(&self) -> oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::Plan::targets(&self) -> &[oso_core::org::tangle::Target]
+impl core::clone::Clone for oso_core::org::tangle::Plan
+pub fn oso_core::org::tangle::Plan::clone(&self) -> oso_core::org::tangle::Plan
+impl core::cmp::Eq for oso_core::org::tangle::Plan
+impl core::cmp::PartialEq for oso_core::org::tangle::Plan
+pub fn oso_core::org::tangle::Plan::eq(&self, &oso_core::org::tangle::Plan) -> bool
+impl core::fmt::Debug for oso_core::org::tangle::Plan
+pub fn oso_core::org::tangle::Plan::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::Plan
+pub struct oso_core::org::tangle::Refusal
+pub oso_core::org::tangle::Refusal::line: usize
+pub oso_core::org::tangle::Refusal::reason: oso_core::org::tangle::Reason
+impl core::clone::Clone for oso_core::org::tangle::Refusal
+pub fn oso_core::org::tangle::Refusal::clone(&self) -> oso_core::org::tangle::Refusal
+impl core::cmp::Eq for oso_core::org::tangle::Refusal
+impl core::cmp::PartialEq for oso_core::org::tangle::Refusal
+pub fn oso_core::org::tangle::Refusal::eq(&self, &oso_core::org::tangle::Refusal) -> bool
+impl core::fmt::Debug for oso_core::org::tangle::Refusal
+pub fn oso_core::org::tangle::Refusal::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::Refusal
+pub struct oso_core::org::tangle::Target
+pub oso_core::org::tangle::Target::blocks: usize
+pub oso_core::org::tangle::Target::bytes: alloc::vec::Vec<u8>
+pub oso_core::org::tangle::Target::mkdirp: bool
+pub oso_core::org::tangle::Target::mode: core::option::Option<u32>
+pub oso_core::org::tangle::Target::path: std::path::PathBuf
+impl core::clone::Clone for oso_core::org::tangle::Target
+pub fn oso_core::org::tangle::Target::clone(&self) -> oso_core::org::tangle::Target
+impl core::cmp::Eq for oso_core::org::tangle::Target
+impl core::cmp::PartialEq for oso_core::org::tangle::Target
+pub fn oso_core::org::tangle::Target::eq(&self, &oso_core::org::tangle::Target) -> bool
+impl core::fmt::Debug for oso_core::org::tangle::Target
+pub fn oso_core::org::tangle::Target::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::Target
+pub struct oso_core::org::tangle::TargetSet(_)
+impl oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::contains(&self, &std::path::Path) -> bool
+pub fn oso_core::org::tangle::TargetSet::is_empty(&self) -> bool
+pub fn oso_core::org::tangle::TargetSet::len(&self) -> usize
+pub fn oso_core::org::tangle::TargetSet::paths(&self) -> &[std::path::PathBuf]
+impl core::clone::Clone for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::clone(&self) -> oso_core::org::tangle::TargetSet
+impl core::cmp::Eq for oso_core::org::tangle::TargetSet
+impl core::cmp::PartialEq for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::eq(&self, &oso_core::org::tangle::TargetSet) -> bool
+impl core::default::Default for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::default() -> oso_core::org::tangle::TargetSet
+impl core::fmt::Debug for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::iter::traits::collect::FromIterator<std::path::PathBuf> for oso_core::org::tangle::TargetSet
+pub fn oso_core::org::tangle::TargetSet::from_iter<I: core::iter::traits::collect::IntoIterator<Item = std::path::PathBuf>>(I) -> Self
+impl core::marker::StructuralPartialEq for oso_core::org::tangle::TargetSet
+pub const oso_core::org::tangle::MAX_NOWEB_DEPTH: usize
+pub const oso_core::org::tangle::MAX_OUTPUT: usize
+pub const oso_core::org::tangle::MAX_TARGETS: usize
+pub fn oso_core::org::tangle::plan(&oso_core::rope::Rope, &std::path::Path, &std::path::Path, oso_core::org::tangle::Scope) -> core::result::Result<oso_core::org::tangle::Plan, oso_core::org::tangle::Refusal>
 pub enum oso_core::org::Element
 pub oso_core::org::Element::BlockBegin
 pub oso_core::org::Element::BlockEnd
@@ -7485,12 +7601,16 @@ pub fn oso_core::syntax::DefunKind::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::syntax::DefunKind
 impl core::marker::StructuralPartialEq for oso_core::syntax::DefunKind
 pub enum oso_core::syntax::Highlight
+pub oso_core::syntax::Highlight::Bullet
 pub oso_core::syntax::Highlight::CardKey
 pub oso_core::syntax::Highlight::CardTitle
+pub oso_core::syntax::Highlight::Checkbox
+pub oso_core::syntax::Highlight::Code
 pub oso_core::syntax::Highlight::Comment
 pub oso_core::syntax::Highlight::CommentAgent
 pub oso_core::syntax::Highlight::CommentPerson
 pub oso_core::syntax::Highlight::Constant
+pub oso_core::syntax::Highlight::Date
 pub oso_core::syntax::Highlight::Decided
 pub oso_core::syntax::Highlight::DiffAdded
 pub oso_core::syntax::Highlight::DiffFileHeader
@@ -7507,6 +7627,8 @@ pub oso_core::syntax::Highlight::DiredMark
 pub oso_core::syntax::Highlight::DiredMarked
 pub oso_core::syntax::Highlight::DiredSpecial
 pub oso_core::syntax::Highlight::DiredSymlink
+pub oso_core::syntax::Highlight::Done
+pub oso_core::syntax::Highlight::Emphasis
 pub oso_core::syntax::Highlight::EnghiCurrent
 pub oso_core::syntax::Highlight::Function
 pub oso_core::syntax::Highlight::GitAge0
@@ -7554,6 +7676,10 @@ pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
 pub oso_core::syntax::Highlight::Macro
 pub oso_core::syntax::Highlight::Markup
+pub oso_core::syntax::Highlight::OrgHeading(u8)
+pub oso_core::syntax::Highlight::OrgMeta
+pub oso_core::syntax::Highlight::OrgProperty
+pub oso_core::syntax::Highlight::OrgTitle
 pub oso_core::syntax::Highlight::Outdated
 pub oso_core::syntax::Highlight::Property
 pub oso_core::syntax::Highlight::RequestBody
@@ -7589,12 +7715,19 @@ pub oso_core::syntax::Highlight::SessionTable
 pub oso_core::syntax::Highlight::SessionThinking
 pub oso_core::syntax::Highlight::SessionTool
 pub oso_core::syntax::Highlight::SessionWorking
+pub oso_core::syntax::Highlight::Strike
 pub oso_core::syntax::Highlight::String
+pub oso_core::syntax::Highlight::Strong
+pub oso_core::syntax::Highlight::Table
+pub oso_core::syntax::Highlight::Tag
 pub oso_core::syntax::Highlight::Terminal(u8)
+pub oso_core::syntax::Highlight::Todo
 pub oso_core::syntax::Highlight::Type
+pub oso_core::syntax::Highlight::Underline
 pub oso_core::syntax::Highlight::UsageBar
 pub oso_core::syntax::Highlight::UsageCritical
 pub oso_core::syntax::Highlight::UsageWarning
+pub oso_core::syntax::Highlight::Verbatim
 impl core::clone::Clone for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::clone(&self) -> oso_core::syntax::Highlight
 impl core::cmp::Eq for oso_core::syntax::Highlight

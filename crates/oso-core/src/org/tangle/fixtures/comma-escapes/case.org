@@ -1,0 +1,10 @@
+#+begin_src org :tangle out.org
+,* heading
+,#+title: x
+,,* two commas
+,,,#+three
+  ,* indented
+,not escaped
+, * not escaped
+,#not escaped
+#+end_src

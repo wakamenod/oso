@@ -96,6 +96,8 @@ impl Cef {
 
     /// The held question `id`'s callback, no longer held.
     fn take_question(&self, id: u32) -> Option<Callback> {
+        // CEF gets the answer next, its work.
+        self.gave_work();
         let mut pages = self.hooks.pages();
         let at = pages.questions.iter().position(|held| held.id == id)?;
         let Held { callback, .. } = pages.questions.remove(at);

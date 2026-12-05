@@ -163,9 +163,11 @@ fn find_and_load(
     for dir in [&browser, &profile, &log] {
         PrivateDir::open(dir.as_path()).map_err(|e| e.to_string())?;
     }
-    // Before CEF reads the profile (B4d).
+    // Before CEF reads the profile (B4d), and Chromium's own records of the pages last shown
+    // gone (ADR 0206, "Chromium's own records").
     super::profile::no_experiments(&profile)?;
-    super::profile::credentials_off(&profile)?;
+    super::profile::preferences_set(&profile)?;
+    super::profile::forget_records(&profile)?;
     // The one native messaging host CEF may start, 1Password's, only while it is listed (B5b).
     let hosts_said = extensions::native_hosts(&profile, names);
     // ADR 0206, B7b: a bundle an install left on trial is judged here, before anything loads:
@@ -356,9 +358,13 @@ impl App {
     }
 
     /// The person's key, input method event, wheel turn or mouse button came: CEF, if it is to
-    /// start, waits for input to pause (B5c).
+    /// start, waits for input to pause (B5c); if it runs, its pump's fallback is short again.
     pub(in crate::app) fn note_browser_input(&mut self) {
         self.browser.input_at = Some(Instant::now());
+        // A key may go to a page's own view, which gives CEF work it may not ask for (B2).
+        if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
+            engine.nudge();
+        }
     }
 
     /// When the loaded CEF may start.
@@ -429,7 +435,10 @@ impl App {
             }
         });
         let (schedule, waker) = (pump.clone(), self.waker.clone());
-        let asks = self.browser.engine.borrow().times.asks.clone();
+        let (asks, asked_now) = {
+            let engine = self.browser.engine.borrow();
+            (engine.times.asks.clone(), engine.fallback.work_now())
+        };
         let Loaded {
             framework,
             settings,
@@ -450,6 +459,7 @@ impl App {
                 &settings,
                 move |delay| {
                     asks.asked(delay);
+                    asked_now.asked(delay);
                     schedule.schedule(delay);
                 },
                 move |event| {
@@ -476,6 +486,7 @@ impl App {
             Ok(cef) => {
                 engine.cef = Some(cef);
                 engine.pump = Some(pump);
+                engine.profile = Some(settings.profile);
                 drop(engine);
             }
             Err(why) => {

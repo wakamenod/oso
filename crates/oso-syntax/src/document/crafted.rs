@@ -1,4 +1,4 @@
-//! Crafted nesting and random text for every grammar: texts made of a few openers repeated, or
+//! Crafted nesting and random text for every grammar and Org: texts made of a few openers repeated, or
 //! of any characters, highlighted on a thread with a small stack (ADR 0111). The openers are
 //! combined here, so no case is written out; deeply nested inline links are among the
 //! combinations.
@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 54] = [
+const ATOMS: [&str; 62] = [
     "[",
     "a",
     "](",
@@ -82,6 +82,14 @@ const ATOMS: [&str; 54] = [
     "function(",
     "```elisp\n",
     "```lua\n",
+    "* ",
+    "#+begin_src sh\n",
+    "#+end_src\n",
+    ":PROPERTIES:\n",
+    ":END:\n",
+    "=",
+    "[[a][",
+    "<2026-12-05 ",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives
@@ -97,12 +105,13 @@ const BYTES: usize = 16 << 10;
 /// The worker's slice (ADR 0111).
 const SLICE: Duration = Duration::from_millis(20);
 
-/// Every grammar a buffer can be in: all but Markdown's inline one, which parses only text
-/// under its cap inside Markdown's blocks.
+/// Every language a buffer can be in: all but Markdown's inline one, which parses only text
+/// under its cap inside Markdown's blocks; Org, which has no grammar, among them.
 fn languages() -> Vec<Language> {
     Language::ALL
         .into_iter()
         .filter(|language| *language != Language::MarkdownInline)
+        .chain([Language::Org])
         .collect()
 }
 

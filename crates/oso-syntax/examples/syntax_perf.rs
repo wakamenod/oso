@@ -28,7 +28,7 @@ fn main() {
     let Some((language, fenced)) = args.next().as_deref().and_then(language) else {
         return eprintln!(
             "usage: syntax_perf \
-             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua \
+             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua|org \
              FILE..."
         );
     };
@@ -149,6 +149,7 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "bash" => (Language::Bash, false),
         "elisp" => (Language::Elisp, false),
         "lua" => (Language::Lua, false),
+        "org" => (Language::Org, false),
         _ => return None,
     })
 }

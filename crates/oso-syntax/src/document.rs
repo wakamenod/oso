@@ -18,6 +18,8 @@
 //! - The highlights follow each edit at once, and the lines it touched are highlighted again,
 //!   with what the next parse changes (`highlight`).
 //! - A text with a line longer than 16 KiB is not parsed (`long_line`, ADR 0147).
+//! - Org has no tree-sitter grammar: its parse is a pass of `oso_core::org`'s line parser over
+//!   the whole text, which edits do not wait for (`org`, ADR 0228).
 
 use std::cell::Cell;
 use std::ops::ControlFlow;
@@ -82,6 +84,9 @@ pub struct Document {
     parser: Parser,
     /// The newest tree, edited to match `text`, or none before the first parse ends.
     tree: Option<Tree>,
+    /// For Org, its lines as the newest pass read them, mapped through the edits since; none
+    /// before the first pass ends, and for every other language.
+    org: Option<org::Table>,
     /// The text the tree is for once it is current, and the text a parse reads.
     text: Rope,
     /// Whether the tree is for `text` as it is.
@@ -128,14 +133,18 @@ impl Document {
     /// A document for `text`, which [`Self::parse`] parses from nothing.
     pub fn new(language: Language, text: Rope) -> Self {
         let mut parser = Parser::new();
-        let failed = parser
-            .set_language(&language.grammar())
-            .err()
-            .map(|_| Failure::Incompatible);
+        // Org has no grammar: its parse is `org`'s pass.
+        let failed = language.grammar().and_then(|grammar| {
+            parser
+                .set_language(&grammar)
+                .err()
+                .map(|_| Failure::Incompatible)
+        });
         Self {
             language,
             parser,
             tree: None,
+            org: None,
             highlights: Highlights::new(text.len()),
             defuns: Defuns::new(),
             text,
@@ -226,6 +235,15 @@ impl Document {
                 }
             }
         }
+        if let Some(table) = &mut self.org {
+            match input_edits(&self.text, after, splices) {
+                Some(_) => table.map(splices),
+                None => {
+                    self.org = None;
+                    self.lines_checked = false;
+                }
+            }
+        }
         self.text = after.clone();
         self.current = false;
     }
@@ -267,7 +285,12 @@ impl Document {
             if watch.started() >= deadline {
                 return Parsed::Paused;
             }
-            if let Some(parsed) = self.parse_until(deadline, &watch) {
+            let parsed = if self.language == Language::Org {
+                self.read_org(&watch)
+            } else {
+                self.parse_until(deadline, &watch)
+            };
+            if let Some(parsed) = parsed {
                 return parsed;
             }
         }
@@ -306,6 +329,35 @@ impl Document {
                 Some(Parsed::Paused)
             }
         }
+    }
+
+    /// Reads an Org text in one pass, timed by `watch`, started now, and marks the lines whose
+    /// kind it changed as to highlight again; it fails once it has passed its limit. `None` once
+    /// the table is current, as for a parse.
+    fn read_org(&mut self, watch: &Stopwatch) -> Option<Parsed> {
+        let limit = match self.org {
+            None => self.limits.0,
+            Some(_) => self.limits.1,
+        };
+        let (table, _) = org::Table::read(&self.text);
+        let mut spent = Spent::default();
+        spent.add(watch);
+        if spent.total() >= limit {
+            return Some(self.fail(Failure::TooSlow));
+        }
+        match &self.org {
+            Some(old) => {
+                let changed = table
+                    .changed(old)
+                    .into_iter()
+                    .map(|range| highlight::lines(&self.text, range, self.max_piece));
+                self.pending.add(changed.collect::<Vec<_>>());
+            }
+            None => self.pending.all(self.highlights.len()),
+        }
+        self.org = Some(table);
+        self.current = true;
+        None
     }
 
     /// Marks what a finished parse changed as to highlight again: the ranges `tree` differs in
@@ -347,7 +399,8 @@ impl Document {
             | Language::Ruby
             | Language::Bash
             | Language::Elisp
-            | Language::Lua => MAX_BYTES,
+            | Language::Lua
+            | Language::Org => MAX_BYTES,
         }
     }
 
@@ -355,6 +408,7 @@ impl Document {
     fn fail(&mut self, failure: Failure) -> Parsed {
         self.failed = Some(failure);
         self.tree = None;
+        self.org = None;
         self.waiting = None;
         self.running = None;
         self.parser.reset();
@@ -411,6 +465,7 @@ mod highlight;
 mod inline;
 mod long_line;
 mod nested;
+mod org;
 
 pub use highlight::Highlighted;
 #[cfg(test)]
