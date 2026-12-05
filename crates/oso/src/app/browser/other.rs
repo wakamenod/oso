@@ -150,17 +150,15 @@ impl App {
 ///
 /// No other window, and none to split off below.
 fn other_or_split(editor: &mut Editor, across: Option<usize>) -> Result<WindowId, TooSmall> {
-    if let Some(other) = editor.next_window() {
-        return Ok(other);
-    }
     let columns =
         (editor.frame().regions(editor.tree_window())).map_or(0, |regions| regions.area().columns);
-    if across.is_some_and(|across| columns >= across)
+    if editor.next_window().is_none()
+        && across.is_some_and(|across| columns >= across)
         && let Ok(other) = editor.split_window(Way::Across, false)
     {
         return Ok(other);
     }
-    editor.split_window(Way::Down, false)
+    editor.other_or_split_below(|_, _| true, false)
 }
 
 /// Splits the window the selected one stands for, the tree's (ADR 0121, ADR 0170), at the

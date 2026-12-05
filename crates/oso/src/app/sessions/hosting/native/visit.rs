@@ -33,7 +33,6 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 
 use oso_core::buffer::BufferId;
-use oso_core::frame::Way;
 use oso_core::window::WindowId;
 
 use crate::app::{App, UserEvent};
@@ -373,28 +372,9 @@ impl App {
     /// (ADR 0170) nor the side window, so never the session's own composer; or a new one below
     /// the selected one when there is none.
     fn select_window_beside(&mut self) {
-        let here = self.editor.window().id();
-        let side = self.editor.side_window();
-        let tiled: Vec<WindowId> = (self.editor.frame().windows().iter())
-            .filter(|(id, regions)| {
-                regions.text.rows > 0
-                    && regions.text.columns > 0
-                    && Some(*id) != side
-                    && (self.editor.window_by_id(*id)).is_some_and(|w| w.docked().is_none())
-            })
-            .map(|(id, _)| *id)
-            .collect();
-        let next = match tiled.iter().position(|id| *id == here) {
-            Some(at) => Some(tiled[(at + 1) % tiled.len()]).filter(|id| *id != here),
-            None => tiled.first().copied(),
-        };
-        match next {
-            Some(id) => self.editor.select_window(id),
-            None => {
-                if let Err(error) = self.editor.split_window(Way::Down, true) {
-                    self.editor.message(error.to_string());
-                }
-            }
+        let undocked = |_: &_, window: &oso_core::window::Window| window.docked().is_none();
+        if let Err(error) = self.editor.other_or_split_below(undocked, true) {
+            self.editor.message(error.to_string());
         }
     }
 }

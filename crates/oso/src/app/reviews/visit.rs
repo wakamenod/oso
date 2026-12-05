@@ -30,10 +30,9 @@ use std::sync::Arc;
 
 use oso_core::buffer::{BufferId, Mode};
 use oso_core::editor::{Editor, ReviewId, VisitTo};
-use oso_core::frame::Way;
 use oso_core::review::Side;
 use oso_core::selection::SelectionSet;
-use oso_core::window::WindowId;
+use oso_core::window::{Window, WindowId};
 
 use super::scope::scope_label;
 use crate::app::App;
@@ -502,32 +501,16 @@ fn put_cursor_on_line(editor: &mut Editor, line: u32) {
 /// selected window, outside its pair (Q2, Q3). The windows are looked at, not selected, so the
 /// order of the windows selected last keeps all but the one chosen.
 pub(super) fn select_source_window(editor: &mut Editor, review: ReviewId) -> Result<(), String> {
-    let me = editor.window().id();
-    let side = editor.side_window();
-    let ours = |buffer: BufferId| {
-        editor.review_of(buffer) == Some(review) || editor.review_files(review) == Some(buffer)
+    // The tree's windows, as a docked one has no modeline, that show none of the review's.
+    let theirs = |editor: &Editor, window: &Window| {
+        let buffer = window.buffer();
+        window.docked().is_none()
+            && editor.review_of(buffer) != Some(review)
+            && editor.review_files(review) != Some(buffer)
     };
-    // As `C-x o` goes: the windows the frame has room for, the side window left out.
-    let order: Vec<WindowId> = (editor.frame().windows().iter())
-        // One the frame has no room for has no modeline row.
-        .filter(|(id, regions)| regions.modeline.rows > 0 && Some(*id) != side)
-        .map(|(id, _)| *id)
-        .collect();
-    let at = order.iter().position(|id| *id == me).unwrap_or(0);
-    let found = (order.iter().cycle().skip(at + 1).take(order.len()))
-        .copied()
-        .filter(|id| *id != me)
-        .find(|id| (editor.window_by_id(*id)).is_some_and(|window| !ours(window.buffer())));
-    match found {
-        Some(id) => {
-            editor.select_window(id);
-            Ok(())
-        }
-        None => editor
-            .split_window(Way::Down, true)
-            .map(|_| ())
-            .map_err(|error| error.to_string()),
-    }
+    (editor.other_or_split_below(theirs, true))
+        .map(|_| ())
+        .map_err(|error| error.to_string())
 }
 
 /// Why a file of `status`, whose old side is `old`, has no side `want`, if it has none.
