@@ -238,7 +238,7 @@ impl App {
     }
 
     /// A frame is drawn anyway: the ages shown are made again once they may have moved on,
-    /// a second later (ADR 0121, Q4: no timer of their own), and not while a jump's labels show
+    /// a second later (ADR 0121, Q4: no timer of their own), and not while a jump is under way
     /// (ADR 0116).
     pub(in crate::app) fn age_sessions(&mut self) {
         // The switches' lists follow the buffers' order, which the buffer selected moves.
@@ -249,7 +249,7 @@ impl App {
         }
         let shows = self.watch.view.shown || self.hosting.table().iter().next().is_some();
         if shows
-            && !self.jump_labels_show()
+            && !view::jump_holds_sessions(&self.editor)
             && self
                 .watch
                 .made
