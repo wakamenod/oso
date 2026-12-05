@@ -7,6 +7,7 @@
 //! the raw text.
 
 use crate::lexer::{Tok, tokenize};
+use crate::parallel;
 
 /// The files of the session tools: their rules, the app's side, and the channel's methods and
 /// `oso mcp`'s descriptions of them.
@@ -50,8 +51,10 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
             problems.push(format!("the walk did not see {main}"));
         }
     }
-    for (at, src) in files.iter().filter(|(at, _)| is_tool_file(at)) {
-        for token in tokenize(src) {
+    let tools: Vec<_> = files.iter().filter(|(at, _)| is_tool_file(at)).collect();
+    let found = parallel::map(&tools, |(_, src)| tokenize(src));
+    for ((at, src), tokens) in tools.into_iter().zip(found) {
+        for token in tokens {
             if let Tok::Ident(name) = &token.tok
                 && BANNED.contains(&name.as_str())
             {

@@ -13,6 +13,7 @@
 
 use crate::lexer::{Tok, Token, skip_group, tokenize};
 use crate::openers::names;
+use crate::parallel;
 
 /// Where `ask_with_no` is defined, and the tests of questions, which may name it anywhere.
 pub const DEFINED: [&str; 2] = [
@@ -29,17 +30,22 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
     let (asker, caller) = CALLER;
     let mut problems = Vec::new();
     let mut calls = 0;
-    for (at, src) in files {
+    let found = parallel::map(files, |(at, src)| {
         if DEFINED.contains(&at.as_str()) {
-            continue;
+            return None;
         }
         let tokens = tokenize(src);
-        for line in set_no(&tokens) {
+        Some((set_no(&tokens), names(&tokens, asker)))
+    });
+    for ((at, _), found) in files.iter().zip(found) {
+        let Some((set, lines)) = found else {
+            continue;
+        };
+        for line in set {
             problems.push(format!(
                 "{at}:{line}: a question's `no` is set only through {asker} (ADR 0191)"
             ));
         }
-        let lines = names(&tokens, asker);
         if at == caller {
             calls += lines.len();
             continue;

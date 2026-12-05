@@ -11,6 +11,7 @@
 use std::collections::BTreeMap;
 
 use crate::lexer::{Token, test_item_lines, tokenize};
+use crate::parallel;
 use crate::workspace::{Workspace, data_lines, read};
 
 /// The most lines of non-test code a file may have. Changing it needs an ADR.
@@ -28,17 +29,19 @@ pub fn non_test_lines(src: &str, tokens: &[Token]) -> usize {
 /// The size of every checked file: all Rust code under `crates/` outside
 /// `tests/` directories, keyed by its path relative to the workspace.
 pub fn file_sizes(workspace: &Workspace) -> BTreeMap<String, usize> {
-    workspace
+    let files: Vec<_> = workspace
         .rust_files()
         .into_iter()
         .map(|path| (workspace.relative_path(&path), path))
         .filter(|(relative, _)| !relative.split('/').any(|part| part == "tests"))
-        .map(|(relative, path)| {
-            let src = read(&path);
-            let tokens = tokenize(&src);
-            (relative, non_test_lines(&src, &tokens))
-        })
-        .collect()
+        .collect();
+    parallel::map(&files, |(relative, path)| {
+        let src = read(path);
+        let tokens = tokenize(&src);
+        (relative.clone(), non_test_lines(&src, &tokens))
+    })
+    .into_iter()
+    .collect()
 }
 
 /// The allowlist: each file with the most lines it may have.
