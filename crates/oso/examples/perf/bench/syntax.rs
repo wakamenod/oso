@@ -4,7 +4,8 @@
 //! and posting a job; per frame, a seek in the highlights per row and a step per run. Typing
 //! and the frames' preparation with colour are gated as plain typing is; the rest is reported.
 //! Also `RET` in the same file, which indents by Rust's rules (ADR 0115), gated as typing is
-//! (ADR 0123).
+//! (ADR 0123). And typing into a large Org file, highlighted by Org's own engine (ADR 0228),
+//! only reported.
 //!
 //! Must not depend on: anything but the harness's own pacing, from the module above, and its
 //! temporary directory, which is removed however the phase ends.
@@ -56,6 +57,32 @@ fn describe(point: Point) -> String {
 }
 
 const ORIGIN: Point = Point { row: 0, column: 0 };
+"#;
+
+/// What the Org file repeats: synthetic Org with every class Org's engine gives, a src block,
+/// a drawer and a table among them.
+const ORG: &str = r#"* Project notes :work:
+:PROPERTIES:
+:ID: 0f1e2d3c
+:header-args: :tangle no
+:END:
+#+title: Notes
+** TODO Read the /grid/ code [[https://example.com/grid][the grid]]
+Some *strong* text, =verbatim=, ~code~, _underlined_ and +struck+ words,
+and a date <2026-12-05 Sat> in a paragraph of plain text that runs on.
+- [ ] a checkbox item
+- [X] a done one with *markup*
+  1. a numbered item
+| cell | *value* |
+|------+---------|
+#+begin_src rust :tangle no
+fn main() {
+    println!("*not markup*");
+}
+#+end_src
+# a comment line
+*** DONE An older heading
+-----
 "#;
 
 /// How long the first report may take once the file is loaded.
@@ -119,6 +146,42 @@ pub(super) fn highlighted_typing(
     }
     add(report, "syntax", &on);
     add(report, "syntax_off", &off);
+    Ok(())
+}
+
+/// Typing in the middle of a large Org file, highlighted, in new processes, as `syntax_org_*`:
+/// only reported. Each key makes Org's engine read the whole text again (ADR 0228).
+pub(super) fn highlighted_org_typing(
+    exe: &std::path::Path,
+    runs: usize,
+    count: usize,
+    report: &mut Report,
+) -> Result<(), String> {
+    log_step("typing into a large highlighted Org file");
+    let dir =
+        TempDir::new("org").map_err(|e| format!("cannot create a temporary directory: {e}"))?;
+    let path = dir.file("big.org");
+    let mut text = String::with_capacity(BYTES + ORG.len());
+    while text.len() < BYTES {
+        text.push_str(ORG);
+    }
+    std::fs::write(&path, text.as_bytes()).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut all = Vec::new();
+    for run in 0..runs {
+        let mut app = App::start(exe, Some(&path))?;
+        app.wait_until("loaded file", LOAD_TIMEOUT, |t| {
+            t["load"]["done_us"].is_u64()
+        })?;
+        middle_of_the_file(&mut app)?;
+        wait_for_highlights(&mut app)?;
+        let mut rng = Lcg(run as u64 + 1);
+        all.push(typing(&mut app, count, &mut rng)?);
+        if !highlighted(&mut app)? {
+            return Err("highlighting stopped while typing in Org".to_owned());
+        }
+        app.stop();
+    }
+    add(report, "syntax_org", &all);
     Ok(())
 }
 

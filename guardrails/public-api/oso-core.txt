@@ -7478,12 +7478,16 @@ pub fn oso_core::syntax::DefunKind::hash<__H: core::hash::Hasher>(&self, &mut __
 impl core::marker::Copy for oso_core::syntax::DefunKind
 impl core::marker::StructuralPartialEq for oso_core::syntax::DefunKind
 pub enum oso_core::syntax::Highlight
+pub oso_core::syntax::Highlight::Bullet
 pub oso_core::syntax::Highlight::CardKey
 pub oso_core::syntax::Highlight::CardTitle
+pub oso_core::syntax::Highlight::Checkbox
+pub oso_core::syntax::Highlight::Code
 pub oso_core::syntax::Highlight::Comment
 pub oso_core::syntax::Highlight::CommentAgent
 pub oso_core::syntax::Highlight::CommentPerson
 pub oso_core::syntax::Highlight::Constant
+pub oso_core::syntax::Highlight::Date
 pub oso_core::syntax::Highlight::Decided
 pub oso_core::syntax::Highlight::DiffAdded
 pub oso_core::syntax::Highlight::DiffFileHeader
@@ -7500,6 +7504,8 @@ pub oso_core::syntax::Highlight::DiredMark
 pub oso_core::syntax::Highlight::DiredMarked
 pub oso_core::syntax::Highlight::DiredSpecial
 pub oso_core::syntax::Highlight::DiredSymlink
+pub oso_core::syntax::Highlight::Done
+pub oso_core::syntax::Highlight::Emphasis
 pub oso_core::syntax::Highlight::EnghiCurrent
 pub oso_core::syntax::Highlight::Function
 pub oso_core::syntax::Highlight::GitAge0
@@ -7547,6 +7553,10 @@ pub oso_core::syntax::Highlight::Keyword
 pub oso_core::syntax::Highlight::Link
 pub oso_core::syntax::Highlight::Macro
 pub oso_core::syntax::Highlight::Markup
+pub oso_core::syntax::Highlight::OrgHeading(u8)
+pub oso_core::syntax::Highlight::OrgMeta
+pub oso_core::syntax::Highlight::OrgProperty
+pub oso_core::syntax::Highlight::OrgTitle
 pub oso_core::syntax::Highlight::Outdated
 pub oso_core::syntax::Highlight::Property
 pub oso_core::syntax::Highlight::RequestBody
@@ -7582,12 +7592,19 @@ pub oso_core::syntax::Highlight::SessionTable
 pub oso_core::syntax::Highlight::SessionThinking
 pub oso_core::syntax::Highlight::SessionTool
 pub oso_core::syntax::Highlight::SessionWorking
+pub oso_core::syntax::Highlight::Strike
 pub oso_core::syntax::Highlight::String
+pub oso_core::syntax::Highlight::Strong
+pub oso_core::syntax::Highlight::Table
+pub oso_core::syntax::Highlight::Tag
 pub oso_core::syntax::Highlight::Terminal(u8)
+pub oso_core::syntax::Highlight::Todo
 pub oso_core::syntax::Highlight::Type
+pub oso_core::syntax::Highlight::Underline
 pub oso_core::syntax::Highlight::UsageBar
 pub oso_core::syntax::Highlight::UsageCritical
 pub oso_core::syntax::Highlight::UsageWarning
+pub oso_core::syntax::Highlight::Verbatim
 impl core::clone::Clone for oso_core::syntax::Highlight
 pub fn oso_core::syntax::Highlight::clone(&self) -> oso_core::syntax::Highlight
 impl core::cmp::Eq for oso_core::syntax::Highlight

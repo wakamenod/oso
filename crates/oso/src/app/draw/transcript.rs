@@ -7,7 +7,7 @@
 //!
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, Mode};
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::syntax::{Highlight, Runs};
@@ -34,10 +34,11 @@ const BADGE_WITHIN: usize = 24;
 /// A chip's cells: the badge's and the space's after it.
 const CHIP: usize = 2;
 
-/// Whether the text of `buffer` has font styles and underlines: a session's transcript alone
-/// (ADR 0165, "The look: styles").
+/// Whether the text of `buffer` has font styles and underlines: a session's transcript (ADR
+/// 0165, "The look: styles") and an Org file, whose first level's headings, strong text and
+/// emphasis have them (ADR 0228).
 pub(super) fn styled(buffer: &Buffer) -> bool {
-    buffer.is_native_session()
+    buffer.is_native_session() || buffer.mode() == Mode::Org
 }
 
 /// What a transcript fills behind its text, kept from frame to frame.
@@ -200,10 +201,12 @@ mod tests {
     }
 
     #[test]
-    fn only_a_transcript_has_styles() {
+    fn only_a_transcript_and_org_have_styles() {
         let mut setup = Setup::new();
         let editor = &mut setup.editor;
         assert!(styled(editor.buffer(setup.id).unwrap()));
+        let org = editor.add_internal_buffer("*org*", Mode::Org);
+        assert!(styled(editor.buffer(org).unwrap()));
         let file = editor.add_buffer(Buffer::from_text("a.md", "# **a**"));
         let others = [
             file,

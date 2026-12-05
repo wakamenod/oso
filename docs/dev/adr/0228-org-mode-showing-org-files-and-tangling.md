@@ -347,8 +347,7 @@ orchestrator (2026-12-05). Offsets are bytes; those of `Element` and `Outline` a
   its `#+begin_src` line's start to its `#+end_src` line's end, which is what `MAX_SRC_BYTES`
   measures. `body` is the lines between, and `language` the word after `#+begin_src`.
 - Only `Mode::Org` (`.org`, ignoring ASCII case) came with this step. `Mode::EmacsLisp` and
-  `Mode::Lua` come with their grammars in step 8. Until step 3, an Org buffer is not
-  highlighted. It indents as Fundamental does and pairs quotes as prose. It has no comment markers yet:
+  `Mode::Lua` come with their grammars in step 8. An Org buffer is highlighted from step 3. It indents as Fundamental does and pairs quotes as prose. It has no comment markers yet:
   Org's comment is `# ` or a `#` alone, and a plain `#` marker would read `#+` keyword and
   block lines as comments and uncomment them. Commenting needs two things ADR 0224's comments
   lack: a marker that requires the space after it, and an `M-;` that comments whole lines, as
@@ -363,6 +362,39 @@ orchestrator (2026-12-05). Offsets are bytes; those of `Element` and `Outline` a
   It reads a document's blocks from one `Outline` a revision, or a whole pass. The index of
   ends it keeps is a few times the size of the text it read. A line's `inline` spans can number
   one every few bytes, which the 16 KiB line rule bounds.
+
+#### Step 3 as built: highlighting
+
+Approved through the orchestrator (2026-12-05).
+
+- `Highlight::OrgHeading(u8)` carries the level, 1 and up; a level past 8 takes level
+  `(level - 1) % 8 + 1`'s face, as Org's faces cycle. The other classes are as listed in (3).
+- The engine reads the whole text once a revision with `org::lines`, never once a piece: the
+  pass is the "parse", timed against ADR 0111's first and later limits, and over them the
+  document fails as too slow, as a grammar's does. Its table of lines is mapped through each
+  edit, and only the lines whose kind changed, or that entered or left a raw block, are
+  highlighted again. A piece reads its lines in one read and paints from the table and
+  `org::inline`. On crafted 2 MiB texts a pass takes about 9 ms and painting all of it about
+  14 ms in a release build; the tests count the lines read a pass rather than time them.
+- Raw blocks' bodies (src, example, export, comment, verse) are plain until step 4; their
+  delimiter lines are `OrgMeta`.
+- Markers are dim: stars, emphasis markers, link brackets and targets of described links,
+  keyword names, drawers and block delimiters are `OrgMeta`. Dates are `<YYYY-MM-DD ...>` and
+  `[YYYY-MM-DD ...]` outside verbatim, code and links.
+- Faces: level 1 is the main text colour, bold; `Strong` and `Todo` are bold, `Emphasis` italic,
+  `Underline` underlined. Fonts' styles show in a "styled" view, which until now only a
+  session's transcript was; an Org buffer is one now. `OrgMeta`, `Strike` (until strike
+  drawing, step 13), `Done` and `Tag` are dim, in the prompt's colour, and are held to 4.5:1 on
+  every background a text row can have; the rest are held to the syntax classes' contrast.
+- Levels 2 to 8 take a palette token of their own, `OrgLevel(n)`: in `dark` and `light`, the
+  terminal colours yellow, blue, magenta, green, red, cyan and bright magenta, made to read at
+  7:1 on every band, with the yellow turned toward green and the red toward pink so that they
+  stand apart from an escape's orange, as all highlighted text does. In `dusk`, level 8 is a
+  pale yellow, as its bright magenta lightened to 7:1 is the same colour as level 4. Tests hold
+  each level at least 0.04 apart in OKLab from the levels beside it, 8 from 1 included; `dusk`'s
+  pale levels 3 and 4 are the closest, 0.047.
+- The key benchmark gains `syntax_org_*`, typing in the middle of a 1 MiB synthetic `.org`,
+  reported and not gated.
 
 ### Steps
 

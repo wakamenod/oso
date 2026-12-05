@@ -33,11 +33,43 @@ impl Face {
         }
     }
 
+    /// The face of an Org heading's title at `level` (ADR 0228): the eight levels repeat below
+    /// the eighth, and a level of 0, which no heading has, is taken as the first.
+    fn org_heading(level: u8) -> Self {
+        match level.saturating_sub(1) % 8 {
+            0 => Self::OrgHeading1,
+            1 => Self::OrgHeading2,
+            2 => Self::OrgHeading3,
+            3 => Self::OrgHeading4,
+            4 => Self::OrgHeading5,
+            5 => Self::OrgHeading6,
+            6 => Self::OrgHeading7,
+            _ => Self::OrgHeading8,
+        }
+    }
+
     /// The face text that is `highlight` is drawn in (ADR 0111).
     #[expect(clippy::too_many_lines, reason = "one line a class")]
     pub fn of_highlight(highlight: Highlight) -> Self {
         match highlight {
             Highlight::Terminal(n) => Self::terminal_color(n),
+            Highlight::OrgHeading(level) => Self::org_heading(level),
+            Highlight::OrgMeta => Self::OrgMeta,
+            Highlight::OrgTitle => Self::OrgTitle,
+            Highlight::OrgProperty => Self::OrgProperty,
+            Highlight::Verbatim => Self::OrgVerbatim,
+            Highlight::Code => Self::OrgCode,
+            Highlight::Strong => Self::OrgStrong,
+            Highlight::Emphasis => Self::OrgEmphasis,
+            Highlight::Underline => Self::OrgUnderline,
+            Highlight::Strike => Self::OrgStrike,
+            Highlight::Bullet => Self::OrgBullet,
+            Highlight::Table => Self::OrgTable,
+            Highlight::Todo => Self::OrgTodo,
+            Highlight::Done => Self::OrgDone,
+            Highlight::Tag => Self::OrgTag,
+            Highlight::Date => Self::OrgDate,
+            Highlight::Checkbox => Self::OrgCheckbox,
             Highlight::Comment => Self::SyntaxComment,
             Highlight::String => Self::SyntaxString,
             Highlight::Keyword => Self::SyntaxKeyword,
