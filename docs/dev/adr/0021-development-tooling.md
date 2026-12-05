@@ -53,6 +53,12 @@ up. See [`agentic-workflow.md`](../agentic-workflow.md).
   - Third-party actions are pinned by commit SHA with a version comment.
   - The workflow token is read-only, checkout does not persist credentials,
     and only `main` writes the build cache.
+  - The libghostty-vt archive that oso-term's build script builds with Zig
+    has a cache entry of its own on GitHub's runners, as the build cache
+    drops it (`.github/actions/restore-ghostty-vt-archive`). Only `main`
+    writes it too. The script checks the archive's sha256 before it links
+    it, which guards against corruption, not authenticity: the same trust
+    as the build cache.
   - Tools are installed with checksum verification: through
     `taiki-e/install-action` with no unverified fallback, or by a pinned
     sha256 for gitleaks. `cargo-deny-action` is not used because its image

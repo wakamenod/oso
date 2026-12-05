@@ -1,0 +1,50 @@
+name: Restore libghostty-vt's archive
+description: >-
+  The libghostty-vt archive that oso-term's build script last built with Zig, from the actions
+  cache (ADR 0021, ADR 0120). The script keeps it in each profile directory's
+  ghostty-vt-cache, which rust-cache drops with the workspace's own build outputs, so that
+  every job on a GitHub runner would spend minutes in Zig again. The job saves it after its
+  build with this step's `path` and `key`, on main only and only when this missed. The script
+  files each archive under the sha256 of what it is built from and checks the archive's own
+  sha256 before it links it, so a cached archive can only be one the script itself put there:
+  this guards against corruption, not authenticity, the same trust as rust-cache's compiled
+  dependencies, which only main writes too. The key changes whenever the script's own key
+  can: the lock (the release, the patches and their results), build.rs and build/ (Zig's
+  arguments and environment), the Zig that install-zig pins, the optimize mode, and the host,
+  which is the target in every job here. Without that, a job would keep restoring an archive
+  the script no longer asks for, and never save the new one.
+
+inputs:
+  name:
+    description: >-
+      What the cache holds, in the key: one name for each set of profile directories, as
+      jobs that build the same ones share their archive.
+    required: true
+  path:
+    description: The ghostty-vt-cache directories to restore, one per line.
+    required: true
+
+outputs:
+  key:
+    description: The key to save the archive under.
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+  path:
+    description: The directories to save, as given.
+    value: ${{ inputs.path }}
+  cache-hit:
+    description: Whether the key was found.
+    value: ${{ steps.cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Restore the archive
+      id: cache
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: ${{ inputs.path }}
+        key: >-
+          ghostty-vt-archive-${{ inputs.name }}-${{ runner.os }}-${{ runner.arch }}-${{
+          env.OSO_GHOSTTY_VT_OPTIMIZE || 'ReleaseFast' }}-${{ hashFiles(
+          'crates/oso-term/ghostty-vt.lock', 'crates/oso-term/build.rs',
+          'crates/oso-term/build/**', '.github/actions/install-zig/action.yml') }}

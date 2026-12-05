@@ -113,6 +113,12 @@ jobs:
       - name: Turn off timer coalescing
         if: runner.os == 'macOS'
         run: sudo sysctl -w kern.timer.coalescing_enabled=0
+      # The archive Zig last built, which rust-cache drops (.github/actions, ADR 0021).
+      - id: ghostty-vt-archive
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: perf
+          path: target/perf-build/release/ghostty-vt-cache
       - name: Benchmark
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -120,6 +126,14 @@ jobs:
           else
             just perf target/perf/perf.json
           fi
+      # Only main writes the cache (ADR 0021). Saved after a failed benchmark too, as the build
+      # cache is, once the build has put an archive there.
+      - name: Save libghostty-vt's archive
+        if: ${{ !cancelled() && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && hashFiles('target/perf-build/release/ghostty-vt-cache/*/libghostty-vt.a') != '' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
       - name: Fetch the baseline
         env:
           GH_TOKEN: ${{ github.token }}
@@ -189,7 +203,24 @@ jobs:
         uses: $/.github/actions/install-zig
       - if: runner.os != 'Windows'
         uses: $/.github/actions/fetch-ghostty-vt
+      # The archive Zig last built, for the perf build and the dev build whose changes are timed:
+      # only builds before the timed ones run Zig (.github/actions, ADR 0021).
+      - id: ghostty-vt-archive
+        if: runner.os != 'Windows'
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: perf-debug
+          path: |
+            target/perf-build/release/ghostty-vt-cache
+            target/debug/ghostty-vt-cache
       - run: just build-time target/perf/build-time.json
+      # Only main writes the cache (ADR 0021), after a failed run too, as above.
+      - name: Save libghostty-vt's archive
+        if: ${{ !cancelled() && steps.ghostty-vt-archive.outputs.key != '' && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && hashFiles('target/perf-build/release/ghostty-vt-cache/*/libghostty-vt.a') != '' }}
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
       - name: Fetch the baseline
         env:
           GH_TOKEN: ${{ github.token }}
