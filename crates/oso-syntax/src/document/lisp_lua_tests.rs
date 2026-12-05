@@ -208,6 +208,32 @@ fn an_unclosed_long_bracket_runs_to_the_end() {
     }
 }
 
+/// A NUL byte is text in a long string or comment, as Lua strings may hold one: oso's copy reads
+/// on to the closer, where tree-sitter-lua 0.5.0's scanner stopped its search at a NUL.
+#[test]
+fn a_nul_byte_does_not_end_a_long_bracket() {
+    for (text, part, class) in [
+        ("x = [[a\0b]] local y = 1\n", "[[a\0b]]", String),
+        (
+            "--[==[ a\0b ]==] local y = 1\n",
+            "--[==[ a\0b ]==]",
+            Comment,
+        ),
+    ] {
+        let document = highlighted(Language::Lua, text);
+        let at = text.find(part).unwrap();
+        for byte in at..at + part.len() {
+            assert_eq!(
+                document.highlights().at(byte),
+                Some(class),
+                "{text:?} at {byte}"
+            );
+        }
+        let local = text.find("local").unwrap();
+        assert_eq!(document.highlights().at(local), Some(Keyword), "{text:?}");
+    }
+}
+
 #[test]
 fn lisp_and_lua_fences_take_their_grammars() {
     for tag in ["emacs-lisp", "elisp", "Emacs-Lisp"] {
