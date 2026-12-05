@@ -518,10 +518,22 @@ fmt-check:
     cargo fmt --all -- --check
 
 # Nothing here accepts a snapshot: a new, changed or pending one fails (ADR 0045).
+# oso-core and oso-syntax have no features, so `--all-features` builds the very same test
+# binaries for them: they run once (ADR 0032, ADR 0050). On macOS, `git` on PATH is often
+# /usr/bin/git, xcrun's shim, which more than doubles each git the tests start; they get the
+# git it would run instead, the same binary, and the shim where xcrun finds none (ADR 0050).
 # Run tests, with and without dev features (the control socket)
 test: snapshots-pending
-    INSTA_UPDATE=no INSTA_FORCE_PASS=0 cargo test --locked --workspace
-    INSTA_UPDATE=no INSTA_FORCE_PASS=0 cargo test --locked --workspace --all-features
+    set -e; \
+    if [ "$(uname -s)" = Darwin ] && [ "$(command -v git || true)" = /usr/bin/git ] \
+        && xcode-select -p >/dev/null 2>&1 && real=$(xcrun --find git 2>/dev/null) \
+        && [ -x "$real" ] && [ "$real" != /usr/bin/git ]; then \
+        git_dir=$(mktemp -d); trap 'rm -rf "$git_dir"' EXIT; \
+        ln -s "$real" "$git_dir/git"; PATH="$git_dir:$PATH"; export PATH; \
+    fi; \
+    export INSTA_UPDATE=no INSTA_FORCE_PASS=0; \
+    cargo test --locked --workspace; \
+    cargo test --locked --workspace --all-features --exclude oso-core --exclude oso-syntax
 
 # Fail if a snapshot is waiting for review. git also lists ignored files here.
 snapshots-pending:
@@ -555,7 +567,7 @@ test-time limit=test_budget_s:
     # A failed build shows in the timed run.
     set -euo pipefail
     cargo test --locked --workspace --no-run >/dev/null 2>&1 || true
-    cargo test --locked --workspace --all-features --no-run >/dev/null 2>&1 || true
+    cargo test --locked --workspace --all-features --exclude oso-core --exclude oso-syntax --no-run >/dev/null 2>&1 || true
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     # `time` is bash's keyword: macOS's date has no fractions of a second.
@@ -1387,7 +1399,7 @@ prune-target *args:
     units clippy -q --locked --workspace --all-targets --message-format=json -- -D warnings
     units clippy -q --locked --workspace --all-targets --all-features --message-format=json -- -D warnings
     units test -q --locked --workspace --no-run --message-format=json
-    units test -q --locked --workspace --all-features --no-run --message-format=json
+    units test -q --locked --workspace --all-features --exclude oso-core --exclude oso-syntax --no-run --message-format=json
     # And the builds of `just e2e` and, once it has run here, `just clippy-windows`.
     units test -q --locked -p oso --features dev --test e2e --no-run --message-format=json
     if [ -d "$target/x86_64-pc-windows-msvc" ]; then

@@ -249,6 +249,9 @@ on Linux with the dev features, so:
 it takes about 4.6 s today. CI runs it on Linux and warns past 60 s, where the
 same run takes about twice as long as on the Mac. A warning there never fails
 the build, and it is a reason to run `just test-time` on the Mac, which decides.
+The second run leaves out `oso-core` and `oso-syntax`, whose test binaries features cannot
+change, and on macOS the tests start the git that `/usr/bin/git`, xcrun's shim, would start
+([ADR 0050](adr/0050-test-quality-checks.md)).
 
 ## Testability by layer
 

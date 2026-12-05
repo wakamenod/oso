@@ -101,6 +101,16 @@ from CI can stand for a budget set on another machine.
   tests do fail it.
 - Only Linux: it is the quieter runner ([ADR 0046](0046-performance-regression-checks.md)),
   and one number to read is enough.
+- Two changes to `just test` count against the budget (2026-12-05), when the
+  run had grown to 126.8 s on the Mac:
+  - `oso-core` and `oso-syntax` run once, not in both feature runs: their test
+    binaries are the same in both ([ADR 0032](0032-control-socket-transport.md)).
+  - On macOS, where `git` on `PATH` is `/usr/bin/git`, xcrun's shim, the tests
+    get the git the shim would start, through a temporary directory put first on
+    `PATH`. The tests start thousands of gits, for their fixtures and in the
+    code under test, and the shim more than doubles each one under load. The
+    `oso` binary's tests took 16–26 s instead of 34–41 s. Without xcrun or a
+    developer directory, the shim stays.
 
 ### Docs-only changes
 
