@@ -398,8 +398,8 @@ impl Run {
             self.old_below = self.old_below.saturating_sub(splice.len);
             self.new_below = self.new_below.saturating_sub(new_len);
             let removed = (!range.is_empty()).then(|| text.slice(range.clone()));
-            let edit = splice.text.replace_in(text, range);
-            sync(text, display, &edit, wraps);
+            let edit = splice.text.replace_in(text, range.clone());
+            sync(text, display, (&edit, range, new_len), wraps);
             let after = edit.new.end.saturating_sub(start + new_len);
             let work = SPLICE_WORK + new_len;
             budget.spend(work);
@@ -429,8 +429,8 @@ impl Run {
                 };
                 if !range.is_empty() {
                     piece.removed = Some(text.slice(range.clone()));
-                    let edit = text.replace(range, "");
-                    sync(text, display, &edit, wraps);
+                    let edit = text.replace(range.clone(), "");
+                    sync(text, display, (&edit, range, 0), wraps);
                     self.piece = Some(Piece {
                         rebuilt: edit.new.start,
                         after: edit.new.end.saturating_sub(start),
@@ -450,7 +450,7 @@ impl Run {
         put.extend(source.chunks_in_range(piece.put..end));
         let at = start + piece.put;
         let edit = text.replace(at..at, &put);
-        sync(text, display, &edit, wraps);
+        sync(text, display, (&edit, at..at, put.len()), wraps);
         piece.rebuilt = piece.rebuilt.min(edit.new.start);
         piece.after = piece.after.max(edit.new.end.saturating_sub(at + put.len()));
         piece.put += put.len();

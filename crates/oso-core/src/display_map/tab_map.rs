@@ -17,12 +17,11 @@
 use std::ops::Range;
 use std::sync::Arc;
 
-use super::DisplayCluster;
 use super::cell::{CellKind, Clusters, TabWidth, holds_bidi_control};
 use super::checkpoints::{self, Checkpoint, Kept, clusters_from};
 use crate::decode::InvalidBytes;
 use crate::rope::{Rope, RopeEdit};
-use crate::sum_tree::{Bias, Cursor, Dimension, Item, SumTree, Summary};
+use crate::sum_tree::{Bias, Dimension, Item, SumTree, Summary};
 
 /// A row and a cell column after tab expansion.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -498,102 +497,18 @@ impl TabMap {
             | CellKind::Control(_)
             | CellKind::Invisible(_)
             | CellKind::PastLimit(_)
-            | CellKind::InvalidByte(_) => {
+            | CellKind::InvalidByte(_)
+            | CellKind::Placeholder => {
                 point.column = point.column.saturating_add(cells);
             }
-        }
-    }
-
-    /// The clusters of `start.row`, from the one at `start.column` to the
-    /// end of the row.
-    pub fn clusters(&self, start: TabPoint) -> RowClusters<'_> {
-        let (offset, point, past_limit_until) = self.locate(start, Bias::Left);
-        let mut cursor = self.tree.cursor::<usize>();
-        cursor.seek(&offset, Bias::Right);
-        let base = *cursor.start();
-        let clusters = match cursor.item() {
-            // Chunks end on grapheme cluster boundaries, and a grapheme cluster
-            // longer than a chunk is measured piece by piece, so the chunk is
-            // all the context a cluster needs. The scan says if `offset` is past
-            // a limit.
-            Some(item) => Clusters::with_invalid_from(
-                &item.text,
-                base,
-                offset - base,
-                past_limit_until.saturating_sub(base),
-                &self.invalid,
-            ),
-            None => Clusters::new(""),
-        };
-        RowClusters {
-            cursor,
-            clusters,
-            base,
-            column: point.column,
-            tab_width: self.tab_width,
-            invalid: &self.invalid,
-            done: false,
         }
     }
 }
 
 mod reader;
+mod rows;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use reader::{Piece, PiecesAfter, PiecesBefore};
-
-/// Iterates over the clusters of one row. See [`TabMap::clusters`].
-pub struct RowClusters<'a> {
-    cursor: Cursor<'a, TabChunk, usize>,
-    clusters: Clusters<'a>,
-    /// The buffer offset where `clusters` starts.
-    base: usize,
-    column: usize,
-    tab_width: TabWidth,
-    invalid: &'a InvalidBytes,
-    done: bool,
-}
-
-impl<'a> Iterator for RowClusters<'a> {
-    type Item = DisplayCluster<'a>;
-
-    fn next(&mut self) -> Option<DisplayCluster<'a>> {
-        if self.done {
-            return None;
-        }
-        loop {
-            if let Some((index, text, kind, cells)) = self.clusters.next() {
-                let cells = match kind {
-                    CellKind::LineBreak => {
-                        self.done = true;
-                        return None;
-                    }
-                    CellKind::Tab => self.tab_width.next_stop(self.column) - self.column,
-                    CellKind::Text
-                    | CellKind::Control(_)
-                    | CellKind::Invisible(_)
-                    | CellKind::PastLimit(_)
-                    | CellKind::InvalidByte(_) => cells,
-                };
-                let cluster = DisplayCluster {
-                    offset: self.base + index,
-                    column: self.column,
-                    cells,
-                    text,
-                    kind,
-                    whitespace: false,
-                };
-                self.column = self.column.saturating_add(cells);
-                return Some(cluster);
-            }
-            self.cursor.next();
-            let Some(item) = self.cursor.item() else {
-                self.done = true;
-                return None;
-            };
-            self.base = *self.cursor.start();
-            self.clusters = Clusters::with_invalid(&item.text, self.base, self.invalid);
-        }
-    }
-}
+pub use rows::RowClusters;

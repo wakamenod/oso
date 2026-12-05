@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 6ded02cfc458411ac6ba8023ec3f5a718c8b7057b7ccf960e854cf0b0ccf5705 # shrinks to text = "a日\naaa\n\naa\naa\n日a\n日aa\n日a日日a日", ops = [Fold(6554472281272595316, 3693109223249632), Edit(4327058660325356844, 1, "")]

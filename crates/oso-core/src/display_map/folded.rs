@@ -1,0 +1,353 @@
+//! Display lines over folds (ADR 0229, 1): what the [`DisplaySnapshot`]'s points, columns and
+//! clusters are once folds hide text. A display line is a buffer line with each run of hidden
+//! text that starts on it, and the rest of the line the run ends on, joined to it; the run
+//! shows as its placeholder's cells. The pieces of buffer lines between runs are read from
+//! the [`TabMap`](super::TabMap), each from the column the pieces before it give, so that a
+//! tab after a placeholder goes to the next stop of the display column, as in Emacs.
+//!
+//! Must not depend on: `selection`, `buffer`, `window` or other editor state.
+//!
+//! Without folds, none of this runs: the snapshot reads the TabMap as before.
+
+use std::ops::Range;
+
+use super::tab_map::{RowClusters, TabPoint};
+use super::{CellKind, Clusters, DisplayCluster, DisplayPoint, DisplaySnapshot};
+use crate::sum_tree::Bias;
+
+/// A run of hidden text, folds that touch joined, as it shows: its ends on clusters' starts,
+/// its first fold's placeholder and the placeholder's cells.
+#[derive(Clone, Debug)]
+struct Run<'a> {
+    range: Range<usize>,
+    placeholder: &'a str,
+    cells: usize,
+}
+
+/// A stretch of a display line that shows: from `start`, a cluster's start at display column
+/// `column`, to `end`, the start of `run`, or the end of the buffer line with no run.
+#[derive(Clone, Debug)]
+struct Segment<'a> {
+    start: usize,
+    column: usize,
+    /// `start`'s column on its buffer line.
+    tab_column: usize,
+    /// `start`'s buffer line.
+    line: usize,
+    end: usize,
+    run: Option<Run<'a>>,
+}
+
+/// The cells `placeholder` takes.
+fn cells_of(placeholder: &str) -> usize {
+    Clusters::new(placeholder)
+        .map(|(_, _, _, cells)| cells)
+        .sum()
+}
+
+impl DisplaySnapshot {
+    /// Whether any fold hides text, so that display lines are not buffer lines.
+    pub(super) fn has_folds(&self) -> bool {
+        self.folds.count() > 0
+    }
+
+    /// The display line `offset` is on, with folds.
+    pub(super) fn folded_line_of(&self, offset: usize) -> usize {
+        self.folds.line_of(offset, &self.tab_map)
+    }
+
+    /// The number of display lines, with folds.
+    pub(super) fn folded_line_count(&self) -> usize {
+        self.folds.line_count(&self.tab_map)
+    }
+
+    /// The first run of hidden text at or after `at`, a cluster's start that shows, that
+    /// starts on `at`'s buffer line `line`.
+    fn run_after(&self, at: usize, line: usize) -> Option<Run<'_>> {
+        let fold = self.folds.folds_in(at..self.len()).next()?;
+        if fold.range.start < at || self.tab_map.to_tab_point(fold.range.start).row != line {
+            return None;
+        }
+        let run = self.folds.run_at(fold.range.start, false)?;
+        // Text that an edit joined to a fold's edge into one cluster hides with it.
+        let start = self.tab_map.cluster_at(run.range.start).0;
+        let end = match self.tab_map.cluster_at(run.range.end) {
+            (start, _) if start == run.range.end => start,
+            (_, end) => end,
+        };
+        Some(Run {
+            range: start..end,
+            placeholder: run.placeholder,
+            cells: cells_of(run.placeholder),
+        })
+    }
+
+    /// The segment that starts at `start`, a cluster's start that shows, at display column
+    /// `column`.
+    fn segment(&self, start: usize, column: usize) -> Segment<'_> {
+        let point = self.tab_map.to_tab_point(start);
+        let run = self.run_after(start, point.row);
+        let end = run.as_ref().map_or_else(
+            || {
+                self.tab_map
+                    .to_offset(TabPoint::new(point.row, usize::MAX), Bias::Left)
+            },
+            |run| run.range.start,
+        );
+        Segment {
+            start,
+            column,
+            tab_column: point.column,
+            line: point.row,
+            end,
+            run,
+        }
+    }
+
+    /// The first segment of display line `line`, which must be one.
+    fn first_segment(&self, line: usize) -> Segment<'_> {
+        self.segment(self.folds.line_start(line, &self.tab_map), 0)
+    }
+
+    /// The segment after `segment`'s run, if it has one.
+    fn next_segment<'a>(&'a self, segment: &Segment<'a>) -> Option<Segment<'a>> {
+        let run = segment.run.as_ref()?;
+        let column = self.column_in(segment, run.range.start) + run.cells;
+        Some(self.segment(run.range.end, column))
+    }
+
+    /// The display column of `offset`, a cluster's start in `segment` or its end.
+    fn column_in(&self, segment: &Segment<'_>, offset: usize) -> usize {
+        if offset <= segment.start {
+            segment.column
+        } else if segment.tab_column == segment.column {
+            self.tab_map.to_tab_point(offset).column
+        } else {
+            self.tab_map
+                .column_after(segment.start, segment.column, offset)
+        }
+    }
+
+    /// The offset in `segment` at display column `column`, at least its start's, as
+    /// [`DisplaySnapshot::display_point_to_offset`] gives it: a column past the segment gives
+    /// its end, and one inside a cluster of several cells its start or its end by `bias`.
+    /// O(log n) without a shift of the columns, O(log² n) with one.
+    fn offset_in(&self, segment: &Segment<'_>, column: usize, bias: Bias) -> usize {
+        if segment.tab_column == segment.column {
+            let point = TabPoint::new(segment.line, column);
+            return self.tab_map.to_offset(point, bias).min(segment.end);
+        }
+        // The last cluster whose column is at most `column`: the column grows with the offset.
+        let (mut low, mut high) = (segment.start, segment.end);
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            let at = self.tab_map.cluster_at(middle).0;
+            if self.column_in(segment, at) <= column {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        let at = self.tab_map.cluster_at(low).0;
+        if at >= segment.end || self.column_in(segment, at) == column {
+            return at;
+        }
+        match bias {
+            Bias::Left => at,
+            Bias::Right => self.tab_map.cluster_at(at + 1).1.min(segment.end),
+        }
+    }
+
+    /// [`DisplaySnapshot::offset_to_display_point`] with folds: an offset a fold hides gives
+    /// the point of its run's start, and the run's end the point after its placeholder.
+    pub(super) fn folded_point(&self, offset: usize) -> DisplayPoint {
+        let offset = offset.min(self.len());
+        let line = self.folded_line_of(offset);
+        let mut segment = self.first_segment(line);
+        loop {
+            let Some(run) = segment.run.as_ref().filter(|_| offset >= segment.end) else {
+                let at = self.tab_map.cluster_at(offset).0.min(segment.end);
+                return DisplayPoint::new(line, self.column_in(&segment, at));
+            };
+            if offset < run.range.end {
+                return DisplayPoint::new(line, self.column_in(&segment, run.range.start));
+            }
+            match self.next_segment(&segment) {
+                Some(next) => segment = next,
+                None => unreachable!("a segment with a run has one after it"),
+            }
+        }
+    }
+
+    /// [`DisplaySnapshot::display_point_to_offset`] with folds: a column on a placeholder's
+    /// first cell gives its run's start, and one on its other cells its start or its end by
+    /// `bias`. An empty placeholder takes no column: its column gives the run's end.
+    pub(super) fn folded_offset(&self, point: DisplayPoint, bias: Bias) -> usize {
+        if point.row >= self.folded_line_count() {
+            return self.len();
+        }
+        let mut segment = self.first_segment(point.row);
+        loop {
+            let Some(run) = segment.run.clone() else {
+                return self.offset_in(&segment, point.column, bias);
+            };
+            let column = self.column_in(&segment, run.range.start);
+            if point.column < column {
+                return self.offset_in(&segment, point.column, bias);
+            }
+            if point.column == column && run.cells > 0 {
+                return run.range.start;
+            }
+            if point.column < column + run.cells {
+                return match bias {
+                    Bias::Left => run.range.start,
+                    Bias::Right => run.range.end,
+                };
+            }
+            segment = self.segment(run.range.end, column + run.cells);
+        }
+    }
+
+    /// [`DisplaySnapshot::clusters`] with folds.
+    pub(super) fn folded_clusters(&self, start: DisplayPoint) -> FoldedClusters<'_> {
+        if start.row >= self.folded_line_count() {
+            return FoldedClusters::done(self);
+        }
+        let mut segment = self.first_segment(start.row);
+        loop {
+            let Some(run) = segment.run.clone() else {
+                return FoldedClusters::text(self, segment, start.column);
+            };
+            let column = self.column_in(&segment, run.range.start);
+            if start.column < column {
+                return FoldedClusters::text(self, segment, start.column);
+            }
+            if start.column < column + run.cells {
+                return FoldedClusters {
+                    snapshot: self,
+                    text: None,
+                    until: segment.end,
+                    run: Some((run, column)),
+                    placeholder: None,
+                    from_column: start.column,
+                };
+            }
+            segment = self.segment(run.range.end, column + run.cells);
+        }
+    }
+}
+
+/// The clusters of a display line with folds, from a column on: the buffer's, and for each
+/// run of hidden text, its placeholder's as [`CellKind::Placeholder`] clusters at the run's
+/// start. See [`DisplaySnapshot::clusters`].
+pub(super) struct FoldedClusters<'a> {
+    snapshot: &'a DisplaySnapshot,
+    /// The current segment's clusters, if it is not done.
+    text: Option<RowClusters<'a>>,
+    /// Where the current segment ends.
+    until: usize,
+    /// The run after the current segment, and its column.
+    run: Option<(Run<'a>, usize)>,
+    /// The placeholder's clusters being given, and the next one's column.
+    placeholder: Option<(Clusters<'a>, usize)>,
+    /// The column clusters that end at or before it are left out from, for a start inside
+    /// a placeholder.
+    from_column: usize,
+}
+
+impl<'a> FoldedClusters<'a> {
+    /// A buffer line's clusters, `clusters`, with no folds.
+    pub(super) fn plain(snapshot: &'a DisplaySnapshot, clusters: RowClusters<'a>) -> Self {
+        Self {
+            text: Some(clusters),
+            ..Self::done(snapshot)
+        }
+    }
+
+    fn done(snapshot: &'a DisplaySnapshot) -> Self {
+        Self {
+            snapshot,
+            text: None,
+            until: 0,
+            run: None,
+            placeholder: None,
+            from_column: 0,
+        }
+    }
+
+    /// From the cluster at `column` in `segment`.
+    fn text(snapshot: &'a DisplaySnapshot, segment: Segment<'a>, column: usize) -> Self {
+        let at = snapshot.offset_in(&segment, column, Bias::Left);
+        let run = segment.run.clone().map(|run| {
+            let column = snapshot.column_in(&segment, run.range.start);
+            (run, column)
+        });
+        Self {
+            snapshot,
+            text: Some(snapshot.clusters_at(at, snapshot.column_in(&segment, at))),
+            until: segment.end,
+            run,
+            placeholder: None,
+            from_column: 0,
+        }
+    }
+}
+
+impl DisplaySnapshot {
+    /// The TabMap's clusters from `at`, a cluster's start, its column set to `column`.
+    fn clusters_at(&self, at: usize, column: usize) -> RowClusters<'_> {
+        self.tab_map
+            .clusters(self.tab_map.to_tab_point(at))
+            .at_column(column)
+    }
+}
+
+impl<'a> Iterator for FoldedClusters<'a> {
+    type Item = DisplayCluster<'a>;
+
+    fn next(&mut self) -> Option<DisplayCluster<'a>> {
+        loop {
+            if let Some(text) = &mut self.text {
+                match text.next() {
+                    Some(cluster) if self.run.is_none() || cluster.offset < self.until => {
+                        return Some(cluster);
+                    }
+                    _ => self.text = None,
+                }
+            }
+            let (run, column) = self.run.as_ref()?;
+            let (clusters, at) = self
+                .placeholder
+                .get_or_insert_with(|| (Clusters::new(run.placeholder), *column));
+            if let Some((_, text, _, cells)) = clusters.next() {
+                let cluster = DisplayCluster {
+                    offset: run.range.start,
+                    column: *at,
+                    cells,
+                    text,
+                    kind: CellKind::Placeholder,
+                    whitespace: false,
+                };
+                *at += cells;
+                if cluster.column + cells <= self.from_column && cells > 0 {
+                    continue;
+                }
+                return Some(cluster);
+            }
+            // The text after the run.
+            let (column, end) = (*at, run.range.end);
+            let segment = self.snapshot.segment(end, column);
+            self.text = Some(self.snapshot.clusters_at(end, column));
+            self.until = segment.end;
+            self.run = segment.run.clone().map(|run| {
+                let column = self.snapshot.column_in(&segment, run.range.start);
+                (run, column)
+            });
+            self.placeholder = None;
+            self.from_column = 0;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
