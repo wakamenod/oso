@@ -1972,6 +1972,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   Chromium guard that takes a self-responsible process for Chrome, and without the key macOS
   ends oso. The bundle's text tells the person to refuse; Web Bluetooth, digital credentials
   and Web Serial, the other ways a page reaches Bluetooth, are off (ADR 0206, "Bluetooth").
+  The local network has a text naming its one use, pages the person opens there; another
+  site's requests and WebRTC to it ask Chromium, which oso refuses. WebUSB, WebHID and Web
+  Share are off (ADR 0206, "Devices and the local network").
   JavaScript dialogs and HTTP
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
   person answers (B4e): they open only while the page is selected and oso has the keyboard,

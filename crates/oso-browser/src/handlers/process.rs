@@ -51,6 +51,18 @@ const EXTENSION_SWITCHES: [&str; 2] = ["load-extension", "disable-extensions-exc
 /// The switch that turns every extension off, when oso loads none.
 const NO_EXTENSIONS: &str = "disable-extensions";
 
+/// The switches that turn Web Bluetooth off in the browser process too, by Chromium's kill
+/// switch for its permission, a field trial forced with its parameter (ADR 0206, "Devices and
+/// the local network"). Any such switch from elsewhere is dropped first, as neither is on the
+/// list.
+const BLUETOOTH_KILL_SWITCH: [(&str, &str); 2] = [
+    ("force-fieldtrials", "PermissionsKillSwitch/oso"),
+    (
+        "force-fieldtrial-params",
+        "PermissionsKillSwitch.oso:Bluetooth/blocked",
+    ),
+];
+
 /// The extension switches oso adds, with their values, for `dirs`, the directories of those it
 /// loads joined by commas, or none.
 fn extension_switches(dirs: Option<&str>) -> Vec<(&'static str, Option<&str>)> {
@@ -65,33 +77,45 @@ fn extension_switches(dirs: Option<&str>) -> Vec<(&'static str, Option<&str>)> {
 const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 
 /// Features oso turns off: the media router looks for devices on the local network, which
-/// macOS asks the person about, and Web Serial lists Bluetooth serial ports, which reaches
-/// Bluetooth (ADR 0206, "Bluetooth"). The rest reach Google with no page asking (ADR 0206,
-/// "What CEF reaches on its own"): a preconnect to the default search engine, the network time
-/// query, and AI Mode's eligibility check.
+/// macOS asks the person about, Web Serial lists Bluetooth serial ports, which reaches
+/// Bluetooth (ADR 0206, "Bluetooth"), and WebUSB and WebHID reach devices oso's browser has no
+/// use for (ADR 0206, "Devices and the local network"). The rest reach Google with no page
+/// asking (ADR 0206, "What CEF reaches on its own"): a preconnect to the default search engine,
+/// the network time query, and AI Mode's eligibility check.
 const DISABLED_FEATURES: &[&str] = &[
     "MediaRouter",
     "DialMediaRouteProvider",
     "WebSerialAPI",
+    "WebUSB",
+    "WebHID",
     "PreconnectToSearch",
     "NetworkTimeServiceQuerying",
     "AimEnabled",
 ];
 
-/// The page APIs oso takes out of Blink, so that no page reaches Bluetooth through them (ADR
-/// 0206, "Bluetooth"): Web Bluetooth, and digital credentials, whose cross-device flow uses
-/// Bluetooth as WebAuthn's hybrid transport does.
+/// The page APIs oso takes out of Blink: Web Bluetooth, and digital credentials, whose
+/// cross-device flow uses Bluetooth as WebAuthn's hybrid transport does, so that no page
+/// reaches Bluetooth through them (ADR 0206, "Bluetooth"); WebUSB; and Web Share, which opens
+/// macOS's share sheet (ADR 0206, "Devices and the local network").
 const DISABLED_BLINK_FEATURES: &[&str] = &[
     "WebBluetooth",
     "WebIdentityDigitalCredentials",
     "WebIdentityDigitalCredentialsCreation",
+    "WebUSB",
+    "WebShare",
 ];
+
+/// Features oso turns on: Chromium's local network checks for WebRTC, so that a page's WebRTC
+/// connection to the local network asks, as its other requests there do, and oso refuses
+/// (ADR 0206, "Devices and the local network").
+const ENABLED_FEATURES: &[&str] = &["LocalNetworkAccessChecksWebRTC"];
 
 /// The switches whose value oso adds names to, with those names: what the line held before
 /// stays, oso's come after it.
-const NAME_LISTS: [(&str, &[&str]); 2] = [
+const NAME_LISTS: [(&str, &[&str]); 3] = [
     ("disable-features", DISABLED_FEATURES),
     ("disable-blink-features", DISABLED_BLINK_FEATURES),
+    ("enable-features", ENABLED_FEATURES),
 ];
 
 /// The value of a name-list switch that held `before`, with oso's `names` added.
@@ -227,6 +251,11 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
             None => unsafe { append(line, &name.as_cef()) },
         }
     }
+    for (name, value) in BLUETOOTH_KILL_SWITCH {
+        let (name, value) = (CefText::new(name), CefText::new(value));
+        // SAFETY: as above.
+        unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+    }
     for (switch, names) in NAME_LISTS {
         let name = CefText::new(switch);
         // SAFETY: as above; CEF gives a string to be freed by its taker.
@@ -353,7 +382,10 @@ fn delay(ms: i64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use super::{MOCK_KEYCHAIN, NAME_LISTS, added, delay, extension_switches, kept, with_names};
+    use super::{
+        BLUETOOTH_KILL_SWITCH, MOCK_KEYCHAIN, NAME_LISTS, added, delay, extension_switches, kept,
+        with_names,
+    };
 
     /// The names oso adds to the switch `switch`.
     fn names_of(switch: &str) -> &'static [&'static str] {
@@ -384,18 +416,65 @@ mod tests {
     }
 
     #[test]
+    fn the_device_apis_oso_has_no_use_for_are_off() {
+        // ADR 0206, "Devices and the local network".
+        for feature in ["WebUSB", "WebHID"] {
+            assert!(names_of("disable-features").contains(&feature), "{feature}");
+        }
+        for api in ["WebUSB", "WebShare"] {
+            assert!(names_of("disable-blink-features").contains(&api), "{api}");
+        }
+        let webrtc = "LocalNetworkAccessChecksWebRTC";
+        assert!(names_of("enable-features").contains(&webrtc));
+    }
+
+    #[test]
+    fn web_bluetooth_is_off_in_the_browser_process_too() {
+        // Chromium's kill switch for Web Bluetooth's permission, read by
+        // `ChromeBluetoothDelegate::AllowWebBluetooth`: the trial forced, and its parameter.
+        let [(trials, trial), (params, param)] = BLUETOOTH_KILL_SWITCH;
+        assert_eq!(
+            (trials, params),
+            ("force-fieldtrials", "force-fieldtrial-params")
+        );
+        let group = trial.strip_prefix("PermissionsKillSwitch/").unwrap();
+        assert_eq!(
+            param,
+            format!("PermissionsKillSwitch.{group}:Bluetooth/blocked")
+        );
+        // From elsewhere, each is dropped before oso's are added.
+        assert!(!kept(trials, true) && !kept(params, true));
+    }
+
+    /// The usage text `Info.plist` gives for `key`, if it has one.
+    fn usage_text(key: &str) -> Option<&'static str> {
+        let plist = include_str!("../../../../packaging/macos/Info.plist");
+        let key = format!("<key>{key}</key>");
+        let after = plist.split_once(&key).map(|(_, after)| after.trim_start());
+        after
+            .and_then(|after| after.strip_prefix("<string>"))
+            .and_then(|after| after.split_once("</string>"))
+            .map(|(text, _)| text)
+    }
+
+    #[test]
     fn the_bundle_lets_macos_ask_about_bluetooth() {
         // WebAuthn's hybrid transport still asks macOS for Bluetooth, as no switch stops it;
         // without a usage text macOS ends oso when it does (ADR 0206, "Bluetooth").
-        let plist = include_str!("../../../../packaging/macos/Info.plist");
-        let key = "<key>NSBluetoothAlwaysUsageDescription</key>";
-        let after = plist.split_once(key).map(|(_, after)| after.trim_start());
-        let text = after
-            .and_then(|after| after.strip_prefix("<string>"))
-            .and_then(|after| after.split_once("</string>"))
-            .map(|(text, _)| text);
+        let text = usage_text("NSBluetoothAlwaysUsageDescription");
         assert!(
             text.is_some_and(|text| text.contains("does not use Bluetooth")),
+            "{text:?}"
+        );
+    }
+
+    #[test]
+    fn the_bundle_says_what_the_local_network_is_for() {
+        // A page on the local network, or a page's WebRTC, makes macOS ask about it, and its
+        // question names oso's one use (ADR 0206, "Devices and the local network").
+        let text = usage_text("NSLocalNetworkUsageDescription");
+        assert!(
+            text.is_some_and(|text| text.contains("pages you open on it")),
             "{text:?}"
         );
     }
