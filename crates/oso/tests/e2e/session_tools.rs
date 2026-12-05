@@ -287,9 +287,8 @@ impl Bridge {
     /// As [`Bridge::call`], for a call that may wait for the person's answer: called again,
     /// as an agent does, while the channel says the person is busy, typing or so (ADR 0085),
     /// for at most [`DEADLINE`]. Returns the id of the call that was not refused so, once
-    /// `app` asks an agent's question or the call has a reply. On Xvfb, oso's last IME change
-    /// can reach it as the IME's end long after it was made, with the next event of the window
-    /// system, which counts as typing: no sleep before the call keeps it from that.
+    /// `app` asks an agent's question or the call has a reply. A slow machine can hold the keys
+    /// sent before it as the person's typing however long the flow sleeps first.
     pub(super) fn call_when_free(&mut self, app: &mut App, name: &str, arguments: &Value) -> u64 {
         let deadline = Instant::now() + DEADLINE;
         loop {
@@ -338,14 +337,14 @@ fn hosted_with_readme(flow: &Flow) -> (App, Bridge, Value) {
 }
 
 /// Waits for the question an agent's call on `bridge` asks, and answers it with `key` as the
-/// person once it takes an answer, again while it refuses one. One that does not come fails
-/// with what was asked instead, the echo area and what the bridge said, which tell a call that
-/// never reached the app from another question.
+/// person once it takes an answer. One that does not come fails with what was asked instead,
+/// the echo area and what the bridge said, which tell a call that never reached the app from
+/// another question.
 ///
-/// On X11, winit holds its report that oso turned the IME off as the question opened until the
-/// next X event, which may be a finished session's urgency hint, hundreds of milliseconds
-/// later: the report counts as typing and restarts the question's quiet moment, so a fixed
-/// wait from its opening is not enough. A refused key answers nothing and restarts the wait.
+/// Nothing restarts the question's quiet moment once it takes an answer: on X11, winit holds
+/// its report that oso turned the IME off as the question opened until the next X event, which
+/// may be a finished session's urgency hint hundreds of milliseconds later, but oso's own end
+/// of the IME is no typing (ADR 0085).
 pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
     let deadline = Instant::now() + DEADLINE;
     let state = loop {
@@ -362,18 +361,12 @@ pub(super) fn answer(app: &mut App, bridge: &Bridge, key: &str) -> String {
         );
         thread::sleep(Duration::from_millis(100));
     };
-    for _ in 0..3 {
-        app.wait_for("the agent's question to take an answer", |state| {
-            // Null for a question the agent did not cause, which takes one at once.
-            state["agent_question"]["takes_answer"] != false
-        });
-        match app.try_call("send-keys", Some(json!({ "keys": key }))) {
-            Ok(_) => return asks(&state).unwrap_or_default(),
-            Err(why) if why.contains("takes no answer yet") => {}
-            Err(why) => panic!("{why}"),
-        }
-    }
-    panic!("the agent's question took no {key}, sent three times as it took answers");
+    app.wait_for("the agent's question to take an answer", |state| {
+        // Null for a question the agent did not cause, which takes one at once.
+        state["agent_question"]["takes_answer"] != false
+    });
+    app.send_keys(key);
+    asks(&state).unwrap_or_default()
 }
 
 #[test]

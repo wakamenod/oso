@@ -270,12 +270,14 @@ impl App {
         }
 
         // A key, the input method, the wheel or the mouse holds CEF's start back (ADR 0206,
-        // B5c); a move of the pointer that did nothing returns before it counts.
+        // B5c); a move of the pointer that did nothing returns before it counts, and oso's own
+        // turning the IME off is no input of the person's.
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        let input = matches!(
-            event,
-            Event::Key(_) | Event::Ime(_) | Event::Wheel { .. } | Event::Mouse(_)
-        );
+        let input = match &event {
+            Event::Key(_) | Event::Wheel { .. } | Event::Mouse(_) => true,
+            Event::Ime(ime) => self.persons_ime_event(ime),
+            _ => false,
+        };
         match event {
             // ---- Close window ----
             Event::CloseRequested => self.close_requested(event_loop),
