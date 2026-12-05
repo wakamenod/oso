@@ -2,9 +2,9 @@
 //! buffer's text after its commit's columns, with its unsaved and uncommitted lines saying so;
 //! `v` hides and shows the columns; `RET` goes to the line in the file; an edit of the file
 //! marks the annotation stale, and the person's save reads it again while it is shown. From
-//! step 2, `p`, `n`, `a`, `j` and `w` move between the file's revisions, `l` shows a line's
+//! step 2, `p`, `n`, `a`, `j` and `w` move between the file's revisions, `L` shows a line's
 //! commit in the graph and `D` reviews it; from step 3 `f` shows the file as a line's commit
-//! holds it.
+//! holds it; from step 4 `l` shows the file's log from a line's commit.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The reading, the
 //! text and the keys have their own tests.
@@ -170,8 +170,8 @@ fn an_annotation_moves_between_revisions_and_shows_a_lines_commit() {
     });
     app.send_keys("M-< C-n j");
     modeline_with(&mut app, "the line's revision", &format!("at {second}"));
-    // `l` shows the line's commit in the graph.
-    app.send_keys("l");
+    // `L` shows the line's commit in the repository's graph.
+    app.send_keys("L");
     app.wait_for("the graph", |state| {
         state["buffer"]["name"] == "*graph: proj-git*"
     });
@@ -179,6 +179,17 @@ fn an_annotation_moves_between_revisions_and_shows_a_lines_commit() {
         rows.get(1).is_some_and(|row| row.contains(" second "))
     });
     assert!(graph[0].starts_with("Commits of "), "{graph:?}");
+    // `l` shows the file's log from it, in the same buffer.
+    app.send_keys("q");
+    app.wait_for("the annotation", |state| {
+        state["buffer"]["name"] == "*annotate: a.txt*"
+    });
+    app.send_keys("M-< C-n l");
+    let log = rows_until(&mut app, |rows| {
+        rows.first()
+            .is_some_and(|row| row.starts_with("Commits of a.txt from "))
+    });
+    assert!(log[1].contains(" second "), "{log:?}");
     // `D` reviews it.
     app.send_keys("q");
     app.wait_for("the annotation", |state| {

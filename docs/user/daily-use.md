@@ -932,9 +932,10 @@ annotates the file as a revision you name holds it. There `RET` goes to the line
 `v` hides or shows the columns, `g` reads it again and `q` leaves it. Once you edit the file the
 annotation is marked stale, and saving reads it again. `p` and `n` step to the previous and the
 next revision of the file, following renames, `a` to the revision before the line's commit,
-`j` to the line's commit and `w` back to your text; `l` shows the line's commit in the graph,
-`d` or `=` reviews it for this file and `D` for all its files; `f` shows the file as the line's
-commit holds it, read-only, at that line.
+`j` to the line's commit and `w` back to your text; `l` shows the file's log from the line's
+commit, following renames, as Emacs's `l` does, and `L` the line's commit in the repository's
+graph; `d` or `=` reviews it for this file and `D` for all its files; `f` shows the file as the
+line's commit holds it, read-only, at that line.
 
 In the graph, `RET` reviews the commit at point, `w` copies its id, `a` shows every ref or the
 branch again, `g` reads it again, `n` and `p` move a line, and `q` leaves it. `m` marks a commit,

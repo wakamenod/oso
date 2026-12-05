@@ -836,8 +836,12 @@ would be. `C-u C-x v g` annotates a revision read in a prompt.
 - Revisions (step 2): `p` and `n` the previous and the next revision that changed the file,
   following renames, with a prefix argument that many; `a` the revision before the line's
   commit; `j` the line's commit; `w` the buffer's text again; each in the same buffer, point on
-  the same line, the modeline saying `at ID`. `l` shows the graph from the line's commit, `d`
+  the same line, the modeline saying `at ID`. `L` shows the graph from the line's commit, `d`
   and `=` review it filtered to the file, `D` review all its files.
+- `l` (step 4) shows the file's log in the project's `*graph: NAME*`: the commits that changed
+  it from the line's commit, newest first, following its renames, under `Commits of NAME from
+  ID, following its renames`, in one lane, point on the line's commit. The graph's keys work on
+  its rows; `a` shows every ref instead.
 - `f` (step 3) shows the file as the line's commit holds it in `*NAME at ID*`, read-only and
   highlighted as its name says, at the line's line there; past 8 MiB or binary it says so. The
   buffer goes once no window shows it.

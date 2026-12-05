@@ -13,6 +13,7 @@
 //!   starts again from the first page.
 //! - A page that adds no commit, past the graph's most, or one whose single record is past what
 //!   a page reads, ends the paging; a page asked when none can be read is answered at once.
+//! - A file's log (ADR 0209) reads with `--follow` and draws one lane, its rows in git's order.
 //! - Only the latest read is answered: a read asked while one is under way replaces it.
 //! - A page that panics leaves the thread as it was at its start, and says so.
 
@@ -27,14 +28,20 @@ use super::write::{Laid, Text};
 use super::{MAX_COMMITS, MAX_PAGE, PAGE, args, date, parse};
 use crate::dired::Offsets;
 use crate::git::{Git, TrustedRoot};
-use crate::vcs::read::{find, hooks_dir};
+use crate::vcs::read::{find, hooks_dir, set};
+
+/// The one lane of a file's log, which no commit's id, all hex, can be.
+const FILE_LANE: &str = "file";
 
 /// What the thread is asked.
 pub(crate) enum GraphRequest {
-    /// Read the first page of `refs` again, under the heading `title`.
+    /// Read the first page of `refs` again, under the heading `title`; with `follow`, only
+    /// the commits that changed the file git names so in the first ref, following its renames
+    /// (a file's log, ADR 0209).
     Read {
         generation: u64,
         refs: Vec<String>,
+        follow: Option<Vec<u8>>,
         title: String,
     },
     /// Read the next page, if git has more.
@@ -93,6 +100,7 @@ impl GraphWorker {
 struct State {
     git: Option<Git>,
     refs: Vec<String>,
+    follow: Option<Vec<u8>>,
     title: String,
     text: Text,
     lanes: Lanes,
@@ -123,9 +131,11 @@ fn serve(
             GraphRequest::Read {
                 generation,
                 refs,
+                follow,
                 title,
             } => {
                 state.refs = refs;
+                state.follow = follow;
                 state.title = title;
                 state.text = Text::default();
                 state.lanes = Lanes::default();
@@ -176,10 +186,13 @@ fn page(
     if !first && (!state.more || read >= MAX_COMMITS) {
         return Ok(false);
     }
-    let words = args(&state.refs, read);
-    let words: Vec<&OsStr> = words.iter().map(OsStr::new).collect();
+    let words = args(&state.refs, state.follow.as_deref(), read);
+    let words: Vec<&OsStr> = (words.iter())
+        .map(|word| crate::git::os_path(word))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
     let out = git
-        .output(&words, &[], MAX_PAGE)
+        .output(&words, &set(), MAX_PAGE)
         .map_err(|e| e.to_string())?;
     if !out.cut && !out.status.success() {
         let said = out.stderr.lines().find(|line| !line.trim().is_empty());
@@ -197,7 +210,15 @@ fn page(
     // A page cut before its first whole record would read the same again: it ends the paging.
     state.more = more || (out.cut && !commits.is_empty());
     for commit in &commits {
-        let (cells, _) = state.lanes.row(&commit.id, &commit.parents);
+        // A file's log draws one lane through its rows: `--follow` gives each commit's own
+        // parents, which need not be the commit before it that changed the file, and lanes
+        // that wait for them would never end.
+        let (cells, _) = if state.follow.is_some() {
+            let one = [FILE_LANE.to_owned()];
+            state.lanes.row(FILE_LANE, &one)
+        } else {
+            state.lanes.row(&commit.id, &commit.parents)
+        };
         // A crafted time past what the system's clock holds takes no offset.
         let at = SystemTime::UNIX_EPOCH
             .checked_add(Duration::from_secs(commit.time.max(0).unsigned_abs()));
