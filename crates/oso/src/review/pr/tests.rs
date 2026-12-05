@@ -9,8 +9,7 @@
 
 use std::cell::Cell;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use oso_platform::process::Executable;
 
@@ -20,7 +19,7 @@ use super::{
 };
 use crate::git::{Gh, GhRepo, Git, Id, PullTarget};
 use crate::review::scope::{New, ScopeError, Sides};
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, SH_CAT, StandIns, Template};
 
 /// A repository, a stand-in `gh` that answers `pr view` with `view.json`, and the empty
 /// directories it and git run with. While `view.hold` is there, for at most 30 s, `gh` holds
@@ -29,35 +28,49 @@ struct Bench {
     repo: Repo,
     hooks: PathBuf,
     answers: PathBuf,
+    _stand_ins: StandIns,
 }
 
 impl Bench {
     fn new(name: &str) -> Bench {
-        let repo = Repo::new(name);
+        Bench::on(Repo::one_commit(name))
+    }
+
+    /// A bench on a copy of [`BRANCHED`], and its fork point, `main` and `feature`.
+    fn branched(name: &str) -> (Bench, (String, String, String)) {
+        let bench = Bench::on(BRANCHED.copy(name));
+        let [fork, base, head] = tips(&bench.repo, None, ["main~1", "main", "feature"]);
+        (bench, (fork, base, head))
+    }
+
+    /// A bench on a copy of [`HOLDING`], and the base and head only its remote holds.
+    fn holding(name: &str) -> (Bench, (String, String)) {
+        let bench = Bench::on(HOLDING.copy(name));
+        let bare = bench.repo.dir.join("upstream.git");
+        let [base, head] = tips(&bench.repo, Some(&bare), ["main", "refs/pull/7/head"]);
+        (bench, (base, head))
+    }
+
+    fn on(repo: Repo) -> Bench {
         let hooks = repo.dir.join("hooks");
         let answers = repo.dir.join("answers");
         fs::create_dir(&hooks).unwrap();
         fs::create_dir(&answers).unwrap();
-        let a = answers.display();
-        let script = answers.join("gh");
-        fs::write(
-            &script,
-            format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{a}/asked'\n\
-                 i=0; while [ -e '{a}/view.hold' ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\n\
-                 touch '{a}/answered'\ncat '{a}/view.json'\n\
-                 cat '{a}/view.err' >&2 2>/dev/null\n\
-                 exit $(cat '{a}/view.code' 2>/dev/null || echo 0)\n"
-            ),
-        )
-        .unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        repo.write("a.txt", b"one\n");
-        repo.commit("first");
+        let text = format!(
+            "#!/bin/sh\n{SH_CAT}a=\"${{0%/*}}\"\nprintf '%s\\n' \"$*\" >> \"$a/asked\"\n\
+             i=0; while [ -e \"$a/view.hold\" ] && [ $i -lt 600 ]; do sleep 0.05; i=$((i+1)); done\n\
+             : > \"$a/answered\"\nout < \"$a/view.json\"\n\
+             if [ -e \"$a/view.err\" ]; then out < \"$a/view.err\" >&2; fi\n\
+             code=0; if [ -e \"$a/view.code\" ]; then read -r code < \"$a/view.code\"; fi\n\
+             exit \"$code\"\n"
+        );
+        let stand_ins = StandIns::hold();
+        stand_ins.link("review-pr-gh", &text, &answers.join("gh"));
         Bench {
             repo,
             hooks,
             answers,
+            _stand_ins: stand_ins,
         }
     }
 
@@ -161,6 +174,19 @@ impl Bench {
     }
 }
 
+/// The commits `revisions` name, in `repo` or in the git directory `git_dir`.
+fn tips<const N: usize>(repo: &Repo, git_dir: Option<&Path>, revisions: [&str; N]) -> [String; N] {
+    let mut args = Vec::new();
+    if let Some(dir) = git_dir {
+        args.extend(["--git-dir", dir.to_str().unwrap()]);
+    }
+    args.push("rev-parse");
+    args.extend(revisions);
+    let out = String::from_utf8(repo.git(&args)).unwrap();
+    let ids: Vec<String> = out.lines().map(str::to_owned).collect();
+    ids.try_into().unwrap()
+}
+
 fn tip(repo: &Repo, revision: &str) -> String {
     String::from_utf8(repo.git(&["rev-parse", revision]))
         .unwrap()
@@ -172,23 +198,40 @@ fn id(text: &str) -> Id {
     Id::parse(text.as_bytes()).unwrap()
 }
 
+/// [`Repo::one_commit`] with `feature` leaving `main` at its first commit, and `main` moving
+/// on after.
+// `cfg(test)` again, as this file is a test module only through `pr.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static BRANCHED: Template = Template::new("pr-branched", |name| {
+    let repo = Repo::one_commit(name);
+    branched(&repo);
+    repo
+});
+
+/// [`BRANCHED`] with a bare repository beside it holding its commits, `refs/pull/7/head` at
+/// `feature`, as GitHub keeps one, and `main`; then those commits made unreachable in its
+/// own repository, as a clone that never fetched them has none.
+#[cfg(test)]
+static HOLDING: Template = Template::new("pr-holding", |name| {
+    let repo = BRANCHED.copy(name);
+    remote_holding(&repo);
+    repo
+});
+
 /// `feature` leaves `main` at its first commit, and `main` moves on after.
-fn branched(repo: &Repo) -> (String, String, String) {
-    let fork = tip(repo, "HEAD");
+fn branched(repo: &Repo) {
     repo.git(&["checkout", "-q", "-b", "feature"]);
     repo.write("b.txt", b"two\n");
     repo.commit("feature");
-    let head = tip(repo, "HEAD");
     repo.git(&["checkout", "-q", "main"]);
     repo.write("c.txt", b"three\n");
     repo.commit("main moves on");
-    (fork, tip(repo, "HEAD"), head)
 }
 
 #[test]
 fn the_old_side_is_where_the_head_left_the_base_and_the_new_its_head() {
-    let bench = Bench::new("pr-sides");
-    let (fork, base, head) = branched(&bench.repo);
+    let (bench, (fork, base, head)) = Bench::branched("pr-sides");
     bench.answer(7, &base, &head, "feature", false);
     let (sides, found) = bench.resolve(7, "origin").unwrap();
     assert_eq!(sides.old, Some(id(&fork)), "not the base, which moved on");
@@ -208,8 +251,7 @@ fn the_old_side_is_where_the_head_left_the_base_and_the_new_its_head() {
 
 #[test]
 fn comments_go_to_the_worktree_the_head_branch_is_checked_out_in_holding_its_head() {
-    let bench = Bench::new("pr-worktree");
-    let (_, base, head) = branched(&bench.repo);
+    let (bench, (_, base, head)) = Bench::branched("pr-worktree");
     let tree = bench.repo.dir.join("feature-tree");
     let path = tree.to_str().unwrap();
     bench.repo.git(&["worktree", "add", "-q", path, "feature"]);
@@ -233,8 +275,7 @@ fn comments_go_to_the_worktree_the_head_branch_is_checked_out_in_holding_its_hea
 
 #[test]
 fn a_head_branch_checked_out_here_holding_the_head_shows_the_work_tree() {
-    let bench = Bench::new("pr-here");
-    let (fork, base, head) = branched(&bench.repo);
+    let (bench, (fork, base, head)) = Bench::branched("pr-here");
     bench.repo.git(&["checkout", "-q", "feature"]);
     bench.answer(7, &base, &head, "feature", false);
     let (sides, found) = bench.resolve(7, "origin").unwrap();
@@ -254,8 +295,7 @@ fn a_head_branch_checked_out_here_holding_the_head_shows_the_work_tree() {
 
 #[test]
 fn a_head_branch_checked_out_behind_the_pull_request_shows_its_head_commit() {
-    let bench = Bench::new("pr-behind");
-    let (_, base, _) = branched(&bench.repo);
+    let (bench, (_, base, _)) = Bench::branched("pr-behind");
     // The pull request's head is one commit past the local `feature`, as after a push the
     // person has not pulled.
     bench.repo.git(&["checkout", "-q", "feature"]);
@@ -270,33 +310,26 @@ fn a_head_branch_checked_out_behind_the_pull_request_shows_its_head_commit() {
     assert_eq!(found.worktree, None);
 }
 
-/// A bare repository beside `bench`'s holding its commits, `refs/pull/7/head` at
-/// `feature`, as GitHub keeps one, and `main`; then those commits made unreachable in
-/// `bench`'s own repository, as a clone that never fetched them has none.
-fn remote_holding(bench: &Bench) -> (String, String) {
-    let (_, base, head) = branched(&bench.repo);
-    let bare = bench.repo.dir.join("upstream.git");
-    let root = bench.repo.root.to_str().unwrap();
-    bench
-        .repo
-        .git(&["clone", "-q", "--bare", root, bare.to_str().unwrap()]);
+/// What [`HOLDING`] adds to [`BRANCHED`] in `repo`.
+fn remote_holding(repo: &Repo) {
+    let head = tip(repo, "feature");
+    let bare = repo.dir.join("upstream.git");
+    let root = repo.root.to_str().unwrap();
+    repo.git(&["clone", "-q", "--bare", root, bare.to_str().unwrap()]);
     let in_bare = |args: &[&str]| {
         let mut all = vec!["--git-dir", bare.to_str().unwrap()];
         all.extend(args);
-        bench.repo.git(&all)
+        repo.git(&all)
     };
     in_bare(&["update-ref", "refs/pull/7/head", &head]);
     in_bare(&["branch", "-q", "-D", "feature"]);
     // The clone forgets both: main back to its first commit, feature gone, the objects pruned.
-    bench.repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
-    bench.repo.git(&["branch", "-q", "-D", "feature"]);
-    bench
-        .repo
-        .git(&["reflog", "expire", "--expire=now", "--all"]);
-    bench.repo.git(&["gc", "-q", "--prune=now"]);
+    repo.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    repo.git(&["branch", "-q", "-D", "feature"]);
+    repo.git(&["reflog", "expire", "--expire=now", "--all"]);
+    repo.git(&["gc", "-q", "--prune=now"]);
     let remote = bare.to_str().unwrap();
-    bench.repo.git(&["remote", "add", "upstream", remote]);
-    (base, head)
+    repo.git(&["remote", "add", "upstream", remote]);
 }
 
 /// Whether `repo` holds the object `id` names, as a commit.
@@ -307,8 +340,7 @@ fn holds(repo: &Repo, id: &str) -> bool {
 
 #[test]
 fn commits_the_clone_lacks_are_fetched_as_objects_alone() {
-    let bench = Bench::new("pr-fetch");
-    let (base, head) = remote_holding(&bench);
+    let (bench, (base, head)) = Bench::holding("pr-fetch");
     assert!(!holds(&bench.repo, &head), "the clone lacks the head");
     let refs = bench.repo.git(&["for-each-ref"]);
     bench.answer(7, &base, &head, "feature", false);
@@ -329,8 +361,7 @@ fn commits_the_clone_lacks_are_fetched_as_objects_alone() {
 
 #[test]
 fn a_pull_request_the_remote_does_not_hold_says_so() {
-    let bench = Bench::new("pr-not-there");
-    let (base, _) = remote_holding(&bench);
+    let (bench, (base, _)) = Bench::holding("pr-not-there");
     let other = "1234567890123456789012345678901234567890";
     bench.answer(7, &base, other, "feature", false);
     let Err(ScopeError::Refused(said)) = bench.resolve(7, "upstream") else {
@@ -365,8 +396,7 @@ fn a_failed_fetch_says_git_s_own_words_never_the_server_s() {
 
 #[test]
 fn what_gh_says_is_checked_before_git_sees_it() {
-    let bench = Bench::new("pr-checked");
-    let (_, base, head) = branched(&bench.repo);
+    let (bench, (_, base, head)) = Bench::branched("pr-checked");
     // Another pull request's answer.
     bench.answer(8, &base, &head, "feature", false);
     assert!(matches!(
@@ -458,8 +488,7 @@ fn a_review_s_sides_read_with_whole_ids_only() {
 
 #[test]
 fn a_stop_ends_the_wait_for_gh_at_once_answering_carries_meanwhile() {
-    let bench = Bench::new("pr-stop");
-    let (_, base, head) = branched(&bench.repo);
+    let (bench, (_, base, head)) = Bench::branched("pr-stop");
     bench.answer(7, &base, &head, "feature", false);
     // `gh` holds its answer, so the stop comes while it is waited for, however slowly a loaded
     // machine runs what comes before: a clock started there once ran past `gh`'s answer.
@@ -488,8 +517,7 @@ fn a_stop_ends_the_wait_for_gh_at_once_answering_carries_meanwhile() {
 
 #[test]
 fn a_run_of_gh_a_stop_left_waiting_is_taken_up_not_started_again() {
-    let bench = Bench::new("pr-taken-up");
-    let (_, base, head) = branched(&bench.repo);
+    let (bench, (_, base, head)) = Bench::branched("pr-taken-up");
     bench.answer(7, &base, &head, "feature", false);
     // `gh` holds its answer through the three stops, however long a loaded machine takes
     // between them.
@@ -516,8 +544,7 @@ fn a_run_of_gh_a_stop_left_waiting_is_taken_up_not_started_again() {
 
 #[test]
 fn a_start_in_a_space_finds_the_worktree_holding_the_head_before_opening() {
-    let bench = Bench::new("pr-head-worktree");
-    let (_, base, head) = branched(&bench.repo);
+    let (bench, (_, base, head)) = Bench::branched("pr-head-worktree");
     bench.answer(7, &base, &head, "feature", false);
     assert_eq!(bench.head_worktree(7), None, "no worktree has feature");
     let tree = bench.repo.dir.join("feature-tree");

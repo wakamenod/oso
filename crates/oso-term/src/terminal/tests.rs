@@ -20,7 +20,7 @@ use oso_platform::process::Executable;
 
 use super::{Input, QueueFull, Request, Start, Terminal};
 use crate::engine::ghostty::tests::{palette, size};
-use crate::event::{End, Event};
+use crate::event::{Busy, End, Event};
 use crate::limits;
 use crate::snapshot::Attrs;
 
@@ -292,6 +292,69 @@ fn echo_turned_off_after_the_last_output_is_seen_at_the_next_key() {
     off.wait();
     seen.terminal.send(b"s".to_vec()).expect("queued");
     seen.until(|s| s.echo_off);
+}
+
+/// Whether a snapshot carried `Event::NotSent(busy)`.
+fn not_sent(seen: &Seen, busy: Busy) -> bool {
+    (seen.events.iter()).any(|event| matches!(event, Event::NotSent(b) if *b == busy))
+}
+
+#[test]
+fn bytes_sent_unless_busy_go_not_to_a_password_prompt_no_snapshot_said_yet() {
+    // No snapshot is taken after `stty`: what the host knows is stale, as the floating
+    // terminal's last snapshot may be (ADR 0202), and the look at the write decides.
+    let off = Marker::new("unless-busy-password");
+    let mut seen = Seen::start(sh(&format!(
+        "printf 'ready\\n'; read g; stty -echo; {}; read x; stty echo; printf 'got[%s]\\n' \"$x\"; read y",
+        off.touch()
+    )));
+    // The snapshot taken said echo is on; none is taken from `go` on.
+    seen.until(|s| s.shows("ready"));
+    assert!(!seen.echo_off);
+    seen.terminal.send(b"go\r".to_vec()).expect("queued");
+    off.wait();
+    let terminal = &seen.terminal;
+    terminal
+        .send_unless_busy(b"cd /tmp\r".to_vec())
+        .expect("queued");
+    terminal.send(b"ok\r".to_vec()).expect("queued");
+    seen.until(|s| s.shows("got[ok]") && not_sent(s, Busy::Password));
+}
+
+#[test]
+fn bytes_sent_unless_busy_go_not_to_a_job_but_to_the_shell_once_it_ended() {
+    // The job prints nothing once it runs: no snapshot says it holds the foreground.
+    let job = Marker::new("unless-busy-job");
+    let back = Marker::new("unless-busy-back");
+    let mut seen = Seen::start(sh(&format!(
+        "set -m; printf 'ready\\n'; read g; ({}; read y; printf 'job[%s]\\n' \"$y\"); {}; \
+         read x; printf 'got[%s]\\n' \"$x\"; read z",
+        job.touch(),
+        back.touch()
+    )));
+    // The snapshot taken said no job runs; none is taken from `go` on until it does.
+    seen.until(|s| s.shows("ready"));
+    assert!(!seen.job);
+    seen.terminal.send(b"go\r".to_vec()).expect("queued");
+    job.wait();
+    let terminal = &seen.terminal;
+    terminal
+        .send_unless_busy(b"cd /tmp\r".to_vec())
+        .expect("queued");
+    terminal.send(b"ok\r".to_vec()).expect("queued");
+    seen.until(|s| s.shows("job[ok]") && not_sent(s, Busy::Job));
+    // The shell has the terminal back: they go.
+    back.wait();
+    seen.terminal
+        .send_unless_busy(b"idle\r".to_vec())
+        .expect("queued");
+    seen.until(|s| s.shows("got[idle]"));
+    assert_eq!(
+        (seen.events.iter())
+            .filter(|e| matches!(e, Event::NotSent(_)))
+            .count(),
+        1
+    );
 }
 
 #[test]

@@ -44,6 +44,9 @@ const REFUSED: &str = "the person did not start the browser; that is their decis
 /// What the agent is told while another question waits.
 const ANOTHER: &str = "the person is being asked about another agent's browser_open: try again once they have answered";
 
+/// What the agent is told when its `browser_open`'s question would not show whole.
+const TOO_NARROW: &str = "the person's window is too narrow to show the whole question about it, so they were not asked: try again later";
+
 /// The verbs after `y` and `n` when a host would be kept.
 const REMEMBER_VERBS: [&str; 2] = ["remember", "refuse"];
 
@@ -168,18 +171,30 @@ impl App {
         let Some(host) = host else {
             let host = super::super::names::host_of(&asked.address)
                 .unwrap_or_else(|| "a listed site".into());
-            let label = format!("An agent asks to start the browser for {host}. Start it?");
+            let name = self.agent_named(asked.connection);
+            let label = format!("{name} wants to start the browser for {host}. Start it?");
             return (label, AGENT_VERBS);
         };
         let name = self.agent_named(asked.connection);
         let label = if off {
             format!(
-                "{name} wants to start the browser and open {host}. Start it, and let agents open {host} from now on?"
+                "{name} wants to open {host}. Start the browser, and let agents open {host} from now on?"
             )
         } else {
             format!("{name} wants to open {host}. Let agents open it from now on?")
         };
         (label, REMEMBER_VERBS)
+    }
+
+    /// `asked`, a `browser_open`, has a question the frame as it is would cut: it is not asked,
+    /// and the agent is told.
+    fn agent_open_too_narrow(&mut self, asked: Asked) {
+        let host =
+            super::super::names::host_of(&asked.address).unwrap_or_else(|| "an address".into());
+        self.agent_log(&format!(
+            "browser_open: {host} not asked, as its question would not show whole"
+        ));
+        let _ = asked.reply.send(Err(TOO_NARROW.into()));
     }
 
     /// After each event: asks the waiting question once the person is free, and takes its
@@ -215,9 +230,15 @@ impl App {
                     (label, verbs) = self.question_of(&question.asked);
                 }
             }
-            if shows && !self.editor.agent_question_fits(&label, verbs) {
+            // Nor is one that would be cut, whose `…` could hide what `y` does (the author,
+            // 2026-12-05).
+            if !self.editor.agent_question_fits(&label, verbs) {
                 if let Some(question) = self.browser.agent.start.take() {
-                    self.agent_show_too_long(question.asked);
+                    if shows {
+                        self.agent_show_too_long(question.asked);
+                    } else {
+                        self.agent_open_too_narrow(question.asked);
+                    }
                 }
                 return;
             }

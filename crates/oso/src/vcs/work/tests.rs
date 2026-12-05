@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use super::{Report, Request, State, Worker};
 use crate::git::TrustedRoot;
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 use crate::vcs::layout::{Laid, Row, Section, View};
 use crate::vcs::stage::{self, Op, Target};
 
@@ -89,9 +89,7 @@ const TEN: &str = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n";
 /// A repository with `a.txt` committed, then changed near its start and near its end, so that
 /// git writes two hunks.
 fn two_hunks(name: &str) -> Repo {
-    let repo = Repo::new(name);
-    repo.write("a.txt", TEN.as_bytes());
-    repo.commit("first");
+    let repo = TEN_LINES.copy(name);
     // Lines 2 and 14 only: a replace of "2\n" would change line 12 too.
     let changed = TEN
         .replacen("\n2\n", "\ntwo\n", 1)
@@ -99,6 +97,17 @@ fn two_hunks(name: &str) -> Repo {
     repo.write("a.txt", changed.as_bytes());
     repo
 }
+
+/// `a.txt` of [`TEN`] committed.
+// `cfg(test)` again, as this file is a test module only through `work.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static TEN_LINES: Template = Template::new("vcs-ten-lines", |name| {
+    let repo = Repo::new(name);
+    repo.write("a.txt", TEN.as_bytes());
+    repo.commit("first");
+    repo
+});
 
 fn open_a(section: Section) -> View {
     let mut view = View::default();
@@ -109,7 +118,7 @@ fn open_a(section: Section) -> View {
 #[test]
 fn the_stashes_show_after_the_staged_changes_and_a_row_names_its_stash() {
     let repo = Repo::new("vcs-stashes");
-    repo.git(&["config", "core.autocrlf", "false"]);
+    repo.configure("[core]\n\tautocrlf = false\n");
     repo.write("a.txt", b"one\n");
     repo.commit("first");
     repo.write("a.txt", b"two\n");
@@ -144,7 +153,7 @@ fn the_stashes_show_after_the_staged_changes_and_a_row_names_its_stash() {
 #[test]
 fn a_stopped_pick_shows_under_the_head_with_its_unmerged_path() {
     let repo = Repo::new("vcs-stopped");
-    repo.git(&["config", "core.autocrlf", "false"]);
+    repo.configure("[core]\n\tautocrlf = false\n");
     repo.write("a.txt", b"one\n");
     repo.commit("first");
     repo.git(&["checkout", "-q", "-b", "side"]);
@@ -532,13 +541,7 @@ mod lock;
 #[test]
 fn the_commit_sections_show_what_the_upstream_lacks_and_holds() {
     let repo = Repo::new("work-commits");
-    for (key, value) in [
-        ("user.name", "t"),
-        ("user.email", "t@t"),
-        ("commit.gpgsign", "false"),
-    ] {
-        repo.git(&["config", key, value]);
-    }
+    repo.configure("[user]\n\tname = t\n\temail = t@t\n[commit]\n\tgpgsign = false\n");
     let mut state = state(&repo);
     // No commit yet: no commit section, and no push line.
     let laid = read(&mut state, &repo.root, &View::default());

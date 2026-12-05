@@ -84,9 +84,14 @@ enum Request {
 /// Input for the program, as the UI gave it; the thread encodes it.
 enum Input {
     Bytes(Vec<u8>),
+    /// Bytes written only if the program is not busy when the thread comes to write them.
+    UnlessBusy(Vec<u8>),
     Key(KeyPress),
     Pointer(Pointer),
-    Paste { text: String, lines_allowed: bool },
+    Paste {
+        text: String,
+        lines_allowed: bool,
+    },
     Focus(bool),
 }
 
@@ -96,7 +101,7 @@ impl Input {
     /// is full.
     fn reserved(&self) -> usize {
         match self {
-            Input::Bytes(bytes) => bytes.len(),
+            Input::Bytes(bytes) | Input::UnlessBusy(bytes) => bytes.len(),
             Input::Key(_) | Input::Pointer(_) => limits::KEY_BYTES_MAX,
             Input::Paste { text, .. } => input::paste_bound(text.len()),
             Input::Focus(_) => 0,
@@ -236,6 +241,16 @@ impl Terminal {
     /// bottom when the thread takes them. Refused while 16 MiB wait.
     pub fn send(&self, bytes: Vec<u8>) -> Result<(), QueueFull> {
         self.input(Input::Bytes(bytes))
+    }
+
+    /// Queues bytes for the program, as [`Terminal::send`] does, but written only if, when
+    /// its thread comes to write them, the program reads no password and no job holds the
+    /// terminal's foreground: the thread looks at the PTY's flags just before, after what was
+    /// queued ahead of them is written. Otherwise nothing of them is written and a snapshot
+    /// carries `Event::NotSent`. For text typed on the person's behalf at a shell's prompt,
+    /// which a snapshot, taken a while ago, cannot say is still there.
+    pub fn send_unless_busy(&self, bytes: Vec<u8>) -> Result<(), QueueFull> {
+        self.input(Input::UnlessBusy(bytes))
     }
 
     /// Queues a key for the program. Its thread encodes it against the modes the program has

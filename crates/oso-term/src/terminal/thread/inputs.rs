@@ -40,7 +40,7 @@ impl Inputs {
         next: &mut Snapshot,
     ) -> (Vec<u8>, bool) {
         let bytes = match input {
-            Input::Bytes(bytes) => bytes,
+            Input::Bytes(bytes) | Input::UnlessBusy(bytes) => bytes,
             Input::Key(key) => {
                 let n = engine.encode_key(key, &mut self.encoded);
                 self.encoded[..n].to_vec()

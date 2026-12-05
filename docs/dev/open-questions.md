@@ -370,8 +370,9 @@ item notes when it must be settled.
 - User-defined secret patterns ([ADR 0028](adr/0028-secrets-handling.md)) need the
   resolved paths kept, or resolving again, so config reload can judge open buffers
   again.
-- The count of bidi controls lives in the TabMap's summary. When the FoldMap or InlayMap goes
-  below the TabMap, move it to the rope's, which is at its size limit, so that hidden and virtual
+- The count of bidi controls lives in the TabMap's summary. When the FoldMap or InlayMap
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), steps 9 and 12) goes below
+  the TabMap, move it to the rope's, which is at its size limit, so that hidden and virtual
   text do not change the warning
   ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
 - The invalid-byte table lives in the TabMap and is keyed by buffer
@@ -523,8 +524,10 @@ item notes when it must be settled.
   ([ADR 0066](adr/0066-text-stays-in-logical-order.md)).
 - A right-to-left file in the `just perf` inputs, so its rows are measured
   ([ADR 0066](adr/0066-text-stays-in-logical-order.md)).
-- Exact command subset for org. The directory editor's is decided in
-  [ADR 0134](adr/0134-a-directory-editor.md).
+- Org beyond [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)'s display and
+  tangle: editing commands (`M-RET`, list and table editing, TODO cycling), opening a link
+  (`C-c C-o`, which would be `Person` and follow `browser_show`'s rules), `:tangle yes` with a
+  fixed extension table, `:comments`, and whether `[org] startup-folded` is needed.
 - PDF engine and isolation (pdfium, a pure-Rust renderer, a separate
   process); image decoders.
 - OS-level sandboxing of child processes such as language servers.

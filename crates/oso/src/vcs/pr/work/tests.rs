@@ -43,10 +43,11 @@ fn a_repository_s_parts() {
     assert_eq!(repo.pull_address(3), "https://github.com/o/r/pull/3");
 }
 
-#[cfg(unix)]
+// `test` again, as this file is a test module only through `work.rs`: the architecture test
+// sees each file alone, and lets a `static`, as `FEATURE`, be only in a test item (ADR 0038).
+#[cfg(all(test, unix))]
 mod with_gh {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::PathBuf;
 
     use oso_platform::process::Executable;
@@ -54,7 +55,7 @@ mod with_gh {
     use super::super::{Found, head, view};
     use crate::git::PullTarget;
     use crate::git::{Gh, Git, TrustedRoot};
-    use crate::review::tests::Repo as Scratch;
+    use crate::review::tests::{Repo as Scratch, SH_CAT, StandIns, Template};
 
     /// A repository on `main` whose `origin` is on github.com, and a `gh` that logs each run's
     /// arguments and answers from files named for the command it was given.
@@ -62,21 +63,27 @@ mod with_gh {
         repo: Scratch,
         hooks: PathBuf,
         answers: PathBuf,
+        stand_ins: StandIns,
     }
 
     impl Bench {
         fn new(name: &str) -> Self {
             let repo = Scratch::new(name);
+            on_github(&repo);
+            Bench::on(repo)
+        }
+
+        fn on(repo: Scratch) -> Self {
             let hooks = repo.dir.join("hooks");
             let answers = repo.dir.join("answers");
             for path in [&hooks, &answers] {
                 fs::create_dir(path).unwrap();
             }
-            repo.git(&["remote", "add", "origin", "https://github.com/o/r.git"]);
             Self {
                 repo,
                 hooks,
                 answers,
+                stand_ins: StandIns::hold(),
             }
         }
 
@@ -90,17 +97,14 @@ mod with_gh {
 
         fn found(&self) -> Found {
             let script = self.answers.join("gh");
-            let a = self.answers.display();
-            fs::write(
-                &script,
-                format!(
-                    "#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{a}/asked'\nname=\"$1-$2\"\n\
-                     cat \"{a}/$name.json\"\ncat \"{a}/$name.err\" >&2\n\
-                     exit $(cat \"{a}/$name.code\")\n"
-                ),
-            )
-            .unwrap();
-            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+            if !script.exists() {
+                let text = format!(
+                    "#!/bin/sh\n{SH_CAT}a=\"${{0%/*}}\"\nprintf '%s\\n' \"$*\" >> \"$a/asked\"\n\
+                     name=\"$1-$2\"\nout < \"$a/$name.json\"\nout < \"$a/$name.err\" >&2\n\
+                     code=1; read -r code < \"$a/$name.code\"; exit \"$code\"\n"
+                );
+                self.stand_ins.link("vcs-pr-gh", &text, &script);
+            }
             Found {
                 git: Git::new(&self.repo.root, &self.hooks).unwrap(),
                 gh: Gh::at(Executable::absolute(script).unwrap()),
@@ -112,6 +116,14 @@ mod with_gh {
         fn asked(&self) -> String {
             fs::read_to_string(self.answers.join("asked")).unwrap_or_default()
         }
+    }
+
+    /// Names `origin` on github.com in `repo`, as `git remote add` would.
+    fn on_github(repo: &Scratch) {
+        repo.configure(
+            "[remote \"origin\"]\n\turl = https://github.com/o/r.git\n\
+             \tfetch = +refs/heads/*:refs/remotes/origin/*\n",
+        );
     }
 
     fn repo(found: &Found) -> PullTarget {
@@ -206,32 +218,33 @@ mod with_gh {
         assert_eq!(bench.asked(), "");
     }
 
-    /// A branch `feature` with one commit past `main`, which `origin/main` names, its upstream.
-    fn feature_on_main(bench: &Bench) {
-        bench
-            .repo
-            .git(&["commit", "-q", "--allow-empty", "-m", "first"]);
-        bench
-            .repo
-            .git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
-        bench
-            .repo
-            .git(&["checkout", "-q", "-b", "feature", "--track", "origin/main"]);
-        bench
-            .repo
-            .git(&["commit", "-q", "--allow-empty", "-m", "Add feature"]);
+    /// A bench on a branch `feature` with one commit past `main`, which `origin/main` names, its
+    /// upstream: a copy of [`FEATURE`].
+    fn feature_on_main(name: &str) -> Bench {
+        let bench = Bench::on(FEATURE.copy(name));
         bench.answer(
             "repo-view",
             r#"{"defaultBranchRef":{"name":"main"}}"#,
             0,
             "",
         );
+        bench
     }
+
+    /// What [`feature_on_main`] copies.
+    static FEATURE: Template = Template::new("pr-feature", |name| {
+        let repo = Scratch::new(name);
+        on_github(&repo);
+        repo.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+        repo.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        repo.git(&["checkout", "-q", "-b", "feature", "--track", "origin/main"]);
+        repo.git(&["commit", "-q", "--allow-empty", "-m", "Add feature"]);
+        repo
+    });
 
     #[test]
     fn a_branch_tracking_main_is_pushed_to_its_own_name_not_to_main() {
-        let bench = Bench::new("pr-draft-own-name");
-        feature_on_main(&bench);
+        let bench = feature_on_main("pr-draft-own-name");
         let found = bench.found();
         let drafted = super::super::create::draft(&found, &repo(&found), None).unwrap();
         assert_eq!(
@@ -254,8 +267,7 @@ mod with_gh {
 
     #[test]
     fn a_branch_is_not_its_own_base() {
-        let bench = Bench::new("pr-draft-own-base");
-        feature_on_main(&bench);
+        let bench = feature_on_main("pr-draft-own-base");
         let found = bench.found();
         let refused = super::super::create::draft(&found, &repo(&found), Some("feature"));
         assert!(refused.unwrap_err().contains("its own base"));
@@ -266,8 +278,7 @@ mod with_gh {
     #[cfg(unix)]
     #[test]
     fn a_template_in_a_linked_directory_is_not_read_and_one_beside_is() {
-        let bench = Bench::new("pr-draft-template");
-        feature_on_main(&bench);
+        let bench = feature_on_main("pr-draft-template");
         let outside = bench.repo.dir.join("outside");
         fs::create_dir(&outside).unwrap();
         fs::write(
@@ -295,8 +306,7 @@ mod with_gh {
 
     #[test]
     fn a_merge_is_of_the_branch_s_open_pull_request() {
-        let bench = Bench::new("pr-merge-target");
-        feature_on_main(&bench);
+        let bench = feature_on_main("pr-merge-target");
         let id = "b".repeat(40);
         let merge = format!(
             r#"{{"number":7,"state":"OPEN","baseRefName":"main","headRefOid":"{id}","headRefName":"feature"}}"#

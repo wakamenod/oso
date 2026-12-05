@@ -18,7 +18,7 @@ use oso_core::editor::{CommitKind, CommitSwitches};
 
 use super::{RunEnd, RunReport, RunRequest, Runner};
 use crate::git::TrustedRoot;
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 
 mod branch;
 mod graph;
@@ -31,16 +31,24 @@ mod stash;
 /// A repository with a first commit, its own identity and no signing, its files as written:
 /// a machine's `core.autocrlf`, as Windows' runners set, would turn `\n` into `\r\n` on checkout.
 pub(super) fn repo(name: &str) -> Repo {
+    FIRST.copy(name)
+}
+
+/// What [`repo`] copies.
+// `cfg(test)` again, as this file is a test module only through `run.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static FIRST: Template = Template::new("run-first", |name| {
     let repo = Repo::new(name);
-    repo.git(&["config", "core.autocrlf", "false"]);
-    repo.git(&["config", "user.name", "t"]);
-    repo.git(&["config", "user.email", "t@t"]);
-    repo.git(&["config", "commit.gpgsign", "false"]);
+    repo.configure(
+        "[core]\n\tautocrlf = false\n[user]\n\tname = t\n\temail = t@t\n\
+         [commit]\n\tgpgsign = false\n",
+    );
     std::fs::write(repo.root.join("a.txt"), "one\n").unwrap();
     repo.git(&["add", "a.txt"]);
     repo.git(&["commit", "-q", "-m", "first"]);
     repo
-}
+});
 
 pub(super) fn runner(repo: &Repo) -> (Runner, mpsc::Receiver<RunReport>) {
     let (sent, got) = mpsc::channel();
@@ -230,10 +238,14 @@ fn subjects_of(repo: &Repo) -> Vec<String> {
 #[test]
 fn the_last_subjects_are_read_newest_first_and_none_before_the_first_commit() {
     let repo = repo("run-subjects");
-    for n in 2..=7 {
-        std::fs::write(repo.root.join("a.txt"), format!("{n}\n")).unwrap();
-        repo.git(&["commit", "-q", "-am", &format!("change {n}")]);
-    }
+    let changes: Vec<(String, String)> = (2..=7)
+        .map(|n| (format!("{n}\n"), format!("change {n}")))
+        .collect();
+    let commits: Vec<(&str, &[u8], &str)> = changes
+        .iter()
+        .map(|(text, message)| ("a.txt", text.as_bytes(), message.as_str()))
+        .collect();
+    repo.import(&commits);
     assert_eq!(
         subjects_of(&repo),
         ["change 7", "change 6", "change 5", "change 4", "change 3"]
