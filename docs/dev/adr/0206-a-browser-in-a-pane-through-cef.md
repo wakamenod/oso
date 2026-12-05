@@ -1589,7 +1589,8 @@ page's background until it comes (Q3 (a)).
   200 ms, past the wait, so its float showed over the background first. `M-x` and `C-x b` showed
   over the snapshot in oso's own frame, as the dev socket's screenshot shows it, and `C-g`
   showed the page again. A full Retina window is about ten times the pixels; its times are not
-  measured yet.
+  measured yet. *Measured later ("A page at a scale of 2"):* 68 to 79 ms from the ask to the
+  decoded picture, and its frame stays under 5 ms.
 - **The dev socket's screenshot** builds its frame with the pages' windows too, so it shows
   the snapshot as the window does.
 - **New public items:** in oso-platform, `image::{decode, Rgba}`; in oso-browser,
@@ -1682,6 +1683,7 @@ Brave Search by default; the history's bounds below, never shown to agents.
   was `0600`, and both addresses were in the prompt after oso quit and started again.
 - **Open:** E6 on a Retina window. The check's window opened on a display at a scale of 1, so a
   wider window would not have measured it; the author is to measure it once on a Retina screen.
+  *Closed by "A page at a scale of 2".*
 - **New public items:** in oso-browser, `Cef::load` and `Cef::stop`; in oso-core,
   `BrowserRequest::AddressPrompt`, `Go`, `Stop` and `ClearHistory`, `Open` now holding what was
   typed, which the host reads, and `Editor::prefer_typed_input`.
@@ -3356,5 +3358,32 @@ that fails says nothing.
   last. The first page still costs one pump call of 66 to 70 ms: it comes when the page is
   made, 9 s after a start ahead as at once after a start for the page, so it is the page's,
   not CEF's start, and starting ahead does not remove it.
+- **No new public items.**
+
+### A page at a scale of 2
+
+The author's later list asked what a page costs on a Retina screen against one at a scale of 1,
+and whether the snapshots should be taken at 1x there. The author chose (2026-12-05, through
+the orchestrator): record the numbers, change nothing, and keep the snapshots at the screen's
+scale.
+
+- **How it was measured:** `just dev-bundle`, a 1200 x 800 point window moved between an
+  external display at a scale of 1 and 100 Hz and the built-in one at a scale of 2 and 120 Hz,
+  pages on 127.0.0.1, over the dev socket; CPU time read from each process for 11 s.
+- **A page that scrolls:** 99.9 frames a second at 1x (p50 10.0 ms, p99 11.9 ms), 120 at 2x
+  (p50 8.3 ms, p99 10.3 ms), none dropped at either. CPU in the 11 s: the GPU helper 380 ms at
+  1x and 450 ms at 2x, the renderers 420 and 510 ms, oso 220 and 210 ms.
+- **A heavy animation:** 100 frames a second at 1x (p99 11.8 ms), 120 at 2x (p99 10.3 ms). The
+  GPU helper 1,000 and 1,270 ms, the renderers 2,650 and 3,710 ms.
+- **A float's snapshot (B3c):** 85 to 109 KB of JPEG at 1x, 247 to 277 KB at 2x; from the ask
+  to the decoded picture 39 to 50 ms and 68 to 79 ms, of which the decode 9 and 31 ms, off the
+  UI thread; the frame that uploads it 1.6 to 1.7 ms and 3.9 to 4.5 ms.
+- **A key:** `M-x` over a page showed in 7 to 10 ms from the key to the screen at both scales.
+- **What follows:** at 2x a page costs CEF's processes about a fifth more CPU, and a heavy
+  page up to two fifths in its renderers, which is Chromium's drawing at the screen's pixels;
+  oso's own share does not grow. A snapshot at 2x comes about 30 ms later and its upload frame
+  takes 2 to 3 ms more, still well within a frame, while a 1x snapshot would draw the page
+  behind a float at half the screen's pixels, blurred on a Retina screen. So the snapshots stay at the screen's scale, and nothing
+  else changes.
 - **No new public items.**
 
