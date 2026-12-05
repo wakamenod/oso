@@ -81,6 +81,7 @@ deny = [
     # to oso-platform instead (ADR 0039).
     { crate = "wgpu", wrappers = ["oso-render"], reason = "GPU code stays in oso-render (ADR 0038)" },
     { crate = "winit", wrappers = ["oso"], reason = "window code stays in the oso tip crate (ADR 0038)" },
+    { crate = "encoding_rs", wrappers = ["oso-core"], reason = "tangle's target codings stay in oso-core (ADR 0228)" },
     { crate = "tree-sitter", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111)" },
     { crate = "tree-sitter-rust", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111)" },
     { crate = "tree-sitter-md", wrappers = ["oso-syntax"], reason = "C parsers stay in oso-syntax (ADR 0111)" },
