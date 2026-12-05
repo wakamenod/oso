@@ -49,8 +49,17 @@ pub const HISTORY_LENGTH: usize = 100;
 /// is not recorded.
 pub const MAX_ENTRY_BYTES: usize = 4096;
 
-/// The most rows a prompt's text takes. The rest is cut, and ended by `…`.
+/// The most rows the text of a prompt that reads an answer takes. The rest is cut, and ended
+/// by `…`. A question's takes the rows it needs, up to `question_rows`.
 pub const MAX_LABEL_ROWS: usize = 3;
+
+/// The most rows a question's text takes in `frame`: as many as it needs, so that the person
+/// reads every word before answering (the author, 2026-12-05), but never more than half the
+/// text area, and never fewer than [`MAX_LABEL_ROWS`]; past them it is cut, and ended by `…`.
+/// A frame too short for them gives up rows as ADR 0075 says.
+fn question_rows(frame: &FrameLayout) -> usize {
+    (frame.tiled().rows / 2).max(MAX_LABEL_ROWS)
+}
 
 /// The columns a prompt that reads an answer leaves for it, past the end of its text.
 const INPUT_COLUMNS: usize = 20;
@@ -438,6 +447,8 @@ fn place_label(frame: &FrameLayout, body: &str, kind: Kind) -> Label {
     let one_row = probe.inner.rows <= 1;
     let (width, most) = if one_row {
         (label_width(kind, probe.inner.columns), 1)
+    } else if kind.is_question() {
+        (probe.inner.columns, question_rows(frame))
     } else {
         (probe.inner.columns, MAX_LABEL_ROWS)
     };
@@ -686,27 +697,57 @@ mod tests {
     }
 
     #[test]
-    fn a_long_question_breaks_at_clusters_and_is_cut_after_three_rows() {
+    fn a_long_question_breaks_at_clusters_and_takes_the_rows_it_needs() {
         let frame = frame(40);
         let width = float_regions(&frame, 1).inner.columns;
         let text = "あ".repeat(width * 2);
         let layout = layout(&frame, &text, QUESTION, None);
         assert_eq!(
-            layout.regions.inner.rows, 5,
-            "the label's rows, the gap and the keys"
+            layout.regions.inner.rows, 6,
+            "the label's four rows, the gap and the keys"
         );
-        assert_eq!(layout.label.len(), 3);
-        assert!(layout.label_cut);
+        assert_eq!(layout.label.len(), 4);
+        assert!(!layout.label_cut);
         for row in &layout.label {
             assert!(cells_of(&text[row.clone()]) <= width);
             assert!(text.is_char_boundary(row.start) && text.is_char_boundary(row.end));
         }
-        // The last row leaves a cell for the `…`.
-        assert!(cells_of(&text[layout.label[2].clone()]) < width);
+        assert_eq!(
+            layout.label.last().unwrap().end,
+            text.len(),
+            "all of it shows"
+        );
         assert_eq!(layout.input.columns, 0, "nothing is typed in a question");
         let short = super::layout(&frame, "Exit? (y or n)", QUESTION, None);
         assert_eq!(short.label.len(), 1);
         assert_eq!(short.label[0], 0..5, "the keys stand for `(y or n)`");
+    }
+
+    #[test]
+    fn a_question_is_cut_past_half_the_text_area_and_a_prompt_after_three_rows() {
+        let frame = frame(40);
+        let most = question_rows(&frame);
+        assert_eq!(most, frame.tiled().rows / 2);
+        assert!(most > MAX_LABEL_ROWS);
+        let width = float_regions(&frame, 1).inner.columns;
+        let text = "あ".repeat(width * most);
+        let layout = layout(&frame, &text, QUESTION, None);
+        assert_eq!(layout.label.len(), most);
+        assert!(layout.label_cut);
+        // The last row leaves a cell for the `…`.
+        assert!(cells_of(&text[layout.label[most - 1].clone()]) < width);
+        let prompt = super::layout(&frame, &text, Kind::Number { history: None }, None);
+        assert_eq!(prompt.label.len(), MAX_LABEL_ROWS);
+        assert!(prompt.label_cut);
+        // A frame too short for half gives up rows as ADR 0075 says, but takes three first.
+        let short = frame_layout(
+            FrameSize {
+                rows: 6,
+                columns: 40 * 10 / 6,
+            },
+            0,
+        );
+        assert_eq!(question_rows(&short), MAX_LABEL_ROWS);
     }
 
     #[test]

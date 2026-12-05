@@ -396,54 +396,40 @@ mod tests {
     }
 
     /// In the frame an 800 pixel window gives, 99 columns, whose question float is 59 columns
-    /// wide, the question that keeps a host fits for a typical short address, as the agent is
-    /// named; one that does not is asked without keeping the host (`start`).
+    /// wide, every question shows whole, the longest address `shown_host` lets included, as a
+    /// question takes the rows it needs, for the longest name an agent outside oso is given and
+    /// the longest a session's is cut to.
     #[test]
-    fn the_question_that_keeps_a_host_fits_an_800_pixel_frame() {
+    fn every_question_fits_an_800_pixel_frame() {
         let mut editor = oso_core::editor::Editor::default();
         editor.set_frame_size(oso_core::frame::FrameSize {
             rows: 37,
             columns: 99,
         });
-        let name = "\"claude\" (pid 12345)";
-        let address = "https://github.com/o/r/pull/1";
-        let keeps = question(name, address, "github.com", false, false, true);
-        assert!(editor.agent_question_fits(&keeps, KEEP_VERBS), "{keeps}");
-        // Some addresses fit only without the host kept: those are asked so (`start`).
-        let fits_only_plain = (0..80).any(|n| {
-            let longer = format!("{address}?{}", "x".repeat(n));
-            let keeps = question(name, &longer, "github.com", false, false, true);
-            let plain = question(name, &longer, "github.com", false, false, false);
-            !editor.agent_question_fits(&keeps, KEEP_VERBS)
-                && editor.agent_question_fits(&plain, VERBS)
-        });
-        assert!(fits_only_plain);
+        let host = format!("{}.example", "a".repeat(MOST_HOST - 8));
+        let address = format!("https://{host}/{}", "x".repeat(MOST_AFTER_HOST - 1));
+        assert!(shown_host(&address).is_ok(), "{address}");
+        let session = crate::channel::question::session(&"s".repeat(50));
+        for name in ["\"claude\" (pid 99999)", session.as_str()] {
+            for (start, brave, keep) in [
+                (false, false, true),
+                (true, false, true),
+                (false, false, false),
+                (true, false, false),
+                (false, true, false),
+            ] {
+                let asked = question(name, &address, &host, start, brave, keep);
+                let verbs = if keep { KEEP_VERBS } else { VERBS };
+                assert!(editor.agent_question_fits(&asked, verbs), "{asked}");
+            }
+        }
+        let keeps = question(session.as_str(), &address, &host, true, false, true);
         editor
             .ask_for_agent(&keeps, "exit-now", KEEP_VERBS)
             .unwrap();
         let layout = editor.prompt_layout().unwrap();
         assert_eq!(layout.regions.outer.columns, 59);
         assert!(!layout.label_cut);
-    }
-
-    /// In that frame, every question that keeps no host fits a typical short address, the
-    /// browser started or not, for the longest name an agent outside oso is given and the
-    /// longest a session's is cut to.
-    #[test]
-    fn every_question_that_keeps_no_host_fits_an_800_pixel_frame() {
-        let mut editor = oso_core::editor::Editor::default();
-        editor.set_frame_size(oso_core::frame::FrameSize {
-            rows: 37,
-            columns: 99,
-        });
-        let address = "https://github.com/o/r/pull/1";
-        let session = crate::channel::question::session(&"s".repeat(50));
-        for name in ["\"claude\" (pid 99999)", session.as_str()] {
-            for (start, brave) in [(false, false), (true, false), (false, true)] {
-                let asked = question(name, address, "github.com", start, brave, false);
-                assert!(editor.agent_question_fits(&asked, VERBS), "{asked}");
-            }
-        }
     }
 
     #[test]

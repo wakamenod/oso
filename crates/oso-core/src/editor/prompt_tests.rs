@@ -491,7 +491,8 @@ fn an_agent_s_question_still_runs_nothing_on_n() {
 fn an_agent_s_question_fits_unless_the_frame_cuts_it() {
     let mut editor = editor(3);
     let verbs = ["open", "refuse"];
-    let long = format!("Show {}? ", "x".repeat(200));
+    // Longer than half the text area holds, the most a question takes.
+    let long = format!("Show {}? ", "x ".repeat(400));
     editor.set_frame_size(FrameSize {
         rows: 12,
         columns: 400,
