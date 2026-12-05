@@ -1547,6 +1547,11 @@ page's background until it comes (Q3 (a)).
   `optimizeForSpeed`, `fromSurface`, through `SendDevToolsMessage` and a message observer
   registered with the page at its first message, with no port (`oso-browser::devtools`). The
   observer copies only answers to oso's own messages, by page and id, at most 32 MiB each.
+  Each message is sent with the most bytes its caller reads of the answer, never past 32 MiB
+  (`Cef::devtools`' `most`, 2026-12-05): the observer refuses a longer answer by the length
+  CEF gives, before any of it is copied, so a page cannot make oso copy more than the
+  feature reads. An answer no feature awaits (a script's last call, a click, a wheel's turn)
+  is taken at most 4 KiB.
   Only the newest snapshot asked of a page is awaited; one not answered in 3 s is no longer.
 - **Off the UI thread:** a thread of its own, `oso-page-shot`, reads the answer (`{"data":
   "<base64>"}` and nothing else) and decodes the picture with CoreGraphics

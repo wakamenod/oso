@@ -250,9 +250,9 @@ pub(crate) struct Pages {
     pub(crate) downloads: Vec<downloads::Waiting>,
     /// Downloads oso refused, cancelled when CEF next says how they go.
     pub(crate) refused_downloads: Vec<u32>,
-    /// oso's DevTools messages that wait for their answers, by page and id, the oldest first;
-    /// at most `MOST_ASKED` a page.
-    pub(crate) asked: Vec<(PageId, c_int)>,
+    /// oso's DevTools messages that wait for their answers, by page and id, each with the most
+    /// bytes of its answer copied, the oldest first; at most `MOST_ASKED` a page.
+    pub(crate) asked: Vec<(PageId, c_int, usize)>,
     /// The spare view for a page's next new window, the one being made, and how many each load
     /// opened (B4e-2).
     pub(crate) popups: popups::Popups,
@@ -519,7 +519,7 @@ unsafe extern "C" fn on_before_close(
     let kept = {
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
-        pages.asked.retain(|(asked, _)| *asked != page);
+        pages.asked.retain(|(asked, _, _)| *asked != page);
         pages.favicons.retain(|(asked, _)| *asked != page);
         popups::page_moved_away(&mut pages.popups, page);
         let at = pages

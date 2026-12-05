@@ -25,7 +25,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oso_browser::PageId;
-use oso_browser::devtools::{CaptureFormat, Request, screenshot_image};
+use oso_browser::devtools::{CaptureFormat, MAX_ANSWER, Request, screenshot_image};
 use oso_core::window::WindowId;
 use oso_platform::image::Rgba;
 use oso_render::PaneImage;
@@ -161,9 +161,11 @@ impl App {
                 let fresh = !shot.hidden || shot.again;
                 if (shot.covered || for_elsewhere) && fresh && shot.asked.is_none() {
                     shot.again = false;
-                    if let Some(asked) =
-                        cef.devtools(id, Request::Capture(CaptureFormat::Jpeg(QUALITY)))
-                    {
+                    if let Some(asked) = cef.devtools(
+                        id,
+                        Request::Capture(CaptureFormat::Jpeg(QUALITY)),
+                        MAX_ANSWER,
+                    ) {
                         shot.asked = Some((asked, now));
                     } else if shot.covered {
                         // No snapshot can come: the float shows over the background.

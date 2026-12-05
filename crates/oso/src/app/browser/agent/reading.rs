@@ -46,6 +46,14 @@ enum Step {
     Tree,
 }
 
+/// The most bytes of the answer to `step` read.
+fn most(step: Step) -> usize {
+    match step {
+        Step::Script => MOST_TEXT_ANSWER,
+        Step::Tree => MOST_TREE_ANSWER,
+    }
+}
+
 /// A reading on its way.
 pub(super) struct Reading {
     /// The calls to the page, and to its world for its text.
@@ -143,7 +151,7 @@ impl App {
             return;
         }
         self.browser.agent.reading.push(Reading {
-            calls: Calls::new(id, None),
+            calls: Calls::new(id, None, most),
             buffer,
             kind,
             offset,
@@ -196,10 +204,7 @@ impl App {
         };
         let engine = self.browser.engine.borrow();
         let calls = &mut self.browser.agent.reading[at].calls;
-        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer, |step| match step {
-            Step::Script => MOST_TEXT_ANSWER,
-            Step::Tree => MOST_TREE_ANSWER,
-        });
+        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer);
         drop(engine);
         match answered {
             Answered::Not(answer) => return Err(answer),

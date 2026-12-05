@@ -566,7 +566,7 @@ impl oso_browser::Cef
 pub fn oso_browser::Cef::allow_focus(&self, core::option::Option<oso_browser::PageId>)
 pub fn oso_browser::Cef::close(&self, oso_browser::PageId)
 pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
-pub fn oso_browser::Cef::devtools(&self, oso_browser::PageId, oso_browser::devtools::Request<'_>) -> core::option::Option<u32>
+pub fn oso_browser::Cef::devtools(&self, oso_browser::PageId, oso_browser::devtools::Request<'_>, usize) -> core::option::Option<u32>
 pub fn oso_browser::Cef::do_work(&self)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize

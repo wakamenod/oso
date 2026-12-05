@@ -125,7 +125,7 @@ impl App {
         };
         self.browser.text_generation += 1;
         self.browser.text_reading = Some(Reading {
-            calls: Calls::new(page, None),
+            calls: Calls::new(page, None, |_| MOST_ANSWER),
             source: Source {
                 buffer,
                 nonce: nonce(),
@@ -155,8 +155,7 @@ impl App {
             return Err(answer);
         };
         let engine = self.browser.engine.borrow();
-        let answered =
-            (reading.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        let answered = (reading.calls).answered(engine.cef.as_ref(), (page, id), answer);
         let sent = match &answered {
             Answered::Made(context) => {
                 let call = Call::PageText {
