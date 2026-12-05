@@ -599,6 +599,9 @@ release-safety:
     # (ADR 0206, B5b).
     markers="$markers oso-probe"
     browser_markers="igeikjelcenconobjbglhikgaennhdee"
+    # The one host on the person's own machine a check in the app lets agents show unasked,
+    # in a build with the browser only (ADR 0206).
+    browser_markers="$browser_markers OSO_DEV_SHOW_KEEP_HOST"
     # On macOS, the window layer's dev-only Carbon import, for the dev socket's secure input
     # check (ADR 0070, ADR 0073).
     if [ "$(uname -s)" = Darwin ]; then markers="$markers IsSecureEventInputEnabled"; fi

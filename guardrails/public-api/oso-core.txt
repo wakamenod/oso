@@ -1552,6 +1552,7 @@ pub oso_core::editor::BrowserRequest::FollowPageLink
 pub oso_core::editor::BrowserRequest::FollowPageLink::at: usize
 pub oso_core::editor::BrowserRequest::FollowPageLink::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::BrowserRequest::ForgetAgentSite(alloc::string::String)
+pub oso_core::editor::BrowserRequest::ForgetShowSite(alloc::string::String)
 pub oso_core::editor::BrowserRequest::Forward(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::Go
 pub oso_core::editor::BrowserRequest::Go::page: oso_core::buffer::BufferId
@@ -1582,6 +1583,7 @@ pub oso_core::editor::BrowserRequest::RollBackQuestion
 pub oso_core::editor::BrowserRequest::Scroll
 pub oso_core::editor::BrowserRequest::Scroll::by: oso_core::editor::PageScroll
 pub oso_core::editor::BrowserRequest::Scroll::page: oso_core::buffer::BufferId
+pub oso_core::editor::BrowserRequest::ShowSitesPrompt
 pub oso_core::editor::BrowserRequest::Stop(oso_core::buffer::BufferId)
 pub oso_core::editor::BrowserRequest::UpdateCheck
 impl core::clone::Clone for oso_core::editor::BrowserRequest
