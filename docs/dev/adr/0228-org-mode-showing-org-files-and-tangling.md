@@ -389,13 +389,23 @@ Approved through the orchestrator (2026-12-05).
   session's transcript was; an Org buffer is one now. `OrgMeta`, `Strike` (until strike
   drawing, step 13), `Done` and `Tag` are dim, in the prompt's colour, and are held to 4.5:1 on
   every background a text row can have; the rest are held to the syntax classes' contrast.
-- Levels 2 to 8 take a palette token of their own, `OrgLevel(n)`: in `dark` and `light`, the
-  terminal colours yellow, blue, magenta, green, red, cyan and bright magenta, made to read at
-  7:1 on every band, with the yellow turned toward green and the red toward pink so that they
-  stand apart from an escape's orange, as all highlighted text does. In `dusk`, level 8 is a
-  pale yellow, as its bright magenta lightened to 7:1 is the same colour as level 4. Tests hold
-  each level at least 0.04 apart in OKLab from the levels beside it, 8 from 1 included; `dusk`'s
-  pale levels 3 and 4 are the closest, 0.047.
+- Levels 2 to 8 take a palette token of their own, `OrgLevel(n)`. In `dark` and `light`, levels
+  2 to 6 are the author's Emacs's: modus-vivendi's and modus-operandi's `outline-2` to
+  `outline-6` (modus-themes 5.3.0, as Emacs ships it), which read at 7.7:1 or more on every
+  band; level 1 is the text's colour, as modus's `outline-1` is its `fg-main`. Levels 7 and 8
+  are the terminal colours cyan and bright magenta, made to read at 7:1. In `dusk`, levels 2 to
+  7 are its terminal colours yellow, blue, magenta, green, red and cyan made lighter, and level
+  8 a pale yellow, as its bright magenta lightened to 7:1 is the same colour as level 4. Tests
+  hold each level at least 0.04 apart in OKLab from the levels beside it, 8 from 1 included;
+  `dusk`'s pale levels 3 and 4 are the closest, 0.047.
+- Highlighted text stands 0.10 apart in OKLab from an escape's label, but three heading levels,
+  which the author asked to be their Emacs's colours, are closer to the escape's orange:
+  `dark`'s level 2 (0.062) and level 6 (0.075), and `light`'s level 2 (0.077). The author's Emacs
+  is as close (modus-vivendi's `escape-glyph`, #00bcff, is 0.073 from its `outline-3`), and an
+  escape's label (`^A`, `\377`) is unlike a heading in shape and place. The test lists the three
+  pairs, so no other comes near unnoticed; the levels keep 0.05 from a question and the marks.
+  Escape's colours are unchanged: modus's would have touched every buffer's escapes, and its
+  vivendi blue fails oso's contrast on the current match and refined bands.
 - The key benchmark gains `syntax_org_*`, typing in the middle of a 1 MiB synthetic `.org`,
   reported and not gated.
 

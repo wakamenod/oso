@@ -1177,9 +1177,23 @@ pub(crate) mod tests {
     }
 
     /// Org's text, quiet or not, is never taken for a question, a mark or an escape, as
-    /// highlighted text is not.
+    /// highlighted text is not; but for these heading levels and an escape, which are closer
+    /// (ADR 0228). The author asked for their Emacs's heading colours, modus-vivendi's and
+    /// modus-operandi's, and their Emacs is as close: modus-vivendi's `escape-glyph`, #00bcff,
+    /// is 0.073 from its `outline-3`. An escape's label (`^A`, `\377`) is also unlike a
+    /// heading in shape and place: a few characters, not a line's title after its stars.
+    const NEAR_AN_ESCAPE: [(&str, Face); 3] = [
+        // 0.062: modus-vivendi's `outline-2`, #d2b580, and the escape's orange.
+        ("dark", Face::OrgHeading2),
+        // 0.075: modus-vivendi's `outline-6`, #ff9580.
+        ("dark", Face::OrgHeading6),
+        // 0.077: modus-operandi's `outline-2`, #624416.
+        ("light", Face::OrgHeading2),
+    ];
+
     #[test]
     fn org_text_is_in_no_colour_a_question_a_mark_or_an_escape_is_drawn_in() {
+        let mut near = Vec::new();
         for theme in &themes() {
             for org in ORG {
                 let ink = theme.foreground(org);
@@ -1190,6 +1204,10 @@ pub(crate) mod tests {
                     (Face::Escape, 0.10),
                 ] {
                     let apart = distance(ink, theme.foreground(face));
+                    if face == Face::Escape && apart < floor && ORG[..8].contains(&org) {
+                        near.push((theme.name(), org));
+                        continue;
+                    }
                     assert!(
                         apart >= floor,
                         "{}: {org:?} and {face:?} {apart:.3}",
@@ -1198,6 +1216,7 @@ pub(crate) mod tests {
                 }
             }
         }
+        assert_eq!(near, NEAR_AN_ESCAPE);
     }
 
     #[test]

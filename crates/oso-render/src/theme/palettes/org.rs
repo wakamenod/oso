@@ -14,17 +14,17 @@ pub(super) fn org_level(table: &[u32; ORG_LEVELS], n: u8) -> Color {
     rgb(table[usize::from(n.saturating_sub(2)).min(ORG_LEVELS - 1)])
 }
 
-/// `dark`'s heading levels 2 to 8: its terminal colours 3, 4, 5, 2, 1, 6 and 13, which are read
-/// at 7:1 already, the yellow turned toward green and the red toward pink until they stand
-/// apart from an escape's orange, as highlighted text does.
+/// `dark`'s heading levels 2 to 8: 2 to 6 modus-vivendi's `outline-2` to `outline-6`
+/// (modus-themes 5.3.0, as Emacs ships it), as the author's Emacs draws them; 7 and 8 its
+/// terminal colours 6 and 13.
 pub(super) const DARK_ORG_LEVELS: [u32; ORG_LEVELS] = [
-    0xd2d877, 0x82a8ff, 0xd99af0, 0x8fd17a, 0xfe8d96, 0x4fd0e0, 0xebb4ff,
+    0xd2b580, 0x82b0ec, 0xfeacd0, 0x88ca9f, 0xff9580, 0x4fd0e0, 0xebb4ff,
 ];
 
-/// `light`'s: its terminal colours, made a little darker for the current line's band, and the
-/// yellow and red turned from the orange as `dark`'s are.
+/// `light`'s: 2 to 6 modus-operandi's `outline-2` to `outline-6`, the theme the author's Emacs
+/// switches to; 7 and 8 its terminal colours, made a little darker for the current line's band.
 pub(super) const LIGHT_ORG_LEVELS: [u32; ORG_LEVELS] = [
-    0x535202, 0x1a46ad, 0x881d88, 0x1a5c1a, 0x981743, 0x01595b, 0x811f95,
+    0x624416, 0x193668, 0x721045, 0x2a5045, 0x7f0000, 0x01595b, 0x811f95,
 ];
 
 /// `dusk`'s: its terminal colours made lighter, and a bright yellow for level 8.
