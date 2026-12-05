@@ -198,6 +198,8 @@ impl Editor {
         self.passphrase_command = false;
         // Where it pushed marks goes on the global mark ring (ADR 0190).
         self.note_pushed_marks();
+        // A cursor it left inside a fold shows that fold (ADR 0229, 5).
+        self.show_folds_at_cursors();
     }
 
     /// Shows `text` in the echo area alone, for what must stay out of the log and

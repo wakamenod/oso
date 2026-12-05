@@ -509,7 +509,7 @@ impl FoldMap {
 /// bytes: deleted text takes the positions in it to its start, and inserted text goes after
 /// a fold's start at its offset and before its end at its offset, as an Emacs overlay that
 /// grows at neither end. An empty range is a fold whose text is all gone.
-fn follow(range: Range<usize>, replaced: Range<usize>, inserted: usize) -> Range<usize> {
+pub(super) fn follow(range: Range<usize>, replaced: Range<usize>, inserted: usize) -> Range<usize> {
     let (a, b) = (replaced.start, replaced.end);
     let deleted = |x: usize| {
         if x <= a {

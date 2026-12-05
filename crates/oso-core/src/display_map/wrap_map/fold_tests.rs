@@ -175,7 +175,9 @@ proptest! {
         let start = start.min(text.len());
         let end = (start + len).min(text.len());
         let edit = rope.replace(start..end, &insert);
-        map.sync(&rope, &edit);
+        // As a buffer's edit does: the folds follow what it replaced, not the chunks it
+        // rebuilt.
+        map.sync_replaced(&rope, &edit, start..end, insert.len());
         let after = map.snapshot();
         let edited = wrap.edited(&before, &after, &edit);
         let fresh = WrapSnapshot::new(&after, columns);

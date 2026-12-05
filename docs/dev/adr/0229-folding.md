@@ -157,16 +157,30 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
 - `kill-line` at a fold's start kills to the end of the row, the hidden text with it.
 - After each command, a cursor that any other command left inside a fold, a jump such as
   `goto-line`, xref, `M-g n` or a diagnostic, shows that fold for good, as Org's
-  `org-fold-show-context` does. A mark inside a fold shows nothing.
+  `org-fold-show-context` does, and every fold over it. A mark inside a fold shows nothing.
+  Which folds show is the mode's (`Mode`): every mode shows every fold over the cursor, as
+  Emacs's `isearch-open-invisible` on plain overlays does; Org's `lineage` detail, which folds
+  the siblings' text again, is step 10's.
+- A fold made over a cursor takes it to the fold's end, as Emacs's point adjustment
+  (`adjust_point_for_property`, Emacs 32) takes point that was already in the range, so the
+  next command does not show it.
+- `mc/edit-lines` (`C-x SPC`) puts a cursor on each display line, not on the lines a fold
+  hides: multiple-cursors steps with `next-logical-line`, which goes over them (Emacs 32,
+  `emacs -Q --batch`, synthetic text; multiple-cursors itself was not at hand).
 - A click on the placeholder's first cell puts point at the fold's start, on its other cells
   at its end.
 
 ### 6. Search, copy and the agent channel
 
 - isearch, regexp isearch and query-replace search the buffer's text, hidden text included, as
-  Emacs (`search-invisible` is `open`). A match inside a fold opens it while the match is
-  current; moving to another match closes it again, and so does `C-g`. The fold that holds point
-  when the search ends stays open. query-replace does the same for each match it stops at.
+  Emacs (`search-invisible` is `open`). A match inside a fold opens it, and every fold over it,
+  while the match is current; moving to another match closes those the new one does not meet,
+  and `C-g` closes them all. The folds that hold point when the search ends stay open, one
+  whose end is point among them (start < point <= end, as `isearch-open-necessary-overlays`).
+  query-replace does the same for each match it asks about, and its `C-g` keeps point and so
+  its fold, as Emacs's does. The buffer keeps the folds it opened for now, which follow edits as
+  folds do; one whose text a replacement took all of folds nothing again, as Emacs's emptied
+  overlay hides nothing.
 - Copy, kills and yank read the buffer's text: a region over a fold copies the hidden text, as in
   Emacs. Yank does not fold what it inserts; Org's `org-yank` folds yanked subtrees, which is
   Org's and not in scope.
@@ -276,3 +290,16 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   with old rows there, and an old boundary is never one.
 - **An empty placeholder at a display line's start**: column 0 gives the line's start, not the
   fold's end, so that the line's start is where its first row's bytes start.
+
+### Step 9c-1: point, search and lines under folds
+
+- The check after each command is in `Editor::end_command`; it needs no list of jumps, as a
+  landing's `cluster_start` leaves an offset inside a fold where it is.
+- Emacs's `replace-match` keeps a fold over text that replaced its edge or all of it
+  (`adjust_markers_for_replace`), where a deletion and then an insertion, as oso's edits follow
+  now, does not. Replacements, query-replace's, `!`'s and an agent's `change`, follow Emacs's
+  rule in the next PR, the folds opened for now with them; typing over a region and undo stay a
+  deletion and an insertion, as in Emacs.
+- The test of 9b-2 that edited under folds passed the rope's rebuilt chunks to the folds as the
+  replaced range, so no fold lived through its edit; it now passes the replaced range, as a
+  buffer's edit does.

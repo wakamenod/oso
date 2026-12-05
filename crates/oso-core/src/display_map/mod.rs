@@ -37,6 +37,7 @@ pub mod cell;
 mod checkpoints;
 mod fold_map;
 mod folded;
+mod opened;
 mod preedit;
 pub mod tab_map;
 pub mod wrap_map;
@@ -50,6 +51,7 @@ pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidt
 pub(crate) use checkpoints::tests::pieces;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
+pub(crate) use opened::Opened;
 pub use preedit::{Preedit, row_clusters};
 pub(crate) use tab_map::{Piece, PiecesAfter, PiecesBefore};
 pub use tab_map::{TabMap, TabPoint};
@@ -246,6 +248,8 @@ pub struct DisplayMap {
     folds: FoldMap,
     /// How many times `fold` or `unfold` changed the folds (ADR 0229).
     fold_revision: u64,
+    /// The folds a search shows for now (ADR 0229, 6), in no snapshot.
+    opened: Vec<Opened>,
 }
 
 impl DisplayMap {
@@ -257,6 +261,7 @@ impl DisplayMap {
             tab_map: TabMap::new(buffer, tab_width),
             folds: FoldMap::new(buffer.len()),
             fold_revision: 0,
+            opened: Vec::new(),
         }
     }
 
@@ -279,6 +284,7 @@ impl DisplayMap {
         inserted: usize,
     ) {
         self.tab_map.sync(buffer, edit);
+        self.follow_opened(&replaced, inserted);
         self.folds.edit(replaced, inserted, &self.tab_map);
     }
 
