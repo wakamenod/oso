@@ -9,6 +9,8 @@
 //!
 //! - One spare view waits while CEF runs and is ready, the size of the selected window's text;
 //!   once a new window takes it, another is set aside. Without one, a new window is refused.
+//!   None is set aside once every page was asked to close, for an exit or a restart, and a new
+//!   window that comes then is closed, not shown (`ending`).
 //! - The new page is a page like any other: its address is a site's text, and its buffer's
 //!   name takes only its host in ASCII.
 
@@ -30,11 +32,12 @@ impl App {
         let scale = view.window.scale_factor();
         let mut engine = self.browser.engine.borrow_mut();
         let engine = &mut *engine;
-        let (Some(cef), true, Phase::Running, None) = (
+        let (Some(cef), true, Phase::Running, None, false) = (
             &engine.cef,
             engine.ready,
             &engine.phase,
             &engine.popup_spare,
+            engine.popups_stopped,
         ) else {
             return;
         };
@@ -56,6 +59,18 @@ impl App {
         address: String,
         foreground: bool,
     ) {
+        {
+            let engine = self.browser.engine.borrow();
+            if engine.popups_stopped
+                && let Some(cef) = &engine.cef
+            {
+                // Every page closes: this one too, in the spare view, which is taken out once
+                // CEF says it closes.
+                log::debug!("the browser's page {opener:?} opened {id:?} as pages close: closed");
+                cef.close(id);
+                return;
+            }
+        }
         let spare = self.browser.engine.borrow_mut().popup_spare.take();
         let Some(spare) = spare else {
             // No view of oso's holds it: CEF made it where oso cannot show it.
