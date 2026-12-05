@@ -1,6 +1,6 @@
 //! Default key bindings of query-replace (ADR 0033, ADR 0113): the key that starts it, and the
 //! keymap of its answers, which takes the place of the others while it is on. A key that keymap
-//! does not bind ends the session and then runs, in the dispatcher.
+//! does not bind, or text, ends the session and then runs, in the dispatcher.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 

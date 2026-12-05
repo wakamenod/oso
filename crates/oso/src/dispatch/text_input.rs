@@ -72,6 +72,17 @@ impl Dispatcher {
             reading = self.keymaps.reading(editor);
             text_command = (self.keymaps.active(&reading, self.prefix, editor)).text_command();
         }
+        // query-replace's answers take no text: it ends the session where it is, and then goes
+        // in, as a key its answers do not bind does (ADR 0113).
+        let ended = text_command.is_none() && editor.replace_exit();
+        if ended {
+            reading = self.keymaps.reading(editor);
+            text_command = (self.keymaps.active(&reading, self.prefix, editor)).text_command();
+        }
+        let ended = Effects {
+            redraw: ended,
+            ..Effects::default()
+        };
         match text_command {
             Some(id) if !text.is_empty() => {
                 self.drop_branch_wait(editor);
@@ -81,9 +92,9 @@ impl Dispatcher {
                     ..Invocation::default()
                 };
                 let effects = self.execute(editor, id, args, invocation, step).0;
-                effects.union(self.after_prompts(editor))
+                ended.union(effects).union(self.after_prompts(editor))
             }
-            _ => Effects::default(),
+            _ => ended,
         }
     }
 }
