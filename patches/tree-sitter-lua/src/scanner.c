@@ -102,7 +102,7 @@ static bool scan_block_end(Scanner *scanner, TSLexer *lexer) {
 }
 
 static bool scan_block_content(Scanner *scanner, TSLexer *lexer) {
-  while (lexer->lookahead != 0) {
+  while (!lexer->eof(lexer)) {
     if (lexer->lookahead == ']') {
       lexer->mark_end(lexer);
 
@@ -114,7 +114,10 @@ static bool scan_block_content(Scanner *scanner, TSLexer *lexer) {
     }
   }
 
-  return false;
+  // oso: an unclosed long bracket's content runs to the end of the text, as Lua reads it,
+  // rather than failing, which error recovery would try again from every position.
+  lexer->mark_end(lexer);
+  return true;
 }
 
 static bool scan_comment_start(Scanner *scanner, TSLexer *lexer) {
@@ -156,6 +159,12 @@ static bool scan_comment_content(Scanner *scanner, TSLexer *lexer) {
 
 bool tree_sitter_lua_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
   Scanner *scanner = (Scanner *)payload;
+
+  // oso: in error recovery every token is valid, string and comment content at once, which no
+  // other state allows: scan nothing there.
+  if (valid_symbols[BLOCK_STRING_CONTENT] && valid_symbols[BLOCK_COMMENT_CONTENT]) {
+    return false;
+  }
 
   if (valid_symbols[BLOCK_STRING_END] && scan_block_end(scanner, lexer)) {
     reset_state(scanner);
