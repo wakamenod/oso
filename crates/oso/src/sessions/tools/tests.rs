@@ -80,6 +80,14 @@ fn the_tools_and_their_reach() {
             ("session_answer", Reach::Change, Asks::No, true, false),
             // As the person's space-close, which space-reopen undoes: no question (ADR 0219).
             ("space_close", Reach::Change, Asks::No, true, false),
+            // oso-restart's path, asked unless ADR 0230's rules let it go (ADR 0230).
+            (
+                "restart",
+                Reach::Change,
+                Asks::UnlessRestartsAllowed,
+                true,
+                false
+            ),
         ]
     );
     let destructive: Vec<_> = TOOLS

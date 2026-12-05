@@ -50,6 +50,7 @@ pub const MAX_ITEMS: usize =
 /// limits allow, since the surface follows the window.
 pub const MAX_FRAME_SIDE: u32 = 8192;
 
+mod agent_restarts;
 mod listing;
 mod page;
 mod selections;
@@ -102,6 +103,10 @@ pub struct State {
     /// Where the floating terminal showed, by its name, if the state said (ADR 0202). One this
     /// build does not know is the app's to leave.
     pub float_at: Option<String>,
+    /// Whether agents' restarts ask, as `agent-restarts-ask` left them (ADR 0230).
+    pub agent_restarts_ask: bool,
+    /// The session whose restart of oso this is, if an agent's (ADR 0230).
+    pub restarted_by: Option<String>,
 }
 
 #[cfg(test)]
@@ -262,6 +267,7 @@ pub fn parse(state: &Value) -> Result<State, String> {
     let windows = parse_windows(state, entries, version)?;
     let order = super::order::parse(state, entries)?;
     let reviews = super::reviews::parse(state, windows.windows.len());
+    let (agent_restarts_ask, restarted_by) = agent_restarts::parse(state);
     Ok(State {
         export,
         native_windows: super::native_windows::parse(state, windows.windows.len()),
@@ -285,6 +291,8 @@ pub fn parse(state: &Value) -> Result<State, String> {
         native_resumes: super::natives::parse(state),
         native_remote_off: super::natives::parse_turned_off(state),
         float_at: parse_float_at(state),
+        agent_restarts_ask,
+        restarted_by,
     })
 }
 

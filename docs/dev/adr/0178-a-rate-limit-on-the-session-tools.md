@@ -1,6 +1,6 @@
 # 0178. A rate limit on the session tools
 
-- Status: Accepted, amended by 0179 and 0219
+- Status: Accepted, amended by 0179, 0219 and 0230
 - Date: 2026-11-23
 
 ## Context

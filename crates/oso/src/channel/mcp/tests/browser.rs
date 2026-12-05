@@ -51,6 +51,7 @@ pub(super) fn listed_tools() -> Vec<&'static str> {
             "session_archive",
             "session_answer",
             "space_close",
+            "restart",
         ],
         browser(&[
             "browser_open",

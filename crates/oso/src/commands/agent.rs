@@ -1,6 +1,7 @@
 //! Turning the agent channel on and off, letting a connection in, allowing what an agent's
-//! session tool asks, and whether agents' session starts ask (ADR 0085, ADR 0121, ADR 0135). Each is `Person`: only someone at the keyboard
-//! decides who may drive the editor, and what an agent may start.
+//! session tool asks, and whether agents' session starts and restarts ask (ADR 0085, ADR 0121,
+//! ADR 0135, ADR 0230). Each is `Person`: only someone at the keyboard decides who may drive the
+//! editor, and what an agent may start.
 //!
 //! Must not depend on: the channel's socket or threads, or `bindings`; a command asks the
 //! host through the editor, and the host starts or stops the channel.
@@ -57,6 +58,22 @@ pub const COMMANDS: &[Command] = &[
         run: agent_starts_allow,
         state: None,
     },
+    Command {
+        name: "agent-restarts-ask",
+        doc: "Make every agent's restart of oso ask you first, from now on, across restarts.\n\nWith `[sessions] agents_restart_without_asking` in `config.toml`, a session you started may restart oso into a newly installed build without asking; this takes that back until `agent-restarts-allow`, and the restarts in between keep it.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: agent_restarts_ask,
+        state: None,
+    },
+    Command {
+        name: "agent-restarts-allow",
+        doc: "Let sessions you started restart oso without asking again, as `config.toml` says, after `agent-restarts-ask`.\n\nIt changes nothing unless `[sessions] agents_restart_without_asking` was set when oso started.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: agent_restarts_allow,
+        state: None,
+    },
 ];
 
 fn agent_starts_ask(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
@@ -70,6 +87,21 @@ fn agent_starts_allow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 fn agent_starts(ctx: &mut Ctx<'_>, allow: bool) -> Result<(), CommandError> {
     ctx.editor
         .request_session(oso_core::editor::SessionRequest::AgentStarts(allow));
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn agent_restarts_ask(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    agent_restarts(ctx, false)
+}
+
+fn agent_restarts_allow(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    agent_restarts(ctx, true)
+}
+
+fn agent_restarts(ctx: &mut Ctx<'_>, allow: bool) -> Result<(), CommandError> {
+    ctx.editor
+        .request_session(oso_core::editor::SessionRequest::AgentRestarts(allow));
     ctx.request_redraw();
     Ok(())
 }
@@ -162,6 +194,23 @@ mod tests {
             [
                 SessionRequest::AgentStarts(false),
                 SessionRequest::AgentStarts(true)
+            ]
+        );
+    }
+
+    #[test]
+    fn agent_restarts_ask_and_allow_ask_the_host() {
+        let mut editor = editor("");
+        assert_eq!(run(&mut editor, "agent-restarts-ask", Args::NONE).0, Ok(()));
+        assert_eq!(
+            run(&mut editor, "agent-restarts-allow", Args::NONE).0,
+            Ok(())
+        );
+        assert_eq!(
+            editor.take_session_requests(),
+            [
+                SessionRequest::AgentRestarts(false),
+                SessionRequest::AgentRestarts(true)
             ]
         );
     }

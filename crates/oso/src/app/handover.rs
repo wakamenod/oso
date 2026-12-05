@@ -69,6 +69,7 @@ impl App {
         let (mut state, exported) = self.export_texts(None)?;
         self.add_natives(&mut state);
         self.add_float_at(&mut state);
+        self.add_agent_restarts(&mut state);
         self.keep_export(exported);
         Ok(state)
     }

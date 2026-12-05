@@ -49,6 +49,7 @@ mod question;
 mod reads;
 mod remove;
 mod rename;
+mod restart;
 mod resume;
 mod space;
 mod starting;
@@ -61,8 +62,7 @@ pub(in crate::app) use remove::held_still;
 #[cfg(test)]
 pub(in crate::app) use trust::tool_trust;
 
-/// What a call that would ask is told while another agent's question waits.
-const QUESTION_WAITS: &str = "a question an agent caused waits for the person; try again";
+use crate::sessions::tools::QUESTION_WAITS;
 
 /// What the app keeps of the agents' session tools.
 #[derive(Debug, Default)]
@@ -97,6 +97,9 @@ pub(in crate::app) struct Tools {
     /// The agents' space closes: their registry looks, and those that wait for the caller's
     /// turn to end (ADR 0219). Memory only.
     closes: close::Closes,
+    /// The look of an agent's restart that runs, and the last look's token (ADR 0230).
+    restart_look: Option<restart::Looking>,
+    restart_token: u64,
 }
 
 /// A call whose reply waits.
@@ -300,6 +303,7 @@ impl App {
             (Call::SpaceClose { space }, Some(caller)) => {
                 self.tool_space_close(pending, &tool, &caller, &space);
             }
+            (Call::Restart, Some(caller)) => self.tool_restart(pending, &tool, &caller),
             (
                 Call::Answer {
                     session,
@@ -563,8 +567,9 @@ impl App {
         tools
             .listings
             .retain(|lister, _| !matches!(lister, Lister::Outside(of) if ours(*of)));
-        // A move's look that waits for nothing any more (ADR 0151).
+        // A move's look that waits for nothing any more (ADR 0151), and a restart's (ADR 0230).
         tools.looking.take_if(|looking| ours(looking.connection()));
+        (tools.restart_look).take_if(|looking| ours(looking.pending.connection));
         let closes = tools
             .question
             .as_ref()
@@ -580,6 +585,7 @@ impl App {
         self.ask_about_a_tool();
         self.end_slow_jobs();
         self.end_slow_archive_looks();
+        self.end_slow_restart_look();
         self.sync_space_closes();
         self.sync_moves();
     }

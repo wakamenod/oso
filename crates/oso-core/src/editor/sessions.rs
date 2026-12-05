@@ -137,6 +137,10 @@ pub enum SessionRequest {
     /// says, or make every start ask until oso restarts (`agent-starts-allow`,
     /// `agent-starts-ask`).
     AgentStarts(bool),
+    /// Let the sessions the person started restart oso without asking, as the configuration
+    /// says, or make every agent's restart ask, across restarts, until the person allows them
+    /// again (`agent-restarts-allow`, `agent-restarts-ask`).
+    AgentRestarts(bool),
     /// Take out every message of the prompt history, here and in its file
     /// (`native-prompt-history-clear`, ADR 0165).
     ClearPromptHistory,

@@ -340,6 +340,8 @@ mod tests {
         "agent-channel-start",
         "agent-starts-ask",
         "agent-starts-allow",
+        "agent-restarts-ask",
+        "agent-restarts-allow",
         "agent-question-details",
         "agent-channel-stop",
         // What the person typed, and keys read from the keyboard (ADR 0150).

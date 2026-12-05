@@ -220,6 +220,25 @@ fn agents_start_without_asking_and_its_limit() {
 }
 
 #[test]
+fn agents_restart_without_asking_is_off_unless_set_true() {
+    let f = Fixture::new();
+    let loaded = f.parse("[sessions]\n");
+    assert!(!loaded.settings.sessions.agents_restart_without_asking);
+    let loaded = f.parse("[sessions]\nagents_restart_without_asking = true\n");
+    assert_eq!(messages(&loaded), Vec::<String>::new());
+    assert!(loaded.settings.sessions.agents_restart_without_asking);
+    let loaded = f.parse("[sessions]\nagents_restart_without_asking = \"yes\"\n");
+    let messages = messages(&loaded);
+    assert_eq!(messages.len(), 1);
+    assert!(
+        messages[0].contains("[sessions] agents_restart_without_asking takes true or false"),
+        "{}",
+        messages[0]
+    );
+    assert!(!loaded.settings.sessions.agents_restart_without_asking);
+}
+
+#[test]
 fn pane_width_takes_24_to_80_columns_and_says_any_other() {
     let f = Fixture::new();
     assert_eq!(f.parse("[sessions]\n").settings.sessions.pane_width, None);

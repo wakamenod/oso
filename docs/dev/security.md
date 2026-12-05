@@ -1339,8 +1339,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     until 500 ms pass with no key. Its kills never reach the OS clipboard, and its text enters
     no prompt history.
   - Screenshots, the dev socket's restart handoff, timings and hot reload stay dev-only. A
-    release build's handoff runs only from the person's `oso-restart`, over a socket pair with
-    its child ([ADR 0133](adr/0133-keeping-terminals-over-an-update.md)). It starts only the
+    release build's handoff runs only from the person's `oso-restart`, or a hosted session's
+    `restart` tool that the person's `y` or `[sessions] agents_restart_without_asking` allows
+    ([ADR 0230](adr/0230-agents-restart-oso-after-an-install.md): without asking only from a
+    session the person started, into a new build, with no launch-only setting of the file
+    changed since the start, read again for the call), over a socket pair with its child
+    ([ADR 0133](adr/0133-keeping-terminals-over-an-update.md)). It starts only the
     binary the instance came from, by the path it had at start, once no one but the person and
     root can change it or a directory above it; the agent channel stops before it. The new
     instance takes its end of the pair only from its parent, reads the terminals' masters only
