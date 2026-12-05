@@ -9,16 +9,25 @@ use std::time::Duration;
 
 use super::{GraphReport, GraphRequest, GraphWorker};
 use crate::git::TrustedRoot;
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 
+/// A copy of [`TWO_COMMITS`].
 fn repo(name: &str) -> Repo {
+    TWO_COMMITS.copy(name)
+}
+
+/// `a.txt` committed as `one`, then as `two`.
+// `cfg(test)` again, as this file is a test module only through `work.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static TWO_COMMITS: Template = Template::new("graph-two-commits", |name| {
     let repo = Repo::new(name);
     repo.write("a.txt", b"one\n");
     repo.commit("first");
     repo.write("a.txt", b"two\n");
     repo.commit("second");
     repo
-}
+});
 
 fn worker(root: TrustedRoot, repo: &Repo) -> (GraphWorker, mpsc::Receiver<GraphReport>) {
     let (sent, got) = mpsc::channel();

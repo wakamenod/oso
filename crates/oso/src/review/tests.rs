@@ -3,14 +3,11 @@
 //! Must not depend on: `app`, `dispatch` or winit; these drive the review's reader and thread
 //! directly, and run git only through the process module.
 
-use std::ffi::OsString;
 use std::fs;
-use std::path::PathBuf;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use oso_core::review::{Anchor, Author, Review, Side};
-use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 
 use super::list::Status;
 use super::work::Reader;
@@ -18,98 +15,19 @@ use super::{Content, Entry, Id, Reading, Report, Request, Reviewer, Scope, Trust
 
 mod guards;
 mod history;
+mod repo;
+#[cfg(unix)]
+mod stand_in;
+mod template;
 
-/// A fresh directory for one test, with no links in its path.
-pub(crate) fn scratch_dir(name: &str) -> PathBuf {
-    let name = format!("oso-review-test-{}-{name}", std::process::id());
-    let path = fs::canonicalize(std::env::temp_dir()).unwrap().join(name);
-    let _ = fs::remove_dir_all(&path);
-    fs::create_dir(&path).unwrap();
-    path
-}
-
-/// A temporary repository, with a state directory beside it.
-pub(crate) struct Repo {
-    pub(crate) dir: PathBuf,
-    pub(crate) root: PathBuf,
-}
+pub(crate) use repo::{Repo, scratch_dir};
+#[cfg(unix)]
+pub(crate) use stand_in::{SH_CAT, StandIns};
+pub(crate) use template::Template;
 
 impl Repo {
-    pub(crate) fn new(name: &str) -> Repo {
-        let dir = scratch_dir(name);
-        let root = dir.join("repo");
-        fs::create_dir(&root).unwrap();
-        let repo = Repo { dir, root };
-        repo.git(&["init", "-q", "-b", "main"]);
-        repo
-    }
-
-    /// Runs git in the repository for the test's own setup, with a fixed identity and no
-    /// configuration of the person's.
-    pub(crate) fn git(&self, args: &[&str]) -> Vec<u8> {
-        let (ok, out) = self.git_ran(args);
-        assert!(ok, "git {args:?}");
-        out
-    }
-
-    /// [`Repo::git`] that says whether git went well, for a run that may fail, as a merge that
-    /// stops on a conflict.
-    pub(crate) fn git_ran(&self, args: &[&str]) -> (bool, Vec<u8>) {
-        use std::io::Read;
-        let git = Executable::from_path("git", None).expect("git is on PATH");
-        let mut all: Vec<OsString> = [
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ]
-        .map(OsString::from)
-        .to_vec();
-        all.extend(args.iter().map(OsString::from));
-        let home = self.dir.as_os_str();
-        let mut child = spawn(&Spawn {
-            executable: &git,
-            args: &all,
-            cwd: Some(&self.root),
-            project: None,
-            inherit: &[],
-            stdin: Source::Closed,
-            stdout: Sink::Piped,
-            stderr: Sink::Null,
-            own_process_group: false,
-            own_session: false,
-            set: &[("HOME", home), ("GIT_CONFIG_NOSYSTEM", "1".as_ref())],
-            terminal: None,
-            pass_fd: None,
-            args_logged: true,
-        })
-        .unwrap();
-        let mut out = Vec::new();
-        child.stdout.take().unwrap().read_to_end(&mut out).unwrap();
-        (child.wait().unwrap().success(), out)
-    }
-
-    pub(crate) fn write(&self, path: &str, text: &[u8]) {
-        let path = self.root.join(path);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-
-    pub(crate) fn commit(&self, message: &str) {
-        self.git(&["add", "-A"]);
-        self.git(&["commit", "-q", "-m", message]);
-    }
-
     fn reader(&self) -> Reader {
         Reader::new(&self.root, Some(&self.dir.join("state")))
-    }
-}
-
-impl Drop for Repo {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.dir);
     }
 }
 
