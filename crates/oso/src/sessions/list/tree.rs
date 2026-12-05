@@ -337,11 +337,13 @@ fn named_heading(
     let text = format!("{head}{}", cut_middle(super::unmarked(name), room));
     let name_end = text.len();
     let text = pad(&text, width.saturating_sub(cells(&right))) + &right;
-    let mut spans = vec![(text.len() - right.len()..text.len(), right_face)];
+    let right_at = text.len() - right.len();
+    let mut spans = vec![(right_at..text.len(), right_face)];
     if let Some(face) = name_face {
         spans.insert(0, (head.len()..name_end, face));
     }
-    out.push_drawn(&cut(&text, width), line, &spans);
+    let own = [0..head.len(), right_at..text.len()];
+    out.push_marked(&cut(&text, width), line, &spans, &own);
 }
 
 /// A section's row (ADR 0140): `head` and `name`, in `name_face` if given, a rule to the
@@ -385,7 +387,8 @@ fn section(
         spans.insert(0, (head.len()..name_end, face));
     }
     out.bands.sections.push(out.lines.len());
-    out.push_drawn(&drawn, line, &spans);
+    let own = [0..head.len(), rule_end..text.len()];
+    out.push_marked(&drawn, line, &spans, &own);
     lit.then(|| {
         let end = cells(&drawn);
         end + 1 - cells(&right)..end
@@ -429,7 +432,13 @@ fn title(out: &mut Rendered, entries: &[Entry], width: usize) {
     for (offset, mark, face) in marks {
         spans.push((at + offset..at + offset + mark.len_utf8(), face));
     }
-    out.push_drawn(&cut(&text, width), Line::Title, &spans);
+    let own = at..text.len();
+    out.push_marked(
+        &cut(&text, width),
+        Line::Title,
+        &spans,
+        std::slice::from_ref(&own),
+    );
 }
 
 /// Where `entry` goes: with the archived sessions when it or its space is; under the deepest
@@ -573,6 +582,8 @@ fn dir_name(path: &Path) -> String {
     clean(&name)
 }
 
+#[cfg(test)]
+mod marks_tests;
 #[cfg(test)]
 mod names_tests;
 #[cfg(test)]

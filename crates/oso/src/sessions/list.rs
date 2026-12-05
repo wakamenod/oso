@@ -156,6 +156,9 @@ pub struct SpaceBands {
     /// On the lit beat of the blink, the cells of each blinking line drawn inverse: its line
     /// and its columns, by line in order (ADR 0140, as amended).
     pub lit: Vec<(usize, Range<usize>)>,
+    /// The bytes of the text where a mark the list placed starts, in order: drawn as images
+    /// (ADR 0231). A mark's character in a name or a reason is not one.
+    pub marks: Vec<usize>,
 }
 
 /// The pane's clock as a render reads it: the spinner's frame, whether the blink's beat is
@@ -357,7 +360,13 @@ impl List {
                     .map(|(_, nested)| 1 + nested.len())
                     .sum::<usize>()
             );
-            out.push(&cut(&header, width), Line::Header(group.clone()));
+            let fold = LEAD.len()..LEAD.len() + '▾'.len_utf8();
+            out.push_marked(
+                &cut(&header, width),
+                Line::Header(group.clone()),
+                &[],
+                &[fold],
+            );
             if folded {
                 continue;
             }
@@ -526,43 +535,9 @@ pub fn age_of(ago: Duration) -> String {
     }
 }
 
-impl Rendered {
-    fn push(&mut self, text: &str, line: Line) {
-        self.push_drawn(text, line, &[]);
-    }
-
-    /// Pushes `text` as a line, with `spans` of it, by its bytes, drawn as each says. A span
-    /// is cut to the whole characters of the text kept.
-    fn push_drawn(&mut self, text: &str, line: Line, spans: &[(Range<usize>, Highlight)]) {
-        let text = text.trim_end();
-        let base = self.text.len();
-        // A span cut with the text keeps whole characters only: a cut may put its `…` where
-        // a span began, and a part of it would be no character's face.
-        let ceil =
-            |at: usize| (at.min(text.len())..=text.len()).find(|&at| text.is_char_boundary(at));
-        let floor = |at: usize| {
-            (0..=at.min(text.len()))
-                .rev()
-                .find(|&at| text.is_char_boundary(at))
-        };
-        for (range, highlight) in spans {
-            let (Some(start), Some(end)) = (ceil(range.start), floor(range.end)) else {
-                continue;
-            };
-            let range = start..end;
-            if !range.is_empty() {
-                self.highlights
-                    .push((base + range.start..base + range.end, *highlight));
-            }
-        }
-        self.text.push_str(text);
-        self.text.push('\n');
-        self.lines.push(line);
-    }
-}
-
 mod cells;
 mod marks;
+mod push;
 use cells::{cells, pad};
 pub use cells::{cut, cut_middle, unmarked};
 pub use marks::{face, mark, mark_face};

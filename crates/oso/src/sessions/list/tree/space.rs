@@ -200,7 +200,7 @@ impl List {
                 (at..text.len(), Highlight::SessionQuiet),
             ];
             let line = Line::ClosedSpace(space.id.clone());
-            out.push_drawn(&cut(&pad(&text, width), width), line, &spans);
+            out.push_head_marked(&cut(&pad(&text, width), width), line, &spans, head.len());
         }
     }
 }

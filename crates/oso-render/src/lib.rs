@@ -27,7 +27,7 @@ pub use pane::{
     GridStyle, GridView, ImageView, Layer, Masked, Pane, PaneContent, PaneId, PaneImage, Panel,
     Rules, Span, TextMarks, TextView,
 };
-pub use sprite::{RowMarks, Sprite, Sprites};
+pub use sprite::{Sprite, Sprites};
 use theme::{Theme, themes};
 
 use std::sync::Arc;

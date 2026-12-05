@@ -107,7 +107,8 @@ impl List {
         if front {
             out.bands.tint.push(out.lines.len());
         }
-        out.push_drawn(&cut(&text, width), line, &spans);
+        let own = [0..head.len(), right_at..text.len()];
+        out.push_marked(&cut(&text, width), line, &spans, &own);
         if folded {
             return;
         }

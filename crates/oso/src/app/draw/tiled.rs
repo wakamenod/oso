@@ -23,15 +23,15 @@ use oso_core::editor::{
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{
-    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, RowMarks,
-    Rules, Span, Sprites, TextMarks, TextView,
+    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, Rules, Span,
+    Sprites, TextMarks, TextView,
 };
 
 use super::card::CardFills;
 use super::spaces::SpacesFills;
 use super::transcript::TranscriptFills;
 use crate::app::sessions::NativeSessions;
-use crate::sessions::list::{MARKS as ROW_MARKS, SpaceBands};
+use crate::sessions::list::SpaceBands;
 use crate::terminal::hosted::Terminals;
 
 mod behind;
@@ -77,6 +77,8 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: Vec<Option<Face>>,
+    /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
+    marks: Vec<usize>,
 }
 
 impl WindowCells {
@@ -106,6 +108,11 @@ impl WindowCells {
             .fill((editor, bands), (id, screen), &mut self.band);
         self.transcript.fill(editor, (id, screen));
         self.card.fill(editor, (id, screen), &mut self.band);
+        self.marks.clear();
+        let list = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
+        if list.is_some_and(|buffer| buffer.mode() == Mode::Sessions) {
+            self.marks.extend_from_slice(&bands.marks);
+        }
     }
 }
 
@@ -478,25 +485,20 @@ fn text<'a>(
             faded: &cells.diagnostics.unnecessary,
             struck: &cells.diagnostics.deprecated,
         },
-        sprites: sprites(buffer.mode(), drawn.looks.marks_as_text),
+        sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
     })
 }
 
-/// What `*Spaces*`' rows begin with before their marks: their indent and guides (ADR 0140).
-const SPACES_LEAD: &str = " │├└";
-
-/// Which marks a buffer in `mode` draws as images (ADR 0231): a fold's placeholder in every
-/// buffer, and `*Spaces*`' rows' marks and spinner; none with `[ui] marks = "text"`.
-fn sprites(mode: Mode, as_text: bool) -> Sprites<'static> {
+/// Which marks a window draws as images (ADR 0231): a fold's placeholder in every buffer, and
+/// `marks`, the bytes of those `*Spaces*` placed, in its window; none with `[ui] marks =
+/// "text"`.
+fn sprites(as_text: bool, marks: &[usize]) -> Sprites<'_> {
     if as_text {
         return Sprites::default();
     }
     Sprites {
         placeholders: true,
-        row_marks: (mode == Mode::Sessions).then_some(RowMarks {
-            lead: SPACES_LEAD,
-            marks: ROW_MARKS,
-        }),
+        marks,
     }
 }
 

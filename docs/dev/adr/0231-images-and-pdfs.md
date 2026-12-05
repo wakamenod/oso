@@ -372,6 +372,14 @@ release builds. The figures are medians of 20 runs after 3 warmups.
   itself, in `oso-render`'s `sprite` module, a new bottom line of its `layers.txt` section.
   - On Linux, `winit`'s `sctk-adwaita` still brings `tiny-skia` 0.11 for its window frames, so
     the tree has two versions there.
+- **Lucide's icons (the author's choice, 2026-12-06, after screenshots of oso's own).** The
+  marks are Lucide's icons as released, vendored in `oso-render` with their licence (ISC, and
+  MIT for those from Feather) and listed in its `third-party.md` with the version and which
+  icon draws which mark. A stroke is drawn at least one device pixel wide, so at an 8-pixel
+  cell Lucide's 2 on its 24 grid draws as 3; from 12 pixels on it draws as the icon says.
+  The author chose the icons for the states (2026-12-06): `git-pull-request-arrow` for ready
+  for review, `bell-dot` for done (its turn ended, not yet seen), `coffee` for idle (seen,
+  waiting) and `power-off` for stopped; `third-party.md` maps the rest.
 - **A subset of SVG.** The marks use paths with plain colour fills and strokes. A tree with a
   clip path, a mask, a filter, group opacity, a gradient or pattern, an image or text is not
   drawn, and the mark draws its character. A test holds every embedded SVG to the subset.
@@ -379,14 +387,15 @@ release builds. The figures are medians of 20 runs after 3 warmups.
   centred in its cells and down the row, from the cell size the text system reports, which is
   in device pixels. The atlas keeps a mark by its kind and its cells, as it keeps a glyph, and
   clears it with the glyphs when the scale or the font changes.
-- **How a mark is found.** Producers tag nothing: the view says which marks it draws as images
-  (`TextView::sprites`). Every buffer draws a fold placeholder's `▼` as one. `*Spaces*` also
-  draws its rows' marks: the first character past a row's indent and guides (` │├└`), on a
-  line's first row, if it is one of `ROW_MARKS`. A mark later in a row, as in a name, stays a
-  character. The shaping cache reads the mark as a piece of its own, shapes its character as
+- **How a mark is found.** The view says which marks it draws as images (`TextView::sprites`).
+  Every buffer draws a fold placeholder's `▼` as one. `*Spaces*` names the bytes of the marks it
+  placed: in each row's head and at its right edge, the title's counts and the roll-ups, all
+  text the list writes itself (the author's choice, 2026-12-06, after the first screenshots).
+  The same character in a name or a reason stays a character, so a name cannot pass for a
+  mark. The shaping cache reads the mark as a piece of its own, shapes its character as
   before, then puts the mark in place of its glyphs, in the cluster's face; a change of the
   view's marks shapes its rows again.
-- **The spinner** is one SVG, an arc, turned 36° a frame. Each Braille frame draws as its own
+- **The spinner** is Lucide's `loader-circle`, an arc, turned 36° a frame. Each Braille frame draws as its own
   turn, so the spinner keeps its clock and adds no wakeup.
 - **`[ui] marks`** takes `"images"` (the default) or `"text"`, and applies at the next frame.
 

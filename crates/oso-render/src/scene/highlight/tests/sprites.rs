@@ -11,7 +11,7 @@ use super::{Look, faces, highlights};
 use crate::pane::{Face, PaneContent};
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
-use crate::sprite::{GlyphRef, RowMarks, Sprite, Sprites};
+use crate::sprite::{GlyphRef, Sprite, Sprites};
 
 /// A view of `buffer` at `revision`, as [`super::view`] gives it, that draws `sprites`' marks
 /// as images.
@@ -40,10 +40,7 @@ fn a_mark_drawn_as_an_image_takes_its_characters_colour() {
     let lit_fills: [(Face, &[CellRect]); 1] = [(Face::SessionAlertLit, &lit)];
     let sprites = Sprites {
         placeholders: true,
-        row_marks: Some(RowMarks {
-            lead: " ",
-            marks: "⚠",
-        }),
+        marks: &[1],
     };
     let mut scene = Scene::new(LIMITS, theme());
     let mut atlas = FakeAtlas::default();

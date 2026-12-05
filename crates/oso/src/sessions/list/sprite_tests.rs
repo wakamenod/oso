@@ -1,5 +1,5 @@
 //! `*Spaces*`' marks as the renderer draws them (ADR 0231): each row mark and spinner frame has
-//! an image, and a session's row has its mark first past its indent and guides.
+//! an image, and the list names the bytes of the marks it placed, not those in a name.
 //!
 //! Must not depend on: `app`, `dispatch` or `config`; plain data.
 
@@ -26,23 +26,34 @@ fn every_row_mark_and_spinner_frame_is_drawn_as_an_image() {
     }
 }
 
-/// A session's row has its mark first past its indent and guides, which the renderer looks
-/// for there and nowhere else (ADR 0231).
+/// The list names the bytes of the marks it placed, drawn as images (ADR 0231): a session's
+/// mark and a group's fold, never the same character in a name.
 #[test]
-fn a_sessions_mark_comes_first_past_its_indent() {
+fn the_list_names_its_own_marks_and_not_one_in_a_name() {
     let t = Instant::now();
     let sessions = [
         entry(1, "first", State::Idle, t),
-        entry(2, "second", ASK, t),
+        entry(2, "ask ◆ me", ASK, t),
         entry(3, "third", State::Working, t),
     ];
     let rendered = List::by_state().render(&sessions, 40, t);
-    let lead = " │├└";
-    for name in ["first", "second", "third"] {
-        let row = (rendered.text.lines())
-            .find(|row| row.contains(name))
-            .unwrap();
-        let first = row.chars().find(|c| !lead.contains(*c)).unwrap();
-        assert!(MARKS.contains(first), "{row:?}");
+    let text = &rendered.text;
+    let marks = &rendered.bands.marks;
+    assert!(marks.windows(2).all(|pair| pair[0] < pair[1]), "{marks:?}");
+    for &at in marks {
+        let c = text[at..].chars().next().unwrap();
+        assert!(MARKS.contains(c), "{c:?} at {at}: {text}");
     }
+    let lead = " │├└";
+    let mut start = 0;
+    for row in text.lines() {
+        let first = row.find(|c| !lead.contains(c)).unwrap();
+        let first_char = row[first..].chars().next().unwrap();
+        if MARKS.contains(first_char) {
+            assert!(marks.contains(&(start + first)), "{row:?}");
+        }
+        start += row.len() + 1;
+    }
+    let named = text.find("ask ◆ me").unwrap() + "ask ".len();
+    assert!(!marks.contains(&named), "{text}");
 }

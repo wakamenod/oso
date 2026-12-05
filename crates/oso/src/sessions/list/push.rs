@@ -1,0 +1,88 @@
+//! How the list's rows go into its text: each line with its faces, and the marks it placed,
+//! which are drawn as images (ADR 0131, ADR 0231).
+//!
+//! Must not depend on: `app`, `dispatch` or `config`; plain data.
+
+use std::ops::Range;
+
+use oso_core::syntax::Highlight;
+
+use super::{Line, MARKS, Rendered};
+
+impl Rendered {
+    /// Pushes `text` as [`Rendered::push_marked`] does, with only its first `head` bytes the
+    /// list's own: a row with nothing of its own at its right edge.
+    pub(super) fn push_head_marked(
+        &mut self,
+        text: &str,
+        line: Line,
+        spans: &[(Range<usize>, Highlight)],
+        head: usize,
+    ) {
+        self.push_marked(text, line, spans, std::slice::from_ref(&(0..head)));
+    }
+
+    /// Pushes `text` as [`Rendered::push_drawn`] does, and draws as images the marks in `own`:
+    /// the ranges of its bytes, in order, that the list wrote itself, as a row's head and its
+    /// right edge are (ADR 0231). Text cut to its width keeps what came before its `…`, so a
+    /// range there still holds the list's own characters, and only those.
+    pub(super) fn push_marked(
+        &mut self,
+        text: &str,
+        line: Line,
+        spans: &[(Range<usize>, Highlight)],
+        own: &[Range<usize>],
+    ) {
+        let base = self.text.len();
+        let kept = text.trim_end();
+        let floor = |at: usize| {
+            (0..=at.min(kept.len()))
+                .rev()
+                .find(|&at| kept.is_char_boundary(at))
+                .unwrap_or(0)
+        };
+        for range in own {
+            let (start, end) = (floor(range.start), floor(range.end));
+            let Some(own) = kept.get(start..end) else {
+                continue;
+            };
+            let marks = own.char_indices().filter(|(_, c)| MARKS.contains(*c));
+            (self.bands.marks).extend(marks.map(|(at, _)| base + start + at));
+        }
+        self.push_drawn(text, line, spans);
+    }
+
+    /// Pushes `text` as a line, with `spans` of it, by its bytes, drawn as each says. A span
+    /// is cut to the whole characters of the text kept.
+    pub(super) fn push_drawn(
+        &mut self,
+        text: &str,
+        line: Line,
+        spans: &[(Range<usize>, Highlight)],
+    ) {
+        let text = text.trim_end();
+        let base = self.text.len();
+        // A span cut with the text keeps whole characters only: a cut may put its `…` where
+        // a span began, and a part of it would be no character's face.
+        let ceil =
+            |at: usize| (at.min(text.len())..=text.len()).find(|&at| text.is_char_boundary(at));
+        let floor = |at: usize| {
+            (0..=at.min(text.len()))
+                .rev()
+                .find(|&at| text.is_char_boundary(at))
+        };
+        for (range, highlight) in spans {
+            let (Some(start), Some(end)) = (ceil(range.start), floor(range.end)) else {
+                continue;
+            };
+            let range = start..end;
+            if !range.is_empty() {
+                self.highlights
+                    .push((base + range.start..base + range.end, *highlight));
+            }
+        }
+        self.text.push_str(text);
+        self.text.push('\n');
+        self.lines.push(line);
+    }
+}

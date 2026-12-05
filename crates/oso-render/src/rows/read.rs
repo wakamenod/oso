@@ -50,8 +50,6 @@ impl Rows {
         // From the first cluster, which may start before the first column.
         self.base = columns.start;
         let mut first = true;
-        // Still before a row's mark, on a line's first row (ADR 0231).
-        let mut leading = columns.start == 0 && self.sprites.row_marks.is_some();
         row_clusters(display, start, preedit, self.whitespace, |cluster, own| {
             if cluster.column >= columns.end {
                 return ControlFlow::Break(());
@@ -73,12 +71,7 @@ impl Rows {
             } else {
                 Face::Text
             };
-            let sprite = if own {
-                leading = false;
-                None
-            } else {
-                self.sprite_of(&cluster, &mut leading)
-            };
+            let sprite = if own { None } else { self.sprite_of(&cluster) };
             let cut = self.push_cluster(&cluster, shown, budget, &mut spent);
             if let Some(sprite) = sprite {
                 self.sprites_at.push((first, sprite));
@@ -90,29 +83,16 @@ impl Rows {
     }
 
     /// The mark `cluster` draws as, if the view draws it as an image (ADR 0231): a fold's
-    /// placeholder's `▼`, or a row's mark, the first character past the row's lead while
-    /// `leading`, which this clears at the first cluster not in the lead.
-    fn sprite_of(&self, cluster: &DisplayCluster<'_>, leading: &mut bool) -> Option<Sprite> {
+    /// placeholder's `▼`, or a mark at a byte the view names. Either is one character.
+    fn sprite_of(&self, cluster: &DisplayCluster<'_>) -> Option<Sprite> {
         let mut chars = cluster.text.chars();
-        let c = chars.next().filter(|_| chars.next().is_none());
+        let c = chars.next().filter(|_| chars.next().is_none())?;
         match cluster.kind {
-            CellKind::Placeholder => {
-                *leading = false;
-                c.filter(|_| self.sprites.placeholders)
-                    .and_then(Sprite::of_placeholder)
+            CellKind::Placeholder if self.sprites.placeholders => Sprite::of_placeholder(c),
+            CellKind::Text if self.sprites.marks.binary_search(&cluster.offset).is_ok() => {
+                Sprite::of(c)
             }
-            CellKind::Text if *leading => {
-                let (lead, marks) = self.sprites.row_marks.as_ref()?;
-                if c.is_some_and(|c| lead.contains(c)) {
-                    return None;
-                }
-                *leading = false;
-                c.filter(|&c| marks.contains(c)).and_then(Sprite::of)
-            }
-            _ => {
-                *leading = false;
-                None
-            }
+            _ => None,
         }
     }
 

@@ -145,6 +145,7 @@ mod tests {
             tint: vec![3],
             shown: vec![3],
             lit: vec![(1, 14..17), (3, 6..9)],
+            marks: Vec::new(),
         };
         (editor, side, bands)
     }

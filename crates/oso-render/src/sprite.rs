@@ -4,10 +4,14 @@
 //!
 //! Must not depend on: anything else in this crate; it knows SVGs, characters and pixels.
 //!
-//! - The SVGs are oso's own, embedded in the binary. Nothing else reaches the parser: an SVG
-//!   file is decoded in the image helper, never in oso's process (ADR 0231).
-//! - Only a subset is drawn: groups, and paths with a solid fill or stroke. [`supported`] says
-//!   whether a tree keeps to it, and a test checks that every mark does.
+//! - The SVGs are Lucide's icons, as released, under ISC and, for those from Feather, MIT
+//!   (`sprite/lucide/`, `licenses/`, `third-party.md`), embedded in the binary. Nothing else
+//!   reaches the parser: an SVG file is decoded in the image helper, never in oso's process
+//!   (ADR 0231).
+//! - Only a subset is drawn: groups, and paths with a solid fill or stroke, of any cap and
+//!   join. [`supported`] says whether a tree keeps to it, and a test checks that every mark does.
+//! - A stroke is at least one device pixel wide: Lucide's 2 on its 24 grid is a third of a pixel
+//!   short of that in an 8-pixel cell, and reads as grey.
 //! - A mark is coverage, tinted by its face as a glyph is, so an SVG's colours are ignored.
 //! - The buffer's text keeps the character: only drawing changes, so copying, search and
 //!   agents see the same text.
@@ -47,24 +51,23 @@ pub enum Sprite {
 /// [`Sprite::Spinner`] of its index.
 pub(crate) const SPINNER: [char; 10] = ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏'];
 
-/// Each mark's SVG, by [`Sprite::source`].
-const SOURCES: [&[u8]; 11] = [
-    include_bytes!("sprite/fold-open.svg"),
-    include_bytes!("sprite/fold-closed.svg"),
-    include_bytes!("sprite/alert.svg"),
-    include_bytes!("sprite/failed.svg"),
-    include_bytes!("sprite/working.svg"),
-    include_bytes!("sprite/review.svg"),
-    include_bytes!("sprite/done.svg"),
-    include_bytes!("sprite/idle.svg"),
-    include_bytes!("sprite/stopped.svg"),
-    include_bytes!("sprite/spinner.svg"),
-    include_bytes!("sprite/placeholder.svg"),
+/// Each mark's SVG, by [`Sprite::source`]: Lucide's icon of the name.
+const SOURCES: [&[u8]; 10] = [
+    include_bytes!("sprite/lucide/chevron-down.svg"),
+    include_bytes!("sprite/lucide/chevron-right.svg"),
+    include_bytes!("sprite/lucide/triangle-alert.svg"),
+    include_bytes!("sprite/lucide/x.svg"),
+    include_bytes!("sprite/lucide/play.svg"),
+    include_bytes!("sprite/lucide/git-pull-request-arrow.svg"),
+    include_bytes!("sprite/lucide/bell-dot.svg"),
+    include_bytes!("sprite/lucide/coffee.svg"),
+    include_bytes!("sprite/lucide/power-off.svg"),
+    include_bytes!("sprite/lucide/loader-circle.svg"),
 ];
 
 impl Sprite {
-    /// The mark `c` draws as where a view draws its rows' marks as images ([`RowMarks`]), if
-    /// it has one.
+    /// The mark `c` draws as where a view draws it as an image ([`Sprites::marks`]), if it has
+    /// one.
     pub fn of(c: char) -> Option<Self> {
         Some(match c {
             '▾' => Self::FoldOpen,
@@ -88,10 +91,10 @@ impl Sprite {
         (c == '▼').then_some(Self::Placeholder)
     }
 
-    /// The index of its SVG in [`SOURCES`].
+    /// The index of its SVG in [`SOURCES`]. A placeholder's `▼` is an open fold's chevron.
     fn source(self) -> usize {
         match self {
-            Self::FoldOpen => 0,
+            Self::FoldOpen | Self::Placeholder => 0,
             Self::FoldClosed => 1,
             Self::Alert => 2,
             Self::Failed => 3,
@@ -101,7 +104,6 @@ impl Sprite {
             Self::Idle => 7,
             Self::Stopped => 8,
             Self::Spinner(_) => 9,
-            Self::Placeholder => 10,
         }
     }
 
@@ -119,19 +121,11 @@ impl Sprite {
 pub struct Sprites<'a> {
     /// Whether a fold's placeholder `▼` is.
     pub placeholders: bool,
-    /// Whether a row's mark is, and which are marks.
-    pub row_marks: Option<RowMarks<'a>>,
-}
-
-/// A row's mark, as `*Spaces*` has one (ADR 0140): on a line's first row, its first character
-/// that is not in `lead`, if that is in `marks` and [`Sprite::of`] has a mark for it. Nothing
-/// later on the row is, so a mark in a name stays text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct RowMarks<'a> {
-    /// What a row may begin with before its mark, such as its indent and guides.
-    pub lead: &'a str,
-    /// The characters that are marks there.
-    pub marks: &'a str,
+    /// The bytes of the buffer, at the view's revision, where a mark its producer placed
+    /// starts, in order: each is drawn as an image if [`Sprite::of`] has one for its
+    /// character. The same character anywhere else, as in a name, stays text, so a mark that
+    /// is drawn is one the producer placed.
+    pub marks: &'a [usize],
 }
 
 /// What a placed glyph draws: a font's glyph, or a mark as wide as `cells` cells.
@@ -174,23 +168,27 @@ impl Painter {
         let tree = self.trees[source]
             .get_or_insert_with(|| parse(SOURCES[source]))
             .as_ref()?;
-        let mut data = vec![
-            0;
-            usize::try_from(side)
-                .ok()?
-                .checked_mul(4)?
-                .checked_mul(usize::try_from(side).ok()?,)?
-        ];
-        let mut pixmap = PixmapMut::from_bytes(&mut data, side, side)?;
-        let size = tree.size();
-        let scale = side as f32 / size.width().max(size.height());
-        let middle = side as f32 / 2.0;
-        let transform =
-            Transform::from_scale(scale, scale).post_rotate_at(sprite.turn(), middle, middle);
-        draw(tree.root(), transform, &mut pixmap);
-        // Premultiplied RGBA: the alpha is the coverage.
-        Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
+        rendered(tree, sprite.turn(), side, 0)
     }
+}
+
+/// `tree`'s coverage scaled to a square `side` pixels wide and turned `turn` degrees about its
+/// middle, with `margin` blank pixels around it, a byte a pixel, row by row from the top.
+fn rendered(tree: &usvg::Tree, turn: f32, side: u32, margin: u32) -> Option<Vec<u8>> {
+    let full = side.checked_add(margin.checked_mul(2)?)?;
+    let pixels = usize::try_from(full).ok()?;
+    let mut data = vec![0; pixels.checked_mul(pixels)?.checked_mul(4)?];
+    let mut pixmap = PixmapMut::from_bytes(&mut data, full, full)?;
+    let size = tree.size();
+    let scale = side as f32 / size.width().max(size.height());
+    let middle = side as f32 / 2.0;
+    let transform = Transform::from_scale(scale, scale)
+        .post_rotate_at(turn, middle, middle)
+        .post_translate(margin as f32, margin as f32);
+    // One device pixel, in the SVG's units.
+    draw(tree.root(), transform, 1.0 / scale, &mut pixmap);
+    // Premultiplied RGBA: the alpha is the coverage.
+    Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
 }
 
 /// The tree of one of the marks' SVGs, if it parses and keeps to the subset drawn.
@@ -220,11 +218,12 @@ pub(crate) fn supported(group: &usvg::Group) -> bool {
         })
 }
 
-/// Fills and strokes the paths of `group` into `pixmap`, through `transform`.
-fn draw(group: &usvg::Group, transform: Transform, pixmap: &mut PixmapMut<'_>) {
+/// Fills and strokes the paths of `group` into `pixmap`, through `transform`, each stroke at
+/// least `thinnest` wide, in the SVG's units.
+fn draw(group: &usvg::Group, transform: Transform, thinnest: f32, pixmap: &mut PixmapMut<'_>) {
     for node in group.children() {
         match node {
-            usvg::Node::Group(group) => draw(group, transform, pixmap),
+            usvg::Node::Group(group) => draw(group, transform, thinnest, pixmap),
             usvg::Node::Path(path) if path.is_visible() => {
                 let at = transform.pre_concat(path.abs_transform());
                 if let Some(fill) = path.fill() {
@@ -237,7 +236,9 @@ fn draw(group: &usvg::Group, transform: Transform, pixmap: &mut PixmapMut<'_>) {
                 }
                 if let Some(stroke) = path.stroke() {
                     let paint = ink(stroke.opacity().get());
-                    pixmap.stroke_path(path.data(), &paint, &stroke.to_tiny_skia(), at, None);
+                    let mut drawn = stroke.to_tiny_skia();
+                    drawn.width = drawn.width.max(thinnest);
+                    pixmap.stroke_path(path.data(), &paint, &drawn, at, None);
                 }
             }
             _ => {}
@@ -304,27 +305,44 @@ mod tests {
     }
 
     #[test]
-    fn each_mark_has_ink_inside_its_square_at_one_and_two_times() {
+    fn each_mark_has_ink_and_all_of_it_inside_its_square_at_one_and_two_times() {
         let mut painter = Painter::default();
         for sprite in all() {
+            let tree = parse(SOURCES[sprite.source()]).unwrap();
             for side in [8, 17] {
                 let coverage = painter.coverage(sprite, side).unwrap();
                 assert_eq!(coverage.len(), (side * side) as usize);
                 let ink: u32 = coverage.iter().map(|&a| u32::from(a)).sum();
                 assert!(ink > 0, "{sprite:?} at {side} px draws nothing");
-                // Nothing on the square's edge: the marks keep a margin.
-                let last = side as usize - 1;
-                for (i, &a) in coverage.iter().enumerate() {
-                    let (x, y) = (i % side as usize, i / side as usize);
-                    if x == 0 || y == 0 || x == last || y == last {
-                        assert!(
-                            a < 128,
-                            "{sprite:?} at {side} px reaches its edge at {x},{y}"
-                        );
+                // Drawn with two blank pixels around it, nothing reaches them: no stroke is
+                // cut by the square, thickened as it is.
+                let margin = 2;
+                let full = (side + 2 * margin) as usize;
+                let padded = rendered(&tree, sprite.turn(), side, margin).unwrap();
+                for (i, &a) in padded.iter().enumerate() {
+                    let (x, y) = (i % full, i / full);
+                    let inside = |at: usize| (2..full - 2).contains(&at);
+                    if !(inside(x) && inside(y)) {
+                        assert!(a < 16, "{sprite:?} at {side} px reaches {x},{y}: {a}");
                     }
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_stroke_is_at_least_a_pixel_wide_in_a_small_cell_and_as_drawn_in_a_large_one() {
+        let tree = parse(SOURCES[Sprite::Failed.source()]).unwrap();
+        let ink = |side| -> f64 {
+            let coverage = rendered(&tree, 0.0, side, 0).unwrap();
+            coverage.iter().map(|&a| f64::from(a) / 255.0).sum()
+        };
+        // An X of two strokes of about 17 units: at 8 px, 3 units wide, a pixel; at 24 px, its
+        // own 2 units, 2 pixels.
+        let small = ink(8);
+        assert!((7.0..14.0).contains(&small), "{small}");
+        let large = ink(24);
+        assert!((50.0..80.0).contains(&large), "{large}");
     }
 
     #[test]
