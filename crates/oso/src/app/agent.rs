@@ -28,7 +28,9 @@ mod admit;
 mod browser;
 mod open;
 mod rows;
-pub(super) use open::{TOO_LARGE_FOR_THE_AGENT, withhold_agent_sites};
+pub(super) use open::{
+    TOO_LARGE_FOR_THE_AGENT, withhold_agent_sites, withhold_found, withhold_saved,
+};
 mod questions;
 pub(super) use questions::Typed;
 mod reads;

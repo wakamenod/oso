@@ -149,6 +149,9 @@ fn not_saved(error: SaveError, path: &std::path::Display<'_>) -> String {
         SaveError::IntoConfiguration => format!(
             "Not saved: the agent channel never saves into oso's configuration directory: {path}"
         ),
+        SaveError::PersonsFile => {
+            format!("Not saved: the agent channel never saves a file the person keeps: {path}")
+        }
         SaveError::Conflict(_)
         | SaveError::Elsewhere
         | SaveError::UnknownLocation

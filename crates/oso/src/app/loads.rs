@@ -107,10 +107,9 @@ impl App {
         self.loads.retain(|load| load.handle.buffer() != buffer);
     }
 
-    /// Adds a buffer for `path` holding `text`, carried unsaved from another instance, and
-    /// starts judging the path, which reads nothing of the file (ADR 0090). Until then it
-    /// counts as a file not judged yet. `None`, and nothing added, if the thread cannot
-    /// start.
+    /// Adds a buffer for `path` holding `text`, carried unsaved from another instance, and starts
+    /// judging the path, which reads nothing of the file (ADR 0090). Until then it counts as a
+    /// file not judged yet. `None`, and nothing added, if the thread cannot start.
     pub(super) fn visit_carried(
         &mut self,
         path: PathBuf,
@@ -119,6 +118,7 @@ impl App {
     ) -> Option<BufferId> {
         let mut buffer = Buffer::visiting(path.clone());
         buffer.apply_carried(text, facts);
+        super::agent::withhold_agent_sites(&mut buffer, &path); // As a visit is (ADR 0206).
         let buffer = self.editor.add_buffer(buffer);
         self.editor.request_project(buffer);
         // Its EditorConfig, as after `C-x C-w`: the tab width stays the default (ADR 0115).
@@ -420,12 +420,13 @@ impl App {
         let Some(buffer) = self.editor.buffer_mut(id) else {
             return false;
         };
-        if let Some(resolved) = resolved {
+        if let Some(resolved) = &resolved {
             resolved.judge(buffer);
         }
         if let Some(spelling) = spelling {
             buffer.set_own_spelling(spelling);
         }
+        super::agent::withhold_found(buffer, resolved.as_ref(), baseline.as_ref()); // ADR 0206
         let Some(baseline) = baseline else {
             return false;
         };

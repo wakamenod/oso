@@ -2657,8 +2657,11 @@ that told the person it had "opened" a pull request it could not show was the re
   read once on `oso-show-sites`, each change applied to what it holds by then and written whole
   through a `.part`, never replaced when it could not be read, never in `config.toml`; the
   channel's `open` refuses it, and a buffer that visits it is withheld from agents, either
-  list's file's name matched after normalising the path. CEF is not
-  told of them: a shown page is the person's, which no list limits.
+  list's file's name matched after normalising the path. The check also follows links: the
+  path is judged again where it led once the file is found, and the channel's save asks on its
+  thread, right before it writes, whether it would write either list's file or its `.part` by
+  any name (2026-12-05). CEF is not told of them: a shown page is the person's, which no list
+  limits.
 - **Shown unasked:** a `browser_show` of a host let opens at once, as after a `y`, once CEF
   runs; with CEF not started, the start is asked about as before (B6a), with no "from now on".
   It still goes through the channel's wait for the person, and takes no question's turn. One

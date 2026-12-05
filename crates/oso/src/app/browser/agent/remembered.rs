@@ -16,7 +16,9 @@
 //!   file it could not read is never replaced. The UI thread never waits.
 //! - Only a host as `oso_browser::agent_host` gives one is kept: plain ASCII, lowercased, at
 //!   most [`MOST_HOST`] bytes, each once, at most [`MOST_HOSTS`]; any other line is dropped.
-//! - The agent channel never opens or saves either file (`is_remembered_file`).
+//! - The agent channel never opens or saves either file (`is_remembered_file`), by any name a
+//!   link gives it: a buffer is judged again where its path led, and the channel's saves are
+//!   checked against `Remembered::files` on their thread (`saver::kept`).
 
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -54,6 +56,11 @@ pub(super) const SHOW_SITES: List = List {
 
 /// Both lists, whose files the agent channel never opens or saves.
 const LISTS: [&List; 2] = [&AGENT_SITES, &SHOW_SITES];
+
+/// `list`'s file and its part in `directory`, the state directory's `browser/`.
+fn files_in(directory: &Path, list: &List) -> [PathBuf; 2] {
+    [directory.join(list.file), directory.join(list.part)]
+}
 /// The most bytes of the file read.
 const MOST_BYTES: u64 = 256 << 10;
 /// The most hosts kept.
@@ -76,6 +83,8 @@ pub(super) struct Remembered {
     jobs: Option<Sender<Job>>,
     /// What the hosts are, for the log.
     what: &'static str,
+    /// The list's file and its part, if it is kept in one: the agent channel never saves them.
+    files: Vec<PathBuf>,
 }
 
 impl Remembered {
@@ -89,6 +98,7 @@ impl Remembered {
         let Some(directory) = directory else {
             return unkept;
         };
+        let files = files_in(&directory, list).to_vec();
         let (found, read) = mpsc::channel();
         let (jobs, waiting) = mpsc::channel();
         let spawned = thread::Builder::new()
@@ -100,12 +110,19 @@ impl Remembered {
                 read: Some(read),
                 jobs: Some(jobs),
                 what: list.what,
+                files,
             },
             Err(e) => {
                 log::warn!("{} will not be kept: {e}", list.what);
-                unkept
+                // The file is still there to keep agents from.
+                Self { files, ..unkept }
             }
         }
+    }
+
+    /// The list's file and its part, which the agent channel never saves (ADR 0206).
+    pub(super) fn files(&self) -> &[PathBuf] {
+        &self.files
     }
 
     /// Takes what the thread read, once it has: true if the hosts changed.
@@ -296,8 +313,8 @@ mod tests {
     use std::path::Path;
 
     use super::{
-        AGENT_SITES, Job, MOST_HOSTS, Remembered, SHOW_SITES, apply, is_remembered_file, kept,
-        parse, read, text,
+        AGENT_SITES, Job, MOST_HOSTS, Remembered, SHOW_SITES, apply, files_in, is_remembered_file,
+        kept, parse, read, text,
     };
 
     #[test]
@@ -366,6 +383,18 @@ mod tests {
             assert!(remembered.remove(" Example.COM "));
             assert!(!remembered.remove("example.com"));
             assert!(remembered.hosts().is_empty());
+        }
+    }
+
+    #[test]
+    fn both_files_and_their_parts_are_never_saved_for_agents() {
+        for list in [&AGENT_SITES, &SHOW_SITES] {
+            let files = files_in(Path::new("/x/browser"), list);
+            assert!(
+                files.iter().all(|file| is_remembered_file(file)),
+                "{files:?}"
+            );
+            assert!(Remembered::start(None, list).files().is_empty());
         }
     }
 
