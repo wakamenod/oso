@@ -224,6 +224,12 @@ A mock at 80 columns, with details shown:
 | `q` | `quit-window` | |
 | `m` / `u` / `DEL` | `dired-mark` / `dired-unmark` / `dired-unmark-backward` | |
 | `U` / `t` | `dired-unmark-all-marks` / `dired-toggle-marks` | |
+| `* m`, `* u`, `* DEL`, `* !`, `* t` | as `m`, `u`, `DEL`, `U`, `t` | added after step 1b |
+| `* /` / `* @` | `dired-mark-directories` / `dired-mark-symlinks` | `C-u`: unmark; added after step 1b |
+| `M-}` / `M-{`, `* C-n` / `* C-p` | `dired-next-marked-file` / `dired-prev-marked-file` | wraps around; added after step 1b |
+| `>` / `<` | `dired-next-dirline` / `dired-prev-dirline` | no link counts; added after step 1b |
+| `e`, `C-n` / `C-p`, `<down>` / `<up>` | `dired-find-file`, `dired-next-line` / `dired-previous-line` | added after step 1b |
+| `?` | `dired-summary` | added after step 1b |
 | `C` / `R` | `dired-do-copy` / `dired-do-rename` | |
 | `D` | `dired-do-delete` | permanently, after one question |
 | `+` | `dired-create-directory` | |

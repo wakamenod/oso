@@ -155,6 +155,13 @@ impl App {
                 ListingRequest::DeleteConfirmed => self.operation_confirmed(false),
                 ListingRequest::OverwriteConfirmed => self.operation_confirmed(true),
                 ListingRequest::ToggleMarks { buffer } => self.toggle_marks(buffer),
+                ListingRequest::Dirline { buffer, count } => self.move_by_dirlines(buffer, count),
+                ListingRequest::MarkKind {
+                    buffer,
+                    kind,
+                    lines,
+                    on,
+                } => self.mark_listed_kind(buffer, kind, lines.as_deref(), on),
                 ListingRequest::ToggleSort { buffer } => {
                     self.change_listing_options(buffer, |options| {
                         options.sort = options.sort.toggled()
@@ -307,6 +314,46 @@ impl App {
         });
     }
 
+    /// Moves each of the selected window's cursors `count` directory rows down, or up for a
+    /// negative count, as dired's `>` and `<` do: `.` and `..` are directories, a link to one is
+    /// not. Down, a row at whose start a cursor stands counts, as dired's search finds it there.
+    /// A cursor with no such row stays; with none for any, it says so.
+    fn move_by_dirlines(&mut self, buffer: BufferId, count: isize) {
+        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
+            return;
+        };
+        if listing.rows_of != listing.directory {
+            return self.editor.message("Still listing the directory");
+        }
+        let (rows, header) = (Arc::clone(&listing.rows), listing.header_lines);
+        let Some(record) = self.editor.listing(buffer).cloned() else {
+            return;
+        };
+        let (window, shown) = self.editor.current_mut();
+        if window.buffer() != buffer {
+            return;
+        }
+        let text = shown.text().clone();
+        let mut found = false;
+        let _ = window.selections.update(|selection| {
+            let point = text.offset_to_point(selection.cursor);
+            let from = if point.column == 0 && count > 0 {
+                point.row
+            } else {
+                point.row + 1
+            };
+            if let Some(line) = nth_dirline(&rows, header, from, count) {
+                found = true;
+                selection.cursor = record.name_start(&text, line);
+                selection.goal = None;
+            }
+            Ok::<(), ()>(())
+        });
+        if !found {
+            self.editor.message("No more subdirectories");
+        }
+    }
+
     /// Selects the next tiled window, splitting the frame when it has one.
     fn select_window_for_row(&mut self) {
         if let Err(error) = self
@@ -428,6 +475,33 @@ impl App {
             self.editor.message(text);
         }
     }
+}
+
+/// The line of the `count`th directory row of `rows`, whose first is on line `header`, from
+/// line `from` down, or before line `from - 1` up for a negative count: `.` and `..` among
+/// them, no link. `count` 0 is the row of line `from - 1`, if it is one.
+fn nth_dirline(rows: &[Row], header: usize, from: usize, count: isize) -> Option<usize> {
+    let is_dir = |index: &usize| {
+        rows.get(*index)
+            .is_some_and(|row| row.face == Some(oso_core::syntax::Highlight::DiredDirectory))
+    };
+    let n = count.unsigned_abs();
+    let index = if count > 0 {
+        (from.saturating_sub(header)..rows.len())
+            .filter(is_dir)
+            .nth(n - 1)?
+    } else if count < 0 {
+        let before = from
+            .saturating_sub(1)
+            .saturating_sub(header)
+            .min(rows.len());
+        (0..before).rev().filter(is_dir).nth(n - 1)?
+    } else {
+        from.checked_sub(1)?
+            .checked_sub(header)
+            .filter(|i| *i < rows.len())?
+    };
+    Some(header + index)
 }
 
 /// The index of the row of `rows`, a listing of `directory`, that names `path`, made absolute

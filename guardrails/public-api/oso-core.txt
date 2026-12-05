@@ -2285,6 +2285,9 @@ pub oso_core::editor::ListingRequest::Delete
 pub oso_core::editor::ListingRequest::Delete::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Delete::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::DeleteConfirmed
+pub oso_core::editor::ListingRequest::Dirline
+pub oso_core::editor::ListingRequest::Dirline::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Dirline::count: isize
 pub oso_core::editor::ListingRequest::Goto
 pub oso_core::editor::ListingRequest::Goto::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Goto::path: std::path::PathBuf
@@ -2292,6 +2295,11 @@ pub oso_core::editor::ListingRequest::Mark
 pub oso_core::editor::ListingRequest::Mark::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mark::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::Mark::on: bool
+pub oso_core::editor::ListingRequest::MarkKind
+pub oso_core::editor::ListingRequest::MarkKind::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::MarkKind::kind: oso_core::editor::RowKind
+pub oso_core::editor::ListingRequest::MarkKind::lines: core::option::Option<alloc::vec::Vec<usize>>
+pub oso_core::editor::ListingRequest::MarkKind::on: bool
 pub oso_core::editor::ListingRequest::Mkdir
 pub oso_core::editor::ListingRequest::Mkdir::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mkdir::path: std::path::PathBuf
@@ -2789,6 +2797,18 @@ impl core::fmt::Debug for oso_core::editor::RowAction
 pub fn oso_core::editor::RowAction::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::RowAction
 impl core::marker::StructuralPartialEq for oso_core::editor::RowAction
+pub enum oso_core::editor::RowKind
+pub oso_core::editor::RowKind::Directory
+pub oso_core::editor::RowKind::Link
+impl core::clone::Clone for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::clone(&self) -> oso_core::editor::RowKind
+impl core::cmp::Eq for oso_core::editor::RowKind
+impl core::cmp::PartialEq for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::eq(&self, &oso_core::editor::RowKind) -> bool
+impl core::fmt::Debug for oso_core::editor::RowKind
+pub fn oso_core::editor::RowKind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::RowKind
+impl core::marker::StructuralPartialEq for oso_core::editor::RowKind
 pub enum oso_core::editor::SaveRefused
 pub oso_core::editor::SaveRefused::AlreadySaving
 pub oso_core::editor::SaveRefused::ChangedOnDisk

@@ -102,6 +102,15 @@ pub struct RowMark {
     pub name_len: usize,
 }
 
+/// A kind of row that `* /` and `* @` mark (ADR 0134).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RowKind {
+    /// A directory, not a link to one, nor `.` or `..`.
+    Directory,
+    /// A link, whatever it leads to.
+    Link,
+}
+
 /// What a command asks of the host for a listing (ADR 0134).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ListingRequest {
@@ -145,6 +154,17 @@ pub enum ListingRequest {
     UnmarkAll { buffer: BufferId },
     /// Mark every row not marked and unmark those that are (`t`).
     ToggleMarks { buffer: BufferId },
+    /// Move the selected window's cursors `count` directory rows down, or up if it is
+    /// negative (`>`, `<`); a cursor with no such row stays.
+    Dirline { buffer: BufferId, count: isize },
+    /// Mark the rows of `kind`, or unmark them, among those at `lines`, or every row with none
+    /// (`* /`, `* @`).
+    MarkKind {
+        buffer: BufferId,
+        kind: RowKind,
+        lines: Option<Vec<usize>>,
+        on: bool,
+    },
     /// Copy the marked rows, or the rows at `lines` if none is, to `target` (`C`).
     Copy {
         buffer: BufferId,
