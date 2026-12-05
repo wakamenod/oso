@@ -78,9 +78,24 @@ jobs:
         uses: $/.github/actions/install-zig
       - if: runner.os != 'Windows'
         uses: $/.github/actions/fetch-ghostty-vt
+      # The archive Zig last built, which rust-cache drops: Zig takes 2.5 to 4 minutes of a
+      # cold `just ci` (.github/actions, ADR 0021). The self-hosted Mac keeps it in its build.
+      - id: ghostty-vt-archive
+        if: runner.environment == 'github-hosted' && runner.os != 'Windows'
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: debug
+          path: target/debug/ghostty-vt-cache
       # On Windows, just runs recipes with Git Bash's sh. Fail early if missing.
       - run: sh -c 'command -v sh'
       - run: just ci
+      # Only main writes the cache, as with the build cache (ADR 0021).
+      - name: Save libghostty-vt's archive
+        if: steps.ghostty-vt-archive.outputs.key != '' && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
       # oso-platform's macOS API, with oso's own window layer, has a snapshot of its own,
       # taken on macOS (ADR 0070). It runs here rather than in a job of its own, so that a
       # push starts one macOS job fewer. Nightly is installed only for it, for rustdoc JSON;
@@ -144,7 +159,22 @@ jobs:
       # Zig and libghostty-vt's tarballs for oso-term's build script (ADR 0120).
       - uses: $/.github/actions/install-zig
       - uses: $/.github/actions/fetch-ghostty-vt
+      # The archive Zig last built, for the dev build and the release one (.github/actions).
+      - id: ghostty-vt-archive
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: debug-release
+          path: |
+            target/debug/ghostty-vt-cache
+            target/release/ghostty-vt-cache
       - run: just release-safety
+      # Only main writes the cache, as with the build cache (ADR 0021).
+      - name: Save libghostty-vt's archive
+        if: steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
 
   # The public API must match guardrails/public-api (ADR 0038). Nightly is
   # installed only here, for rustdoc JSON; versions come from the Justfile.

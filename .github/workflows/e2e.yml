@@ -84,6 +84,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             xvfb mesa-vulkan-drivers libvulkan1 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+      # The archive Zig last built, which rust-cache drops; the same as just ci's
+      # (.github/actions, ADR 0021). The self-hosted Mac keeps it in its build.
+      - id: ghostty-vt-archive
+        if: runner.environment == 'github-hosted'
+        uses: $/.github/actions/restore-ghostty-vt-archive
+        with:
+          name: debug
+          path: target/debug/ghostty-vt-cache
       - name: End-to-end tests
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
@@ -95,3 +103,11 @@ jobs:
       # so Linux asserts the same as macOS. No display is needed.
       - name: Pixel tests
         run: just pixel-tests
+      # Only main writes the cache, as with the build cache (ADR 0021). ci.yml's just ci job
+      # saves the same key, so on a miss one of the two saves wins and the other warns.
+      - name: Save libghostty-vt's archive
+        if: steps.ghostty-vt-archive.outputs.key != '' && steps.ghostty-vt-archive.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ steps.ghostty-vt-archive.outputs.path }}
+          key: ${{ steps.ghostty-vt-archive.outputs.key }}
