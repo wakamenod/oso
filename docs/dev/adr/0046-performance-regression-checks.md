@@ -1,6 +1,6 @@
 # 0046. Performance regression checks
 
-- Status: Accepted, amended by 0081, 0123, 0166 and 0188
+- Status: Accepted, amended by 0081, 0123, 0166 and 0188; "Perf on main: newest head only, and macOS jobs that never ended, as amended" (2026-12-05)
 - Date: 2026-11-04
 
 ## Context
@@ -162,3 +162,46 @@ up to 3 times on Linux and 3.7 times on macOS, between runs of one job.
 - **`oso-platform::process`:** follows ADR 0010 to the letter. It did not exist
   when this was built, and it arrived with ADR 0047. Moving the harness to it
   is left for later.
+
+## Perf on main: newest head only, and macOS jobs that never ended, as amended
+
+Amended on 2026-12-05, with the author's choice through the orchestrator. It changes
+`perf.yml` as [ADR 0188](0188-no-ci-on-pull-requests-and-mains-runs-never-cancelled.md)'s
+"Perf queued" amendment and [ADR 0166](0166-macos-ci-on-a-self-hosted-mac-and-fewer-jobs-per-pull-request.md)
+set it.
+
+- **A newer push replaces a waiting run; a running one is never cancelled.** `queue: max`
+  is gone, so the group keeps one run going and one waiting, as coverage and CodeQL do. A run
+  takes about 45 minutes, and on a busy day the queue grew faster than it drained: on
+  2026-12-02 a push waited about 6.5 hours to start, and on 2026-12-04 the runs of
+  `3e4501834`, `c6e508d6d` and `cec728128` waited 1.7 to 3.2 hours. Only the newest head
+  waits now. A replaced push gets no result of its own: a regression names the
+  merges between the baseline's commit and this one, and the baseline is still the newest
+  push run that uploaded a result (`perf-baseline.sh`).
+- **The nightly run counts a head as measured only if every benchmark and build-time job of
+  its push run ran to its end**, a regression included. Before, any push run that ended in
+  failure counted. From 2026-11-30 to 2026-12-04, 25 of the macOS jobs (in 17 of 102
+  runs) never got one of GitHub's hosted runners: GitHub gave up after 15 minutes with
+  "The job was not acquired by Runner of type hosted even after multiple attempts". The run
+  failed, `perf-report` was skipped, and the nightly run took the head as measured, so macOS
+  had no result for it. Only `perf.yml` uses GitHub's macOS runners, at most two jobs at
+  once, so the cause is GitHub's capacity, not the account's limit.
+- **The nightly Perf run moves from 17:00 to 03:00 UTC**, noon in Japan. It is the retry for
+  a head whose macOS job got no runner, and 17:00 UTC is in the hours when GitHub's macOS
+  runners are scarcest: 18 of 48 macOS jobs (38%) queued between 13:00 and 19:00 UTC got
+  none, 4 of 26 (15%) between 19:00 and 24:00, and 3 of 130 (2%) between 00:00 and
+  13:00. Coverage and the Wayland e2e run only on Ubuntu and stay at 17:00 UTC. At 03:00 the
+  author may still be merging, so the nightly run can measure a head whose push run is still
+  waiting or running; that costs a second run, not a wrong result.
+- **The macOS benchmarks may take 60 minutes; Linux keeps 45.** The benchmarks passed again
+  from `d986af1b6` on, and each of the four macOS jobs that got a runner since ran out of
+  time at 45 minutes, in the harness's last sections. It needs about 48: a minute of setup,
+  a build of 12 to 16 minutes, and the harness, about 1.15 times Linux's 27 minutes. ADR 0166 turned
+  down a longer timeout when the job would have held a runner for about 100 minutes.
+
+Rejected:
+
+- **The self-hosted Mac for the benchmarks:** still as ADR 0166 says, its thresholds are
+  not set and its other jobs add noise.
+- **Rerunning a job that got no runner from within the run:** a run cannot rerun itself
+  while it is going, and it would need a write token beside repository code.

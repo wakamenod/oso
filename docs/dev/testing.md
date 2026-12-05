@@ -622,18 +622,19 @@ On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
   ([ADR 0049](adr/0049-end-to-end-test-harness.md), [ADR 0174](adr/0174-fast-checks-on-pull-requests.md)).
   `gh workflow run e2e.yml --ref <branch>` runs them alone on a branch.
 
-On pushes to `main`, nightly at 17:00 UTC, and when started by hand, not on pull requests.
-On `main` none cancels a running run. Each push runs `perf.yml`, in order, one run at a
-time, and `e2e-wayland.yml`, beside the others. Coverage and CodeQL analyse only the newest
-waiting commit: a newer push replaces a waiting run (ADR 0188, as amended).
+On pushes to `main`, nightly at 17:00 UTC (`perf.yml` at 03:00 UTC), and when started by hand,
+not on pull requests.
+On `main` none cancels a running run. Each push runs `e2e-wayland.yml`, beside the others.
+`perf.yml`, coverage and CodeQL run one at a time and measure only the newest waiting commit:
+a newer push replaces a waiting run (ADR 0188 and ADR 0046, as amended).
 
 - the performance workflow (`perf.yml`): the benchmarks on Linux and macOS and the build
   time on all three, on GitHub's runners. Results go to the job summary and to JSON
   artifacts, compared with the last result of a push to `main`
   ([ADR 0046](adr/0046-performance-regression-checks.md)). A regression fails the run and
   opens or updates the issue "Performance regression on main"; a push's result becomes the
-  baseline all the same. After a burst of five merges the last result comes about 3.5
-  hours later. The nightly run measures only a head of `main` no push run measured. `gh workflow run perf.yml --ref <branch>` measures a branch; a change to the
+  baseline all the same. The nightly run measures a head of `main` whose push run did not
+  finish every job, as when it was replaced or a macOS job got no runner. `gh workflow run perf.yml --ref <branch>` measures a branch; a change to the
   input, render or load paths is measured that way or with `just perf-remote`
   ([ADR 0081](adr/0081-macos-benchmarks-off-pull-requests.md))
 - the coverage workflow (`coverage.yml`), in the job summary; it cannot fail the build
