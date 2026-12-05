@@ -1,0 +1,10 @@
+#+NAME: inner
+#+begin_src sh
+i1
+
+i2
+#+end_src
+#+begin_src sh :tangle out.txt :noweb yes
+  pre <<inner>> post
+// <<inner>>
+#+end_src

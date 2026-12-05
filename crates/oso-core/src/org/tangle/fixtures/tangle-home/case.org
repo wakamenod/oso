@@ -1,0 +1,6 @@
+#+begin_src conf :tangle ~/dot.conf
+key = value
+#+end_src
+#+BEGIN_SRC conf :tangle ~/.config/app/conf :mkdirp yes
+nested = true
+#+END_SRC

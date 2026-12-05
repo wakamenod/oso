@@ -1,0 +1,53 @@
+* COMMENT a
+#+begin_src sh :tangle a.txt
+a
+#+end_src
+** sub
+#+begin_src sh :tangle a2.txt
+a2
+#+end_src
+* TODO COMMENT b
+#+begin_src sh :tangle b.txt
+b
+#+end_src
+* COMMENTc
+#+begin_src sh :tangle c.txt
+c
+#+end_src
+* comment d
+#+begin_src sh :tangle d.txt
+d
+#+end_src
+* [#A] COMMENT e
+#+begin_src sh :tangle e.txt
+e
+#+end_src
+* COMMENT
+#+begin_src sh :tangle f.txt
+f
+#+end_src
+* x :ARCHIVE:
+** y
+#+begin_src sh :tangle g.txt
+g
+#+end_src
+* z :archive:
+#+begin_src sh :tangle h.txt
+h
+#+end_src
+* TODO [#A] COMMENT i :t:
+#+begin_src sh :tangle i.txt
+i
+#+end_src
+* DONE COMMENT j
+#+begin_src sh :tangle j.txt
+j
+#+end_src
+* TODO COMMENT
+#+begin_src sh :tangle k.txt
+k
+#+end_src
+* x [#B] COMMENT l
+#+begin_src sh :tangle l.txt
+l
+#+end_src

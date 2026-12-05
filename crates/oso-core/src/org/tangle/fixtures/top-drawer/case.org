@@ -1,0 +1,14 @@
+# A comment line
+
+:PROPERTIES:
+:ID:       0000-test
+:header-args: :tangle top.txt
+:END:
+#+PROPERTY: header-args :tangle keyword.txt
+#+begin_src text
+from the top drawer
+#+end_src
+* H
+#+begin_src text
+also
+#+end_src

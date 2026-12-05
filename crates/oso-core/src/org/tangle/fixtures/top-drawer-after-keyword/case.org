@@ -1,0 +1,24 @@
+#+title: x
+:PROPERTIES:
+:header-args: :tangle drawer.txt
+:END:
+#+PROPERTY: header-args :tangle keyword.txt
+#+begin_src text
+a
+#+end_src
+* H
+SCHEDULED: <2026-01-01 Thu>
+:PROPERTIES:
+:header-args: :tangle planned.txt
+:END:
+#+begin_src text
+b
+#+end_src
+* Blank before drawer
+
+:PROPERTIES:
+:header-args: :tangle not-a-drawer.txt
+:END:
+#+begin_src text
+c
+#+end_src

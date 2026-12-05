@@ -1,0 +1,16 @@
+#+PROPERTY: header-args :tangle all.txt
+#+PROPERTY: header-args+ :padline no
+#+property: HEADER-ARGS:sh :tangle sh.txt
+#+PROPERTY: header-args:sh+ :mkdirp yes
+#+begin_src text
+text one
+#+end_src
+#+begin_src sh
+sh one
+#+end_src
+#+begin_src text
+text two
+#+end_src
+#+begin_src sh
+sh two
+#+end_src

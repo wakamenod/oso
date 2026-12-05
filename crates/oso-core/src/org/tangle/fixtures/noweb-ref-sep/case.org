@@ -1,0 +1,19 @@
+#+begin_src sh :noweb-ref part
+p1
+#+end_src
+#+begin_src sh :noweb-ref part :noweb-sep "--"
+p2
+#+end_src
+#+begin_src sh :noweb-ref part
+p3
+#+end_src
+#+begin_src sh :noweb-ref two :noweb-sep "\n\n"
+q1
+#+end_src
+#+begin_src sh :noweb-ref two
+q2
+#+end_src
+#+begin_src sh :tangle out.txt :noweb yes
+  <<part>>
+<<two>>
+#+end_src

@@ -1,0 +1,9 @@
+#+begin_src text -n 10 :tangle n.txt
+numbered
+#+end_src
+#+begin_src text +n :tangle n.txt
+continued
+#+end_src
+#+begin_src text -l "(ref:%s)" :tangle l.txt
+labelled (ref:x)
+#+end_src
