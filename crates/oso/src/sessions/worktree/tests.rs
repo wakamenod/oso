@@ -148,11 +148,15 @@ impl Scratch {
     /// A fake `gh` that prints `answer` and exits with `status`: a link to one script, which
     /// prints the file its name with `.json` names and exits with the number its name ends
     /// with. One script, as macOS checks a new executable at its first start, which a loaded
-    /// machine can take seconds over.
+    /// machine can take seconds over; it prints with the shell's own `read` and `printf`, its
+    /// last line as it is, so it starts no other process.
     fn fake_gh(&self, answer: &str, status: u8) -> Gh {
         let script = self.dir.join("gh");
         if !script.exists() {
-            fs::write(&script, "#!/bin/sh\ncat \"$0.json\"\nexit \"${0##*-}\"\n").unwrap();
+            let print = "while IFS= read -r l; do printf '%s\\n' \"$l\"; done < \"$0.json\"\n\
+                printf '%s' \"$l\"";
+            let text = format!("#!/bin/sh\n{print}\nexit \"${{0##*-}}\"\n");
+            fs::write(&script, text).unwrap();
             fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
         }
         let n = fs::read_dir(&self.dir).unwrap().count();
