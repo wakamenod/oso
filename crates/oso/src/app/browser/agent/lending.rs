@@ -190,6 +190,13 @@ impl App {
         let question = format!(
             "Lend {page} to {name}? It acts as you on {site} and sees what the page shows."
         );
+        // A question cut with `…` could hide the site the agent would act on as the person
+        // (the author, 2026-12-05).
+        if !(self.editor).question_fits(&question, oso_core::minibuffer::VERBS) {
+            return self.editor.echo(
+                "The window is too narrow to ask the whole question: nothing was lent; widen it and lend again",
+            );
+        }
         match self.editor.ask(question, LEND_YES) {
             Ok(prompt) => {
                 self.browser.agent.lending = Some(Lending {

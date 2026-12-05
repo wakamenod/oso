@@ -2300,6 +2300,9 @@ requests, B6a (the context, the list, opening, reading and the log), B6b (acting
   opens the page; `n` or `C-g` refuses it, and the agent is told. One such question at a time:
   another agent's `browser_open` meanwhile is refused, to try again. Its connection going
   closes it.
+  *Amended (the author, 2026-12-05, agent names):* the question names the agent, as every
+  browser question does (see "Lending"): "Agent: "claude" (pid 123) wants to start the browser
+  for HOST. Start it? (y or n)".
 - **What an agent's page is refused**, in its client: every frame, the main one and the others,
   redirects included, loads only `about:blank`, `about:srcdoc` and an address whose host the
   list holds, over `https:`, or over `http:` on the person's own machine (`localhost`,
@@ -2440,6 +2443,13 @@ page opens within a second of the agent's act is dismissed, not asked (Q5).
   values included. `y` (`browser-lend-page-confirmed`) lends it if the agent is still connected and
   the page still shows the same site. The modeline says `lent` first; `*Browser log*` keeps
   the loan, its acts and its end.
+  *Amended (the author, 2026-12-05, agent names):* "as the system names its process" is the
+  process the connection's question named (ADR 0085, `channel::question::agent`): for
+  `oso mcp`, the process that started it, as `"claude" (pid 123)`, not the bridge itself, which
+  is `oso`; `oso mcp (pid N)` when it has no parent but the system's first process. A session's
+  name past 24 characters loses its middle (`session start-…end-of-name`); `*Agent*` keeps the
+  whole name from the connection's row. A lending whose question the frame as it is would cut
+  asks nothing and lends nothing, and the echo area says the window is too narrow to ask.
 - **A loan is of a site**, the host in ASCII, lowercased, and the port if the address names
   one (`127.0.0.1:8765`), not the scheme: stricter than Q4's host, as another port on a host is
   another service (the author's choice, 2026-12-02). It ends when the page's main frame shows another site (`Event::Address`),
@@ -2508,6 +2518,10 @@ one question at a time; with CEF not started, one question asks both.
   started: "… wants to start the browser and open HOST. Start it, and let agents open HOST
   from now on?", whose `y` starts it too. A start alone asks as B6a did. One question at a
   time: another `browser_open` that needs one meanwhile is refused, to try again.
+  *Amended (the author, 2026-12-05, agent names):* with CEF not started, in fewer words: "…
+  wants to open HOST. Start the browser, and let agents open HOST from now on?". A question
+  the frame as it is would cut, whose `…` could hide what `y` does, is not asked: the agent is
+  told the person's window is too narrow, to try again later.
 - **What is kept** (`agent/remembered.rs`): each host in `browser/agent-sites` under the state
   directory, mode `0600`, one a line, at most 1,000; read once on `oso-agent-sites`, then
   each change applied to what the file holds by then and written whole through a `.part`, so
@@ -2583,6 +2597,13 @@ that told the person it had "opened" a pull request it could not show was the re
   wording cut in such a frame: its float is 59 columns, three rows of label). The questions
   for a site for Brave, for a host on the person's own machine, and for a host let but with
   CEF not started, are as before.
+  *Amended again (the author, 2026-12-05, agent names):* in fewer words still, so that with
+  CEF not started a typical address fits a frame 800 pixels wide, which neither question
+  above did: "Agent: "claude" (pid 123) wants to show you ADDRESS, signed in as you. Open it?
+  (y or n)", or with CEF not started "… wants to show you ADDRESS, signed in as you. Start the
+  browser and open it?", and, keeping the host, "… Start the browser, open it, and let agents
+  show you HOST from now on?". "As your page" and "in a new window" go: "signed in as you"
+  says the page is the person's. The agent is named as a lending names it, as amended.
 - **`y`** opens the page in a window split off the selected one, at the right if it is at least
   160 columns wide, else below, as a transcript's address opens (ADR 0198,
   `open_page_in_split`), the page named as the person's are; a window too small to split opens

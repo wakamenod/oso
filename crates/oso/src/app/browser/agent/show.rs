@@ -308,22 +308,21 @@ pub(super) fn question(
     brave: bool,
     keep: bool,
 ) -> String {
-    let wants = format!("{address} as your page, signed in as you.");
-    // A question that keeps the host is shorter, to fit an 800 pixel frame (the author,
-    // 2026-12-05).
+    // In few words, to fit a frame 800 pixels wide (the author, 2026-12-05): "signed in as
+    // you" says the page is the person's.
     match (brave, start, keep) {
         (true, ..) => format!("{name} wants to open {address} in Brave. Open it?"),
         (false, true, true) => format!(
-            "{name} wants to start the browser and show you {address}, signed in as you. Start it, open it, and let agents show you {host} from now on?"
+            "{name} wants to show you {address}, signed in as you. Start the browser, open it, and let agents show you {host} from now on?"
         ),
         (false, true, false) => format!(
-            "{name} wants to start the browser and show you {wants} Start it and open it in a new window?"
+            "{name} wants to show you {address}, signed in as you. Start the browser and open it?"
         ),
         (false, false, true) => format!(
             "{name} wants to show you {address}, signed in as you. Open it, and let agents show you {host} from now on?"
         ),
         (false, false, false) => {
-            format!("{name} wants to show you {wants} Open it in a new window?")
+            format!("{name} wants to show you {address}, signed in as you. Open it?")
         }
     }
 }
@@ -380,15 +379,15 @@ mod tests {
         );
         assert_eq!(
             question("a", address, host, false, false, false),
-            "a wants to show you https://github.com/o/r/pull/1 as your page, signed in as you. Open it in a new window?"
+            "a wants to show you https://github.com/o/r/pull/1, signed in as you. Open it?"
         );
         assert_eq!(
             question("a", address, host, true, false, true),
-            "a wants to start the browser and show you https://github.com/o/r/pull/1, signed in as you. Start it, open it, and let agents show you github.com from now on?"
+            "a wants to show you https://github.com/o/r/pull/1, signed in as you. Start the browser, open it, and let agents show you github.com from now on?"
         );
         assert_eq!(
             question("a", address, host, true, false, false),
-            "a wants to start the browser and show you https://github.com/o/r/pull/1 as your page, signed in as you. Start it and open it in a new window?"
+            "a wants to show you https://github.com/o/r/pull/1, signed in as you. Start the browser and open it?"
         );
         assert_eq!(
             question("a", address, host, true, true, false),
@@ -425,6 +424,26 @@ mod tests {
         let layout = editor.prompt_layout().unwrap();
         assert_eq!(layout.regions.outer.columns, 59);
         assert!(!layout.label_cut);
+    }
+
+    /// In that frame, every question that keeps no host fits a typical short address, the
+    /// browser started or not, for the longest name an agent outside oso is given and the
+    /// longest a session's is cut to.
+    #[test]
+    fn every_question_that_keeps_no_host_fits_an_800_pixel_frame() {
+        let mut editor = oso_core::editor::Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 37,
+            columns: 99,
+        });
+        let address = "https://github.com/o/r/pull/1";
+        let session = crate::channel::question::session(&"s".repeat(50));
+        for name in ["\"claude\" (pid 99999)", session.as_str()] {
+            for (start, brave) in [(false, false), (true, false), (false, true)] {
+                let asked = question(name, address, "github.com", start, brave, false);
+                assert!(editor.agent_question_fits(&asked, VERBS), "{asked}");
+            }
+        }
     }
 
     #[test]
