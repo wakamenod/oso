@@ -1,9 +1,10 @@
 //! An agent's `browser_show` (ADR 0206, "An agent shows the person a page", the author's
-//! choices): it asks the person to open an address in a page of their own, with their cookies,
-//! sign-ins, history and extensions, as an agent's own pages never are and show in no window.
-//! The person is asked every time, `y` or `n`, and shown the whole address as it will load, as
-//! the site gets it with their cookies; `y` opens it in a window split off the selected one,
-//! the selection staying, or in Brave for a site the person sends there.
+//! choices, as amended 2026-12-05): it asks the person to open an address in a page of their
+//! own, with their cookies, sign-ins, history and extensions, as an agent's own pages never are
+//! and show in no window. The person is asked `y` or `n`, and shown the whole address as it
+//! will load, as the site gets it with their cookies; `y` opens it in a window split off the
+//! selected one, the selection staying, and lets agents show them its host from now on
+//! (`remembered`'s `SHOW_SITES`), or opens it in Brave for a site the person sends there.
 //!
 //! Must not depend on: CEF's own types; the page is the person's, opened as theirs are.
 //!
@@ -16,19 +17,35 @@
 //!   would open, it is not asked if the frame as it is would cut it: the agent is told to give
 //!   a shorter address.
 //! - The agent gets no page: it cannot read, act on or close it, unless the person lends it.
-//! - Nothing is remembered of an answer: the next `browser_show` asks again.
+//! - A host the person let agents show them opens unasked, once the browser runs, at most one
+//!   page each [`UNASKED_EVERY`] across every connection: a call sooner is refused, to try
+//!   again, so agents cannot split the person's windows as fast as they call. Only that host,
+//!   not its subdomains; a site for Brave, and the browser's start, are asked about every time.
+//!   `n` keeps nothing: the same address is asked about again.
+//! - A host on the person's own machine is never kept (`keepable`), as it is kept with no
+//!   port: a `y` to one local server would let every other one.
 
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::sync::mpsc::Sender;
+use std::time::{Duration, Instant};
 
 use serde_json::json;
 
 use super::super::super::App;
 use super::super::Echo;
+use super::super::Phase;
 use super::start::{Asked, Wants};
 use crate::channel::{Connection, Reply};
 
-/// The verbs after `y` and `n`.
+/// The verbs after `y` and `n` when the host is not kept.
 pub(super) const VERBS: [&str; 2] = ["open", "refuse"];
+
+/// The verbs after `y` and `n` when `y` keeps the host.
+pub(super) const KEEP_VERBS: [&str; 2] = ["remember", "refuse"];
+
+/// The least time between two pages shown unasked, by any connection (the author,
+/// 2026-12-05).
+const UNASKED_EVERY: Duration = Duration::from_secs(2);
 
 /// The most characters of an address's host and port.
 const MOST_HOST: usize = 100;
@@ -39,11 +56,15 @@ const MOST_AFTER_HOST: usize = 120;
 /// What the agent is told when the question would not show the whole address.
 const TOO_LONG: &str = "the address is too long for the person's window to show it whole in the question: give a shorter one";
 
+/// What the agent is told when it showed a page unasked a moment ago.
+const TOO_SOON: &str = "you showed the person a page a moment ago: try again in a moment";
+
 /// What the agent is told once the person's page opened.
 const THEIRS: &str = "Shown to the person in a page of theirs. It is theirs, not yours: you cannot read, act on or close it. If you need to, ask them to lend it (browser-lend-page).";
 
 impl App {
-    /// `browser_show` of `address`: asks the person, once they are free, unless it is refused.
+    /// `browser_show` of `address`: shows it unasked if the person let agents show its host,
+    /// else asks the person, once they are free, unless it is refused.
     pub(super) fn agent_show(
         &mut self,
         connection: Connection,
@@ -55,16 +76,11 @@ impl App {
             let brave = oso_browser::brave_site(&address, sites).is_some();
             match self.browser_off_for_agents() {
                 Some(why) if !brave => Err(why),
-                _ => Ok(Wants::Show { host, brave }),
+                _ => Ok((host, brave)),
             }
         });
-        match judged {
-            Ok(wants) => self.ask_to_start_for_agent(Asked {
-                connection,
-                address,
-                reply,
-                wants,
-            }),
+        let (host, brave) = match judged {
+            Ok(judged) => judged,
             Err(why) => {
                 // Only its host, as ASCII: the rest is the agent's own text.
                 let host =
@@ -74,6 +90,31 @@ impl App {
                     self.agent_log_time()
                 ));
                 let _ = reply.send(Err(why));
+                return;
+            }
+        };
+        self.browser.agent.shown.take_read();
+        let keepable = keepable(&host);
+        let kept = keepable && self.browser.agent.shown.holds(&host);
+        let off = matches!(self.browser.engine.borrow().phase, Phase::Off);
+        match route(kept, keepable, brave, off) {
+            Route::Ask { keep } => self.ask_to_start_for_agent(Asked {
+                connection,
+                address,
+                reply,
+                wants: Wants::Show { host, brave, keep },
+            }),
+            Route::Unasked => {
+                let now = Instant::now();
+                if too_soon(self.browser.agent.shown_unasked, now) {
+                    self.agent_log(&format!(
+                        "browser_show: {host} refused, as a page was shown unasked a moment ago"
+                    ));
+                    let _ = reply.send(Err(TOO_SOON.into()));
+                    return;
+                }
+                self.browser.agent.shown_unasked = Some(now);
+                self.agent_shown(address, &host, Shown::Unasked, reply);
             }
         }
     }
@@ -91,15 +132,16 @@ impl App {
         let _ = asked.reply.send(Err(TOO_LONG.into()));
     }
 
-    /// The person said `y` to showing `address`, of `host`: it opens as their page, or in
-    /// Brave if `brave`.
+    /// The person said `y` to showing `address`, of `host`, or let agents show `host` before:
+    /// it opens as their page, or in Brave.
     pub(super) fn agent_shown(
         &mut self,
         address: String,
         host: &str,
-        brave: bool,
+        how: Shown,
         reply: Sender<Reply>,
     ) {
+        let brave = how == Shown::InBrave;
         let opened = if brave {
             self.sent_to_brave(&address)
         } else {
@@ -113,8 +155,25 @@ impl App {
             ));
             return;
         }
-        let place = if brave { " in Brave" } else { "" };
-        self.agent_log(&format!("browser_show: the person opened {host}{place}"));
+        if how == Shown::Keep {
+            let kept = self.browser.agent.shown.add(host);
+            self.agent_log(&format!("browser_show: the person let agents show {host}"));
+            self.editor.browser_log(&format!(
+                "{}  agents may show you {host} from now on",
+                self.agent_log_time()
+            ));
+            if !kept {
+                self.editor.message(format!(
+                    "{host} is shown, but agents are not let show it from now on: too many hosts"
+                ));
+            }
+        }
+        let place = match how {
+            Shown::InBrave => " in Brave",
+            Shown::Unasked => ", unasked, as they let agents show it",
+            Shown::Keep | Shown::Once => "",
+        };
+        self.agent_log(&format!("browser_show: {host} shown to the person{place}"));
         self.editor.browser_log(&format!(
             "{}  {host} shown to the person{place}",
             self.agent_log_time()
@@ -124,6 +183,93 @@ impl App {
             answer["in"] = json!("Brave");
         }
         let _ = reply.send(Ok(answer));
+    }
+}
+
+/// How a `browser_show` the judge let goes.
+#[derive(Debug, PartialEq, Eq)]
+enum Route {
+    /// The person let agents show its host, and the browser runs: it opens unasked.
+    Unasked,
+    /// The person is asked, and `y` lets agents show its host from now on if `keep`.
+    Ask { keep: bool },
+}
+
+/// How a `browser_show` of a host goes: `kept` if the person let agents show it, `keepable`
+/// if it may be kept, `brave` if it is a site for Brave, `off` if the browser has not started.
+fn route(kept: bool, keepable: bool, brave: bool, off: bool) -> Route {
+    // A site for Brave is asked about every time, and kept for nothing; the browser's start
+    // is the person's every time (B6a), so a kept host asks while it has not started.
+    if brave || (kept && off) {
+        Route::Ask { keep: false }
+    } else if kept && keepable {
+        Route::Unasked
+    } else {
+        Route::Ask { keep: keepable }
+    }
+}
+
+/// Whether agents may be let show the person `host`, as `oso_browser::agent_host` gives it,
+/// from now on: not a host on the person's own machine (the author, 2026-12-05), which is kept
+/// with no port. Read as Chromium would: any name under `localhost`, every address of
+/// `127.0.0.0/8`, the unspecified ones, and an IPv4 address in a form other than four decimal
+/// parts, which Chromium reads (`127.1`, `0x7f.1`, `2130706433`), are never kept. In a dev
+/// build, `OSO_DEV_SHOW_KEEP_HOST` names one such host that is, for a check in the app.
+fn keepable(host: &str) -> bool {
+    #[cfg(feature = "dev")]
+    if std::env::var("OSO_DEV_SHOW_KEEP_HOST").is_ok_and(|kept| kept == host) {
+        return true;
+    }
+    let host = host.strip_suffix('.').unwrap_or(host);
+    if host == "localhost" || host.ends_with(".localhost") {
+        return false;
+    }
+    let local_v4 = |ip: Ipv4Addr| ip.is_loopback() || ip.is_unspecified();
+    if let Some(inner) = host.strip_prefix('[').and_then(|h| h.strip_suffix(']')) {
+        return inner.parse::<Ipv6Addr>().is_ok_and(|ip| {
+            !(ip.is_loopback() || ip.is_unspecified() || ip.to_ipv4().is_some_and(local_v4))
+        });
+    }
+    // A host whose last part is a number is an IPv4 address to Chromium (WHATWG URL).
+    let last = host.rsplit('.').next().unwrap_or(host);
+    let numeric = !last.is_empty()
+        && (last.bytes().all(|b| b.is_ascii_digit())
+            || last
+                .strip_prefix("0x")
+                .or_else(|| last.strip_prefix("0X"))
+                .is_some_and(|hex| hex.bytes().all(|b| b.is_ascii_hexdigit())));
+    if numeric {
+        return host.parse::<Ipv4Addr>().is_ok_and(|ip| !local_v4(ip));
+    }
+    true
+}
+
+/// Whether the page last shown unasked, at `last`, is too recent for another `now`.
+fn too_soon(last: Option<Instant>, now: Instant) -> bool {
+    last.is_some_and(|at| now.saturating_duration_since(at) < UNASKED_EVERY)
+}
+
+/// How a page is shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Shown {
+    /// The person said `y`, and agents may show its host from now on.
+    Keep,
+    /// The person said `y` to it alone.
+    Once,
+    /// The person said `y`, and it opens in Brave.
+    InBrave,
+    /// The person let agents show its host before.
+    Unasked,
+}
+
+impl Shown {
+    /// How a page the person said `y` to is shown.
+    pub(super) fn answered(brave: bool, keep: bool) -> Self {
+        match (brave, keep) {
+            (true, _) => Self::InBrave,
+            (false, true) => Self::Keep,
+            (false, false) => Self::Once,
+        }
     }
 }
 
@@ -151,25 +297,45 @@ pub(super) fn shown_host(address: &str) -> Result<String, String> {
     Ok(host)
 }
 
-/// The question about showing `address`, which [`shown_host`] let, for the agent `name`: to
-/// start the browser too if `start`, or to open it in Brave if `brave`.
-pub(super) fn question(name: &str, address: &str, start: bool, brave: bool) -> String {
-    if brave {
-        format!("{name} wants to open {address} in Brave. Open it?")
-    } else if start {
-        format!(
-            "{name} wants to start the browser and show you {address} as your page, signed in as you. Start it and open it in a new window?"
-        )
-    } else {
-        format!(
-            "{name} wants to show you {address} as your page, signed in as you. Open it in a new window?"
-        )
+/// The question about showing `address`, of `host`, which [`shown_host`] let, for the agent
+/// `name`: to start the browser too if `start`, to let agents show `host` from now on if
+/// `keep`, or to open it in Brave if `brave`.
+pub(super) fn question(
+    name: &str,
+    address: &str,
+    host: &str,
+    start: bool,
+    brave: bool,
+    keep: bool,
+) -> String {
+    let wants = format!("{address} as your page, signed in as you.");
+    // A question that keeps the host is shorter, to fit an 800 pixel frame (the author,
+    // 2026-12-05).
+    match (brave, start, keep) {
+        (true, ..) => format!("{name} wants to open {address} in Brave. Open it?"),
+        (false, true, true) => format!(
+            "{name} wants to start the browser and show you {address}, signed in as you. Start it, open it, and let agents show you {host} from now on?"
+        ),
+        (false, true, false) => format!(
+            "{name} wants to start the browser and show you {wants} Start it and open it in a new window?"
+        ),
+        (false, false, true) => format!(
+            "{name} wants to show you {address}, signed in as you. Open it, and let agents show you {host} from now on?"
+        ),
+        (false, false, false) => {
+            format!("{name} wants to show you {wants} Open it in a new window?")
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{MOST_AFTER_HOST, MOST_HOST, question, shown_host};
+    use std::time::{Duration, Instant};
+
+    use super::{
+        KEEP_VERBS, MOST_AFTER_HOST, MOST_HOST, Route, Shown, UNASKED_EVERY, VERBS, keepable,
+        question, route, shown_host, too_soon,
+    };
 
     #[test]
     fn only_a_plain_address_the_question_shows_whole_is_shown() {
@@ -206,15 +372,128 @@ mod tests {
     #[test]
     fn the_question_names_the_agent_and_the_whole_address() {
         let address = "https://github.com/o/r/pull/1";
-        let asked = question("\"claude\" (pid 1)", address, false, false);
+        let host = "github.com";
+        let asked = question("\"claude\" (pid 1)", address, host, false, false, true);
         assert_eq!(
             asked,
-            "\"claude\" (pid 1) wants to show you https://github.com/o/r/pull/1 as your page, signed in as you. Open it in a new window?"
+            "\"claude\" (pid 1) wants to show you https://github.com/o/r/pull/1, signed in as you. Open it, and let agents show you github.com from now on?"
         );
-        assert!(question("a", address, true, false).contains("start the browser"));
         assert_eq!(
-            question("a", address, true, true),
+            question("a", address, host, false, false, false),
+            "a wants to show you https://github.com/o/r/pull/1 as your page, signed in as you. Open it in a new window?"
+        );
+        assert_eq!(
+            question("a", address, host, true, false, true),
+            "a wants to start the browser and show you https://github.com/o/r/pull/1, signed in as you. Start it, open it, and let agents show you github.com from now on?"
+        );
+        assert_eq!(
+            question("a", address, host, true, false, false),
+            "a wants to start the browser and show you https://github.com/o/r/pull/1 as your page, signed in as you. Start it and open it in a new window?"
+        );
+        assert_eq!(
+            question("a", address, host, true, true, false),
             "a wants to open https://github.com/o/r/pull/1 in Brave. Open it?"
         );
+    }
+
+    /// In the frame an 800 pixel window gives, 99 columns, whose question float is 59 columns
+    /// wide, the question that keeps a host fits for a typical short address, as the agent is
+    /// named; one that does not is asked without keeping the host (`start`).
+    #[test]
+    fn the_question_that_keeps_a_host_fits_an_800_pixel_frame() {
+        let mut editor = oso_core::editor::Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 37,
+            columns: 99,
+        });
+        let name = "\"claude\" (pid 12345)";
+        let address = "https://github.com/o/r/pull/1";
+        let keeps = question(name, address, "github.com", false, false, true);
+        assert!(editor.agent_question_fits(&keeps, KEEP_VERBS), "{keeps}");
+        // Some addresses fit only without the host kept: those are asked so (`start`).
+        let fits_only_plain = (0..80).any(|n| {
+            let longer = format!("{address}?{}", "x".repeat(n));
+            let keeps = question(name, &longer, "github.com", false, false, true);
+            let plain = question(name, &longer, "github.com", false, false, false);
+            !editor.agent_question_fits(&keeps, KEEP_VERBS)
+                && editor.agent_question_fits(&plain, VERBS)
+        });
+        assert!(fits_only_plain);
+        editor
+            .ask_for_agent(&keeps, "exit-now", KEEP_VERBS)
+            .unwrap();
+        let layout = editor.prompt_layout().unwrap();
+        assert_eq!(layout.regions.outer.columns, 59);
+        assert!(!layout.label_cut);
+    }
+
+    #[test]
+    fn only_a_kept_host_shows_unasked_and_only_once_the_browser_runs() {
+        // (kept, keepable, brave, off)
+        assert_eq!(route(true, true, false, false), Route::Unasked);
+        assert_eq!(route(true, true, false, true), Route::Ask { keep: false });
+        assert_eq!(route(true, true, true, false), Route::Ask { keep: false });
+        assert_eq!(route(true, false, false, false), Route::Ask { keep: false });
+        assert_eq!(route(false, true, true, false), Route::Ask { keep: false });
+        assert_eq!(route(false, true, false, false), Route::Ask { keep: true });
+        assert_eq!(route(false, true, false, true), Route::Ask { keep: true });
+        assert_eq!(
+            route(false, false, false, false),
+            Route::Ask { keep: false }
+        );
+        assert_eq!(route(false, false, false, true), Route::Ask { keep: false });
+        assert_eq!(Shown::answered(true, false), Shown::InBrave);
+        assert_eq!(Shown::answered(false, true), Shown::Keep);
+        assert_eq!(Shown::answered(false, false), Shown::Once);
+    }
+
+    #[test]
+    fn a_host_on_the_persons_own_machine_is_never_kept() {
+        for host in [
+            "localhost",
+            "localhost.",
+            "app.localhost",
+            "127.0.0.1",
+            "127.8.9.10",
+            "0.0.0.0",
+            "127.1",
+            "0x7f.1",
+            "2130706433",
+            "0x7f000001",
+            "999",
+            "[::1]",
+            "[::]",
+            "[0:0:0:0:0:0:0:1]",
+            "[::ffff:127.0.0.1]",
+            "[not-an-address]",
+        ] {
+            assert!(!keepable(host), "{host}");
+        }
+        for host in [
+            "github.com",
+            "gist.github.com",
+            "localhost.example",
+            "example.com.",
+            "93.184.216.34",
+            "[2001:db8::1]",
+            "1.example",
+        ] {
+            assert!(keepable(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn a_page_shows_unasked_at_most_once_each_two_seconds() {
+        let at = Instant::now();
+        assert!(!too_soon(None, at));
+        assert!(too_soon(Some(at), at));
+        assert!(too_soon(
+            Some(at),
+            at + UNASKED_EVERY - Duration::from_millis(1)
+        ));
+        assert!(!too_soon(Some(at), at + UNASKED_EVERY));
+        // A clock that seems to go back counts as no time.
+        assert!(too_soon(Some(at + Duration::from_secs(1)), at));
+        assert_eq!(UNASKED_EVERY, Duration::from_secs(2));
     }
 }

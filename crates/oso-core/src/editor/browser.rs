@@ -97,6 +97,11 @@ pub enum BrowserRequest {
     AgentSitesPrompt,
     /// Forget the host the prompt's row names: agents are asked again before they open it.
     ForgetAgentSite(String),
+    /// Read which of the hosts the person let agents show them to forget
+    /// (`browser-show-site-forget`, ADR 0206, "An agent shows the person a page").
+    ShowSitesPrompt,
+    /// Forget the host the prompt's row names: agents' `browser_show` of it asks again.
+    ForgetShowSite(String),
     /// Read a string to find in the page buffer's page, finding it as it is typed, forward or
     /// `backward` from the top of its view (`browser-find`, `browser-find-backward`).
     Find { page: BufferId, backward: bool },

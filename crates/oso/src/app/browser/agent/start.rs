@@ -19,7 +19,8 @@
 //!   its connection goes.
 //! - Only `browser_open` asks: a link, a redirect or a frame off the list is stopped and told,
 //!   and the agent may `browser_open` the address to ask.
-//! - `browser_show`'s question (`show`) waits here too, one at a time with these.
+//! - `browser_show`'s question (`show`) waits here too, one at a time with these, and
+//!   `browser-show-site-forget` forgets a host the person let agents show them.
 
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
@@ -33,7 +34,9 @@ use super::super::Phase;
 use super::NO_PAGE;
 use crate::app::agent::AGENT_VERBS;
 use crate::channel::{Connection, Reply};
-use crate::commands::browser::{AGENT_SITE_ANSWER, AGENT_SITE_HISTORY};
+use crate::commands::browser::{
+    AGENT_SITE_ANSWER, AGENT_SITE_HISTORY, SHOW_SITE_ANSWER, SHOW_SITE_HISTORY,
+};
 
 /// What the agent is told when the person says no to the start.
 const REFUSED: &str = "the person did not start the browser; that is their decision: do not reach the same page another way";
@@ -63,8 +66,13 @@ pub(in crate::app) enum Wants {
         page: Option<u64>,
         host: Option<String>,
     },
-    /// To show the person the address, of `host`, in a page of their own, or in Brave.
-    Show { host: String, brave: bool },
+    /// To show the person the address, of `host`, in a page of their own, or in Brave, and
+    /// if `keep`, to let agents show them `host` from now on.
+    Show {
+        host: String,
+        brave: bool,
+        keep: bool,
+    },
 }
 
 /// The question, before and while it is asked.
@@ -144,10 +152,17 @@ impl App {
         let off = matches!(self.browser.engine.borrow().phase, Phase::Off);
         let host = match &asked.wants {
             Wants::Open { host, .. } => host,
-            Wants::Show { brave, .. } => {
+            Wants::Show { host, brave, keep } => {
                 let name = self.agent_named(asked.connection);
-                let label = super::show::question(&name, &asked.address, off && !brave, *brave);
-                return (label, super::show::VERBS);
+                let start = off && !brave;
+                let label =
+                    super::show::question(&name, &asked.address, host, start, *brave, *keep);
+                let verbs = if *keep {
+                    super::show::KEEP_VERBS
+                } else {
+                    super::show::VERBS
+                };
+                return (label, verbs);
             }
         };
         let Some(host) = host else {
@@ -177,9 +192,29 @@ impl App {
             if !self.agent_question_may_open() {
                 return;
             }
-            let (label, verbs) = self.question_of(&question.asked);
-            // An address shown is shown whole, or not asked about.
+            let (mut label, mut verbs) = self.question_of(&question.asked);
+            // An address shown is shown whole, or not asked about. A question that would keep
+            // the host but does not fit asks without keeping it, if that fits (the author,
+            // 2026-12-05).
             let shows = matches!(question.asked.wants, Wants::Show { .. });
+            let keeps = matches!(question.asked.wants, Wants::Show { keep: true, .. });
+            let connection = question.asked.connection;
+            if keeps && !self.editor.agent_question_fits(&label, verbs) {
+                if let Some(Question {
+                    asked:
+                        Asked {
+                            wants: Wants::Show { keep, .. },
+                            ..
+                        },
+                    ..
+                }) = &mut self.browser.agent.start
+                {
+                    *keep = false;
+                }
+                if let Some(question) = &self.browser.agent.start {
+                    (label, verbs) = self.question_of(&question.asked);
+                }
+            }
             if shows && !self.editor.agent_question_fits(&label, verbs) {
                 if let Some(question) = self.browser.agent.start.take() {
                     self.agent_show_too_long(question.asked);
@@ -188,7 +223,6 @@ impl App {
             }
             match (self.editor).ask_for_agent(label, "agent-channel-allow", verbs) {
                 Ok(id) => {
-                    let connection = question.asked.connection;
                     if let Some(question) = &mut self.browser.agent.start {
                         question.prompt = Some(id);
                     }
@@ -221,8 +255,9 @@ impl App {
     fn agent_allowed(&mut self, asked: Asked) {
         let (page, host) = match asked.wants {
             Wants::Open { page, host } => (page, host),
-            Wants::Show { host, brave } => {
-                return self.agent_shown(asked.address, &host, brave, asked.reply);
+            Wants::Show { host, brave, keep } => {
+                let how = super::show::Shown::answered(brave, keep);
+                return self.agent_shown(asked.address, &host, how, asked.reply);
             }
         };
         match &host {
@@ -319,8 +354,12 @@ impl App {
         }
     }
 
-    /// What `browser-agent-site-forget` asked: the prompt over the hosts kept, or to forget one.
+    /// What `browser-agent-site-forget`, or `browser-show-site-forget`, asked: the prompt over
+    /// the hosts kept, or to forget one.
     pub(in crate::app::browser) fn agent_sites_request(&mut self, request: BrowserRequest) {
+        if let BrowserRequest::ShowSitesPrompt | BrowserRequest::ForgetShowSite(_) = request {
+            return self.show_sites_request(request);
+        }
         self.browser.agent.remembered.take_read();
         match request {
             BrowserRequest::AgentSitesPrompt => {
@@ -358,6 +397,52 @@ impl App {
                     self.sync_agent_sites();
                 } else {
                     self.editor.echo("Agents were not let open that host");
+                }
+            }
+            _ => {}
+        }
+        self.request_redraw();
+    }
+
+    /// What `browser-show-site-forget` asked: the prompt over the hosts kept, or to forget one.
+    fn show_sites_request(&mut self, request: BrowserRequest) {
+        self.browser.agent.shown.take_read();
+        match request {
+            BrowserRequest::ShowSitesPrompt => {
+                let hosts = self.browser.agent.shown.hosts();
+                if hosts.is_empty() {
+                    self.editor
+                        .echo("Agents were let show you no host: each browser_show asks");
+                    return;
+                }
+                let items: Arc<[Candidate]> = (hosts.iter())
+                    .map(|host| Candidate::new(host.as_str(), "", ""))
+                    .collect();
+                let style = CompletionStyle {
+                    given_order: true,
+                    ..CompletionStyle::default()
+                };
+                self.dispatcher
+                    .read_for_host(&mut self.editor, SHOW_SITE_ANSWER, |editor| {
+                        editor.open_completion_as(
+                            "Forget show site: ",
+                            SHOW_SITE_HISTORY,
+                            items,
+                            style,
+                        )
+                    });
+            }
+            BrowserRequest::ForgetShowSite(host) => {
+                if self.browser.agent.shown.remove(&host) {
+                    self.editor.browser_log(&format!(
+                        "{}  agents may no longer show you {host}",
+                        self.agent_log_time()
+                    ));
+                    self.editor.echo(format!(
+                        "Agents are asked again before they show you {host}; pages already shown stay"
+                    ));
+                } else {
+                    self.editor.echo("Agents were not let show you that host");
                 }
             }
             _ => {}

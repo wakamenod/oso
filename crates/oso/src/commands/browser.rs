@@ -35,6 +35,13 @@ pub const AGENT_SITE_ANSWER: &str = "browser-agent-site-forget-host";
 /// That prompt keeps no history: its rows are the hosts themselves.
 pub const AGENT_SITE_HISTORY: &str = "";
 
+/// The command the host's prompt over the hosts agents may show the person runs with the one
+/// chosen.
+pub const SHOW_SITE_ANSWER: &str = "browser-show-site-forget-host";
+
+/// That prompt keeps no history: its rows are the hosts themselves.
+pub const SHOW_SITE_HISTORY: &str = "";
+
 /// The address prompts keep no history of their own: the browser's history is their
 /// completion, and `browser-history-clear` forgets it whole.
 pub const ADDRESS_HISTORY: &str = "";
@@ -104,6 +111,25 @@ pub const COMMANDS: &[Command] = &[
         },
         reach: Reach::Person,
         run: forget_agent_site,
+        state: None,
+    },
+    Command {
+        name: "browser-show-site-forget",
+        doc: "Forget a host the person let agents show them, so that an agent's browser_show of it asks again.\n\nWhen an agent asks to show the person a page, as theirs, signed in as them, y opens it and lets agents show that host, only itself, from now on, kept in browser/show-sites under the state directory, apart from the hosts agents may open as their own. This reads which to forget, with those hosts as its completion. Pages already shown stay.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: show_sites,
+        state: None,
+    },
+    Command {
+        name: SHOW_SITE_ANSWER,
+        doc: "Forget the host browser-show-site-forget read: an agent's browser_show of it asks again.",
+        args: ArgSpec::Text {
+            prompt: "Forget show site: ",
+            history: SHOW_SITE_HISTORY,
+        },
+        reach: Reach::Person,
+        run: forget_show_site,
         state: None,
     },
     Command {
@@ -228,11 +254,28 @@ fn agent_sites(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn forget_agent_site(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    forget_host(ctx, BrowserRequest::ForgetAgentSite)
+}
+
+fn show_sites(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    ctx.editor.request_browser(BrowserRequest::ShowSitesPrompt);
+    ctx.request_redraw();
+    Ok(())
+}
+
+fn forget_show_site(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    forget_host(ctx, BrowserRequest::ForgetShowSite)
+}
+
+/// Asks the host to forget the host the prompt read, as `request` names it.
+fn forget_host(
+    ctx: &mut Ctx<'_>,
+    request: fn(String) -> BrowserRequest,
+) -> Result<(), CommandError> {
     match ctx.answer().map(str::trim) {
         Some(host) if !host.is_empty() => {
             let host = host.to_owned();
-            ctx.editor
-                .request_browser(BrowserRequest::ForgetAgentSite(host));
+            ctx.editor.request_browser(request(host));
             ctx.request_redraw();
             Ok(())
         }
@@ -411,35 +454,55 @@ mod tests {
     }
 
     #[test]
-    fn a_host_agents_may_open_is_read_then_forgotten_by_the_host() {
+    fn a_host_agents_may_open_or_show_is_read_then_forgotten_by_the_host() {
         use oso_core::command::{Ctx, ExecuteError, Invocation};
-        let mut editor = editor("text");
-        let (result, _) = run(&mut editor, "browser-agent-site-forget", Args::NONE);
-        assert_eq!(result, Ok(()));
-        assert_eq!(
-            editor.take_browser_requests(),
-            [BrowserRequest::AgentSitesPrompt]
+        /// A command, its prompt's answer command, what it asks, and what the answer asks.
+        type Forget = (
+            &'static str,
+            &'static str,
+            BrowserRequest,
+            fn(String) -> BrowserRequest,
         );
-        let registry = crate::commands::registry();
-        let id = registry.lookup(super::AGENT_SITE_ANSWER).unwrap();
-        let mut chosen = |answer: &str| {
-            let invocation = Invocation {
-                answer: Some(answer),
-                ..Invocation::default()
+        let forget: [Forget; 2] = [
+            (
+                "browser-agent-site-forget",
+                super::AGENT_SITE_ANSWER,
+                BrowserRequest::AgentSitesPrompt,
+                BrowserRequest::ForgetAgentSite,
+            ),
+            (
+                "browser-show-site-forget",
+                super::SHOW_SITE_ANSWER,
+                BrowserRequest::ShowSitesPrompt,
+                BrowserRequest::ForgetShowSite,
+            ),
+        ];
+        for (command, answer, prompt, forgotten) in forget {
+            let mut editor = editor("text");
+            let (result, _) = run(&mut editor, command, Args::NONE);
+            assert_eq!(result, Ok(()));
+            assert_eq!(editor.take_browser_requests(), [prompt]);
+            let registry = crate::commands::registry();
+            let id = registry.lookup(answer).unwrap();
+            let mut chosen = |answer: &str| {
+                let invocation = Invocation {
+                    answer: Some(answer),
+                    ..Invocation::default()
+                };
+                let mut ctx = Ctx::invoked(&mut editor, invocation);
+                let result = registry.execute(id, &mut ctx, Args::NONE);
+                result.map_err(|e| match e {
+                    ExecuteError::Failed { error, .. } => error.message().to_owned(),
+                    other => panic!("{other}"),
+                })
             };
-            let mut ctx = Ctx::invoked(&mut editor, invocation);
-            let result = registry.execute(id, &mut ctx, Args::NONE);
-            result.map_err(|e| match e {
-                ExecuteError::Failed { error, .. } => error.message().to_owned(),
-                other => panic!("{other}"),
-            })
-        };
-        assert_eq!(chosen(" localhost "), Ok(()));
-        assert_eq!(chosen(""), Err("No host was read".to_owned()));
-        assert_eq!(
-            editor.take_browser_requests(),
-            [BrowserRequest::ForgetAgentSite("localhost".into())]
-        );
+            assert_eq!(chosen(" localhost "), Ok(()));
+            assert_eq!(chosen(""), Err("No host was read".to_owned()));
+            assert_eq!(
+                editor.take_browser_requests(),
+                [forgotten("localhost".into())]
+            );
+        }
     }
 
     #[test]

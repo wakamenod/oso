@@ -7,7 +7,8 @@
 //! - `browser_open`: `{"address": "https://docs.rs/serde", "page": 12}` opens an address the
 //!   agent's list holds in a new agent's page, or in its page `page`; `page` is optional.
 //! - `browser_show`: `{"address": "https://github.com/o/r/pull/1"}` asks the person to open an
-//!   address in a page of their own, which the agent does not get.
+//!   address in a page of their own, which the agent does not get, or opens it unasked if they
+//!   let agents show them its host.
 //! - `browser_pages`: the agent's pages.
 //! - `browser_text`: `{"page": 12, "offset": 0}`, the text of an agent's page from the byte
 //!   `offset`.
