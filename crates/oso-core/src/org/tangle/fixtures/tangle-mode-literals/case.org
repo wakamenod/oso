@@ -1,0 +1,27 @@
+#+begin_src sh :tangle o600.sh :tangle-mode o600
+a
+#+end_src
+#+begin_src sh :tangle o0750.sh :tangle-mode o0750
+b
+#+end_src
+#+begin_src sh :tangle identity.sh :tangle-mode (identity #o700)
+c
+#+end_src
+#+begin_src sh :tangle ls.sh :tangle-mode rwxr-x---
+d
+#+end_src
+#+begin_src sh :tangle symbolic.sh :tangle-mode u+x,g-r
+e
+#+end_src
+#+begin_src sh :tangle all.sh :tangle-mode a=r
+f
+#+end_src
+#+begin_src sh :tangle integer.sh :tangle-mode 420
+g
+#+end_src
+#+begin_src sh :tangle upper.sh :tangle-mode O640
+h
+#+end_src
+#+begin_src sh :tangle multi.sh :tangle-mode u=rwx,go=rx
+i
+#+end_src

@@ -1,0 +1,6 @@
+* 見出し
+#+begin_src text :tangle unicode file.txt
+こんにちは
+　全角スペース
+  café
+#+end_src

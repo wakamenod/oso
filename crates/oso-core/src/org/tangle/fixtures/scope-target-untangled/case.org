@@ -1,0 +1,9 @@
+#+begin_src sh :tangle a.txt
+a
+#+end_src
+#+begin_src sh
+x
+#+end_src
+#+begin_src sh :tangle no
+y
+#+end_src

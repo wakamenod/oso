@@ -1,0 +1,6 @@
+#+begin_src emacs-lisp :tangle init.el :lexical t :results silent :exports none
+(setq x 1)
+#+end_src
+#+begin_src elisp :tangle init.el :eval no :cache yes :session none
+(setq y 2)
+#+end_src

@@ -1,0 +1,11 @@
+#+begin_src text :tangle out.txt
+    a
+      
+  
+    b
+        c
+#+end_src
+#+begin_src text :tangle nbsp.txt
+    a
+   b
+#+end_src

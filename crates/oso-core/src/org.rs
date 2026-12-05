@@ -21,6 +21,7 @@ mod outline;
 mod parse;
 mod reader;
 mod scan;
+pub mod tangle;
 
 pub use markup::{Inline, inline};
 pub use outline::{Headline, Outline, SrcBlock};

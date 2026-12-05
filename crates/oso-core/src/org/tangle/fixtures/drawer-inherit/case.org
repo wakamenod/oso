@@ -1,0 +1,30 @@
+#+PROPERTY: header-args :tangle file.txt
+#+begin_src text
+top
+#+end_src
+* Plus
+:PROPERTIES:
+:header-args+: :padline no
+:END:
+#+begin_src text
+plus
+#+end_src
+** Replace
+:PROPERTIES:
+:header-args: :tangle replaced.txt
+:header-args+: :shebang #!/bin/sh
+:END:
+#+begin_src text
+replaced
+#+end_src
+*** Inner plus
+:PROPERTIES:
+:HEADER-ARGS+: :padline no
+:END:
+#+begin_src text
+inner
+#+end_src
+* Sibling
+#+begin_src text
+sibling
+#+end_src

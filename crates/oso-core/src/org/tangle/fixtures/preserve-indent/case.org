@@ -1,0 +1,12 @@
+#+begin_src text -i :tangle out.txt
+
+    indented
+  less
+
+#+end_src
+#+begin_src text -n -i :tangle numbered.txt
+    keep
+#+end_src
+#+begin_src text -k :tangle k.txt
+    stripped
+#+end_src

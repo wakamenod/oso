@@ -1,0 +1,10 @@
+#+begin_src text :tangle a.txt
+a1
+#+end_src
+
+#+begin_src text :tangle b.txt
+b
+#+end_src
+#+begin_src text :tangle a.txt :padline no
+a2
+#+end_src

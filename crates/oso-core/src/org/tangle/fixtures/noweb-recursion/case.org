@@ -1,0 +1,23 @@
+#+NAME: leaf
+#+begin_src json
+"leaf": 1
+#+end_src
+#+NAME: middle
+#+begin_src json :noweb yes
+{
+  <<leaf>>,
+  "x": 2
+}
+#+end_src
+#+NAME: literal
+#+begin_src json
+"keeps": "<<leaf>>"
+#+end_src
+#+begin_src json :tangle out.json :noweb yes
+{
+    "rules": [
+        <<middle>>,
+        <<literal>>
+    ]
+}
+#+end_src
