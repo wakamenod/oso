@@ -2898,6 +2898,7 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
   that database at each start and end). CEF does not hand that copy out, so oso asks
   for its own: an icon is fetched twice, the second time mostly from the HTTP cache. An agent's
   page fetches only from the agent's sites, so its icon reaches no further than its page.
+  *Amended:* oso's own reads only the cache, see "An icon fetched once".
 - **Withheld pages' icons on disk:** that database maps each page's address to its icon's
   (`icon_mapping.page_url`), so a page withheld from agents (ADR 0198) left its address there.
   *Amended:* settled by "Chromium's own records".
@@ -3272,3 +3273,34 @@ orchestrator): the local network gets a usage text naming its one use; Web Share
   left in Blink, `navigator.bluetooth.getAvailability()` gave `false`, and `requestDevice`
   after a click gave `NotFoundError: Web Bluetooth API globally disabled.`, with no question
   from macOS.
+
+### An icon fetched once
+
+The author's later list asked that a page's icon be fetched once, not by Chromium and again by
+oso, and chose: oso reads Chromium's copy from the HTTP cache, after Chromium's own request; an
+icon the cache does not keep (`no-store`) shows the page's letter, with no second fetch
+(2026-12-05, through the orchestrator).
+
+- **How** (`oso_browser::handlers::favicons`, `handlers::navigation`): oso's download of an
+  `http:` or `https:` icon (`Cef::download_favicon`, `DownloadImage`) carries a fragment,
+  `#oso-favicon`, in place of any of its own: a fragment is never sent, nor part of the cache's
+  key. The resource request handler sees the request as a favicon's (`RT_FAVICON`) with the
+  mark, and sets `UR_FLAG_ONLY_FROM_CACHE` on it. A `data:` icon is read as before.
+- **When the cache has nothing yet:** oso may ask before Chromium's request has written the
+  icon. A download that finds nothing waits for Chromium's own request for that page and
+  address to end (`OnResourceLoadComplete`, unmarked, `RT_FAVICON`), then reads the cache once
+  more; if that ended first, at once. A wait ends after 3 s, as when Chromium has the icon in
+  its `Favicons` database and fetches nothing: the download then fails, and the page keeps its
+  letter or tries its next address, also from the cache only. The retries go out from the pump's
+  call on the main thread, which the end of Chromium's request asks for at once.
+- **What changes for privacy:** each icon request that leaves is Chromium's own, with what its
+  favicon service sends (the page's site's cookies by the site's rules, as before); oso's
+  sends nothing. An agent's page fetched no icon of oso's before, and still does not.
+- **Checked** (`just dev-bundle`, CEF 158.0.6, a new scratch profile, a server on 127.0.0.1
+  that logged each request): in a spike, oso's marked request reached the handler as a
+  favicon's and took the flag; with the change, a page whose icon was sent with
+  `max-age=3600` and one whose icon was sent `no-store` were each opened, twice over: the
+  server had one request for each icon, the list of pages drew the first's icon, and the
+  second's row kept its letter.
+- **No new public items.**
+

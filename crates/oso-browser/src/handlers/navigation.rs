@@ -14,21 +14,25 @@
 //! - A main frame never loads a site that goes to Brave (`brave`, B4f): oso is told, with whether
 //!   the person's click or key started it. Its whole address is read only then, and only while
 //!   sites are listed; one too long to check, or with a user or a password, is refused.
+//! - oso's own download of a page's icon, marked (`favicons::MARK`), reads only the HTTP cache,
+//!   and the end of Chromium's own request for a page's icon is told to the download that waits
+//!   for it (ADR 0206, "An icon fetched once"). Only an icon request's whole address is read.
 //! - And `chrome-extension:` only with the ID of an extension this start loaded (B5): their
 //!   own pages, and the frames they put in a page, as 1Password's menu in a field. Its ID is
 //!   within those units.
 
 use std::ffi::c_int;
+use std::time::Duration;
 
 use super::brave::{self, Rule};
 use super::display::ADDRESS_UNITS;
-use super::{Event, Hooks, Refusal, data, give_back, id_of, leak};
+use super::{Event, Hooks, Refusal, data, favicons, give_back, id_of, leak};
 use crate::capi::{
     _cef_browser_t, _cef_callback_t, _cef_frame_t, _cef_request_handler_t, _cef_request_t,
-    _cef_resource_request_handler_t, _cef_select_client_certificate_callback_t, _cef_sslinfo_t,
-    _cef_x509_certificate_t, RV_CANCEL, RV_CONTINUE, cef_errorcode_t,
-    cef_resource_request_handler_t, cef_return_value_t, cef_string_t,
-    cef_window_open_disposition_t,
+    _cef_resource_request_handler_t, _cef_response_t, _cef_select_client_certificate_callback_t,
+    _cef_sslinfo_t, _cef_x509_certificate_t, RT_FAVICON, RV_CANCEL, RV_CONTINUE,
+    UR_FLAG_ONLY_FROM_CACHE, cef_errorcode_t, cef_resource_request_handler_t, cef_return_value_t,
+    cef_string_t, cef_urlrequest_status_t, cef_window_open_disposition_t,
 };
 use crate::strings::units;
 use crate::table::Table;
@@ -82,12 +86,14 @@ pub(crate) fn plain_scheme(start: &str) -> Option<String> {
     plain.then(|| scheme.to_ascii_lowercase())
 }
 
-/// The resource request handler every request gets: it starts no app for a scheme.
+/// The resource request handler every request gets: it starts no app for a scheme, and lets
+/// oso's own icon downloads read only the cache, after Chromium's own requests (`favicons`).
 pub(super) fn make_resource(hooks: &'static Hooks) -> *mut cef_resource_request_handler_t {
     leak(
         cef_resource_request_handler_t {
             base: super::base::<cef_resource_request_handler_t>(),
             on_before_resource_load: Some(on_before_resource_load),
+            on_resource_load_complete: Some(on_resource_load_complete),
             on_protocol_execution: Some(on_protocol_execution),
             // SAFETY: all zeros is valid for the rest: no function, so CEF's default.
             ..unsafe { std::mem::zeroed() }
@@ -103,7 +109,8 @@ pub(crate) fn may_fetch(start: &str) -> bool {
     !scheme.is_some_and(|scheme| scheme.eq_ignore_ascii_case("file"))
 }
 
-/// Cancels a request for a file, from any of oso's pages, an extension's own included.
+/// Cancels a request for a file, from any of oso's pages, an extension's own included; oso's
+/// own icon download reads only the cache.
 unsafe extern "C" fn on_before_resource_load(
     this: *mut _cef_resource_request_handler_t,
     browser: *mut _cef_browser_t,
@@ -115,6 +122,11 @@ unsafe extern "C" fn on_before_resource_load(
     let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
     // SAFETY: a valid request of CEF's or null, for the call.
     let (start, _) = unsafe { address_start(&hooks.table, request, SCHEME_UNITS) };
+    // SAFETY: as above.
+    if let Some((_, true)) = unsafe { icon_request(hooks, request) } {
+        // SAFETY: as above, and a request CEF lets this handler change.
+        unsafe { cache_only(request) };
+    }
     // SAFETY: each came with a reference, which nothing else uses.
     unsafe { give_back(callback) };
     // SAFETY: as above.
@@ -128,6 +140,80 @@ unsafe extern "C" fn on_before_resource_load(
     } else {
         RV_CANCEL
     }
+}
+
+/// An icon request's address, and whether it is oso's own download, marked
+/// (`favicons::MARK`); `None` for any other request, or an address too long to read whole.
+///
+/// # Safety
+///
+/// `request` is a valid request of CEF's or null, for the call.
+unsafe fn icon_request(hooks: &Hooks, request: *mut _cef_request_t) -> Option<(String, bool)> {
+    // SAFETY: the caller's promise.
+    let kind = unsafe { request.as_ref() }?.get_resource_type?;
+    // SAFETY: as above; the request's own function, on it.
+    if unsafe { kind(request) } != RT_FAVICON {
+        return None;
+    }
+    // SAFETY: as above.
+    let (address, whole) = unsafe { address_start(&hooks.table, request, ADDRESS_UNITS) };
+    if !whole {
+        return None;
+    }
+    Some(match favicons::unmarked(&address) {
+        Some(bare) => (bare.to_owned(), true),
+        None => (address, false),
+    })
+}
+
+/// Lets `request` read only the HTTP cache, never the network.
+///
+/// # Safety
+///
+/// `request` is a valid request of CEF's, which CEF lets the handler change, for the call.
+unsafe fn cache_only(request: *mut _cef_request_t) {
+    // SAFETY: the caller's promise.
+    let Some(methods) = (unsafe { request.as_ref() }) else {
+        return;
+    };
+    let (Some(get_flags), Some(set_flags)) = (methods.get_flags, methods.set_flags) else {
+        return;
+    };
+    let only = c_int::try_from(UR_FLAG_ONLY_FROM_CACHE).unwrap_or(c_int::MAX);
+    // SAFETY: as above; the request's own functions, on it.
+    unsafe { set_flags(request, get_flags(request) | only) };
+}
+
+/// A request ended: Chromium's own request for a page's icon lets oso's download that waited
+/// for it read the cache again (`favicons`).
+unsafe extern "C" fn on_resource_load_complete(
+    this: *mut _cef_resource_request_handler_t,
+    browser: *mut _cef_browser_t,
+    frame: *mut _cef_frame_t,
+    request: *mut _cef_request_t,
+    response: *mut _cef_response_t,
+    _: cef_urlrequest_status_t,
+    _: i64,
+) {
+    // SAFETY: CEF calls it on the handler `make_resource` made, with the hooks.
+    let hooks: &Hooks = unsafe { data::<_, &'static Hooks>(this) };
+    // SAFETY: a valid request of CEF's or null, for the call.
+    let icon = unsafe { icon_request(hooks, request) };
+    // SAFETY: CEF hands a valid browser or null.
+    let page = unsafe { id_of(browser) };
+    if let (Some((address, false)), Some(page)) = (icon, page)
+        && hooks.pages().favicons.chromium_fetched(page, &address)
+    {
+        (hooks.schedule)(Duration::ZERO);
+    }
+    // SAFETY: each came with a reference, which nothing else uses.
+    unsafe { give_back(response) };
+    // SAFETY: as above.
+    unsafe { give_back(request) };
+    // SAFETY: as above.
+    unsafe { give_back(frame) };
+    // SAFETY: as above.
+    unsafe { give_back(browser) };
 }
 
 /// The first `most` UTF-16 units of `request`'s address, and whether that is all of it, the
