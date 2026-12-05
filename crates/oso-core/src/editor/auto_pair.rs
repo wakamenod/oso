@@ -87,7 +87,8 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::GitCommit
         | Mode::GitPrMessage
         | Mode::ReviewMessage => Some(markdown),
-        Mode::Fundamental | Mode::Answer => Some(prose),
+        // Org's markers, `=` and `~` among them, pair with nothing (ADR 0228).
+        Mode::Fundamental | Mode::Answer | Mode::Org => Some(prose),
         // TeX quotes with `` and '', and `"` is no quote there.
         Mode::Latex => Some(Quotes::NONE),
         Mode::CopyList

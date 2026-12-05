@@ -275,10 +275,12 @@ impl Buffer {
             | Mode::Bash
             | Mode::GitCommit
             | Mode::Plan => true,
-            // These modes of ADR 0138 have no grammar yet.
+            // These modes of ADR 0138 have no grammar yet, and Org's engine comes with ADR
+            // 0228's step 3.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
+            | Mode::Org
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief

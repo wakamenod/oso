@@ -453,6 +453,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Yaml
         | Mode::Latex
         | Mode::Swift
+        | Mode::Org
         | Mode::C
         | Mode::Cpp
         | Mode::Ruby

@@ -1009,6 +1009,13 @@ The UI thread never blocks on I/O or parsing:
   thread to free ([ADR 0122](adr/0122-agent-review.md), step 8). A native session's whole
   replies are such documents too, their runs put on each reply's row, over its code and
   what is drawn as written ([ADR 0165](adr/0165-native-claude-sessions-the-route.md), part 2g).
+- `.org` files open in `Mode::Org`, and `oso_core::org` reads Org with no tree-sitter grammar
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)): each line's kind, a line's
+  inline markup and a document's outline of headings, src blocks and drawers. It is pure, on
+  the rope, and linear in the text on any input. A block or drawer a line opens is closed by
+  the first matching line before the next heading, found through an index that is read forward
+  once, and a line's markup through cursors that only move forward. Its highlighting on the
+  worker, folding and tangle are later steps of ADR 0228.
 - A hosted agent session's state is read from its screen on `oso-sessions`
   (`crates/oso/src/sessions/`, glue in `app/sessions.rs`), never on the UI thread
   ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). `sessions::screen::Evidence` is the last 40

@@ -244,6 +244,7 @@ impl Editor {
             | Mode::Yaml
             | Mode::Latex
             | Mode::Swift
+            | Mode::Org
             | Mode::C
             | Mode::Cpp
             | Mode::Ruby

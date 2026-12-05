@@ -82,6 +82,7 @@ impl Table {
             Mode::Ruby => Self::Ruby,
             Mode::Bash => Self::Shell,
             Mode::Fundamental
+            | Mode::Org
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Sessions

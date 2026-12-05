@@ -36,7 +36,8 @@ buffer motion search
 undo kill indent
 # `diagnostic` holds a buffer's diagnostics from a language server (ADR 0138, step 6).
 load selection diagnostic
-display_map syntax
+# `org` reads Org's syntax line by line, for highlighting, folding and tangle (ADR 0228).
+display_map syntax org
 # `date` holds date arithmetic and a date prompt's input (ADR 0193).
 complete date decode editorconfig key project review rope secret
 # `migemo` turns a romaji string into a pattern (ADR 0116), for `search`, `complete` and `project`.

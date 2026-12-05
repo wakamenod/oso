@@ -105,6 +105,8 @@ pub enum Mode {
     Latex,
     /// Swift.
     Swift,
+    /// Org (ADR 0228): its lines are read by [`crate::org`]. Opening one runs nothing.
+    Org,
     /// `*Brief*`, a worktree session's brief being written (ADR 0121).
     Brief,
     /// A native session's composer, docked under its transcript (ADR 0165, step 2; ADR 0170).
@@ -252,6 +254,8 @@ impl Mode {
             Self::Latex
         } else if is("swift") {
             Self::Swift
+        } else if is("org") {
+            Self::Org
         } else if is("c") {
             Self::C
         } else if any(&CPP_EXTENSIONS) {
@@ -285,6 +289,7 @@ impl Mode {
             Self::Yaml => "YAML",
             Self::Latex => "LaTeX",
             Self::Swift => "Swift",
+            Self::Org => "Org",
             Self::C => "C",
             Self::Cpp => "C++",
             Self::Ruby => "Ruby",
@@ -361,6 +366,7 @@ impl Mode {
             | Self::Toml
             | Self::Latex
             | Self::Swift
+            | Self::Org
             | Self::Brief
             | Self::Composer
             | Self::Worktrees
@@ -442,7 +448,8 @@ impl Mode {
             | Self::GitPrMessage
             | Self::ReviewMessage
             | Self::Latex
-            | Self::Swift => Some(indent::fundamental),
+            | Self::Swift
+            | Self::Org => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees
@@ -615,6 +622,11 @@ mod tests {
         assert_eq!(mode("Cargo.toml"), Mode::Toml);
         assert_eq!(mode("work/Cargo.lock"), Mode::Toml);
         assert_eq!(mode("LIB.RS"), Mode::Rust);
+        assert_eq!(mode("/home/me/notes/init.org"), Mode::Org);
+        assert_eq!(mode("TODO.ORG"), Mode::Org);
+        assert_eq!(mode("init.org_archive"), Mode::Fundamental);
+        assert_eq!(Mode::Org.name(), "Org");
+        assert!(Mode::Org.indent_rules().is_some());
     }
 
     #[test]
