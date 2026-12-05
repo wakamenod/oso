@@ -14,12 +14,15 @@
 //!   that have not closed in 1 s keep the build from being swapped in: the restart stays, and
 //!   the browser runs on. Once CEF has ended, no helper of this instance starts from the
 //!   swapped bundle.
+//! - A page's new window that comes as the pages close, made by CEF or not yet shown by oso,
+//!   is closed within the same wait, never shown: its view is the spare one, taken out once
+//!   CEF says it closes. CEF does not end while it makes one.
 //! - `CefShutdown` itself is not bounded: a call on the main thread cannot be. Its time is
 //!   logged before and after.
 
 use std::time::{Duration, Instant};
 
-use oso_browser::Cef;
+use oso_browser::{Cef, PageId};
 
 use super::super::App;
 use super::{Engine, Phase};
@@ -76,6 +79,33 @@ impl App {
     }
 }
 
+impl Engine {
+    /// Takes out the view of `closing`, a page CEF closes: its page's, or, once new windows
+    /// stopped, the spare view, which holds the one page that has none, a new window that came
+    /// as the pages closed.
+    pub(super) fn take_out(&mut self, closing: PageId) {
+        if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(closing)) {
+            page.view = None;
+        } else if self.popups_stopped {
+            self.popup_spare = None;
+        }
+    }
+
+    /// Asks every open page to close, once; no new window is made after.
+    fn close_all(&mut self) {
+        self.popups_stopped = true;
+        if let Some(cef) = &self.cef {
+            cef.set_popup_parent(None);
+            for page in self.pages.iter_mut().filter(|page| !page.closing) {
+                if let Some(id) = page.id {
+                    page.closing = true;
+                    cef.close(id);
+                }
+            }
+        }
+    }
+}
+
 /// Ends CEF, its pages closed, with its time in the log.
 fn shut_down(engine: &mut Engine, cef: Cef) {
     if let Some(summary) = engine.times.summary() {
@@ -96,26 +126,35 @@ fn shut_down(engine: &mut Engine, cef: Cef) {
     }
 }
 
-/// Asks every page to close and lets CEF work until each has, at most [`CLOSE_LIMIT`].
+/// Asks every page to close and lets CEF work until each has, at most [`CLOSE_LIMIT`]: also a
+/// page oso was not told of, as a new window CEF made as they closed.
 fn close_in_time(engine: &mut Engine, cef: &Cef) -> Result<(), String> {
     cef.set_popup_parent(None);
+    engine.popups_stopped = true;
+    let mut asked = Vec::new();
     for page in &mut engine.pages {
         if let Some(id) = page.id {
             page.closing = true;
             cef.close(id);
+            asked.push(id);
         }
     }
     let started = Instant::now();
     loop {
         cef.do_work();
+        for id in cef.open_page_ids() {
+            if !asked.contains(&id) {
+                log::debug!("the browser's page {id:?}, which oso did not show, is asked to close");
+                cef.close(id);
+                asked.push(id);
+            }
+        }
         let closing = cef.closing();
         if !closing.is_empty() {
             log::debug!("the browser's pages {closing:?} close: their views are taken out");
         }
-        for page in &mut engine.pages {
-            if page.id.is_some_and(|id| closing.contains(&id)) {
-                page.view = None;
-            }
+        for id in closing {
+            engine.take_out(id);
         }
         if cef.open_pages() == 0 {
             log::info!("the browser's pages closed in {:?}", started.elapsed());

@@ -2099,8 +2099,16 @@ selected unless the page asked for it behind (P2 (a)); at most three a load of i
 - **Closing itself:** a page whose browser closes when oso did not ask, as a new window does with
   `window.close()`, kills its buffer; the windows that showed it show another. Pages oso closes
   for a restart or an exit are marked as oso's closing first.
+- **While the pages close** for an exit or a restart (2026-12-05): no view is set aside any
+  more, and a new window that comes then is closed within the same wait, never shown: one CEF
+  makes after the pages were asked to close, or one made before whose `Event::Popup` oso had
+  not handled yet. On exit, where oso handles no event, the wait also closes every open page
+  oso did not ask (`Cef::open_page_ids`), and the spare view, which holds such a page, is
+  taken out once CEF says it closes. `Cef::open_pages` counts a new window CEF is making, so
+  CEF does not end meanwhile. Before, such a page stayed open through the wait: the exit
+  waited the whole second and left `CefShutdown` out, and a restart stayed.
 - **New public items:** in oso-browser, `Event::Popup`, `Refusal::Popup`, `PopupRefused` and
-  `Cef::set_popup_parent`.
+  `Cef::set_popup_parent`; `Cef::open_page_ids` (2026-12-05).
 
 ### B5b-2. 1Password, and its host
 

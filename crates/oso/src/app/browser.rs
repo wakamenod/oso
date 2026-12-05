@@ -225,6 +225,9 @@ struct Engine {
     ready: bool,
     /// The hidden view set aside for a page's next new window, while CEF runs (B4e-2).
     popup_spare: Option<oso_platform::window::ChildView>,
+    /// Every page was asked to close, for an exit or a restart: no new window is made from
+    /// now on, and one that comes is closed, not shown.
+    popups_stopped: bool,
     /// The sites CEF was last told go to Brave (B4f).
     brave_sites: Option<Vec<String>>,
     /// How long this start of CEF took, until its context is ready (B5c).
@@ -279,22 +282,7 @@ impl Engine {
             return;
         };
         for closing in cef.closing() {
-            if let Some(page) = self.pages.iter_mut().find(|page| page.id == Some(closing)) {
-                page.view = None;
-            }
-        }
-    }
-
-    /// Asks every open page to close, once; no new window is made after.
-    fn close_all(&mut self) {
-        if let Some(cef) = &self.cef {
-            cef.set_popup_parent(None);
-            for page in self.pages.iter_mut().filter(|page| !page.closing) {
-                if let Some(id) = page.id {
-                    page.closing = true;
-                    cef.close(id);
-                }
-            }
+            self.take_out(closing);
         }
     }
 

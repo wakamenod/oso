@@ -77,6 +77,14 @@ pub(crate) struct Popups {
     opened: Vec<(PageId, u8)>,
 }
 
+impl Popups {
+    /// Whether CEF is making a new window: from the time it was told where to put it until it
+    /// made it or gave it up.
+    pub(crate) fn making(&self) -> bool {
+        self.making.is_some()
+    }
+}
+
 /// CEF asks whether `browser` may open a window: made in the spare view if it may.
 pub(super) unsafe extern "C" fn on_before_popup(
     this: *mut _cef_life_span_handler_t,
@@ -258,4 +266,66 @@ pub(super) fn page_moved(hooks: &Hooks, page: PageId) {
 /// Forgets `page`'s count of new windows, as it moved on or closed.
 pub(super) fn page_moved_away(popups: &mut Popups, page: PageId) {
     popups.opened.retain(|(opened, _)| *opened != page);
+}
+
+#[cfg(test)]
+mod tests {
+    use std::ffi::c_void;
+    use std::ptr::{self, NonNull};
+    use std::sync::Arc;
+
+    use super::super::reference_tests::{fake_browser, hooks, life_span};
+    use super::{Parent, on_before_popup, on_before_popup_aborted};
+    use crate::capi::{_cef_browser_settings_t, _cef_window_info_t, CEF_WOD_NEW_FOREGROUND_TAB};
+
+    #[test]
+    fn a_new_window_counts_as_being_made_until_cef_made_it_or_gave_it_up() {
+        let hooks = hooks(Arc::default());
+        let life = life_span(hooks);
+        let opener = fake_browser();
+        let browser = NonNull::from(&opener.cef).as_ptr();
+        let mut view = 0_u8;
+        let view = NonNull::from(&mut view).cast::<c_void>();
+        hooks.pages().popups.parent = Some(Parent {
+            view,
+            width: 800,
+            height: 600,
+        });
+        // SAFETY: all zeros is valid for both of CEF's structures.
+        let mut window: _cef_window_info_t = unsafe { std::mem::zeroed() };
+        // SAFETY: as above.
+        let mut settings: _cef_browser_settings_t = unsafe { std::mem::zeroed() };
+        // SAFETY: the handler, a browser with a reference for the call, no frame or target, and
+        // CEF's structures for the new window; a gesture came.
+        let refused = unsafe {
+            on_before_popup(
+                life,
+                browser,
+                ptr::null_mut(),
+                5,
+                ptr::null(),
+                ptr::null(),
+                CEF_WOD_NEW_FOREGROUND_TAB,
+                1,
+                ptr::null(),
+                &mut window,
+                ptr::null_mut(),
+                &mut settings,
+                ptr::null_mut(),
+                ptr::null_mut(),
+            )
+        };
+        assert_eq!(refused, 0);
+        assert_eq!(window.parent_view, view.as_ptr());
+        // Not open yet, and not closed either: CEF must not end meanwhile.
+        assert!(hooks.pages().popups.making());
+        assert!(hooks.pages().popups.parent.is_none());
+
+        // SAFETY: the handler and a browser with a reference for the call.
+        unsafe { on_before_popup_aborted(life, browser, 5) };
+        assert!(!hooks.pages().popups.making());
+        assert!(hooks.pages().popups.parent.is_some());
+        // The reference of each call, given back once.
+        assert_eq!(opener.released.get(), 2);
+    }
 }

@@ -632,9 +632,9 @@ mod reference_tests {
 
     /// CEF's browser first, then how often its reference was given back.
     #[repr(C)]
-    struct FakeBrowser {
-        cef: cef_browser_t,
-        released: Cell<usize>,
+    pub(super) struct FakeBrowser {
+        pub(super) cef: cef_browser_t,
+        pub(super) released: Cell<usize>,
     }
 
     unsafe extern "C" fn release(base: *mut cef_base_ref_counted_t) -> c_int {
@@ -648,7 +648,7 @@ mod reference_tests {
         7
     }
 
-    fn fake_browser() -> Box<FakeBrowser> {
+    pub(super) fn fake_browser() -> Box<FakeBrowser> {
         // SAFETY: all zeros is valid for CEF's structure.
         let mut cef: cef_browser_t = unsafe { std::mem::zeroed() };
         cef.base.size = size_of::<cef_browser_t>();
@@ -726,7 +726,7 @@ mod reference_tests {
     }
 
     /// Hooks over a table of stand-ins, which the tests below never reach.
-    fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
+    pub(super) fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
         let table = Table {
             initialize,
             shutdown: none,
@@ -769,7 +769,7 @@ mod reference_tests {
         unsafe { ((*task).execute.unwrap())(task) };
     }
 
-    fn life_span(hooks: &'static Hooks) -> *mut _cef_life_span_handler_t {
+    pub(super) fn life_span(hooks: &'static Hooks) -> *mut _cef_life_span_handler_t {
         let handlers = super::make(hooks);
         let client: *mut cef_client_t = handlers.client;
         // SAFETY: `make` made the client with its handlers, for good.
