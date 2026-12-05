@@ -223,7 +223,7 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   - The set is the plan's resolved absolute paths: `~` expanded, relative paths joined to the
     Org file's directory, normalized lexically and not through symlinks, sorted, each once. It
     is always the whole file's, even for `C-u` and `C-u C-u`, so a partial run never widens what
-    was approved.
+    was approved; but when only the scope can tangle, see "Step 6 as built".
   - A refusal (7) comes before the question: a file that cannot tangle asks nothing.
 - **The question opens only from the command,** as [ADR
   0072](0072-floating-windows-the-minibuffer-and-questions.md) has every question do, never
@@ -656,6 +656,59 @@ Approved through the orchestrator (2026-12-05).
   and Emacs Lisp at most 2.0 times; the tests allow 8. In a release build the slowest Lua parse
   is 21 ms, and Emacs Lisp's is 108 ms for 64 KiB of `]= `, which scales linearly (25 ms at
   16 KiB) and is parsed in the worker's slices.
+
+#### Step 6 as built: `org-babel-tangle`
+
+- **`C-u` and `C-u C-u` tangle as in Emacs** (the author, 2026-12-06). When the whole file
+  plans, the scope writes its targets and the question lists the whole file's set, as above.
+  When the whole file is refused but the scope can tangle on its own, the scope is tangled:
+  `plan` plans it again with no look at the blocks it leaves out, except for their `:tangle`,
+  which tells which blocks share a target, and the noweb references its own blocks make; the
+  checks on the whole file still apply. The question then lists only the scope's targets, says
+  in one line why the rest cannot tangle, `The rest of FILE cannot tangle: REASON (line N); this
+  yes is not remembered`, and its `y` writes but remembers nothing, so it asks each time. A
+  refusal in the scope itself still refuses, and so does every check on the scope's own targets,
+  as for a whole file: in the plan, a path Emacs reads differently (compressed, `.gpg`, remote or
+  quoted), a directory, the Org file itself and the coding; on disk, a directory, a file that is
+  not regular, a read-only one and the Org file itself through a link or a second name. Only the
+  refusals of the rest of the file are set aside. This adds `Plan::rest_refused() ->
+  Option<&Refusal>` (approved 2026-12-06), and
+  `Plan::target_set()` is then the scope's set. Such a yes writes the targets and records
+  nothing in the remembered sets; a test checks both.
+- **The question** is a prompt, `Tangle FILE into these N files?` (`into this file?` for one,
+  `Tangle part of FILE` for a scope alone), with a buffer float above it, `*Tangle targets*`,
+  withheld from agents, a path a row, at most 20 rows and scrolled, `~` for the home directory,
+  and `+ ` before each path the remembered set does not hold. Its `y` runs the internal
+  `org-babel-tangle-confirmed` (`Person`, only when the question confirmed it). The float closes
+  with the prompt. A tangle asked while another prompt is open writes nothing and says `Not
+  tangled: a question is open; C-c C-v t asks again`; a tangle asked again replaces one not
+  answered.
+- **Refusals before the question** are the plan's, with its line, then each target's as the
+  tangle's thread finds it on disk: `Tangle refused: PATH is a directory`, `is not a regular
+  file`, `is read-only` or `is the Org file itself` (through a link or a second name). These have
+  no line, as a target may come from several blocks.
+- **Writing** happens on a thread of its own, `oso-tangle`, through the saver's steps (ADR 0059):
+  a target that holds the bytes is not opened for writing, its mtime and mode kept; a new one is
+  created through a private temporary file; `:tangle-mode` or `:shebang`'s mode is set before
+  the rename. A missing directory without `:mkdirp` is a failed write, `its directory does not
+  exist; :mkdirp yes makes it`, not a refusal, as Emacs fails there too. A target a buffer with
+  unsaved changes visits, by its path or where it was read from, is skipped as a conflict. The
+  buffers visiting the others look at their files again at once.
+- **The record** is `org/tangle-files`, a line holding the Org file's canonical path, then a
+  line a target, each after a tab. A record with a line oso would not keep is dropped whole, so
+  its file asks again. Besides 9's bounds, a path that is not UTF-8 is never remembered. An Org
+  file whose canonical path cannot be found tangles but is not remembered, and says so.
+- **`*Tangle*`** (`Mode::Tangle`, withheld from agents, listed by `C-x b`) has a line naming the
+  Org file, then a row a target: `written`, `created`, `unchanged`, `failed` or `conflict`, its
+  block count, its mode when set and its path, with why after a failure or a conflict. `RET`
+  runs `org-tangle-visit` (`Person`). The echo area's line on a failure is `Tangled B blocks to
+  N of T files; failed: PATH: why`.
+- **Public items** beyond the list above: `Mode::Tangle`; `editor::TangleRequest` (`Tangle {
+  buffer, scope }`, `Confirmed`, `ForgetPrompt`, `Forget(path)`, `Visit { buffer, line }`) with
+  `Editor::request_tangle` and `Editor::take_tangle_requests`, the way a command asks the host;
+  `Plan::rest_refused`.
+- **Not in this step:** the re-asks after an agent's edit or a change outside oso, which come
+  with step 7; until then the command asks only for a new or changed set.
 
 ### Steps
 

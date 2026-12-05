@@ -1,15 +1,19 @@
-//! The files of the hosts the person lets agents open or show them (ADR 0206), under the state
-//! directory's `browser/`: the agent channel never opens, changes or saves them, by any name a
-//! link gives them, in every build, as a build without the browser shares the state directory
-//! with one that has it.
+//! The files the person keeps under the state directory for themselves, which the agent channel
+//! never opens, changes or saves, by any name a link gives them, in every build, as a build
+//! without the browser shares the state directory with one that has it: the hosts the person
+//! lets agents open or show them (ADR 0206), in `browser/`, and the Org files whose tangle
+//! targets the person said yes to (ADR 0228), in `org/`.
 //!
-//! Must not depend on: the browser; this knows the files' names and nothing of their hosts.
+//! Must not depend on: the browser or Org; this knows the files' names and nothing of what they
+//! hold.
 
 use std::ffi::OsStr;
 use std::path::{Component, Path, PathBuf};
 
-/// One list's file names in `browser/`.
+/// One list's file names, and the directory of the state directory's they are in.
 pub(in crate::app) struct Names {
+    /// The directory's name.
+    pub(in crate::app) directory: &'static str,
     /// The file's name.
     pub(in crate::app) file: &'static str,
     /// Where a write goes first, so that the file is whole or not there.
@@ -18,42 +22,51 @@ pub(in crate::app) struct Names {
 
 /// The hosts the person let agents open (`browser_open`).
 pub(in crate::app) const AGENT_SITES: Names = Names {
+    directory: "browser",
     file: "agent-sites",
     part: "agent-sites.part",
 };
 
 /// The hosts the person let agents show them (`browser_show`).
 pub(in crate::app) const SHOW_SITES: Names = Names {
+    directory: "browser",
     file: "show-sites",
     part: "show-sites.part",
 };
 
-/// Both lists.
-const LISTS: [&Names; 2] = [&AGENT_SITES, &SHOW_SITES];
+/// The Org files whose tangle targets the person said yes to, with their targets.
+pub(in crate::app) const TANGLE_FILES: Names = Names {
+    directory: "org",
+    file: "tangle-files",
+    part: "tangle-files.part",
+};
 
-/// Both lists' files and their parts in the state directory, which the agent channel never
+/// Every list.
+const LISTS: [&Names; 3] = [&AGENT_SITES, &SHOW_SITES, &TANGLE_FILES];
+
+/// Every list's file and its part in the state directory, which the agent channel never
 /// saves, whatever name a save reaches them by. Asks the environment, not the disk; none in
 /// tests, which must not reach the person's state directory.
 pub(in crate::app) fn files_agents_never_save() -> Vec<PathBuf> {
     let state = (!cfg!(test))
         .then(oso_platform::privacy::state_dir)
         .flatten();
-    state.map_or_else(Vec::new, |state| files_in(&state.join("browser")))
+    state.map_or_else(Vec::new, |state| files_in(&state))
 }
 
-/// Both lists' files and their parts in `directory`, the state directory's `browser/`.
-fn files_in(directory: &Path) -> Vec<PathBuf> {
+/// Every list's file and its part in `state`, the state directory.
+fn files_in(state: &Path) -> Vec<PathBuf> {
     (LISTS.iter())
-        .flat_map(|list| [list.file, list.part])
-        .map(|name| directory.join(name))
+        .flat_map(|list| [(list.directory, list.file), (list.directory, list.part)])
+        .map(|(directory, name)| state.join(directory).join(name))
         .collect()
 }
 
-/// Whether `path` is either list's file, or its `.part`, in a directory named `browser`, as
-/// under the state directory, which the agent channel never opens, changes or saves: an agent
-/// would let itself open, or show the person, any site. Read from the path alone, with no I/O,
-/// on the UI thread, its name matched after normalising the path, as a disk that ignores case
-/// would.
+/// Whether `path` is a list's file, or its `.part`, in a directory of the list's name, as under
+/// the state directory, which the agent channel never opens, changes or saves: an agent would
+/// let itself open, or show the person, any site, or have its Org text tangle unasked. Read
+/// from the path alone, with no I/O, on the UI thread, its name matched after normalising the
+/// path, as a disk that ignores case would.
 pub(in crate::app) fn is_remembered_file(path: &Path) -> bool {
     let mut parts: Vec<&OsStr> = Vec::new();
     for part in path.components() {
@@ -69,8 +82,8 @@ pub(in crate::app) fn is_remembered_file(path: &Path) -> bool {
         return false;
     };
     let is = |name: &OsStr, want: &str| folded(name) == want;
-    let named = (LISTS.iter()).any(|list| is(name, list.file) || is(name, list.part));
-    named && is(dir, "browser")
+    (LISTS.iter())
+        .any(|list| is(dir, list.directory) && (is(name, list.file) || is(name, list.part)))
 }
 
 /// `name` as a disk that ignores case compares it, for names of plain ASCII: ASCII lowercased,
@@ -93,8 +106,8 @@ mod tests {
 
     #[test]
     fn both_files_and_their_parts_are_never_saved_for_agents_in_any_build() {
-        let files = files_in(Path::new("/x/browser"));
-        assert_eq!(files.len(), 4);
+        let files = files_in(Path::new("/x"));
+        assert_eq!(files.len(), 6);
         assert!(
             files.iter().all(|file| is_remembered_file(file)),
             "{files:?}"
@@ -121,6 +134,18 @@ mod tests {
             );
         }
         assert!(!is_remembered_file(Path::new("/x/browser/history")));
+        // The Org files whose targets the person said yes to, in `org/` alone.
+        for name in ["tangle-files", "tangle-files.part"] {
+            assert!(
+                is_remembered_file(&Path::new("/x/org").join(name)),
+                "{name}"
+            );
+            assert!(
+                !is_remembered_file(&Path::new("/x/browser").join(name)),
+                "{name}"
+            );
+        }
+        assert!(!is_remembered_file(Path::new("/x/org/agent-sites")));
         // Neither a way out and back in, nor other letters on a disk that ignores case.
         for path in [
             "/x/browser/profile/../show-sites",
@@ -129,6 +154,8 @@ mod tests {
             "/x/Browser/Show-Sites",
             "/x/BROWSER/AGENT-SITES.PART",
             "/x/browser/\u{17f}how-\u{17f}ites",
+            "/x/ORG/Tangle-Files",
+            "/x/org/notes/../tangle-files.part",
         ] {
             assert!(is_remembered_file(Path::new(path)), "{path}");
         }

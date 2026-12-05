@@ -132,3 +132,22 @@ pub(super) fn keep_mode(
         None => Ok(()),
     }
 }
+
+/// Gives `file` the mode `mode`, as `:tangle-mode` asks (ADR 0228), whatever the file it
+/// replaces had.
+#[cfg(unix)]
+pub(super) fn set_mode(file: &File, mode: u32) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    file.set_permissions(Permissions::from_mode(mode & 0o777))
+}
+
+/// Windows has no mode: the file keeps what it got.
+#[cfg(not(unix))]
+#[expect(
+    clippy::unnecessary_wraps,
+    reason = "the same signature as on Unix, where it can fail"
+)]
+pub(super) fn set_mode(_file: &File, _mode: u32) -> io::Result<()> {
+    Ok(())
+}

@@ -237,10 +237,12 @@ const KEYS_REFUSED: &str = "switching to a terminal or a list with keys of its o
 /// Why the agent may not change a commit's message the person has in front.
 const MESSAGE_REFUSED: &str = "a commit's message is the person's to write; ask the person";
 
-/// Why the agent may not change a buffer of the hosts the person lets agents open or show them
-/// (ADR 0206).
-const SITES_REFUSED: &str =
-    "that buffer lists sites the person lets agents open or show them: it is theirs to change";
+/// Why the agent may not change a buffer of a file the person keeps for themselves: the hosts
+/// they let agents open or show them (ADR 0206), or the Org files that tangle unasked (ADR 0228).
+const SITES_REFUSED: &str = concat!(
+    "that buffer is a file the person keeps for themselves, ",
+    "such as the sites agents may open or the Org files that tangle unasked: it is theirs to change"
+);
 
 /// Why the agent may not change a review's message before it is sent to it (ADR 0122, Q7).
 const REVIEW_MESSAGE_REFUSED: &str = "a review's message is the person's to send; ask the person";
@@ -442,6 +444,7 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::Jejeje
         | Mode::Usage
         | Mode::PageList
+        | Mode::Tangle
         | Mode::Conversation
         | Mode::RenamePreview
         | Mode::GitDiscarded

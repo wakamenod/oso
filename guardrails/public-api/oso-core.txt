@@ -106,6 +106,7 @@ pub oso_core::buffer::Mode::Rust
 pub oso_core::buffer::Mode::SessionMove
 pub oso_core::buffer::Mode::Sessions
 pub oso_core::buffer::Mode::Swift
+pub oso_core::buffer::Mode::Tangle
 pub oso_core::buffer::Mode::Terminal
 pub oso_core::buffer::Mode::TerminalCopy
 pub oso_core::buffer::Mode::Todo
@@ -3019,6 +3020,24 @@ impl core::fmt::Debug for oso_core::editor::Step
 pub fn oso_core::editor::Step::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::Step
 impl core::marker::StructuralPartialEq for oso_core::editor::Step
+pub enum oso_core::editor::TangleRequest
+pub oso_core::editor::TangleRequest::Confirmed
+pub oso_core::editor::TangleRequest::Forget(alloc::string::String)
+pub oso_core::editor::TangleRequest::ForgetPrompt
+pub oso_core::editor::TangleRequest::Tangle
+pub oso_core::editor::TangleRequest::Tangle::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::TangleRequest::Tangle::scope: oso_core::org::tangle::Scope
+pub oso_core::editor::TangleRequest::Visit
+pub oso_core::editor::TangleRequest::Visit::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::TangleRequest::Visit::line: usize
+impl core::clone::Clone for oso_core::editor::TangleRequest
+pub fn oso_core::editor::TangleRequest::clone(&self) -> oso_core::editor::TangleRequest
+impl core::cmp::Eq for oso_core::editor::TangleRequest
+impl core::cmp::PartialEq for oso_core::editor::TangleRequest
+pub fn oso_core::editor::TangleRequest::eq(&self, &oso_core::editor::TangleRequest) -> bool
+impl core::fmt::Debug for oso_core::editor::TangleRequest
+pub fn oso_core::editor::TangleRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::TangleRequest
 pub enum oso_core::editor::TaskListAct
 pub oso_core::editor::TaskListAct::AddNext
 pub oso_core::editor::TaskListAct::Confirmed
@@ -4241,6 +4260,9 @@ pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::V
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)
 pub fn oso_core::editor::Editor::take_jejeje_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::JejejeRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::request_tangle(&mut self, oso_core::editor::TangleRequest)
+pub fn oso_core::editor::Editor::take_tangle_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::TangleRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::review_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::ReviewCells)
 impl oso_core::editor::Editor
@@ -6503,6 +6525,7 @@ impl core::marker::Copy for oso_core::org::tangle::Scope
 impl core::marker::StructuralPartialEq for oso_core::org::tangle::Scope
 pub struct oso_core::org::tangle::Plan
 impl oso_core::org::tangle::Plan
+pub fn oso_core::org::tangle::Plan::rest_refused(&self) -> core::option::Option<&oso_core::org::tangle::Refusal>
 pub fn oso_core::org::tangle::Plan::target_set(&self) -> oso_core::org::tangle::TargetSet
 pub fn oso_core::org::tangle::Plan::targets(&self) -> &[oso_core::org::tangle::Target]
 impl core::clone::Clone for oso_core::org::tangle::Plan

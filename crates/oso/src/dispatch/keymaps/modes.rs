@@ -1,9 +1,9 @@
 //! The major modes' own keymaps, each above the global one in a buffer of its mode, and which
-//! of them a buffer's mode reads: Markdown's, the emergency copies', the worktree and session
-//! lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a web page's and its text's,
-//! a terminal's, a terminal's copy's and a session's, and a native session's (ADR 0064, ADR 0120,
-//! ADR 0121, ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138, ADR 0145, ADR 0165, ADR 0203,
-//! ADR 0206).
+//! of them a buffer's mode reads: Markdown's, Org's and `*Tangle*`'s, the emergency copies', the
+//! worktree and session lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a web
+//! page's and its text's, a terminal's, a terminal's copy's and a session's, and a native
+//! session's (ADR 0064, ADR 0120, ADR 0121, ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138,
+//! ADR 0145, ADR 0165, ADR 0203, ADR 0206, ADR 0228).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 //!
@@ -22,6 +22,8 @@ pub(super) struct Modes {
     copy: [Keymap; 2],
     /// Markdown's own keys, above the global ones in a Markdown buffer.
     markdown: Keymap,
+    /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
+    org: [Keymap; 2],
     /// A `*Brief*` buffer's own keys, and a `*Worktrees*` buffer's, above the global ones
     /// (ADR 0121).
     worktrees: [Keymap; 2],
@@ -91,6 +93,10 @@ impl Modes {
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymap(registry),
+            org: [
+                bindings::org_keymap(registry),
+                bindings::tangle_keymap(registry),
+            ],
             worktrees: bindings::worktree_keymaps(registry),
             sessions: bindings::sessions_keymap(registry),
             review: bindings::review_keymap(registry),
@@ -129,10 +135,11 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 38] {
+    pub(super) fn all(&self) -> [&Keymap; 40] {
         let Self {
             copy: [list, copy],
             markdown,
+            org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
             review,
@@ -171,6 +178,8 @@ impl Modes {
             list,
             copy,
             markdown,
+            org,
+            tangle,
             brief,
             worktrees,
             sessions,
@@ -225,7 +234,6 @@ impl Modes {
             | Mode::Yaml
             | Mode::Latex
             | Mode::Swift
-            | Mode::Org
             | Mode::C
             | Mode::Cpp
             | Mode::Ruby
@@ -260,6 +268,8 @@ impl Modes {
             Mode::ReviewFiles => Some(&self.review_files),
             Mode::ReviewCommits => Some(&self.review_commits),
             Mode::Markdown => Some(&self.markdown),
+            Mode::Org => Some(&self.org[0]),
+            Mode::Tangle => Some(&self.org[1]),
             Mode::Brief => Some(&self.worktrees[0]),
             Mode::Worktrees => Some(&self.worktrees[1]),
             Mode::Sessions => Some(&self.sessions),

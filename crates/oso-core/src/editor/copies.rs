@@ -276,6 +276,7 @@ impl Editor {
             | Mode::Jejeje
             | Mode::Usage
             | Mode::PageList
+            | Mode::Tangle
             | Mode::Conversation
             | Mode::RenamePreview
             | Mode::SessionMove

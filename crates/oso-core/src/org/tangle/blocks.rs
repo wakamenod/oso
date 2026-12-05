@@ -8,46 +8,109 @@ use std::path::PathBuf;
 
 use super::header::Value;
 use super::params::Params;
-use super::{Planner, Reason, Refusal, body, mode, noweb, path};
+use super::{Plan, Planner, Reason, Refusal, Scope, Tangled, body, mode, noweb, path};
 
 impl Planner<'_> {
     /// The blocks the whole file tangles, in order, with their targets, each checked.
     pub(super) fn tangled_blocks(&mut self) -> Result<Vec<(usize, PathBuf)>, Refusal> {
         let mut tangled = Vec::new();
         for index in 0..self.doc.blocks.len() {
-            if self.skipped(index) {
-                continue;
+            if let Some(path) = self.tangled_block(index)? {
+                tangled.push((index, path));
             }
-            let params = self.params(index)?;
-            let line = self.doc.blocks[index].begin;
-            let value = match params.get(":tangle") {
-                None => continue,
-                Some(Value::Text(text)) if text == "no" || text.is_empty() => continue,
-                Some(Value::Text(text)) if text == "yes" => {
-                    if self.doc.blocks[index].language.is_none() {
-                        continue;
-                    }
-                    return Err(self.refuse(line, Reason::TangleYes));
-                }
-                Some(value) => value.clone(),
-            };
-            let text = self.text_value(&value, line)?;
-            self.check_tangled(index, &params)?;
-            let path = path::target(&text, &self.dir, self.home).map_err(|error| {
-                self.refuse(
-                    line,
-                    match error {
-                        path::PathError::Directory => Reason::Directory,
-                        path::PathError::Unusual => Reason::Path,
-                    },
-                )
-            })?;
-            if path == self.source {
-                return Err(self.refuse(line, Reason::TargetIsSource));
-            }
-            tangled.push((index, path));
         }
         Ok(tangled)
+    }
+
+    /// Block `index`'s target, checked, or `None` if it tangles nowhere.
+    fn tangled_block(&mut self, index: usize) -> Result<Option<PathBuf>, Refusal> {
+        if self.skipped(index) {
+            return Ok(None);
+        }
+        let params = self.params(index)?;
+        let line = self.doc.blocks[index].begin;
+        let value = match params.get(":tangle") {
+            None => return Ok(None),
+            Some(Value::Text(text)) if text == "no" || text.is_empty() => return Ok(None),
+            Some(Value::Text(text)) if text == "yes" => {
+                if self.doc.blocks[index].language.is_none() {
+                    return Ok(None);
+                }
+                return Err(self.refuse(line, Reason::TangleYes));
+            }
+            Some(value) => value.clone(),
+        };
+        let text = self.text_value(&value, line)?;
+        self.check_tangled(index, &params)?;
+        let path = path::target(&text, &self.dir, self.home).map_err(|error| {
+            self.refuse(
+                line,
+                match error {
+                    path::PathError::Directory => Reason::Directory,
+                    path::PathError::Unusual => Reason::Path,
+                },
+            )
+        })?;
+        if path == self.source {
+            return Err(self.refuse(line, Reason::TargetIsSource));
+        }
+        Ok(Some(path))
+    }
+
+    /// `scope`'s plan with no look at the blocks it leaves out, but for their `:tangle` to
+    /// tell which share a target, and the noweb references its blocks make: its set is its own.
+    pub(super) fn plan_alone(&mut self, scope: Scope) -> Result<Plan, Refusal> {
+        let chosen: Vec<usize> = match scope {
+            Scope::File => return self.plan(scope),
+            Scope::Block(offset) => {
+                let index = self.block_at(offset, false)?;
+                let line = self.doc.blocks[index].begin;
+                if self.skipped(index) {
+                    return Err(self.refuse(line, Reason::Skipped));
+                }
+                if self.tangle_value(index)? == Some(Value::Text("yes".to_owned())) {
+                    return Err(self.refuse(line, Reason::TangleYes));
+                }
+                vec![index]
+            }
+            Scope::TargetOf(offset) => {
+                let index = self.block_at(offset, true)?;
+                let Some(wanted) = self.tangle_value(index)? else {
+                    let line = self.doc.blocks[index].begin;
+                    return Err(self.refuse(line, Reason::NotInBlock));
+                };
+                let mut chosen = Vec::new();
+                for other in 0..self.doc.blocks.len() {
+                    if !self.skipped(other) && self.tangle_value(other)?.as_ref() == Some(&wanted) {
+                        chosen.push(other);
+                    }
+                }
+                chosen
+            }
+        };
+        let mut tangled = Vec::new();
+        for index in chosen {
+            if let Some(path) = self.tangled_block(index)? {
+                tangled.push((index, path));
+            }
+        }
+        if !tangled.is_empty() {
+            self.check_file()?;
+        }
+        let mut whole = Vec::new();
+        for (block, path) in tangled {
+            let body = self.final_body(block)?;
+            whole.push(Tangled { block, path, body });
+        }
+        let set = whole.iter().map(|t| t.path.clone()).collect();
+        let chosen: Vec<&Tangled> = whole.iter().collect();
+        let mut targets = self.assemble(&chosen)?;
+        self.encode(&mut targets, &chosen)?;
+        Ok(Plan {
+            targets,
+            set,
+            rest: None,
+        })
     }
 
     /// The checks on a block the file tangles, whose arguments Org reads evaluating Lisp.

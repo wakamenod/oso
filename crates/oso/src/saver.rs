@@ -38,11 +38,10 @@
 //! `emergency` shares the temporary file and the syncing with this, from the layer above
 //! (ADR 0062).
 
-use std::fs::{self, File, Metadata, OpenOptions};
+use std::fs::{self, File, Metadata};
 use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::thread;
-use std::time::SystemTime;
 
 use oso_core::buffer::{Baseline, BufferId, ContentId, FileStamp};
 use oso_core::decode::BOM;
@@ -57,6 +56,8 @@ mod elsewhere;
 mod kept;
 mod leaving;
 mod report;
+pub(crate) mod tangle;
+mod temporary;
 
 #[cfg(all(test, unix))]
 use attributes::kept_mode;
@@ -64,17 +65,13 @@ use attributes::{Made, attributes_moved, keep_mode, keep_owner};
 pub use configuration::spawn_for_agent;
 pub use leaving::{AfterSave, Agreement, AgreementCell, Leaving};
 pub use report::apply;
+#[cfg(all(test, unix))]
+use temporary::{TEMPORARY_PREFIX, open_new};
+pub(crate) use temporary::{Temporary, all_digits, is_temporary_name};
 
 /// How much is written at a time, so that a 1 GB file takes a thousand writes and not
 /// a million.
 pub(crate) const WRITE_SIZE: usize = 1024 * 1024;
-
-/// Every temporary file's name starts with this. It is hidden, says what it is, and
-/// does not hold the file's own name, which could leave it too long for the system.
-const TEMPORARY_PREFIX: &str = ".oso-save-";
-
-/// How many names to try before giving up on the directory.
-const NAME_ATTEMPTS: u32 = 64;
 
 /// A temporary file's mode while the text goes in: only the user can read it.
 pub(crate) const PRIVATE_MODE: u32 = 0o600;
@@ -276,13 +273,44 @@ fn prepare(job: &SaveJob) -> Result<Prepared, SaveError> {
     prepare_with(job, File::sync_all)
 }
 
+/// What a write puts in a file, where, and what the file was when it was read: a buffer's
+/// snapshot, or a tangled target's bytes (`tangle`, ADR 0228).
+trait Source {
+    fn path(&self) -> &Path;
+    fn baseline(&self) -> Result<&Baseline, SaveError>;
+    fn write_to(&self, file: &File) -> io::Result<()>;
+    /// How many bytes [`Source::write_to`] writes.
+    fn len(&self) -> u64;
+    /// The mode the file gets whatever it had, if any (`:tangle-mode`).
+    fn mode(&self) -> Option<u32>;
+}
+
+impl Source for SaveJob {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+    fn baseline(&self) -> Result<&Baseline, SaveError> {
+        baseline_of(self)
+    }
+    fn write_to(&self, file: &File) -> io::Result<()> {
+        write_text(file, self)
+    }
+    fn len(&self) -> u64 {
+        let bom = if self.bom { BOM.len() } else { 0 };
+        (bom + self.text.len()) as u64
+    }
+    fn mode(&self) -> Option<u32> {
+        None
+    }
+}
+
 /// [`prepare`], with `sync` to bring the file to the disk.
 fn prepare_with(
-    job: &SaveJob,
+    source: &impl Source,
     sync: impl FnOnce(&File) -> io::Result<()>,
 ) -> Result<Prepared, SaveError> {
-    let baseline = baseline_of(job)?;
-    let replaced = unchanged_file(&job.path, baseline)?;
+    let baseline = source.baseline()?;
+    let replaced = unchanged_file(source.path(), baseline)?;
     let mut kept_list = None;
     let mut quarantine = Ok(None);
     if replaced.is_some() {
@@ -304,7 +332,7 @@ fn prepare_with(
     // A Linux file system still gives it a list, whose mask its mode shuts, so it grants
     // nothing. It comes off, so that what goes on is only what is wanted.
     AccessList::take_from(&file).map_err(SaveError::AccessList)?;
-    write_text(&file, job)?;
+    source.write_to(&file)?;
     let group_kept = keep_owner(&file, replaced.as_ref())?;
     let quarantine_lost = quarantine
         .and_then(|flag| flag.map_or(Ok(()), |flag| flag.give_to(&file)))
@@ -321,15 +349,18 @@ fn prepare_with(
         made_mode,
         group_kept,
     )?;
+    if let Some(mode) = source.mode() {
+        attributes::set_mode(&file, mode)?;
+    }
     let unsynced = unless_unsupported(sync(&file))?;
     // Read after closing it, as Windows may settle the modification time only then. The
     // name is ours until the rename, and that comes after, so a change made right after the
     // rename still counts as a change.
     drop(file);
-    let stamp = stamp_of(&fs::symlink_metadata(&temporary.path)?)?;
+    let stamp = stamp_of(&fs::symlink_metadata(temporary.path())?)?;
     // A file system with no sync, and `std` does not report a failed close, may only now
     // have run out of room. Past this, the rename would replace a good file with less.
-    check_whole(stamp.len, job)?;
+    check_whole(stamp.len, source)?;
     Ok(Prepared {
         temporary,
         replaced,
@@ -340,10 +371,9 @@ fn prepare_with(
     })
 }
 
-/// Whether a file of `len` bytes holds all of `job`.
-fn check_whole(len: u64, job: &SaveJob) -> io::Result<()> {
-    let bom = if job.bom { BOM.len() } else { 0 };
-    if len == (bom + job.text.len()) as u64 {
+/// Whether a file of `len` bytes holds all of `source`.
+fn check_whole(len: u64, source: &impl Source) -> io::Result<()> {
+    if len == source.len() {
         Ok(())
     } else {
         Err(io::Error::other(
@@ -356,8 +386,24 @@ impl Prepared {
     /// Steps 6 and 7. The path is walked again, as it must still lead to the file's place,
     /// but the rename goes by the place itself.
     fn commit(self, job: &SaveJob) -> Result<Written, SaveError> {
-        let baseline = baseline_of(job)?;
-        let now = unchanged_file(&job.path, baseline)?;
+        let (stamp, unsynced, quarantine_lost) = self.place(job)?;
+        Ok(Written {
+            content: job.content,
+            stamp,
+            unsynced,
+            quarantine_lost,
+            moved: None,
+        })
+    }
+
+    /// [`Prepared::commit`] for any source: the file as it now is, and what the disk did not
+    /// confirm, or what of the old file it could not keep.
+    fn place(
+        self,
+        source: &impl Source,
+    ) -> Result<(FileStamp, Option<Unsynced>, Option<io::Error>), SaveError> {
+        let baseline = source.baseline()?;
+        let now = unchanged_file(source.path(), baseline)?;
         if attributes_moved(self.replaced.as_ref(), now.as_ref()) {
             return Err(SaveError::Conflict(None));
         }
@@ -391,16 +437,8 @@ impl Prepared {
             }
         })?;
         let directory = sync_directory(parent(&baseline.location)).err();
-        Ok(Written {
-            content: job.content,
-            stamp: self.stamp,
-            unsynced: self
-                .unsynced
-                .map(Unsynced::File)
-                .or(directory.map(Unsynced::Directory)),
-            quarantine_lost: self.quarantine_lost,
-            moved: None,
-        })
+        let unsynced = (self.unsynced.map(Unsynced::File)).or(directory.map(Unsynced::Directory));
+        Ok((self.stamp, unsynced, self.quarantine_lost))
     }
 }
 
@@ -472,123 +510,6 @@ pub(crate) fn sync_directory(directory: &Path) -> io::Result<()> {
     #[cfg(not(unix))]
     let _ = directory;
     Ok(())
-}
-
-/// Creates the file at `path`, which must not exist in any form. A link left there,
-/// even to nothing, makes this fail and is not followed. `mode` means nothing on Windows.
-fn open_new(path: &Path, mode: u32) -> io::Result<File> {
-    let mut options = OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, mode);
-    #[cfg(not(unix))]
-    let _ = mode;
-    options.open(path)
-}
-
-/// Whether `text` is one or more ASCII digits.
-pub(crate) fn all_digits(text: &str) -> bool {
-    !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-/// Whether `name` has the exact form [`Temporary::create`] gives a file.
-pub(crate) fn is_temporary_name(name: &str) -> bool {
-    let middle = name
-        .strip_prefix(TEMPORARY_PREFIX)
-        .and_then(|rest| rest.strip_suffix(".tmp"));
-    let parts = middle.map(|middle| middle.split('-').collect::<Vec<_>>());
-    parts.is_some_and(|parts| parts.len() == 3 && parts.iter().all(|part| all_digits(part)))
-}
-
-/// A temporary file's name, removed when this is dropped unless it was renamed, also
-/// on the way out of a panic.
-pub(crate) struct Temporary {
-    path: PathBuf,
-    renamed: bool,
-}
-
-impl Temporary {
-    /// Creates a file with a new name beside nothing it could be mistaken for.
-    pub(crate) fn create(directory: &Path, mode: u32) -> io::Result<(Self, File)> {
-        Self::create_with(directory, |path| open_new(path, mode))
-    }
-
-    /// Creates a file with a new name, as [`Self::create`] does, with mode 0600 and granting
-    /// nothing through an access list at any moment.
-    fn create_private(directory: &Path) -> io::Result<(Self, File)> {
-        Self::create_with(directory, file_meta::create_private)
-    }
-
-    /// Creates a file through `open`, which must make a new one, and fail with `AlreadyExists` for
-    /// a name already there.
-    fn create_with(
-        directory: &Path,
-        open: impl Fn(&Path) -> io::Result<File>,
-    ) -> io::Result<(Self, File)> {
-        let stamp = SystemTime::now()
-            .duration_since(SystemTime::UNIX_EPOCH)
-            .map_or(0, |since| since.subsec_nanos());
-        let process = std::process::id();
-        for attempt in 0..NAME_ATTEMPTS {
-            let name = format!("{TEMPORARY_PREFIX}{process}-{stamp}-{attempt}.tmp");
-            let path = directory.join(name);
-            match open(&path) {
-                Ok(file) => {
-                    let renamed = false;
-                    return Ok((Self { path, renamed }, file));
-                }
-                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
-                Err(e) => return Err(e),
-            }
-        }
-        Err(io::Error::other("could not find a free temporary name"))
-    }
-
-    /// The temporary name.
-    pub(crate) fn path(&self) -> &Path {
-        &self.path
-    }
-
-    pub(crate) fn rename_over(mut self, target: &Path) -> io::Result<()> {
-        fs::rename(&self.path, target)?;
-        self.renamed = true;
-        Ok(())
-    }
-
-    /// Puts the file at `target`, where nothing was when it was looked at, without replacing
-    /// whatever has come there since: as a second name, which fails if the name is taken, and
-    /// then without its own. A file system with no second names gets a rename, which has the
-    /// moment between the look and the rename that a save has (ADR 0059).
-    ///
-    /// # Errors
-    ///
-    /// `AlreadyExists` if something has come to `target`, or why the file could not go there.
-    pub(crate) fn put_where_nothing_is(mut self, target: &Path) -> io::Result<()> {
-        match fs::hard_link(&self.path, target) {
-            Ok(()) => {
-                // The file is in place. Its own name goes here, and never as a drop does it,
-                // which would take the list off the file now under `target` too.
-                self.renamed = true;
-                if let Err(e) = fs::remove_file(&self.path) {
-                    log::warn!("a saved file kept its temporary name too: {e}");
-                }
-                Ok(())
-            }
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(e),
-            Err(_) => self.rename_over(target),
-        }
-    }
-}
-
-impl Drop for Temporary {
-    fn drop(&mut self) {
-        // A list it was given can deny removing it, and only until that list is gone, which comes
-        // after its mode is shut, so that it is never left more open.
-        if !self.renamed && fs::remove_file(&self.path).is_err() {
-            let _ = file_meta::clear_access_list_at(&self.path);
-            let _ = fs::remove_file(&self.path);
-        }
-    }
 }
 
 #[cfg(test)]

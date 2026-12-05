@@ -347,6 +347,76 @@ fn scope_refusals() {
 }
 
 #[test]
+fn a_scope_tangles_alone_when_only_the_rest_of_the_file_is_refused() {
+    let text = concat!(
+        "#+begin_src sh :tangle a.txt :var x=1\nrefused\n#+end_src\n",
+        "#+begin_src sh :tangle b.txt\nb one\n#+end_src\n",
+        "#+begin_src sh :tangle b.txt\nb two\n#+end_src\n",
+        "#+begin_src sh :tangle c.txt\nc\n#+end_src\n",
+    );
+    let rest = Refusal {
+        line: 1,
+        reason: Reason::Var,
+    };
+    assert_eq!(plan_in(text, Scope::File), Err(rest.clone()));
+    let b = Path::new("/w/d/b.txt");
+    let one = plan_in(text, Scope::Block(line_start(text, 5))).expect("a plan");
+    assert_eq!(one.rest_refused(), Some(&rest));
+    assert_eq!(one.target_set().paths(), [b]);
+    assert_eq!(one.targets()[0].bytes, b"b one\n");
+    let both = plan_in(text, Scope::TargetOf(line_start(text, 8))).expect("a plan");
+    assert_eq!(both.rest_refused(), Some(&rest));
+    assert_eq!(both.target_set().paths(), [b]);
+    assert_eq!(both.targets()[0].bytes, b"b one\n\nb two\n");
+    // A refusal in the scope itself still refuses.
+    assert_eq!(plan_in(text, Scope::Block(line_start(text, 2))), Err(rest));
+    // So does what the scope's noweb references reach.
+    let noweb = concat!(
+        "#+begin_src sh :tangle a.txt :var y=2\na\n#+end_src\n",
+        "#+begin_src sh :tangle b.txt :noweb yes\n<<missing>>\n#+end_src\n",
+    );
+    assert_eq!(
+        plan_in(noweb, Scope::Block(line_start(noweb, 5))).map_err(|r| r.reason),
+        Err(Reason::Unresolved)
+    );
+    // And the checks on the whole file.
+    let local = format!("{text}# Local Variables:\n# End:\n");
+    assert_eq!(
+        plan_in(&local, Scope::Block(line_start(&local, 5))).map_err(|r| r.reason),
+        Err(Reason::LocalVariables)
+    );
+    // Each target's own checks still run on the scope alone: its path, the Org file itself and
+    // its coding.
+    let refused = "#+begin_src sh :tangle a.txt :var x=1\nrefused\n#+end_src\n";
+    for (scoped, reason) in [
+        (":tangle b.txt.gz", Reason::Path),
+        (":tangle /ssh:host:/b.txt", Reason::Path),
+        (":tangle b.txt.gpg", Reason::Path),
+        (":tangle sub/", Reason::Directory),
+        (":tangle c.org", Reason::TargetIsSource),
+    ] {
+        let text = format!("{refused}#+begin_src sh {scoped}\nb\n#+end_src\n");
+        assert_eq!(
+            plan_in(&text, Scope::Block(line_start(&text, 5))).map_err(|r| r.reason),
+            Err(reason),
+            "{scoped}"
+        );
+    }
+    let coding = format!(
+        "{refused}#+begin_src sh :tangle b.txt\n# -*- coding: latin-1 -*-\nあ\n#+end_src\n"
+    );
+    assert_eq!(
+        plan_in(&coding, Scope::Block(line_start(&coding, 5))).map_err(|r| r.reason),
+        Err(Reason::Coding)
+    );
+    // A file that tangles whole says nothing of a rest.
+    let fine = &text[text.find("#+begin_src sh :tangle b").unwrap()..];
+    let scoped = plan_in(fine, Scope::Block(0)).expect("a plan");
+    assert_eq!(scoped.rest_refused(), None);
+    assert_eq!(scoped.target_set().len(), 2);
+}
+
+#[test]
 fn too_many_targets_are_refused() {
     let text: String = (0..=super::MAX_TARGETS)
         .map(|i| format!("#+begin_src sh :tangle t{i}\nx\n#+end_src\n"))

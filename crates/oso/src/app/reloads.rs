@@ -118,6 +118,12 @@ impl App {
         }
     }
 
+    /// Files were written outside a save, as tangled targets (ADR 0228): the buffers visiting
+    /// them look at them now.
+    pub(super) fn files_written(&mut self) {
+        self.window_focused();
+    }
+
     /// A save of `id` has ended: what was seen of its file before is no longer news, as the
     /// save may have written it, and the file is looked at again and reported whatever it is.
     pub(super) fn look_again_after_save(&mut self, id: BufferId) {

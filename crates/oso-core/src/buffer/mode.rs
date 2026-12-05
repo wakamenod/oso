@@ -207,6 +207,9 @@ pub enum Mode {
     /// `*Pages*`, the list of the open web pages (ADR 0206), which oso writes and a buffer
     /// float shows: a row a page, with its title and its address; `RET` goes to one.
     PageList,
+    /// `*Tangle*`, what the latest `org-babel-tangle` did (ADR 0228), which oso writes: a row a
+    /// target, with its outcome, its block count, its mode when set and its path; `RET` visits it.
+    Tangle,
 }
 
 impl Mode {
@@ -340,6 +343,7 @@ impl Mode {
             Self::Jejeje => "je",
             Self::Usage => "Usage",
             Self::PageList => "Pages",
+            Self::Tangle => "Tangle",
         }
     }
 
@@ -405,6 +409,7 @@ impl Mode {
             | Self::Jejeje
             | Self::Usage
             | Self::PageList
+            | Self::Tangle
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -487,6 +492,7 @@ impl Mode {
             | Self::Jejeje
             | Self::Usage
             | Self::PageList
+            | Self::Tangle
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove
