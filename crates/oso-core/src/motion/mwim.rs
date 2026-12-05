@@ -19,47 +19,94 @@
 //!   which may not have seen the comment yet.
 
 use super::{
-    SEEK_COST, StopWalk, WalkBudget, cluster_start, clusters_before, line_end, line_start,
-    target_row, to_line_end,
+    SEEK_COST, StopWalk, WalkBudget, buffer_line_at, buffer_line_end, cluster_start,
+    clusters_before, hidden, line_start, target_row, to_line_end,
 };
 use crate::display_map::{CellKind, DisplayCluster, DisplayPoint, DisplaySnapshot};
 use crate::selection::Selection;
 use crate::syntax::{Highlight, Highlights};
 
+/// Which lines `C-a` and `C-e` read, as mwim reads them through its mode's line functions
+/// (ADR 0229, 5). They differ only at a fold. Org's are [`MwimLines::Display`], every other
+/// mode's [`MwimLines::Buffer`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MwimLines {
+    /// The buffer line the cursor is on, as Emacs's `beginning-of-line` and `end-of-line`
+    /// read it, hidden text and all; where that is inside a fold, Emacs's point adjustment
+    /// takes the cursor to the fold's edge.
+    Buffer,
+    /// The display line, which ends where its first buffer line does, as Org's
+    /// `org-beginning-of-line` and `org-end-of-line` read a folded heading: from its start to
+    /// the heading's end, before the fold.
+    Display,
+}
+
 /// Moves `selection` as `C-a` does (mwim, ADR 0030): to the first non-blank
-/// character of its line, or from there to the line's start. With `n` other than 1
-/// it moves `n - 1` lines down first, and goes to the first non-blank character.
+/// character of its line, or from there to the line's start, the line as `lines` reads it.
+/// With `n` other than 1 it moves `n - 1` lines down first, and goes to the first non-blank
+/// character.
 pub fn toggle_line_start(
     display: &DisplaySnapshot,
     selection: &mut Selection,
     n: isize,
+    lines: MwimLines,
     budget: &mut WalkBudget,
 ) {
-    let row = target_row(display, selection.cursor, n);
-    let code = first_non_blank(display, row, budget);
-    selection.move_to(if n == 1 && selection.cursor == code {
-        line_start(display, row)
+    let cursor = selection.cursor;
+    let (start, code) = match lines {
+        MwimLines::Display => {
+            let start = line_start(display, target_row(display, cursor, n));
+            (start, first_non_blank(display, start, budget))
+        }
+        // As mwim does: the code's start from the buffer line's, hidden text and all; then
+        // point adjustment takes it out of a fold.
+        MwimLines::Buffer => {
+            let start = buffer_line_at(display, cursor, n, 0);
+            (start, first_non_blank_text(display, start, budget))
+        }
+    };
+    let to = if n == 1 && cursor == code {
+        start
     } else {
         code
-    });
+    };
+    selection.move_to(hidden::out_of_folds(display, cursor, to));
 }
 
 /// Moves `selection` as `C-e` does (mwim, ADR 0030): to the end of its line's code, before
 /// trailing blanks and before a comment that `highlights` say ends the line (ADR 0111), or
-/// from there to the line's end. With `n` other than 1 it moves `n - 1` lines down first, and
-/// goes to the end of the code.
+/// from there to the line's end, the line as `lines` reads it. With `n` other than 1 it moves
+/// `n - 1` lines down first, and goes to the end of the code.
 pub fn toggle_line_end(
     display: &DisplaySnapshot,
     selection: &mut Selection,
     n: isize,
+    lines: MwimLines,
     highlights: Option<&Highlights>,
     budget: &mut WalkBudget,
 ) {
-    let row = target_row(display, selection.cursor, n);
-    let end = line_end(display, row);
-    let code = code_end(display, (row, end), highlights, &mut budget.stop());
-    if code == end || (n == 1 && selection.cursor == code) {
-        to_line_end(selection, end);
+    let cursor = selection.cursor;
+    let end = match lines {
+        MwimLines::Display => {
+            let row = target_row(display, cursor, n);
+            buffer_line_end(display, line_start(display, row))
+        }
+        MwimLines::Buffer => buffer_line_at(display, cursor, n, usize::MAX),
+    };
+    // A line that ends inside a fold ends there for its code too: what is hidden before it
+    // is not read for blanks.
+    let hidden = display
+        .hidden_run(end, false)
+        .is_some_and(|run| run.start < end);
+    let code = if hidden {
+        end
+    } else {
+        let row = display.offset_to_display_point(end).row;
+        code_end(display, (row, end), highlights, &mut budget.stop())
+    };
+    if code == end || (n == 1 && cursor == code) {
+        // As mwim does: point adjustment takes the line's end out of a fold.
+        to_line_end(selection, hidden::out_of_folds(display, cursor, end));
     } else {
         selection.move_to(code);
     }
@@ -108,19 +155,43 @@ fn is_blank(cluster: &DisplayCluster<'_>) -> bool {
     }
 }
 
-/// Where the first non-blank cluster of `row` starts, or the row's end if it has
-/// none. A run of blanks past what a stop reads ends the search where it got to.
-fn first_non_blank(display: &DisplaySnapshot, row: usize, budget: &mut WalkBudget) -> usize {
+/// Where the first non-blank cluster from `start` on its row starts, or the row's end if it
+/// has none. A placeholder is not blank. A run of blanks past what a stop reads ends the search
+/// where it got to.
+fn first_non_blank(display: &DisplaySnapshot, start: usize, budget: &mut WalkBudget) -> usize {
     let mut walk = budget.stop();
-    let mut end = line_start(display, row);
+    let mut end = start;
     if !walk.spend(SEEK_COST) {
         return end;
     }
-    for cluster in display.clusters(DisplayPoint::new(row, 0)) {
+    for cluster in display.clusters(display.offset_to_display_point(start)) {
         if !is_blank(&cluster) || !walk.spend(cluster.text.len()) {
             return cluster.offset;
         }
         end = cluster.offset + cluster.text.len();
+    }
+    end
+}
+
+/// Where the first non-blank character of the buffer line from `start` starts, hidden text
+/// and all, as Emacs's `skip-syntax-forward` reads it, or the line's end if it has none. A run
+/// of blanks past what a stop reads ends the search where it got to.
+fn first_non_blank_text(display: &DisplaySnapshot, start: usize, budget: &mut WalkBudget) -> usize {
+    let mut walk = budget.stop();
+    let mut end = start;
+    if !walk.spend(SEEK_COST) {
+        return end;
+    }
+    for piece in display.pieces_after(start) {
+        let blank = match piece.kind {
+            CellKind::Tab => true,
+            CellKind::Text => piece.text.chars().all(char::is_whitespace),
+            _ => false,
+        };
+        if !blank || !walk.spend(piece.text.len()) {
+            return piece.offset;
+        }
+        end = piece.offset + piece.text.len();
     }
     end
 }
@@ -140,7 +211,8 @@ fn end_before_blanks(display: &DisplaySnapshot, end: usize, walk: &mut StopWalk<
             first.get_or_insert((cluster.offset, cluster.column));
             read += cluster.text.len();
             if !is_blank(&cluster) {
-                text_end = Some(cluster.offset + cluster.text.len());
+                // A placeholder's text ends where its fold does (ADR 0229, 5).
+                text_end = Some(hidden::cluster_text_end(display, &cluster));
             }
         }
         let spent = walk.spend(read + SEEK_COST);
