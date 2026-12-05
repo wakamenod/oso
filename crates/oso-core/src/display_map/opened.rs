@@ -12,7 +12,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::DisplayMap;
-use super::fold_map::follow;
+use super::fold_map::{EditKind, follow};
 
 /// A fold a search showed for now: the text it hid, as edits since moved it, and its
 /// placeholder, to fold it again with.
@@ -38,10 +38,15 @@ impl DisplayMap {
     }
 
     /// Moves the folds shown for now through an edit that replaced `replaced` with
-    /// `inserted` bytes, as a fold follows it (ADR 0229, 4). O(folds shown).
-    pub(super) fn follow_opened(&mut self, replaced: &Range<usize>, inserted: usize) {
+    /// `inserted` bytes as `kind` says, as a fold follows it (ADR 0229, 4). O(folds shown).
+    pub(super) fn follow_opened(
+        &mut self,
+        replaced: &Range<usize>,
+        inserted: usize,
+        kind: EditKind,
+    ) {
         for fold in &mut self.opened {
-            fold.range = follow(fold.range.clone(), replaced.clone(), inserted);
+            fold.range = follow(fold.range.clone(), replaced.clone(), inserted, kind);
         }
     }
 }

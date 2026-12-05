@@ -5,6 +5,7 @@
 
 use super::{Editor, Selected};
 use crate::buffer::{BufferId, EditError, Replacement};
+use crate::display_map::EditKind;
 
 impl Editor {
     /// Applies `edits` to the buffer `id` as one step, and moves the cursors of
@@ -32,8 +33,31 @@ impl Editor {
         id: BufferId,
         edits: &[Replacement<'_>],
     ) -> Result<(), EditError> {
+        self.apply_edits_as(id, edits, EditKind::Spliced)
+    }
+
+    /// [`Editor::apply_edits`] of replacements, as Emacs's `replace-match` makes them for
+    /// query-replace: a fold keeps the text that replaced its own (ADR 0229, 4).
+    ///
+    /// # Errors
+    ///
+    /// As [`Editor::apply_edits`]'s.
+    pub(crate) fn apply_replacements(
+        &mut self,
+        id: BufferId,
+        edits: &[Replacement<'_>],
+    ) -> Result<(), EditError> {
+        self.apply_edits_as(id, edits, EditKind::Replaced)
+    }
+
+    fn apply_edits_as(
+        &mut self,
+        id: BufferId,
+        edits: &[Replacement<'_>],
+        kind: EditKind,
+    ) -> Result<(), EditError> {
         let buffer = self.buffer(id).ok_or(EditError::NoSuchBuffer)?;
-        let Some(staged) = buffer.stage_edits(edits)? else {
+        let Some(staged) = buffer.stage_edits_as(edits, kind)? else {
             return Ok(());
         };
         let opening = self.opening(id, buffer);

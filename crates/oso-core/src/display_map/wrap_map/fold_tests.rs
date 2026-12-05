@@ -177,7 +177,7 @@ proptest! {
         let edit = rope.replace(start..end, &insert);
         // As a buffer's edit does: the folds follow what it replaced, not the chunks it
         // rebuilt.
-        map.sync_replaced(&rope, &edit, start..end, insert.len());
+        map.sync_replaced(&rope, &edit, start..end, insert.len(), crate::display_map::EditKind::Spliced);
         let after = map.snapshot();
         let edited = wrap.edited(&before, &after, &edit);
         let fresh = WrapSnapshot::new(&after, columns);

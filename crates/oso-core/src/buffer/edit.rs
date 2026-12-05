@@ -12,7 +12,7 @@ use super::highlighting::StagedHighlighting;
 use super::splice::{SpliceText, apply_marking, normalized, offset_edit};
 use super::{Buffer, EditError, Replacement};
 use crate::display_map::wrap_map::Splice as WrapSplice;
-use crate::display_map::{DisplayMap, DisplaySnapshot};
+use crate::display_map::{DisplayMap, DisplaySnapshot, EditKind};
 use crate::rope::Rope;
 use crate::selection::{OffsetEdit, SelectionSet};
 #[cfg(test)]
@@ -69,25 +69,46 @@ impl Buffer {
     }
 
     /// Makes `edits` on clones, unless the buffer is read-only. `None` if all
-    /// are empty.
+    /// are empty. Folds follow them as a deletion and then an insertion each.
+    #[cfg(test)]
     pub(crate) fn stage_edits(
         &self,
         edits: &[Replacement<'_>],
+    ) -> Result<Option<StagedEdit>, EditError> {
+        self.stage_edits_as(edits, EditKind::Spliced)
+    }
+
+    /// [`Buffer::stage_edits`] with the folds following as `kind` says (ADR 0229, 4).
+    pub(crate) fn stage_edits_as(
+        &self,
+        edits: &[Replacement<'_>],
+        kind: EditKind,
     ) -> Result<Option<StagedEdit>, EditError> {
         if let Some(reason) = self.read_only() {
             return Err(EditError::ReadOnly(reason));
         }
         let splices = normalized(&self.text, edits);
-        Ok((!splices.is_empty()).then(|| self.stage_splices(&splices)))
+        Ok((!splices.is_empty()).then(|| self.stage_splices_as(&splices, kind)))
     }
 
     pub(super) fn stage_splices<T: SpliceText>(&self, splices: &[Splice<T>]) -> StagedEdit {
+        self.stage_splices_as(splices, EditKind::Spliced)
+    }
+
+    fn stage_splices_as<T: SpliceText>(&self, splices: &[Splice<T>], kind: EditKind) -> StagedEdit {
         let mut text = self.text.clone();
         let mut display = self.display.clone();
         let mut changed = Vec::new();
         let mut wraps = Vec::new();
         let collect = self.wraps.then_some(&mut wraps);
-        let undo = apply_marking(splices, &mut text, &mut display, &mut changed, collect);
+        let undo = apply_marking(
+            splices,
+            &mut text,
+            &mut display,
+            &mut changed,
+            collect,
+            kind,
+        );
         let edits: Vec<OffsetEdit> = splices.iter().map(offset_edit).collect();
         let highlighting = self.stage_highlighting(slice::from_ref(&edits), text.len());
         StagedEdit {

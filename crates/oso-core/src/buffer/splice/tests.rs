@@ -104,7 +104,14 @@ fn rebuilt_chunks_are_changed(text: &str, splices: &[Splice<Cow<'_, str>>]) {
         .collect();
     let mut display = DisplayMap::new(&rope, TabWidth::new(4));
     let mut changed = Vec::new();
-    apply_marking(splices, &mut rope, &mut display, &mut changed, None);
+    apply_marking(
+        splices,
+        &mut rope,
+        &mut display,
+        &mut changed,
+        None,
+        EditKind::Spliced,
+    );
     for (start, chunk) in chunks(&rope) {
         if kept.contains(&(start, chunk.clone())) {
             continue;
@@ -391,7 +398,7 @@ proptest! {
             .filter_map(|at| moved(&splices, at, true))
             .collect();
         let mut changed = Vec::new();
-        apply_marking(&splices, &mut rope, &mut display, &mut changed, None);
+        apply_marking(&splices, &mut rope, &mut display, &mut changed, None, EditKind::Spliced);
         let after = display.snapshot();
         for at in starts {
             let index = changed.partition_point(|range| range.end < at);
