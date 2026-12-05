@@ -699,10 +699,15 @@ Approved through the orchestrator (2026-12-05).
   (`split-width-threshold`), at its right first when the frame is wider than it is tall, a
   cell counted half as wide as it is tall (`split-window-preferred-direction`'s `longest`);
   else the window used least recently, one as wide as the tree first and the selected one
-  last, as `get-lru-window` picks it. A window shown in place shows its buffer again with its
-  point and scroll once the question ends; Emacs's `even-window-sizes`, which may even the
-  heights of a window shown in place and the selected one, is not followed, so no window
-  changes size. A window of a pair, the side window and docked ones are never taken. Only
+  last, as `get-lru-window` picks it. That window and the selected one are evened while the
+  question is open, as Emacs's `display-buffer-use-some-window` evens them under
+  `even-window-sizes`' default, `t`: when they are the only two windows of a run and the
+  selected one is the larger, it gives the other half the difference, rounded toward zero
+  (3 and 7 rows become 5 and 5, 50 and 30 columns 40 and 40); the window below is never
+  evened. Once the question ends, a window shown in place shows its buffer again with its
+  point and scroll, and both windows take back their cells. Emacs puts evened widths back but
+  leaves evened heights as they are, as probed; oso puts both back, as the author chose the
+  layout as it was once the question is answered (2026-12-06). A window of a pair, the side window and docked ones are never taken. Only
   when no window can show the list is nothing asked: `Not tangled: no window can list the
   targets`, as the person must see what they say yes to. A restart while the question is open carries the list's
   window as a stand-in, as any internal buffer's window, so the new instance has one window
