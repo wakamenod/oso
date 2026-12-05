@@ -16,10 +16,12 @@ on:
     branches: [main]
     paths-ignore: ["docs/**"]
   schedule:
-    # Nightly, 17:00 UTC. It measures only a head of main that no push run measured, as
+    # Nightly, 03:00 UTC. It measures only a head of main that no push run measured, as
     # when a newer push replaced its run, it was cancelled by hand, or a job got no runner
-    # (ADR 0046, ADR 0166, ADR 0188).
-    - cron: "0 17 * * *"
+    # (ADR 0046, ADR 0166, ADR 0188). Not at 17:00 UTC with coverage and Wayland: GitHub's
+    # macOS runners are scarce from 13:00 to 19:00 UTC, when 38% of macOS jobs got none
+    # (ADR 0046, as amended 2026-12-05).
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 permissions:

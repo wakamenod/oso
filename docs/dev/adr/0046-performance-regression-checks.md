@@ -184,14 +184,19 @@ set it.
   runs) never got one of GitHub's hosted runners: GitHub gave up after 15 minutes with
   "The job was not acquired by Runner of type hosted even after multiple attempts". The run
   failed, `perf-report` was skipped, and the nightly run took the head as measured, so macOS
-  had no result for it. It happened to 18 of 48 macOS jobs queued between 13:00 and
-  19:00 UTC, and to 3 of 130 queued between 00:00 and 13:00 UTC. Only `perf.yml` uses
-  GitHub's macOS runners, at most two jobs at once, so the cause is GitHub's capacity, not
-  the account's limit.
+  had no result for it. Only `perf.yml` uses GitHub's macOS runners, at most two jobs at
+  once, so the cause is GitHub's capacity, not the account's limit.
+- **The nightly Perf run moves from 17:00 to 03:00 UTC**, noon in Japan. It is the retry for
+  a head whose macOS job got no runner, and 17:00 UTC is in the hours when GitHub's macOS
+  runners are scarcest: 18 of 48 macOS jobs (38%) queued between 13:00 and 19:00 UTC got
+  none, 4 of 26 (15%) between 19:00 and 24:00, and 3 of 130 (2%) between 00:00 and
+  13:00. Coverage and the Wayland e2e run only on Ubuntu and stay at 17:00 UTC. At 03:00 the
+  author may still be merging, so the nightly run can measure a head whose push run is still
+  waiting or running; that costs a second run, not a wrong result.
 - **The macOS benchmarks may take 60 minutes; Linux keeps 45.** The benchmarks passed again
   from `d986af1b6` on, and each of the four macOS jobs that got a runner since ran out of
-  time at 45 minutes, in the harness's last sections. It needs about 48: a minute of setup, a build of
-  12 to 16 minutes, and the harness, about 1.15 times Linux's 27 minutes. ADR 0166 turned
+  time at 45 minutes, in the harness's last sections. It needs about 48: a minute of setup,
+  a build of 12 to 16 minutes, and the harness, about 1.15 times Linux's 27 minutes. ADR 0166 turned
   down a longer timeout when the job would have held a runner for about 100 minutes.
 
 Rejected:

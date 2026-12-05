@@ -622,7 +622,8 @@ On pushes to `main`, in `ci.yml`, and on a branch when started by hand:
   ([ADR 0049](adr/0049-end-to-end-test-harness.md), [ADR 0174](adr/0174-fast-checks-on-pull-requests.md)).
   `gh workflow run e2e.yml --ref <branch>` runs them alone on a branch.
 
-On pushes to `main`, nightly at 17:00 UTC, and when started by hand, not on pull requests.
+On pushes to `main`, nightly at 17:00 UTC (`perf.yml` at 03:00 UTC), and when started by hand,
+not on pull requests.
 On `main` none cancels a running run. Each push runs `e2e-wayland.yml`, beside the others.
 `perf.yml`, coverage and CodeQL run one at a time and measure only the newest waiting commit:
 a newer push replaces a waiting run (ADR 0188 and ADR 0046, as amended).
