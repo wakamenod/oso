@@ -1,13 +1,15 @@
 //! The rustfmt fixed point (ADR 0115): reindenting every line of every `.rs` file in this
 //! repository by Rust's rules changes no line, apart from the few shapes the rules do not
-//! cover, listed in [`NOT_COVERED`] with the reason for each. It takes about 0.6 s in a
-//! debug build, so it runs with the other tests.
+//! cover, listed in [`NOT_COVERED`] with the reason for each. It shares the files out on a
+//! few threads, so that it runs with the other tests and does not hold up their end.
 //!
 //! Must not depend on: `buffer` or `editor`. It reads only files under the repository's
 //! root, follows no link, and runs nothing.
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use super::rust;
 use super::tests::misindented;
@@ -73,6 +75,33 @@ fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
     }
 }
 
+/// A file's path from the root, and the lines to report of what reindenting it finds wrong.
+type Found = (String, Vec<String>);
+
+/// What reindenting the file at `path` finds wrong; `None` when it cannot be read.
+fn checked(root: &Path, path: &Path) -> Option<Found> {
+    let text = fs::read_to_string(path).ok()?;
+    let lines: Vec<&str> = text.split('\n').collect();
+    let path = path.strip_prefix(root).unwrap_or(path).to_string_lossy();
+    let path = path.replace('\\', "/");
+    let wrong = misindented(rust, &text);
+    let listed = NOT_COVERED.iter().find(|(listed, _, _)| *listed == path);
+    let found = match listed {
+        Some(&(_, count, _)) if wrong.len() == count => Vec::new(),
+        Some(&(_, count, _)) if wrong.is_empty() => {
+            vec![format!("{path}: listed with {count} lines, has none")]
+        }
+        _ => wrong
+            .into_iter()
+            .map(|(row, answer, written)| {
+                let line = lines[row].trim_start();
+                format!("{path}:{}: {answer} for {written}: {line}", row + 1)
+            })
+            .collect(),
+    };
+    Some((path, found))
+}
+
 #[test]
 fn reindenting_this_repository_changes_nothing() {
     let root = root();
@@ -80,28 +109,36 @@ fn reindenting_this_repository_changes_nothing() {
     rust_files(&root, &mut files);
     files.sort();
     assert!(files.len() > 100, "found only {} files", files.len());
+    // The files are shared out on a few threads, each taking the next one not yet taken,
+    // and their findings put back in the files' order.
+    let next = AtomicUsize::new(0);
+    let threads = thread::available_parallelism().map_or(4, |n| n.get().min(8));
+    let mut checks: Vec<(usize, Option<Found>)> = thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(path) = files.get(at) else {
+                            return done;
+                        };
+                        done.push((at, checked(&root, path)));
+                    }
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| worker.join().expect("a reindenting thread panicked"))
+            .collect()
+    });
+    checks.sort_by_key(|(at, _)| *at);
     let mut found = Vec::new();
     let mut seen = Vec::new();
-    for path in &files {
-        let Ok(text) = fs::read_to_string(path) else {
-            continue;
-        };
-        let lines: Vec<&str> = text.split('\n').collect();
-        let path = path.strip_prefix(&root).unwrap_or(path).to_string_lossy();
-        let path = path.replace('\\', "/");
-        let wrong = misindented(rust, &text);
-        seen.push(path.clone());
-        let listed = NOT_COVERED.iter().find(|(listed, _, _)| *listed == path);
-        match listed {
-            Some(&(_, count, _)) if wrong.len() == count => {}
-            Some(&(_, count, _)) if wrong.is_empty() => {
-                found.push(format!("{path}: listed with {count} lines, has none"));
-            }
-            _ => found.extend(wrong.into_iter().map(|(row, answer, written)| {
-                let line = lines[row].trim_start();
-                format!("{path}:{}: {answer} for {written}: {line}", row + 1)
-            })),
-        }
+    for (path, wrong) in checks.into_iter().filter_map(|(_, check)| check) {
+        seen.push(path);
+        found.extend(wrong);
     }
     for (listed, _, _) in NOT_COVERED {
         if !seen.iter().any(|path| path == listed) {

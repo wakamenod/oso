@@ -290,8 +290,11 @@ fn a_motion_past_its_budget_stays_and_says_so() {
 /// A budget that holds a few seeks and a little text.
 const SEEK_LIMIT: usize = 4 * crate::motion::SEEK_COST;
 
+// Crafted text stays within a command's budget: four cases, one test each so that they run
+// side by side.
+
 #[test]
-fn crafted_text_stays_within_a_commands_budget() {
+fn crafted_openers_are_unbalanced_after_one_read() {
     // A MiB of openers: unbalanced, found by reading it once.
     let text = "(".repeat(1 << 20);
     let shown = display(&text);
@@ -301,10 +304,23 @@ fn crafted_text_stays_within_a_commands_budget() {
         sexp_end(&syntax, 0, 1, &mut budget),
         Err(ScanError::Unbalanced)
     );
+}
+
+#[test]
+fn crafted_strings_each_cost_what_they_hold() {
     // Half a million strings, each its own run: each costs what it holds.
-    let text = "\"\" ".repeat(1 << 19);
+    let strings = 1 << 19;
+    let text = "\"\" ".repeat(strings);
     let shown = display(&text);
-    let highlights = highlights(&text, &[("\"\"", STRING)]);
+    // The highlights of every `""`, given in one replace.
+    let mut highlights = Highlights::new(text.len());
+    highlights.replace(
+        0..text.len(),
+        [(2, Some(STRING)), (1, None)]
+            .into_iter()
+            .cycle()
+            .take(2 * strings),
+    );
     let syntax = Syntax::new(&shown, Some(&highlights), Table::Rust);
     let mut selection = Selection::at(0);
     let mut budget = WalkBudget::new();
@@ -313,12 +329,21 @@ fn crafted_text_stays_within_a_commands_budget() {
         Ok(())
     );
     assert_eq!(selection.cursor, text.len());
-    // More than a command reads: it stops, and the cursor stays.
-    let text = format!("({}", "x ".repeat(3 << 20));
+}
+
+#[test]
+fn crafted_text_past_a_commands_budget_stops_it() {
+    // More than a command reads: it stops, and the cursor stays. Text two bytes past its
+    // budget is enough.
+    let text = format!("({}", "x ".repeat(crate::motion::MAX_COMMAND_WALK / 2 + 1));
     let shown = display(&text);
     let syntax = Syntax::new(&shown, None, Table::Rust);
     let mut budget = WalkBudget::new();
     assert_eq!(sexp_end(&syntax, 0, 1, &mut budget), Err(ScanError::TooFar));
+}
+
+#[test]
+fn a_crafted_long_line_is_code_past_what_is_lexed() {
     // A long line with no highlights is all code past what is lexed.
     let text = format!("(\"){}\")", "y".repeat(lex::LINE_MAX));
     let shown = display(&text);

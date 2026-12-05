@@ -23,6 +23,7 @@ mod copy;
 mod requests;
 mod restore;
 mod script;
+mod smoke;
 
 use script::sized;
 
@@ -517,22 +518,6 @@ fn check(event: &Event) {
         assert!(text.len() <= 256, "{event:?}");
         assert!(!text.chars().any(char::is_control), "{event:?}");
     }
-}
-
-#[test]
-fn smoke() {
-    let mut driver = Driver::new(scrollback(0));
-    let mut blocks = Vec::new();
-    for iteration in 0..500u64 {
-        if iteration.is_multiple_of(BLOCK) {
-            blocks.push(driver.engine.plain_copies());
-            driver = Driver::new(scrollback(iteration));
-        }
-        driver.run(input(0x5eed, iteration, true));
-    }
-    blocks.push(driver.engine.plain_copies());
-    // The library oso links is the patched one: each terminal knows its count.
-    assert!(blocks.iter().all(|(copies, _)| copies.is_some()));
 }
 
 fn setting(name: &str) -> Option<u64> {
