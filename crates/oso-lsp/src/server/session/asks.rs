@@ -93,7 +93,12 @@ impl Session {
             let title = self.command_title(run, &ask).unwrap_or_default();
             run.actions.executing.insert(run.next_id, title);
         }
-        run.request(Asked::Ask(ask), ask.kind.method(), params, ask.kind.wait())
+        run.request(
+            Asked::Ask(ask),
+            ask.kind.method(),
+            params,
+            self.waits.ask(ask.kind),
+        )
     }
 
     /// Stops waiting for the ask of `kind` about `document`, if one waits, and tells the server.
@@ -177,7 +182,7 @@ impl Session {
         deadline: Instant,
         now: Instant,
     ) {
-        let took = (now + ask.kind.wait())
+        let took = (now + self.waits.ask(ask.kind))
             .saturating_duration_since(deadline)
             .as_millis();
         // A command that answered no longer takes a `workspace/applyEdit` (13b).
@@ -392,8 +397,8 @@ impl Session {
         run.actions.edit_bases.remove(&id);
         run.actions.executing.remove(&id);
         self.reporter.log(format!(
-            "request {id} not answered within {} s, cancelled",
-            ask.kind.wait().as_secs()
+            "request {id} not answered within {}, cancelled",
+            super::shown_wait(self.waits.ask(ask.kind))
         ));
         self.answer_failed(ask, AskFailure::Overdue);
         run.send(&protocol::notification(

@@ -9,9 +9,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use super::State;
 use super::outbox::{Outbox, Reporter};
 use super::policy::{Crashes, Flood};
+use super::{AskKind, State, Waits, shown_wait};
 use crate::limits::{
     CRASH_WINDOW, FLOOD_BYTES_MAX, FLOOD_MESSAGES_MAX, REPORT_LOG_BYTES_MAX, RESTART_DELAYS,
     SHOW_MESSAGE_INTERVAL,
@@ -19,22 +19,49 @@ use crate::limits::{
 use crate::protocol::Severity;
 
 #[test]
+fn the_default_waits_are_the_limits_and_a_short_one_is_shown_in_milliseconds() {
+    use crate::limits::{COMPLETION_WAIT, DEFINITION_WAIT, EXIT_WAIT, RENAME_WAIT, SHUTDOWN_WAIT};
+    let waits = Waits::default();
+    assert_eq!(
+        [
+            waits.definition,
+            waits.completion,
+            waits.rename,
+            waits.format
+        ],
+        [
+            DEFINITION_WAIT,
+            COMPLETION_WAIT,
+            RENAME_WAIT,
+            crate::limits::FORMAT_WAIT
+        ]
+    );
+    assert_eq!([waits.shutdown, waits.exit], [SHUTDOWN_WAIT, EXIT_WAIT]);
+    assert_eq!(waits.restart_delays, RESTART_DELAYS);
+    assert_eq!(AskKind::References.wait(), DEFINITION_WAIT);
+    assert_eq!(AskKind::Hover.wait(), COMPLETION_WAIT);
+    assert_eq!(shown_wait(DEFINITION_WAIT), "10 s");
+    assert_eq!(shown_wait(Duration::from_millis(300)), "300 ms");
+    assert_eq!(shown_wait(Duration::from_millis(1500)), "1500 ms");
+}
+
+#[test]
 fn crashes_start_again_after_growing_waits_then_stop() {
     let at = Instant::now();
     let mut crashes = Crashes::default();
-    assert_eq!(crashes.record(at), Some(RESTART_DELAYS[0]));
+    assert_eq!(crashes.record(at, &RESTART_DELAYS), Some(RESTART_DELAYS[0]));
     assert_eq!(
-        crashes.record(at + Duration::from_secs(10)),
+        crashes.record(at + Duration::from_secs(10), &RESTART_DELAYS),
         Some(RESTART_DELAYS[1])
     );
     assert_eq!(
-        crashes.record(at + Duration::from_secs(60)),
+        crashes.record(at + Duration::from_secs(60), &RESTART_DELAYS),
         None,
         "a third"
     );
     crashes.forget();
     assert_eq!(
-        crashes.record(at + Duration::from_secs(61)),
+        crashes.record(at + Duration::from_secs(61), &RESTART_DELAYS),
         Some(RESTART_DELAYS[0])
     );
 }
@@ -43,16 +70,16 @@ fn crashes_start_again_after_growing_waits_then_stop() {
 fn crashes_outside_the_window_are_forgotten() {
     let at = Instant::now();
     let mut crashes = Crashes::default();
-    crashes.record(at);
-    crashes.record(at + Duration::from_secs(60));
+    crashes.record(at, &RESTART_DELAYS);
+    crashes.record(at + Duration::from_secs(60), &RESTART_DELAYS);
     let later = at + CRASH_WINDOW + Duration::from_secs(1);
     assert_eq!(
-        crashes.record(later),
+        crashes.record(later, &RESTART_DELAYS),
         Some(RESTART_DELAYS[1]),
         "two in the window"
     );
     assert_eq!(
-        crashes.record(later + Duration::from_secs(1)),
+        crashes.record(later + Duration::from_secs(1), &RESTART_DELAYS),
         None,
         "three in the window"
     );

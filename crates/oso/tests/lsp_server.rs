@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use std::{env, fs};
 
 use oso_lsp::protocol::Severity;
-use oso_lsp::server::{Found, Gate, Report, Server, Start, State};
+use oso_lsp::server::{Found, Gate, Report, Server, Start, State, Waits};
 use oso_platform::process::Executable;
 use serde_json::{Value, json};
 
@@ -64,7 +64,29 @@ fn script(start: Value, rules: Value) -> Value {
     json!({"start": start, "rules": all, "log_answers": true})
 }
 
+/// The waits of a test that checks one: about a tenth of `limits.rs`'s, so that it ends sooner.
+/// The exit wait is a quarter: it must outlast the time the session takes to see a process that
+/// `SIGTERM` ended, on a busy machine. The other tests keep `limits.rs`'s, so that none of them
+/// reaches a wait it does not check.
+const SHORT: Waits = Waits {
+    definition: Duration::from_secs(1),
+    completion: Duration::from_millis(300),
+    rename: Duration::from_secs(3),
+    format: Duration::from_secs(3),
+    shutdown: Duration::from_millis(200),
+    exit: Duration::from_millis(500),
+    restart_delays: [
+        Duration::from_millis(100),
+        Duration::from_millis(500),
+        Duration::from_secs(3),
+    ],
+};
+
 fn started(name: &str, script: &Value, gate: Gate) -> Seen {
+    started_with(name, script, gate, Waits::default())
+}
+
+fn started_with(name: &str, script: &Value, gate: Gate, waits: Waits) -> Seen {
     let dir = scratch(name);
     let (wake, woken) = mpsc::channel();
     let server = Server::start(
@@ -73,6 +95,7 @@ fn started(name: &str, script: &Value, gate: Gate) -> Seen {
         Box::new(move || {
             let _ = wake.send(());
         }),
+        waits,
     )
     .unwrap();
     Seen {
@@ -230,13 +253,14 @@ fn a_server_starts_answers_and_shuts_down() {
 
 #[test]
 fn a_crash_starts_it_again_and_three_stop_it() {
-    let mut seen = started(
+    let mut seen = started_with(
         "crashes",
         &script(
             json!([]),
             json!([{"method": "initialized", "do": [{"exit": 3}]}]),
         ),
         open(),
+        SHORT,
     );
     seen.until(Duration::from_secs(30), |seen| {
         seen.state() == Some(State::Stopped)
@@ -249,8 +273,9 @@ fn a_crash_starts_it_again_and_three_stop_it() {
         3
     );
     assert!(seen.states.contains(&State::Waiting));
-    assert!(seen.logged("starting again in 1 s"));
-    assert!(seen.logged("starting again in 5 s"));
+    // `SHORT`'s first and second delays.
+    assert!(seen.logged("starting again in 100 ms"), "{:?}", seen.log);
+    assert!(seen.logged("starting again in 500 ms"), "{:?}", seen.log);
     let (severity, text) = seen.shown.last().unwrap();
     assert_eq!(*severity, Severity::Error);
     assert!(text.starts_with("stopped after crashing 3 times"), "{text}");
@@ -441,7 +466,7 @@ fn a_closed_gate_starts_nothing() {
 
 #[test]
 fn a_server_that_ignores_shutdown_is_ended_by_signals() {
-    let mut seen = started(
+    let mut seen = started_with(
         "stubborn",
         &script(
             json!([]),
@@ -452,14 +477,15 @@ fn a_server_that_ignores_shutdown_is_ended_by_signals() {
             ]),
         ),
         open(),
+        SHORT,
     );
     seen.until(LIMIT, |seen| seen.state() == Some(State::Ready));
     let asked = Instant::now();
     seen.server.shut_down();
     seen.until(LIMIT, |seen| seen.state() == Some(State::Ended));
-    // shutdown's 2 s, then exit's 2 s, then SIGTERM, which a fake server does not ignore.
+    // shutdown's wait, then exit's, then SIGTERM, which a fake server does not ignore.
     assert!(
-        asked.elapsed() >= Duration::from_secs(4),
+        asked.elapsed() >= SHORT.shutdown + SHORT.exit,
         "{:?}",
         asked.elapsed()
     );
@@ -543,6 +569,7 @@ fn a_crash_ends_what_the_server_left_in_its_group() {
         Box::new(move || {
             let _ = wake.send(());
         }),
+        Waits::default(),
     )
     .unwrap();
     let mut seen = Seen {
@@ -1404,7 +1431,7 @@ fn an_ask_fails_on_an_old_text_an_error_a_crash_and_a_long_wait() {
         {"method": "textDocument/references", "nth": 2, "do": [{"hang": true}]},
         {"method": "textDocument/definition", "do": [{"exit": 3}]},
     ]));
-    let mut seen = started("fails", &script, open());
+    let mut seen = started_with("fails", &script, open(), SHORT);
     opened(&mut seen, 1, "file:///w/p/a.rs", "abc\n");
     seen.server.ask(oso_lsp::server::Ask {
         serial: 9,
@@ -1436,7 +1463,12 @@ fn an_ask_fails_on_an_old_text_an_error_a_crash_and_a_long_wait() {
     let asked = Instant::now();
     ask(&seen, AskKind::References, 0);
     seen.until(LIMIT, |seen| !seen.answers.is_empty());
-    assert!(asked.elapsed() >= oso_lsp::limits::DEFINITION_WAIT);
+    assert!(asked.elapsed() >= SHORT.definition);
+    assert!(
+        seen.logged("not answered within 1 s, cancelled"),
+        "{:?}",
+        seen.log
+    );
     assert_eq!(
         seen.answers.pop().unwrap().outcome,
         Err(AskFailure::Overdue)
@@ -1470,7 +1502,7 @@ fn an_ask_with_no_server_running_is_answered_at_once() {
 }
 
 /// A description is asked at its position and comes back as the text it held, never logged;
-/// one that waits past 3 s is cancelled and says so.
+/// one that waits past its wait, 3 s but here shorter, is cancelled and says so.
 #[test]
 fn a_description_is_asked_at_its_position_and_its_text_is_never_logged() {
     use oso_lsp::server::{Answered, AskFailure, AskKind};
@@ -1481,7 +1513,12 @@ fn a_description_is_asked_at_its_position_and_its_text_is_never_logged() {
         {"method": "textDocument/hover", "nth": 2, "do": [{"reply": null}]},
         {"method": "textDocument/hover", "nth": 3, "do": [{"hang": true}]},
     ]));
-    let mut seen = started("hover", &script, open());
+    // A short completion wait, and the definition wait kept: the wait that ends is the first.
+    let waits = Waits {
+        definition: oso_lsp::limits::DEFINITION_WAIT,
+        ..SHORT
+    };
+    let mut seen = started_with("hover", &script, open(), waits);
     opened(
         &mut seen,
         1,
@@ -1520,8 +1557,8 @@ fn a_description_is_asked_at_its_position_and_its_text_is_never_logged() {
     let asked = Instant::now();
     ask(&seen, AskKind::Hover, 0);
     seen.until(LIMIT, |seen| !seen.answers.is_empty());
-    assert!(asked.elapsed() >= oso_lsp::limits::COMPLETION_WAIT);
-    assert!(asked.elapsed() < oso_lsp::limits::DEFINITION_WAIT);
+    assert!(asked.elapsed() >= waits.completion);
+    assert!(asked.elapsed() < waits.definition);
     assert_eq!(
         seen.answers.pop().unwrap().outcome,
         Err(AskFailure::Overdue)
@@ -2111,36 +2148,53 @@ fn a_server_that_does_not_format_is_not_asked_and_a_format_takes_its_options() {
     seen.server.shut_down();
 }
 
-#[test]
-fn a_format_past_its_bounds_or_after_a_change_is_refused_and_one_cancelled_is_not_answered() {
-    use oso_lsp::server::{AskContext, AskKind, Change};
-    let dir = scratch("format-refused");
+/// Where the format tests below ask: a file of their own directory, and the options.
+fn format_place(name: &str) -> (String, oso_lsp::server::AskContext) {
+    let dir = scratch(name);
     let here = oso_lsp::uri::from_path(&dir.join("a.rb")).unwrap();
-    let options = AskContext::Format {
+    let options = oso_lsp::server::AskContext::Format {
         tab_size: 2,
         spaces: true,
     };
-    let range = json!({"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}});
-    // A control character, and one edit past the most.
-    let control = json!({"reply": [{"range": range, "newText": "\u{1b}[2J"}]});
-    let many = json!({"reply": vec![json!({"range": range, "newText": ""}); 65_537]});
+    (here, options)
+}
+
+/// An empty range at the start, for a format's edits.
+fn format_range() -> Value {
+    json!({"start": {"line": 0, "character": 0}, "end": {"line": 0, "character": 0}})
+}
+
+#[test]
+fn a_format_that_inserts_a_control_character_is_refused() {
+    let (here, options) = format_place("format-control");
+    let control = json!({"reply": [{"range": format_range(), "newText": "\u{1b}[2J"}]});
     let script = format_script(true, vec![control]);
     let mut seen = started("format-control", &script, open());
     opened(&mut seen, 1, &here, "x = 1\n");
     seen.server.ask(format_ask(1, options));
     assert!(format_failure(&mut seen).contains("control"));
     seen.server.shut_down();
+}
+
+#[test]
+fn a_format_of_one_edit_past_the_most_is_refused() {
+    let (here, options) = format_place("format-many");
+    let many = json!({"reply": vec![json!({"range": format_range(), "newText": ""}); 65_537]});
     let script = format_script(true, vec![many]);
     let mut seen = started("format-many", &script, open());
     opened(&mut seen, 1, &here, "x = 1\n");
     seen.server.ask(format_ask(1, options));
     assert!(format_failure(&mut seen).contains("too many"));
     seen.server.shut_down();
+}
 
-    // The buffer changes while the server answers.
+#[test]
+fn a_format_after_the_buffer_changed_while_the_server_answered_is_refused() {
+    use oso_lsp::server::Change;
+    let (here, options) = format_place("format-late");
     let late = vec![
         json!({"sleep_ms": 1500}),
-        json!({"reply": [{"range": range, "newText": "# a\n"}]}),
+        json!({"reply": [{"range": format_range(), "newText": "# a\n"}]}),
     ];
     let script = format_script(true, late);
     let mut seen = started("format-late", &script, open());
@@ -2156,8 +2210,13 @@ fn a_format_past_its_bounds_or_after_a_change_is_refused_and_one_cancelled_is_no
     });
     assert!(format_failure(&mut seen).contains("changed while formatting"));
     seen.server.shut_down();
+}
 
-    // One that waits: cancelled, the server told, and no answer comes.
+/// One that waits: cancelled, the server told, and no answer comes.
+#[test]
+fn a_format_cancelled_is_not_answered() {
+    use oso_lsp::server::AskKind;
+    let (here, options) = format_place("format-cancelled");
     let script = format_script(true, vec![json!({"hang": true})]);
     let mut seen = started("format-cancelled", &script, open());
     opened(&mut seen, 1, &here, "x = 1\n");

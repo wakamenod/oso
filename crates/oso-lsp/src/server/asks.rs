@@ -9,16 +9,18 @@
 //!
 //! - One ask of each kind for each document is in flight; a newer one cancels the older with
 //!   `$/cancelRequest`, and the older gets no answer.
-//! - Each waits at most its kind's wait ([`AskKind::wait`]): a definition or references
-//!   or code actions [`DEFINITION_WAIT`], a completion or a description [`COMPLETION_WAIT`], a
-//!   rename [`RENAME_WAIT`], formatting [`FORMAT_WAIT`]; a run that ends fails what waits.
+//! - Each waits at most its kind's wait ([`AskKind::wait`], from the session's
+//!   [`Waits`](super::Waits)): a definition or references or code actions
+//!   [`DEFINITION_WAIT`](crate::limits::DEFINITION_WAIT), a completion or a description
+//!   [`COMPLETION_WAIT`](crate::limits::COMPLETION_WAIT), a rename
+//!   [`RENAME_WAIT`](crate::limits::RENAME_WAIT), formatting `FORMAT_WAIT`; a run that ends
+//!   fails what waits.
 //! - An answer wakes the UI at once.
 
 use std::ops::Range;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use crate::limits::{COMPLETION_WAIT, DEFINITION_WAIT, FORMAT_WAIT, RENAME_WAIT};
 use crate::position::{Encoding, Position};
 use crate::protocol::Hover;
 
@@ -71,19 +73,10 @@ impl AskKind {
         }
     }
 
-    /// How long its answer is waited for (ADR 0138's table).
+    /// How long its answer is waited for by default (ADR 0138's table), as
+    /// [`Waits::default`](super::Waits) says.
     pub fn wait(self) -> Duration {
-        match self {
-            Self::Definition
-            | Self::References
-            | Self::CodeAction
-            | Self::ResolveAction
-            | Self::ExecuteCommand
-            | Self::PrepareRename => DEFINITION_WAIT,
-            Self::Completion | Self::Resolve | Self::Hover => COMPLETION_WAIT,
-            Self::Rename => RENAME_WAIT,
-            Self::Format => FORMAT_WAIT,
-        }
+        super::Waits::default().ask(self)
     }
 
     /// The word for it in a message: `definition failed`.

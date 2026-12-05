@@ -34,6 +34,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use oso_core::diagnostic::Diagnostics;
 use oso_core::rope::Rope;
@@ -233,6 +234,73 @@ pub struct Report {
     pub apply_edits: Vec<ApplyEdit>,
 }
 
+/// How long a session waits, for an answer, a stop and a start after a crash: `limits.rs`'s
+/// waits, by [`Default`]. Tests pass shorter ones, so that what they check of each wait takes
+/// less time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Waits {
+    /// A definition, references, a code action, a resolve of one, a command and a prepare
+    /// of a rename: `limits::DEFINITION_WAIT`.
+    pub definition: Duration,
+    /// A completion, a resolve of one and a description: `limits::COMPLETION_WAIT`.
+    pub completion: Duration,
+    /// A rename: `limits::RENAME_WAIT`.
+    pub rename: Duration,
+    /// Formatting: `limits::FORMAT_WAIT`.
+    pub format: Duration,
+    /// `shutdown`'s answer: `limits::SHUTDOWN_WAIT`.
+    pub shutdown: Duration,
+    /// The end after `exit`, and then after `SIGTERM`: `limits::EXIT_WAIT`.
+    pub exit: Duration,
+    /// Before each start after a crash: `limits::RESTART_DELAYS`.
+    pub restart_delays: [Duration; 3],
+}
+
+impl Default for Waits {
+    fn default() -> Self {
+        use crate::limits::{
+            COMPLETION_WAIT, DEFINITION_WAIT, EXIT_WAIT, FORMAT_WAIT, RENAME_WAIT, RESTART_DELAYS,
+            SHUTDOWN_WAIT,
+        };
+        Self {
+            definition: DEFINITION_WAIT,
+            completion: COMPLETION_WAIT,
+            rename: RENAME_WAIT,
+            format: FORMAT_WAIT,
+            shutdown: SHUTDOWN_WAIT,
+            exit: EXIT_WAIT,
+            restart_delays: RESTART_DELAYS,
+        }
+    }
+}
+
+impl Waits {
+    /// How long an answer of `kind` is waited for (ADR 0138's table).
+    pub(crate) fn ask(&self, kind: AskKind) -> Duration {
+        match kind {
+            AskKind::Definition
+            | AskKind::References
+            | AskKind::CodeAction
+            | AskKind::ResolveAction
+            | AskKind::ExecuteCommand
+            | AskKind::PrepareRename => self.definition,
+            AskKind::Completion | AskKind::Resolve | AskKind::Hover => self.completion,
+            AskKind::Rename => self.rename,
+            AskKind::Format => self.format,
+        }
+    }
+}
+
+/// `wait` for a line of `*LSP*`: in seconds when it is whole ones, as all of [`Waits`]'s
+/// defaults are, else in milliseconds.
+pub(crate) fn shown_wait(wait: Duration) -> String {
+    if wait.subsec_nanos() == 0 {
+        format!("{} s", wait.as_secs())
+    } else {
+        format!("{} ms", wait.as_millis())
+    }
+}
+
 /// A server's session thread, and what the UI shares with it.
 #[derive(Debug)]
 pub struct Server {
@@ -243,12 +311,13 @@ pub struct Server {
 }
 
 impl Server {
-    /// Starts the session thread, which starts the server. Never waits on the server.
+    /// Starts the session thread, which starts the server and waits on it as `waits` says,
+    /// [`Waits::default`] but in tests. Never waits on the server.
     ///
     /// # Errors
     ///
     /// When the thread cannot be started.
-    pub fn start(start: Start, gate: Gate, wake: Wake) -> io::Result<Server> {
+    pub fn start(start: Start, gate: Gate, wake: Wake, waits: Waits) -> io::Result<Server> {
         let (events, receiver) = mpsc::channel();
         let outbox = Arc::new(Outbox::default());
         let child = Arc::new(Mutex::new(None));
@@ -260,6 +329,7 @@ impl Server {
             receiver,
             events.clone(),
             Arc::clone(&child),
+            waits,
         );
         thread::Builder::new()
             .name(name)

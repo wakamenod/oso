@@ -929,7 +929,7 @@ pub fn oso_lsp::server::Server::rename(&self, oso_lsp::server::Ask, alloc::boxed
 pub fn oso_lsp::server::Server::restart(&self, oso_lsp::server::Start, oso_lsp::server::Gate)
 pub fn oso_lsp::server::Server::save(&self, u64)
 pub fn oso_lsp::server::Server::shut_down(&self)
-pub fn oso_lsp::server::Server::start(oso_lsp::server::Start, oso_lsp::server::Gate, oso_lsp::server::Wake) -> std::io::error::Result<oso_lsp::server::Server>
+pub fn oso_lsp::server::Server::start(oso_lsp::server::Start, oso_lsp::server::Gate, oso_lsp::server::Wake, oso_lsp::server::Waits) -> std::io::error::Result<oso_lsp::server::Server>
 pub fn oso_lsp::server::Server::take_report(&self) -> core::option::Option<oso_lsp::server::Report>
 impl core::fmt::Debug for oso_lsp::server::Server
 pub fn oso_lsp::server::Server::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
@@ -980,6 +980,25 @@ impl core::cmp::Eq for oso_lsp::server::UnsentEdit
 impl core::cmp::PartialEq for oso_lsp::server::UnsentEdit
 pub fn oso_lsp::server::UnsentEdit::eq(&self, &oso_lsp::server::UnsentEdit) -> bool
 impl core::marker::StructuralPartialEq for oso_lsp::server::UnsentEdit
+pub struct oso_lsp::server::Waits
+pub oso_lsp::server::Waits::completion: core::time::Duration
+pub oso_lsp::server::Waits::definition: core::time::Duration
+pub oso_lsp::server::Waits::exit: core::time::Duration
+pub oso_lsp::server::Waits::format: core::time::Duration
+pub oso_lsp::server::Waits::rename: core::time::Duration
+pub oso_lsp::server::Waits::restart_delays: [core::time::Duration; 3]
+pub oso_lsp::server::Waits::shutdown: core::time::Duration
+impl core::clone::Clone for oso_lsp::server::Waits
+pub fn oso_lsp::server::Waits::clone(&self) -> oso_lsp::server::Waits
+impl core::cmp::Eq for oso_lsp::server::Waits
+impl core::cmp::PartialEq for oso_lsp::server::Waits
+pub fn oso_lsp::server::Waits::eq(&self, &oso_lsp::server::Waits) -> bool
+impl core::default::Default for oso_lsp::server::Waits
+pub fn oso_lsp::server::Waits::default() -> Self
+impl core::fmt::Debug for oso_lsp::server::Waits
+pub fn oso_lsp::server::Waits::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_lsp::server::Waits
+impl core::marker::StructuralPartialEq for oso_lsp::server::Waits
 pub type oso_lsp::server::Gate = alloc::boxed::Box<(dyn core::ops::function::Fn() -> core::result::Result<oso_lsp::server::Found, alloc::string::String> + core::marker::Send)>
 pub type oso_lsp::server::Wake = alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>
 pub mod oso_lsp::uri
