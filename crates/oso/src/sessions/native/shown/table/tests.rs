@@ -349,7 +349,9 @@ fn a_crafted_reply_s_tables_draw_and_cost_a_bounded_amount() {
     };
     assert_eq!(whole, 0);
     for unit in crafted() {
-        let text = unit.repeat((256 << 10) / unit.len() + 1);
+        // 128 KiB is twice the budget's bytes, and each unit takes as many cells and draws as
+        // many tables in it as in 256 KiB: past it, more is only drawn as written.
+        let text = unit.repeat((128 << 10) / unit.len() + 1);
         for width in [20, 60, 98, 200] {
             let end = mark(&text, LineStart::default(), false, width);
             assert!(end.table_cells() <= most.taken());

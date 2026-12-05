@@ -92,12 +92,20 @@ mod runs {
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
-    use super::super::{Ask, DIRECTORY, run_within};
+    use super::super::{Ask, DIRECTORY, Named, run_within};
 
     /// The limit of a run whose limit is not what is looked at. The stand-in is a script
     /// written just before, whose first start, and its commands', a loaded machine can take
     /// seconds over, as macOS checks the new executable; 10 s was once not enough.
     const ROOM: Duration = Duration::from_secs(60);
+
+    /// The limit of a run that is to pass it.
+    const SHORT: Duration = Duration::from_millis(500);
+
+    /// What a run past [`SHORT`] says: its limit in whole seconds.
+    fn late() -> Result<Named, String> {
+        Err(format!("no answer in {} s", SHORT.as_secs()))
+    }
 
     struct Scratch(PathBuf);
 
@@ -188,10 +196,7 @@ mod runs {
         );
         let slow = scratch.ask(scratch.claude("cat > /dev/null; sleep 30 & wait"));
         let started = Instant::now();
-        assert_eq!(
-            run_within(&slow, Duration::from_secs(1)),
-            Err("no answer in 1 s".into())
-        );
+        assert_eq!(run_within(&slow, SHORT), late());
         assert!(
             started.elapsed() < Duration::from_secs(10),
             "killed at its limit"
@@ -201,7 +206,7 @@ mod runs {
         std::fs::create_dir(&there).unwrap();
         std::fs::write(there.join("CLAUDE.md"), "x").unwrap();
         assert_eq!(
-            run_within(&slow, Duration::from_secs(1)),
+            run_within(&slow, SHORT),
             Err("its directory is there already".into())
         );
     }
@@ -241,7 +246,7 @@ mod runs {
         );
         let ask = scratch.ask(scratch.claude(&body));
         let running = std::sync::Arc::clone(&ask.running);
-        let run = std::thread::spawn(move || run_within(&ask, Duration::from_secs(1)));
+        let run = std::thread::spawn(move || run_within(&ask, SHORT));
         // `wait` looks at the run's child under this lock, so holding it from when the child is
         // stored until the stand-in has started its own keeps the limit from killing the run
         // first: a script's first start can take seconds on a loaded macOS, which checks a new
@@ -266,7 +271,7 @@ mod runs {
             "the stand-in never started its child"
         );
         drop(held);
-        assert_eq!(run.join().unwrap(), Err("no answer in 1 s".into()));
+        assert_eq!(run.join().unwrap(), late());
         let pid = std::fs::read_to_string(scratch.0.join("pid")).unwrap();
         let deadline = Instant::now() + Duration::from_secs(2);
         while alive(pid.trim()) && Instant::now() < deadline {

@@ -168,22 +168,21 @@ impl Scratch {
         checks::removable(&looked, held)
     }
 
-    /// A fake `gh` that prints `answer` and exits with `status`.
+    /// A fake `gh` that prints `answer` and exits with `status`: a link to one script, which
+    /// prints the file its name with `.json` names and exits with the number its name ends
+    /// with. One script, as macOS checks a new executable at its first start, which a loaded
+    /// machine can take seconds over.
     fn fake_gh(&self, answer: &str, status: u8) -> Gh {
+        let script = self.dir.join("gh");
+        if !script.exists() {
+            fs::write(&script, "#!/bin/sh\ncat \"$0.json\"\nexit \"${0##*-}\"\n").unwrap();
+            fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        }
         let n = fs::read_dir(&self.dir).unwrap().count();
-        let answer_file = self.dir.join(format!("gh-answer-{n}.json"));
-        fs::write(&answer_file, answer).unwrap();
-        let script = self.dir.join(format!("gh-{n}"));
-        fs::write(
-            &script,
-            format!(
-                "#!/bin/sh\ncat '{}'\nexit {status}\n",
-                answer_file.display()
-            ),
-        )
-        .unwrap();
-        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        Gh::at(Executable::absolute(script).unwrap())
+        let named = self.dir.join(format!("gh-{n}-{status}"));
+        fs::hard_link(&script, &named).unwrap();
+        fs::write(self.dir.join(format!("gh-{n}-{status}.json")), answer).unwrap();
+        Gh::at(Executable::absolute(named).unwrap())
     }
 }
 
@@ -435,9 +434,9 @@ fn a_sessions_work_is_merged_only_when_committed_on_a_merged_branch() {
 fn a_removal_past_the_time_limit_is_not_cut_short() {
     let s = Scratch::new("slow-remove");
     let made = s.create("slow").unwrap();
-    // git's own clean check before it deletes re-reads a.txt through this filter: 2 s, past
-    // the 1 s every other run here gets.
-    s.git(&["config", "filter.slow.clean", "sleep 2; cat"]);
+    // git's own clean check before it deletes re-reads a.txt through this filter: 300 ms, past
+    // the 100 ms every other run here gets.
+    s.git(&["config", "filter.slow.clean", "sleep 0.3; cat"]);
     fs::write(s.root.join(".git/info/attributes"), "a.txt filter=slow\n").unwrap();
     fs::write(made.path.join("a.txt"), "a\n").unwrap();
     // A file system monitor the repository names does not run for the removal either.
@@ -450,7 +449,7 @@ fn a_removal_past_the_time_limit_is_not_cut_short() {
     .unwrap();
     fs::set_permissions(&monitor, fs::Permissions::from_mode(0o755)).unwrap();
     s.git(&["config", "core.fsmonitor", monitor.to_str().unwrap()]);
-    let limit = std::time::Duration::from_secs(1);
+    let limit = std::time::Duration::from_millis(100);
     let started = std::time::Instant::now();
     checks::remove(
         &s.repo().with_limit(limit),
