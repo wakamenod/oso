@@ -4,7 +4,8 @@
   (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
-  submit (the author, 2026-12-04, ADR 0227)
+  submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
+  (2026-12-05, a fix: "Pop-ups")
 - Date: 2026-11-30
 
 ## Context
@@ -245,7 +246,10 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   it), never opened by oso. A name that is taken gets a number.
 - **Pop-ups:** a new window from a page (`OnBeforePopup`) becomes a page buffer, shown in the
   other window; never a native window. Pop-ups without a gesture stay blocked, as Chromium
-  blocks them.
+  blocks them. The other window, for these and for a link's page, is never a docked window (ADR
+  0170), as ADR 0198 has it for a transcript's paths, and a docked window selected stands for
+  its host (2026-12-05: a page went to a composer, which shows it in its host, over the
+  transcript).
 - **Questions from pages:** JavaScript dialogs and HTTP authentication become oso prompts,
   marked as the page's. Camera, microphone, location, notifications, screen capture, USB, MIDI
   and clipboard reads are refused without asking, so no entitlement or usage text is needed for

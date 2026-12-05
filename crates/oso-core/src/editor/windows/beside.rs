@@ -11,9 +11,10 @@ use crate::window::{Window, WindowId};
 impl Editor {
     /// The first window after the selected one in `C-x o`'s order ([`Editor::other_window`])
     /// that `take` accepts, wrapping around, the selected one never; from the side window, the
-    /// tree's window selected last first, as `C-x o` goes to it. With none, a new window split
-    /// below the tree's ([`Editor::split_window`]). The window either way, selected if `select`,
-    /// else the selection stays.
+    /// tree's window selected last first, as `C-x o` goes to it; from a docked window, the
+    /// window after its host, never the host, as the tree's commands act on the host (ADR
+    /// 0170). With none, a new window split below the tree's ([`Editor::split_window`]). The
+    /// window either way, selected if `select`, else the selection stays.
     ///
     /// # Errors
     ///
@@ -31,7 +32,15 @@ impl Editor {
                 }
                 Ok(id)
             }
-            None => self.split_window(Way::Down, select),
+            None => {
+                let here = self.tiled_id();
+                let below = self.split_window(Way::Down, select)?;
+                // A split from a docked window or the side window selects the tree's.
+                if !select && self.tiled_id() != here {
+                    self.select_window(here);
+                }
+                Ok(below)
+            }
         }
     }
 
@@ -42,11 +51,13 @@ impl Editor {
             self.window_by_id(id)
                 .is_some_and(|window| take(self, window))
         };
-        let from = if self.side_selected() {
-            let tree = self.tree_id();
-            if takes(tree) {
-                return Some(tree);
-            }
+        let tree = self.tree_id();
+        if self.side_selected() && takes(tree) {
+            return Some(tree);
+        }
+        // A docked window stands for its host, which shows what is beside it (ADR 0170).
+        let host = self.dock_selected().then_some(tree);
+        let from = if self.side_selected() || host.is_some() {
             tree
         } else {
             me
@@ -59,7 +70,7 @@ impl Editor {
         let at = order.iter().position(|id| *id == from)?;
         (order.iter().cycle().skip(at + 1).take(order.len()))
             .copied()
-            .filter(|id| *id != me)
+            .filter(|id| *id != me && Some(*id) != host)
             .find(|id| takes(*id))
     }
 }
