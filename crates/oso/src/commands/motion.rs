@@ -10,9 +10,10 @@
 //! cursors were (ADR 0071). After each command the dispatcher scrolls the window to
 //! keep its cursor in view (`Editor::follow_cursor`).
 
+use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Prefix, Reach};
 use oso_core::display_map::DisplaySnapshot;
-use oso_core::motion::{self, Edge, WalkBudget};
+use oso_core::motion::{self, Edge, MwimLines, WalkBudget};
 use oso_core::selection::{Goal, Selection};
 use oso_core::window::Screen;
 use oso_core::word;
@@ -241,10 +242,21 @@ fn move_end_of_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     })
 }
 
+/// Which lines `C-a` and `C-e` read in `mode`, as mwim reads them through its line functions
+/// (ADR 0229, 5): Org's own take a folded heading's display line as its line; elsewhere
+/// Emacs's read buffer lines, hidden text and all.
+fn mwim_lines(mode: Mode) -> MwimLines {
+    match mode {
+        Mode::Org => MwimLines::Display,
+        _ => MwimLines::Buffer,
+    }
+}
+
 fn mwim_beginning(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let mut budget = WalkBudget::new();
+    let lines = mwim_lines(ctx.editor.current().1.mode());
     move_cursors(ctx, |display, s| {
-        motion::toggle_line_start(display, s, args.count(), &mut budget);
+        motion::toggle_line_start(display, s, args.count(), lines, &mut budget);
         Ok(())
     })?;
     budget_left(budget)
@@ -255,8 +267,10 @@ fn mwim_end(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     // O(1): the runs are shared. None while font-lock is off, or for a buffer that may hold
     // secrets: then the code ends where the text does (ADR 0111).
     let highlights = ctx.editor.current().1.highlights().cloned();
+    let lines = mwim_lines(ctx.editor.current().1.mode());
     move_cursors(ctx, |display, s| {
-        motion::toggle_line_end(display, s, args.count(), highlights.as_ref(), &mut budget);
+        let count = args.count();
+        motion::toggle_line_end(display, s, count, lines, highlights.as_ref(), &mut budget);
         Ok(())
     })?;
     budget_left(budget)

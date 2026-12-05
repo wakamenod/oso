@@ -20,13 +20,14 @@ use crate::display_map::{
 use crate::selection::{Goal, Selection};
 use crate::sum_tree::Bias;
 
+mod hidden;
 mod mwim;
 mod page;
 mod paragraph;
 mod sentence;
 mod text;
 
-pub use mwim::{toggle_line_end, toggle_line_start};
+pub use mwim::{MwimLines, toggle_line_end, toggle_line_start};
 pub use page::forward_page;
 pub use paragraph::{forward_paragraph, paragraph_bounds};
 pub use sentence::forward_sentence;
@@ -214,7 +215,8 @@ pub fn cluster_end(display: &DisplaySnapshot, offset: usize) -> usize {
 pub fn next_cluster(display: &DisplaySnapshot, offset: usize) -> Option<usize> {
     let point = display.offset_to_display_point(offset);
     if let Some(cluster) = display.clusters(point).next() {
-        return Some(cluster.offset + cluster.text.len());
+        // A fold's start goes to its end (ADR 0229, 5).
+        return Some(hidden::cluster_text_end(display, &cluster));
     }
     (point.row + 1 < display.row_count()).then(|| line_start(display, point.row + 1))
 }
@@ -228,7 +230,8 @@ pub fn prev_cluster(display: &DisplaySnapshot, offset: usize) -> Option<usize> {
     }
     let before = DisplayPoint::new(point.row, point.column - 1);
     let cluster = display.clusters(before).next()?;
-    Some(cluster.offset)
+    // A fold's end goes to its start, past the placeholder's later clusters (ADR 0229, 5).
+    Some(hidden::cluster_text_start(display, &cluster))
 }
 
 /// The offset where `row` starts; the end of the buffer past the last row.
@@ -254,6 +257,21 @@ pub(crate) fn buffer_line_start(display: &DisplaySnapshot, offset: usize) -> usi
 pub(crate) fn buffer_line_end(display: &DisplaySnapshot, offset: usize) -> usize {
     let row = display.buffer_point(offset).row;
     display.buffer_point_to_offset(TabPoint::new(row, usize::MAX), Bias::Left)
+}
+
+/// Where the buffer line `n - 1` lines from the one that holds `offset` starts, at `column` 0,
+/// or ends, at `usize::MAX`, folds or not, clamped to the buffer: what Emacs's
+/// `line-beginning-position` and `line-end-position` give with `n` (ADR 0229, 5).
+pub(crate) fn buffer_line_at(
+    display: &DisplaySnapshot,
+    offset: usize,
+    n: isize,
+    column: usize,
+) -> usize {
+    let last = display.buffer_point(display.len()).row;
+    let row = display.buffer_point(offset).row;
+    let row = row.saturating_add_signed(n.saturating_sub(1)).min(last);
+    display.buffer_point_to_offset(TabPoint::new(row, column), Bias::Left)
 }
 
 /// The clusters of `end.row` before `end`, which is at the offset `end_offset`, from
@@ -365,10 +383,14 @@ fn walk_forward(
     let mut point = display.offset_to_display_point(offset);
     loop {
         for cluster in display.clusters(point) {
+            // A placeholder is one step, to its fold's end (ADR 0229, 5).
+            if hidden::is_later_piece(display, &cluster) {
+                continue;
+            }
             if count == 0 || !budget.spend(cluster.text.len()) {
                 return Ok(at);
             }
-            at = cluster.offset + cluster.text.len();
+            at = hidden::cluster_text_end(display, &cluster);
             count -= 1;
         }
         if count == 0 {
@@ -416,8 +438,9 @@ fn walk_backward(
         let mut first = None;
         for cluster in clusters_before(display, point, at) {
             first.get_or_insert((cluster.offset, cluster.column));
-            clusters += 1;
             bytes += cluster.text.len();
+            // A placeholder is one step, to its fold's start (ADR 0229, 5).
+            clusters += usize::from(!hidden::is_later_piece(display, &cluster));
         }
         if !budget.spend(bytes + SEEK_COST) {
             return Ok(at);
@@ -426,7 +449,8 @@ fn walk_backward(
             return Ok(at);
         };
         if clusters >= count {
-            let mut window = clusters_before(display, point, at);
+            let mut window = clusters_before(display, point, at)
+                .filter(|cluster| !hidden::is_later_piece(display, cluster));
             let target = window.nth(clusters - count);
             return Ok(target.map_or(at, |cluster| cluster.offset));
         }

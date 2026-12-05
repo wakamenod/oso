@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f459f3960361f7559a33ae1bd956ca364bc45b28e95fc322dadb437a96014da7 # shrinks to (text, folds) = ("日  \nb 日\n ", [(8, 7, 0), (10, 12, 0)]), n = 10

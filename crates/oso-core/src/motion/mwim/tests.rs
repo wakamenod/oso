@@ -114,7 +114,14 @@ fn c_e_goes_between_the_code_end_and_the_line_end() {
     let press = |from: usize, n: isize| {
         let mut selection = Selection::at(from);
         let budget = &mut WalkBudget::new();
-        toggle_line_end(&display, &mut selection, n, Some(&highlights), budget);
+        toggle_line_end(
+            &display,
+            &mut selection,
+            n,
+            super::MwimLines::Buffer,
+            Some(&highlights),
+            budget,
+        );
         selection.cursor
     };
     // Two stops, as mwim's: the code's end, then the line's, then the code's again.

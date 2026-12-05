@@ -68,18 +68,30 @@ impl DisplaySnapshot {
         if fold.range.start < at || self.tab_map.to_tab_point(fold.range.start).row != line {
             return None;
         }
-        let run = self.folds.run_at(fold.range.start, false)?;
+        let (range, placeholder) = self.run_of(fold.range.start, false)?;
+        Some(Run {
+            range,
+            placeholder,
+            cells: cells_of(placeholder),
+        })
+    }
+
+    /// The run of hidden text that holds or starts at `offset`, or, if `ending`, the one that
+    /// holds the byte before it: folds that touch joined, its ends on clusters' starts, as it
+    /// shows behind one placeholder (ADR 0229). O(log f) plus the folds in the run.
+    pub(crate) fn hidden_run(&self, offset: usize, ending: bool) -> Option<Range<usize>> {
+        self.run_of(offset, ending).map(|(range, _)| range)
+    }
+
+    fn run_of(&self, offset: usize, ending: bool) -> Option<(Range<usize>, &str)> {
+        let run = self.folds.run_at(offset, ending)?;
         // Text that an edit joined to a fold's edge into one cluster hides with it.
         let start = self.tab_map.cluster_at(run.range.start).0;
         let end = match self.tab_map.cluster_at(run.range.end) {
             (start, _) if start == run.range.end => start,
             (_, end) => end,
         };
-        Some(Run {
-            range: start..end,
-            placeholder: run.placeholder,
-            cells: cells_of(run.placeholder),
-        })
+        Some((start..end, run.placeholder))
     }
 
     /// The segment that starts at `start`, a cluster's start that shows, at display column

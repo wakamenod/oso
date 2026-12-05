@@ -67,7 +67,7 @@ fold (Emacs 32, `emacs -Q`, synthetic text), or through the rope. What counts by
 then: the modeline's line and column, the gutter's numbers, `move-to-column`, tab stops,
 paragraphs, sentences, defuns found by their lines, `transpose-lines` and `transpose-chars` at
 a line's end, a review's rows and a pair's map of lines, and the agent channel's and the dev
-socket's rows and points. What goes by display lines stays so: `C-n`, `C-p`, `C-a`, `C-e`,
+socket's rows and points. What goes by display lines stays so: `C-n`, `C-p`, `<home>`, `<end>`,
 clicks, the current line's band and diagnostics' marks on rows.
 
 The placeholder's characters are display clusters of a new `CellKind::Placeholder`, which the
@@ -158,8 +158,17 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
 - `C-n` and `C-p` move by display lines: from a folded heading to the next visible line, from
   the line after a fold to its row. The goal column counts the placeholder's cells: a column on
   them goes to the fold's start, its last one to its end, one past them into the text after.
-- `C-e` goes to the end of the row, the fold's end; `C-a` to its start. Org's `org-end-of-line`
-  goes to the fold's start instead: step 10.
+- `<end>` goes to the end of the row, the fold's end; `<home>` to its start.
+- `C-e` and `C-a` go as mwim does: it reads the line through the mode's line functions, then
+  Emacs's point adjustment takes point out of a fold (Emacs 32, Org 9.8.10, `emacs -Q --batch`,
+  synthetic text). Outside Org, `end-of-line` and `beginning-of-line` read buffer lines, hidden
+  text and all: `C-e` on a folded heading goes to the fold's start, and again stays there;
+  from the fold's end it goes to the end of the code after it, then the line's end. `C-a` from
+  the fold's end goes into the fold's first line, so to the fold's start, then the heading's
+  start; from text after the fold, to the fold's end. In Org, `org-end-of-line` on a folded
+  heading goes to the fold's start from anywhere on its row, and `org-beginning-of-line` to the
+  heading's start, for every `org-special-ctrl-a/e`; the special keys' heading and tag stops are
+  step 10's. Which lines mwim reads is the mode's (`MwimLines`).
 - `kill-line` at a fold's start kills to the end of the row, the hidden text with it.
 - After each command, a cursor that any other command left inside a fold, a jump such as
   `goto-line`, xref, `M-g n` or a diagnostic, shows that fold for good, as Org's
@@ -316,3 +325,13 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
 - The test of 9b-2 that edited under folds passed the rope's rebuilt chunks to the folds as the
   replaced range, so no fold lived through its edit; it now passes the replaced range, as a
   buffer's edit does.
+
+### Motion over placeholders, after the replacements
+
+- A placeholder's first cluster stands for the hidden run it shows, folds that touch joined, and
+  its later clusters for nothing: they sit at the run's end. `C-f`, `C-b`, a count of them, and
+  the code's end that `C-e` finds take a placeholder as one step, through `motion::hidden`, so
+  no stop is inside a fold, whatever the placeholder's clusters. Before, `C-f` and `C-e` from a
+  fold's start landed inside it, and `C-b` from its end stayed there.
+- A trailing blank hidden at the end of a fold's text is not read for `C-e`'s code end: the
+  code ends at the fold's edge where Emacs's would end before the blank and be adjusted out.
