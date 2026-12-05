@@ -1,0 +1,14 @@
+#+PROPERTY: header-args:sh :tangle lang.txt
+* H
+:PROPERTIES:
+:header-args: :tangle generic.txt
+:END:
+#+begin_src sh
+sh block
+#+end_src
+#+begin_src text
+text block
+#+end_src
+#+begin_src SH
+upper-case language
+#+end_src

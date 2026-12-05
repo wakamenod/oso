@@ -1,0 +1,15 @@
+#+begin_src sh :tangle run.sh :shebang #!/bin/sh
+echo first
+#+end_src
+#+begin_src sh :tangle run.sh :shebang #!/bin/zsh
+echo second
+#+end_src
+#+begin_src sh :tangle quoted.sh :shebang "#!/usr/bin/env bash" :padline no
+echo quoted
+#+end_src
+#+begin_src sh :tangle later.sh
+echo before
+#+end_src
+#+begin_src sh :tangle later.sh :shebang #!/bin/sh
+echo after
+#+end_src

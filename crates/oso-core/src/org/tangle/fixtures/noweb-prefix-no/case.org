@@ -1,0 +1,14 @@
+#+NAME: two-lines
+#+begin_src sh
+a
+b
+#+end_src
+#+begin_src sh :tangle out.txt :noweb yes :noweb-prefix no
+  x <<two-lines>> y
+#+end_src
+#+begin_src sh :tangle nil.txt :noweb yes :noweb-prefix nil
+# <<two-lines>>
+#+end_src
+#+begin_src sh :tangle yes.txt :noweb yes :noweb-prefix yes
+# <<two-lines>>
+#+end_src

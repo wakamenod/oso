@@ -1,0 +1,15 @@
+#+PROPERTY: header-args :tangle all.txt
+#+begin_src text
+#+end_src
+#+begin_src text
+after empty
+#+end_src
+#+begin_src text :tangle no
+not tangled
+#+end_src
+#+begin_src text :tangle "no"
+quoted no
+#+end_src
+#+begin_src
+no language
+#+end_src

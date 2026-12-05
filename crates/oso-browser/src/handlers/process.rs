@@ -79,13 +79,18 @@ const MOCK_KEYCHAIN: &str = "use-mock-keychain";
 /// Features oso turns off: the media router looks for devices on the local network, which
 /// macOS asks the person about, Web Serial lists Bluetooth serial ports, which reaches
 /// Bluetooth (ADR 0206, "Bluetooth"), and WebUSB and WebHID reach devices oso's browser has no
-/// use for (ADR 0206, "Devices and the local network").
+/// use for (ADR 0206, "Devices and the local network"). The rest reach Google with no page
+/// asking (ADR 0206, "What CEF reaches on its own"): a preconnect to the default search engine,
+/// the network time query, and AI Mode's eligibility check.
 const DISABLED_FEATURES: &[&str] = &[
     "MediaRouter",
     "DialMediaRouteProvider",
     "WebSerialAPI",
     "WebUSB",
     "WebHID",
+    "PreconnectToSearch",
+    "NetworkTimeServiceQuerying",
+    "AimEnabled",
 ];
 
 /// The page APIs oso takes out of Blink: Web Bluetooth, and digital credentials, whose

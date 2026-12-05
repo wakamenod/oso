@@ -254,4 +254,41 @@ pub enum Highlight {
     /// One of a terminal's 16 colors, 0 to 15, in a terminal's copy (ADR 0203, step 3): drawn in
     /// the theme's `terminal-color-N`. Only the host gives these; no parser does.
     Terminal(u8),
+    /// An Org heading's title, by its level, 1 to 8 (ADR 0228): a deeper heading takes the
+    /// level its depth comes to when the eight repeat, as Org's level faces do.
+    OrgHeading(u8),
+    /// What Org says of the text rather than in it, drawn dim: `#+KEY:` lines, block and
+    /// drawer lines with their header arguments, and the markers, stars, brackets and link
+    /// targets around Org's text.
+    OrgMeta,
+    /// The value of an Org document's `#+title:`.
+    OrgTitle,
+    /// The key of a property in an Org drawer, `:KEY:`.
+    OrgProperty,
+    /// Org's `=verbatim=` text.
+    Verbatim,
+    /// Org's `~code~` text.
+    Code,
+    /// Org's `*strong*` text, drawn in bold.
+    Strong,
+    /// Org's `/emphasis/`, drawn in italic.
+    Emphasis,
+    /// Org's `_underlined_` text.
+    Underline,
+    /// Org's `+struck+` text, drawn dim until the renderer strikes text through.
+    Strike,
+    /// A list item's bullet in Org.
+    Bullet,
+    /// An Org table's row.
+    Table,
+    /// An Org heading's `TODO`.
+    Todo,
+    /// An Org heading's `DONE`.
+    Done,
+    /// An Org heading's tags, `:a:b:`.
+    Tag,
+    /// An Org timestamp, `<2026-12-05 Sat>` or `[2026-12-05 Sat]`.
+    Date,
+    /// A list item's checkbox in Org, `[ ]`, `[X]` or `[-]`.
+    Checkbox,
 }

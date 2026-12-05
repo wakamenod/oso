@@ -1,0 +1,30 @@
+* COMMENT hidden
+#+NAME: hidden
+#+begin_src text
+from a comment
+#+end_src
+* Visible
+#+begin_src text :noweb-ref hidden
+from noweb-ref
+#+end_src
+#+NAME: MixedCase
+#+begin_src text
+case
+#+end_src
+#+NAME: spaced name
+#+caption: a caption
+#+begin_src text
+spaced
+#+end_src
+* Archived :ARCHIVE:
+#+NAME: archived
+#+begin_src text
+archived block
+#+end_src
+* Out
+#+begin_src text :tangle out.txt :noweb yes
+<<hidden>>
+<<mixedcase>>
+<<spaced name>>
+<<archived>>
+#+end_src

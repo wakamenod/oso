@@ -1,0 +1,9 @@
+#+begin_src text :tangle z.txt
+z1
+#+end_src
+#+begin_src text :tangle a.txt
+a1
+#+end_src
+#+begin_src text :tangle z.txt
+z2
+#+end_src

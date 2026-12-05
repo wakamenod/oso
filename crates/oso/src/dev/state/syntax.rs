@@ -15,7 +15,16 @@ pub(super) fn has_syntax(highlights: &Highlights) -> bool {
         code(highlight)
             || matches!(
                 highlight,
-                Highlight::String | Highlight::Heading | Highlight::Link | Highlight::Markup
+                Highlight::String
+                    | Highlight::Heading
+                    | Highlight::Link
+                    | Highlight::Markup
+                    // Org's (ADR 0228).
+                    | Highlight::OrgHeading(_)
+                    | Highlight::OrgMeta
+                    | Highlight::Strong
+                    | Highlight::Verbatim
+                    | Highlight::Code
             )
     })
 }

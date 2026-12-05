@@ -246,7 +246,7 @@ struct Contiguous {
 impl Contiguous {
     fn new(language: Language, text: &str) -> Self {
         let mut parser = Parser::new();
-        parser.set_language(&language.grammar()).unwrap();
+        parser.set_language(&language.grammar().unwrap()).unwrap();
         let tree = parser.parse(text, None).unwrap();
         Self { parser, tree }
     }

@@ -45,6 +45,11 @@ impl App {
         if !self.page_has_keyboard() {
             return true;
         }
+        // The key goes to the page or to oso's command for it, either way work for CEF it may
+        // not ask the pump for (ADR 0206, B2).
+        if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
+            engine.nudge();
+        }
         if child.composing {
             return false;
         }

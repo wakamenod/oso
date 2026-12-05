@@ -1,0 +1,36 @@
+#+title: nested JSON
+#+PROPERTY: header-args :tangle no
+* Rules
+#+NAME: rule-a
+#+begin_src json
+{
+  "description": "a",
+  "items": []
+}
+#+end_src
+#+NAME: rule-b
+#+begin_src json
+{
+  "description": "b",
+  "items": []
+}
+#+end_src
+#+NAME: rules
+#+begin_src json :noweb yes
+<<rule-a>>,
+<<rule-b>>
+#+end_src
+* File
+#+begin_src json :tangle ~/.config/app/settings.json :mkdirp yes :noweb yes
+{
+    "groups": [
+        {
+            "options": {
+                "rules": [
+                    <<rules>>
+                ]
+            }
+        }
+    ]
+}
+#+end_src

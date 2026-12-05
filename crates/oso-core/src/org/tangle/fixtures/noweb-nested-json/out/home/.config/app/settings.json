@@ -1,0 +1,18 @@
+{
+    "groups": [
+        {
+            "options": {
+                "rules": [
+                    {
+                      "description": "a",
+                      "items": []
+                    },
+                    {
+                      "description": "b",
+                      "items": []
+                    }
+                ]
+            }
+        }
+    ]
+}
