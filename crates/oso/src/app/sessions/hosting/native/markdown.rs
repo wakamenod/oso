@@ -13,7 +13,9 @@
 //!   opened again.
 //! - At most [`MAX_OPEN`] replies are open at once, of every session, and at most
 //!   [`MAX_WAITING`] wait, the newest first; the oldest past that keep the faces they
-//!   are drawn with. They share the
+//!   are drawn with. A slice of earlier turns, drawn after newer rows (`past`), asks for its
+//!   replies after those that wait, while there is room; a row that waits to be drawn is not
+//!   asked for. They share the
 //!   schedule's documents with a review's sides: a full schedule makes them wait a second. A
 //!   reply on screen as it opens ranks as shown; the others go after buffers no window shows.
 //!   The worker's own limits (ADR 0111) bound its time: a reply that fails, too slow or with a
@@ -67,6 +69,9 @@ const FULL_WAIT: Duration = Duration::from_secs(1);
 pub(super) struct Marks {
     /// Rows drawn since the app last looked.
     drawn: Vec<usize>,
+    /// Rows of its earlier turns a slice drew since, the newest first: asked for after those
+    /// that wait (ADR 0207).
+    earlier: Vec<usize>,
     /// Replies drawn while they streamed: opened once whole.
     streaming: Vec<usize>,
     /// The key each reply waits or is open under.
@@ -95,6 +100,16 @@ impl Marks {
         if self.drawn.last() != Some(&row) {
             self.drawn.push(row);
         }
+    }
+
+    /// Row `row`, of earlier turns, was drawn by a slice of them, after newer ones: what was
+    /// asked for it is stale, and it is asked for after the replies that wait.
+    pub(super) fn drawn_earlier(&mut self, row: usize) {
+        if let Some(key) = self.keys.remove(&row) {
+            self.stale.push(key);
+        }
+        self.highlighted.remove(&row);
+        self.earlier.push(row);
     }
 }
 
@@ -149,6 +164,16 @@ impl fmt::Debug for Replies {
 }
 
 impl Replies {
+    /// Asks for reply `row` of session `session`, of earlier turns drawn after newer ones, to be
+    /// highlighted after those that wait, if there is room.
+    fn ask_later(&mut self, session: SessionKey, marks: &mut Marks, row: usize) {
+        if self.waiting.len() < MAX_WAITING {
+            self.next += 1;
+            marks.keys.insert(row, self.next);
+            self.waiting.push_back((session, row, self.next));
+        }
+    }
+
     /// Asks for reply `row` of session `session` to be highlighted, the newest first.
     fn ask(&mut self, session: SessionKey, marks: &mut Marks, row: usize) {
         self.next += 1;
@@ -171,10 +196,17 @@ impl Replies {
                     opener.close(key);
                 }
             }
+            let rows = native.rows.rows();
+            // A slice's, older than any drawn before it, go after those that wait.
+            let asks = asking && !marks.lost();
+            for row in std::mem::take(&mut marks.earlier) {
+                if asks && rows.get(row).and_then(highlightable).is_some() {
+                    self.ask_later(*session, marks, row);
+                }
+            }
             if marks.drawn.is_empty() && marks.streaming.is_empty() {
                 continue;
             }
-            let rows = native.rows.rows();
             let mut drawn = std::mem::take(&mut marks.drawn);
             drawn.sort_unstable();
             drawn.dedup();
@@ -235,9 +267,12 @@ impl Replies {
             MAX_WAITING.saturating_sub(self.waiting.len())
         };
         let marks = &mut native.markdown;
+        let earlier = &native.earlier;
         let rows = native.rows.rows().iter().enumerate().rev();
+        // One that waits to be drawn is asked for once it is.
         let asked: Vec<usize> = rows
             .filter(|(row, at)| highlightable(at).is_some() && !marks.highlighted.contains(row))
+            .filter(|(row, _)| !earlier.waits(*row))
             .map(|(row, _)| row)
             .take(room)
             .collect();

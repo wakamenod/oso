@@ -113,6 +113,7 @@ pub(in crate::app::sessions::hosting::native) fn native(buffer: BufferId) -> Nat
         not_resumed: None,
         may_have_gone_on: false,
         stopped_past: super::super::stopped::StoppedPast::None,
+        earlier: Default::default(),
     }
 }
 
@@ -560,4 +561,36 @@ fn at_most_a_few_are_open_the_newest_first_and_the_oldest_past_the_bound_stay_pl
         Some(MAX_WAITING + 9)
     );
     assert_eq!(waiting.back().map(|(_, row, _)| *row), Some(10));
+}
+
+#[test]
+fn replies_a_slice_of_earlier_turns_draws_are_asked_for_after_those_that_wait() {
+    use super::super::past::{draw_newest, draw_slice};
+    let mut s = setup();
+    // Nothing is opened: what waits is looked at.
+    s.natives.replies.opener = None;
+    s.sync(true);
+    let native = s.natives.map.get_mut(&SESSION).expect("session");
+    for n in 0..4 {
+        let _ = native
+            .rows
+            .apply(parse(whole(&format!("m{n}"), REPLY).as_bytes()));
+    }
+    // The newest at once; the others wait, and are not asked for.
+    draw_newest(&mut s.editor, native, 0, 0, Some(1));
+    assert!(native.earlier.waits(2));
+    s.sync(true);
+    let waiting = |s: &Setup| -> Vec<usize> {
+        (s.natives.replies.waiting.iter())
+            .map(|(_, row, _)| *row)
+            .collect()
+    };
+    assert_eq!(waiting(&s), [3]);
+    // A slice's go after them, the newest first.
+    let native = s.natives.map.get_mut(&SESSION).expect("session");
+    while !native.earlier.is_empty() {
+        draw_slice(&mut s.editor, native, &mut 1);
+    }
+    s.sync(true);
+    assert_eq!(waiting(&s), [3, 2, 1, 0]);
 }

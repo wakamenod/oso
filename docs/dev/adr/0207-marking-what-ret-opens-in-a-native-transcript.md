@@ -1,6 +1,6 @@
 # 0207. Marking what RET opens in a native transcript
 
-- Status: Proposed
+- Status: Proposed; "Resumed turns drawn in slices, as amended" (2026-12-05)
 - Date: 2026-11-30
 
 ## Context
@@ -118,3 +118,50 @@ remember the pick; paths underlined, addresses not (below).
   which would then be remembered.
 - **Find the marks as a frame is drawn,** only for the rows in view: no cost for rows never
   seen, but a scan each frame, and the renderer reads highlights, not replies.
+
+## Resumed turns drawn in slices, as amended
+
+Amended on 2026-12-05, the author's choice through the space's orchestrator. "Consequences" above
+left resuming a session to draw its earlier turns, up to 8 MiB, in one event, and named drawing
+them in slices as a follow-up. Measured, that event held the UI thread for 67 to 94 ms. Almost
+all of it is drawing the rows: their Markdown walked and drawn (55 to 60 ms, the marks about 5 ms
+of it on replies that name paths and addresses) and the text put in the buffer (19 to 28 ms).
+Reading the rows, wrapping and laying out the frame cost under a millisecond. Laying the marks in
+slices alone would have left about 60 ms, so the rows themselves are drawn in slices.
+
+- **The event that brings them** draws the note before them and the newest rows, until 256 KiB
+  of their replies are read or of their text drawn, at least one row: a reply of up to `wire`'s
+  1 MiB costs what a live one drawn whole does. The rows before those take no bytes in the buffer
+  yet.
+- **After each event,** one more slice of that size is drawn, the newest rows that wait first,
+  put before what is drawn of them in one change of the buffer. Sessions a window shows go first,
+  then the others; a frame is asked for while any row waits, so the next event comes.
+- **A row that waits and changes** (its turn opens, or a result lands on its call, part 5b of ADR
+  0165) is drawn at once where it is; its slice draws it again, as it was. A row added while
+  others wait goes after them, as always.
+- **`RET`** reads the line point is on, as above, never the marks drawn: any row that is in the
+  buffer opens what it marks. A row that waits has no bytes for point to be on.
+- **Highlighting** (ADR 0165, part 2g): a slice's whole replies are asked for after those that
+  wait, the newest first, while fewer than 256 wait; a row that waits is never asked for. So the
+  newest replies keep going first, and the oldest are the ones left as drawn past the bound.
+- **Tables** of earlier turns are drawn for the width the newest first, so past ADR 0165's
+  131,072 cells it is the older replies' tables that stay as written, until drawn for a width.
+- **The trade-off** (the author's): until the last slice, about half a second at 8 MiB, the older
+  turns are not in the buffer yet. The note before them stands right above the newest; `C-s`,
+  `M-s l` and the agent channel's `text` see only what is drawn so far.
+- **Measured** (release, this Mac, loaded; a synthetic transcript of 8.1 MiB, 1000 turns, each a
+  short message and a reply of about 8 KiB naming paths, addresses and inline code, with lists
+  and fences; a 64 by 120 window that wraps; p50 of 7 in each of four runs), from the rows read
+  to the frame laid out: in one event before, 67 to 94 ms; now 3.1 to 5.8 ms for the event that
+  brings them, with the slice drawn after it, and 2.9 to 6.5 ms at most for each of the 31 slices
+  after that. The text drawn in slices is the text drawn in one event, byte for byte.
+
+### Changes to accepted ADRs
+
+- **ADR 0165, part 5a, "Rows":** "The rows added are drawn in one change of the buffer" becomes:
+  they are drawn in slices, as above.
+- **ADR 0165, "The look: Markdown", "A resume's rows, once":** "Past one frame at the bound, once a resume:
+  accepted" no longer holds: no event draws more than a slice, or one reply.
+- **ADR 0165, "The look: tables", "Earlier turns are put in at once, so past 131,072 cells a
+  reply's tables are as written":** they are drawn the newest first, so it is the older replies' tables that are as
+  written.
