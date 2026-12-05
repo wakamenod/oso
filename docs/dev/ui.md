@@ -1321,7 +1321,7 @@ step 3):
   the scope are highlighted as isearch's are.
 - At each match: `y`/`SPC` replace, `n`/`DEL` skip, `!` the rest, `.` this one and end, `,` this
   one and stay, `^` back, `u` undo the last replacement, `q`/`RET` end, `?` the keys. `C-g` ends
-  it keeping what it replaced, and any other key ends it and runs.
+  it keeping what it replaced, and any other key, or text, ends it and runs.
 - The whole session undoes as one step.
 - `C-M-%` replaces a regexp's matches, in the `regex` crate's syntax, one line at a time, with
   `$1`, `${name}` and `$0` in the replacement. A regexp that does not compile keeps the prompt

@@ -1,6 +1,6 @@
 //! Scenario tests of query-replace through the [`Dispatcher`] (ADR 0037, ADR 0113): its two
-//! prompts, its answers' keymap in place of the others, a key it does not bind ending it and
-//! then running, `C-g`, and a read-only buffer refused before any prompt.
+//! prompts, its answers' keymap in place of the others, a key it does not bind or text ending
+//! it and then running, `C-g`, and a read-only buffer refused before any prompt.
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -192,4 +192,47 @@ fn the_first_string_counts_in_the_buffer_the_replace_begins_in() {
     assert!(editor.replace().is_none());
     assert_eq!(kept_messages(&editor).pop().as_deref(), Some(REFUSED));
     assert_eq!(editor.last_replace(false), None);
+}
+
+/// Text right after `M-%`, and an input method's composition and commit, go into the prompts
+/// as keys do (ADR 0069, ADR 0113).
+#[test]
+fn its_prompts_take_typed_and_committed_text() {
+    let (mut d, mut editor) = at("ab ab\n", &[0]);
+    send(&mut d, &mut editor, "M-%");
+    d.insert_text(&mut editor, "ab");
+    send(&mut d, &mut editor, "RET");
+    d.begin_composition(&mut editor);
+    d.commit_text(&mut editor, "日本");
+    send(&mut d, &mut editor, "RET");
+    assert!(echo(&editor).starts_with("Query replacing ab with 日本:"));
+    send(&mut d, &mut editor, "y");
+    assert_eq!(text(&editor), "日本 ab\n");
+}
+
+/// Text its answers do not take, an input method's commit or Dictation's, ends the session
+/// and then goes in, as a key they do not bind does, and as in Emacs; it was dropped, and the
+/// session went on.
+#[test]
+fn text_ends_it_and_goes_in() {
+    let (mut d, mut editor) = at("ab ab ab\n", &[0]);
+    send(&mut d, &mut editor, "M-% a b RET x RET y");
+    assert_eq!(text(&editor), "x ab ab\n");
+    d.commit_text(&mut editor, "語");
+    assert!(editor.replace().is_none(), "the commit ended it");
+    assert_eq!(text(&editor), "x ab語 ab\n", "and went in where it stood");
+    assert_eq!(
+        kept_messages(&editor).pop().as_deref(),
+        Some("Replaced 1 occurrence")
+    );
+
+    let (mut d, mut editor) = at("ab ab\n", &[0]);
+    send(&mut d, &mut editor, "M-% a b RET x RET");
+    d.insert_text(&mut editor, "yz");
+    assert!(editor.replace().is_none(), "the text ended it");
+    assert_eq!(
+        text(&editor),
+        "abyz ab\n",
+        "and went in, with no answer taken"
+    );
 }

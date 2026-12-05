@@ -121,7 +121,9 @@ coordinator.
 
   `E` (edit the replacement), `C-r` (recursive edit) and the multi-buffer `Y` and `N` come later.
 - **Any other key ends the session where it is, and then runs as it would have,** as in isearch
-  (ADR 0082) and in Emacs.
+  (ADR 0082) and in Emacs. So does text no key typed, such as an input method's commit or
+  Dictation's: it ends the session and then goes in where the session stood (fixed 2026-12-05;
+  it was dropped, and the session went on).
 - **`C-g` ends it too, keeping what was replaced,** as Emacs does. It is `Quit::Replace` in
   `Editor::quit`, after isearch's steps and before the extra cursors.
 - **It starts at the primary cursor and goes forward, without wrapping,** as Emacs. When it ends,
