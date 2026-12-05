@@ -52,3 +52,22 @@ fn the_build_script_gives_zig_build_that_environment() {
     assert!(zig_build.contains("command.env_remove(name)"));
     assert!(zig_build.contains("command.env(name, value)"));
 }
+
+/// A change to the environment changes the library, so the archive cached for the old one must
+/// not be taken (`build/archive_cache.rs`).
+#[test]
+fn the_archive_s_key_reads_this_module() {
+    let build = include_str!("../../../../build.rs");
+    let files = build
+        .split("const KEY_FILES: ")
+        .nth(1)
+        .and_then(|rest| rest.split("];").next())
+        .expect("build.rs has KEY_FILES");
+    assert!(files.contains("\"build/zig_git.rs\""), "{files}");
+    let key = build
+        .split("fn cache_key(")
+        .nth(1)
+        .and_then(|rest| rest.split("\nfn ").next())
+        .expect("build.rs has cache_key");
+    assert!(key.contains("for name in KEY_FILES"));
+}
