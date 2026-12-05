@@ -507,7 +507,7 @@ impl App {
                 }
             }
             if !failed.is_empty() || engine.pages.iter().any(|page| page.agent.is_some()) {
-                engine.keep_going();
+                engine.nudge();
             }
         }
         for buffer in failed {

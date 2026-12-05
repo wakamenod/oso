@@ -356,9 +356,13 @@ impl App {
     }
 
     /// The person's key, input method event, wheel turn or mouse button came: CEF, if it is to
-    /// start, waits for input to pause (B5c).
+    /// start, waits for input to pause (B5c); if it runs, its pump's fallback is short again.
     pub(in crate::app) fn note_browser_input(&mut self) {
         self.browser.input_at = Some(Instant::now());
+        // A key may go to a page's own view, which gives CEF work it may not ask for (B2).
+        if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
+            engine.nudge();
+        }
     }
 
     /// When the loaded CEF may start.
@@ -429,7 +433,10 @@ impl App {
             }
         });
         let (schedule, waker) = (pump.clone(), self.waker.clone());
-        let asks = self.browser.engine.borrow().times.asks.clone();
+        let (asks, asked_now) = {
+            let engine = self.browser.engine.borrow();
+            (engine.times.asks.clone(), engine.fallback.work_now())
+        };
         let Loaded {
             framework,
             settings,
@@ -450,6 +457,7 @@ impl App {
                 &settings,
                 move |delay| {
                     asks.asked(delay);
+                    asked_now.asked(delay);
                     schedule.schedule(delay);
                 },
                 move |event| {

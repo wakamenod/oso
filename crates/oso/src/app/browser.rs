@@ -52,6 +52,7 @@ mod pages;
 mod popups;
 mod probe;
 mod profile;
+mod pump;
 mod questions;
 mod refusals;
 mod shots;
@@ -63,7 +64,6 @@ mod world;
 
 use std::cell::RefCell;
 use std::rc::Rc;
-use std::time::Duration;
 
 use oso_browser::{Cef, Event, PageId};
 use oso_core::editor::BrowserRequest;
@@ -78,10 +78,6 @@ pub(in crate::app) use agent::is_remembered_file;
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
 pub(super) use start::Loaded;
-
-/// The longest the pump waits between calls while a page is open, as cefclient does (ADR 0206).
-/// With no page, CEF is called only when it asks (B2): a call can hold the main thread 10 ms.
-const PUMP_FALLBACK: Duration = Duration::from_millis(1000 / 30);
 
 /// How the echo area says what a page or Brave opens: `Shown`, as the browser's own commands
 /// say it, or `Withheld`, out of what the channel reads, for an address out of a buffer withheld
@@ -216,6 +212,8 @@ struct Engine {
     pages: Vec<Page>,
     /// How long each `cef_do_message_loop_work` took (E4).
     times: times::PumpTimes,
+    /// How long the pump may wait for its next call while a page is open (B2).
+    fallback: pump::Fallback,
     /// The page oso gave the keyboard, if any (B3a).
     focus: Option<PageId>,
     /// The extensions this start of CEF loaded, kept from removal while it runs (B5).
@@ -253,39 +251,6 @@ enum Phase {
 }
 
 impl Engine {
-    /// The pump's work: lets CEF work, then takes out the views of pages that close.
-    fn work(&mut self) {
-        let Some(cef) = &self.cef else {
-            return;
-        };
-        let call = self.times.starting();
-        let started = std::time::Instant::now();
-        cef.do_work();
-        self.times.record(&call, started.elapsed());
-        self.take_out_closing();
-        self.keep_going();
-    }
-
-    /// While a page is open, the pump runs again within [`PUMP_FALLBACK`] even if CEF asks
-    /// nothing; with none, only when CEF asks.
-    fn keep_going(&self) {
-        let open = self.pages.iter().any(|page| page.id.is_some());
-        if let Some(pump) = self.pump.as_ref().filter(|_| open) {
-            pump.schedule(PUMP_FALLBACK);
-        }
-    }
-
-    /// Drops the views of the pages CEF closes, which takes them out of the window: their
-    /// `OnBeforeClose` follows (E1).
-    fn take_out_closing(&mut self) {
-        let Some(cef) = &self.cef else {
-            return;
-        };
-        for closing in cef.closing() {
-            self.take_out(closing);
-        }
-    }
-
     /// CEF closed `id`: its page has no browser any more, and goes with a buffer that has. The
     /// buffer of a page that closed by itself, which oso did not ask, as a new window does with
     /// `window.close()` (B4e-2).
@@ -316,7 +281,13 @@ impl App {
             Told::Extensions(checked) => self.browser_extensions_checked(&checked),
             Told::Install(event) => self.browser_install_event(event),
             Told::Loaded(loaded) => self.browser_loaded(*loaded),
-            Told::Cef(event) => self.cef_told(event),
+            Told::Cef(event) => {
+                // CEF is at work: the pump's fallback is short again (B2).
+                if let Ok(mut engine) = self.browser.engine.try_borrow_mut() {
+                    engine.nudge();
+                }
+                self.cef_told(event);
+            }
             Told::Shot(decoded) => self.page_shot_decoded(*decoded),
             Told::PageText(built) => self.page_text_built(built.map(|built| *built)),
             Told::AgentRead(done) => self.agent_read_done(*done),

@@ -48,6 +48,8 @@ impl Cef {
 
     /// The waiting download `id`'s callback, no longer waiting.
     fn take_waiting(&self, id: u32) -> Option<*mut crate::capi::cef_before_download_callback_t> {
+        // CEF gets the answer next, its work.
+        self.gave_work();
         let mut pages = self.hooks.pages();
         let at = pages
             .downloads
