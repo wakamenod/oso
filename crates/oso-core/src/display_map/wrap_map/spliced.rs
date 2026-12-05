@@ -12,7 +12,7 @@
 use super::breaks::{Cluster, Rows};
 use super::indent::LineIndent;
 use super::{WrapSnapshot, buffer_end, line_end};
-use crate::display_map::{DisplayCluster, DisplayPoint, DisplaySnapshot, Preedit};
+use crate::display_map::{CellKind, DisplayCluster, DisplayPoint, DisplaySnapshot, Preedit};
 
 /// One row of a line laid out with a preedit in it.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,9 +51,12 @@ impl WrapSnapshot {
         let len = preedit.text().len();
         // Offsets past the cursor move by the preedit's length, and its clusters take the
         // offsets between, so that the rules see one text.
-        let before = display
-            .clusters(start)
-            .take_while(move |cluster| cluster.offset < cursor);
+        // A placeholder's clusters after its first are at the fold's end, before a cursor
+        // there (ADR 0229).
+        let before = display.clusters(start).take_while(move |cluster| {
+            cluster.offset < cursor
+                || (cluster.offset == cursor && cluster.kind == CellKind::Placeholder)
+        });
         let composed = preedit
             .clusters_from(at.column, 0)
             .map(move |cluster| DisplayCluster {
@@ -101,7 +104,10 @@ impl WrapSnapshot {
     /// From the cursor's own row then.
     fn spliced_start(&self, display: &DisplaySnapshot, cursor: usize) -> usize {
         let from = self.rewrap_start(display, cursor);
-        let own = self.row_span(display, self.row_of(display, cursor)).0;
+        // Not a row that starts inside a placeholder, whose column is not its offset's
+        // (ADR 0229, 7).
+        let own_row = self.outside_placeholder(self.row_of(display, cursor));
+        let own = self.row_span(display, own_row).0;
         let column = |offset| display.offset_to_display_point(offset).column;
         let mut row = self.row_of(display, from);
         let mut at = from;

@@ -82,6 +82,11 @@ struct Row {
     continues: bool,
     /// Whether it holds a tab, whose cells depend on its column modulo the tab width.
     tabs: bool,
+    /// The cells of a fold's placeholder it starts with before its offset's column: a row
+    /// that starts inside a placeholder starts at the fold's end, where the placeholder's
+    /// clusters after its first are, but on the cell where it broke (ADR 0229, 7). No rewrap
+    /// starts at such a row, as its column is not its offset's, nor joins old rows there.
+    back: u8,
 }
 
 /// An item of the tree.
@@ -372,7 +377,9 @@ impl WrapSnapshot {
                     start: offset,
                     end: offset + this.len as usize,
                     line: start.lines + ended,
-                    column: display.offset_to_display_point(offset).column,
+                    // Inside a placeholder, before its offset's column (ADR 0229, 7).
+                    column: (display.offset_to_display_point(offset).column)
+                        .saturating_sub(usize::from(this.back)),
                     continues: this.continues,
                 }
             }
@@ -403,6 +410,29 @@ impl WrapSnapshot {
                 let row = self.row(display, row);
                 (row.start, row.end, row.continues)
             }
+        }
+    }
+
+    /// `row`, or the row before it while it starts inside a fold's placeholder, where its
+    /// column is not its offset's: the first row a rewrap may start at (ADR 0229, 7). The
+    /// line's first row never does, so this ends.
+    pub(super) fn outside_placeholder(&self, row: usize) -> usize {
+        let mut row = row;
+        while row > 0 && self.back_of(row) > 0 {
+            row -= 1;
+        }
+        row
+    }
+
+    /// The cells view row `row` starts before its offset's column, inside a placeholder.
+    fn back_of(&self, row: usize) -> u8 {
+        let mut cursor = self.tree.cursor::<(ViewRows, Start)>();
+        cursor.seek(&ViewRows(row), Bias::Right);
+        match cursor.item() {
+            Some(WrapItem::Rows(rows)) => rows
+                .get(row - cursor.start().1.rows)
+                .map_or(0, |row| row.back),
+            _ => 0,
         }
     }
 
@@ -438,5 +468,7 @@ pub(crate) fn rows_at_most(display: &DisplaySnapshot, columns: usize, most: usiz
     RowStream::new(display, 0, fit).take(most).count().max(1)
 }
 
+#[cfg(test)]
+mod fold_tests;
 #[cfg(test)]
 mod tests;

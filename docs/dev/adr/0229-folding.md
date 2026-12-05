@@ -74,7 +74,9 @@ The placeholder's characters are display clusters of a new `CellKind::Placeholde
 renderer draws in the `fold-placeholder` face. A fold's start is at the placeholder's first
 cell and its end just after it, as a cluster of several cells is: a column on the placeholder
 gives its start, or past its first cell its end with `Bias::Right`. An empty placeholder takes
-no column, and its column gives the fold's end. Where the cursor at a fold's end draws is
+no column, and its column gives the fold's end, but at a display line's column 0, which gives
+the line's start, as every line's does. The placeholder's first cluster is at the fold's start
+and the others at its end (7). Where the cursor at a fold's end draws is
 step 9c's: Emacs in a terminal draws it on the ellipsis's last cell, and 9c draws it as a GUI
 frame of Emacs does.
 
@@ -183,12 +185,17 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   ellipsis. Its space never hangs in the mark's column (ADR 0104): when the space itself does not
   fit, the row breaks before the word before it, as Emacs does (Emacs 32, a terminal frame 24
   columns wide, synthetic text). The hidden bytes go with the placeholder's first cluster, so
-  point at the fold's start stays on the first row and point at its end goes with the rest.
+  point at the fold's start stays on the first row and point at its end goes with the rest:
+  the placeholder's other clusters are at the fold's end, and a row that starts among them
+  starts at that offset, on the cell where it broke. Such a row keeps how many cells it starts
+  before its offset's column; no rewrap starts there or joins old rows there, but at the row
+  before it, as its column is not its offset's.
   Without wrap, a placeholder past the window's edge is cut, as a truncated line is in Emacs.
 - A change of the fold set reaches each window on the buffer as a splice over the changed range,
   as an edit does, with no byte changed: the window rewraps it within the command's budget and
-  leaves the rest provisional for a wrap job (ADR 0102). Past 256 fold changes in one command, a
-  window's wrap starts over as for a new width.
+  leaves the rest provisional for a wrap job (ADR 0102). The changed range is the one asked
+  for and every fold it met before or meets after. Once the budget is spent, a further change
+  costs O(log n) a window, as a spent edit does, so no count of changes is needed.
 - The renderer draws `CellKind::Placeholder` clusters in the `fold-placeholder` face, dim, as
   Org's `org-ellipsis` face. `ScreenRow` needs no new field.
 - The gutter's line numbers, diagnostics' signs and the current-line highlight follow view rows,
@@ -247,3 +254,25 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
 - **Folds per window:** Emacs's are per buffer.
 - **Folds that do not nest** (an earlier draft): a folded drawer in a folded subtree would show
   when the subtree does; the author chose Emacs's (2026-12-05).
+
+## As built
+
+### Step 9b-1: folds in windows, buffer lines and drawing
+
+- `DisplaySnapshot::buffer_point`, `buffer_point_to_offset` and `fold_revision` were added to
+  what 3 lists (approved 2026-12-06), and the face is `Face::FoldPlaceholder` in `oso-render`.
+- A fold change rewrapped each window from its view in 9b-1; 9b-2 made it a splice (7).
+
+### Step 9b-2: placeholders in wrapped rows
+
+- **No count of fold changes.** 7 first said that past 256 fold changes in one command a
+  window's wrap starts over. It does not: once the command's budget is spent, a further change
+  is a spent splice, which costs O(log n) a window (provisional rows over the changed range and
+  a stale range for the wrap job), so many changes cost no more than starting over would, and
+  the view's rows stay exact where the budget reached.
+- **A row inside a placeholder** keeps `back`, the cells it starts before its offset's column,
+  in the WrapMap's row item, which stays 8 bytes. A rewrap, a realize near the view, a spent
+  edit and the preedit's layout step back to the row before such a row; a rewrap never resyncs
+  with old rows there, and an old boundary is never one.
+- **An empty placeholder at a display line's start**: column 0 gives the line's start, not the
+  fold's end, so that the line's start is where its first row's bytes start.

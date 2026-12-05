@@ -83,3 +83,31 @@ fn the_modeline_gives_the_buffer_line_and_column() {
     editor.status_into(editor.tiled().0.id(), &mut status);
     assert!(status.modeline().contains("3:6"), "{}", status.modeline());
 }
+
+/// Many folds in one command, past its budget, leave rows a wrap job finishes, which then
+/// are those a wrap from scratch gives (ADR 0229, 7).
+#[test]
+fn folds_past_the_budget_settle_to_the_rows_of_a_fresh_wrap() {
+    let text: String = (0..400)
+        .map(|i| {
+            format!(
+                "* heading {i} with some words\nbody {i} {}\n",
+                "word ".repeat(12)
+            )
+        })
+        .collect();
+    let (mut editor, id) = editor_with(&text);
+    editor.set_view_size(ViewSize::new(10, 24));
+    assert!(editor.set_wraps(id, true));
+    settle(&mut editor);
+    let mut at = 0;
+    for line in text.split_inclusive('\n').collect::<Vec<_>>().chunks(2) {
+        let heading = line[0].len() - 1;
+        let body = line[1].len() - 1;
+        assert!(editor.fold(id, at + heading..at + heading + 1 + body, " ▼"));
+        at += line[0].len() + line[1].len();
+    }
+    settle(&mut editor);
+    assert_eq!(rows(&editor), fresh(&editor));
+    assert_eq!(rows(&editor).len(), fresh(&editor).len());
+}

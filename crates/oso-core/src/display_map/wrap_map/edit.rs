@@ -87,7 +87,8 @@ impl WrapSnapshot {
                 *budget = budget.saturating_sub(row.len as usize);
                 let (at, column) = stream.position();
                 let line = stream.line;
-                if at > edit.new.end {
+                // Never inside a placeholder, where the column is not the offset's (ADR 0229).
+                if at > edit.new.end && !stream.inside_placeholder() {
                     let old = at.checked_add_signed(-delta).unwrap_or(0);
                     if self.starts_row_at(
                         (before, display),
@@ -140,7 +141,7 @@ impl WrapSnapshot {
         if old_end == 0 || display.len() == 0 {
             return self.filled(display, &mut 0);
         }
-        let row = self.row_of(before, old.start.min(old_end));
+        let row = self.outside_placeholder(self.row_of(before, old.start.min(old_end)));
         let from = self.row_span(before, row).0;
         let stale_from = match row.checked_sub(1).map(|row| self.row_span(before, row)) {
             Some((start, _, true)) => start,
@@ -236,7 +237,8 @@ impl WrapSnapshot {
             Some(WrapItem::Rows(rows)) => {
                 let mut at = start.bytes;
                 for row in rows.iter() {
-                    if at >= near {
+                    // Not inside a placeholder, whose column is not its offset's (ADR 0229).
+                    if at >= near && row.back == 0 {
                         return at;
                     }
                     at += row.len as usize;
@@ -268,7 +270,7 @@ impl WrapSnapshot {
             let line = DisplayPoint::new(point.row, 0);
             return display.display_point_to_offset(line, Bias::Left);
         }
-        let mut row = self.row_of(display, at);
+        let mut row = self.outside_placeholder(self.row_of(display, at));
         let mut start = self.row_span(display, row).0;
         // A row reads the cluster at `at` when the one before it starts within the row's
         // width: no cluster before that one overflows it. Left of a zero-cell cluster this
@@ -305,7 +307,11 @@ impl WrapSnapshot {
                     .nth(breaks::KINSOKU_REACH)
                     .is_none();
         }
-        start
+        // Not inside a placeholder, whose column is not its offset's (ADR 0229).
+        match self.outside_placeholder(row) {
+            outside if outside < row => self.row_span(display, outside).0,
+            _ => start,
+        }
     }
 
     /// Whether a row started at `old` in `before`, as one now starts at `at`, the same place
@@ -331,6 +337,9 @@ impl WrapSnapshot {
                 let mut row_start = start.bytes;
                 for index in 0..rows.len() {
                     if row_start == old {
+                        if rows[index].back > 0 {
+                            return false;
+                        }
                         if point.column > 0
                             && self.fit.reach().is_some()
                             && !(rows_from_before
@@ -471,6 +480,7 @@ pub(super) fn provisional(
             continues,
             // Unknown, so a later resync here compares columns.
             tabs: true,
+            back: 0,
         })
     };
     if at < end {
