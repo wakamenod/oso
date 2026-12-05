@@ -8,8 +8,8 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use super::Replacement;
-use crate::display_map::DisplayMap;
 use crate::display_map::wrap_map::{SPLICES_READ, Splice as WrapSplice};
+use crate::display_map::{DisplayMap, EditKind};
 use crate::rope::{Rope, RopeEdit};
 use crate::selection::{OffsetEdit, follow_ranges};
 use crate::undo::{Batch, Splice};
@@ -99,13 +99,22 @@ pub(super) fn apply<T: SpliceText>(
     text: &mut Rope,
     display: &mut DisplayMap,
 ) -> Batch {
-    apply_marking(splices, text, display, &mut Vec::new(), None)
+    apply_marking(
+        splices,
+        text,
+        display,
+        &mut Vec::new(),
+        None,
+        EditKind::Spliced,
+    )
 }
 
 /// As [`apply`], and sets `changed` to where the text may now break into display
 /// clusters otherwise than before: the chunks the splices rebuilt, in the offsets
 /// after the whole batch, ascending and apart. A cursor or mark anywhere else is
 /// still where a cursor can be (ADR 0091).
+///
+/// The folds follow each splice as `kind` says (ADR 0229, 4).
 ///
 /// With `wraps`, each splice also goes there with the display before and after it, in the
 /// order they apply, for the windows' wraps to follow (ADR 0102). Past [`SPLICES_READ`] of
@@ -118,6 +127,7 @@ pub(super) fn apply_marking<T: SpliceText>(
     display: &mut DisplayMap,
     changed: &mut Vec<Range<usize>>,
     mut wraps: Option<&mut Vec<WrapSplice>>,
+    kind: EditKind,
 ) -> Batch {
     let mut undo: Batch = Vec::with_capacity(splices.len());
     // Where each splice's rebuilt chunks start, in the offsets before the batch, as the
@@ -134,7 +144,8 @@ pub(super) fn apply_marking<T: SpliceText>(
         let range = splice.start..splice.start + splice.len;
         let removed = (!range.is_empty()).then(|| text.slice(range.clone()));
         let edit = splice.text.replace_in(text, range.clone());
-        sync(text, display, (&edit, range, new_len), wraps.as_deref_mut());
+        let synced = (&edit, range, new_len);
+        sync_as(text, display, synced, kind, wraps.as_deref_mut());
         let start = splice.start - old_below + new_below;
         let after = edit.new.end.saturating_sub(splice.start + new_len);
         starts.push(edit.new.start..edit.new.start);
@@ -170,21 +181,32 @@ pub(super) fn apply_marking<T: SpliceText>(
     undo
 }
 
-/// Brings `display` along with `text` after `edit`, which replaced `replaced` with
-/// `inserted` bytes. With `wraps`, the splice goes there too, with the display before and
-/// after it; past [`SPLICES_READ`] of them, with the snapshot from there as a placeholder,
-/// as [`apply_marking`] says.
+/// [`sync_as`] of a deletion and then an insertion, as an undo makes them.
 pub(super) fn sync(
     text: &Rope,
     display: &mut DisplayMap,
+    edit: (&RopeEdit, Range<usize>, usize),
+    wraps: Option<&mut Vec<WrapSplice>>,
+) {
+    sync_as(text, display, edit, EditKind::Spliced, wraps);
+}
+
+/// Brings `display` along with `text` after `edit`, which replaced `replaced` with
+/// `inserted` bytes as `kind` says. With `wraps`, the splice goes there too, with the display before and
+/// after it; past [`SPLICES_READ`] of them, with the snapshot from there as a placeholder,
+/// as [`apply_marking`] says.
+fn sync_as(
+    text: &Rope,
+    display: &mut DisplayMap,
     (edit, replaced, inserted): (&RopeEdit, Range<usize>, usize),
+    kind: EditKind,
     wraps: Option<&mut Vec<WrapSplice>>,
 ) {
     let read = wraps
         .as_ref()
         .is_some_and(|wraps| wraps.len() < SPLICES_READ);
     let before = read.then(|| display.snapshot());
-    display.sync_replaced(text, edit, replaced, inserted);
+    display.sync_replaced(text, edit, replaced, inserted, kind);
     if let Some(wraps) = wraps {
         let (before, after) = match (before, wraps.last()) {
             (Some(before), _) => (before, display.snapshot()),

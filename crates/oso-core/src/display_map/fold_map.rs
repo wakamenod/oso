@@ -325,20 +325,28 @@ impl FoldMap {
         shown
     }
 
-    /// Follows an edit that replaced `replaced` with `inserted` bytes, `tab` the tab map after
-    /// it. A fold follows as an overlay that grows at neither end: text inserted inside it is
-    /// hidden, at either end it shows; a deletion shrinks it, and one of all its text removes
-    /// it (ADR 0229, 4). The folds inside one follow as well. O(log f) plus the folds the edit
-    /// meets, at each level it reaches.
-    pub(crate) fn edit(&mut self, replaced: Range<usize>, inserted: usize, tab: &TabMap) {
+    /// Follows an edit that replaced `replaced` with `inserted` bytes as `kind` says, `tab` the
+    /// tab map after it. A fold follows as an overlay that grows at neither end: text inserted
+    /// inside it is hidden, at either end it shows; a deletion shrinks it, and one of all its
+    /// text removes it; a replacement keeps it over the text that replaced its own (ADR 0229,
+    /// 4). The folds inside one follow as well. O(log f) plus the folds the edit meets, at each
+    /// level it reaches.
+    pub(crate) fn edit(
+        &mut self,
+        replaced: Range<usize>,
+        inserted: usize,
+        kind: EditKind,
+        tab: &TabMap,
+    ) {
         let new_len = tab.summary().bytes;
-        self.edit_in(replaced, inserted, Some(tab), new_len);
+        self.edit_in(replaced, inserted, kind, Some(tab), new_len);
     }
 
     fn edit_in(
         &mut self,
         replaced: Range<usize>,
         inserted: usize,
+        kind: EditKind,
         tab: Option<&TabMap>,
         new_len: usize,
     ) {
@@ -350,16 +358,18 @@ impl FoldMap {
         let mut stretch = self.take(a, b);
         for fold in &mut stretch.folds {
             let (start, end) = (fold.range.start, fold.range.end);
+            let range = follow(start..end, a..b, inserted, kind);
             // The edit as the folds inside it see it, in offsets from its start: what it
-            // deletes of its text, and what it inserts there, which is inside it only when the
-            // edit starts past its start and ends before its end.
+            // deletes of its text, and what it inserts there, which is inside it when the fold
+            // still holds it afterwards.
             if b > start && a < end {
                 let (from, to) = (a.max(start) - start, b.min(end) - start);
-                let put = if start < a && b < end { inserted } else { 0 };
+                let held = range.start <= a && a + inserted <= range.end;
+                let put = if held { inserted } else { 0 };
                 let len = end - start - (to - from) + put;
-                fold.inner.edit_in(from..to, put, None, len);
+                fold.inner.edit_in(from..to, put, kind, None, len);
             }
-            fold.range = follow(start..end, a..b, inserted);
+            fold.range = range;
         }
         stretch.folds.retain(|fold| !fold.range.is_empty());
         // The edit's range lies in the stretch taken for it.
@@ -505,12 +515,44 @@ impl FoldMap {
     }
 }
 
+/// What an edit did to the text it changed, for the folds to follow it as Emacs's overlays
+/// follow its primitive (ADR 0229, 4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EditKind {
+    /// A deletion and then an insertion, as typing over a region and an undo make them.
+    Spliced,
+    /// A replacement, as Emacs's `replace-match` makes it for query-replace.
+    Replaced,
+}
+
 /// Where `range`, a fold's text, goes after an edit replaced `replaced` with `inserted`
-/// bytes: deleted text takes the positions in it to its start, and inserted text goes after
-/// a fold's start at its offset and before its end at its offset, as an Emacs overlay that
-/// grows at neither end. An empty range is a fold whose text is all gone.
-pub(super) fn follow(range: Range<usize>, replaced: Range<usize>, inserted: usize) -> Range<usize> {
+/// bytes as `kind` says. Spliced, deleted text takes the positions in it to its start, and
+/// inserted text goes after a fold's start at its offset and before its end at its offset, as
+/// an Emacs overlay that grows at neither end. Replaced, as Emacs's `replace-match` moves
+/// them (`adjust_markers_for_replace`, Emacs 32): a position inside the replaced text goes
+/// to its start, and one at its end or past it shifts, so a fold keeps the text that replaced
+/// its own; a replacement of nothing is an insertion. An empty range is a fold whose text is
+/// all gone.
+pub(super) fn follow(
+    range: Range<usize>,
+    replaced: Range<usize>,
+    inserted: usize,
+    kind: EditKind,
+) -> Range<usize> {
     let (a, b) = (replaced.start, replaced.end);
+    if kind == EditKind::Replaced && b > a {
+        let moved = |x: usize| {
+            if x >= b {
+                x - (b - a) + inserted
+            } else if x > a {
+                a
+            } else {
+                x
+            }
+        };
+        let (start, end) = (moved(range.start), moved(range.end));
+        return start..end.max(start);
+    }
     let deleted = |x: usize| {
         if x <= a {
             x
@@ -526,6 +568,8 @@ pub(super) fn follow(range: Range<usize>, replaced: Range<usize>, inserted: usiz
     start..end.max(start)
 }
 
+#[cfg(test)]
+mod edit_tests;
 mod lines;
 #[cfg(test)]
 mod tests;

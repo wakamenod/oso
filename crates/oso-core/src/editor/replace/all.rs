@@ -63,7 +63,7 @@ impl Editor {
                 text,
             })
             .collect();
-        let changed = !edits.is_empty() && self.apply_edits(id, &edits).is_ok();
+        let changed = !edits.is_empty() && self.apply_replacements(id, &edits).is_ok();
         // Where the next slice starts, after what this one put in.
         let shift: isize = matches
             .iter()

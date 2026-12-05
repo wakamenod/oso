@@ -49,6 +49,7 @@ use crate::sum_tree::Bias;
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;
+pub(crate) use fold_map::EditKind;
 use fold_map::FoldMap;
 pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
 pub(crate) use opened::Opened;
@@ -271,21 +272,29 @@ impl DisplayMap {
     /// it as if it had replaced all of `edit.old`; an edit that knows what it
     /// replaced goes through [`DisplayMap::sync_replaced`].
     pub fn sync(&mut self, buffer: &Rope, edit: &RopeEdit) {
-        self.sync_replaced(buffer, edit, edit.old.clone(), edit.new.len());
+        self.sync_replaced(
+            buffer,
+            edit,
+            edit.old.clone(),
+            edit.new.len(),
+            EditKind::Spliced,
+        );
     }
 
-    /// [`DisplayMap::sync`] of an edit that replaced `replaced` with `inserted` bytes,
-    /// which the folds follow (ADR 0229, 4). O(log f) more, plus the folds it meets.
+    /// [`DisplayMap::sync`] of an edit that replaced `replaced` with `inserted` bytes as
+    /// `kind` says, which the folds follow (ADR 0229, 4). O(log f) more, plus the folds it
+    /// meets.
     pub(crate) fn sync_replaced(
         &mut self,
         buffer: &Rope,
         edit: &RopeEdit,
         replaced: std::ops::Range<usize>,
         inserted: usize,
+        kind: EditKind,
     ) {
         self.tab_map.sync(buffer, edit);
-        self.follow_opened(&replaced, inserted);
-        self.folds.edit(replaced, inserted, &self.tab_map);
+        self.follow_opened(&replaced, inserted, kind);
+        self.folds.edit(replaced, inserted, kind, &self.tab_map);
     }
 
     /// Hides `range`, showing `placeholder` in its place, as Emacs adds an overlay

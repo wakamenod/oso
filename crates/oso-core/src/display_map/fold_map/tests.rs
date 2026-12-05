@@ -12,14 +12,14 @@ use crate::display_map::{DisplayMap, TabWidth};
 use crate::rope::Rope;
 
 /// A buffer with its display map, edited as a buffer edits it.
-struct Doc {
+pub(super) struct Doc {
     text: String,
     rope: Rope,
-    map: DisplayMap,
+    pub(super) map: DisplayMap,
 }
 
 impl Doc {
-    fn new(text: &str) -> Self {
+    pub(super) fn new(text: &str) -> Self {
         let rope = Rope::from(text);
         let map = DisplayMap::new(&rope, TabWidth::default());
         Self {
@@ -30,12 +30,17 @@ impl Doc {
     }
 
     fn replace(&mut self, range: Range<usize>, with: &str) {
-        self.text.replace_range(range.clone(), with);
-        let edit = self.rope.replace(range.clone(), with);
-        self.map.sync_replaced(&self.rope, &edit, range, with.len());
+        self.replace_as(range, with, EditKind::Spliced);
     }
 
-    fn folds(&self) -> Vec<Range<usize>> {
+    pub(super) fn replace_as(&mut self, range: Range<usize>, with: &str, kind: EditKind) {
+        self.text.replace_range(range.clone(), with);
+        let edit = self.rope.replace(range.clone(), with);
+        self.map
+            .sync_replaced(&self.rope, &edit, range, with.len(), kind);
+    }
+
+    pub(super) fn folds(&self) -> Vec<Range<usize>> {
         self.map
             .snapshot()
             .folds_in(0..self.text.len())
@@ -393,8 +398,29 @@ impl Model {
 
     /// Each position moves as a marker would: a start goes after text inserted at it, an
     /// end stays before it.
-    fn edit(&mut self, replaced: Range<usize>, inserted: usize) {
+    /// Every fold's ends as markers through an edit: a deletion and then an insertion, at
+    /// which a start advances and an end does not; or, `replace`d, as Emacs's
+    /// `adjust_markers_for_replace` moves them, unless it replaced nothing.
+    fn edit(&mut self, replaced: Range<usize>, inserted: usize, replace: bool) {
         let (a, b) = (replaced.start, replaced.end);
+        if replace && b > a {
+            let moved = |x: usize| {
+                if x >= b {
+                    x - (b - a) + inserted
+                } else if x > a {
+                    a
+                } else {
+                    x
+                }
+            };
+            self.folds = self
+                .folds
+                .iter()
+                .map(|fold| moved(fold.start)..moved(fold.end))
+                .filter(|fold| fold.start < fold.end)
+                .collect();
+            return;
+        }
         let moved = |x: usize, advances: bool| {
             let x = if x <= a {
                 x
@@ -453,15 +479,15 @@ impl Model {
 enum Op {
     Fold(usize, usize),
     Unfold(usize, usize),
-    Edit(usize, usize, String),
+    Edit(usize, usize, String, bool),
 }
 
 fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         3 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Op::Fold(a, b)),
         1 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Op::Unfold(a, b)),
-        4 => (any::<usize>(), 0..4usize, "[ab\n日]{0,4}")
-            .prop_map(|(a, len, text)| Op::Edit(a, len, text)),
+        4 => (any::<usize>(), 0..4usize, "[ab\n日]{0,4}", any::<bool>())
+            .prop_map(|(a, len, text, replace)| Op::Edit(a, len, text, replace)),
     ]
 }
 
@@ -497,11 +523,12 @@ proptest! {
                     doc.map.unfold(a.min(b)..a.max(b));
                     model.unfold(a.min(b)..a.max(b));
                 }
-                Op::Edit(a, len, with) => {
+                Op::Edit(a, len, with, replace) => {
                     let a = boundary(&doc.text, a);
                     let chars = doc.text[a..].chars().take(len).map(char::len_utf8).sum::<usize>();
-                    doc.replace(a..a + chars, &with);
-                    model.edit(a..a + chars, with.len());
+                    let kind = if replace { EditKind::Replaced } else { EditKind::Spliced };
+                    doc.replace_as(a..a + chars, &with, kind);
+                    model.edit(a..a + chars, with.len(), replace);
                 }
             }
             prop_assert_eq!(doc.folds(), model.outer());

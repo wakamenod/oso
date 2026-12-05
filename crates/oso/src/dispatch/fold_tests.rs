@@ -263,3 +263,25 @@ fn edit_lines_puts_no_cursor_on_a_hidden_line() {
     assert_eq!(cursors(&editor), [3, 11, 39, 47]);
     assert_eq!(folds(&editor), [(15, 34)]);
 }
+
+/// query-replace replaces as Emacs's `replace-match`: a fold whose whole text it replaced
+/// folds again over the new text when the session moves on (Emacs 32, `emacs -Q --batch`).
+#[test]
+fn query_replace_of_a_folds_whole_text_folds_the_new_text_again() {
+    let (mut d, mut editor) = on("head\nAAA\nmid\nAAA\nend\n");
+    fold(&mut editor, 5..8);
+    editor.current_mut().0.selections = SelectionSet::new(0);
+    send(&mut d, &mut editor, "M-% A A A RET Q RET y C-g");
+    assert_eq!(text(&editor), "head\nQ\nmid\nAAA\nend\n");
+    assert_eq!(folds(&editor), [(5, 6)]);
+}
+
+#[test]
+fn replacing_all_at_once_folds_the_new_text_again() {
+    let (mut d, mut editor) = on("head\nAAA\nmid\nAAA\nend\n");
+    fold(&mut editor, 5..8);
+    editor.current_mut().0.selections = SelectionSet::new(0);
+    send(&mut d, &mut editor, "M-% A A A RET Q RET !");
+    assert_eq!(text(&editor), "head\nQ\nmid\nQ\nend\n");
+    assert_eq!(folds(&editor), [(5, 6)]);
+}

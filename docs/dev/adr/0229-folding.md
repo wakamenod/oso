@@ -129,7 +129,9 @@ is inside it.
 | inserting inside it, a line break among others | grows: the text is hidden |
 | inserting at its start (typing at the end of a folded heading) | moves: the text shows before the placeholder |
 | inserting at its end (typing after the placeholder) | stays: the text shows after the placeholder, on its row |
-| deleting inside it, or replacing inside it (replace-all, an agent's `change`) | shrinks or changes, still hidden |
+| deleting inside it, or replacing inside it | shrinks or changes, still hidden |
+| a replacement by query-replace or its `!` of all its text, or of text at its start or end | keeps the new text hidden, as Emacs's `replace-match` (`adjust_markers_for_replace`) |
+| a replacement by query-replace across its start | takes its start back to the replacement's: the new text is hidden |
 | deleting all its text | is gone |
 | deleting across its start (the header's line break, or from the header into it) | keeps what is left hidden, now from the middle of the header's line: `* Abody1` shows `* A ▼` |
 | deleting across its end, or the line break after it | keeps what is left; the next line joins its row after the placeholder |
@@ -137,7 +139,11 @@ is inside it.
 | undoing a deletion of all its text | the text comes back shown: the fold went with it |
 
 An edit before a fold shifts it; an edit after it leaves it. A fold inside another follows the
-same rules. These are Emacs's own primitives.
+same rules. These are Emacs's own primitives: an edit is a deletion and then an insertion, as
+typing over a region and undo make, and query-replace's are replacements, as `replace-match`
+makes them, in which a position inside the replaced text goes to its start and one at its end
+shifts; a replacement of nothing is an insertion (Emacs 32, `emacs -Q --batch`, synthetic text).
+An agent's `change` runs a command, which edits as that command does.
 Org's commands add a check of their own, `org-fold-catch-invisible-edits` (`smart` by default):
 typing or deleting at a folded heading's end shows the fold first, and an edit that would change
 hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
@@ -296,10 +302,17 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
 - The check after each command is in `Editor::end_command`; it needs no list of jumps, as a
   landing's `cluster_start` leaves an offset inside a fold where it is.
 - Emacs's `replace-match` keeps a fold over text that replaced its edge or all of it
-  (`adjust_markers_for_replace`), where a deletion and then an insertion, as oso's edits follow
-  now, does not. Replacements, query-replace's, `!`'s and an agent's `change`, follow Emacs's
-  rule in the next PR, the folds opened for now with them; typing over a region and undo stay a
+  (`adjust_markers_for_replace`), where a deletion and then an insertion does not.
+  Replacements follow Emacs's rule in the next PR; typing over a region and undo stay a
   deletion and an insertion, as in Emacs.
+
+### Replacements, after 9c-1
+
+- An edit carries its kind, `EditKind::Spliced` or `EditKind::Replaced`, from
+  `Editor::apply_replacements` through the staging to `FoldMap::edit` and the folds shown for
+  now. query-replace's answers and its `!` replace; every other edit, an undo's among them, is
+  spliced. An agent's `change` runs a command and so edits as it does: it has no replacement of
+  its own.
 - The test of 9b-2 that edited under folds passed the rope's rebuilt chunks to the folds as the
   replaced range, so no fold lived through its edit; it now passes the replaced range, as a
   buffer's edit does.

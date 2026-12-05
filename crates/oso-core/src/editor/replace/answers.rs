@@ -34,7 +34,7 @@ impl Editor {
             range: range.clone(),
             text: &to,
         };
-        self.apply_edits(id, &[edit]).ok()?;
+        self.apply_replacements(id, &[edit]).ok()?;
         let revision = self.buffer(id).map(|buffer| buffer.revision());
         let state = self.replacing.session.as_mut()?;
         state.replaced += 1;
