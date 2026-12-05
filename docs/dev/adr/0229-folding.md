@@ -355,3 +355,13 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   on an edit is about 0.1 ms; the rest is finding where display lines start, O(log² f) rope
   and tree reads per drawn row, several times a frame. A follow-up keeps each gap's line breaks
   in the fold tree's summary, so that a display line's start is one seek.
+
+### Display lines in one seek, after 9c-2
+
+- The text that shows between folds counts its line breaks in the fold tree, as each fold counts
+  those it hides, so a display line's start is one seek: after the line breaks that show before
+  it, past those the folds before it hide. Before, a search over the folds read the rope at each
+  step, O(log² f) reads for each drawn row. With 100,000 folds a display line's start took
+  0.27 µs against 4.3 µs (in-process, release build).
+- The counts come from the TabMap where a stretch of the tree is put back: one line read at
+  each edge of a fold, as the folds' own counts took before.
