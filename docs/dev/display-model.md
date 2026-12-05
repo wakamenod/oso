@@ -88,7 +88,9 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   InlayMap chunks, and a display point then differs from a TabMap point. The
   WrapMap goes above it, in the window, since its rows depend on the window's
   width ([ADR 0100](adr/0100-soft-wrap.md)); whose the BlockMap is will be
-  decided when it comes. There are no placeholder layers.
+  decided when it comes. There are no placeholder layers. Org mode builds the FoldMap, then the
+  InlayMap ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), steps 9 and 12);
+  either may get an ADR of its own.
 
 ## Cell grid
 
@@ -154,6 +156,8 @@ Rows have uniform height by default. The architecture supports rows of
 different heights from the start (inline images, larger headings, multi-row
 blocks) by keeping a height index in the BlockMap tree, so `y → row` stays
 O(log n). This is cheaper than retrofitting variable heights later.
+Until they are built, an Org level-1 heading is bold, not taller
+([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
 
 ## Soft wrap and motion
 
@@ -211,7 +215,12 @@ one layer:
   cursors' lines, and the host's table says what each line is
   ([ADR 0127](adr/0127-source-control-and-github.md)).
 - Replace-style decorations (concealment, link descriptions) feed the
-  InlayMap.
+  InlayMap. In Org, what is concealed shows as typed on every line that holds a cursor, and a
+  link's target shows in the echo area while point is on it
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
+- A same-width replacement draws another character in a cell and changes no layout, as Org's
+  level bullets, list bullets and table rules do (ADR 0228). It covers only the cells of its
+  own text, so it needs no InlayMap, and copy yields the text.
 
 ## Windows, frames and floating windows
 

@@ -291,7 +291,12 @@ alongside the steps above, after M2-16:
 
 ### After M4
 
-- Directory editor (dired-like, [ADR 0134](adr/0134-a-directory-editor.md)), org subset.
+- Directory editor (dired-like, [ADR 0134](adr/0134-a-directory-editor.md)).
+- Org subset ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)): `.org` files
+  shown with Org's faces, src blocks highlighted in their language, folding and heading motion,
+  then markers and link targets concealed but on the cursors' lines; tangle by `C-c C-v t` and
+  after the person's saves, behind a one-time question per file and target set. Emacs Lisp and
+  Lua grammars come with it, and FoldMap and InlayMap are built for it. Thirteen steps.
 - Terminal: ConPTY on Windows, Sixel and iTerm2 images
   ([ADR 0120](adr/0120-the-terminal.md)).
 - A wiki/GTD client, to be considered.

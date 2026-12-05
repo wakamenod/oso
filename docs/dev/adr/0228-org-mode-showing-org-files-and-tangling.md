@@ -1,0 +1,386 @@
+# 0228. Org mode: showing .org files and tangling
+
+- Status: Accepted
+- Date: 2026-12-05
+
+## Context
+
+The roadmap lists an "org subset" after M4, and `open-questions.md` asks for the exact command
+subset for Org. [ADR 0006](0006-display-model.md) designed FoldMap and InlayMap with Org as
+their first user, but neither is built: `display-model.md` says there are no placeholder layers.
+
+The author keeps their editor configuration as literate Org files and tangles them into the
+files programs read: Emacs's init files, shell and window-manager configs, a keyboard
+remapper's JSON and oso's own `config.toml`. Their Emacs, read for this ADR (its settings, Org
+9.8.10, org-modern and modus-themes 5.3.0, none of it copied, ADR 0020), does this:
+
+- **Display:** headings coloured by level, normal weight, level 1 a little taller; the body
+  indented virtually by level (org-indent); the last star drawn as a level bullet and leading
+  stars as blanks (org-modern); emphasis markers hidden; links shown by their description;
+  `#+` keyword lines and drawers dim, the title in its own colour; src blocks highlighted in
+  their own language on a slightly lighter background; list bullets replaced; tables drawn with
+  rules. Files open with headings only (`content`), drawers folded, and `TAB` / `S-TAB` cycle.
+  Text is monospace, as in oso.
+- **Tangle:** `org-babel-tangle` writes each block to the file its `:tangle` header names, and
+  an after-save hook tangles the files of one directory on every save. The files use file-level
+  `#+PROPERTY: header-args`, block-level `:tangle`, `:mkdirp`, `:tangle-mode`, `:shebang` and,
+  in one file, `:noweb yes` assembling a JSON file from named blocks, two levels deep, with
+  indented references. Target paths are absolute or under `~`, some with spaces, some in oso's
+  configuration directory.
+- **What the config files hold:** about 155 src blocks, most of them Emacs Lisp, then shell,
+  TOML, JSON, Lua and JavaScript; the largest body is 17.6 KB, six are over 8 KiB. Headings
+  to level 3, one property drawer a file, keywords, lists, a few tables, links and emphasis.
+  No TODO keywords, tags, timestamps or footnotes.
+
+What oso has: no Org mode and no `.org` extension; no Emacs Lisp or Lua grammar; nested
+grammars for Markdown fences and HTML elements (ADR 0111 step 7,
+[ADR 0157](0157-highlighting-html-css-json-and-yaml.md)) driven by a tree-sitter host, with a
+16 KiB cap; one `Heading`, `Link` and `Markup` class with no levels, and no strike-through; a
+safe save pipeline ([ADR 0059](0059-safe-save-and-the-exit-guard.md)); and `Reach::Person`,
+which the agent channel never runs ([ADR 0085](0085-agent-channel-and-oso-mcp.md)).
+
+The plan behind this ADR was written outside the repo from the author's files; its eleven
+questions were answered by the author on 2026-12-05, through the space's orchestrator.
+
+## Decision
+
+The author's choices of 2026-12-05 are marked "(the author)". The public surface in "Public
+items" was approved by the author as written; a later step that changes its shape goes back to
+the author through the orchestrator.
+
+### 1. A mode and a parser of oso's own
+
+- **`.org` opens in `Mode::Org`.** Opening one executes nothing: display reads `#+STARTUP` for
+  visibility only; there is no `#+SETUPFILE` or `#+INCLUDE` fetching, no `#+BIND`, no babel
+  evaluation and no Lisp.
+- **A hand-written, line-oriented parser in a new public module `oso_core::org`,** pure
+  functions over the rope, written from Org's syntax document and its observed behaviour, with
+  no Org Lisp copied. Highlighting, the outline (folding and heading motion) and tangle share
+  it. It is linear in the text and bounded on crafted input (a 10 MB line, 100k stars, unclosed
+  blocks, a million bullets).
+- **Not tree-sitter-org** (below): Org's structure is lines (headings at column 0,
+  `#+begin_…`/`#+end_…`, `:DRAWER:`/`:END:`, `|` tables, bullets), and inline markup would need
+  hand rules anyway.
+
+### 2. Highlighting
+
+- **On the syntax worker, as an engine of oso-syntax with no tree-sitter grammar**
+  (`Language::Org`), under ADR 0111's limits: pieces, slices, the 2 s budget, the
+  too-slow failure. ADR 0147's rule holds: a text with a line longer than 16 KiB is not
+  highlighted, as in every grammar.
+- **Src blocks are parsed with oso's grammars** through `document/nested`, which is given byte
+  ranges from Org's parser rather than tree-sitter nodes. A piece widens to the whole of each
+  block it meets, as for a fence. The block's language word picks a grammar by a fixed alias
+  table, ignoring ASCII case: `sh`, `shell` and `bash` are Bash; `js` JavaScript; `toml`,
+  `json`, `yaml`, `html` and the other compiled-in names themselves; `emacs-lisp` and `elisp`
+  Emacs Lisp and `lua` Lua once their grammars land (5). Any other word stays plain, and so does
+  `markdown`, as in ADR 0111. Nothing reads a block's content to guess its language.
+- **Org's own cap, `org::MAX_SRC_BYTES` = 64 KiB,** delimiter lines included (the author:
+  the 17.6 KB JSON block must be highlighted). Markdown fences and HTML elements keep
+  `MAX_FENCE_BYTES`, 16 KiB. A block over the cap stays plain, its delimiter lines still in the
+  meta face. ADR 0111 step 7 turned down 64 KiB for fences, as about 5 ms a block brings a slow
+  machine near a slice; so step 4 measures crafted 64 KiB bodies in every grammar a block can
+  name, many blocks at the cap in one view and typing inside one, and **drops the cap to
+  32 KiB if the worst of them does not stay within the slice and time budgets at 64 KiB**
+  (32 KiB still holds 17.6 KB with 1.8× headroom). The measurement and the number chosen are
+  recorded here as step 4's as-built section.
+- **Literal `<<name>>` text in a block with no `:noweb`** is code like any other and is
+  highlighted as its grammar reads it.
+
+### 3. Faces
+
+- **New highlight classes,** each a `Face` in all three themes under the contrast check:
+  `OrgHeading(level)` for levels 1 to 8; `OrgMeta` for keyword lines, drawers, block delimiters
+  and header args; `OrgTitle`; `OrgProperty` for a drawer's keys; `Verbatim` and `Code`;
+  `Strong`, `Emphasis`, `Underline` and `Strike`; `Bullet`, `Table`, `Todo`, `Done`, `Tag`,
+  `Date` and `Checkbox`. `Link` and `Markup` are reused.
+- **Colours are oso's palettes, with Org's shapes** (the author): what Emacs colours, dims,
+  underlines or hides is matched; no hex value comes from the author's theme or another
+  ([ADR 0027](0027-theme.md), [ADR 0089](0089-built-in-themes-switched-at-run-time.md)).
+  Heading levels take distinct hues, normal weight, and **level 1 is bold** in place of a taller
+  row (the author). Stars are dim.
+- **oso-render gains a strike-through attribute** for `Strike`. Until it draws, struck text is
+  dim.
+
+### 4. The look, in stages
+
+1. **Faces,** with markers, stars, brackets and link targets shown in a dim face.
+2. **Folding,** once FoldMap is built: `org-cycle` (`TAB` on a heading; elsewhere `TAB`
+   indents as now), `org-global-cycle` (`S-TAB`), `content` visibility at open with drawers
+   folded unless `#+STARTUP` says otherwise, ` ▼` after a folded heading, isearch revealing a
+   match inside a fold, and heading motion on `C-c C-n`, `C-c C-p`, `C-c C-f`, `C-c C-b` and
+   `C-c C-u`.
+3. **Same-width replacements,** a display character per cell, so no layout changes: the last
+   star as the level bullet and leading stars as blanks; `-` and `+` bullets as `◦` and `*` as
+   `•`; table rules in box drawing. Copy yields the original text.
+4. **Concealment through InlayMap:** emphasis markers, link brackets and targets (a link shows
+   its description) and `#+` are hidden, **except on a line that holds a cursor,** where the text
+   shows as typed (the author); with several cursors, each cursor's line. Org-indent's virtual
+   indentation comes with it.
+5. **Last** (the author): the src block background band, which needs a second decoration layer
+   under the syntax runs, and taller level-1 rows once variable row heights are built.
+
+FoldMap and InlayMap may get ADRs of their own when they are built. Checkbox icons are not
+drawn, as oso's fonts lack the author's icon font.
+
+### 5. Emacs Lisp and Lua
+
+- **`tree-sitter-elisp =1.7.2`** (MIT, no external scanner) and **`tree-sitter-lua =0.5.0`**
+  (MIT, a small C scanner, read before it is added) are added (the author), each through the
+  add-dependency steps with `just deny` and `just audit`, with oso's own queries.
+- They give `Language::Elisp` and `Language::Lua`, and `Mode::EmacsLisp` (`.el`; `.el.gz` is
+  not opened as Lisp) and `Mode::Lua` (`.lua`). Org blocks and Markdown fences name them.
+- Haskell, XML, diff and conf blocks stay plain.
+
+### 6. Tangle: what is supported
+
+Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
+
+- **`:tangle`** `no` or a path: absolute, `~/…`, or relative to the Org file's directory, a
+  value running to the next white space followed by `:`, so spaces are allowed.
+- **Header precedence,** low to high: Org's defaults; `#+PROPERTY: header-args` then
+  `header-args:LANG`, with the `+` forms appending; the enclosing subtrees' `:header-args:` and
+  `:header-args:LANG:` properties, outward to inward; `#+HEADER:` lines; the `#+begin_src` line.
+- **`:mkdirp`** `yes`, `no` or absent. **`:padline no`.**
+- **`:tangle-mode`** as literals, never evaluated: `oNNN`, `rwxr-xr-x`, chmod symbolic notation
+  based on `0644`, and the exact shape `(identity #oNNN)`. **`:shebang`** gives `0755` without
+  `:tangle-mode`, as Emacs does.
+- **`:noweb`** `yes`, `tangle`, `no` and `strip-tangle`: `#+NAME:` and `:noweb-ref` targets,
+  `:noweb-prefix` (default yes) and `:noweb-sep`, and a referenced block expanded again by its
+  own `:noweb`.
+- **Bodies:** comma unescaping on lines starting with optional indentation and `,*`, `,#+`,
+  `,,*` or `,,#+`; common indentation removed, a tab counting 8; leading and trailing blank
+  space trimmed. A file is its blocks in document order, each but the first after a padline,
+  the shebang before the first that has one, each body followed by a line break.
+- **Skipped:** blocks under a `COMMENT` heading or in an `:ARCHIVE:` subtree.
+- **Scope:** the whole file (`C-c C-v t`, also `C-c C-v C-t`); with `C-u` the block at point; with
+  `C-u C-u` the blocks of point's target, as in Emacs.
+
+### 7. Tangle: what is refused, ignored or different
+
+**Refused** with the file's line, and then **nothing is written**:
+
+- `:comments` other than `no`; `:var`, `:prologue` and `:epilogue`; `<<name(args)>>`; any
+  Lisp-looking header value other than `(identity #oNNN)`; `:tangle yes`, which needs an
+  extension table (a fixed one can come later).
+- **An unresolved noweb reference** (the author). Emacs writes `""` silently; a correct file
+  gives the same bytes either way.
+- **Noweb cycles and runaway expansion:** bounded by depth (64), by total output (64 MiB per
+  run) and by the number of targets (256 per file).
+- **A target that is a directory, not a regular file (a FIFO, a device) or the Org file itself.**
+- **A read-only target** (the author). Emacs deletes and re-creates it; oso does not override
+  protection silently.
+
+**Ignored,** as evaluation and export only: `:results`, `:exports`, `:eval`, `:session`,
+`:cache`, `:hlines` and `:lexical`.
+
+### 8. Tangle: writing the targets
+
+- **The bytes are Emacs's:** same content, same final newline, UTF-8 and LF as in the buffer, so
+  a file tangled from either editor does not churn the programs that watch it.
+- **Planned whole first.** The plan for every target is computed before anything is written;
+  any refusal writes nothing. Then each target is written, and a write error on one does not
+  stop the others; every outcome is reported.
+- **An unchanged target is not touched:** no write, its mtime and mode kept.
+- **A changed target is replaced without asking,** as Emacs does, through ADR 0059's safe
+  save rather than Emacs's in-place write, on the saver's side, never the UI thread: a symlink
+  is followed and its target written; an existing file keeps its mode, owner and ACLs unless
+  `:tangle-mode` or `:shebang` sets the mode; a new file takes the umask's mode; `:mkdirp`
+  makes the missing directories. **Hard links break** (the author), as ADR 0059 accepts. A
+  program that rewrites its own file between tangles loses that change, as in Emacs: the report
+  names the target as written.
+- **A buffer visiting a target** reloads by [ADR 0083](0083-reloading-files-changed-on-disk.md)'s
+  rules; a modified one is not overwritten: that target is skipped and reported as a conflict.
+
+### 9. Tangle: reach and the one-time question
+
+- **`org-babel-tangle` is `Reach::Person`.** The agent channel never runs it, and `oso mcp` gets
+  no tangle tool.
+- **Any `.org` file may tangle,** by command and after the person's saves, with no directory
+  list (the author), and may write any path it names, outside the project and in oso's
+  configuration directory included: agents may never save there
+  ([ADR 0108](0108-the-user-configuration-file.md)), the person may.
+- **The safeguard is one question per file and target set** (the author):
+  - The first time a file would tangle, oso plans it, then asks `Tangle FILE into these N files?
+    (y or n)` in a question float that lists the whole target set, scrolled when long.
+  - `y` writes and remembers the file with its target set. `n` writes nothing and remembers
+    nothing, so the next attempt asks again.
+  - A later tangle with the same set asks nothing. One whose **set changed** (a target added,
+    removed or renamed) asks again, listing the new set and marking what is new.
+  - **A buffer the agent channel edited since its last tangle asks again** (the author, Q11),
+    even with the set unchanged: the question says an agent changed the file and lists the
+    targets. Edits the person types do not ask. Without this, an agent's `change` to a block of
+    an approved file would reach its targets on the person's next save.
+  - The set is the plan's resolved absolute paths: `~` expanded, relative paths joined to the
+    Org file's directory, normalized lexically and not through symlinks, sorted, each once. It
+    is always the whole file's, even for `C-u` and `C-u C-u`, so a partial run never widens what
+    was approved.
+  - A refusal (7) comes before the question: a file that cannot tangle asks nothing.
+- **The question opens only from the command,** as [ADR
+  0072](0072-floating-windows-the-minibuffer-and-questions.md) has every question do, never
+  when a save finishes. A save that would need the question (a new file, a changed set, an
+  agent's edit) writes no target and the echo area says why and which key asks:
+  `Not tangled: NAME's targets need a yes; C-c C-v t asks`, or `… an agent changed NAME; C-c C-v
+  t asks`.
+- **What is remembered,** in the tip crate, as `browser/agent-sites` is (ADR 0206, "An agent
+  asks for a site off its list"):
+  - `org/tangle-files` under the state directory, mode `0600`, never in `config.toml`, which the
+    author tangles from an Org file of their own;
+  - each record is the Org file's canonical path and its target set; a symlinked path matches,
+    as the author's Emacs hook compares by true name, and a sync tool replacing the file (a new
+    inode) keeps the approval;
+  - read once, on a thread of its own; each change applied to what the file holds by then and
+    written whole through a `.part`, so another instance's records stay; a file it could not
+    read is never replaced; the UI thread never waits;
+  - at most 1,000 files, 256 targets a file and 256 KiB read in all; a path holding a line break
+    or a tab, or longer than 4 KiB, is never remembered, so its file asks each time;
+  - withheld from agents: the channel's `open` and `save` refuse it, and a buffer visiting it is
+    withheld.
+- **`org-tangle-forget`** (`Person`) reads one remembered Org file, with the list as its
+  completion and the current buffer's file as the default, and forgets it; its answer command,
+  `org-tangle-forget-file`, is internal, as `browser-agent-site-forget`'s is.
+
+### 10. Tangle after a save
+
+- **Every `.org` file the person saves,** `C-x s` and the exit guard's saves included. Never the
+  agent channel's saves, emergency saves ([ADR 0062](0062-emergency-save-and-the-panic-hook.md))
+  or saves carried over a restart ([ADR 0055](0055-oso-dev-never-loses-unsaved-text.md),
+  [ADR 0090](0090-oso-dev-carries-unsaved-text.md)).
+- **After the save completes,** the saved text is planned and, if its set is approved and no
+  agent edited it since its last tangle, its targets are written on the saver's side. Otherwise
+  the echo area says so (9).
+- **The save never depends on the tangle:** a refusal, a failed write or an unapproved set
+  leaves the Org file saved, and the echo area reports it after the save's own message.
+- **A file with no block whose target is other than `no` does nothing and says nothing,** so
+  ordinary notes are unaffected; it costs one parse on the saving side.
+- A buffer that may hold secrets tangles like any other (the person's choice), but is never
+  parsed for display.
+
+### 11. Reporting
+
+- **Echo area:** `Tangled 12 blocks to 3 files (1 unchanged)`; a refusal as `Tangle refused:
+  REASON (line N)`; the counts and the first error when some writes fail; after a save, the
+  save's message first.
+- **`*Tangle*`,** an internal buffer of the latest run: a row a target with its path, block
+  count, `written`, `unchanged`, `created` or `failed: …`, and its mode when set. `RET` visits
+  the target. It holds no file text.
+
+### 12. Checking parity
+
+- **Golden fixtures:** synthetic Org files, nothing from the author's, with their expected
+  tangled bytes made once with Emacs's Org 9.8.10 and committed as data, covering every rule in
+  6 and 7; a README says how they were made. CI needs no Emacs.
+- **A local parity check, not in CI:** a dev-only mode plans a set of Org files into memory and
+  compares each target with the file on disk, reporting equal or different per target, never
+  the content.
+
+### Public items
+
+Approved by the author as written (2026-12-05).
+
+- **oso-core:**
+  - `buffer::Mode::Org`, `Mode::EmacsLisp` and `Mode::Lua`.
+  - A public module `org` (a `guardrails/layers.txt` entry): `org::Element`, the kind of a line
+    (`Heading { level, todo, tags }`, `Keyword`, `BlockBegin`, `BlockEnd`, `DrawerBegin`,
+    `DrawerEnd`, `Property`, `ListItem`, `TableRow`, `Comment`, `Text`);
+    `org::lines(&Rope, Range) -> impl Iterator<Item = (Range, Element)>`; `org::inline`, the
+    emphasis, verbatim, code and link spans of a line; `org::Outline`, headings, src blocks with
+    their language, drawers; `org::MAX_SRC_BYTES`.
+  - `org::tangle`: `plan(&Rope, source: &Path, home: &Path, scope: Scope) -> Result<Plan,
+    Refusal>`; `Plan { targets: Vec<Target> }` with `Plan::target_set() -> TargetSet`;
+    `Target { path, bytes, mode: Option<u32>, mkdirp, blocks }`; `Scope { File, Block(offset),
+    TargetOf(offset) }`; `TargetSet`, sorted, deduplicated absolute paths; `Refusal { line,
+    reason }` with a `Reason` enum.
+  - `org::header`, `HeaderArgs` parsing and precedence, public only if the tip crate needs it.
+  - `syntax::Highlight`'s new variants (3).
+  - The display map's fold API (`fold(range, placeholder)`, `unfold`, `folds_in`, `is_folded`)
+    and a buffer's fold set; later an InlayMap (replace and insert) with a per-line reveal set,
+    and a same-width replacement decoration. Their exact shape may be settled by ADRs of their
+    own.
+  - Commands: `org-cycle`, `org-global-cycle`, `org-next-visible-heading`,
+    `org-previous-visible-heading`, `org-forward-heading-same-level`,
+    `org-backward-heading-same-level` and `outline-up-heading`, all `Look`; `org-babel-tangle`
+    and `org-tangle-forget`, `Person`, with the internal `org-tangle-forget-file`.
+  - No configuration key for tangle. Possibly `[org] startup-folded`.
+- **oso-syntax:** `Language::Org`, an engine with no tree-sitter grammar; `Language::Elisp` and
+  `Language::Lua`.
+- **oso-render:** the faces and theme entries for the new classes; strike-through; the ` ▼`
+  fold placeholder.
+- **oso, the tip crate (no library API):** the remembered record, the tangle job on the saver's
+  side, the question float that lists targets, tangle after the person's saves, `*Tangle*`.
+
+No new crate or crate edge. The new public module `org` is decided here (ADR 0038).
+
+### Steps
+
+Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run
+beside steps 3 and 4.
+
+1. This ADR and the doc updates.
+2. `oso_core::org`'s parser and `Mode::Org`: unit tests on synthetic Org, a property test on
+   random text (no panic, linear time), crafted input under time asserts.
+3. Org highlighting as a worker engine, with the classes, faces and theme entries, markers
+   shown dim; a perf input `.org` (the benchmark files are protected: asked first); e2e opening
+   a `.org`; checked in the app.
+4. Src blocks through `nested` with byte ranges, the alias table and `MAX_SRC_BYTES`, with the
+   measurements that choose 64 or 32 KiB.
+5. `org::tangle::plan` and `TargetSet`, pure, against the golden fixtures, with refusal,
+   normalization, property and noweb-bound tests.
+6. `org-babel-tangle` with the question, the remembered record and `org-tangle-forget`, writing
+   through the saver; e2e with a scratch state directory and a scratch home.
+7. Tangle after the person's saves, with Q11's re-ask.
+8. The Emacs Lisp and Lua grammars.
+9. FoldMap in `oso_core::display_map`.
+10. Org folding and heading motion.
+11. Same-width replacements.
+12. InlayMap and concealment, with the cursor lines revealed and virtual indentation.
+13. The src block background band, strike drawing if not done in step 3, taller level-1 rows.
+
+## Consequences
+
+- FoldMap and InlayMap get built, and other modes can use them. When either goes below the
+  TabMap, the bidi count and the invalid-byte table move, as `open-questions.md` says.
+- Org's editing commands (`M-RET`, list and table editing, TODO cycling, capture, agenda,
+  export, babel evaluation) stay out of scope; each would come with a decision of its own.
+- Opening a link (`C-c C-o`) is out of scope; it would be `Person` and follow `browser_show`'s
+  rules.
+- Every `.org` file the person saves is planned for tangling; one with no targets costs a parse
+  on the saving side.
+- Tangling writes outside the project, into oso's configuration directory too, by the person's
+  key, behind one question per file and set. Approval is per file, so an approved file that
+  changes on disk (a `git pull`, a sync, a process of the same user, an agent's shell among
+  them) reloads and tangles on the person's next save with no question; Q11 covers only edits
+  through the agent channel. A process of the same user can also write the remembered record,
+  as it can `browser/agent-sites`.
+- An Org src block of up to 64 KiB costs the worker about four times a fence's highlighting; a
+  machine slow enough to make that outlast a slice stops the document's highlighting as too
+  slow (ADR 0111), unless step 4 sets 32 KiB.
+- Concealed link targets are a spoofing surface (T3): with point on a link the echo area shows
+  its target, and the whole link shows on point's line; invisible and bidi characters stay
+  boxed inside concealed text.
+- `docs/dev/security.md` gains the remembered record and tangle's reach when steps 6 and 7 are
+  built.
+
+## Alternatives considered
+
+- **tree-sitter-org 1.3.3:** last released in 2022, bound to tree-sitter below 0.21 (oso is on
+  0.27) so it would need a copy in `patches/`, a 2.6 MB parser with a C++ scanner, and no inline
+  markup parsed. **Its nvim-orgmode fork:** not on crates.io, git only.
+- **Running Emacs to tangle:** spawns a process with Lisp evaluation on file open or save, and
+  needs Emacs installed.
+- **A directory list for tangle on save** (the plan's first draft): replaced by the author with
+  every `.org` file behind the one-time question.
+- **No question, as in Emacs:** any `.org` file opened and saved could write anywhere the person
+  can.
+- **Remembering approvals in `config.toml`:** the author tangles that file from Org, and a
+  tangle would overwrite its own approvals.
+- **The question opening when a save finishes:** ADR 0072 keeps questions to commands, so a `y`
+  typed after `C-x C-s` cannot answer a question that appeared under the person's fingers; the
+  echo area points to `C-c C-v t` instead.
+- **Emacs's silent `""` for an unresolved noweb reference:** a typo would write a broken file
+  without a word.
+- **Emacs's delete and re-create for a read-only target:** overrides protection silently.
+- **The 16 KiB fence cap for Org:** the author's 17.6 KB JSON block would stay plain.
+- **A separate face per level copied from the author's theme, or level 1 taller:** ADRs 0027
+  and 0089 keep oso's palettes; taller rows wait for variable row heights.
+- **Hiding markers everywhere, as Emacs does:** the text under point would not show as typed.
