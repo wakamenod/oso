@@ -1910,7 +1910,10 @@ a switch made with its command stands until that setting changes in the file
   it did not resume. Marks take their state's face: needs input and failed red, working
   amber, ready for review and done green, idle and stopped grey; a working mark of a session
   oso hosts turns through ten Braille frames, 8 a second, while it is in view, unless
-  `[sessions] spinner = false`. A session oso hosts that needs input blinks while it is in
+  `[sessions] spinner = false`. The mark at a row's start, after its indent and guides, draws
+  as an image in its face, the spinner's frames as one arc turned a tenth of a turn a frame;
+  the text keeps its character, and `[ui] marks = "text"` draws the characters (ADR 0231). A
+  session oso hosts that needs input blinks while it is in
   view, a beat every 625 ms: on every other beat its mark and name are drawn inverse, the
   text's background on a red fill, and so is the `⚠` its worktree's row and its space's row
   roll up, folded or not; the session shown in the selected window of a focused oso window,

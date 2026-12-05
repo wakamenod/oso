@@ -23,15 +23,15 @@ use oso_core::editor::{
 use oso_core::frame::{CellRect, WindowRegions};
 use oso_core::window::{Screen, WindowId};
 use oso_render::{
-    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, Rules, Span,
-    TextMarks, TextView,
+    Bands, CursorStyle, Face, FlashFill, GridRow, GridView, Layer, Pane, PaneContent, RowMarks,
+    Rules, Span, Sprites, TextMarks, TextView,
 };
 
 use super::card::CardFills;
 use super::spaces::SpacesFills;
 use super::transcript::TranscriptFills;
 use crate::app::sessions::NativeSessions;
-use crate::sessions::list::SpaceBands;
+use crate::sessions::list::{MARKS as ROW_MARKS, SpaceBands};
 use crate::terminal::hosted::Terminals;
 
 mod behind;
@@ -276,8 +276,17 @@ pub(super) struct Drawn<'a> {
     pub(super) footers: (&'a [footer::Row<'a>], &'a [footer::Lines<'a>]),
     /// The native sessions, whose requests' blocks mark white space (ADR 0182).
     pub(super) natives: Option<&'a NativeSessions>,
+    /// What every pane of this frame draws alike.
+    pub(super) looks: Looks,
+}
+
+/// What every pane of a frame draws alike, which the app sets each frame.
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::app) struct Looks {
     /// The cursor flash's strength in this frame, from the app's clock (ADR 0097).
-    pub(super) flash: Option<f32>,
+    pub(in crate::app) flash: Option<f32>,
+    /// `[ui] marks = "text"`: marks draw as their characters (ADR 0231).
+    pub(in crate::app) marks_as_text: bool,
 }
 
 /// Pushes every tiled window's panes onto `list`: all their texts, the selected one's last
@@ -427,7 +436,7 @@ fn text<'a>(
     let display = buffer.display();
     let cursor = window.cursor_point(&display);
     let screen = &cells.screen;
-    let flash = drawn.flash.and_then(|strength| {
+    let flash = drawn.looks.flash.and_then(|strength| {
         let cells = editor.flash_cells(id, screen)?;
         Some(FlashFill { cells, strength })
     });
@@ -469,7 +478,26 @@ fn text<'a>(
             faded: &cells.diagnostics.unnecessary,
             struck: &cells.diagnostics.deprecated,
         },
+        sprites: sprites(buffer.mode(), drawn.looks.marks_as_text),
     })
+}
+
+/// What `*Spaces*`' rows begin with before their marks: their indent and guides (ADR 0140).
+const SPACES_LEAD: &str = " │├└";
+
+/// Which marks a buffer in `mode` draws as images (ADR 0231): a fold's placeholder in every
+/// buffer, and `*Spaces*`' rows' marks and spinner; none with `[ui] marks = "text"`.
+fn sprites(mode: Mode, as_text: bool) -> Sprites<'static> {
+    if as_text {
+        return Sprites::default();
+    }
+    Sprites {
+        placeholders: true,
+        row_marks: (mode == Mode::Sessions).then_some(RowMarks {
+            lead: SPACES_LEAD,
+            marks: ROW_MARKS,
+        }),
+    }
 }
 
 /// The text pane's content of a window that shows a terminal: its grid, as its thread last

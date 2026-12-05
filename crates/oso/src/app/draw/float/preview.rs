@@ -128,5 +128,6 @@ fn hollow<'a>(
         highlights,
         styled,
         marks: TextMarks::NONE,
+        sprites: Default::default(),
     }
 }

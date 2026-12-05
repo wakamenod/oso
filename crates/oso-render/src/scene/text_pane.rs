@@ -136,6 +136,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     let display = &view.display;
     let metrics = system.metrics();
     rows.set_whitespace(view.whitespace);
+    rows.set_sprites(&view.sprites);
     rows.begin(view.buffer, view.revision);
     rows.set_folds(display.fold_revision());
     let screen = view.screen;

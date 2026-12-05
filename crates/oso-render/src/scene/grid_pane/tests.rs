@@ -6,7 +6,6 @@
 
 use oso_core::display_map::Preedit;
 use oso_core::frame::CellRect;
-use oso_platform::text::GlyphKey;
 
 use crate::pane::{
     Face, GridCell, GridColor, GridCursor, GridCursorShape, GridRow, GridStyle, GridView, Pane,
@@ -15,6 +14,7 @@ use crate::pane::{
 use crate::scene::tests::{FakeAtlas, LIMITS, build, pane, rect, theme};
 use crate::scene::{Limits, Scene};
 use crate::shape::Rect;
+use crate::sprite::GlyphRef;
 
 mod cost;
 mod cursor;
@@ -72,7 +72,7 @@ pub(super) fn cursor(column: u16, shape: GridCursorShape, hollow: bool) -> Optio
 
 /// The characters whose glyphs were looked up: the fake text system's glyph is the character.
 pub(super) fn looked_up(atlas: &FakeAtlas) -> String {
-    let char_of = |key: &GlyphKey| char::from_u32(u32::from(key.glyph.0)).unwrap_or('?');
+    let char_of = |key: &GlyphRef| char::from_u32(u32::from(key.font().glyph.0)).unwrap_or('?');
     atlas.looked_up.iter().map(char_of).collect()
 }
 

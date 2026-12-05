@@ -12,6 +12,8 @@ use oso_core::frame::CellRect;
 use oso_core::syntax::Highlights;
 use oso_core::window::Screen;
 
+use crate::sprite::Sprites;
+
 pub use face::Face;
 pub(crate) use look::Look;
 
@@ -140,6 +142,9 @@ pub struct TextView<'a> {
     pub styled: bool,
     /// What a language server says of the text it shows (ADR 0138).
     pub marks: TextMarks<'a>,
+    /// Which of its marks are drawn as images (ADR 0231). A change shapes the rows in view
+    /// again.
+    pub sprites: Sprites<'a>,
 }
 
 /// What is drawn on a view's text for a language server's diagnostics (ADR 0138), each in the

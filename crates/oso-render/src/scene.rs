@@ -24,7 +24,7 @@ use std::ops::Range;
 
 use oso_core::frame::{CellRect, PixelRect};
 use oso_core::window::ViewTop;
-use oso_platform::text::{CellMetrics, GlyphKey, TextSystem};
+use oso_platform::text::{CellMetrics, TextSystem};
 
 use crate::atlas::AtlasGlyph;
 use crate::cells::Decode;
@@ -32,6 +32,7 @@ use crate::image::ImageDraw;
 use crate::pane::{CursorStyle, Face, Layer, Pane, PaneContent, PaneId, Span};
 use crate::rows::{Rows, ShapedRow};
 use crate::shape::{MAX_ROUNDED, Rect, Rounded, Wave};
+use crate::sprite::GlyphRef;
 use crate::text::{GlyphInstance, Layout};
 use crate::theme::Theme;
 
@@ -59,9 +60,9 @@ use text_pane::{draw_fills, draw_text, preedit_lines, underline_preedit};
 
 /// Where a frame's glyphs come from, as an atlas gives them.
 pub(crate) trait GlyphSource {
-    /// A glyph's place, rasterizing it if needed, or `None` if it has no
+    /// A glyph's or a mark's place, rasterizing it if needed, or `None` if it has no
     /// bitmap or must wait for a later frame.
-    fn get(&mut self, system: &mut dyn TextSystem, key: GlyphKey) -> Option<AtlasGlyph>;
+    fn get(&mut self, system: &mut dyn TextSystem, key: GlyphRef) -> Option<AtlasGlyph>;
     /// Whether a glyph did not fit since the last call.
     fn take_full(&mut self) -> bool;
     /// Drops every glyph.
@@ -608,7 +609,7 @@ mod tests {
     #[derive(Default)]
     pub(super) struct FakeAtlas {
         generation: u32,
-        pub(super) looked_up: Vec<GlyphKey>,
+        pub(super) looked_up: Vec<GlyphRef>,
         /// Reports full once, after this many glyphs.
         full_after: Option<usize>,
         full: bool,
@@ -619,7 +620,7 @@ mod tests {
     }
 
     impl GlyphSource for FakeAtlas {
-        fn get(&mut self, _system: &mut dyn TextSystem, key: GlyphKey) -> Option<AtlasGlyph> {
+        fn get(&mut self, _system: &mut dyn TextSystem, key: GlyphRef) -> Option<AtlasGlyph> {
             self.looked_up.push(key);
             if self.full_after == Some(self.looked_up.len()) {
                 self.full = true;
@@ -688,6 +689,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         })
     }
 
@@ -798,6 +800,7 @@ mod tests {
                     highlights: None,
                     marks: crate::pane::TextMarks::NONE,
                     styled: false,
+                    sprites: Default::default(),
                 })
             };
             let mut panes = [pane(0, region, 0, content)];
@@ -894,6 +897,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 2, 4), 0, content)];
         let (mut scene, mut atlas) = (Scene::new(LIMITS, theme()), FakeAtlas::default());
@@ -1236,6 +1240,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1276,6 +1281,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1317,6 +1323,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1403,6 +1410,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 120), 0, content)];
         let limits = Limits {
@@ -1442,6 +1450,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(1, 1, 1, 3), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1478,6 +1487,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 2, 8), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1517,6 +1527,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 12), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1551,6 +1562,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let mut panes = [pane(0, rect(1, 1, 2, 8), 0, content)];
         panes[0].background = Some(Face::Text);
@@ -1603,6 +1615,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, 1, 10), 0, content)];
         let mut scene = Scene::new(LIMITS, theme());
@@ -1648,6 +1661,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             })
         };
         let mut scene = Scene::new(LIMITS, theme());
@@ -1703,6 +1717,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let mut scene = Scene::new(LIMITS, theme());
         let system = build(
@@ -1758,6 +1773,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let mut scene = Scene::new(LIMITS, theme());
         let panes = [pane(0, rect(0, 0, 3, 21), 0, content)];
@@ -1799,6 +1815,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let panes = [pane(0, rect(0, 0, rows, columns), 0, content)];
         build(scene, &panes, &mut FakeAtlas::default());
@@ -1865,6 +1882,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
             let before = scene.shaped_count();
@@ -1912,6 +1930,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             });
             let panes = [pane(0, rect(0, 0, 40, 20), 0, content)];
             let before = scene.shaped_count();
@@ -1950,6 +1969,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             });
             let panes = [pane(0, rect(0, 0, 20, 40), 0, content)];
             let before = scene.shaped_count();
@@ -1987,6 +2007,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             })
         };
         let mut scene = Scene::new(LIMITS, theme());
@@ -2032,6 +2053,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let mut scene = Scene::new(LIMITS, theme());
         build(
@@ -2070,6 +2092,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             })
         };
         let panes = |first, second_id| {
@@ -2237,6 +2260,7 @@ mod tests {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         });
         let mut panes = [pane(0, rect(0, 0, 2, 200), 0, content)];
         panes[0].background = Some(Face::Modeline);

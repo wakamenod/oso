@@ -107,6 +107,7 @@ fn text_pane<'a>(
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         }),
     }
 }
@@ -373,6 +374,7 @@ fn split_frame(theme: Theme) -> Option<(u32, u32, Vec<u8>)> {
             highlights: None,
             marks: crate::pane::TextMarks::NONE,
             styled: false,
+            sprites: Default::default(),
         })
     };
     let active: [&[Span<'_>]; 1] = [&[

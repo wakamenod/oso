@@ -45,6 +45,7 @@ mod source;
 mod spaces;
 mod terminal;
 mod trust;
+mod ui;
 mod watch;
 
 use std::fmt;
@@ -80,6 +81,7 @@ pub use source::Source;
 pub use spaces::{Spaces, SpacesNaming};
 pub use terminal::Terminal;
 pub use trust::{Record, TRUST_FILE_NAME, TrustFile};
+pub use ui::Ui;
 pub use watch::{Reader, Report};
 
 use problems::{Found, MAX_QUOTED, quoted};
@@ -239,6 +241,7 @@ fn apply(
             "keys" => user = keys::keys(value, registry, &menus, defaults, found),
             "theme" => settings.theme = settings::theme(value, themes, found),
             "aids" => settings.aids = settings::aids(value, found),
+            "ui" => settings.ui = ui::ui(value, found),
             "agent-channel" => settings.agent_channel_start = settings::agent_channel(value, found),
             "save" => settings.save = save::save(value, found),
             "search" => settings.search = settings::search(value, found),
@@ -392,3 +395,5 @@ mod spaces_tests;
 mod terminal_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod ui_tests;

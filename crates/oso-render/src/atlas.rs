@@ -2,7 +2,7 @@
 //! ADR 0036).
 //!
 //! Must not depend on: `grid`, `shape`, `rows`, the `text` pass or the display
-//! model; it knows glyphs and textures.
+//! model; it knows glyphs, the marks it draws as images, and textures.
 //!
 //! - One texture per [`GlyphFormat`]: one byte of coverage per pixel for
 //!   text, premultiplied RGBA for color emoji.
@@ -13,10 +13,14 @@
 //!   of new CJK text cannot stall one frame; the rest follow in the next
 //!   frames. New glyphs are uploaded together at the end of the frame, one
 //!   write per run of neighbors on a shelf ([`GlyphAtlas::flush`]).
+//! - A mark drawn as an image (ADR 0231) is a coverage glyph too, rasterized once per size,
+//!   as large as fits its cells and the row's height, centred there.
 
 use std::collections::HashMap;
 
-use oso_platform::text::{GlyphBitmap, GlyphFormat, GlyphKey, TextSystem};
+use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat, TextSystem};
+
+use crate::sprite::{GlyphRef, Painter, Sprite};
 
 /// The side of a new atlas texture, in pixels.
 const INITIAL_SIDE: u32 = 512;
@@ -272,6 +276,41 @@ fn runs(pending: &[Pending]) -> impl Iterator<Item = &[Pending]> {
     })
 }
 
+/// `sprite`'s bitmap, drawn by `painter`: as large a square as fits `cells` cells and the row's
+/// height, centred there, placed from the pen at the cells' left and from the baseline up to
+/// its top. `None` for cells too small to draw in.
+fn sprite_bitmap(
+    painter: &mut Painter,
+    metrics: CellMetrics,
+    sprite: Sprite,
+    cells: u32,
+) -> Option<GlyphBitmap> {
+    let width = metrics.width * cells.max(1) as f32;
+    let side = width.min(metrics.height).floor();
+    if side < 1.0 {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a cell's side is a few hundred pixels at most, and at least one here"
+    )]
+    let pixels = side as u32;
+    let data = painter.coverage(sprite, pixels)?;
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "a cell's offsets are a few hundred pixels at most"
+    )]
+    Some(GlyphBitmap {
+        width: pixels,
+        height: pixels,
+        left: ((width - side) / 2.0).round() as i32,
+        top: (metrics.ascent - (metrics.height - side) / 2.0).round() as i32,
+        format: GlyphFormat::Coverage,
+        data,
+    })
+}
+
 /// Whether `bitmap` has the data its size says and fits in an atlas page.
 fn valid(bitmap: &GlyphBitmap, max_side: u32) -> bool {
     let len = (bitmap.width as usize)
@@ -289,13 +328,15 @@ fn texture_format(format: GlyphFormat) -> wgpu::TextureFormat {
     }
 }
 
-/// Rasterized glyphs in GPU textures, keyed by [`GlyphKey`].
+/// Rasterized glyphs in GPU textures, keyed by what they draw: a font's glyph or a mark.
 pub(crate) struct GlyphAtlas {
     coverage: Page,
     color: Page,
     /// `None` for glyphs that draw nothing (spaces) or did not fit, so they
     /// are not rasterized again.
-    glyphs: HashMap<GlyphKey, Option<AtlasGlyph>>,
+    glyphs: HashMap<GlyphRef, Option<AtlasGlyph>>,
+    /// The marks drawn as images.
+    sprites: Painter,
     max_side: u32,
     /// Bumped whenever a texture is replaced, so bind groups are rebuilt.
     generation: u64,
@@ -317,6 +358,7 @@ impl GlyphAtlas {
             coverage: Page::new(device, GlyphFormat::Coverage, side),
             color: Page::new(device, GlyphFormat::Color, side),
             glyphs: HashMap::new(),
+            sprites: Painter::default(),
             max_side,
             generation: 0,
             rasterized: 0,
@@ -366,7 +408,7 @@ impl GlyphAtlas {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         system: &mut dyn TextSystem,
-        key: GlyphKey,
+        key: GlyphRef,
         budget: &mut RasterBudget,
     ) -> Option<AtlasGlyph> {
         if let Some(&cached) = self.glyphs.get(&key) {
@@ -375,7 +417,12 @@ impl GlyphAtlas {
         if !budget.take() {
             return None;
         }
-        let bitmap = system.rasterize(key);
+        let bitmap = match key {
+            GlyphRef::Font(key) => system.rasterize(key),
+            GlyphRef::Sprite(sprite, cells) => {
+                sprite_bitmap(&mut self.sprites, system.metrics(), sprite, cells)
+            }
+        };
         self.rasterized += 1;
         let entry = match bitmap {
             Some(bitmap) if valid(&bitmap, self.max_side) => {
@@ -475,14 +522,41 @@ impl GlyphAtlas {
 
 #[cfg(test)]
 mod tests {
-    use super::{Pending, RasterBudget, ShelfPacker, runs, valid};
-    use oso_platform::text::{GlyphBitmap, GlyphFormat};
+    use super::{Pending, RasterBudget, ShelfPacker, runs, sprite_bitmap, valid};
+    use crate::sprite::{Painter, Sprite};
+    use oso_platform::text::{CellMetrics, GlyphBitmap, GlyphFormat};
     use proptest::prelude::*;
 
     fn overlaps(a: ([u32; 2], [u32; 2]), b: ([u32; 2], [u32; 2])) -> bool {
         let ((ax, ay), (aw, ah)) = ((a.0[0], a.0[1]), (a.1[0], a.1[1]));
         let ((bx, by), (bw, bh)) = ((b.0[0], b.0[1]), (b.1[0], b.1[1]));
         ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
+    }
+
+    #[test]
+    fn a_mark_is_the_largest_square_its_cells_hold_centred_in_the_row() {
+        let metrics = CellMetrics {
+            width: 8.4,
+            height: 17.0,
+            ascent: 13.0,
+            descent: 4.0,
+        };
+        let mut painter = Painter::default();
+        // One cell: as wide as the cell, centred down the row.
+        let one = sprite_bitmap(&mut painter, metrics, Sprite::Done, 1).unwrap();
+        assert_eq!((one.width, one.height, one.left), (8, 8, 0));
+        // Its top is 4.5 px below the row's, so 8.5 px above the baseline.
+        assert_eq!(one.top, 9);
+        assert!(valid(&one, 64));
+        // Two cells: as tall as the row, centred across.
+        let two = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
+        assert_eq!((two.width, two.left, two.top), (16, 0, 13));
+        // No room: nothing.
+        let none = CellMetrics {
+            width: 0.5,
+            ..metrics
+        };
+        assert!(sprite_bitmap(&mut painter, none, Sprite::Done, 1).is_none());
     }
 
     #[test]

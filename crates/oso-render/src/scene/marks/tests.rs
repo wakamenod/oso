@@ -44,6 +44,7 @@ fn view<'a>(
         highlights,
         styled: false,
         marks,
+        sprites: Default::default(),
     })
 }
 

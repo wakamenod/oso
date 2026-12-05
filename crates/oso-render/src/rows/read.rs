@@ -13,6 +13,7 @@ use oso_core::display_map::{
 use super::{CHARS_PER_COLUMN, Rows};
 use crate::grid::Grapheme;
 use crate::pane::{Face, Span};
+use crate::sprite::Sprite;
 
 /// The part of `text` that can show in `columns` columns: a display cluster takes
 /// at least one cell. A span is cut to this before it is read, since nothing past
@@ -49,6 +50,8 @@ impl Rows {
         // From the first cluster, which may start before the first column.
         self.base = columns.start;
         let mut first = true;
+        // Still before a row's mark, on a line's first row (ADR 0231).
+        let mut leading = columns.start == 0 && self.sprites.row_marks.is_some();
         row_clusters(display, start, preedit, self.whitespace, |cluster, own| {
             if cluster.column >= columns.end {
                 return ControlFlow::Break(());
@@ -70,10 +73,47 @@ impl Rows {
             } else {
                 Face::Text
             };
+            let sprite = if own {
+                leading = false;
+                None
+            } else {
+                self.sprite_of(&cluster, &mut leading)
+            };
             let cut = self.push_cluster(&cluster, shown, budget, &mut spent);
-            self.break_at(first, cut, &mut face);
+            if let Some(sprite) = sprite {
+                self.sprites_at.push((first, sprite));
+            }
+            // A mark is a piece of its own, so its glyphs are its alone.
+            self.break_at(first, cut || sprite.is_some(), &mut face);
             ControlFlow::Continue(())
         });
+    }
+
+    /// The mark `cluster` draws as, if the view draws it as an image (ADR 0231): a fold's
+    /// placeholder's `▼`, or a row's mark, the first character past the row's lead while
+    /// `leading`, which this clears at the first cluster not in the lead.
+    fn sprite_of(&self, cluster: &DisplayCluster<'_>, leading: &mut bool) -> Option<Sprite> {
+        let mut chars = cluster.text.chars();
+        let c = chars.next().filter(|_| chars.next().is_none());
+        match cluster.kind {
+            CellKind::Placeholder => {
+                *leading = false;
+                c.filter(|_| self.sprites.placeholders)
+                    .and_then(Sprite::of_placeholder)
+            }
+            CellKind::Text if *leading => {
+                let (lead, marks) = self.sprites.row_marks.as_ref()?;
+                if c.is_some_and(|c| lead.contains(c)) {
+                    return None;
+                }
+                *leading = false;
+                c.filter(|&c| marks.contains(c)).and_then(Sprite::of)
+            }
+            _ => {
+                *leading = false;
+                None
+            }
+        }
     }
 
     /// Reads the clusters of `spans` that start before column `end`, and no
@@ -139,6 +179,7 @@ impl Rows {
         self.clusters.clear();
         self.looks.clear();
         self.cut_end = None;
+        self.sprites_at.clear();
     }
 
     /// Adds what `cluster` draws to the scratch space, with its text in

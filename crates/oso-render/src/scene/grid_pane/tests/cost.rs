@@ -10,7 +10,9 @@
 use std::io::Write as _;
 use std::time::{Duration, Instant};
 
-use oso_platform::text::{self, FontRequest, GlyphFormat, GlyphKey, TextSystem};
+use oso_platform::text::{self, FontRequest, GlyphFormat, TextSystem};
+
+use crate::sprite::GlyphRef;
 
 use super::{grid_pane, plain};
 use crate::atlas::AtlasGlyph;
@@ -23,7 +25,7 @@ use crate::scene::{GlyphSource, Limits, Scene};
 struct Places;
 
 impl GlyphSource for Places {
-    fn get(&mut self, _system: &mut dyn TextSystem, _key: GlyphKey) -> Option<AtlasGlyph> {
+    fn get(&mut self, _system: &mut dyn TextSystem, _key: GlyphRef) -> Option<AtlasGlyph> {
         Some(AtlasGlyph {
             format: GlyphFormat::Coverage,
             uv: [0, 0],

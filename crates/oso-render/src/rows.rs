@@ -34,6 +34,9 @@
 //! - An input method's preedit is spliced into the cursor's row, in a face of its
 //!   own, so it is shaped apart from the text around it. That row is read and
 //!   compared each frame while it has one, and the frame after (ADR 0069).
+//! - A mark a view draws as an image (ADR 0231) is a piece of its own, read as its character
+//!   and shaped as it, and placed as the mark over its cells: a fold's placeholder `▼`, and a
+//!   row's mark ([`Sprites`]). A change of which shapes every row again.
 //! - A terminal's grid rows are kept by their index, and reused while their generation
 //!   and their columns hold, without reading them (ADR 0120). The caller reads a row into
 //!   [`RowInput`] when it changes.
@@ -48,6 +51,7 @@ use oso_platform::text::{ShapedGlyph, TextSystem};
 
 use crate::grid::{Grapheme, PlacedGlyph, Placer};
 use crate::pane::Span;
+use crate::sprite::{GlyphRef, Sprite, Sprites};
 
 mod looks;
 mod pieces;
@@ -164,6 +168,30 @@ pub(crate) struct Rows {
     shaped: u64,
     /// Whether a buffer's rows mark whitespace (ADR 0097).
     whitespace: bool,
+    /// Which marks a buffer's rows draw as images (ADR 0231).
+    sprites: SpriteRule,
+    /// The graphemes just read that draw as a mark, by index, in order.
+    sprites_at: Vec<(usize, Sprite)>,
+}
+
+/// [`Sprites`], kept: whether a fold's placeholder draws as a mark, and a row's mark's lead
+/// and marks, if a row's mark does.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct SpriteRule {
+    placeholders: bool,
+    row_marks: Option<(String, String)>,
+}
+
+impl SpriteRule {
+    /// Whether it is `sprites`.
+    fn is(&self, sprites: &Sprites<'_>) -> bool {
+        self.placeholders == sprites.placeholders
+            && match (&self.row_marks, sprites.row_marks) {
+                (None, None) => true,
+                (Some((lead, marks)), Some(rule)) => lead == rule.lead && marks == rule.marks,
+                _ => false,
+            }
+    }
 }
 
 impl Rows {
@@ -189,6 +217,21 @@ impl Rows {
     pub(crate) fn set_whitespace(&mut self, whitespace: bool) {
         if self.whitespace != whitespace {
             self.whitespace = whitespace;
+            self.rows.clear();
+            self.pieces.clear();
+        }
+    }
+
+    /// Draws the marks `sprites` names as images. A change shapes every row again, as the
+    /// revision says nothing of it.
+    pub(crate) fn set_sprites(&mut self, sprites: &Sprites<'_>) {
+        if !self.sprites.is(sprites) {
+            self.sprites = SpriteRule {
+                placeholders: sprites.placeholders,
+                row_marks: sprites
+                    .row_marks
+                    .map(|rule| (rule.lead.to_owned(), rule.marks.to_owned())),
+            };
             self.rows.clear();
             self.pieces.clear();
         }
@@ -441,6 +484,7 @@ impl Rows {
                 system.metrics().width,
                 &mut shaped.glyphs,
             );
+            place_sprites(&self.graphemes, &self.sprites_at, &mut shaped.glyphs);
             shaped.text.clone_from(&self.text);
             shaped.graphemes.clone_from(&self.graphemes);
             shaped.breaks.clone_from(&self.breaks);
@@ -454,6 +498,37 @@ impl Rows {
         shaped.used = self.frame;
         shaped.moved = false;
         shaped
+    }
+}
+
+/// Puts each mark of `sprites`, a grapheme's index and its mark, in place of the glyphs of its
+/// grapheme in `glyphs`: one glyph over the grapheme's cells. A mark's grapheme is a piece of
+/// its own, so its glyphs are those at its column. `glyphs` stay sorted by column.
+fn place_sprites(
+    graphemes: &[Grapheme],
+    sprites: &[(usize, Sprite)],
+    glyphs: &mut Vec<PlacedGlyph>,
+) {
+    if sprites.is_empty() {
+        return;
+    }
+    for &(index, sprite) in sprites {
+        let Some(grapheme) = graphemes.get(index) else {
+            continue;
+        };
+        glyphs.retain(|glyph| glyph.column != grapheme.column);
+        let cells = grapheme.cells.max(1);
+        let at = glyphs.partition_point(|glyph| glyph.column < grapheme.column);
+        glyphs.insert(
+            at,
+            PlacedGlyph {
+                key: GlyphRef::Sprite(sprite, cells),
+                column: grapheme.column,
+                cells,
+                offset: [0.0, 0.0],
+                face: grapheme.face,
+            },
+        );
     }
 }
 
@@ -560,6 +635,128 @@ pub(crate) mod tests {
                 (6, Face::Text),
             ]
         );
+    }
+
+    /// Each glyph's column, and its mark if it is one.
+    fn sprites_of(row: &ShapedRow) -> Vec<(usize, Option<Sprite>)> {
+        (row.glyphs.iter())
+            .map(|g| match g.key {
+                GlyphRef::Sprite(sprite, _) => (g.column, Some(sprite)),
+                GlyphRef::Font(_) => (g.column, None),
+            })
+            .collect()
+    }
+
+    /// `*Spaces*`' rule: indent and guides, then a row's mark.
+    const SPACES: Sprites<'static> = Sprites {
+        placeholders: true,
+        row_marks: Some(crate::sprite::RowMarks {
+            lead: " │├└",
+            marks: "▾▸⚠✗▶◆●○■⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏",
+        }),
+    };
+
+    #[test]
+    fn a_rows_first_mark_draws_as_a_sprite_and_a_mark_later_on_it_stays_text() {
+        let buffer = Buffer::from_text("t", " │ ◆ name ◆\n▸ ⠙ x\nname ●\n");
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        rows.set_sprites(&SPACES);
+        let display = buffer.display();
+        let marks = |rows: &mut Rows, system: &mut Recorder, line, columns| {
+            let shaped = rows.row(&display, line, columns, None, system);
+            (sprites_of(shaped).into_iter())
+                .filter_map(|(column, sprite)| sprite.map(|sprite| (column, sprite)))
+                .collect::<Vec<_>>()
+        };
+        // The mark past the indent and the guide; not the one in the name.
+        assert_eq!(
+            marks(&mut rows, &mut system, 0, 0..128),
+            [(3, Sprite::Review)]
+        );
+        // A fold's mark, and not the spinner's frame after it.
+        assert_eq!(
+            marks(&mut rows, &mut system, 1, 0..128),
+            [(0, Sprite::FoldClosed)]
+        );
+        // A row that does not begin with a mark has none.
+        assert_eq!(marks(&mut rows, &mut system, 2, 0..128), []);
+        // Nor a row that is not its line's first.
+        assert_eq!(marks(&mut rows, &mut system, 0, 3..128), []);
+        // The mark is one glyph over its cell, and the text is still the character.
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        assert_eq!(shaped.text, " │ ◆ name ◆");
+        assert_eq!(
+            sprites_of(shaped)
+                .iter()
+                .filter(|(column, _)| *column == 3)
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn a_spinners_frame_draws_as_its_frame() {
+        let buffer = Buffer::from_text("t", "  ⠹ working\n");
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        rows.set_sprites(&SPACES);
+        let shaped = rows.row(&buffer.display(), 0, 0..128, None, &mut system);
+        assert_eq!(sprites_of(shaped)[2], (2, Some(Sprite::Spinner(2))));
+    }
+
+    #[test]
+    fn a_placeholders_triangle_draws_as_a_sprite_only_when_asked() {
+        let rope = Rope::from("* A\nbody\nmore\n");
+        let mut map = DisplayMap::new(&rope, TabWidth::default());
+        assert!(map.fold(3..11, " ▼"));
+        let display = map.snapshot();
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        rows.begin(buffer_id(), 1);
+        rows.set_folds(display.fold_revision());
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        assert!(
+            sprites_of(shaped)
+                .iter()
+                .all(|(_, sprite)| sprite.is_none())
+        );
+        rows.set_sprites(&Sprites {
+            placeholders: true,
+            row_marks: None,
+        });
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        let marks: Vec<_> = sprites_of(shaped)
+            .into_iter()
+            .filter(|(_, sprite)| sprite.is_some())
+            .collect();
+        assert_eq!(marks, [(4, Some(Sprite::Placeholder))]);
+        // The mark keeps the placeholder's face.
+        assert_eq!(shaped.glyphs[4].face, Face::FoldPlaceholder);
+    }
+
+    #[test]
+    fn a_change_of_which_marks_are_sprites_shapes_again_and_none_does_not() {
+        let buffer = Buffer::from_text("t", "◆ a\n");
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let id = buffer_id();
+        let display = buffer.display();
+        let mut draw = |rows: &mut Rows, sprites: &Sprites<'_>| {
+            rows.begin(id, 1);
+            rows.set_sprites(sprites);
+            let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+            sprites_of(shaped)[0].1
+        };
+        assert_eq!(draw(&mut rows, &Sprites::default()), None);
+        let before = rows.shaped_count();
+        assert_eq!(draw(&mut rows, &Sprites::default()), None);
+        assert_eq!(rows.shaped_count(), before);
+        assert_eq!(draw(&mut rows, &SPACES), Some(Sprite::Review));
+        assert_eq!(rows.shaped_count(), before + 1);
+        assert_eq!(draw(&mut rows, &SPACES), Some(Sprite::Review));
+        assert_eq!(rows.shaped_count(), before + 1);
+        assert_eq!(draw(&mut rows, &Sprites::default()), None);
     }
 
     #[test]
@@ -1105,7 +1302,7 @@ pub(crate) mod tests {
         row.glyphs
             .iter()
             .map(|g| {
-                let c = char::from_u32(u32::from(g.key.glyph.0)).unwrap();
+                let c = char::from_u32(u32::from(g.key.font().glyph.0)).unwrap();
                 (c, row.base + g.column)
             })
             .collect()
@@ -1412,7 +1609,7 @@ pub(crate) mod tests {
             .glyphs
             .iter()
             .map(|g| {
-                let c = char::from_u32(u32::from(g.key.glyph.0)).unwrap();
+                let c = char::from_u32(u32::from(g.key.font().glyph.0)).unwrap();
                 (c, g.column, g.cells)
             })
             .collect()
@@ -1459,7 +1656,7 @@ pub(crate) mod tests {
         let shown: Vec<_> = row
             .iter()
             .map(|g| {
-                let c = char::from_u32(u32::from(g.key.glyph.0)).unwrap();
+                let c = char::from_u32(u32::from(g.key.font().glyph.0)).unwrap();
                 (c, g.column, g.cells)
             })
             .collect();

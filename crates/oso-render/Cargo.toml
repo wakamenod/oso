@@ -13,6 +13,8 @@ oso-platform.workspace = true
 wgpu.workspace = true
 bytemuck.workspace = true
 log.workspace = true
+usvg.workspace = true
+tiny-skia.workspace = true
 
 # One wgpu backend per OS (ADR 0003). Keep in sync with `platform_backend()`.
 [target.'cfg(target_os = "macos")'.dependencies]

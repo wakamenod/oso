@@ -592,6 +592,7 @@ fn answer<'a>(
         highlights: None,
         marks: TextMarks::NONE,
         styled: false,
+        sprites: Default::default(),
     })
 }
 

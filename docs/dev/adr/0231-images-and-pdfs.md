@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06)
 - Date: 2026-12-06
 
 ## Context
@@ -362,6 +362,33 @@ release builds. The figures are medians of 20 runs after 3 warmups.
   - A copy of the same pixels within one process takes 0.12–0.55 ms.
 - **The result:** over a shared mapping the helper adds under 1 ms per picture, 3–7% over the
   decode. Over a pipe it would add 10–25%.
+
+## Step 2, as built
+
+- **usvg and tiny-skia, not resvg (oso-2's choice, 2026-12-06).** `resvg` turns on
+  `tiny-skia`'s `png-format`, which would link a PNG decoder into oso, and this ADR keeps every
+  decoder in the helper. So `usvg` 0.50 parses the marks and `tiny-skia` 0.12 fills them, both
+  with their default features off (`tiny-skia` keeps `std` and `simd`). oso draws the paths
+  itself, in `oso-render`'s `sprite` module, a new bottom line of its `layers.txt` section.
+  - On Linux, `winit`'s `sctk-adwaita` still brings `tiny-skia` 0.11 for its window frames, so
+    the tree has two versions there.
+- **A subset of SVG.** The marks use paths with plain colour fills and strokes. A tree with a
+  clip path, a mask, a filter, group opacity, a gradient or pattern, an image or text is not
+  drawn, and the mark draws its character. A test holds every embedded SVG to the subset.
+- **Size and place.** A mark is the largest square its cells hold, at most the row's height,
+  centred in its cells and down the row, from the cell size the text system reports, which is
+  in device pixels. The atlas keeps a mark by its kind and its cells, as it keeps a glyph, and
+  clears it with the glyphs when the scale or the font changes.
+- **How a mark is found.** Producers tag nothing: the view says which marks it draws as images
+  (`TextView::sprites`). Every buffer draws a fold placeholder's `▼` as one. `*Spaces*` also
+  draws its rows' marks: the first character past a row's indent and guides (` │├└`), on a
+  line's first row, if it is one of `ROW_MARKS`. A mark later in a row, as in a name, stays a
+  character. The shaping cache reads the mark as a piece of its own, shapes its character as
+  before, then puts the mark in place of its glyphs, in the cluster's face; a change of the
+  view's marks shapes its rows again.
+- **The spinner** is one SVG, an arc, turned 36° a frame. Each Braille frame draws as its own
+  turn, so the spinner keeps its clock and adds no wakeup.
+- **`[ui] marks`** takes `"images"` (the default) or `"text"`, and applies at the next frame.
 
 ## Changes to accepted ADRs
 

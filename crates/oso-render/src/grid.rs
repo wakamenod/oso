@@ -8,9 +8,10 @@
 //! lists the display clusters of the text it shaped; the text system only
 //! says which cluster each glyph draws and where the font puts it.
 
-use oso_platform::text::{FontStyle, GlyphKey, ShapedGlyph};
+use oso_platform::text::{FontStyle, ShapedGlyph};
 
 use crate::pane::Face;
+use crate::sprite::GlyphRef;
 
 /// The most glyphs drawn for one run. The display model bounds how many
 /// characters a cluster holds, but a shaper's output for them has no such
@@ -20,7 +21,8 @@ const MAX_GLYPHS_PER_RUN: u32 = 32;
 /// A glyph placed on the grid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PlacedGlyph {
-    pub(crate) key: GlyphKey,
+    /// A font's glyph, or a mark drawn as an image over the cluster's cells (ADR 0231).
+    pub(crate) key: GlyphRef,
     /// The first cell of the glyph's cluster, counted from the row start.
     pub(crate) column: usize,
     /// The cells the cluster takes: 1 for half-width, 2 for full-width,
@@ -156,7 +158,7 @@ impl Placer {
             let cells = run.cells.max(1);
             let centering = (cells as f32 * cell_width - run.advance) / 2.0;
             out.push(PlacedGlyph {
-                key: glyph.key,
+                key: glyph.key.into(),
                 column: run.column,
                 cells,
                 offset: [(glyph.x - run.x + centering).round(), (-glyph.y).round()],
@@ -176,7 +178,7 @@ mod tests {
     use super::*;
     use oso_core::display_map::cell::classify;
     use oso_core::display_map::{CellKind, Clusters, TabWidth};
-    use oso_platform::text::{FontId, GlyphId};
+    use oso_platform::text::{FontId, GlyphId, GlyphKey};
 
     const CELL: f32 = 10.0;
 
@@ -351,7 +353,7 @@ mod tests {
         assert_eq!(columns, [0, 1, 2, 3, 4], "{placed:?}");
         system.shape("<", FontStyle::Regular, &mut shaped);
         let bracket = placed.iter().find(|g| g.column == 1).unwrap();
-        assert_eq!(bracket.key, shaped[0].key);
+        assert_eq!(bracket.key, shaped[0].key.into());
         // Each one's pen is in its cell, or just past it for a mark.
         assert!(
             placed.iter().all(|g| g.offset[0].abs() <= cell),

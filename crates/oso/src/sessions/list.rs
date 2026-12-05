@@ -579,6 +579,8 @@ pub use tree::{ClosedSpace, Project, SpaceInput, SpaceRows, Tree, Worktree, spac
 #[cfg(test)]
 mod remote_tests;
 #[cfg(test)]
+mod sprite_tests;
+#[cfg(test)]
 mod stale_tests;
 #[cfg(test)]
 mod tests;

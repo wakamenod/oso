@@ -4,13 +4,14 @@
 //!
 //! Must not depend on: `capture`, winit or a font backend.
 
-use oso_platform::text::{GlyphKey, TextSystem};
+use oso_platform::text::TextSystem;
 
 use crate::atlas::{AtlasGlyph, GlyphAtlas, RasterBudget};
 use crate::image::ImageRenderer;
 use crate::pane::{Face, Pane};
 use crate::scene::{GlyphSource, Limits, Scene};
 use crate::shape::{MAX_RECTS, ShapeRenderer};
+use crate::sprite::GlyphRef;
 use crate::text::TextRenderer;
 use crate::theme::Theme;
 
@@ -23,7 +24,7 @@ struct Atlas<'a> {
 }
 
 impl GlyphSource for Atlas<'_> {
-    fn get(&mut self, system: &mut dyn TextSystem, key: GlyphKey) -> Option<AtlasGlyph> {
+    fn get(&mut self, system: &mut dyn TextSystem, key: GlyphRef) -> Option<AtlasGlyph> {
         self.atlas
             .get(self.device, self.queue, system, key, self.budget)
     }
@@ -168,7 +169,7 @@ mod tests {
     use crate::theme::TextGamma;
     use oso_core::frame::CellRect;
     use oso_platform::text::{
-        CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, ShapedGlyph,
+        CellMetrics, FontId, FontStyle, GlyphBitmap, GlyphFormat, GlyphId, GlyphKey, ShapedGlyph,
     };
 
     mod images;
@@ -839,6 +840,7 @@ mod tests {
                 highlights: None,
                 marks: crate::pane::TextMarks::NONE,
                 styled: false,
+                sprites: Default::default(),
             }),
             ..pane(0, (0, 0, 3, 6), 0, Some(Face::Text), &[])
         }];
@@ -909,6 +911,7 @@ mod tests {
                     underlines: &underlines,
                     ..crate::pane::TextMarks::NONE
                 },
+                sprites: Default::default(),
             }),
             ..pane(0, (0, 0, 1, 10), 0, Some(Face::Text), &[])
         }];

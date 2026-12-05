@@ -15,6 +15,7 @@ mod pane;
 mod rows;
 mod scene;
 mod shape;
+mod sprite;
 mod text;
 pub mod theme;
 use atlas::RasterBudget;
@@ -26,6 +27,7 @@ pub use pane::{
     GridStyle, GridView, ImageView, Layer, Masked, Pane, PaneContent, PaneId, PaneImage, Panel,
     Rules, Span, TextMarks, TextView,
 };
+pub use sprite::{RowMarks, Sprite, Sprites};
 use theme::{Theme, themes};
 
 use std::sync::Arc;
