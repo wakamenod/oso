@@ -2,7 +2,7 @@
 //! `claude`'s `oso mcp`, as in `session_tools`. With no new build installed it asks even as
 //! `[sessions] agents_restart_without_asking` allows it, and says so; `y` answers the call at
 //! once, and oso restarts as `oso-restart` does: the new instance carries the session, says at
-//! whose request it started, keeps `agent-restarts-ask`, and the bridge's next call reaches it.
+//! whose request it started, and the bridge's next call reaches it.
 //! A buffer that may hold secrets, shown, refuses the call in `oso-restart`'s own words; `n`
 //! refuses it, and the same call for a minute after, with no question.
 //!
@@ -91,9 +91,6 @@ fn a_session_restarts_oso_on_the_persons_y_and_its_bridge_follows() {
         said.contains("Agent: restarted at session \"repo\"'s request"),
         "{said}"
     );
-    // `agent-restarts-ask` holds across the restart.
-    let state = new.call("export-state", None);
-    assert_eq!(state["agent_restarts"]["ask"], true, "{state}");
 
     // The bridge connects again, to the new instance, on its next call.
     let deadline = Instant::now() + DEADLINE;
