@@ -528,9 +528,6 @@ item notes when it must be settled.
   tangle: editing commands (`M-RET`, list and table editing, TODO cycling), opening a link
   (`C-c C-o`, which would be `Person` and follow `browser_show`'s rules), `:tangle yes` with a
   fixed extension table, `:comments`, and whether `[org] startup-folded` is needed.
-- An approved Org file that changes on disk (a `git pull`, a sync, an agent's shell) tangles on
-  the person's next save with no question; ADR 0228's re-ask covers only edits through the
-  agent channel. Whether a reload since the last tangle should ask again.
 - PDF engine and isolation (pdfium, a pure-Rust renderer, a separate
   process); image decoders.
 - OS-level sandboxing of child processes such as language servers.

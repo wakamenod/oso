@@ -211,6 +211,12 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
     even with the set unchanged: the question says an agent changed the file and lists the
     targets. Edits the person types do not ask. Without this, an agent's `change` to a block of
     an approved file would reach its targets on the person's next save.
+  - **A file changed outside oso since its last tangle asks again** (the author, 2026-12-05),
+    as an agent's edit does: the buffer was read again from disk (a revert, or an auto-revert
+    after a `git pull`, a sync or an agent's shell wrote it), or the file on disk differs from
+    what oso last saved or read. The question says the file changed outside oso and lists the
+    targets. Without this, text that came in from disk would reach an approved file's targets
+    on the person's next save.
   - The set is the plan's resolved absolute paths: `~` expanded, relative paths joined to the
     Org file's directory, normalized lexically and not through symlinks, sorted, each once. It
     is always the whole file's, even for `C-u` and `C-u C-u`, so a partial run never widens what
@@ -218,17 +224,19 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   - A refusal (7) comes before the question: a file that cannot tangle asks nothing.
 - **The question opens only from the command,** as [ADR
   0072](0072-floating-windows-the-minibuffer-and-questions.md) has every question do, never
-  when a save finishes. A save that would need the question (a new file, a changed set, an
-  agent's edit) writes no target and the echo area says why and which key asks:
-  `Not tangled: NAME's targets need a yes; C-c C-v t asks`, or `… an agent changed NAME; C-c C-v
-  t asks`.
+  when a save finishes (the author kept this reading; ADR 0072 is not amended). A save tangles
+  only an approved set with nothing to ask again. A save that would need the question (a new
+  file, a changed set, an agent's edit, a change outside oso) writes no target, and the echo
+  area says why and which key asks: `Not tangled: NAME's targets need a yes; C-c C-v t asks`,
+  `Not tangled: an agent changed NAME; C-c C-v t asks`, or `Not tangled: NAME changed outside
+  oso; C-c C-v t asks`.
 - **What is remembered,** in the tip crate, as `browser/agent-sites` is (ADR 0206, "An agent
   asks for a site off its list"):
   - `org/tangle-files` under the state directory, mode `0600`, never in `config.toml`, which the
     author tangles from an Org file of their own;
   - each record is the Org file's canonical path and its target set; a symlinked path matches,
     as the author's Emacs hook compares by true name, and a sync tool replacing the file (a new
-    inode) keeps the approval;
+    inode) keeps the record, though the change it brings asks again (above);
   - read once, on a thread of its own; each change applied to what the file holds by then and
     written whole through a `.part`, so another instance's records stay; a file it could not
     read is never replaced; the UI thread never waits;
@@ -246,9 +254,9 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   agent channel's saves, emergency saves ([ADR 0062](0062-emergency-save-and-the-panic-hook.md))
   or saves carried over a restart ([ADR 0055](0055-oso-dev-never-loses-unsaved-text.md),
   [ADR 0090](0090-oso-dev-carries-unsaved-text.md)).
-- **After the save completes,** the saved text is planned and, if its set is approved and no
-  agent edited it since its last tangle, its targets are written on the saver's side. Otherwise
-  the echo area says so (9).
+- **After the save completes,** the saved text is planned and, if its set is approved and
+  neither an agent nor a change outside oso touched it since its last tangle, its targets are
+  written on the saver's side. Otherwise nothing is written and the echo area says so (9).
 - **The save never depends on the tangle:** a refusal, a failed write or an unapproved set
   leaves the Org file saved, and the echo area reports it after the save's own message.
 - **A file with no block whose target is other than `no` does nothing and says nothing,** so
@@ -328,7 +336,8 @@ beside steps 3 and 4.
    normalization, property and noweb-bound tests.
 6. `org-babel-tangle` with the question, the remembered record and `org-tangle-forget`, writing
    through the saver; e2e with a scratch state directory and a scratch home.
-7. Tangle after the person's saves, with Q11's re-ask.
+7. Tangle after the person's saves, with the re-asks after an agent's edit (Q11) and a change
+   outside oso.
 8. The Emacs Lisp and Lua grammars.
 9. FoldMap in `oso_core::display_map`.
 10. Org folding and heading motion.
@@ -347,11 +356,10 @@ beside steps 3 and 4.
 - Every `.org` file the person saves is planned for tangling; one with no targets costs a parse
   on the saving side.
 - Tangling writes outside the project, into oso's configuration directory too, by the person's
-  key, behind one question per file and set. Approval is per file, so an approved file that
-  changes on disk (a `git pull`, a sync, a process of the same user, an agent's shell among
-  them) reloads and tangles on the person's next save with no question; Q11 covers only edits
-  through the agent channel. A process of the same user can also write the remembered record,
-  as it can `browser/agent-sites`.
+  key, behind one question per file and set, asked again after an agent's edit or a change
+  outside oso. A `git pull` or a sync of an approved file so means one more `y` before its next
+  tangle. A process of the same user, an agent's shell among them, can write the remembered
+  record, as it can `browser/agent-sites`.
 - An Org src block of up to 64 KiB costs the worker about four times a fence's highlighting; a
   machine slow enough to make that outlast a slice stops the document's highlighting as too
   slow (ADR 0111), unless step 4 sets 32 KiB.
