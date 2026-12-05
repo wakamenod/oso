@@ -623,7 +623,9 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   that cannot be read says why.
 - `n`/`p` (and `SPC`) go by rows to the name, `RET` (or `f`) opens a file or lists a directory in
   the same buffer, `o` does it in another window, `^` lists the directory above with point on
-  the one left, `g` lists it again, `w` copies the names at the cursors (`0 w` their absolute
+  the one left, `j` reads a file's path from the listing's directory and goes to its row's
+  name, setting the mark where point was (a path not in the directory listed moves nothing, as
+  in Emacs), `g` lists it again, `w` copies the names at the cursors (`0 w` their absolute
   paths), `q` shows the buffer before. `C-x k` kills a listing, and `C-x b` goes back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
   point on the name it was on.

@@ -1,6 +1,6 @@
 //! The directory editor's commands (ADR 0134), step 1a: listing a directory, moving between
-//! its rows and directories, opening what a row names, refreshing, ordering, hiding details
-//! and copying names.
+//! its rows and directories, going to a row by its name, opening what a row names, refreshing,
+//! ordering, hiding details and copying names.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command sees only the host-owned state
 //! and asks the host, which lists directories on the lister's threads. A command whose request
@@ -62,6 +62,17 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "dired-goto-file",
+        doc: "In a listing, move point to the name of the row of a file read in the prompt, which starts at the listing's directory.\n\nThe mark is set where point was first, as Emacs's dired does. A path that is not an entry of the directory listed, as one in a directory below, leaves point where it is.",
+        args: ArgSpec::File {
+            prompt: "Goto file:",
+            history: "file",
+        },
+        reach: Reach::Look,
+        run: goto_file,
+        state: None,
+    },
+    Command {
         name: "dired-next-line",
         doc: "In a listing, move down a row, or a count of rows, to the start of its name.",
         args: ArgSpec::Count,
@@ -117,6 +128,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("f", "dired-find-file"),
     ("o", "dired-find-file-other-window"),
     ("^", "dired-up-directory"),
+    ("j", "dired-goto-file"),
     ("n", "dired-next-line"),
     ("SPC", "dired-next-line"),
     ("p", "dired-previous-line"),
@@ -229,6 +241,19 @@ fn find_file_other_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError
 fn up_directory(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
     ctx.editor.request_listing(ListingRequest::Up { buffer });
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Sets the mark where the cursors are, as dired's `push-mark` does before it looks, and asks the
+/// host to move them to the row that names the path read.
+fn goto_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let path = PathBuf::from(ctx.answer().unwrap_or_default());
+    ctx.editor.current_mut().0.selections.push_marks();
+    ctx.editor.message("Mark set");
+    ctx.editor
+        .request_listing(ListingRequest::Goto { buffer, path });
     ctx.request_redraw();
     Ok(())
 }
