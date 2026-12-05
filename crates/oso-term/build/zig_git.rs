@@ -7,7 +7,8 @@
 //! the source's parent, where git stops looking, and without the variables that would point git
 //! at a repository whatever folder it runs in: git finds none, and ghostty takes its versions
 //! from the release itself (`LIB_VERSION`, and `build.zig.zon`'s marked `dev`), the same for
-//! every checkout. `build.rs` includes this file, and `manifest_tests` tests it.
+//! every checkout. `build.rs` includes this file, and its text is in the built archive's cache key
+//! (`KEY_FILES`), as it changes the library; `manifest_tests` tests it.
 //!
 //! Must not depend on: anything; it gives a command's environment.
 

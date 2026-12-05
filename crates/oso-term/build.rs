@@ -342,12 +342,19 @@ fn check_packages(deps: &Path, listed: &[String]) {
     }
 }
 
-/// The sha256 of what the archive is built from: the lock (the release, the patches and
-/// their results), this script (Zig's arguments), the optimize mode, the target and the host,
-/// and Zig's version.
+/// The files the archive's key reads, under the crate's directory: the lock (the release, the
+/// patches and their results), this script (Zig's arguments) and `zig_git` (Zig's
+/// environment, which sets the library's version). The other modules in `build/` only check
+/// or cache, and change nothing that is built.
+const KEY_FILES: [&str; 3] = ["ghostty-vt.lock", "build.rs", "build/zig_git.rs"];
+
+/// The sha256 of what the archive is built from: `KEY_FILES`, the optimize mode, the target
+/// and the host, and Zig's version.
 fn cache_key(manifest: &Path, out: &Path, zig_version: &str) -> String {
-    let mut text = fs::read(manifest.join("ghostty-vt.lock")).expect("read ghostty-vt.lock");
-    text.extend(fs::read(manifest.join("build.rs")).expect("read build.rs"));
+    let mut text = Vec::new();
+    for name in KEY_FILES {
+        text.extend(fs::read(manifest.join(name)).unwrap_or_else(|e| panic!("read {name}: {e}")));
+    }
     for name in ["TARGET", "HOST"] {
         text.extend(format!("\n{name} {}", env::var(name).unwrap_or_default()).bytes());
     }
