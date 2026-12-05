@@ -236,6 +236,25 @@ fn deaf_commit(repo: &Repo, marker: &std::path::Path) -> super::Long {
     long
 }
 
+/// Waits until the run's pipes have closed: until git, the hook and what the hook started,
+/// which all hold them, have gone. git gives a hook its standard error as both streams. A hook
+/// that went on closes them once it has marked its marker, so the marker is looked at after.
+#[cfg(unix)]
+fn wait_for_the_group_to_go(pieces: &std::sync::mpsc::Receiver<super::Piece>, mut open: u8) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while open > 0 {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match pieces.recv_timeout(left) {
+            Ok(super::Piece::Out(_)) => {}
+            Ok(super::Piece::Closed) => open -= 1,
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return,
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                panic!("the hook's pipes stayed open")
+            }
+        }
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_stop_ends_a_hook_that_ignores_sigterm_once_git_has_gone() {
@@ -248,7 +267,7 @@ fn a_stop_ends_a_hook_that_ignores_sigterm_once_git_has_gone() {
     assert!(!status.success());
     // git died of the SIGTERM; its group got SIGKILL before it was reaped, not after GRACE.
     assert!(asked.elapsed() < super::GRACE, "{:?}", asked.elapsed());
-    std::thread::sleep(Duration::from_secs(3));
+    wait_for_the_group_to_go(&long.pieces, long.open);
     assert!(!marker.exists(), "the hook went on");
 }
 
@@ -261,7 +280,7 @@ fn quitting_ends_a_hook_that_ignores_sigterm_at_once() {
     long.ender().end();
     let (_, status) = all_of(&mut long);
     assert!(!status.success());
-    std::thread::sleep(Duration::from_secs(3));
+    wait_for_the_group_to_go(&long.pieces, long.open);
     assert!(!marker.exists(), "the hook went on");
 }
 
@@ -270,8 +289,12 @@ fn quitting_ends_a_hook_that_ignores_sigterm_at_once() {
 fn a_dropped_run_ends_a_hook_that_ignores_sigterm() {
     let repo = Repo::new("long-deaf-drop");
     let marker = repo.dir.join("went-on");
-    let long = deaf_commit(&repo, &marker);
+    let mut long = deaf_commit(&repo, &marker);
+    // The pipes are read on after the run is dropped, which does not read them.
+    let (_, none) = std::sync::mpsc::sync_channel(0);
+    let pieces = std::mem::replace(&mut long.pieces, none);
+    let open = long.open;
     drop(long);
-    std::thread::sleep(Duration::from_secs(3));
+    wait_for_the_group_to_go(&pieces, open);
     assert!(!marker.exists(), "the hook went on");
 }
