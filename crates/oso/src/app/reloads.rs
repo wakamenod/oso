@@ -407,3 +407,30 @@ fn found_at(buffer: &mut Buffer, baseline: Baseline, spelling: Option<PathBuf>) 
         buffer.set_own_spelling(spelling);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use oso_core::buffer::{Baseline, Buffer};
+
+    use super::found_at;
+
+    #[test]
+    fn a_reload_that_finds_the_file_at_a_list_of_hosts_keeps_it_from_agents() {
+        let found = |location: &str| {
+            let mut buffer = Buffer::visiting(PathBuf::from("/work/hosts.txt"));
+            let baseline = Baseline {
+                location: PathBuf::from(location),
+                file: None,
+            };
+            found_at(&mut buffer, baseline, None);
+            buffer
+        };
+        // A link pointed anew at the list.
+        let buffer = found("/state/browser/show-sites");
+        assert!(buffer.withheld_from_agents() && buffer.kept_from_agent_changes());
+        let buffer = found("/work/notes.md");
+        assert!(!buffer.withheld_from_agents() && !buffer.kept_from_agent_changes());
+    }
+}

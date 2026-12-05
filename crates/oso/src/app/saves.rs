@@ -27,20 +27,6 @@ impl App {
         drop(self.editor.take_agent_trim_saves());
     }
 
-    /// The files the agent channel never saves, outside oso's configuration directory, whatever
-    /// name a save reaches them by: the hosts the person lets agents open or show them, in a
-    /// build with the browser (ADR 0206).
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    fn files_agents_never_save(&self) -> Vec<std::path::PathBuf> {
-        self.browser.remembered_files()
-    }
-
-    /// Without the browser, none.
-    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
-    fn files_agents_never_save(&self) -> Vec<std::path::PathBuf> {
-        Vec::new()
-    }
-
     /// Starts the saves a command run for the agent channel queued. Each is checked on its
     /// thread before it writes, and never goes into oso's configuration directory (ADR 0108).
     /// Returns the buffers whose saves started, and what the agent hears of one that could not.
@@ -62,7 +48,7 @@ impl App {
         let mut started_saves = Vec::new();
         let mut failed = None;
         let configuration = self.configuration_directories();
-        let kept = self.files_agents_never_save();
+        let kept = super::agent::sites::files_agents_never_save();
         for job in self.editor.take_save_jobs() {
             let started = Instant::now();
             let (buffer, path) = (job.buffer, job.path.clone());

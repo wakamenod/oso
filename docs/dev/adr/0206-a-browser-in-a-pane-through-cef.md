@@ -2660,8 +2660,10 @@ that told the person it had "opened" a pull request it could not show was the re
   list's file's name matched after normalising the path. The check also follows links: the
   path is judged again where it led once the file is found, and the channel's save asks on its
   thread, right before it writes, whether it would write either list's file or its `.part` by
-  any name (2026-12-05). CEF is not told of them: a shown page is the person's, which no list
-  limits.
+  any name (2026-12-05). The guard is in every build, with the browser or without, as both
+  share the state directory, and agents cannot change those buffers, even while shown, as the
+  person's next save would write it (2026-12-06). CEF is not told of them: a shown page is the
+  person's, which no list limits.
 - **Shown unasked:** a `browser_show` of a host let opens at once, as after a `y`, once CEF
   runs; with CEF not started, the start is asked about as before (B6a), with no "from now on".
   It still goes through the channel's wait for the person, and takes no question's turn. One

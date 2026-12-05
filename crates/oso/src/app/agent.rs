@@ -28,6 +28,7 @@ mod admit;
 mod browser;
 mod open;
 mod rows;
+pub(super) mod sites;
 pub(super) use open::{
     TOO_LARGE_FOR_THE_AGENT, withhold_agent_sites, withhold_found, withhold_saved,
 };

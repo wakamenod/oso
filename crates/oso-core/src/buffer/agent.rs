@@ -48,6 +48,19 @@ impl Buffer {
         self.withheld_from_agents
     }
 
+    /// Keeps the agent channel from changing the text from now on, even while it is shown: for
+    /// a buffer of a file that is the person's to change, such as the hosts they let agents open
+    /// or show them (ADR 0206). The person's own changes and saves are as they were.
+    pub fn keep_from_agent_changes(&mut self) {
+        self.kept_from_agent_changes = true;
+    }
+
+    /// Whether the agent channel may not change the text: see
+    /// [`Self::keep_from_agent_changes`].
+    pub fn kept_from_agent_changes(&self) -> bool {
+        self.kept_from_agent_changes
+    }
+
     /// Notes that the agent channel opened it.
     pub fn mark_opened_by_agent(&mut self) {
         self.opened_by_agent = true;

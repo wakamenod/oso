@@ -198,6 +198,8 @@ pub struct Buffer {
     yanked_secret: bool,
     /// The agent channel may not read it, though it holds no secret (ADR 0121).
     withheld_from_agents: bool,
+    /// The agent channel may not change it, as it is the person's to change (ADR 0206).
+    kept_from_agent_changes: bool,
     /// The agent channel opened it (ADR 0085).
     opened_by_agent: bool,
     /// What an agent's open or save would have started, waiting for the person (ADR 0118).
@@ -292,6 +294,7 @@ impl Buffer {
             verdict: Verdict::Ordinary,
             yanked_secret: false,
             withheld_from_agents: false,
+            kept_from_agent_changes: false,
             opened_by_agent: false,
             waits: Waits::default(),
             server: None,

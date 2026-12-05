@@ -16,11 +16,12 @@
 //!   file it could not read is never replaced. The UI thread never waits.
 //! - Only a host as `oso_browser::agent_host` gives one is kept: plain ASCII, lowercased, at
 //!   most [`MOST_HOST`] bytes, each once, at most [`MOST_HOSTS`]; any other line is dropped.
-//! - The agent channel never opens or saves either file (`is_remembered_file`), by any name a
-//!   link gives it: a buffer is judged again where its path led, and the channel's saves are
-//!   checked against `Remembered::files` on their thread (`saver::kept`).
+//! - The agent channel never opens, changes or saves either file, in any build, by any name a
+//!   link gives it (`app::agent::sites`).
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
+
+use crate::app::agent::sites;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
@@ -40,27 +41,20 @@ pub(super) struct List {
 
 /// The hosts the person let agents open (`browser_open`).
 pub(super) const AGENT_SITES: List = List {
-    file: "agent-sites",
-    part: "agent-sites.part",
+    file: sites::AGENT_SITES.file,
+    part: sites::AGENT_SITES.part,
     thread: "oso-agent-sites",
     what: "the hosts agents may open",
 };
 
 /// The hosts the person let agents show them (`browser_show`).
 pub(super) const SHOW_SITES: List = List {
-    file: "show-sites",
-    part: "show-sites.part",
+    file: sites::SHOW_SITES.file,
+    part: sites::SHOW_SITES.part,
     thread: "oso-show-sites",
     what: "the hosts agents may show the person",
 };
 
-/// Both lists, whose files the agent channel never opens or saves.
-const LISTS: [&List; 2] = [&AGENT_SITES, &SHOW_SITES];
-
-/// `list`'s file and its part in `directory`, the state directory's `browser/`.
-fn files_in(directory: &Path, list: &List) -> [PathBuf; 2] {
-    [directory.join(list.file), directory.join(list.part)]
-}
 /// The most bytes of the file read.
 const MOST_BYTES: u64 = 256 << 10;
 /// The most hosts kept.
@@ -83,8 +77,6 @@ pub(super) struct Remembered {
     jobs: Option<Sender<Job>>,
     /// What the hosts are, for the log.
     what: &'static str,
-    /// The list's file and its part, if it is kept in one: the agent channel never saves them.
-    files: Vec<PathBuf>,
 }
 
 impl Remembered {
@@ -98,7 +90,6 @@ impl Remembered {
         let Some(directory) = directory else {
             return unkept;
         };
-        let files = files_in(&directory, list).to_vec();
         let (found, read) = mpsc::channel();
         let (jobs, waiting) = mpsc::channel();
         let spawned = thread::Builder::new()
@@ -110,19 +101,12 @@ impl Remembered {
                 read: Some(read),
                 jobs: Some(jobs),
                 what: list.what,
-                files,
             },
             Err(e) => {
                 log::warn!("{} will not be kept: {e}", list.what);
-                // The file is still there to keep agents from.
-                Self { files, ..unkept }
+                unkept
             }
         }
-    }
-
-    /// The list's file and its part, which the agent channel never saves (ADR 0206).
-    pub(super) fn files(&self) -> &[PathBuf] {
-        &self.files
     }
 
     /// Takes what the thread read, once it has: true if the hosts changed.
@@ -192,41 +176,6 @@ impl Remembered {
             log::warn!("{} could not be written: their thread ended", self.what);
         }
     }
-}
-
-/// Whether `path` is either list's file, or its `.part`, in a directory named `browser`, as
-/// under the state directory, which the agent channel never opens or saves: an agent would let
-/// itself open, or show the person, any site. Read from the path alone, with no I/O, on the UI
-/// thread, its name matched after normalising the path, as a disk that ignores case would.
-pub(in crate::app) fn is_remembered_file(path: &Path) -> bool {
-    let mut parts: Vec<&std::ffi::OsStr> = Vec::new();
-    for part in path.components() {
-        match part {
-            Component::Normal(name) => parts.push(name),
-            Component::ParentDir => {
-                parts.pop();
-            }
-            Component::CurDir | Component::RootDir | Component::Prefix(_) => {}
-        }
-    }
-    let [.., dir, name] = parts.as_slice() else {
-        return false;
-    };
-    let is = |name: &std::ffi::OsStr, want: &str| folded(name) == want;
-    let named = (LISTS.iter()).any(|list| is(name, list.file) || is(name, list.part));
-    named && is(dir, "browser")
-}
-
-/// `name` as a disk that ignores case compares it, for names of plain ASCII: ASCII lowercased,
-/// and the two other letters that fold into one (U+017F to `s`, U+212A to `k`).
-fn folded(name: &std::ffi::OsStr) -> String {
-    (name.to_string_lossy().chars())
-        .map(|c| match c {
-            '\u{17f}' => 's',
-            '\u{212a}' => 'k',
-            c => c.to_ascii_lowercase(),
-        })
-        .collect()
 }
 
 /// `host` as the file keeps it, if it keeps it: what `oso_browser::agent_host` gives.
@@ -310,11 +259,9 @@ fn apply(directory: &Path, list: &List, job: &Job) -> std::io::Result<()> {
 mod tests {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
 
     use super::{
-        AGENT_SITES, Job, MOST_HOSTS, Remembered, SHOW_SITES, apply, files_in, is_remembered_file,
-        kept, parse, read, text,
+        AGENT_SITES, Job, MOST_HOSTS, Remembered, SHOW_SITES, apply, kept, parse, read, text,
     };
 
     #[test]
@@ -383,56 +330,6 @@ mod tests {
             assert!(remembered.remove(" Example.COM "));
             assert!(!remembered.remove("example.com"));
             assert!(remembered.hosts().is_empty());
-        }
-    }
-
-    #[test]
-    fn both_files_and_their_parts_are_never_saved_for_agents() {
-        for list in [&AGENT_SITES, &SHOW_SITES] {
-            let files = files_in(Path::new("/x/browser"), list);
-            assert!(
-                files.iter().all(|file| is_remembered_file(file)),
-                "{files:?}"
-            );
-            assert!(Remembered::start(None, list).files().is_empty());
-        }
-    }
-
-    #[test]
-    fn both_files_and_their_parts_are_the_persons() {
-        for name in [
-            "agent-sites",
-            "agent-sites.part",
-            "show-sites",
-            "show-sites.part",
-        ] {
-            assert!(
-                is_remembered_file(&Path::new("/x/browser").join(name)),
-                "{name}"
-            );
-            assert!(
-                !is_remembered_file(&Path::new("/x/other").join(name)),
-                "{name}"
-            );
-        }
-        assert!(!is_remembered_file(Path::new("/x/browser/history")));
-        // Neither a way out and back in, nor other letters on a disk that ignores case.
-        for path in [
-            "/x/browser/profile/../show-sites",
-            "/x/browser/./show-sites",
-            "/x/other/../browser/agent-sites",
-            "/x/Browser/Show-Sites",
-            "/x/BROWSER/AGENT-SITES.PART",
-            "/x/browser/\u{17f}how-\u{17f}ites",
-        ] {
-            assert!(is_remembered_file(Path::new(path)), "{path}");
-        }
-        for path in [
-            "/x/browser/show-sites/..",
-            "show-sites",
-            "/x/browser/show-sites2",
-        ] {
-            assert!(!is_remembered_file(Path::new(path)), "{path}");
         }
     }
 }
