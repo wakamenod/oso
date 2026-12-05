@@ -12,10 +12,18 @@ use oso_core::rope::Rope;
 
 use super::{BlameReport, BlameRequest, BlameWorker, Input};
 use crate::git::TrustedRoot;
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 
-/// `a.txt` of two lines, the second changed by a later commit.
+/// `a.txt` of two lines, the second changed by a later commit: a copy of [`CHANGED`].
 fn repo(name: &str) -> Repo {
+    CHANGED.copy(name)
+}
+
+/// What [`repo`] copies.
+// `cfg(test)` again, as this file is a test module only through `work.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static CHANGED: Template = Template::new("blame-changed", |name| {
     let repo = Repo::new(name);
     repo.write("a.txt", b"one\ntwo\n");
     repo.git(&["add", "-A"]);
@@ -30,7 +38,7 @@ fn repo(name: &str) -> Repo {
         "--date=2024-01-01T00:00:00Z",
     ]);
     repo
-}
+});
 
 fn worker(root: TrustedRoot, repo: &Repo) -> (BlameWorker, mpsc::Receiver<BlameReport>) {
     let (sent, got) = mpsc::channel();
@@ -148,8 +156,19 @@ fn a_root_no_longer_trusted_runs_no_git() {
     ));
 }
 
-/// `old.txt` made, renamed to `new.txt`, then changed: three revisions, newest last.
+/// `old.txt` made, renamed to `new.txt`, then changed: three revisions, newest last; a copy
+/// of [`RENAMED`].
 fn renamed(name: &str) -> (Repo, Vec<String>) {
+    let repo = RENAMED.copy(name);
+    let ids = ["HEAD", "HEAD~1", "HEAD~2"]
+        .map(|revision| String::from_utf8(repo.git(&["rev-parse", revision])).unwrap())
+        .map(|id| id.trim().to_owned());
+    (repo, ids.to_vec())
+}
+
+/// What [`renamed`] copies.
+#[cfg(test)]
+static RENAMED: Template = Template::new("blame-renamed", |name| {
     let repo = Repo::new(name);
     repo.write("old.txt", b"one\ntwo\n");
     repo.git(&["add", "-A"]);
@@ -171,11 +190,8 @@ fn renamed(name: &str) -> (Repo, Vec<String>) {
         "changed",
         "--date=2022-01-01T00:00:00Z",
     ]);
-    let ids = ["HEAD", "HEAD~1", "HEAD~2"]
-        .map(|revision| String::from_utf8(repo.git(&["rev-parse", revision])).unwrap())
-        .map(|id| id.trim().to_owned());
-    (repo, ids.to_vec())
-}
+    repo
+});
 
 /// Asks for a step of `by` from `from`, read as `shown`, in `new.txt`'s history.
 fn step(from: Option<&str>, shown: &str, by: isize, generation: u64) -> BlameRequest {

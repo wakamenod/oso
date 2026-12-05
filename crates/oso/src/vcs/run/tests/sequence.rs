@@ -12,7 +12,7 @@ use super::super::{RemoteRun, RunEnd, RunRequest};
 use super::remote::with_remote;
 use super::{repo, runner, subject, until_end};
 use crate::git::Git;
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 use crate::vcs::read::{git_dir, stopped as read_stopped};
 use crate::vcs::sequence::{Doing, Step, Stop, Want};
 
@@ -53,8 +53,25 @@ fn pull(how: PullHow) -> RunRequest {
 }
 
 /// A repository whose `main` and its upstream's changed `a.txt` apart: `mine` here, `theirs`
-/// there, fetched or not.
+/// there, fetched or not; a copy of [`CONFLICT`], or of [`APART`] where `mine` adds `b.txt`
+/// instead.
 fn gone_apart(name: &str, conflict: bool) -> Repo {
+    if conflict {
+        CONFLICT.copy(name)
+    } else {
+        APART.copy(name)
+    }
+}
+
+// `cfg(test)` again, as this file is a test module only through `tests.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static CONFLICT: Template = Template::new("stop-conflict", |name| build_apart(name, true));
+
+#[cfg(test)]
+static APART: Template = Template::new("stop-apart", |name| build_apart(name, false));
+
+fn build_apart(name: &str, conflict: bool) -> Repo {
     let (repo, bare) = with_remote(name);
     repo.git(&["push", "-q", "-u", "origin", "main"]);
     let other = crate::git::for_git(&repo.dir.join("other"));
@@ -138,7 +155,7 @@ fn a_rebase_continues_once_resolved_keeping_its_message() {
 #[test]
 fn a_merging_pull_makes_a_merge_commit_past_pull_ff_only() {
     let repo = gone_apart("stop-pull-merge", false);
-    repo.git(&["config", "pull.ff", "only"]);
+    repo.configure("[pull]\n\tff = only\n");
     let (runner, got) = runner(&repo);
     assert!(runner.ask(pull(PullHow::Merge)));
     let (end, output, _) = until_end(&got);

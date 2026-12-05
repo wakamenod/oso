@@ -12,18 +12,56 @@ use oso_core::editor::{CommitKind, CommitSwitches, FetchFrom, PullHow, PushSwitc
 
 use super::super::{Planned, RemoteRun, RunEnd, RunReport, RunRequest, Source, Want};
 use super::{repo, runner, subject, until_end};
-use crate::review::tests::Repo;
+use crate::review::tests::{Repo, Template};
 
-/// A repository with a first commit and an empty bare remote, `origin`, beside it.
+/// A repository with a first commit and an empty bare remote, `origin`, beside it: a copy of
+/// [`REMOTE`].
 pub(super) fn with_remote(name: &str) -> (Repo, String) {
-    let repo = repo(name);
-    // Without Windows' verbatim prefix, which git cannot take.
-    let bare = crate::git::for_git(&repo.dir.join("remote.git"));
-    let bare = bare.to_str().unwrap().to_owned();
-    repo.git(&["init", "-q", "--bare", "-b", "main", &bare]);
-    repo.git(&["remote", "add", "origin", &bare]);
+    let repo = REMOTE.copy(name);
+    let bare = bare(&repo);
     (repo, bare)
 }
+
+/// The bare remote beside `repo`, without Windows' verbatim prefix, which git cannot take.
+fn bare(repo: &Repo) -> String {
+    let bare = crate::git::for_git(&repo.dir.join("remote.git"));
+    bare.to_str().unwrap().to_owned()
+}
+
+/// What [`with_remote`] copies.
+// `cfg(test)` again, as this file is a test module only through `tests.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+static REMOTE: Template = Template::new("run-remote", |name| {
+    let repo = repo(name);
+    let bare = bare(&repo);
+    repo.git(&["init", "-q", "--bare", "-b", "main", &bare]);
+    repo.git(&["remote", "add", "origin", &bare]);
+    repo
+});
+
+/// [`with_remote`] with `main` pushed as its upstream, and the remote then moved on by a commit
+/// that adds `b.txt` from another clone, `other`, beside it: a copy of [`MOVED_ON`].
+fn moved_on(name: &str) -> (Repo, String) {
+    let repo = MOVED_ON.copy(name);
+    let bare = bare(&repo);
+    (repo, bare)
+}
+
+/// What [`moved_on`] copies.
+#[cfg(test)]
+static MOVED_ON: Template = Template::new("run-moved-on", |name| {
+    let (repo, bare) = with_remote(name);
+    repo.git(&["push", "-q", "-u", "origin", "main"]);
+    let other = crate::git::for_git(&repo.dir.join("other"));
+    let other = other.to_str().unwrap();
+    repo.git(&["clone", "-q", &bare, other]);
+    std::fs::write(repo.dir.join("other/b.txt"), "b\n").unwrap();
+    repo.git(&["-C", other, "add", "b.txt"]);
+    repo.git(&["-C", other, "commit", "-q", "-m", "theirs"]);
+    repo.git(&["-C", other, "push", "-q", "origin", "main"]);
+    repo
+});
 
 /// What the next plan says.
 fn planned(got: &mpsc::Receiver<RunReport>) -> Result<Planned, String> {
@@ -102,16 +140,8 @@ fn a_branch_with_no_upstream_asks_for_a_remote_and_u_sets_it() {
 
 #[test]
 fn a_forced_push_names_what_it_drops_and_git_refuses_it_once_the_remote_moved() {
-    let (repo, bare) = with_remote("run-push-lease");
-    repo.git(&["push", "-q", "-u", "origin", "main"]);
-    // Another clone moves the remote on.
-    let other = crate::git::for_git(&repo.dir.join("other"));
-    let other = other.to_str().unwrap();
-    repo.git(&["clone", "-q", &bare, other]);
-    std::fs::write(repo.dir.join("other/b.txt"), "b\n").unwrap();
-    repo.git(&["-C", other, "add", "b.txt"]);
-    repo.git(&["-C", other, "commit", "-q", "-m", "theirs"]);
-    repo.git(&["-C", other, "push", "-q", "origin", "main"]);
+    // Another clone moved the remote on.
+    let (repo, bare) = moved_on("run-push-lease");
     // Here, the last commit is made again, and the remote's move is not fetched.
     repo.git(&["commit", "-q", "--amend", "-m", "first, again"]);
     let (runner, got) = runner(&repo);
@@ -173,15 +203,7 @@ fn a_forced_push_names_what_it_drops_and_git_refuses_it_once_the_remote_moved() 
 
 #[test]
 fn a_fetch_and_a_fast_forward_pull_take_the_remote_s_commits() {
-    let (repo, bare) = with_remote("run-pull");
-    repo.git(&["push", "-q", "-u", "origin", "main"]);
-    let other = crate::git::for_git(&repo.dir.join("other"));
-    let other = other.to_str().unwrap();
-    repo.git(&["clone", "-q", &bare, other]);
-    std::fs::write(repo.dir.join("other/b.txt"), "b\n").unwrap();
-    repo.git(&["-C", other, "add", "b.txt"]);
-    repo.git(&["-C", other, "commit", "-q", "-m", "theirs"]);
-    repo.git(&["-C", other, "push", "-q", "origin", "main"]);
+    let (repo, _) = moved_on("run-pull");
     let (runner, got) = runner(&repo);
     assert!(runner.ask(RunRequest::Remote(RemoteRun::Fetch {
         from: FetchFrom::All,

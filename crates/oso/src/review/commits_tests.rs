@@ -22,11 +22,9 @@ struct Bench {
 
 impl Bench {
     fn new(name: &str) -> Bench {
-        let repo = Repo::new(name);
+        let repo = Repo::one_commit(name);
         let hooks = repo.dir.join("hooks");
         fs::create_dir(&hooks).unwrap();
-        repo.write("a.txt", b"one\n");
-        repo.commit("first");
         Bench { repo, hooks }
     }
 

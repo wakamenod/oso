@@ -36,7 +36,7 @@ fn discard(
 /// The repository's files as written, line breaks and all: a machine's `core.autocrlf`, as
 /// Windows runners set, would make git write CRLF where the tests compare bytes.
 fn lf_only(repo: &Repo) {
-    repo.git(&["config", "core.autocrlf", "false"]);
+    repo.configure("[core]\n\tautocrlf = false\n");
 }
 
 fn kept(repo: &Repo) -> Vec<crate::vcs::discarded::Entry> {
