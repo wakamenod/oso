@@ -1,6 +1,6 @@
 //! A graph's thread over a temporary repository: a read gives every commit's row, a page asked
 //! past the end of history is answered at once with nothing new, and a root no longer trusted
-//! runs no git.
+//! runs no git; a file's log follows its renames in one lane and takes its name as itself.
 //!
 //! Must not depend on: `app`, `dispatch` or winit.
 
@@ -33,6 +33,7 @@ fn read(generation: u64) -> GraphRequest {
     GraphRequest::Read {
         generation,
         refs: vec!["HEAD".into()],
+        follow: None,
         title: "Commits of HEAD".into(),
     }
 }
@@ -81,4 +82,86 @@ fn a_root_no_longer_trusted_runs_no_git() {
         next(&got),
         GraphReport::Failed { generation: 2, .. }
     ));
+}
+
+/// The subjects of a laid graph's rows, after its heading, each checked to be in one lane.
+fn one_lane_subjects(report: GraphReport, generation: u64) -> (String, Vec<String>) {
+    let GraphReport::Laid {
+        generation: laid_for,
+        laid,
+    } = report
+    else {
+        panic!("not laid");
+    };
+    assert_eq!(laid_for, generation);
+    let shown = laid.text.text().to_string();
+    let mut rows = shown.lines();
+    let heading = rows.next().unwrap_or_default().to_owned();
+    let subjects = rows
+        .map(|row| {
+            // `● ID [LABELS] SUBJECT AUTHOR DATE`: no other lane is drawn.
+            let rest = row.strip_prefix("● ").unwrap_or_else(|| panic!("{shown}"));
+            let mut words = rest.split(' ').skip(1);
+            let subject = words.find(|word| !matches!(*word, "HEAD" | "main" | "master"));
+            subject.unwrap_or_default().to_owned()
+        })
+        .collect();
+    (heading, subjects)
+}
+
+fn file_log(generation: u64, from: &str, name: &str) -> GraphRequest {
+    GraphRequest::Read {
+        generation,
+        refs: vec![from.to_owned()],
+        follow: Some(name.as_bytes().to_vec()),
+        title: format!("Commits of {name}"),
+    }
+}
+
+#[test]
+fn a_files_log_follows_its_renames_in_one_lane() {
+    let repo = Repo::new("graph-file-log");
+    repo.write("old.txt", b"one\n");
+    repo.commit("made");
+    repo.write("other.txt", b"x\n");
+    repo.commit("unrelated");
+    repo.write("old.txt", b"one\ntwo\n");
+    repo.commit("grown");
+    repo.git(&["mv", "old.txt", "new.txt"]);
+    repo.commit("renamed");
+    repo.write("new.txt", b"one\nTWO\n");
+    repo.commit("changed");
+    let id = |revision: &str| {
+        let id = String::from_utf8(repo.git(&["rev-parse", revision])).unwrap();
+        id.trim().to_owned()
+    };
+    let (worker, got) = worker(TrustedRoot::for_tests(repo.root.clone()), &repo);
+    // From the newest, under its name there: back through the rename, not the other file's.
+    assert!(worker.ask(file_log(1, &id("HEAD"), "new.txt")));
+    let (heading, subjects) = one_lane_subjects(next(&got), 1);
+    assert_eq!(heading, "Commits of new.txt");
+    assert_eq!(subjects, ["changed", "renamed", "grown", "made"]);
+    // From a commit before the rename, under the name the file had there.
+    assert!(worker.ask(file_log(2, &id("HEAD~2"), "old.txt")));
+    let (_, subjects) = one_lane_subjects(next(&got), 2);
+    assert_eq!(subjects, ["grown", "made"]);
+    // The whole repository again: every commit.
+    assert!(worker.ask(read(3)));
+    let GraphReport::Laid { laid, .. } = next(&got) else {
+        panic!("not laid");
+    };
+    assert!(laid.text.text().to_string().contains(" unrelated "));
+}
+
+#[test]
+fn a_files_log_takes_its_name_as_itself_not_a_pattern() {
+    let repo = Repo::new("graph-file-log-literal");
+    repo.write("a.txt", b"a\n");
+    repo.commit("a");
+    repo.write("[ab].txt", b"pattern\n");
+    repo.commit("bracket");
+    let (worker, got) = worker(TrustedRoot::for_tests(repo.root.clone()), &repo);
+    assert!(worker.ask(file_log(1, "HEAD", "[ab].txt")));
+    let (_, subjects) = one_lane_subjects(next(&got), 1);
+    assert_eq!(subjects, ["bracket"]);
 }

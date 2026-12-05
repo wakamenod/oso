@@ -134,9 +134,11 @@ pub(crate) struct Commit {
 }
 
 /// `git log`'s arguments for a page of `refs`: its commits after the first `skip`, at most
-/// [`PAGE`] and one more.
-pub(crate) fn args(refs: &[String], skip: usize) -> Vec<String> {
-    let mut words: Vec<String> = [
+/// [`PAGE`] and one more; with `follow`, only those that changed the file git names so in the
+/// first ref, following its renames, as a file's log is (ADR 0209), with the name after `--`,
+/// which a read's `GIT_LITERAL_PATHSPECS` keeps a name and nothing else.
+pub(crate) fn args(refs: &[String], follow: Option<&[u8]>, skip: usize) -> Vec<Vec<u8>> {
+    let mut words: Vec<Vec<u8>> = [
         "log",
         "-z",
         "--topo-order",
@@ -145,12 +147,16 @@ pub(crate) fn args(refs: &[String], skip: usize) -> Vec<String> {
         "--decorate=full",
         FORMAT,
     ]
-    .map(str::to_owned)
+    .map(|word| word.as_bytes().to_vec())
     .to_vec();
-    words.push(format!("--skip={skip}"));
-    words.push(format!("--max-count={}", PAGE + 1));
-    words.extend(refs.iter().cloned());
-    words.push("--".into());
+    if follow.is_some() {
+        words.push(b"--follow".to_vec());
+    }
+    words.push(format!("--skip={skip}").into_bytes());
+    words.push(format!("--max-count={}", PAGE + 1).into_bytes());
+    words.extend(refs.iter().map(|word| word.as_bytes().to_vec()));
+    words.push(b"--".to_vec());
+    words.extend(follow.map(<[u8]>::to_vec));
     words
 }
 

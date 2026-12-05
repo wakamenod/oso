@@ -179,8 +179,10 @@ pub enum BlameAct {
     RevisionAtLine,
     /// Annotate the buffer's text again, as `C-x v g` does (`w`).
     Working,
-    /// Show the line's commit in the graph (`l`).
+    /// Show the line's commit in the repository's graph (`L`).
     Log,
+    /// Show the file's log from the line's commit, following its renames (`l`).
+    FileLog,
     /// Review the line's commit, only the file shown (`d`, `=`).
     Diff,
     /// Review the line's commit, all its files (`D`).

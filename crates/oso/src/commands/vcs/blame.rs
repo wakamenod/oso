@@ -2,8 +2,8 @@
 //! annotating the file of the current buffer (`C-x v g`), and the keys of an annotation:
 //! going to a line of the file, showing or hiding the columns, and reading it again; from step
 //! 2 moving between the file's revisions (`a`, `n`, `p`, `j`, `w`) and showing a line's commit
-//! in the graph (`l`) or a review (`d`, `=`, `D`); from step 3 the file as a line's commit holds
-//! it (`f`).
+//! in the graph (`L`) or a review (`d`, `=`, `D`); from step 3 the file as a line's commit holds
+//! it (`f`); from step 4 the file's log from a line's commit (`l`), as Emacs's `l`.
 //!
 //! Must not depend on: winit, the GPU or `bindings`; a command asks the host, which reads the
 //! annotation on a thread of its own. Every command here that makes the host run git is
@@ -28,7 +28,8 @@ pub const KEYS: &[(&str, &str)] = &[
     ("p", "git-annotate-previous-revision"),
     ("j", "git-annotate-revision-at-line"),
     ("w", "git-annotate-working"),
-    ("l", "git-annotate-log"),
+    ("l", "git-annotate-file-log"),
+    ("L", "git-annotate-log"),
     ("d", "git-annotate-diff"),
     ("=", "git-annotate-diff"),
     ("D", "git-annotate-changeset-diff"),
@@ -119,10 +120,17 @@ pub const COMMANDS: &[Command] = &[
     ),
     command!(
         "git-annotate-log",
-        "In an annotation, show the line's commit in the graph, from that commit (`l`).",
+        "In an annotation, show the line's commit in the repository's graph, from that commit (`L`).",
         ArgSpec::None,
         Reach::Person,
         log
+    ),
+    command!(
+        "git-annotate-file-log",
+        "In an annotation, show the file's log from the line's commit, following its renames (`l`), as Emacs's `l` does.\n\nThe commits that changed the file, newest first from the line's commit, under its name there, in the project's `*graph: NAME*` buffer, whose keys work on them; `a` there shows every ref instead.",
+        ArgSpec::None,
+        Reach::Person,
+        file_log
     ),
     command!(
         "git-annotate-diff",
@@ -230,6 +238,10 @@ fn working(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn log(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     act(ctx, BlameAct::Log)
+}
+
+fn file_log(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    act(ctx, BlameAct::FileLog)
 }
 
 fn diff(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
