@@ -107,6 +107,7 @@ impl App {
         let by = self.save_starts(buffer, failed, report.elsewhere());
         self.agent_save_ended(&report);
         saver::apply(&mut self.editor, report);
+        super::agent::withhold_saved(&mut self.editor, buffer);
         // The person's save puts its file first in the recent files: a new file's first, and
         // one `C-x C-w` named (ADR 0148).
         if by == oso_core::buffer::Acted::Person && !failed {

@@ -368,6 +368,35 @@ pub(in crate::app) fn withhold_agent_sites(buffer: &mut oso_core::buffer::Buffer
     let _ = (buffer, path);
 }
 
+/// Withholds `buffer` from agents if a name its load or judging found leads to a file of the
+/// hosts the person lets agents open or show them: each link's target, the canonical path, the
+/// opened file's own path, and where the path was found to be, so that a link or a carried
+/// buffer is judged as the path itself is (ADR 0206).
+pub(in crate::app) fn withhold_found(
+    buffer: &mut oso_core::buffer::Buffer,
+    resolved: Option<&crate::loader::Resolved>,
+    baseline: Option<&oso_core::buffer::Baseline>,
+) {
+    let names = resolved.map_or(&[][..], crate::loader::Resolved::names);
+    let found = baseline.map(|baseline| baseline.location.as_path());
+    for name in names.iter().map(PathBuf::as_path).chain(found) {
+        withhold_agent_sites(buffer, name);
+    }
+}
+
+/// Withholds the buffer `id` from agents if a save left it at a file of the hosts the person
+/// lets agents open or show them, as `C-x C-w` may (ADR 0206).
+pub(in crate::app) fn withhold_saved(editor: &mut oso_core::editor::Editor, id: BufferId) {
+    let Some(buffer) = editor.buffer_mut(id) else {
+        return;
+    };
+    let path = buffer.path().map(Path::to_path_buf);
+    let found = buffer.baseline().map(|baseline| baseline.location.clone());
+    for name in path.iter().chain(found.iter()) {
+        withhold_agent_sites(buffer, name);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
@@ -504,6 +533,40 @@ mod tests {
             next(&editor, kept, name, false),
             Next::Refuse(why) if why.contains("theirs to change")
         ));
+    }
+
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    #[test]
+    fn a_buffer_is_withheld_by_any_name_its_load_found_or_a_save_left() {
+        use super::{withhold_found, withhold_saved};
+        use crate::loader::Resolved;
+        let list = PathBuf::from("/state/browser/show-sites");
+        let other = PathBuf::from("/work/notes.md");
+        // A link's target, or the opened file's own path, among the names found.
+        for resolved in [
+            Resolved::Paths(vec![other.clone(), list.clone()]),
+            Resolved::Unknown(vec![list.clone()]),
+        ] {
+            let mut buffer = Buffer::visiting(PathBuf::from("/work/hosts.txt"));
+            withhold_found(&mut buffer, Some(&resolved), None);
+            assert!(buffer.withheld_from_agents(), "{resolved:?}");
+        }
+        // Where the path was found to be, with no names.
+        let mut buffer = visited("/work/hosts.txt", stamp(Some((1, 2)), 2, 10));
+        let mut baseline = buffer.baseline().unwrap().clone();
+        baseline.location = list.clone();
+        withhold_found(&mut buffer, None, Some(&baseline));
+        assert!(buffer.withheld_from_agents());
+        // Another file is not.
+        let mut buffer = Buffer::visiting(other.clone());
+        let resolved = Resolved::Paths(vec![other.clone()]);
+        withhold_found(&mut buffer, Some(&resolved), None);
+        assert!(!buffer.withheld_from_agents());
+        // A save that left the buffer at the list, as `C-x C-w` does.
+        let mut editor = Editor::default();
+        let id = editor.add_buffer(Buffer::visiting(list));
+        withhold_saved(&mut editor, id);
+        assert!(editor.buffer(id).unwrap().withheld_from_agents());
     }
 
     #[test]

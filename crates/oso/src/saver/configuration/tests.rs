@@ -244,6 +244,7 @@ fn a_directory_deeper_than_the_look_goes_refuses_what_it_might_lead_to() {
 #[test]
 fn an_agents_save_of_a_file_the_person_keeps_is_refused_by_any_name() {
     use super::{SaveError, run_for_agent};
+    use oso_core::editor::Elsewhere;
     let scratch = Scratch::new("kept-agent-save");
     let browser = scratch.path().join("browser");
     fs::create_dir(&browser).unwrap();
@@ -274,8 +275,41 @@ fn an_agents_save_of_a_file_the_person_keeps_is_refused_by_any_name() {
         b"example.com\n",
         "nothing written"
     );
+    // Before the person's first `y`, the list is not there yet: a save making it is refused
+    // all the same, by its own name, other letters or a linked directory.
+    fs::remove_file(&list).unwrap();
+    let mut making = vec![
+        list.clone(),
+        browser.join("Show-Sites"),
+        browser.join("\u{17f}how-sites"),
+    ];
+    #[cfg(unix)]
+    making.push(scratch.path().join("b").join("show-sites"));
+    for name in &making {
+        let mut job = save_of(&notes_for(&scratch), "agent.example\n");
+        job.path = name.clone();
+        job.baseline = None;
+        job.elsewhere = Some(Elsewhere {
+            over: None,
+            open: Vec::new(),
+            name: "show-sites".into(),
+        });
+        let report = run_for_agent(job, &[], &kept);
+        assert!(
+            matches!(report.outcome, Err(SaveError::PersonsFile)),
+            "{}: {:?}",
+            name.display(),
+            report.outcome
+        );
+    }
+    assert!(!list.exists(), "nothing made");
     // Any other file is saved as before.
     let notes = scratch.file("notes.md", b"old\n");
     let report = run_for_agent(save_of(&notes, "new\n"), &[], &kept);
     assert!(report.outcome.is_ok(), "{:?}", report.outcome);
+}
+
+/// A file of the agent's own to start a save from, beside the scratch directory's others.
+fn notes_for(scratch: &Scratch) -> std::path::PathBuf {
+    scratch.file("draft.md", b"draft\n")
 }

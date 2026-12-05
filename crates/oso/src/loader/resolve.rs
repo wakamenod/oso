@@ -36,6 +36,14 @@ impl Resolved {
         }
     }
 
+    /// Every name the walk found, whether or not it could tell where the path leads: each
+    /// link's target, the canonical path, and the opened file's own path.
+    pub fn names(&self) -> &[PathBuf] {
+        match self {
+            Self::Paths(names) | Self::Unknown(names) => names,
+        }
+    }
+
     /// The paths, or `None` if nobody could tell.
     #[cfg(test)]
     pub fn paths(&self) -> Option<&[PathBuf]> {
