@@ -128,8 +128,9 @@ pub struct Cef {
 
 impl Framework {
     /// Starts CEF over this framework. It takes 40 to 70 ms (E9). `schedule` is asked, from any
-    /// thread, to call [`Cef::do_work`] after a delay; `events` is told what CEF did, from any
-    /// thread.
+    /// thread, to call [`Cef::do_work`] after a delay: by CEF, and with none whenever oso gives
+    /// CEF work through [`Cef`], which CEF may not ask for (ADR 0206, B2); `events` is told what
+    /// CEF did, from any thread.
     ///
     /// # Safety
     ///
@@ -236,6 +237,7 @@ impl Cef {
         client: *mut cef_client_t,
         context: Option<NonNull<cef_request_context_t>>,
     ) -> Option<PageId> {
+        self.gave_work();
         // SAFETY: CEF's structures hold integers, pointers and optional functions, for which
         // all zeros are valid.
         let mut window: cef_window_info_t = unsafe { std::mem::zeroed() };
@@ -406,6 +408,12 @@ impl Cef {
         sent.then(|| last.unsigned_abs())
     }
 
+    /// oso gave CEF work: the pump is asked for a call at once, as CEF does not always ask for
+    /// the calls the work needs (ADR 0206, B2).
+    fn gave_work(&self) {
+        (self.hooks.schedule)(Duration::ZERO);
+    }
+
     /// Runs `act` on `page`'s browser, if the page is open.
     fn with_browser(&self, page: PageId, act: impl FnOnce(*mut cef_browser_t)) {
         let browser = {
@@ -418,6 +426,7 @@ impl Cef {
         };
         if let Some(browser) = browser {
             act(browser.as_ptr());
+            self.gave_work();
         }
     }
 

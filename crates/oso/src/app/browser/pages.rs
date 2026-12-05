@@ -368,7 +368,7 @@ impl App {
         page.place = Some((window, frame));
         page.hidden_since = None;
         page.discarded = false;
-        engine.keep_going();
+        engine.nudge();
     }
 
     /// Writes each page buffer's text and modeline where they changed: what oso knows of its

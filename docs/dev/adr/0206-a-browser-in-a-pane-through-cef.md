@@ -183,7 +183,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 - **The pump:** `OnScheduleMessagePumpWork(delay)` may come from any thread; it signals the
   window layer's wake source, and a run-loop timer on the main thread calls
   `CefDoMessageLoopWork` at the asked time, and at least every 1/30 s while work is pending, as
-  cefclient does. Its time per call is counted against the frame budget.
+  cefclient does (since "The pump's fallback while the browser is quiet", from 1/30 s up to 1 s
+  while a page is open, and none with no page). Its time per call is counted against the frame
+  budget.
 - **Ending:** on exit, every browser is closed and oso waits for their `OnBeforeClose`, at most
   1 s, then `CefShutdown` (35 to 90 ms, E9). An `oso-restart` waits for that before the new
   instance may load CEF, as the profile is locked to one process; the new instance loads it
@@ -1045,7 +1047,8 @@ need.
   "Starting the browser…" meanwhile. While a restart holds, going or still taking over, CEF
   does not start, also when it was loaded before. B7b's look at a bundle on trial goes in that
   thread, before the load (agreed with B7b).
-- **The pump:** B1c's `Pump`, its fallback 1/30 s while CEF runs; once CEF has ended it is
+- **The pump:** B1c's `Pump`, its fallback 1/30 s while CEF runs (later only while a page is
+  open, B2, and up to 1 s while the browser is quiet); once CEF has ended it is
   stopped at the next `before_waiting`. `OnScheduleMessagePumpWork` asks it from any thread. Its
   work calls `CefDoMessageLoopWork`, then takes out the views of pages whose `DoClose` came; a
   dev build counts each call's time, and logs the counts, with the calls per second, when the
@@ -1238,7 +1241,8 @@ down as a limit that holds only while a page shows.
   ahead, which posts itself again when it runs (`handlers::far`). With it, CEF always has a next
   task more than 10 ms away, and a call with nothing to do ends at once.
 - **The fallback only while a page is open:** the pump no longer runs on a fallback of its own.
-  While a page is open, the engine asks for a call within 1/30 s after each one; with none, CEF
+  While a page is open, the engine asks for a call within 1/30 s after each one (up to 1 s
+  while the browser is quiet, see "The pump's fallback while the browser is quiet"); with none, CEF
   is called only when it asks. CEF's asked delays, whole milliseconds cut down from its next
   task's time, are made a millisecond longer, so that a call does not come before that task
   is due and wait for it.
@@ -3100,3 +3104,48 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
 - **New public items:** in oso-core, `BrowserRequest::Find { page, backward }`, `FindStep {
   backward }` and `FindDone(String)`, `Editor::page_find` and `PageFind`; in oso-browser,
   `scripts::Call::FindSet`, `FindStep` and `FindEnd`, and `scripts::FindStrings`.
+
+### The pump's fallback while the browser is quiet
+
+The author's later list asked for the pump's work for nothing while a page shows; the author
+approved an adaptive fallback (2026-12-05, through the orchestrator).
+
+- **What it was:** with a still page shown, the 1/30 s fallback called CEF 28 times a second
+  with nothing to do (p50 11 µs), against CEF's own asks 4 times a second. Those calls were most
+  of the ones that held the main thread about 10 ms (B2's limit): a call that comes within 10 ms
+  of a task CEF has waiting works on until that task has run.
+- **Why a fallback at all:** with none, CEF stopped asking a few seconds after a page's load,
+  and the page's title, set every 200 ms by its script, stayed at its first. CEF's external pump
+  does not ask for every call its work needs, so a fallback must call it now and then.
+- **The rule** (`app/browser/pump.rs`): the fallback is 1/30 s while the browser is busy, and
+  for a quarter of a second after the last sign of it: a call was asked for at once, a page
+  loads or opens, CEF told oso something, or the person's key, wheel or button came, a key over
+  a page included (which may go to the page's own view, `page_claims_key`). oso gives CEF work
+  it may not ask for (a command, an agent's act, an answer to a page's question), so `Cef` asks
+  the pump for a call at once whenever oso calls it on a page, opens one or answers a question.
+  While the browser is quiet, the fallback doubles after each call, up to 1 s. Other events of
+  oso's, as a terminal's output or a redraw, leave it quiet. Calls CEF asks for come at their
+  time as before.
+- **Measured** (`just dev-bundle`, CEF 158.0.6, a scratch state with uBlock Origin Lite, pages
+  on 127.0.0.1, the dev log's pump summary):
+
+  | | asked by CEF | the fallback | oso's CPU |
+  |---|---|---|---|
+  | Before, still page, 65 s | 244 calls, 5 over 8 ms | 1856 calls (28/s), 11 over 8 ms | 0.55 s a minute |
+  | After, still page, 65 s | 231 calls, 6 over 8 ms | 308 calls (5/s), 5 over 8 ms | 0.18 s a minute |
+  | Before, `browser-reload` six times, 45 s | 511 calls, 24 over 8 ms | 1251 calls (28/s), 25 over 8 ms | |
+  | After, the same, 45 s | 399 calls, 22 over 8 ms | 372 calls (8/s), 10 over 8 ms | |
+
+  From `browser-reload` to the page's new title in the modeline: 37–56 ms before, 37–53 ms
+  after, each after 6 s of quiet; the dev socket's `get-state`, polled for the title, is itself
+  an event. A letter typed into a page's field after 10 s of quiet (the dev socket's
+  `post-native-keys`, which AppKit sends to the page's view as a person's key) showed in the
+  page's title 33–55 ms after, the first of six 100 ms. A page whose script changed its title
+  every 200 ms showed each change on time.
+- **The limit stays:** CEF's own asked calls still hold the main thread up to 10 ms now and
+  then, as B2 records.
+- **Seen beside it:** with uBlock Origin Lite, the first page after CEF starts brings one asked
+  call of 100 to 137 ms; none without the extension, none for a second page. It is inside CEF,
+  whose symbols are stripped, most likely the extension's start (its stored choice of rulesets
+  given to Chromium, which loads their indexes). oso cannot shorten it.
+- **No new public items.**
