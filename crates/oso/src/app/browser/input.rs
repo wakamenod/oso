@@ -162,7 +162,8 @@ impl App {
                         y: height / 2.0,
                         delta_y: wheel_delta(by, height),
                     };
-                    cef.devtools(id, wheel).is_some()
+                    cef.devtools(id, wheel, super::world::MOST_UNAWAITED)
+                        .is_some()
                 }
                 _ => false,
             }

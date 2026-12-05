@@ -108,8 +108,15 @@ enum Step {
     Fill,
 }
 
-/// The submit under way, and the language picked last for each file extension in this run of
-/// oso.
+/// The most bytes of the answer to `step` read.
+fn most(step: Step) -> usize {
+    match step {
+        Step::Languages => MOST_LANGUAGES,
+        Step::Document | Step::Fill => MOST_ANSWER,
+    }
+}
+
+/// The submit under way, and the language picked last for each file extension in this run.
 #[derive(Default)]
 pub(super) struct Submits {
     under_way: Option<Submission>,
@@ -215,7 +222,7 @@ impl App {
             ));
         }
         let engine = self.browser.engine.borrow();
-        let mut calls = Calls::new(id, None);
+        let mut calls = Calls::new(id, None, most);
         let sent = calls.make_world(engine.cef.as_ref());
         drop(engine);
         if !sent {
@@ -242,10 +249,7 @@ impl App {
             return Err(answer);
         };
         let engine = self.browser.engine.borrow();
-        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer, |step| match step {
-            Step::Languages => MOST_LANGUAGES,
-            Step::Document | Step::Fill => MOST_ANSWER,
-        });
+        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer);
         let sent = match &answered {
             Answered::Made(context) => {
                 let call = Call::JudgeLanguages {
@@ -348,7 +352,7 @@ impl App {
             return;
         };
         let engine = self.browser.engine.borrow();
-        let mut calls = Calls::new(id, None);
+        let mut calls = Calls::new(id, None, most);
         let sent = calls.call(engine.cef.as_ref(), Request::MainDocument, Step::Document);
         drop(engine);
         if !sent {

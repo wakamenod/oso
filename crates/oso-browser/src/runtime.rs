@@ -353,9 +353,10 @@ impl Cef {
     /// Asks `request` of `page` over the DevTools protocol, with no port (B3c, B4b). Its answer
     /// comes as [`Event::Answered`] with the id this gives, that of the last message for a
     /// click, or never if the page does not answer; past [`handlers::MOST_ASKED`] messages of
-    /// the page awaited, the oldest is no longer. `None` if the page is not open, the request
-    /// writes no message, or CEF refused one.
-    pub fn devtools(&self, page: PageId, request: Request<'_>) -> Option<u32> {
+    /// the page awaited, the oldest is no longer. An answer longer than `most` bytes, or than
+    /// [`devtools::MAX_ANSWER`], is refused before any of it is copied. `None` if the page is
+    /// not open, the request writes no message, or CEF refused one.
+    pub fn devtools(&self, page: PageId, request: Request<'_>, most: usize) -> Option<u32> {
         let messages = devtools::messages(&request, || {
             let id = self.next_id.get();
             self.next_id.set(id.checked_add(1).unwrap_or(1));
@@ -378,14 +379,17 @@ impl Cef {
             {
                 let mut pages = self.hooks.pages();
                 let mine = (pages.asked.iter())
-                    .filter(|(asked, _)| *asked == page)
+                    .filter(|(asked, _, _)| *asked == page)
                     .count();
                 if mine >= handlers::MOST_ASKED
-                    && let Some(oldest) = pages.asked.iter().position(|(asked, _)| *asked == page)
+                    && let Some(oldest) =
+                        pages.asked.iter().position(|(asked, _, _)| *asked == page)
                 {
                     pages.asked.remove(oldest);
                 }
-                pages.asked.push((page, last));
+                pages
+                    .asked
+                    .push((page, last, most.min(devtools::MAX_ANSWER)));
             }
             // SAFETY: a valid host, on the main thread.
             let Some(send) = (unsafe { (*host).send_dev_tools_message }) else {
@@ -397,7 +401,7 @@ impl Cef {
             });
         });
         if !sent {
-            (self.hooks.pages().asked).retain(|&asked| asked != (page, last));
+            (self.hooks.pages().asked).retain(|&(asked, id, _)| (asked, id) != (page, last));
         }
         sent.then(|| last.unsigned_abs())
     }

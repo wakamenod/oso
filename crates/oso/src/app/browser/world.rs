@@ -21,6 +21,11 @@ use super::super::App;
 /// The most bytes of the frame's or the world's answer read, on the UI thread.
 const MOST_WORLD: usize = 64 << 10;
 
+/// The most bytes copied of the answer to a message whose answer no feature awaits: a script's
+/// last call, a click or a wheel's turn, which Chromium answers with `{}` or a few words, and
+/// which is dropped once it comes.
+pub(super) const MOST_UNAWAITED: usize = 4 << 10;
+
 /// What a message awaited was: one of the two that make the world, or one of the feature's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Step<S> {
@@ -36,6 +41,9 @@ pub(super) struct Calls<S> {
     page: PageId,
     context: Option<i64>,
     awaited: Option<(u32, Step<S>, Instant)>,
+    /// The most bytes of the answer to each of the feature's own steps: given to CEF with the
+    /// message, which refuses a longer answer before any of it is copied.
+    most: fn(S) -> usize,
 }
 
 /// What an answer was to [`Calls::answered`].
@@ -47,19 +55,21 @@ pub(super) enum Answered<S> {
     Making,
     /// The world was made, in this context: the feature's first call goes now.
     Made(i64),
-    /// The answer to the feature's own step, at most as long as it said.
+    /// The answer to the feature's own step, at most as long as [`Calls::new`] was told.
     Own(S, Vec<u8>),
     /// No answer that could be read, or not of its shape, or the world could not be asked for.
     Failed,
 }
 
 impl<S: Copy> Calls<S> {
-    /// Calls to `page`, in the world `context` if one was made before.
-    pub(super) fn new(page: PageId, context: Option<i64>) -> Self {
+    /// Calls to `page`, in the world `context` if one was made before, whose answer to a step
+    /// `S` is read only if at most `most` of it.
+    pub(super) fn new(page: PageId, context: Option<i64>, most: fn(S) -> usize) -> Self {
         Self {
             page,
             context,
             awaited: None,
+            most,
         }
     }
 
@@ -95,7 +105,8 @@ impl<S: Copy> Calls<S> {
     }
 
     fn ask(&mut self, cef: Option<&Cef>, request: Request<'_>, step: Step<S>) -> bool {
-        match cef.and_then(|cef| cef.devtools(self.page, request)) {
+        let most = bound(step, self.most);
+        match cef.and_then(|cef| cef.devtools(self.page, request, most)) {
             Some(id) => {
                 self.awaited = Some((id, step, Instant::now()));
                 true
@@ -108,14 +119,13 @@ impl<S: Copy> Calls<S> {
     }
 
     /// The answer `id` of `page`: given back if not awaited; the world's steps taken here, at
-    /// most [`MOST_WORLD`] bytes of each read; the feature's own given it, if at most `most`
-    /// of its step.
+    /// most [`MOST_WORLD`] bytes of each read; the feature's own given it, if at most what
+    /// [`Calls::new`] was told of its step.
     pub(super) fn answered(
         &mut self,
         cef: Option<&Cef>,
         (page, id): (PageId, u32),
         answer: Result<Vec<u8>, String>,
-        most: impl FnOnce(S) -> usize,
     ) -> Answered<S> {
         if !self.awaits(page, id) {
             return Answered::Not(answer);
@@ -123,7 +133,7 @@ impl<S: Copy> Calls<S> {
         let Some((_, step, _)) = self.awaited.take() else {
             return Answered::Not(answer);
         };
-        match judge(step, answer, most) {
+        match judge(step, answer, self.most) {
             Judged::Frame(frame)
                 if self.ask(cef, Request::CreateWorld { frame: &frame }, Step::World) =>
             {
@@ -192,24 +202,27 @@ enum Judged<S> {
     Failed,
 }
 
-/// Reads `answer` to `step`: at most [`MOST_WORLD`] bytes of the frame's or the world's, and
-/// of the feature's own at most what `most` says of its step, left unread for the feature.
+/// The most bytes of the answer to `step`: [`MOST_WORLD`] of the frame's or the world's, and
+/// of the feature's own what `most` says of it.
+fn bound<S: Copy>(step: Step<S>, most: fn(S) -> usize) -> usize {
+    match step {
+        Step::Frame | Step::World => MOST_WORLD,
+        Step::Own(own) => most(own),
+    }
+}
+
+/// Reads `answer` to `step`: the frame's or the world's here, and the feature's own left
+/// unread for it; past [`bound`], which CEF was given with the message, none.
 fn judge<S: Copy>(
     step: Step<S>,
     answer: Result<Vec<u8>, String>,
-    most: impl FnOnce(S) -> usize,
+    most: fn(S) -> usize,
 ) -> Judged<S> {
-    let (most, own) = match step {
-        Step::Frame | Step::World => (MOST_WORLD, None),
-        Step::Own(own) => {
-            let most = most(own);
-            (most, Some(own))
-        }
-    };
+    let most = bound(step, most);
     let Some(bytes) = answer.ok().filter(|bytes| bytes.len() <= most) else {
         return Judged::Failed;
     };
-    if let Some(own) = own {
+    if let Step::Own(own) = step {
         return Judged::Own(own, bytes);
     }
     let read = serde_json::from_slice::<Value>(&bytes).ok();
@@ -259,13 +272,17 @@ pub(super) fn carries(value: &Value, nonce: &str) -> bool {
 mod tests {
     use serde_json::json;
 
-    use super::{Judged, Step, carries, judge, main_frame, nonce, value};
+    use super::{Judged, MOST_WORLD, Step, bound, carries, judge, main_frame, nonce, value};
 
     #[test]
     fn the_world_s_answers_are_read_here_and_the_feature_s_left_whole_within_its_bound() {
         let bytes = |value: serde_json::Value| Ok(value.to_string().into_bytes());
         let frame = json!({"frameTree": {"frame": {"id": "A1B2"}}});
         let read = |step, answer| judge::<u8>(step, answer, |own| usize::from(own) * 10);
+        // The bound CEF is given with each message, which it judges before copying.
+        assert_eq!(bound::<u8>(Step::Frame, |_| 0), MOST_WORLD);
+        assert_eq!(bound::<u8>(Step::World, |_| 0), MOST_WORLD);
+        assert_eq!(bound::<u8>(Step::Own(2), |own| usize::from(own) * 10), 20);
         assert_eq!(
             read(Step::Frame, bytes(frame)),
             Judged::Frame("A1B2".into())

@@ -30,7 +30,7 @@ use oso_core::editor::BrowserRequest;
 use serde_json::Value;
 
 use super::super::App;
-use super::world::{Answered, Calls, carries, nonce, value};
+use super::world::{Answered, Calls, MOST_UNAWAITED, carries, nonce, value};
 
 /// The letters labels are made of, as Vimium's (the author's choice, 2026-12-01).
 pub(super) const ALPHABET: &str = "sadfjklewcmpgh";
@@ -117,7 +117,7 @@ impl App {
         self.browser.hinting = Some(Hinting {
             buffer,
             new_page,
-            calls: Calls::new(page, None),
+            calls: Calls::new(page, None, |_| MOST_ANSWER),
             typed: String::new(),
             untold: false,
             nonce: nonce(),
@@ -176,8 +176,7 @@ impl App {
             return Err(answer);
         };
         let engine = self.browser.engine.borrow();
-        let answered =
-            (hinting.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        let answered = (hinting.calls).answered(engine.cef.as_ref(), (page, id), answer);
         drop(engine);
         let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
         match answered {
@@ -269,7 +268,7 @@ impl App {
                     Some(page) => {
                         let engine = self.browser.engine.borrow();
                         if let Some(cef) = &engine.cef {
-                            cef.devtools(page, Request::Click { x, y });
+                            cef.devtools(page, Request::Click { x, y }, MOST_UNAWAITED);
                         }
                     }
                     None => self.editor.echo("The page changed: nothing was clicked"),
@@ -294,7 +293,11 @@ impl App {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
                 let call = Call::HintsCancel;
-                cef.devtools(hinting.calls.page(), Request::Evaluate { context, call });
+                cef.devtools(
+                    hinting.calls.page(),
+                    Request::Evaluate { context, call },
+                    MOST_UNAWAITED,
+                );
             }
         }
         match why {

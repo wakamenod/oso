@@ -82,6 +82,15 @@ enum Step {
     Capture,
 }
 
+/// The most bytes of the answer to `step` read.
+fn most(step: Step) -> usize {
+    if step == Step::Capture {
+        MOST_SHOT
+    } else {
+        MOST_SMALL
+    }
+}
+
 /// An act on its way.
 pub(in crate::app) struct Acting {
     /// The calls to the page's world.
@@ -113,7 +122,7 @@ impl App {
                 let lent = self.lent_buffer(id).is_some();
                 let first = context.map(|_| after_world(&act));
                 self.browser.agent.acting.push(Acting {
-                    calls: Calls::new(id, context),
+                    calls: Calls::new(id, context, most),
                     buffer,
                     act,
                     word: nonce(),
@@ -263,13 +272,7 @@ impl App {
         };
         let engine = self.browser.engine.borrow();
         let calls = &mut self.browser.agent.acting[at].calls;
-        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer, |step| {
-            if step == Step::Capture {
-                MOST_SHOT
-            } else {
-                MOST_SMALL
-            }
-        });
+        let answered = calls.answered(engine.cef.as_ref(), (page, id), answer);
         drop(engine);
         match answered {
             Answered::Not(answer) => return Err(answer),

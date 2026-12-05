@@ -176,7 +176,7 @@ impl App {
             buffer,
             prompt,
             backward,
-            calls: Calls::new(page, None),
+            calls: Calls::new(page, None, |_| MOST_ANSWER),
             world_wanted: true,
             told: None,
             read_at: None,
@@ -228,8 +228,7 @@ impl App {
             return Err(answer);
         };
         let engine = self.browser.engine.borrow();
-        let answered =
-            (finding.calls).answered(engine.cef.as_ref(), (page, id), answer, |_| MOST_ANSWER);
+        let answered = (finding.calls).answered(engine.cef.as_ref(), (page, id), answer);
         drop(engine);
         let own = |bytes: &[u8]| serde_json::from_slice::<Value>(bytes).ok();
         match answered {
@@ -430,7 +429,11 @@ impl App {
             let engine = self.browser.engine.borrow();
             if let Some(cef) = &engine.cef {
                 let call = Call::FindEnd { keep };
-                cef.devtools(finding.calls.page(), Request::Evaluate { context, call });
+                cef.devtools(
+                    finding.calls.page(),
+                    Request::Evaluate { context, call },
+                    world::MOST_UNAWAITED,
+                );
             }
         }
         self.request_redraw();
