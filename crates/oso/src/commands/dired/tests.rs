@@ -15,6 +15,12 @@ const TEXT: &str = "  ~/d/:\n  drwx  .\n  drwx  ..\n  -rw-  a.md\n  -rw-  b.md\n
 
 /// An editor showing a listing of `/tmp/d` with four rows, point on `a.md`.
 fn listed() -> (Editor, oso_core::buffer::BufferId) {
+    listed_text(TEXT, 4)
+}
+
+/// An editor showing `text` as a listing of `/tmp/d` with `rows` rows under a one-line header,
+/// point on the third row's name.
+fn listed_text(text: &str, rows: usize) -> (Editor, oso_core::buffer::BufferId) {
     let mut editor = editor("");
     let id = editor.add_listing(PathBuf::from("/tmp/d"));
     editor.show(id);
@@ -23,17 +29,17 @@ fn listed() -> (Editor, oso_core::buffer::BufferId) {
             directory: PathBuf::from("/tmp/d"),
             header_lines: 1,
             name_column: 8,
-            rows: 4,
+            rows,
             details: true,
             order: oso_core::editor::ListingOrder::Name,
             marked: 0,
         },
-        highlights: Highlights::new(TEXT.len()),
+        highlights: Highlights::new(text.len()),
         resolved: Some(vec![PathBuf::from("/tmp/d")]),
         line: 3,
         lines: Vec::new(),
     };
-    editor.set_listing_text(id, decode_all(TEXT.as_bytes(), Default::default()), shown);
+    editor.set_listing_text(id, decode_all(text.as_bytes(), Default::default()), shown);
     (editor, id)
 }
 
@@ -309,4 +315,176 @@ fn j_is_bound_in_a_listing_and_reads_a_path_as_emacs_does() {
         }
     );
     assert_eq!(command.reach, oso_core::command::Reach::Look);
+}
+
+/// A listing with `a.md` and `c.md` marked, point on `a.md`'s name.
+const MARKED: &str =
+    "  ~/d/:\n  drwx  .\n  drwx  ..\n* -rw-  a.md\n  -rw-  b.md\n* -rw-  c.md\n  -rw-  d.md\n";
+
+/// What the echo area says.
+fn echo(editor: &Editor) -> String {
+    let mut status = oso_core::editor::Status::default();
+    editor.status_into(editor.tiled().0.id(), &mut status);
+    status.echo
+}
+
+fn at(editor: &mut Editor, offset: usize) {
+    let window = editor.current_mut().0;
+    let _ = window
+        .selections
+        .update(|selection: &mut oso_core::selection::Selection| {
+            selection.cursor = offset;
+            Ok::<(), ()>(())
+        });
+}
+
+#[test]
+fn m_braces_go_to_the_marked_rows_and_wrap_around_saying_so() {
+    let (mut editor, _) = listed_text(MARKED, 6);
+    let name = |name: &str| MARKED.find(name).unwrap();
+    assert_eq!(cursor(&editor), name("a.md"));
+    assert!(
+        run(&mut editor, "dired-next-marked-file", Args::NONE)
+            .0
+            .is_ok()
+    );
+    assert_eq!(cursor(&editor), name("c.md"));
+    assert_eq!(echo(&editor), "");
+    let _ = run(&mut editor, "dired-next-marked-file", Args::NONE);
+    assert_eq!(cursor(&editor), name("a.md"));
+    assert_eq!(echo(&editor), "(Wraparound for next marked file)");
+    let _ = run(&mut editor, "dired-prev-marked-file", Args::NONE);
+    assert_eq!(
+        cursor(&editor),
+        name("c.md"),
+        "up past the first, from the last"
+    );
+    // From b.md, the second marked row down counts again from the first: c.md, then a.md, c.md.
+    at(&mut editor, name("b.md"));
+    let two = Args::with_prefix(Some(oso_core::command::Prefix::Number(2)));
+    let _ = run(&mut editor, "dired-next-marked-file", two);
+    assert_eq!(cursor(&editor), name("c.md"));
+    // At a marked row's start, as `C-a` leaves it, that row is the next.
+    at(&mut editor, MARKED.find("* -rw-  a.md").unwrap());
+    let _ = run(&mut editor, "dired-next-marked-file", Args::NONE);
+    assert_eq!(cursor(&editor), name("a.md"));
+    // More than there are, even counted again: point stays and it fails.
+    let five = Args::with_prefix(Some(oso_core::command::Prefix::Number(5)));
+    let (result, _) = run(&mut editor, "dired-next-marked-file", five);
+    assert_eq!(result.unwrap_err(), "No next marked file");
+    assert_eq!(cursor(&editor), name("a.md"));
+}
+
+#[test]
+fn m_braces_with_no_marks_fail_and_stay() {
+    let (mut editor, _) = listed();
+    let at = cursor(&editor);
+    for name in ["dired-next-marked-file", "dired-prev-marked-file"] {
+        let (result, _) = run(&mut editor, name, Args::NONE);
+        assert_eq!(result.unwrap_err(), "No next marked file", "{name}");
+        assert_eq!(cursor(&editor), at, "{name}");
+    }
+}
+
+#[test]
+fn directory_rows_and_kinds_are_asked_of_the_host() {
+    let (mut editor, id) = listed();
+    let three = Args::with_prefix(Some(oso_core::command::Prefix::Number(3)));
+    let _ = run(&mut editor, "dired-next-dirline", three);
+    let _ = run(&mut editor, "dired-prev-dirline", Args::NONE);
+    let _ = run(&mut editor, "dired-mark-directories", Args::NONE);
+    let u = Args::with_prefix(Some(oso_core::command::Prefix::Universal(1)));
+    let _ = run(&mut editor, "dired-mark-symlinks", u);
+    // With the region shown, the rows it covers.
+    let _ = run(&mut editor, "set-mark-command", Args::NONE);
+    let _ = run(&mut editor, "dired-next-line", Args::NONE);
+    let _ = run(&mut editor, "dired-mark-directories", Args::NONE);
+    assert_eq!(
+        editor.take_listing_requests(),
+        [
+            ListingRequest::Dirline {
+                buffer: id,
+                count: 3
+            },
+            ListingRequest::Dirline {
+                buffer: id,
+                count: -1
+            },
+            ListingRequest::MarkKind {
+                buffer: id,
+                kind: oso_core::editor::RowKind::Directory,
+                lines: None,
+                on: true
+            },
+            ListingRequest::MarkKind {
+                buffer: id,
+                kind: oso_core::editor::RowKind::Link,
+                lines: None,
+                on: false
+            },
+            ListingRequest::MarkKind {
+                buffer: id,
+                kind: oso_core::editor::RowKind::Directory,
+                lines: Some(vec![3, 4]),
+                on: true
+            },
+        ]
+    );
+}
+
+#[test]
+fn n_with_shift_selects_as_next_line_does() {
+    use oso_core::command::{Ctx, Invocation};
+    let (mut editor, _) = listed();
+    let from = cursor(&editor);
+    let registry = crate::commands::registry();
+    let id = registry.lookup("dired-next-line").unwrap();
+    let invocation = Invocation {
+        shifted: true,
+        ..Invocation::default()
+    };
+    let mut ctx = Ctx::invoked(&mut editor, invocation);
+    assert!(registry.execute(id, &mut ctx, Args::NONE).is_ok());
+    let selections = &editor.window().selections;
+    assert!(selections.mark_active().is_active());
+    assert_eq!(selections.primary().mark, Some(from));
+    assert_eq!(selections.primary().cursor, TEXT.find("b.md").unwrap());
+}
+
+#[test]
+fn question_mark_says_the_main_keys() {
+    let (mut editor, _) = listed();
+    assert!(run(&mut editor, "dired-summary", Args::NONE).0.is_ok());
+    assert_eq!(echo(&editor), super::SUMMARY);
+}
+
+#[test]
+fn dired_s_other_keys_are_bound_in_a_listing() {
+    for pair in [
+        ("e", "dired-find-file"),
+        ("C-n", "dired-next-line"),
+        ("<down>", "dired-next-line"),
+        ("C-p", "dired-previous-line"),
+        ("<up>", "dired-previous-line"),
+        (">", "dired-next-dirline"),
+        ("<", "dired-prev-dirline"),
+        ("?", "dired-summary"),
+    ] {
+        assert!(super::KEYS.contains(&pair), "{pair:?}");
+    }
+    for pair in [
+        ("* m", "dired-mark"),
+        ("* u", "dired-unmark"),
+        ("* DEL", "dired-unmark-backward"),
+        ("* !", "dired-unmark-all-marks"),
+        ("* t", "dired-toggle-marks"),
+        ("* /", "dired-mark-directories"),
+        ("* @", "dired-mark-symlinks"),
+        ("* C-n", "dired-next-marked-file"),
+        ("* C-p", "dired-prev-marked-file"),
+        ("M-}", "dired-next-marked-file"),
+        ("M-{", "dired-prev-marked-file"),
+    ] {
+        assert!(super::MARK_KEYS.contains(&pair), "{pair:?}");
+    }
 }

@@ -633,6 +633,15 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's
   name, and the modeline counts them: `Dired by name  3 marked`. Marks stay over a refresh.
+  `U` says how many marks it removed.
+- As in dired, `C-n`/`C-p` and `<down>`/`<up>` go by rows to the name too, and Shift selects
+  with them; `e` opens as `f` does; `>` and `<` go to the next and previous directory's row
+  (`.` and `..` among them, no link), or say `No more subdirectories`; `M-}` and `M-{` (also
+  `* C-n` and `* C-p`) go to the next and previous marked row, from the other end once past the
+  last, saying `(Wraparound for next marked file)`. `* /` marks every directory's row and `* @`
+  every link's, in the shown region if there is one, `C-u` unmarking them, and each says how
+  many changed. `* m`, `* u`, `* DEL`, `* !` and `* t` are `m`, `u`, `DEL`, `U` and `t`. `?`
+  names the main keys.
 - `C` copies and `R` moves the marked rows, or the row at point, to a path read from the
   directory of the next window's listing (`C-u`: this one's). `D` deletes them after a question
   that names them, and `+` makes a directory with its parents. Before writing over anything, a
