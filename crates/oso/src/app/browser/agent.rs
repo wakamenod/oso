@@ -104,6 +104,11 @@ impl AgentWork {
             ..Self::default()
         }
     }
+
+    /// Both lists' files and parts, which the agent channel never saves by any name (ADR 0206).
+    pub(super) fn remembered_files(&self) -> Vec<std::path::PathBuf> {
+        [self.remembered.files(), self.shown.files()].concat()
+    }
 }
 
 /// A `browser_open` that waits for its page to load.

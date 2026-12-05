@@ -333,18 +333,7 @@ impl App {
         match outcome {
             ReloadOutcome::Reloaded | ReloadOutcome::Same => {
                 if let Some(buffer) = self.editor.buffer_mut(id) {
-                    // A file found elsewhere now, as through a link pointed anew, is no longer
-                    // the one the person visited: the agent's save of it asks (ADR 0085).
-                    let moved = buffer
-                        .baseline()
-                        .is_some_and(|old| old.location != baseline.location);
-                    if moved {
-                        buffer.mark_opened_by_agent();
-                    }
-                    buffer.set_baseline(baseline);
-                    if let Some(spelling) = spelling {
-                        buffer.set_own_spelling(spelling);
-                    }
+                    found_at(buffer, baseline, spelling);
                 }
                 // One asked for is said even if nothing changed.
                 if outcome == ReloadOutcome::Reloaded || asked {
@@ -398,5 +387,23 @@ impl App {
             names => format!("Reloaded {} files: {}", names.len(), names.join(", ")),
         };
         self.editor.message(message);
+    }
+}
+
+/// Records where a reload found `buffer`'s file, `baseline`, and its own spelling.
+fn found_at(buffer: &mut Buffer, baseline: Baseline, spelling: Option<PathBuf>) {
+    // A file found elsewhere now, as through a link pointed anew, is no longer the one the
+    // person visited: the agent's save of it asks (ADR 0085).
+    let moved = buffer
+        .baseline()
+        .is_some_and(|old| old.location != baseline.location);
+    if moved {
+        buffer.mark_opened_by_agent();
+    }
+    // Where it leads now is judged as a load judges it (ADR 0206).
+    super::agent::withhold_agent_sites(buffer, &baseline.location);
+    buffer.set_baseline(baseline);
+    if let Some(spelling) = spelling {
+        buffer.set_own_spelling(spelling);
     }
 }

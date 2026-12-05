@@ -171,6 +171,12 @@ pub(super) struct Browser {
 }
 
 impl Browser {
+    /// The files of the hosts the person lets agents open or show them, and their parts, which
+    /// the agent channel never saves (ADR 0206).
+    pub(super) fn remembered_files(&self) -> Vec<std::path::PathBuf> {
+        self.agent.remembered_files()
+    }
+
     pub(super) fn new(updates: Option<BrowserUpdates>) -> Self {
         // Never a test's: it must not touch the person's state directory.
         let directory = (!cfg!(test))

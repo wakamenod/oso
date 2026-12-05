@@ -1,8 +1,9 @@
 //! The agent channel never saves into oso's configuration directory (ADR 0108): a save made
 //! for the channel asks, on its saving thread right before it writes, whether its target is in
 //! that directory, by the target's canonical path and by device and inode, so that a symbolic
-//! link or a hard link to a file there is caught as well. It runs the channel's saves, and
-//! says what the channel hears of one that failed.
+//! link or a hard link to a file there is caught as well, and whether it is one of the files
+//! the channel never saves elsewhere (`kept`). It runs the channel's saves, and says what the
+//! channel hears of one that failed.
 //!
 //! Must not depend on: the editor or `app`; this asks the file system only, about the directories
 //! it is given.
@@ -18,29 +19,42 @@ use super::{SaveError, SaveReport, run_with, write};
 
 /// Runs `job`, a save made for the agent channel, as [`super::spawn`] does, refusing it right before
 /// it would write if its target is in one of `directories`, oso's configuration directories: the
-/// person's, and the one `--config` names in a dev build (ADR 0108). The check asks the disk, so
-/// it is made here, on the saving thread, fresh each time.
+/// person's, and the one `--config` names in a dev build (ADR 0108), or is one of `kept`, the
+/// person's files the channel never saves (ADR 0206). The check asks the disk, so it is made
+/// here, on the saving thread, fresh each time.
 ///
 /// # Errors
 ///
 /// If the thread cannot start. The job is gone, and nothing was written.
-pub fn spawn_for_agent<R>(job: SaveJob, directories: Vec<PathBuf>, report: R) -> io::Result<()>
+pub fn spawn_for_agent<R>(
+    job: SaveJob,
+    directories: Vec<PathBuf>,
+    kept: Vec<PathBuf>,
+    report: R,
+) -> io::Result<()>
 where
     R: FnOnce(SaveReport) + Send + 'static,
 {
     thread::Builder::new()
         .name("oso-save".into())
-        .spawn(move || report(run_for_agent(job, &directories)))
+        .spawn(move || report(run_for_agent(job, &directories, &kept)))
         .map(drop)
 }
 
 /// Runs `job` for the agent channel here and now, with `directories` as oso's configuration
-/// directories.
-fn run_for_agent(job: SaveJob, directories: &[PathBuf]) -> SaveReport {
+/// directories and `kept` as the person's files it never saves.
+fn run_for_agent(job: SaveJob, directories: &[PathBuf], kept: &[PathBuf]) -> SaveReport {
     run_with(job, |job| {
         for directory in directories {
             if refuse(job, Some(directory))? {
                 return Err(SaveError::IntoConfiguration);
+            }
+        }
+        for target in targets(job) {
+            for file in kept {
+                if super::kept::is_file(&target, file)? {
+                    return Err(SaveError::PersonsFile);
+                }
             }
         }
         write(job)
@@ -59,6 +73,9 @@ impl SaveReport {
         Some(match self.outcome.as_ref().err()? {
             SaveError::IntoConfiguration => {
                 "refused: the file is in oso's configuration directory, where the agent never saves"
+            }
+            SaveError::PersonsFile => {
+                "refused: the file is one the person keeps, which the agent never saves"
             }
             SaveError::Conflict(_) => "not saved: the file changed on disk since it was read",
             SaveError::Elsewhere => "not saved: the path now leads somewhere else",
@@ -89,29 +106,31 @@ pub fn refuse(job: &SaveJob, directory: Option<&Path>) -> io::Result<bool> {
     let Some(directory) = directory else {
         return Ok(false);
     };
-    let mut targets = Vec::new();
-    match (&job.elsewhere, &job.baseline) {
-        (Some(elsewhere), _) => {
-            // As `elsewhere::write` works it out.
-            let into_directory = fs::metadata(&job.path).is_ok_and(|meta| meta.is_dir());
-            targets.push(if into_directory {
-                job.path.join(&elsewhere.name)
-            } else {
-                job.path.clone()
-            });
-        }
-        (None, Some(baseline)) => {
-            targets.push(job.path.clone());
-            targets.push(baseline.location.clone());
-        }
-        (None, None) => targets.push(job.path.clone()),
-    }
-    for target in &targets {
+    for target in &targets(job) {
         if is_inside(target, directory)? {
             return Ok(true);
         }
     }
     Ok(false)
+}
+
+/// The names `job` writes through: a save of the buffer's file, the name it was opened by and
+/// where that was found to be; one to a new place, the path given, or the buffer's file's name
+/// in it if it is a directory.
+fn targets(job: &SaveJob) -> Vec<PathBuf> {
+    match (&job.elsewhere, &job.baseline) {
+        (Some(elsewhere), _) => {
+            // As `elsewhere::write` works it out.
+            let into_directory = fs::metadata(&job.path).is_ok_and(|meta| meta.is_dir());
+            vec![if into_directory {
+                job.path.join(&elsewhere.name)
+            } else {
+                job.path.clone()
+            }]
+        }
+        (None, Some(baseline)) => vec![job.path.clone(), baseline.location.clone()],
+        (None, None) => vec![job.path.clone()],
+    }
 }
 
 /// Whether a save to `target`, a path that may not exist yet, would write into `directory`:
@@ -220,7 +239,7 @@ fn leads_there(directory: &Path, target: &Path) -> io::Result<bool> {
 }
 
 /// `path` with its directory resolved and its own name kept, whatever that name is.
-fn named(path: &Path) -> io::Result<PathBuf> {
+pub(super) fn named(path: &Path) -> io::Result<PathBuf> {
     let path = std::path::absolute(path)?;
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
         return fs::canonicalize(&path);
@@ -230,7 +249,7 @@ fn named(path: &Path) -> io::Result<PathBuf> {
 
 /// Where `path` leads, every link on its way followed, a link that leads nowhere yet included;
 /// a final name that is not there yet is kept as it is.
-fn resolved(path: &Path) -> io::Result<PathBuf> {
+pub(super) fn resolved(path: &Path) -> io::Result<PathBuf> {
     let mut path = std::path::absolute(path)?;
     for _ in 0..MAX_LINKS {
         match fs::canonicalize(&path) {

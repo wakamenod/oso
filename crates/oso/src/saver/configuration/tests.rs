@@ -85,7 +85,11 @@ fn an_agents_save_into_the_directory_is_refused_and_writes_nothing() {
     fs::create_dir(&config).unwrap();
     let file = config.join("config.toml");
     fs::write(&file, b"theme = \"dusk\"\n").unwrap();
-    let report = run_for_agent(save_of(&file, "agent = 1\n"), std::slice::from_ref(&config));
+    let report = run_for_agent(
+        save_of(&file, "agent = 1\n"),
+        std::slice::from_ref(&config),
+        &[],
+    );
     assert!(matches!(report.outcome, Err(SaveError::IntoConfiguration)));
     assert!(report.agent_failure().unwrap().starts_with("refused:"));
     assert_eq!(
@@ -97,11 +101,11 @@ fn an_agents_save_into_the_directory_is_refused_and_writes_nothing() {
     let other = scratch.path().join("e2e");
     fs::create_dir(&other).unwrap();
     let both = [other, config.clone()];
-    let report = run_for_agent(save_of(&file, "agent = 1\n"), &both);
+    let report = run_for_agent(save_of(&file, "agent = 1\n"), &both, &[]);
     assert!(matches!(report.outcome, Err(SaveError::IntoConfiguration)));
     // Outside it, the save goes on as any other, and the agent hears no failure.
     let notes = scratch.file("notes.md", b"old\n");
-    let report = run_for_agent(save_of(&notes, "new\n"), std::slice::from_ref(&config));
+    let report = run_for_agent(save_of(&notes, "new\n"), std::slice::from_ref(&config), &[]);
     assert!(report.outcome.is_ok(), "{:?}", report.outcome);
     assert_eq!(report.agent_failure(), None);
     assert_eq!(fs::read(&notes).unwrap(), b"new\n");
@@ -124,6 +128,7 @@ fn a_file_kept_elsewhere_and_linked_into_the_directory_is_refused_by_either_name
         let report = run_for_agent(
             save_of(opened, "agent = 1\n"),
             std::slice::from_ref(&config),
+            &[],
         );
         assert!(
             matches!(report.outcome, Err(SaveError::IntoConfiguration)),
@@ -175,7 +180,7 @@ fn a_write_to_a_new_place_is_judged_where_it_would_go() {
         open: Vec::new(),
         name: "config.toml".into(),
     });
-    let report = run_for_agent(job, std::slice::from_ref(&config));
+    let report = run_for_agent(job, std::slice::from_ref(&config), &[]);
     assert!(matches!(report.outcome, Err(SaveError::IntoConfiguration)));
     assert!(!config.join("config.toml").exists());
 }
@@ -234,4 +239,43 @@ fn a_directory_deeper_than_the_look_goes_refuses_what_it_might_lead_to() {
         is_inside(&other, &config).unwrap(),
         "what it might lead to cannot be ruled out"
     );
+}
+
+#[test]
+fn an_agents_save_of_a_file_the_person_keeps_is_refused_by_any_name() {
+    use super::{SaveError, run_for_agent};
+    let scratch = Scratch::new("kept-agent-save");
+    let browser = scratch.path().join("browser");
+    fs::create_dir(&browser).unwrap();
+    let list = browser.join("show-sites");
+    fs::write(&list, b"example.com\n").unwrap();
+    let kept = [list.clone(), browser.join("show-sites.part")];
+    let mut names = vec![list.clone()];
+    #[cfg(unix)]
+    {
+        let link = scratch.path().join("show-sites");
+        std::os::unix::fs::symlink(&list, &link).unwrap();
+        let elsewhere = scratch.path().join("b");
+        std::os::unix::fs::symlink(&browser, &elsewhere).unwrap();
+        names.extend([link, elsewhere.join("show-sites")]);
+    }
+    for name in &names {
+        let report = run_for_agent(save_of(name, "agent.example\n"), &[], &kept);
+        assert!(
+            matches!(report.outcome, Err(SaveError::PersonsFile)),
+            "{}: {:?}",
+            name.display(),
+            report.outcome
+        );
+        assert!(report.agent_failure().unwrap().starts_with("refused:"));
+    }
+    assert_eq!(
+        fs::read(&list).unwrap(),
+        b"example.com\n",
+        "nothing written"
+    );
+    // Any other file is saved as before.
+    let notes = scratch.file("notes.md", b"old\n");
+    let report = run_for_agent(save_of(&notes, "new\n"), &[], &kept);
+    assert!(report.outcome.is_ok(), "{:?}", report.outcome);
 }

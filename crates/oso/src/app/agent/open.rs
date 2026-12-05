@@ -43,6 +43,10 @@ pub(in crate::app) struct Opening {
     asked: std::time::Instant,
 }
 
+/// What the agent hears of a file of the hosts the person lets agents open or show them.
+const SITES_REFUSED: &str =
+    "that file lists sites the person lets agents open or show them: it is theirs to change";
+
 /// How long a file the channel opens may take to show, under the server's wait for a reply.
 const OPEN_WITHIN: std::time::Duration = std::time::Duration::from_secs(8);
 
@@ -72,9 +76,7 @@ impl App {
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         if super::super::browser::is_remembered_file(&path) {
             self.agent_log("open: refused");
-            return refused(
-                "that file lists sites the person lets agents open or show them: it is theirs to change",
-            );
+            return refused(SITES_REFUSED);
         }
         let open = self
             .editor
@@ -326,6 +328,11 @@ fn next(editor: &Editor, buffer: BufferId, asked: Option<&std::ffi::OsStr>, late
     if opened.is_secret() {
         return Next::Refuse("the file may hold secrets, so it stays closed; ask the person");
     }
+    // A file of the hosts the person lets agents open or show them, reached by another name:
+    // where the path led was judged once it was found (ADR 0206).
+    if opened.withheld_from_agents() {
+        return Next::Refuse(SITES_REFUSED);
+    }
     if let Some(why) = found_elsewhere(opened, asked) {
         return Next::Refuse(why);
     }
@@ -488,6 +495,14 @@ mod tests {
         assert!(matches!(
             next(&editor, secret, name, false),
             Next::Refuse(why) if why.contains("may hold secrets")
+        ));
+        // A file the person keeps for themselves, found once its path was followed.
+        let mut kept = pending(visited("/k/notes.md", stamp(Some((3, 1)), 2, 10)));
+        kept.withhold_from_agents();
+        let kept = editor.add_buffer(kept);
+        assert!(matches!(
+            next(&editor, kept, name, false),
+            Next::Refuse(why) if why.contains("theirs to change")
         ));
     }
 

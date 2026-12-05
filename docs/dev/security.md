@@ -2072,7 +2072,8 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   gets with the person's cookies. Those hosts are kept in `browser/show-sites`, apart from
   the hosts agents may open as their own (`browser/agent-sites`), as the same kind of file
   (mode `0600`, at most 1,000, written whole through a `.part`, never replaced when unreadable,
-  never opened or saved through the channel, withheld from agents), so that letting either
+  never opened or saved through the channel, by any name a link gives it, withheld from
+  agents), so that letting either
   lets nothing of the other. One page opens unasked at most every 2 seconds across every
   connection, others refused, to try again, so that agents cannot split the person's windows
   as fast as they call; they still split them until the selected window has no room, and the

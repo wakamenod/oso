@@ -429,6 +429,7 @@ impl App {
         let Some(baseline) = baseline else {
             return false;
         };
+        super::agent::withhold_agent_sites(buffer, &baseline.location); // Where it led (ADR 0206).
         buffer.set_baseline(baseline);
         self.editor.request_project(id);
         // A server's edit that opened it judges another name itself, and shows nothing.
