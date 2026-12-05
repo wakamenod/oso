@@ -202,7 +202,13 @@ impl App {
     /// something visible changed, which needs a frame.
     fn remake_sessions(&mut self) -> bool {
         let person_hid = self.watch.view.shown && self.editor.side_window().is_none();
-        if !self.watch.stale && !person_hid {
+        self.note_spaces_region();
+        // `*Spaces*` waited for a region in its window, which ended (`C-g`, `M-w`).
+        let released = self.watch.view.held && !self.sessions_region_shown();
+        if released {
+            self.watch.view.held = false;
+        }
+        if !self.watch.stale && !person_hid && !released {
             return false;
         }
         self.watch.stale = false;
@@ -250,6 +256,7 @@ impl App {
         let shows = self.watch.view.shown || self.hosting.table().iter().next().is_some();
         if shows
             && !view::jump_holds_sessions(&self.editor)
+            && !self.sessions_region_shown()
             && self
                 .watch
                 .made

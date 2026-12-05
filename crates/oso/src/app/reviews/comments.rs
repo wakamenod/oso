@@ -269,12 +269,13 @@ impl App {
     }
 
     /// The person's own input came: a key, typed text or the wheel, so that what the selected
-    /// review window shows after it counts as read.
+    /// review window shows after it counts as read, and a region in `*Spaces*` is theirs.
     pub(in crate::app) fn note_person_acted(&mut self) {
         self.reviews.person_acted = true;
         let (window, shown) = self.editor.tiled();
         let cursor = window.selections.primary().cursor;
         self.reviews.acted_on = Some((window.buffer(), shown.revision(), cursor));
+        self.spaces_person_acted();
     }
 
     /// After commands and events: tells each view whether agent cards fold, when that changed,

@@ -1,6 +1,7 @@
 //! `*Spaces*` in the side window (ADR 0121, Q1): shown on its own while oso has a session
 //! that is not archived and spaces are on (ADR 0194), until the person hides it; rendered to the side window's width only
-//! while it is shown, with point kept on the row it was on.
+//! while it is shown, with point and the mark kept on the rows they were on, and not while a
+//! region shows in it, selected, which the list would tear: it is once the region ends.
 //!
 //! Must not depend on: how a frame is drawn, or key presses.
 //!
@@ -16,8 +17,9 @@ use std::time::Instant;
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
 use oso_core::editor::Editor;
-use oso_core::selection::SelectionSet;
+use oso_core::selection::{Selection, SelectionSet};
 use oso_core::syntax::Highlights;
+use oso_core::window::WindowId;
 
 use crate::app::App;
 use crate::sessions::list::{Entry, Key, Line, Rendered, SpaceBands, point_line};
@@ -62,6 +64,12 @@ pub(super) struct View {
     /// The keys of `sessions` its modeline names, as bound when last asked (ADR 0143), until
     /// the user's keys or menus change.
     enter_keys: Option<String>,
+    /// A region shows in its window, so it was not rendered again: it is once the region ends.
+    pub(super) held: bool,
+    /// The person's own input came since the list last looked at its region.
+    person_acted: bool,
+    /// The region that shows in its window came with the person's own input.
+    persons_region: bool,
 }
 
 impl super::Watch {
@@ -203,7 +211,7 @@ impl App {
     /// When the spinner's next frame or the blink's next beat is due, while it runs and no
     /// jump holds it.
     pub(super) fn sessions_clock_due(&self) -> Option<Instant> {
-        if jump_holds_sessions(&self.editor) {
+        if jump_holds_sessions(&self.editor) || self.sessions_region_shown() {
             return None;
         }
         self.watch.view.clock.due()
@@ -213,12 +221,43 @@ impl App {
     /// again with it, as its ages are, so that no candidate is made again. While a jump is
     /// under way, they wait for it to end (ADR 0116).
     pub(super) fn tick_sessions(&mut self, now: Instant) {
-        if jump_holds_sessions(&self.editor) {
+        if jump_holds_sessions(&self.editor) || self.sessions_region_shown() {
             return;
         }
         if self.watch.view.clock.due().is_some_and(|due| now >= due) {
             self.watch.stale = true;
             self.watch.aging = true;
+        }
+    }
+
+    /// Whether a region the person's input set shows in `*Spaces*`' window, selected: the list
+    /// is not rendered again, and its spinner, its blink and its ages wait, until it ends, so
+    /// that nothing tears it.
+    pub(super) fn sessions_region_shown(&self) -> bool {
+        self.watch.view.persons_region && self.any_sessions_region()
+    }
+
+    /// Whether any region shows in `*Spaces*`' window, selected.
+    fn any_sessions_region(&self) -> bool {
+        let (Some(side), Some(buffer)) = (self.editor.side_window(), self.watch.view.buffer) else {
+            return false;
+        };
+        region_shown(&self.editor, side, buffer)
+    }
+
+    /// The person's own input came: a region in `*Spaces*` after it is theirs.
+    pub(in crate::app) fn spaces_person_acted(&mut self) {
+        self.watch.view.person_acted = true;
+    }
+
+    /// Before the list is made again: the region in `*Spaces*` is the person's once their input
+    /// came while it shows, until it ends.
+    pub(super) fn note_spaces_region(&mut self) {
+        let acted = std::mem::take(&mut self.watch.view.person_acted);
+        if !self.any_sessions_region() {
+            self.watch.view.persons_region = false;
+        } else if acted {
+            self.watch.view.persons_region = true;
         }
     }
 
@@ -242,17 +281,18 @@ impl App {
         let tree = self.sessions_tree();
         self.watch.list.set_tree(tree);
         self.note_pane_focus();
+        if self.sessions_region_shown() {
+            // As a region in an Emacs buffer stays put while the frame changes around it: the
+            // text and the lines its rows act on wait for it to end, `C-g` or `M-w`.
+            self.watch.view.held = true;
+            return false;
+        }
+        self.watch.view.held = false;
         let Some(window) = self.editor.window_by_id(side) else {
             return false;
         };
         let width = window.size().columns;
-        let cursor = window.selections.primary().cursor;
         let scroll = window.scroll();
-        let on = self
-            .editor
-            .buffer(buffer)
-            .map(|text| text.text().offset_to_point(cursor).row);
-        let was = on.and_then(|line| self.watch.view.lines.get(line).cloned());
         let shown = !self.watch.view.occluded;
         let frame = shown.then(|| self.watch.view.clock.frame(now)).flatten();
         self.watch.list.set_spin(frame);
@@ -288,7 +328,8 @@ impl App {
             // A blink's beat changes faces alone: its text is not set again, so nothing is
             // shaped again (ADR 0140, as amended).
             if !same {
-                self.editor.set_internal_text(buffer, &rendered.text);
+                let was = &self.watch.view.lines;
+                put_rows(&mut self.editor, (side, buffer), was, &rendered, scroll);
             }
             self.editor
                 .set_internal_highlights(buffer, highlights_of(&rendered));
@@ -297,17 +338,6 @@ impl App {
         if same {
             self.watch.view.lines = rendered.lines;
             return !same_faces || lit_moved;
-        }
-        let line = point_line(was.as_ref(), on, &rendered.lines);
-        if let Some(line) = line {
-            let offset: usize = rendered
-                .text
-                .split_inclusive('\n')
-                .take(line)
-                .map(str::len)
-                .sum();
-            self.editor
-                .restore_positions_in(side, SelectionSet::new(offset), scroll);
         }
         self.watch.view.lines = rendered.lines;
         self.watch.view.text = rendered.text;
@@ -352,6 +382,57 @@ impl App {
     /// What line `line` of `*Spaces*` shows, as last rendered.
     pub(super) fn sessions_line(&self, line: usize) -> Option<&Line> {
         self.watch.view.lines.get(line)
+    }
+}
+
+/// Whether a region shows in window `side`, selected, while it shows `buffer`. Not selected,
+/// the list goes on changing under a region left there, which keeps to its rows: a state that
+/// asks for the person must not wait on it.
+pub(super) fn region_shown(editor: &Editor, side: WindowId, buffer: BufferId) -> bool {
+    let window = editor.tiled().0;
+    window.id() == side && window.buffer() == buffer && window.selections.mark_active().is_active()
+}
+
+/// Sets `rendered` as the text of `*Spaces*`, `buffer`, in its window `side`, whose lines
+/// showed `was`: point goes to the start of the line [`point_line`] says, and the mark to the
+/// start of the line that shows its row, the region shown or not as it was, the view kept at
+/// `scroll`. Point stays at the start where it has no such line. The mark whose row is gone
+/// goes, so that a region never comes to hold a row it did not.
+pub(super) fn put_rows(
+    editor: &mut Editor,
+    (side, buffer): (WindowId, BufferId),
+    was: &[Line],
+    rendered: &Rendered,
+    scroll: oso_core::window::Scroll,
+) {
+    let (Some(window), Some(old)) = (editor.window_by_id(side), editor.buffer(buffer)) else {
+        return;
+    };
+    let at = *window.selections.primary();
+    let active = window.selections.mark_active();
+    let row = |offset: usize| old.text().offset_to_point(offset.min(old.text().len())).row;
+    let line_start = |line: usize| {
+        let text = rendered.text.split_inclusive('\n').take(line);
+        text.map(str::len).sum::<usize>()
+    };
+    let on = row(at.cursor);
+    let cursor = point_line(was.get(on), Some(on), &rendered.lines).map(line_start);
+    let mark = (at.mark.map(row))
+        .and_then(|on| was.get(on))
+        .and_then(|shown| rendered.lines.iter().position(|line| line == shown))
+        .map(line_start);
+    editor.set_internal_text(buffer, &rendered.text);
+    if let Some(cursor) = cursor {
+        let kept = Selection {
+            cursor,
+            mark,
+            goal: None,
+        };
+        let mut selections = SelectionSet::from_parts(vec![kept], 0).unwrap_or_default();
+        if mark.is_some() {
+            selections.set_mark_active(active);
+        }
+        editor.restore_positions_in(side, selections, scroll);
     }
 }
 
