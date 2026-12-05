@@ -67,12 +67,13 @@ impl App {
         // A file a buffer already visits by this path is shown in it, without a load, if it
         // may be (ADR 0094). It counts toward no limit.
         let path = std::path::absolute(&path).unwrap_or(path);
-        // The hosts agents may open are the person's to change, never an agent's (ADR 0206).
+        // The hosts agents may open, or show the person, are the person's to change, never an
+        // agent's (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         if super::super::browser::is_remembered_file(&path) {
             self.agent_log("open: refused");
             return refused(
-                "that file lists the sites the person lets agents open: it is theirs to change",
+                "that file lists sites the person lets agents open or show them: it is theirs to change",
             );
         }
         let open = self
@@ -349,8 +350,8 @@ fn reusable(buffer: &oso_core::buffer::Buffer) -> Option<&'static str> {
     })
 }
 
-/// Withholds `buffer`, which visits `path`, from agents if `path` is the file of the hosts the
-/// person lets agents open, which is theirs to change, never an agent's (ADR 0206).
+/// Withholds `buffer`, which visits `path`, from agents if `path` is a file of the hosts the
+/// person lets agents open or show them, which is theirs to change, never an agent's (ADR 0206).
 pub(in crate::app) fn withhold_agent_sites(buffer: &mut oso_core::buffer::Buffer, path: &Path) {
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     if super::super::browser::is_remembered_file(path) {

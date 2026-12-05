@@ -2527,7 +2527,9 @@ one question at a time; with CEF not started, one question asks both.
 The author's choices (2026-12-02, through the orchestrator): an agent may ask to show the
 person an address as a page of the person's own, with their cookies, history and extensions,
 in a window split off the selected one every time, the selection staying. The person is asked
-every time, `y` or `n`, and nothing of an answer is remembered. An agent's own pages, which
+every time, `y` or `n`, and nothing of an answer is remembered (*amended, the author,
+2026-12-05:* `y` now also lets agents show the person that host from now on, "Hosts let
+show" below). An agent's own pages, which
 `browser_open` opens, are never shown to the person and carry none of their sign-ins: an agent
 that told the person it had "opened" a pull request it could not show was the reason.
 
@@ -2547,7 +2549,8 @@ that told the person it had "opened" a pull request it could not show was the re
   frame 800 pixels wide, its float is about 58 columns, and a path of 120 characters was cut):
   the agent is told to give a shorter address (the orchestrator's choice, to keep the
   author's "the whole address"; `Editor::agent_question_fits`, which lays the label out as
-  the question would be). A frame made narrower while it is open may cut it still. `[browser] agent_sites` and the hosts let agents open play no part.
+  the question would be). A frame made narrower while it is open may cut it still. `[browser] agent_sites` and the hosts let agents open play no part, and the hosts let agents show
+  the person let nothing of what agents open.
   A site for Brave opens in Brave, as the person's link would.
 - **The question**, the channel's as B6a's (opened once the person is free, answered only
   after a quiet moment, closed when its connection goes), names the agent as a lending does
@@ -2558,6 +2561,12 @@ that told the person it had "opened" a pull request it could not show was the re
   Start it and open it in a new window?", whose `y` starts it too. For a site for Brave: "…
   wants to open ADDRESS in Brave. Open it?". One question at a time, shared with
   `browser_open`'s: another call that needs one meanwhile is refused, to try again.
+  *Amended (the author, 2026-12-05):* for a host not let yet, the question says that `y` keeps
+  it: "… signed in as you. Open it in a new window, and let agents show you HOST from now on?
+  (y or n)", or with CEF not started "… Start it, open it in a new window, and let agents show
+  you HOST from now on?", its keys' verbs `remember` and `refuse`. The questions for a site
+  for Brave, for a host on the person's own machine, and for a host let but with CEF not
+  started, are as before.
 - **`y`** opens the page in a window split off the selected one, at the right if it is at least
   160 columns wide, else below, as a transcript's address opens (ADR 0198,
   `open_page_in_split`), the page named as the person's are; a window too small to split opens
@@ -2565,6 +2574,43 @@ that told the person it had "opened" a pull request it could not show was the re
   person's: the agent cannot read it, act on it or close it, and is told so, and that the
   person may lend it (`browser-lend-page`). **`n`**, or closing the question, refuses it; the
   author chose that the same address is asked about again the next time, not refused unasked.
+  `n` keeps nothing, as before the amendment.
+- **Hosts let show** (*amended, the author, 2026-12-05*, `agent/remembered.rs`'s
+  `SHOW_SITES`): `y` to a question that says so also lets agents show the person that host,
+  only itself, as `browser_open`'s hosts are (`github.com` does not let `gist.github.com`),
+  any port and path. A host on the person's own machine is never kept, and every show of one
+  asks, with no "from now on" (the author, 2026-12-05, from the security review): kept with
+  no port, a `y` to one local server would let agents show every other, with the person's
+  cookies, unasked. As Chromium reads hosts, that is `localhost` and any name under it, every
+  address of `127.0.0.0/8` and `::1`, the unspecified addresses, an IPv4 address mapped into
+  IPv6, and an IPv4 address in another form than four decimal parts (`127.1`, `2130706433`);
+  a name a resolver maps to the person's machine is not known (`show.rs`'s `keepable`). In a
+  dev build, `OSO_DEV_SHOW_KEEP_HOST` names one such host that is kept, for a check in the
+  app with pages on `127.0.0.1`. It is kept in `browser/show-sites` under the state directory, a file
+  apart from `browser/agent-sites`, as showing opens the page in the person's own signed-in
+  profile while `browser_open`'s pages are the agent's own: letting one lets nothing of the
+  other. The file is kept as `agent-sites` is: mode `0600`, one host a line, at most 1,000,
+  read once on `oso-show-sites`, each change applied to what it holds by then and written whole
+  through a `.part`, never replaced when it could not be read, never in `config.toml`; the
+  channel's `open` refuses it, and a buffer that visits it is withheld from agents, either
+  list's file's name matched after normalising the path. CEF is not
+  told of them: a shown page is the person's, which no list limits.
+- **Shown unasked:** a `browser_show` of a host let opens at once, as after a `y`, once CEF
+  runs; with CEF not started, the start is asked about as before (B6a), with no "from now on".
+  It still goes through the channel's wait for the person, and takes no question's turn. One
+  page is shown unasked at most every 2 seconds, across every connection (the author,
+  2026-12-05; first planned for each connection, made one for all as every session oso hosts
+  has a connection of its own): a call sooner is refused, "you showed the person a page a
+  moment ago: try again in a moment", and is not asked about, so that agents cannot split the
+  person's windows as fast as they call; they still split until the selected window has no
+  room. The number of pages shown unasked is not capped, by the author's choice for now. What `browser_show` refuses, a site
+  for Brave, which is asked about every time and never kept, and the start of CEF are as
+  before. `*Agent*` and `*Browser log*` say "HOST shown to the person, unasked, as they let
+  agents show it".
+- **`browser-show-site-forget`** (`Person`) reads one of the hosts let show, with them as its
+  completion, and forgets it: the next `browser_show` of it asks again. Pages already shown
+  stay. It is a command of its own, beside `browser-agent-site-forget`, as the two lists let
+  different things and a host may be on both.
 - `*Agent*` and `*Browser log*` name the host, never the rest of the address.
 - **Checked in the app** (`just dev-bundle`, a frame of 800 by 600, a scratch state directory and
   configuration, pages on 127.0.0.1, two test clients): with CEF not started, one question
@@ -2576,7 +2622,9 @@ that told the person it had "opened" a pull request it could not show was the re
   refused by the channel's own wait. A site for Brave was asked about as such, and refused
   with `n`, so Brave did not start. A path of 120 characters was cut in the question, which
   led to the check above.
-- **New public items:** in oso-core, `Editor::agent_question_fits`.
+- **New public items:** in oso-core, `Editor::agent_question_fits`. With the amendment
+  (approved by the author, 2026-12-05): `BrowserRequest::ShowSitesPrompt` and
+  `ForgetShowSite`.
 
 ### `C-c w` for `browser-open`
 

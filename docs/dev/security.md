@@ -2045,11 +2045,26 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   included. For a second after each of its acts, the page's new windows, downloads, dialogs
   (dismissed), file choosers and sites for Brave are refused, besides the user activation a
   synthetic act never gives. An agent's `browser_show` opens an address as the person's page,
-  with their cookies, only after a `y` asked every time, which names the agent and shows the
-  whole address as it will load: printable ASCII with no space, its host and port at most 100
-  characters and the rest at most 120, so that nothing of the agent's reads as oso's words; a
-  question the frame would cut is not asked, the agent told to give a shorter address. The
-  agent gets no page of it.
+  with their cookies, only after a `y`, which names the agent and shows the whole address as it
+  will load: printable ASCII with no space, its host and port at most 100 characters and the
+  rest at most 120, so that nothing of the agent's reads as oso's words; a question the frame
+  would cut is not asked, the agent told to give a shorter address. That `y` also lets agents
+  show the person that host alone, not its subdomains, from now on (the author, 2026-12-05),
+  unless it is on the person's own machine (`localhost` and names under it, loopback and
+  unspecified addresses in any form Chromium reads), which is kept with no port and so never
+  kept:
+  later shows of it open unasked, with whatever path and query the agent gives, which the site
+  gets with the person's cookies. Those hosts are kept in `browser/show-sites`, apart from
+  the hosts agents may open as their own (`browser/agent-sites`), as the same kind of file
+  (mode `0600`, at most 1,000, written whole through a `.part`, never replaced when unreadable,
+  never opened or saved through the channel, withheld from agents), so that letting either
+  lets nothing of the other. One page opens unasked at most every 2 seconds across every
+  connection, others refused, to try again, so that agents cannot split the person's windows
+  as fast as they call; they still split them until the selected window has no room, and the
+  pages shown unasked are not capped. A name a resolver maps to the person's machine is kept
+  like any other host. A site for
+  Brave and the browser's start are asked every time, and `n` keeps nothing.
+  `browser-show-site-forget` (`Person`) forgets one. The agent gets no page of it.
 - **Updates.** The person's own responsibility for now (Q9):
   - A scheduled workflow in oso's repository lists CEF's builds once a day. It checks each
     against the SHA-1 of Spotify's build index, in a new empty directory, and appends the

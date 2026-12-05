@@ -381,9 +381,10 @@ impl App {
                 | BrowserRequest::EndLoan(_)
                 | BrowserRequest::LendTo(_)
                 | BrowserRequest::LendConfirmed => self.lend_request(request),
-                BrowserRequest::AgentSitesPrompt | BrowserRequest::ForgetAgentSite(_) => {
-                    self.agent_sites_request(request);
-                }
+                BrowserRequest::AgentSitesPrompt
+                | BrowserRequest::ForgetAgentSite(_)
+                | BrowserRequest::ShowSitesPrompt
+                | BrowserRequest::ForgetShowSite(_) => self.agent_sites_request(request),
                 BrowserRequest::ListPages => self.list_pages(),
                 BrowserRequest::PageList(act) => self.page_list_act(act),
                 BrowserRequest::UpdateCheck

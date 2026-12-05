@@ -923,6 +923,16 @@ mod tests {
         "browser-find-done",
     ];
 
+    /// Which sites agents may open, or show the person unasked, is the person's to change
+    /// (ADR 0206).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    const BROWSER_SITES: [&str; 4] = [
+        "browser-agent-site-forget",
+        "browser-agent-site-forget-host",
+        "browser-show-site-forget",
+        "browser-show-site-forget-host",
+    ];
+
     /// The commands the agent channel refuses (ADR 0085). A change here is a change to what an
     /// agent may do in a person's editor, so it shows in review.
     #[test]
@@ -995,9 +1005,6 @@ mod tests {
             "browser-end-loan",
             "browser-lend-to",
             "browser-lend-page-confirmed",
-            // Which sites agents may open is the person's to change.
-            "browser-agent-site-forget",
-            "browser-agent-site-forget-host",
             // An extension's own page, which may change what it does (B5).
             "browser-extension",
             "browser-extension-page",
@@ -1011,6 +1018,8 @@ mod tests {
         ]);
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         expected.extend(BROWSER_FIND);
+        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+        expected.extend(BROWSER_SITES);
         expected.sort_unstable();
         assert_eq!(person, expected);
     }

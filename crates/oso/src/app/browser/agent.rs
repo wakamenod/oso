@@ -88,13 +88,19 @@ pub(super) struct AgentWork {
     remembered: remembered::Remembered,
     hosts: Option<Vec<String>>,
     refused_hosts: Vec<(Connection, String)>,
+    /// The hosts the person let agents show them, and when any connection last showed one
+    /// unasked.
+    shown: remembered::Remembered,
+    shown_unasked: Option<Instant>,
 }
 
 impl AgentWork {
-    /// The agent's part, with the hosts the person let agents open read from `directory`.
+    /// The agent's part, with the hosts the person let agents open, or show them, read from
+    /// `directory`.
     pub(super) fn new(directory: Option<std::path::PathBuf>) -> Self {
         Self {
-            remembered: remembered::Remembered::start(directory),
+            remembered: remembered::Remembered::start(directory.clone(), &remembered::AGENT_SITES),
+            shown: remembered::Remembered::start(directory, &remembered::SHOW_SITES),
             ..Self::default()
         }
     }
