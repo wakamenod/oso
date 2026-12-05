@@ -49,13 +49,14 @@ fn a_rust_file_is_drawn_in_colour_while_font_lock_is_on() {
     }
 }
 
-/// A synthetic Org file: a title, a heading with a drawer, markup and a src block.
+/// A synthetic Org file: a title, a heading with a drawer, markup and a src block, whose
+/// comment only its grammar finds.
 const ORG: &str = "#+title: Notes\n* Inbox :work:\n:PROPERTIES:\n:ID: 42\n:END:\n\
-                   ** TODO Read *this* /now/\n#+begin_src sh\necho hi\n#+end_src\n";
+                   ** TODO Read *this* /now/\n#+begin_src sh\necho hi # c\n#+end_src\n";
 
 /// An `.org` file opens in Org's mode and is highlighted by Org's own engine, which has no
-/// tree-sitter grammar (ADR 0228, step 3); on macOS, drawn in colour, which
-/// `global-font-lock-mode` takes away.
+/// tree-sitter grammar (ADR 0228, step 3), its src block by its language's (step 4); on macOS,
+/// drawn in colour, which `global-font-lock-mode` takes away.
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_org_file_is_highlighted_by_orgs_engine() {
@@ -67,6 +68,11 @@ fn an_org_file_is_highlighted_by_orgs_engine() {
     // Org's classes, not a grammar's: only Org's engine gives a heading's or a marker's.
     let state = app.state();
     assert_eq!(state["buffer"]["syntax"], true, "{state}");
+    // A comment, a class of code: Bash's, in the block. Its query is compiled at the first
+    // block, and may take a slice of its own.
+    app.wait_for("the block's highlights", |state| {
+        state["buffer"]["code"] == true
+    });
     let pixels = cfg!(target_os = "macos");
     let coloured = pixels.then(|| app.screenshot());
     app.run_command("global-font-lock-mode", None).unwrap();

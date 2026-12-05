@@ -1018,8 +1018,10 @@ The UI thread never blocks on I/O or parsing:
   inline markup and a document's outline of headings, src blocks and drawers. It is pure, on
   the rope, and linear in the text on any input. A block or drawer a line opens is closed by
   the first matching line before the next heading, found through an index that is read forward
-  once, and a line's markup through cursors that only move forward. Its highlighting on the
-  worker, folding and tangle are later steps of ADR 0228.
+  once, and a line's markup through cursors that only move forward. oso-syntax highlights it
+  on the worker as an engine with no grammar, and a src block of at most 32 KiB whose language
+  word names a grammar with that grammar, through `document/nested` as a Markdown fence is
+  (steps 3 and 4). Folding and the tangle commands are later steps of ADR 0228.
 - A hosted agent session's state is read from its screen on `oso-sessions`
   (`crates/oso/src/sessions/`, glue in `app/sessions.rs`), never on the UI thread
   ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). `sessions::screen::Evidence` is the last 40

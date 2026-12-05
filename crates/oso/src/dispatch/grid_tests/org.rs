@@ -1,6 +1,7 @@
 //! Text-grid snapshots of an Org file highlighted by Org's engine (ADR 0228, step 3): its rows
 //! as typed, markers and all, as highlighting changes no layout; then each line's classes, a
-//! letter a byte, from a document made as the worker makes one.
+//! letter a byte, from a document made as the worker makes one, a src block's body in its
+//! language's (step 4).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
 
@@ -55,6 +56,7 @@ fn letter(highlight: Option<Highlight>) -> char {
         Some(Highlight::Checkbox) => 'x',
         Some(Highlight::Link) => 'L',
         Some(Highlight::Comment) => '#',
+        Some(Highlight::Function) => 'f',
         Some(_) => '?',
     }
 }

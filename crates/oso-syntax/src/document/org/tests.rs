@@ -8,13 +8,13 @@ use std::ops::Range;
 
 use oso_core::rope::Rope;
 use oso_core::syntax::Highlight::{
-    self, Bullet, Checkbox, Code, Comment, Date, Done, Emphasis, Link, Markup, OrgHeading, OrgMeta,
-    OrgProperty, OrgTitle, Strike, Strong, Table, Tag, Todo, Underline, Verbatim,
+    self, Bullet, Checkbox, Code, Comment, Date, Done, Emphasis, Keyword, Link, Markup, OrgHeading,
+    OrgMeta, OrgProperty, OrgTitle, Strike, Strong, Table, Tag, Todo, Underline, Verbatim,
 };
 use oso_core::syntax::Splice;
 use proptest::prelude::*;
 
-use super::super::highlight_tests::{assert_plain, assert_runs, highlighted, runs};
+use super::super::highlight_tests::{assert_runs, highlighted, runs};
 use super::super::tests::{LONG, apply, cases};
 use super::super::{Document, Highlighted, wall};
 use super::Table as Lines;
@@ -82,7 +82,7 @@ fn keywords_are_dim_but_for_the_titles_value() {
 }
 
 #[test]
-fn a_src_blocks_lines_are_dim_and_its_body_plain() {
+fn a_src_blocks_lines_are_dim_and_its_body_its_languages() {
     let text = "#+begin_src rust :tangle ~/a.rs\nlet *x* = =y=;\n#+end_src\nAfter *bold*.\n";
     let runs = org(text);
     assert_runs(
@@ -93,9 +93,17 @@ fn a_src_blocks_lines_are_dim_and_its_body_plain() {
             ("bold", Strong),
         ],
     );
-    // Step 4 highlights it in its language; until then it is plain, markup and all.
-    assert_plain(&runs, "let");
-    assert_plain(&runs, "y=");
+    // Its language's, with no Org markup (step 4).
+    assert_runs(&runs, &[("let", Keyword)]);
+    let document = highlighted(Language::Org, text);
+    let body = text.find("*x*").unwrap()..text.find(";\n").unwrap();
+    assert!(
+        document
+            .highlights()
+            .runs(body)
+            .all(|(_, class)| !matches!(class, Some(Strong | Verbatim | OrgMeta))),
+        "{runs:?}"
+    );
 }
 
 #[test]
@@ -288,7 +296,9 @@ fn closing_a_block_far_away_highlights_its_body_again() {
     // Its end, typed before the heading, makes the lines a block's body.
     let end = source.find("* Heading").unwrap();
     text = edit(&mut document, &text, &[insert(end, "#+end_src\n")]);
-    assert_eq!(document.highlights().at(last), None);
+    // Bash's now (step 4): no Org markup.
+    assert_ne!(document.highlights().at(last), Some(Strong));
+    assert_ne!(document.highlights().at(last - 1), Some(OrgMeta));
     assert_eq!(document.highlights().at(0), Some(OrgMeta));
     // And taking it out makes them Org again.
     let batch = [(

@@ -14,25 +14,29 @@
 //!   compared in one walk, as tree-sitter's changed ranges are.
 //! - The table holds one entry for each line that is not plain text, and one for each raw
 //!   block's body, so it costs at most a few times the text, as a tree does.
-//! - A line's markup is painted from `org::inline`'s spans, and its timestamps found here, each
-//!   in one pass over the line; a line is at most 16 KiB, as in every grammar (ADR 0147).
+//! - A line is painted by [`line`], from its kind and `org::inline`'s spans.
+//! - The same pass notes each src block with the grammar its language word names
+//!   ([`src_block`]), found as [`org::Outline`] finds them; [`super::nested`] parses the body of
+//!   one of at most [`org::MAX_SRC_BYTES`] with that grammar (step 4). A piece holds one such
+//!   block whole, or those within its own bytes, so that it parses at most one block's code past
+//!   its size. Any other block's body stays plain.
 
 use std::ops::Range;
+use std::time::Instant;
 
-use oso_core::org::{self, Element, Inline};
+use oso_core::org::{self, Element};
 use oso_core::rope::Rope;
-use oso_core::syntax::{Highlight, Splice};
+use oso_core::syntax::Splice;
 
+use self::line::paint_line;
+use self::src_block::{Src, block_language, src_language};
+use super::Document;
+use super::highlight::{Piece, lines};
+use super::nested::included;
+use crate::language::Language;
 use crate::paint::{Capture, paint};
 use crate::pending::Mapper;
-
-/// How many heading levels have faces of their own: a deeper one takes the level its depth
-/// comes to when they repeat, as Org's level faces do.
-const LEVELS: usize = 8;
-
-/// The most bytes a timestamp holds after its date and before its closing bracket: a weekday,
-/// a time or a range of times, a repeater and a warning.
-const MAX_DATE_TAIL: usize = 48;
+use crate::queries::Queries;
 
 /// A span's first byte and the byte past it, in its line: small, as a table holds one a heading.
 type Span = (u32, u32);
@@ -64,6 +68,8 @@ pub(super) struct Table {
     /// The bodies of raw blocks (`src`, `example`, `export`, `comment` and `verse`), ascending:
     /// their lines are text, with no Org markup.
     raw: Vec<Range<usize>>,
+    /// The src blocks in a language oso parses, ascending, whatever their size.
+    src: Vec<Src>,
 }
 
 impl Table {
@@ -73,9 +79,16 @@ impl Table {
         let mut lines = 0;
         // The body of a raw block opened and not yet closed, from its first line's start.
         let mut raw_body: Option<usize> = None;
+        // A src block opened and not yet closed: its first line's start, the grammar its
+        // language word names, if any, and its body's start, the next line's.
+        let mut src: Option<(usize, Option<Language>, Option<usize>)> = None;
         let mut line = String::new();
         for (range, element) in org::lines(text, 0..text.len()) {
             lines += 1;
+            // After `\n` or `\r\n`: a line's range is without its break, whichever it is.
+            if let Some((_, _, body @ None)) = &mut src {
+                *body = Some(range.start);
+            }
             let kind = match element {
                 Element::Heading { level, todo, tags } => {
                     // In the line, so that they follow it through edits with its start.
@@ -94,6 +107,10 @@ impl Table {
                     read_line(text, range.clone(), &mut line);
                     if opens_raw(&line) {
                         raw_body = Some(range.end);
+                        src = src_language(&line).map(|word| {
+                            let word = word.map(|word| &line[word]);
+                            (range.start, word.and_then(block_language), None)
+                        });
                     }
                     Kind::Delimiter
                 }
@@ -101,6 +118,13 @@ impl Table {
                     // A raw block holds no block, so the first end closes it.
                     if let Some(start) = raw_body.take() {
                         table.raw.push(start..range.start);
+                        if let Some((begin, Some(language), Some(body))) = src.take() {
+                            table.src.push(Src {
+                                block: begin..range.end,
+                                body: body..range.start,
+                                language,
+                            });
+                        }
                     }
                     Kind::Delimiter
                 }
@@ -131,10 +155,22 @@ impl Table {
             let start = starts.start(range.start);
             *range = start..ends.end(range.end).max(start);
         }
+        // A pass reads them again before any piece is painted, and nothing compares them.
+        self.src.clear();
         // An entry a splice took in whole may now sit out of order; the walk that compares
         // tables needs them ascending.
         self.marks.sort_by_key(|(range, _)| range.start);
         self.raw.sort_by_key(|range| range.start);
+    }
+
+    /// The src blocks that meet `piece` and are at most [`org::MAX_SRC_BYTES`], whose bodies
+    /// their grammar parses, in order.
+    fn src_in(&self, piece: &Range<usize>) -> impl Iterator<Item = &Src> {
+        let first = self.src.partition_point(|src| src.block.end < piece.start);
+        self.src[first..]
+            .iter()
+            .take_while(|src| src.block.start < piece.end.max(piece.start + 1))
+            .filter(|src| src.block.len() <= org::MAX_SRC_BYTES)
     }
 
     /// The ranges of the text whose lines `self` and `old` tell apart, ascending: each entry
@@ -172,14 +208,9 @@ impl Table {
         changed
     }
 
-    /// The runs of `piece`, whole lines of `text` or part of one long line, as [`paint`] gives
-    /// them. Its lines are read in one piece: a seek in the rope for each would cost more than
-    /// the line.
-    pub(super) fn paint(
-        &self,
-        text: &Rope,
-        piece: Range<usize>,
-    ) -> Vec<(usize, Option<Highlight>)> {
+    /// The captures of the lines of `piece`, as layer 0, a src block's body's none. Its lines
+    /// are read in one piece: a seek in the rope for each would cost more than the line.
+    fn captures(&self, text: &Rope, piece: Range<usize>) -> Vec<Capture> {
         let mut captures = Vec::new();
         let mut mark = self
             .marks
@@ -226,7 +257,75 @@ impl Table {
             }
             paint_line(line_start, line, kind, &mut captures);
         }
-        paint(text, piece, captures)
+        captures
+    }
+
+    /// The src blocks it holds, for the tests.
+    #[cfg(test)]
+    fn src(&self) -> &[Src] {
+        &self.src
+    }
+}
+
+impl Document {
+    /// Paints `piece` of an Org text from its table, with the src blocks it meets whose grammar
+    /// parses their bodies whole, each block's grammar's captures a layer over Org's (ADR 0228,
+    /// step 4); and says what range it painted: `piece`, a block alone, or `piece` ending
+    /// before a block that runs past it.
+    pub(super) fn highlight_org(
+        &mut self,
+        queries: &mut Queries,
+        piece: Range<usize>,
+        deadline: Instant,
+    ) -> (Range<usize>, Piece) {
+        // Never: it is called only for an Org document's table.
+        let Some(table) = &self.org else {
+            return (piece, Piece::Limit);
+        };
+        // At most one block's code past the piece's own bytes: a block the piece starts in, or
+        // that starts with it and runs past its end, is the piece alone; one that starts later
+        // and runs past its end is the next piece's, which starts at its first line. So a piece
+        // holds one block, or blocks within its own bytes, and still shrinks when it is slow.
+        let (mut widened, mut code, mut blocks) = (piece.clone(), Vec::new(), Vec::new());
+        for src in table.src_in(&piece) {
+            // Whole lines, its last line's break too.
+            let block = lines(&self.text, src.block.clone(), usize::MAX);
+            let alone =
+                block.start < piece.start || (block.start == piece.start && block.end > piece.end);
+            if !alone && block.end > piece.end {
+                widened.end = block.start;
+                break;
+            }
+            if alone {
+                widened = block;
+            }
+            code.push((src.body.clone(), src.language));
+            blocks.push(src.block.clone());
+            if alone {
+                break;
+            }
+        }
+        // A block's grammar's query is compiled when one of it is first met, one a call, as a
+        // fence's is (`highlight_piece`).
+        let untried = code
+            .iter()
+            .map(|&(_, language)| crate::queries::Kind::Highlights(language))
+            .find(|&kind| !queries.tried(kind));
+        if let Some(kind) = untried {
+            queries.prepare(kind);
+            return (piece, Piece::Compiled);
+        }
+        let mut captures = table.captures(&self.text, widened.clone());
+        let texts = code
+            .into_iter()
+            .map(|(body, language)| (included(&self.text, body), language))
+            .collect();
+        let at = (widened.clone(), 2);
+        if let Some(outcome) = self.highlight_nested(queries, texts, at, deadline, &mut captures) {
+            return (widened, outcome);
+        }
+        let runs = paint(&self.text, widened.clone(), captures);
+        (widened, Piece::Done(runs, blocks, None))
     }
 }
 
@@ -279,247 +378,12 @@ fn opens_raw(line: &str) -> bool {
         .any(|raw| name.eq_ignore_ascii_case(raw))
 }
 
-/// The captures of one line, `line`, starting at `start` in `text`, of `kind`, or plain text.
-fn paint_line(start: usize, line: &str, kind: Option<Kind>, captures: &mut Vec<Capture>) {
-    let mut add = |range: Range<usize>, class: Highlight| {
-        if range.start < range.end {
-            captures.push(Capture {
-                range: start + range.start..start + range.end,
-                layer: 0,
-                pattern: 0,
-                class,
-            });
-        }
-    };
-    let markup = match kind {
-        Some(Kind::Heading { level, todo, tags }) => {
-            heading(line, level, (todo, tags), &mut add);
-            // The title's markup: the stars are none of it.
-            inline(line, level.min(line.len()), &mut add);
-            false
-        }
-        Some(Kind::Keyword) => {
-            keyword(line, &mut add);
-            false
-        }
-        Some(Kind::Delimiter) => {
-            add(0..line.len(), Highlight::OrgMeta);
-            false
-        }
-        Some(Kind::Property) => {
-            let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
-            let key = line[indent..]
-                .find([' ', '\t'])
-                .map_or(line.len(), |n| indent + n);
-            add(indent..key, Highlight::OrgProperty);
-            false
-        }
-        Some(Kind::ListItem) => {
-            list_item(line, &mut add);
-            true
-        }
-        Some(Kind::TableRow) => {
-            add(0..line.len(), Highlight::Table);
-            true
-        }
-        Some(Kind::Comment) => {
-            add(0..line.len(), Highlight::Comment);
-            false
-        }
-        None if is_rule(line) => {
-            add(0..line.len(), Highlight::Markup);
-            false
-        }
-        None => true,
-    };
-    if markup {
-        inline(line, 0, &mut add);
-    }
-}
+mod line;
+mod src_block;
 
-/// A heading's stars dim, its title in its level's face, and its TODO keyword and tags, their
-/// bytes in the line.
-fn heading(
-    line: &str,
-    level: usize,
-    (todo, tags): (Option<Span>, Option<Span>),
-    add: &mut impl FnMut(Range<usize>, Highlight),
-) {
-    add(0..level.min(line.len()), Highlight::OrgMeta);
-    let face = u8::try_from((level - 1) % LEVELS + 1).unwrap_or(1);
-    add(level..line.len(), Highlight::OrgHeading(face));
-    let within = |(start, end): Span| start as usize..end as usize;
-    if let Some(todo) = todo.map(within) {
-        let class = match line.get(todo.clone()) {
-            Some("DONE") => Highlight::Done,
-            _ => Highlight::Todo,
-        };
-        add(todo, class);
-    }
-    if let Some(tags) = tags.map(within) {
-        add(tags, Highlight::Tag);
-    }
-}
-
-/// A `#+KEY: VALUE` line: dim, but for a title's value.
-fn keyword(line: &str, add: &mut impl FnMut(Range<usize>, Highlight)) {
-    let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
-    let key_end = line[indent..]
-        .find([' ', '\t'])
-        .map_or(line.len(), |n| indent + n);
-    let key = &line[indent..key_end];
-    if key.eq_ignore_ascii_case("#+title:") {
-        add(0..key_end, Highlight::OrgMeta);
-        add(key_end..line.len(), Highlight::OrgTitle);
-    } else {
-        add(0..line.len(), Highlight::OrgMeta);
-    }
-}
-
-/// A list item's bullet, and its checkbox if it has one.
-fn list_item(line: &str, add: &mut impl FnMut(Range<usize>, Highlight)) {
-    let bytes = line.as_bytes();
-    let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
-    let mut end = indent;
-    while bytes.get(end).is_some_and(u8::is_ascii_digit) {
-        end += 1;
-    }
-    // A number's `.` or `)`, or the bullet itself.
-    end += 1;
-    let end = end.min(line.len());
-    add(indent..end, Highlight::Bullet);
-    let rest = line[end..].trim_start_matches([' ', '\t']);
-    let at = line.len() - rest.len();
-    let checkbox = rest.as_bytes();
-    if checkbox.len() >= 3
-        && checkbox[0] == b'['
-        && matches!(checkbox[1], b' ' | b'X' | b'x' | b'-')
-        && checkbox[2] == b']'
-        && checkbox.get(3).is_none_or(|&b| b == b' ' || b == b'\t')
-    {
-        add(at..at + 3, Highlight::Checkbox);
-    }
-}
-
-/// Whether `line` is a horizontal rule: five dashes or more, and nothing else but blanks
-/// before them.
-fn is_rule(line: &str) -> bool {
-    let rule = line.trim_matches([' ', '\t']);
-    rule.len() >= 5 && rule.bytes().all(|b| b == b'-')
-}
-
-/// The markup of `line` from `from`: emphasis and code with their markers dim, links with their
-/// brackets and a described link's target dim, and timestamps outside code and links.
-fn inline(line: &str, from: usize, add: &mut impl FnMut(Range<usize>, Highlight)) {
-    let mut add = |range: Range<usize>, class| add(from + range.start..from + range.end, class);
-    let line = &line[from..];
-    let spans = org::inline(line);
-    // Code, verbatim text and links hold no timestamp: their ranges, in the order they start.
-    let mut opaque = Vec::new();
-    for (range, span) in &spans {
-        let class = match span {
-            Inline::Strong => Highlight::Strong,
-            Inline::Emphasis => Highlight::Emphasis,
-            Inline::Underline => Highlight::Underline,
-            Inline::Strike => Highlight::Strike,
-            Inline::Verbatim => Highlight::Verbatim,
-            Inline::Code => Highlight::Code,
-            Inline::Link {
-                target,
-                description,
-            } => {
-                opaque.push(range.clone());
-                if !line[range.clone()].starts_with("[[") {
-                    add(range.clone(), Highlight::Link);
-                    continue;
-                }
-                add(range.clone(), Highlight::OrgMeta);
-                add(
-                    description.clone().unwrap_or(target.clone()),
-                    Highlight::Link,
-                );
-                continue;
-            }
-        };
-        if matches!(span, Inline::Verbatim | Inline::Code) {
-            opaque.push(range.clone());
-        }
-        add(range.clone(), class);
-        // A marker is one byte at each end.
-        add(range.start..range.start + 1, Highlight::OrgMeta);
-        add(range.end - 1..range.end, Highlight::OrgMeta);
-    }
-    opaque.sort_by_key(|range| range.start);
-    let mut next = 0;
-    for date in dates(line) {
-        while opaque
-            .get(next)
-            .is_some_and(|range| range.end <= date.start)
-        {
-            next += 1;
-        }
-        if opaque.get(next).is_some_and(|range| range.start < date.end) {
-            continue;
-        }
-        add(date, Highlight::Date);
-    }
-}
-
-/// The timestamps in `line`, in order: `<YYYY-MM-DD>` or `[YYYY-MM-DD]`, with up to
-/// [`MAX_DATE_TAIL`] bytes after a blank before the closing bracket, and no other bracket
-/// inside. Each `<` or `[` reads a bounded stretch, so a line costs its length.
-fn dates(line: &str) -> impl Iterator<Item = Range<usize>> + '_ {
-    let bytes = line.as_bytes();
-    let mut at = 0;
-    std::iter::from_fn(move || {
-        while at < bytes.len() {
-            let start = at;
-            at += 1;
-            let close = match bytes[start] {
-                b'<' => b'>',
-                b'[' => b']',
-                _ => continue,
-            };
-            if let Some(end) = date_at(bytes, start, close) {
-                at = end;
-                return Some(start..end);
-            }
-        }
-        None
-    })
-}
-
-/// The end of a timestamp opened by the bracket at `start` and closed by `close`, if one is
-/// there.
-fn date_at(bytes: &[u8], start: usize, close: u8) -> Option<usize> {
-    let date = bytes.get(start + 1..start + 11)?;
-    let digit = |at: usize| date[at].is_ascii_digit();
-    let shape = (0..4).all(digit)
-        && date[4] == b'-'
-        && (5..7).all(digit)
-        && date[7] == b'-'
-        && (8..10).all(digit);
-    if !shape {
-        return None;
-    }
-    let after = start + 11;
-    match bytes.get(after) {
-        Some(&b) if b == close => return Some(after + 1),
-        Some(b' ') => {}
-        _ => return None,
-    }
-    let tail = &bytes[after..bytes.len().min(after + 1 + MAX_DATE_TAIL)];
-    for (n, &b) in tail.iter().enumerate() {
-        if b == close {
-            return Some(after + n + 1);
-        }
-        // No bracket of either kind inside.
-        if matches!(b, b'<' | b'>' | b'[' | b']') {
-            return None;
-        }
-    }
-    None
-}
-
+#[cfg(test)]
+mod src_block_cost;
+#[cfg(test)]
+mod src_block_tests;
 #[cfg(test)]
 mod tests;

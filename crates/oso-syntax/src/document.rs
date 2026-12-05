@@ -120,10 +120,11 @@ pub struct Document {
     /// What of the newest text is still to highlight.
     pending: Pending,
     /// The parsers of nested text, each made at its grammar's first text: Markdown's inline
-    /// grammar's and fenced code's, and HTML's embedded code's.
+    /// grammar's and fenced code's, HTML's embedded code's and Org's src blocks'.
     nested: Vec<(Language, Parser)>,
-    /// The blocks of code another grammar painted last, fences or HTML's `<script>` and
-    /// `<style>` elements, mapped through edits since; blocks that follow each other stay apart.
+    /// The blocks of code another grammar painted last, fences, HTML's `<script>` and `<style>`
+    /// elements or Org's src blocks, mapped through edits since; blocks that follow each other
+    /// stay apart.
     code_blocks: Pending,
     /// How many bytes a piece of highlighting may take; less after a piece outlasted a slice.
     max_piece: usize,
