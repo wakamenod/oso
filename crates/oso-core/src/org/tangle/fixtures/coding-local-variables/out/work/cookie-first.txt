@@ -1,0 +1,5 @@
+# -*- coding: euc-jp -*-
+дк
+# Local Variables:
+# coding: cp932
+# End:

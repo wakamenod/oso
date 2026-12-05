@@ -1,0 +1,5 @@
+え
+# Local Variables:
+# mode: text
+# End:
+# coding: euc-jp

@@ -208,18 +208,36 @@ fn harmless_cookies_are_read() {
 }
 
 #[test]
-fn a_target_naming_another_coding_is_refused() {
+fn a_target_is_written_in_the_coding_it_names() {
+    // Text after the block, so the Org file's own last 3,000 characters hold no Local
+    // Variables block.
+    let filler = "filler\n".repeat(500);
+    let cases: [(&str, &[u8]); 3] = [
+        (
+            "# -*- coding: euc-jp -*-\nあ",
+            b"# -*- coding: euc-jp -*-\n\xa4\xa2\n",
+        ),
+        (
+            "# -*- coding: utf-8-dos -*-\nx",
+            b"# -*- coding: utf-8-dos -*-\r\nx\r\n",
+        ),
+        (
+            "x\n# Local Variables:\n# coding: latin-1\n# End:\né",
+            b"x\n# Local Variables:\n# coding: latin-1\n# End:\n\xe9\n",
+        ),
+    ];
+    for (body, bytes) in cases {
+        let plan = planned(&format!("text\n{}{filler}", block("", body)));
+        assert_eq!(plan.targets()[0].bytes, bytes, "{body:?}");
+    }
     for body in [
-        "# -*- coding: euc-jp -*-\nx",
-        "# -*- coding: utf-8-dos -*-\nx",
-        "#!/bin/sh\n# -*- coding: latin-1 -*-\nx",
-        "<?xml version=\"1.0\" encoding='iso-8859-1'?>\n<a/>",
+        "# -*- coding: windows-1252 -*-\nx",
+        "# -*- coding: EUC-JP -*-\nx",
+        "# -*- coding: euc-jp -*-\n😀",
         "<html><meta charset=\"shift_jis\"></html>",
-        "x\n# Local Variables:\n# coding: euc-jp\n# End:",
+        "x\n# Local Variables:\n# coding: utf-16\n# End:",
     ] {
-        // Text after the block, so the Org file's own last 3,000 characters hold no Local
-        // Variables block.
-        let text = format!("text\n{}{}", block("", body), "filler\n".repeat(500));
+        let text = format!("text\n{}{filler}", block("", body));
         assert_eq!(
             refusal(&text),
             Refusal {
@@ -229,32 +247,70 @@ fn a_target_naming_another_coding_is_refused() {
             "{body:?}"
         );
     }
-    for body in [
-        "# -*- coding: utf-8 -*-\nx",
-        "<?xml version=\"1.0\"?>\n<a/>",
-        "plain",
-    ] {
-        assert_eq!(planned(&block("", body)).targets().len(), 1, "{body:?}");
-    }
 }
 
 #[test]
-fn a_scoped_target_starting_with_a_cookie_is_refused() {
+fn a_scoped_target_is_written_in_the_coding_its_text_names() {
     // Whole, the cookie is on the target's third line, which Emacs does not read for it.
     let text = format!(
         "{}{}",
         block("", "first"),
-        block("", "# -*- coding: latin-1 -*-\nx")
+        block("", "# -*- coding: latin-1-dos -*-\né")
     );
-    assert_eq!(planned(&text).targets().len(), 1);
-    let scoped = plan_in(&text, Scope::Block(line_start(&text, 5)));
     assert_eq!(
-        scoped,
+        planned(&text).targets()[0].bytes,
+        "first\n\n# -*- coding: latin-1-dos -*-\né\n".as_bytes()
+    );
+    let scoped = plan_in(&text, Scope::Block(line_start(&text, 5))).expect("a plan");
+    assert_eq!(
+        scoped.targets()[0].bytes,
+        b"# -*- coding: latin-1-dos -*-\r\n\xe9\r\n"
+    );
+    // A character the coding cannot hold is refused at the scoped block.
+    let text = format!(
+        "{}{}",
+        block("", "first"),
+        block("", "# -*- coding: latin-1 -*-\nあ")
+    );
+    assert_eq!(
+        plan_in(&text, Scope::Block(line_start(&text, 5))),
         Err(Refusal {
             line: 4,
             reason: Reason::Coding
         })
     );
+}
+
+#[test]
+fn targets_emacs_hands_to_a_file_handler_are_refused() {
+    for name in [
+        "a.gz",
+        "a.Z",
+        "a.tgz",
+        "a.bz2",
+        "a.xz",
+        "a.zst",
+        "a.gpg",
+        "a.gz~",
+        "a.gpg.~2~",
+        "/ssh:host:/a",
+        "/-:a",
+        "/:a",
+    ] {
+        let text = format!("#+begin_src sh :tangle {name}\nx\n#+end_src\n");
+        assert_eq!(
+            refusal(&text),
+            Refusal {
+                line: 1,
+                reason: Reason::Path
+            },
+            "{name}"
+        );
+    }
+    for name in ["a.gzip", "a.zip.txt", "/a:b", "/a/b:c"] {
+        let text = format!("#+begin_src sh :tangle {name}\nx\n#+end_src\n");
+        assert_eq!(planned(&text).targets().len(), 1, "{name}");
+    }
 }
 
 #[test]

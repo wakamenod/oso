@@ -1,0 +1,5 @@
+# -*- coding: iso-2022-jp -*-
+あ い
+abc漢字def
+
+全角
