@@ -338,7 +338,8 @@ fn with_no_room_below_the_selected_window_lists_the_targets_and_shows_its_buffer
     let text = block("a.sh", "", "echo a");
     let planned = plan_in(&dir, &text, Scope::File).unwrap();
     let mut editor = Editor::default();
-    editor.set_view_size(ViewSize::new(4, 400));
+    // Narrower than the 160 columns a split side by side needs.
+    editor.set_view_size(ViewSize::new(4, 100));
     let (first, shown) = (editor.window().id(), editor.window().buffer());
     let asking = question::ask(&mut editor, Box::new(planned), None).unwrap();
     // As Emacs's `dired-mark-pop-up` in a frame too small to split: the only window lists them.

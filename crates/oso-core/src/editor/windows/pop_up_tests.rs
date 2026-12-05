@@ -183,3 +183,86 @@ fn with_no_room_the_window_below_or_else_the_one_used_least_recently_shows_it() 
     editor.close_pop_up(pop_up);
     assert_ne!(shown(&editor)[1], buffer);
 }
+
+/// Each window's area as a row, a column, rows and columns, its modeline included.
+fn areas(editor: &Editor) -> Vec<(WindowId, [usize; 4])> {
+    (ids(editor).into_iter())
+        .map(|id| {
+            let outer = editor.regions(id).unwrap().outer();
+            (id, [outer.row, outer.column, outer.rows, outer.columns])
+        })
+        .collect()
+}
+
+#[test]
+fn with_none_below_a_window_of_80_rows_splits_below_as_emacs_s_largest_does() {
+    // Emacs's in 100 lines and 80 columns: the largest window, of 93, splits below, fitted.
+    let mut editor = editor(&lines(200), (100, 80));
+    let first = selected(&editor);
+    let second = editor.split_window(Way::Down, true).unwrap();
+    editor.resize_window(Way::Down, -45).unwrap();
+    assert!(editor.regions(second).unwrap().outer().rows < 6);
+    let before = areas(&editor);
+    let buffer = listed(&mut editor, 3);
+    let pop_up = editor.pop_up_below(buffer, 3).unwrap();
+    let during = areas(&editor);
+    assert_eq!(during.len(), 3);
+    assert_eq!(during[0].0, first);
+    assert_eq!(during[1].1[2], 4, "fitted: {during:?}");
+    assert_eq!(during[2], before[1], "the selected one as it was");
+    assert_eq!(shown(&editor)[1], buffer);
+    assert_eq!(selected(&editor), second);
+    editor.close_pop_up(pop_up);
+    assert_eq!(areas(&editor), before);
+}
+
+#[test]
+fn on_a_wide_frame_the_largest_window_of_160_columns_splits_side_by_side_first() {
+    // Emacs's in 10 lines and 200 columns: the window above splits at its right, whole height.
+    let mut editor = editor(&lines(200), (10, 200));
+    let first = selected(&editor);
+    editor.split_window(Way::Down, true).unwrap();
+    let before = areas(&editor);
+    let tiling = editor.tiling();
+    let buffer = listed(&mut editor, 3);
+    let pop_up = editor.pop_up_below(buffer, 3).unwrap();
+    let during = areas(&editor);
+    assert_eq!(during.len(), 3);
+    assert_eq!(during[0].0, first);
+    let ([_, _, left_rows, left], [_, column, rows, right]) = (during[0].1, during[1].1);
+    assert_eq!((left + right, column, rows), (200, left, left_rows));
+    assert_eq!(during[2], before[1]);
+    editor.close_pop_up(pop_up);
+    assert_eq!(areas(&editor), before);
+    assert_eq!(editor.tiling(), tiling);
+    // Alone, too short to split below, it splits itself at its right, as Emacs's does.
+    let mut alone = super::tests::editor(&lines(200), (5, 200));
+    let buffer = listed(&mut alone, 3);
+    let pop_up = alone.pop_up_below(buffer, 3).unwrap();
+    assert_eq!(ids(&alone).len(), 2);
+    assert_eq!(shown(&alone)[1], buffer);
+    alone.close_pop_up(pop_up);
+    assert_eq!(ids(&alone).len(), 1);
+}
+
+#[test]
+fn a_window_shown_in_place_is_one_as_wide_as_the_tree_before_a_narrower_one() {
+    // Side by side above, two full-width rows below it, the last selected: none can split.
+    let mut editor = editor(&lines(200), (14, 80));
+    let left = selected(&editor);
+    let middle = editor.split_window(Way::Down, true).unwrap();
+    let last = editor.split_window(Way::Down, true).unwrap();
+    editor.select_window(left);
+    let right = editor.split_window(Way::Across, false).unwrap();
+    editor.select_window(right);
+    editor.select_window(middle);
+    editor.select_window(last);
+    // `left` is used least recently, but `middle` is as wide as the tree.
+    let buffer = listed(&mut editor, 3);
+    let pop_up = editor.pop_up_below(buffer, 3).unwrap();
+    let shown_in = |id| editor.window_by_id(id).unwrap().buffer();
+    assert_eq!(shown_in(middle), buffer, "{:?}", areas(&editor));
+    assert_ne!(shown_in(left), buffer);
+    editor.close_pop_up(pop_up);
+    assert_ne!(editor.window_by_id(middle).unwrap().buffer(), buffer);
+}
