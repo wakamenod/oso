@@ -152,13 +152,29 @@ impl Editor {
     /// in the frame as it is, not cut with `…`: for a question whose every word the person
     /// must see before answering, as an address an agent shows them (ADR 0206).
     pub fn agent_question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
+        self.question_shows_whole(question, verbs, true)
+    }
+
+    /// Whether `question`, asked now with [`Self::ask_with`] and `verbs`, would show whole in
+    /// the frame as it is: [`Self::agent_question_fits`] for a question of the person's own.
+    pub fn question_fits(&self, question: &str, verbs: [&'static str; 2]) -> bool {
+        self.question_shows_whole(question, verbs, false)
+    }
+
+    fn question_shows_whole(
+        &self,
+        question: &str,
+        verbs: [&'static str; 2],
+        from_agent: bool,
+    ) -> bool {
         let kind = Kind::Question {
             yes: "",
             verbs,
             third: None,
             no: None,
         };
-        let label = prompt_label(question.to_owned(), kind, true, self.prompts.len() + 1);
+        let depth = self.prompts.len() + 1;
+        let label = prompt_label(question.to_owned(), kind, from_agent, depth);
         !minibuffer::layout(&self.frame, &label, kind, None).label_cut
     }
 

@@ -40,21 +40,19 @@ impl App {
     }
 
     /// The connections let in, each with the name the person knows it by: `session NAME` for
-    /// a session oso hosts, else what the system names its process, as `"claude" (pid 123)`
-    /// (B6c). A name is a process's or a session's text, for the caller to clean.
+    /// a session oso hosts, else the process its connection's question named, as `"claude"
+    /// (pid 123)` for the one that started `oso mcp` (B6c, `channel::question::agent`). A name
+    /// is a process's or a session's text, for the caller to clean.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     pub(in crate::app) fn agents_named(&self) -> Vec<(String, Connection)> {
         let mut named = Vec::new();
         for &connection in &self.agent.connected {
-            let process = (self.agent.outside.get(&connection))
-                .and_then(|outsider| outsider.peer.process.as_ref());
-            let name = match (self.hosting.table.by_connection(connection), process) {
-                (Some(session), _) => format!("session {}", session.name),
-                (None, Some(process)) => match process.name() {
-                    Some(name) => format!("\"{name}\" (pid {})", process.pid()),
-                    None => format!("an unnamed process (pid {})", process.pid()),
-                },
-                (None, None) => format!("agent {}", connection.number),
+            let peer = (self.agent.outside.get(&connection)).map(|outsider| &outsider.peer);
+            let name = match self.hosting.table.by_connection(connection) {
+                Some(session) => crate::channel::question::session(&session.name),
+                None => peer
+                    .and_then(crate::channel::question::agent)
+                    .unwrap_or_else(|| format!("agent {}", connection.number)),
             };
             named.push((name, connection));
         }
