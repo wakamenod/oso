@@ -159,3 +159,80 @@ fn no_room_below_either_gives_no_other_window() {
     assert_eq!(editor.window().id(), here);
     assert_eq!(editor.frame().windows().len(), windows);
 }
+
+/// Shows a page buffer in the other window, as a link's page or a page's popup is, and gives
+/// the window it went to.
+fn show_a_page(editor: &mut Editor) -> WindowId {
+    let other = other_or_split(editor, None).unwrap();
+    let page = editor.add_buffer(Buffer::from_text("*page*", "page\n"));
+    editor.show_in(other, page);
+    other
+}
+
+/// What window `id` shows.
+fn shown(editor: &Editor, id: WindowId) -> oso_core::buffer::BufferId {
+    editor.window_by_id(id).unwrap().buffer()
+}
+
+#[test]
+fn a_page_never_goes_to_a_composer_and_so_never_over_its_transcript() {
+    // The transcript selected, its composer docked under it: a window split below it.
+    let (mut editor, host) = transcript(PAGE_ACROSS);
+    let session = editor.window().buffer();
+    let composer = editor.dock_window(session, DockSlot::Composer).unwrap();
+    let other = show_a_page(&mut editor);
+    assert!(other != composer && other != host);
+    assert_eq!(shown(&editor, host), session);
+    assert_eq!(editor.window().id(), host, "the selection stays");
+    let ((row, column), (other_row, other_column)) = (at(&editor, host), at(&editor, other));
+    assert!(other_column == column && other_row > row, "below");
+
+    // The composer selected, as when a page's popup comes while the person types: not the
+    // transcript's window either.
+    let (mut editor, host) = transcript(PAGE_ACROSS);
+    let session = editor.window().buffer();
+    editor.windmove(Side::Down).unwrap();
+    let composer = editor.window().id();
+    assert_ne!(composer, host);
+    let other = show_a_page(&mut editor);
+    assert!(other != composer && other != host);
+    assert_eq!(shown(&editor, host), session);
+    assert_eq!(editor.window().id(), composer, "the selection stays");
+
+    // Another tree window there is taken, from either.
+    for from_composer in [false, true] {
+        let (mut editor, host) = transcript(PAGE_ACROSS);
+        let session = editor.window().buffer();
+        let notes = editor.split_window(Way::Down, false).unwrap();
+        if from_composer {
+            editor.windmove(Side::Down).unwrap();
+        }
+        assert_eq!(show_a_page(&mut editor), notes, "{from_composer}");
+        assert_eq!(shown(&editor, host), session, "{from_composer}");
+    }
+}
+
+#[test]
+fn a_problem_page_beside_a_transcript_and_its_composer_splits_it_at_the_right() {
+    for from_composer in [false, true] {
+        let (mut editor, host) = transcript(PROBLEM_ACROSS + 40);
+        let session = editor.window().buffer();
+        if from_composer {
+            editor.windmove(Side::Down).unwrap();
+        }
+        let here = editor.window().id();
+        let other = other_or_split(&mut editor, Some(PROBLEM_ACROSS)).unwrap();
+        assert_ne!(other, host);
+        assert_eq!(
+            editor.window().id(),
+            here,
+            "{from_composer}: the selection stays"
+        );
+        assert_eq!(shown(&editor, host), session);
+        let ((row, column), (other_row, other_column)) = (at(&editor, host), at(&editor, other));
+        assert!(
+            other_row == row && other_column > column,
+            "{from_composer}: at the right"
+        );
+    }
+}

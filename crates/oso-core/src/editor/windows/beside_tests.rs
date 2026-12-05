@@ -169,3 +169,46 @@ fn a_frame_with_no_room_below_says_so_and_changes_nothing() {
     assert_eq!(editor.frame(), &before);
     assert_eq!(selected(&editor), first);
 }
+
+#[test]
+fn from_a_docked_window_its_host_stands_for_it_and_is_never_taken() {
+    let mut editor = editor((40, 80));
+    let host = editor.window().buffer();
+    let carrier = selected(&editor);
+    let input = editor.add_buffer(Buffer::from_text("*compose: s*", ""));
+    editor.set_dock(host, DockSlot::Composer, Some(input));
+    let composer = editor.dock_window(host, DockSlot::Composer).unwrap();
+    editor.select_window(composer);
+    // The host alone: split below it, the composer staying selected.
+    let below = editor.other_or_split_below(undocked, false).unwrap();
+    assert_ne!(below, carrier);
+    assert!(editor.splits.contains(below));
+    assert_eq!(selected(&editor), composer, "the selection stays");
+    let (above, under) = (
+        editor.regions(carrier).unwrap(),
+        editor.regions(below).unwrap(),
+    );
+    assert_eq!(
+        under.outer().row,
+        above.outer().row + above.outer().rows,
+        "below the host"
+    );
+    // Another window there is taken, and selected as asked.
+    assert_eq!(editor.other_or_split_below(undocked, false), Ok(below));
+    assert_eq!(selected(&editor), composer);
+    assert_eq!(editor.other_or_split_below(undocked, true), Ok(below));
+    assert_eq!(selected(&editor), below);
+}
+
+#[test]
+fn a_split_from_the_side_window_leaves_it_selected_unless_asked() {
+    let mut editor = editor((40, 160));
+    let list = editor.add_internal_buffer("*Spaces*", Mode::Sessions);
+    let side = editor.show_side_window(list, 32);
+    editor.select_window(side);
+    let tree = editor.tree_window();
+    let not_tree = |_: &Editor, window: &Window| window.id() != tree;
+    let below = editor.other_or_split_below(not_tree, false).unwrap();
+    assert!(below != tree && below != side);
+    assert_eq!(selected(&editor), side, "the selection stays");
+}

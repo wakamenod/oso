@@ -277,7 +277,10 @@ impl App {
 
     /// Selects the next tiled window, splitting the frame when it has one.
     fn select_window_for_row(&mut self) {
-        if let Err(error) = self.editor.other_or_split_below(|_, _| true, true) {
+        if let Err(error) = self
+            .editor
+            .other_or_split_below(|_, window| window.docked().is_none(), true)
+        {
             self.editor.message(error.to_string());
         }
     }
