@@ -357,6 +357,54 @@ fn a_table_for_each_mode() {
     assert_eq!(Table::of(Mode::Tsx), Table::Script);
     assert_eq!(Table::of(Mode::Plan), Table::Markdown);
     assert_eq!(Table::of(Mode::Review), Table::Fundamental);
+    assert_eq!(Table::of(Mode::EmacsLisp), Table::Lisp);
+    assert_eq!(Table::of(Mode::Lua), Table::Lua);
+}
+
+#[test]
+fn a_lisp_symbol_takes_its_punctuation() {
+    let lisp = |case, motion, n| run_in(Table::Lisp, case, None, motion, n);
+    assert_eq!(
+        lisp("(|use-package vertico :ensure t)", forward_sexp, 1),
+        "(use-package| vertico :ensure t)"
+    );
+    assert_eq!(
+        lisp("(use-package vertico :ensure| t)", forward_sexp, -1),
+        "(use-package vertico |:ensure t)"
+    );
+    assert_eq!(lisp("|my/f-1+ x", forward_sexp, 1), "my/f-1+| x");
+    assert_eq!(lisp("|string= a", forward_sexp, 1), "string=| a");
+    assert_eq!(lisp("|&optional b", forward_sexp, 1), "&optional| b");
+    // `'` and `#'` pass as punctuation before what they quote.
+    assert_eq!(lisp("|'(a b) c", forward_sexp, 1), "'(a b)| c");
+    assert_eq!(lisp("|#'car c", forward_sexp, 1), "#'car| c");
+}
+
+#[test]
+fn a_lisp_or_lua_line_with_no_highlights_has_its_strings_and_comments() {
+    let lisp = |case, motion, n| run_in(Table::Lisp, case, None, motion, n);
+    assert_eq!(
+        lisp("|(f \"a)\" ; (\n b) c", forward_sexp, 1),
+        "(f \"a)\" ; (\n b)| c"
+    );
+    // `?;` and `?"` are characters, and `\;` a symbol's: no comment, no string.
+    assert_eq!(lisp("|(f ?; ?\" x) c", forward_sexp, 1), "(f ?; ?\" x)| c");
+    assert_eq!(lisp("|(f a\\;b) c", forward_sexp, 1), "(f a\\;b)| c");
+    let lua = |case, motion, n| run_in(Table::Lua, case, None, motion, n);
+    assert_eq!(
+        lua("|f('a)', \"b)\") -- (\nx", forward_sexp, 1),
+        "f|('a)', \"b)\") -- (\nx"
+    );
+    assert_eq!(
+        lua("f|('a)', \"b)\") -- (\nx", forward_sexp, 1),
+        "f('a)', \"b)\")| -- (\nx"
+    );
+    assert_eq!(
+        lua("|{a --[[ } ]] b} c", forward_sexp, 1),
+        "{a --[[ } ]] b}| c"
+    );
+    // A Lua name holds no `-`.
+    assert_eq!(lua("|a-b", forward_sexp, 1), "a|-b");
 }
 
 /// An expression, for the properties below.

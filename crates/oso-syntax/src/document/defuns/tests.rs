@@ -266,6 +266,66 @@ fn bash_functions() {
     assert!(head.starts_with("function cle"), "{head:?}");
 }
 
+/// Emacs Lisp's definitions at the top level, functions, macros and variables, by the grammar's
+/// forms and by the common definers; a form inside another, and a call, is none (ADR 0228).
+#[test]
+fn emacs_lisp_definitions() {
+    let text = ";;; init.el\n\
+                (defvar my-count 0)\n\
+                (defconst my-max 9)\n\
+                (defcustom my-name \"x\" \"Doc.\" :type 'string)\n\
+                (defun my/greet (name)\n  (defvar inner)\n  (message name))\n\
+                (defmacro my-with (x) x)\n\
+                (cl-defun keyed (&key a) a)\n\
+                (define-minor-mode my-mode \"Doc.\")\n\
+                (cl-defstruct point x y)\n\
+                (use-package vertico :ensure t)\n\
+                (setq a 1)\n";
+    let document = highlighted(Language::Elisp, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Constant, "my-count"),
+            (Constant, "my-max"),
+            (Constant, "my-name"),
+            (Function, "my/greet"),
+            (Macro, "my-with"),
+            (Function, "keyed"),
+            (Function, "my-mode"),
+            (Type, "point"),
+        ])
+    );
+    let (_, _, head) = &defuns(&document)[3];
+    assert!(head.starts_with("(defun my/gr"), "{head:?}");
+}
+
+/// Lua's functions, declared or assigned, local and in a table, and methods after `:`; a call
+/// is none (ADR 0228).
+#[test]
+fn lua_functions() {
+    let text = "local M = {}\n\
+                local function helper(a) return a end\n\
+                function M.run(opts)\n  print(opts)\nend\n\
+                function M:stop() end\n\
+                M.go = function() end\n\
+                local later = function() end\n\
+                return { make = function() end, n = 1 }\n";
+    let document = highlighted(Language::Lua, text);
+    assert_eq!(
+        named(&document),
+        of(&[
+            (Function, "helper"),
+            (Function, "run"),
+            (Method, "stop"),
+            (Function, "go"),
+            (Function, "later"),
+            (Function, "make"),
+        ])
+    );
+    let (_, _, head) = &defuns(&document)[0];
+    assert!(head.starts_with("local functi"), "{head:?}");
+}
+
 #[test]
 fn a_language_no_query_finds_defuns_in_has_none() {
     for (language, text) in [

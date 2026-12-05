@@ -249,6 +249,8 @@ impl Editor {
             | Mode::Cpp
             | Mode::Ruby
             | Mode::Bash
+            | Mode::EmacsLisp
+            | Mode::Lua
             | Mode::Brief
             | Mode::Composer
             | Mode::Worktrees

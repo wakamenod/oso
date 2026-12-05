@@ -4,7 +4,8 @@
 //! Must not depend on: `document`; documents borrow the queries, which own none of them.
 //!
 //! - Each query file names one of oso's highlight classes in every capture, so a capture maps
-//!   to a [`Highlight`] by its name alone.
+//!   to a [`Highlight`] by its name alone. A definitions query's captures are its kinds and
+//!   `@name`, and those whose name starts with `_`, which only a predicate reads.
 //! - Predicates are only those tree-sitter's crate evaluates itself, with `regex`: `#eq?`,
 //!   `#match?` and `#any-of?`. A unit test rejects any other.
 
@@ -48,6 +49,8 @@ const CPP: &str = concat!(
 );
 const RUBY: &str = include_str!("../queries/ruby/highlights.scm");
 const BASH: &str = include_str!("../queries/bash/highlights.scm");
+const ELISP: &str = include_str!("../queries/elisp/highlights.scm");
+const LUA: &str = include_str!("../queries/lua/highlights.scm");
 
 /// Finds, in Markdown's block tree, the text another grammar parses, as the grammar's own
 /// injection query does: the inline grammar's text, and fenced code blocks, whose info string
@@ -76,6 +79,8 @@ const CPP_DEFINITIONS: &str = concat!(
 );
 const RUBY_DEFINITIONS: &str = include_str!("../queries/ruby/definitions.scm");
 const BASH_DEFINITIONS: &str = include_str!("../queries/bash/definitions.scm");
+const ELISP_DEFINITIONS: &str = include_str!("../queries/elisp/definitions.scm");
+const LUA_DEFINITIONS: &str = include_str!("../queries/lua/definitions.scm");
 
 /// A query once compiled, with the class each of its captures names; or the note that it
 /// could not be.
@@ -123,11 +128,13 @@ pub(crate) enum Defined {
     Cpp,
     Ruby,
     Bash,
+    Elisp,
+    Lua,
 }
 
 impl Defined {
     /// Every one, once each.
-    const ALL: [Self; 9] = [
+    const ALL: [Self; 11] = [
         Self::Rust,
         Self::Go,
         Self::JavaScript,
@@ -137,6 +144,8 @@ impl Defined {
         Self::Cpp,
         Self::Ruby,
         Self::Bash,
+        Self::Elisp,
+        Self::Lua,
     ];
 
     /// The one `language` is, if a query finds its defuns.
@@ -151,6 +160,8 @@ impl Defined {
             Language::Cpp => Some(Self::Cpp),
             Language::Ruby => Some(Self::Ruby),
             Language::Bash => Some(Self::Bash),
+            Language::Elisp => Some(Self::Elisp),
+            Language::Lua => Some(Self::Lua),
             Language::Markdown
             | Language::MarkdownInline
             | Language::Toml
@@ -195,6 +206,8 @@ impl Host {
             | Language::Cpp
             | Language::Ruby
             | Language::Bash
+            | Language::Elisp
+            | Language::Lua
             | Language::Org => None,
         }
     }
@@ -314,6 +327,10 @@ fn slot(kind: Kind) -> Option<usize> {
         Kind::Definitions(Defined::Ruby) => 24,
         Kind::Highlights(Language::Bash) => 25,
         Kind::Definitions(Defined::Bash) => 26,
+        Kind::Highlights(Language::Elisp) => 27,
+        Kind::Definitions(Defined::Elisp) => 28,
+        Kind::Highlights(Language::Lua) => 29,
+        Kind::Definitions(Defined::Lua) => 30,
         Kind::Highlights(Language::Org) => return None,
     })
 }
@@ -348,6 +365,10 @@ fn source(kind: Kind) -> Option<(tree_sitter::Language, &'static str)> {
         Kind::Definitions(Defined::Ruby) => (Language::Ruby, RUBY_DEFINITIONS),
         Kind::Highlights(Language::Bash) => (Language::Bash, BASH),
         Kind::Definitions(Defined::Bash) => (Language::Bash, BASH_DEFINITIONS),
+        Kind::Highlights(Language::Elisp) => (Language::Elisp, ELISP),
+        Kind::Definitions(Defined::Elisp) => (Language::Elisp, ELISP_DEFINITIONS),
+        Kind::Highlights(Language::Lua) => (Language::Lua, LUA),
+        Kind::Definitions(Defined::Lua) => (Language::Lua, LUA_DEFINITIONS),
         Kind::Highlights(Language::Org) => return None,
     };
     Some((language.grammar()?, text))

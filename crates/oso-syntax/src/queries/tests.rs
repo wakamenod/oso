@@ -54,8 +54,9 @@ fn every_definitions_capture_is_a_kind_or_the_name() {
         let prepared = queries.get(kind).unwrap();
         assert!(prepared.name.is_some(), "{kind:?} captures no @name");
         for (name, defun) in prepared.query.capture_names().iter().zip(&prepared.kinds) {
+            // A capture whose name starts with `_` is only a predicate's (ADR 0228).
             assert!(
-                defun.is_some() || *name == "name",
+                defun.is_some() || *name == "name" || name.starts_with('_'),
                 "{kind:?} captures @{name}"
             );
         }
