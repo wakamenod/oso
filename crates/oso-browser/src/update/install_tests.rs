@@ -7,6 +7,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use oso_platform::signature::Signer;
@@ -45,8 +46,58 @@ fn framework(at: &Path) {
 }
 
 /// A stand-in `oso.app` in `dir`, with both helpers and a framework of [`BEFORE`], signed ad
-/// hoc as `just install` signs it.
+/// hoc as `just install` signs it: a copy of [`signed`]'s.
 pub(in crate::update) fn app(dir: &Path) -> PathBuf {
+    let app = dir.join("apps/oso.app");
+    for (path, mode, bytes) in signed() {
+        let to = app.join(path);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::write(&to, bytes).unwrap();
+        fs::set_permissions(&to, fs::Permissions::from_mode(*mode)).unwrap();
+    }
+    app
+}
+
+/// The files of a stand-in `oso.app`, made and signed once in a process, as signing takes
+/// several codesigns: each one's path in the bundle, mode and bytes. A signature holds no path
+/// of the bundle's, so each copy checks out as the one signed did.
+// `cfg(test)` again, as this file is a test module only through `install.rs`: the architecture
+// test sees each file alone, and lets a `static` be only in a test item (ADR 0038).
+#[cfg(test)]
+fn signed() -> &'static [(PathBuf, u32, Vec<u8>)] {
+    #[expect(
+        clippy::disallowed_types,
+        reason = "one signed stand-in for the whole test binary, read only once made: signing one per test took most of their time (ADR 0038)"
+    )]
+    static SIGNED: std::sync::OnceLock<Vec<(PathBuf, u32, Vec<u8>)>> = std::sync::OnceLock::new();
+    SIGNED.get_or_init(|| {
+        let scratch = Scratch::new("signed");
+        let app = make_app(&scratch.0);
+        let mut files = Vec::new();
+        read_tree(&app, Path::new(""), &mut files);
+        files
+    })
+}
+
+/// Reads the files under `dir`, a tree of directories and files only, into `files`, each with
+/// its path under `at`.
+fn read_tree(dir: &Path, at: &Path, files: &mut Vec<(PathBuf, u32, Vec<u8>)>) {
+    for item in fs::read_dir(dir).unwrap() {
+        let item = item.unwrap();
+        let kind = item.file_type().unwrap();
+        let path = at.join(item.file_name());
+        if kind.is_dir() {
+            read_tree(&item.path(), &path, files);
+        } else {
+            assert!(kind.is_file(), "{}", item.path().display());
+            let mode = item.metadata().unwrap().permissions().mode();
+            files.push((path, mode, fs::read(item.path()).unwrap()));
+        }
+    }
+}
+
+/// A stand-in `oso.app` in `dir`, made and signed as [`app`] says.
+fn make_app(dir: &Path) -> PathBuf {
     let app = dir.join("apps/oso.app");
     fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
     fs::copy(TRUE, app.join("Contents/MacOS/oso")).unwrap();
