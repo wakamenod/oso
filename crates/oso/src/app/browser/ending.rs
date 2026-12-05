@@ -19,7 +19,12 @@
 //!   CEF says it closes. CEF does not end while it makes one.
 //! - `CefShutdown` itself is not bounded: a call on the main thread cannot be. Its time is
 //!   logged before and after.
+//! - Once CEF has ended, Chromium's own records of the pages shown are deleted from its
+//!   profile on a thread of their own (ADR 0206, "Chromium's own records"); an exit waits for
+//!   that at most [`FORGET_WAIT`], and the next start deletes what is left.
 
+use std::path::PathBuf;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use oso_browser::{Cef, PageId};
@@ -33,6 +38,9 @@ pub(in crate::app) const CLOSE_LIMIT: Duration = Duration::from_secs(1);
 /// How long each wait between CEF's calls is while pages close.
 const CLOSE_STEP: Duration = Duration::from_millis(2);
 
+/// How long an exit waits for Chromium's records to go once CEF has ended.
+const FORGET_WAIT: Duration = Duration::from_millis(250);
+
 impl App {
     /// On exit: ends CEF if it runs, its pages closed first.
     pub(in crate::app) fn end_browser(&mut self) {
@@ -41,7 +49,11 @@ impl App {
             return;
         };
         match close_in_time(&mut engine, &cef) {
-            Ok(()) => shut_down(&mut engine, cef),
+            Ok(()) => {
+                if let Some(forgotten) = shut_down(&mut engine, cef) {
+                    let _ = forgotten.recv_timeout(FORGET_WAIT);
+                }
+            }
             Err(why) => {
                 engine.cef = Some(cef);
                 log::warn!("the browser did not end: {why}; CefShutdown is not called");
@@ -106,8 +118,9 @@ impl Engine {
     }
 }
 
-/// Ends CEF, its pages closed, with its time in the log.
-fn shut_down(engine: &mut Engine, cef: Cef) {
+/// Ends CEF, its pages closed, with its time in the log, then starts deleting its records of the
+/// pages shown: what it gives hears when they are gone.
+fn shut_down(engine: &mut Engine, cef: Cef) -> Option<mpsc::Receiver<()>> {
     if let Some(summary) = engine.times.summary() {
         log::info!("{summary}");
     }
@@ -118,10 +131,33 @@ fn shut_down(engine: &mut Engine, cef: Cef) {
             log::info!("CefShutdown took {:?}", started.elapsed());
             // No page can be made in it any more.
             engine.popup_spare = None;
+            engine.profile.take().and_then(forget_records)
         }
         Err(cef) => {
             log::warn!("CefShutdown was not called, as a page is still open");
             engine.cef = Some(cef);
+            None
+        }
+    }
+}
+
+/// Deletes Chromium's own records of the pages shown from `profile`, which CEF no longer runs
+/// with, on a thread of its own; what is refused is logged. What it gives hears when it is done.
+fn forget_records(profile: PathBuf) -> Option<mpsc::Receiver<()>> {
+    let (done, forgotten) = mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("oso-browser-forget".into())
+        .spawn(move || {
+            if let Err(why) = super::profile::forget_records(&profile) {
+                log::warn!("{why}");
+            }
+            let _ = done.send(());
+        });
+    match spawned {
+        Ok(_) => Some(forgotten),
+        Err(e) => {
+            log::warn!("the browser's records are not deleted until its next start: {e}");
+            None
         }
     }
 }
