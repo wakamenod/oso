@@ -876,8 +876,10 @@ at most 1 MiB in all (Q5).
   changed`. As the person did not end it, the labels go, and the next key, meant for one, types
   nothing and says it again. A window with no label in it may change and the labels stay, as
   nothing under them did: a terminal, or a transcript streaming beside the text. `*Spaces*` holds
-  its spinner, its blink and its ages while labels show, as it may have some; a session's change
-  of state still draws it (amended 2026-11-30).
+  its spinner, its blink and its ages while a jump is under way, its string read or its labels
+  shown, as it may have some matches or labels: as avy's in Emacs, they stay put while it waits
+  for keys. A session's change of state still draws it (amended 2026-11-30, and 2026-12-06 for
+  the string read).
   While the string is still read, its matches are found again. `RET`, or the timer,
   labels what the last key found unless something changed since.
 - **The echo row** says `Jump: <string>`, `Jump to a line`, `Jump to a line's end` or `Jump to
