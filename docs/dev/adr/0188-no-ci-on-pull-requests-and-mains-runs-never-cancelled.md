@@ -1,6 +1,6 @@
 # 0188. No CI on pull requests, and main's runs never cancelled
 
-- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29)
+- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05)
 - Date: 2026-11-28
 
 ## Context
@@ -166,7 +166,9 @@ Measured on `main` that day: `perf.yml` takes about 42 minutes a run, `e2e-wayla
 on the self-hosted Mac (ADR 0166); only `just perf-remote` does, by hand, with its runners
 paused.
 
-- **`perf.yml` queues every run: `queue: max` with `cancel-in-progress: false`.** GitHub
+- **`perf.yml` queues every run: `queue: max` with `cancel-in-progress: false`.** Undone on
+  2026-12-05 by ADR 0046's "Perf on main: newest head only" amendment: the queue grew for
+  hours, and a newer push replaces a waiting run again. GitHub
   then keeps up to 100 runs waiting in the group, starts them first in, first out, and
   replaces none.
   - Each push to `main` is measured, against the push before it, so a regression names one

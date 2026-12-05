@@ -7,7 +7,8 @@
 # all the same, so a regression accepted on purpose fails once, not on every later run;
 # a failure on main or nightly also opens or updates the "Performance regression on main"
 # issue. A change to docs alone has no push run: it cannot change a result, and the
-# baseline stays the last run that has one.
+# baseline stays the last run that has one. A push whose run a newer push replaced while it
+# waited is not measured on its own: the newer run's result covers it.
 name: Perf
 
 on:
@@ -16,7 +17,8 @@ on:
     paths-ignore: ["docs/**"]
   schedule:
     # Nightly, 17:00 UTC. It measures only a head of main that no push run measured, as
-    # when one was cancelled by hand (ADR 0166, ADR 0188).
+    # when a newer push replaced its run, it was cancelled by hand, or a job got no runner
+    # (ADR 0046, ADR 0166, ADR 0188).
     - cron: "0 17 * * *"
   workflow_dispatch:
 
@@ -24,14 +26,13 @@ permissions:
   contents: read
 
 concurrency:
-  # No run is ever cancelled or replaced: each waits for the one before it in the group, first
-  # in, first out, up to 100 waiting (ADR 0188). So each push to main is measured, against the
-  # push before it, and the runs never overlap. The event is in the group, so a nightly run
-  # does not wait for a push's. GitHub refuses queue: max with cancel-in-progress: true, so a
-  # run started by hand on a branch waits for the branch's earlier one too.
+  # A running run is never cancelled, so a benchmark that started always ends and can become
+  # the baseline. One run waits behind it, and a newer push replaces the waiting one, so only
+  # main's newest head waits (ADR 0046, as amended 2026-12-05). A run of about 45 minutes per
+  # push piled up for hours when every push waited in line (queue: max). The runs never
+  # overlap. The event is in the group, so a nightly run does not wait for a push's.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
-  queue: max
 
 env:
   CARGO_TERM_COLOR: always
@@ -56,11 +57,22 @@ jobs:
           measure=true
           case "$GITHUB_EVENT_NAME" in
             schedule)
-              # A push run that finished, failed included, measured this head; a cancelled
-              # one did not.
-              done=$(gh api "repos/$GH_REPO/actions/workflows/perf.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=completed&per_page=20" \
-                --jq '[.workflow_runs[] | select(.conclusion == "success" or .conclusion == "failure")] | length')
-              [ "$done" -eq 0 ] || measure=false ;;
+              # A push run measured this head if each of its benchmark and build-time jobs
+              # ran to its end, a regression included. A replaced or cancelled run did not,
+              # nor did a job that got no runner (GitHub gives up on a hosted macOS runner
+              # after 15 minutes, and the run fails all the same) or ran out of time.
+              runs=$(gh api "repos/$GH_REPO/actions/workflows/perf.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=completed&per_page=20" \
+                --jq '.workflow_runs[].id')
+              for run in $runs; do
+                ended=$(gh api "repos/$GH_REPO/actions/runs/$run/jobs?per_page=50" \
+                  --jq '[.jobs[] | select(.name | test("^(benchmarks|build time) \\("))]
+                    | length > 0 and all(.conclusion == "success" or .conclusion == "failure")')
+                if [ "$ended" = true ]; then
+                  echo "measured by push run $run"
+                  measure=false
+                  break
+                fi
+              done ;;
           esac
           echo "measure=$measure" | tee -a "$GITHUB_OUTPUT"
 
@@ -76,7 +88,10 @@ jobs:
         # whose other jobs would add noise (ADR 0166).
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    # macOS needs about 48 minutes since the benchmarks passed again on 2026-12-04: a build
+    # of 12 to 16 and the harness about 1.15 times Linux's 27. At 45 it ran out of time on
+    # each run that got a runner (ADR 0046, as amended 2026-12-05).
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 60 || 45 }}
     permissions:
       contents: read
       # To read the baseline: the artifacts of earlier runs on main.
