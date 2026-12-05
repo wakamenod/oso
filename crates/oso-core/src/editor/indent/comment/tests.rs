@@ -407,3 +407,16 @@ proptest::proptest! {
         proptest::prop_assert_eq!(self::text(&editor, id), text);
     }
 }
+
+/// Org's `#+` lines are keywords and blocks, not comments, so Org has no markers yet: a toggle
+/// must not turn `#+begin_src` into `+begin_src` (ADR 0228).
+#[test]
+fn org_changes_nothing() {
+    let (mut editor, id) = shown_in(Mode::Org, "[#+begin_src sh\n#+end_src|\n", true);
+    assert_eq!(dwim(&mut editor), Err(CommentError::NoSyntax));
+    assert_eq!(
+        region(&mut editor, CommentAct::Comment),
+        Err(CommentError::NoSyntax)
+    );
+    assert_eq!(text(&editor, id), "#+begin_src sh\n#+end_src\n");
+}

@@ -88,6 +88,7 @@ pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Latex
 pub oso_core::buffer::Mode::Markdown
 pub oso_core::buffer::Mode::NativeSession
+pub oso_core::buffer::Mode::Org
 pub oso_core::buffer::Mode::Page
 pub oso_core::buffer::Mode::PageList
 pub oso_core::buffer::Mode::PageText
@@ -6406,6 +6407,90 @@ pub fn oso_core::motion::paragraph_bounds(&oso_core::display_map::DisplaySnapsho
 pub fn oso_core::motion::prev_cluster(&oso_core::display_map::DisplaySnapshot, usize) -> core::option::Option<usize>
 pub fn oso_core::motion::toggle_line_end(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, core::option::Option<&oso_core::syntax::Highlights>, &mut oso_core::motion::WalkBudget)
 pub fn oso_core::motion::toggle_line_start(&oso_core::display_map::DisplaySnapshot, &mut oso_core::selection::Selection, isize, &mut oso_core::motion::WalkBudget)
+pub mod oso_core::org
+pub enum oso_core::org::Element
+pub oso_core::org::Element::BlockBegin
+pub oso_core::org::Element::BlockEnd
+pub oso_core::org::Element::Comment
+pub oso_core::org::Element::DrawerBegin
+pub oso_core::org::Element::DrawerEnd
+pub oso_core::org::Element::Heading
+pub oso_core::org::Element::Heading::level: usize
+pub oso_core::org::Element::Heading::tags: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::org::Element::Heading::todo: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::org::Element::Keyword
+pub oso_core::org::Element::ListItem
+pub oso_core::org::Element::Property
+pub oso_core::org::Element::TableRow
+pub oso_core::org::Element::Text
+impl core::clone::Clone for oso_core::org::Element
+pub fn oso_core::org::Element::clone(&self) -> oso_core::org::Element
+impl core::cmp::Eq for oso_core::org::Element
+impl core::cmp::PartialEq for oso_core::org::Element
+pub fn oso_core::org::Element::eq(&self, &oso_core::org::Element) -> bool
+impl core::fmt::Debug for oso_core::org::Element
+pub fn oso_core::org::Element::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Element
+pub enum oso_core::org::Inline
+pub oso_core::org::Inline::Code
+pub oso_core::org::Inline::Emphasis
+pub oso_core::org::Inline::Link
+pub oso_core::org::Inline::Link::description: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::org::Inline::Link::target: core::ops::range::Range<usize>
+pub oso_core::org::Inline::Strike
+pub oso_core::org::Inline::Strong
+pub oso_core::org::Inline::Underline
+pub oso_core::org::Inline::Verbatim
+impl core::clone::Clone for oso_core::org::Inline
+pub fn oso_core::org::Inline::clone(&self) -> oso_core::org::Inline
+impl core::cmp::Eq for oso_core::org::Inline
+impl core::cmp::PartialEq for oso_core::org::Inline
+pub fn oso_core::org::Inline::eq(&self, &oso_core::org::Inline) -> bool
+impl core::fmt::Debug for oso_core::org::Inline
+pub fn oso_core::org::Inline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Inline
+pub struct oso_core::org::Headline
+pub oso_core::org::Headline::level: usize
+pub oso_core::org::Headline::line: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::org::Headline
+pub fn oso_core::org::Headline::clone(&self) -> oso_core::org::Headline
+impl core::cmp::Eq for oso_core::org::Headline
+impl core::cmp::PartialEq for oso_core::org::Headline
+pub fn oso_core::org::Headline::eq(&self, &oso_core::org::Headline) -> bool
+impl core::fmt::Debug for oso_core::org::Headline
+pub fn oso_core::org::Headline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Headline
+pub struct oso_core::org::Outline
+pub oso_core::org::Outline::drawers: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Outline::headings: alloc::vec::Vec<oso_core::org::Headline>
+pub oso_core::org::Outline::src_blocks: alloc::vec::Vec<oso_core::org::SrcBlock>
+impl oso_core::org::Outline
+pub fn oso_core::org::Outline::new(&oso_core::rope::Rope) -> Self
+impl core::clone::Clone for oso_core::org::Outline
+pub fn oso_core::org::Outline::clone(&self) -> oso_core::org::Outline
+impl core::cmp::Eq for oso_core::org::Outline
+impl core::cmp::PartialEq for oso_core::org::Outline
+pub fn oso_core::org::Outline::eq(&self, &oso_core::org::Outline) -> bool
+impl core::default::Default for oso_core::org::Outline
+pub fn oso_core::org::Outline::default() -> oso_core::org::Outline
+impl core::fmt::Debug for oso_core::org::Outline
+pub fn oso_core::org::Outline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Outline
+pub struct oso_core::org::SrcBlock
+pub oso_core::org::SrcBlock::body: core::ops::range::Range<usize>
+pub oso_core::org::SrcBlock::language: core::option::Option<core::ops::range::Range<usize>>
+pub oso_core::org::SrcBlock::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::org::SrcBlock
+pub fn oso_core::org::SrcBlock::clone(&self) -> oso_core::org::SrcBlock
+impl core::cmp::Eq for oso_core::org::SrcBlock
+impl core::cmp::PartialEq for oso_core::org::SrcBlock
+pub fn oso_core::org::SrcBlock::eq(&self, &oso_core::org::SrcBlock) -> bool
+impl core::fmt::Debug for oso_core::org::SrcBlock
+pub fn oso_core::org::SrcBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::SrcBlock
+pub const oso_core::org::MAX_SRC_BYTES: usize
+pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
+pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_
 pub mod oso_core::project
 pub enum oso_core::project::DirIdentity
 pub oso_core::project::DirIdentity::Device

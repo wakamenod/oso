@@ -319,6 +319,51 @@ Approved by the author as written (2026-12-05).
 
 No new crate or crate edge. The new public module `org` is decided here (ADR 0038).
 
+#### Step 2 as built: the shapes of `org`
+
+The items above left their types open; step 2 gave them these, approved through the
+orchestrator (2026-12-05). Offsets are bytes; those of `Element` and `Outline` are in the rope.
+
+- `MAX_SRC_BYTES: usize = 64 * 1024`.
+- `Element::Heading { level: usize, todo: Option<Range<usize>>, tags: Option<Range<usize>> }`:
+  `todo` is Org's default `TODO` or `DONE` (`#+TODO` lines are not read), and `tags` the
+  `:a:b:` at the line's end, colons included. The other variants hold nothing.
+- `lines(&Rope, Range<usize>) -> impl Iterator<Item = (Range<usize>, Element)>`: each line once,
+  without its line break. The line the range starts in is read as outside every block and
+  drawer; from there a line's kind depends only on the text, as the ends of blocks and drawers
+  are looked for past the range, up to the next heading. A block or drawer with no end before
+  the next heading, or before the end of the block it is in, is text, as in Org. Src, example,
+  export, comment and verse blocks hold text lines; other blocks hold Org. A drawer holds no
+  drawer, and `:PROPERTIES:` holds `Property` lines.
+- `inline(&str) -> Vec<(Range<usize>, Inline)>`, ranges in the line, markers and brackets
+  included, in the order spans start; `Inline` is `Strong`, `Emphasis`, `Underline`, `Strike`,
+  `Verbatim`, `Code` or `Link { target: Range<usize>, description: Option<Range<usize>> }`.
+  Emphasis follows Org's rules for what may come before and after a marker. Spans of emphasis
+  may hold others; verbatim, code and links hold none. Links are `[[target]]`,
+  `[[target][description]]` and plain `http://` and `https://` addresses.
+- `Outline { headings: Vec<Headline>, src_blocks: Vec<SrcBlock>, drawers: Vec<Range<usize>> }`
+  from `Outline::new(&Rope)`, with `Headline { line: Range<usize>, level: usize }` and
+  `SrcBlock { range, body, language: Option<Range<usize>> }`. A `SrcBlock`'s `range` runs from
+  its `#+begin_src` line's start to its `#+end_src` line's end, which is what `MAX_SRC_BYTES`
+  measures. `body` is the lines between, and `language` the word after `#+begin_src`.
+- Only `Mode::Org` (`.org`, ignoring ASCII case) came with this step. `Mode::EmacsLisp` and
+  `Mode::Lua` come with their grammars in step 8. Until step 3, an Org buffer is not
+  highlighted. It indents as Fundamental does and pairs quotes as prose. It has no comment markers yet:
+  Org's comment is `# ` or a `#` alone, and a plain `#` marker would read `#+` keyword and
+  block lines as comments and uncomment them. Commenting needs two things ADR 0224's comments
+  lack: a marker that requires the space after it, and an `M-;` that comments whole lines, as
+  Org has no comment at a line's end. Both are left for later.
+- Every function is linear in the text. Each search for an end reads on from where the last
+  one stopped, through an index of the closing lines and headings it passed. A line's markup
+  is found by a cursor per marker that only moves forward. The tests count this work rather
+  than time it: a 10 MB line, 100,000 stars, 100,000 unclosed blocks of one name and of
+  distinct names, nested blocks, a million bullets, and random text.
+- For step 3: one `lines` call reads on to the next heading for a block's end, or to the end of
+  a text with none, so the worker must not call it once a piece over a document without headings.
+  It reads a document's blocks from one `Outline` a revision, or a whole pass. The index of
+  ends it keeps is a few times the size of the text it read. A line's `inline` spans can number
+  one every few bytes, which the 16 KiB line rule bounds.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run
