@@ -34,7 +34,9 @@ use oso_core::window::{Screen, Window, WindowId};
 use serde_json::{Value, json};
 
 use super::Reply;
+pub use folds::{fold, unfold};
 
+mod folds;
 mod popup;
 mod rings;
 mod syntax;
@@ -128,6 +130,7 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
         });
         state["scroll"] = scroll_state(window, &display);
     }
+    state["folds"] = folds::folds_state(editor);
     if !shows_secret && !editor.echo_withheld() {
         let mut status = Status::default();
         editor.status_into(editor.tiled().0.id(), &mut status);
@@ -792,6 +795,7 @@ mod tests {
                 "undoing": null,
                 "macro": { "recording": false, "replaying": false },
                 "surface": { "width": 800, "height": 600 },
+                "folds": { "shown": [], "truncated": false },
             })
         );
         let pending: KeySequence = "C-x 4".parse().unwrap();

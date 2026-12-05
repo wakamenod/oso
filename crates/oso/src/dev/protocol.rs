@@ -53,10 +53,12 @@ pub const MAX_DEV_MESSAGE: usize = 1024;
 pub use crate::carry::Reply;
 pub use clipboard::ClipboardOp;
 use clipboard::parse_clipboard;
+use folds::parse_fold;
 pub use native_keys::{Native, NativeKey};
 use native_keys::{parse_native_click, parse_native_keys};
 
 mod clipboard;
+mod folds;
 mod native_keys;
 
 /// A method and its parsed parameters.
@@ -83,6 +85,14 @@ pub enum UiOp {
     RunCommand { name: String, arg: Option<isize> },
     /// Show a buffer in the selected window.
     ShowBuffer(u64),
+    /// Hide ranges of the selected window's buffer behind a placeholder, one after the other,
+    /// as an Org command will (ADR 0229).
+    Fold {
+        ranges: Vec<Range<usize>>,
+        placeholder: String,
+    },
+    /// Show the outermost folds of the selected window's buffer that meet a range.
+    Unfold { start: usize, end: usize },
     /// A request of a restart, as `oso-restart`'s pair asks it too (ADR 0120, step 11; ADR
     /// 0133): `check-handover`, `export-state`, `hand-over-terminals`, `import-terminals`,
     /// `import-state`, `export-text` and `import-text`.
@@ -205,6 +215,7 @@ pub fn parse(line: &str) -> Result<Request, BadRequest> {
             rows: parse_size(params, "get-text", "rows").map_err(|m| bad(&id, m))?,
         },
         "show-buffer" => UiOp::ShowBuffer(parse_buffer(params).map_err(|m| bad(&id, m))?),
+        "fold" | "unfold" => parse_fold(method, params).map_err(|m| bad(&id, m))?,
         "check-handover" => UiOp::Restart(Op::CheckHandover {
             terminals: carry::terminals::asked(params).map_err(|m| bad(&id, m))?,
         }),
@@ -557,7 +568,11 @@ fn parse_mouse(params: &Map<String, Value>) -> Result<UiOp, String> {
 }
 
 /// A required parameter that is a non-negative integer.
-fn parse_size(params: &Map<String, Value>, method: &str, name: &str) -> Result<usize, String> {
+pub(super) fn parse_size(
+    params: &Map<String, Value>,
+    method: &str,
+    name: &str,
+) -> Result<usize, String> {
     params
         .get(name)
         .and_then(Value::as_u64)
@@ -1022,6 +1037,76 @@ mod tests {
             Method::Ui(UiOp::ShowBuffer(3))
         );
         assert!(error(&line("show-buffer", "{}")).1.contains("\"buffer\""));
+    }
+
+    #[test]
+    fn parses_fold_and_unfold() {
+        let line =
+            |method: &str, params: &str| format!(r#"{{"method": "{method}", "params": {params}}}"#);
+        let fold = |start, end, placeholder: &str| {
+            Method::Ui(UiOp::Fold {
+                ranges: std::iter::once(start..end).collect(),
+                placeholder: placeholder.into(),
+            })
+        };
+        assert_eq!(
+            parsed(&line(
+                "fold",
+                r#"{"start": 3, "end": 9, "placeholder": " ▼"}"#
+            ))
+            .method,
+            fold(3, 9, " ▼")
+        );
+        // Emacs's ellipsis when none is given, or null, as `oso ctl` sends it.
+        assert_eq!(
+            parsed(&line("fold", r#"{"start": 3, "end": 9}"#)).method,
+            fold(3, 9, "...")
+        );
+        assert_eq!(
+            parsed(&line(
+                "fold",
+                r#"{"start": 3, "end": 9, "placeholder": null}"#
+            ))
+            .method,
+            fold(3, 9, "...")
+        );
+        assert_eq!(
+            parsed(&line(
+                "unfold",
+                r#"{"start": 4, "end": 4, "placeholder": null}"#
+            ))
+            .method,
+            Method::Ui(UiOp::Unfold { start: 4, end: 4 })
+        );
+        assert_eq!(
+            parsed(&line("fold", r#"{"ranges": [[3, 9], [12, 20]]}"#)).method,
+            Method::Ui(UiOp::Fold {
+                ranges: vec![3..9, 12..20],
+                placeholder: "...".into(),
+            })
+        );
+        for ranges in ["[[3]]", "[[3, -1]]", "[3, 9]", "{}"] {
+            let params = format!(r#"{{"ranges": {ranges}}}"#);
+            assert!(
+                error(&line("fold", &params)).1.contains("ranges"),
+                "{ranges}"
+            );
+        }
+        let many = vec!["[0, 1]"; super::folds::MAX_FOLD_RANGES + 1].join(",");
+        let many = format!(r#"{{"ranges": [{many}]}}"#);
+        assert!(error(&line("fold", &many)).1.contains("at most"));
+        assert!(error(&line("fold", r#"{"end": 9}"#)).1.contains("start"));
+        assert!(
+            error(&line("unfold", r#"{"start": -1, "end": 9}"#))
+                .1
+                .contains("start")
+        );
+        assert!(error(&line("unfold", r#"{"start": 1}"#)).1.contains("end"));
+        assert!(
+            error(&line("fold", r#"{"start": 1, "end": 2, "placeholder": 3}"#))
+                .1
+                .contains("placeholder")
+        );
     }
 
     #[test]

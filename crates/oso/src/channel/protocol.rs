@@ -585,6 +585,8 @@ mod tests {
             "get-text",
             "run-command",
             "show-buffer",
+            "fold",
+            "unfold",
             "check-handover",
             "export-state",
             "import-state",
