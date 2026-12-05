@@ -443,6 +443,12 @@ the dev control socket ([ADR 0023](adr/0023-control-socket-protocol-and-restart.
 - `get-text` reads whole rows, up to 512 KiB and 10,000 rows, and fails clearly
   past that.
 - `show-buffer` shows a buffer by id, until `switch-to-buffer` arrives in M2.
+- `fold` hides `start..end` of the selected window's buffer, or each pair of `ranges`, behind
+  `placeholder` (`...` if none is given), and `unfold` shows the outermost folds that meet
+  `start..end` ([ADR 0229](adr/0229-folding.md)); neither takes a buffer that may hold
+  secrets. `get-state`'s `folds` lists the outermost folds in the window's view, by offsets,
+  buffer lines and placeholder, at most 256 of them; it is null for such a buffer. The agent
+  channel has neither.
 - `dev-panic` panics on the UI thread outside the command boundary, and `dev-end-unasked` ends the event loop with nobody having agreed to it. The command `dev-panic`
   panics under the boundary. Each panic's message quotes the buffer's text, to show that it goes nowhere
   ([ADR 0062](adr/0062-emergency-save-and-the-panic-hook.md)). `--emergency-dir DIR`, as a dev build's first argument, sends the copies elsewhere, and the harness always passes it.
@@ -537,6 +543,7 @@ OS and architecture. Nothing is built or installed there.
 | `win16_key_p99_ms`, `win16_type_p99_ms`, `win16_other_p99_ms` | then with sixteen windows on the file, four columns of four, and the `o` of `C-x o` round them, paced after the prefix's frame as any key, in the same process; gated as the keys and typing with one window, `C-x o` as a key (ADR 0112, ADR 0123) | 5, 200 keys each, and 96 for `C-x o` |
 | `syntax_type_p99_ms`, `syntax_prepare_p99_ms` | typing in the middle of a large Rust file once highlighting has reported, to the frames that draw it, and those frames' preparation; the same with `global-font-lock-mode` off, as `syntax_off_*`, is reported only (ADR 0111) | 5, 400 keys each |
 | `indent_ret_p99_ms` | `RET` in the same file, each new line indented by Rust's rules, to the frame that draws it; gated as typing (ADR 0115, ADR 0123) | 5, 400 keys each |
+| `fold_keys_p99_ms`, `fold_type_p99_ms`, `fold_wrap_keys_p99_ms`, `fold_wrap_type_p99_ms`, `fold_all_ms`, `fold_unfold_ms`, `fold_wrap_all_ms`, `fold_wrap_unfold_ms` | a file of 100,000 headings, each body folded through `fold` in batches of 20,000: keys that scroll and step over the folds, then typing at the start of the middle heading, to the frames that draw them, without wrap and then wrapped, each in a new process; the keys and typing are held to the 8 ms budget on a real GPU and otherwise reported only until six runs on `main` set their thresholds, and the time to fold the buffer and to show it all again, from the requests to their answers, is reported only (ADR 0229) | 5, 200 keys each |
 | `lsp_type_median_ms`, `lsp_type_p99_ms`, `lsp_diag_type_p99_ms`, `lsp_diag_cursors_type_p99_ms`, `lsp_report_type_p99_ms`, `lsp_complete_ms`, `lsp_narrow_p99_ms` | typing in the middle of a 2000-line Rust file of a trusted project with the dev-only fake server as rust-analyzer: with the server attached, with 2000 diagnostics at one cursor and then at 1000 from `edit-lines`, and with a new 2000-entry report after each change, to the frames that draw it; then `C-M-i` to a popup of 5000 items, polled every 2 ms, and typing that narrows it; Unix only, and skipped without a fake server built beside oso; reported only (ADR 0138) | 2, 200 keys each |
 | `open_first_screen_ms`, `open_full_load_ms` | opening 100 MB with the window up, to a complete screen and to all of it loaded | 5 |
 | `big_*`, `line_*` | a 1 GB file and a 10 MB line: keys during and after loading, an unbound key's trip through the UI thread, typing and `DEL` in the middle of the file and near the end of the line, and edits without a window | 3, 160 keys each |

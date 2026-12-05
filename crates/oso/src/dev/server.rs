@@ -312,6 +312,8 @@ mod tests {
             | UiOp::Wheel { .. }
             | UiOp::Mouse { .. }
             | UiOp::Focus(_)
+            | UiOp::Fold { .. }
+            | UiOp::Unfold { .. }
             | UiOp::WindowFocus
             | UiOp::InputSource { .. }
             | UiOp::PostNative(_)

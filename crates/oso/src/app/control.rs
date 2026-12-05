@@ -111,12 +111,8 @@ impl App {
                 self.apply(event_loop, effects);
                 result.map(|()| json!({ "command": name }))
             }
-            dev::UiOp::ShowBuffer(buffer) => {
-                let result = dev::show_buffer(&mut self.editor, buffer);
-                if result.is_ok() {
-                    self.request_redraw();
-                }
-                result
+            op @ (dev::UiOp::ShowBuffer(_) | dev::UiOp::Fold { .. } | dev::UiOp::Unfold { .. }) => {
+                self.dev_show(op)
             }
             dev::UiOp::Screenshot => {
                 self.take_screenshot(reply);
@@ -416,6 +412,24 @@ impl App {
     /// one from the window may (ADR 0182).
     fn dev_keys_dropped(&mut self, keys: &[oso_core::key::KeyPress]) -> bool {
         (keys.first()).is_some_and(|&key| self.typed_as_point_came(Typing::Key(key)))
+    }
+
+    /// What changes what the selected window shows: `show-buffer`, and `fold` and `unfold` on
+    /// its buffer (ADR 0229). A frame shows what it did.
+    fn dev_show(&mut self, op: dev::UiOp) -> dev::Reply {
+        let result = match op {
+            dev::UiOp::ShowBuffer(buffer) => dev::show_buffer(&mut self.editor, buffer),
+            dev::UiOp::Fold {
+                ranges,
+                placeholder,
+            } => dev::fold(&mut self.editor, ranges, &placeholder),
+            dev::UiOp::Unfold { start, end } => dev::unfold(&mut self.editor, start, end),
+            _ => return Err("not an op on what the window shows".into()),
+        };
+        if result.is_ok() {
+            self.request_redraw();
+        }
+        result
     }
 
     /// Takes the keyboard's focus or loses it, as the window's focus event would: only
