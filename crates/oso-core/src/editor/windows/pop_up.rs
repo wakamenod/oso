@@ -2,8 +2,9 @@
 //! Emacs's `dired-mark-pop-up` shows the files marked (ADR 0228, step 6): as tall as the list,
 //! taken from the selected window alone, which stays selected, and gone when the question ends,
 //! the tree put back as it was before. With no room to split, the list goes where Emacs's
-//! `display-buffer` puts it then: the window below, else the window used least recently, else
-//! the selected one itself, whose buffer, point and scroll come back after.
+//! `display-buffer` puts it then (`places`): the window below; a window split off another;
+//! else the window used least recently, the selected one among them, whose buffer, point and
+//! scroll come back after.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window. The host keeps the pop-up
 //! while its question is open; this splits the window and puts the tree back.
@@ -12,9 +13,11 @@ use std::fmt;
 
 use super::super::Editor;
 use crate::buffer::BufferId;
-use crate::frame::{Side, Splits, TooSmall};
+use crate::frame::{Splits, TooSmall};
 use crate::selection::SelectionSet;
 use crate::window::{Scroll, WindowId};
+
+mod places;
 
 /// A window popped up by [`Editor::pop_up_below`], for [`Editor::close_pop_up`].
 pub struct PopUp {
@@ -56,9 +59,11 @@ impl Editor {
     /// and the order of the buffers stays as it is. Ends isearch.
     ///
     /// With no room for it, `buffer` goes where Emacs's `display-buffer-below-selected` and the
-    /// fallback after it put it: in the window below the selected one, else in the tree's window
-    /// used least recently, else in the selected window. A window of a pair, the side window
-    /// and docked ones are never taken (ADR 0121, ADR 0122, ADR 0170).
+    /// fallback after it put it: in the window below the selected one; else in a new window
+    /// split off the largest window, or else off the one used least recently, as
+    /// `split-window-sensibly` splits one with 80 rows or 160 columns; else in the window used
+    /// least recently, one as wide as the tree first, the selected one last. A window of a
+    /// pair, the side window and docked ones are never taken (ADR 0121, ADR 0122, ADR 0170).
     ///
     /// # Errors
     ///
@@ -67,19 +72,33 @@ impl Editor {
         if self.buffer(buffer).is_none() {
             return Err(TooSmall);
         }
-        let at = self.tree_index();
-        let from = self.windows[at].id();
+        let cells = rows.saturating_add(1);
+        let from = self.tree_id();
         let window = WindowId::new(self.next_window);
         self.set_split_gutter();
         let mut splits = self.splits.clone();
-        if splits
-            .split_below(from, window, rows.saturating_add(1), &self.frame)
-            .is_err()
-        {
-            return self.pop_up_reused(buffer);
+        if splits.split_below(from, window, cells, &self.frame).is_ok() {
+            return Ok(self.take_pop_up(splits, from, buffer));
         }
+        if let Some(below) = self.pop_up_window_below() {
+            return self.pop_up_reused(below, buffer);
+        }
+        let split_off = [self.pop_up_largest(), self.pop_up_least_recent()];
+        for at in split_off.into_iter().flatten() {
+            if let Some(splits) = self.split_sensibly(at, window, cells) {
+                return Ok(self.take_pop_up(splits, at, buffer));
+            }
+        }
+        let some = self.pop_up_least_recent().ok_or(TooSmall)?;
+        self.pop_up_reused(some, buffer)
+    }
+
+    /// Takes `splits`, which hold the next new window split off `from`, and shows `buffer` there.
+    fn take_pop_up(&mut self, splits: Splits, from: WindowId, buffer: BufferId) -> PopUp {
+        let window = WindowId::new(self.next_window);
         self.isearch_exit();
         let before = std::mem::replace(&mut self.splits, splits);
+        let at = self.window_index(from).unwrap_or_else(|| self.tree_index());
         let scroll = self.windows[at].scroll();
         self.next_window += 1;
         self.add_split_off(at, window);
@@ -88,7 +107,7 @@ impl Editor {
             self.window_moves_on();
             self.window_shows_unrecorded(index, buffer);
         }
-        Ok(PopUp {
+        PopUp {
             window,
             list: buffer,
             how: How::Split {
@@ -96,12 +115,11 @@ impl Editor {
                 from,
                 scroll,
             },
-        })
+        }
     }
 
-    /// Shows `buffer` in the window [`Editor::pop_up_below`] takes when it cannot split one.
-    fn pop_up_reused(&mut self, buffer: BufferId) -> Result<PopUp, TooSmall> {
-        let window = self.reused_window().ok_or(TooSmall)?;
+    /// Shows `buffer` in `window`, there already, keeping what it showed to put back.
+    fn pop_up_reused(&mut self, window: WindowId, buffer: BufferId) -> Result<PopUp, TooSmall> {
         let index = self.window_index(window).ok_or(TooSmall)?;
         let shown = &self.windows[index];
         let how = How::Reused {
@@ -117,29 +135,6 @@ impl Editor {
             list: buffer,
             how,
         })
-    }
-
-    /// The window below the selected one, else the tree's window used least recently but the
-    /// selected one, else the selected one, as Emacs's `window-in-direction`, then
-    /// `display-buffer-use-some-window`, then the only window take them: one with cells, in
-    /// the tree, in no pair, neither the side window nor docked.
-    fn reused_window(&self) -> Option<WindowId> {
-        let me = self.tree_id();
-        let side = self.side_window();
-        let takes = |id: WindowId| {
-            self.splits.contains(id)
-                && Some(id) != side
-                && !self.is_docked(id)
-                && self.pair_of(id).is_none()
-                && (self.frame.regions(id)).is_some_and(crate::frame::WindowRegions::has_cells)
-        };
-        let column = self.frame.regions(me).map(|regions| regions.text.column)?;
-        let below = (self.frame.neighbour(me, Side::Down, column)).filter(|id| takes(*id));
-        let least_recent =
-            || (self.recent.iter().rev().copied()).find(|id| *id != me && takes(*id));
-        below
-            .or_else(least_recent)
-            .or_else(|| takes(me).then_some(me))
     }
 
     /// Takes `pop_up`'s window away, and puts the tree back as it was before it, every window

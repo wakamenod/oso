@@ -692,13 +692,19 @@ Approved through the orchestrator (2026-12-05).
   was, every window's cells and the selected one's scroll with it, as `quit-restore-window`
   puts it back; if the windows changed meanwhile, only the list's window goes. With no room
   to split the selected window, the list goes where Emacs's `display-buffer` puts it then, as
-  probed in frames of 6 and 10 lines: the window below the selected one, else the window used
-  least recently, else the selected window itself when it is alone; that window shows its
-  buffer again with its point and scroll once the question ends. A window of a pair, the side
-  window and docked ones are never taken. Only when no window can show the list is nothing
-  asked: `Not tangled: no window can list the targets`, as the person must see what they say
-  yes to. Emacs's `split-window-sensibly` fallback, which splits the largest window of 80 rows
-  or 160 columns, is not followed. A restart while the question is open carries the list's
+  probed in frames of 6, 10, 30 and 100 lines and of 80, 170 and 200 columns: the window below
+  the selected one; else a new window split off the largest window, or else off the one used
+  least recently, as `split-window-sensibly` splits one, below it and fitted if it has 80 rows
+  (`split-height-threshold`), at its right and half as wide if it has 160 columns
+  (`split-width-threshold`), at its right first when the frame is wider than it is tall, a
+  cell counted half as wide as it is tall (`split-window-preferred-direction`'s `longest`);
+  else the window used least recently, one as wide as the tree first and the selected one
+  last, as `get-lru-window` picks it. A window shown in place shows its buffer again with its
+  point and scroll once the question ends; Emacs's `even-window-sizes`, which may even the
+  heights of a window shown in place and the selected one, is not followed, so no window
+  changes size. A window of a pair, the side window and docked ones are never taken. Only
+  when no window can show the list is nothing asked: `Not tangled: no window can list the
+  targets`, as the person must see what they say yes to. A restart while the question is open carries the list's
   window as a stand-in, as any internal buffer's window, so the new instance has one window
   more. Its `y` runs the internal `org-babel-tangle-confirmed` (`Person`, only when the
   question confirmed it). A tangle asked while another prompt is open writes nothing and says `Not
