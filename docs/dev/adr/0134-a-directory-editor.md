@@ -219,6 +219,7 @@ A mock at 80 columns, with details shown:
 | `o` | `dired-find-file-other-window` | |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
+| `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
 | `g` | `revert-buffer` | lists again |
 | `q` | `quit-window` | |
 | `m` / `u` / `DEL` | `dired-mark` / `dired-unmark` / `dired-unmark-backward` | |

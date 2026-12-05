@@ -251,3 +251,62 @@ fn the_operations_are_the_persons() {
         );
     }
 }
+
+/// Runs `name` with `answer` read in its prompt, and what it said if it failed.
+fn answered(editor: &mut Editor, name: &str, answer: &str) -> Result<(), String> {
+    use oso_core::command::{Ctx, ExecuteError, Invocation};
+    let registry = crate::commands::registry();
+    let id = registry.lookup(name).unwrap();
+    let invocation = Invocation {
+        answer: Some(answer),
+        ..Invocation::default()
+    };
+    let mut ctx = Ctx::invoked(editor, invocation);
+    (registry.execute(id, &mut ctx, Args::NONE)).map_err(|e| match e {
+        ExecuteError::Failed { error, .. } => error.message().to_owned(),
+        other => panic!("{other}"),
+    })
+}
+
+#[test]
+fn j_sets_the_mark_where_point_was_and_asks_the_host_for_the_path_read() {
+    let (mut editor, id) = listed();
+    let at = cursor(&editor);
+    assert!(answered(&mut editor, "dired-goto-file", "/tmp/d/b.md").is_ok());
+    assert_eq!(editor.window().selections.primary().mark, Some(at));
+    // Point moves once the host finds the row, which is its.
+    assert_eq!(cursor(&editor), at);
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::Goto {
+            buffer: id,
+            path: PathBuf::from("/tmp/d/b.md")
+        }]
+    );
+}
+
+#[test]
+fn j_outside_a_listing_sets_no_mark_and_asks_nothing() {
+    let mut editor = editor("text");
+    let result = answered(&mut editor, "dired-goto-file", "/tmp/d/b.md");
+    assert_eq!(result.unwrap_err(), "Not in a directory listing");
+    assert_eq!(editor.window().selections.primary().mark, None);
+    assert!(editor.take_listing_requests().is_empty());
+}
+
+#[test]
+fn j_is_bound_in_a_listing_and_reads_a_path_as_emacs_does() {
+    assert!(super::KEYS.contains(&("j", "dired-goto-file")));
+    let registry = crate::commands::registry();
+    let command = registry
+        .get(registry.lookup("dired-goto-file").unwrap())
+        .unwrap();
+    assert_eq!(
+        command.args,
+        oso_core::command::ArgSpec::File {
+            prompt: "Goto file:",
+            history: "file"
+        }
+    );
+    assert_eq!(command.reach, oso_core::command::Reach::Look);
+}

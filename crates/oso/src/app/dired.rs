@@ -122,6 +122,7 @@ impl App {
                     other_window,
                 } => self.visit_listed_row(buffer, line, other_window),
                 ListingRequest::Up { buffer } => self.list_dir_above(buffer),
+                ListingRequest::Goto { buffer, path } => self.goto_listed_file(buffer, &path),
                 ListingRequest::Revert { buffer } => self.list_again(buffer),
                 ListingRequest::CopyNames {
                     buffer,
@@ -275,6 +276,37 @@ impl App {
         self.serve_files();
     }
 
+    /// Moves the selected window's cursors to the name of the row that names `path`, as dired's
+    /// `j` does: an entry of the directory listed, spelled as its row's name is, relative to the
+    /// directory or absolute. Any other path, as one in a directory below or `.`, moves nothing
+    /// and says nothing, as in Emacs.
+    fn goto_listed_file(&mut self, buffer: BufferId, path: &Path) {
+        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
+            return;
+        };
+        if listing.rows_of != listing.directory {
+            return self.editor.message("Still listing the directory");
+        }
+        let Some(index) = entry_named(&listing.directory, &listing.rows, path) else {
+            return;
+        };
+        let line = listing.header_lines + index;
+        let (Some(record), Some(shown)) = (self.editor.listing(buffer), self.editor.buffer(buffer))
+        else {
+            return;
+        };
+        let offset = record.name_start(shown.text(), line);
+        let (window, _) = self.editor.current_mut();
+        if window.buffer() != buffer {
+            return;
+        }
+        let _ = window.selections.update(|selection| {
+            selection.cursor = offset;
+            selection.goal = None;
+            Ok::<(), ()>(())
+        });
+    }
+
     /// Selects the next tiled window, splitting the frame when it has one.
     fn select_window_for_row(&mut self) {
         if let Err(error) = self
@@ -396,6 +428,18 @@ impl App {
             self.editor.message(text);
         }
     }
+}
+
+/// The index of the row of `rows`, a listing of `directory`, that names `path`, made absolute
+/// from `directory` and cleaned by its words, as Emacs's `expand-file-name` does: an entry of
+/// `directory` whose name is spelled as the row's, case and all. `.`, `..` and a path in a
+/// directory below name none.
+fn entry_named(directory: &Path, rows: &[Row], path: &Path) -> Option<usize> {
+    let path = lexically_clean(path, directory);
+    if path.parent()? != directory {
+        return None;
+    }
+    dired::position_of_name(rows, path.file_name()?)
 }
 
 /// `directory` made absolute from `start` and cleaned by its words: `.` dropped and `..` taking

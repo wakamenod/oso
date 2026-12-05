@@ -2285,6 +2285,9 @@ pub oso_core::editor::ListingRequest::Delete
 pub oso_core::editor::ListingRequest::Delete::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Delete::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::DeleteConfirmed
+pub oso_core::editor::ListingRequest::Goto
+pub oso_core::editor::ListingRequest::Goto::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Goto::path: std::path::PathBuf
 pub oso_core::editor::ListingRequest::Mark
 pub oso_core::editor::ListingRequest::Mark::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mark::lines: alloc::vec::Vec<usize>

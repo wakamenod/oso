@@ -120,6 +120,9 @@ pub enum ListingRequest {
     },
     /// List the directory above in place of the listing, with point on the one left.
     Up { buffer: BufferId },
+    /// Move the selected window's point to the name of the row that names `path`, an entry of
+    /// the directory listed (`j`); any other path leaves point where it is.
+    Goto { buffer: BufferId, path: PathBuf },
     /// List the directory again: `g`.
     Revert { buffer: BufferId },
     /// Copy the names of the rows at `lines` to the kill ring, or their absolute paths.
