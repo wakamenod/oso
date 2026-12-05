@@ -77,7 +77,7 @@ fn a_removal_stopped_before_git_runs_removes_nothing() {
 fn a_removal_stopped_while_git_runs_ends_at_once() {
     let s = Scratch::new("stop-in-git");
     let [one] = merged(&s, ["one"]);
-    let slow = slowed(&s, &[&one], 8);
+    let (slow, _release) = slowed(&s, &[&one]);
     let (jobs, got) = jobs(&s);
     jobs.remove(
         1,
@@ -108,7 +108,7 @@ fn a_removal_stopped_while_git_runs_ends_at_once() {
         Report::Removed { result, .. } => assert_eq!(result, Err(STOPPED_IN_GIT.into())),
         other => panic!("{other:?}"),
     }
-    // `SIGTERM` ended git and its 8 s filter at once, not after the 5 s grace.
+    // `SIGTERM` ended git and its filter, which waits 20 s, at once, not after the 5 s grace.
     assert!(
         stopped.elapsed() < Duration::from_secs(4),
         "{:?}",

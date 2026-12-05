@@ -348,21 +348,25 @@ pub(super) fn merged<const N: usize>(s: &Scratch, names: [&str; N]) -> [PathBuf;
     made
 }
 
-/// Makes git's own clean check before it deletes in `worktrees` take `secs` seconds, once the
-/// file it returns exists: it re-reads a.txt through a filter, which makes `slow-running`
-/// beside it as it starts to wait. The checks before stay fast.
-pub(super) fn slowed(s: &Scratch, worktrees: &[&Path], secs: u32) -> PathBuf {
+/// Makes git's own clean check before it deletes in `worktrees` wait, once the first file it
+/// returns exists, until the second does, or 20 s at least have passed: it re-reads a.txt
+/// through a filter, which makes `slow-running` beside the first as it starts to wait. The
+/// checks before stay fast.
+pub(super) fn slowed(s: &Scratch, worktrees: &[&Path]) -> (PathBuf, PathBuf) {
     let slow = s.dir.join("slow");
+    let release = s.dir.join("release");
     let filter = format!(
-        "if [ -e '{0}' ]; then : > '{0}-running'; sleep {secs}; fi; cat",
-        slow.display()
+        "if [ -e '{0}' ]; then : > '{0}-running'; i=0; \
+         while [ ! -e '{1}' ] && [ $i -lt 2000 ]; do sleep 0.01; i=$((i+1)); done; fi; cat",
+        slow.display(),
+        release.display()
     );
     s.git(&["config", "filter.slow.clean", &filter]);
     fs::write(s.root.join(".git/info/attributes"), "a.txt filter=slow\n").unwrap();
     for worktree in worktrees {
         fs::write(worktree.join("a.txt"), "a\n").unwrap();
     }
-    slow
+    (slow, release)
 }
 
 /// Two removals whose git runs long leave the pool to other jobs, and a second removal of a
@@ -372,7 +376,7 @@ pub(super) fn slowed(s: &Scratch, worktrees: &[&Path], secs: u32) -> PathBuf {
 fn removals_run_off_the_pool_and_hold_their_worktree() {
     let s = Scratch::new("removals");
     let [one, two] = merged(&s, ["one", "two"]);
-    let slow = slowed(&s, &[&one, &two], 3);
+    let (slow, release) = slowed(&s, &[&one, &two]);
     let (jobs, got) = jobs(&s);
     let trust = || trust(&s.root, &[&s.root]);
     for (token, path) in [(1, &one), (2, &two)] {
@@ -398,6 +402,10 @@ fn removals_run_off_the_pool_and_hold_their_worktree() {
     jobs.remove(4, trust(), one.clone(), Snapshot::default(), Asked::Unasked);
     let mut seen = Vec::new();
     while !(seen.contains(&1) && seen.contains(&2)) {
+        // Both gits wait in their filter until the other jobs have reported.
+        if seen.contains(&3) && seen.contains(&4) {
+            fs::write(&release, "").unwrap();
+        }
         match next(&got) {
             Report::Branches { token: 3, branches } => {
                 assert!(branches.is_ok(), "{branches:?}");

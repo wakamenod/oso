@@ -284,12 +284,15 @@ mod tests {
     #[test]
     fn every_installed_posix_shell_passes_the_arguments_intact() {
         let mut ran = 0;
+        // One for every shell: macOS checks a new executable at its first start, which a loaded
+        // machine can take seconds over.
+        let fake = Scratch::new("intact-claude");
+        let claude = fake_claude(&fake.0);
         for shell in ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/ksh"] {
             let Ok(shell) = Executable::absolute(shell) else {
                 continue;
             };
             let scratch = Scratch::new(shell.path().file_name().unwrap().to_str().unwrap());
-            let claude = fake_claude(&scratch.0);
             let launch = launch(&shell, Some(&claude), hostile(), None).unwrap();
             assert_eq!(launch.program, shell);
             assert_eq!(launch.args[..3], ["-l", "-c", SCRIPT].map(OsString::from));
@@ -316,13 +319,15 @@ mod tests {
     #[test]
     fn a_bare_claude_is_found_only_on_absolute_path_entries_outside_the_session() {
         let mut ran = 0;
+        // One for every shell, as macOS checks a new executable at its first start.
+        let elsewhere = Scratch::new("bare-elsewhere");
+        let _ = fake_claude(&elsewhere.0);
         for shell in ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/ksh"] {
             let Ok(shell) = Executable::absolute(shell) else {
                 continue;
             };
             let name = shell.path().file_name().unwrap().to_str().unwrap();
             let session = Scratch::new(&format!("bare-{name}"));
-            let elsewhere = Scratch::new(&format!("bare-elsewhere-{name}"));
             // The session's own `claude`, which must never run.
             let bin = session.0.join("bin");
             std::fs::create_dir_all(&bin).unwrap();
@@ -333,7 +338,6 @@ mod tests {
             .unwrap();
             std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
                 .unwrap();
-            let _ = fake_claude(&elsewhere.0);
             let launch = launch(&shell, None, hostile(), None).unwrap();
             let home = session.0.join("home");
             let path = format!("bin:{}:{}", bin.display(), elsewhere.0.display());
@@ -351,13 +355,15 @@ mod tests {
     #[test]
     fn a_bare_claude_is_never_found_inside_the_project() {
         let mut ran = 0;
+        // One for every shell, as macOS checks a new executable at its first start.
+        let elsewhere = Scratch::new("project-elsewhere");
+        let _ = fake_claude(&elsewhere.0);
         for shell in ["/bin/sh", "/bin/bash", "/bin/zsh", "/bin/dash", "/bin/ksh"] {
             let Ok(shell) = Executable::absolute(shell) else {
                 continue;
             };
             let name = shell.path().file_name().unwrap().to_str().unwrap();
             let project = Scratch::new(&format!("project-{name}"));
-            let elsewhere = Scratch::new(&format!("project-elsewhere-{name}"));
             // The session runs below the project, whose own `claude` must never run.
             let session = project.0.join("sub").join("dir");
             std::fs::create_dir_all(&session).unwrap();
@@ -370,7 +376,6 @@ mod tests {
             .unwrap();
             std::fs::set_permissions(bin.join("claude"), std::fs::Permissions::from_mode(0o755))
                 .unwrap();
-            let _ = fake_claude(&elsewhere.0);
             let launch = launch(&shell, None, hostile(), Some(&project.0)).unwrap();
             let home = project.0.join("home");
             profile(
