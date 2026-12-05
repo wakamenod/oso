@@ -50,8 +50,18 @@ pub(crate) fn tar_arguments(
     args
 }
 
-/// How often a run is looked at.
+/// How long after it starts a run is looked at again: each wait is twice the one before, up to
+/// [`POLL`], so that a run that ends at once is seen at once and a long one is looked at no
+/// more often than before.
+const FIRST_POLL: Duration = Duration::from_millis(2);
+
+/// The longest wait between two looks at a run.
 const POLL: Duration = Duration::from_millis(200);
+
+/// The wait after `wait`: twice as long, at most [`POLL`].
+fn later(wait: Duration) -> Duration {
+    wait.saturating_mul(2).min(POLL)
+}
 
 /// At most this many entries are counted when what a run wrote is measured.
 const MOST_COUNTED: usize = 50_000;
@@ -178,6 +188,7 @@ fn bounded(
         }
     }
     let started = Instant::now();
+    let mut wait = FIRST_POLL;
     loop {
         let status = child
             .try_wait()
@@ -203,7 +214,8 @@ fn bounded(
             let _ = child.wait();
             return Ok((over, Vec::new()));
         }
-        std::thread::sleep(POLL);
+        std::thread::sleep(wait);
+        wait = later(wait);
     }
 }
 
@@ -246,7 +258,56 @@ mod tests {
     use std::ffi::OsString;
     use std::time::{Duration, Instant};
 
-    use super::{Ended, run, size};
+    use super::{Ended, FIRST_POLL, POLL, later, run, size};
+
+    #[test]
+    fn the_waits_between_looks_double_from_2_ms_up_to_200_ms() {
+        let mut waits = vec![FIRST_POLL];
+        while waits.len() < 10 {
+            waits.push(later(*waits.last().unwrap()));
+        }
+        let ms: Vec<u128> = waits.iter().map(Duration::as_millis).collect();
+        assert_eq!(ms, [2, 4, 8, 16, 32, 64, 128, 200, 200, 200]);
+    }
+
+    #[test]
+    fn a_run_that_ends_at_once_is_seen_well_before_200_ms_and_a_long_one_is_still_killed() {
+        let dir = std::env::temp_dir().join(format!("oso-cef-soon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // The quickest of a few, as a loaded machine may be slow to start one: with one look
+        // every POLL, none is seen before the first POLL has passed.
+        let quickest = (0..5)
+            .map(|_| {
+                let started = Instant::now();
+                let ended = run(
+                    "/usr/bin/true",
+                    &[],
+                    &dir,
+                    &dir,
+                    u64::MAX,
+                    Duration::from_secs(10),
+                );
+                assert_eq!(ended, Ok(Ended::Exited(0)));
+                started.elapsed()
+            })
+            .min()
+            .unwrap();
+        assert!(quickest < POLL / 2, "{quickest:?}");
+        let limit = Duration::from_millis(50);
+        let started = Instant::now();
+        let slow = run(
+            "/bin/sleep",
+            &[OsString::from("30")],
+            &dir,
+            &dir,
+            u64::MAX,
+            limit,
+        );
+        assert_eq!(slow, Ok(Ended::TooLong));
+        assert!(started.elapsed() >= limit);
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn a_run_past_its_time_or_size_is_killed() {
