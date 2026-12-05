@@ -7,6 +7,8 @@
 //!
 //! - oso keeps its own state and never reads it back from the events: `Disabled`
 //!   also comes unasked, when the input source changes.
+//! - Every report counts as the person typing for the agent channel (ADR 0085) but the end
+//!   oso's own turning the IME off brings.
 //! - Turning the IME off during a composition commits it first, where typing goes then, on
 //!   oso's own window layer, if it would go in as typed there (ADR 0077). Otherwise, and on
 //!   winit, which cannot commit one, it waits for the composition to end, as the OS keeps a
@@ -23,6 +25,7 @@ use oso_core::minibuffer::{Kind, PromptId};
 use oso_core::window::WindowId;
 use oso_platform::window::{ImeEvent, InputSource};
 
+mod ends;
 mod made_in;
 mod source;
 
@@ -118,6 +121,8 @@ fn next_allowed(allowed: bool, wanted: bool, composing: bool, commits: bool) -> 
 pub(super) struct ImeState {
     /// Whether the IME was last allowed.
     allowed: bool,
+    /// The ends of the IME still to come of oso's own turning it off.
+    ends: ends::Ends,
     /// The cursor area last given, with the scale factor it was given at, since the window
     /// system keeps it in logical units.
     area: Option<(PixelRect, f64)>,
@@ -157,12 +162,10 @@ impl App {
     /// Handles a report of the input method, from the window system or the dev socket.
     /// Returns whether it asked for a frame.
     pub(super) fn ime_event(&mut self, event_loop: &Loop<'_>, event: ImeEvent) -> bool {
-        self.person_typed(match &event {
-            ImeEvent::Preedit(text, _) if text.is_empty() => "an empty preedit",
-            ImeEvent::Preedit(..) => "a preedit",
-            ImeEvent::Commit(_) => "a commit",
-            ImeEvent::Disabled => "the IME's end",
-        });
+        if let Some(by) = self.ime.ends.typed_by(&event, self.ime.allowed) {
+            self.person_typed(by);
+        }
+        self.ime.ends.reported(&event);
         let searching = self.editor.isearch().is_some();
         let composing = self.composing();
         if self.ime.made_in.lost(&event, composing, searching) {
@@ -283,6 +286,7 @@ impl App {
         if shown && let Some(view) = &self.view {
             view.window.set_ime_allowed(false);
             self.ime.allowed = false;
+            self.ime.ends.turned_off();
             log::debug!("IME allowed: false");
         }
         self.note_logging();
@@ -345,6 +349,13 @@ impl App {
     /// Whether a composition is open.
     pub(super) fn composing(&self) -> bool {
         self.editor.preedit().is_some()
+    }
+
+    /// Whether an input method's `event` is the person's input, not oso's own turning the IME
+    /// off ([`ends::Ends::typed_by`]).
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    pub(super) fn persons_ime_event(&self, event: &ImeEvent) -> bool {
+        self.ime.ends.typed_by(event, self.ime.allowed).is_some()
     }
 
     /// Whether the IME was last allowed.
@@ -442,6 +453,9 @@ impl App {
         // Turning it off also drops what the window's input method holds.
         view.window.set_ime_allowed(wanted);
         self.ime.allowed = wanted;
+        if !wanted {
+            self.ime.ends.turned_off();
+        }
         log::debug!("IME allowed: {wanted}");
     }
 

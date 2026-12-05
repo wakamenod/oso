@@ -1,6 +1,6 @@
 # 0085. An agent channel in release builds, and the `oso mcp` bridge
 
-- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195 and 0206
+- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195 and 0206, and on 2026-12-05 (oso's own IME end)
 - Date: 2026-11-08
 
 ## Context
@@ -249,6 +249,24 @@ These ADRs stay as they are; this one changes the following:
   rule stays.
 - [ADR 0074](0074-the-kill-ring-and-the-clipboard.md), kills sync with the OS clipboard: not
   kills from the channel.
+
+### Amendment: oso's own IME end is no typing (the author, 2026-12-05)
+
+- **What the input method reports counts as a key from the window** for these rules, as it did
+  from the start: a preedit, a commit, and an end of the IME. It starts a question's 500 ms wait
+  again and holds `run`, `open` and `insert` for 1 s.
+- **But not the end oso's own turning the IME off brings,** as when a question opens. oso
+  counts its turnings off whose end has not been reported: an end reported while the IME is off,
+  or while one is owed, is oso's own and pays one. Nothing the person does ends the IME while it
+  is off, as the window system then reports nothing of the input method. winit on X11 holds the
+  report until the next X event, which can come after oso turned the IME on again, and sends one
+  per turning off.
+- **A preedit or a commit pays them all,** as the window system reports in order. macOS reports
+  an end of oso's turning off only after a composition, so the count it leaves is paid by the
+  person's next one, which must also come before an end the person causes there, as by changing
+  the input source while the IME is on. That end still counts.
+- The same holds for CEF's start, which waits for the person's input to pause
+  ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B5c).
 
 ## Consequences
 
