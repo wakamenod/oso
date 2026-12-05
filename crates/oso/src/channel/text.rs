@@ -12,9 +12,7 @@ use std::sync::mpsc;
 use std::thread;
 
 use oso_core::buffer::BufferId;
-use oso_core::display_map::DisplaySnapshot;
 use oso_core::editor::Editor;
-use oso_core::motion;
 use oso_core::rope::Rope;
 use serde_json::json;
 
@@ -78,7 +76,6 @@ pub type ScreenOf<'a> = &'a dyn Fn(BufferId, ScreenAsk) -> Option<TerminalScreen
 pub struct TextJob {
     buffer: u64,
     text: Rope,
-    display: DisplaySnapshot,
     what: What,
 }
 
@@ -181,7 +178,6 @@ fn terminal_rows(
     Ok(TextJob {
         buffer: id.get(),
         text: Rope::new(),
-        display: buffer.display(),
         what: What::Terminal(screen),
     })
 }
@@ -201,30 +197,25 @@ fn snapshot(editor: &Editor, id: BufferId, what: What) -> Result<TextJob, String
     Ok(TextJob {
         buffer: id.get(),
         text: buffer.text().clone(),
-        display: buffer.display(),
         what,
     })
 }
 
-/// The rows `start_row` to `start_row + rows` of `display` that are there: none past the
-/// last.
-pub fn row_range(display: &DisplaySnapshot, start_row: usize, rows: usize) -> Range<usize> {
-    let end = start_row.saturating_add(rows).min(display.row_count());
+/// The lines `start_row` to `start_row + rows` of `text` that are there: none past the last.
+/// They are the buffer's lines, folded or not (ADR 0229, 6).
+pub fn row_range(text: &Rope, start_row: usize, rows: usize) -> Range<usize> {
+    let end = start_row.saturating_add(rows).min(text.line_count());
     start_row.min(end)..end
 }
 
-/// The text of each row of `range`, without its line break, and whether it stopped short, as
-/// the next row would take the text past `budget` bytes. The dev socket's `get-text` and the
-/// channel's `text` both read rows so (ADR 0044, ADR 0085).
-pub fn row_texts(
-    text: &Rope,
-    display: &DisplaySnapshot,
-    range: Range<usize>,
-    mut budget: usize,
-) -> (Vec<String>, bool) {
+/// The text of each line of `range`, without its line break, and whether it stopped short, as
+/// the next line would take the text past `budget` bytes. The dev socket's `get-text` and the
+/// channel's `text` both read lines so (ADR 0044, ADR 0085): the buffer's, what folds hide
+/// included (ADR 0229, 6).
+pub fn row_texts(text: &Rope, range: Range<usize>, mut budget: usize) -> (Vec<String>, bool) {
     let mut out = Vec::new();
     for row in range {
-        let bytes = motion::line_start(display, row)..motion::line_end(display, row);
+        let bytes = text.line_start(row)..text.line_end(row);
         if bytes.len() > budget {
             return (out, true);
         }
@@ -265,15 +256,14 @@ impl TextJob {
                 "region": slice(&self.text, range.clone()),
             })),
             What::Rows { start_row, rows } => {
-                let display = &self.display;
-                let range = row_range(display, *start_row, *rows);
+                let range = row_range(&self.text, *start_row, *rows);
                 let start = range.start;
                 // Cut short where the next row would take the text past its limit.
-                let (out, truncated) = row_texts(&self.text, display, range, MAX_ROWS_TEXT);
+                let (out, truncated) = row_texts(&self.text, range, MAX_ROWS_TEXT);
                 Ok(json!({
                     "buffer": self.buffer,
                     "start_row": start,
-                    "row_count": display.row_count(),
+                    "row_count": self.text.line_count(),
                     "rows": out,
                     "truncated": truncated,
                 }))
@@ -303,17 +293,17 @@ mod tests {
     fn rows_stop_at_the_last_and_at_the_budget() {
         let editor = editor("one\ntwo\nthree");
         let buffer = editor.current().1;
-        let (text, display) = (buffer.text(), buffer.display());
-        assert_eq!(row_range(&display, 1, 10), 1..3, "none past the last");
-        assert_eq!(row_range(&display, 9, 2), 3..3);
-        let all = row_range(&display, 0, 3);
+        let text = buffer.text();
+        assert_eq!(row_range(text, 1, 10), 1..3, "none past the last");
+        assert_eq!(row_range(text, 9, 2), 3..3);
+        let all = row_range(text, 0, 3);
         assert_eq!(
-            row_texts(text, &display, all.clone(), usize::MAX),
+            row_texts(text, all.clone(), usize::MAX),
             (vec!["one".into(), "two".into(), "three".into()], false)
         );
         // "one" and "two" take 6 bytes; "three" would take the text past 8.
         assert_eq!(
-            row_texts(text, &display, all, 8),
+            row_texts(text, all, 8),
             (vec!["one".into(), "two".into()], true)
         );
     }
@@ -381,6 +371,27 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    /// The rows are the buffer's lines, what a fold hides included (ADR 0229, 6).
+    #[test]
+    fn gives_the_lines_a_fold_hides() {
+        let mut editor = editor("* A\nbody1\nbody2\n* B");
+        let buffer = editor.window().buffer();
+        assert!(editor.fold(buffer, 3..15, " ▼"));
+        let job = start(
+            &editor,
+            &|_, _| None,
+            TextOf::Rows {
+                buffer: id(&editor),
+                start_row: 1,
+                rows: 5,
+            },
+        )
+        .unwrap();
+        let text = job.run().unwrap();
+        assert_eq!(text["rows"], serde_json::json!(["body1", "body2", "* B"]));
+        assert_eq!(text["row_count"], 4);
     }
 
     #[test]

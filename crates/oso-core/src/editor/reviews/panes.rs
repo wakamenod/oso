@@ -20,11 +20,10 @@
 //!   sides' highlights came (step 9), refused whole when either does not cover its pane.
 
 use crate::buffer::{BufferId, Mode};
-use crate::display_map::DisplayPoint;
+use crate::display_map::TabPoint;
 use crate::editor::{Editor, LineMoves, NoPair, ReviewId, ReviewLeftover};
 use crate::frame::{TooSmall, Way};
 use crate::load::{Change, Reloaded};
-use crate::motion;
 use crate::review::{Place, RowKind, Rows, Side};
 use crate::selection::Goal;
 use crate::sum_tree::Bias;
@@ -452,13 +451,14 @@ impl Editor {
             let Some(to) = off_filler(&rows, line, up) else {
                 return Ok(());
             };
-            selection.cursor = match selection.goal {
-                Some(Goal::LineEnd) => motion::line_end(&display, to),
-                Some(Goal::Column(column)) => {
-                    display.display_point_to_offset(DisplayPoint::new(to, column), Bias::Left)
-                }
-                None => motion::line_start(&display, to),
+            // `to` is a buffer line, folded or not (ADR 0229).
+            let column = match selection.goal {
+                Some(Goal::LineEnd) => usize::MAX,
+                Some(Goal::Column(column)) => column,
+                None => 0,
             };
+            selection.cursor =
+                display.buffer_point_to_offset(TabPoint::new(to, column), Bias::Left);
             Ok(())
         });
         let moved = update.changed;
@@ -504,9 +504,10 @@ impl Editor {
         }
         let buffer = self.shown(window);
         let display = buffer.display();
-        let cursor = window.cursor_point(&display);
+        // The review's rows are buffer lines, folded or not (ADR 0229).
+        let cursor = display.buffer_point(window.selections.primary().cursor);
         let goal = (window.selections.primary().goal).unwrap_or(Goal::Column(cursor.column));
-        let top = display.offset_to_display_point(window.scroll().start).row;
+        let top = display.buffer_point(window.scroll().start).row;
         let rows = self.review_rows_of(window.buffer());
         let other = (self.pair_of(window.id()))
             .and_then(|other| self.window_by_id(other))

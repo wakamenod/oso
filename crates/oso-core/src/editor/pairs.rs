@@ -22,9 +22,8 @@ use std::fmt;
 
 use super::Editor;
 use crate::buffer::BufferId;
-use crate::display_map::{DisplayPoint, DisplaySnapshot};
+use crate::display_map::{DisplaySnapshot, TabPoint};
 use crate::frame::{TooSmall, Way};
-use crate::motion;
 use crate::selection::Goal;
 use crate::sum_tree::Bias;
 use crate::window::{RowMap, Scroll, ViewTop, Window, WindowId};
@@ -324,8 +323,9 @@ impl Editor {
         // Where the leader is, in its lines.
         let (window, buffer) = (&self.windows[from], self.shown(&self.windows[from]));
         let display = buffer.display();
-        let top = display.offset_to_display_point(window.scroll().start).row;
-        let cursor = window.cursor_point(&display);
+        // The map's lines are buffer lines, folded or not (ADR 0229).
+        let top = display.buffer_point(window.scroll().start).row;
+        let cursor = display.buffer_point(window.selections.primary().cursor);
         let goal = window.selections.primary().goal;
         let left = window.scroll().left;
         let map = &self.pairs[at].map;
@@ -381,15 +381,15 @@ impl Editor {
     ) {
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
-        let last = display.row_count().saturating_sub(1);
+        // Lines and columns of the buffer, folded or not (ADR 0229).
+        let last = display.buffer_point(display.len()).row;
         let line = line.min(last);
-        let offset = match goal {
-            Some(Goal::LineEnd) => motion::line_end(&display, line),
-            Some(Goal::Column(column)) => {
-                display.display_point_to_offset(DisplayPoint::new(line, column), Bias::Left)
-            }
-            None => motion::line_start(&display, line),
+        let column = match goal {
+            Some(Goal::LineEnd) => usize::MAX,
+            Some(Goal::Column(column)) => column,
+            None => 0,
         };
+        let offset = display.buffer_point_to_offset(TabPoint::new(line, column), Bias::Left);
         window.selections.keep_primary();
         window.selections.update(|selection| {
             selection.cursor = offset;
@@ -412,7 +412,7 @@ impl Editor {
         self.pass_wrap_budget(index);
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
-        let line = top.min(display.row_count().saturating_sub(1));
+        let line = top.min(display.buffer_point(display.len()).row);
         let start = top_start(window, &display, line);
         window.realize(&display, start, window.size().rows);
         let row = window.rows(&display).row_of(start);
@@ -429,15 +429,15 @@ impl Editor {
     }
 }
 
-/// Where `window`'s top goes to show line `line` first: where it is if its top is in that line
-/// already, so that a long wrapped line keeps the rows the window shows of it, or the line's
-/// start.
+/// Where `window`'s top goes to show buffer line `line` first: where it is if its top is in
+/// that line already, so that a long wrapped line keeps the rows the window shows of it, or
+/// the line's start.
 fn top_start(window: &Window, display: &DisplaySnapshot, line: usize) -> usize {
     let start = window.scroll().start;
-    if display.offset_to_display_point(start).row == line {
+    if display.buffer_point(start).row == line {
         start
     } else {
-        motion::line_start(display, line)
+        display.buffer_point_to_offset(TabPoint::new(line, 0), Bias::Left)
     }
 }
 

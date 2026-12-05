@@ -13,9 +13,10 @@
 use std::ops::Range;
 
 use super::text::{self, Line, lines_after, lines_before};
-use super::{Edge, WalkBudget, line_end, line_start};
-use crate::display_map::DisplaySnapshot;
+use super::{Edge, WalkBudget, buffer_line_start};
+use crate::display_map::{DisplaySnapshot, TabPoint};
 use crate::selection::Selection;
+use crate::sum_tree::Bias;
 
 /// Moves `selection` over `n` paragraphs, back if `n` is negative. A step at the buffer's
 /// edge fails with it, after the steps before it have moved the cursor.
@@ -66,7 +67,8 @@ pub(super) fn paragraph_end(
     markdown: bool,
     budget: &mut WalkBudget,
 ) -> Option<usize> {
-    let row_start = line_start(display, display.offset_to_display_point(at).row);
+    // Paragraphs are of buffer lines, folded or not, as in Emacs (ADR 0229).
+    let row_start = buffer_line_start(display, at);
     if !text::enter(budget) {
         return None;
     }
@@ -98,7 +100,9 @@ pub(super) fn paragraph_start(
     markdown: bool,
     budget: &mut WalkBudget,
 ) -> Option<usize> {
-    let point = display.offset_to_display_point(at);
+    // Paragraphs are of buffer lines, folded or not, as in Emacs (ADR 0229).
+    let point = display.buffer_point(at);
+    let line_end = |row| display.buffer_point_to_offset(TabPoint::new(row, usize::MAX), Bias::Left);
     if !text::enter(budget) {
         return None;
     }
@@ -108,7 +112,7 @@ pub(super) fn paragraph_start(
             if !text::seek(budget) {
                 return None;
             }
-            let above = lines_before(display, line_end(display, point.row - 1), markdown, budget);
+            let above = lines_before(display, line_end(point.row - 1), markdown, budget);
             if let (start, Line::Blank) = above.into_first()? {
                 return Some(start);
             }
@@ -122,7 +126,7 @@ pub(super) fn paragraph_start(
     if !text::seek(budget) {
         return None;
     }
-    let mut lines = lines_before(display, line_end(display, row), markdown, budget);
+    let mut lines = lines_before(display, line_end(row), markdown, budget);
     let (first, kind) = loop {
         match lines.next_line() {
             Some((start, Line::Blank)) if start > 0 => {}

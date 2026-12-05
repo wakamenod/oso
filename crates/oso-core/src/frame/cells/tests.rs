@@ -475,3 +475,24 @@ fn on_a_long_line_only_the_cursors_in_view_get_boxes() {
     other_cursor_cells(rect(0, 0, 2, 20), &shown, &display, &selections, &mut out);
     assert_eq!(out, [rect(0, 5, 1, 1), rect(0, 19, 1, 1)]);
 }
+
+/// A match that ends inside a fold marks the whole placeholder, from where it starts: its
+/// text is the fold's, so the fold's cells show it (ADR 0229).
+#[test]
+fn a_match_ending_inside_a_fold_marks_the_whole_placeholder() {
+    let rope = Rope::from("* A\nbody\nmore\n");
+    let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+    assert!(map.fold(3..11, " ▼"));
+    let display = map.snapshot();
+    let shown = screen(&display, VIEW, None);
+    let mut out = Vec::new();
+    // `body`, all of it hidden.
+    let body = Range { start: 4, end: 8 };
+    match_cells(rect(0, 0, 10, 40), &shown, &display, &[body], &mut out);
+    assert_eq!(out, [rect(0, 3, 1, 2)]);
+    // From `* ` into the fold.
+    out.clear();
+    let into = Range { start: 2, end: 6 };
+    match_cells(rect(0, 0, 10, 40), &shown, &display, &[into], &mut out);
+    assert_eq!(out, [rect(0, 2, 1, 3)]);
+}

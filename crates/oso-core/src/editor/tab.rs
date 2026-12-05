@@ -47,7 +47,8 @@ pub(super) fn to_tab_stops(
         // the line's start (ADR 0101).
         let column = match earlier {
             Some((from, row, column)) if row == line => display.column_after(from, column, at),
-            _ => display.offset_to_display_point(at).column,
+            // The buffer line's column, as Emacs's `current-column`, folds or not (ADR 0229).
+            _ => display.buffer_point(at).column,
         };
         let stop = tab_width.next_stop(column);
         spaces.push((at, stop - column));
@@ -61,6 +62,21 @@ mod tests {
     use super::super::edit_tests::{cursors, editor_with, set_at, text};
     use crate::buffer::{Buffer, EditError, ReadOnly};
     use crate::editor::Editor;
+
+    /// A tab stop is reached from the buffer line's column, as Emacs's `current-column`
+    /// gives it under a fold, not from where the placeholder leaves the display line
+    /// (ADR 0229).
+    #[test]
+    fn a_tab_stop_after_a_fold_counts_the_buffer_lines_columns() {
+        let mut buffer = Buffer::from_text("t", "* A\nbody\nab");
+        assert!(buffer.fold(3..10, " ▼"));
+        let width = buffer.tab_width();
+        // After `b`: column 2 of its buffer line, 6 of the display line.
+        assert_eq!(
+            super::to_tab_stops(&buffer, [11]),
+            [(11, width.next_stop(2) - 2)]
+        );
+    }
 
     fn columns(editor: &Editor) -> Vec<usize> {
         let (window, buffer) = editor.current();

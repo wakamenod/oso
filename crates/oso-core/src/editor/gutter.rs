@@ -239,9 +239,12 @@ impl Editor {
         }
         for row in screen.rows().iter().take(regions.text.rows) {
             let start = gutter.text.len();
+            // A row's number is its buffer line's, as Emacs numbers a folded heading's row and
+            // skips the lines it hides (ADR 0229); `row.line` counts display lines.
+            let line = display.buffer_point(row.start).row;
             match (review, review_digits) {
                 (Some(review), Some(digits)) if row.starts_line() && digits > 0 => {
-                    review_numbers(&mut gutter.text, review, row.line, digits);
+                    review_numbers(&mut gutter.text, review, line, digits);
                 }
                 // A pane's row that goes on a line keeps its gutter blank, so that a band and
                 // the current hunk's bar run on beside it (ADR 0201).
@@ -250,7 +253,7 @@ impl Editor {
                 }
                 (Some(_), _) => {}
                 _ if row.starts_line() && numbers > 0 => {
-                    let _ = write!(gutter.text, "{:>1$} ", row.line + 1, numbers - 1);
+                    let _ = write!(gutter.text, "{:>1$} ", line + 1, numbers - 1);
                 }
                 _ => {}
             }

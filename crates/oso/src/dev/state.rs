@@ -117,7 +117,8 @@ pub fn get_state(editor: &Editor, pending: &[KeyPress], surface_size: Option<(u3
     });
     if !buffer.is_secret() {
         let primary = window.selections.primary();
-        let point = display.offset_to_display_point(primary.cursor);
+        // Buffer lines and columns, as `get-text`'s rows, folded or not (ADR 0229, 6).
+        let point = display.buffer_point(primary.cursor);
         state["cursor"] = json!({
             "offset": primary.cursor,
             "row": point.row,
@@ -406,7 +407,7 @@ fn buffer_state(id: BufferId, buffer: &Buffer, shows_secret: bool) -> Value {
         "bom": info.bom,
         "invalid_bytes": (!secret).then(|| buffer.invalid_bytes().len()),
         "bytes": size_shown.then(|| buffer.text().len()),
-        "lines": size_shown.then(|| buffer.display().row_count()),
+        "lines": size_shown.then(|| buffer.text().line_count()),
         "wrapped": state_shown.then(|| buffer.wraps()),
         // Whether it holds highlights now (ADR 0111): never one that may hold secrets.
         "highlighted": buffer.highlights().is_some(),
@@ -477,7 +478,7 @@ fn area_state(regions: &oso_core::frame::WindowRegions) -> Value {
 }
 
 fn selection_state(selection: &Selection, display: &DisplaySnapshot) -> Value {
-    let point = display.offset_to_display_point(selection.cursor);
+    let point = display.buffer_point(selection.cursor);
     json!({
         "cursor": selection.cursor,
         "row": point.row,
@@ -490,7 +491,7 @@ fn selection_state(selection: &Selection, display: &DisplaySnapshot) -> Value {
 /// Where a mark is, or null with none (ADR 0071).
 fn mark_state(mark: Option<usize>, display: &DisplaySnapshot) -> Value {
     mark.map_or(Value::Null, |mark| {
-        let point = display.offset_to_display_point(mark);
+        let point = display.buffer_point(mark);
         json!({ "offset": mark, "row": point.row, "column": point.column })
     })
 }
@@ -518,6 +519,19 @@ fn visible_text(editor: &Editor, text: &Rope, display: &DisplaySnapshot) -> Valu
         let (start, end) = (offset(origin, Bias::Left), offset(right, Bias::Right));
         // A line's break is no row's text.
         let end = end.min(motion::line_end(display, row.line)).max(start);
+        if display.folds_in(start..end).next().is_some() {
+            // A fold's row as drawn: its placeholder for what it hides (ADR 0229, 6).
+            let from = DisplayPoint::new(row.line, origin);
+            let drawn = crate::channel::state::drawn_row(display, from, right);
+            if drawn.len() > budget {
+                rows.push(drawn[..drawn.floor_char_boundary(budget)].to_owned());
+                truncated = true;
+                break;
+            }
+            budget -= drawn.len();
+            rows.push(drawn);
+            continue;
+        }
         if end - start > budget {
             rows.push(slice(text, start..start + budget));
             truncated = true;

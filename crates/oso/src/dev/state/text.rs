@@ -66,7 +66,6 @@ impl TextJob {
     /// The result: rows past the end are left out. An error if the rows are
     /// more than a response takes.
     pub(super) fn run(&self) -> Reply {
-        let display = &self.display;
         if self.rows > MAX_TEXT_ROWS {
             return Err(format!(
                 "get-text returns at most {MAX_TEXT_ROWS} rows; {} were asked for",
@@ -76,11 +75,11 @@ impl TextJob {
         if let Some(wrap) = &self.wrap {
             return self.view_rows(wrap);
         }
-        let row_count = display.row_count();
-        let range = row_range(display, self.start_row, self.rows);
+        // The buffer's lines, as the channel's `text` reads them (ADR 0229, 6).
+        let row_count = self.text.line_count();
+        let range = row_range(&self.text, self.start_row, self.rows);
         if !range.is_empty() {
-            let bytes =
-                motion::line_end(display, range.end - 1) - motion::line_start(display, range.start);
+            let bytes = self.text.line_end(range.end - 1) - self.text.line_start(range.start);
             if bytes > MAX_TEXT {
                 return Err(format!(
                     "rows {} to {} hold {bytes} bytes, and get-text returns at most {MAX_TEXT}; ask for fewer rows",
@@ -91,7 +90,7 @@ impl TextJob {
         }
         let start_row = range.start;
         // Refused above when too long, so nothing is cut short here.
-        let (rows, _) = row_texts(&self.text, display, range, usize::MAX);
+        let (rows, _) = row_texts(&self.text, range, usize::MAX);
         Ok(json!({
             "buffer": self.buffer,
             "start_row": start_row,

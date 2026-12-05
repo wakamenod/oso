@@ -143,7 +143,7 @@ fn reading_tools() -> Vec<Value> {
         ),
         tool(
             "text",
-            "Whole rows of a buffer by its id, or the selected window's region. Never of a buffer that may hold secrets. A terminal's rows come only where the person let agents read it (terminal-allow-agent-read) and never while its program reads a password (refused with `echo off`); they are the rows its windows show, with `wraps` (which go on in the next row), `history` and `scrolled`.",
+            "Whole rows of a buffer by its id, which are its lines, what a fold hides included, or the selected window's region. Never of a buffer that may hold secrets. A terminal's rows come only where the person let agents read it (terminal-allow-agent-read) and never while its program reads a password (refused with `echo off`); they are the rows its windows show, with `wraps` (which go on in the next row), `history` and `scrolled`.",
             json!({
                 "buffer": { "type": "integer", "description": "A buffer's id, from `state`." },
                 "start_row": { "type": "integer", "minimum": 0 },

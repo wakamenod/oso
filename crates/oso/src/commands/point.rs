@@ -12,7 +12,7 @@
 //!   `previous-line` go to it while it is set. A restart does not carry it.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::display_map::DisplayPoint;
+use oso_core::display_map::TabPoint;
 use oso_core::motion;
 use oso_core::sum_tree::Bias;
 
@@ -86,10 +86,11 @@ fn move_to_column(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     };
     let column = from_zero(n);
     move_cursors(ctx, |display, s| {
-        let row = display.offset_to_display_point(s.cursor).row;
-        // Past a tab or a wide character the column lands in, as Emacs's does.
-        let point = DisplayPoint::new(row, column);
-        s.move_to(display.display_point_to_offset(point, Bias::Right));
+        // On the buffer line, folded or not, as Emacs's (ADR 0229); past a tab or a wide
+        // character the column lands in, as Emacs's does.
+        let row = display.buffer_point(s.cursor).row;
+        let point = TabPoint::new(row, column);
+        s.move_to(display.buffer_point_to_offset(point, Bias::Right));
         Ok(())
     })
 }

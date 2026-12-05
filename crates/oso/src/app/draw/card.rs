@@ -75,6 +75,8 @@ impl CardFills {
         let text = regions.text;
         let (display, highlights) = (buffer.display(), buffer.highlights());
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
+            // The buffer line the row is of, folded or not (ADR 0229).
+            let line = buffer.text().offset_to_point(row.start).row;
             let on_row = CellRect {
                 row: text.row + index,
                 rows: 1,
@@ -82,22 +84,19 @@ impl CardFills {
             };
             let Some(highlights) = highlights else {
                 // Highlighting off: a card's title row, and every row of a line, have their band.
-                if row.line == 0 || buffer.mode() == Mode::Request {
+                if line == 0 || buffer.mode() == Mode::Request {
                     self.title.push(on_row);
                 }
                 continue;
             };
-            let (start, end) = (
-                buffer.text().line_start(row.line),
-                buffer.text().line_end(row.line),
-            );
+            let (start, end) = (buffer.text().line_start(line), buffer.text().line_end(line));
             match buffer.mode() {
                 Mode::Request => match lead(buffer.text(), highlights, start..end) {
                     Lead::Title => self.title.push(on_row),
                     Lead::Marked => self.marked.push(on_row),
                     Lead::Option => {}
                 },
-                _ if row.line == 0 => self.title.push(on_row),
+                _ if line == 0 => self.title.push(on_row),
                 _ => {}
             }
             for (bytes, highlight) in highlights.runs(start..end) {

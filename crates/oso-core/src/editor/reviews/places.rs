@@ -20,7 +20,7 @@
 
 use super::super::Editor;
 use crate::buffer::BufferId;
-use crate::display_map::DisplayPoint;
+use crate::display_map::TabPoint;
 use crate::review::{Place, Rows, Side};
 use crate::selection::{Selection, SelectionSet};
 use crate::sum_tree::Bias;
@@ -53,7 +53,8 @@ impl Editor {
         };
         let display = shown.display();
         let at = |offset: usize| -> Option<At> {
-            let point = display.offset_to_display_point(offset);
+            // The review's rows are buffer lines, folded or not (ADR 0229).
+            let point = display.buffer_point(offset);
             let (path, place) = rows.place(point.row)?;
             Some((path.into(), place, point.column))
         };
@@ -107,7 +108,7 @@ impl Editor {
             Some((line.or_else(|| rows.file_start(path))?, *column))
         };
         let offset = |(line, column): (usize, usize)| {
-            display.display_point_to_offset(DisplayPoint::new(line, column), Bias::Left)
+            display.buffer_point_to_offset(TabPoint::new(line, column), Bias::Left)
         };
         for kept in kept {
             let Some(window) = self.windows.get_mut(kept.index) else {
@@ -136,7 +137,7 @@ impl Editor {
             } else if !kept.selections.is_empty() {
                 // None has a place, as their file is hidden now (step 6b): the cursor goes to
                 // the header of the file the text change carried it into.
-                let line = (display.offset_to_display_point(window.selections.primary().cursor))
+                let line = (display.buffer_point(window.selections.primary().cursor))
                     .row
                     .min(rows.lines().saturating_sub(1));
                 let header = (rows.at(line)).and_then(|row| rows.file_start(row.path));

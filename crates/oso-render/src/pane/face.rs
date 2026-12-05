@@ -419,6 +419,10 @@ pub enum Face {
     OrgDate,
     /// An Org list item's checkbox.
     OrgCheckbox,
+    /// A fold's placeholder, such as Org's ` ▼`, drawn in place of the text it hides
+    /// (ADR 0229): dim, as Org's `org-ellipsis`, and never in a face of the buffer's
+    /// highlights, so that it is not taken for text.
+    FoldPlaceholder,
 }
 
 #[cfg(test)]

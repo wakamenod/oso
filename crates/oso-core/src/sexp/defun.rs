@@ -25,9 +25,10 @@ use lines::{LineAt, LinesAhead, LinesBehind};
 
 use super::heads::{self, Ends, Head};
 use super::{Kind, ScanError, Syntax, Table, charge, lex};
-use crate::display_map::DisplaySnapshot;
+use crate::display_map::{DisplaySnapshot, TabPoint};
 use crate::motion::{self, Edge, SEEK_COST, WalkBudget};
 use crate::selection::Selection;
+use crate::sum_tree::Bias;
 use crate::syntax::Highlight;
 
 /// Moves `selection` back to the start of the defun before it, `n` times, as Emacs's
@@ -199,19 +200,16 @@ struct ByLines<'a> {
     json_indent: Option<Option<usize>>,
 }
 
-/// The start of the line that holds `offset`.
+/// The start of the buffer line that holds `offset`, folded or not (ADR 0229).
 fn line_of(display: &DisplaySnapshot, offset: usize) -> usize {
-    motion::line_start(display, display.offset_to_display_point(offset).row)
+    motion::buffer_line_start(display, offset)
 }
 
-/// The start of the line after the one that holds `offset`, or the buffer's end.
+/// The start of the buffer line after the one that holds `offset`, or the buffer's end.
 fn line_after(display: &DisplaySnapshot, offset: usize) -> usize {
-    let row = display.offset_to_display_point(offset).row;
-    if row + 1 < display.row_count() {
-        motion::line_start(display, row + 1)
-    } else {
-        display.len()
-    }
+    let row = display.buffer_point(offset).row;
+    // A row past the last gives the buffer's end.
+    display.buffer_point_to_offset(TabPoint::new(row + 1, 0), Bias::Left)
 }
 
 /// The least level a table's heads have, past which nothing holds them.

@@ -34,6 +34,13 @@ pub(super) struct PreviewWrap {
 /// A window's wrap and view once a change of its buffer is in, by window position.
 pub(super) type MovedViews = Vec<(usize, Option<WrapMap>, Scroll)>;
 
+impl PreviewWrap {
+    /// Whether these are rows of buffer `id`.
+    pub(super) fn shows(&self, id: BufferId) -> bool {
+        self.id == id
+    }
+}
+
 impl Editor {
     /// Wraps the long lines of `id` in the windows that show it, each at its own width, or
     /// stops, as `toggle-truncate-lines` does (ADR 0100). Returns whether that changed.

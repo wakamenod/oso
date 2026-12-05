@@ -8,9 +8,8 @@
 //! of the second. Lines between two runs are a gap on each side, and a gap's lines go to the
 //! other side's gap line by line, its last line taking those left over, or to the line after
 //! the run before it when the other side's gap is empty: the nearest line the other side has.
-//! The lines are buffer lines, display rows before any wrap (`DisplayPoint::row`, a logical line
-//! while no fold or inlay changes rows), so each window wraps at its own width and the map stays
-//! true.
+//! The lines are buffer lines, folded or not (ADR 0229), so each window wraps and folds as it
+//! will and the map stays true.
 //!
 //! Building a map checks every run, so an owner builds it where it builds the text it maps, off
 //! the UI thread for a large one, and the editor only takes it over.

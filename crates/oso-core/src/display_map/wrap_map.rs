@@ -177,7 +177,8 @@ pub struct ViewRow {
     pub start: usize,
     /// The offset where the next row starts, past a line break that ends this one.
     pub end: usize,
-    /// Its logical line, as a [`DisplayPoint`]'s row.
+    /// Its logical line, as a [`DisplayPoint`]'s row: a display line where folds join buffer
+    /// lines (ADR 0229).
     pub line: usize,
     /// The cell column on its logical line where it starts.
     pub column: usize,

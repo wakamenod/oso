@@ -56,6 +56,7 @@ mod enghi;
 mod excerpt;
 mod file_preview;
 mod files;
+mod folds;
 mod follow;
 mod git;
 mod global_marks;

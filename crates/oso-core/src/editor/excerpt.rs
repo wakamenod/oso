@@ -57,9 +57,10 @@ impl Editor {
 /// The ends of the excerpt of `text` around `cursor`, which is where a cursor can stop: the
 /// line's ends where they are within reach, and otherwise the nearest stops inside the reach.
 fn excerpt_ends(text: &Rope, display: &DisplaySnapshot, cursor: usize) -> (usize, usize) {
-    let row = display.offset_to_display_point(cursor).row;
-    let line_start = motion::line_start(display, row);
-    let line_end = motion::line_end(display, row).max(cursor);
+    // The buffer line's ends, not a display line's, which runs on over what a fold hides
+    // (ADR 0229).
+    let line_start = motion::buffer_line_start(display, cursor);
+    let line_end = motion::buffer_line_end(display, cursor).max(cursor);
     let reach_start = text.clip_offset(cursor.saturating_sub(EXCERPT_REACH), Bias::Right);
     let reach_end = text.clip_offset(cursor.saturating_add(EXCERPT_REACH), Bias::Left);
     let start = if line_start >= reach_start {

@@ -6,7 +6,7 @@
 use std::ops::{ControlFlow, Range};
 
 use oso_core::display_map::{
-    CellStyle, DisplayCluster, DisplayPoint, DisplaySnapshot, MAX_CLUSTER_BYTES, Preedit,
+    CellKind, CellStyle, DisplayCluster, DisplayPoint, DisplaySnapshot, MAX_CLUSTER_BYTES, Preedit,
     row_clusters, text_clusters,
 };
 
@@ -61,7 +61,15 @@ impl Rows {
                 self.clusters
                     .push((cluster.column.saturating_sub(self.base), cluster.offset));
             }
-            let shown = if own { Face::Preedit } else { Face::Text };
+            // A fold's placeholder in its own face, which no highlight or style changes
+            // (ADR 0229).
+            let shown = if own {
+                Face::Preedit
+            } else if cluster.kind == CellKind::Placeholder {
+                Face::FoldPlaceholder
+            } else {
+                Face::Text
+            };
             let cut = self.push_cluster(&cluster, shown, budget, &mut spent);
             self.break_at(first, cut, &mut face);
             ControlFlow::Continue(())

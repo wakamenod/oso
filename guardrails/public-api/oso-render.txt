@@ -109,6 +109,7 @@ pub oso_render::Face::Field
 pub oso_render::Face::Flash
 pub oso_render::Face::Float
 pub oso_render::Face::FloatBorder
+pub oso_render::Face::FoldPlaceholder
 pub oso_render::Face::GitAge0
 pub oso_render::Face::GitAge1
 pub oso_render::Face::GitAge10

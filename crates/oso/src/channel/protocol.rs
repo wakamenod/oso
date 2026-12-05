@@ -138,7 +138,7 @@ pub const MOVE_WAIT_WITHIN: std::time::Duration = std::time::Duration::from_secs
 /// What `text` reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TextOf {
-    /// Whole rows of a buffer, by id.
+    /// Whole rows of a buffer, by id: its lines, what a fold hides included (ADR 0229).
     Rows {
         buffer: u64,
         start_row: usize,
