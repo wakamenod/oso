@@ -48,7 +48,12 @@ pub const MAX_SILENT: usize = 4;
 const SILENT_NOTED_EVERY: Duration = Duration::from_secs(60);
 
 /// How long a new connection has to send its first request.
+#[cfg(not(test))]
 pub const FIRST_REQUEST: Duration = Duration::from_secs(2);
+/// How long a new connection has to send its first request in a test: each test's client
+/// sends at once, and a test of a silent one waits all of it.
+#[cfg(test)]
+pub const FIRST_REQUEST: Duration = Duration::from_millis(500);
 
 /// The most connections accepted a minute, whether they ask or not.
 pub const MAX_ACCEPTS: usize = 60;
@@ -74,7 +79,11 @@ pub const ANSWER_WITHIN: Duration = REPLY_TIMEOUT.saturating_sub(Duration::from_
 const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// How often a waiting thread looks whether the channel stopped or its client went.
+#[cfg(not(test))]
 const POLL: Duration = Duration::from_millis(200);
+/// How often a waiting thread looks in a test, where each end it notices is waited for.
+#[cfg(test)]
+const POLL: Duration = Duration::from_millis(20);
 
 /// How the accept loop pauses after an unexpected error, so that a persistent one cannot spin.
 const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);

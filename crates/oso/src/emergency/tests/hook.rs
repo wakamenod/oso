@@ -11,16 +11,20 @@ use super::{Scratch, file_buffer, published, scratch_editor, texts};
 use crate::emergency::hook::{Place, on_panic, place_of, say_to};
 use crate::emergency::{Limits, Why};
 
-/// The stall limit of a test in which a stall's length must pass with nothing given up. It
-/// covers opening the private directory and starting the thread as well as the writes, so
-/// a slower runner than this fails such a test. Each takes [`PAST_STALL`], and the whole test
-/// run with it, so this is no longer than it must be. A test that only needs a writer to be
-/// given up on has no use for this: `before_sync` starts a short limit once the writer has
-/// got there, which a late start cannot use up.
-const STALL: Duration = Duration::from_secs(2);
+/// The stall limit of a test in which a stall's length must pass with nothing given up. The
+/// writer's start, opening the private directory and starting the thread, has [`START`], so
+/// this need only cover the gaps between its ticks, a twentieth of it each. Each test takes
+/// [`PAST_STALL`], and the whole test run with it, so this is no longer than it must be. A
+/// test that only needs a writer to be given up on has no use for this: `before_sync` starts
+/// a short limit once the writer has got there, which a late start cannot use up.
+const STALL: Duration = Duration::from_secs(1);
 
 /// How long the tests that use [`STALL`] go on for.
-const PAST_STALL: Duration = Duration::from_millis(2500);
+const PAST_STALL: Duration = Duration::from_millis(1250);
+
+/// The limit before a writer's first word, in a test that does not wait for it to pass: far
+/// past any start on a busy runner.
+const START: Duration = Duration::from_secs(600);
 
 /// What a test that must not hang allows. Far past any pause on a runner, which must not
 /// fail it.
@@ -44,6 +48,7 @@ fn a_write_that_stops_getting_anywhere_is_given_up_on() {
     // Short, as this writer never says a word: whether it has started by the time the limit
     // passes makes no difference to what is waiting for it.
     let limits = Limits {
+        first: Duration::from_millis(50),
         stall: Duration::from_millis(50),
         sync: Duration::from_secs(600),
     };
@@ -63,13 +68,14 @@ fn a_slow_write_that_ticks_is_not_given_up_on() {
     let emergency = published(&scratch.copies(), &scratch_editor("slow"));
     // Longer than the limit in all, with far less than it between ticks.
     let limits = Limits {
+        first: START,
         stall: STALL,
         sync: Duration::from_secs(600),
     };
     let report = emergency.shared.write_copies_with(limits, |_, _, ticks| {
         let started = Instant::now();
         while started.elapsed() < PAST_STALL {
-            std::thread::sleep(STALL / 10);
+            std::thread::sleep(STALL / 20);
             ticks.progress();
         }
         Ok(())
@@ -88,6 +94,7 @@ fn the_smallest_go_first_so_that_a_huge_buffer_stuck_on_a_slow_disk_costs_only_i
     let order = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&order);
     let limits = Limits {
+        first: START,
         stall: Duration::from_secs(600),
         sync: Duration::from_millis(50),
     };
@@ -115,6 +122,7 @@ fn a_long_sync_has_its_own_allowance_and_a_stuck_one_still_ends() {
     let scratch = Scratch::new();
     let emergency = published(&scratch.copies(), &scratch_editor("syncing"));
     let limits = Limits {
+        first: START,
         stall: STALL,
         sync: Duration::from_secs(600),
     };
@@ -132,6 +140,7 @@ fn a_long_sync_has_its_own_allowance_and_a_stuck_one_still_ends() {
     let emergency = published(&scratch.copies(), &scratch_editor("stuck syncing"));
     let (release, stuck) = stuck();
     let limits = Limits {
+        first: START,
         stall: Duration::from_secs(600),
         sync: Duration::from_millis(50),
     };

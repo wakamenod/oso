@@ -57,7 +57,13 @@ pub(super) const MAX_SAVED: usize = 256;
 const HEAD_BYTES: u64 = 64 * 1024;
 /// How long the thread waits with nothing to do before it sweeps, so that the sweep never
 /// stands before a read as oso starts.
+#[cfg(not(test))]
 const IDLE: Duration = Duration::from_secs(2);
+/// How long the thread waits idle before it sweeps in a test, where a list waits for it. A
+/// test that hands over jobs one after another, and expects no list between them, does so
+/// well within it.
+#[cfg(test)]
+const IDLE: Duration = Duration::from_millis(500);
 
 /// What the UI thread hands over to write: a review's model and view as they are now, and what
 /// the paths whose lines must not be written are judged by.

@@ -530,13 +530,14 @@ fn a_curl_that_ends_before_reading_a_large_body_is_a_failure_soon() {
 #[test]
 fn a_curl_that_never_reads_is_stopped_past_its_limit() {
     let stand_in = stand_in_running("stuck", "sleep 60");
-    let call = Call::new(Method::Post, "/capture", Duration::from_secs(1))
+    let call = Call::new(Method::Post, "/capture", Duration::from_millis(300))
         .unwrap()
         .json(&json!({ "text": "x".repeat(1 << 20) }));
     let started = std::time::Instant::now();
     assert_eq!(call_in_time(stand_in.curl(), call), Err(Failure::NoAnswer));
-    // The bound is what is tested: the limit and the backstop past it, 3 s, and room for a
-    // busy machine, short of the stand-in's own end.
+    assert!(started.elapsed() >= Duration::from_millis(300) + BACKSTOP);
+    // The bound is what is tested: the limit and the backstop past it, and room for a busy
+    // machine, short of the stand-in's own end.
     assert!(
         started.elapsed() < Duration::from_secs(20),
         "{:?}",
