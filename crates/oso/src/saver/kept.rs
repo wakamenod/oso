@@ -7,7 +7,6 @@
 //! Must not depend on: the editor or `app`; this asks the file system only, about the files it
 //! is given.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -32,7 +31,7 @@ pub(super) fn is_file(target: &Path, file: &Path) -> io::Result<bool> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        let identity = |path: &Path| match fs::metadata(path) {
+        let identity = |path: &Path| match std::fs::metadata(path) {
             Ok(meta) => Ok(Some((meta.dev(), meta.ino()))),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e),
@@ -62,7 +61,7 @@ fn same_directory(a: &Path, b: &Path) -> io::Result<bool> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        if let (Ok(a), Ok(b)) = (fs::metadata(a), fs::metadata(b)) {
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(a), std::fs::metadata(b)) {
             return Ok((a.dev(), a.ino()) == (b.dev(), b.ino()));
         }
     }

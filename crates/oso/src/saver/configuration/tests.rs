@@ -251,6 +251,10 @@ fn an_agents_save_of_a_file_the_person_keeps_is_refused_by_any_name() {
     let list = browser.join("show-sites");
     fs::write(&list, b"example.com\n").unwrap();
     let kept = [list.clone(), browser.join("show-sites.part")];
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "the links are made on Unix only")
+    )]
     let mut names = vec![list.clone()];
     #[cfg(unix)]
     {
@@ -278,6 +282,10 @@ fn an_agents_save_of_a_file_the_person_keeps_is_refused_by_any_name() {
     // Before the person's first `y`, the list is not there yet: a save making it is refused
     // all the same, by its own name, other letters or a linked directory.
     fs::remove_file(&list).unwrap();
+    #[cfg_attr(
+        not(unix),
+        expect(unused_mut, reason = "the links are made on Unix only")
+    )]
     let mut making = vec![
         list.clone(),
         browser.join("Show-Sites"),
