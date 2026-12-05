@@ -1,0 +1,3 @@
+#!/bin/sh
+# -*- coding: euc-japan -*-
+echo ÆüËÜ

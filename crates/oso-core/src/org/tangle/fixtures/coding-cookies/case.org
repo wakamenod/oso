@@ -1,0 +1,116 @@
+#+title: Targets written in the coding they name
+
+#+begin_src text :tangle euc.txt
+# -*- coding: euc-jp -*-
+あいう漢字 ｱｲｳ
+ascii
+#+end_src
+
+#+begin_src text :tangle euc-japan.txt
+#!/bin/sh
+# -*- coding: euc-japan -*-
+echo 日本
+#+end_src
+
+#+begin_src text :tangle sjis-dos.txt
+# -*- mode: text; coding: sjis-dos -*-
+日本語
+
+end
+#+end_src
+
+#+begin_src text :tangle cp932.txt
+# -*- coding: japanese-cp932 -*-
+①② ｱ
+ｶﾞ
+#+end_src
+
+#+begin_src text :tangle iso.txt
+# -*- coding: iso-2022-jp -*-
+あ い
+abc漢字def
+
+全角
+#+end_src
+
+#+begin_src text :tangle junet.txt
+-*-coding:junet-unix-*-
+日本
+#+end_src
+
+#+begin_src text :tangle latin.txt
+# -*- Coding: latin-1-mac -*-
+café
+naïve ÿ
+#+end_src
+
+#+begin_src text :tangle signature.txt
+# -*- coding: utf-8-with-signature-dos -*-
+あ
+b
+#+end_src
+
+#+begin_src text :tangle utf8-dos.txt
+# -*- coding: utf-8-dos -*-
+あ
+b
+#+end_src
+
+#+begin_src text :tangle last.txt
+# -*- coding: euc-jp; coding: cp932 -*-
+あ
+#+end_src
+
+#+begin_src text :tangle man.txt
+'\" t
+.\" -*- coding: euc-jp -*-
+あ
+#+end_src
+
+
+* Filler
+Filler paragraph 0, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 1, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 2, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 3, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 4, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 5, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 6, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 7, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 8, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 9, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 10, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 11, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 12, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 13, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 14, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 15, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 16, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 17, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 18, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 19, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 20, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 21, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 22, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 23, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 24, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 25, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 26, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 27, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 28, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 29, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 30, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 31, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 32, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 33, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 34, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 35, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 36, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 37, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 38, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 39, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 40, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 41, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 42, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 43, after the blocks, so this file's own last 3,072 characters name no coding.
+Filler paragraph 44, after the blocks, so this file's own last 3,072 characters name no coding.

@@ -24,7 +24,7 @@ for case in "${cases[@]}"; do
     cp "$case/case.org" "$tmp/work/case.org"
     args=()
     if [ -f "$case/args" ]; then read -r -a args < "$case/args"; fi
-    out=$(cd "$tmp/work" && HOME="$tmp/home" emacs -Q --batch -l "$here/tangle.el" "$tmp/work/case.org" "${args[@]}" 2>/dev/null)
+    out=$(cd "$tmp/work" && HOME="$tmp/home" emacs -Q --batch -l "$here/tangle.el" "$tmp/work/case.org" "${args[@]}" 2>/dev/null </dev/null)
     if [ -n "$out" ]; then
         echo "$(basename "$case"): $out" >&2
         failed=1

@@ -6,7 +6,10 @@
 //!
 //! A path Org would make differently from that, or one that names a directory, is refused
 //! rather than guessed: `~user`, a leading `//`, a `..` above the root, a NUL byte, and a value
-//! ending in `/`, `.` or `..`.
+//! ending in `/`, `.` or `..`. So is a path Emacs 32 hands to a file handler rather than
+//! writing the bytes: a compressed or `.gpg` name, which it compresses or encrypts, and a
+//! remote or quoted one (`/host:`, `/-:`, `/:`), which TRAMP or its quoting reads. Names are
+//! matched ignoring case, which refuses more than Emacs's handlers match, never less.
 
 use std::path::{Component, Path, PathBuf};
 
@@ -41,7 +44,40 @@ pub(super) fn target(value: &str, dir: &Path, home: &Path) -> Result<PathBuf, Pa
     } else {
         dir.join(value)
     };
-    normalize(&joined).ok_or(PathError::Unusual)
+    let path = normalize(&joined).ok_or(PathError::Unusual)?;
+    if handled(&path) {
+        return Err(PathError::Unusual);
+    }
+    Ok(path)
+}
+
+/// The endings of the names Emacs compresses or encrypts as it writes them.
+const HANDLED_ENDINGS: [&str; 16] = [
+    ".gpg", ".z", ".gz", ".tgz", ".svgz", ".sifz", ".bz2", ".tbz", ".tbz2", ".xz", ".txz", ".lzma",
+    ".lz", ".dz", ".zst", ".tzst",
+];
+
+/// Whether Emacs hands `path` to a file handler when it writes it: see the module's notes.
+fn handled(path: &Path) -> bool {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix('/')
+        && let Some(colon) = rest.find(':')
+    {
+        let host = &rest[..colon];
+        let remote = host == "-" || (host.chars().count() >= 2 && !host.contains(['/', '|']));
+        if host.is_empty() || remote {
+            return true;
+        }
+    }
+    // Without a backup's version, as Emacs matches.
+    let mut name = text.to_lowercase();
+    if name.ends_with('~') {
+        name.pop();
+        if let Some(at) = name.rfind(".~") {
+            name.truncate(at);
+        }
+    }
+    HANDLED_ENDINGS.iter().any(|ending| name.ends_with(ending))
 }
 
 /// `path` normalized lexically, or `None` when it is relative or its `..` climbs above the

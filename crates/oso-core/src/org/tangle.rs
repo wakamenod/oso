@@ -169,8 +169,9 @@ pub enum Reason {
     TargetIsSource,
     /// A target that names a directory.
     Directory,
-    /// A target Emacs would make differently from a lexical path: `~user`, a leading `//`,
-    /// `..` above the root.
+    /// A target Emacs would make differently from a lexical path (`~user`, a leading `//`,
+    /// `..` above the root), or would hand to a file handler: a compressed, encrypted, remote
+    /// or quoted name.
     Path,
     /// A `:tangle-mode` this does not read, or that Emacs rejects.
     Mode,
@@ -188,8 +189,9 @@ pub enum Reason {
     TodoKeywords,
     /// File-local variables, which may change how Emacs tangles.
     LocalVariables,
-    /// A target whose text names a coding other than UTF-8 with LF line breaks, which Emacs
-    /// would write it in, or an Org file that names one, which Emacs would read it in.
+    /// A target whose coding this cannot tell, or with a character its coding cannot write
+    /// as Emacs does, or an Org file that names a coding other than UTF-8, which Emacs would
+    /// read it in.
     Coding,
     /// A `#+begin_src` or `#+end_src` line Babel would pair differently from Org's parser.
     StrayBlockLine,
@@ -228,7 +230,7 @@ impl fmt::Display for Reason {
             Self::SetupFile => "#+SETUPFILE",
             Self::TodoKeywords => "#+TODO keywords",
             Self::LocalVariables => "file-local variables",
-            Self::Coding => "a coding other than UTF-8",
+            Self::Coding => "a coding oso cannot write as Emacs does",
             Self::StrayBlockLine => "a stray #+begin_src or #+end_src line",
             Self::NotInBlock => "point is not in a src block",
             Self::Skipped => "the block is commented or archived",
@@ -369,8 +371,8 @@ impl<'a> Planner<'a> {
         }
         let set: TargetSet = paths.iter().cloned().collect();
         let all: Vec<&Tangled> = whole.iter().collect();
-        let targets = self.assemble(&all)?;
-        self.check_coding(&targets, &all)?;
+        let mut targets = self.assemble(&all)?;
+        self.encode(&mut targets, &all)?;
         let all = targets;
         let chosen: Vec<&Tangled> = match scope {
             Scope::File => return Ok(Plan { targets: all, set }),
@@ -401,22 +403,34 @@ impl<'a> Planner<'a> {
                 chosen
             }
         };
-        let targets = self.assemble(&chosen)?;
-        self.check_coding(&targets, &chosen)?;
+        let mut targets = self.assemble(&chosen)?;
+        self.encode(&mut targets, &chosen)?;
         Ok(Plan { targets, set })
     }
 
-    /// Refuses a target whose text names a coding other than UTF-8 with LF line breaks, which
-    /// Emacs would write it in.
-    fn check_coding(&self, targets: &[Target], from: &[&Tangled]) -> Result<(), Refusal> {
+    /// Puts each target's text in the coding Emacs would write it in, refusing one whose
+    /// coding this cannot tell or that holds a character the coding cannot write as Emacs
+    /// does. `from` are the blocks the targets were assembled from, for the line.
+    fn encode(&mut self, targets: &mut [Target], from: &[&Tangled]) -> Result<(), Refusal> {
+        let detector = coding::Detector::new();
         for target in targets {
-            if !std::str::from_utf8(&target.bytes).is_ok_and(coding::writes_utf8) {
-                let first = from
-                    .iter()
-                    .find(|t| t.path == target.path)
-                    .map_or(0, |t| t.block);
-                return Err(self.refuse(self.doc.blocks[first].begin, Reason::Coding));
+            let first = from
+                .iter()
+                .find(|t| t.path == target.path)
+                .map_or(0, |t| t.block);
+            let line = self.doc.blocks[first].begin;
+            self.work += target.bytes.len();
+            let bytes = std::str::from_utf8(&target.bytes)
+                .ok()
+                .and_then(|text| {
+                    let written = detector.coding(&target.path, text)?;
+                    coding::encode(text, written)
+                })
+                .ok_or_else(|| self.refuse(line, Reason::Coding))?;
+            if bytes.len() > MAX_OUTPUT {
+                return Err(self.refuse(line, Reason::Output));
             }
+            target.bytes = bytes;
         }
         Ok(())
     }
@@ -525,7 +539,11 @@ impl<'a> Planner<'a> {
 }
 
 #[cfg(test)]
+mod coding_tests;
+#[cfg(test)]
 mod cost_tests;
+#[cfg(test)]
+mod differential_tests;
 #[cfg(test)]
 mod golden_tests;
 #[cfg(test)]

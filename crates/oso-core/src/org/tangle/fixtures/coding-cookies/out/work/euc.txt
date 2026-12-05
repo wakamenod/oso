@@ -1,0 +1,3 @@
+# -*- coding: euc-jp -*-
+あいう漢字 ｱｲｳ
+ascii

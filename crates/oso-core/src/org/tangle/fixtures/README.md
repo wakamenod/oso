@@ -37,3 +37,16 @@ Write a new directory with a `case.org` (and `args` if it needs a scope), run
 `./regen.sh NEW_DIR`, and read `out/` before committing it. If `plan` must refuse what the
 case holds, test that in `tests.rs` instead: a golden case is only for files Emacs tangles
 and `plan` reproduces.
+
+## Coding tables
+
+`coding-tables.el` writes, for one Emacs coding, every code point it can encode and the bytes,
+for the development-only test `differential_tests`. Make them in a scratch directory, never
+committed, and run the ignored test with `OSO_CODING_TABLES` set to it:
+
+```sh
+for c in latin-1 euc-jp shift_jis cp932 iso-2022-jp; do
+    HOME=$(mktemp -d) emacs -Q --batch -l coding-tables.el "$c-unix" "$DIR/$c.tsv"
+done
+OSO_CODING_TABLES=$DIR cargo test -p oso-core --lib differential -- --ignored
+```

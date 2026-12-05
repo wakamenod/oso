@@ -1,0 +1,4 @@
+う
+;; Local Variables:
+;; Coding: iso-2022-jp
+;; End:
