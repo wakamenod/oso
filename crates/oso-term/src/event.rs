@@ -35,6 +35,9 @@ pub enum Event {
     PasteRefused {
         lines: usize,
     },
+    /// What [`crate::Terminal::send_unless_busy`] queued was not sent: when its thread came to
+    /// write it, the program read a password or a job held the foreground.
+    NotSent(Busy),
     /// The terminal ended; nothing follows.
     Ended(End),
 }
@@ -47,6 +50,16 @@ pub enum Progress {
     Error(Option<u8>),
     Indeterminate,
     Paused(Option<u8>),
+}
+
+/// What kept [`crate::Terminal::send_unless_busy`]'s bytes from the program, as its thread saw
+/// it just before it would have written them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Busy {
+    /// The program reads a password, or the PTY's flags could not be read.
+    Password,
+    /// A job other than the child holds the terminal's foreground.
+    Job,
 }
 
 /// OSC 133's marks.

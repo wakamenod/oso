@@ -6,6 +6,18 @@ pub const oso_term::limits::LIVE_ROWS_MAX: u16
 pub const oso_term::limits::LIVE_ROW_BYTES_MAX: usize
 pub const oso_term::limits::SCROLLBACK_DEFAULT: usize
 pub const oso_term::limits::SCROLLBACK_MAX: usize
+pub enum oso_term::Busy
+pub oso_term::Busy::Job
+pub oso_term::Busy::Password
+impl core::clone::Clone for oso_term::Busy
+pub fn oso_term::Busy::clone(&self) -> oso_term::Busy
+impl core::cmp::Eq for oso_term::Busy
+impl core::cmp::PartialEq for oso_term::Busy
+pub fn oso_term::Busy::eq(&self, &oso_term::Busy) -> bool
+impl core::fmt::Debug for oso_term::Busy
+pub fn oso_term::Busy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_term::Busy
+impl core::marker::StructuralPartialEq for oso_term::Busy
 pub enum oso_term::Button
 pub oso_term::Button::Left
 pub oso_term::Button::Middle
@@ -77,6 +89,7 @@ pub oso_term::Event::Bell
 pub oso_term::Event::ClipboardWrite(alloc::string::String)
 pub oso_term::Event::Directory(alloc::string::String)
 pub oso_term::Event::Ended(oso_term::End)
+pub oso_term::Event::NotSent(oso_term::Busy)
 pub oso_term::Event::Notification
 pub oso_term::Event::Notification::body: alloc::string::String
 pub oso_term::Event::Notification::title: alloc::string::String
@@ -461,6 +474,7 @@ pub fn oso_term::Terminal::scroll(&self, oso_term::Scroll)
 pub fn oso_term::Terminal::send(&self, alloc::vec::Vec<u8>) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::send_key(&self, oso_core::key::KeyPress) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::send_pointer(&self, oso_term::Pointer) -> core::result::Result<(), oso_term::QueueFull>
+pub fn oso_term::Terminal::send_unless_busy(&self, alloc::vec::Vec<u8>) -> core::result::Result<(), oso_term::QueueFull>
 pub fn oso_term::Terminal::set_focused(&self, bool)
 pub fn oso_term::Terminal::set_palette(&self, oso_term::Palette)
 pub fn oso_term::Terminal::start(oso_term::Start, alloc::boxed::Box<(dyn core::ops::function::Fn() + core::marker::Send)>) -> std::io::error::Result<oso_term::Terminal>

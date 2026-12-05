@@ -119,6 +119,8 @@ impl App {
                     Event::PasteRefused { lines } => said.push(format!(
                         "{lines} lines not pasted: the program turned bracketed paste off"
                     )),
+                    // Only the floating terminal's `cd` is sent unless its program is busy.
+                    Event::NotSent(busy) => said.push(super::float::not_sent(busy)),
                     Event::Progress(progress) => hosted.progress = Some(progress),
                     Event::Directory(sent) => moved.extend(directory_of(id, buffer, &sent, host)),
                     // What the floating terminal's `cd` looks at (ADR 0202).
