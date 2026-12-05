@@ -2562,11 +2562,16 @@ that told the person it had "opened" a pull request it could not show was the re
   wants to open ADDRESS in Brave. Open it?". One question at a time, shared with
   `browser_open`'s: another call that needs one meanwhile is refused, to try again.
   *Amended (the author, 2026-12-05):* for a host not let yet, the question says that `y` keeps
-  it: "… signed in as you. Open it in a new window, and let agents show you HOST from now on?
-  (y or n)", or with CEF not started "… Start it, open it in a new window, and let agents show
-  you HOST from now on?", its keys' verbs `remember` and `refuse`. The questions for a site
-  for Brave, for a host on the person's own machine, and for a host let but with CEF not
-  started, are as before.
+  it, in fewer words, to fit a frame 800 pixels wide: "Agent: "claude" (pid 123) wants to show
+  you ADDRESS, signed in as you. Open it, and let agents show you HOST from now on? (y or n)",
+  or with CEF not started "… wants to start the browser and show you ADDRESS, signed in as you.
+  Start it, open it, and let agents show you HOST from now on?", its keys' verbs `remember` and
+  `refuse`. Where that question would be cut, the question as before is asked instead, and its
+  `y` keeps nothing; where that one would be cut too, the agent is told to give a shorter
+  address, as before (the author's choice, after the check in the app below found the first
+  wording cut in such a frame: its float is 59 columns, three rows of label). The questions
+  for a site for Brave, for a host on the person's own machine, and for a host let but with
+  CEF not started, are as before.
 - **`y`** opens the page in a window split off the selected one, at the right if it is at least
   160 columns wide, else below, as a transcript's address opens (ADR 0198,
   `open_page_in_split`), the page named as the person's are; a window too small to split opens
@@ -2611,6 +2616,18 @@ that told the person it had "opened" a pull request it could not show was the re
   completion, and forgets it: the next `browser_show` of it asks again. Pages already shown
   stay. It is a command of its own, beside `browser-agent-site-forget`, as the two lists let
   different things and a host may be on both.
+- **The amendment checked in the app** (`just dev-bundle`, a frame of 800 by 600, a scratch
+  state directory and configuration, `OSO_DEV_SHOW_KEEP_HOST=127.0.0.1`, pages on 127.0.0.1,
+  two test clients): with CEF not started, the question that would keep the host was cut, so
+  the question as before was asked, whose `y` started CEF, opened the page and kept nothing.
+  With CEF running, the shorter question showed whole in three rows, verbs `remember` and
+  `refuse`; `y` opened the page and kept `127.0.0.1` in a file of mode `0600`, and the next
+  show opened below, unasked, the selection staying. Two clients' shows at once opened one
+  page unasked and refused the other, "a moment ago", with no question; after 2 seconds the
+  other's opened unasked. A show of `localhost` asked with no "from now on", and `n` kept
+  nothing. `browser-show-site-forget` offered `127.0.0.1` and forgot it, and the next show
+  asked again. The channel's `open` of the file, by its path, through a subdirectory and
+  `..`, and in other capitals, was refused.
 - `*Agent*` and `*Browser log*` name the host, never the rest of the address.
 - **Checked in the app** (`just dev-bundle`, a frame of 800 by 600, a scratch state directory and
   configuration, pages on 127.0.0.1, two test clients): with CEF not started, one question

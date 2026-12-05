@@ -192,9 +192,29 @@ impl App {
             if !self.agent_question_may_open() {
                 return;
             }
-            let (label, verbs) = self.question_of(&question.asked);
-            // An address shown is shown whole, or not asked about.
+            let (mut label, mut verbs) = self.question_of(&question.asked);
+            // An address shown is shown whole, or not asked about. A question that would keep
+            // the host but does not fit asks without keeping it, if that fits (the author,
+            // 2026-12-05).
             let shows = matches!(question.asked.wants, Wants::Show { .. });
+            let keeps = matches!(question.asked.wants, Wants::Show { keep: true, .. });
+            let connection = question.asked.connection;
+            if keeps && !self.editor.agent_question_fits(&label, verbs) {
+                if let Some(Question {
+                    asked:
+                        Asked {
+                            wants: Wants::Show { keep, .. },
+                            ..
+                        },
+                    ..
+                }) = &mut self.browser.agent.start
+                {
+                    *keep = false;
+                }
+                if let Some(question) = &self.browser.agent.start {
+                    (label, verbs) = self.question_of(&question.asked);
+                }
+            }
             if shows && !self.editor.agent_question_fits(&label, verbs) {
                 if let Some(question) = self.browser.agent.start.take() {
                     self.agent_show_too_long(question.asked);
@@ -203,7 +223,6 @@ impl App {
             }
             match (self.editor).ask_for_agent(label, "agent-channel-allow", verbs) {
                 Ok(id) => {
-                    let connection = question.asked.connection;
                     if let Some(question) = &mut self.browser.agent.start {
                         question.prompt = Some(id);
                     }

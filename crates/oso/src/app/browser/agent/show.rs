@@ -309,16 +309,18 @@ pub(super) fn question(
     keep: bool,
 ) -> String {
     let wants = format!("{address} as your page, signed in as you.");
+    // A question that keeps the host is shorter, to fit an 800 pixel frame (the author,
+    // 2026-12-05).
     match (brave, start, keep) {
         (true, ..) => format!("{name} wants to open {address} in Brave. Open it?"),
         (false, true, true) => format!(
-            "{name} wants to start the browser and show you {wants} Start it, open it in a new window, and let agents show you {host} from now on?"
+            "{name} wants to start the browser and show you {address}, signed in as you. Start it, open it, and let agents show you {host} from now on?"
         ),
         (false, true, false) => format!(
             "{name} wants to start the browser and show you {wants} Start it and open it in a new window?"
         ),
         (false, false, true) => format!(
-            "{name} wants to show you {wants} Open it in a new window, and let agents show you {host} from now on?"
+            "{name} wants to show you {address}, signed in as you. Open it, and let agents show you {host} from now on?"
         ),
         (false, false, false) => {
             format!("{name} wants to show you {wants} Open it in a new window?")
@@ -331,8 +333,8 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use super::{
-        MOST_AFTER_HOST, MOST_HOST, Route, Shown, UNASKED_EVERY, keepable, question, route,
-        shown_host, too_soon,
+        KEEP_VERBS, MOST_AFTER_HOST, MOST_HOST, Route, Shown, UNASKED_EVERY, VERBS, keepable,
+        question, route, shown_host, too_soon,
     };
 
     #[test]
@@ -374,7 +376,7 @@ mod tests {
         let asked = question("\"claude\" (pid 1)", address, host, false, false, true);
         assert_eq!(
             asked,
-            "\"claude\" (pid 1) wants to show you https://github.com/o/r/pull/1 as your page, signed in as you. Open it in a new window, and let agents show you github.com from now on?"
+            "\"claude\" (pid 1) wants to show you https://github.com/o/r/pull/1, signed in as you. Open it, and let agents show you github.com from now on?"
         );
         assert_eq!(
             question("a", address, host, false, false, false),
@@ -382,7 +384,7 @@ mod tests {
         );
         assert_eq!(
             question("a", address, host, true, false, true),
-            "a wants to start the browser and show you https://github.com/o/r/pull/1 as your page, signed in as you. Start it, open it in a new window, and let agents show you github.com from now on?"
+            "a wants to start the browser and show you https://github.com/o/r/pull/1, signed in as you. Start it, open it, and let agents show you github.com from now on?"
         );
         assert_eq!(
             question("a", address, host, true, false, false),
@@ -392,6 +394,37 @@ mod tests {
             question("a", address, host, true, true, false),
             "a wants to open https://github.com/o/r/pull/1 in Brave. Open it?"
         );
+    }
+
+    /// In the frame an 800 pixel window gives, 99 columns, whose question float is 59 columns
+    /// wide, the question that keeps a host fits for a typical short address, as the agent is
+    /// named; one that does not is asked without keeping the host (`start`).
+    #[test]
+    fn the_question_that_keeps_a_host_fits_an_800_pixel_frame() {
+        let mut editor = oso_core::editor::Editor::default();
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 37,
+            columns: 99,
+        });
+        let name = "\"claude\" (pid 12345)";
+        let address = "https://github.com/o/r/pull/1";
+        let keeps = question(name, address, "github.com", false, false, true);
+        assert!(editor.agent_question_fits(&keeps, KEEP_VERBS), "{keeps}");
+        // Some addresses fit only without the host kept: those are asked so (`start`).
+        let fits_only_plain = (0..80).any(|n| {
+            let longer = format!("{address}?{}", "x".repeat(n));
+            let keeps = question(name, &longer, "github.com", false, false, true);
+            let plain = question(name, &longer, "github.com", false, false, false);
+            !editor.agent_question_fits(&keeps, KEEP_VERBS)
+                && editor.agent_question_fits(&plain, VERBS)
+        });
+        assert!(fits_only_plain);
+        editor
+            .ask_for_agent(&keeps, "exit-now", KEEP_VERBS)
+            .unwrap();
+        let layout = editor.prompt_layout().unwrap();
+        assert_eq!(layout.regions.outer.columns, 59);
+        assert!(!layout.label_cut);
     }
 
     #[test]
