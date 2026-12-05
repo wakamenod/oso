@@ -68,6 +68,14 @@ release check works. A named pipe on Windows needs `windows-sys` and
 - `just check`, `lint` and `test` run both without features and with
   `--all-features`, so dev code is linted and tested, and so is the code
   that ships.
+  - Exception (2026-12-05): `just test`'s `--all-features` run leaves out
+    `oso-core` and `oso-syntax`. Neither they nor anything they depend on
+    has a feature, so both runs build the very same test binaries, with
+    the same hash (`oso_core-9055de388d7868a3` and
+    `oso_syntax-e323628e06432bac` in both runs at main `cec728128`).
+    Running them twice tested nothing new and cost about 14 s of the
+    run on the author's Mac. A crate that gains a feature, or a dependency
+    on a crate with one (such as `oso-platform`), leaves the list.
 - **Local sockets** (`std::os::unix::net`) are banned by clippy
   `disallowed_types` everywhere except `oso-platform::control`'s Unix
   transport.
