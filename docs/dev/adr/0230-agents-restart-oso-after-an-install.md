@@ -1,7 +1,7 @@
 # 0230. Agents restart oso after an install
 
-- Status: Proposed
-- Date: 2026-12-05
+- Status: Accepted
+- Date: 2026-12-06
 
 ## Context
 
