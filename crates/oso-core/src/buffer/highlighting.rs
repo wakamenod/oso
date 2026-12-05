@@ -273,6 +273,8 @@ impl Buffer {
             | Mode::Cpp
             | Mode::Ruby
             | Mode::Bash
+            | Mode::EmacsLisp
+            | Mode::Lua
             | Mode::GitCommit
             | Mode::Plan => true,
             // These modes of ADR 0138 have no grammar yet, and Org's engine comes with ADR

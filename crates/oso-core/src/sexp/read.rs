@@ -62,6 +62,27 @@ fn is_symbol(table: Table, c: char) -> bool {
             Table::Ruby => matches!(c, '@' | '$' | '?' | '!'),
             // `--flag`, `$x`, `run.sh` (ADR 0192).
             Table::Shell => matches!(c, '-' | '$' | '.'),
+            // `use-package`, `my/f`, `1+`, `string=`, `?a`, `\,` (ADR 0228).
+            Table::Lisp => matches!(
+                c,
+                '-' | '+'
+                    | '*'
+                    | '/'
+                    | '<'
+                    | '>'
+                    | '='
+                    | '!'
+                    | '?'
+                    | '$'
+                    | '%'
+                    | '&'
+                    | ':'
+                    | '^'
+                    | '~'
+                    | '.'
+                    | '@'
+                    | '\\'
+            ),
             _ => false,
         }
 }

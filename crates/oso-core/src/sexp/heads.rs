@@ -73,6 +73,7 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         Table::C => braces(indent == 0 && c(text, line.last)),
         Table::Ruby => ruby(text).then(|| level(indent)),
         Table::Shell => braces(shell(text)),
+        Table::Lua => lua(text).then(|| level(indent)),
         Table::Css => braces(!text.is_empty() && line.last == Some(b'{')),
         Table::Toml => toml(text).then(|| level(0)),
         Table::Yaml => (indent == 0 && yaml(text)).then(|| level(0)),
@@ -83,7 +84,8 @@ pub(super) fn head(table: Table, line: Line<'_>, json_indent: Option<usize>) -> 
         }),
         Table::Markdown => markdown(text, indent).map(level),
         Table::Latex => latex(text, indent),
-        Table::Fundamental => {
+        // A line that starts with `(`, as Emacs's `beginning-of-defun` finds one (ADR 0228).
+        Table::Fundamental | Table::Lisp => {
             (indent == 0 && matches!(text.first(), Some(b'(' | b'{'))).then_some(Head {
                 indent,
                 level: 0,
@@ -267,6 +269,15 @@ fn c(text: &[u8], last: Option<u8>) -> bool {
     let label = last == Some(b':') && !text.ends_with(b"::");
     let goes_on = matches!(last, Some(b',' | b'\\'));
     starts && !keyword(text, NOT_HEADS) && !goes_on && !label
+}
+
+/// A function's declaration (ADR 0228): `function`, `local function` or `global function`. A
+/// function assigned, `f = function`, has no head here.
+fn lua(text: &[u8]) -> bool {
+    let text = after_word(text, b"local")
+        .or_else(|| after_word(text, b"global"))
+        .unwrap_or(text);
+    keyword(text, &[b"function"])
 }
 
 /// `def`, `class` or `module`, after an access modifier on the same line (ADR 0192).
@@ -597,6 +608,40 @@ mod tests {
         );
         assert_eq!(
             head(Table::Ruby, line("  def a"), None),
+            Some(Head {
+                indent: 2,
+                level: 2,
+                ends: Ends::Level
+            })
+        );
+    }
+
+    #[test]
+    fn lisp_forms_at_the_line_start_and_lua_functions_at_any_depth() {
+        heads(
+            Table::Lisp,
+            &["(defun a ()", "(use-package b", "(setq c 1)"],
+            &["  (defun a ()", ";; (defun a", "'(a)", "a"],
+        );
+        heads(
+            Table::Lua,
+            &[
+                "function a()",
+                "local function a()",
+                "global function a()",
+                "  function M.a(x)",
+                "function M:a()",
+            ],
+            &[
+                "-- function a()",
+                "a = function()",
+                "functions = 1",
+                "local a = 1",
+                "return function()",
+            ],
+        );
+        assert_eq!(
+            head(Table::Lua, line("  local function a()"), None),
             Some(Head {
                 indent: 2,
                 level: 2,

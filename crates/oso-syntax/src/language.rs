@@ -41,11 +41,15 @@ pub enum Language {
     Ruby,
     /// Bash, zsh's files too (`tree-sitter-bash`).
     Bash,
+    /// Emacs Lisp (`tree-sitter-elisp`).
+    Elisp,
+    /// Lua (`tree-sitter-lua`, built from oso's copy).
+    Lua,
 }
 
 impl Language {
     /// Every grammar, once each.
-    pub(crate) const ALL: [Self; 16] = [
+    pub(crate) const ALL: [Self; 18] = [
         Self::Rust,
         Self::Markdown,
         Self::MarkdownInline,
@@ -62,6 +66,8 @@ impl Language {
         Self::Cpp,
         Self::Ruby,
         Self::Bash,
+        Self::Elisp,
+        Self::Lua,
     ];
 
     /// The grammar a buffer in `mode` is parsed with, if any. Markdown's inline grammar is never
@@ -85,6 +91,9 @@ impl Language {
             Mode::Ruby => Some(Self::Ruby),
             // zsh's files too (ADR 0192).
             Mode::Bash => Some(Self::Bash),
+            // ADR 0228.
+            Mode::EmacsLisp => Some(Self::Elisp),
+            Mode::Lua => Some(Self::Lua),
             // These modes of ADR 0138 have no grammar yet, and Org's engine comes with ADR
             // 0228's step 3.
             Mode::Fundamental
@@ -151,6 +160,8 @@ impl Language {
             Self::Cpp => "cpp",
             Self::Ruby => "ruby",
             Self::Bash => "bash",
+            Self::Elisp => "elisp",
+            Self::Lua => "lua",
         }
     }
 
@@ -173,6 +184,8 @@ impl Language {
             Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
             Self::Ruby => tree_sitter_ruby::LANGUAGE.into(),
             Self::Bash => tree_sitter_bash::LANGUAGE.into(),
+            Self::Elisp => tree_sitter_elisp::LANGUAGE.into(),
+            Self::Lua => tree_sitter_lua::LANGUAGE.into(),
         }
     }
 }
@@ -212,6 +225,8 @@ mod tests {
         assert_eq!(Language::of(Mode::Cpp), Some(Language::Cpp));
         assert_eq!(Language::of(Mode::Ruby), Some(Language::Ruby));
         assert_eq!(Language::of(Mode::Bash), Some(Language::Bash));
+        assert_eq!(Language::of(Mode::EmacsLisp), Some(Language::Elisp));
+        assert_eq!(Language::of(Mode::Lua), Some(Language::Lua));
         assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), None);
         assert_eq!(Language::of(Mode::Fundamental), None);

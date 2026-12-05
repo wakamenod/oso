@@ -230,6 +230,8 @@ impl Modes {
             | Mode::Cpp
             | Mode::Ruby
             | Mode::Bash
+            | Mode::EmacsLisp
+            | Mode::Lua
             | Mode::SessionMove
             | Mode::Todo => None,
             Mode::NativeSession => Some(&self.native),

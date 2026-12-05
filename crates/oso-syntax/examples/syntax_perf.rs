@@ -1,6 +1,6 @@
 //! Measures highlighting on a large file: the first parse and highlight, in one call and in
 //! the worker's slices, and the same after one key typed in the middle (ADR 0111, ADR 0147, ADR
-//! 0157 and ADR 0192, as built).
+//! 0157, ADR 0192 and ADR 0228, as built).
 //!
 //! Must not depend on: the editor; it calls a document directly.
 //!
@@ -28,7 +28,7 @@ fn main() {
     let Some((language, fenced)) = args.next().as_deref().and_then(language) else {
         return eprintln!(
             "usage: syntax_perf \
-             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash \
+             rust|markdown|fenced|toml|go|javascript|typescript|tsx|html|css|json|yaml|c|cpp|ruby|bash|elisp|lua \
              FILE..."
         );
     };
@@ -147,6 +147,8 @@ fn language(name: &str) -> Option<(Language, bool)> {
         "cpp" => (Language::Cpp, false),
         "ruby" => (Language::Ruby, false),
         "bash" => (Language::Bash, false),
+        "elisp" => (Language::Elisp, false),
+        "lua" => (Language::Lua, false),
         _ => return None,
     })
 }

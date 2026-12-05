@@ -27,7 +27,7 @@ use crate::language::Language;
 use crate::queries::Queries;
 
 /// What the texts are made of: openers and fillers of each grammar.
-const ATOMS: [&str; 44] = [
+const ATOMS: [&str; 54] = [
     "[",
     "a",
     "](",
@@ -72,6 +72,16 @@ const ATOMS: [&str; 44] = [
     "case a in ",
     "$((",
     "[[ a =~ x(",
+    "(defun ",
+    "?\\",
+    "#'(",
+    ",@`",
+    "[==[",
+    "--[[",
+    "::",
+    "function(",
+    "```elisp\n",
+    "```lua\n",
 ];
 
 /// The stack of the thread the texts are highlighted on: an eighth of the 8 MiB step 4 gives

@@ -83,7 +83,7 @@ const PIECES: [&str; 47] = [
 pub(super) type Drawn = (u32, usize, Vec<usize>);
 
 /// Texts of a few kilobytes, so that the rope's chunks of 1008 bytes split them.
-pub(super) const SEEDS: [(Language, &str, usize); 21] = [
+pub(super) const SEEDS: [(Language, &str, usize); 24] = [
     (
         Language::Rust,
         "fn main() {\n    let s = \"日本\"; // note\n    if s.is_empty() { return; }\n}\n",
@@ -187,6 +187,21 @@ pub(super) const SEEDS: [(Language, &str, usize); 21] = [
     (
         Language::Markdown,
         "Text.\n\n```sh\necho \"$(ls)\" <<'E'\nraw\nE\n```\n\n```zsh\nexport A=1\n```\n",
+        30,
+    ),
+    (
+        Language::Elisp,
+        ";;; 日本\n(defun f (x &optional y)\n  \"Doc.\"\n  (when-let ((z ?a)) `(,x ,@y #'car [1 2.5] :k)))\n",
+        40,
+    ),
+    (
+        Language::Lua,
+        "--[==[ 日本 ]] ]==]\nlocal function f(a, ...)\n  return [[s]] .. 'q' .. a:b{c = 1} -- x\nend\n",
+        40,
+    ),
+    (
+        Language::Markdown,
+        "Text.\n\n```emacs-lisp\n(setq a \"(\") ; c\n```\n\n```lua\nlocal s = [[\n]] -- c\n```\n",
         30,
     ),
 ];

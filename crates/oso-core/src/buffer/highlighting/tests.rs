@@ -239,7 +239,8 @@ fn a_buffer_that_may_hold_secrets_shows_and_takes_none() {
 }
 
 /// Go, TypeScript, TSX and JavaScript have a grammar (ADR 0147), HTML, CSS, JSON and YAML
-/// (ADR 0157), and C, C++, Ruby and Bash (ADR 0192); LaTeX and Swift have none yet.
+/// (ADR 0157), C, C++, Ruby and Bash (ADR 0192), and Emacs Lisp and Lua (ADR 0228); LaTeX and
+/// Swift have none yet.
 /// A buffer of theirs that may hold secrets is never highlighted, as any other is not.
 #[test]
 fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
@@ -258,6 +259,8 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         (Mode::Cpp, true),
         (Mode::Ruby, true),
         (Mode::Bash, true),
+        (Mode::EmacsLisp, true),
+        (Mode::Lua, true),
     ] {
         let mut buffer = Buffer::from_text("t", "package main\n");
         buffer.set_mode(mode);
@@ -276,6 +279,8 @@ fn modes_with_a_grammar_can_be_highlighted_unless_secret() {
         Mode::Cpp,
         Mode::Ruby,
         Mode::Bash,
+        Mode::EmacsLisp,
+        Mode::Lua,
     ] {
         let mut buffer = Buffer::from_text("t", "package main\n");
         buffer.set_mode(mode);

@@ -457,7 +457,9 @@ fn has_own_keys(mode: Mode) -> bool {
         | Mode::C
         | Mode::Cpp
         | Mode::Ruby
-        | Mode::Bash => false,
+        | Mode::Bash
+        | Mode::EmacsLisp
+        | Mode::Lua => false,
     }
 }
 

@@ -31,10 +31,12 @@ pub oso_syntax::Language::Bash
 pub oso_syntax::Language::C
 pub oso_syntax::Language::Cpp
 pub oso_syntax::Language::Css
+pub oso_syntax::Language::Elisp
 pub oso_syntax::Language::Go
 pub oso_syntax::Language::Html
 pub oso_syntax::Language::JavaScript
 pub oso_syntax::Language::Json
+pub oso_syntax::Language::Lua
 pub oso_syntax::Language::Markdown
 pub oso_syntax::Language::MarkdownInline
 pub oso_syntax::Language::Ruby

@@ -28,6 +28,9 @@ const HTML_BLOCK: Block = Some((b"<!--", b"-->"));
 const SLASHES: Option<&[u8]> = Some(b"//");
 const HASH: Option<&[u8]> = Some(b"#");
 const PERCENT: Option<&[u8]> = Some(b"%");
+const SEMICOLON: Option<&[u8]> = Some(b";");
+const DASHES: Option<&[u8]> = Some(b"--");
+const LUA_BLOCK: Block = Some((b"--[[", b"]]"));
 
 fn rules(table: Table) -> Rules {
     let (quotes, line_comment, block): (&'static [(u8, bool)], _, _) = match table {
@@ -55,6 +58,10 @@ fn rules(table: Table) -> Rules {
         Table::Ruby => (&[(b'"', true), (b'\'', true), (b'`', true)], HASH, None),
         // A single-quoted string takes no escape in the shell.
         Table::Shell => (&[(b'"', true), (b'\'', false), (b'`', true)], HASH, None),
+        // `'` quotes what follows it in Lisp, and closes nothing.
+        Table::Lisp => (&[(b'"', true)], SEMICOLON, None),
+        // A long string, `[[…]]`, is code here: it is rare on one line.
+        Table::Lua => (&[(b'"', true), (b'\'', true)], DASHES, LUA_BLOCK),
     };
     Rules {
         quotes,
@@ -69,10 +76,12 @@ pub(super) fn lexes(table: Table) -> bool {
 }
 
 /// Whether a line comment's marker at `at` starts one: YAML's `#` only at the line's start or
-/// after a blank, the shell's only where a word starts (not in `$#` or `a#b`), and LaTeX's `%`
-/// unless an odd run of backslashes escapes it.
+/// after a blank, the shell's only where a word starts (not in `$#` or `a#b`), LaTeX's `%`
+/// unless an odd run of backslashes escapes it, and Lisp's `;` unless it is a character (`?;`)
+/// or escaped.
 fn comment_starts(table: Table, line: &[u8], at: usize) -> bool {
     match table {
+        Table::Lisp => literal_in_lisp(line, at),
         Table::Yaml => at == 0 || matches!(line[at - 1], b' ' | b'\t'),
         Table::Shell => {
             at == 0
@@ -119,6 +128,7 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
             break;
         }
         if let Some(&(quote, escapes)) = rules.quotes.iter().find(|(quote, _)| rest[0] == *quote)
+            && (table != Table::Lisp || literal_in_lisp(line, at))
             && let Some(end) = string_end(&line[..text_end], at, quote, escapes)
         {
             push(code..at, Kind::Code);
@@ -129,6 +139,13 @@ pub(super) fn lex(table: Table, line: &[u8], base: usize, out: &mut Vec<(Range<u
         at += 1;
     }
     push(code..line.len(), Kind::Code);
+}
+
+/// Whether the byte at `at` of a Lisp line is itself, not a character literal's (`?;`, `?"`)
+/// or escaped (`\;`): after neither `?` nor an odd run of backslashes.
+fn literal_in_lisp(line: &[u8], at: usize) -> bool {
+    let escapes = line[..at].iter().rev().take_while(|&&b| b == b'\\').count();
+    escapes % 2 == 0 && (escapes > 0 || at == 0 || line[at - 1] != b'?')
 }
 
 /// Where the string opened by the quote at `at` ends, past its closer, or `None` if the line
@@ -240,6 +257,28 @@ mod tests {
                 ("/* ( */", Comment),
                 (" ", Code),
                 ("// d", Comment)
+            ]
+        );
+        assert_eq!(
+            runs(Table::Lisp, "(f ?; ?\" \"a;\" a\\;b) ; c"),
+            [
+                ("(f ?; ?\" ", Code),
+                ("\"a;\"", Kind::Str),
+                (" a\\;b) ", Code),
+                ("; c", Comment)
+            ]
+        );
+        assert_eq!(
+            runs(Table::Lua, "f('a--', \"b\") --[[ c ]] g -- d"),
+            [
+                ("f(", Code),
+                ("'a--'", Kind::Str),
+                (", ", Code),
+                ("\"b\"", Kind::Str),
+                (") ", Code),
+                ("--[[ c ]]", Comment),
+                (" g ", Code),
+                ("-- d", Comment)
             ]
         );
         assert_eq!(

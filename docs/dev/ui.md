@@ -1096,7 +1096,8 @@ As Emacs's motion by balanced expressions
 
 - `C-M-f` and `C-M-b` (`C-M-<right>`, `C-M-<left>`) move over a sexp: a string, a bracket group
   (`()`, `[]`, `{}`, and a tag in HTML) with what it holds, or a run of letters, digits and `_`
-  (and `$` in JavaScript, `-` in CSS, HTML and YAML). `C-M-n` and `C-M-p` move over bracket
+  (and `$` in JavaScript, `-` in CSS, HTML and YAML, and most punctuation in Emacs Lisp, so that
+  `use-package` and `string=` are one sexp). `C-M-n` and `C-M-p` move over bracket
   groups only. `C-M-u` (`C-M-<up>`) goes back up out of a group, `M-x up-list` forward out of
   one, and `C-M-d` (`C-M-<down>`) down into the next. Past the last sexp, point goes to the
   buffer's edge.
@@ -1129,8 +1130,8 @@ As Emacs's `newcomment.el` ([ADR 0224](adr/0224-comment-commands.md)):
   shown, its lines, and point stays. `M-x comment-region` and `M-x uncomment-region` always
   comment or uncomment.
 - The markers are the mode's: `//` (Rust, Go, JavaScript, TypeScript, TSX, C, C++, Swift), `#` (Ruby,
-  Bash, TOML, YAML), `%` (LaTeX), or around each line `/* */` (CSS) and `<!-- -->` (HTML,
-  Markdown). They go at the region's least indentation with one space after; uncommenting takes
+  Bash, TOML, YAML), `%` (LaTeX), `;;` (Emacs Lisp), `--` (Lua), or around each line `/* */` (CSS)
+  and `<!-- -->` (HTML, Markdown). They go at the region's least indentation with one space after; uncommenting takes
   the marker and one space. JSON, Fundamental mode and the text buffers have none: "No comment
   syntax is defined in this mode".
 - Each cursor changes its own lines, and regions that overlap are decided together; it is all
@@ -1143,7 +1144,7 @@ As Emacs's `electric-pair-mode`, on by default
 
 - `(`, `[` and `{` bring their closer, the cursor between, but not before a letter, digit or
   `_`, nor after `\`. `"` pairs in every mode that pairs but LaTeX; `'` only in TOML, CSS,
-  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby and Bash, never after a letter or in a
+  HTML, YAML, C, C++, Go, JavaScript, TypeScript, Ruby, Bash and Lua, never after a letter or in a
   comment; `` ` `` in Markdown, Go, JavaScript, TypeScript, Ruby and Bash, and in a commit's,
   a pull request's and a review's message, a session's composer and a brief. No quote pairs
   inside a string, next to the same quote, or before a letter.
@@ -1279,7 +1280,8 @@ step 3):
   after their modifiers; in C and C++ a line at the line's start that begins with a name, not a
   `namespace`, `extern`, `using` or `template` line, a label, or one ending with `,` or `\`; in
   Ruby `def`, `class` and `module`, after `private` and its kin, ending before the next of its
-  level or above; in Bash `function NAME` and `NAME()`; a CSS rule's line that ends with `{`; a
+  level or above; in Bash `function NAME` and `NAME()`; in Lua `function`, after `local` or
+  `global`, ending as Ruby's; in Emacs Lisp `(` at the line's start; a CSS rule's line that ends with `{`; a
   TOML `[table]`; a YAML key at the line's start, and a JSON key at the top level; a Markdown heading; a LaTeX `\section` and
   its kin, and `\begin{…}`; in Fundamental, `(` or `{` at the line's start.
 - In the languages of braces a defun ends after the braces from its first `{`, or at a `;`
@@ -1300,11 +1302,12 @@ step 3):
   report), a head inside a string or a block comment that spans lines is taken as one. A
   defun's head must be among the first 512 bytes of its line. A key reads at most 4 MiB, about
   25 ms; past that it stops at the last defun it found whole and says "Count too large".
-- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby and Bash the highlighter's definitions
+- In Rust, Go, JavaScript, TypeScript, TSX, C, C++, Ruby, Bash, Emacs Lisp and Lua the highlighter's definitions
   query finds the defuns once a buffer is highlighted whole (step 7): a class's methods with no
   keyword, an `impl`'s items, functions held in variables, C's functions and types with a body,
   C++'s namespaces, classes and methods, named in full when defined as `Box::run`, and Ruby's
-  `def self.x` (ADR 0192). The keys go by those, and stop where the lines
+  `def self.x` (ADR 0192); Emacs Lisp's `defun`, `defmacro`, `defvar`, `defcustom` and their kin
+  at the top level, and Lua's functions declared or assigned (ADR 0228). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
   the text around the selected one beside it, as `C-.` lists the marks. In the languages above a
@@ -1496,7 +1499,12 @@ Markdown fences tagged `c` or `h`, and `cpp`, `c++`, `cc`, `cxx` or `hpp`; Ruby 
 `ruby`; and Bash (`.sh`, `.bashrc`, and zsh's files), in fences tagged `sh`, `bash`, `shell`,
 `shellscript` or `zsh`: a double-quoted string's text is a string and the code in its `$(…)`
 and `${…}` is code, while a heredoc is a string throughout, with its commands and variables
-drawn. LaTeX and Swift have no highlighting yet: they are there for their language servers
+drawn. Emacs Lisp (`.el`; not `.el.gz`) and Lua (`.lua`) are highlighted too, and so is their
+code in fences tagged `emacs-lisp` or `elisp`, and `lua` (ADR 0228): in Lisp the special forms,
+common macros and definers at a list's head are keywords, `:keywords`, `nil`, `t`, numbers and
+characters constants, and a definition's name a function's or a variable's; an unclosed long
+string or comment in Lua runs to the end, as Lua reads it. They have no mode command. LaTeX
+and Swift have no highlighting yet: they are there for their language servers
 (ADR 0138). Setting a mode again, the same one too, gives a
 buffer whose highlighting stopped another try. A file over 2 MiB, or with a line longer than
 16 KiB (minified or generated code), stays plain (ADR 0147). The modeline names
