@@ -24,7 +24,11 @@ use oso_platform::process::{Child, Signal};
 use super::results::{Chunk, Lines};
 
 /// How often what came is handed on, and the stop asked looked at.
+#[cfg(not(test))]
 const TICK: Duration = Duration::from_millis(50);
+/// How often what came is handed on in a test, where a long output's chunks each wait a tick.
+#[cfg(test)]
+const TICK: Duration = Duration::from_millis(5);
 /// How long the output is still read once the run and its group have ended.
 const DRAIN: Duration = Duration::from_secs(2);
 /// The most bytes of standard error kept.

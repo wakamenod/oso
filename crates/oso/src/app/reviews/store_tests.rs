@@ -322,13 +322,15 @@ fn only_parts_an_hour_old_are_swept() {
 #[test]
 fn the_thread_reads_writes_lists_and_removes_in_order() {
     let scratch = Scratch::new("thread");
+    // Made first, so that the jobs follow the start well within the store's idle time: a
+    // sweep's list before them would come first.
+    let (mut editor, project) = crate::commands::review::tests::in_project(true);
+    let (review, _) = editor.add_review(project, "r".into());
     let (told, heard) = mpsc::channel();
     let store = Store::start(&scratch.0, move |stored| {
         let _ = told.send(stored);
     })
     .unwrap();
-    let (mut editor, project) = crate::commands::review::tests::in_project(true);
-    let (review, _) = editor.add_review(project, "r".into());
     let wrote = store.write(Told::Review(review), name("/p"), snapshot("/p", now()));
     assert!(wrote.is_ok());
     assert!(store.read(review, name("/p"), header("/p", 0)));

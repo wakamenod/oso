@@ -50,6 +50,14 @@ const PIPE_SIZE: usize = 4096;
 /// which an older curl goes on without the line.
 const MAX_CONFIG: usize = 4 << 20;
 
+/// How long past a call's limit its answer is waited for, for a curl that does not keep its own.
+#[cfg(not(test))]
+const BACKSTOP: Duration = Duration::from_secs(2);
+/// How long past a call's limit its answer is waited for in a test. No stand-in answers near
+/// its limit, and a test of one that never reads waits all of it.
+#[cfg(test)]
+const BACKSTOP: Duration = Duration::from_millis(200);
+
 /// curl's exit when it could not connect: nothing listens on the port.
 const CANNOT_CONNECT: i32 = 7;
 /// curl's exit when the call took longer than its limit.
@@ -500,7 +508,7 @@ impl Transport for Curl {
             let _ = child.wait();
             return Err(Failure::Curl("curl could not be read".to_owned()));
         }
-        let output = match got.recv_timeout(call.limit.saturating_add(Duration::from_secs(2))) {
+        let output = match got.recv_timeout(call.limit.saturating_add(BACKSTOP)) {
             Ok(Ok(output)) => output,
             _ => {
                 let _ = child.signal_group(Signal::Kill);

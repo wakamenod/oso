@@ -26,7 +26,13 @@ use oso_core::buffer::{BufferId, DiskState, FileStamp};
 use super::stamp_of;
 
 /// How long the thread waits between two looks.
+#[cfg(not(test))]
 const INTERVAL: Duration = Duration::from_secs(1);
+/// How long the thread waits between two looks in a test: short, as each change a test makes
+/// waits for the next look. What a test asserts of it, that a look finds nothing new, holds
+/// for any length.
+#[cfg(test)]
+const INTERVAL: Duration = Duration::from_millis(50);
 
 /// What a look at a visited path found. The device and inode go in the stamp.
 fn state_of(look: io::Result<Metadata>) -> DiskState {
@@ -269,7 +275,7 @@ mod tests {
             panic!("a regular file");
         };
         assert_eq!(stamp.len, 5);
-        // Nothing changed, so the next look, a second later, wakes nothing.
+        // Nothing changed, so the next looks wake nothing.
         assert!(
             rx.recv_timeout(INTERVAL + Duration::from_millis(300))
                 .is_err()

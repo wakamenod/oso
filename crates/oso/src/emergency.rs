@@ -56,6 +56,7 @@ pub use publish::Publisher;
 /// must not hang a process that is ending. A sync says nothing until it is done, however
 /// far it has got, so it has an allowance of its own: 2 GiB at 10 MB/s takes under 4 minutes.
 const LIMITS: Limits = Limits {
+    first: Duration::from_secs(30),
     stall: Duration::from_secs(30),
     sync: Duration::from_secs(300),
 };
@@ -63,6 +64,9 @@ const LIMITS: Limits = Limits {
 /// How long the writing thread may go without a word.
 #[derive(Clone, Copy)]
 struct Limits {
+    /// Before its first: while it starts and opens the directory. oso gives it the stall's
+    /// length; a test gives a short stall a long start, which a busy runner may take.
+    first: Duration,
     /// While it writes.
     stall: Duration,
     /// While it syncs.
@@ -506,7 +510,7 @@ where
         written: Vec::new(),
         problem: None,
     };
-    let mut wait = limits.stall;
+    let mut wait = limits.first;
     loop {
         let tick = heard.recv_timeout(wait);
         wait = match tick {
