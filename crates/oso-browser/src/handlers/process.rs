@@ -51,6 +51,18 @@ const EXTENSION_SWITCHES: [&str; 2] = ["load-extension", "disable-extensions-exc
 /// The switch that turns every extension off, when oso loads none.
 const NO_EXTENSIONS: &str = "disable-extensions";
 
+/// The switches that turn Web Bluetooth off in the browser process too, by Chromium's kill
+/// switch for its permission, a field trial forced with its parameter (ADR 0206, "Devices and
+/// the local network"). Any such switch from elsewhere is dropped first, as neither is on the
+/// list.
+const BLUETOOTH_KILL_SWITCH: [(&str, &str); 2] = [
+    ("force-fieldtrials", "PermissionsKillSwitch/oso"),
+    (
+        "force-fieldtrial-params",
+        "PermissionsKillSwitch.oso:Bluetooth/blocked",
+    ),
+];
+
 /// The extension switches oso adds, with their values, for `dirs`, the directories of those it
 /// loads joined by commas, or none.
 fn extension_switches(dirs: Option<&str>) -> Vec<(&'static str, Option<&str>)> {
@@ -234,6 +246,11 @@ unsafe fn keep_only_oso_s(hooks: &Hooks, line: *mut cef_command_line_t) {
             None => unsafe { append(line, &name.as_cef()) },
         }
     }
+    for (name, value) in BLUETOOTH_KILL_SWITCH {
+        let (name, value) = (CefText::new(name), CefText::new(value));
+        // SAFETY: as above.
+        unsafe { append_value(line, &name.as_cef(), &value.as_cef()) };
+    }
     for (switch, names) in NAME_LISTS {
         let name = CefText::new(switch);
         // SAFETY: as above; CEF gives a string to be freed by its taker.
@@ -360,7 +377,10 @@ fn delay(ms: i64) -> Duration {
 mod tests {
     use std::time::Duration;
 
-    use super::{MOCK_KEYCHAIN, NAME_LISTS, added, delay, extension_switches, kept, with_names};
+    use super::{
+        BLUETOOTH_KILL_SWITCH, MOCK_KEYCHAIN, NAME_LISTS, added, delay, extension_switches, kept,
+        with_names,
+    };
 
     /// The names oso adds to the switch `switch`.
     fn names_of(switch: &str) -> &'static [&'static str] {
@@ -401,6 +421,24 @@ mod tests {
         }
         let webrtc = "LocalNetworkAccessChecksWebRTC";
         assert!(names_of("enable-features").contains(&webrtc));
+    }
+
+    #[test]
+    fn web_bluetooth_is_off_in_the_browser_process_too() {
+        // Chromium's kill switch for Web Bluetooth's permission, read by
+        // `ChromeBluetoothDelegate::AllowWebBluetooth`: the trial forced, and its parameter.
+        let [(trials, trial), (params, param)] = BLUETOOTH_KILL_SWITCH;
+        assert_eq!(
+            (trials, params),
+            ("force-fieldtrials", "force-fieldtrial-params")
+        );
+        let group = trial.strip_prefix("PermissionsKillSwitch/").unwrap();
+        assert_eq!(
+            param,
+            format!("PermissionsKillSwitch.{group}:Bluetooth/blocked")
+        );
+        // From elsewhere, each is dropped before oso's are added.
+        assert!(!kept(trials, true) && !kept(params, true));
     }
 
     /// The usage text `Info.plist` gives for `key`, if it has one.

@@ -3131,6 +3131,18 @@ orchestrator): the local network gets a usage text naming its one use; Web Share
 - **Off:** WebUSB (`WebUSB` in `--disable-features` and `--disable-blink-features`), WebHID
   (`WebHID` in `--disable-features`), and Web Share (`WebShare` in `--disable-blink-features`),
   which opens macOS's share sheet. oso's browser has no use for them.
+- **Web Bluetooth is off in the browser process too**, by Chromium's kill switch for its
+  permission: `--force-fieldtrials=PermissionsKillSwitch/oso` with
+  `--force-fieldtrial-params=PermissionsKillSwitch.oso:Bluetooth/blocked`, which
+  `ChromeBluetoothDelegate::AllowWebBluetooth` reads before it touches the adapter. oso adds
+  both; one from elsewhere is dropped first, as neither is on the list kept.
 - **Kept:** Gamepad, which reads only game controllers, asks macOS nothing and has no switch;
   Web MIDI, whose permission oso refuses. Web NFC, Smart Card, Web Printing and Direct Sockets
   are not given to pages on macOS.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.7, opened with `open -n`, a scratch
+  state directory, a page on `localhost` bound to 127.0.0.1): the page found `navigator.usb`,
+  `navigator.hid`, `navigator.share`, `navigator.serial` and `navigator.bluetooth` undefined,
+  and `navigator.getGamepads` a function. In a build for the check alone, with Web Bluetooth
+  left in Blink, `navigator.bluetooth.getAvailability()` gave `false`, and `requestDevice`
+  after a click gave `NotFoundError: Web Bluetooth API globally disabled.`, with no question
+  from macOS.
