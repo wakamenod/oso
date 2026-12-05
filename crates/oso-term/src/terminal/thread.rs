@@ -16,6 +16,7 @@ mod inputs;
 mod judge;
 mod live;
 mod pointer;
+mod write;
 
 use std::collections::VecDeque;
 use std::io;
@@ -41,6 +42,7 @@ pub(super) use hold::Hold;
 pub(super) use inputs::Inputs;
 pub(super) use judge::{judge, keep};
 pub(super) use live::Live;
+use write::Chunk;
 
 /// How often, and for how long, a child is looked for after the PTY ended.
 const REAP_EVERY: Duration = Duration::from_millis(50);
@@ -139,7 +141,7 @@ struct Running<'a> {
     /// Replies to the program, written before its input.
     replies: Vec<u8>,
     /// The input queued, in the chunks it came in, and what of the first is written.
-    input: VecDeque<Vec<u8>>,
+    input: VecDeque<Chunk>,
     written: usize,
     /// A resize waiting to be applied, the last of those asked.
     resize: Option<Size>,
@@ -403,6 +405,7 @@ impl<'a> Running<'a> {
     /// for it to what it took.
     fn serve_input(&mut self, input: Input) {
         let reserved = input.reserved();
+        let unless_busy = matches!(input, Input::UnlessBusy(_));
         let (bytes, evented) = self.inputs.serve(input, &mut self.engine, &mut self.next);
         self.changed |= evented;
         let shared = self.channels.shared;
@@ -413,46 +416,7 @@ impl<'a> Running<'a> {
             return;
         }
         if !bytes.is_empty() {
-            self.input.push_back(bytes);
-        }
-    }
-
-    /// Writes until the PTY would block. Replies go between input chunks, whole, never inside
-    /// one: a reply inside a paste would split its bracket and let its lines run.
-    fn write(&mut self) -> io::Result<()> {
-        loop {
-            if self.written == 0 && !self.replies.is_empty() {
-                let Some(n) = written(self.master.write(&self.replies))? else {
-                    return Ok(());
-                };
-                drop(self.replies.drain(..n));
-                continue;
-            }
-            let Some(chunk) = self.input.front() else {
-                return Ok(());
-            };
-            // A write of nothing returns 0, which `written` reads as "would block".
-            if chunk.is_empty() {
-                self.input.pop_front();
-                continue;
-            }
-            // What is typed at a password prompt is seen as such, before it goes.
-            if self.written == 0 {
-                self.echo.activity(Instant::now());
-                self.look();
-            }
-            let Some(chunk) = self.input.front() else {
-                return Ok(());
-            };
-            let Some(n) = written(self.master.write(&chunk[self.written..]))? else {
-                return Ok(());
-            };
-            self.written += n;
-            self.channels.shared.release(n);
-            if self.written == chunk.len() {
-                self.input.pop_front();
-                self.written = 0;
-            }
+            self.input.push_back(Chunk { bytes, unless_busy });
         }
     }
 
@@ -576,17 +540,6 @@ impl<'a> Running<'a> {
 impl Drop for Running<'_> {
     fn drop(&mut self) {
         let _ = self.reap();
-    }
-}
-
-/// How many bytes a write took: `None` when the PTY would block, or took none.
-fn written(result: io::Result<usize>) -> io::Result<Option<usize>> {
-    match result {
-        Ok(0) => Ok(None),
-        Ok(n) => Ok(Some(n)),
-        Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(None),
-        Err(e) if e.kind() == io::ErrorKind::Interrupted => Ok(Some(0)),
-        Err(e) => Err(e),
     }
 }
 

@@ -14,9 +14,9 @@ use oso_core::editor::FloatAsk;
 use oso_core::frame::{Bound, FloatPlace, Percent};
 use oso_core::window::WindowId;
 use oso_platform::process::pty::Size;
+use oso_term::Busy;
 
 use crate::app::App;
-use crate::dispatch::TerminalSend;
 use crate::terminal::hosted::Request;
 
 /// The floating terminal's buffer's name.
@@ -342,9 +342,28 @@ impl App {
             started_in: buffer.directory().filter(|_| first),
         };
         match cd_line(target, &facts) {
-            Ok(Some(line)) => self.terminal_send(id, TerminalSend::Text(format!("{line}\r"))),
+            Ok(Some(line)) => self.send_cd(id, format!("{line}\r")),
             Ok(None) => {}
             Err(why) => self.editor.message(format!("{why}: no cd")),
+        }
+    }
+
+    /// Sends `line` to the floating terminal `id` as typed text, which its thread writes only
+    /// if, just before, it sees no password prompt and no job in the foreground: what
+    /// `float_cd` read of them came from a snapshot that may be a while old, 250 ms or more
+    /// while the float was hidden. A refusal comes back as `Event::NotSent` ([`not_sent`]).
+    fn send_cd(&mut self, id: BufferId, line: String) {
+        self.clear_terminal_selection(id);
+        let Some(hosted) = self.terminals.map.get_mut(id) else {
+            return;
+        };
+        hosted.prompt.sent();
+        let Some(terminal) = &hosted.terminal else {
+            return self.no_program(id);
+        };
+        if terminal.send_unless_busy(line.into_bytes()).is_err() {
+            self.editor
+                .message("The terminal's input is full; text dropped");
         }
     }
 
@@ -361,6 +380,20 @@ impl App {
         true
     }
 }
+
+/// What the echo area says once the floating terminal's thread did not type `C-~`'s `cd`,
+/// as it saw `busy` just before: the only bytes the app sends unless the program is busy.
+pub(super) fn not_sent(busy: Busy) -> String {
+    let why = match busy {
+        Busy::Password => PASSWORD,
+        Busy::Job => JOB,
+    };
+    format!("{why}: no cd")
+}
+
+/// Why `C-~` types nothing while the floating terminal reads a password, or runs a job.
+const PASSWORD: &str = "The floating terminal reads a password";
+const JOB: &str = "A job runs in the floating terminal";
 
 /// Why `C-~` types nothing where the buffer it was shown from says no directory.
 const NO_DIRECTORY: &str = "The terminal beneath started in no directory oso knows";
@@ -398,10 +431,10 @@ fn cd_line(target: &Path, facts: &CdFacts<'_>) -> Result<Option<String>, &'stati
         return Err("The floating terminal's shell is starting");
     }
     if facts.password {
-        return Err("The floating terminal reads a password");
+        return Err(PASSWORD);
     }
     if facts.busy {
-        return Err("A job runs in the floating terminal");
+        return Err(JOB);
     }
     if facts.running {
         return Err("A command runs in the floating terminal");
@@ -436,7 +469,9 @@ fn cd_line(target: &Path, facts: &CdFacts<'_>) -> Result<Option<String>, &'stati
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{CdFacts, FloatAt, cd_line};
+    use oso_term::Busy;
+
+    use super::{CdFacts, FloatAt, cd_line, not_sent};
 
     /// What makes `/work` absolute: nothing on Unix, and a drive on Windows, which takes `/` as a
     /// separator too but no path without a drive as absolute.
@@ -556,6 +591,30 @@ mod tests {
             ..idle()
         };
         assert!(cd_line(&target, &elsewhere).unwrap().is_some());
+    }
+
+    #[test]
+    fn a_cd_the_thread_did_not_type_is_said_as_the_check_here_says_it() {
+        // The thread looks again at the write (ADR 0202): its refusal reads as this one's.
+        for (busy, facts) in [
+            (
+                Busy::Password,
+                CdFacts {
+                    password: true,
+                    ..idle()
+                },
+            ),
+            (
+                Busy::Job,
+                CdFacts {
+                    busy: true,
+                    ..idle()
+                },
+            ),
+        ] {
+            let here = cd_line(&at("/w"), &facts).unwrap_err();
+            assert_eq!(not_sent(busy), format!("{here}: no cd"));
+        }
     }
 
     #[test]

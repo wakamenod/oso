@@ -32,7 +32,7 @@ mod policy;
 mod snapshot;
 mod terminal;
 
-pub use event::{End, Event, Progress, Prompt};
+pub use event::{Busy, End, Event, Progress, Prompt};
 pub use snapshot::{
     Attrs, Button, Cell, Color, Copied, Cursor, CursorShape, Modes, Mouse, Palette, Place, Pointer,
     PointerAction, Rgb, Row, ScreenCell, Scroll, Snapshot, Underline,

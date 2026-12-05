@@ -216,6 +216,14 @@ Approved on 2026-11-30, through the orchestrator:
   else `$SHELL`; none known types nothing.
 - **The line and its `RET` go in one send**, `cd '…'` and a carriage return, so that a full input
   queue drops both or neither.
+- **The password prompt and the job are looked at again at the write**, on the terminal's thread
+  (`Terminal::send_unless_busy`): the checks above read the last snapshot, which may be 250 ms
+  old or more while the float was hidden, and a job that prints nothing sends none. The thread
+  looks at the PTY's flags just before it would write the line, after what was queued ahead of
+  it, and writes nothing if a password prompt or a job is there; the snapshot that follows
+  carries `Event::NotSent`, and the echo area says why, as above, a moment later. The OSC 133
+  checks need no second look: a stale mark errs toward typing nothing. (Added 2026-12-05, the
+  author approving through the orchestrator.)
 - **Where it started** counts for the first `C-~` only, whenever that comes: its program may have
   moved since without saying so.
 - The refusals read `A job runs in the floating terminal: no cd`, and so on, in the echo area.
