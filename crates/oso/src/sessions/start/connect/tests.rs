@@ -4,11 +4,9 @@
 //! Must not depend on: `app`, the network or the person's own configuration but as git reads it;
 //! git runs only through the process module.
 
-use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
 use serde_json::json;
 
 use super::at_startup::Files;
@@ -20,6 +18,7 @@ use crate::git::TrustedRoot;
 use crate::sessions::native::wire::remote::RemoteId;
 use crate::sessions::start::line_tests::native_with;
 use crate::sessions::start::{Kind, Order, Runs};
+use crate::sessions::test_repo;
 
 struct Scratch {
     dir: PathBuf,
@@ -46,48 +45,16 @@ impl Scratch {
         Scratch { dir, root }
     }
 
-    /// One with a repository with a commit on `main`.
+    /// One with a repository with a commit on `main`: a copy of [`test_repo::repository`]'s.
     fn new(name: &str) -> Scratch {
         let scratch = Self::bare(name);
-        scratch.git(&["init", "-q", "-b", "main"]);
-        scratch.git(&["commit", "-q", "--allow-empty", "-m", "first"]);
+        fs::remove_dir(&scratch.root).unwrap();
+        test_repo::repository(&scratch.root);
         scratch
     }
 
     fn git(&self, args: &[&str]) {
-        let git = Executable::from_path("git", None).expect("git is on PATH");
-        let mut all: Vec<OsString> = [
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ]
-        .map(OsString::from)
-        .to_vec();
-        all.extend(args.iter().map(OsString::from));
-        let mut child = spawn(&Spawn {
-            executable: &git,
-            args: &all,
-            cwd: Some(&self.root),
-            project: None,
-            inherit: &[],
-            stdin: Source::Closed,
-            stdout: Sink::Null,
-            stderr: Sink::Null,
-            own_process_group: false,
-            own_session: false,
-            set: &[
-                ("HOME", self.dir.as_os_str()),
-                ("GIT_CONFIG_NOSYSTEM", "1".as_ref()),
-            ],
-            terminal: None,
-            pass_fd: None,
-            args_logged: true,
-        })
-        .unwrap();
-        assert!(child.wait().unwrap().success(), "git {args:?}");
+        test_repo::git(&self.dir, &self.root, args);
     }
 
     fn state(&self) -> PathBuf {
@@ -146,9 +113,13 @@ fn what_is_sent_names_each_address_and_the_branch() {
 
 #[test]
 fn any_remotes_user_name_or_password_refuses() {
+    // One repository for every case, its configuration put back before each.
+    let scratch = Scratch::new("remotes");
+    scratch.git(&["remote", "add", "origin", "https://example.invalid/o/r.git"]);
+    let config = scratch.root.join(".git/config");
+    let first = fs::read(&config).unwrap();
     let key = |key: &str, value: &str, why: &str| {
-        let scratch = Scratch::new("remotes");
-        scratch.git(&["remote", "add", "origin", "https://example.invalid/o/r.git"]);
+        fs::write(&config, &first).unwrap();
         assert!(scratch.look().is_ok());
         scratch.git(&["config", "--add", key, value]);
         let said = scratch.refusal();

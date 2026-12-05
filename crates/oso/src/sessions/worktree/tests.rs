@@ -6,15 +6,14 @@
 //! Must not depend on: `app`, `dispatch` or winit; these run the jobs' functions directly, and
 //! git only through the process module.
 
-use std::ffi::OsString;
 use std::fs;
-use std::io::Read;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use oso_platform::privacy::PrivateDir;
-use oso_platform::process::{Executable, Sink, Source, Spawn, spawn};
+use oso_platform::process::Executable;
 
 use super::checks::{self, Check, Depth, Held, Removal, Unmerged};
 use super::create::{self, Order};
@@ -23,6 +22,7 @@ use super::git::Repo;
 use super::merged::{self, Merged};
 use crate::git::Gh;
 use crate::git::ListedWorktree;
+use crate::sessions::test_repo;
 
 /// An order for a worktree on `branch` with a brief.
 fn order(branch: &str) -> Order {
@@ -49,6 +49,7 @@ impl Drop for Scratch {
 }
 
 impl Scratch {
+    /// A copy of [`test_repo::repository`]'s, in a directory of its own.
     fn new(name: &str) -> Scratch {
         let dir = fs::canonicalize(std::env::temp_dir())
             .unwrap()
@@ -56,19 +57,13 @@ impl Scratch {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir(&dir).unwrap();
         let root = dir.join("repo");
-        fs::create_dir(&root).unwrap();
+        test_repo::repository(&root);
         let hooks = PrivateDir::open(dir.join("state/hooks")).unwrap();
-        let scratch = Scratch {
+        Scratch {
             hooks: hooks.path().to_owned(),
             dir,
             root,
-        };
-        scratch.git(&["init", "-q", "-b", "main"]);
-        fs::write(scratch.root.join("a.txt"), "a\n").unwrap();
-        fs::write(scratch.root.join(".gitignore"), ".env\ntarget/\n").unwrap();
-        scratch.git(&["add", "."]);
-        scratch.git(&["commit", "-q", "-m", "first"]);
-        scratch
+        }
     }
 
     fn repo(&self) -> Repo {
@@ -78,52 +73,34 @@ impl Scratch {
     /// git for the test's own setup, in `dir` relative to the repository, with a fixed
     /// identity and no configuration of the person's.
     fn git_in(&self, dir: &Path, args: &[&str]) -> Vec<u8> {
-        let git = Executable::from_path("git", None).expect("git is on PATH");
-        let mut all: Vec<OsString> = [
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@t",
-            "-c",
-            "commit.gpgsign=false",
-        ]
-        .map(OsString::from)
-        .to_vec();
-        all.extend(args.iter().map(OsString::from));
-        let home = self.dir.as_os_str();
-        let mut child = spawn(&Spawn {
-            executable: &git,
-            args: &all,
-            cwd: Some(dir),
-            project: None,
-            inherit: &[],
-            stdin: Source::Closed,
-            stdout: Sink::Piped,
-            stderr: Sink::Null,
-            own_process_group: false,
-            own_session: false,
-            set: &[("HOME", home), ("GIT_CONFIG_NOSYSTEM", "1".as_ref())],
-            terminal: None,
-            pass_fd: None,
-            args_logged: true,
-        })
-        .unwrap();
-        let mut out = Vec::new();
-        child.stdout.take().unwrap().read_to_end(&mut out).unwrap();
-        assert!(child.wait().unwrap().success(), "git {args:?}");
-        out
+        test_repo::git(&self.dir, dir, args)
     }
 
     fn git(&self, args: &[&str]) -> Vec<u8> {
         self.git_in(&self.root, args)
     }
 
-    /// A bare repository beside this one as `origin`, with `main` pushed.
+    /// A bare repository beside this one as `origin`, with `main` pushed: a copy of
+    /// [`test_repo::origin`]'s, named as `git remote add` names it, and `origin/main` as a push
+    /// of `main`, which must not have moved, leaves it.
     fn with_origin(&self) {
         let bare = self.dir.join("origin.git");
-        self.git_in(&self.dir, &["init", "-q", "--bare", bare.to_str().unwrap()]);
-        self.git(&["remote", "add", "origin", bare.to_str().unwrap()]);
-        self.git(&["push", "-q", "origin", "main"]);
+        let main = test_repo::origin(&bare);
+        let git = self.root.join(".git");
+        let ours = fs::read_to_string(git.join("refs/heads/main")).unwrap();
+        assert_eq!(ours.trim_end(), main, "main moved before origin was added");
+        let mut config = fs::OpenOptions::new()
+            .append(true)
+            .open(git.join("config"))
+            .unwrap();
+        write!(
+            config,
+            "[remote \"origin\"]\n\turl = {}\n\tfetch = +refs/heads/*:refs/remotes/origin/*\n",
+            bare.display()
+        )
+        .unwrap();
+        fs::create_dir_all(git.join("refs/remotes/origin")).unwrap();
+        fs::write(git.join("refs/remotes/origin/main"), ours).unwrap();
     }
 
     /// Makes a worktree session's worktree on `branch` with a brief.

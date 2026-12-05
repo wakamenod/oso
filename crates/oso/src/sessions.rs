@@ -89,3 +89,5 @@ pub mod worktree;
 mod fuzz_tests;
 #[cfg(test)]
 mod screens_tests;
+#[cfg(all(test, unix))]
+mod test_repo;
