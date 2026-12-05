@@ -104,7 +104,8 @@ pub(super) fn sentence_start(
     budget: &mut WalkBudget,
 ) -> Option<usize> {
     let text_start = paragraph_text_start(display, at, budget)?;
-    let limit = super::line_start(display, display.offset_to_display_point(text_start).row);
+    // Sentences are of buffer lines, folded or not, as in Emacs (ADR 0229).
+    let limit = super::buffer_line_start(display, text_start);
     if !text::seek(budget) {
         return None;
     }
@@ -154,9 +155,10 @@ fn paragraph_text_end(
     let mut from = at;
     loop {
         let end = paragraph_end(display, from, false, budget)?;
-        let point = display.offset_to_display_point(end);
+        let point = display.buffer_point(end);
         let end = if point.column == 0 && point.row > 0 && end > from {
-            super::line_end(display, point.row - 1)
+            let before = crate::display_map::TabPoint::new(point.row - 1, usize::MAX);
+            display.buffer_point_to_offset(before, crate::sum_tree::Bias::Left)
         } else {
             end
         };

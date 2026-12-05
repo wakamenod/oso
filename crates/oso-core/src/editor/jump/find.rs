@@ -50,7 +50,7 @@ pub(super) fn candidates_in(
     room: (&mut Vec<Range<usize>>, &mut LineRoom),
 ) -> usize {
     let display = place.buffer.display();
-    let (screen, text) = (place.screen, place.buffer.text());
+    let screen = place.screen;
     let shown = &screen.rows()[..place.rows];
     let cursor_row = screen.row_of(place.cursor).unwrap_or(0);
     let limit = found.len().saturating_add(most);
@@ -73,7 +73,8 @@ pub(super) fn candidates_in(
                 if row.end_column != usize::MAX {
                     continue;
                 }
-                let end = text.line_end(row.line);
+                // The display line's end: `row.line` counts display lines (ADR 0229).
+                let end = crate::motion::line_end(&display, row.line);
                 let column = display.offset_to_display_point(end).column;
                 if screen.drawn(row).contains(&column) {
                     push(found, end..end, index);

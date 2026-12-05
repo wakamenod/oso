@@ -25,7 +25,7 @@ use std::ops::Range;
 
 use super::{Rows, Scroll, ViewSize, ViewTop, Window};
 use crate::display_map::wrap_map::{SplicedRow, WrapSnapshot};
-use crate::display_map::{DisplayPoint, DisplaySnapshot, Preedit};
+use crate::display_map::{CellKind, DisplayPoint, DisplaySnapshot, Preedit};
 use crate::motion;
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
@@ -36,7 +36,8 @@ const SPLICED_PAST_SCREEN: usize = 5;
 /// One row a frame shows of a window.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct ScreenRow {
-    /// Its logical line, as a [`DisplayPoint`]'s row.
+    /// Its display line, as a [`DisplayPoint`]'s row: with folds, a buffer line and what they
+    /// hide joined to it (ADR 0229); `DisplaySnapshot::buffer_point` gives its buffer line.
     pub line: usize,
     /// The cell column on its line where it starts, with a preedit's cells counted on the
     /// preedit's line, as `row_clusters` gives the columns there.
@@ -478,10 +479,10 @@ fn find_hanging(
             _ => column,
         };
         let point = DisplayPoint::new(row.line, column);
-        let space = display
-            .clusters(point)
-            .next()
-            .is_some_and(|cluster| cluster.column == column && cluster.text == " ");
+        // A fold's placeholder's space never hangs (ADR 0229).
+        let space = display.clusters(point).next().is_some_and(|cluster| {
+            cluster.column == column && cluster.text == " " && cluster.kind == CellKind::Text
+        });
         if space {
             out.hanging.push((row.line, row.column));
         }

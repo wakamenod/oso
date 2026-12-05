@@ -80,6 +80,10 @@ impl<'a> RowStream<'a> {
         if len > self.fit.width + 2 {
             return None;
         }
+        // A fold's placeholder stands for bytes it does not count (ADR 0229).
+        if self.display.folds_in(start..end).next().is_some() {
+            return None;
+        }
         let tab_width = self.display.tab_width().get() as usize;
         let (mut column, mut tabs, mut carriage) = (0, false, false);
         let bytes = self.display.text_in(start..end).flat_map(str::bytes);

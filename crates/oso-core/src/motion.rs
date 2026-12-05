@@ -14,7 +14,9 @@
 //! A motion that reads text cluster by cluster is limited, so that a count or a long
 //! run of one kind of character cannot stall a key ([`WalkBudget`], ADR 0058).
 
-use crate::display_map::{CellKind, DisplayCluster, DisplayPoint, DisplaySnapshot, Preedit};
+use crate::display_map::{
+    CellKind, DisplayCluster, DisplayPoint, DisplaySnapshot, Preedit, TabPoint,
+};
 use crate::selection::{Goal, Selection};
 use crate::sum_tree::Bias;
 
@@ -238,6 +240,20 @@ pub fn line_start(display: &DisplaySnapshot, row: usize) -> usize {
 /// buffer past the last row.
 pub fn line_end(display: &DisplaySnapshot, row: usize) -> usize {
     display.display_point_to_offset(DisplayPoint::new(row, usize::MAX), Bias::Left)
+}
+
+/// Where the buffer line that holds `offset` starts, folds or not: what Emacs's
+/// `line-beginning-position` gives, where [`line_start`] gives a display line's (ADR 0229).
+pub(crate) fn buffer_line_start(display: &DisplaySnapshot, offset: usize) -> usize {
+    let row = display.buffer_point(offset).row;
+    display.buffer_point_to_offset(TabPoint::new(row, 0), Bias::Left)
+}
+
+/// Where the buffer line that holds `offset` ends, before its line break, folds or not: what
+/// Emacs's `line-end-position` gives (ADR 0229).
+pub(crate) fn buffer_line_end(display: &DisplaySnapshot, offset: usize) -> usize {
+    let row = display.buffer_point(offset).row;
+    display.buffer_point_to_offset(TabPoint::new(row, usize::MAX), Bias::Left)
 }
 
 /// The clusters of `end.row` before `end`, which is at the offset `end_offset`, from

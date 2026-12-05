@@ -48,6 +48,9 @@ impl Cluster {
     pub(super) fn of(cluster: DisplayCluster<'_>) -> Self {
         let first = cluster.text.chars().next().unwrap_or(' ');
         let class = match first {
+            // A fold's placeholder breaks nowhere inside, and its space never hangs
+            // (ADR 0229).
+            _ if cluster.kind == crate::display_map::CellKind::Placeholder => Class::Other,
             ' ' if cluster.text.len() == 1 => Class::Space,
             '\u{a0}' | '\u{202f}' | '\u{2007}' => Class::NoBreak,
             c if is_cjk(c) => Class::Cjk,

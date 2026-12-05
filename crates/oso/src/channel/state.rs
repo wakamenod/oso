@@ -300,8 +300,9 @@ fn window_state(
     }
     if !unreadable(shown) {
         let display = shown.display();
+        // Buffer lines and columns, as the `text` tool's rows, folded or not (ADR 0229, 6).
         let point = |offset| {
-            let point = display.offset_to_display_point(offset);
+            let point = display.buffer_point(offset);
             json!({ "row": point.row, "column": point.column })
         };
         state["first_row"] = json!(first_line(window, shown.text(), &display));
@@ -342,11 +343,11 @@ fn visible_text(window: &Window, text: &Rope, display: &DisplaySnapshot) -> Valu
     json!({ "first_row": first, "rows": rows, "truncated": truncated })
 }
 
-/// The logical line that holds the window's top. The agent's rows are logical lines, so that
-/// its view does not depend on a window's width (ADR 0100).
+/// The buffer line that holds the window's top. The agent's rows are buffer lines, so that
+/// its view depends neither on a window's width (ADR 0100) nor on its folds (ADR 0229, 6).
 fn first_line(window: &Window, text: &Rope, display: &DisplaySnapshot) -> usize {
     let start = window.scroll().start.min(text.len());
-    display.offset_to_display_point(start).row
+    display.buffer_point(start).row
 }
 
 /// The rows the window shows in full, from its top row and left column, cut at its right
@@ -360,7 +361,9 @@ pub fn visible_rows(
 ) -> (Vec<String>, bool) {
     let size = window.size();
     let scroll = window.scroll();
-    let top = first_line(window, text, display);
+    // The display lines shown: a fold's row with its placeholder, its hidden text left out
+    // (ADR 0229, 6).
+    let top = (display.offset_to_display_point(scroll.start.min(text.len()))).row;
     let end_row = top.saturating_add(size.rows).min(display.row_count());
     let right = scroll.left.saturating_add(size.columns);
     let mut budget = budget;
@@ -369,6 +372,17 @@ pub fn visible_rows(
         let start =
             display.display_point_to_offset(DisplayPoint::new(row, scroll.left), Bias::Left);
         let end = display.display_point_to_offset(DisplayPoint::new(row, right), Bias::Right);
+        if display.folds_in(start..end).next().is_some() {
+            // A fold's row as drawn: its placeholder for what it hides (ADR 0229, 6).
+            let drawn = drawn_row(display, DisplayPoint::new(row, scroll.left), right);
+            if drawn.len() > budget {
+                rows.push(drawn[..drawn.floor_char_boundary(budget)].to_owned());
+                return (rows, true);
+            }
+            budget -= drawn.len();
+            rows.push(drawn);
+            continue;
+        }
         if end - start > budget {
             rows.push(slice(text, start..start + budget));
             return (rows, true);
@@ -377,6 +391,19 @@ pub fn visible_rows(
         rows.push(slice(text, start..end));
     }
     (rows, false)
+}
+
+/// The clusters of a display line from `from` to the column `right`, as drawn: a fold's
+/// placeholder in place of the text it hides.
+pub(crate) fn drawn_row(display: &DisplaySnapshot, from: DisplayPoint, right: usize) -> String {
+    let mut out = String::new();
+    for cluster in display.clusters(from) {
+        if cluster.column >= right {
+            break;
+        }
+        out.push_str(cluster.text);
+    }
+    out
 }
 
 /// The text of `range`, as one string.
@@ -742,6 +769,23 @@ mod tests {
         assert_eq!(state["buffers"][0]["wrapped"], true);
         assert_eq!(state["windows"][0]["first_row"], 0, "still the long line");
         assert_eq!(state["text"]["first_row"], 0);
+    }
+
+    /// A fold's row shows as drawn, its placeholder for what it hides, while rows and columns
+    /// are the buffer's, as the `text` tool reads them (ADR 0229, 6).
+    #[test]
+    fn a_folded_row_shows_its_placeholder_and_points_are_buffer_lines() {
+        let mut editor = editor("* A\nbody1\nbody2YZ\n* B\n");
+        let id = editor.window().buffer();
+        assert!(editor.fold(id, 3..15, " ▼"));
+        editor.current_mut().0.selections = oso_core::selection::SelectionSet::new(17);
+        let state = state(&editor, None, 0);
+        assert_eq!(state["text"]["rows"], json!(["* A ▼YZ", "* B", ""]));
+        assert_eq!(state["text"]["first_row"], 0);
+        assert_eq!(
+            state["windows"][0]["selections"][0]["cursor"],
+            json!({ "row": 2, "column": 7 })
+        );
     }
 
     #[test]

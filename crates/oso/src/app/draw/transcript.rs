@@ -82,7 +82,9 @@ impl TranscriptFills {
         let mut display = None;
         for (index, row) in screen.rows().iter().take(text.rows).enumerate() {
             let at = text.row + index;
-            let start = buffer.text().line_start(row.line);
+            // The start of the buffer line the row is of, folded or not (ADR 0229).
+            let rope = buffer.text();
+            let start = rope.line_start(rope.offset_to_point(row.start).row);
             let mut runs = highlights.runs(start..highlights.len().min(start + BADGE_WITHIN));
             let first = runs.next().and_then(|(_, highlight)| highlight);
             let rects = match first {

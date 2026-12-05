@@ -186,6 +186,11 @@ pub struct Span<'a> {
 }
 
 /// What a pane shows.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a frame builds one a pane and moves it once; boxing the text view would allocate \
+              each frame"
+)]
 pub enum PaneContent<'a> {
     /// Rows of a buffer.
     Text(TextView<'a>),

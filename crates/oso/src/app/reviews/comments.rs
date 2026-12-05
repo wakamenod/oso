@@ -336,7 +336,14 @@ impl App {
         let mut screen = std::mem::take(&mut self.reviews.screen);
         for window in std::iter::once(window).chain(other) {
             self.editor.screen_of(window, &mut screen);
-            let lines = screen.rows().iter().map(|row| row.line);
+            // The review's rows are buffer lines, folded or not (ADR 0229).
+            let Some(text) = (self.editor.window_by_id(window))
+                .and_then(|window| self.editor.buffer(window.buffer()))
+                .map(|buffer| buffer.text().clone())
+            else {
+                continue;
+            };
+            let lines = (screen.rows().iter()).map(|row| text.offset_to_point(row.start).row);
             let (first, last) = lines.fold((usize::MAX, 0), |(lo, hi), line| {
                 (lo.min(line), hi.max(line))
             });

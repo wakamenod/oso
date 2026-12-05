@@ -356,8 +356,9 @@ fn widest_line(buffer: &Buffer) -> usize {
         return COLUMNS_MAX;
     }
     let mut widest = 0;
-    for row in 0..text.line_count() {
-        widest = widest.max(display.offset_to_display_point(text.line_end(row)).column);
+    // Display lines, as shown: a fold's placeholder in its line's cells (ADR 0229).
+    for row in 0..display.row_count() {
+        widest = widest.max(display.row_cells(row));
         if widest >= COLUMNS_MAX {
             break;
         }

@@ -206,7 +206,8 @@ impl Editor {
                 let end = at(drawn.end, Bias::Right).clamp(start, start + LISTED_LINE_BYTES);
                 let end = text.clip_offset(end, Bias::Left).max(start);
                 let shown = text.chunks_in_range(start..end).collect();
-                (before + row.line + 1, shown)
+                // The file's line number, not the display line's (ADR 0229).
+                (before + display.buffer_point(row.start).row + 1, shown)
             })
             .collect();
         let point = display.offset_to_display_point(cursor.min(text.len()));

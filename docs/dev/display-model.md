@@ -67,11 +67,14 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
 - **`DisplayCluster::for_each_run`** says what a cluster puts on the grid. The
   renderer and the text-grid snapshots both draw through it
   ([ADR 0045](adr/0045-text-grid-snapshots.md)).
-- **A `DisplayPoint`'s row is a logical line**, a buffer line, and its
-  column a cell column in it. Soft wrap does not change that: what a window
+- **A `DisplayPoint`'s row is a logical line**, a buffer line or, with folds, a display line
+  (below), and its column a cell column in it. Soft wrap does not change that: what a window
   shows is in **view rows**, rows on the screen, which the window's WrapMap
   gives ([ADR 0100](adr/0100-soft-wrap.md)). Unwrapped, a logical line is
-  one view row.
+  one view row. What wants a buffer line and its column, as Emacs's `line-number-at-pos` and
+  `current-column` give them, reads `DisplaySnapshot::buffer_point` and
+  `buffer_point_to_offset`, or the rope's lines, never a `DisplayPoint`'s row
+  ([ADR 0229](adr/0229-folding.md)).
 - **Invalid bytes.** The TabMap holds the buffer's invalid-byte table
   (`oso_core::decode::InvalidBytes`), its only copy: the buffer reads it
   from the display map. The U+FFFD of an invalid byte is a
@@ -98,8 +101,12 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   buffer line with each run of hidden text that starts on it, and the rest of the line the run
   ends on, joined to it, the run shown as its placeholder's `CellKind::Placeholder` clusters.
   Columns count the placeholder's cells, and a tab after it goes to the next stop of the display
-  column, as in Emacs. Without folds, a display line is a buffer line. Windows, motion and
-  drawing read folds from ADR 0229's step 9b.
+  column, as in Emacs. Without folds, a display line is a buffer line. `Editor::fold` and
+  `unfold` change a buffer's folds and take every window on it to them in the same call; a
+  fold changes no byte and not the buffer's revision, which syntax and servers key on, but
+  `DisplaySnapshot::fold_revision`, which the renderer's row cache keys on too. The renderer
+  draws placeholder clusters in `Face::FoldPlaceholder`, with no highlight or style of the
+  buffer's.
 - InlayMap will go below the TabMap; its items then mirror InlayMap chunks, and a display
   point then differs from a TabMap point. The WrapMap goes above the FoldMap, in the window,
   since its rows depend on the window's width ([ADR 0100](adr/0100-soft-wrap.md)); whose the

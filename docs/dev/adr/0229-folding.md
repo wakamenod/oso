@@ -60,7 +60,15 @@ lines, each read from the TabMap from a column the pieces before it give (its cl
 row, the renderer, the cells of regions and matches, the click, the cursor's box, the preedit
 and the WrapMap, reads it through the `DisplaySnapshot`, as now, and so sees the join. A reader
 that wants a buffer line's number (the gutter's line numbers, the agent channel's `text`,
-`goto-line`) reads the rope's lines instead: step 9b finds them all.
+`goto-line`) reads the rope's lines instead: step 9b finds them all. It reads them through
+`DisplaySnapshot::buffer_point(offset)` and `buffer_point_to_offset(point, bias)`, a buffer
+line and its cell column as Emacs's `line-number-at-pos` and `current-column` give them under a
+fold (Emacs 32, `emacs -Q`, synthetic text), or through the rope. What counts by buffer lines
+then: the modeline's line and column, the gutter's numbers, `move-to-column`, tab stops,
+paragraphs, sentences, defuns found by their lines, `transpose-lines` and `transpose-chars` at
+a line's end, a review's rows and a pair's map of lines, and the agent channel's and the dev
+socket's rows and points. What goes by display lines stays so: `C-n`, `C-p`, `C-a`, `C-e`,
+clicks, the current line's band and diagnostics' marks on rows.
 
 The placeholder's characters are display clusters of a new `CellKind::Placeholder`, which the
 renderer draws in the `fold-placeholder` face. A fold's start is at the placeholder's first
@@ -211,7 +219,10 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   is as 3 gives it, with `display_map::Fold`, `CellKind::Placeholder`, `Editor::fold`,
   `Editor::unfold` and the `fold-placeholder` face (approved by the author, 2026-12-05;
   `CellKind::Placeholder` in place of the `ScreenRow::folded` first proposed, once text after a
-  fold joined its row).
+  fold joined its row). Step 9b adds `DisplaySnapshot::buffer_point`,
+  `buffer_point_to_offset` and `fold_revision`, and the face is `Face::FoldPlaceholder`
+  (approved 2026-12-06). A fold changes `fold_revision` and not the buffer's revision, which
+  syntax, servers and completion key on.
 
 ## Consequences
 

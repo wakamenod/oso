@@ -776,6 +776,8 @@ pub(crate) mod tests {
             | Face::OrgDate
             | Face::OrgCheckbox => &SYNTAX_PAIRS,
             Face::OrgMeta | Face::OrgStrike | Face::OrgDone | Face::OrgTag => &QUIET_SYNTAX_PAIRS,
+            // A fold's placeholder, on whatever a buffer's text is on (ADR 0229).
+            Face::FoldPlaceholder => &QUIET_SYNTAX_PAIRS,
             // A jump's label is read on its own fill (ADR 0116). Nothing else is drawn on it, as
             // the text's glyphs under a label are not drawn: no escape or mark lists its fill.
             Face::JumpLabel => &[(Face::JumpLabel, READ)],

@@ -244,6 +244,8 @@ pub fn text_clusters(text: &str, mut column: usize) -> impl Iterator<Item = Disp
 pub struct DisplayMap {
     tab_map: TabMap,
     folds: FoldMap,
+    /// How many times `fold` or `unfold` changed the folds (ADR 0229).
+    fold_revision: u64,
 }
 
 impl DisplayMap {
@@ -254,6 +256,7 @@ impl DisplayMap {
         Self {
             tab_map: TabMap::new(buffer, tab_width),
             folds: FoldMap::new(buffer.len()),
+            fold_revision: 0,
         }
     }
 
@@ -287,14 +290,18 @@ impl DisplayMap {
     /// [`MAX_PLACEHOLDER_BYTES`] or holding a control or an invisible character. O(log f)
     /// plus the folds it takes in, f the folds.
     pub fn fold(&mut self, range: std::ops::Range<usize>, placeholder: &str) -> bool {
-        self.folds.fold(range, placeholder, &self.tab_map)
+        let folded = self.folds.fold(range, placeholder, &self.tab_map);
+        self.fold_revision += u64::from(folded);
+        folded
     }
 
     /// Shows the outermost folds that meet `range`; the folds inside them stay folded. An
     /// empty range meets the fold that holds its offset or starts there. Whether it showed
     /// one.
     pub fn unfold(&mut self, range: std::ops::Range<usize>) -> bool {
-        self.folds.unfold(range, &self.tab_map)
+        let shown = self.folds.unfold(range, &self.tab_map);
+        self.fold_revision += u64::from(shown);
+        shown
     }
 
     /// Adds invalid bytes, each shown as `\xNN`, at `base` plus each
@@ -328,6 +335,7 @@ impl DisplayMap {
         DisplaySnapshot {
             tab_map: self.tab_map.clone(),
             folds: self.folds.clone(),
+            fold_revision: self.fold_revision,
             revision: 0,
         }
     }
@@ -352,6 +360,7 @@ impl<'a> Iterator for LineClusters<'a> {
 pub struct DisplaySnapshot {
     tab_map: TabMap,
     folds: FoldMap,
+    fold_revision: u64,
     /// The revision of the buffer it was taken from, which a window's wrap is checked
     /// against; 0 for one taken from a map alone.
     revision: u64,
@@ -362,6 +371,14 @@ impl DisplaySnapshot {
     pub(crate) fn at_revision(mut self, revision: u64) -> Self {
         self.revision = revision;
         self
+    }
+
+    /// A number that changes whenever `fold` or `unfold` changes the folds, which a buffer's
+    /// revision does not count: what is shown changed with no byte changed (ADR 0229). A
+    /// cache of rows checks it with the buffer's revision. Edits that move or remove folds
+    /// change the buffer's revision instead.
+    pub fn fold_revision(&self) -> u64 {
+        self.fold_revision
     }
 
     /// The revision of the buffer it was taken from ([`DisplaySnapshot::at_revision`]).
@@ -426,6 +443,18 @@ impl DisplaySnapshot {
             return self.folded_point(offset);
         }
         self.tab_map.to_tab_point(offset).into()
+    }
+
+    /// The buffer line `offset` is on and its cell column there, as if nothing were folded:
+    /// what Emacs's `line-number-at-pos` and `current-column` count (ADR 0229). O(log n).
+    pub fn buffer_point(&self, offset: usize) -> TabPoint {
+        self.tab_map.to_tab_point(offset)
+    }
+
+    /// The offset at `point`, a buffer line and a cell column on it, as if nothing were
+    /// folded, as [`DisplaySnapshot::display_point_to_offset`] gives it without folds.
+    pub fn buffer_point_to_offset(&self, point: TabPoint, bias: Bias) -> usize {
+        self.tab_map.to_offset(point, bias)
     }
 
     /// The display cluster around `offset`: where it starts and ends, `offset` twice where

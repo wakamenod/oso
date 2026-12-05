@@ -186,6 +186,8 @@ pub(super) fn faces(face: Face) -> (Name, Name) {
         Face::OrgTag => (FgPrompt, BgMain),
         Face::OrgDate => (SynFunction, BgMain),
         Face::OrgCheckbox => (SynLink, BgMain),
+        // Dim, as Org's quiet labels (ADR 0229).
+        Face::FoldPlaceholder => (FgPrompt, BgMain),
         Face::SessionThinking => (FgPrompt, BgMain),
         Face::SessionRunning => (FgRunning, BgMain),
         Face::SessionIconRead => (FgIconRead, BgIconRead),

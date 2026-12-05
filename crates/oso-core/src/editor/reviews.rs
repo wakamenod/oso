@@ -533,10 +533,8 @@ impl Editor {
             else {
                 continue;
             };
-            let top = buffer
-                .display()
-                .offset_to_display_point(window.scroll().start)
-                .row;
+            // The review's rows are buffer lines, folded or not (ADR 0229).
+            let top = buffer.display().buffer_point(window.scroll().start).row;
             for line in top..top + regions.text.rows {
                 let Some(row) = rows.at(line) else {
                     break;

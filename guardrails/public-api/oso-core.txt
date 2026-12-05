@@ -1358,10 +1358,13 @@ impl core::marker::Copy for oso_core::display_map::DisplayPoint
 impl core::marker::StructuralPartialEq for oso_core::display_map::DisplayPoint
 pub struct oso_core::display_map::DisplaySnapshot
 impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::buffer_point(&self, usize) -> oso_core::display_map::tab_map::TabPoint
+pub fn oso_core::display_map::DisplaySnapshot::buffer_point_to_offset(&self, oso_core::display_map::tab_map::TabPoint, oso_core::sum_tree::Bias) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::clip_point(&self, oso_core::display_map::DisplayPoint, oso_core::sum_tree::Bias) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::clusters(&self, oso_core::display_map::DisplayPoint) -> oso_core::display_map::LineClusters<'_>
 pub fn oso_core::display_map::DisplaySnapshot::column_after(&self, usize, usize, usize) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::display_point_to_offset(&self, oso_core::display_map::DisplayPoint, oso_core::sum_tree::Bias) -> usize
+pub fn oso_core::display_map::DisplaySnapshot::fold_revision(&self) -> u64
 pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
 pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
@@ -4005,6 +4008,9 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::flash_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen) -> core::option::Option<oso_core::frame::CellRect>
 pub fn oso_core::editor::Editor::flashes(&self, &oso_core::editor::ViewSample, &oso_core::editor::ViewSample) -> bool
 pub fn oso_core::editor::Editor::view_sample(&self) -> oso_core::editor::ViewSample
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::fold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str) -> bool
+pub fn oso_core::editor::Editor::unfold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
 impl oso_core::editor::Editor

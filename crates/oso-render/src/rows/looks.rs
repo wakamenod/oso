@@ -85,7 +85,10 @@ impl Rows {
                     look = *next;
                 }
             }
-            if look.underlined && grapheme.face != Face::WrapMark {
+            if look.underlined
+                && grapheme.face != Face::WrapMark
+                && grapheme.face != Face::FoldPlaceholder
+            {
                 let cells = grapheme.cells as usize;
                 push_underline(&mut self.looks.underlines, grapheme.column, cells);
             }

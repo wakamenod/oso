@@ -147,20 +147,19 @@ impl Editor {
         let current = self.review_current_in_pane(shown_window.buffer());
         let mut spans = std::mem::take(&mut out.spans);
         for (index, screen_row) in screen.rows().iter().enumerate().take(area.rows) {
-            let Some(row) = rows.at(screen_row.line) else {
+            // The review's rows are buffer lines; `screen_row.line` counts display lines
+            // (ADR 0229).
+            let line = display.buffer_point(screen_row.start).row;
+            let Some(row) = rows.at(line) else {
                 continue;
             };
             let kind = band(row.kind);
             // A filler row is written empty; one that shows text, were the rows ever to miss
             // the text, keeps it in view: the shade drawn over a filler would hide it (ADR 0199).
-            if kind == Band::Filler
-                && text.line_start(screen_row.line) != text.line_end(screen_row.line)
-            {
+            if kind == Band::Filler && text.line_start(line) != text.line_end(line) {
                 continue;
             }
-            let now = current
-                .as_ref()
-                .is_some_and(|lines| lines.contains(&screen_row.line));
+            let now = current.as_ref().is_some_and(|lines| lines.contains(&line));
             let list = match kind {
                 Band::Added if now => &mut out.current_added,
                 Band::Removed if now => &mut out.current_removed,
@@ -186,7 +185,7 @@ impl Editor {
             if pane && !now {
                 continue;
             }
-            let refined = rows.refined(screen_row.line);
+            let refined = rows.refined(line);
             let side = match row.kind {
                 RowKind::Lines { side, .. } => side,
                 _ => continue,
@@ -194,8 +193,8 @@ impl Editor {
             if refined.is_empty() {
                 continue;
             }
-            let start = text.line_start(screen_row.line);
-            let end = text.line_end(screen_row.line);
+            let start = text.line_start(line);
+            let end = text.line_end(line);
             spans.clear();
             spans.extend(refined.iter().filter_map(|bytes| {
                 let from = (start + bytes.start as usize).min(end);

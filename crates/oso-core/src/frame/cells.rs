@@ -184,11 +184,20 @@ pub(crate) fn match_cells_at(
     range_cells((text, screen, display), rows, ranges, (range, ends), out);
 }
 
-/// The display points of `range`'s ends.
+/// The display points of `range`'s ends. An end inside folded text goes past the
+/// placeholder, so that a range that holds some of a fold's text marks all its cells
+/// (ADR 0229).
 fn converted(display: &DisplaySnapshot, range: Range<usize>) -> (DisplayPoint, DisplayPoint) {
+    let mut end = range.end;
+    while end > range.start && display.is_folded(end) && display.is_folded(end - 1) {
+        match display.folds_in(end..end).next() {
+            Some(fold) if fold.range.end > end => end = fold.range.end,
+            _ => break,
+        }
+    }
     (
         display.offset_to_display_point(range.start),
-        display.offset_to_display_point(range.end),
+        display.offset_to_display_point(end),
     )
 }
 

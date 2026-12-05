@@ -17,11 +17,12 @@ use std::ops::Range;
 
 use oso_core::buffer::Replacement;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::display_map::DisplaySnapshot;
+use oso_core::display_map::{DisplaySnapshot, TabPoint};
 use oso_core::motion::{self, Edge, TOO_MUCH, WalkBudget};
 use oso_core::rope::Rope;
 use oso_core::selection::Selection;
 use oso_core::sexp::ScanError;
+use oso_core::sum_tree::Bias;
 use oso_core::word;
 
 use super::MAX_INSERT;
@@ -326,9 +327,11 @@ fn transpose_chars(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     let bare = args.raw().is_none();
     swap_all(ctx, n, |display, selection, budget| {
         let mut at = selection.cursor;
-        // At a line's end with no argument, the two before point, as Emacs's.
-        let row = display.offset_to_display_point(at).row;
-        if bare && at > 0 && at == motion::line_end(display, row) {
+        // At a line's end with no argument, the two before point, as Emacs's: the buffer
+        // line's, folded or not (ADR 0229).
+        let row = display.buffer_point(at).row;
+        let line_end = display.buffer_point_to_offset(TabPoint::new(row, usize::MAX), Bias::Left);
+        if bare && at > 0 && at == line_end {
             at = motion::prev_cluster(display, at).unwrap_or(at);
         }
         swap_by(&Chars(display), selection, at, n, budget)
@@ -342,8 +345,8 @@ fn transpose_words(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
     })
 }
 
-/// A buffer's lines, as `forward-line` with Emacs's `transpose-lines` finds them: past the
-/// last line break, each line is a line break added at the buffer's end.
+/// A buffer's lines, as `forward-line` with Emacs's `transpose-lines` finds them, folded or not
+/// (ADR 0229): past the last line break, each line is a line break added at the buffer's end.
 struct Lines<'a> {
     display: &'a DisplaySnapshot,
     /// The buffer's line breaks, the index of its last line.
@@ -355,19 +358,19 @@ impl<'a> Lines<'a> {
     fn new(display: &'a DisplaySnapshot) -> Self {
         Self {
             display,
-            last: display.row_count() - 1,
+            last: display.buffer_point(motion::buffer_end(display)).row,
             len: motion::buffer_end(display),
         }
     }
 
     fn row(&self, offset: usize) -> usize {
-        self.display.offset_to_display_point(offset).row
+        self.display.buffer_point(offset).row
     }
 
     /// Where line `row` starts, with the line breaks added that it takes.
     fn start(&self, row: usize) -> usize {
         if row <= self.last {
-            motion::line_start(self.display, row)
+            (self.display).buffer_point_to_offset(TabPoint::new(row, 0), Bias::Left)
         } else {
             self.len.saturating_add(row - self.last)
         }

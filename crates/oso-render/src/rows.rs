@@ -136,6 +136,8 @@ pub(crate) struct Rows {
     grid: Option<u64>,
     /// The revision of the buffer this frame shows.
     revision: u64,
+    /// The fold revision of its display (ADR 0229), which its revision says nothing of.
+    folds: u64,
     rows: HashMap<(usize, usize), ShapedRow>,
     /// The frame being drawn, counted at each [`Rows::begin`] and [`Rows::begin_lines`].
     frame: u64,
@@ -169,6 +171,17 @@ impl Rows {
     pub(crate) fn invalidate(&mut self) {
         self.rows.clear();
         self.pieces.clear();
+    }
+
+    /// Shapes every row again once the buffer's folds change (ADR 0229): a fold changes what
+    /// a display line shows with no change of the buffer's revision. Called after
+    /// [`Rows::begin`].
+    pub(crate) fn set_folds(&mut self, fold_revision: u64) {
+        if self.folds != fold_revision {
+            self.folds = fold_revision;
+            self.rows.clear();
+            self.pieces.clear();
+        }
     }
 
     /// Marks whitespace in a buffer's rows, or not. A change shapes every row again, as the
@@ -515,6 +528,38 @@ pub(crate) mod tests {
         assert_eq!(faces[12], (12, Face::Escape), "the invalid byte");
         assert_eq!(faces[16], (16, Face::Text), "the tab");
         assert_eq!(faces[17], (24, Face::Text), "after the tab stop");
+    }
+
+    /// A fold's placeholder is drawn in its own face, after the text before it and before
+    /// the text after it, and a change of folds shapes the row again (ADR 0229).
+    #[test]
+    fn a_folds_placeholder_is_drawn_in_its_face_and_a_fold_change_reshapes() {
+        let rope = Rope::from("* A\nbody\nmore\n");
+        let mut map = DisplayMap::new(&rope, TabWidth::default());
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let id = buffer_id();
+        rows.begin(id, 1);
+        rows.set_folds(map.snapshot().fold_revision());
+        rows.row(&map.snapshot(), 0, 0..128, None, &mut system);
+        assert!(map.fold(3..11, " ▼"));
+        let display = map.snapshot();
+        rows.begin(id, 1);
+        rows.set_folds(display.fold_revision());
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        let faces: Vec<_> = shaped.glyphs.iter().map(|g| (g.column, g.face)).collect();
+        assert_eq!(
+            faces,
+            [
+                (0, Face::Text),
+                (1, Face::Text),
+                (2, Face::Text),
+                (3, Face::FoldPlaceholder),
+                (4, Face::FoldPlaceholder),
+                (5, Face::Text),
+                (6, Face::Text),
+            ]
+        );
     }
 
     #[test]

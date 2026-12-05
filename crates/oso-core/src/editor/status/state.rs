@@ -52,7 +52,10 @@ pub(super) fn push_state(
         // Nothing has loaded, and whether it may hold secrets is not known yet.
         Verdict::Unjudged => {}
         Verdict::Ordinary => {
-            let point = window.cursor_point(&buffer.display());
+            // The buffer's line and column, as Emacs's `line-number-at-pos` and
+            // `current-column` count them, folds or not (ADR 0229).
+            let cursor = window.selections.primary().cursor;
+            let point = buffer.display().buffer_point(cursor);
             let _ = write!(out, "{}:{}", point.row + 1, point.column);
             let cursors = window.selections.len();
             if cursors > 1 {
