@@ -3838,6 +3838,9 @@ pub fn oso_core::editor::Editor::hover_screen(&self, &mut oso_core::window::Scre
 pub fn oso_core::editor::Editor::scroll_hover(&mut self, isize) -> bool
 pub fn oso_core::editor::Editor::show_hover(&mut self, oso_core::editor::AskAt, &str, &str, bool) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::close_pop_up(&mut self, oso_core::editor::PopUp)
+pub fn oso_core::editor::Editor::pop_up_below(&mut self, oso_core::buffer::BufferId, usize) -> core::result::Result<oso_core::editor::PopUp, oso_core::frame::TooSmall>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::code_action_disabled(&self, usize) -> core::option::Option<bool>
 pub fn oso_core::editor::Editor::open_code_actions(&mut self, &[oso_core::editor::CodeActionItem]) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_code_action_hit(&mut self) -> core::option::Option<usize>
@@ -4567,6 +4570,9 @@ pub fn oso_core::editor::PageFind::eq(&self, &oso_core::editor::PageFind) -> boo
 impl core::fmt::Debug for oso_core::editor::PageFind
 pub fn oso_core::editor::PageFind::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::PageFind
+pub struct oso_core::editor::PopUp
+impl core::fmt::Debug for oso_core::editor::PopUp
+pub fn oso_core::editor::PopUp::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::ProjectRequest
 pub oso_core::editor::ProjectRequest::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ProjectRequest::location: std::path::PathBuf

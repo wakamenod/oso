@@ -1490,15 +1490,14 @@ To empty it, delete `recent-files` in the state directory below.
 
 In an Org file, `C-c C-v t` (or `C-c C-v C-t`) writes its source blocks to the files their
 `:tangle` names, as Emacs's `org-babel-tangle` does: with `C-u` only the block at point, with
-`C-u C-u` the blocks that go to its file. In an Org buffer, these keys take the place of
-`C-c C-v`'s review layout. A block oso cannot tangle as Emacs would, such as one with `:var`,
-stops the whole run, with its line, before anything is written; with `C-u` or `C-u C-u`, a
-block elsewhere in the file does not stop the part you asked for.
+`C-u C-u` the blocks that go to its file. A block oso cannot tangle as Emacs would, such as
+one with `:var`, stops the whole run, with its line, before anything is written; with `C-u` or
+`C-u C-u`, a block elsewhere in the file does not stop the part you asked for.
 
-The first time a file tangles, and whenever the files it writes change, oso lists them, the new
-ones marked `+`, and asks. `y` writes them and remembers the list, so the next tangle asks
-nothing; `n` writes nothing. A part of a file whose rest cannot tangle asks each time.
-`M-x org-tangle-forget` forgets a file's yes. A file that already holds what would be written
+The first time a file tangles, and whenever the files it writes change, oso lists them in a
+window below, the new ones marked `+`, and asks; the window goes with the question. `y` writes
+them and remembers the list, so the next tangle asks nothing; `n` writes nothing. A part of a
+file whose rest cannot tangle asks each time. `M-x org-tangle-forget` forgets a file's yes. A file that already holds what would be written
 is left as it is, and a target a buffer with unsaved changes visits is skipped. `*Tangle*`
 lists what the latest run did; `RET` on a row visits its file. Agents cannot tangle, and
 cannot read or change the list of files that tangle unasked, `org/tangle-files` in the state

@@ -2,7 +2,9 @@
 //! left of a window or of a whole pair, a given number of columns wide, and given back to the
 //! area at its right when it goes; a pull request's commit list (ADR 0167), split above a
 //! window or a whole pair, a given number of rows tall, and given back to the area below it;
-//! and the floating terminal's window (ADR 0202), below the whole tree, a share of its rows.
+//! the floating terminal's window (ADR 0202), below the whole tree, a share of its rows; and a
+//! question's pop-up window (ADR 0228, step 6), split below a window or a whole pair, as tall as
+//! what it lists.
 //!
 //! Must not depend on: `editor`, `command`, or any GPU or window-system type.
 
@@ -45,6 +47,37 @@ impl Splits {
         }
         self.root
             .split(at, way, new, [first, total - first], true, layout);
+        Ok(())
+    }
+
+    /// Splits the window `at`, or the pair it is in, `new` below it, taking `cells` of its rows,
+    /// a modeline included, but never fewer than a split leaves, nor more than the rest leaves
+    /// as it keeps its smallest: a question's pop-up window, fitted to what it lists as Emacs's
+    /// `fit-window-to-buffer` fits `dired-mark-pop-up`'s (ADR 0228, step 6). No other window
+    /// changes. Refused, as [`Splits::split`] refuses, when either would keep less than its
+    /// smallest.
+    pub(crate) fn split_below(
+        &mut self,
+        at: WindowId,
+        new: WindowId,
+        cells: usize,
+        layout: &FrameLayout,
+    ) -> Result<(), TooSmall> {
+        let unit = self.root.unit(at).ok_or(TooSmall)?;
+        if self.contains(new) {
+            return Err(TooSmall);
+        }
+        let total = unit.extent(Way::Down, layout);
+        let new_least = SPLIT_ROWS + 1;
+        let rest_least = unit.least(Way::Down, layout, self.gutter);
+        let second = cells.max(new_least).min(total.saturating_sub(rest_least));
+        let across_ok =
+            unit.extent(Way::Across, layout) >= unit.least(Way::Across, layout, self.gutter);
+        if second < new_least || !across_ok {
+            return Err(TooSmall);
+        }
+        self.root
+            .split(at, Way::Down, new, [total - second, second], false, layout);
         Ok(())
     }
 

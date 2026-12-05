@@ -205,7 +205,9 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   ([ADR 0108](0108-the-user-configuration-file.md)), the person may.
 - **The safeguard is one question per file and target set** (the author):
   - The first time a file would tangle, oso plans it, then asks `Tangle FILE into these N files?
-    (y or n)` in a question float that lists the whole target set, scrolled when long.
+    (y or n)` with the whole target set listed in a window popped up below the selected one,
+    as Emacs's `dired-mark-pop-up` lists marked files (the author, 2026-12-06; see step 6 as
+    built).
   - `y` writes and remembers the file with its target set. `n` writes nothing and remembers
     nothing, so the next attempt asks again.
   - A later tangle with the same set asks nothing. One whose **set changed** (a target added,
@@ -318,7 +320,7 @@ Approved by the author as written (2026-12-05).
 - **oso-render:** the faces and theme entries for the new classes; strike-through; the ` ▼`
   fold placeholder.
 - **oso, the tip crate (no library API):** the remembered record, the tangle job on the saver's
-  side, the question float that lists targets, tangle after the person's saves, `*Tangle*`.
+  side, the question's window that lists targets, tangle after the person's saves, `*Tangle*`.
 
 No new crate or crate edge. The new public module `org` is decided here (ADR 0038).
 
@@ -676,11 +678,30 @@ Approved through the orchestrator (2026-12-05).
   `Plan::target_set()` is then the scope's set. Such a yes writes the targets and records
   nothing in the remembered sets; a test checks both.
 - **The question** is a prompt, `Tangle FILE into these N files?` (`into this file?` for one,
-  `Tangle part of FILE` for a scope alone), with a buffer float above it, `*Tangle targets*`,
-  withheld from agents, a path a row, at most 20 rows and scrolled, `~` for the home directory,
-  and `+ ` before each path the remembered set does not hold. Its `y` runs the internal
-  `org-babel-tangle-confirmed` (`Person`, only when the question confirmed it). The float closes
-  with the prompt. A tangle asked while another prompt is open writes nothing and says `Not
+  `Tangle part of FILE` for a scope alone). Its targets are listed in `*Tangle targets*`,
+  withheld from agents, a path a row, `~` for the home directory, and `+ ` before each path the
+  remembered set does not hold, wrapped where long, after the line on why the rest of the file
+  cannot tangle when only a part can. A buffer float would be hidden under the prompt ([ADR
+  0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)), so the list is in a window popped up below the selected one, as
+  Emacs's `dired-mark-pop-up` shows the files marked (the author, 2026-12-06). As there, probed
+  in `emacs -Q`: it is split off the selected window alone, which stays selected with point
+  where it was, and no other window changes; it is as tall as the list with its modeline, as
+  `fit-window-to-buffer` fits it, never smaller than a split leaves, nor so tall that the
+  selected window keeps less than its smallest. Keys go to the question. When the question
+  ends, by `y`, `n`, `C-g` or being cancelled, the window goes and the tree comes back as it
+  was, every window's cells and the selected one's scroll with it, as `quit-restore-window`
+  puts it back; if the windows changed meanwhile, only the list's window goes. With no room
+  to split the selected window, the list goes where Emacs's `display-buffer` puts it then, as
+  probed in frames of 6 and 10 lines: the window below the selected one, else the window used
+  least recently, else the selected window itself when it is alone; that window shows its
+  buffer again with its point and scroll once the question ends. A window of a pair, the side
+  window and docked ones are never taken. Only when no window can show the list is nothing
+  asked: `Not tangled: no window can list the targets`, as the person must see what they say
+  yes to. Emacs's `split-window-sensibly` fallback, which splits the largest window of 80 rows
+  or 160 columns, is not followed. A restart while the question is open carries the list's
+  window as a stand-in, as any internal buffer's window, so the new instance has one window
+  more. Its `y` runs the internal `org-babel-tangle-confirmed` (`Person`, only when the
+  question confirmed it). A tangle asked while another prompt is open writes nothing and says `Not
   tangled: a question is open; C-c C-v t asks again`; a tangle asked again replaces one not
   answered.
 - **Refusals before the question** are the plan's, with its line, then each target's as the
@@ -706,7 +727,8 @@ Approved through the orchestrator (2026-12-05).
 - **Public items** beyond the list above: `Mode::Tangle`; `editor::TangleRequest` (`Tangle {
   buffer, scope }`, `Confirmed`, `ForgetPrompt`, `Forget(path)`, `Visit { buffer, line }`) with
   `Editor::request_tangle` and `Editor::take_tangle_requests`, the way a command asks the host;
-  `Plan::rest_refused`.
+  `Plan::rest_refused`; `editor::PopUp` with `Editor::pop_up_below(buffer, rows)` and
+  `Editor::close_pop_up`, the question's window.
 - **Not in this step:** the re-asks after an agent's edit or a change outside oso, which come
   with step 7; until then the command asks only for a new or changed set.
 

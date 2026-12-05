@@ -158,7 +158,7 @@ pub use themes::NoSuchTheme;
 use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
-pub use windows::{CannotResize, NoWindow, SoleWindow};
+pub use windows::{CannotResize, NoWindow, PopUp, SoleWindow};
 pub use yank_pop::YankPopError;
 
 /// The name of the window an editor starts with; the next takes 1.

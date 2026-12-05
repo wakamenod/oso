@@ -12,6 +12,7 @@ use oso_core::buffer::{Baseline, Buffer, Replacement};
 use oso_core::editor::Editor;
 use oso_core::org::tangle::Scope;
 use oso_core::rope::Rope;
+use oso_core::window::{Screen, ViewSize};
 
 use super::remembered::Remembered;
 use super::work::{Done, Planned, planned, write};
@@ -268,20 +269,42 @@ fn a_symlinked_org_path_matches_its_record() {
 }
 
 #[test]
-fn the_question_lists_its_targets_in_a_float_that_goes_with_it() {
+fn the_question_lists_its_targets_in_a_window_below_that_goes_with_it() {
     let dir = scratch();
     let text = [block("a.sh", "", "echo a"), block("b.sh", "", "echo b")].concat();
     let planned = plan_in(&dir, &text, Scope::File).unwrap();
     let mut editor = Editor::default();
+    editor.set_view_size(ViewSize::new(30, 400));
+    let first = editor.window().id();
+    let (frame, tiling) = (editor.frame().clone(), editor.tiling());
     let asking = question::ask(&mut editor, Box::new(planned), None).unwrap();
     assert!(asking.open(&editor));
-    let float = editor.buffer_float().unwrap();
-    let listed = editor.buffer(float).unwrap().text().to_string();
+    // The person reads the targets while the question is open: a window below the selected
+    // one lists them, laid out and drawn, a row a target, as Emacs's `dired-mark-pop-up` does.
+    let shown = (editor.windows())
+        .find(|window| editor.buffer(window.buffer()).unwrap().name() == "*Tangle targets*")
+        .expect("no window lists the targets");
+    let (window, list) = (shown.id(), shown.buffer());
+    let listed = editor.buffer(list).unwrap().text().to_string();
     assert!(
         listed.contains("a.sh") && listed.contains("b.sh"),
         "{listed}"
     );
-    assert!(editor.buffer(float).unwrap().withheld_from_agents());
+    let (above, below) = (
+        editor.frame().regions(first).unwrap(),
+        editor.frame().regions(window).unwrap(),
+    );
+    assert_eq!(below.text.row, above.modeline.row + 1);
+    // Fitted to its 2 rows, wide enough for the scratch paths not to wrap.
+    assert_eq!(below.text.rows, 2, "{listed:?}");
+    let mut screen = Screen::default();
+    editor.screen_of(window, &mut screen);
+    let drawn: Vec<&str> = (screen.rows().iter())
+        .map(|row| listed[row.start..row.end].trim_end())
+        .filter(|row| !row.is_empty())
+        .collect();
+    assert_eq!(drawn, listed.lines().collect::<Vec<_>>());
+    assert!(editor.buffer(list).unwrap().withheld_from_agents());
     let label = editor.prompt().unwrap().label().to_owned();
     assert!(
         label.starts_with("Tangle init.org into these 2 files?"),
@@ -296,13 +319,43 @@ fn the_question_lists_its_targets_in_a_float_that_goes_with_it() {
         refused,
         "Not tangled: a question is open; C-c C-v t asks again"
     );
-    // `n` or `C-g`: the question closes, and the float goes with it.
+    // `n` or `C-g`: the question closes, and its window goes, the frame as it was.
     editor.quit();
     assert!(!asking.open(&editor));
     let planned = question::close(&mut editor, Some(asking)).unwrap();
     assert_eq!(planned.targets.len(), 2);
-    assert!(editor.buffer_float().is_none());
-    assert!(editor.buffer(float).is_none());
+    assert_eq!(editor.windows().len(), 1);
+    assert_eq!(editor.window().id(), first);
+    assert_eq!(editor.frame(), &frame);
+    assert_eq!(editor.tiling(), tiling);
+    assert!(editor.buffer(list).is_none());
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn with_no_room_below_the_selected_window_lists_the_targets_and_shows_its_buffer_after() {
+    let dir = scratch();
+    let text = block("a.sh", "", "echo a");
+    let planned = plan_in(&dir, &text, Scope::File).unwrap();
+    let mut editor = Editor::default();
+    editor.set_view_size(ViewSize::new(4, 400));
+    let (first, shown) = (editor.window().id(), editor.window().buffer());
+    let asking = question::ask(&mut editor, Box::new(planned), None).unwrap();
+    // As Emacs's `dired-mark-pop-up` in a frame too small to split: the only window lists them.
+    assert_eq!(
+        editor
+            .windows()
+            .filter(|window| window.id() == first)
+            .count(),
+        1
+    );
+    let list = editor.window_by_id(first).unwrap().buffer();
+    assert_eq!(editor.buffer(list).unwrap().name(), "*Tangle targets*");
+    assert!(editor.prompt().is_some());
+    editor.quit();
+    question::close(&mut editor, Some(asking)).unwrap();
+    assert_eq!(editor.window().buffer(), shown);
+    assert!(editor.buffer(list).is_none());
     let _ = fs::remove_dir_all(&dir);
 }
 
