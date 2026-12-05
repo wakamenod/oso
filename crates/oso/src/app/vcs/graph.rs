@@ -16,6 +16,7 @@
 //! - A text waits while the editor's text must not change, as a status's does; one that comes
 //!   for an older request, or for a graph gone, is freed off the UI thread.
 //! - It is read again after each run oso does in its repository while it is shown, and on `g`.
+//! - A file's log (ADR 0209's `l`) shows in the same buffer, as Emacs's one change log does.
 //! - What its keys do with a commit is `acts`' (step 4b); `RET` with two commits marked reviews
 //!   the range between them, the older first.
 
@@ -52,18 +53,29 @@ impl std::fmt::Debug for GraphEvent {
     }
 }
 
-/// What a graph shows: the branch checked out, every ref, or one named, in full.
+/// What a graph shows: the branch checked out, every ref, or one named, in full; or a file's
+/// log, the commits that changed the file git names `name` in the commit `from`, from it,
+/// following its renames (ADR 0209).
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Shows {
+pub(super) enum Shows {
     Current,
     All,
     Named(String),
+    File { from: String, name: Vec<u8> },
 }
 
 impl Shows {
     /// The refs `git log` is given, and the heading.
     fn refs(&self) -> (Vec<String>, String) {
         match self {
+            Self::File { from, name } => {
+                let mut shown = Vec::new();
+                crate::dired::rows::push_name(&mut shown, name);
+                let short = from.get(..8).unwrap_or(from);
+                let shown = String::from_utf8_lossy(&shown);
+                let title = format!("Commits of {shown} from {short}, following its renames");
+                (vec![from.clone()], title)
+            }
             Self::Current => (vec!["HEAD".into()], "Commits of HEAD".into()),
             Self::All => (
                 ["--branches", "--remotes", "--tags", "HEAD"]
@@ -156,7 +168,7 @@ impl App {
 
     /// Shows the graph of `project` that `shows` names in the selected window, making its
     /// buffer if it has none, and reads it from the first page.
-    fn show_graph(&mut self, project: ProjectId, shows: Shows) {
+    pub(super) fn show_graph(&mut self, project: ProjectId, shows: Shows) {
         let Some(root) = TrustedRoot::of(&self.editor, project) else {
             return self.editor.message(RESTRICTED);
         };
@@ -216,6 +228,10 @@ impl App {
         let generation = self.gits.graphs.generation;
         let graph = &mut self.gits.graphs.open[index];
         let (refs, title) = graph.shows.refs();
+        let follow = match &graph.shows {
+            Shows::File { name, .. } => Some(name.clone()),
+            _ => None,
+        };
         graph.asked = generation;
         graph.fresh = true;
         graph.stopped = false;
@@ -223,6 +239,7 @@ impl App {
             worker.ask(GraphRequest::Read {
                 generation,
                 refs,
+                follow,
                 title,
             })
         });

@@ -13,6 +13,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use crate::lexer::{Tok, Token, skip_group, tokenize};
+use crate::parallel;
 use crate::rules::{Edges, ROOT};
 use crate::workspace::{read, rust_files};
 
@@ -204,17 +205,20 @@ pub fn crate_modules(src: &Path) -> CrateModules {
         .find(|p| p.is_file())
         .unwrap_or_else(|| panic!("{}: no lib.rs or main.rs", src.display()));
     let modules = declared_modules(&tokenize(&read(&root)));
-    let mut edges = Edges::new();
-    for file in rust_files(src) {
-        let tokens = tokenize(&read(&file));
-        let path = module_path(src, &file, &root);
-        edges.extend(file_edges(
+    let found = parallel::map(&rust_files(src), |file| {
+        let tokens = tokenize(&read(file));
+        let path = module_path(src, file, &root);
+        file_edges(
             &FileModule {
                 path,
                 tokens: &tokens,
             },
             &modules,
-        ));
+        )
+    });
+    let mut edges = Edges::new();
+    for file_edges in found {
+        edges.extend(file_edges);
     }
     let mut nodes = modules;
     nodes.insert(ROOT.to_owned());

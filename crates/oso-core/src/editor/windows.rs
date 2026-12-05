@@ -18,6 +18,8 @@ use crate::frame::{
 };
 use crate::window::{ViewSize, Window, WindowId};
 
+mod beside;
+
 /// `delete-window` refused: the window is the only one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SoleWindow;

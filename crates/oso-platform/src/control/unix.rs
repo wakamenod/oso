@@ -430,14 +430,16 @@ impl ControlStream {
         let _ = self.0.shutdown(std::net::Shutdown::Both);
     }
 
-    /// Limits how long a read may block. `None` blocks indefinitely.
+    /// Limits how long a read may block. `None` blocks indefinitely. A connection the other
+    /// end has closed takes any timeout: no read on it blocks.
     pub fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-        self.0.set_read_timeout(timeout)
+        closed_takes_any(self.0.set_read_timeout(timeout))
     }
 
-    /// Limits how long a write may block. `None` blocks indefinitely.
+    /// Limits how long a write may block. `None` blocks indefinitely. A connection the other
+    /// end has closed takes any timeout: no write on it blocks.
     pub fn set_write_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-        self.0.set_write_timeout(timeout)
+        closed_takes_any(self.0.set_write_timeout(timeout))
     }
 
     /// A connected pair that no socket file names, both ends close-on-exec: what
@@ -526,6 +528,19 @@ impl Write for ControlStream {
 
     fn flush(&mut self) -> io::Result<()> {
         self.0.flush()
+    }
+}
+
+/// What setting a timeout returned, with macOS's refusal on a closed connection taken as
+/// done. Once the other end has closed a connection, both its ways are shut, and macOS refuses
+/// every socket option on it with `EINVAL`: a probe that connects and goes, or a server that
+/// hangs up at once, would otherwise read as "Invalid argument". A read on such a connection
+/// finds its end at once, and a write fails at once, so no timeout is needed. A timeout std
+/// refuses itself, such as zero, carries no OS error and stays an error.
+fn closed_takes_any(set: io::Result<()>) -> io::Result<()> {
+    match set {
+        Err(e) if cfg!(target_vendor = "apple") && e.raw_os_error() == Some(libc::EINVAL) => Ok(()),
+        set => set,
     }
 }
 
@@ -976,6 +991,22 @@ mod tests {
         if cfg!(any(target_os = "macos", target_os = "linux")) {
             assert_eq!(peer.process.unwrap().pid(), std::process::id());
         }
+    }
+
+    #[test]
+    fn a_connection_the_other_end_closed_takes_timeouts_and_ends_at_once() {
+        use std::io::Read;
+        use std::time::Duration;
+        // As a probe for stale sockets leaves it, or `oso ctl` choosing among instances: macOS
+        // refuses new timeouts on such a connection with `EINVAL`.
+        let (mut a, b) = ControlStream::pair().unwrap();
+        drop(b);
+        a.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        a.set_write_timeout(Some(Duration::from_secs(10))).unwrap();
+        assert_eq!(a.read(&mut [0; 1]).unwrap(), 0);
+        // A zero timeout is still a mistake.
+        let err = a.set_read_timeout(Some(Duration::ZERO)).unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::InvalidInput);
     }
 
     #[test]

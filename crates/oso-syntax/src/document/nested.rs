@@ -155,7 +155,7 @@ impl Document {
             Some(at) => at,
             None => {
                 let mut parser = Parser::new();
-                parser.set_language(&language.grammar()).ok()?;
+                parser.set_language(&language.grammar()?).ok()?;
                 self.nested.push((language, parser));
                 self.nested.len() - 1
             }

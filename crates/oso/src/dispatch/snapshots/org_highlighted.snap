@@ -1,0 +1,56 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: #+title: Notes\\n* Inbox :work:\\n:PROPERTIES:\\n:ID: 42\\n:END:\\n** TODO Read *this* /now/\\nPlain =verb= ~code~ _u_ +s+ text.\\nSee [[https://example.com][site]] <2026-12-05 Sat>.\\n- [ ] item\\n| a | b |\\n#+begin_src sh\\necho *not*\\n#+end_src\\n# note\\n*** DONE Old\\n"
+---
+│#+title: Notes                          │
+:^                                       :
+│* Inbox :work:                          │
+│:PROPERTIES:                            │
+│:ID: 42                                 │
+│:END:                                   │
+│** TODO Read *this* /now/               │
+│Plain =verb= ~code~ _u_ +s+ text.       │
+│See [[https://example.com][site]] <2026-│
+│- [ ] item                              │
+│| a | b |                               │
+│#+begin_src sh                          │
+│echo *not*                              │
+│#+end_src                               │
+│# note                                  │
+│*** DONE Old                            │
+│                                        │
+│                                        │
+=-- notes.org  1:0  Org  UTF-8 LF        =
+"                                        "
+
+classes:
+#+title: Notes
+........TTTTTT
+* Inbox :work:
+.1111111::::::
+:PROPERTIES:
+............
+:ID: 42
+pppp
+:END:
+.....
+** TODO Read *this* /now/
+..2OOOO222222.BBBB.2.III.
+Plain =verb= ~code~ _u_ +s+ text.
+      .vvvv. .cccc. .U. .S.
+See [[https://example.com][site]] <2026-12-05 Sat>.
+    .......................LLLL.. dddddddddddddddd
+- [ ] item
+- xxx
+| a | b |
+|||||||||
+#+begin_src sh
+..............
+echo *not*
+
+#+end_src
+.........
+# note
+######
+*** DONE Old
+...3DDDD3333

@@ -8,7 +8,9 @@
 //!   text itself; and a judge's page that `jejeje-browse-problem` opens beside the solution
 //!   (ADR 0191). A frame with one window gets one below; for a judge's page, at the right if
 //!   the window is at least [`PROBLEM_ACROSS`] columns wide, as `C-x 3` splits, else below; and
-//!   so a task's submit page that `jejeje-submit` fills (ADR 0227).
+//!   so a task's submit page that `jejeje-submit` fills (ADR 0227). A docked window (ADR 0170)
+//!   is never the other window, and one selected stands for its host, so a page never goes
+//!   over a transcript under its composer.
 //! - **A split:** an address in a native session's reply opens in a window split off the
 //!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
 //!   below; the selection stays where it was, in the side window or a docked one too (ADR
@@ -142,25 +144,44 @@ impl App {
     }
 }
 
-/// The window after the selected one, or, when the frame has one, a new one split off it,
-/// the selection staying: at the right if `across` is given and the window is at least that
-/// many columns wide, else below, as also when the window is too small to split at the right.
+/// The window after the selected one, docked ones (ADR 0170) apart, or, when there is none, a
+/// new one split off the tree's, the selection staying: at the right if `across` is given and
+/// that window is at least that many columns wide, else below, as also when the window is too
+/// small to split at the right. A docked window selected stands for its host, so a page never
+/// goes over the transcript its composer is docked under.
 ///
 /// # Errors
 ///
 /// No other window, and none to split off below.
 fn other_or_split(editor: &mut Editor, across: Option<usize>) -> Result<WindowId, TooSmall> {
-    if let Some(other) = editor.next_window() {
-        return Ok(other);
-    }
-    let columns =
-        (editor.frame().regions(editor.tree_window())).map_or(0, |regions| regions.area().columns);
-    if across.is_some_and(|across| columns >= across)
+    let here = editor.tiled().0.id();
+    if let Some(across) = across
+        && lone_columns(editor).is_some_and(|columns| columns >= across)
         && let Ok(other) = editor.split_window(Way::Across, false)
     {
+        // A split from a docked window selects its host.
+        editor.select_window(here);
         return Ok(other);
     }
-    editor.split_window(Way::Down, false)
+    editor.other_or_split_below(|_, window| window.docked().is_none(), false)
+}
+
+/// The columns of the tree's window when [`Editor::other_or_split_below`] would split it: the
+/// side window not selected and no other window of the tree with room, docked ones apart.
+fn lone_columns(editor: &Editor) -> Option<usize> {
+    let side = editor.side_window();
+    if side == Some(editor.tiled().0.id()) {
+        return None;
+    }
+    let tree = editor.tree_window();
+    // A docked window has no modeline, and one the frame has no room for no cells.
+    let others = (editor.frame().windows().iter())
+        .any(|(id, regions)| *id != tree && Some(*id) != side && regions.modeline.rows > 0);
+    let columns = editor
+        .frame()
+        .regions(tree)
+        .map(|regions| regions.area().columns);
+    columns.filter(|_| !others)
 }
 
 /// Splits the window the selected one stands for, the tree's (ADR 0121, ADR 0170), at the

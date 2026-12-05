@@ -1,8 +1,9 @@
 //! What an annotation's keys ask of a line's commit or of the revision shown (ADR 0209, step
 //! 2), as Emacs's `vc-annotate` keys: `a` the revision before the line's commit, `n` and `p`
 //! the next and the previous revision of the file, `j` the line's commit, `w` the buffer's
-//! text again; `l` the line's commit in the graph, `d` and `=` its review of the file alone,
-//! `D` of all its files; and from step 3 `f`, the file as the line's commit holds it.
+//! text again; `L` the line's commit in the graph, `d` and `=` its review of the file alone,
+//! `D` of all its files; from step 3 `f`, the file as the line's commit holds it; and from
+//! step 4 `l`, the file's log from the line's commit, following its renames.
 //!
 //! Must not depend on: key presses or how a frame is drawn.
 //!
@@ -11,7 +12,7 @@
 //!   thread.
 //! - A revision is annotated in the same buffer, with point on the same line, as Emacs keeps
 //!   it; `g` then reads that revision again.
-//! - A line no commit has offers no commit to `j`, `l`, `d`, `D` and `f`; one whose commit has
+//! - A line no commit has offers no commit to `j`, `l`, `L`, `d`, `D` and `f`; one whose commit has
 //!   no earlier revision that held it offers none to `a`.
 //! - While a read is under way, the keys of a line's commit wait for it: the line's commit is
 //!   the text shown's, which the next text may change.
@@ -27,6 +28,7 @@ use oso_core::load::Reloaded;
 use oso_core::selection::SelectionSet;
 
 use super::super::super::App;
+use super::super::graph::Shows;
 use crate::vcs::blame::work::{BlameRequest, Input};
 
 /// What an annotation says of a line no commit has.
@@ -114,6 +116,13 @@ impl App {
                 project,
                 scope: GraphScope::Named(at.id),
             }),
+            BlameAct::FileLog => self.show_graph(
+                project,
+                Shows::File {
+                    from: at.id,
+                    name: at.name,
+                },
+            ),
             BlameAct::Diff => {
                 let name = String::from_utf8_lossy(&at.name).into_owned();
                 self.open_commit_review(project, at.id, Some(&name));

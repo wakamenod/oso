@@ -25,6 +25,7 @@ mod manifests;
 mod markers;
 mod modules;
 mod openers;
+mod parallel;
 mod patches;
 mod questions;
 mod report;
@@ -120,12 +121,11 @@ fn files_stay_within_the_size_limit() {
 
 #[test]
 fn there_are_no_statics() {
-    let workspace = Workspace::current();
+    let files = Workspace::current().rust_sources();
+    let found = parallel::map(&files, |(_, src)| statics::forbidden_lines(&tokenize(src)));
     let mut problems = Vec::new();
-    for path in workspace.rust_files() {
-        let at = workspace.relative_path(&path);
-        let src = read(&path);
-        for line in statics::forbidden_lines(&tokenize(&src)) {
+    for ((at, _), lines) in files.iter().zip(found) {
+        for line in lines {
             problems.push(format!(
                 "{at}:{line}: a `static` is global state (ADR 0038, ADR 0042); keep state \
                  host-owned, and use a `const` for data"
@@ -138,11 +138,7 @@ fn there_are_no_statics() {
 #[test]
 fn only_the_allowed_files_may_silence_the_ban_on_spawning() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     let problems = spawning::problems(&files);
     assert_none(&problems);
 }
@@ -150,55 +146,35 @@ fn only_the_allowed_files_may_silence_the_ban_on_spawning() {
 #[test]
 fn a_service_s_pages_and_addresses_open_only_from_their_one_caller() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&openers::problems(&files));
 }
 
 #[test]
 fn only_the_dist_check_reads_the_person_s_keychain() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&keychain::problems(&files));
 }
 
 #[test]
 fn only_enghi_s_task_list_asks_a_question_whose_n_runs_a_command() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&questions::problems(&files));
 }
 
 #[test]
 fn session_tools_never_type_spawn_or_read_tokens() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&agent_tools::problems(&files));
 }
 
 #[test]
 fn foreign_code_is_reached_only_where_allowed() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&ffi::problems(&files));
     let manifests: Vec<(String, String)> = workspace
         .crates()
@@ -214,11 +190,7 @@ fn foreign_code_is_reached_only_where_allowed() {
 #[test]
 fn the_control_directory_is_used_only_where_allowed() {
     let workspace = Workspace::current();
-    let files: Vec<(String, String)> = workspace
-        .rust_files()
-        .into_iter()
-        .map(|path| (workspace.relative_path(&path), read(&path)))
-        .collect();
+    let files = workspace.rust_sources();
     assert_none(&listening::problems(&files));
 }
 
@@ -234,17 +206,19 @@ fn every_file_states_its_responsibility_and_boundary() {
     for krate in workspace.crates() {
         let name = krate.manifest.name.as_str();
         let src = krate.dir.join("src");
-        for path in rust_files(&krate.dir) {
-            let at = workspace.relative_path(&path);
+        let paths = rust_files(&krate.dir);
+        let found = parallel::map(&paths, |path| {
+            let at = workspace.relative_path(path);
             // tests/ and examples/ have no module layers, only their crate's.
             let module = path.strip_prefix(&src).ok().map(headers::top_module);
             let mut scopes = vec![(crates, name)];
             if let (Some(module), Some(layers)) = (&module, rules.section(name)) {
-                scopes.push((layers, module));
+                scopes.push((layers, module.as_str()));
             }
-            problems.extend(headers::problems(&at, &read(&path), &scopes));
-            checked += 1;
-        }
+            headers::problems(&at, &read(path), &scopes)
+        });
+        problems.extend(found.into_iter().flatten());
+        checked += paths.len();
     }
     assert!(
         checked >= 20,

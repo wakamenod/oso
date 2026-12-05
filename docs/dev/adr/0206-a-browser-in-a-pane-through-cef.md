@@ -4,7 +4,8 @@
   (2026-12-02, "An agent asks for a site off its list"); Q11's keys amended (2026-12-02,
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
-  submit (the author, 2026-12-04, ADR 0227)
+  submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
+  (2026-12-05, a fix: "Pop-ups")
 - Date: 2026-11-30
 
 ## Context
@@ -72,8 +73,9 @@ The probe (`cef-probe`, CEF 158.0.6, the official prebuilt build, macOS arm64):
   (`isHandlingSendEvent`, `setHandlingSendEvent:`).
 - `CefInitialize` runs once per process, on the main thread; a profile directory is locked to
   one process at a time.
-- CEF's builds have no Safe Browsing, no component updater, no proprietary codecs (H.264, AAC)
-  and no Widevine.
+- CEF's builds have no Safe Browsing key, no component updater, no proprietary codecs (H.264,
+  AAC) and no Widevine. Safe Browsing's list updates still ask Google, with a placeholder key,
+  until oso turns them off (see "What CEF reaches on its own").
 - CEF's C API has explicit API versions, each with a hash; a framework serves a range of them,
   so a client built for one runs on later frameworks (E3, under
   [Unknowns](#unknowns-and-the-experiments)).
@@ -182,7 +184,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
 - **The pump:** `OnScheduleMessagePumpWork(delay)` may come from any thread; it signals the
   window layer's wake source, and a run-loop timer on the main thread calls
   `CefDoMessageLoopWork` at the asked time, and at least every 1/30 s while work is pending, as
-  cefclient does. Its time per call is counted against the frame budget.
+  cefclient does (since "The pump's fallback while the browser is quiet", from 1/30 s up to 1 s
+  while a page is open, and none with no page). Its time per call is counted against the frame
+  budget.
 - **Ending:** on exit, every browser is closed and oso waits for their `OnBeforeClose`, at most
   1 s, then `CefShutdown` (35 to 90 ms, E9). An `oso-restart` waits for that before the new
   instance may load CEF, as the profile is locked to one process; the new instance loads it
@@ -245,7 +249,10 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   it), never opened by oso. A name that is taken gets a number.
 - **Pop-ups:** a new window from a page (`OnBeforePopup`) becomes a page buffer, shown in the
   other window; never a native window. Pop-ups without a gesture stay blocked, as Chromium
-  blocks them.
+  blocks them. The other window, for these and for a link's page, is never a docked window (ADR
+  0170), as ADR 0198 has it for a transcript's paths, and a docked window selected stands for
+  its host (2026-12-05: a page went to a composer, which shows it in its host, over the
+  transcript).
 - **Questions from pages:** JavaScript dialogs and HTTP authentication become oso prompts,
   marked as the page's. Camera, microphone, location, notifications, screen capture, USB, MIDI
   and clipboard reads are refused without asking, so no entitlement or usage text is needed for
@@ -1026,8 +1033,10 @@ need.
   not on oso's list, which holds those CEF writes from oso's settings and oso's own:
   `--use-mock-keychain`, `--disable-component-update`, and `MediaRouter` and
   `DialMediaRouteProvider` added to `--disable-features`, as the media router looks for devices
-  on the local network, which macOS asks the person about. Each dropped name is logged. With
-  158.0.6 the only one dropped was `--disable-signin-promo-on-avatar-pill-for-testing`.
+  on the local network, which macOS asks the person about (since "What CEF reaches on its own",
+  three more features, for connections to Google no page asked for). Each dropped name is
+  logged. With 158.0.6 the only one dropped was
+  `--disable-signin-promo-on-avatar-pill-for-testing`.
 - **The mock keychain** keeps CEF from writing a key into the person's keychain while a check
   runs, so until the cookie key's step (E10) the profile's cookies are encrypted with CEF's
   fixed key. Only the dev commands open pages so far; which key the profile uses is to be
@@ -1041,7 +1050,8 @@ need.
   "Starting the browser…" meanwhile. While a restart holds, going or still taking over, CEF
   does not start, also when it was loaded before. B7b's look at a bundle on trial goes in that
   thread, before the load (agreed with B7b).
-- **The pump:** B1c's `Pump`, its fallback 1/30 s while CEF runs; once CEF has ended it is
+- **The pump:** B1c's `Pump`, its fallback 1/30 s while CEF runs (later only while a page is
+  open, B2, and up to 1 s while the browser is quiet); once CEF has ended it is
   stopped at the next `before_waiting`. `OnScheduleMessagePumpWork` asks it from any thread. Its
   work calls `CefDoMessageLoopWork`, then takes out the views of pages whose `DoClose` came; a
   dev build counts each call's time, and logs the counts, with the calls per second, when the
@@ -1234,7 +1244,8 @@ down as a limit that holds only while a page shows.
   ahead, which posts itself again when it runs (`handlers::far`). With it, CEF always has a next
   task more than 10 ms away, and a call with nothing to do ends at once.
 - **The fallback only while a page is open:** the pump no longer runs on a fallback of its own.
-  While a page is open, the engine asks for a call within 1/30 s after each one; with none, CEF
+  While a page is open, the engine asks for a call within 1/30 s after each one (up to 1 s
+  while the browser is quiet, see "The pump's fallback while the browser is quiet"); with none, CEF
   is called only when it asks. CEF's asked delays, whole milliseconds cut down from its next
   task's time, are made a millisecond longer, so that a call does not come before that task
   is due and wait for it.
@@ -2099,8 +2110,16 @@ selected unless the page asked for it behind (P2 (a)); at most three a load of i
 - **Closing itself:** a page whose browser closes when oso did not ask, as a new window does with
   `window.close()`, kills its buffer; the windows that showed it show another. Pages oso closes
   for a restart or an exit are marked as oso's closing first.
+- **While the pages close** for an exit or a restart (2026-12-05): no view is set aside any
+  more, and a new window that comes then is closed within the same wait, never shown: one CEF
+  makes after the pages were asked to close, or one made before whose `Event::Popup` oso had
+  not handled yet. On exit, where oso handles no event, the wait also closes every open page
+  oso did not ask (`Cef::open_page_ids`), and the spare view, which holds such a page, is
+  taken out once CEF says it closes. `Cef::open_pages` counts a new window CEF is making, so
+  CEF does not end meanwhile. Before, such a page stayed open through the wait: the exit
+  waited the whole second and left `CefShutdown` out, and a restart stayed.
 - **New public items:** in oso-browser, `Event::Popup`, `Refusal::Popup`, `PopupRefused` and
-  `Cef::set_popup_parent`.
+  `Cef::set_popup_parent`; `Cef::open_page_ids` (2026-12-05).
 
 ### B5b-2. 1Password, and its host
 
@@ -3088,3 +3107,84 @@ in a closed shadow root, Chrome's find's yellow and its orange for the current o
 - **New public items:** in oso-core, `BrowserRequest::Find { page, backward }`, `FindStep {
   backward }` and `FindDone(String)`, `Editor::page_find` and `PageFind`; in oso-browser,
   `scripts::Call::FindSet`, `FindStep` and `FindEnd`, and `scripts::FindStrings`.
+
+### The pump's fallback while the browser is quiet
+
+The author's later list asked for the pump's work for nothing while a page shows; the author
+approved an adaptive fallback (2026-12-05, through the orchestrator).
+
+- **What it was:** with a still page shown, the 1/30 s fallback called CEF 28 times a second
+  with nothing to do (p50 11 µs), against CEF's own asks 4 times a second. Those calls were most
+  of the ones that held the main thread about 10 ms (B2's limit): a call that comes within 10 ms
+  of a task CEF has waiting works on until that task has run.
+- **Why a fallback at all:** with none, CEF stopped asking a few seconds after a page's load,
+  and the page's title, set every 200 ms by its script, stayed at its first. CEF's external pump
+  does not ask for every call its work needs, so a fallback must call it now and then.
+- **The rule** (`app/browser/pump.rs`): the fallback is 1/30 s while the browser is busy, and
+  for a quarter of a second after the last sign of it: a call was asked for at once, a page
+  loads or opens, CEF told oso something, or the person's key, wheel or button came, a key over
+  a page included (which may go to the page's own view, `page_claims_key`). oso gives CEF work
+  it may not ask for (a command, an agent's act, an answer to a page's question), so `Cef` asks
+  the pump for a call at once whenever oso calls it on a page, opens one or answers a question.
+  While the browser is quiet, the fallback doubles after each call, up to 1 s. Other events of
+  oso's, as a terminal's output or a redraw, leave it quiet. Calls CEF asks for come at their
+  time as before.
+- **Measured** (`just dev-bundle`, CEF 158.0.6, a scratch state with uBlock Origin Lite, pages
+  on 127.0.0.1, the dev log's pump summary):
+
+  | | asked by CEF | the fallback | oso's CPU |
+  |---|---|---|---|
+  | Before, still page, 65 s | 244 calls, 5 over 8 ms | 1856 calls (28/s), 11 over 8 ms | 0.55 s a minute |
+  | After, still page, 65 s | 231 calls, 6 over 8 ms | 308 calls (5/s), 5 over 8 ms | 0.18 s a minute |
+  | Before, `browser-reload` six times, 45 s | 511 calls, 24 over 8 ms | 1251 calls (28/s), 25 over 8 ms | |
+  | After, the same, 45 s | 399 calls, 22 over 8 ms | 372 calls (8/s), 10 over 8 ms | |
+
+  From `browser-reload` to the page's new title in the modeline: 37–56 ms before, 37–53 ms
+  after, each after 6 s of quiet; the dev socket's `get-state`, polled for the title, is itself
+  an event. A letter typed into a page's field after 10 s of quiet (the dev socket's
+  `post-native-keys`, which AppKit sends to the page's view as a person's key) showed in the
+  page's title 33–55 ms after, the first of six 100 ms. A page whose script changed its title
+  every 200 ms showed each change on time.
+- **The limit stays:** CEF's own asked calls still hold the main thread up to 10 ms now and
+  then, as B2 records.
+- **Seen beside it:** with uBlock Origin Lite, the first page after CEF starts brings one asked
+  call of 100 to 137 ms; none without the extension, none for a second page. It is inside CEF,
+  whose symbols are stripped, most likely the extension's start (its stored choice of rulesets
+  given to Chromium, which loads their indexes). oso cannot shorten it.
+- **No new public items.**
+
+### What CEF reaches on its own
+
+The author asked why CEF connected to www.google.com when only pages on 127.0.0.1 were open,
+and for it to stop (2026-12-05, through the orchestrator).
+
+- **Seen:** a scratch profile's `Network Persistent State` named `https://www.google.com`, and
+  CEF's network process held a QUIC and a TCP socket to it, with only a 127.0.0.1 page open.
+- **The causes**, from a Chromium net log (`--log-net-log`, in a build for the check only, not
+  kept) and `lsof` on oso's own child processes. CEF asks four things of Google with no page
+  asking:
+  - `https://www.google.com/async/folae?…`, AI Mode's eligibility check, 1 to 4 s after the
+    start, as a site of `google.com` for cookies: with a profile signed in to Google, its
+    cookies would go with it. Its answer also names a report address at
+    `csp.withgoogle.com`. Off with the feature `AimEnabled`.
+  - A preconnect to `https://www.google.com/`, the default search engine. Off with
+    `PreconnectToSearch`.
+  - `http://clients2.google.com/time/1/current`, in plain HTTP: the network time query. Off
+    with `NetworkTimeServiceQuerying`.
+  - `https://safebrowsing.googleapis.com/v4/threatListUpdates:fetch?…&key=dummytoken`, about 4
+    minutes after the start: Safe Browsing's list updates, with the placeholder key CEF's
+    builds carry, so they protect nothing. No switch of 158.0.6 stops them; the profile's
+    preference `safebrowsing.enabled`, which oso now sets to false with the password manager's
+    (`app/browser/profile.rs`, B4d), does.
+- **The change:** the three features join oso's `--disable-features`
+  (`handlers/process.rs`), and the preference joins those oso turns off. Each was checked by
+  taking it out again: its request came back. `--disable-background-networking` stopped none
+  of the four, so oso does not add it.
+- **Checked** (`just dev-bundle`, CEF 158.0.6, a new scratch profile with uBlock Origin Lite, a
+  page on 127.0.0.1): for 5 minutes, the net log had no address but 127.0.0.1, the only name
+  looked up was 127.0.0.1, `lsof` saw no socket of CEF's processes to another host, and
+  `Network Persistent State` named no server.
+- **Still open:** a profile signed in to a site, or with the person's own extensions, was not
+  checked; 1Password's extension talks to 1Password, as it must. The check ran with
+  `[browser] update = "off"`; oso's own update checks are recorded in their steps (B1, B5).
+- **No new public items.**

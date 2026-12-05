@@ -387,6 +387,16 @@ mod tests {
     }
 
     #[test]
+    fn a_client_gone_before_its_first_request_ends_normally() {
+        // A probe for stale sockets, or `oso ctl` choosing among instances, connects and
+        // closes at once. macOS refuses a timeout on such a connection, which was logged as a
+        // client ending on "Invalid argument" (os error 22).
+        let (client, server) = ControlStream::pair().unwrap();
+        drop(client);
+        serve(server, &fake_ui, IDLE_TIMEOUT).unwrap();
+    }
+
+    #[test]
     fn reports_errors_and_keeps_the_connection() {
         let (mut reader, mut writer) = connected();
         let bad = call(&mut reader, &mut writer, "{not json");

@@ -73,12 +73,28 @@ fn a_date_is_the_local_day() {
 
 #[test]
 fn a_page_s_arguments_name_the_refs_after_its_options() {
-    let words = args(&["refs/heads/main".into()], 4000);
-    assert_eq!(words[0], "log");
-    assert!(words.contains(&"--topo-order".to_owned()));
-    assert!(words.contains(&"--skip=4000".to_owned()));
-    assert!(words.contains(&format!("--max-count={}", PAGE + 1)));
-    assert_eq!(&words[words.len() - 2..], ["refs/heads/main", "--"]);
+    let words = args(&["refs/heads/main".into()], None, 4000);
+    let word = |word: &str| word.as_bytes().to_vec();
+    assert_eq!(words[0], word("log"));
+    assert!(words.contains(&word("--topo-order")));
+    assert!(words.contains(&word("--skip=4000")));
+    assert!(words.contains(&word(&format!("--max-count={}", PAGE + 1))));
+    assert!(!words.contains(&word("--follow")));
+    assert_eq!(
+        &words[words.len() - 2..],
+        [word("refs/heads/main"), word("--")]
+    );
+}
+
+#[test]
+fn a_file_s_log_follows_the_name_after_the_commit_and_dashes() {
+    let words = args(&[A.into()], Some(b"-src/a*b.rs"), 0);
+    let word = |word: &str| word.as_bytes().to_vec();
+    assert!(words.contains(&word("--follow")));
+    assert_eq!(
+        &words[words.len() - 3..],
+        [word(A), word("--"), word("-src/a*b.rs")]
+    );
 }
 
 proptest! {

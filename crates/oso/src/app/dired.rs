@@ -17,7 +17,6 @@ use std::sync::Arc;
 
 use oso_core::buffer::{BufferId, FileStamp};
 use oso_core::editor::ListingRequest;
-use oso_core::frame::Way;
 
 use super::App;
 use crate::dired::ops::Kind;
@@ -278,10 +277,9 @@ impl App {
 
     /// Selects the next tiled window, splitting the frame when it has one.
     fn select_window_for_row(&mut self) {
-        let here = self.editor.window().id();
-        self.editor.other_window(1);
-        if self.editor.window().id() == here
-            && let Err(error) = self.editor.split_window(Way::Down, true)
+        if let Err(error) = self
+            .editor
+            .other_or_split_below(|_, window| window.docked().is_none(), true)
         {
             self.editor.message(error.to_string());
         }

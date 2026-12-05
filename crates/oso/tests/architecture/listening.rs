@@ -15,6 +15,7 @@
 //!   `app/sessions/hosting/native/permissions.rs` (ADR 0165, step 2).
 
 use crate::lexer::{Tok, Token, test_item_lines, tokenize};
+use crate::parallel;
 
 /// The places that may listen, clean and write: the dev tooling, behind the `dev` feature,
 /// and the agent channel, which listens only once the person runs its start command
@@ -52,28 +53,20 @@ pub const TRANSPORT: &str = "crates/oso-platform/src/control/";
 /// it, one outside the tests in [`TRANSPORT`], or an allowed place that uses none, which would
 /// mean the walk missed it.
 pub fn problems(files: &[(String, String)]) -> Vec<String> {
+    let found = parallel::map(files, |(at, src)| {
+        let tokens = tokenize(src);
+        let starts = STARTS.map(|(function, _, _)| channel_starts(&tokens, function));
+        if ALLOWED.iter().any(|allowed| at.starts_with(allowed)) {
+            (!uses(&tokens).is_empty(), Vec::new(), starts)
+        } else {
+            (false, misplaced_uses(at, &tokens), starts)
+        }
+    });
     let mut problems = Vec::new();
     let mut seen_allowed = false;
-    for (at, src) in files {
-        let tokens = tokenize(src);
-        if ALLOWED.iter().any(|allowed| at.starts_with(allowed)) {
-            seen_allowed |= !uses(&tokens).is_empty();
-            continue;
-        }
-        let tests = if at.starts_with(TRANSPORT) {
-            test_item_lines(&tokens)
-        } else {
-            Vec::new()
-        };
-        let in_tests = |line: usize| tests.iter().any(|&(from, to)| (from..=to).contains(&line));
-        let client = CLIENTS.iter().any(|client| at.starts_with(client));
-        let mut lines = uses(&tokens);
-        if !client && !at.starts_with(TRANSPORT) {
-            lines.extend(names(&tokens));
-        }
-        lines.sort_unstable();
-        lines.dedup();
-        for line in lines.into_iter().filter(|&line| !in_tests(line)) {
+    for ((at, _), (seen, lines, _)) in files.iter().zip(&found) {
+        seen_allowed |= *seen;
+        for line in lines {
             problems.push(format!(
                 "{at}:{line}: only {} may name, listen on or clean the control directory \
                  (ADR 0085)",
@@ -84,10 +77,10 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
     if !seen_allowed {
         problems.push(format!("the walk saw no use in {}", ALLOWED.join(", ")));
     }
-    for (function, place, what) in STARTS {
+    for (which, (_, place, what)) in STARTS.iter().enumerate() {
         let mut starts = 0;
-        for (at, src) in files {
-            let lines = channel_starts(&tokenize(src), function);
+        for ((at, _), (_, _, found)) in files.iter().zip(&found) {
+            let lines = &found[which];
             if at == place {
                 starts += lines.len();
                 continue;
@@ -103,6 +96,26 @@ pub fn problems(files: &[(String, String)]) -> Vec<String> {
         }
     }
     problems
+}
+
+/// The lines where the file `at`, outside [`ALLOWED`] and whose tokens are `tokens`, names,
+/// listens on or cleans the control directory, sorted, outside the transport's tests.
+fn misplaced_uses(at: &str, tokens: &[Token]) -> Vec<usize> {
+    let tests = if at.starts_with(TRANSPORT) {
+        test_item_lines(tokens)
+    } else {
+        Vec::new()
+    };
+    let in_tests = |line: usize| tests.iter().any(|&(from, to)| (from..=to).contains(&line));
+    let client = CLIENTS.iter().any(|client| at.starts_with(client));
+    let mut lines = uses(tokens);
+    if !client && !at.starts_with(TRANSPORT) {
+        lines.extend(names(tokens));
+    }
+    lines.sort_unstable();
+    lines.dedup();
+    lines.retain(|&line| !in_tests(line));
+    lines
 }
 
 /// The lines that name `channel::FUNCTION`.

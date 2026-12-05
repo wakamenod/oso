@@ -9,6 +9,7 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::manifests::{Manifest, workspace_renames};
+use crate::parallel;
 
 /// A workspace checkout: this one, or an older one for the health report.
 pub struct Workspace {
@@ -157,6 +158,14 @@ impl Workspace {
     /// Every Rust file under `crates/`.
     pub fn rust_files(&self) -> Vec<PathBuf> {
         rust_files(&self.path("crates"))
+    }
+
+    /// The path from the root and the text of every Rust file under `crates/`,
+    /// in the walk's order, read in parallel.
+    pub fn rust_sources(&self) -> Vec<(String, String)> {
+        parallel::map(&self.rust_files(), |path| {
+            (self.relative_path(path), read(path))
+        })
     }
 
     /// The path from the root and the text of every file in the repository,

@@ -90,17 +90,9 @@ impl io::Read for Receiving {
 #[cfg(unix)]
 impl crate::channel::wire::ReadTimeout for Receiving {
     fn set_read_timeout(&self, timeout: Option<Duration>) -> io::Result<()> {
-        match self.stream.set_read_timeout(timeout) {
-            // macOS refuses a timeout on a connection the other end has closed; the read that
-            // follows then finds its end at once, which is what the caller waits for.
-            Err(e)
-                if e.kind() == io::ErrorKind::InvalidInput
-                    && timeout.is_some_and(|t| !t.is_zero()) =>
-            {
-                Ok(())
-            }
-            done => done,
-        }
+        // A connection the other end has closed takes it too: the read that follows finds its
+        // end at once, which is what the caller waits for.
+        self.stream.set_read_timeout(timeout)
     }
 }
 

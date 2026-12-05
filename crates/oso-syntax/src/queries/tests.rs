@@ -13,7 +13,7 @@ const ALLOWED: [&str; 3] = ["eq?", "match?", "any-of?"];
 
 #[test]
 fn every_query_has_a_place_of_its_own() {
-    let mut slots: Vec<usize> = ALL.into_iter().map(slot).collect();
+    let mut slots: Vec<usize> = ALL.into_iter().filter_map(slot).collect();
     slots.sort_unstable();
     assert_eq!(slots, (0..ALL.len()).collect::<Vec<_>>());
 }
@@ -75,7 +75,7 @@ fn queries_use_only_the_predicates_tree_sitter_evaluates() {
         }
         // The crate evaluates `not-` forms and `#set!` too: the text says what is used. A `#`
         // in a quoted token, as C's `"#include"`, is no predicate.
-        let (_, text) = source(kind);
+        let (_, text) = source(kind).unwrap();
         for line in text
             .lines()
             .filter(|line| !line.trim_start().starts_with(';'))
@@ -118,7 +118,7 @@ fn the_predicate_check_reads_past_quoted_tokens_only() {
 #[test]
 fn the_predicate_check_sees_another_predicate() {
     let text = "((identifier) @type (#not-eq? @type \"x\"))";
-    let query = tree_sitter::Query::new(&Language::Rust.grammar(), text).unwrap();
+    let query = tree_sitter::Query::new(&Language::Rust.grammar().unwrap(), text).unwrap();
     let name = text.split('#').nth(1).unwrap().split(' ').next().unwrap();
     assert!(!ALLOWED.contains(&name));
     // `#not-eq?` is one the crate evaluates, so only the text check catches it.

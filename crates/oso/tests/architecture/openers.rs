@@ -15,6 +15,7 @@
 //! - The defining module may name each in its tests, and its comments are not tokens.
 
 use crate::lexer::{Token, tokenize};
+use crate::parallel;
 
 /// Where the openers are defined and re-exported, which may name them anywhere.
 pub const DEFINED: &str = "crates/oso-platform/src/process";
@@ -35,14 +36,21 @@ pub const CALLERS: [(&str, &[&str]); 3] = [
 /// What is wrong with `files`, given as paths and sources: an opener named outside its
 /// callers, or named in one other than once, which would also mean the walk missed it.
 pub fn problems(files: &[(String, String)]) -> Vec<String> {
+    let found = parallel::map(files, |(at, src)| {
+        if at.starts_with(DEFINED) {
+            return None;
+        }
+        let tokens = tokenize(src);
+        Some(CALLERS.map(|(opener, _)| names(&tokens, opener)))
+    });
     let mut problems = Vec::new();
-    for (opener, callers) in CALLERS {
+    for (which, (opener, callers)) in CALLERS.iter().enumerate() {
         let mut calls = vec![0; callers.len()];
-        for (at, src) in files {
-            if at.starts_with(DEFINED) {
+        for ((at, _), found) in files.iter().zip(&found) {
+            let Some(found) = found else {
                 continue;
-            }
-            let lines = names(&tokenize(src), opener);
+            };
+            let lines = &found[which];
             if let Some(index) = callers.iter().position(|caller| at == caller) {
                 calls[index] += lines.len();
                 continue;

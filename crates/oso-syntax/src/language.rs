@@ -41,10 +41,12 @@ pub enum Language {
     Ruby,
     /// Bash, zsh's files too (`tree-sitter-bash`).
     Bash,
+    /// Org (ADR 0228): read by `oso_core::org`'s line parser, with no tree-sitter grammar.
+    Org,
 }
 
 impl Language {
-    /// Every grammar, once each.
+    /// Every language with a tree-sitter grammar, once each: all but [`Self::Org`].
     pub(crate) const ALL: [Self; 16] = [
         Self::Rust,
         Self::Markdown,
@@ -85,12 +87,11 @@ impl Language {
             Mode::Ruby => Some(Self::Ruby),
             // zsh's files too (ADR 0192).
             Mode::Bash => Some(Self::Bash),
-            // These modes of ADR 0138 have no grammar yet, and Org's engine comes with ADR
-            // 0228's step 3.
+            Mode::Org => Some(Self::Org),
+            // These modes of ADR 0138 have no grammar yet.
             Mode::Fundamental
             | Mode::Latex
             | Mode::Swift
-            | Mode::Org
             | Mode::CopyList
             | Mode::CopyView
             | Mode::Brief
@@ -151,12 +152,13 @@ impl Language {
             Self::Cpp => "cpp",
             Self::Ruby => "ruby",
             Self::Bash => "bash",
+            Self::Org => "org",
         }
     }
 
-    /// The compiled-in grammar.
-    pub(crate) fn grammar(self) -> tree_sitter::Language {
-        match self {
+    /// The compiled-in grammar; none for Org, which `oso_core::org` reads.
+    pub(crate) fn grammar(self) -> Option<tree_sitter::Language> {
+        Some(match self {
             Self::Rust => tree_sitter_rust::LANGUAGE.into(),
             Self::Markdown => tree_sitter_md::LANGUAGE.into(),
             Self::MarkdownInline => tree_sitter_md::INLINE_LANGUAGE.into(),
@@ -173,7 +175,8 @@ impl Language {
             Self::Cpp => tree_sitter_cpp::LANGUAGE.into(),
             Self::Ruby => tree_sitter_ruby::LANGUAGE.into(),
             Self::Bash => tree_sitter_bash::LANGUAGE.into(),
-        }
+            Self::Org => return None,
+        })
     }
 }
 
@@ -188,7 +191,9 @@ mod tests {
         for language in Language::ALL {
             let mut parser = tree_sitter::Parser::new();
             assert!(
-                parser.set_language(&language.grammar()).is_ok(),
+                language
+                    .grammar()
+                    .is_some_and(|grammar| parser.set_language(&grammar).is_ok()),
                 "{}",
                 language.name()
             );
@@ -212,6 +217,7 @@ mod tests {
         assert_eq!(Language::of(Mode::Cpp), Some(Language::Cpp));
         assert_eq!(Language::of(Mode::Ruby), Some(Language::Ruby));
         assert_eq!(Language::of(Mode::Bash), Some(Language::Bash));
+        assert_eq!(Language::of(Mode::Org), Some(Language::Org));
         assert_eq!(Language::of(Mode::Latex), None);
         assert_eq!(Language::of(Mode::Swift), None);
         assert_eq!(Language::of(Mode::Fundamental), None);

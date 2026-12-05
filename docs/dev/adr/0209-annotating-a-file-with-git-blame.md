@@ -21,9 +21,11 @@ here):
   newest commits. A light frame fills the lines' backgrounds in pale colours; a dark one draws
   their text in bright ones. Lines past the scale take its last colour.
 - Its keys: `a` annotates the revision before the line's, `n` and `p` the next and the previous
-  revision, `j` the line's revision, `w` the working revision; `l` shows the line's commit's
-  log, `d` and `=` its diff of the file, `D` of the whole commit, `f` the file as that revision
-  holds it; `v` hides the columns, `g` reads it again, `RET` goes to the line in the file.
+  revision, `j` the line's revision, `w` the working revision; `l` shows the file's log from
+  the line's revision, under the file's name there, `d` and `=` its diff of the file, `D` of the
+  whole commit, `f` the file as that revision holds it; `v` hides the columns, `g` reads it
+  again, `RET` goes to the line in the file. It has no key for the repository's log, which
+  `C-x v L` shows beside `C-x v l`'s file log.
 - Its lines are not the buffer's when the buffer changed: `RET` only warns that they may differ.
 
 Zed and VS Code's GitLens draw blame in a gutter beside the file's own text, GitLens with a
@@ -101,8 +103,9 @@ heatmap bar, hot to cold; both show the author and a relative date.
 ### Moving between revisions (step 2)
 
 `a`, `n`, `p`, `j` and `w` annotate another revision of the file in the same buffer, following
-the file's renames; `l` shows the line's commit in the graph, `d` and `=` review the line's
-commit at the file, `D` the whole commit (ADR 0122's review, read-only). As built:
+the file's renames; `L` (first `l`, until step 4) shows the line's commit in the graph, `d` and
+`=` review the line's commit at the file, `D` the whole commit (ADR 0122's review, read-only).
+As built:
 
 - **What a line is** comes from a table laid out with the text, never from the text: each
   line's commit, the file's name in it, and the commit before it that held its lines, as
@@ -118,13 +121,13 @@ commit at the file, `D` the whole commit (ADR 0122's review, read-only). As buil
   text, `p` is the newest of them. A revision shown that changed nothing in the file, as one
   typed after `C-u`, is placed at the newest commit before it that did (`git rev-list
   --max-count=1`). A step past either end says so and keeps the text shown.
-- **`l`** (`git-annotate-log`) shows the graph from the line's commit, point on it: the
-  repository's commits, as `C-x v l o` with that id would.
+- **`L`** (`git-annotate-log`) shows the graph from the line's commit, point on it: the
+  repository's commits, as `C-x v l o` with that id would. Its key was `l` until step 4.
 - **`d` and `=`** (`git-annotate-diff`) open ADR 0122's review of the line's commit with the
   review's filter set to the file's name, so it shows that file; **`D`**
   (`git-annotate-changeset-diff`) the same review with no filter, every file.
-- A line no commit has offers no commit to `j`, `l`, `d` and `D`, and says so.
-- While a read is under way, `a`, `j`, `l`, `d` and `D` say `Annotating... wait for it`: a
+- A line no commit has offers no commit to `j`, `L`, `d` and `D`, and says so.
+- While a read is under way, `a`, `j`, `L`, `d` and `D` say `Annotating... wait for it`: a
   line's commit is the text shown's, which the text coming may change. Emacs reads at once, so
   it has no such wait.
 - Every command is `Person`, as each runs git or opens a review or the graph. A commit's id goes
@@ -151,6 +154,27 @@ highlighting. As built:
   in `C-x b`'s list; `f` shows one again.
 - A line no commit has, and a read under way, are refused as for `j`. `f` is `Person`.
 
+### The file's log (step 4)
+
+The author asked for the file's own history, as Emacs's `l` shows it, and chose Emacs's keys on
+2026-12-05: `l` shows the file's log, and the repository's graph moves to `L`, as Emacs has
+`C-x v l` for a file's log and `C-x v L` for the repository's. As built:
+
+- **`l`** (`git-annotate-file-log`) shows the commits that changed the file from the line's
+  commit, newest first, following its renames: the graph's read (ADR 0127, step 4) with
+  `--follow`, the line's commit's whole id and the file's name in that commit after `--`, with
+  `GIT_LITERAL_PATHSPECS`, so that no name is read as a pattern. Its pages, bounds and thread are
+  the graph's.
+- **Where:** in the project's `*graph: NAME*`, in place of what it showed, as Emacs's one
+  `*vc-change-log*` serves both logs; its heading says `Commits of NAME from ID, following its
+  renames`, and point is on its first commit, the line's. The graph's keys work on its rows:
+  `RET` reviews a commit, `g` reads the file's log again, `a` shows every ref instead.
+- **One lane:** with `--follow` git gives each commit's own parents, which need not be the
+  commit before it that changed the file, so lanes waiting for them would never end, where git's
+  own `--graph` draws `...`. A file's log draws one lane through its rows instead.
+- A line no commit has, and a read under way, are refused as for `L`. `l` is `Person`. It shows
+  commits, not the file's text, so the file's earlier names are not judged for secrets.
+
 ### Deviations from Emacs
 
 1. The annotation shows in the selected window, as oso's status and graph do, not in another
@@ -160,11 +184,13 @@ highlighting. As built:
 3. The id is 8 hex digits and an author past 12 cells is cut; Emacs shows git's own
    abbreviation and the longest author whole.
 4. There is no menu to change the scale's span: it is always the file's own.
-5. `l` shows the repository's graph from the line's commit, not a log of the file alone.
-6. `d` shows the commit's review filtered to the file: the filter keeps every file whose name
+5. `d` shows the commit's review filtered to the file: the filter keeps every file whose name
    holds each word of the file's, so a longer name that holds it shows too.
-7. `n` past the newest commit says so, as Emacs does, and does not go on to the buffer's text:
+6. `n` past the newest commit says so, as Emacs does, and does not go on to the buffer's text:
    `w` does.
+7. `l` shows every commit of the file's from the line's, not that commit's entry alone, as
+   Emacs's first shows it; and `L` shows the repository's graph from the line's commit, a key
+   Emacs's annotation does not have. Until step 4, `l` showed that graph.
 
 ## Changes to accepted ADRs
 
@@ -183,7 +209,7 @@ The author approved these on 2026-12-01, through the coordinator:
 - `oso_core::editor::ReviewCells::ages`: an annotation's rows by age, which the host fills.
 - `oso_render::Face::{GitAge0..GitAge17, GitUncommitted}`.
 - Step 2: `BlameAct::{Step { by }, PreviousToLine, RevisionAtLine, Working, Log, Diff,
-  ChangesetDiff}`; step 3: `BlameAct::FindRevision`.
+  ChangesetDiff}`; step 3: `BlameAct::FindRevision`; step 4 (2026-12-05): `BlameAct::FileLog`.
 
 ## Steps
 
@@ -193,6 +219,7 @@ One pull request each, each after the one before is merged.
    mark and the read after a save.
 2. `a`, `n`, `p`, `j`, `w`, `l`, `d`, `=` and `D`.
 3. `f` and the file at a revision.
+4. `l`, the file's log, and `L` the graph.
 
 ## Consequences
 

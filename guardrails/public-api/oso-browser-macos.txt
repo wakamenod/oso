@@ -569,6 +569,7 @@ pub fn oso_browser::Cef::closing(&self) -> alloc::vec::Vec<oso_browser::PageId>
 pub fn oso_browser::Cef::devtools(&self, oso_browser::PageId, oso_browser::devtools::Request<'_>, usize) -> core::option::Option<u32>
 pub fn oso_browser::Cef::do_work(&self)
 pub fn oso_browser::Cef::open(&self, core::ptr::non_null::NonNull<core::ffi::c_void>, u32, u32, &str) -> core::option::Option<oso_browser::PageId>
+pub fn oso_browser::Cef::open_page_ids(&self) -> alloc::vec::Vec<oso_browser::PageId>
 pub fn oso_browser::Cef::open_pages(&self) -> usize
 pub fn oso_browser::Cef::set_brave_sites(&self, &[alloc::string::String])
 pub fn oso_browser::Cef::set_hidden(&self, oso_browser::PageId, bool)
