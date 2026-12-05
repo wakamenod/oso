@@ -247,9 +247,9 @@ Built before steps 3 and 4, with stand-in names, as neither feature has a comman
   the narrow case): when the frame has one window, the problem's is split off at its right, as
   `C-x 3` splits, if that window is at least 80 columns wide, two halves of 40; a narrower one,
   or one too small to split at the right, is split below as before. An other window already
-  there is taken as it is. Docked windows do not count (2026-12-05, ADR 0206): a transcript
-  with its composer is a lone window. A link `F` follows still splits a lone window below
-  (`App::open_problem_page`, `other_or_split` in `app/browser/other.rs`).
+  there is taken as it is. Docked windows do not count (2026-12-05, a fix: ADR 0206): a
+  transcript with its composer is a lone window. A link `F` follows still splits a lone window
+  below (`App::open_problem_page`, `other_or_split` in `app/browser/other.rs`).
 
 ## jejeje-test and jejeje-info (step 3, J2), as built
 

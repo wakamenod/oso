@@ -5,7 +5,7 @@
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
-  (the author, 2026-12-05, "Pop-ups")
+  (2026-12-05, a fix: "Pop-ups")
 - Date: 2026-11-30
 
 ## Context
