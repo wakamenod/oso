@@ -25,6 +25,8 @@ struct Cell {
 #[derive(Debug, Default)]
 struct Model {
     lines: Vec<Vec<Cell>>,
+    /// Each line's first offset.
+    starts: Vec<usize>,
     ends: Vec<(usize, usize)>,
     /// The point of each offset, `None` inside a character.
     points: Vec<Option<DisplayPoint>>,
@@ -46,6 +48,7 @@ fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
 fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Model {
     let mut model = Model {
         lines: vec![Vec::new()],
+        starts: vec![0],
         points: vec![None; text.len() + 1],
         ..Model::default()
     };
@@ -76,6 +79,7 @@ fn model(text: &str, runs: &[(Range<usize>, String)], tab_width: TabWidth) -> Mo
         if c == '\n' {
             model.ends.push((offset, column));
             model.lines.push(Vec::new());
+            model.starts.push(end);
             line += 1;
             column = 0;
         } else {
@@ -106,6 +110,10 @@ impl Model {
         let Some(cells) = self.lines.get(line) else {
             return self.ends.last().unwrap().0;
         };
+        // Column 0 is the line's start, though an empty placeholder shows there.
+        if column == 0 {
+            return self.starts[line];
+        }
         let mut units: Vec<Cell> = Vec::new();
         for cell in cells {
             match units.last_mut() {
@@ -142,6 +150,48 @@ fn folded(text: &str, folds: &[(Range<usize>, &str)]) -> DisplaySnapshot {
     map.snapshot()
 }
 
+/// The clusters `snapshot` draws from `from`, as the model's cells, `cells` being the model's
+/// for that line: a placeholder's first cluster must be at its run's start and the rest at its
+/// end (ADR 0229, 7).
+fn drawn(
+    snapshot: &DisplaySnapshot,
+    runs: &[(Range<usize>, String)],
+    cells: &[Cell],
+    from: DisplayPoint,
+) -> Result<Vec<Cell>, TestCaseError> {
+    let mut drawn = Vec::new();
+    for cluster in snapshot.clusters(from) {
+        let placeholder = cluster.kind == CellKind::Placeholder;
+        let offsets = if placeholder {
+            let on_run = |(range, _): &&(Range<usize>, String)| {
+                range.start <= cluster.offset && cluster.offset <= range.end
+            };
+            let range = runs.iter().find(on_run).unwrap().0.clone();
+            let first = cells
+                .iter()
+                .find(|cell| cell.placeholder && cell.offsets == range)
+                .unwrap()
+                .column;
+            let at = if cluster.column == first {
+                range.start
+            } else {
+                range.end
+            };
+            prop_assert_eq!(cluster.offset, at, "{:?} column {}", from, cluster.column);
+            range
+        } else {
+            cluster.offset..cluster.offset + cluster.text.len()
+        };
+        drawn.push(Cell {
+            offsets,
+            column: cluster.column,
+            cells: cluster.cells,
+            placeholder,
+        });
+    }
+    Ok(drawn)
+}
+
 /// Checks `snapshot` over `text` against the model.
 fn check(text: &str, snapshot: &DisplaySnapshot) -> Result<(), TestCaseError> {
     let runs = runs(snapshot, text.len());
@@ -173,23 +223,7 @@ fn check(text: &str, snapshot: &DisplaySnapshot) -> Result<(), TestCaseError> {
                     bias
                 );
             }
-            let drawn: Vec<Cell> = snapshot
-                .clusters(DisplayPoint::new(line, column))
-                .map(|cluster| Cell {
-                    offsets: if cluster.kind == CellKind::Placeholder {
-                        runs.iter()
-                            .find(|(range, _)| range.start == cluster.offset)
-                            .unwrap()
-                            .0
-                            .clone()
-                    } else {
-                        cluster.offset..cluster.offset + cluster.text.len()
-                    },
-                    column: cluster.column,
-                    cells: cluster.cells,
-                    placeholder: cluster.kind == CellKind::Placeholder,
-                })
-                .collect();
+            let drawn = drawn(snapshot, &runs, cells, DisplayPoint::new(line, column))?;
             let expected: Vec<Cell> = cells
                 .iter()
                 .filter(|cell| cell.column + cell.cells > column)

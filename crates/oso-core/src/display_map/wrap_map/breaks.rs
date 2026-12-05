@@ -28,6 +28,9 @@ pub(super) struct Cluster {
     first: char,
     /// Whether it is a tab, whose cells depend on its column.
     tab: bool,
+    /// Whether it is a fold's placeholder's (ADR 0229): it breaks as text does, but its space
+    /// never hangs.
+    placeholder: bool,
 }
 
 /// The classes the rules tell apart.
@@ -48,9 +51,6 @@ impl Cluster {
     pub(super) fn of(cluster: DisplayCluster<'_>) -> Self {
         let first = cluster.text.chars().next().unwrap_or(' ');
         let class = match first {
-            // A fold's placeholder breaks nowhere inside, and its space never hangs
-            // (ADR 0229).
-            _ if cluster.kind == crate::display_map::CellKind::Placeholder => Class::Other,
             ' ' if cluster.text.len() == 1 => Class::Space,
             '\u{a0}' | '\u{202f}' | '\u{2007}' => Class::NoBreak,
             c if is_cjk(c) => Class::Cjk,
@@ -63,6 +63,7 @@ impl Cluster {
             class,
             first,
             tab: cluster.kind == crate::display_map::CellKind::Tab,
+            placeholder: cluster.kind == crate::display_map::CellKind::Placeholder,
         }
     }
 }
@@ -127,6 +128,9 @@ pub(super) struct RowEnd {
     pub(super) next_column: usize,
     /// Whether the row holds a tab.
     pub(super) tabs: bool,
+    /// Whether the next row starts on a fold's placeholder's cluster, perhaps inside it,
+    /// where its column is not its offset's (ADR 0229).
+    pub(super) on_placeholder: bool,
 }
 
 /// The rows of one logical line from a row's start, the mark's column aside. Fed one cluster at a time, it holds at most a row and a cluster of them.
@@ -176,6 +180,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
                 continues: true,
                 next_column: next.column,
                 tabs,
+                on_placeholder: next.placeholder,
             },
             None => self.after_pending(tabs),
         }
@@ -186,13 +191,15 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
     fn after_pending(&mut self, tabs: bool) -> RowEnd {
         match self.clusters.next() {
             Some(next) => {
-                let (end, next_column) = (next.offset, next.column);
+                let (end, next_column, on_placeholder) =
+                    (next.offset, next.column, next.placeholder);
                 self.pending.push_back(next);
                 RowEnd {
                     end,
                     continues: true,
                     next_column,
                     tabs,
+                    on_placeholder,
                 }
             }
             None => {
@@ -202,6 +209,7 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
                     continues: false,
                     next_column: 0,
                     tabs,
+                    on_placeholder: false,
                 }
             }
         }
@@ -220,7 +228,13 @@ impl<'a, I: Iterator<Item = Cluster>> Rows<'a, I> {
         let breaks_after = pending.get(overflow + 1).is_none_or(|next| {
             next.class == Class::Space || (may_break(over, next) && keeps_kinsoku(over, next))
         });
-        if overflow > 0 && over.class == Class::Space && over.column - start == room && breaks_after
+        // A placeholder's space never hangs (ADR 0229): the word before it goes down, as in
+        // Emacs.
+        if overflow > 0
+            && over.class == Class::Space
+            && !over.placeholder
+            && over.column - start == room
+            && breaks_after
         {
             return overflow + 1;
         }
@@ -263,6 +277,7 @@ impl<I: Iterator<Item = Cluster>> Iterator for Rows<'_, I> {
                         continues: false,
                         next_column: 0,
                         tabs: false,
+                        on_placeholder: false,
                     });
                 }
             }
@@ -283,6 +298,7 @@ impl<I: Iterator<Item = Cluster>> Iterator for Rows<'_, I> {
                             continues: false,
                             next_column: 0,
                             tabs,
+                            on_placeholder: false,
                         });
                     }
                 }

@@ -25,9 +25,11 @@ pub(super) struct RowStream<'a> {
     /// A line in one row, found with no cluster read: where it ends and whether it holds a
     /// tab.
     pub(super) whole: Option<(usize, bool)>,
-    /// Where the next row starts, and its cell column on its line.
+    /// Where the next row starts, and its cell column on its line, which is `back` cells
+    /// before its offset's where it starts inside a fold's placeholder (ADR 0229, 7).
     at: usize,
     column: usize,
+    back: u8,
     end: usize,
     /// Whether a line may be found to fit from its bytes; off in tests that compare it with
     /// a scan of its clusters.
@@ -35,7 +37,9 @@ pub(super) struct RowStream<'a> {
 }
 
 impl<'a> RowStream<'a> {
-    /// The rows of `display` from `start`, a row's start, laid out as `fit` says.
+    /// The rows of `display` from `start`, a row's start, laid out as `fit` says. Not one
+    /// inside a fold's placeholder, whose column its offset does not give: callers step back
+    /// over those rows first.
     pub(super) fn new(display: &'a DisplaySnapshot, start: usize, fit: Fit) -> Self {
         let point = display.offset_to_display_point(start);
         let mut stream = Self {
@@ -46,6 +50,7 @@ impl<'a> RowStream<'a> {
             whole: None,
             at: start,
             column: point.column,
+            back: 0,
             end: buffer_end(display),
             plain: true,
         };
@@ -111,6 +116,12 @@ impl<'a> RowStream<'a> {
     pub(super) fn position(&self) -> (usize, usize) {
         (self.at, self.column)
     }
+
+    /// Whether the next row starts inside a fold's placeholder, where no rewrap may join old
+    /// rows: its offset is the fold's end, but its column is before that end's.
+    pub(super) fn inside_placeholder(&self) -> bool {
+        self.back > 0
+    }
 }
 
 impl Iterator for RowStream<'_> {
@@ -123,6 +134,7 @@ impl Iterator for RowStream<'_> {
                     len: u32::try_from(end - self.at).unwrap_or(u32::MAX),
                     continues: false,
                     tabs,
+                    back: std::mem::take(&mut self.back),
                 };
                 self.at = end;
                 self.column = 0;
@@ -138,6 +150,7 @@ impl Iterator for RowStream<'_> {
                 continues,
                 next_column,
                 tabs,
+                on_placeholder,
             }) = rows.next()
             else {
                 if self.line + 1 >= self.display.row_count() {
@@ -152,6 +165,15 @@ impl Iterator for RowStream<'_> {
                 len: u32::try_from(end - self.at).unwrap_or(u32::MAX),
                 continues,
                 tabs,
+                back: self.back,
+            };
+            // A row that starts inside a placeholder starts at the fold's end, before the
+            // column of that end (ADR 0229, 7).
+            self.back = if continues && on_placeholder {
+                let column = self.display.offset_to_display_point(end).column;
+                u8::try_from(column.saturating_sub(next_column)).unwrap_or(u8::MAX)
+            } else {
+                0
             };
             self.at = end;
             self.column = next_column;

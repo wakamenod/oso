@@ -105,6 +105,7 @@ impl Builder {
                 len,
                 continues: false,
                 tabs: false,
+                back: 0,
             });
         }
         self.push(row);

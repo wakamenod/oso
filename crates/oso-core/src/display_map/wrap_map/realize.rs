@@ -67,13 +67,19 @@ impl WrapSnapshot {
         (target, rows, end): (usize, usize, usize),
         budget: &mut usize,
     ) -> (Self, usize, usize) {
-        let from = self.row_span(display, self.row_of(display, anchor)).0;
+        let row = self.row_of(display, anchor);
+        let outside = self.outside_placeholder(row);
+        let from = self.row_span(display, outside).0;
+        // From the row before a row that starts inside a placeholder, whose column its offset
+        // does not give (ADR 0229, 7).
+        let anchor = if outside < row { from } else { anchor };
         let mut fresh = Vec::new();
         if anchor > from {
             fresh.push(Fresh::Row(Row {
                 len: u32::try_from(anchor - from).unwrap_or(u32::MAX),
                 continues: true,
                 tabs: true,
+                back: 0,
             }));
         }
         *budget = budget.saturating_sub(SPLICE_COST);

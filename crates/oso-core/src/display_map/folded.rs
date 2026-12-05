@@ -181,12 +181,16 @@ impl DisplaySnapshot {
 
     /// [`DisplaySnapshot::display_point_to_offset`] with folds: a column on a placeholder's
     /// first cell gives its run's start, and one on its other cells its start or its end by
-    /// `bias`. An empty placeholder takes no column: its column gives the run's end.
+    /// `bias`. An empty placeholder takes no column: its column gives the run's end, but at
+    /// column 0, which gives the display line's start, as every line's does.
     pub(super) fn folded_offset(&self, point: DisplayPoint, bias: Bias) -> usize {
         if point.row >= self.folded_line_count() {
             return self.len();
         }
         let mut segment = self.first_segment(point.row);
+        if point.column == 0 {
+            return segment.start;
+        }
         loop {
             let Some(run) = segment.run.clone() else {
                 return self.offset_in(&segment, point.column, bias);
@@ -238,8 +242,10 @@ impl DisplaySnapshot {
 }
 
 /// The clusters of a display line with folds, from a column on: the buffer's, and for each
-/// run of hidden text, its placeholder's as [`CellKind::Placeholder`] clusters at the run's
-/// start. See [`DisplaySnapshot::clusters`].
+/// run of hidden text, its placeholder's as [`CellKind::Placeholder`] clusters, the first at
+/// the run's start and the rest at its end. A row that breaks inside a placeholder so ends at
+/// the run's end, its hidden bytes with the first cluster, and the next row starts on a
+/// cluster at that end (ADR 0229, 7). See [`DisplaySnapshot::clusters`].
 pub(super) struct FoldedClusters<'a> {
     snapshot: &'a DisplaySnapshot,
     /// The current segment's clusters, if it is not done.
@@ -320,8 +326,13 @@ impl<'a> Iterator for FoldedClusters<'a> {
                 .placeholder
                 .get_or_insert_with(|| (Clusters::new(run.placeholder), *column));
             if let Some((_, text, _, cells)) = clusters.next() {
+                let first = *at == *column;
                 let cluster = DisplayCluster {
-                    offset: run.range.start,
+                    offset: if first {
+                        run.range.start
+                    } else {
+                        run.range.end
+                    },
                     column: *at,
                     cells,
                     text,
