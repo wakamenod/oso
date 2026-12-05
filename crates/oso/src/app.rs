@@ -43,6 +43,7 @@ mod loads;
 mod log_gate;
 mod migemo;
 mod opener;
+mod org;
 mod project_lists;
 mod projects;
 mod recent_files;
@@ -148,6 +149,8 @@ pub struct App {
     jejeje: jejeje::Jejeje,
     /// enghi's thread (ADR 0191).
     enghi: enghi::Enghi,
+    /// Org's tangle: its thread, its question and the files that tangle unasked (ADR 0228).
+    tangle: org::Tangle,
     /// isearch's worker (ADR 0082).
     searcher: searches::Searcher,
     /// The thread that reads migemo's dictionary, and what became of it (ADR 0116).
@@ -296,6 +299,7 @@ impl App {
             modifiers: Held::NONE,
             // Before the waker moves in.
             conversations: sessions::conversations(&waker),
+            tangle: org::Tangle::new(&waker),
             recent: recent_files::RecentFiles::start(theme_directory.clone()),
             waker,
             loads: Vec::new(),

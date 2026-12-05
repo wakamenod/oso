@@ -108,8 +108,10 @@ impl FromIterator<PathBuf> for TargetSet {
 pub struct Plan {
     /// The files the scope writes, in the order their first block comes.
     targets: Vec<Target>,
-    /// The whole file's targets, whatever the scope.
+    /// The whole file's targets, whatever the scope, or with `rest` the scope's.
     set: TargetSet,
+    /// Why the whole file cannot tangle, when the scope can on its own.
+    rest: Option<Refusal>,
 }
 
 impl Plan {
@@ -119,8 +121,17 @@ impl Plan {
     }
 
     /// The whole file's targets, even for a scope that writes fewer: what a person approves.
+    /// When the rest of the file cannot tangle ([`Plan::rest_refused`]), only the scope's.
     pub fn target_set(&self) -> TargetSet {
         self.set.clone()
+    }
+
+    /// Why the whole file cannot tangle, for a scope planned on its own: as Emacs does, a
+    /// block elsewhere that cannot tangle does not stop `C-u` or `C-u C-u`, but the set is then
+    /// only the scope's. `None` for a plan of the whole file, or a scope's in a file that
+    /// tangles whole.
+    pub fn rest_refused(&self) -> Option<&Refusal> {
+        self.rest.as_ref()
     }
 }
 
@@ -240,13 +251,15 @@ impl fmt::Display for Reason {
 
 /// The plan for tangling `rope`, the text of the Org file at `source`, with `~` meaning
 /// `home`. Both paths are absolute.
+///
+/// A scope is planned with the whole file, whose set it carries. When the whole file is
+/// refused, the scope is planned on its own, and refused only for what it needs itself: its
+/// blocks, what their noweb references reach, and the checks on the whole file.
 pub fn plan(rope: &Rope, source: &Path, home: &Path, scope: Scope) -> Result<Plan, Refusal> {
-    let mut planner = Planner::new(rope, source, home);
-    planner.plan(scope)
+    counted(rope, source, home, scope).0
 }
 
-/// The plan and the work done, for the tests' count.
-#[cfg(test)]
+/// The plan and the work done, which the tests count.
 pub(crate) fn counted(
     rope: &Rope,
     source: &Path,
@@ -254,8 +267,18 @@ pub(crate) fn counted(
     scope: Scope,
 ) -> (Result<Plan, Refusal>, usize) {
     let mut planner = Planner::new(rope, source, home);
-    let plan = planner.plan(scope);
-    (plan, planner.work)
+    let whole = planner.plan(scope);
+    let rest = match (scope, whole) {
+        (Scope::File, whole) | (_, whole @ Ok(_)) => return (whole, planner.work),
+        (_, Err(rest)) => rest,
+    };
+    // A planner of its own: the first may have stopped inside an expansion.
+    let mut alone = Planner::new(rope, source, home);
+    let plan = alone.plan_alone(scope).map(|plan| Plan {
+        rest: Some(rest),
+        ..plan
+    });
+    (plan, planner.work.saturating_add(alone.work))
 }
 
 /// A block's tangled body and where it goes.
@@ -375,7 +398,13 @@ impl<'a> Planner<'a> {
         self.encode(&mut targets, &all)?;
         let all = targets;
         let chosen: Vec<&Tangled> = match scope {
-            Scope::File => return Ok(Plan { targets: all, set }),
+            Scope::File => {
+                return Ok(Plan {
+                    targets: all,
+                    set,
+                    rest: None,
+                });
+            }
             Scope::Block(offset) => {
                 let index = self.block_at(offset, false)?;
                 if self.skipped(index) {
@@ -405,7 +434,11 @@ impl<'a> Planner<'a> {
         };
         let mut targets = self.assemble(&chosen)?;
         self.encode(&mut targets, &chosen)?;
-        Ok(Plan { targets, set })
+        Ok(Plan {
+            targets,
+            set,
+            rest: None,
+        })
     }
 
     /// Puts each target's text in the coding Emacs would write it in, refusing one whose

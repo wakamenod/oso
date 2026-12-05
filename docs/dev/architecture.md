@@ -1021,7 +1021,10 @@ The UI thread never blocks on I/O or parsing:
   once, and a line's markup through cursors that only move forward. oso-syntax highlights it
   on the worker as an engine with no grammar, and a src block of at most 32 KiB whose language
   word names a grammar with that grammar, through `document/nested` as a Markdown fence is
-  (steps 3 and 4). Folding and the tangle commands are later steps of ADR 0228.
+  (steps 3 and 4). Folding is a later step of ADR 0228. `oso_core::org::tangle` plans a tangle,
+  pure; the tip crate's `app/org.rs` asks the person, remembers their yes in
+  `org/tangle-files` and writes the targets through the saver's steps (`saver/tangle.rs`), on
+  `oso-tangle`, never the UI thread (step 6).
 - A hosted agent session's state is read from its screen on `oso-sessions`
   (`crates/oso/src/sessions/`, glue in `app/sessions.rs`), never on the UI thread
   ([ADR 0121](adr/0121-agent-sessions-and-spaces.md)). `sessions::screen::Evidence` is the last 40

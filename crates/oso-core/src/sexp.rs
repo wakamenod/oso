@@ -117,6 +117,7 @@ impl Table {
             | Mode::Jejeje
             | Mode::Usage
             | Mode::PageList
+            | Mode::Tangle
             | Mode::GitDiscarded
             | Mode::Conversation
             | Mode::RenamePreview

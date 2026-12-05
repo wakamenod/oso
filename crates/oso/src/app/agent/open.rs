@@ -43,9 +43,12 @@ pub(in crate::app) struct Opening {
     asked: std::time::Instant,
 }
 
-/// What the agent hears of a file of the hosts the person lets agents open or show them.
-const SITES_REFUSED: &str =
-    "that file lists sites the person lets agents open or show them: it is theirs to change";
+/// What the agent hears of a file the person keeps for themselves: the hosts they let agents
+/// open or show them (ADR 0206), or the Org files that tangle unasked (ADR 0228).
+const SITES_REFUSED: &str = concat!(
+    "that file is one the person keeps for themselves, ",
+    "such as the sites agents may open or the Org files that tangle unasked: it is theirs to change"
+);
 
 /// How long a file the channel opens may take to show, under the server's wait for a reply.
 const OPEN_WITHIN: std::time::Duration = std::time::Duration::from_secs(8);

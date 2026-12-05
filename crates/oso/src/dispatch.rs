@@ -699,6 +699,8 @@ mod menu_tests;
 #[cfg(test)]
 mod motion_tests;
 #[cfg(test)]
+mod org_tests;
+#[cfg(test)]
 mod pair_tests;
 #[cfg(test)]
 mod past_prompt_tests;

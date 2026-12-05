@@ -19,6 +19,9 @@ use crate::frame::{
 use crate::window::{ViewSize, Window, WindowId};
 
 mod beside;
+mod pop_up;
+
+pub use pop_up::PopUp;
 
 /// `delete-window` refused: the window is the only one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -527,6 +530,8 @@ impl Editor {
 
 #[cfg(test)]
 mod buffer_tests;
+#[cfg(test)]
+mod pop_up_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

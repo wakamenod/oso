@@ -75,6 +75,7 @@ mod space_tools;
 mod spaces;
 mod starts;
 mod starts_wait;
+mod tangle;
 mod terminal;
 mod undo;
 mod usage;

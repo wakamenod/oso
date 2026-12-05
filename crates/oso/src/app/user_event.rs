@@ -8,7 +8,8 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, dictation, enghi, jejeje, migemo, reviews, servers, sessions, syntax, terminals, vcs,
+    clipboard, dictation, enghi, jejeje, migemo, org, reviews, servers, sessions, syntax,
+    terminals, vcs,
 };
 #[cfg(feature = "dev")]
 use crate::dev;
@@ -50,6 +51,9 @@ pub enum UserEvent {
     Jejeje(jejeje::Done),
     /// enghi's thread carried out a command's request (ADR 0191).
     Enghi(enghi::Done),
+    /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read
+    /// (ADR 0228).
+    Tangle(org::work::Done),
     /// The probe asked for the plan's usage answered (ADR 0208).
     UsageProbed(sessions::Probed),
     /// The local time zone's offset from UTC, in seconds east, was read and changed, or none

@@ -55,6 +55,8 @@ impl App {
         self.sync_jejeje();
         // What commands asked of enghi (ADR 0191).
         self.sync_enghi();
+        // What the tangle commands asked (ADR 0228).
+        self.sync_tangle();
         // What commands asked of the browser: its updater, an install, CEF, and its pages'
         // places after a resize (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -113,6 +115,7 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Enghi(done) => self.enghi_done(done),
+            UserEvent::Tangle(done) => self.tangle_done(done),
             UserEvent::UsageProbed(probed) => self.usage_probed(probed),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),

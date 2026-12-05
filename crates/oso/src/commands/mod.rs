@@ -48,6 +48,7 @@ mod messages;
 mod minibuffer;
 mod modes;
 mod motion;
+pub(crate) mod org;
 mod point;
 mod popup;
 mod prefix;
@@ -149,6 +150,7 @@ const TABLES: &[&[Command]] = &[
     minibuffer::COMMANDS,
     modes::COMMANDS,
     motion::COMMANDS,
+    org::COMMANDS,
     point::COMMANDS,
     prefix::COMMANDS,
     projects::COMMANDS,
@@ -394,6 +396,13 @@ mod tests {
         "jejeje-test",
         "jejeje-test-again",
         "jejeje-version",
+        // A tangle writes any path an Org file names, and which files tangle unasked is the
+        // person's to change (ADR 0228).
+        "org-babel-tangle",
+        "org-babel-tangle-confirmed",
+        "org-tangle-forget",
+        "org-tangle-forget-file",
+        "org-tangle-visit",
         // A `claude` started to ask for the plan's usage, which asks claude.ai (ADR 0208).
         "claude-usage",
         "usage-refresh",

@@ -39,6 +39,7 @@ mod menus;
 mod messages;
 mod minibuffer;
 mod motion;
+mod org;
 mod point;
 mod popup;
 mod prefix;
@@ -372,6 +373,18 @@ pub fn sessions_keymap(registry: &Registry) -> Keymap {
 /// registry without its commands, as in tests that bring their own.
 pub fn markdown_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, markdown::MARKDOWN).unwrap_or_default()
+}
+
+/// Org's own keymap, above the global one in an Org buffer (ADR 0228). Empty for a registry
+/// without its commands.
+pub fn org_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, org::ORG).unwrap_or_default()
+}
+
+/// `*Tangle*`'s own keymap, above the global one in it (ADR 0228). Empty for a registry without
+/// its commands.
+pub fn tangle_keymap(registry: &Registry) -> Keymap {
+    Keymap::from_table(registry, crate::commands::org::TANGLE_KEYS).unwrap_or_default()
 }
 
 /// The keymaps of `session-search`'s prompt, with every completing prompt's keys, and of a

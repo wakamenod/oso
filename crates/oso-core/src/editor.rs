@@ -93,6 +93,7 @@ mod starts;
 mod status;
 mod switch;
 mod tab;
+mod tangle;
 mod terminals;
 mod themes;
 mod trim;
@@ -136,6 +137,7 @@ pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
 pub use migemo::PageFind;
 pub use pairs::NoPair;
+pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
 pub use project_list::ProjectScanRequest;
 pub use project_search::*;
@@ -156,7 +158,7 @@ pub use themes::NoSuchTheme;
 use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
-pub use windows::{CannotResize, NoWindow, SoleWindow};
+pub use windows::{CannotResize, NoWindow, PopUp, SoleWindow};
 pub use yank_pop::YankPopError;
 
 /// The name of the window an editor starts with; the next takes 1.
@@ -375,6 +377,8 @@ pub struct Editor {
     enghi_requests: Vec<EnghiRequest>,
     /// What browser commands asked of the host (ADR 0206), in order.
     browser_requests: Vec<BrowserRequest>,
+    /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
+    tangle_requests: Vec<TangleRequest>,
 }
 
 impl Default for Editor {
@@ -490,6 +494,7 @@ impl Editor {
             jejeje_requests: Vec::new(),
             enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
+            tangle_requests: Vec::new(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

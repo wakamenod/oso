@@ -205,7 +205,9 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   ([ADR 0108](0108-the-user-configuration-file.md)), the person may.
 - **The safeguard is one question per file and target set** (the author):
   - The first time a file would tangle, oso plans it, then asks `Tangle FILE into these N files?
-    (y or n)` in a question float that lists the whole target set, scrolled when long.
+    (y or n)` with the whole target set listed in a window popped up below the selected one,
+    as Emacs's `dired-mark-pop-up` lists marked files (the author, 2026-12-06; see step 6 as
+    built).
   - `y` writes and remembers the file with its target set. `n` writes nothing and remembers
     nothing, so the next attempt asks again.
   - A later tangle with the same set asks nothing. One whose **set changed** (a target added,
@@ -223,7 +225,7 @@ Matched byte for byte with Org 9.8.10's `org-babel-tangle`:
   - The set is the plan's resolved absolute paths: `~` expanded, relative paths joined to the
     Org file's directory, normalized lexically and not through symlinks, sorted, each once. It
     is always the whole file's, even for `C-u` and `C-u C-u`, so a partial run never widens what
-    was approved.
+    was approved; but when only the scope can tangle, see "Step 6 as built".
   - A refusal (7) comes before the question: a file that cannot tangle asks nothing.
 - **The question opens only from the command,** as [ADR
   0072](0072-floating-windows-the-minibuffer-and-questions.md) has every question do, never
@@ -318,7 +320,7 @@ Approved by the author as written (2026-12-05).
 - **oso-render:** the faces and theme entries for the new classes; strike-through; the ` ▼`
   fold placeholder.
 - **oso, the tip crate (no library API):** the remembered record, the tangle job on the saver's
-  side, the question float that lists targets, tangle after the person's saves, `*Tangle*`.
+  side, the question's window that lists targets, tangle after the person's saves, `*Tangle*`.
 
 No new crate or crate edge. The new public module `org` is decided here (ADR 0038).
 
@@ -656,6 +658,79 @@ Approved through the orchestrator (2026-12-05).
   and Emacs Lisp at most 2.0 times; the tests allow 8. In a release build the slowest Lua parse
   is 21 ms, and Emacs Lisp's is 108 ms for 64 KiB of `]= `, which scales linearly (25 ms at
   16 KiB) and is parsed in the worker's slices.
+
+#### Step 6 as built: `org-babel-tangle`
+
+- **`C-u` and `C-u C-u` tangle as in Emacs** (the author, 2026-12-06). When the whole file
+  plans, the scope writes its targets and the question lists the whole file's set, as above.
+  When the whole file is refused but the scope can tangle on its own, the scope is tangled:
+  `plan` plans it again with no look at the blocks it leaves out, except for their `:tangle`,
+  which tells which blocks share a target, and the noweb references its own blocks make; the
+  checks on the whole file still apply. The question then lists only the scope's targets, says
+  in one line why the rest cannot tangle, `The rest of FILE cannot tangle: REASON (line N); this
+  yes is not remembered`, and its `y` writes but remembers nothing, so it asks each time. A
+  refusal in the scope itself still refuses, and so does every check on the scope's own targets,
+  as for a whole file: in the plan, a path Emacs reads differently (compressed, `.gpg`, remote or
+  quoted), a directory, the Org file itself and the coding; on disk, a directory, a file that is
+  not regular, a read-only one and the Org file itself through a link or a second name. Only the
+  refusals of the rest of the file are set aside. This adds `Plan::rest_refused() ->
+  Option<&Refusal>` (approved 2026-12-06), and
+  `Plan::target_set()` is then the scope's set. Such a yes writes the targets and records
+  nothing in the remembered sets; a test checks both.
+- **The question** is a prompt, `Tangle FILE into these N files?` (`into this file?` for one,
+  `Tangle part of FILE` for a scope alone). Its targets are listed in `*Tangle targets*`,
+  withheld from agents, a path a row, `~` for the home directory, and `+ ` before each path the
+  remembered set does not hold, wrapped where long, after the line on why the rest of the file
+  cannot tangle when only a part can. A buffer float would be hidden under the prompt ([ADR
+  0193](0193-a-float-that-shows-a-buffer-and-a-date-prompt.md)), so the list is in a window popped up below the selected one, as
+  Emacs's `dired-mark-pop-up` shows the files marked (the author, 2026-12-06). As there, probed
+  in `emacs -Q`: it is split off the selected window alone, which stays selected with point
+  where it was, and no other window changes; it is as tall as the list with its modeline, as
+  `fit-window-to-buffer` fits it, never smaller than a split leaves, nor so tall that the
+  selected window keeps less than its smallest. Keys go to the question. When the question
+  ends, by `y`, `n`, `C-g` or being cancelled, the window goes and the tree comes back as it
+  was, every window's cells and the selected one's scroll with it, as `quit-restore-window`
+  puts it back; if the windows changed meanwhile, only the list's window goes. With no room
+  to split the selected window, the list goes where Emacs's `display-buffer` puts it then, as
+  probed in frames of 6 and 10 lines: the window below the selected one, else the window used
+  least recently, else the selected window itself when it is alone; that window shows its
+  buffer again with its point and scroll once the question ends. A window of a pair, the side
+  window and docked ones are never taken. Only when no window can show the list is nothing
+  asked: `Not tangled: no window can list the targets`, as the person must see what they say
+  yes to. Emacs's `split-window-sensibly` fallback, which splits the largest window of 80 rows
+  or 160 columns, is not followed. A restart while the question is open carries the list's
+  window as a stand-in, as any internal buffer's window, so the new instance has one window
+  more. Its `y` runs the internal `org-babel-tangle-confirmed` (`Person`, only when the
+  question confirmed it). A tangle asked while another prompt is open writes nothing and says `Not
+  tangled: a question is open; C-c C-v t asks again`; a tangle asked again replaces one not
+  answered.
+- **Refusals before the question** are the plan's, with its line, then each target's as the
+  tangle's thread finds it on disk: `Tangle refused: PATH is a directory`, `is not a regular
+  file`, `is read-only` or `is the Org file itself` (through a link or a second name). These have
+  no line, as a target may come from several blocks.
+- **Writing** happens on a thread of its own, `oso-tangle`, through the saver's steps (ADR 0059):
+  a target that holds the bytes is not opened for writing, its mtime and mode kept; a new one is
+  created through a private temporary file; `:tangle-mode` or `:shebang`'s mode is set before
+  the rename. A missing directory without `:mkdirp` is a failed write, `its directory does not
+  exist; :mkdirp yes makes it`, not a refusal, as Emacs fails there too. A target a buffer with
+  unsaved changes visits, by its path or where it was read from, is skipped as a conflict. The
+  buffers visiting the others look at their files again at once.
+- **The record** is `org/tangle-files`, a line holding the Org file's canonical path, then a
+  line a target, each after a tab. A record with a line oso would not keep is dropped whole, so
+  its file asks again. Besides 9's bounds, a path that is not UTF-8 is never remembered. An Org
+  file whose canonical path cannot be found tangles but is not remembered, and says so.
+- **`*Tangle*`** (`Mode::Tangle`, withheld from agents, listed by `C-x b`) has a line naming the
+  Org file, then a row a target: `written`, `created`, `unchanged`, `failed` or `conflict`, its
+  block count, its mode when set and its path, with why after a failure or a conflict. `RET`
+  runs `org-tangle-visit` (`Person`). The echo area's line on a failure is `Tangled B blocks to
+  N of T files; failed: PATH: why`.
+- **Public items** beyond the list above: `Mode::Tangle`; `editor::TangleRequest` (`Tangle {
+  buffer, scope }`, `Confirmed`, `ForgetPrompt`, `Forget(path)`, `Visit { buffer, line }`) with
+  `Editor::request_tangle` and `Editor::take_tangle_requests`, the way a command asks the host;
+  `Plan::rest_refused`; `editor::PopUp` with `Editor::pop_up_below(buffer, rows)` and
+  `Editor::close_pop_up`, the question's window.
+- **Not in this step:** the re-asks after an agent's edit or a change outside oso, which come
+  with step 7; until then the command asks only for a new or changed set.
 
 ### Steps
 
