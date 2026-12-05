@@ -1526,6 +1526,11 @@ popup or settings. uBlock Origin Lite filters with its default lists only: oso l
 others out so that the browser starts faster, so its settings no longer offer them, and a
 list you turned on there before is off.
 
+If you opened a page in the last 14 days, oso starts the browser ahead of time, once you have
+not typed or used the mouse for 5 seconds, so that your first page opens at once. It uses about
+240 MB and a few helper processes while it waits. `[browser] start = "first-page"` starts it
+only when a page asks for it, and `"ahead"` starts it ahead even if you have not used it lately.
+
 ## Where things live
 
 - The program: `~/.local/bin/oso`. On macOS that is a link into the app,

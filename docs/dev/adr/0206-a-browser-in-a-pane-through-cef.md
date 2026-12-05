@@ -176,7 +176,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   in `*Messages*` and the browser stays off.
 - **Loading:** the checks and `dlopen` run on a worker thread, which works (E9); `CefInitialize`
   then runs on the main thread, 40 to 70 ms once, at the first page (E9), while a page buffer
-  shows "Starting the browser…". B1 measures whether that one long frame needs more.
+  shows "Starting the browser…". B1 measures whether that one long frame needs more. *Amended
+  ("Starting ahead"):* for a person who uses the browser, both run ahead of the first page,
+  once oso has had no input for 5 s.
 - **Settings oso fixes:** `external_message_pump`, the sandbox on, `root_cache_path` and
   `cache_path` in `profile/`, `browser_subprocess_path` to the base helper, no remote
   debugging port, and a fixed list of command-line switches. `OnBeforeCommandLineProcessing`
@@ -2214,6 +2216,9 @@ brave_sites` (B5 (a)).
 
 ### B5c. Starting CEF after a pause in input
 
+*Amended by "Starting ahead":* the rule below holds while a page wants CEF now, shown in a window
+or an agent's; CEF loaded with none waiting starts only after 5 s with no input.
+
 The follow-up B5a named, approved by the orchestrator (2026-12-01): `CefInitialize` holds the UI
 thread about 300 ms with uBlock Origin Lite, so it now waits for the person's input to pause.
 
@@ -3305,5 +3310,49 @@ icon the cache does not keep (`no-store`) shows the page's letter, with no secon
   `max-age=3600` and one whose icon was sent `no-store` were each opened, twice over: the
   server had one request for each icon, the list of pages drew the first's icon, and the
   second's row kept its letter.
+- **No new public items.**
+
+### Starting ahead
+
+The author's later list asked what is left of the start's stall: `CefInitialize` holds the main
+thread 160 to 270 ms with uBlock Origin Lite since B5c's rulesets (median about 200 ms), and the
+first page waits for the loading thread and that call. The author chose (2026-12-05, through the
+orchestrator): start CEF ahead, but only for a person who uses the browser, after 5 s without
+input and never while a restart holds it, with `[browser] start` to say otherwise; a start ahead
+that fails says nothing.
+
+- **Who uses the browser** (`app/browser/ahead.rs`): their pages showed an address within the
+  last 14 days, as the history (B4a) keeps it. 14 days, so that a person who opens a page a
+  week or so apart keeps the start ahead, and one who stopped does not pay for it for long.
+  Pages carried over a restart (B2c) loaded CEF before this, as soon as the restart stayed, and
+  still do; while none of them is shown, CEF starts as ahead.
+- **`[browser] start`:** `"ahead"` starts ahead whatever the history says; `"first-page"` only
+  when a page asks, as before; with neither, the history decides, once read. It is read while
+  oso is idle, so a change applies at once.
+- **When:** CEF loads once oso has had no key, input method event, wheel turn or mouse button
+  for 5 s, from the instance's start, and the loop wakes for it then. Once loaded, it starts
+  after 5 s with no input again, however long that takes, while no page wants it. A page
+  shown in a window, or an agent's, wants it: then B5c's rule holds, 300 ms after the last
+  input and at most 2 s after the load. Never while a restart holds the browser, nor while
+  oso leaves.
+- **What is said:** a start ahead shows no "Starting the browser…", and what its load or
+  `CefInitialize` says fails, or an extension's notice at the load, goes to the log only,
+  while no page wants the browser. The phase is kept, so a page opened later says how the
+  browser went, as its buffer does.
+- **What it costs** a person who uses the browser, measured before this change with no page
+  open (Apple M5 Pro, a dev bundle with uBlock Origin Lite): oso's footprint went from 35 to
+  114 MB, and CEF's helpers add about 155 MB (GPU 37, network 24, storage 20, the extension's
+  renderer 49, a spare renderer 25), about 240 MB in all; five processes; the extension's
+  unpacked copy, about 40 MB, is written at each start (B5); `CefShutdown` takes 25 to 55 ms
+  more at exit. Nothing is shown and nothing reaches the network on its own ("What CEF reaches
+  on its own").
+- **Checked in the app** (dev bundle, scratch state, a page on 127.0.0.1): with a visit in the
+  history and no setting, CEF loaded 5 s after launch and started (`CefInitialize` 147 to 196
+  ms) with nothing in the echo area; the page opened later was made at once. With
+  `"first-page"`, or with no history and no setting, CEF did not start; with no history and
+  `"ahead"`, it did. A letter posted each second for 8 s held it back until 5 s after the
+  last. The first page still costs one pump call of 66 to 70 ms: it comes when the page is
+  made, 9 s after a start ahead as at once after a start for the page, so it is the page's,
+  not CEF's start, and starting ahead does not remove it.
 - **No new public items.**
 

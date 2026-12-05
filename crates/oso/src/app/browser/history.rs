@@ -123,6 +123,22 @@ impl History {
         self.entries = merged(mine, read);
     }
 
+    /// Whether the person's pages showed an address within `within` of now, once the thread
+    /// has read the file: `None` until then.
+    pub(super) fn visited_within(&mut self, within: Duration) -> Option<bool> {
+        self.take_read();
+        if self.read.is_some() {
+            return None;
+        }
+        let within = u64::try_from(within.as_millis()).unwrap_or(u64::MAX);
+        let since = now_ms().saturating_sub(within);
+        Some(
+            self.entries
+                .first()
+                .is_some_and(|entry| entry.time >= since),
+        )
+    }
+
     /// The page showed `address`, called `title`: it goes first, if it is one kept.
     pub(super) fn visit(&mut self, address: &str, title: &str) {
         let Some(entry) = entry(address, title, now_ms()) else {

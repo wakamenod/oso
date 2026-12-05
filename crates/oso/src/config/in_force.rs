@@ -229,6 +229,10 @@ pub struct InForce {
     /// `[browser] agent_sites`: the hosts an agent's pages may load (ADR 0206, B6a); none
     /// unless listed.
     pub agent_sites: Vec<String>,
+    /// `[browser] start`: whether CEF starts ahead of the first page ("Starting ahead"); `None`
+    /// leaves it to whether the browser was used lately. Read while oso is idle, so that a
+    /// change applies at once.
+    pub browser_start: Option<super::BrowserStart>,
 }
 
 /// How many pages shown in no window stay open unless `[browser] hidden_pages` says (ADR 0206).
@@ -278,6 +282,7 @@ impl InForce {
                 .collect(),
             brave_sites: Vec::new(),
             agent_sites: Vec::new(),
+            browser_start: None,
         }
     }
 
@@ -337,6 +342,7 @@ impl InForce {
                 .unwrap_or(compiled.browser_extensions),
             brave_sites: (settings.browser.brave_sites.clone()).unwrap_or(compiled.brave_sites),
             agent_sites: (settings.browser.agent_sites.clone()).unwrap_or(compiled.agent_sites),
+            browser_start: settings.browser.start.or(compiled.browser_start),
         }
     }
 
@@ -533,6 +539,7 @@ mod tests {
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),
+                browser_start: None,
             }
         );
         assert_eq!(InForce::of(&Settings::default(), THEMES), compiled);
@@ -605,6 +612,7 @@ mod tests {
                 browser_extensions: vec!["ublock-origin-lite".to_owned()],
                 brave_sites: Vec::new(),
                 agent_sites: Vec::new(),
+                browser_start: None,
             }
         );
     }

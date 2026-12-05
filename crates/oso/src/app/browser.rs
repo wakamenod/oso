@@ -35,6 +35,7 @@
 
 mod address;
 mod agent;
+mod ahead;
 mod brave;
 mod carried;
 mod downloads;
@@ -168,6 +169,8 @@ pub(super) struct Browser {
     agent: agent::AgentWork,
     /// The list of the open pages, while its float shows.
     page_list: Option<page_list::PageList>,
+    /// Starting CEF ahead of the first page ("Starting ahead").
+    ahead: ahead::Ahead,
 }
 
 impl Browser {
@@ -203,6 +206,7 @@ impl Browser {
             input_at: None,
             agent: agent::AgentWork::new(directory),
             page_list: None,
+            ahead: ahead::Ahead::new(),
         }
     }
 }
@@ -381,6 +385,9 @@ impl App {
         if !waiting || self.restart_holds() {
             return;
         }
+        // Pages carried over a restart and shown nowhere load it as if ahead: it says nothing.
+        let wanted = self.browser_wanted_now();
+        self.browser.ahead.silent = !wanted;
         self.browser.engine.borrow_mut().phase = Phase::Loading;
         start::load(
             &self.waker,
@@ -389,7 +396,9 @@ impl App {
             self.instance_before(),
             self.configuration.browser_extensions().to_vec(),
         );
-        self.editor.echo("Starting the browser…");
+        if wanted {
+            self.editor.echo("Starting the browser…");
+        }
     }
 
     /// A load of `page` started or ended: what waits on the page goes with its document.
