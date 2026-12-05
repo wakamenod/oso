@@ -1,5 +1,6 @@
 //! The tests of what the app makes of sessions' states without a window: the modeline's
-//! marks, a time remembered in ms made an instant, and a jump holding `*Spaces*`' spinner.
+//! marks, a time remembered in ms made an instant, a jump holding `*Spaces*`' spinner, and
+//! where its point and mark go as it is set again, or held while a region shows.
 //!
 //! Must not depend on: a window, the worker's thread or the clock's exact value.
 
@@ -150,4 +151,154 @@ fn a_jump_holds_the_spinner_so_its_matches_and_labels_stay_put() {
     // Once it ended, the next frame comes.
     tick(&mut editor, frames[1]);
     assert_eq!(editor.buffer(list).unwrap().text().to_string(), frames[1]);
+}
+
+/// `*Spaces*` with `text`, its lines `lines`, in the side window, selected, point on the row
+/// below its title.
+fn spaces_shown(
+    text: &str,
+    lines: &[crate::sessions::list::Line],
+) -> (
+    oso_core::editor::Editor,
+    oso_core::buffer::BufferId,
+    oso_core::window::WindowId,
+) {
+    use oso_core::buffer::{Buffer, Mode};
+    use oso_core::editor::Editor;
+    use oso_core::frame::FrameSize;
+    let mut editor = Editor::with_buffer(Buffer::from_text("a.rs", "a"));
+    editor.set_frame_size(FrameSize {
+        rows: 24,
+        columns: 120,
+    });
+    let list = editor.add_internal_buffer("*Spaces*", Mode::Sessions);
+    let side = editor.show_side_window(list, 32);
+    let rendered = crate::sessions::list::Rendered {
+        text: text.to_owned(),
+        lines: lines.to_vec(),
+        ..Default::default()
+    };
+    let scroll = editor.window_by_id(side).unwrap().scroll();
+    super::view::put_rows(&mut editor, (side, list), &[], &rendered, scroll);
+    editor.select_window(side);
+    (editor, list, side)
+}
+
+/// The list rendered again: the row of session 2 above session 1's, a spinner frame on.
+fn spaces_again(
+    editor: &mut oso_core::editor::Editor,
+    (side, list): (oso_core::window::WindowId, oso_core::buffer::BufferId),
+    was: &[crate::sessions::list::Line],
+) {
+    use crate::sessions::list::{Line, Rendered};
+    let rendered = Rendered {
+        text: "Spaces\n⠙ two\n⠙ one\n".to_owned(),
+        lines: vec![
+            Line::Title,
+            Line::Session(Key::Hosted(2)),
+            Line::Session(Key::Hosted(1)),
+        ],
+        ..Default::default()
+    };
+    let scroll = editor.window_by_id(side).unwrap().scroll();
+    super::view::put_rows(editor, (side, list), was, &rendered, scroll);
+}
+
+/// A region in `*Spaces*` holds its text, which a spinner's frame or a state would set again,
+/// until `M-w` copies it; then the list is set again with point and the mark on their rows.
+#[test]
+fn a_region_in_spaces_holds_the_list_until_m_w_copies_it() {
+    use crate::sessions::list::Line;
+    use oso_core::key::KeySequence;
+    let lines = [
+        Line::Title,
+        Line::Session(Key::Hosted(1)),
+        Line::Session(Key::Hosted(2)),
+    ];
+    let (mut editor, list, side) = spaces_shown("Spaces\n⠋ one\n⠋ two\n", &lines);
+    let mut dispatcher = crate::dispatch::Dispatcher::new();
+    let mut send = |editor: &mut oso_core::editor::Editor, keys: &str| {
+        dispatcher.handle_keys(editor, keys.parse::<KeySequence>().unwrap().0);
+    };
+    send(&mut editor, "C-SPC C-n C-e");
+    let region = editor.window().selections.primary().range();
+    assert_eq!(region, 7..22, "from one's row to the end of two's");
+    // What the app asks before it renders the list again: it waits.
+    assert!(super::view::region_shown(&editor, side, list));
+    send(&mut editor, "M-w");
+    let newest = editor
+        .kill_ring()
+        .get(0)
+        .map(oso_core::kill::KillEntry::joined);
+    assert_eq!(newest.as_deref(), Some("⠋ one\n⠋ two"));
+    assert!(!super::view::region_shown(&editor, side, list));
+    // The region ended: the list is set again, point and the mark kept on their rows.
+    spaces_again(&mut editor, (side, list), &lines);
+    let at = *editor.window().selections.primary();
+    assert_eq!(
+        editor.current().1.text().to_string(),
+        "Spaces\n⠙ two\n⠙ one\n"
+    );
+    assert_eq!(
+        (at.cursor, at.mark),
+        (7, Some(15)),
+        "on two's row, the mark on one's"
+    );
+}
+
+/// A region left in `*Spaces*` while another window is selected does not hold the list, which
+/// may show a state that asks for the person: it keeps to its rows, and still shows.
+#[test]
+fn a_region_left_in_spaces_keeps_to_its_rows_as_the_list_changes() {
+    use crate::sessions::list::Line;
+    use oso_core::key::KeySequence;
+    let lines = [
+        Line::Title,
+        Line::Session(Key::Hosted(1)),
+        Line::Session(Key::Hosted(2)),
+    ];
+    let (mut editor, list, side) = spaces_shown("Spaces\n⠋ one\n⠋ two\n", &lines);
+    let mut dispatcher = crate::dispatch::Dispatcher::new();
+    dispatcher.handle_keys(
+        &mut editor,
+        "C-SPC C-n C-x o".parse::<KeySequence>().unwrap().0,
+    );
+    assert_ne!(editor.window().id(), side);
+    assert!(!super::view::region_shown(&editor, side, list));
+    spaces_again(&mut editor, (side, list), &lines);
+    let window = editor.window_by_id(side).unwrap();
+    let at = *window.selections.primary();
+    assert_eq!((at.cursor, at.mark), (7, Some(15)));
+    assert!(window.selections.mark_active().is_active());
+}
+
+/// The mark whose row goes, as its session is archived, goes too: the region does not come to
+/// hold the row that took its line.
+#[test]
+fn a_mark_whose_row_went_goes() {
+    use crate::sessions::list::{Line, Rendered};
+    use oso_core::key::KeySequence;
+    let one = Line::Session(Key::Hosted(1));
+    let lines = [Line::Title, one.clone(), Line::Session(Key::Hosted(2))];
+    let (mut editor, list, side) = spaces_shown("Spaces\n⠋ one\n⠋ two\n", &lines);
+    let mut dispatcher = crate::dispatch::Dispatcher::new();
+    dispatcher.handle_keys(
+        &mut editor,
+        "C-SPC C-n C-x o".parse::<KeySequence>().unwrap().0,
+    );
+    let rendered = Rendered {
+        text: "Spaces\n⠋ three\n⠋ two\n".to_owned(),
+        lines: vec![Line::Title, Line::Session(Key::Hosted(3)), lines[2].clone()],
+        ..Default::default()
+    };
+    let scroll = editor.window_by_id(side).unwrap().scroll();
+    super::view::put_rows(&mut editor, (side, list), &lines, &rendered, scroll);
+    let window = editor.window_by_id(side).unwrap();
+    let at = *window.selections.primary();
+    assert_eq!(
+        (at.cursor, at.mark),
+        (17, None),
+        "point on two's row, no mark on three's"
+    );
+    assert!(!window.selections.mark_active().is_active());
 }
