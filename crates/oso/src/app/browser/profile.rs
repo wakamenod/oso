@@ -1,7 +1,8 @@
 //! What oso makes sure of in the browser's profile before CEF reads it (ADR 0206, B4d), on the
-//! loading thread: Chromium's experiments are not on, and CEF's password manager and autofill
-//! are off, as 1Password is the person's only store (Q3). A file of the profile's that cannot
-//! be read keeps the browser off, and says why; it is never replaced.
+//! loading thread: Chromium's experiments are not on, CEF's password manager and autofill are
+//! off, as 1Password is the person's only store (Q3), and so is Safe Browsing, whose list
+//! updates reach Google on their own (ADR 0206, "What CEF reaches on its own"). A file of the
+//! profile's that cannot be read keeps the browser off, and says why; it is never replaced.
 //!
 //! Must not depend on: the UI thread, CEF or how a frame is drawn; this reads and writes files.
 //!
@@ -20,9 +21,11 @@ use serde_json::{Map, Value};
 /// The most bytes of the profile's `Local State` or `Preferences` read.
 const MOST_READ: u64 = 16 << 20;
 
-/// The preferences turned off: CEF's password manager, its automatic sign-in, its password
-/// leak check and its form autofill, as dotted paths in `Preferences`.
-pub(super) const OFF: [&str; 5] = [
+/// The preferences turned off: Safe Browsing, whose list updates reach Google with no page
+/// asking (ADR 0206, "What CEF reaches on its own"), CEF's password manager, its automatic
+/// sign-in, its password leak check and its form autofill, as dotted paths in `Preferences`.
+pub(super) const OFF: [&str; 6] = [
+    "safebrowsing.enabled",
     "credentials_enable_service",
     "credentials_enable_autosignin",
     "profile.password_manager_leak_detection",
@@ -142,8 +145,9 @@ mod tests {
     }
 
     #[test]
-    fn the_password_manager_and_autofill_go_off_and_the_rest_stays() {
+    fn safe_browsing_the_password_manager_and_autofill_go_off_and_the_rest_stays() {
         let Value::Object(before) = json!({
+            "safebrowsing": {"enabled": true, "enhanced": false},
             "credentials_enable_service": true,
             "autofill": {"profile_enabled": true, "other": 1},
             "profile": "not an object",
@@ -155,6 +159,7 @@ mod tests {
         assert_eq!(
             after,
             json!({
+                "safebrowsing": {"enabled": false, "enhanced": false},
                 "credentials_enable_service": false,
                 "credentials_enable_autosignin": false,
                 "autofill": {"profile_enabled": false, "credit_card_enabled": false, "other": 1},

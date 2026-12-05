@@ -73,8 +73,9 @@ The probe (`cef-probe`, CEF 158.0.6, the official prebuilt build, macOS arm64):
   (`isHandlingSendEvent`, `setHandlingSendEvent:`).
 - `CefInitialize` runs once per process, on the main thread; a profile directory is locked to
   one process at a time.
-- CEF's builds have no Safe Browsing, no component updater, no proprietary codecs (H.264, AAC)
-  and no Widevine.
+- CEF's builds have no Safe Browsing key, no component updater, no proprietary codecs (H.264,
+  AAC) and no Widevine. Safe Browsing's list updates still ask Google, with a placeholder key,
+  until oso turns them off (see "What CEF reaches on its own").
 - CEF's C API has explicit API versions, each with a hash; a framework serves a range of them,
   so a client built for one runs on later frameworks (E3, under
   [Unknowns](#unknowns-and-the-experiments)).
@@ -1032,8 +1033,10 @@ need.
   not on oso's list, which holds those CEF writes from oso's settings and oso's own:
   `--use-mock-keychain`, `--disable-component-update`, and `MediaRouter` and
   `DialMediaRouteProvider` added to `--disable-features`, as the media router looks for devices
-  on the local network, which macOS asks the person about. Each dropped name is logged. With
-  158.0.6 the only one dropped was `--disable-signin-promo-on-avatar-pill-for-testing`.
+  on the local network, which macOS asks the person about (since "What CEF reaches on its own",
+  three more features, for connections to Google no page asked for). Each dropped name is
+  logged. With 158.0.6 the only one dropped was
+  `--disable-signin-promo-on-avatar-pill-for-testing`.
 - **The mock keychain** keeps CEF from writing a key into the person's keychain while a check
   runs, so until the cookie key's step (E10) the profile's cookies are encrypted with CEF's
   fixed key. Only the dev commands open pages so far; which key the profile uses is to be
@@ -3148,4 +3151,40 @@ approved an adaptive fallback (2026-12-05, through the orchestrator).
   call of 100 to 137 ms; none without the extension, none for a second page. It is inside CEF,
   whose symbols are stripped, most likely the extension's start (its stored choice of rulesets
   given to Chromium, which loads their indexes). oso cannot shorten it.
+- **No new public items.**
+
+### What CEF reaches on its own
+
+The author asked why CEF connected to www.google.com when only pages on 127.0.0.1 were open,
+and for it to stop (2026-12-05, through the orchestrator).
+
+- **Seen:** a scratch profile's `Network Persistent State` named `https://www.google.com`, and
+  CEF's network process held a QUIC and a TCP socket to it, with only a 127.0.0.1 page open.
+- **The causes**, from a Chromium net log (`--log-net-log`, in a build for the check only, not
+  kept) and `lsof` on oso's own child processes. CEF asks four things of Google with no page
+  asking:
+  - `https://www.google.com/async/folae?…`, AI Mode's eligibility check, 1 to 4 s after the
+    start, as a site of `google.com` for cookies: with a profile signed in to Google, its
+    cookies would go with it. Its answer also names a report address at
+    `csp.withgoogle.com`. Off with the feature `AimEnabled`.
+  - A preconnect to `https://www.google.com/`, the default search engine. Off with
+    `PreconnectToSearch`.
+  - `http://clients2.google.com/time/1/current`, in plain HTTP: the network time query. Off
+    with `NetworkTimeServiceQuerying`.
+  - `https://safebrowsing.googleapis.com/v4/threatListUpdates:fetch?…&key=dummytoken`, about 4
+    minutes after the start: Safe Browsing's list updates, with the placeholder key CEF's
+    builds carry, so they protect nothing. No switch of 158.0.6 stops them; the profile's
+    preference `safebrowsing.enabled`, which oso now sets to false with the password manager's
+    (`app/browser/profile.rs`, B4d), does.
+- **The change:** the three features join oso's `--disable-features`
+  (`handlers/process.rs`), and the preference joins those oso turns off. Each was checked by
+  taking it out again: its request came back. `--disable-background-networking` stopped none
+  of the four, so oso does not add it.
+- **Checked** (`just dev-bundle`, CEF 158.0.6, a new scratch profile with uBlock Origin Lite, a
+  page on 127.0.0.1): for 5 minutes, the net log had no address but 127.0.0.1, the only name
+  looked up was 127.0.0.1, `lsof` saw no socket of CEF's processes to another host, and
+  `Network Persistent State` named no server.
+- **Still open:** a profile signed in to a site, or with the person's own extensions, was not
+  checked; 1Password's extension talks to 1Password, as it must. The check ran with
+  `[browser] update = "off"`; oso's own update checks are recorded in their steps (B1, B5).
 - **No new public items.**
