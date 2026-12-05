@@ -25,6 +25,7 @@ mod guard;
 pub mod remove;
 mod rename;
 pub mod repo;
+pub mod restart;
 
 pub use add_repo::{add_dir, add_repo_question, add_repo_said, addable};
 pub use archive::{
@@ -48,6 +49,9 @@ pub enum Asks {
     /// As [`Asks::Each`], unless the person's configuration lets the caller start sessions
     /// without asking, within [`starts_without_asking`]'s rules (ADR 0135).
     UnlessAllowed,
+    /// As [`Asks::Each`], unless the person's configuration lets the caller restart oso without
+    /// asking, within [`restart::goes`]'s rules (ADR 0230).
+    UnlessRestartsAllowed,
 }
 
 /// A session tool.
@@ -92,7 +96,7 @@ const fn reads(name: &'static str) -> Tool {
 
 /// The tools, the reading ones first. A change here is a change of what an agent may do: the
 /// test below spells the table out, so that review sees it.
-pub const TOOLS: [Tool; 15] = [
+pub const TOOLS: [Tool; 16] = [
     reads("session_list"),
     reads("session_state"),
     // It runs git and `gh` with no question, as the author chose (ADR 0121, step 4).
@@ -211,12 +215,17 @@ pub const TOOLS: [Tool; 15] = [
         outside: false,
         starts: false,
     },
+    // `oso-restart`'s path, asked unless the person's configuration allows it (ADR 0230).
+    restart::TOOL,
 ];
 
 /// The tool named `name`.
 pub fn tool(name: &str) -> Option<&'static Tool> {
     TOOLS.iter().find(|tool| tool.name == name)
 }
+
+/// What a call that would ask is told while another agent's question waits.
+pub const QUESTION_WAITS: &str = "a question an agent caused waits for the person; try again";
 
 /// The longest a quoted field of a question is shown, in characters.
 const FIELD: usize = 80;

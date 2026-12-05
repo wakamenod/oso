@@ -350,6 +350,7 @@ impl App {
         state["follows"] = json!(self.handover.follows);
         self.add_natives(&mut state);
         self.add_float_at(&mut state);
+        self.add_agent_restarts(&mut state);
         if let Err(why) = crate::carry::fits(&state) {
             pieces::drop_later(texts);
             return self.export_given_up(exporting, items, why);

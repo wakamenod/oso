@@ -10,6 +10,7 @@
 #![cfg(unix)]
 
 mod agent;
+mod agent_restart;
 mod buffer_float;
 mod buffers;
 mod complete;

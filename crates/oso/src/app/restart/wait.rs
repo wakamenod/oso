@@ -44,6 +44,8 @@ impl App {
     /// person agreed to end (part 4b, amended 2026-11-29).
     pub(in crate::app) fn restart_asked_for(&mut self) {
         self.restart.agreed = self.editor.background_sessions().collect();
+        // The person's own restart replaces an agent's that waits (ADR 0230).
+        self.agent_restart_dropped();
         self.begin_restart();
     }
 
@@ -70,14 +72,20 @@ impl App {
         let waits = self.editor.restart_when_idle();
         if !waits || self.is_leaving(event_loop) || self.restart_holds() {
             self.restart.wait.stop();
+            // `C-g` or an exit cancelled an agent's that waited, or it was refused (ADR 0230).
+            if !waits && !self.restart_holds() {
+                self.agent_restart_dropped();
+            }
             return;
         }
         // A prompt open, text being composed, or a search, undo, jump or macro under way would
         // refuse the restart, and ends by itself: it waits for them, as an exit that waits
         // does for a prompt. Anything else refuses it once it begins, saying why.
+        // An agent's waits for the person too, as a change an agent makes does (ADR 0230).
         let deferred = self.editor.prompt().is_some()
             || self.editor.preedit().is_some()
-            || crate::carry::under_way(&self.editor).is_some();
+            || crate::carry::under_way(&self.editor).is_some()
+            || self.agent_restart_deferred();
         let held = self.restart_held();
         if !due_now(&mut self.restart.wait, held, deferred, Instant::now()) {
             return;

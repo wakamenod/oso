@@ -172,6 +172,7 @@ impl App {
             UserEvent::Carry(event) => self.carry_event(event),
             UserEvent::Restart(asked) => self.restart_asked(event_loop, asked),
             UserEvent::BinaryChanged(found) => self.binary_found(&found),
+            UserEvent::RestartLooked(token, looked) => self.restart_looked(token, *looked),
             // `after_event` looks at the deadlines.
             UserEvent::AgentDeadline => {}
         }

@@ -26,7 +26,8 @@ often, so it must rebuild within 2 s.
   `terminals/adopt.rs` (the one coming) (ADR 0120, step 11). `restart` starts `oso-restart`
   and answers its threads, and says when a new binary is in place (ADR 0133); `restart/wait.rs`
   holds it while native sessions are busy, as `sessions/hosting/native/holds.rs` judges them
-  (ADR 0165, part 4b); `sessions/hosting/native/restarting.rs` stops them before the restart
+  (ADR 0165, part 4b); `restart/agent.rs` is an agent's restart, the session tool `restart`'s
+  refusals, look and wait (ADR 0230); `sessions/hosting/native/restarting.rs` stops them before the restart
   and resumes them in the new instance, or here if it stays (part 4c), and
   `sessions/hosting/native/resumed.rs` says how each resume went; `windows.rs` there shows each
   transcript again in the windows that showed it (part 4c-2).

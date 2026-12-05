@@ -57,6 +57,8 @@ pub(super) enum Plan {
     Archive(super::archive::Archiving),
     /// A worktree whose branch is not merged to remove (ADR 0220).
     Remove(Box<super::remove::AskedRemoval>),
+    /// oso to restart (ADR 0230).
+    Restart(super::restart::Restarting),
 }
 
 impl Plan {
@@ -70,8 +72,9 @@ impl Plan {
             // Its call's `unasked` says it: a resume keeps the session's origin (ADR 0153),
             // and an add starts no session (ADR 0161).
             Self::Resume(_) | Self::AddRepo(_) | Self::Archive(_) => {}
-            // It always asks, and starts no session (ADR 0220).
-            Self::Remove(_) => {}
+            // It always asks, and starts no session (ADR 0220); a restart starts none either
+            // (ADR 0230).
+            Self::Remove(_) | Self::Restart(_) => {}
         }
     }
 }

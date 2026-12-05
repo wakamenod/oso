@@ -2850,6 +2850,7 @@ pub fn oso_core::editor::ServerRequest::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for oso_core::editor::ServerRequest
 pub enum oso_core::editor::SessionRequest
 pub oso_core::editor::SessionRequest::Adopt(alloc::string::String)
+pub oso_core::editor::SessionRequest::AgentRestarts(bool)
 pub oso_core::editor::SessionRequest::AgentStarts(bool)
 pub oso_core::editor::SessionRequest::CancelBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::CardText(alloc::string::String)

@@ -51,6 +51,11 @@ pub struct Changes {
     /// What to say of `[sessions] agents_start_without_asking`: not applied, or applying from
     /// the next start.
     pub agent_starts_later: Option<String>,
+    /// Whether agents restart oso without asking, from the launch's look only (ADR 0230).
+    pub agent_restarts: Option<bool>,
+    /// What to say of `[sessions] agents_restart_without_asking`: not applied, or applying
+    /// from the next start.
+    pub agent_restarts_later: Option<String>,
     /// Whether oso starts with spaces off, from the launch's look only (ADR 0194).
     pub spaces_off: bool,
     /// What to say of a changed `[spaces] enabled`, which applies from the next start.
@@ -83,6 +88,54 @@ impl AgentStarts {
             on: sessions.agents_start_without_asking,
             limit: sessions.agents_start_limit(),
         }
+    }
+}
+
+/// What a launch's look applies of the settings that widen what agents may do and apply only
+/// from oso's start: what an agent's restart would apply (ADR 0230).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct LaunchOnly {
+    /// `[agent-channel] start`, from a file no group can change.
+    pub channel_start: bool,
+    /// `[sessions] agents_start_without_asking` and `agents_start_limit`.
+    pub starts: AgentStarts,
+    /// `[sessions] agents_restart_without_asking`, from a file no group can change.
+    pub restarts: bool,
+}
+
+impl LaunchOnly {
+    /// What a launch's look of `in_force`, from a file a group can change or not, applies.
+    pub fn of(in_force: &InForce, group_writes: bool) -> Self {
+        let starts = AgentStarts::of(&in_force.sessions);
+        Self {
+            channel_start: in_force.agent_channel_start && !group_writes,
+            starts: AgentStarts {
+                on: starts.on && !group_writes,
+                ..starts
+            },
+            restarts: in_force.sessions.agents_restart_without_asking && !group_writes,
+        }
+    }
+
+    /// Each of these settings that `next` applies otherwise, as `config.toml` spells it.
+    pub fn changed(&self, next: &Self) -> Vec<String> {
+        let mut changed = Vec::new();
+        if self.channel_start != next.channel_start {
+            changed.push(format!("[agent-channel] start = {}", next.channel_start));
+        }
+        if self.starts.on != next.starts.on {
+            let on = next.starts.on;
+            changed.push(format!("[sessions] agents_start_without_asking = {on}"));
+        }
+        if self.starts.limit != next.starts.limit {
+            let limit = spelled(next.starts.limit);
+            changed.push(format!("[sessions] agents_start_limit = {limit}"));
+        }
+        if self.restarts != next.restarts {
+            let on = next.restarts;
+            changed.push(format!("[sessions] agents_restart_without_asking = {on}"));
+        }
+        changed
     }
 }
 
@@ -316,6 +369,7 @@ impl InForce {
             })
         };
         let (agent_starts, agent_starts_later) = self.agent_starts(before, look, name);
+        let (agent_restarts, agent_restarts_later) = self.agent_restarts(before, look, name);
         // The state at oso's start; a later change never switches the frame under the person,
         // and a restart's state carries its own (ADR 0194).
         let enabled = self.spaces.enabled();
@@ -336,9 +390,37 @@ impl InForce {
             later,
             agent_starts,
             agent_starts_later,
+            agent_restarts,
+            agent_restarts_later,
             spaces_off,
             spaces_later,
         }
+    }
+
+    /// Whether agents restart oso without asking, decided at the launch's look only and never
+    /// from a file a group can change, as [`InForce::agent_starts`] decides starts (ADR 0230).
+    fn agent_restarts(
+        &self,
+        before: &Self,
+        look: Look,
+        name: &str,
+    ) -> (Option<bool>, Option<String>) {
+        let key = "[sessions] agents_restart_without_asking";
+        let (now, then) = (
+            self.sessions.agents_restart_without_asking,
+            before.sessions.agents_restart_without_asking,
+        );
+        if look.launch {
+            if now && look.group_writes {
+                let refused =
+                    format!("{name}: {key} not applied: other users in a group can change it");
+                return (Some(false), Some(refused));
+            }
+            return (Some(now), None);
+        }
+        let later =
+            (now != then).then(|| format!("{name}: {key} = {now} applies from the next start"));
+        (None, later)
     }
 
     /// Whether agents start sessions without asking, decided at the launch's look only and
@@ -399,7 +481,9 @@ mod tests {
     use oso_core::editor::{IndentOnSave, TrimOnSave, VisualAids};
     use oso_core::indent;
 
-    use super::{AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, Look};
+    use super::{
+        AgentStarts, Changes, HIDDEN_PAGES, InForce, JUMP_TIMEOUT, JumpInForce, LaunchOnly, Look,
+    };
     use crate::config::Settings;
     use crate::sessions::tools::StartLimit;
     use std::time::Duration;
@@ -553,6 +637,8 @@ mod tests {
             later: None,
             agent_starts: None,
             agent_starts_later: None,
+            agent_restarts: None,
+            agent_restarts_later: None,
             spaces_off: false,
             spaces_later: None,
         };
@@ -565,6 +651,7 @@ mod tests {
             changes(&compiled, &compiled, LAUNCH),
             Changes {
                 agent_starts: off,
+                agent_restarts: Some(false),
                 ..none
             }
         );
@@ -645,6 +732,74 @@ mod tests {
             )
         );
         assert!(changes.aids.is_some(), "the other settings apply");
+    }
+
+    #[test]
+    fn agents_restart_without_asking_only_from_the_launch_and_never_from_a_group_s_file() {
+        let off = InForce::compiled(THEMES);
+        let mut on = off.clone();
+        on.sessions.agents_restart_without_asking = true;
+        let launch = changes(&on, &off, LAUNCH);
+        assert_eq!(
+            (launch.agent_restarts, launch.agent_restarts_later),
+            (Some(true), None)
+        );
+        let later = changes(&on, &off, LATER);
+        assert_eq!(later.agent_restarts, None);
+        assert_eq!(
+            later.agent_restarts_later.as_deref(),
+            Some(
+                "config.toml: [sessions] agents_restart_without_asking = true applies from the \
+                 next start"
+            )
+        );
+        assert_eq!(changes(&on, &on, LATER).agent_restarts_later, None);
+        let look = Look {
+            group_writes: true,
+            ..LAUNCH
+        };
+        let group = changes(&on, &off, look);
+        assert_eq!(group.agent_restarts, Some(false));
+        assert_eq!(
+            group.agent_restarts_later.as_deref(),
+            Some(
+                "config.toml: [sessions] agents_restart_without_asking not applied: other \
+                 users in a group can change it"
+            )
+        );
+    }
+
+    #[test]
+    fn what_a_restart_would_apply_names_each_launch_only_setting_it_changes() {
+        let off = InForce::compiled(THEMES);
+        let launched = LaunchOnly::of(&off, false);
+        assert_eq!(launched, LaunchOnly::default());
+        assert_eq!(launched.changed(&launched), Vec::<String>::new());
+        let mut on = off.clone();
+        on.agent_channel_start = true;
+        on.sessions.agents_start_without_asking = true;
+        on.sessions.agents_start_limit = Some(StartLimit::Unlimited);
+        on.sessions.agents_restart_without_asking = true;
+        assert_eq!(
+            launched.changed(&LaunchOnly::of(&on, false)),
+            [
+                "[agent-channel] start = true",
+                "[sessions] agents_start_without_asking = true",
+                "[sessions] agents_start_limit = \"none\"",
+                "[sessions] agents_restart_without_asking = true",
+            ]
+        );
+        // From a file a group can change, only the limit would apply.
+        assert_eq!(
+            launched.changed(&LaunchOnly::of(&on, true)),
+            ["[sessions] agents_start_limit = \"none\""]
+        );
+        // A setting taken away counts too.
+        assert_eq!(
+            LaunchOnly::of(&on, false).changed(&launched).len(),
+            4,
+            "each one turned off"
+        );
     }
 
     #[test]

@@ -170,6 +170,8 @@ pub enum UserEvent {
     /// The file this instance's binary came from has changed (ADR 0133, step 4).
     #[cfg_attr(not(unix), allow(dead_code, reason = "oso-restart runs on Unix only"))]
     BinaryChanged(crate::carry::notice::Found),
+    /// The look an agent's restart asked for ended, by its token (ADR 0230).
+    RestartLooked(u64, Box<super::restart::Looked>),
     /// The browser's updater, loading or CEF told something (ADR 0206).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     Browser(browser::Told),

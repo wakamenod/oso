@@ -8,7 +8,11 @@
 //! Must not depend on: sockets or processes; the restart's threads hold the pair and the
 //! child.
 
+mod agent;
 mod wait;
+
+pub(super) use agent::AgentRestart;
+pub use agent::Looked;
 
 use std::collections::HashSet;
 use std::time::{Duration, Instant};
@@ -61,6 +65,8 @@ pub(super) struct Restart {
     /// must have closed, and where the answer goes (ADR 0206, B2).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser_ending: Option<(Instant, std::sync::mpsc::Sender<Result<(), String>>)>,
+    /// Agents' restarts: whether they ask, and the one that waits or is under way (ADR 0230).
+    pub(super) agent: AgentRestart,
 }
 
 /// A restart that waits for the native sessions it ended to end, before its thread starts.
@@ -99,6 +105,7 @@ impl App {
         taking_over: Option<carry::coming::Inherited>,
     ) {
         // `oso-restart` runs on Unix only, so only there is a changed binary worth saying.
+        self.restart.agent.own = own;
         #[cfg(not(unix))]
         let _ = own;
         #[cfg(unix)]
@@ -209,6 +216,7 @@ impl App {
             let why = refused
                 .err()
                 .unwrap_or_else(|| "this instance cannot restart".into());
+            self.agent_restart_dropped();
             self.editor.set_restart_when_idle(false);
             self.editor.message(format!("oso-restart: {why}"));
             self.request_redraw();
@@ -464,6 +472,7 @@ impl App {
     /// back if it was on, and why is said.
     fn restart_stays(&mut self, why: String) {
         self.restart.under_way = false;
+        self.agent_restart_dropped();
         // A swap that waited for CEF to end has given up.
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {

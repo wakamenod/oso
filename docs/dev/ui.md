@@ -1984,6 +1984,14 @@ a switch made with its command stands until that setting changes in the file
   under Archived in *Spaces* brings it back` ([ADR 0179](adr/0179-agents-archive-sessions.md)).
   `agent-starts-ask` and `agent-starts-allow` turn the question back on and off, for starts and
   these stops alike, until oso restarts.
+- A hosted session's `restart` asks `Agent: let session "lead" restart oso into the build
+  installed in its place?`, naming the work it would end and the launch-only settings it would
+  apply; with `[sessions] agents_restart_without_asking`, one the person started goes without
+  asking once a new build is in place and no such setting changed. The echo area says
+  `Agent: session "lead" restarts oso once nothing holds it[, without asking (agent-restarts-ask
+  stops that)]; C-g cancels`, and the new oso `Agent: restarted at session "lead"'s request`.
+  `agent-restarts-ask` and `agent-restarts-allow` hold across restarts
+  ([ADR 0230](adr/0230-agents-restart-oso-after-an-install.md)).
 - A space is a project with its sessions, and keeps its own windows. `C-c a j` (`space-switch`)
   switches to another; showing a session of another space switches to it first. A space
   entered for the first time shows its last file and its last session side by side; one
