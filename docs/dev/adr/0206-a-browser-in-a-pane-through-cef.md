@@ -1487,7 +1487,13 @@ dimmed snapshot carries "Shown in another window." on its top line (Q4, B3d).
   stayed, the lossage had nothing) and moved the cursor after, the log naming the window;
   after a WebAuthn dialog on `localhost` closed, oso's window was key again when no such
   window was there, and the clear one was when it was. Which window took the author's keys
-  is not known: their log was not kept.
+  is not known: their log was not kept. Since 2026-12-05 oso's window also takes the
+  keyboard back as soon as it loses it to such a window, or to none, while the app is active:
+  the window delegate marks the loss, and the window layer looks where the keyboard went once
+  AppKit is done with the change, before the run loop waits. Before, oso's cursor showed the
+  window without the keyboard until the next key. A window the person sees, or another app,
+  keeps the keyboard, and the look at the next key stays for a window that takes it while
+  oso's window does not have it.
 
 ### B3b. The mouse, the selected window and the input method
 

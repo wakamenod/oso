@@ -178,6 +178,8 @@ define_class!(
         fn did_resign_key(&self, _notification: &NSNotification) {
             log::debug!("oso's window lost the keyboard");
             let state = self.ivars().state;
+            #[cfg(feature = "browser")]
+            state.key_lost();
             state.read_focus_for_secure_input();
             if let Some((_, view, _)) = state.window.get() {
                 view.forget_modifiers();

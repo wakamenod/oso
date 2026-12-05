@@ -22,6 +22,10 @@
 //!   window again, if it is shown, and goes on as if sent to it: else every key would be lost
 //!   until a click, with nothing on screen to say where they went. Which window it was is
 //!   logged. A window the person sees, such as an embedded browser's dialog, keeps the keys.
+//! - The same is done as soon as oso's window loses the keyboard to such a window, or to none,
+//!   while the app is active: once AppKit is done with the change, before the loop waits, so
+//!   that oso's cursor does not show it without the keyboard until the next key. The look at
+//!   the next key stays, for a window that took the keyboard while oso's did not have it.
 //! - While a child view has the keyboard, the app's first look at a key-down asks the handler
 //!   (`Handler::claims_key`): a key it claims takes oso's own path, input method included, and
 //!   the child never sees it. A change of the modifiers is noted for oso and still goes on.
@@ -41,7 +45,7 @@ use std::time::{Duration, Instant};
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::NSObjectProtocol;
 use objc2::{MainThreadOnly, msg_send, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSView, NSWindow};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventType, NSView, NSWindow};
 use objc2_foundation::{NSPoint, NSRect, NSSize};
 
 use super::handles::{Control, Window};
@@ -80,6 +84,9 @@ pub(super) struct Embed {
     pub(super) claimed: Cell<bool>,
     /// A button pressed over a child view, which the handler heard of: its release is told too.
     pressed: Cell<Option<MouseButton>>,
+    /// oso's window lost the keyboard in this turn of the loop: where it went is looked at
+    /// before the loop waits.
+    key_lost: Cell<bool>,
 }
 
 impl Embed {
@@ -246,6 +253,39 @@ impl Drop for ChildView {
 }
 
 impl State {
+    /// oso's window lost the keyboard: where to is looked at once AppKit is done with the
+    /// change, before the loop waits ([`State::take_back_lost_key`]).
+    pub(super) fn key_lost(&self) {
+        self.embed.key_lost.set(true);
+    }
+
+    /// After oso's window lost the keyboard in this turn of the loop: makes it the key window
+    /// again, at once, if no window took the keyboard or one the person cannot see did, such
+    /// as an embedded browser's own that oso hid, while the app is active and oso's window is
+    /// shown. A window the person sees keeps it, and so does another app.
+    pub(super) fn take_back_lost_key(&self) {
+        if !self.embed.key_lost.take() {
+            return;
+        }
+        let Some((window, _, _)) = self.window.get() else {
+            return;
+        };
+        let app = NSApplication::sharedApplication(self.mtm);
+        let key = app.keyWindow();
+        let ours = key.as_deref().is_some_and(|key| ptr::eq(key, &**window));
+        let elsewhere = key.as_deref().map(shown);
+        if !takes_back_lost(app.isActive(), ours, shown(window), elsewhere) {
+            return;
+        }
+        // Which window it was is the clue, should the keyboard go astray again.
+        log::info!(
+            "{} took the keyboard: oso's window takes it back",
+            key.as_deref()
+                .map_or_else(|| "no window".to_owned(), describe)
+        );
+        window.makeKeyWindow();
+    }
+
     /// The app's first look at `event`: whether oso takes it from a child view that has the
     /// keyboard.
     pub(super) fn takes_first(&'static self, event: &NSEvent) -> bool {
@@ -450,6 +490,13 @@ fn takes_back(oso_shown: bool, elsewhere: Option<bool>) -> bool {
     oso_shown && elsewhere != Some(true)
 }
 
+/// Whether oso's window takes back the keyboard it lost, as [`takes_back`] says for a key, once
+/// AppKit is done with the change: only while the app is `active`, as one that is not lost it
+/// to another app, and unless oso's window has it again (`ours`).
+fn takes_back_lost(active: bool, ours: bool, oso_shown: bool, elsewhere: Option<bool>) -> bool {
+    active && !ours && takes_back(oso_shown, elsewhere)
+}
+
 /// The button an event of `kind` presses (`true`) or releases, if it is a button's.
 fn button_of(kind: NSEventType) -> Option<(MouseButton, bool)> {
     match kind {
@@ -471,7 +518,7 @@ fn points(pixels: [u32; 4], scale: f64) -> NSRect {
 mod tests {
     use objc2_foundation::{NSPoint, NSRect, NSSize};
 
-    use super::{points, takes_back};
+    use super::{points, takes_back, takes_back_lost};
 
     #[test]
     fn oso_s_window_takes_back_a_key_sent_to_a_window_the_person_cannot_see() {
@@ -484,6 +531,19 @@ mod tests {
         assert!(!takes_back(false, Some(false)));
         assert!(!takes_back(false, None));
         assert!(!takes_back(false, Some(true)));
+    }
+
+    #[test]
+    fn oso_s_window_takes_back_at_once_a_keyboard_lost_to_a_window_the_person_cannot_see() {
+        assert!(takes_back_lost(true, false, true, Some(false)));
+        assert!(takes_back_lost(true, false, true, None));
+        // Another app took it, or oso's window has it again.
+        assert!(!takes_back_lost(false, false, true, None));
+        assert!(!takes_back_lost(false, false, true, Some(false)));
+        assert!(!takes_back_lost(true, true, true, Some(true)));
+        // A window the person sees keeps it; oso's own window hidden takes none.
+        assert!(!takes_back_lost(true, false, true, Some(true)));
+        assert!(!takes_back_lost(true, false, false, None));
     }
 
     #[test]
