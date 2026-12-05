@@ -348,7 +348,11 @@ fn clean_display_once(raw: &str) -> String {
             CellKind::Text | CellKind::Tab | CellKind::LineBreak | CellKind::Control(_) => {
                 gap = true;
             }
-            CellKind::Invisible(_) | CellKind::PastLimit(_) | CellKind::InvalidByte(_) => {}
+            // `Clusters` gives no placeholder: only a display line with a fold does.
+            CellKind::Invisible(_)
+            | CellKind::PastLimit(_)
+            | CellKind::InvalidByte(_)
+            | CellKind::Placeholder => {}
         }
     }
     out

@@ -17,13 +17,17 @@ record is [ADR 0006](adr/0006-display-model.md).
 
 ```
 Buffer (rope, file content)
-  ↓ FoldMap     hide ranges and show a placeholder ("…")
   ↓ InlayMap    insert or replace text for display only (inlay hints, link descriptions)
   ↓ TabMap      expand tabs to cell columns
+  ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line
   ↓ WrapMap     soft wrap at the window width (off by default)
   ↓ BlockMap    insert blocks between rows, possibly taller than one row
 Display rows
 ```
+
+[ADR 0229](adr/0229-folding.md) moved the FoldMap above the TabMap: the TabMap stays keyed by
+buffer offsets and lines, and the `DisplaySnapshot` joins its pieces of lines and the
+placeholders into display lines.
 
 - Each layer converts positions in both directions in O(log n), using
   summarized trees in the style of Zed's `SumTree`. oso implements its own
@@ -84,13 +88,24 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   edit out to grapheme boundaries, and the clusters of every other chunk stay as they
   were. FoldMap and InlayMap must keep this, or say what an edit changed beyond its
   chunks.
-- FoldMap and InlayMap will go below the TabMap; its items then mirror
-  InlayMap chunks, and a display point then differs from a TabMap point. The
-  WrapMap goes above it, in the window, since its rows depend on the window's
-  width ([ADR 0100](adr/0100-soft-wrap.md)); whose the BlockMap is will be
-  decided when it comes. There are no placeholder layers. Org mode builds the FoldMap, then the
-  InlayMap ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), steps 9 and 12);
-  either may get an ADR of its own.
+- **FoldMap** ([ADR 0229](adr/0229-folding.md)): a buffer's folds, in its `DisplayMap`, a
+  `SumTree` of gaps and the outermost folds, each holding the folds inside it, kept in step with
+  each edit as an Emacs overlay that grows at neither end: text inserted inside a fold is
+  hidden, at either end it shows, and a fold whose text is all deleted is gone.
+  `DisplayMap::fold(range, placeholder)` hides a range and keeps the folds inside it;
+  `unfold` shows the outermost folds it meets and leaves those inside them folded; `folds_in`
+  and `is_folded` go with them. With folds, a `DisplayPoint`'s row is a **display line**: a
+  buffer line with each run of hidden text that starts on it, and the rest of the line the run
+  ends on, joined to it, the run shown as its placeholder's `CellKind::Placeholder` clusters.
+  Columns count the placeholder's cells, and a tab after it goes to the next stop of the display
+  column, as in Emacs. Without folds, a display line is a buffer line. Windows, motion and
+  drawing read folds from ADR 0229's step 9b.
+- InlayMap will go below the TabMap; its items then mirror InlayMap chunks, and a display
+  point then differs from a TabMap point. The WrapMap goes above the FoldMap, in the window,
+  since its rows depend on the window's width ([ADR 0100](adr/0100-soft-wrap.md)); whose the
+  BlockMap is will be decided when it comes. Org mode builds the InlayMap in
+  [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)'s step 12; it may get an ADR
+  of its own.
 
 ## Cell grid
 

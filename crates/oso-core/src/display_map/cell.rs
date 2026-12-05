@@ -67,6 +67,10 @@ pub enum CellKind {
     InvalidByte(u8),
     /// `\n` or `\r\n`. Ends the row and takes no cells.
     LineBreak,
+    /// A character of a fold's placeholder (ADR 0229), drawn as text in the
+    /// `fold-placeholder` face. Its text is the placeholder's, not the buffer's: the
+    /// placeholder stands for the hidden text from its offset to the next cluster's.
+    Placeholder,
 }
 
 /// How the cells of a cluster are drawn.
@@ -282,7 +286,7 @@ impl CellKind {
             Self::Control(c) | Self::Invisible(c) => escape(c),
             Self::PastLimit(c) => Some(Escape::code_point(c)),
             Self::InvalidByte(byte) => Some(Escape::byte(byte)),
-            Self::Text | Self::Tab | Self::LineBreak => None,
+            Self::Text | Self::Tab | Self::LineBreak | Self::Placeholder => None,
         }
     }
 }
