@@ -7,7 +7,7 @@
 use super::super::pieces::MAX_CARRIED;
 use super::super::{Restore, check, export_value as export, generation, parse};
 use super::{Mutation, TYPED, absolute, restore, type_text, visiting};
-use oso_core::buffer::{Buffer, FileStamp, Replacement};
+use oso_core::buffer::{Buffer, ChangedBy, FileStamp, Replacement};
 use oso_core::display_map::TabWidth;
 use oso_core::editor::Editor;
 use oso_core::load::decode_all;
@@ -408,6 +408,40 @@ fn what_waits_for_the_person_is_carried_by_kind_and_an_unknown_kind_holds_every_
     assert!(parse(&bad).unwrap_err().contains("waits_save"));
     let bad = carrying(|state| state["buffers"][1]["waits_save"] = json!([1]));
     assert!(parse(&bad).unwrap_err().contains("waits_save"));
+}
+
+#[test]
+fn who_changed_a_buffer_is_carried_and_an_entry_that_does_not_say_has_no_mark() {
+    let path = absolute("/p/notes.org");
+    let mut editor = visiting(&path, "* a\n");
+    let id = editor.window().buffer();
+    let entry = |editor: &Editor| export(editor, &[], None, None).unwrap()["buffers"][1].clone();
+    assert_eq!(
+        entry(&editor).get("changed_by"),
+        None,
+        "said only when marked"
+    );
+    assert_eq!(
+        parse(&export(&editor, &[], None, None).unwrap())
+            .unwrap()
+            .buffers[1]
+            .changed_by,
+        None
+    );
+    editor
+        .buffer_mut(id)
+        .unwrap()
+        .note_changed_by(ChangedBy::Outside);
+    assert_eq!(entry(&editor)["changed_by"], "outside");
+    editor
+        .buffer_mut(id)
+        .unwrap()
+        .note_changed_by(ChangedBy::Agent);
+    type_text(&mut editor);
+    let carried = parse(&export(&editor, &[], None, None).unwrap()).unwrap();
+    assert_eq!(carried.buffers[1].changed_by, Some(ChangedBy::Agent));
+    let bad = carrying(|state| state["buffers"][1]["changed_by"] = json!("person"));
+    assert!(parse(&bad).unwrap_err().contains("changed_by"));
 }
 
 #[test]

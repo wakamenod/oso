@@ -50,6 +50,7 @@ use crate::channel::wire::MAX_LINE;
 mod allowed;
 mod base64;
 pub mod binary;
+mod changed;
 pub mod coming;
 pub mod fds;
 mod format;
@@ -334,6 +335,8 @@ fn buffer_state(id: BufferId, buffer: &Buffer, items: &mut Vec<Item>) -> Result<
     if buffer.opened_by_agent() {
         entry["opened_by_agent"] = Value::Bool(true);
     }
+    // Also only when someone did (ADR 0228, Q11).
+    changed::export(buffer, &mut entry);
     // What waits for the person, only when something does (ADR 0118, Q8).
     waits::export(buffer, &mut entry);
     // Also only when true (ADR 0100), and of a buffer that comes back.

@@ -1,7 +1,8 @@
 //! Org's tangle in the running app (ADR 0228, step 6): `C-c C-v t` asks once with the targets
 //! listed in a window below, gone with the question, `y` writes them and remembers the set, the same set then asks nothing,
 //! `C-u` tangles one block when only the rest of the file is refused and asks each time, and a
-//! whole file with a refused block writes nothing. Synthetic Org files in a scratch directory,
+//! whole file with a refused block writes nothing. And step 7: the person's save tangles an
+//! approved file, a reload from disk makes it ask again, and a file with no target says nothing. Synthetic Org files in a scratch directory,
 //! a home of the flow's own, and the dev socket's keys standing in for the person's.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the plan, the
@@ -204,4 +205,92 @@ fn a_part_asks_each_time(app: &mut App, scratch: &Scratch, part: &Path, record: 
     let remembered = fs::read_to_string(record).unwrap();
     assert!(remembered.contains("init.org"), "{remembered}");
     assert!(!remembered.contains("part.org"), "{remembered}");
+}
+
+const SAVED: &str = "\
+#+begin_src conf :tangle saved.conf
+key = 1
+#+end_src
+";
+
+/// Types `text` at the end of the block's line in the selected buffer, saves it, and waits for
+/// the echo area to say `said`.
+fn type_and_save(app: &mut App, text: &str, said: &str) -> Value {
+    app.send_keys(&format!("M-< C-n C-e {text} C-x C-s"));
+    app.wait_for(said, |state| echo(state) == said)
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_save_tangles_an_approved_file_and_a_change_on_disk_asks_again() {
+    let scratch = Scratch::new("tangle-save");
+    let home = scratch.path().join("home");
+    fs::create_dir(&home).unwrap();
+    let org = scratch.write("saved.org", SAVED.as_bytes());
+    let notes = scratch.write("notes.org", b"* Notes\n");
+    let config = scratch.write("config.toml", b"");
+    let target = scratch.path().join("saved.conf");
+    let set = [("HOME", home.as_os_str())];
+    let mut app = App::start_with_file_config_and_env(&org, scratch.path(), &config, &set);
+    app.wait_until_ready();
+    app.wait_for("the Org file", |state| {
+        state["buffer"]["name"] == "saved.org" && state["buffer"]["loading"].is_null()
+    });
+
+    // A save before any yes writes nothing, and says which key asks.
+    type_and_save(
+        &mut app,
+        "2",
+        "Not tangled: saved.org's targets need a yes; C-c C-v t asks",
+    );
+    assert!(!target.exists());
+    asked(
+        &mut app,
+        "C-c C-v t",
+        "Tangle saved.org into this file?",
+        "y",
+    );
+    app.wait_for("the tangle", |state| {
+        echo(state) == "Tangled 1 block to 1 file"
+    });
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 12\n");
+
+    // Approved, the person's save tangles what it saved.
+    type_and_save(&mut app, "3", "Tangled 1 block to 1 file");
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 123\n");
+
+    // Text from outside oso: the save writes nothing until the person says yes again.
+    let new = scratch.path().join("saved.org.new");
+    fs::write(&new, SAVED.replace("key = 1", "key = 9")).unwrap();
+    fs::rename(&new, &org).unwrap();
+    app.wait_for("the reload", |state| echo(state) == "Reloaded saved.org");
+    type_and_save(
+        &mut app,
+        "4",
+        "Not tangled: saved.org changed outside oso; C-c C-v t asks",
+    );
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 123\n");
+    asked(
+        &mut app,
+        "C-c C-v t",
+        "saved.org changed outside oso: tangle it into this file?",
+        "y",
+    );
+    app.wait_for("the tangle", |state| {
+        echo(state) == "Tangled 1 block to 1 file"
+    });
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 94\n");
+    type_and_save(&mut app, "5", "Tangled 1 block to 1 file");
+    assert_eq!(fs::read_to_string(&target).unwrap(), "key = 945\n");
+
+    // A file with no target saves as any other, and says nothing more.
+    app.open_file(&notes);
+    app.wait_for("the notes", |state| {
+        state["buffer"]["name"] == "notes.org" && state["buffer"]["loading"].is_null()
+    });
+    app.send_keys("M-> x C-x C-s");
+    app.wait_for("the save", |state| echo(state).starts_with("Wrote "));
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let state = app.state();
+    assert!(echo(&state).starts_with("Wrote "), "{state}");
 }

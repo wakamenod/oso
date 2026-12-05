@@ -115,7 +115,7 @@ impl App {
             UserEvent::DictationLog(text, forgets) => self.show_dictation_log(text, forgets),
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Enghi(done) => self.enghi_done(done),
-            UserEvent::Tangle(done) => self.tangle_done(done),
+            UserEvent::Tangle(done) => self.tangle_done(event_loop, done),
             UserEvent::UsageProbed(probed) => self.usage_probed(probed),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),
@@ -365,6 +365,7 @@ impl App {
     pub(super) fn set_wake(&self, event_loop: &Loop<'_>) {
         let deadlines = [
             self.leaving.next_wake(),
+            self.tangle_exit_deadline(),
             self.flash.next_wake(),
             self.jump_timer.next_wake(),
             self.diagnostic_at_point_deadline(),

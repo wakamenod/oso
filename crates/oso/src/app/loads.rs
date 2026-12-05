@@ -243,8 +243,7 @@ impl App {
         let mut no_baseline = false;
         let redraw = match update {
             LoadUpdate::Snapshot(snapshot) => {
-                let first = buffer.text().is_empty();
-                let done = snapshot.done();
+                let (first, done) = (buffer.text().is_empty(), snapshot.done());
                 buffer.apply_load(*snapshot);
                 let load = &mut self.loads[index];
                 // How long a file that may hold secrets takes says something of its text, so
@@ -274,6 +273,7 @@ impl App {
                 self.editor.loaded(id);
                 if done {
                     self.recent_loaded(id);
+                    self.tangle_opened(id); // As the record of tangles knew it (ADR 0228).
                 }
                 old_end.is_some_and(|end| reaches_offset(&self.editor, id, end))
             }

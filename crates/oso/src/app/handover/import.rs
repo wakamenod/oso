@@ -141,6 +141,7 @@ impl App {
             .count();
         for (entry, carried) in std::mem::take(&mut state.buffers).into_iter().zip(carried) {
             let (opened_by_agent, wraps, waits) = (entry.opened_by_agent, entry.wraps, entry.waits);
+            let changed_by = entry.changed_by;
             if let Some(listing) = entry.listing {
                 named.push(self.listing_handed_over(listing, &mut added));
                 continue;
@@ -191,6 +192,10 @@ impl App {
                 // Its saves still ask the person, as before the restart (ADR 0085).
                 if opened_by_agent && let Some(buffer) = self.editor.buffer_mut(buffer) {
                     buffer.mark_opened_by_agent();
+                }
+                // An Org file still asks before it tangles again (ADR 0228, Q11).
+                if let (Some(by), Some(buffer)) = (changed_by, self.editor.buffer_mut(buffer)) {
+                    buffer.note_changed_by(by);
                 }
                 // What waited for the person still does: a restart lets nothing go (ADR 0118).
                 if let Some(buffer) = self.editor.buffer_mut(buffer) {

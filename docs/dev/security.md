@@ -907,6 +907,22 @@ shown, boxed or escaped.
   strict, as undo can bring back what was read under the old one. Neither a load nor a
   reload logs a file's size. The watcher only looks at visited paths and never opens a file
   ([ADR 0083](adr/0083-reloading-files-changed-on-disk.md)).
+- Org's tangle ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), steps 6
+  and 7) writes the files an Org file's blocks name, anywhere the person may write, oso's
+  configuration directory included, from `C-c C-v t` (`Person`; no agent tool runs it) and
+  after the person's own saves of `.org` files, never the agent channel's, an emergency copy
+  or a save carried over a restart. Opening an Org file runs nothing. The first tangle of a
+  file asks once, with every target listed in a window withheld from agents, and its `y`
+  keeps the file's canonical path, its target set and its stamp in `org/tangle-files` in the
+  state directory (mode `0600`, at most 1,000 files, 256 targets each and 256 KiB read,
+  written whole through a `.part`, never replaced when unreadable, never opened, changed or
+  saved through the channel, by any name a link gives it, withheld from agents); a path with
+  a tab or a line break is never kept. It asks again when the set changes, when an agent
+  changed the buffer, or when the buffer read text from outside oso (a reload, or the file
+  opened with a stamp other than the one kept), and a save then writes nothing and says why.
+  A refusal comes before any question, and the plan and the writes run on a thread of their
+  own. A process of the same user, an agent's shell among them, can write the record, and
+  with it the file's stamp, as it can `browser/agent-sites`.
 - Dev state handoff for hot reload goes process-to-process in memory, never
   through files. Dev screenshots are the only dev-only files; see
   [Development](#development-t9).

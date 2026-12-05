@@ -5,6 +5,9 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
+
+use oso_core::buffer::FileStamp;
 
 use super::{
     Job, MOST_FILES, MOST_PATH, MOST_TARGETS, Record, Remembered, apply, parse, read, text,
@@ -19,6 +22,7 @@ fn record(file: &str, targets: &[&str]) -> Record {
     Record {
         file: PathBuf::from(file),
         targets: paths(targets),
+        stamp: None,
     }
 }
 
@@ -46,6 +50,69 @@ fn records_go_to_the_file_and_back() {
         "/a/init.org\n\t/a/.zshrc\n\t/b/x.toml\n/a/notes.org\n"
     );
     assert_eq!(parse(text.as_bytes()), records);
+}
+
+#[test]
+fn a_stamp_goes_after_the_org_file_and_back_and_one_it_cannot_read_is_none() {
+    let at = |seconds, nanos| SystemTime::UNIX_EPOCH + Duration::new(seconds, nanos);
+    let stamped = |identity| Record {
+        stamp: Some(FileStamp {
+            modified: at(1_765_000_000, 5),
+            len: 42,
+            mode: 0,
+            identity,
+        }),
+        ..record("/a/init.org", &["/a/.zshrc"])
+    };
+    let records = [stamped(Some((16_777_232, 99))), {
+        let mut other = stamped(None);
+        other.file = PathBuf::from("/a/other.org");
+        other
+    }];
+    let text = text(&records);
+    assert_eq!(
+        text,
+        "/a/init.org\t1765000000.000000005 42 16777232:99\n\t/a/.zshrc\n\
+         /a/other.org\t1765000000.000000005 42 -\n\t/a/.zshrc\n"
+    );
+    assert_eq!(parse(text.as_bytes()), records);
+    // Step 6's records, and stamps it cannot read, keep the record with no stamp.
+    for line in [
+        "/a/init.org",
+        "/a/init.org\t",
+        "/a/init.org\t1765000000.5 42 -",
+        "/a/init.org\t1765000000.000000005 42",
+        "/a/init.org\t1765000000.000000005 42 - more",
+        "/a/init.org\t1765000000.000000005 x -",
+        "/a/init.org\t1765000000.000000005 42 1:x",
+    ] {
+        let read = parse(format!("{line}\n\t/a/.zshrc\n").as_bytes());
+        assert_eq!(read, [record("/a/init.org", &["/a/.zshrc"])], "{line:?}");
+    }
+    // A path with a tab or a line break is never kept, so neither part passes for the other.
+    let mut remembered = Remembered::default();
+    for bad in ["/a/x\t1 2 -.org", "/a/x\n\t/b.org"] {
+        assert!(!remembered.remember(Path::new(bad), &[], None), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_kept_file_takes_a_new_stamp_and_one_not_kept_none() {
+    let mut remembered = Remembered::default();
+    let stamp = FileStamp {
+        modified: SystemTime::UNIX_EPOCH + Duration::from_secs(9),
+        len: 1,
+        mode: 0,
+        identity: None,
+    };
+    let org = Path::new("/a/one.org");
+    remembered.restamp(org, stamp);
+    assert_eq!(remembered.stamp(org), None, "not kept");
+    assert!(remembered.remember(org, &paths(&["/x"]), None));
+    assert_eq!(remembered.stamp(org), None);
+    remembered.restamp(org, stamp);
+    assert_eq!(remembered.stamp(org), Some(stamp));
+    assert_eq!(remembered.targets(org), Some(&paths(&["/x"])[..]));
 }
 
 #[test]
@@ -77,19 +144,19 @@ fn paths_it_cannot_keep_are_never_remembered() {
     let long = format!("/{}", "a".repeat(MOST_PATH));
     for bad in ["/a/b\nc.org", "/a/b\tc.org", "relative.org", long.as_str()] {
         assert!(
-            !remembered.remember(Path::new(bad), &paths(&["/x"])),
+            !remembered.remember(Path::new(bad), &paths(&["/x"]), None),
             "{bad:?}"
         );
         assert!(
-            !remembered.remember(Path::new("/a/ok.org"), &paths(&[bad])),
+            !remembered.remember(Path::new("/a/ok.org"), &paths(&[bad]), None),
             "{bad:?}"
         );
     }
     let many: Vec<PathBuf> = (0..=MOST_TARGETS)
         .map(|n| PathBuf::from(format!("/t/{n}")))
         .collect();
-    assert!(!remembered.remember(Path::new("/a/ok.org"), &many));
-    assert!(remembered.remember(Path::new("/a/ok.org"), &many[..MOST_TARGETS]));
+    assert!(!remembered.remember(Path::new("/a/ok.org"), &many, None));
+    assert!(remembered.remember(Path::new("/a/ok.org"), &many[..MOST_TARGETS], None));
     assert_eq!(
         remembered
             .targets(Path::new("/a/ok.org"))
@@ -101,7 +168,7 @@ fn paths_it_cannot_keep_are_never_remembered() {
         use std::ffi::OsStr;
         use std::os::unix::ffi::OsStrExt;
         let not_utf8 = Path::new(OsStr::from_bytes(b"/a/\xff.org"));
-        assert!(!remembered.remember(not_utf8, &paths(&["/x"])));
+        assert!(!remembered.remember(not_utf8, &paths(&["/x"]), None));
     }
 }
 
@@ -109,7 +176,7 @@ fn paths_it_cannot_keep_are_never_remembered() {
 fn the_oldest_file_goes_past_the_most() {
     let mut remembered = Remembered::start(None, || {});
     for n in 0..=MOST_FILES {
-        assert!(remembered.remember(Path::new(&format!("/o/{n}.org")), &[]));
+        assert!(remembered.remember(Path::new(&format!("/o/{n}.org")), &[], None));
     }
     assert_eq!(remembered.files().count(), MOST_FILES);
     assert!(remembered.targets(Path::new("/o/0.org")).is_none());
@@ -130,10 +197,10 @@ fn a_file_is_remembered_and_forgotten_here_without_a_file() {
     let mut remembered = Remembered::start(None, || {});
     assert!(remembered.ready());
     let org = Path::new("/a/init.org");
-    assert!(remembered.remember(org, &paths(&["/a/x"])));
+    assert!(remembered.remember(org, &paths(&["/a/x"]), None));
     assert_eq!(remembered.targets(org), Some(paths(&["/a/x"]).as_slice()));
     // A changed set replaces the old.
-    assert!(remembered.remember(org, &paths(&["/a/x", "/a/y"])));
+    assert!(remembered.remember(org, &paths(&["/a/x", "/a/y"]), None));
     assert_eq!(remembered.targets(org).map(<[PathBuf]>::len), Some(2));
     assert!(remembered.forget(org));
     assert!(!remembered.forget(org));
@@ -185,7 +252,7 @@ fn a_file_that_cannot_be_read_is_never_replaced() {
         .unwrap();
     remembered.take_read();
     assert!(remembered.ready());
-    assert!(remembered.remember(Path::new("/a/one.org"), &paths(&["/x"])));
+    assert!(remembered.remember(Path::new("/a/one.org"), &paths(&["/x"]), None));
     drop(remembered);
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert_eq!(fs::read_to_string(&file).unwrap(), big);
@@ -203,7 +270,7 @@ fn what_the_thread_read_comes_under_what_was_kept_since() {
         let _ = woke_tx.send(());
     });
     // Kept before the read was taken in.
-    assert!(remembered.remember(Path::new("/a/one.org"), &paths(&["/new"])));
+    assert!(remembered.remember(Path::new("/a/one.org"), &paths(&["/new"]), None));
     woke.recv_timeout(std::time::Duration::from_secs(10))
         .unwrap();
     remembered.take_read();
