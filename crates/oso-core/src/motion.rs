@@ -53,7 +53,7 @@ impl Edge {
 /// all its cursors and its count, but for word motion at several cursors, which has
 /// [`MAX_CURSORS_WALK`]. Bytes, not clusters: a cluster can hold many
 /// characters, and the cost per byte stays about the same.
-const MAX_COMMAND_WALK: usize = 1 << 22;
+pub(crate) const MAX_COMMAND_WALK: usize = 1 << 22;
 
 /// What one command at several cursors may read, across all of them: about 7 ms at the
 /// slowest bytes word motion reads, about 80 KB a millisecond, so that a key at many
