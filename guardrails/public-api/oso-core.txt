@@ -12,6 +12,18 @@ impl core::fmt::Debug for oso_core::buffer::Acted
 pub fn oso_core::buffer::Acted::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::buffer::Acted
 impl core::marker::StructuralPartialEq for oso_core::buffer::Acted
+pub enum oso_core::buffer::ChangedBy
+pub oso_core::buffer::ChangedBy::Agent
+pub oso_core::buffer::ChangedBy::Outside
+impl core::clone::Clone for oso_core::buffer::ChangedBy
+pub fn oso_core::buffer::ChangedBy::clone(&self) -> oso_core::buffer::ChangedBy
+impl core::cmp::Eq for oso_core::buffer::ChangedBy
+impl core::cmp::PartialEq for oso_core::buffer::ChangedBy
+pub fn oso_core::buffer::ChangedBy::eq(&self, &oso_core::buffer::ChangedBy) -> bool
+impl core::fmt::Debug for oso_core::buffer::ChangedBy
+pub fn oso_core::buffer::ChangedBy::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::buffer::ChangedBy
+impl core::marker::StructuralPartialEq for oso_core::buffer::ChangedBy
 pub enum oso_core::buffer::DiskState
 pub oso_core::buffer::DiskState::File(oso_core::buffer::FileStamp)
 pub oso_core::buffer::DiskState::Gone
@@ -239,11 +251,14 @@ impl core::marker::StructuralPartialEq for oso_core::buffer::Baseline
 pub struct oso_core::buffer::Buffer
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::agent_pending(&self) -> bool
+pub fn oso_core::buffer::Buffer::changed_by(&self) -> core::option::Option<oso_core::buffer::ChangedBy>
+pub fn oso_core::buffer::Buffer::forget_changed_by(&mut self)
 pub fn oso_core::buffer::Buffer::judge_name(&std::path::Path) -> oso_core::buffer::Verdict
 pub fn oso_core::buffer::Buffer::keep_from_agent_changes(&mut self)
 pub fn oso_core::buffer::Buffer::kept_from_agent_changes(&self) -> bool
 pub fn oso_core::buffer::Buffer::mark_opened_by_agent(&mut self)
 pub fn oso_core::buffer::Buffer::name_may_hold_secrets(&std::path::Path) -> bool
+pub fn oso_core::buffer::Buffer::note_changed_by(&mut self, oso_core::buffer::ChangedBy)
 pub fn oso_core::buffer::Buffer::opened_by_agent(&self) -> bool
 pub fn oso_core::buffer::Buffer::set_agent_pending(&mut self, bool)
 pub fn oso_core::buffer::Buffer::set_withheld_from_agents(&mut self, bool)

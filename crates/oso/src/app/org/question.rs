@@ -4,7 +4,8 @@
 //! where Emacs lists them when there is no room, and gone with the question, the windows as
 //! they were. When the set changed since the person's
 //! last yes, each path new since is marked `+`. When only the part of the file asked for can
-//! tangle, its first row says why the rest cannot, and that the yes is not remembered.
+//! tangle, its first row says why the rest cannot, and that the yes is not remembered. When an
+//! agent, or something outside oso, changed the file since, the question says so first.
 //!
 //! Must not depend on: the thread or the record; the caller gives the plan and the set the
 //! person said yes to before.
@@ -12,7 +13,7 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-use oso_core::buffer::{BufferId, Mode};
+use oso_core::buffer::{BufferId, ChangedBy, Mode};
 use oso_core::editor::{Editor, PopUp};
 use oso_core::minibuffer::PromptId;
 
@@ -37,7 +38,8 @@ impl Asking {
     }
 }
 
-/// The question's text for `planned`.
+/// The question's text for `planned`, which says first who other than the person changed the
+/// file since its last yes (ADR 0228, Q11).
 pub(super) fn label(planned: &Planned) -> String {
     let part = if planned.partial.is_some() {
         "part of "
@@ -48,7 +50,14 @@ pub(super) fn label(planned: &Planned) -> String {
         1 => "this file".to_owned(),
         n => format!("these {n} files"),
     };
-    format!("Tangle {part}{} into {into}?", planned.name)
+    let name = &planned.name;
+    match planned.changed_by {
+        None => format!("Tangle {part}{name} into {into}?"),
+        Some(ChangedBy::Agent) => format!("An agent changed {name}: tangle {part}it into {into}?"),
+        Some(ChangedBy::Outside) => {
+            format!("{name} changed outside oso: tangle {part}it into {into}?")
+        }
+    }
 }
 
 /// The list's text for `planned`: why the rest cannot tangle, if only a part can, then a row

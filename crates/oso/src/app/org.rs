@@ -18,17 +18,20 @@
 //!   written, and buffers visiting them read them again by ADR 0083's rules.
 //! - The echo area says how it went (`report`), and `*Tangle*` lists each target of the latest
 //!   run.
+//! - A buffer an agent or something outside oso changed since its last yes asks again
+//!   (ADR 0228, Q11), and each `.org` file the person saves tangles after the save (`saved`).
 
 mod question;
 mod remembered;
 mod report;
+mod saved;
 pub(super) mod work;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::Sender;
 
-use oso_core::buffer::{BufferId, Mode};
+use oso_core::buffer::{BufferId, ChangedBy, Mode};
 use oso_core::complete::Candidate;
 use oso_core::editor::{CompletionStyle, TangleRequest};
 use oso_core::org::tangle::{Scope, Target};
@@ -44,8 +47,22 @@ pub(super) struct Tangle {
     remembered: remembered::Remembered,
     /// The thread's jobs, once one was sent.
     jobs: Option<Sender<Job>>,
-    /// The number of the latest tangle asked: what an older one found is dropped.
+    /// The number of the latest tangle the command asked: what an older one found is dropped.
     number: u64,
+    /// The number the latest job of either the command or a save took.
+    last: u64,
+    /// The buffer the command's latest tangle was asked of, and how it was then.
+    asked: Option<Asked>,
+    /// What a save after which an Org file tangles needs, from its start to its end, by buffer.
+    saving: std::collections::HashMap<BufferId, saved::Saving>,
+    /// The tangles saves started and not yet ended, by number, with who changed the text saved.
+    after_saves: std::collections::HashMap<u64, Option<ChangedBy>>,
+    /// Saves' plans that wait for the record to be read.
+    saves_waiting: Vec<Planned>,
+    /// The Org files opened before the record was read, which are judged once it is.
+    unjudged: Vec<saved::Opened>,
+    /// When an exit that waits for the tangles saves started goes anyway.
+    exit_held: Option<std::time::Instant>,
     /// A plan that waits for the record to be read.
     waiting: Option<Box<Planned>>,
     /// The question open, and the plan it asks about.
@@ -75,6 +92,23 @@ impl Tangle {
     }
 }
 
+/// The buffer the command's tangle was asked of, who other than the person changed it then,
+/// and its revision then: its yes vouches for that text and no later one.
+#[derive(Clone, Copy, Debug)]
+struct Asked {
+    buffer: BufferId,
+    changed_by: Option<ChangedBy>,
+    revision: u64,
+}
+
+impl Tangle {
+    /// The number of the next job.
+    fn next_number(&mut self) -> u64 {
+        self.last += 1;
+        self.last
+    }
+}
+
 impl App {
     /// Carries out what the tangle commands asked since the last event, then closes a question
     /// answered `n` or taken away.
@@ -98,23 +132,40 @@ impl App {
     }
 
     /// The thread found something.
-    pub(super) fn tangle_done(&mut self, done: Done) {
+    pub(super) fn tangle_done(&mut self, event_loop: &super::shell::Loop<'_>, done: Done) {
         match done {
             Done::Read => {
                 self.tangle.remembered.take_read();
+                self.judge_unjudged();
                 if let Some(planned) = self.tangle.waiting.take() {
                     self.tangle_planned(planned);
                 }
+                for planned in std::mem::take(&mut self.tangle.saves_waiting) {
+                    self.save_planned(Box::new(planned));
+                }
+            }
+            Done::Planned(planned) if self.tangle.after_saves.contains_key(&planned.number) => {
+                self.save_planned(planned);
             }
             Done::Planned(planned) if planned.number == self.tangle.number => {
                 self.tangle_planned(planned);
             }
+            Done::Said { number, said } if self.tangle.after_saves.remove(&number).is_some() => {
+                self.editor.message(said);
+            }
             Done::Said { number, said } if number == self.tangle.number => {
                 self.editor.message(said);
             }
-            Done::Written { name, rows, .. } => self.tangle_written(&name, &rows),
+            Done::Untangled { number } => {
+                self.tangle.after_saves.remove(&number);
+            }
+            Done::Written { number, name, rows } => {
+                self.tangle.after_saves.remove(&number);
+                self.tangle_written(&name, &rows);
+            }
             Done::Planned(_) | Done::Said { .. } => {}
         }
+        self.exit_after_tangles(event_loop);
         self.request_redraw();
     }
 
@@ -128,8 +179,14 @@ impl App {
         };
         let source = std::path::absolute(source).unwrap_or_else(|_| source.to_path_buf());
         let text = shown.text().clone();
+        let asked = Asked {
+            buffer,
+            changed_by: shown.changed_by(),
+            revision: shown.revision(),
+        };
         // A tangle asked again replaces one not yet answered.
-        self.tangle.number += 1;
+        self.tangle.number = self.tangle.next_number();
+        self.tangle.asked = Some(asked);
         self.tangle.waiting = None;
         let asking = self.tangle.asking.take();
         question::close(&mut self.editor, asking);
@@ -138,6 +195,7 @@ impl App {
             text,
             source,
             scope,
+            quiet: false,
         };
         self.send_tangle(job);
     }
@@ -155,15 +213,19 @@ impl App {
         }
     }
 
-    /// A plan came: written at once if its set is the one the person said yes to, else asked
-    /// about. One that comes before the record was read waits for it.
-    fn tangle_planned(&mut self, planned: Box<Planned>) {
+    /// A plan came: written at once if its set is the one the person said yes to and no one
+    /// else changed the buffer since, else asked about. One that comes before the record was
+    /// read waits for it.
+    fn tangle_planned(&mut self, mut planned: Box<Planned>) {
         if !self.tangle.remembered.ready() {
             self.tangle.waiting = Some(planned);
             return;
         }
+        planned.changed_by = self.tangle.asked.and_then(|asked| asked.changed_by);
         let before = match next(&self.tangle.remembered, &planned) {
             Next::Ask(before) => before,
+            // The same set, after someone else changed the buffer: asked, with nothing new.
+            Next::Write if planned.changed_by.is_some() => Some(planned.set.paths().to_vec()),
             Next::Write => {
                 let Planned {
                     number,
@@ -195,11 +257,24 @@ impl App {
         if planned.number != self.tangle.number {
             return;
         }
-        if remember_yes(&mut self.tangle.remembered, &planned) == Some(false) {
-            self.editor.message(format!(
+        let asked = self.tangle.asked.take();
+        let stamp = (asked.and_then(|asked| self.editor.buffer(asked.buffer)))
+            .and_then(|buffer| buffer.baseline()?.file);
+        match remember_yes(&mut self.tangle.remembered, &planned, stamp) {
+            Some(false) => self.editor.message(format!(
                 "{}'s targets cannot be remembered, so its next tangle asks again",
                 planned.name
-            ));
+            )),
+            // The person vouched for the text they saw: the mark goes, unless it changed since.
+            Some(true) => {
+                if let Some(asked) = asked
+                    && let Some(buffer) = self.editor.buffer_mut(asked.buffer)
+                    && buffer.revision() == asked.revision
+                {
+                    buffer.forget_changed_by();
+                }
+            }
+            None => {}
         }
         let Planned {
             number,
@@ -333,14 +408,19 @@ fn next(remembered: &remembered::Remembered, planned: &Planned) -> Next {
     }
 }
 
-/// Remembers the set of `planned`, which the person said yes to: whether it was, or `None`
-/// when only a part of its file could tangle, whose yes is never remembered.
-fn remember_yes(remembered: &mut remembered::Remembered, planned: &Planned) -> Option<bool> {
+/// Remembers the set of `planned`, which the person said yes to, with its file's `stamp`:
+/// whether it was, or `None` when only a part of its file could tangle, whose yes is never
+/// remembered.
+fn remember_yes(
+    remembered: &mut remembered::Remembered,
+    planned: &Planned,
+    stamp: Option<oso_core::buffer::FileStamp>,
+) -> Option<bool> {
     if planned.partial.is_some() {
         return None;
     }
     let kept = (planned.canonical.as_deref())
-        .is_some_and(|file| remembered.remember(file, planned.set.paths()));
+        .is_some_and(|file| remembered.remember(file, planned.set.paths(), stamp));
     Some(kept)
 }
 

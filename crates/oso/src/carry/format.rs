@@ -11,7 +11,7 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use oso_core::buffer::{Baseline, FileFacts, FileStamp};
+use oso_core::buffer::{Baseline, ChangedBy, FileFacts, FileStamp};
 use oso_core::decode::{FileInfo, LineEnding};
 use oso_core::key::{KeyPress, KeySequence};
 use oso_core::kill;
@@ -134,6 +134,9 @@ pub struct BufferEntry {
     pub path: Option<PathBuf>,
     pub carried: Option<Carried>,
     pub opened_by_agent: bool,
+    /// Who other than the person changed its text since the person vouched for it (ADR 0228,
+    /// Q11), said as `"agent"` or `"outside"` only when someone did.
+    pub changed_by: Option<ChangedBy>,
     /// What an agent's open and save left waiting for the person (ADR 0118), said only when
     /// something waits.
     pub waits: super::waits::Carried,
@@ -441,6 +444,7 @@ fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String>
         Some(Value::Bool(opened)) => *opened,
         Some(_) => return Err("a buffer's opened_by_agent is not true or false".into()),
     };
+    let changed_by = super::changed::parse(entry)?;
     let waits = super::waits::parse(entry)?;
     let wraps = match entry.get("wraps") {
         None => false,
@@ -468,6 +472,7 @@ fn parse_buffer(entry: &Value, items: &mut Items) -> Result<BufferEntry, String>
         path,
         carried,
         opened_by_agent,
+        changed_by,
         waits,
         wraps,
         terminal,

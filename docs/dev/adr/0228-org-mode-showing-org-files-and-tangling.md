@@ -740,8 +740,58 @@ Approved through the orchestrator (2026-12-05).
   `Editor::request_tangle` and `Editor::take_tangle_requests`, the way a command asks the host;
   `Plan::rest_refused`; `editor::PopUp` with `Editor::pop_up_below(buffer, rows)` and
   `Editor::close_pop_up`, the question's window.
-- **Not in this step:** the re-asks after an agent's edit or a change outside oso, which come
-  with step 7; until then the command asks only for a new or changed set.
+- **Not in this step:** the re-asks after an agent's edit or a change outside oso, which came
+  with step 7 (below).
+
+#### Step 7 as built: tangle after the person's saves
+
+Planned through the orchestrator and approved (2026-12-06), as it fills in the author's Q11.
+
+- **Which saves.** A save tangles when the person started it and it wrote the Org file: `C-x
+  C-s`, `C-x s`, the exit guard's saves and `C-x C-w`, under the new name. The host already
+  records who started each save: the agent channel's saves, and those a `y` to an agent's
+  question let go, are the agent's, and a save carried over a restart, whose start this instance
+  never saw, counts as the agent's too. Emergency copies never pass through the saver. A save
+  with nothing to write tangles nothing, as Emacs runs no `after-save-hook` then.
+- **What is planned** is the text saved, kept from the save's start (a rope's clone), with who
+  else had changed the buffer then; the save never waits for the tangle, and its result follows
+  the save's own message. A file with no target says nothing; a refusal says `Tangle refused:
+  …` as the command does; an approved set no one else changed is written and reported in the
+  echo area and `*Tangle*`. Otherwise nothing is written and the echo area says why, an agent's
+  change first, then one from outside oso, then a set that needs a yes (9's three messages).
+  While the command's question is open, a save's tangle says `Not tangled: a tangle question is
+  open; C-c C-v t asks`; another prompt, as `C-x s`'s own, does not stop it, as it asks nothing.
+- **The exit waits** for the tangles its saves started, planned and written, at most as long as
+  it waits for a save (`FINISH_TIMEOUT`), as Emacs tangles before `kill-emacs`; past that it goes,
+  and the log says so.
+- **Who changed a buffer** is a mark on it, `buffer::ChangedBy` (`Agent` or `Outside`), read by
+  `Buffer::changed_by`, set by `Buffer::note_changed_by` and cleared by
+  `Buffer::forget_changed_by`; the agent's is kept over the outside's. `Editor::for_agent`
+  marks each buffer visiting a file whose revision its work changed: every command the channel
+  runs, and the one a `y` to its question runs; an agent's undo that goes on over several slices
+  is marked by its first. The person's typing never runs there. The restart's handover carries
+  the mark as `"changed_by": "agent"` or `"outside"`, said only when set.
+- **Text from outside oso** is marked two ways. A reload or revert that brought other text (not
+  one that found the same) marks the buffer. And the record keeps, after the Org file's path and
+  a tab, the file's stamp as oso last saved or read it unmarked: its time in nanoseconds, its
+  length, and its device and inode where the system has them. An Org file the record keeps,
+  opened with another stamp, or with none kept, as step 6's records have none, is marked, by
+  `FileStamp::same_file`, as ADR 0083 tells a changed file; the mode does not count. A stamp
+  rather than a digest: the only SHA-256 in the tree is the browser's, on macOS, and a fast hash
+  could be matched on purpose by whoever writes an upstream copy of the file; a stamp asks once
+  more after a sync or `touch` that rewrites the same text, or a save in another oso instance.
+  No path kept holds a tab or a line break, so a stamp cannot pass for a path, nor a path for a
+  stamp. A stamp the record cannot read is none, and its file is marked once.
+- **The stamp kept** is the person's save's, when no one else had changed the buffer at its
+  start, whether it tangled or not; and the file's as last read or saved when the person says
+  `y` to the command's question. A marked buffer's save keeps none, so the next open of that
+  file is marked again: an agent's change outlives a restart as a change outside oso.
+- **The command's question** asks a marked buffer even when its set is remembered, nothing
+  marked new, and says why first: `An agent changed FILE: tangle it into these N files?` or
+  `FILE changed outside oso: tangle it into …`. Its `y` clears the mark, unless the buffer
+  changed since the tangle was asked; a yes for a part alone, never remembered, leaves it.
+- **Public items** beyond the list above: `buffer::ChangedBy` with `Buffer::changed_by`,
+  `Buffer::note_changed_by` and `Buffer::forget_changed_by`.
 
 ### Steps
 

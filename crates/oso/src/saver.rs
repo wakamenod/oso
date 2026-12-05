@@ -63,7 +63,7 @@ mod temporary;
 use attributes::kept_mode;
 use attributes::{Made, attributes_moved, keep_mode, keep_owner};
 pub use configuration::spawn_for_agent;
-pub use leaving::{AfterSave, Agreement, AgreementCell, Leaving};
+pub use leaving::{AfterSave, Agreement, AgreementCell, FINISH_TIMEOUT, Leaving};
 pub use report::apply;
 #[cfg(all(test, unix))]
 use temporary::{TEMPORARY_PREFIX, open_new};

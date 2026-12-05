@@ -16,7 +16,7 @@ use oso_core::editor::Editor;
 /// is long enough for many gigabytes on a slow disk, and abandoning a save that is
 /// getting somewhere is the worse mistake: a process with no window costs little. A
 /// save that hangs past it (a stuck network file system) cannot keep it for good.
-const FINISH_TIMEOUT: Duration = Duration::from_secs(600);
+pub const FINISH_TIMEOUT: Duration = Duration::from_secs(600);
 
 /// How long the end of the session waits for running saves, then lets it go: far below what
 /// macOS allows an app, so that oso never holds up a logout for long (ADR 0077). A save not

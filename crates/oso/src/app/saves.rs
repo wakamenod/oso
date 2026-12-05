@@ -52,6 +52,8 @@ impl App {
         for job in self.editor.take_save_jobs() {
             let started = Instant::now();
             let (buffer, path) = (job.buffer, job.path.clone());
+            // An Org file the person saves tangles after it (ADR 0228, step 7).
+            let saving = (!for_agent).then(|| self.tangle_saving(buffer, &job.text));
             let waker = self.waker.clone();
             // It fails only once the event loop is gone, past the time limit.
             let report = move |report| {
@@ -71,6 +73,9 @@ impl App {
                         Acted::Person
                     };
                     self.starting.save_started(buffer, by);
+                    if let Some(saving) = saving.flatten() {
+                        self.tangle_save_started(buffer, saving);
+                    }
                     started_saves.push(buffer);
                 }
                 Err(e) => {
@@ -88,7 +93,8 @@ impl App {
     /// mean going, or coming back.
     pub(super) fn save_ended(&mut self, event_loop: &Loop<'_>, report: SaveReport) {
         let failed = report.failed();
-        let (buffer, confirmed) = (report.buffer(), report.reached_the_disk());
+        let (buffer, confirmed, wrote) =
+            (report.buffer(), report.reached_the_disk(), report.wrote());
         // What the save starts is settled first, so that the agent's reply says what waits.
         let by = self.save_starts(buffer, failed, report.elsewhere());
         self.agent_save_ended(&report);
@@ -101,6 +107,8 @@ impl App {
         }
         // After the saver's own message, which a review's revert says more than (ADR 0122).
         self.review_save_ended(buffer, !failed);
+        // An Org file the person saved tangles, its message after the save's (ADR 0228).
+        self.tangle_after_save(buffer, by, wrote);
         // A review of the file's project is stale (ADR 0122, step 4).
         if !failed && let Some(path) = self.editor.buffer(buffer).and_then(|shown| shown.path()) {
             let path = path.to_path_buf();
@@ -208,8 +216,16 @@ impl App {
         }
     }
 
-    /// Ends the event loop, as this instance has agreed to, so that nothing is written.
-    fn go(&mut self, event_loop: &Loop<'_>) {
+    /// Ends the event loop, as this instance has agreed to, so that nothing is written: once
+    /// the tangles the person's saves started have ended (ADR 0228, step 7).
+    pub(super) fn go(&mut self, event_loop: &Loop<'_>) {
+        if self.tangles_hold_exit() {
+            if let Some(view) = &self.view {
+                view.window.set_visible(false);
+            }
+            self.set_wake(event_loop);
+            return;
+        }
         // An end of the session the OS holds for an answer goes with this one.
         if self.leaving.take_session_end() {
             event_loop.answer_quit(true);
@@ -253,12 +269,13 @@ impl App {
     /// Whether this instance has agreed to go. Nothing that could still be lost with the
     /// process may be accepted from then on.
     pub(super) fn is_leaving(&self, event_loop: &Loop<'_>) -> bool {
-        event_loop.exiting() || self.leaving.is_under_way()
+        event_loop.exiting() || self.leaving.is_under_way() || self.tangle_exit_deadline().is_some()
     }
 
     /// Acts on a save that has held an exit for too long.
     pub(super) fn check_leaving(&mut self, event_loop: &Loop<'_>) {
         self.answer_session_end(event_loop);
+        self.exit_after_tangles(event_loop);
         match self.leaving.check_deadline(&self.editor, Instant::now()) {
             None | Some(AfterSave::KeepWaiting) => {}
             Some(AfterSave::Exit) => {
