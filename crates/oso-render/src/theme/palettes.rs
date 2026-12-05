@@ -5,6 +5,9 @@
 
 use super::{Color, rgb, rgba};
 
+mod org;
+use org::{DARK_ORG_LEVELS, DUSK_ORG_LEVELS, LIGHT_ORG_LEVELS, org_level};
+
 /// The names of a palette's colours. A face map refers to these, and each theme's palette
 /// gives every one a colour (ADR 0027's two layers).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -160,6 +163,12 @@ pub(super) enum Name {
     /// a line no commit has. A dark theme's colours, at 4.5:1 on the background and the
     /// current line's band; a light theme's text.
     AgeFg(u8),
+    /// An Org heading's title at level `n`, 2 to 8 (ADR 0228): level 1 is the text's colour,
+    /// in bold. The terminal's hues in the order Org gives its level faces, yellow, blue,
+    /// magenta, green, red and cyan, then a bright magenta, or in dusk a bright yellow, where the
+    /// magenta would be level 4's; each made just dark (or light) enough to be read as
+    /// highlighted text is, at 7:1 on the background.
+    OrgLevel(u8),
     /// The fill of an annotation's row in the age `n`: a light theme's pale colours, at the
     /// fills' step from the background; a dark theme's background, which is not drawn.
     AgeBg(u8),
@@ -344,6 +353,7 @@ pub(super) fn dark(name: Name) -> Color {
         FgIconOther => rgb(0xb9bfce),
         BgIconOther => rgb(0x272a33),
         Terminal(n) => terminal(&DARK_TERMINAL, n),
+        OrgLevel(n) => org_level(&DARK_ORG_LEVELS, n),
         AgeFg(n) => age(&DARK_AGES, n),
         AgeBg(_) => dark(BgMain),
     }
@@ -458,6 +468,7 @@ pub(super) fn light(name: Name) -> Color {
         FgIconOther => rgb(0x4a5060),
         BgIconOther => rgb(0xe4e6ec),
         Terminal(n) => terminal(&LIGHT_TERMINAL, n),
+        OrgLevel(n) => org_level(&LIGHT_ORG_LEVELS, n),
         AgeFg(_) => light(FgMain),
         AgeBg(n) => age(&LIGHT_AGES, n),
     }
@@ -574,6 +585,7 @@ pub(super) fn dusk(name: Name) -> Color {
         FgIconOther => rgb(0xd8dbe6),
         BgIconOther => rgb(0x2b2d36),
         Terminal(n) => terminal(&DUSK_TERMINAL, n),
+        OrgLevel(n) => org_level(&DUSK_ORG_LEVELS, n),
         AgeFg(n) => age(&DUSK_AGES, n),
         AgeBg(_) => dusk(BgMain),
     }

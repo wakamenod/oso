@@ -48,3 +48,34 @@ fn a_rust_file_is_drawn_in_colour_while_font_lock_is_on() {
         assert_eq!(app.screenshot().differs_in(coloured, text), 0);
     }
 }
+
+/// A synthetic Org file: a title, a heading with a drawer, markup and a src block.
+const ORG: &str = "#+title: Notes\n* Inbox :work:\n:PROPERTIES:\n:ID: 42\n:END:\n\
+                   ** TODO Read *this* /now/\n#+begin_src sh\necho hi\n#+end_src\n";
+
+/// An `.org` file opens in Org's mode and is highlighted by Org's own engine, which has no
+/// tree-sitter grammar (ADR 0228, step 3); on macOS, drawn in colour, which
+/// `global-font-lock-mode` takes away.
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn an_org_file_is_highlighted_by_orgs_engine() {
+    let scratch = Scratch::new("highlight-org");
+    let file = scratch.write("notes.org", ORG.as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("highlights", highlighted);
+    // Org's classes, not a grammar's: only Org's engine gives a heading's or a marker's.
+    let state = app.state();
+    assert_eq!(state["buffer"]["syntax"], true, "{state}");
+    let pixels = cfg!(target_os = "macos");
+    let coloured = pixels.then(|| app.screenshot());
+    app.run_command("global-font-lock-mode", None).unwrap();
+    assert!(!highlighted(&app.state()), "turned off, the highlights go");
+    if let Some(coloured) = &coloured {
+        let text = 0..coloured.height / 2;
+        assert!(
+            coloured.differs_in(&app.screenshot(), text) > 0,
+            "the colour is drawn, and goes with font-lock"
+        );
+    }
+}

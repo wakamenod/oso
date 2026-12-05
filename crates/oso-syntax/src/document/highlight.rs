@@ -244,7 +244,7 @@ impl Document {
     /// Whether the tree is for the newest text and nothing that meets `ranges` is still to
     /// highlight.
     pub(crate) fn is_highlighted(&self, ranges: &[Range<usize>]) -> bool {
-        if !self.current || self.waiting.is_some() || self.tree.is_none() {
+        if !self.current || self.waiting.is_some() || (self.tree.is_none() && self.org.is_none()) {
             return false;
         }
         let pending = self.pending.ranges();
@@ -259,6 +259,10 @@ impl Document {
     /// Compiles the queries the document's language needs before any piece, and says whether
     /// they compiled.
     fn prepare(&self, queries: &mut Queries, deadline: Instant) -> Prepare {
+        // Org has no query: `org` paints it.
+        if self.language == Language::Org {
+            return Prepare::Ready;
+        }
         let mut kinds = vec![Kind::Highlights(self.language)];
         // The queries of a host's code wait for code of theirs (`highlight_piece`): a fence's,
         // or an HTML element's. Markdown's inline grammar is part of Markdown's.
@@ -339,6 +343,10 @@ impl Document {
         piece: Range<usize>,
         deadline: Instant,
     ) -> (Range<usize>, Piece) {
+        if let Some(table) = &self.org {
+            let runs = table.paint(&self.text, piece.clone());
+            return (piece, Piece::Done(runs, Vec::new(), None));
+        }
         // A new handle on the same tree, so that its nodes outlive the borrows of `self`.
         let Some(tree) = self.tree.clone() else {
             return (piece, Piece::Limit);

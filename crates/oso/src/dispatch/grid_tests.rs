@@ -68,6 +68,8 @@ mod diagnostics;
 mod hover;
 #[cfg(test)]
 mod jumps;
+#[cfg(test)]
+mod org;
 mod popup;
 mod preview;
 #[cfg(test)]
