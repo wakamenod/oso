@@ -13,9 +13,10 @@ not a crate, so `cargo deny` does not see them; this list keeps track of them by
 - **Their licence:** the package's `LICENSE`, unchanged, is
   `licenses/lucide-ISC-and-feather-MIT.txt`. Lucide is ISC; the icons Lucide took from Feather
   are MIT, and that file lists them. Both licences are among `deny.toml`'s allowed ones.
-- **What oso does differently from the files:** a stroke is drawn at least one device pixel
-  wide, so in an 8-pixel cell Lucide's 2 on its 24 grid draws as 3; at 12 pixels and over it
-  draws as the files say. The spinner is `loader-circle` turned 36° a frame.
+- **What oso does differently from the files:** a mark is drawn as large as its cell's square
+  holds its paths, past the blank border of Lucide's 24 grid, and each stroke at least 1.5 device
+  pixels wide, about a font mark's weight at small sizes; in larger cells a stroke is Lucide's
+  own. The spinner is `loader-circle` turned 36° a frame.
 - **At a bump:** fetch the new `lucide-static` tarball, check its integrity against the npm
   registry's, copy the icons used and the `LICENSE` again, and update the table.
 
@@ -32,7 +33,7 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `x` | MIT (Feather) | `✗` failed |
 | `play` | ISC | `▶` working, standing still |
 | `git-pull-request-arrow` | ISC | `◆` ready for review |
-| `bell-dot` | ISC | `●` done: its turn ended, not yet seen |
+| `bell` | ISC | `●` done: its turn ended, not yet seen |
 | `coffee` | ISC | `○` idle: seen, waiting |
 | `power-off` | ISC | `■` stopped |
 | `loader-circle` | ISC | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames |

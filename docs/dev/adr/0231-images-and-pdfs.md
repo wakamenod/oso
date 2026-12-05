@@ -375,10 +375,12 @@ release builds. The figures are medians of 20 runs after 3 warmups.
 - **Lucide's icons (the author's choice, 2026-12-06, after screenshots of oso's own).** The
   marks are Lucide's icons as released, vendored in `oso-render` with their licence (ISC, and
   MIT for those from Feather) and listed in its `third-party.md` with the version and which
-  icon draws which mark. A stroke is drawn at least one device pixel wide, so at an 8-pixel
-  cell Lucide's 2 on its 24 grid draws as 3; from 12 pixels on it draws as the icon says.
+  icon draws which mark. After the first Lucide screenshots the author asked for larger,
+  bolder marks: a mark fills its cell's square past the blank border of Lucide's grid, and a
+  stroke is at least 1.5 device pixels wide, so its ink matches the font's marks at an 8-pixel
+  cell; larger cells draw Lucide's own stroke.
   The author chose the icons for the states (2026-12-06): `git-pull-request-arrow` for ready
-  for review, `bell-dot` for done (its turn ended, not yet seen), `coffee` for idle (seen,
+  for review, `bell` for done (its turn ended, not yet seen), `coffee` for idle (seen,
   waiting) and `power-off` for stopped; `third-party.md` maps the rest.
 - **A subset of SVG.** The marks use paths with plain colour fills and strokes. A tree with a
   clip path, a mask, a filter, group opacity, a gradient or pattern, an image or text is not

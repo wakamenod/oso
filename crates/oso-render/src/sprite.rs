@@ -10,8 +10,9 @@
 //!   (ADR 0231).
 //! - Only a subset is drawn: groups, and paths with a solid fill or stroke, of any cap and
 //!   join. [`supported`] says whether a tree keeps to it, and a test checks that every mark does.
-//! - A stroke is at least one device pixel wide: Lucide's 2 on its 24 grid is a third of a pixel
-//!   short of that in an 8-pixel cell, and reads as grey.
+//! - A mark is drawn as large as its square holds its paths, past the blank border Lucide's
+//!   grid keeps, and each stroke at least [`THINNEST`] pixels wide, about a font mark's weight:
+//!   Lucide's own 2 on its 24 grid is under a pixel in an 8-pixel cell, and reads as grey.
 //! - A mark is coverage, tinted by its face as a glyph is, so an SVG's colours are ignored.
 //! - The buffer's text keeps the character: only drawing changes, so copying, search and
 //!   agents see the same text.
@@ -59,7 +60,7 @@ const SOURCES: [&[u8]; 10] = [
     include_bytes!("sprite/lucide/x.svg"),
     include_bytes!("sprite/lucide/play.svg"),
     include_bytes!("sprite/lucide/git-pull-request-arrow.svg"),
-    include_bytes!("sprite/lucide/bell-dot.svg"),
+    include_bytes!("sprite/lucide/bell.svg"),
     include_bytes!("sprite/lucide/coffee.svg"),
     include_bytes!("sprite/lucide/power-off.svg"),
     include_bytes!("sprite/lucide/loader-circle.svg"),
@@ -168,27 +169,67 @@ impl Painter {
         let tree = self.trees[source]
             .get_or_insert_with(|| parse(SOURCES[source]))
             .as_ref()?;
-        rendered(tree, sprite.turn(), side, 0)
+        rendered(tree, sprite.turn(), side, 0, THINNEST)
     }
 }
 
-/// `tree`'s coverage scaled to a square `side` pixels wide and turned `turn` degrees about its
-/// middle, with `margin` blank pixels around it, a byte a pixel, row by row from the top.
-fn rendered(tree: &usvg::Tree, turn: f32, side: u32, margin: u32) -> Option<Vec<u8>> {
+/// The thinnest a stroke is drawn, in device pixels: about a font's mark's weight at the
+/// smallest cells, where Lucide's own stroke would be thinner.
+const THINNEST: f32 = 1.5;
+
+/// `tree`'s coverage in a square `side` pixels wide, with `margin` blank pixels around it, a
+/// byte a pixel, row by row from the top. Its paths are drawn as large as the square holds them
+/// about the SVG's middle, past the blank border Lucide's grid keeps, with each stroke at least
+/// `thinnest` pixels wide and inside the square, then turned `turn` degrees about the middle.
+fn rendered(
+    tree: &usvg::Tree,
+    turn: f32,
+    side: u32,
+    margin: u32,
+    thinnest: f32,
+) -> Option<Vec<u8>> {
     let full = side.checked_add(margin.checked_mul(2)?)?;
     let pixels = usize::try_from(full).ok()?;
     let mut data = vec![0; pixels.checked_mul(pixels)?.checked_mul(4)?];
     let mut pixmap = PixmapMut::from_bytes(&mut data, full, full)?;
     let size = tree.size();
-    let scale = side as f32 / size.width().max(size.height());
-    let middle = side as f32 / 2.0;
-    let transform = Transform::from_scale(scale, scale)
-        .post_rotate_at(turn, middle, middle)
-        .post_translate(margin as f32, margin as f32);
-    // One device pixel, in the SVG's units.
-    draw(tree.root(), transform, 1.0 / scale, &mut pixmap);
+    let (x, y) = (size.width() / 2.0, size.height() / 2.0);
+    // How far the paths reach from the middle, any way: kept whole as the mark turns.
+    let bounds = tree.root().abs_bounding_box()?;
+    let reach = (x - bounds.left())
+        .max(bounds.right() - x)
+        .max(y - bounds.top())
+        .max(bounds.bottom() - y);
+    let span = 2.0 * reach;
+    let own = widest(tree.root());
+    let side_f = side as f32;
+    // The paths' span and the widest stroke fit the square, at the stroke's own width or at
+    // `thinnest` pixels, whichever is wider.
+    let scale = ((side_f - thinnest) / span).min(side_f / (span + own));
+    if !(scale.is_finite() && scale > 0.0) {
+        return None;
+    }
+    let middle = side_f / 2.0 + margin as f32;
+    let transform = Transform::from_translate(-x, -y)
+        .post_scale(scale, scale)
+        .post_rotate(turn)
+        .post_translate(middle, middle);
+    draw(tree.root(), transform, thinnest / scale, &mut pixmap);
     // Premultiplied RGBA: the alpha is the coverage.
     Some(data.chunks_exact(4).map(|pixel| pixel[3]).collect())
+}
+
+/// The widest stroke in `group`, in the SVG's units.
+fn widest(group: &usvg::Group) -> f32 {
+    group
+        .children()
+        .iter()
+        .map(|node| match node {
+            usvg::Node::Group(group) => widest(group),
+            usvg::Node::Path(path) => path.stroke().map_or(0.0, |stroke| stroke.width().get()),
+            usvg::Node::Image(_) | usvg::Node::Text(_) => 0.0,
+        })
+        .fold(0.0, f32::max)
 }
 
 /// The tree of one of the marks' SVGs, if it parses and keeps to the subset drawn.
@@ -314,16 +355,16 @@ mod tests {
                 assert_eq!(coverage.len(), (side * side) as usize);
                 let ink: u32 = coverage.iter().map(|&a| u32::from(a)).sum();
                 assert!(ink > 0, "{sprite:?} at {side} px draws nothing");
-                // Drawn with two blank pixels around it, nothing reaches them: no stroke is
-                // cut by the square, thickened as it is.
+                // Drawn with two blank pixels around it, only anti-aliasing's faint fringe
+                // reaches them: no stroke is cut by the square, thickened as it is.
                 let margin = 2;
                 let full = (side + 2 * margin) as usize;
-                let padded = rendered(&tree, sprite.turn(), side, margin).unwrap();
+                let padded = rendered(&tree, sprite.turn(), side, margin, THINNEST).unwrap();
                 for (i, &a) in padded.iter().enumerate() {
                     let (x, y) = (i % full, i / full);
                     let inside = |at: usize| (2..full - 2).contains(&at);
                     if !(inside(x) && inside(y)) {
-                        assert!(a < 16, "{sprite:?} at {side} px reaches {x},{y}: {a}");
+                        assert!(a < 64, "{sprite:?} at {side} px reaches {x},{y}: {a}");
                     }
                 }
             }
@@ -331,18 +372,25 @@ mod tests {
     }
 
     #[test]
-    fn a_stroke_is_at_least_a_pixel_wide_in_a_small_cell_and_as_drawn_in_a_large_one() {
-        let tree = parse(SOURCES[Sprite::Failed.source()]).unwrap();
-        let ink = |side| -> f64 {
-            let coverage = rendered(&tree, 0.0, side, 0).unwrap();
+    fn a_stroke_is_thickened_in_a_small_square_and_as_drawn_in_a_large_one() {
+        let tree = parse(SOURCES[Sprite::Alert.source()]).unwrap();
+        let ink = |side, thinnest| -> f64 {
+            let coverage = rendered(&tree, 0.0, side, 0, thinnest).unwrap();
             coverage.iter().map(|&a| f64::from(a) / 255.0).sum()
         };
-        // An X of two strokes of about 17 units: at 8 px, 3 units wide, a pixel; at 24 px, its
-        // own 2 units, 2 pixels.
-        let small = ink(8);
-        assert!((7.0..14.0).contains(&small), "{small}");
-        let large = ink(24);
-        assert!((50.0..80.0).contains(&large), "{large}");
+        // At 8 px, Lucide's 2 units are under a pixel: the triangle is drawn heavier.
+        assert!(ink(8, THINNEST) > ink(8, 0.0) * 1.4);
+        // At 48 px they are about 4: the triangle is as drawn.
+        assert!((ink(48, THINNEST) - ink(48, 0.0)).abs() < 1.0);
+    }
+
+    #[test]
+    fn a_mark_fills_its_square_past_lucides_border() {
+        let mut painter = Painter::default();
+        // The X spans 12 of the grid's 24 units, yet reaches the square's top and bottom rows.
+        let coverage = painter.coverage(Sprite::Failed, 8).unwrap();
+        let row = |y: usize| coverage[y * 8..y * 8 + 8].iter().copied().max().unwrap();
+        assert!(row(0) > 128 && row(7) > 128, "{coverage:?}");
     }
 
     #[test]
