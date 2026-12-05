@@ -81,6 +81,13 @@ the save-over question opens with what it asks and the file's name. From screens
   bottom padding. A question opened from a prompt then shows at the same height.
 - **Where the label goes:** the whole width inside the padding, not the width less 20 columns, as the
   answer no longer shares its row.
+- **A question's label takes the rows it needs** (*amended, the author, 2026-12-05*): not ADR 0072's
+  three, so that an agent's question, which names a whole address, shows every word in a frame
+  800 pixels wide instead of being cut with `…`. At most half the text area's rows, and never fewer
+  than three (`minibuffer::question_rows`), so that a question cannot cover the whole frame; past
+  them it is cut as before, and a frame too short gives up rows as "Small frames" says. A question's
+  label never changes while it is open, so its float does not grow or shrink under the person. A
+  prompt that reads an answer keeps three rows.
 - **The top margin is 8 physical pixels at every scale,** so the panel's padding above the label is
   8 px at scale 1 and 4 pt at scale 2, where the empty top of the cell adds about 3 pt more. Screenshots
   at scale 2 decide whether that is enough; if not, the float takes the gap row above the label too.

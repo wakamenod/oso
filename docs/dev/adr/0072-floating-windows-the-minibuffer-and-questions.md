@@ -100,6 +100,10 @@ covered cursor, long input and the IME. They are marked "(chosen)" where they ap
   history holds answers only. It is drawn in its own panes. A label longer than the float's width less
   20 columns breaks after a space, or within a word longer than a row, onto at most three rows, and is
   cut with `…` after that. A question takes the whole width, as nothing is typed.
+  *Amended (the author, 2026-12-05):* a question's label, `y` or `n`, takes the rows it needs, so
+  that the person reads every word before answering, up to half the text area's rows and never
+  fewer than three (`minibuffer::question_rows`), cut with `…` past them; ADR 0075's small frames
+  still give up its last rows. A prompt that reads an answer keeps three.
 - **The answer is one row and scrolls sideways (chosen),** as any window does.
 - **Commands work in it unchanged** (ADR 0008), with one rule: a command that changes which buffer a
   window shows (`C-h e`, `C-h r`, later `C-x b`) refuses there, "Not in the minibuffer", and the

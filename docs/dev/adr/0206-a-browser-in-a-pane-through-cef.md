@@ -2604,6 +2604,11 @@ that told the person it had "opened" a pull request it could not show was the re
   browser and open it?", and, keeping the host, "… Start the browser, open it, and let agents
   show you HOST from now on?". "As your page" and "in a new window" go: "signed in as you"
   says the page is the person's. The agent is named as a lending names it, as amended.
+  *Amended (the author, 2026-12-05, question rows):* a question's label now takes the rows it
+  needs, up to half the frame's text area (ADR 0075, as amended), so in a frame 800 pixels wide
+  every question here shows whole, the longest address and host let included. The fallback from
+  the question that keeps the host to the one that does not, and the refusals for a question the
+  frame would cut, stay as the guard for a frame too short or narrow for its rows.
 - **`y`** opens the page in a window split off the selected one, at the right if it is at least
   160 columns wide, else below, as a transcript's address opens (ADR 0198,
   `open_page_in_split`), the page named as the person's are; a window too small to split opens
