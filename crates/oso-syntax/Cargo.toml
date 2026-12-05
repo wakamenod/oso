@@ -25,6 +25,8 @@ tree-sitter-c.workspace = true
 tree-sitter-cpp.workspace = true
 tree-sitter-ruby.workspace = true
 tree-sitter-bash.workspace = true
+tree-sitter-elisp.workspace = true
+tree-sitter-lua.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

@@ -4,6 +4,7 @@ members = ["crates/*"]
 # members, so they keep their own manifests and are not linted, formatted or tested here.
 exclude = [
     "patches/tree-sitter-bash",
+    "patches/tree-sitter-lua",
     "patches/tree-sitter-ruby",
     "patches/tree-sitter-yaml",
 ]
@@ -106,6 +107,11 @@ tree-sitter-ruby = "=0.23.1"
 # ADR 0192. Its external scanner keeps a stack of heredocs, serialized within tree-sitter's
 # buffer. Built from oso's copy in `patches/` (see `[patch.crates-io]`).
 tree-sitter-bash = "=0.25.1"
+# ADR 0228. No external scanner.
+tree-sitter-elisp = "=1.7.2"
+# ADR 0228. Its external scanner keeps a long bracket's level, two bytes. Built from oso's copy
+# in `patches/` (see `[patch.crates-io]`).
+tree-sitter-lua = "=0.5.0"
 
 # Dev-only (the `dev` features, ADR 0016). Release builds never contain them.
 # Deflate for screenshot PNGs. Pure Rust, forbids `unsafe`.
@@ -150,5 +156,6 @@ codegen-units = 1
 # (ADR 0157, ADR 0192, `patches/README.md`). Remove an entry once a release carries its change.
 [patch.crates-io]
 tree-sitter-bash = { path = "patches/tree-sitter-bash" }
+tree-sitter-lua = { path = "patches/tree-sitter-lua" }
 tree-sitter-ruby = { path = "patches/tree-sitter-ruby" }
 tree-sitter-yaml = { path = "patches/tree-sitter-yaml" }
