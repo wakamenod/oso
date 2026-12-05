@@ -73,8 +73,7 @@ impl App {
         let path = std::path::absolute(&path).unwrap_or(path);
         // The hosts agents may open, or show the person, are the person's to change, never an
         // agent's (ADR 0206).
-        #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-        if super::super::browser::is_remembered_file(&path) {
+        if super::sites::is_remembered_file(&path) {
             self.agent_log("open: refused");
             return refused(SITES_REFUSED);
         }
@@ -360,12 +359,10 @@ fn reusable(buffer: &oso_core::buffer::Buffer) -> Option<&'static str> {
 /// Withholds `buffer`, which visits `path`, from agents if `path` is a file of the hosts the
 /// person lets agents open or show them, which is theirs to change, never an agent's (ADR 0206).
 pub(in crate::app) fn withhold_agent_sites(buffer: &mut oso_core::buffer::Buffer, path: &Path) {
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-    if super::super::browser::is_remembered_file(path) {
+    if super::sites::is_remembered_file(path) {
         buffer.withhold_from_agents();
+        buffer.keep_from_agent_changes();
     }
-    #[cfg(not(all(feature = "browser", target_os = "macos", target_arch = "aarch64")))]
-    let _ = (buffer, path);
 }
 
 /// Withholds `buffer` from agents if a name its load or judging found leads to a file of the
@@ -535,9 +532,8 @@ mod tests {
         ));
     }
 
-    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     #[test]
-    fn a_buffer_is_withheld_by_any_name_its_load_found_or_a_save_left() {
+    fn a_buffer_is_withheld_by_any_name_its_load_found_or_a_save_left_in_any_build() {
         use super::{withhold_found, withhold_saved};
         use crate::loader::Resolved;
         let list = PathBuf::from("/state/browser/show-sites");
@@ -550,6 +546,7 @@ mod tests {
             let mut buffer = Buffer::visiting(PathBuf::from("/work/hosts.txt"));
             withhold_found(&mut buffer, Some(&resolved), None);
             assert!(buffer.withheld_from_agents(), "{resolved:?}");
+            assert!(buffer.kept_from_agent_changes(), "{resolved:?}");
         }
         // Where the path was found to be, with no names.
         let mut buffer = visited("/work/hosts.txt", stamp(Some((1, 2)), 2, 10));
@@ -562,11 +559,13 @@ mod tests {
         let resolved = Resolved::Paths(vec![other.clone()]);
         withhold_found(&mut buffer, Some(&resolved), None);
         assert!(!buffer.withheld_from_agents());
+        assert!(!buffer.kept_from_agent_changes());
         // A save that left the buffer at the list, as `C-x C-w` does.
         let mut editor = Editor::default();
         let id = editor.add_buffer(Buffer::visiting(list));
         withhold_saved(&mut editor, id);
-        assert!(editor.buffer(id).unwrap().withheld_from_agents());
+        let saved = editor.buffer(id).unwrap();
+        assert!(saved.withheld_from_agents() && saved.kept_from_agent_changes());
     }
 
     #[test]

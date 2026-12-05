@@ -45,7 +45,6 @@ use crate::channel::{Connection, Reply};
 
 pub(super) use lending::Loan;
 pub(super) use reading::Done;
-pub(in crate::app) use remembered::is_remembered_file;
 
 /// The most agent's pages open at once (the author's Q7 (a)).
 pub(super) const MOST_PAGES: usize = 4;
@@ -103,11 +102,6 @@ impl AgentWork {
             shown: remembered::Remembered::start(directory, &remembered::SHOW_SITES),
             ..Self::default()
         }
-    }
-
-    /// Both lists' files and parts, which the agent channel never saves by any name (ADR 0206).
-    pub(super) fn remembered_files(&self) -> Vec<std::path::PathBuf> {
-        [self.remembered.files(), self.shown.files()].concat()
     }
 }
 

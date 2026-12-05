@@ -75,7 +75,6 @@ use super::browser_update::{
     AppChecked, BrowserInstall, BrowserUpdates, Checked, ExtensionsChecked, InstallEvent,
 };
 
-pub(in crate::app) use agent::is_remembered_file;
 pub(super) use ending::CLOSE_LIMIT;
 use pages::Page;
 pub(super) use start::Loaded;
@@ -174,12 +173,6 @@ pub(super) struct Browser {
 }
 
 impl Browser {
-    /// The files of the hosts the person lets agents open or show them, and their parts, which
-    /// the agent channel never saves (ADR 0206).
-    pub(super) fn remembered_files(&self) -> Vec<std::path::PathBuf> {
-        self.agent.remembered_files()
-    }
-
     pub(super) fn new(updates: Option<BrowserUpdates>) -> Self {
         // Never a test's: it must not touch the person's state directory.
         let directory = (!cfg!(test))

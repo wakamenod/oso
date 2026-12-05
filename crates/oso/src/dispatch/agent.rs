@@ -109,21 +109,11 @@ impl Dispatcher {
     ) -> Result<(Effects, Result<(), String>), Refused> {
         let refused = |why: String| Err(Refused(why));
         let (id, command) = self.by_reach(editor, name, reach)?;
-        // A commit's message is the person's to write until `draft_set` (ADR 0127, Q6), and a
-        // pull request's (step 5a); the agent may read them. So is a review's message, which
-        // goes to the agent (ADR 0122, step 12, Q7), and a brief, which starts a session as the
-        // person's words (ADR 0121 step 4, ADR 0165).
-        let mode = editor.current().1.mode();
-        if let Some(why) = docked_refusal(editor, reach).or_else(|| place_refusal(editor, name)) {
+        let refusal = docked_refusal(editor, reach)
+            .or_else(|| place_refusal(editor, name))
+            .or_else(|| change_refusal(editor, reach));
+        if let Some(why) = refusal {
             return refused(why.into());
-        }
-        if reach == Reach::Change {
-            match mode {
-                Mode::GitCommit | Mode::GitPrMessage => return refused(MESSAGE_REFUSED.into()),
-                Mode::ReviewMessage => return refused(REVIEW_MESSAGE_REFUSED.into()),
-                Mode::Brief | Mode::Composer | Mode::Plan => return refused(BRIEF_REFUSED.into()),
-                _ => {}
-            }
         }
         if self.waits_for_clipboard() {
             return refused("a yank is waiting for the clipboard".into());
@@ -209,6 +199,29 @@ impl Dispatcher {
     }
 }
 
+/// Why the agent may not change the current buffer, if it may not.
+fn change_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
+    if reach != Reach::Change {
+        return None;
+    }
+    let buffer = editor.current().1;
+    // The hosts the person lets agents open or show them are theirs to change, even while
+    // shown: the person's next save would write what an agent put in (ADR 0206).
+    if buffer.kept_from_agent_changes() {
+        return Some(SITES_REFUSED);
+    }
+    // A commit's message is the person's to write until `draft_set` (ADR 0127, Q6), and a
+    // pull request's (step 5a); the agent may read them. So is a review's message, which goes
+    // to the agent (ADR 0122, step 12, Q7), and a brief, which starts a session as the
+    // person's words (ADR 0121 step 4, ADR 0165).
+    match buffer.mode() {
+        Mode::GitCommit | Mode::GitPrMessage => Some(MESSAGE_REFUSED),
+        Mode::ReviewMessage => Some(REVIEW_MESSAGE_REFUSED),
+        Mode::Brief | Mode::Composer | Mode::Plan => Some(BRIEF_REFUSED),
+        _ => None,
+    }
+}
+
 /// Why the agent may not run `name` now, if it would go to a place in a buffer it may not be
 /// shown: `pop-global-mark`'s newest place, checked before anything moves (ADR 0190).
 fn place_refusal(editor: &Editor, name: &str) -> Option<&'static str> {
@@ -223,6 +236,11 @@ const KEYS_REFUSED: &str = "switching to a terminal or a list with keys of its o
 
 /// Why the agent may not change a commit's message the person has in front.
 const MESSAGE_REFUSED: &str = "a commit's message is the person's to write; ask the person";
+
+/// Why the agent may not change a buffer of the hosts the person lets agents open or show them
+/// (ADR 0206).
+const SITES_REFUSED: &str =
+    "that buffer lists sites the person lets agents open or show them: it is theirs to change";
 
 /// Why the agent may not change a review's message before it is sent to it (ADR 0122, Q7).
 const REVIEW_MESSAGE_REFUSED: &str = "a review's message is the person's to send; ask the person";
@@ -474,7 +492,11 @@ mod tests {
     use oso_core::window::ViewSize;
 
     fn editor(text: &str) -> Editor {
-        let mut editor = Editor::with_buffer(Buffer::from_text("notes.md", text));
+        editor_with("notes.md", text)
+    }
+
+    fn editor_with(name: &str, text: &str) -> Editor {
+        let mut editor = Editor::with_buffer(Buffer::from_text(name, text));
         editor.set_view_size(ViewSize::new(10, 40));
         editor
     }
@@ -494,6 +516,30 @@ mod tests {
             Err(Refused(why)) => why,
             Ok(outcome) => panic!("{name} ran: {outcome:?}"),
         }
+    }
+
+    #[test]
+    fn an_agent_cannot_change_a_buffer_kept_from_its_changes_but_may_change_another() {
+        let mut dispatcher = Dispatcher::new();
+        let mut list = Buffer::from_text("show-sites", "example.com\n");
+        list.keep_from_agent_changes();
+        let mut editor = Editor::with_buffer(list);
+        editor.set_view_size(ViewSize::new(10, 40));
+        let why = refusal(
+            &mut dispatcher,
+            &mut editor,
+            "insert",
+            Given::Text("agent.example\n"),
+            Reach::Change,
+        );
+        assert!(why.contains("theirs to change"), "{why}");
+        assert_eq!(editor.current().1.text().to_string(), "example.com\n");
+        let mut editor = editor_with("notes.md", "");
+        let (_, ran) = dispatcher
+            .run_for_agent(&mut editor, "insert", Given::Text("y"), Reach::Change)
+            .unwrap();
+        ran.unwrap();
+        assert_eq!(editor.current().1.text().to_string(), "y");
     }
 
     #[test]
