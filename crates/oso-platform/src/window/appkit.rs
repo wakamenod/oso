@@ -546,6 +546,9 @@ impl State {
         if self.dispatch.try_borrow().is_err() {
             return;
         }
+        // Before the frame, which then shows whether oso's window has the keyboard.
+        #[cfg(feature = "browser")]
+        self.take_back_lost_key();
         self.deliver(Delivery::BeforeWaiting);
         // A refused enable or release is asked for again at each turn, and costs nothing when
         // there is none.
