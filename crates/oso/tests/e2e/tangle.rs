@@ -37,21 +37,38 @@ fn windows(state: &Value) -> Vec<(Value, String)> {
         .collect()
 }
 
-/// Sends `keys`, waits for the question starting `label`, the targets listed in a window just below the
-/// selected one, the first of two, which stays selected; answers `key`, and waits for the
-/// windows as they were.
+/// The position of the selected window in the frame's order.
+fn selected(state: &Value) -> usize {
+    (state["windows"].as_array().into_iter().flatten())
+        .position(|window| window["selected"] == true)
+        .expect("no window is selected")
+}
+
+/// Sends `keys`, waits for the question starting `label`, the targets listed in a window just
+/// below the selected one, which stays selected, every other window as it was; answers `key`,
+/// and waits for the windows as they were.
 fn asked(app: &mut App, keys: &str, label: &str, key: &str) -> Value {
-    let before = windows(&app.state());
+    let before_state = app.state();
+    let (before, at) = (windows(&before_state), selected(&before_state));
     app.send_keys(keys);
     let state = app.wait_for("the question", |state| question(state).starts_with(label));
-    let during = windows(&state);
+    let mut during = windows(&state);
     assert_eq!(during.len(), before.len() + 1, "{state}");
-    assert_eq!(during[1].1, "*Tangle targets*", "{state}");
+    assert_eq!(selected(&state), at, "{state}");
+    // The list's buffer is withheld from agents, so the state names no buffer for it.
+    let (list, shown) = during.remove(at + 1);
+    assert_eq!(shown, "", "{state}");
+    let above = &during[at].0;
     assert_eq!(
-        during[2], before[1],
-        "the window below keeps its rows: {state}"
+        list["row"],
+        above["row"].as_u64().unwrap() + above["rows"].as_u64().unwrap()
     );
-    assert_eq!(state["windows"][0]["selected"], true, "{state}");
+    let others = |all: &[(Value, String)]| {
+        let mut all = all.to_vec();
+        all.remove(at);
+        all
+    };
+    assert_eq!(others(&during), others(&before), "{state}");
     app.send_keys(key);
     app.wait_for("the question closed", |state| {
         question(state).is_empty() && windows(state) == before
