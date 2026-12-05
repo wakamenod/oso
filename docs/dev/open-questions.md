@@ -532,8 +532,12 @@ item notes when it must be settled.
   tangle: editing commands (`M-RET`, list and table editing, TODO cycling), opening a link
   (`C-c C-o`, which would be `Person` and follow `browser_show`'s rules), `:tangle yes` with a
   fixed extension table, `:comments`, and whether `[org] startup-folded` is needed.
-- PDF engine and isolation (pdfium, a pure-Rust renderer, a separate
-  process); image decoders.
+- PDF on Linux and Windows: pdfium, a pure-Rust renderer (hayro) or the person's `mutool` or
+  `pdftoppm`; and the image helper's sandboxes there, landlock and seccomp, a job object and an
+  AppContainer ([ADR 0231](adr/0231-images-and-pdfs.md)).
+- PDF annotations (the author's `h`, `t`, `D`), links (`f`, `F`), selecting text with the mouse,
+  and the modeline's marks as images after a screenshot review
+  ([ADR 0231](adr/0231-images-and-pdfs.md)).
 - OS-level sandboxing of child processes such as language servers.
 - `subsecond` hot-patching proof of concept with a plain winit app, or with oso's own
   window layer once winit is gone

@@ -1,0 +1,412 @@
+# 0231. Images and PDFs
+
+- Status: Accepted (the author, 2026-12-06)
+- Date: 2026-12-06
+
+## Context
+
+The author asked for three things:
+
+- **(a) Marks drawn as images.** *Spaces*' state marks and spinner, the fold placeholder and
+  the like are text glyphs today. Drawn as small pictures, a cell wide, they look more like a
+  modern UI. This is about looks only: the M-j drift was fixed in #829, and an image spinner
+  would not have fixed it, as ages change the text too.
+- **(b) Images in a native session's transcript.** A screenshot a tool returned, an image the
+  person pasted, or an image file a Read showed, shown inline as a thumbnail that opens
+  larger. The author's own Emacs client for Claude Code already does this.
+- **(c) Image and PDF files, as the author's Emacs shows them.** Opening a `.png`, `.jpg`,
+  `.gif`, `.webp` or `.svg` shows the picture, as Emacs's image-mode does. Opening a `.pdf`
+  shows its pages, as the author's Emacs does.
+
+What exists:
+
+- `oso-render` draws pictures: `PaneContent::Image` (a web page's snapshot) and
+  `PaneContent::Icons`. `image.rs` keeps one texture per picture id while a pane shows it, at
+  most `MAX_IMAGES` (64) a frame ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md), B3c).
+- `oso_platform::image::decode` decodes JPEG and PNG through CoreGraphics, in oso's process. It
+  exists only on macOS with the `browser` feature. Its input is only Chromium's own snapshots.
+- The glyph atlas has a coverage texture (tinted by the face) and a colour texture
+  ([ADR 0036](0036-text-system-and-glyph-atlas.md)).
+- [ADR 0006](0006-display-model.md) plans variable row heights for inline images. The
+  BlockMap that would hold them is not built.
+- [ADR 0142](0142-attaching-the-clipboard-s-image-to-a-session.md) keeps a session's pasted
+  images in a private directory. It converts a TIFF with `sips` in a child process, "so that
+  decoding another app's image never runs in oso's own process, which holds every buffer".
+- There is no decoder for files or for agents' images.
+
+Images and PDFs from disk and from agents are untrusted input. Image and PDF decoders written
+in C have a long record of memory-safety bugs exploited through a single file, such as
+CoreGraphics' JBIG2 decoder (FORCEDENTRY) and libwebp (BLASTPASS). A crafted file can also
+cost unbounded memory or time through a decompression bomb, a huge size in a small header, or
+thousands of animation frames. oso's process holds every buffer and the agent channel.
+
+The author's Emacs, read for this ADR:
+
+- **Images:** image-mode with no settings of its own, so Emacs's defaults hold.
+  `image-auto-resize` is `t`: a picture is scaled down to fit the window, never up. It is fit
+  again 1 s after the window's size changes. An animation plays once on `RET`.
+- **PDF:** pdf-tools, with `pdf-view-mode` for `*.pdf` and for files starting `%PDF`. The
+  author's settings:
+  - `pdf-view-display-size` is `fit-page`, `pdf-view-use-scaling` is `t` (sharp on a Retina
+    screen), and `pdf-view-resize-factor` is 1.1.
+  - Own keys: `j` and `k` go to the next or previous line or page. `C-s` is isearch, which
+    pdf-tools turns into a search of the PDF. `h`, `t` and `D` add and delete annotations.
+  - Line numbers and whitespace mode are turned off in PDF buffers. The page is saved per file
+    (saveplace-pdf-view).
+  - Midnight mode is not set, and continuous scrolling (pdf-roll) is off. doc-view is not used.
+
+The author's Emacs client for Claude Code shows a transcript's images:
+
+- The line's text names the image: "image · NAME · SIZE". The picture is drawn over that text,
+  at most 400 px tall and at most the width of the text column.
+- At most 6 images per tool call, then "… N more images". A tool call that brought an image is
+  unfolded.
+- `RET` opens the image in image-mode beside the session. GIFs loop inline. Images given by URL
+  are never fetched; they are drawn as a link.
+- One command turns inline images on and off.
+
+## Decision
+
+### Decoding: one sandboxed helper (Q1, Q2)
+
+- **All decoding of untrusted bytes runs in `oso-view-helper`**, a separate small executable.
+  This covers image files, images in a transcript and PDF pages. oso's own binary links no
+  image or PDF decoder; a guard test checks that `image`, `png`, `zune-jpeg`, `gif` and
+  `image-webp` are not in `oso`'s dependency tree.
+- **One helper per oso instance**, started at first use through `oso_platform::process`
+  ([ADR 0010](0010-process-and-network-policy.md)). It stays running. It is started again after
+  it crashes or is killed.
+- **Requests run on a thread of their own** (`oso-view`), never on the UI thread. One request
+  runs at a time. A new request for a picture replaces one still waiting for it.
+- **The file goes by fd.** oso opens the file as it opens any file, then passes the open
+  descriptor (`PassedFd`). The helper never opens a path.
+- **Pixels go over a shared mapping.** oso makes a file in its private runtime directory with
+  `create_new`, unlinks it at once, sets it to 64 MiB, and passes it to the helper, which maps it
+  as well. The helper's decoder writes straight into the mapping. The pipe carries only
+  requests and replies: a picture's header and "done". oso copies the pixels out, or uploads
+  them to the GPU from the mapping, before it sends the next request.
+- **The macOS sandbox:** the helper loads the frameworks it needs, then calls
+  `sandbox_init` with the named profile `pure-computation`. After that it cannot open files,
+  reach the network or start processes. It can still use the descriptors it was given.
+  - The helper's first PR checks that PDFKit still draws a PDF's text with fonts the PDF does
+    not embed. If it does not, the helper uses a profile of its own that also allows reading
+    the system's fonts and nothing more. The author reviews that profile.
+- **New crates** (ADR 0038):
+  - `oso-view`: the requests, the replies and the limits. Used by `oso` and by the helper.
+  - `oso-view-helper`: the executable. It holds the decoders.
+  - `oso-platform` gains two modules: `shared_map` (the mapping) and `sandbox` (the
+    `sandbox_init` call).
+  - `guardrails/layers.txt`: `oso-view-helper` goes on the top line with `oso` and
+    `oso-browser-helper`, and `oso-view` on the line of `oso-render`.
+- **Packaging:** the helper is bundled with oso the way the browser's helper is, and updated
+  with oso ([ADR 0212](0212-a-dist-updates-itself.md)).
+- **Unchanged:** ADR 0206's `oso_platform::image` keeps decoding the browser's snapshots in
+  process. They are Chromium's own output, not a file's bytes.
+
+### Decoders (Q3)
+
+| Kind | Decoder | Where |
+|---|---|---|
+| PNG, JPEG, GIF, WebP, BMP | the `image` crate (`png`, `zune-jpeg`, `gif`, `image-webp`) | every platform |
+| SVG | `resvg` | every platform |
+| HEIC, HEIF, TIFF | ImageIO | macOS only |
+| PDF pages | CoreGraphics' `CGPDFDocument` | macOS only |
+| PDF text, glyph rects, outline, page labels | PDFKit (`objc2-pdf-kit`) | macOS only |
+
+- An SVG reads no external file, and its text uses fonts loaded before the sandbox starts.
+- Licences: these crates are MIT, Apache-2.0, Zlib or BSD-3-Clause, which `deny.toml` allows.
+  `just deny` checks this when they are added.
+- Not used: MuPDF (AGPL) and Poppler (GPL) by licence. pdfium: see Alternatives.
+
+### Limits
+
+- **Read from the header before any pixel is allocated:** a picture is at most 16384 px on a
+  side and 100 megapixels. A larger picture is refused, and the buffer says its size.
+- **The helper's memory:** `image::Limits` caps its allocations at 1 GiB. oso also watches the
+  helper's memory and kills it past 1.5 GiB.
+- **Time:** each request has 5 s. Past that oso kills the helper and starts it again. The
+  buffer says the picture took too long.
+- **What a reply holds:** at most the GPU's largest texture side, and at most 64 MiB of RGBA.
+  A larger picture is drawn scaled down to fit that limit.
+- **Animations:** at most 1000 frames and 512 MiB in all. Past either, only the first frame
+  shows.
+- **A transcript's image block:** at most 20 MiB once decoded from base64. A larger block shows
+  its label only.
+- **File size:** at most 256 MiB for an image file and 1 GiB for a PDF. A larger file shows its
+  bytes, as any binary file does
+  ([ADR 0022](0022-text-buffer-and-file-loading.md)).
+
+### Textures and caches
+
+- `MAX_IMAGES` stays 64 a frame. Marks do not count toward it: they are glyphs.
+- Textures of the pictures shown come to at most 256 MiB in all. A picture past that shows its
+  label until room frees.
+- Textures no pane showed in a frame are kept up to 64 MiB, least recently used first out, so
+  scrolling back is cheap.
+- Decoded pixels are cached in oso up to 256 MiB, least recently used first out, keyed by the
+  source, its version, the size, and the page or frame.
+
+### Marks drawn as images (a, Q5, Q6)
+
+- **Artwork:** marks are SVGs drawn for oso, kept in `oso-render` and embedded with
+  `include_bytes!`. If they look poor at review, Lucide's icons (ISC) replace them.
+- **Rasterizing:** `resvg`, in process, rasterizes the marks into the glyph atlas's coverage
+  texture at the cell's size times the scale factor. Only embedded bytes reach it; an SVG file
+  goes to the helper.
+- **Colour:** a mark is tinted by its face, as a glyph is. Themes, dimming and *Spaces*' blink
+  work unchanged.
+- **The text stays:** the buffer keeps the mark's character. Copying, search, `n`/`p` and
+  agents see the same text as today; only the drawing changes. A producer tags the cell as a
+  mark. A mark with no SVG draws its character.
+- **The first marks:** *Spaces*' state marks, the spinner and the fold placeholder
+  ([ADR 0229](0229-folding.md)).
+  - The spinner keeps [ADR 0131](0131-an-orca-style-sessions-pane.md)'s clock: one frame every
+    125 ms, one character edit per frame. Each Braille frame draws as one frame of the mark, so
+    the spinner adds no wakeups.
+- **The modeline's marks** follow only after the author reviews a screenshot. Emacs shows them
+  as text.
+- **On by default.** `[ui] marks = "text"` in `config.toml` draws the characters as today.
+
+### The display model
+
+- **A whole-buffer view:** an image or PDF file opens as a file buffer of a "view" kind.
+  - Its text stays the file's bytes, read-only, as a binary file's text is today (ADR 0022).
+  - Its window draws `PaneContent::Image`, extended with a source rectangle, a scale, a
+    rotation and a recolour, which midnight mode uses.
+  - Line numbers and whitespace marks are never drawn in a view.
+- **Inline pictures:** the first slice of the BlockMap (ADR 0006).
+  - A block is a whole number of rows below a buffer line. There are no pixel heights yet.
+  - The cursor never enters a block: `C-n` from the line above it goes to the line after it,
+    as Emacs moves over an image's line.
+  - A text pane carries pictures placed on its rows, drawn over the block's cells.
+
+### Image files: image-mode (c)
+
+- **Which files:** by extension, ignoring case: `png`, `jpg`, `jpeg`, `gif`, `webp`, `bmp` and
+  `svg`, plus `heic`, `heif`, `tif` and `tiff` on macOS. Also a file whose leading bytes say
+  PNG, JPEG, GIF or WebP.
+- **The first view:** scaled down to fit the window, never enlarged (`image-auto-resize` `t`).
+  It is fit again 1 s after the window's size changes.
+- **The modeline** names the mode `Image[png]`, as Emacs does.
+- **Keys:** Emacs's `image-mode-map` as `emacs -Q` has it:
+
+  | Keys | Command |
+  |---|---|
+  | `i +`, `i -` | increase and decrease the size, 20% a step |
+  | `s w`, `s h`, `s i`, `s b` | fit to window, to height, to width, both (scale down only) |
+  | `s o`, `s 0`, `s s`, `s p` | original size, initial size, set scale, set percent |
+  | `i r`, `s r`, `i h`, `i v` | rotate, set rotation, flip horizontally, flip vertically |
+  | `SPC`, `S-SPC`, `DEL`; `C-n`, `C-p`, `C-f`, `C-b`, `C-a`, `C-e`, `M-<`, `M->` | scroll a picture larger than the window |
+  | `RET` | play or stop an animation, once through |
+  | `f`, `b`, `F` | next frame, previous frame, go to frame |
+  | `a +`, `a -`, `a 0`, `a r` | faster, slower, reset speed, reverse |
+  | `n`, `p` | next and previous image file in the directory, by name |
+  | `w` | copy the file's name |
+  | `C-c C-c` | show the file's bytes, and back |
+  | `g`, `q` | revert, quit the window |
+  | `C-<wheel>` | zoom |
+
+- **Not built:** Dired marks (`m`, `u`), the wallpaper (`W`), fit the frame (`s f`), smoothing
+  (`s m`), crop, cut and save (`i c`, `i x`, `i o`), and the hex view (`C-c C-x`).
+
+### PDF files, as pdf-tools (c)
+
+- **Which files:** `*.pdf` in any case, and any file starting `%PDF`. macOS only (Q4).
+- **The first view:** fit the page (`fit-page`). Pages are drawn at the screen's scale
+  (`pdf-view-use-scaling`). One page shows at a time, with no continuous scrolling.
+- **Keys:** pdf-tools' map with the author's additions:
+
+  | Keys | Command |
+  |---|---|
+  | `n`, `p`, `<next>`, `<prior>` | next and previous page |
+  | `SPC`, `DEL`, `S-SPC` | scroll a screen, or go to the next or previous page at the edge |
+  | `C-n`, `C-p`, `<down>`, `<up>`, and the author's `j`, `k` | scroll a line, or go to the next or previous page at the edge |
+  | `M-<`, `M->` | first and last page |
+  | `M-g g` | go to a page |
+  | `M-g l` | go to a page label |
+  | `+`, `=`, `-` | zoom in and out by `pdf-view-resize-factor`, 1.1 |
+  | `0` | reset the zoom |
+  | `W`, `H`, `P` | fit width, height, page |
+  | `R` | rotate |
+  | `B`, `N`, `l`, `r` | back and forward through the page history |
+  | `m`, `'` | save the position in a register, jump to it |
+  | `o` | the outline, in a buffer of its own; `RET` goes to the page |
+  | `C-s`, `C-r` | search the page text forward and backward, going on to the next page |
+  | `M-s o` | occur: every match, in a buffer of its own |
+  | `C-c C-r m` | midnight mode, in pdf-tools' colours `#839496` on `#002b36` |
+  | `C-c C-r t` | themed mode, in the theme's foreground and background |
+  | `g`, `q`, `Q` | revert, quit the window, kill the buffer |
+
+- **Midnight and themed modes** recolour the page on the GPU. The page is not drawn again.
+- **Search** finds matches with the `regex` crate over the page text the helper gives. Each
+  match is drawn as a box over its glyph rects.
+- **The modeline** shows the page as `P3/12`.
+- **The page before and after** the one shown are drawn ahead.
+- **The page and fit** are saved per file in oso's state directory, as saveplace-pdf-view does.
+- **Later:** annotations (the author's `h`, `t`, `D`; Q8), links (`f`, `F`), selecting and
+  copying text with the mouse, and slices (`s b`, `s m`, …).
+- **Linux and Windows (Q4):** a PDF shows a message that says so, with a key to open it in the
+  system's viewer. Opening it there needs a person at the keyboard (reach `Person`).
+
+### Images in a native transcript (b, Q7, Q8)
+
+- **Where images come from:**
+  - Image blocks in tool results: a Read of an image file, an MCP screenshot.
+  - Image blocks in the person's messages.
+  - The `@PATH` images oso kept for a prompt (ADR 0142).
+- **Where they are kept:** each block is decoded from base64 and written to the session's
+  private directory from ADR 0142, `0600`, with `create_new`.
+  - The file is named `<tool_use_id>-<n>.<ext>`. The id may hold only `[A-Za-z0-9_-]`, and the
+    extension comes from the media type: `png`, `jpg`, `gif` or `webp`.
+  - A block streamed during a turn and the same block in the message that closes the turn get
+    the same name, so the image is written once.
+  - The files go when ADR 0142's sweep or a session's archive removes that directory.
+- **Images given by URL** are never fetched. They show as a link.
+- **What shows:**
+  - A label line is the text: "image · NAME · SIZE". NAME is the file a Read named, or else
+    the kept file's name.
+  - Below it, a block holds the thumbnail: at most 400 logical px tall, at most the width of
+    the text column, to scale, never enlarged.
+  - The block appears once the helper has read the picture's size. Until then the label line
+    shows alone.
+- **Animations:** an animated GIF or WebP shows its first frame, still (Q7). `RET` in
+  image-mode plays it once.
+- **How many:** at most 6 images per tool call, then a line "… N more images". `RET` on that
+  line shows them all.
+- **Unfolding:** a tool call that brought an image is unfolded.
+- **Opening one larger:** `RET` or a click on the label or the thumbnail opens the kept file in
+  image-mode beside the session, as the transcript opens any file it names.
+- **On and off:** one command turns the thumbnails off and on. The labels stay either way.
+- **Markdown images** in the model's text still show as written, and nothing is fetched
+  ([ADR 0165](0165-native-claude-sessions-the-route.md)).
+- **Left out (Q8):** the credit for images a shell command wrote, found by scanning the command
+  for paths, which would read files the model names. Also left out: first frames of videos,
+  which need ffmpeg.
+
+### Agents
+
+- **An image or PDF buffer's `text`** is one description line, such as
+  `image/png 1920×1080, fit to window, 62%` or `PDF, page 3 of 12, fit page`.
+- **`look` and `state`** give the same fields: mode, format, size, scale or fit, page and page
+  count.
+- **No pixels and no PDF text go over the channel.** An agent can read the file itself.
+- **In a transcript,** agents see the label line.
+- **Secret paths:** a view buffer whose path is secret is withheld as any buffer is
+  ([ADR 0044](0044-control-socket-trust-and-secret-buffers.md)).
+- **No new tool.** Opening an image with `open` is opening a file, and decoding runs nothing.
+
+### Platforms
+
+- **macOS:** everything above.
+- **Linux and Windows:**
+  - Images and SVG work through the same helper and the same Rust decoders.
+  - The helper is not sandboxed at first. It still runs out of process, with its memory and
+    time limits. Linux's (landlock and seccomp) and Windows' (a job object and an AppContainer)
+    sandboxes are later steps.
+  - HEIC and TIFF do not open.
+  - PDF shows the message above.
+
+### Steps
+
+Each step is one PR with its tests. A step that changes what shows is checked in the app;
+window runs are asked for first.
+
+1. **This ADR.**
+2. **Marks.** Add `resvg` (asking first). Sprite keys in the atlas; *Spaces*' marks and spinner,
+   and the fold placeholder.
+   - Tests: a mark is rasterized once per size; snapshots of rows; the text agents see is
+     unchanged.
+   - In the app: *Spaces* in a light and a dark theme, at 1x and 2x, through the spinner's
+     frames.
+3. **The helper and the protocol, no UI.** The new crates and dependencies, and the
+   `layers.txt` edit. The PDFKit font check under the sandbox.
+   - Tests: a proptest and a fuzz target of the protocol.
+   - Tests with crafted files: a tiny file that claims 100000 × 100000 px, a zlib bomb, a GIF of
+     10000 frames.
+   - Tests of the helper's life: a stand-in that hangs is killed; the sandbox refuses opening a
+     file and connecting.
+   - `just deny` and `just audit`.
+4. **image-mode.** The view kind, fitting, the keys, the modeline, the budgets, and agents'
+   description.
+   - e2e: open a fixture over the control socket and read the screenshot.
+5. **PDF on macOS.** Pages, fit and zoom, the page keys, history, registers, the outline,
+   midnight and themed modes, drawing ahead, and the saved page.
+6. **PDF search.** `C-s`, `C-r` and `M-s o`.
+7. **The BlockMap, whole-row blocks.**
+   - Tests: a proptest of y ↔ row with blocks over folds and wrap; motion skips blocks.
+   - The benchmarks are protected files; changing them is asked first.
+8. **Transcript images.**
+   - e2e: a fixture transcript with image blocks.
+9. **Linux and Windows.** The helper's sandboxes.
+
+### Measurements (Q1)
+
+Taken on an Apple Silicon Mac, December 2026, with a scratch crate outside the repo, in
+release builds. The figures are medians of 20 runs after 3 warmups.
+
+- **Starting the helper:** spawn to ready takes 1.1–2.5 ms, with or without `pure-computation`.
+  The sandbox adds no measurable time. The first run of a newly installed binary takes about
+  140 ms once, while macOS checks it.
+- **Per picture (ms):**
+
+| Size | RGBA | Decode PNG | Decode JPEG | Pipe, extra | Shared mapping, extra |
+|---|---|---|---|---|---|
+| 1920 × 1080 | 7.9 MiB | 3.1 | 5.6 | ~0.7 | ~0.1 (~0.2 with one copy) |
+| 3840 × 2160 | 31.6 MiB | 12.5–13.4 | 22–23 | ~2.6 | ~0.3 (~0.8 with one copy) |
+| 2480 × 3508 (A4 at 2x) | 33.2 MiB | 13–18 | 23–34 | ~2.5 | ~0.3 (~0.8–1.0 with one copy) |
+
+- **What was measured:**
+  - The decodes used `image` 0.25 (`png`, `zune-jpeg`), with screenshot-like pictures
+    converted to RGBA. A decode takes the same time in the helper; the extra columns are what
+    the helper adds.
+  - A copy of the same pixels within one process takes 0.12–0.55 ms.
+- **The result:** over a shared mapping the helper adds under 1 ms per picture, 3–7% over the
+  decode. Over a pipe it would add 10–25%.
+
+## Changes to accepted ADRs
+
+- **[ADR 0131](0131-an-orca-style-sessions-pane.md), "The spinner" (Q12):** the ten Braille
+  frames stay the row's text. With `[ui] marks` at its default, each frame draws as a frame of
+  the spinner's mark.
+- **[ADR 0140](0140-a-spaces-pane-with-sections-and-guides.md), a row's mark:** the state marks
+  stay the row's first character past the indent and the guides, for `n`, `p`, `M-n` and
+  `M-p`. They draw as marks.
+- **[ADR 0229](0229-folding.md), the placeholder:** the ellipsis stays the placeholder's text
+  and cells. It draws as a mark.
+
+## Consequences
+
+- Images and PDFs open as they do in the author's Emacs, and a transcript shows what tools
+  returned.
+- Faults in a decoder or a crafted file cost the helper, not the process that holds every
+  buffer. The cost is about 1 ms a picture and one more executable to bundle and update.
+- Two new crates, the decoders as new dependencies, and two new modules in `oso-platform`.
+- The BlockMap's first slice comes in. Pixel row heights stay for later.
+- PDF on Linux and Windows, the sandboxes there, annotations, links and the modeline's marks
+  remain open (`open-questions.md`).
+
+## Alternatives considered
+
+- **Decoding in oso's process:**
+  - ImageIO and PDFKit in process are the fastest, with no new dependency, but they put the
+    C decoders behind FORCEDENTRY and BLASTPASS in the process that holds every buffer.
+  - Rust decoders in process, on a worker thread, are memory-safe. But a crafted file can pin
+    the thread with no way to stop it, and the helper costs only about 1 ms a picture.
+  - Rejected for Q1.
+- **Pipes for the pixels:** simpler, but they add 10–25% to a decode, against 3–7% for the
+  shared mapping.
+- **oso started again as its own helper, with a hidden flag:** no packaging change, but the
+  decoders would be in oso's binary. Rejected for Q2.
+- **ImageIO for every format on macOS:** it reads more formats, but it is C and macOS only.
+  Rust decoders give the same result on every platform. Kept only for HEIC and TIFF (Q3).
+- **PDF on Linux and Windows now:**
+  - pdfium is a large C++ binary to ship and update.
+  - A pure-Rust renderer (hayro) is young.
+  - The person's `mutool` or `pdftoppm`, as doc-view uses, would depend on what is installed.
+  - Deferred (Q4).
+- **Marks from an icon font, or drawn by shaders:**
+  - An icon font needs a font build step and a licence the deny list does not name.
+  - Shaders need code for each shape.
+  - SVGs through `resvg` are what Zed does, and the same crate reads SVG files (Q5).
+- **Looping GIFs in the transcript, as the author's Emacs client does:** motion pulls the eye,
+  and each loop is a timer. A still first frame was chosen (Q7).
