@@ -9,22 +9,23 @@
 //!
 //! ```text
 //! Buffer (Rope)
-//!   → FoldMap → InlayMap   (not yet: input coordinates are buffer offsets)
+//!   → InlayMap             (not yet: input coordinates are buffer offsets)
 //!   → TabMap               tabs and cluster widths on the cell grid
-//!   → WrapMap → BlockMap   (not yet: rows are buffer lines)
+//!   → FoldMap              hidden ranges, shown as a placeholder (ADR 0229)
+//!   → WrapMap              a window's view rows (ADR 0100)
+//!   → BlockMap             (not yet)
 //! DisplayPoint
 //! ```
 //!
-//! Only the [`TabMap`] exists so far, because soft wrap is off by default
-//! and the viewer needs nothing else. Each missing layer slots in where the
-//! diagram shows it, as its own [`SumTree`](crate::sum_tree::SumTree) that
-//! follows the edits of the layer below:
+//! Each missing layer slots in where the diagram shows it, as its own
+//! [`SumTree`](crate::sum_tree::SumTree) that follows the edits of the layer below:
 //!
-//! - FoldMap and InlayMap go below the TabMap. The TabMap's items then
-//!   mirror InlayMap chunks instead of rope chunks, and its input
-//!   coordinate becomes an inlay offset.
-//! - WrapMap and BlockMap go above it. A [`DisplayPoint`] then differs from
-//!   a [`TabPoint`]: one buffer line can span several rows.
+//! - InlayMap goes below the TabMap. The TabMap's items then mirror InlayMap chunks
+//!   instead of rope chunks, and its input coordinate becomes an inlay offset.
+//! - The FoldMap changes no column: a [`DisplayPoint`] is a logical line and a cell
+//!   column whether or not the line is folded. It changes which spans of the buffer
+//!   are view rows, which windows read (ADR 0229).
+//! - The BlockMap goes above the WrapMap.
 //!
 //! Callers use only [`DisplayMap`] and [`DisplaySnapshot`], so adding a
 //! layer does not change their code. Text that is no buffer's has no layers, and
@@ -34,6 +35,8 @@
 
 pub mod cell;
 mod checkpoints;
+mod fold_map;
+mod folded;
 mod preedit;
 pub mod tab_map;
 pub mod wrap_map;
@@ -45,6 +48,8 @@ use crate::sum_tree::Bias;
 pub use cell::{CellKind, CellStyle, Clusters, Escape, MAX_CLUSTER_BYTES, TabWidth, escape};
 #[cfg(test)]
 pub(crate) use checkpoints::tests::pieces;
+use fold_map::FoldMap;
+pub use fold_map::{Fold, MAX_PLACEHOLDER_BYTES};
 pub use preedit::{Preedit, row_clusters};
 pub(crate) use tab_map::{Piece, PiecesAfter, PiecesBefore};
 pub use tab_map::{TabMap, TabPoint};
@@ -52,7 +57,8 @@ pub use tab_map::{TabMap, TabPoint};
 /// A position on screen: a display row and a cell column.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DisplayPoint {
-    /// The display row. Today this is the buffer line.
+    /// The display line: the buffer line, or with folds, a buffer line with the lines
+    /// the folds that start on it hide joined to it (ADR 0229).
     pub row: usize,
     /// Cells from the start of the row.
     pub column: usize,
@@ -142,7 +148,7 @@ impl DisplayCluster<'_> {
             return;
         }
         let text = match self.kind {
-            CellKind::Text => self.text,
+            CellKind::Text | CellKind::Placeholder => self.text,
             // A space keeps ligatures from forming across the tab, and
             // draws nothing.
             CellKind::Tab => " ",
@@ -237,6 +243,7 @@ pub fn text_clusters(text: &str, mut column: usize) -> impl Iterator<Item = Disp
 #[derive(Clone)]
 pub struct DisplayMap {
     tab_map: TabMap,
+    folds: FoldMap,
 }
 
 impl DisplayMap {
@@ -246,14 +253,48 @@ impl DisplayMap {
     pub fn new(buffer: &Rope, tab_width: TabWidth) -> Self {
         Self {
             tab_map: TabMap::new(buffer, tab_width),
+            folds: FoldMap::new(buffer.len()),
         }
     }
 
     /// Follows one edit of the buffer, including an append while loading.
     /// `buffer` is the rope right after that edit; call this once per edit,
-    /// in order. Costs O(log n) plus the size of the edited chunks.
+    /// in order. Costs O(log n) plus the size of the edited chunks. Folds follow
+    /// it as if it had replaced all of `edit.old`; an edit that knows what it
+    /// replaced goes through [`DisplayMap::sync_replaced`].
     pub fn sync(&mut self, buffer: &Rope, edit: &RopeEdit) {
+        self.sync_replaced(buffer, edit, edit.old.clone(), edit.new.len());
+    }
+
+    /// [`DisplayMap::sync`] of an edit that replaced `replaced` with `inserted` bytes,
+    /// which the folds follow (ADR 0229, 4). O(log f) more, plus the folds it meets.
+    pub(crate) fn sync_replaced(
+        &mut self,
+        buffer: &Rope,
+        edit: &RopeEdit,
+        replaced: std::ops::Range<usize>,
+        inserted: usize,
+    ) {
         self.tab_map.sync(buffer, edit);
+        self.folds.edit(replaced, inserted, &self.tab_map);
+    }
+
+    /// Hides `range`, showing `placeholder` in its place, as Emacs adds an overlay
+    /// (ADR 0229): the folds inside it stay folded inside it, inside a fold it goes inside
+    /// that one, and the range of a fold gets the new placeholder; a fold it crosses it
+    /// takes in. Its ends go to the starts of the display clusters they are in. False,
+    /// changing nothing, for a range that hides nothing or a placeholder longer than
+    /// [`MAX_PLACEHOLDER_BYTES`] or holding a control or an invisible character. O(log f)
+    /// plus the folds it takes in, f the folds.
+    pub fn fold(&mut self, range: std::ops::Range<usize>, placeholder: &str) -> bool {
+        self.folds.fold(range, placeholder, &self.tab_map)
+    }
+
+    /// Shows the outermost folds that meet `range`; the folds inside them stay folded. An
+    /// empty range meets the fold that holds its offset or starts there. Whether it showed
+    /// one.
+    pub fn unfold(&mut self, range: std::ops::Range<usize>) -> bool {
+        self.folds.unfold(range, &self.tab_map)
     }
 
     /// Adds invalid bytes, each shown as `\xNN`, at `base` plus each
@@ -278,6 +319,7 @@ impl DisplayMap {
     /// per 100 MB), so large buffers do it off the UI thread.
     pub fn set_tab_width(&mut self, buffer: &Rope, tab_width: TabWidth) {
         let invalid = self.tab_map.invalid().clone();
+        // Its line breaks stay, and so does what the folds hide.
         self.tab_map = TabMap::with_invalid(buffer, &invalid, tab_width);
     }
 
@@ -285,16 +327,31 @@ impl DisplayMap {
     pub fn snapshot(&self) -> DisplaySnapshot {
         DisplaySnapshot {
             tab_map: self.tab_map.clone(),
+            folds: self.folds.clone(),
             revision: 0,
         }
     }
 }
 
+/// Iterates over the clusters of one display line. See [`DisplaySnapshot::clusters`].
+pub struct LineClusters<'a>(folded::FoldedClusters<'a>);
+
+impl<'a> Iterator for LineClusters<'a> {
+    type Item = DisplayCluster<'a>;
+
+    fn next(&mut self) -> Option<DisplayCluster<'a>> {
+        self.0.next()
+    }
+}
+
 /// An immutable view of the display model. All conversions take
-/// O(log n) plus a scan of one chunk, independent of line length.
+/// O(log n) plus a scan of one chunk, independent of line length; on a display line with
+/// folds, O(log f · log n) more and O(log n) a fold on it, and a column back to an offset
+/// past a fold that shifts the tab stops O(log² n) (ADR 0229, 8).
 #[derive(Clone)]
 pub struct DisplaySnapshot {
     tab_map: TabMap,
+    folds: FoldMap,
     /// The revision of the buffer it was taken from, which a window's wrap is checked
     /// against; 0 for one taken from a map alone.
     revision: u64,
@@ -340,6 +397,9 @@ impl DisplaySnapshot {
 
     /// The number of display rows.
     pub fn row_count(&self) -> usize {
+        if self.has_folds() {
+            return self.folded_line_count();
+        }
         self.tab_map.summary().lines + 1
     }
 
@@ -350,14 +410,21 @@ impl DisplaySnapshot {
 
     /// The point at the end of the buffer.
     pub fn max_point(&self) -> DisplayPoint {
+        if self.has_folds() {
+            return self.folded_point(self.len());
+        }
         self.tab_map.max_point().into()
     }
 
     /// The display point of a buffer offset. An offset inside a display
     /// cluster, including between the `\r` and `\n` of a line break, gives
     /// the point where the cluster starts. An offset past the end gives the
-    /// end.
+    /// end. With folds (ADR 0229), an offset a fold hides gives the point of the
+    /// placeholder's first cell, and the fold's end the point after the placeholder.
     pub fn offset_to_display_point(&self, offset: usize) -> DisplayPoint {
+        if self.has_folds() {
+            return self.folded_point(offset);
+        }
         self.tab_map.to_tab_point(offset).into()
     }
 
@@ -390,8 +457,12 @@ impl DisplaySnapshot {
     /// row gives the end of the row, before the line break; a row past the
     /// last gives the end of the buffer. A column inside a cluster that
     /// takes several cells (a wide character, a tab, a control escape) gives
-    /// the cluster's start with `Bias::Left` and its end with `Bias::Right`.
+    /// the cluster's start with `Bias::Left` and its end with `Bias::Right`; a fold's
+    /// placeholder is one such cluster, from the fold's start to its end (ADR 0229).
     pub fn display_point_to_offset(&self, point: DisplayPoint, bias: Bias) -> usize {
+        if self.has_folds() {
+            return self.folded_offset(point, bias);
+        }
         self.tab_map.to_offset(point.into(), bias)
     }
 
@@ -412,9 +483,27 @@ impl DisplaySnapshot {
 
     /// The clusters of `start.row`, from the one that covers `start.column`
     /// to the end of the row. A renderer takes clusters until the window is
-    /// full, so the cost depends on the visible columns, not the line length.
-    pub fn clusters(&self, start: DisplayPoint) -> tab_map::RowClusters<'_> {
-        self.tab_map.clusters(start.into())
+    /// full, so the cost depends on the visible columns, not the line length. A fold
+    /// shows as its placeholder's [`CellKind::Placeholder`] clusters (ADR 0229).
+    pub fn clusters(&self, start: DisplayPoint) -> LineClusters<'_> {
+        if self.has_folds() {
+            return LineClusters(self.folded_clusters(start));
+        }
+        LineClusters(folded::FoldedClusters::plain(
+            self,
+            self.tab_map.clusters(start.into()),
+        ))
+    }
+
+    /// The outermost folds that meet `range`, in order; an empty range meets the fold
+    /// whose text holds its offset (ADR 0229). O(log f) plus the folds it gives.
+    pub fn folds_in(&self, range: std::ops::Range<usize>) -> impl Iterator<Item = Fold<'_>> + '_ {
+        self.folds.folds_in(range)
+    }
+
+    /// Whether the character at `offset` is hidden by a fold.
+    pub fn is_folded(&self, offset: usize) -> bool {
+        self.folds.is_folded(offset)
     }
 }
 

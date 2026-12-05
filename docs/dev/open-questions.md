@@ -370,20 +370,24 @@ item notes when it must be settled.
 - User-defined secret patterns ([ADR 0028](adr/0028-secrets-handling.md)) need the
   resolved paths kept, or resolving again, so config reload can judge open buffers
   again.
-- The count of bidi controls lives in the TabMap's summary. When the FoldMap or InlayMap
-  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), steps 9 and 12) goes below
-  the TabMap, move it to the rope's, which is at its size limit, so that hidden and virtual
-  text do not change the warning
+- The count of bidi controls lives in the TabMap's summary. When the InlayMap
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md), step 12) goes below the
+  TabMap (the FoldMap went above it, [ADR 0229](adr/0229-folding.md)), move it to the rope's,
+  which is at its size limit, so that virtual text does not change the warning
   ([ADR 0063](adr/0063-modeline-echo-area-and-internal-buffers.md)).
 - The invalid-byte table lives in the TabMap and is keyed by buffer
-  offsets. When the FoldMap or InlayMap goes below the TabMap, move it to
+  offsets. When the InlayMap goes below the TabMap, move it to
   the lowest layer that still sees buffer offsets, or to `DisplayMap`.
   Its API (`DisplayMap::invalid_bytes`) does not change.
 - Tree-sitter grammars beyond Rust, Markdown, TOML, Go, JavaScript, TypeScript and TSX
   ([ADR 0147](adr/0147-highlighting-go-typescript-and-javascript.md)), and HTML, CSS, JSON and
-  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), and C, C++, Ruby and
-  Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)): LaTeX and Swift have modes and no
-  grammar, and keep the line before's indentation.
+  YAML ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md)), C, C++, Ruby and
+  Bash ([ADR 0192](adr/0192-c-c-plus-plus-ruby-and-bash.md)), and Emacs Lisp and Lua
+  ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)): LaTeX and Swift have modes
+  and no grammar, and keep the line before's indentation.
+- Indentation rules for Emacs Lisp and Lua (ADR 0228, step 8): both keep the line before's
+  indentation for now, two spaces a level. Lisp's would follow Emacs's `lisp-indent-function`
+  and the forms' `indent` declarations.
 - Motion by expressions inside a C `#define`'s value (ADR 0192, step 2a): both grammars read
   the value as one token, which the highlights leave plain, so once a C or C++ buffer is
   highlighted a bracket in a string, a character or a `//` comment there counts as code

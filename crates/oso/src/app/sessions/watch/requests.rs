@@ -56,6 +56,9 @@ impl App {
         }
         match request {
             SessionRequest::SpacesMode(on) => self.set_spaces(on),
+            // Whether agents' starts and restarts ask (ADR 0135, ADR 0230).
+            SessionRequest::AgentStarts(allow) => self.hold_agent_starts(!allow),
+            SessionRequest::AgentRestarts(allow) => self.hold_agent_restarts(!allow),
             SessionRequest::ShowList => self.toggle_sessions_list(),
             // `session-search`'s rows and views (ADR 0145).
             SessionRequest::GoToConversation { session, .. } => self.go_to_conversation(&session),

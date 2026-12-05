@@ -59,3 +59,28 @@ bytes (`.gitattributes`), never with its line breaks converted.
   2026-11-29.
 - `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-bash` by
   hand, as for tree-sitter-yaml.
+
+## tree-sitter-lua 0.5.0
+
+- **Source:** `tree-sitter-lua-0.5.0.crate` from crates.io, sha256
+  `8daaf5f4235188a58603c39760d5fa5d4b920d36a299c934adddae757f32a10c` (the checksum crates.io's
+  index gives it), from upstream commit `10fe0054734eec83049514ea2e718b2a56acd0c9`
+  (`.cargo_vcs_info.json`). MIT, by its manifest; the package holds no `LICENSE` file, though
+  its manifest's `include` names one. The package's own `Cargo.lock` is kept as published; a
+  path dependency's lock file is not read.
+- **oso's change** ([ADR 0228](../docs/dev/adr/0228-org-mode-showing-org-files-and-tangling.md)),
+  in `src/scanner.c`, marked `oso:` there:
+  - an unclosed long bracket's content, `[[`, `[=[` or `--[[` with no closer, runs to the
+    text's end and is returned, as Lua reads it, where the scanner read to the end and failed;
+  - the scanner returns false at once in error recovery, the only state where a string's and a
+    comment's content are both valid. Error recovery asks at every position, so before these
+    two changes crafted text cost the square of its length: 64 KiB of `[=` took 5.6 s.
+  - Left as it is: a long bracket's level is a `u8`, so 256 or more `=` wrap and a shorter
+    closer ends it. Wrong colours only.
+  - And upstream's `LICENSE.md` at commit `10fe0054734eec83049514ea2e718b2a56acd0c9` (MIT,
+    unchanged since 2021-08-08), added so that the copy carries its notice; the manifest's
+    `include` names `LICENSE`, which upstream does not have.
+- **At a bump:** as for tree-sitter-yaml above, adding `LICENSE.md` again if the package still
+  holds none. Upstream has not made the change as of 2026-12-05.
+- `cargo audit` does not look this crate up either: check RustSec for `tree-sitter-lua` by
+  hand, as for tree-sitter-yaml.

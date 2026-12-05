@@ -398,6 +398,8 @@ impl Document {
             | Language::Cpp
             | Language::Ruby
             | Language::Bash
+            | Language::Elisp
+            | Language::Lua
             | Language::Org => MAX_BYTES,
         }
     }
@@ -480,6 +482,8 @@ mod fence_tests;
 mod highlight_properties;
 #[cfg(test)]
 mod highlight_tests;
+#[cfg(test)]
+mod lisp_lua_tests;
 #[cfg(test)]
 mod properties;
 #[cfg(test)]

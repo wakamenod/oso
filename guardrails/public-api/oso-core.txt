@@ -67,6 +67,7 @@ pub oso_core::buffer::Mode::CopyView
 pub oso_core::buffer::Mode::Cpp
 pub oso_core::buffer::Mode::Css
 pub oso_core::buffer::Mode::Directory
+pub oso_core::buffer::Mode::EmacsLisp
 pub oso_core::buffer::Mode::Enghi
 pub oso_core::buffer::Mode::Fundamental
 pub oso_core::buffer::Mode::GitBlame
@@ -86,6 +87,7 @@ pub oso_core::buffer::Mode::JavaScript
 pub oso_core::buffer::Mode::Jejeje
 pub oso_core::buffer::Mode::Json
 pub oso_core::buffer::Mode::Latex
+pub oso_core::buffer::Mode::Lua
 pub oso_core::buffer::Mode::Markdown
 pub oso_core::buffer::Mode::NativeSession
 pub oso_core::buffer::Mode::Org
@@ -1048,6 +1050,7 @@ pub oso_core::display_map::cell::CellKind::InvalidByte(u8)
 pub oso_core::display_map::cell::CellKind::Invisible(char)
 pub oso_core::display_map::cell::CellKind::LineBreak
 pub oso_core::display_map::cell::CellKind::PastLimit(char)
+pub oso_core::display_map::cell::CellKind::Placeholder
 pub oso_core::display_map::cell::CellKind::Tab
 pub oso_core::display_map::cell::CellKind::Text
 impl oso_core::display_map::cell::CellKind
@@ -1126,6 +1129,7 @@ pub fn oso_core::display_map::tab_map::RowClusters<'a>::next(&mut self) -> core:
 pub struct oso_core::display_map::tab_map::TabMap
 impl oso_core::display_map::tab_map::TabMap
 pub fn oso_core::display_map::tab_map::TabMap::clusters(&self, oso_core::display_map::tab_map::TabPoint) -> oso_core::display_map::tab_map::RowClusters<'_>
+impl oso_core::display_map::tab_map::TabMap
 pub fn oso_core::display_map::tab_map::TabMap::max_point(&self) -> oso_core::display_map::tab_map::TabPoint
 pub fn oso_core::display_map::tab_map::TabMap::new(&oso_core::rope::Rope, oso_core::display_map::cell::TabWidth) -> Self
 pub fn oso_core::display_map::tab_map::TabMap::summary(&self) -> &oso_core::display_map::tab_map::TabSummary
@@ -1244,6 +1248,7 @@ pub oso_core::display_map::CellKind::InvalidByte(u8)
 pub oso_core::display_map::CellKind::Invisible(char)
 pub oso_core::display_map::CellKind::LineBreak
 pub oso_core::display_map::CellKind::PastLimit(char)
+pub oso_core::display_map::CellKind::Placeholder
 pub oso_core::display_map::CellKind::Tab
 pub oso_core::display_map::CellKind::Text
 impl oso_core::display_map::cell::CellKind
@@ -1313,12 +1318,14 @@ impl<'a> core::marker::Copy for oso_core::display_map::DisplayCluster<'a>
 impl<'a> core::marker::StructuralPartialEq for oso_core::display_map::DisplayCluster<'a>
 pub struct oso_core::display_map::DisplayMap
 impl oso_core::display_map::DisplayMap
+pub fn oso_core::display_map::DisplayMap::fold(&mut self, core::ops::range::Range<usize>, &str) -> bool
 pub fn oso_core::display_map::DisplayMap::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
 pub fn oso_core::display_map::DisplayMap::new(&oso_core::rope::Rope, oso_core::display_map::cell::TabWidth) -> Self
 pub fn oso_core::display_map::DisplayMap::set_tab_width(&mut self, &oso_core::rope::Rope, oso_core::display_map::cell::TabWidth)
 pub fn oso_core::display_map::DisplayMap::snapshot(&self) -> oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplayMap::sync(&mut self, &oso_core::rope::Rope, &oso_core::rope::RopeEdit)
 pub fn oso_core::display_map::DisplayMap::tab_width(&self) -> oso_core::display_map::cell::TabWidth
+pub fn oso_core::display_map::DisplayMap::unfold(&mut self, core::ops::range::Range<usize>) -> bool
 impl core::clone::Clone for oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::clone(&self) -> oso_core::display_map::DisplayMap
 pub struct oso_core::display_map::DisplayPoint
@@ -1350,10 +1357,12 @@ impl core::marker::StructuralPartialEq for oso_core::display_map::DisplayPoint
 pub struct oso_core::display_map::DisplaySnapshot
 impl oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::clip_point(&self, oso_core::display_map::DisplayPoint, oso_core::sum_tree::Bias) -> oso_core::display_map::DisplayPoint
-pub fn oso_core::display_map::DisplaySnapshot::clusters(&self, oso_core::display_map::DisplayPoint) -> oso_core::display_map::tab_map::RowClusters<'_>
+pub fn oso_core::display_map::DisplaySnapshot::clusters(&self, oso_core::display_map::DisplayPoint) -> oso_core::display_map::LineClusters<'_>
 pub fn oso_core::display_map::DisplaySnapshot::column_after(&self, usize, usize, usize) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::display_point_to_offset(&self, oso_core::display_map::DisplayPoint, oso_core::sum_tree::Bias) -> usize
+pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
+pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 pub fn oso_core::display_map::DisplaySnapshot::max_point(&self) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::offset_to_display_point(&self, usize) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::row_cells(&self, usize) -> usize
@@ -1372,6 +1381,21 @@ impl core::fmt::Debug for oso_core::display_map::cell::Escape
 pub fn oso_core::display_map::cell::Escape::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::display_map::cell::Escape
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::Escape
+pub struct oso_core::display_map::Fold<'a>
+pub oso_core::display_map::Fold::placeholder: &'a str
+pub oso_core::display_map::Fold::range: core::ops::range::Range<usize>
+impl core::fmt::Debug for oso_core::display_map::Fold<'_>
+pub fn oso_core::display_map::Fold<'_>::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl<'a> core::clone::Clone for oso_core::display_map::Fold<'a>
+pub fn oso_core::display_map::Fold<'a>::clone(&self) -> oso_core::display_map::Fold<'a>
+impl<'a> core::cmp::Eq for oso_core::display_map::Fold<'a>
+impl<'a> core::cmp::PartialEq for oso_core::display_map::Fold<'a>
+pub fn oso_core::display_map::Fold<'a>::eq(&self, &oso_core::display_map::Fold<'a>) -> bool
+impl<'a> core::marker::StructuralPartialEq for oso_core::display_map::Fold<'a>
+pub struct oso_core::display_map::LineClusters<'a>(_)
+impl<'a> core::iter::traits::iterator::Iterator for oso_core::display_map::LineClusters<'a>
+pub type oso_core::display_map::LineClusters<'a>::Item = oso_core::display_map::DisplayCluster<'a>
+pub fn oso_core::display_map::LineClusters<'a>::next(&mut self) -> core::option::Option<oso_core::display_map::DisplayCluster<'a>>
 pub struct oso_core::display_map::Preedit
 impl oso_core::display_map::Preedit
 pub fn oso_core::display_map::Preedit::caret(&self) -> core::option::Option<(usize, usize)>
@@ -1390,6 +1414,7 @@ impl core::marker::StructuralPartialEq for oso_core::display_map::Preedit
 pub struct oso_core::display_map::TabMap
 impl oso_core::display_map::tab_map::TabMap
 pub fn oso_core::display_map::tab_map::TabMap::clusters(&self, oso_core::display_map::tab_map::TabPoint) -> oso_core::display_map::tab_map::RowClusters<'_>
+impl oso_core::display_map::tab_map::TabMap
 pub fn oso_core::display_map::tab_map::TabMap::max_point(&self) -> oso_core::display_map::tab_map::TabPoint
 pub fn oso_core::display_map::tab_map::TabMap::new(&oso_core::rope::Rope, oso_core::display_map::cell::TabWidth) -> Self
 pub fn oso_core::display_map::tab_map::TabMap::summary(&self) -> &oso_core::display_map::tab_map::TabSummary
@@ -1448,6 +1473,7 @@ pub fn oso_core::display_map::cell::TabWidth::hash<__H: core::hash::Hasher>(&sel
 impl core::marker::Copy for oso_core::display_map::cell::TabWidth
 impl core::marker::StructuralPartialEq for oso_core::display_map::cell::TabWidth
 pub const oso_core::display_map::MAX_CLUSTER_BYTES: usize
+pub const oso_core::display_map::MAX_PLACEHOLDER_BYTES: usize
 pub fn oso_core::display_map::escape(char) -> core::option::Option<oso_core::display_map::cell::Escape>
 pub fn oso_core::display_map::row_clusters<'a>(&'a oso_core::display_map::DisplaySnapshot, oso_core::display_map::DisplayPoint, core::option::Option<(usize, &'a oso_core::display_map::Preedit)>, bool, impl core::ops::function::FnMut(oso_core::display_map::DisplayCluster<'a>, bool) -> core::ops::control_flow::ControlFlow<()>)
 pub fn oso_core::display_map::text_clusters(&str, usize) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::DisplayCluster<'_>>
@@ -2850,6 +2876,7 @@ pub fn oso_core::editor::ServerRequest::fmt(&self, &mut core::fmt::Formatter<'_>
 impl core::marker::StructuralPartialEq for oso_core::editor::ServerRequest
 pub enum oso_core::editor::SessionRequest
 pub oso_core::editor::SessionRequest::Adopt(alloc::string::String)
+pub oso_core::editor::SessionRequest::AgentRestarts(bool)
 pub oso_core::editor::SessionRequest::AgentStarts(bool)
 pub oso_core::editor::SessionRequest::CancelBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::CardText(alloc::string::String)
@@ -7448,6 +7475,8 @@ pub oso_core::sexp::Table::Go
 pub oso_core::sexp::Table::Html
 pub oso_core::sexp::Table::Json
 pub oso_core::sexp::Table::Latex
+pub oso_core::sexp::Table::Lisp
+pub oso_core::sexp::Table::Lua
 pub oso_core::sexp::Table::Markdown
 pub oso_core::sexp::Table::Ruby
 pub oso_core::sexp::Table::Rust

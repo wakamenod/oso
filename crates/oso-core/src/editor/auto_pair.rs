@@ -75,7 +75,9 @@ fn quotes(mode: Mode) -> Option<Quotes> {
     };
     match mode {
         Mode::Rust | Mode::Swift | Mode::Json => Some(prose),
-        Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml | Mode::C | Mode::Cpp => Some(code),
+        Mode::Toml | Mode::Css | Mode::Html | Mode::Yaml | Mode::C | Mode::Cpp | Mode::Lua => {
+            Some(code)
+        }
         Mode::Go | Mode::JavaScript | Mode::TypeScript | Mode::Tsx | Mode::Ruby | Mode::Bash => {
             Some(backticks)
         }
@@ -89,6 +91,8 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::ReviewMessage => Some(markdown),
         // Org's markers, `=` and `~` among them, pair with nothing (ADR 0228).
         Mode::Fundamental | Mode::Answer | Mode::Org => Some(prose),
+        // Lisp's `'` and `` ` `` quote what follows them, and close nothing (ADR 0228).
+        Mode::EmacsLisp => Some(prose),
         // TeX quotes with `` and '', and `"` is no quote there.
         Mode::Latex => Some(Quotes::NONE),
         Mode::CopyList

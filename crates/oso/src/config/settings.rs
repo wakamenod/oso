@@ -94,6 +94,10 @@ pub struct Sessions {
     /// `agents_start_limit`: how many live sessions one caller may have started without asking,
     /// 1 to [`MAX_AGENTS_START_LIMIT`] or `"none"`; [`AGENTS_START_LIMIT`] unless set (ADR 0135).
     pub agents_start_limit: Option<StartLimit>,
+    /// `agents_restart_without_asking`: a session the person started may restart oso into a
+    /// newly installed build with no question (ADR 0230). Off unless set; applies from oso's
+    /// start.
+    pub agents_restart_without_asking: bool,
     /// `mode = "tui"`: a new session hosts Claude Code's TUI in a terminal; unless set, or
     /// `"native"`, a new session in a trusted project runs `claude -p`, shown in oso's own rows
     /// (ADR 0165, part 4e).
@@ -334,6 +338,12 @@ pub(super) fn sessions(value: &Spanned<DeValue<'_>>, found: &mut Found) -> Sessi
                 }
             }
             "agents_start_limit" => sessions.agents_start_limit = agents_start_limit(value, found),
+            "agents_restart_without_asking" => {
+                let key = "agents_restart_without_asking";
+                if let Some(on) = switch(value, "[sessions]", key, found) {
+                    sessions.agents_restart_without_asking = on;
+                }
+            }
             "mode" => sessions.tui = super::session_mode::tui(value, found),
             other => unknown(found, name.span().start, other, "[sessions]"),
         }

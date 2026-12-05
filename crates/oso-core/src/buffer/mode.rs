@@ -101,6 +101,10 @@ pub enum Mode {
     Ruby,
     /// Shell scripts: Bash, and zsh's files, which no server follows (ADR 0192).
     Bash,
+    /// Emacs Lisp, `.el` (ADR 0228). A compressed `.el.gz` is not opened as Lisp.
+    EmacsLisp,
+    /// Lua (ADR 0228).
+    Lua,
     /// LaTeX.
     Latex,
     /// Swift.
@@ -264,6 +268,10 @@ impl Mode {
             Self::Ruby
         } else if any(&SHELL_EXTENSIONS) {
             Self::Bash
+        } else if is("el") {
+            Self::EmacsLisp
+        } else if is("lua") {
+            Self::Lua
         } else {
             Self::Fundamental
         }
@@ -294,6 +302,8 @@ impl Mode {
             Self::Cpp => "C++",
             Self::Ruby => "Ruby",
             Self::Bash => "Bash",
+            Self::EmacsLisp => "ELisp",
+            Self::Lua => "Lua",
             Self::Brief => "Brief",
             Self::Composer => "Compose",
             Self::Worktrees => "Worktrees",
@@ -340,8 +350,9 @@ impl Mode {
 
     /// The indentation a buffer in this mode takes when neither the configuration nor
     /// EditorConfig gives one (ADR 0115, ADR 0164): two spaces in HTML, CSS, JSON, YAML,
-    /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), and in
-    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215); a tab a level in Go, as gofmt
+    /// JavaScript and TypeScript, as Prettier writes them, in Ruby and Bash (ADR 0192), in
+    /// C and C++, as Emacs's Stroustrup style at two (ADR 0215), and in Emacs Lisp and Lua (ADR
+    /// 0228); a tab a level in Go, as gofmt
     /// does; four spaces elsewhere. Tabs are eight columns wide.
     pub fn default_indent(self) -> Settings {
         let given = match self {
@@ -354,6 +365,8 @@ impl Mode {
             | Self::Tsx => Settings::new(2, Style::Spaces, 8),
             // Ruby's and the shell's usual style (ADR 0192).
             Self::Ruby | Self::Bash => Settings::new(2, Style::Spaces, 8),
+            // Lisp's usual style, and the most common Lua one (ADR 0228).
+            Self::EmacsLisp | Self::Lua => Settings::new(2, Style::Spaces, 8),
             // The author's usual style, Stroustrup at two spaces (ADR 0215).
             Self::C | Self::Cpp => Settings::new(2, Style::Spaces, 8),
             Self::Go => Settings::new(8, Style::Tabs, 8),
@@ -439,8 +452,8 @@ impl Mode {
             Self::C => Some(indent::c),
             Self::Cpp => Some(indent::cpp),
             Self::Bash => Some(indent::bash),
-            // LaTeX and Swift have no rules of their own yet: lines keep the one
-            // before's.
+            // LaTeX, Swift, Emacs Lisp and Lua have no rules of their own yet: lines keep the
+            // one before's.
             Self::Fundamental
             | Self::Brief
             | Self::Composer
@@ -449,7 +462,9 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Swift
-            | Self::Org => Some(indent::fundamental),
+            | Self::Org
+            | Self::EmacsLisp
+            | Self::Lua => Some(indent::fundamental),
             Self::CopyList
             | Self::CopyView
             | Self::Worktrees
@@ -587,6 +602,35 @@ mod tests {
         assert_eq!(Mode::Cpp.name(), "C++");
         assert_eq!(Mode::Ruby.name(), "Ruby");
         assert_eq!(Mode::Bash.name(), "Bash");
+    }
+
+    #[test]
+    fn emacs_lisp_and_lua_files_have_their_modes() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        for (path, expected) in [
+            ("/home/me/.emacs.d/init.el", Mode::EmacsLisp),
+            ("/p/early-init.el", Mode::EmacsLisp),
+            ("/p/OLD.EL", Mode::EmacsLisp),
+            ("/p/init.lua", Mode::Lua),
+            ("/p/A.LUA", Mode::Lua),
+            // Compressed Lisp is not read as Lisp, nor are byte-compiled files.
+            ("/p/subr.el.gz", Mode::Fundamental),
+            ("/p/subr.elc", Mode::Fundamental),
+            ("/p/bookmarks.eld", Mode::Fundamental),
+            ("/p/el", Mode::Fundamental),
+            ("/p/lua", Mode::Fundamental),
+        ] {
+            assert_eq!(mode(path), expected, "{path}");
+        }
+        assert_eq!(Mode::EmacsLisp.name(), "ELisp");
+        assert_eq!(Mode::Lua.name(), "Lua");
+        for mode in [Mode::EmacsLisp, Mode::Lua] {
+            assert_eq!(
+                mode.default_indent(),
+                crate::indent::Settings::new(2, crate::indent::Style::Spaces, 8).unwrap()
+            );
+            assert!(mode.indent_rules().is_some(), "{mode:?}");
+        }
     }
 
     #[test]

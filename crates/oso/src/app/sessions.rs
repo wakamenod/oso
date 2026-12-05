@@ -78,10 +78,6 @@ impl App {
                     self.show_question_details();
                     continue;
                 }
-                SessionRequest::AgentStarts(allow) => {
-                    self.hold_agent_starts(!allow);
-                    continue;
-                }
                 SessionRequest::ClearPromptHistory => {
                     self.clear_prompt_history();
                     continue;

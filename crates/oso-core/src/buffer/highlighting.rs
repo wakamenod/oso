@@ -274,6 +274,8 @@ impl Buffer {
             | Mode::Cpp
             | Mode::Ruby
             | Mode::Bash
+            | Mode::EmacsLisp
+            | Mode::Lua
             | Mode::GitCommit
             | Mode::Plan
             | Mode::Org => true,

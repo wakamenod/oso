@@ -133,8 +133,8 @@ pub(super) fn apply_marking<T: SpliceText>(
         new_below -= new_len;
         let range = splice.start..splice.start + splice.len;
         let removed = (!range.is_empty()).then(|| text.slice(range.clone()));
-        let edit = splice.text.replace_in(text, range);
-        sync(text, display, &edit, wraps.as_deref_mut());
+        let edit = splice.text.replace_in(text, range.clone());
+        sync(text, display, (&edit, range, new_len), wraps.as_deref_mut());
         let start = splice.start - old_below + new_below;
         let after = edit.new.end.saturating_sub(splice.start + new_len);
         starts.push(edit.new.start..edit.new.start);
@@ -170,20 +170,21 @@ pub(super) fn apply_marking<T: SpliceText>(
     undo
 }
 
-/// Brings `display` along with `text` after `edit`. With `wraps`, the splice goes there
-/// too, with the display before and after it; past [`SPLICES_READ`] of them, with the
-/// snapshot from there as a placeholder, as [`apply_marking`] says.
+/// Brings `display` along with `text` after `edit`, which replaced `replaced` with
+/// `inserted` bytes. With `wraps`, the splice goes there too, with the display before and
+/// after it; past [`SPLICES_READ`] of them, with the snapshot from there as a placeholder,
+/// as [`apply_marking`] says.
 pub(super) fn sync(
     text: &Rope,
     display: &mut DisplayMap,
-    edit: &RopeEdit,
+    (edit, replaced, inserted): (&RopeEdit, Range<usize>, usize),
     wraps: Option<&mut Vec<WrapSplice>>,
 ) {
     let read = wraps
         .as_ref()
         .is_some_and(|wraps| wraps.len() < SPLICES_READ);
     let before = read.then(|| display.snapshot());
-    display.sync(text, edit);
+    display.sync_replaced(text, edit, replaced, inserted);
     if let Some(wraps) = wraps {
         let (before, after) = match (before, wraps.last()) {
             (Some(before), _) => (before, display.snapshot()),

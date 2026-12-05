@@ -1339,8 +1339,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
     until 500 ms pass with no key. Its kills never reach the OS clipboard, and its text enters
     no prompt history.
   - Screenshots, the dev socket's restart handoff, timings and hot reload stay dev-only. A
-    release build's handoff runs only from the person's `oso-restart`, over a socket pair with
-    its child ([ADR 0133](adr/0133-keeping-terminals-over-an-update.md)). It starts only the
+    release build's handoff runs only from the person's `oso-restart`, or a hosted session's
+    `restart` tool that the person's `y` or `[sessions] agents_restart_without_asking` allows
+    ([ADR 0230](adr/0230-agents-restart-oso-after-an-install.md): without asking only from a
+    session the person started, into a new build, with no launch-only setting of the file
+    changed since the start, read again for the call), over a socket pair with its child
+    ([ADR 0133](adr/0133-keeping-terminals-over-an-update.md)). It starts only the
     binary the instance came from, by the path it had at start, once no one but the person and
     root can change it or a directory above it; the agent channel stops before it. The new
     instance takes its end of the pair only from its parent, reads the terminals' masters only
@@ -1756,9 +1760,12 @@ Terminal output is untrusted input: a file `cat`ed, a page fetched, a remote hos
 - Tree-sitter's grammars are the exception: generated and hand-written C that runs in the oso
   process on untrusted files ([ADR 0012](adr/0012-tree-sitter.md)). They are few, pinned to exact
   versions, with each `build.rs` and scanner read before a bump, and never run on a buffer that
-  may hold secrets. Three, tree-sitter-yaml, tree-sitter-ruby and tree-sitter-bash, are built
-  from oso's copies in `patches/`: the first two bound what their scanners serialize, and
-  Bash's checks a character class with a call that takes any code point. Every file of a copy
+  may hold secrets. Four, tree-sitter-yaml, tree-sitter-ruby, tree-sitter-bash and
+  tree-sitter-lua, are built from oso's copies in `patches/`: the first two bound what their
+  scanners serialize, Bash's checks a character class with a call that takes any code point,
+  and Lua's no longer searches to the text's end from every place, which made crafted text
+  cost the square of its length ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
+  Every file of a copy
   is hashed in a list a guard test checks, the directory needs approval as dependencies do,
   and `cargo audit` does not look a patched crate up, so RustSec is checked for them by hand
   ([ADR 0157](adr/0157-highlighting-html-css-json-and-yaml.md),
@@ -1969,6 +1976,9 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   Chromium guard that takes a self-responsible process for Chrome, and without the key macOS
   ends oso. The bundle's text tells the person to refuse; Web Bluetooth, digital credentials
   and Web Serial, the other ways a page reaches Bluetooth, are off (ADR 0206, "Bluetooth").
+  The local network has a text naming its one use, pages the person opens there; another
+  site's requests and WebRTC to it ask Chromium, which oso refuses. WebUSB, WebHID and Web
+  Share are off (ADR 0206, "Devices and the local network").
   JavaScript dialogs and HTTP
   authentication become oso prompts marked as the page's, and a file chooser is a prompt the
   person answers (B4e): they open only while the page is selected and oso has the keyboard,
@@ -2066,7 +2076,8 @@ and text. ADR 0206 decides what follows, and its steps B1 to B7 build it. Points
   gets with the person's cookies. Those hosts are kept in `browser/show-sites`, apart from
   the hosts agents may open as their own (`browser/agent-sites`), as the same kind of file
   (mode `0600`, at most 1,000, written whole through a `.part`, never replaced when unreadable,
-  never opened or saved through the channel, withheld from agents), so that letting either
+  never opened or saved through the channel, by any name a link gives it, withheld from
+  agents), so that letting either
   lets nothing of the other. One page opens unasked at most every 2 seconds across every
   connection, others refused, to try again, so that agents cannot split the person's windows
   as fast as they call; they still split them until the selected window has no room, and the

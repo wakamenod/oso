@@ -1,0 +1,238 @@
+# 0229. Folding
+
+- Status: Proposed
+- Date: 2026-12-05
+
+## Context
+
+[ADR 0006](0006-display-model.md) put a FoldMap first in the display pipeline, below the
+TabMap: buffer → FoldMap → InlayMap → TabMap → WrapMap → BlockMap. Nothing of it is built
+(`display-model.md`). [ADR 0228](0228-org-mode-showing-org-files-and-tangling.md) builds it as
+Org's step 9 and lists its public items: the display map's `fold(range, placeholder)`,
+`unfold`, `folds_in` and `is_folded`, and a buffer's fold set. Org's cycling, its startup
+visibility and heading motion are step 10; InlayMap is step 12.
+
+What oso has today:
+
+- A `DisplayPoint`'s row is a logical line, and every reader of the display map relies on it:
+  kills, `TAB`, `goto-line`, the agent channel's `text`, the gutter. What draws and scrolls
+  reads **view rows** through `window::Rows`: a window's WrapMap's rows, or one a logical line
+  when it does not wrap ([ADR 0100](0100-soft-wrap.md),
+  [ADR 0103](0103-soft-wrap-in-a-window.md)). A view row is a span of the buffer that starts at
+  a cell column of its logical line and draws that line's clusters.
+- The TabMap mirrors the rope's chunks and shares their text; a display cluster depends only on
+  its chunk (ADR 0053). Below it, a FoldMap would change the TabMap's coordinates, the
+  invalid-byte table and the bidi count, and every `DisplayPoint` reader.
+
+The author asked that what the person sees match Emacs as a rule (2026-12-05). Org 9.8.10 in
+Emacs 32 (`emacs -Q --batch`, on synthetic text only) folds `* A`'s subtree in
+`* A\nbody1\nbody2\n* B\n` by hiding from the end of `* A` to the end of `body2`: the header's
+line break is hidden, the subtree's last one is not. The folded row shows `* A...`, and point
+has two places on it: before the ellipsis (the end of `* A`) and after it (the end of
+`body2`). Drawers and blocks fold the same way, from the end of their first line to the end of
+their last. What Emacs does at the edges is listed in 4 and 5.
+
+## Decision
+
+### 1. A fold hides a range; its row joins what is around it
+
+A fold hides a range of the buffer, `start..end`, and shows its placeholder at `start`. Org
+passes the end of a heading's line to the end of its subtree's last line, as Emacs does. An
+empty range folds nothing.
+
+What shows is what Emacs shows: the text before the fold, the placeholder, and the text after
+the fold's end, **on one row**. A line break inside a fold ends no row. A `DisplayPoint`'s row
+is a **display line**: a buffer line, with the lines a fold hides, and the rest of the line its
+end is on, joined to the row of its start. Its column counts the placeholder's cells, and a tab
+after a fold goes to the next stop of the display column, as Emacs's does. Without folds a
+display line is a buffer line, as now.
+
+The join is built **above the TabMap**, in the `DisplaySnapshot`:
+
+```
+Buffer → (InlayMap) → TabMap → FoldMap → WrapMap → (BlockMap) → view rows
+```
+
+This amends ADR 0006's order. The TabMap, its chunks, their checkpoints, the invalid bytes and
+the bidi count stay as they are, keyed by buffer offsets. A display line is pieces of buffer
+lines, each read from the TabMap from a column the pieces before it give (its clusters and
+`column_after` take a starting column), and the placeholders between them. Every reader of a
+row, the renderer, the cells of regions and matches, the click, the cursor's box, the preedit
+and the WrapMap, reads it through the `DisplaySnapshot`, as now, and so sees the join. A reader
+that wants a buffer line's number (the gutter's line numbers, the agent channel's `text`,
+`goto-line`) reads the rope's lines instead: step 9b finds them all.
+
+The placeholder's characters are display clusters of a new `CellKind::Placeholder`, which the
+renderer draws in the `fold-placeholder` face. A fold's start is at the placeholder's first
+cell and its end just after it, as a cluster of several cells is: a column on the placeholder
+gives its start, or past its first cell its end with `Bias::Right`. An empty placeholder takes
+no column, and its column gives the fold's end. Where the cursor at a fold's end draws is
+step 9c's: Emacs in a terminal draws it on the ellipsis's last cell, and 9c draws it as a GUI
+frame of Emacs does.
+
+### 2. Folds are the buffer's, and nest
+
+A buffer has one fold set, in its `DisplayMap`; every window on the buffer shows the same
+folds, as in Emacs. Folds are not saved, and folding is not undone. A change that replaces the
+whole text (a reload, a recovery: `Rewrap::Whole`) drops them all; step 10 sets an Org buffer's
+visibility again when it opens.
+
+Folds nest, as Emacs's overlays do:
+
+- Folding a range that holds folds keeps them inside the new one; folding a range inside a fold
+  puts it inside that fold. Folding the range of a fold again gives it the new placeholder.
+- `unfold(range)` shows the outermost folds that meet `range`. The folds inside them stay, and
+  show folded: a folded drawer in a folded subtree is still folded when the subtree shows.
+- Folds that touch stay two, and show one placeholder, the first's, as Emacs shows one
+  ellipsis for invisible text that runs on.
+- A fold that crosses another, holding part of it, takes it in: the new fold hides both.
+  Emacs keeps two overlays that show the same until one is shown. Org never folds across a
+  fold (its folds are a subtree, a drawer or a block, and these nest), so oso keeps folds a
+  tree, whose costs stay bounded.
+
+### 3. The FoldMap
+
+A `SumTree` in the `DisplayMap` of gaps and the outermost folds; each fold holds the folds
+inside it as a `FoldMap` of its own, in offsets from its start. The summary counts bytes, folds
+and the line breaks they hide, so an offset and a display line convert in O(log f · log n), f
+the outermost folds. A snapshot clones it in O(1), with the TabMap.
+
+API (`DisplayMap` and `DisplaySnapshot`, the items ADR 0228 lists):
+
+- `fold(range, placeholder) -> bool`: whether it folded anything.
+- `unfold(range) -> bool`: whether it showed anything.
+- `folds_in(range) -> impl Iterator<Item = Fold>`, `Fold { range: Range<usize>, placeholder:
+  &str }`, the outermost folds that meet `range`, in order.
+- `is_folded(offset) -> bool`: whether the character at `offset` is hidden.
+
+The placeholder is at most 16 bytes, one row: a control, a line break or a bidi control in it is
+refused (`fold` returns false). Org passes ` ▼` (ADR 0228). It is drawn, never typed: no offset
+is inside it.
+
+### 4. Edits, as Emacs's
+
+`DisplayMap::sync` follows each edit in O(log f) plus the folds it touches, as an Org 9.8 fold
+(an overlay that does not grow at either end) follows it:
+
+| Edit | The fold |
+|---|---|
+| inserting inside it, a line break among others | grows: the text is hidden |
+| inserting at its start (typing at the end of a folded heading) | moves: the text shows before the placeholder |
+| inserting at its end (typing after the placeholder) | stays: the text shows after the placeholder, on its row |
+| deleting inside it, or replacing inside it (replace-all, an agent's `change`) | shrinks or changes, still hidden |
+| deleting all its text | is gone |
+| deleting across its start (the header's line break, or from the header into it) | keeps what is left hidden, now from the middle of the header's line: `* Abody1` shows `* A ▼` |
+| deleting across its end, or the line break after it | keeps what is left; the next line joins its row after the placeholder |
+| undoing an edit inside it | hidden again, as the undo is an edit inside it |
+| undoing a deletion of all its text | the text comes back shown: the fold went with it |
+
+An edit before a fold shifts it; an edit after it leaves it. A fold inside another follows the
+same rules. These are Emacs's own primitives.
+Org's commands add a check of their own, `org-fold-catch-invisible-edits` (`smart` by default):
+typing or deleting at a folded heading's end shows the fold first, and an edit that would change
+hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
+
+### 5. Point, as Emacs's
+
+- A folded row has two places for point: the fold's start, drawn on the placeholder's first
+  cell, and its end, drawn as Emacs draws it (1). No cursor stays inside a fold.
+- `C-f` from the start goes to the end, `C-f` again past the line break; `C-b` back the same.
+  Word motion that would land inside goes to the end going forward and to the start going back,
+  as Emacs's point adjustment does.
+- `C-n` and `C-p` move by display lines: from a folded heading to the next visible line, from
+  the line after a fold to its row. The goal column counts the placeholder's cells: a column on
+  them goes to the fold's start, its last one to its end, one past them into the text after.
+- `C-e` goes to the end of the row, the fold's end; `C-a` to its start. Org's `org-end-of-line`
+  goes to the fold's start instead: step 10.
+- `kill-line` at a fold's start kills to the end of the row, the hidden text with it.
+- After each command, a cursor that any other command left inside a fold, a jump such as
+  `goto-line`, xref, `M-g n` or a diagnostic, shows that fold for good, as Org's
+  `org-fold-show-context` does. A mark inside a fold shows nothing.
+- A click on the placeholder's first cell puts point at the fold's start, on its other cells
+  at its end.
+
+### 6. Search, copy and the agent channel
+
+- isearch, regexp isearch and query-replace search the buffer's text, hidden text included, as
+  Emacs (`search-invisible` is `open`). A match inside a fold opens it while the match is
+  current; moving to another match closes it again, and so does `C-g`. The fold that holds point
+  when the search ends stays open. query-replace does the same for each match it stops at.
+- Copy, kills and yank read the buffer's text: a region over a fold copies the hidden text, as in
+  Emacs. Yank does not fold what it inserts; Org's `org-yank` folds yanked subtrees, which is
+  Org's and not in scope.
+- The agent channel's `text` reads buffer lines, hidden ones included. The `state` tool's `text`,
+  what a window shows, follows display lines: hidden text is left out and a fold's row shows its
+  placeholder. The channel gets no fold tool here; step 10's commands are `Look`.
+- A fold hides nothing from the secret rules: a buffer that may hold secrets withholds its text
+  folded or not.
+
+### 7. Windows and drawing
+
+- A window reads its rows through the `DisplaySnapshot`, wrapped or not, and so shows display
+  lines (1).
+- A window that wraps breaks a row in the placeholder as in text: after its space, so that when
+  only its last cell is past the edge, the rest goes on the next row, as Emacs splits its
+  ellipsis. Its space never hangs in the mark's column (ADR 0104): when the space itself does not
+  fit, the row breaks before the word before it, as Emacs does (Emacs 32, a terminal frame 24
+  columns wide, synthetic text). The hidden bytes go with the placeholder's first cluster, so
+  point at the fold's start stays on the first row and point at its end goes with the rest.
+  Without wrap, a placeholder past the window's edge is cut, as a truncated line is in Emacs.
+- A change of the fold set reaches each window on the buffer as a splice over the changed range,
+  as an edit does, with no byte changed: the window rewraps it within the command's budget and
+  leaves the rest provisional for a wrap job (ADR 0102). Past 256 fold changes in one command, a
+  window's wrap starts over as for a new width.
+- The renderer draws `CellKind::Placeholder` clusters in the `fold-placeholder` face, dim, as
+  Org's `org-ellipsis` face. `ScreenRow` needs no new field.
+- The gutter's line numbers, diagnostics' signs and the current-line highlight follow view rows,
+  so a hidden line shows none of them; a display line's number is its first buffer line's. A
+  diagnostic inside a fold shows on no row; `M-g n` to it shows the fold (5).
+
+### 8. Cost bounds
+
+- The FoldMap: an offset and a display line convert in O(log f · log n) plus the folds on that
+  line; an edit is O(log f) plus the folds it meets, at each level of nesting it reaches; `fold`
+  and `unfold` are O(log f) plus the folds they take in or bring out. About 64 bytes a fold, the
+  placeholder shared. f is at most the buffer's bytes, and a fold of every other byte is one of
+  the crafted inputs.
+- A display line's columns past a fold: one `column_after` (O(log n)) a fold on the line; a
+  column back to an offset, the same, and a search of O(log n) steps past a tab.
+- A wrapped window: a fold change rewraps its range within the command budget.
+- Motion: O(log f · log n) a step.
+- isearch: the folds over the current match are opened, and closed again in O(log f) each.
+- Benchmarks: a 100,000-heading buffer folded to its headings, then scrolled, moved through with
+  `C-n`, edited and unfolded, wrapped and not, with thresholds in `perf/compare.rs`.
+
+## Changes to accepted ADRs
+
+- **[ADR 0006](0006-display-model.md)**, "buffer → FoldMap → InlayMap → TabMap → WrapMap →
+  BlockMap → display rows": the FoldMap now goes between the TabMap and the WrapMap. A display
+  row is a display line (1). The rest of the pipeline holds.
+- **[ADR 0228](0228-org-mode-showing-org-files-and-tangling.md)**, "Public items": the fold API
+  is as 3 gives it, with `display_map::Fold`, `CellKind::Placeholder`, `Editor::fold`,
+  `Editor::unfold` and the `fold-placeholder` face (approved by the author, 2026-12-05;
+  `CellKind::Placeholder` in place of the `ScreenRow::folded` first proposed, once text after a
+  fold joined its row).
+
+## Consequences
+
+- Without folds nothing changes. With them, a `DisplayPoint`'s row is a display line, and what
+  read it as a buffer line's number reads the rope's lines instead.
+- InlayMap, when it comes, goes below the TabMap as ADR 0006 says; the FoldMap's offsets stay
+  the buffer's, as the WrapMap's are until then.
+- Folds that cross are joined into one (2), where Emacs keeps two overlays.
+- The two windows of a buffer cannot show different folds.
+- An agent's edit inside a fold stays hidden, as an edit by any Lisp does in Emacs.
+
+## Alternatives considered
+
+- **FoldMap below the TabMap, as ADR 0006 placed it:** the same display lines, but the TabMap's
+  items would mirror fold chunks rather than share the rope's, the invalid bytes and the bidi
+  count would move, and the WrapMap and every edit would go through a second set of offsets.
+- **Text after a fold on a row of its own** (an earlier draft): every reader of a row stays one
+  buffer line's, but Emacs shows it on the fold's row; the author chose Emacs's (2026-12-05).
+- **Whole-line folds** (the first draft): one place for point on a folded row where Emacs
+  has two, and edits at the edges that differ from Emacs's.
+- **An edit that touches a fold shows it** (the first draft): the author chose Emacs's rule.
+- **Folds per window:** Emacs's are per buffer.
+- **Folds that do not nest** (an earlier draft): a folded drawer in a folded subtree would show
+  when the subtree does; the author chose Emacs's (2026-12-05).

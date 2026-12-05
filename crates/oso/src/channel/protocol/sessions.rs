@@ -37,6 +37,7 @@
 //!   of its space shows the person; `reason` is a deny's, and optional (ADR 0186).
 //! - `space_close`: `{"space": "fix-login"}`, an open space to close, by the name the person
 //!   sees or its slug, as `space_status` gives them (ADR 0219).
+//! - `restart`: `{}`, a restart of oso as `oso-restart` runs it (ADR 0230).
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -46,7 +47,7 @@ use serde_json::{Map, Value};
 use super::{MAX_PATH, only, short};
 
 /// The methods of this module, as the tools that call them are named.
-pub const METHODS: [&str; 15] = [
+pub const METHODS: [&str; 16] = [
     "session_list",
     "session_state",
     "worktree_list",
@@ -62,6 +63,7 @@ pub const METHODS: [&str; 15] = [
     "session_archive",
     "session_answer",
     "space_close",
+    "restart",
 ];
 
 /// The longest brief a session takes, in bytes, as the person's `*Brief*` (ADR 0121).
@@ -173,6 +175,8 @@ pub enum Call {
     SpaceClose {
         space: String,
     },
+    /// A restart of oso, as `oso-restart` runs it (ADR 0230).
+    Restart,
 }
 
 /// How a session a tool starts runs (ADR 0121, "A start's mode, as amended").
@@ -225,6 +229,7 @@ impl Call {
             Self::Archive { .. } => "session_archive",
             Self::Answer { .. } => "session_answer",
             Self::SpaceClose { .. } => "space_close",
+            Self::Restart => "restart",
         }
     }
 
@@ -240,13 +245,15 @@ impl Call {
             | Self::Answer { .. }
             | Self::SpaceClose { .. } => Hold::Usual,
             Self::WorktreeList { .. } | Self::WorktreeRemove { .. } => Hold::Job(JOB_REPLY_WITHIN),
-            // An archive that stops a session may ask (ADR 0179).
+            // An archive that stops a session may ask (ADR 0179), and so may a restart (ADR
+            // 0230).
             Self::StartWorktree { .. }
             | Self::Start { .. }
             | Self::MoveToSpace { .. }
             | Self::Resume { .. }
             | Self::SpaceAddRepo { .. }
-            | Self::Archive { .. } => Hold::Person,
+            | Self::Archive { .. }
+            | Self::Restart => Hold::Person,
         }
     }
 }
@@ -320,6 +327,7 @@ pub fn parse(method: &str, params: &Map<String, Value>) -> Option<Result<Call, S
         "space_close" => only(params, method, &["space"])
             .and_then(|()| text(params, method, "space", MAX_SPACE_LABEL))
             .map(|space| Call::SpaceClose { space }),
+        "restart" => only(params, method, &[]).map(|()| Call::Restart),
         _ => return None,
     })
 }
@@ -593,6 +601,7 @@ mod tests {
                 json!({ "session": "api", "request": "r1", "tool": "Edit", "answer": "allow" }),
             ),
             call("space_close", json!({ "space": "fix-login" })),
+            call("restart", json!({})),
         ];
         assert_eq!(calls.len(), METHODS.len());
         for (call, method) in calls.into_iter().zip(METHODS) {
@@ -611,6 +620,9 @@ mod tests {
         assert!(call("space_close", json!({ "space": long })).is_err());
         assert!(call("space_close", json!({})).is_err());
         assert!(call("space_close", json!({ "space": "x", "force": true })).is_err());
+        // A restart takes nothing: the question says only what oso knows (ADR 0230).
+        assert!(matches!(call("restart", json!({})), Ok(Call::Restart)));
+        assert!(call("restart", json!({ "why": "an install" })).is_err());
     }
 
     #[test]
@@ -934,6 +946,9 @@ mod tests {
         assert_eq!(adding.hold(), Hold::Person, "it may ask");
         let close = call("space_close", json!({ "space": "fix-login" })).unwrap();
         assert_eq!(close.hold(), Hold::Usual, "it asks nothing");
+        let restart = call("restart", json!({})).unwrap();
+        assert_eq!(restart.hold(), Hold::Person, "it may ask");
+        assert_eq!(format!("{restart:?}"), "restart");
         assert!(matches!(
             call("worktree_list", json!({})).unwrap().hold(),
             Hold::Job(_)

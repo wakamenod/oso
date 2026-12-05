@@ -1,6 +1,6 @@
 # 0085. An agent channel in release builds, and the `oso mcp` bridge
 
-- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195 and 0206, and on 2026-12-05 (oso's own IME end)
+- Status: Accepted, amended by 0082, 0087, 0093, 0094, 0112, 0113, 0116, 0118, 0119, 0121, 0122, 0133, 0135, 0138, 0151, 0165, 0195, 0206 and 0230, and on 2026-12-05 (oso's own IME end)
 - Date: 2026-11-08
 
 ## Context

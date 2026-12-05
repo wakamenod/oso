@@ -5,7 +5,8 @@
   "Vimium's keys"); "Browsing"'s usage texts amended (2026-12-03, "Bluetooth"); a find in a
   page added (2026-12-03, "Find in a page"); a fixed script in a page's main world for jejeje's
   submit (the author, 2026-12-04, ADR 0227); the other window leaves docked windows out
-  (2026-12-05, a fix: "Pop-ups")
+  (2026-12-05, a fix: "Pop-ups"); a local network text, and more device APIs off (the author,
+  2026-12-05, "Devices and the local network")
 - Date: 2026-11-30
 
 ## Context
@@ -258,7 +259,9 @@ Questions marked **Q** wait for the author; the text gives the recommended answe
   and clipboard reads are refused without asking, so no entitlement or usage text is needed for
   them. Bluetooth is the exception: WebAuthn's hybrid transport asks macOS for it with no
   switch to stop it, so `Info.plist` has a Bluetooth text asking the person to refuse, and the
-  other APIs that reach Bluetooth are off ("Bluetooth", 2026-12-03).
+  other APIs that reach Bluetooth are off ("Bluetooth", 2026-12-03). The local network has a
+  text naming its one use, and WebUSB, WebHID and Web Share are off ("Devices and the local
+  network", 2026-12-05).
   A file chooser is an oso prompt the person answers; an agent's page never gets one.
 - **Certificate errors** are refused, with no way past them in oso.
 - **Other schemes** (`mailto:`, an app's scheme) are refused, and the echo area says which.
@@ -2654,8 +2657,11 @@ that told the person it had "opened" a pull request it could not show was the re
   read once on `oso-show-sites`, each change applied to what it holds by then and written whole
   through a `.part`, never replaced when it could not be read, never in `config.toml`; the
   channel's `open` refuses it, and a buffer that visits it is withheld from agents, either
-  list's file's name matched after normalising the path. CEF is not
-  told of them: a shown page is the person's, which no list limits.
+  list's file's name matched after normalising the path. The check also follows links: the
+  path is judged again where it led once the file is found, and the channel's save asks on its
+  thread, right before it writes, whether it would write either list's file or its `.part` by
+  any name (2026-12-05). CEF is not told of them: a shown page is the person's, which no list
+  limits.
 - **Shown unasked:** a `browser_show` of a host let opens at once, as after a `y`, once CEF
   runs; with CEF not started, the start is asked about as before (B6a), with no "from now on".
   It still goes through the channel's wait for the person, and takes no question's turn. One
@@ -2895,6 +2901,7 @@ place. The keys are `C-c b` and `T` on a page, Vimium's key for searching the op
   that database at each start and end). CEF does not hand that copy out, so oso asks
   for its own: an icon is fetched twice, the second time mostly from the HTTP cache. An agent's
   page fetches only from the agent's sites, so its icon reaches no further than its page.
+  *Amended:* oso's own reads only the cache, see "An icon fetched once".
 - **Withheld pages' icons on disk:** that database maps each page's address to its icon's
   (`icon_mapping.page_url`), so a page withheld from agents (ADR 0198) left its address there.
   *Amended:* settled by "Chromium's own records".
@@ -2968,7 +2975,8 @@ so that a security key over USB and a site's other ways in keep working.
     from other apps say that without it macOS blocks local-network connections without asking,
     which was not checked here. The media router, which looked for devices, is off (B1d); a
     page the person opens on the local network is the one way left, and whether it loads is
-    a question of its own.
+    a question of its own. (2026-12-05: macOS asked without the key, so it has a text now,
+    "Devices and the local network".)
   - `NSBluetoothPeripheralUsageDescription` is the key macOS used before
     `NSBluetoothAlwaysUsageDescription`, below oso's macOS 11.
   So only Bluetooth needs a text, for the reason above; the others are refused or unreachable.
@@ -3226,3 +3234,76 @@ delete them (2026-12-05, through the orchestrator).
   the profile, its cache included. After the exit, which `CefShutdown` ended in 38 ms, none of
   the six files nor their journals was there, and nothing was refused.
 - **No new public items.**
+
+### Devices and the local network
+
+The device APIs Chromium 158 still gave pages after "Bluetooth", and the local network, which
+macOS 15 and later ask the person about. The author's decisions (2026-12-05, through the
+orchestrator): the local network gets a usage text naming its one use; Web Share is off.
+
+- **The local network.** macOS asks before an app reaches the local network: a page on a
+  local address or a `.local` name, and a page's WebRTC, whose host candidates Chromium names
+  over multicast DNS, so an ordinary site's video call can ask too. Unlike Bluetooth, macOS
+  never ends the app for it. Apple's note (TN3179) does not say what it does for an app with
+  no text; seen in use, macOS asked without the key, and each differently signed build of
+  oso is listed on its own in its settings, as it knows an app by its signature. It asks for
+  the app that started the helper, and CEF 158 starts its network service as oso's, so the
+  text is in `oso.app`'s `Info.plist` only: "oso's browser needs your local network only for
+  pages you open on it, such as a router's page. If you do not open such pages in oso, choose
+  Don't Allow." A unit test in `handlers::process` checks it. An ad-hoc-signed dev bundle may
+  be asked again after a rebuild.
+- **A page's requests to the local network** are Chromium's to check (Local Network Access):
+  on by default for its own requests, WebSockets and WebTransport, each asking a permission
+  that oso refuses (`OnShowPermissionPrompt`). Its WebRTC check is off by default; oso turns
+  it on, `LocalNetworkAccessChecksWebRTC` in `--enable-features`, which joined the switches oso
+  adds names to. So once the person allows the local network for the pages they open there,
+  another site still does not reach it.
+- **Off:** WebUSB (`WebUSB` in `--disable-features` and `--disable-blink-features`), WebHID
+  (`WebHID` in `--disable-features`), and Web Share (`WebShare` in `--disable-blink-features`),
+  which opens macOS's share sheet. oso's browser has no use for them.
+- **Web Bluetooth is off in the browser process too**, by Chromium's kill switch for its
+  permission: `--force-fieldtrials=PermissionsKillSwitch/oso` with
+  `--force-fieldtrial-params=PermissionsKillSwitch.oso:Bluetooth/blocked`, which
+  `ChromeBluetoothDelegate::AllowWebBluetooth` reads before it touches the adapter. oso adds
+  both; one from elsewhere is dropped first, as neither is on the list kept.
+- **Kept:** Gamepad, which reads only game controllers, asks macOS nothing and has no switch;
+  Web MIDI, whose permission oso refuses. Web NFC, Smart Card, Web Printing and Direct Sockets
+  are not given to pages on macOS.
+- **Checked in the app** (`just dev-bundle`, CEF 158.0.7, opened with `open -n`, a scratch
+  state directory, a page on `localhost` bound to 127.0.0.1): the page found `navigator.usb`,
+  `navigator.hid`, `navigator.share`, `navigator.serial` and `navigator.bluetooth` undefined,
+  and `navigator.getGamepads` a function. In a build for the check alone, with Web Bluetooth
+  left in Blink, `navigator.bluetooth.getAvailability()` gave `false`, and `requestDevice`
+  after a click gave `NotFoundError: Web Bluetooth API globally disabled.`, with no question
+  from macOS.
+
+### An icon fetched once
+
+The author's later list asked that a page's icon be fetched once, not by Chromium and again by
+oso, and chose: oso reads Chromium's copy from the HTTP cache, after Chromium's own request; an
+icon the cache does not keep (`no-store`) shows the page's letter, with no second fetch
+(2026-12-05, through the orchestrator).
+
+- **How** (`oso_browser::handlers::favicons`, `handlers::navigation`): oso's download of an
+  `http:` or `https:` icon (`Cef::download_favicon`, `DownloadImage`) carries a fragment,
+  `#oso-favicon`, in place of any of its own: a fragment is never sent, nor part of the cache's
+  key. The resource request handler sees the request as a favicon's (`RT_FAVICON`) with the
+  mark, and sets `UR_FLAG_ONLY_FROM_CACHE` on it. A `data:` icon is read as before.
+- **When the cache has nothing yet:** oso may ask before Chromium's request has written the
+  icon. A download that finds nothing waits for Chromium's own request for that page and
+  address to end (`OnResourceLoadComplete`, unmarked, `RT_FAVICON`), then reads the cache once
+  more; if that ended first, at once. A wait ends after 3 s, as when Chromium has the icon in
+  its `Favicons` database and fetches nothing: the download then fails, and the page keeps its
+  letter or tries its next address, also from the cache only. The retries go out from the pump's
+  call on the main thread, which the end of Chromium's request asks for at once.
+- **What changes for privacy:** each icon request that leaves is Chromium's own, with what its
+  favicon service sends (the page's site's cookies by the site's rules, as before); oso's
+  sends nothing. An agent's page fetched no icon of oso's before, and still does not.
+- **Checked** (`just dev-bundle`, CEF 158.0.6, a new scratch profile, a server on 127.0.0.1
+  that logged each request): in a spike, oso's marked request reached the handler as a
+  favicon's and took the flag; with the change, a page whose icon was sent with
+  `max-age=3600` and one whose icon was sent `no-store` were each opened, twice over: the
+  server had one request for each icon, the list of pages drew the first's icon, and the
+  second's row kept its letter.
+- **No new public items.**
+

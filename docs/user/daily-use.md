@@ -1070,6 +1070,7 @@ spinner = false                      # keep working marks in *Spaces* still (the
 blink = false                        # keep waiting sessions in *Spaces* still (they blink by default)
 agents_start_without_asking = true   # let your sessions start sessions, and add known repositories, with no question (off by default)
 agents_start_limit = 4               # how many such sessions each may run at once, 1 to 8, or "none"
+agents_restart_without_asking = true # let your sessions restart oso into a new build with no question (off by default)
 prompt_history = false               # keep what you send native sessions in no file (kept by default)
 pane_width = 52                      # the *Spaces* pane's columns, 24 to 80 (44 by default)
 mode = "tui"                         # new sessions host Claude Code's TUI in a terminal ("native" by default, in trusted projects)
@@ -1111,6 +1112,18 @@ restarts. `M-x agent-starts-ask` brings the question back until oso restarts, an
 `M-x agent-starts-allow` takes that back. The setting is read when oso starts, so a change applies
 from the next start, and it does not apply from a file other users in a group can change. Each new
 session still asks you for its own permissions, as your Claude Code settings say.
+
+A session oso hosts can restart oso through its `restart` tool, after it installed a build: it
+runs `M-x oso-restart`'s path, with the same refusals, checks and waits, and carries the same
+terminals, sessions and unsaved text. It asks you first, naming the work it would end and any
+setting of `config.toml` that would apply only from a start and has changed since this one, such
+as `[agent-channel] start`. `agents_restart_without_asking` lets a session you started restart
+oso without asking, once a new build is in place and no such setting has changed; otherwise it
+still asks. Either way the restart waits while you type, and `C-g` cancels it while it waits.
+`M-x agent-restarts-ask` makes every agent's restart ask again, across restarts, until
+`M-x agent-restarts-allow`. The setting is read when oso starts, as
+`agents_start_without_asking` is. Nothing outside oso restarts it: there is no command that pokes
+a running oso.
 
 `[keys.session]` changes the keys of a session's own buffer, as `[keys.global]` does elsewhere:
 

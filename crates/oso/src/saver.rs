@@ -54,6 +54,7 @@ use crate::loader::{location, parent, stamp_of};
 mod attributes;
 mod configuration;
 mod elsewhere;
+mod kept;
 mod leaving;
 mod report;
 
@@ -108,6 +109,10 @@ pub enum SaveError {
     /// A save for the agent channel would have gone into oso's configuration directory,
     /// which the channel never writes, whatever the person answered (ADR 0108).
     IntoConfiguration,
+    /// A save for the agent channel would have written a file the person keeps for themselves,
+    /// such as the hosts they let agents open or show them, which the channel never writes
+    /// (ADR 0206).
+    PersonsFile,
 }
 
 impl From<io::Error> for SaveError {

@@ -104,6 +104,8 @@ impl App {
         if let Some(at) = (state.float_at.as_deref()).and_then(FloatAt::from_name) {
             self.terminals.float_at = at;
         }
+        // Whether agents' restarts ask, and whose restart this is (ADR 0230).
+        self.agent_restarts_carried(state.agent_restarts_ask, state.restarted_by.as_deref());
         let remote_off = std::mem::replace(&mut state.native_remote_off, Ok(Vec::new()));
         let histories = state
             .histories

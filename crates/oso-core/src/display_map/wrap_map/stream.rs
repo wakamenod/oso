@@ -12,7 +12,7 @@ use crate::display_map::{DisplayCluster, DisplayPoint, DisplaySnapshot};
 
 /// The clusters of a row as the rules see them.
 type Clustered<'a> =
-    std::iter::Map<crate::display_map::tab_map::RowClusters<'a>, fn(DisplayCluster<'a>) -> Cluster>;
+    std::iter::Map<crate::display_map::LineClusters<'a>, fn(DisplayCluster<'a>) -> Cluster>;
 
 /// Where each row the edit or the build reads starts, as [`breaks`] finds them, from a row's
 /// start to the end of the buffer.

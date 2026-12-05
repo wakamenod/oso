@@ -45,6 +45,7 @@ pub(super) fn method(name: &str) -> Option<(&'static str, &'static [&'static str
         "session_archive" => &["session"],
         "session_answer" => &["session", "request", "tool", "answer", "reason"],
         "space_close" => &["space"],
+        "restart" => &[],
         _ => return None,
     };
     let method = METHODS.into_iter().find(|method| *method == name)?;
@@ -199,7 +200,20 @@ pub(super) fn acting() -> Vec<Value> {
     tools.push(archive());
     tools.push(answer());
     tools.push(close());
+    tools.push(restart());
     tools
+}
+
+/// `restart`, which restarts oso as the person's `oso-restart` does (ADR 0230).
+fn restart() -> Value {
+    tool(
+        "restart",
+        "Restart oso into the build installed in its place, as the person's M-x oso-restart does, after an install: every terminal, session and unsaved text is carried to the new oso, and native sessions stop and resume there. The person is asked first, unless their config.toml lets your session restart oso without asking and a new build is in place. Refused while a buffer that may hold secrets is shown, a password is asked, a terminal or session is starting, more than 64 terminals run, another restart is under way, or the installed binary fails oso's checks: the refusal says why. The reply comes before the restart: it waits for every native session's turn to end, yours too, so end your turn then; your next call reaches the new oso. Never restart oso another way, and never call it again because a restart did not happen: tell the person.",
+        json!({}),
+        &[],
+        false,
+        false,
+    )
 }
 
 /// `space_close`, which closes an open space as the person's `space-close` does (ADR 0219).

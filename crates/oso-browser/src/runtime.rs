@@ -211,6 +211,7 @@ impl Cef {
     pub fn do_work(&self) {
         // SAFETY: CEF started on this thread, the main one, which `Cef` never leaves.
         unsafe { (self.hooks.table.do_message_loop_work)() };
+        self.icons_due();
     }
 
     /// Opens `address` in a new page, a view CEF puts in `parent` (an `NSView *` of oso's

@@ -1,5 +1,5 @@
-//! The tests of the minor modes the state handoff carries: `electric-indent-mode` (ADR 0115)
-//! and `electric-pair-mode` (ADR 0218).
+//! The tests of the switches the state handoff carries: `electric-indent-mode` (ADR 0115),
+//! `electric-pair-mode` (ADR 0218) and whether agents' restarts ask (ADR 0230).
 //!
 //! Must not depend on: a window or the file system; a state is a plain value.
 
@@ -33,4 +33,28 @@ fn electric_pair_is_handed_over_and_a_state_without_it_keeps_it_on() {
     assert_eq!(parse(&without).unwrap().electric_pair, None);
     let bad = with(|state| state["electric_pair"] = json!("off"));
     assert!(parse(&bad).unwrap_err().contains("electric_pair"));
+}
+
+/// Whether agents' restarts ask, and whose restart it is, never refuse a state (ADR 0230).
+#[test]
+fn agents_restarts_are_read_and_anything_else_is_dropped() {
+    let none = with(|_| {});
+    let read = parse(&none).unwrap();
+    assert!(!read.agent_restarts_ask);
+    assert_eq!(read.restarted_by, None);
+    let asked = with(|state| state["agent_restarts"] = json!({ "ask": true, "by": "oso-2" }));
+    let read = parse(&asked).unwrap();
+    assert!(read.agent_restarts_ask);
+    assert_eq!(read.restarted_by.as_deref(), Some("oso-2"));
+    for bad in [
+        json!("ask"),
+        json!({ "ask": "yes", "by": 3 }),
+        json!({ "ask": null, "by": "" }),
+        json!({ "by": "x".repeat(256) }),
+    ] {
+        let state = with(|state| state["agent_restarts"] = bad.clone());
+        let read = parse(&state).unwrap();
+        assert!(!read.agent_restarts_ask, "{bad}");
+        assert_eq!(read.restarted_by, None, "{bad}");
+    }
 }

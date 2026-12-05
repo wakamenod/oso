@@ -20,6 +20,10 @@ use crate::sessions::native::stand_in::Rules;
 /// The configuration's thread, what has been said of the file, and the settings in force.
 pub(super) struct Configuration {
     reader: Option<Reader>,
+    /// The file it reads, if any: an agent's restart reads it again (ADR 0230).
+    pub(super) file: Option<PathBuf>,
+    /// The launch-only settings as the launch's look applied them (ADR 0230).
+    pub(super) launched: crate::config::LaunchOnly,
     /// The configuration directories the agent channel never saves into.
     directories: Vec<PathBuf>,
     /// What problems are said to be in: the file's name.
@@ -54,6 +58,8 @@ impl Configuration {
         let names: Vec<&'static str> = themes.iter().map(|&(name, _)| name).collect();
         Self {
             reader: None,
+            file: None,
+            launched: crate::config::LaunchOnly::default(),
             directories: Vec::new(),
             name: String::new(),
             troubled: false,
@@ -274,6 +280,7 @@ impl App {
             self.look_for_je();
         }
         self.configuration.reader = reader;
+        self.configuration.file = source.file();
         self.configuration.directories = source.directories();
         self.configuration.name = name;
     }
@@ -494,24 +501,57 @@ impl App {
         }
         let mut said: Vec<String> = changes.later.into_iter().collect();
         said.extend(stand_in_refused);
-        // Only at oso's start, so that a session that writes the file gains nothing now
-        // (ADR 0135).
-        if let Some(starts) = changes.agent_starts {
-            self.hosting.tools.agent_starts = starts;
-            if starts.on {
-                said.push(format!(
-                    "Sessions started by agents start without asking, as {} says \
-                     (agent-starts-ask stops it)",
-                    self.configuration.name
-                ));
-            }
-        }
-        said.extend(changes.agent_starts_later);
+        said.extend(self.apply_agents_launch(
+            changes.start_channel,
+            (changes.agent_starts, changes.agent_starts_later),
+            (changes.agent_restarts, changes.agent_restarts_later),
+        ));
         // Only at oso's start: a reload never switches the frame under the person (ADR 0194).
         if changes.spaces_off {
             self.start_spaces_off();
         }
         said.extend(changes.spaces_later);
+        said
+    }
+
+    /// What agents may do without asking, applied at oso's start only, so that a session that
+    /// writes the file gains nothing now (ADR 0135, ADR 0230), and what an agent's restart
+    /// compares the file with; and what to say of it.
+    fn apply_agents_launch(
+        &mut self,
+        channel_start: bool,
+        (agent_starts, starts_later): (Option<crate::config::AgentStarts>, Option<String>),
+        (agent_restarts, restarts_later): (Option<bool>, Option<String>),
+    ) -> Vec<String> {
+        let name = self.configuration.name.clone();
+        let mut said = Vec::new();
+        if let Some(starts) = agent_starts {
+            self.hosting.tools.agent_starts = starts;
+            if starts.on {
+                said.push(format!(
+                    "Sessions started by agents start without asking, as {name} says \
+                     (agent-starts-ask stops it)"
+                ));
+            }
+        }
+        said.extend(starts_later);
+        if let Some(restarts) = agent_restarts {
+            self.restart.agent.allowed = restarts;
+            if restarts {
+                said.push(format!(
+                    "Agents' restarts of oso into a new build go without asking, as {name} says \
+                     (agent-restarts-ask stops it)"
+                ));
+            }
+        }
+        said.extend(restarts_later);
+        if let Some(starts) = agent_starts {
+            self.configuration.launched = crate::config::LaunchOnly {
+                channel_start,
+                starts,
+                restarts: agent_restarts.unwrap_or(false),
+            };
+        }
         said
     }
 

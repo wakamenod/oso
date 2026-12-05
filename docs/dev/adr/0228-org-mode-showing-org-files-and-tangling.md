@@ -517,6 +517,56 @@ Approved through the orchestrator (2026-12-06), with `encoding_rs` 0.8.44 in `os
   `/-:`, `/:`). Step 5 planned these as plain files.
 - **Unchanged:** an Org file that names a coding other than UTF-8 is still refused.
 
+#### Step 8 as built: Emacs Lisp and Lua
+
+Approved through the orchestrator (2026-12-05).
+
+- **The crates.** `tree-sitter-elisp =1.7.2`: MIT, ABI 15, a 215 KB `parser.c` and no external
+  scanner; its `build.rs` compiles that file only. `tree-sitter-lua =0.5.0`: MIT by its
+  manifest, though the package holds no `LICENSE`, ABI 15, a 356 KB `parser.c` and a 4.5 KB
+  `scanner.c`. Both depend only on `cc` and `tree-sitter-language`, already locked; `deny.toml`
+  keeps them inside oso-syntax.
+- **Lua's scanner.** It keeps two bytes, a long bracket's level and an unused end character,
+  and serializes exactly those. The level is a `u8`, so 256 or more `=` wrap: wrong colours,
+  nothing worse, left as it is. But a long string or comment with no closer made it read to
+  the text's end and fail, and as error recovery asks for every token at every place, it did
+  that again from each one: crafted text cost the square of its length (64 KiB of `[=` took
+  5.6 s to parse, of `@ ` 2.0 s, 383 ms at a fence's 16 KiB; Bash, Ruby and Rust take at most
+  12 ms on the same). Lua is built from oso's copy in `patches/tree-sitter-lua`, which changes
+  two things: an unclosed long bracket's text runs to the end, as Lua reads it, and the scanner
+  answers nothing at once in error recovery, the one state where a string's and a comment's
+  text are wanted together. Every crafted case is then linear (64 KiB of `[=` in 0.17 ms, of
+  `@ ` in 22 ms), and a valid script's tree is the same as before. Upstream's `LICENSE.md` is
+  added to the copy. No issue is opened upstream; that is the author's call.
+- **Modes.** `Mode::EmacsLisp` for `.el` (the modeline says `ELisp`) and `Mode::Lua` for
+  `.lua`, ignoring ASCII case; `.el.gz`, `.elc` and `.eld` stay Fundamental. No mode command and
+  no shebang reads Lua. Both indent two spaces a level, with Fundamental's rules, the line
+  before's indentation: a placeholder until Lisp's own indentation, as Emacs's
+  `lisp-indent-function`, is built. `M-;` comments with `;;` and `--`. `"` pairs in both, and
+  `'` in Lua only, as Lisp's quote closes nothing.
+- **Motion.** `sexp::Table::Lisp` and `sexp::Table::Lua`. In Lisp a symbol takes
+  `- + * / < > = ! ? $ % & : ^ ~ . @` and `\`, so `use-package` and `string=` are one sexp, and with
+  no highlights a line's `;` comment and `"` strings are lexed, past `?;` and `?"`; a defun is a
+  `(` at the line's start, as Emacs finds one. In Lua strings take `"` and `'`, comments
+  `--` and `--[[ ]]` on one line, and a defun is a `function` line, after `local` or `global`,
+  ending before the next of its level, as Ruby's.
+- **Queries.** oso's own. Emacs Lisp's grammar knows only its special forms, so the head of a
+  list is a keyword by name too (`when`, `dolist`, `use-package`, `leaf`, `add-hook`, the
+  definers) or by prefix (`cl-def`, `define-`, `with-`), as Emacs's Lisp mode colours them;
+  `:keywords`, `nil`, `t`, numbers and characters are constants, `&optional` a type, a
+  definition's name a function or a property, and a required or provided feature a constant.
+  Lua's colours keywords, the functions declared and called, fields, constants and labels.
+  The definitions queries find Lisp's top-level `defun`, `defmacro`, `defvar`, `defconst`,
+  `defcustom` and their kin, and Lua's functions declared or assigned, `:` ones as methods. A
+  definitions query may capture `@_name`s that only a predicate reads.
+- **Fences.** `emacs-lisp` and `elisp` name Emacs Lisp, and `lua` Lua; `lisp` names nothing.
+- **Cost.** The tests count the bytes the parser asks for, in chunks of 64, rather than time it.
+  Over crafted texts of 64 KiB, an Org block's cap, the copy reads Lua at most 3.1 times its
+  length (a plain script 2.1 times; 0.5.0 as published read 64 KiB of `@ ` 16,000 times, 1 GiB),
+  and Emacs Lisp at most 2.0 times; the tests allow 8. In a release build the slowest Lua parse
+  is 21 ms, and Emacs Lisp's is 108 ms for 64 KiB of `]= `, which scales linearly (25 ms at
+  16 KiB) and is parsed in the worker's slices.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run

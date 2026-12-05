@@ -268,8 +268,9 @@ pub(crate) struct Pages {
     /// The person's pages an agent acted on, lent to it, each with when its guard ends: no new
     /// window, download, dialog or chooser of it goes through until then (B6c).
     pub(crate) guarded: Vec<(PageId, Instant)>,
-    /// The icon oso last asked of each page, by its address, until CEF gives it.
-    pub(crate) favicons: Vec<(PageId, String)>,
+    /// The icon oso last asked of each page, by its address, until CEF gives it, as it waits
+    /// for the cache and for Chromium's own request.
+    pub(crate) favicons: favicons::IconAsks,
 }
 
 /// A registration of CEF's, with a reference oso holds: giving it back ends the registration.
@@ -520,7 +521,7 @@ unsafe extern "C" fn on_before_close(
         let mut pages = hooks.pages();
         pages.closing.retain(|closing| *closing != page);
         pages.asked.retain(|(asked, _, _)| *asked != page);
-        pages.favicons.retain(|(asked, _)| *asked != page);
+        pages.favicons.forget(page);
         popups::page_moved_away(&mut pages.popups, page);
         let at = pages
             .observed
