@@ -318,6 +318,9 @@ impl Editor {
             return false;
         };
         self.supersede_search();
+        // The folds that hold point stay shown; the others fold again (ADR 0229, 6).
+        let point = self.windows[self.selected].selections.primary().cursor;
+        self.keep_opened(state.buffer, point);
         let secret = state.around_secret || self.shows_secret();
         if !secret {
             self.histories
@@ -364,8 +367,15 @@ impl Editor {
     /// Ends a search with nothing kept, when its window shows another buffer or a prompt
     /// opens over it: no history, no mark, and the cursors stay.
     pub(super) fn isearch_abandon(&mut self) {
-        if self.isearch.take().is_some() {
+        if let Some(state) = self.isearch.take() {
             self.supersede_search();
+            let window = &self.windows[self.selected];
+            if window.buffer() == state.buffer {
+                let point = window.selections.primary().cursor;
+                self.keep_opened(state.buffer, point);
+            } else {
+                self.close_opened(state.buffer, |_| false);
+            }
         }
     }
 
@@ -404,6 +414,8 @@ impl Editor {
         }
         let state = self.isearch.take()?;
         self.supersede_search();
+        // Every fold it showed folds again, before the cursors go back (ADR 0229, 6).
+        self.close_opened(state.buffer, |_| false);
         let Place {
             mut selections,
             scroll,
@@ -428,6 +440,7 @@ impl Editor {
             return;
         };
         let backward = state.backward;
+        let id = state.buffer;
         state.current = Some(range.clone());
         state.failing = false;
         let mut recount = false;
@@ -452,6 +465,8 @@ impl Editor {
             }
         }
         let offset = if backward { range.start } else { range.end };
+        // The folds over the match show while it is current (ADR 0229, 6).
+        self.show_for_match(id, Some(&range));
         let buffer = self.current().1;
         let cursor = motion::cluster_start(&buffer.display(), offset);
         self.windows[self.selected].selections.move_primary(cursor);
@@ -495,6 +510,8 @@ impl Editor {
             }
             state::Pattern::Empty | state::Pattern::Bad(_) => false,
         };
+        let (id, current) = (state.buffer, state.current.clone());
+        self.show_for_match(id, current.as_ref());
         let buffer = self.current().1;
         let cursor = motion::cluster_start(&buffer.display(), step.cursor);
         self.windows[self.selected].selections.move_primary(cursor);

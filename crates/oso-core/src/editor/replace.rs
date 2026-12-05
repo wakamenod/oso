@@ -307,6 +307,9 @@ impl Editor {
         state.searching = None;
         state.stay = None;
         state.back = 0;
+        // The folds over the match show while it is asked about, as isearch's (ADR 0229, 6).
+        let id = state.buffer;
+        self.show_for_match(id, Some(&range));
         let display = self.current().1.display();
         let cursor = motion::cluster_start(&display, range.end);
         self.windows[self.selected].selections.move_primary(cursor);
@@ -369,6 +372,14 @@ impl Editor {
         if let Some(buffer) = self.buffer_mut(state.buffer) {
             buffer.untrack(state.scope);
             buffer.join_undo_since(state.began.1, state.before.clone());
+        }
+        // The folds that hold point stay shown, `C-g`'s too, as Emacs's; the others fold
+        // again (ADR 0229, 6).
+        if self.window().buffer() == state.buffer {
+            let point = self.windows[self.selected].selections.primary().cursor;
+            self.keep_opened(state.buffer, point);
+        } else {
+            self.close_opened(state.buffer, |_| false);
         }
         if self.window().buffer() == state.buffer {
             let selections = &mut self.windows[self.selected].selections;

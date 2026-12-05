@@ -209,6 +209,13 @@ pub enum Mode {
     PageList,
 }
 
+/// Which folds show when a command leaves a cursor inside one: [`Mode::reveal`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reveal {
+    /// Every fold over the cursor, the outer one and those inside it.
+    Folds,
+}
+
 impl Mode {
     /// The mode a file's name gives it, as Emacs's `auto-mode-alist` does: only the name decides,
     /// never what the file holds (ADR 0111). Extensions are compared ignoring ASCII case. Which
@@ -341,6 +348,14 @@ impl Mode {
             Self::Usage => "Usage",
             Self::PageList => "Pages",
         }
+    }
+
+    /// Which folds show when a command leaves a cursor inside one (ADR 0229, 5). Every mode
+    /// shows every fold over it, as Emacs's isearch does on plain overlays; Org's `lineage`
+    /// detail, which folds its siblings' text again, comes with its commands (ADR 0228,
+    /// step 10).
+    pub(crate) fn reveal(self) -> Reveal {
+        Reveal::Folds
     }
 
     /// Whether this is one of the buffers that show emergency copies.

@@ -65,6 +65,7 @@ pub(crate) use crossing::StagedCrossing;
 pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
 pub use mode::Mode;
+pub(crate) use mode::Reveal;
 pub(crate) use names::{base as file_base, distinct as distinct_names};
 pub use read_only::ReadOnly;
 pub use server::ServerMark;
@@ -495,6 +496,11 @@ impl Buffer {
     /// [`Editor::fold`]: crate::editor::Editor::fold
     pub(crate) fn fold(&mut self, range: std::ops::Range<usize>, placeholder: &str) -> bool {
         self.display.fold(range, placeholder)
+    }
+
+    /// The folds a search shows for now (ADR 0229, 6), following the edits as folds do.
+    pub(crate) fn opened(&mut self) -> &mut Vec<crate::display_map::Opened> {
+        self.display.opened()
     }
 
     /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
