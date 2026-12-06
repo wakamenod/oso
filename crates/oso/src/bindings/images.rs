@@ -4,8 +4,11 @@
 //! reads a shifted space as a space (ADR 0033), so `DEL` scrolls back. A picture's file shown as
 //! text has `C-c C-c` alone, as Emacs's `image-minor-mode-map` without its hex view. A PDF's
 //! buffer has pdf-tools' `pdf-view-mode-map` for its pages, zoom and fits (step 5b-2), with
-//! `C-x ]` and `C-x [` for its remaps of `forward-page` and `backward-page`; scrolling, the
-//! history, registers, the outline and search come with later steps.
+//! `C-x ]` and `C-x [` for its remaps of `forward-page` and `backward-page`; and for scrolling
+//! on to the next or the previous page and turning (step 5c), with `C-v` and `M-v` for its remaps
+//! of the scroll commands, `<` and `>` for those of `beginning-of-buffer` and `end-of-buffer`,
+//! image-mode's keys that scroll across, and the author's `j` and `k`. The history, registers,
+//! the outline and search come with later steps.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -78,6 +81,28 @@ pub const PDF: &[(&str, &str)] = &[
     ("M->", "pdf-view-last-page"),
     ("M-g g", "pdf-view-goto-page"),
     ("M-g M-g", "pdf-view-goto-page"),
+    ("<", "pdf-view-first-page"),
+    (">", "pdf-view-last-page"),
+    ("SPC", "pdf-view-scroll-up-or-next-page"),
+    ("C-v", "pdf-view-scroll-up-or-next-page"),
+    ("DEL", "pdf-view-scroll-down-or-previous-page"),
+    ("M-v", "pdf-view-scroll-down-or-previous-page"),
+    ("C-n", "pdf-view-next-line-or-next-page"),
+    ("<down>", "pdf-view-next-line-or-next-page"),
+    ("j", "pdf-view-next-line-or-next-page"),
+    ("C-p", "pdf-view-previous-line-or-previous-page"),
+    ("<up>", "pdf-view-previous-line-or-previous-page"),
+    ("k", "pdf-view-previous-line-or-previous-page"),
+    ("RET", "image-next-line"),
+    ("C-f", "image-forward-hscroll"),
+    ("<right>", "image-forward-hscroll"),
+    ("C-b", "image-backward-hscroll"),
+    ("<left>", "image-backward-hscroll"),
+    ("C-a", "image-bol"),
+    ("<home>", "image-bol"),
+    ("C-e", "image-eol"),
+    ("<end>", "image-eol"),
+    ("R", "pdf-view-rotate"),
     ("+", "pdf-view-enlarge"),
     ("=", "pdf-view-enlarge"),
     ("-", "pdf-view-shrink"),

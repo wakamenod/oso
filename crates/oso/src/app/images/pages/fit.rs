@@ -52,7 +52,7 @@ impl Fit {
 }
 
 /// `points` at `scale`, in whole device pixels, at least one and at most [`MAX_SIDE`].
-fn at(points: u32, scale: f64) -> u32 {
+pub(super) fn at(points: u32, scale: f64) -> u32 {
     let pixels = (f64::from(points) * scale)
         .round()
         .clamp(1.0, f64::from(MAX_SIDE));
@@ -96,6 +96,22 @@ pub(super) fn scale_in(fit: Fit, points: (u32, u32), area: (u32, u32)) -> Option
     let across = f64::from(boxed.0) / f64::from(points.0.max(1));
     let down = f64::from(boxed.1) / f64::from(points.1.max(1));
     Some(across.min(down))
+}
+
+/// `size` turned `turns` quarters: its sides swapped if an odd number.
+pub(super) const fn turned(size: (u32, u32), turns: u8) -> (u32, u32) {
+    if turns % 2 == 1 {
+        (size.1, size.0)
+    } else {
+        size
+    }
+}
+
+/// `turns` quarters clockwise turned `quarters` more, anticlockwise if negative: 0 to 3.
+pub(super) fn turn(turns: u8, quarters: i8) -> u8 {
+    let turned = (i16::from(turns) + i16::from(quarters)).rem_euclid(4);
+    // From 0 to 3, by `rem_euclid`.
+    u8::try_from(turned).unwrap_or(0)
 }
 
 /// How far from the text area's top left a page drawn at `size` goes in `area`: centred across

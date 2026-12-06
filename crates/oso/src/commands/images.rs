@@ -1,7 +1,8 @@
 //! image-mode's commands (ADR 0231, step 4b): sizing, turning, flipping and scrolling the picture
 //! the selected window shows, as Emacs's image-mode does, copying its file's name, visiting the
 //! next picture in its directory, and showing its file as text and back (`C-c C-c`); and playing
-//! an animation, showing its frames and changing its speed (step 4c). Each change to a view, a
+//! an animation, showing its frames and changing its speed (step 4c). The scrolling commands
+//! scroll a PDF's page too, within it, as pdf-view-mode keeps image-mode's (step 5c). Each change to a view, a
 //! visit or an animation asks the host, which keeps each window's view of a picture, each
 //! buffer's animation, and reads directories.
 //!
@@ -11,7 +12,7 @@
 use oso_core::buffer::BufferId;
 use oso_core::buffer::ImageFormat;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
-use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed};
+use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll, ImageSpeed, PdfChange};
 
 /// The prompt history of `s s` and `s p`.
 const SCALE_HISTORY: &str = "image-scale";
@@ -135,52 +136,52 @@ pub const COMMANDS: &[Command] = &[
     counted(
         "image-scroll-up",
         "Scroll the picture up by a window less two lines, stopping at its bottom.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `M--` alone a window down.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(screen_or_lines(args, 1))),
+        |ctx, args| scroll(ctx, screen_or_lines(args, 1)),
     ),
     counted(
         "image-scroll-down",
         "Scroll the picture down by a window less two lines, stopping at its top.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `M--` alone a window up.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(screen_or_lines(args, -1))),
+        |ctx, args| scroll(ctx, screen_or_lines(args, -1)),
     ),
     counted(
         "image-next-line",
         "Scroll the picture up by N lines, 1 with no argument, stopping at its bottom.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(ImageScroll::Lines(count(args)))),
+        |ctx, args| scroll(ctx, ImageScroll::Lines(count(args))),
     ),
     counted(
         "image-previous-line",
         "Scroll the picture down by N lines, 1 with no argument, stopping at its top.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(ImageScroll::Lines(-count(args)))),
+        |ctx, args| scroll(ctx, ImageScroll::Lines(-count(args))),
     ),
     counted(
         "image-forward-hscroll",
         "Scroll the picture left by N columns, 1 with no argument, stopping at its right edge.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(ImageScroll::Columns(count(args)))),
+        |ctx, args| scroll(ctx, ImageScroll::Columns(count(args))),
     ),
     counted(
         "image-backward-hscroll",
         "Scroll the picture right by N columns, 1 with no argument, stopping at its left edge.",
-        |ctx, args| ask(ctx, ImageChange::Scroll(ImageScroll::Columns(-count(args)))),
+        |ctx, args| scroll(ctx, ImageScroll::Columns(-count(args))),
     ),
     view(
         "image-bol",
         "Scroll the picture across to its left edge.",
-        |ctx, _| ask(ctx, ImageChange::Scroll(ImageScroll::Left)),
+        |ctx, _| scroll(ctx, ImageScroll::Left),
     ),
     view(
         "image-eol",
         "Scroll the picture across to its right edge.",
-        |ctx, _| ask(ctx, ImageChange::Scroll(ImageScroll::Right)),
+        |ctx, _| scroll(ctx, ImageScroll::Right),
     ),
     view(
         "image-bob",
         "Scroll the picture to its top left corner.",
-        |ctx, _| ask(ctx, ImageChange::Scroll(ImageScroll::Top)),
+        |ctx, _| scroll(ctx, ImageScroll::Top),
     ),
     view(
         "image-eob",
         "Scroll the picture to its bottom right corner.",
-        |ctx, _| ask(ctx, ImageChange::Scroll(ImageScroll::Bottom)),
+        |ctx, _| scroll(ctx, ImageScroll::Bottom),
     ),
     Command {
         name: "image-mode-copy-file-name-as-kill",
@@ -285,6 +286,14 @@ fn ask(ctx: &mut Ctx<'_>, change: ImageChange) -> Result<(), CommandError> {
     Ok(())
 }
 
+/// Asks the host to scroll the selected window's picture, or its PDF's page within it.
+fn scroll(ctx: &mut Ctx<'_>, scroll: ImageScroll) -> Result<(), CommandError> {
+    if ctx.editor.current().1.is_pdf() {
+        return super::pdfs::ask(ctx, PdfChange::Scroll(scroll));
+    }
+    ask(ctx, ImageChange::Scroll(scroll))
+}
+
 /// The count `args` give, 1 with none.
 fn count(args: Args) -> i64 {
     i64::try_from(args.count()).unwrap_or(i64::MAX)
@@ -297,7 +306,7 @@ fn signed(args: Args) -> i64 {
 }
 
 /// A window `toward` with no number, `M--` alone a window the other way, or a number of lines.
-fn screen_or_lines(args: Args, toward: i64) -> ImageScroll {
+pub(super) fn screen_or_lines(args: Args, toward: i64) -> ImageScroll {
     match args.raw() {
         None => ImageScroll::Screens(toward),
         Some(Prefix::Negative) => ImageScroll::Screens(-toward),

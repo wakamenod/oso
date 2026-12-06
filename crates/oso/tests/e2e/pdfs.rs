@@ -2,7 +2,9 @@
 //! read-only, and on macOS, the one OS with the view helper so far, the window draws its first
 //! page fitted to the text area, its modeline says `P1/2  PDFView`, and agents learn its page
 //! count and the page shown; pdf-view-mode's keys go through the pages, stop at the last saying
-//! so, go to a page typed, centre a narrow page, zoom it and fit it to the window's width.
+//! so, go to a page typed, centre a narrow page, zoom it and fit it to the window's width; and
+//! (step 5c) scroll a page fitted to the width on to the next page at its bottom and back to the
+//! previous one's bottom at its top, and turn it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -258,4 +260,81 @@ fn pdf_view_mode_s_keys_go_through_the_pages_and_fit_them() {
     app.wait_for("the first view again", |state| {
         shown_pdf(state).is_some_and(|_| shown_width(state) == (fitted, "page".to_owned()))
     });
+}
+
+/// How far down a `state` says the PDF's page shown is scrolled.
+fn scrolled_down(state: &Value) -> u64 {
+    shown_pdf(state).map_or(0, |pdf| pdf["scroll"]["y"].as_u64().unwrap_or(0))
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn pdf_view_mode_scrolls_on_to_the_next_page_at_the_edge_and_turns_the_page() {
+    let scratch = Scratch::new("pdf-scroll");
+    let file = scratch.write("three.pdf", &pdf((100, 200), &["1 0 0", "0 1 0", "0 0 1"]));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/3");
+    // As wide as the window, a page twice as tall as wide is taller than it.
+    app.send_keys("W");
+    app.wait_for("fit width", |state| {
+        shown_pdf(state).is_some_and(|_| shown_width(state).1 == "width")
+    });
+    app.send_keys("SPC");
+    let down = app.wait_for("a scroll", |state| scrolled_down(state) > 0);
+    assert!(
+        down["modeline"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("P1/3"),
+        "a scroll stays on its page"
+    );
+    let mut turned_over = false;
+    for _ in 0..10 {
+        app.send_keys("SPC");
+        let state = app.state();
+        if state["modeline"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("P2/3")
+        {
+            turned_over = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(turned_over, "`SPC` at the bottom goes on to the next page");
+    let next = wait_for_page(&mut app, "P2/3");
+    assert_eq!(scrolled_down(&next), 0, "from its top");
+    wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+
+    app.send_keys("DEL");
+    wait_for_page(&mut app, "P1/3");
+    app.wait_for("the previous page's bottom", |state| {
+        scrolled_down(state) > 0
+    });
+    wait_for_colour(&mut app, RED, &[GREEN, BLUE]);
+    app.send_keys("C-n");
+    wait_for_page(&mut app, "P2/3");
+
+    app.send_keys("P R");
+    let turned = app.wait_for("a quarter turn", |state| {
+        shown_pdf(state).is_some_and(|pdf| {
+            pdf["rotation"] == 90
+                && pdf["fit"] == "page"
+                && pdf["shown"]["width"].as_u64() > pdf["shown"]["height"].as_u64()
+        })
+    });
+    let shown = &shown_pdf(&turned).expect("a page shows")["shown"];
+    assert!(
+        shown["width"].as_u64() > shown["height"].as_u64(),
+        "a tall page turned shows wide: {shown}"
+    );
+    wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
 }

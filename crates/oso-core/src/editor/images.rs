@@ -90,6 +90,17 @@ pub enum PdfChange {
     FitWidth,
     /// Show the page as tall as the window (`H`).
     FitHeight,
+    /// Scroll the page within itself, staying on it (`C-f`, `C-a`, `RET`) (step 5c).
+    Scroll(ImageScroll),
+    /// Scroll the page by lines or windows, or at its edge show the next page from its top, or
+    /// the previous one from its bottom; past the first or the last, say so (`SPC`, `DEL`).
+    ScrollOrPage(ImageScroll),
+    /// As [`PdfChange::ScrollOrPage`] by this many lines, but past the first or the last page,
+    /// stay and say nothing (`C-n`, `C-p`).
+    LineOrPage(i64),
+    /// Turn the PDF's pages this many quarters clockwise, anticlockwise if negative, in each
+    /// window that shows it (`R`).
+    Rotate(i8),
 }
 
 /// A change to how fast an animation plays, as Emacs's image-mode makes it.

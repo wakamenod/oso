@@ -1,20 +1,24 @@
 //! Tests of one window's view of a PDF (ADR 0231, step 5b): its probe, its first page fitted,
 //! its refit once a new size settles, its page brought within the count, and its lines; the
 //! page keys and their edges, zoom and the fits, the page kept across a revert, the page
-//! centred across, and the pages drawn ahead.
+//! centred across, and the pages drawn ahead; scrolling on to the next or the previous page at
+//! an edge, and turning (step 5c).
 //!
 //! Must not depend on: the host or the viewer; answers are made here.
 
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::Buffer;
-use oso_core::editor::{Editor, PdfChange};
+use oso_core::editor::{Editor, ImageScroll, PdfChange};
 use oso_view::client::{Answer, Ask, Unavailable};
 use oso_view::message::{Format, Refusal};
 
 use super::super::super::draw::ImageShows;
 use super::super::view::REFIT_AFTER;
 use super::{Fit, PdfView, why};
+
+/// A cell of text in device pixels.
+const CELL: (u32, u32) = (10, 20);
 
 fn view() -> PdfView {
     let editor = Editor::with_buffer(Buffer::from_text("a.pdf", ""));
@@ -40,6 +44,20 @@ fn pixels(width: u32, height: u32) -> Answer {
         frame: 0,
         delay_ms: 0,
         rgba: vec![255; bytes].into(),
+    }
+}
+
+/// Pixels of `page`, drawn at `width` × `height`.
+fn page_pixels(page: u32, width: u32, height: u32) -> Answer {
+    let Answer::Pixels { rgba, .. } = pixels(width, height) else {
+        unreachable!()
+    };
+    Answer::Pixels {
+        width,
+        height,
+        frame: page,
+        delay_ms: 0,
+        rgba,
     }
 }
 
@@ -182,7 +200,7 @@ fn page_size(page: u32) -> Answer {
 #[test]
 fn pages_go_by_steps_and_stop_at_the_edges_saying_so() {
     let (mut view, now) = shown(3);
-    assert_eq!(view.change(PdfChange::Next(1)), Ok(()));
+    assert_eq!(view.change(PdfChange::Next(1), CELL), Ok(()));
     assert_eq!(view.note(), "P2/3");
     assert_eq!(
         view.next_ask((800, 600), now),
@@ -198,18 +216,24 @@ fn pages_go_by_steps_and_stop_at_the_edges_saying_so() {
             frame: 1,
         })
     );
-    assert_eq!(view.change(PdfChange::Next(2)), Err("Last page".into()));
-    assert_eq!(view.change(PdfChange::Next(-2)), Err("First page".into()));
+    assert_eq!(
+        view.change(PdfChange::Next(2), CELL),
+        Err("Last page".into())
+    );
+    assert_eq!(
+        view.change(PdfChange::Next(-2), CELL),
+        Err("First page".into())
+    );
     assert_eq!(view.note(), "P2/3", "nothing changed");
-    view.change(PdfChange::Last).unwrap();
+    view.change(PdfChange::Last, CELL).unwrap();
     assert_eq!(view.note(), "P3/3");
-    view.change(PdfChange::First).unwrap();
+    view.change(PdfChange::First, CELL).unwrap();
     assert_eq!(view.note(), "P1/3");
-    view.change(PdfChange::Goto(3)).unwrap();
+    view.change(PdfChange::Goto(3), CELL).unwrap();
     assert_eq!(view.note(), "P3/3");
     for number in [0, 4, -1] {
         assert_eq!(
-            view.change(PdfChange::Goto(number)),
+            view.change(PdfChange::Goto(number), CELL),
             Err(format!("No such page: {number}"))
         );
     }
@@ -218,15 +242,15 @@ fn pages_go_by_steps_and_stop_at_the_edges_saying_so() {
 #[test]
 fn nothing_changes_before_the_pages_are_counted() {
     let mut view = view();
-    assert_eq!(view.change(PdfChange::Next(1)), Ok(()));
-    assert_eq!(view.change(PdfChange::Zoom(1.1)), Ok(()));
+    assert_eq!(view.change(PdfChange::Next(1), CELL), Ok(()));
+    assert_eq!(view.change(PdfChange::Zoom(1.1), CELL), Ok(()));
     assert_eq!((view.page, view.fit), (0, Fit::Page));
 }
 
 #[test]
 fn a_zoom_goes_from_the_scale_shown_and_fits_ask_their_boxes_at_once() {
     let (mut view, now) = shown(2);
-    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.change(PdfChange::Zoom(1.1), CELL).unwrap();
     let Fit::Scale(scale) = view.fit else {
         panic!("a scale: {:?}", view.fit);
     };
@@ -243,7 +267,7 @@ fn a_zoom_goes_from_the_scale_shown_and_fits_ask_their_boxes_at_once() {
         })
     );
     view.answered(pixels(510, 660), 3);
-    view.change(PdfChange::Zoom(1.0 / 1.1)).unwrap();
+    view.change(PdfChange::Zoom(1.0 / 1.1), CELL).unwrap();
     assert_eq!(view.fit, Fit::Scale(scale / 1.1), "from the scale itself");
     view.answered(Answer::Failed, 4);
     let mut asks = Vec::new();
@@ -253,7 +277,7 @@ fn a_zoom_goes_from_the_scale_shown_and_fits_ask_their_boxes_at_once() {
         (PdfChange::FitPage, Fit::Page),
     ] {
         let (mut view, now) = shown(2);
-        view.change(change).unwrap();
+        view.change(change, CELL).unwrap();
         assert_eq!(view.fit, fit);
         asks.push(view.next_ask((800, 600), now));
     }
@@ -270,15 +294,15 @@ fn a_zoom_goes_from_the_scale_shown_and_fits_ask_their_boxes_at_once() {
         "at once; the page fitted already is not asked again"
     );
     let (mut view, _) = shown(2);
-    view.change(PdfChange::Zoom(1.1)).unwrap();
-    view.change(PdfChange::Reset).unwrap();
+    view.change(PdfChange::Zoom(1.1), CELL).unwrap();
+    view.change(PdfChange::Reset, CELL).unwrap();
     assert_eq!(view.fit, Fit::Page, "0 goes back to the first view");
 }
 
 #[test]
 fn a_scale_does_not_follow_the_window() {
     let (mut view, now) = shown(2);
-    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.change(PdfChange::Zoom(1.1), CELL).unwrap();
     view.next_ask((800, 600), now);
     view.answered(pixels(510, 660), 3);
     assert_eq!(view.next_ask((400, 300), now + REFIT_AFTER), None);
@@ -288,8 +312,8 @@ fn a_scale_does_not_follow_the_window() {
 #[test]
 fn a_revert_keeps_the_page_and_the_fit_within_the_new_count() {
     let (mut view, _) = shown(5);
-    view.change(PdfChange::Goto(4)).unwrap();
-    view.change(PdfChange::FitWidth).unwrap();
+    view.change(PdfChange::Goto(4), CELL).unwrap();
+    view.change(PdfChange::FitWidth, CELL).unwrap();
     let mut again = PdfView::new(view.window, view.buffer, 9, 2).carrying(&view);
     assert_eq!((again.page, again.fit), (3, Fit::Width));
     assert_eq!(again.next_ask((800, 600), Instant::now()), Some(Ask::Probe));
@@ -309,7 +333,7 @@ fn a_page_narrower_than_the_window_is_centred_across_from_the_top() {
 #[test]
 fn the_pages_after_and_before_are_drawn_ahead_once_its_own_shows() {
     let (mut view, now) = shown(3);
-    view.change(PdfChange::Next(1)).unwrap();
+    view.change(PdfChange::Next(1), CELL).unwrap();
     assert_eq!(
         view.next_ahead(|_, _| false),
         None,
@@ -344,7 +368,7 @@ fn the_pages_after_and_before_are_drawn_ahead_once_its_own_shows() {
 #[test]
 fn a_scale_draws_ahead_once_it_knows_the_page_s_size() {
     let (mut view, now) = shown(2);
-    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.change(PdfChange::Zoom(1.1), CELL).unwrap();
     view.next_ask((800, 600), now);
     view.answered(pixels(510, 660), 3);
     assert_eq!(view.next_ahead(|_, _| false), Some(Ask::Page { page: 1 }));
@@ -362,8 +386,138 @@ fn a_scale_draws_ahead_once_it_knows_the_page_s_size() {
 #[test]
 fn a_zoom_right_after_a_fit_starts_from_that_fit_not_the_picture_still_shown() {
     let (mut view, _) = shown(2);
-    view.change(PdfChange::FitWidth).unwrap();
+    view.change(PdfChange::FitWidth, CELL).unwrap();
     // The page drawn at fit page still shows: the zoom goes from fit width's scale.
-    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.change(PdfChange::Zoom(1.1), CELL).unwrap();
     assert_eq!(view.fit, Fit::Scale(800.0 / 612.0 * 1.1));
+}
+
+/// A view of 3 pages whose first shows drawn at 1000 × 1035, larger than its 800 × 600 window.
+fn tall() -> PdfView {
+    let (mut view, _) = shown(3);
+    view.answered(page_pixels(0, 1000, 1035), 3);
+    view
+}
+
+#[test]
+fn a_page_scrolls_by_lines_columns_and_windows_within_itself() {
+    let mut view = tall();
+    view.change(PdfChange::Scroll(ImageScroll::Lines(1)), CELL)
+        .unwrap();
+    assert_eq!(view.scrolled(), (0, 20), "a cell's height");
+    view.change(PdfChange::Scroll(ImageScroll::Columns(2)), CELL)
+        .unwrap();
+    assert_eq!(view.scrolled(), (20, 20));
+    view.change(PdfChange::Scroll(ImageScroll::Screens(1)), CELL)
+        .unwrap();
+    assert_eq!(
+        view.scrolled(),
+        (20, 435),
+        "a window less two lines, to the bottom"
+    );
+    view.change(PdfChange::Scroll(ImageScroll::Screens(1)), CELL)
+        .unwrap();
+    assert_eq!(
+        (view.scrolled(), view.page),
+        ((20, 435), 0),
+        "it stays on its page"
+    );
+    view.change(PdfChange::Scroll(ImageScroll::Right), CELL)
+        .unwrap();
+    assert_eq!(view.scrolled(), (200, 435));
+    let ImageShows::Picture(_, shown) = view.shows() else {
+        panic!("the page shows");
+    };
+    assert_eq!((shown.scroll, shown.inset), ((200, 435), (0, 0)));
+}
+
+#[test]
+fn at_its_edge_a_page_goes_on_to_the_next_from_its_top_and_back_to_the_previous_from_its_bottom() {
+    let mut view = tall();
+    view.change(PdfChange::Scroll(ImageScroll::Columns(3)), CELL)
+        .unwrap();
+    view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(1)), CELL)
+        .unwrap();
+    assert_eq!(
+        (view.page, view.scrolled()),
+        (0, (30, 435)),
+        "scrolled first"
+    );
+    view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(1)), CELL)
+        .unwrap();
+    assert_eq!(view.note(), "P2/3");
+    assert_eq!(view.scrolled(), (30, 0), "its top, across as before");
+    view.change(PdfChange::LineOrPage(-1), CELL).unwrap();
+    assert_eq!(view.note(), "P1/3", "a line back at the top goes back");
+    view.answered(page_pixels(0, 1000, 1035), 4);
+    assert_eq!(view.scrolled(), (30, 435), "from its bottom once drawn");
+    view.change(PdfChange::Goto(1), CELL).unwrap();
+    assert_eq!(view.scrolled(), (30, 0), "a page's number shows its top");
+}
+
+#[test]
+fn past_the_first_or_the_last_page_a_window_s_scroll_says_so_and_a_line_s_does_not() {
+    let (mut view, _) = shown(2);
+    // The whole page shows: each scroll is at its edge.
+    assert_eq!(
+        view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(-1)), CELL),
+        Err("First page".into())
+    );
+    assert_eq!(view.change(PdfChange::LineOrPage(-1), CELL), Ok(()));
+    view.change(PdfChange::ScrollOrPage(ImageScroll::Lines(2)), CELL)
+        .unwrap();
+    assert_eq!(view.note(), "P2/2", "a number of lines goes on too");
+    assert_eq!(
+        view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(1)), CELL),
+        Err("Last page".into())
+    );
+    assert_eq!(view.change(PdfChange::LineOrPage(1), CELL), Ok(()));
+    assert_eq!(view.note(), "P2/2");
+}
+
+#[test]
+fn a_turned_page_is_drawn_upright_in_the_box_turned_and_shown_turned() {
+    let (mut view, now) = shown(3);
+    view.change(PdfChange::Rotate(1), CELL).unwrap();
+    assert_eq!(
+        view.next_ask((800, 600), now),
+        Some(Ask::Decode {
+            max_width: 600,
+            max_height: 800,
+            frame: 0,
+        }),
+        "the window's box, turned"
+    );
+    view.answered(page_pixels(0, 600, 776), 3);
+    let ImageShows::Picture(picture, shown) = view.shows() else {
+        panic!("the page shows");
+    };
+    assert_eq!((picture.width, picture.height), (600, 776), "drawn upright");
+    assert_eq!(
+        (shown.width, shown.height, shown.turns, shown.inset),
+        (776, 600, 1, (12, 0)),
+        "shown turned, centred across"
+    );
+    view.change(PdfChange::Rotate(-1), CELL).unwrap();
+    view.change(PdfChange::Rotate(-1), CELL).unwrap();
+    assert_eq!(view.turns, 3, "anticlockwise past upright");
+}
+
+#[test]
+fn a_turn_is_kept_across_a_revert_and_made_before_the_pages_are_counted() {
+    let mut view = view();
+    view.change(PdfChange::Rotate(1), CELL).unwrap();
+    assert_eq!(view.turns, 1);
+    let again = PdfView::new(view.window, view.buffer, 9, 2).carrying(&view);
+    assert_eq!(again.turns, 1);
+}
+
+#[test]
+fn a_scroll_right_after_a_fit_scrolls_the_page_as_that_fit_will_draw_it() {
+    let (mut view, _) = shown(3);
+    view.change(PdfChange::FitWidth, CELL).unwrap();
+    // The whole page drawn at fit page still shows; fitted to the width it is 1035 high.
+    view.change(PdfChange::ScrollOrPage(ImageScroll::Screens(1)), CELL)
+        .unwrap();
+    assert_eq!((view.note().as_str(), view.scrolled()), ("P1/3", (0, 435)));
 }

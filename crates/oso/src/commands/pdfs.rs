@@ -1,6 +1,7 @@
 //! pdf-view-mode's commands (ADR 0231, step 5b-2): going to the next, previous, first, last or a
 //! numbered page of the PDF the selected window shows, zooming it and fitting it to the window,
-//! as pdf-tools' pdf-view-mode does. Each asks the host, which keeps each window's view of a
+//! as pdf-tools' pdf-view-mode does; and scrolling it on to the next or the previous page at its
+//! edge, and turning its pages (step 5c). Each asks the host, which keeps each window's view of a
 //! PDF and knows its page count, so says at an edge that there is no such page.
 //!
 //! Must not depend on: the view helper or its client, or `bindings`; a command sees only the
@@ -8,6 +9,8 @@
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
 use oso_core::editor::{ImageChange, ImageRequest, PdfChange};
+
+use super::images::screen_or_lines;
 
 /// The prompt history of `M-g g`.
 const PAGE_HISTORY: &str = "pdf-page";
@@ -98,10 +101,40 @@ pub const COMMANDS: &[Command] = &[
         "Show the PDF's page as tall as the window, larger or smaller.",
         |ctx, _| ask(ctx, PdfChange::FitHeight),
     ),
+    counted(
+        "pdf-view-scroll-up-or-next-page",
+        "Scroll the PDF's page up by a window less two lines, or at its bottom show the next page from its top.\n\nWith a numeric argument N, by N lines (down if N is negative), and with `M--` alone a window down. Past the last page it stays and says so.",
+        |ctx, args| ask(ctx, PdfChange::ScrollOrPage(screen_or_lines(args, 1))),
+    ),
+    counted(
+        "pdf-view-scroll-down-or-previous-page",
+        "Scroll the PDF's page down by a window less two lines, or at its top show the previous page from its bottom.\n\nWith a numeric argument N, by N lines (up if N is negative), and with `M--` alone a window up. Past the first page it stays and says so.",
+        |ctx, args| ask(ctx, PdfChange::ScrollOrPage(screen_or_lines(args, -1))),
+    ),
+    counted(
+        "pdf-view-next-line-or-next-page",
+        "Scroll the PDF's page up by a line, or at its bottom show the next page from its top.\n\nWith a numeric argument N, by N lines, down if N is negative. Past the last page it stays.",
+        |ctx, args| ask(ctx, PdfChange::LineOrPage(signed(args))),
+    ),
+    counted(
+        "pdf-view-previous-line-or-previous-page",
+        "Scroll the PDF's page down by a line, or at its top show the previous page from its bottom.\n\nWith a numeric argument N, by N lines, up if N is negative. Past the first page it stays.",
+        |ctx, args| ask(ctx, PdfChange::LineOrPage(signed(args).saturating_neg())),
+    ),
+    counted(
+        "pdf-view-rotate",
+        "Turn the PDF's pages a quarter clockwise, in every window that shows it.\n\nWith a prefix argument, a quarter anticlockwise.",
+        |ctx, args| {
+            ask(
+                ctx,
+                PdfChange::Rotate(if args.raw().is_some() { -1 } else { 1 }),
+            )
+        },
+    ),
 ];
 
 /// Asks the host for `change` to the selected window's view of its PDF, or says it shows none.
-fn ask(ctx: &mut Ctx<'_>, change: PdfChange) -> Result<(), CommandError> {
+pub(super) fn ask(ctx: &mut Ctx<'_>, change: PdfChange) -> Result<(), CommandError> {
     let (window, buffer) = ctx.editor.current();
     if !buffer.is_pdf() {
         return Err(CommandError::new("Not a PDF shown in pdf-view-mode"));
