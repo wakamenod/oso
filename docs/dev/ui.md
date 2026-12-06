@@ -621,7 +621,11 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   writes it, the owner and group only when someone else owns a row, the size as `ls -h` (`-` for
   a directory), the time as `ls` and the name, a link's target after `->`; directories first,
   then by name or, with `s`, newest first. Backups ending in `~` are left out. `(` shows names
-  only. The modeline says `Dired by name` or `Dired by date`.
+  only. Each listing keeps its own order and details; a new one, or one moved in place with
+  `RET` or `^`, starts by name. `C-u s` reads the listing's `ls` switches: `-t`, `-S`, `-X`,
+  `-v`, `-r` and `--group-directories-first` order the rows, `-a`, `-B`, `-h` and `-l` change
+  nothing, and any other is refused with `Not honoured: …`. The modeline says `Dired by name`,
+  `Dired by date`, or the switches.
 - Names are in faces by kind: directories, links, broken links, files someone may run, and pipes,
   sockets and devices; the details are dim. A line break in a name shows as `\n`.
 - A large directory shows what it has read every 50 ms, under `reading… N entries so far`; one

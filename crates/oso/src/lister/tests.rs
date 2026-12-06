@@ -309,3 +309,99 @@ fn forgetting_drops_what_waits_and_what_came() {
     lister.forget();
     assert!(lock(&lister.shared.queue).waiting.is_empty());
 }
+
+/// A directory editor's request for `directory`, as the app makes one for `buffer`.
+fn dired_of(
+    buffer: oso_core::buffer::BufferId,
+    directory: &Path,
+    generation: u64,
+) -> crate::dired::Request {
+    crate::dired::Request {
+        buffer,
+        generation,
+        directory: directory.to_path_buf(),
+        options: crate::dired::Options::default(),
+        home: None,
+        partials: false,
+        marked: std::sync::Arc::default(),
+        flagged: std::sync::Arc::default(),
+        remarks: Vec::new(),
+    }
+}
+
+/// Asks for `first` then at once `second` for one buffer, `rounds` times, and checks that
+/// the newest request is always answered whole.
+fn the_newest_listing_always_comes(first: &Path, second: &Path, rounds: u64) {
+    let (lister, rx) = lister();
+    let buffer = oso_core::editor::Editor::default().window().buffer();
+    for round in 0..rounds {
+        let newest = 2 * round + 2;
+        lister.list_for_dired(dired_of(buffer, first, newest - 1));
+        lister.list_for_dired(dired_of(buffer, second, newest));
+        let started = std::time::Instant::now();
+        loop {
+            assert!(
+                started.elapsed() < Duration::from_secs(5),
+                "round {round}: no whole answer of generation {newest}"
+            );
+            let _ = rx.recv_timeout(Duration::from_millis(100));
+            let done = lister.take().into_iter().any(|answer| {
+                matches!(answer, Answer::Dired(answer)
+                    if answer.generation == newest
+                        && answer.built.as_ref().is_ok_and(|built| built.done))
+            });
+            if done {
+                break;
+            }
+        }
+    }
+}
+
+#[test]
+fn the_newest_listing_of_a_buffer_always_comes_for_one_directory() {
+    let scratch = Scratch::new("dired-newest-one");
+    for index in 0..300 {
+        scratch.file(&format!("f{index}"), b"");
+    }
+    the_newest_listing_always_comes(scratch.path(), scratch.path(), 200);
+}
+
+#[test]
+fn the_newest_listing_of_a_buffer_always_comes_when_it_moves() {
+    let scratch = Scratch::new("dired-newest-moves");
+    fs::create_dir(scratch.path().join("a")).unwrap();
+    fs::create_dir(scratch.path().join("b")).unwrap();
+    for index in 0..3000 {
+        scratch.file(&format!("a/f{index}"), b"");
+    }
+    scratch.file("b/one", b"");
+    the_newest_listing_always_comes(&scratch.path().join("a"), &scratch.path().join("b"), 100);
+}
+
+/// An older listing of a buffer that ends after a newer one was put, as one of another
+/// directory can, does not take its place; a newer one does.
+#[test]
+fn an_older_listing_never_replaces_a_newer_untaken_one() {
+    let buffer = oso_core::editor::Editor::default().window().buffer();
+    let answer = |generation| crate::dired::Answer {
+        buffer,
+        generation,
+        built: Err(String::new()),
+    };
+    let generations = |answers: &[Answer]| -> Vec<u64> {
+        (answers.iter())
+            .map(|answer| match answer {
+                Answer::Dired(answer) => answer.generation,
+                _ => 0,
+            })
+            .collect()
+    };
+    let mut answers = Vec::new();
+    assert!(put_dired_answer(&mut answers, answer(5)).is_none());
+    let left = put_dired_answer(&mut answers, answer(3));
+    assert_eq!(generations(left.as_slice()), [3]);
+    assert_eq!(generations(&answers), [5]);
+    let left = put_dired_answer(&mut answers, answer(6));
+    assert_eq!(generations(left.as_slice()), [5]);
+    assert_eq!(generations(&answers), [6]);
+}

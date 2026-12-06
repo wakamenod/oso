@@ -1,8 +1,8 @@
 //! The directory editor in the running app (ADR 0134): `C-x C-j` and `C-x d` listing a real
 //! directory on the lister's threads, `RET` and `^` moving between directories in one buffer,
 //! opening a file, the watcher's refresh, `s` and `(`, a listing that may hold secrets, a
-//! listing over a restart, `C-x C-f` listing a directory (ADR 0141), and `C-o` showing a row in
-//! another window.
+//! listing over a restart, `C-x C-f` listing a directory (ADR 0141), `C-o` showing a row in
+//! another window, and each listing's own order, `C-u s` reading its switches.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rows' text,
 //! their order and the platform's listing have their own tests.
@@ -157,6 +157,94 @@ fn a_file_made_outside_shows_on_its_own_and_s_and_paren_change_the_rows() {
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
     assert!(rows(&mut app).iter().any(|row| row == "  notes.md"));
+}
+
+/// Waits until the modeline says `note`.
+fn modeline_says(app: &mut App, note: &str) -> Value {
+    app.wait_for(note, |state| {
+        state["modeline"]
+            .as_str()
+            .is_some_and(|modeline| modeline.contains(note))
+    })
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn each_listing_keeps_its_own_order_and_c_u_s_reads_switches() {
+    let scratch = Scratch::new("dired-order");
+    let notes = scratch.write("listed/notes.md", b"agenda\n");
+    scratch.write("listed/big.md", &[b'x'; 4096]);
+    scratch.write("listed/sub/inner.md", b"x\n");
+    let name = "listed/".to_owned();
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-x C-j");
+    listed(&mut app, &name, "notes.md");
+    app.send_keys("s");
+    modeline_says(&mut app, "Dired by date");
+
+    // Into a directory in place, the listing starts over by name, as a new dired buffer does.
+    let shown = rows(&mut app);
+    go_to_row(&mut app, row_of(&shown, "sub"));
+    app.send_keys("RET");
+    let state = listed(&mut app, "sub/", "inner.md");
+    assert!(
+        state["modeline"]
+            .as_str()
+            .unwrap()
+            .contains("Dired by name"),
+        "{state}"
+    );
+
+    // `C-u s` offers the listing's switches; sizes first, directories first.
+    app.send_keys("^");
+    listed(&mut app, &name, "notes.md");
+    modeline_says(&mut app, "Dired by name");
+    app.send_keys("C-u s");
+    let state = app.wait_for("the switches prompt", |state| {
+        state["prompts"][0]["text"] == "-aBhl --group-directories-first"
+    });
+    assert_eq!(
+        state["prompts"].as_array().map(Vec::len),
+        Some(1),
+        "{state}"
+    );
+    app.send_keys("C-a C-k");
+    // `typing` sends each character as a key, so the space goes as `SPC`.
+    app.send_keys(&format!(
+        "{} SPC {}",
+        typing("-alS"),
+        typing("--group-directories-first")
+    ));
+    app.send_keys("RET");
+    modeline_says(&mut app, "Dired -alS --group-directories-first");
+    let started = std::time::Instant::now();
+    loop {
+        let shown = rows(&mut app);
+        let at = |name: &str| {
+            shown
+                .iter()
+                .position(|row| row.ends_with(&format!(" {name}")))
+        };
+        if let (Some(sub), Some(big), Some(notes)) = (at("sub"), at("big.md"), at("notes.md"))
+            && sub < big
+            && big < notes
+        {
+            break;
+        }
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "by size: {shown:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+
+    // Switches oso does not honour are refused whole, and the order stays.
+    app.send_keys("C-u s C-a C-k");
+    app.send_keys(&typing("-alc"));
+    app.send_keys("RET");
+    app.wait_for("the refusal", |state| state["echo"] == "Not honoured: -c");
+    modeline_says(&mut app, "Dired -alS --group-directories-first");
 }
 
 #[test]

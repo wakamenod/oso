@@ -27,8 +27,6 @@ use ops::Chosen;
 #[derive(Default)]
 pub(super) struct Listings {
     by_buffer: HashMap<BufferId, Listing>,
-    /// What the next listing shows: the last order and details chosen, as dired keeps them.
-    options: Options,
     /// The newest listing built for each buffer while the editor's text had to wait.
     waiting: HashMap<BufferId, Answer>,
     /// The directories the watcher was last given.
@@ -168,10 +166,9 @@ impl App {
                 ListingRequest::DeleteConfirmed => self.operation_confirmed(false),
                 ListingRequest::OverwriteConfirmed => self.operation_confirmed(true),
                 ListingRequest::Dirline { buffer, count } => self.move_by_dirlines(buffer, count),
-                ListingRequest::ToggleSort { buffer } => {
-                    self.change_listing_options(buffer, |options| {
-                        options.sort = options.sort.toggled()
-                    });
+                ListingRequest::ToggleSort { buffer } => self.toggle_listing_sort(buffer),
+                ListingRequest::SetSwitches { buffer, switches } => {
+                    self.set_listing_switches(buffer, &switches);
                 }
                 // Served above.
                 ListingRequest::Mark { .. }
@@ -205,7 +202,7 @@ impl App {
         self.editor.show(id);
         let listing = Listing {
             directory,
-            options: self.dired.options,
+            options: Options::default(),
             generation: 0,
             rows: Arc::from([]),
             rows_of: PathBuf::new(),
@@ -233,16 +230,14 @@ impl App {
         entry: crate::carry::ListingEntry,
         added: &mut Vec<BufferId>,
     ) -> BufferId {
+        // Its own order, which no other listing takes; switches no longer honoured give the
+        // default's.
         let options = Options {
-            sort: if entry.by_date {
-                dired::Sort::Date
-            } else {
-                dired::Sort::Name
-            },
             details: entry.details,
+            ..Options::default()
         };
+        let options = options.with_switches(&entry.switches).unwrap_or(options);
         let id = self.editor.add_listing(entry.directory.clone());
-        self.dired.options = options;
         let listing = Listing {
             directory: entry.directory,
             options,
@@ -300,6 +295,8 @@ impl App {
             listing.marked = Arc::default();
             listing.flagged = Arc::default();
             listing.remarks.clear();
+            // As dired's new buffer for the directory: the order and details it starts with.
+            listing.options = Options::default();
         }
         self.list_again(buffer);
     }
@@ -316,7 +313,7 @@ impl App {
             buffer,
             generation,
             directory: listing.directory.clone(),
-            options: listing.options,
+            options: listing.options.clone(),
             home: self.editor.home().map(Path::to_path_buf),
             partials: !listing.whole,
             marked: Arc::clone(&listing.marked),
@@ -330,8 +327,35 @@ impl App {
             return;
         };
         change(&mut listing.options);
-        self.dired.options = listing.options;
         self.list_again(buffer);
+    }
+
+    /// `s`: by date, or back from it, as dired's `dired-sort-toggle` changes the switches.
+    fn toggle_listing_sort(&mut self, buffer: BufferId) {
+        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
+            return;
+        };
+        let options = &listing.options;
+        let toggled = dired::switches::toggled(&options.switches, options.sort);
+        self.set_listing_switches(buffer, &toggled);
+    }
+
+    /// `C-u s`: the listing ordered as `switches` ask, or a message naming those oso does not
+    /// honour, with the order left as it was.
+    fn set_listing_switches(&mut self, buffer: BufferId, switches: &str) {
+        let Some(listing) = self.dired.by_buffer.get(&buffer) else {
+            return;
+        };
+        match listing.options.with_switches(switches) {
+            Ok(options) => self.change_listing_options(buffer, |old| *old = options),
+            Err(refused) => {
+                let refused: Vec<String> = (refused.iter())
+                    .map(|switch| oso_core::editor::row_text(switch))
+                    .collect();
+                self.editor
+                    .message(format!("Not honoured: {}", refused.join(" ")));
+            }
+        }
     }
 
     /// The listing that lists `directory`, as the app knows it: it moves to the directory it

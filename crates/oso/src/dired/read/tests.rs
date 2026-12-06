@@ -32,7 +32,7 @@ fn request(directory: PathBuf, sort: Sort) -> Request {
         directory,
         options: Options {
             sort,
-            details: true,
+            ..Options::default()
         },
         home: None,
         partials: true,
@@ -56,7 +56,7 @@ fn a_listing_reads_every_entry_with_dots_first_and_no_backups() {
     fs::create_dir(scratch.0.join("sub")).unwrap();
     #[cfg(unix)]
     std::os::unix::fs::symlink("sub", scratch.0.join("to-sub")).unwrap();
-    let answers = answers(&request(scratch.0.clone(), Sort::Name));
+    let answers = answers(&request(scratch.0.clone(), Sort::default()));
     let last = answers.last().unwrap();
     assert_eq!(last.generation, 7);
     let built = last.built.as_ref().unwrap();
@@ -88,7 +88,7 @@ fn a_listing_reads_every_entry_with_dots_first_and_no_backups() {
 #[test]
 fn a_missing_directory_says_why() {
     let scratch = Scratch::new("missing");
-    let answers = answers(&request(scratch.0.join("nowhere"), Sort::Name));
+    let answers = answers(&request(scratch.0.join("nowhere"), Sort::default()));
     assert_eq!(answers.len(), 1);
     let built = answers[0].built.as_ref().unwrap();
     assert!(built.rows.is_empty());
@@ -152,7 +152,7 @@ fn a_stale_listing_stops_and_sends_nothing() {
     }
     let mut sent = 0;
     list(
-        &request(scratch.0.clone(), Sort::Name),
+        &request(scratch.0.clone(), Sort::default()),
         &|| true,
         &mut |_| sent += 1,
     );
@@ -166,6 +166,7 @@ fn rows_are_found_by_what_they_are_ordered_by() {
         name: name.into(),
         enters,
         modified: None,
+        len: 0,
         face: None,
         name_len: name.len(),
     };
@@ -178,11 +179,18 @@ fn rows_are_found_by_what_they_are_ordered_by() {
         row("b.md", false),
     ];
     for (index, shown) in rows.iter().enumerate() {
-        assert_eq!(position(&rows, Sort::Name, shown), Some(index), "{shown:?}");
+        assert_eq!(
+            position(&rows, Sort::default(), shown),
+            Some(index),
+            "{shown:?}"
+        );
     }
     // One whose kind changed is still found, by its name.
-    assert_eq!(position(&rows, Sort::Name, &row("b.md", true)), Some(5));
-    assert_eq!(position(&rows, Sort::Name, &row("gone", false)), None);
+    assert_eq!(
+        position(&rows, Sort::default(), &row("b.md", true)),
+        Some(5)
+    );
+    assert_eq!(position(&rows, Sort::default(), &row("gone", false)), None);
     assert_eq!(position_of_name(&rows, "zeta".as_ref()), Some(3));
 }
 
@@ -192,7 +200,7 @@ fn an_inverted_listing_marks_every_other_row_and_says_which() {
     for name in ["a", "b", "c"] {
         fs::write(scratch.0.join(name), b"").unwrap();
     }
-    let mut asked = request(scratch.0.clone(), Sort::Name);
+    let mut asked = request(scratch.0.clone(), Sort::default());
     asked.marked = std::sync::Arc::new(["b".into()].into_iter().collect());
     asked.remarks = vec![super::Remark::Invert];
     let answers = answers(&asked);
@@ -214,7 +222,7 @@ fn a_flagged_row_shows_d_and_t_leaves_it_as_dired_does() {
     for name in ["a", "b", "c"] {
         fs::write(scratch.0.join(name), b"").unwrap();
     }
-    let mut asked = request(scratch.0.clone(), Sort::Name);
+    let mut asked = request(scratch.0.clone(), Sort::default());
     asked.flagged = std::sync::Arc::new(["b".into()].into_iter().collect());
     let answered = answers(&asked);
     let built = answered.last().unwrap().built.as_ref().unwrap();
@@ -242,7 +250,7 @@ fn a_regexp_marks_the_names_it_matches_and_says_how_many_changed() {
             .map(|names| std::sync::Arc::new(names.iter().map(std::ffi::OsString::from).collect())),
         on,
     };
-    let mut asked = request(scratch.0.clone(), Sort::Name);
+    let mut asked = request(scratch.0.clone(), Sort::default());
     asked.marked = std::sync::Arc::new(["a.md".into()].into_iter().collect());
     asked.flagged = std::sync::Arc::new(["b.md".into()].into_iter().collect());
     // Smart case: `\.md$` matches README.md too; a.md was marked already; b.md's flag goes.

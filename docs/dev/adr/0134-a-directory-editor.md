@@ -239,7 +239,7 @@ A mock at 80 columns, with details shown:
 | `+` | `dired-create-directory` | |
 | `w` | `dired-copy-filename-as-kill` | `0 w`: absolute paths |
 | `(` | `dired-hide-details-mode` | |
-| `s` | `dired-sort-toggle` | name, newest first |
+| `s` | `dired-sort-toggle` | name, newest first; `C-u s`: the `ls` switches, after step 1b |
 | `C-x C-j` (global) | `dired-jump` | |
 | `C-x d` (global) | `dired` | |
 
@@ -271,8 +271,8 @@ A mock at 80 columns, with details shown:
 ### Restart (Q10)
 
 - **A restart carries each listing** ([ADR 0090](0090-oso-dev-carries-unsaved-text.md), ADR
-  0133): its directory's path, the sort, whether details are hidden, the name at point and each
-  window's place. The new instance lists the directory again on its worker. Marks are not
+  0133): its directory's path, the sort (its `ls` switches, after step 1b), whether details are
+  hidden, the name at point and each window's place. The new instance lists the directory again on its worker. Marks are not
   carried. An operation still running holds the restart, and the refusal says so.
 
 ### Platforms
@@ -626,6 +626,33 @@ an operation after the file in hand and says how far it got.
   handle-relative version is a later step. A link or a junction is listed as a link, never gone
   into, and removed as the link it is. Links are not copied there yet. A directory has no
   identity there yet, so one replaced since it was listed is not noticed.
+
+## Each listing's order, after step 1b
+
+The author chose this on 2026-12-06, as dired keeps `dired-actual-switches` per buffer.
+
+- **Per listing.** `s` and `(` change only the listing they are typed in. Every new listing
+  starts by name with details, whatever another listing shows. Moving a listing in place (`RET`
+  on a directory, `^`) starts it over the same way, as dired-single's new buffer does; the author
+  does not bind dired-single, and a fresh start matches it. A listing that a restart carries
+  keeps its own switches; one from a state written before this kept switches comes back by name,
+  or with `-t` if it was by date.
+- **Switches.** Each listing keeps the `ls` switches it is ordered by, starting with the author's
+  `-aBhl --group-directories-first`. `s` adds a `t` to them, or takes every `t` away, as
+  `dired-sort-toggle` does. `C-u s` reads them in a prompt that opens holding the listing's
+  own (history `dired-switches`). oso runs no `ls`, so it honours only what orders rows: `-t`
+  (time, newest first), `-S` (size, largest first), `-X` (extension), `-v` (numbers in names as
+  numbers), the last of them winning, `-r` (each group reversed, `.` and `..` still on top), and
+  `--group-directories-first` (without it, directories mix with the rest). `-a`, `-B`, `-h` and
+  `-l` are accepted and change nothing: every dotfile is listed, a backup ending in `~` never is,
+  sizes are short and rows long, with them or without. Any other switch, `-U` among them, refuses
+  the whole, with `Not honoured: …`, and the order stays.
+- **Modeline.** `Dired by name` with no sort key, `Dired by date` with `-t`, as dired's regexps
+  say; else the switches themselves, as `Dired -alS`.
+- **What oso does with `foo~` today:** it is left out of every listing whatever the switches
+  (The listing buffer, above), so removing `-B` from the switches shows no backups; neither
+  does removing `-a` hide dotfiles, nor `-h` change how sizes are written.
+- **Collation** stays as it is: by name ignoring ASCII case, then by bytes.
 
 ## Consequences
 

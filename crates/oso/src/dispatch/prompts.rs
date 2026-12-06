@@ -329,10 +329,10 @@ impl Dispatcher {
         match opened {
             Ok(prompt) => {
                 // `review-filter` opens holding the review's filter, `M-p` giving back an empty
-                // prompt (ADR 0122, step 6b).
+                // prompt (ADR 0122, step 6b), and `C-u s` the listing's switches (ADR 0134).
                 let command = self.registry.get(id).map(|command| command.name);
                 if let Some(text) =
-                    command.and_then(|name| crate::commands::review::prompt_text(editor, name))
+                    command.and_then(|name| crate::commands::prompt_text(editor, name))
                 {
                     editor.offer_prompt_default(prompt, text);
                     let _ = editor.walk_history(false);

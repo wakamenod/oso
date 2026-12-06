@@ -103,17 +103,8 @@ impl App {
             })
             .collect();
         let said = (built.remarked.as_ref()).and_then(|remarked| remarked.said.clone());
+        let record = record_of(listing, &built);
         let stale = built.done && whole_listing_in(listing, built.remarked, built.stamp);
-        let record = Record {
-            directory: listing.directory.clone(),
-            header_lines: header,
-            name_column: built.name_column,
-            rows: built.rows.len(),
-            details: listing.options.details,
-            order: sort,
-            marked: built.marked,
-            flagged: built.flagged,
-        };
         // Kept, at O(1), so that what the listing replaces is freed off the UI thread.
         let old_text = (self.editor.buffer(answer.buffer))
             .map(|shown| (shown.text().clone(), shown.display()));
@@ -182,6 +173,28 @@ impl App {
         for id in changed {
             self.list_again(id);
         }
+    }
+}
+
+/// What the editor is told of `listing` as `built` shows it.
+fn record_of(listing: &super::Listing, built: &dired::Built) -> Record {
+    let options = &listing.options;
+    let order = if options.sort.key == dired::switches::Key::Date {
+        oso_core::editor::ListingOrder::Date
+    } else {
+        oso_core::editor::ListingOrder::Name
+    };
+    Record {
+        directory: listing.directory.clone(),
+        header_lines: built.header_lines,
+        name_column: built.name_column,
+        rows: built.rows.len(),
+        details: options.details,
+        order,
+        note: options.note(),
+        switches: options.switches.clone(),
+        marked: built.marked,
+        flagged: built.flagged,
     }
 }
 

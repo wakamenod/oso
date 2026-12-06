@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 use oso_core::buffer::Mode;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::ListingRequest;
+use oso_core::editor::{Editor, ListingRequest};
 use oso_core::selection::Selection;
 
 /// The directory editor's commands.
@@ -146,8 +146,15 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "dired-sort-toggle",
-        doc: "In a listing, order its rows by name or by time, newest first, directories first in each.",
-        args: ArgSpec::None,
+        doc: "In a listing, order its rows by time, newest first, or back to by name.\n\n\
+              It adds a `t` to the listing's `ls` switches, or takes every `t` away. With a \
+              prefix argument, it reads the switches instead: oso honours `-t`, `-S`, `-X`, \
+              `-v`, `-r` and `--group-directories-first`, accepts `-a`, `-B`, `-h` and `-l` \
+              with no effect, and refuses any other. Each listing keeps its own.",
+        args: ArgSpec::TextOnPrefix {
+            prompt: "ls switches: ",
+            history: "dired-switches",
+        },
         reach: Reach::Look,
         run: sort_toggle,
         state: None,
@@ -410,9 +417,25 @@ fn hide_details(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn sort_toggle(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let buffer = listing(ctx)?;
-    ctx.editor
-        .request_listing(ListingRequest::ToggleSort { buffer });
+    let request = match ctx.answer() {
+        Some(switches) => ListingRequest::SetSwitches {
+            buffer,
+            switches: switches.to_owned(),
+        },
+        None => ListingRequest::ToggleSort { buffer },
+    };
+    ctx.editor.request_listing(request);
     Ok(())
+}
+
+/// The text `C-u s`'s prompt opens holding: the listing's switches, as dired's
+/// `dired-sort-toggle-or-edit` offers `dired-actual-switches`.
+pub(crate) fn prompt_text(editor: &Editor, name: &str) -> Option<String> {
+    if name != "dired-sort-toggle" {
+        return None;
+    }
+    let listing = editor.listing(editor.tiled().0.buffer())?;
+    Some(listing.switches.clone()).filter(|switches| !switches.is_empty())
 }
 
 mod marks;

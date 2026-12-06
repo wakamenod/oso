@@ -655,6 +655,8 @@ mod tests {
                 rows: 0,
                 details: true,
                 order: ListingOrder::Name,
+                note: String::new(),
+                switches: String::new(),
                 marked: 0,
                 flagged: 0,
             },

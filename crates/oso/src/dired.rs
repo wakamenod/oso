@@ -13,6 +13,7 @@ pub(crate) mod ops;
 mod order;
 mod read;
 pub(crate) mod rows;
+pub(crate) mod switches;
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -28,22 +29,44 @@ pub(crate) use read::{Offsets, list};
 /// The most entries a listing keeps; past them it says it is cut (ADR 0134).
 pub(crate) const MAX_ENTRIES: usize = 100_000;
 
-/// How a listing orders its rows, directories first in each: oso-core's, as its record keeps it.
-pub(crate) use oso_core::editor::ListingOrder as Sort;
+/// How a listing orders its rows, as its switches ask.
+pub(crate) use switches::Order as Sort;
 
-/// What a listing shows: its order and whether its rows show their details.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// What a listing shows: its order, the switches it comes from, and whether its rows show their
+/// details. Each listing's own, as each dired buffer's are (ADR 0134).
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Options {
     pub(crate) sort: Sort,
+    /// The `ls` switches as `C-u s` shows them, which ask for `sort`.
+    pub(crate) switches: String,
     pub(crate) details: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
         Self {
-            sort: Sort::Name,
+            sort: Sort::default(),
+            switches: switches::DEFAULT.to_owned(),
             details: true,
         }
+    }
+}
+
+impl Options {
+    /// These options with `switches` in place, if oso honours them; else the switches it does
+    /// not, each as typed.
+    pub(crate) fn with_switches(&self, switches: &str) -> Result<Self, Vec<String>> {
+        let sort = switches::parse(switches)?;
+        Ok(Self {
+            sort,
+            switches: switches.split_whitespace().collect::<Vec<_>>().join(" "),
+            details: self.details,
+        })
+    }
+
+    /// What the modeline says of the order after `Dired`.
+    pub(crate) fn note(&self) -> String {
+        switches::note(&self.switches, self.sort)
     }
 }
 
@@ -114,6 +137,8 @@ pub(crate) struct Row {
     pub(crate) enters: bool,
     /// When it was last modified, by which a listing by date is ordered.
     pub(crate) modified: Option<std::time::SystemTime>,
+    /// Its size in bytes, by which a listing by size is ordered.
+    pub(crate) len: u64,
     /// The face of its name while it is not marked.
     pub(crate) face: Option<oso_core::syntax::Highlight>,
     /// The bytes its name takes in the text, as it is shown.

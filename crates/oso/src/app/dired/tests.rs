@@ -28,6 +28,7 @@ fn j_finds_an_entry_of_the_directory_listed_by_its_name() {
         name: name.into(),
         enters: name == "sub",
         modified: None,
+        len: 0,
         face: None,
         name_len: name.len(),
     };
@@ -66,6 +67,7 @@ fn angle_brackets_count_directory_rows_and_no_links() {
         name: name.into(),
         enters: false,
         modified: None,
+        len: 0,
         face,
         name_len: name.len(),
     };
@@ -110,6 +112,7 @@ fn c_o_shows_a_file_or_a_listing_and_dot_dot_the_one_above() {
         name: name.into(),
         enters,
         modified: None,
+        len: 0,
         face: None,
         name_len: name.len(),
     };
