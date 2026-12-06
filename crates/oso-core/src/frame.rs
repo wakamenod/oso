@@ -9,7 +9,8 @@
 //! A frame is a grid of whole cells. From the top: the tiled windows, then the echo area.
 //! The side window, while there is one, takes the tiled area's left columns, outside the
 //! tree, with a divider at its right (ADR 0121), and gets none while the rest would be
-//! narrower than a split leaves a window.
+//! narrower than a split leaves a window. The browser area, while there is one, takes its right
+//! columns, its windows stacked, and the tree's windows beside it a divider (ADR 0234).
 //! [`Splits`] divides the rest of the tiled area among the windows (ADR 0112): each has its text area,
 //! with a gutter for line numbers at its left (ADR 0097), its modeline below, and a divider
 //! column at its right while a window is to its right. A frame too small for all of them
@@ -202,8 +203,8 @@ impl FrameLayout {
 
     /// Each tiled window's regions: the side window's first, while there is one (ADR 0121),
     /// then the tree's in its order, left to right, top to bottom, each host followed by the
-    /// windows docked in it, top to bottom (ADR 0170). A window the frame has no room for has
-    /// none.
+    /// windows docked in it, top to bottom (ADR 0170), then the browser area's, top to bottom
+    /// (ADR 0234). A window the frame has no room for has none.
     pub fn windows(&self) -> &[(WindowId, WindowRegions)] {
         &self.windows
     }
@@ -333,7 +334,7 @@ pub(crate) fn layout(
         around: docks::Around::default(),
         echo: CellRect::EMPTY,
     };
-    layout_into(&mut frame, size, (splits, None), keep, gutter);
+    layout_into(&mut frame, size, (splits, None, None), keep, gutter);
     frame
 }
 
@@ -341,13 +342,27 @@ pub(crate) fn layout(
 /// (ADR 0131): below them it takes no cells.
 const SIDE_LEAST: usize = 24;
 
+/// The browser area a frame lays out at its right, outside the tree (ADR 0234).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct AreaColumns<'a> {
+    /// Its windows, stacked.
+    pub(crate) splits: &'a Splits,
+    /// Its share of the frame's columns, in ten-thousandths.
+    pub(crate) share: u16,
+}
+
+/// The fewest columns the browser area takes, and narrows to where the frame has no room for
+/// its share, as the side window's [`SIDE_LEAST`]: below them it takes no cells (ADR 0234).
+pub(crate) const AREA_LEAST: usize = 24;
+
 /// [`layout`] into `frame`, reusing its room, with `side` at the tiled area's left: `columns`
 /// and a divider, or fewer down to [`SIDE_LEAST`], while the tree keeps the narrowest a split
-/// leaves beside it, and no cells otherwise, `keep` or not.
+/// leaves beside it, and no cells otherwise, `keep` or not; and `area` at its right, as
+/// [`area_columns`] says, the tree's windows beside it a divider.
 pub(crate) fn layout_into(
     frame: &mut FrameLayout,
     size: FrameSize,
-    (splits, side): (&Splits, Option<SideColumns>),
+    (splits, side, area): (&Splits, Option<SideColumns>, Option<AreaColumns<'_>>),
     keep: WindowId,
     gutter: impl Fn(WindowId) -> usize,
 ) {
@@ -382,11 +397,45 @@ pub(crate) fn layout_into(
         };
         frame.windows.push((side.window, regions));
     }
-    splits.lay_out(tree, keep, &gutter, &mut frame.windows);
+    let area_cells = area.and_then(|area| area_columns(size, area.share, tree, splits));
+    if let Some(columns) = area_cells {
+        tree.columns -= columns;
+    }
+    splits.lay_out(
+        (tree, area_cells.is_some()),
+        keep,
+        &gutter,
+        &mut frame.windows,
+    );
+    if let Some(area) = area {
+        match area_cells {
+            Some(columns) => {
+                let rect = CellRect {
+                    column: tree.column + tree.columns,
+                    columns,
+                    ..tree
+                };
+                area.splits
+                    .lay_out((rect, false), keep, &gutter, &mut frame.windows);
+            }
+            None => (frame.windows).extend(area.splits.iter().map(|id| (id, WindowRegions::EMPTY))),
+        }
+    }
     frame.docks_hidden.clear();
     frame.docked_in.clear();
     frame.around.clear();
     frame.index();
+}
+
+/// The columns the browser area takes at the right of `tree`, the tiled area the side window
+/// left, in a frame of `size`: its `share` of the frame's, at least [`AREA_LEAST`], or fewer
+/// while the tree keeps the narrowest a split leaves and the divider beside the area, down to
+/// [`AREA_LEAST`]; none below that (ADR 0234).
+fn area_columns(size: FrameSize, share: u16, tree: CellRect, splits: &Splits) -> Option<usize> {
+    let want = (size.columns * usize::from(share) + 5_000) / 10_000;
+    let room = tree.columns.saturating_sub(1 + splits.least_columns());
+    let columns = want.max(AREA_LEAST).min(room);
+    (columns >= AREA_LEAST).then_some(columns)
 }
 
 impl FrameLayout {

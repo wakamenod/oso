@@ -143,8 +143,18 @@ pub const COMMANDS: &[Command] = &[
     },
 ];
 
+/// What Emacs says of `C-x 2` and `C-x 3` in a side window, as the browser area's are
+/// (ADR 0234).
+const NO_SPLIT_IN_AREA: &str = "Cannot split side window or parent of side window";
+
+/// What Emacs says of `C-x 1` in a side window (ADR 0234).
+const NO_ONLY_IN_AREA: &str = "Cannot make side window the only window";
+
 fn split(ctx: &mut Ctx<'_>, way: Way, select: bool) -> Result<(), CommandError> {
     not_in_prompt(ctx)?;
+    if ctx.editor.area_selected() {
+        return Err(CommandError::new(NO_SPLIT_IN_AREA));
+    }
     ctx.editor
         .split_window(way, select)
         .map_err(|error| CommandError::new(error.to_string()))?;
@@ -181,6 +191,9 @@ fn delete_window(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 fn delete_other_windows(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     not_in_prompt(ctx)?;
+    if ctx.editor.area_selected() {
+        return Err(CommandError::new(NO_ONLY_IN_AREA));
+    }
     if ctx.editor.delete_other_windows() {
         ctx.request_redraw();
     }

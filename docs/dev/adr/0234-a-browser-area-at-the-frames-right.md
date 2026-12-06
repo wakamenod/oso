@@ -1,0 +1,293 @@
+# 0234. A browser area at the frame's right
+
+- Status: Accepted (the author, 2026-12-06)
+- Date: 2026-12-06
+
+## Context
+
+A page opened from a link goes to the other window today ([ADR 0206](0206-a-browser-in-a-pane-through-cef.md),
+B4b, B4c), and a page an agent shows goes to a window split off the selected one ("An agent shows
+the person a page"). Both put pages over what the person was reading: the other window may hold
+the file they are editing, and each `browser_show` splits the tree again. On 2026-12-06 the author
+decided on a dedicated area for web pages at the frame's right, which links and agents always open
+pages in, and which no other operation changes. #867 made `App::window_for_new_page` the one place
+a link's new page picks its window, so that this area could take them by changing it.
+
+The frame already has two kinds of window outside the tree of tiled windows: the side window at
+its left, which holds `*Spaces*` ([ADR 0121](0121-agent-sessions-and-spaces.md), step 3), and
+docked windows under a transcript ([ADR 0170](0170-docked-windows-under-a-sessions-transcript.md)).
+Neither holds more than one window, and neither is resized by the person in the frame.
+
+What the author's Emacs does, probed with `emacs -Q --batch` (32.0.50) on a 200×60 frame with
+`display-buffer-in-side-window`, `(side . right)` and `(window-width . 0.4)`:
+
+- The first buffer gets a window 80 of 200 columns wide at the right; the selection stays.
+- A buffer of a new slot stacks below, and the side's rows are shared evenly (14 slots: 4 or 5
+  rows each). A buffer of a slot already shown replaces that slot's buffer.
+- `delete-window` on a side's last window takes the side away; the main window gets its columns.
+- `delete-other-windows` in the main window deletes the side windows too, unless they carry the
+  `no-delete-other-windows` parameter; with it, they survive.
+- `delete-other-windows` in a side window: "Cannot make side window the only window".
+  `split-window` in one: "Cannot split side window or parent of side window". `delete-window` of
+  the only main window: "Attempt to delete main window of frame".
+- `switch-to-buffer` in a side window shows the buffer there and clears its dedication.
+- `window-toggle-side-windows` hides the side windows and shows them again as they were.
+
+## Decision
+
+### The area
+
+- **The browser area is a column at the frame's right, outside the tree,** as the side window is
+  at its left. It holds one or more windows stacked top to bottom, each with its gutter, text and
+  modeline, and a divider at its left. The frame is, from the left: the side window, the tree, the
+  area. Like the side window, the area is never in `tiling()`, a space's tree, a zoom, the review
+  layout or `C-x +` of the tree.
+- **It shows page buffers only** (`Mode::Page`): a link's, an agent's shown page, a file page
+  (`W`), a page's new window, and a page buffer the person shows there with `C-x b`. Nothing else
+  is ever shown in it; see "Showing a buffer in the area".
+- **Links and agents always open pages there** (see "Where new pages go"), and touch no other
+  window or buffer. No other operation switches an area window to another buffer.
+- **It is not there until a page needs it.** It shows when a link or agent opens a page, and
+  when the person toggles it on (`C-c t w`).
+
+### Its width
+
+- **A share of the frame's columns, 2/5 at first** (0.4), the whole frame's, the side window's
+  included. The area takes `round(share × columns)` columns, its divider included.
+- **Too narrow a frame:** the area narrows so that the tree keeps the narrowest a split leaves
+  (`Splits::least_columns`), and the side window keeps its own, down to `AREA_LEAST` (24 columns,
+  the side window's `SIDE_LEAST`). Below that the area's windows get no cells, as the side
+  window's do, and come back when the frame widens. A page opened meanwhile is shown in the area
+  all the same, and the echo area says "The frame is too narrow for the browser area".
+  The side window gives way before the area: it is laid out first, and the area takes what is
+  left after it and the tree's least.
+- **`C-S-h` widens the area and `C-S-l` narrows it,** by 3 columns, as the author's own window
+  hydra steps by 3. The keys are bound in the page keymap, which oso takes from a page as it takes
+  `C-x`: in a page buffer in the area they move the border; in a page buffer in the tree they say
+  "Not in the browser area". The area keeps at least `AREA_LEAST` columns, and the tree its least.
+  `C-x {` and `C-x }` in an area window change its width the same way.
+- **The share is remembered.** Each change the person makes (`C-S-h`, `C-S-l`, `C-x {`, `C-x }`,
+  and a drag of the divider once drags exist) sets the share to the area's columns over the
+  frame's, and writes it to `oso/browser-area` in the state directory, as `oso/theme` is written
+  (ADR 0089): read on a thread of its own at start, written on another after a change, never
+  waited on by the UI thread. A read not done when the area first shows uses 0.4. A resize of the
+  frame changes no share. One share serves both spaces modes, and a quit, a restart and
+  `oso dev`'s handoff keep it.
+
+### Where new pages go
+
+`App::window_for_new_page` becomes `Editor::place_page`'s caller for every new page of the
+person's:
+
+1. **The area hidden or empty:** it shows, with one window for the page.
+2. **Else a new window at the bottom:** the new page goes below the area's windows, and the
+   area's rows are shared evenly among them, as Emacs's side window slots share theirs (Q2).
+3. **No room for another window** (each would have fewer rows than a split leaves): the area's least recently used window shows the page
+   instead, and the echo area says so: "No room for another page: HOST replaced NAME". A window's
+   use is its last selection or its last new page, whichever is later, as Emacs bumps a window's
+   use time when `display-buffer` reuses it.
+
+In every case the selection stays where it was, in the side window or a docked one too, and the
+area's other windows keep their pages. What opens there:
+
+- `open_page_in_other_window`: `F` (link hints), `RET` on a link in a page's text.
+- `W` in dired (`open_file_page`).
+- `browser_show`, after the person's `y`, in place of a window split off the selected one.
+- An address in a native session's reply (`open_page_in_split`, ADR 0198).
+- A page's new window (B4e-2): in the area, and selected unless the page asked for it behind, as
+  today, as such a window is often a sign-in the person must act on (Q3, the orchestrator's call).
+- An extension's page (B5), today in `App::other_window`.
+- **`browser-open`**, an address the person types: every web page goes to the area (Q4).
+
+What stays as it is:
+
+- **A judge's pages** (`C-c j w`, `C-c j s`, ADR 0191, ADR 0227): `judge_or_other` keeps its
+  rules, in the tree. Its "window that shows a judge's page" and its other window leave the
+  area's windows out, so a judge's page never lands in the area by that rule.
+- **An agent's own pages** (`browser_open`, B6a): never shown, as now.
+- **A page's text** (`t`), a buffer of its own and not a page: it goes to the other window as now,
+  and from a page in the area that is the tree's window selected last.
+
+### Showing a buffer in the area
+
+- **`C-x b` or `C-x C-f` of a buffer that is not a page,** with an area window selected: the
+  buffer shows in the tree's window selected last, and that window is selected. A page buffer
+  shows in the selected area window. The rule is `Editor::show`'s and `Editor::show_in`'s, as the
+  side window's is today, so every command that shows a buffer follows it: `C-x <left>`, a
+  bookmark, `M-.`, `*Messages*`, an agent's `open`. A `C-x b` preview (ADR 0232, ADR 0233) shows in
+  the tree's window, as for the side window.
+- **A page buffer killed** (`C-x k`, a page that closes itself, B4e-2's P4) takes its area windows
+  with it: the area's other windows share their rows, and the area hides when it was the last.
+  Elsewhere a kill shows what it shows today.
+- **A page buffer may show in both** the area and the tree. A page whose view is in one window
+  draws its snapshot dimmed in the others, as now.
+
+### Window commands
+
+- **`C-x o`** visits the area's windows after the tree's, top to bottom, as Emacs's
+  `other-window` visits side windows. **`windmove-right`** from the tree's right edge and a click
+  reach them; `windmove-left` from the area reaches the tree.
+- **`C-x 0` in an area window** deletes it; the area's other windows share its rows. On the
+  area's last window it hides the area, which keeps that window and its page for `C-c t w`. Page
+  buffers stay in the buffer list. `C-x 0` in the tree's only window is refused as today.
+- **`C-x 1` in the tree** keeps the area, as the side window does today. This matches Emacs only
+  for side windows with the `no-delete-other-windows` parameter: plain Emacs's
+  `delete-other-windows` deletes side windows too.
+- **`C-x 1`, `C-x 2` and `C-x 3` in an area window** are refused with Emacs's words, "Cannot
+  make side window the only window" and "Cannot split side window or parent of side window"
+  (Q5), as Emacs's side windows refuse them.
+- **`C-x ^`, `C-x -` and `C-x +` in an area window** act on the area's rows only; in the tree,
+  on the tree only.
+- **Hiding while selected:** `C-c t w` or `C-x 0` with an area window selected selects the
+  tree's window selected last.
+
+### Toggling: `C-c t w`
+
+- **`window-toggle-side-windows`**, Emacs's name, on the toggles menu as "browser area", with
+  `[x]` while the area shows (Q1). `global-whitespace-mode`, on `w` before, moves to `W`, and
+  `delete-trailing-whitespace`, on `W` before, moves to `C`. This differs from the author's
+  Emacs hydra (`w` whitespace, `W` cleanup), by the author's choice (2026-12-06). It hides the area, keeping its windows, their
+  pages, rows and use order, and shows them again as they were.
+- **Nothing to show:** an area that never held a page, or whose pages were all killed, shows the
+  page buffer shown most recently, if one is live; else the echo area says "No page to show".
+- **A hidden area shows again** when a link or an agent opens a page: its kept windows come
+  back, and the new page is placed as above.
+- Reach `Person`, as `sessions` and `spaces-mode` have: it changes what is in front of the
+  person. `C-S-h` and `C-S-l` have `enlarge-window-horizontally`'s reach.
+
+### Spaces, docks and the side window
+
+- **One area for each spaces mode** (ADR 0194): spaces on and plain each keep their area, its
+  windows, pages, rows and whether it is hidden. A mode switch takes the area out with the tree
+  and puts back the other mode's; the share is common. The first time a mode is entered its
+  area is empty.
+- **A space switch, a zoom and the review layout leave the area** as it is: they swap the tree,
+  never the area.
+- **Docked windows** stay under their transcripts in the tree. The area never holds a transcript,
+  so no window docks in it. A docked window selected when a page opens stays selected.
+- **The side window and the area** are laid out together, left and right, and know nothing of
+  each other beyond the columns.
+
+### Restarts
+
+- **`oso-restart` and `oso dev`'s handoff carry the front mode's area:** a new optional `area`
+  field in the state, with its windows (each a carried page buffer's name, B2c), their rows as a
+  `Tiling` of one stacked run, the selected one if the area held the selection, and whether it
+  was hidden. File pages and agents' pages are not carried (B2c, B6a), so their windows are
+  dropped; an area left with none is empty. An instance from before ignores the field: its pages
+  come back as buffers no window shows. The state's version is unchanged.
+- **The other mode's area is not carried,** as the side away's tree is not (ADR 0194).
+- **A quit forgets the area's windows,** as it forgets layouts; the share is kept on disk.
+
+### Agents
+
+- `browser_show` opens in the area, as above; the person's question and its answer are unchanged.
+- `state` and `look` mark each area window with `"browser_area": true`, a new field that keeps
+  the state's version (ADR 0085), so an agent can tell the area from the tree.
+- An agent's commands follow the person's rules: an agent's `open` of a file while an area window
+  is selected shows it in the tree; the dispatcher's "select again the window it had" applies.
+  An agent's `delete-window` in the area is refused, as in the side window (ADR 0121).
+- No agent can toggle or resize the area: those commands are `Person`, or would be through the
+  page keymap only.
+
+### Public API
+
+`oso-core` (a new module `editor/windows/area.rs`, its items on `Editor` and exported from
+`oso_core::editor`; this ADR is the ADR that the layer rules ask for):
+
+- `pub struct AreaShare` (ten-thousandths of the frame's columns: `AreaShare::DEFAULT` is 4,000,
+  `AreaShare::MOST` 9,000; `new`, `get`), `Editor::area_share`, `Editor::set_area_share`.
+- `pub fn place_page(&mut self, buffer: BufferId) -> Option<Placed>`, with
+  `pub enum Placed { New(WindowId), Reused { window: WindowId, replaced: BufferId } }` and
+  `Placed::window`; none for a buffer that is not a page's.
+- `pub fn area_windows(&self) -> Vec<WindowId>` (top to bottom, while it shows),
+  `pub fn in_area(&self, id: WindowId) -> bool`, `pub fn area_selected(&self) -> bool`,
+  `pub fn area_shown(&self) -> bool`, `pub fn area_has_cells(&self) -> bool`.
+- `pub fn set_area_shown(&mut self, shown: bool) -> bool` (whether it changed).
+- `pub fn resize_area(&mut self, columns: isize) -> Result<AreaShare, CannotResize>`.
+- With PR 4: an opaque `pub struct BrowserArea` with `Editor::swap_area`, for the spaces modes,
+  as `WindowTree` is for spaces; and the area's layout as data for a restart, as `Tiling` is
+  for the tree.
+- `frame::layout_into` takes the area's `Splits` and share beside the side window's, and
+  `frame::AREA_LEAST` (24) is the narrowest the area goes before it has no cells.
+
+`oso` (crate-internal): `App::window_for_new_page` calls `place_page`; `other_or_split` and
+`judge_window` skip area windows; commands `window-toggle-side-windows`, `browser-area-wider`,
+`browser-area-narrower`; `app/browser/area_file.rs` for `oso/browser-area`.
+
+### Pull requests
+
+1. **oso-core: the area.** `editor/windows/area.rs`, the layout, `place_page` with the even rows
+   and the least recently used window, the window commands' rules (and `C-x 1`, `C-x 2`, `C-x 3`
+   refused in the area), the page-only rule in `show` and `show_in`, kills. Unit tests. No
+   behaviour changes for the person yet: nothing places a page.
+2. **oso: new pages go to the area.** `window_for_new_page`, `browser_show`, a reply's address,
+   a page's new windows, extensions' pages; the judge's rules kept in the tree; the reuse echo;
+   `state`'s mark. e2e for the placement and the selection; checked in the app.
+3. **oso: toggle and width.** `window-toggle-side-windows` on `C-c t w`, `C-S-h`/`C-S-l` and
+   `C-x {`/`C-x }` in the area, `oso/browser-area`, the manual.
+4. **Modes and restarts.** `BrowserArea` and `Editor::swap_area` in oso-core, one area per
+   spaces mode, the area's layout as data and the `area` field carried over a restart and
+   `oso dev`'s handoff; e2e of a restart with the area.
+
+## Changes to accepted ADRs
+
+- **[ADR 0206](0206-a-browser-in-a-pane-through-cef.md):** B4b and B4c's "the other window" for a
+  link's new page, B4e-2's "Shown in the other window" for a page's new window, B5's extension
+  pages, "A listed file in a page: `W`", and "An agent shows the person a page"'s "in a window
+  split off the selected one every time": all go to the browser area now.
+- **[ADR 0198](0198-opening-links-and-paths-in-a-native-transcript.md):** an address in a native session's reply opens in the
+  area, not in a window split off the transcript's.
+- **[ADR 0121](0121-agent-sessions-and-spaces.md),** step 3, "`C-x o` skips it": still so for the
+  side window; the area's windows are visited.
+- **[ADR 0194](0194-spaces-on-and-off.md),** "Two sides": each side keeps its browser area too.
+
+## Consequences
+
+- A page never covers the file the person was in, and an agent showing pages no longer splits the
+  tree each time. The person's tree stays theirs.
+- The area is a second `Splits` beside the tree, so splitting, deleting and resizing its rows reuse
+  the tree's code; its rules are the side window's, extended to many windows.
+- `Editor::show` gains a branch on the buffer's mode in the area; every command that shows a
+  buffer gets the rule for free, and none can put a file in the area.
+- Pages in the area need cells: on a frame under about 60 columns the area has none, and pages
+  open unseen until it widens. The echo area says so.
+- `C-x 1`, `C-x 2` and `C-x 3` refused in the area may surprise a person used to the tree; they
+  match Emacs's side windows.
+- The state directory gains one small file. The restart state gains one optional field.
+- Follow-up: a drag of the divider, once oso has drags (it then sets the share too). Carrying the
+  away mode's area, with ADR 0194's follow-up for the away side's tree.
+
+## Alternatives considered
+
+- **The area as a run at the tree's right, marked as the area:** `C-x 1`, a space switch, a zoom,
+  the review layout and `tiling()` would all have to step around it, and every space's tree would
+  carry its own copy of it. Outside the tree, as the side window, none of them sees it.
+- **The pages in one window that switches between them, as tabs:** the author asked for pages
+  stacked as `C-x 2` stacks them, each visible.
+- **Emacs's `delete-other-windows` without `no-delete-other-windows`,** which deletes the side
+  windows: the author asked for the area to survive `C-x 1`.
+- **`switch-to-buffer` in the area showing any buffer there, as Emacs does** (it shows the buffer
+  in the side window and clears its dedication): this ADR differs from Emacs here, by the
+  author's rule. The author asked for
+  the area to hold pages only, with other buffers going to the tree.
+- **The share kept only for the running instance, as `*Spaces*`'s width is (ADR 0131):** the author
+  asked for it to be kept across restarts. The state directory already holds the theme the same
+  way.
+- **A share for each mode:** the author asked for one, shared.
+- **The bottom window split in half, as `C-x 2` splits it** (Q2 (a)): the bottom pages would get
+  ever fewer rows while the top kept half; shared rows, as Emacs's side slots, run out evenly.
+- **A new page split off the selected area window:** the selection is rarely in the area, so the
+  result would depend on where the person last clicked.
+
+## The author's answers (2026-12-06, through the orchestrator)
+
+- **Q1.** `C-c t w` toggles the area; whitespace moves to `C-c t W`, and whitespace cleanup to
+  `C-c t C` (confirmed with the clash known).
+- **Q2.** A new page goes at the bottom, the area's rows shared evenly, as Emacs's side slots.
+- **Q3** (the orchestrator's call). A page's new window goes to the area and is selected, as
+  today: it is often a sign-in.
+- **Q4.** `browser-open` goes to the area too: every web page goes there.
+- **Q5.** `C-x 1`, `C-x 2` and `C-x 3` in an area window are refused with Emacs's words.
+- The `C-x 1` rule matches Emacs only with `no-delete-other-windows` on the side windows, and the
+  redirect of a buffer that is not a page differs from Emacs's `switch-to-buffer`, as noted above.
