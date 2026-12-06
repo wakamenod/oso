@@ -30,12 +30,14 @@ use crate::rope::Rope;
 
 mod context;
 mod cycle;
+mod item;
 mod spans;
 
 #[cfg(test)]
 pub(crate) use context::tests::state_folds;
 pub use context::{Detail, Shown, show_context};
 pub use cycle::{Cycle, Cycled, Hidden, cycle};
+pub use item::cycle_item;
 use spans::Spans;
 
 /// How much of an Org buffer shows: a global state of `S-TAB`, or a `#+STARTUP` word.

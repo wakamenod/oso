@@ -167,7 +167,7 @@ pub fn cycle(
 /// Where the text that shows starts again past the line of the heading at `start`, found as
 /// Org's `org-cycle` finds it: line by line, a line that starts where hidden text ends taken
 /// whole.
-fn shown_after(doc: &Doc<'_>, start: usize) -> usize {
+pub(super) fn shown_after(doc: &Doc<'_>, start: usize) -> usize {
     let mut shown = doc.next_line(start);
     while shown < doc.len && doc.hidden(shown - 1) {
         shown = doc.next_change(shown);

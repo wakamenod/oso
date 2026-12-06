@@ -7055,6 +7055,7 @@ impl core::marker::Copy for oso_core::org::Startup
 impl core::marker::StructuralPartialEq for oso_core::org::Startup
 pub const oso_core::org::MAX_SRC_BYTES: usize
 pub fn oso_core::org::cycle(&oso_core::rope::Rope, &oso_core::org::Outline, usize, &oso_core::org::Hidden, bool, bool) -> core::option::Option<oso_core::org::Cycled>
+pub fn oso_core::org::cycle_item(&oso_core::rope::Rope, &oso_core::org::Outline, usize, &oso_core::org::Hidden, bool) -> core::option::Option<oso_core::org::Cycled>
 pub fn oso_core::org::global_folds(&oso_core::rope::Rope, &oso_core::org::Outline, oso_core::org::Visibility) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
 pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_

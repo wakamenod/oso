@@ -1005,6 +1005,47 @@ on a plain list item.
 - **Public items** beyond the list above: `org::{Detail, Shown, show_context}`,
   `editor::OrgEdit` and `Editor::org_check_edit`.
 
+#### Step 10f as built: `TAB` on a plain list item
+
+- **Which lines are items,** as `org-list-struct` and `org-at-item-p` read them: a bullet
+  (`-`, `+`, an indented `*`, or digits and `.` or `)`, then white space or the line's end),
+  outside a src, example, verse or export block. The list is read when `TAB` lands on an
+  item's line, from there up and then down within the item's context: its section between
+  headings, or the drawer or block it is in. Up, the list starts past text at the margin, two
+  blank lines or the context's start; down, it ends at text indented no more than its first
+  item, two blank lines or the context's end; a block or drawer inside an item is passed over
+  whole. An item ends at the next item or text indented no more than it; its children are
+  found by Org's indentation rule (`org-list-parents-alist`). `org::list` is `pub(crate)`:
+  the outline does not read lists, so a document's parse costs what it did.
+- **`TAB` on an item** (`org-cycle-include-plain-lists` `t`, Org's default and the author's),
+  after the drawer and block check and before indenting, as `org-cycle` orders them:
+  FOLDED hides from its line's end to its end before the blank lines it ends with; CHILDREN
+  shows it and folds each child item so; SUBTREE shows it; `SUBTREE (NO CHILDREN)` when it
+  has none; `EMPTY ENTRY` when nothing is under its line. The next state is read from what
+  shows, as for a heading, and a `TAB` right after CHILDREN shows all. The folds are outline
+  folds, as Org's are. Org's cycle hook then runs as after a heading's `TAB` under a heading:
+  archived subtrees in the rest of the subtree fold again, with Org's message.
+- **Matched against Emacs:** `org/list/corpus.el` prints, for every line Org reads as an item
+  in 310 documents (10 written, 300 from a fixed seed with drawers, blocks, tabs, numbered
+  and `*` bullets, two blank lines and text at the margin), where it starts, its indentation,
+  its end, its end before blank lines and its first child: 1,416 items, and no other line is
+  an item. `org/visibility/item/corpus.el` prints what `TAB`, `TAB TAB` and `TAB TAB TAB`
+  (one keyboard macro each, so that Org sees its last command) and a `TAB` in the line's
+  middle hide and say, on every item that shows, in 63 documents and three states (all
+  shown, the view at open, one item's children shown): 3,196 cases.
+- **Cost:** a `TAB` off an item reads one line more than before. On an item it copies the
+  section out of the rope once and indexes its lines, O(s) for a section of s bytes, as
+  Org's own scans back to the section's start for a drawer or a block; each item's end and
+  parent are found in one pass, so a deeply nested list is linear too. It runs on the UI
+  thread at any size, as a heading's `TAB` does once the outline is read. In a release build
+  on a development machine, CHILDREN on an item with 100,000 child items (2.4 MB) takes about
+  49 ms, most of it folding the 100,000 children; FOLDED on its last item, which reads the
+  list from there up, 25 ms; and FOLDED then CHILDREN on a list nested 2,000 deep, 10 ms.
+- **Left:** `TAB` on an empty item, `- ` alone, re-indents it in Org
+  (`org-cycle-level-after-item/entry-creation`, `t`); here it says `EMPTY ENTRY`. A small
+  pull request after this one adds it.
+- **Public items** beyond the list above: `org::cycle_item`.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run
