@@ -1,6 +1,6 @@
 # 0232. `C-x b` previews in the window behind
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-06
 
 ## Context
@@ -142,7 +142,8 @@ Put to the author through the coordinator, the recommended option first.
 ## Changes to accepted ADRs
 
 Each passage below stays in its ADR as written; what holds now follows it. When this ADR is
-accepted, the status of ADR 0088, ADR 0100 and ADR 0148 gains `0232`.
+accepted, the status of ADR 0088, ADR 0100 and ADR 0148 gains `0232`. The author accepted it on
+2026-12-06.
 
 - [ADR 0088](0088-switching-and-killing-buffers.md), "The preview", from "Inside the float, which
   keeps its size" to "A narrow frame gives up the preview", and Q4 (a): for `C-x b` the float

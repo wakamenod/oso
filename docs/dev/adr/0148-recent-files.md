@@ -1,6 +1,6 @@
 # 0148. Recent files
 
-- Status: Accepted
+- Status: Accepted, amended by 0232
 - Date: 2026-11-17
 
 ## Context
