@@ -1,0 +1,78 @@
+//! The tiled window `C-x b` previews behind its float (ADR 0232): whether it does, the windows
+//! docked in it that are not drawn meanwhile, the regions it draws in, and a recent file's lines
+//! as its text pane (PR B).
+//!
+//! Must not depend on: key presses or commands; a frame only reads the editor's state.
+
+use oso_core::editor::Editor;
+use oso_core::frame::WindowRegions;
+use oso_core::window::WindowId;
+use oso_render::{CursorStyle, PaneContent, TextMarks, TextView};
+
+use super::WindowCells;
+
+/// Whether `C-x b` previews behind its float in the tiled window `id`, which then draws the
+/// selected buffer in place of its own (ADR 0232).
+pub(in crate::app::draw) fn previews_behind(editor: &Editor, id: WindowId) -> bool {
+    editor.window_behind() == Some(id)
+}
+
+/// Whether the tiled window `id` is docked in the window `C-x b` previews behind, whose host's
+/// buffer that window no longer draws while it does (ADR 0232).
+pub(super) fn docked_behind(editor: &Editor, id: WindowId) -> bool {
+    let Some(behind) = editor.window_behind() else {
+        return false;
+    };
+    let host = editor
+        .window_by_id(behind)
+        .map(oso_core::window::Window::buffer);
+    (editor.window_by_id(id))
+        .and_then(oso_core::window::Window::docked)
+        .is_some_and(|(docked, _)| Some(docked) == host)
+}
+
+/// The regions the tiled window `id`, laid out at `regions`, draws in: while `C-x b` previews
+/// behind it, the same area with the gutter the selected buffer takes (ADR 0232).
+pub(super) fn drawn_regions(
+    editor: &Editor,
+    id: WindowId,
+    regions: &WindowRegions,
+) -> WindowRegions {
+    if let Some((_, _, drawn)) = editor.drawn_excerpt(id) {
+        return drawn;
+    }
+    match editor.drawn_window(id) {
+        Some((_, _, drawn)) if previews_behind(editor, id) => drawn,
+        _ => *regions,
+    }
+}
+
+/// The text pane's content of the tiled window `id` while it draws a recent file's lines behind
+/// `C-x b`'s float (ADR 0232, PR B): from their start, with a hollow cursor there, uncoloured,
+/// and named as the prompt's buffer, whose rows are shaped in panes of their own.
+pub(super) fn excerpt<'a>(
+    editor: &'a Editor,
+    id: WindowId,
+    cells: &'a WindowCells,
+) -> Option<PaneContent<'a>> {
+    let (display, revision, _) = editor.drawn_excerpt(id)?;
+    let buffer = editor.prompt()?.buffer();
+    let cursor = display.offset_to_display_point(0);
+    Some(PaneContent::Text(TextView {
+        display,
+        buffer,
+        revision,
+        screen: &cells.screen,
+        cursor,
+        cursor_style: CursorStyle::Hollow,
+        others: &[],
+        preedit: None,
+        fills: &[],
+        labels: &[],
+        whitespace: false,
+        flash: None,
+        highlights: None,
+        styled: false,
+        marks: TextMarks::default(),
+    }))
+}

@@ -3,11 +3,13 @@
 //! window would be in it after `RET`. Only drawing reads it, through
 //! [`Editor::drawn_window`]: the window itself, its places, the order of the buffers, the
 //! recent files and all an agent reads stay as they are until `RET`, so `C-g` has nothing
-//! to put back.
+//! to put back. A recent file asked for with `C-M-n` or `C-M-p` draws its first lines there,
+//! as the host read them, in place of a buffer (`recent.rs`, PR B).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
 use super::Editor;
+use super::file_preview::FilePreview;
 use super::follow::clip_selections;
 use crate::buffer::{Buffer, BufferId};
 use crate::display_map::wrap_map::WrapMap;
@@ -22,6 +24,9 @@ pub(super) struct Behind {
     /// The last prompt opened to preview behind its float; it does while it is the innermost.
     pub(super) prompt: Option<PromptId>,
     stand_in: Option<StandIn>,
+    /// The recent file asked for with `C-M-n` or `C-M-p`, and what the host read of it.
+    keyed: Option<recent::Keyed>,
+    pub(super) file: FilePreview,
 }
 
 /// The window `C-x b` previews in, as it would be showing the selected buffer.
@@ -36,6 +41,9 @@ struct StandIn {
     regions: WindowRegions,
     /// The window's own, as they were when it was laid out.
     under: WindowRegions,
+    /// It shows a recent file's lines the host read, not a buffer: its window names the
+    /// prompt's buffer, which it never draws.
+    excerpt: bool,
 }
 
 impl Editor {
@@ -44,6 +52,16 @@ impl Editor {
     pub fn preview_behind(&self) -> Option<(WindowId, BufferId)> {
         self.stand_in()
             .map(|(window, _, _)| (window.id(), window.buffer()))
+    }
+
+    /// The tiled window that draws, behind `C-x b`'s float, a buffer or a recent file's lines
+    /// in place of its own (ADR 0232).
+    pub fn window_behind(&self) -> Option<WindowId> {
+        let buffer = self.stand_in().map(|(window, _, _)| window.id());
+        buffer.or_else(|| {
+            self.excerpt_stand_in()
+                .map(|(stand_in, _)| stand_in.window.id())
+        })
     }
 
     /// What the tiled window `id` draws: the window, the buffer it shows and its regions, or,
@@ -61,14 +79,7 @@ impl Editor {
     /// `C-x b`, and its buffer has not changed nor been found to hold secrets since: checked
     /// at each frame.
     fn stand_in(&self) -> Option<(&Window, &Buffer, WindowRegions)> {
-        let stand_in = self.behind.stand_in.as_ref()?;
-        if !self.previews_behind() || self.prompt()?.id() != stand_in.prompt {
-            return None;
-        }
-        let id = stand_in.window.id();
-        if self.windows[self.tree_index()].id() != id || self.regions(id) != Some(&stand_in.under) {
-            return None;
-        }
+        let stand_in = self.standing().filter(|stand_in| !stand_in.excerpt)?;
         let buffer = self
             .buffer(stand_in.window.buffer())
             .filter(|buffer| !buffer.verdict().is_withheld())?;
@@ -77,6 +88,18 @@ impl Editor {
             buffer,
             stand_in.regions,
         ))
+    }
+
+    /// The stand-in, while it still stands for the window beneath the innermost prompt, a
+    /// `C-x b`, laid out where it is.
+    fn standing(&self) -> Option<&StandIn> {
+        let stand_in = self.behind.stand_in.as_ref()?;
+        if !self.previews_behind() || self.prompt()?.id() != stand_in.prompt {
+            return None;
+        }
+        let id = stand_in.window.id();
+        let laid_out = self.regions(id) == Some(&stand_in.under);
+        (self.windows[self.tree_index()].id() == id && laid_out).then_some(stand_in)
     }
 
     /// Whether the innermost prompt previews behind its float, as `C-x b`'s does.
@@ -113,12 +136,20 @@ impl Editor {
     pub(super) fn fit_behind(&mut self) {
         let Some((prompt, wanted)) = self.behind_wanted() else {
             self.behind.stand_in = None;
+            self.forget_recent();
             return;
         };
-        let kept = (self.behind.stand_in.as_ref())
-            .filter(|stand_in| stand_in.prompt == prompt)
-            .map(|stand_in| stand_in.window.buffer());
         let index = self.tree_index();
+        // A buffer's row puts the buffer in place of a recent file's lines; any other row keeps
+        // them, as it keeps the last buffer.
+        if wanted.is_some() {
+            self.forget_recent();
+        } else if self.fit_recent(prompt, index) {
+            return;
+        }
+        let kept = (self.behind.stand_in.as_ref())
+            .filter(|stand_in| stand_in.prompt == prompt && !stand_in.excerpt)
+            .map(|stand_in| stand_in.window.buffer());
         let own = self.windows[index].buffer();
         let target = wanted
             .or(kept)
@@ -140,7 +171,7 @@ impl Editor {
     /// the change.
     pub(super) fn behind_changed(&mut self, id: BufferId) {
         let stand_in = self.behind.stand_in.as_ref();
-        if stand_in.is_some_and(|stand_in| stand_in.window.buffer() == id) {
+        if stand_in.is_some_and(|stand_in| stand_in.window.buffer() == id && !stand_in.excerpt) {
             self.behind.stand_in = None;
             self.fit_behind();
         }
@@ -192,6 +223,7 @@ impl Editor {
             revision,
             regions,
             under,
+            excerpt: false,
         })
     }
 
@@ -214,20 +246,29 @@ impl Editor {
             columns: area.columns,
         };
         let gutter = frame::fitting_gutter(room, self.gutter_columns(window));
-        WindowRegions {
-            gutter: CellRect {
-                columns: gutter,
-                ..area
-            },
-            text: CellRect {
-                column: area.column + gutter,
-                columns: area.columns - gutter,
-                ..area
-            },
-            ..under
-        }
+        regions_with(under, gutter)
     }
 }
 
+/// `under`'s area, with `gutter` columns of it a gutter at its left.
+fn regions_with(under: WindowRegions, gutter: usize) -> WindowRegions {
+    let area = under.area();
+    WindowRegions {
+        gutter: CellRect {
+            columns: gutter,
+            ..area
+        },
+        text: CellRect {
+            column: area.column + gutter,
+            columns: area.columns - gutter,
+            ..area
+        },
+        ..under
+    }
+}
+
+mod recent;
+
+pub(super) use recent::NOT_OPEN;
 #[cfg(test)]
 mod tests;

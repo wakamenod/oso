@@ -113,7 +113,7 @@ impl Editor {
                 self.diagnostics_pending(),
                 self.diagnostics_cut(),
             ),
-            Lister::Search => return None,
+            Lister::Search | Lister::Recent => return None,
         };
         let candidates = self.prompts.last()?.candidates()?;
         let mut rows = Vec::new();
