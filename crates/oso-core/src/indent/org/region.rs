@@ -11,7 +11,8 @@
 //!   element's lines all take it; an example block and a plain list move by as much as their
 //!   first line, as a whole, keeping their inner shape; a drawer's or a block's opening and
 //!   closing lines take it, and what is between is done the same way, but for an example's,
-//!   a verse's and a src block's lines, which stay. An item is not moved on its own. Blank
+//!   a verse's and a src block's lines, which stay here: the editor then indents a src block's
+//!   code by its language (`indent::org_src`, ADR 0242). An item is not moved on its own. Blank
 //!   lines keep their blanks, but in what moves as a whole, where they lose them.
 //! - Only indentation changes, so each line keeps its row: the section is copied once, and
 //!   read again after each element that changed a line, as Org reads it again.

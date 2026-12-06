@@ -2861,3 +2861,2866 @@ point 5 4
 run 2 tab:5
 gives   #+begin_src probe\n    b)\n          z\n    (\n      (defun f ()\n      (x (y\n  #+end_src\nafter\n#+begin_src probe-tabs\n    x)\n#+end_src\n
 point 5 6
+doc #+begin_src probe\n(a\nb\n(c\nd))\n#+end_src\n
+run 0 region:0:5
+gives #+begin_src probe\n(a\n  b\n  (c\n    d))\n#+end_src\n
+point 5 0
+run 2 region:0:5
+gives #+begin_src probe\n  (a\n    b\n    (c\n      d))\n#+end_src\n
+point 5 0
+doc * H\n  #+begin_src probe\n(a\n  b)\n    #+end_src\nafter\n
+run 0 region:0:6
+gives * H\n#+begin_src probe\n(a\n  b)\n#+end_src\nafter\n
+point 6 0
+run 2 region:0:6
+gives * H\n#+begin_src probe\n  (a\n    b)\n#+end_src\nafter\n
+point 6 0
+doc - item\n#+begin_src probe\n(a\nb)\n#+end_src\n
+run 0 region:3:4
+gives - item\n#+begin_src probe\n(a\n  b)\n#+end_src\n
+point 4 0
+run 2 region:3:4
+gives - item\n#+begin_src probe\n  (a\n    b)\n#+end_src\n
+point 4 0
+doc #+begin_src probe\n(a\nb)\n#+end_src\n
+run 0 region:0:1
+gives #+begin_src probe\n(a\nb)\n#+end_src\n
+point 1 0
+run 2 region:0:1
+gives #+begin_src probe\n(a\nb)\n#+end_src\n
+point 1 0
+doc #+begin_src probe\n(a\nb)\n#+end_src\n
+run 0 region:3:4
+gives #+begin_src probe\n(a\n  b)\n#+end_src\n
+point 4 0
+run 2 region:3:4
+gives #+begin_src probe\n  (a\n    b)\n#+end_src\n
+point 4 0
+doc #+begin_src probe -i\n  (a\nb)\n#+end_src\n
+run 0 region:0:4
+gives #+begin_src probe -i\n(a\n  b)\n#+end_src\n
+point 4 0
+run 2 region:0:4
+gives #+begin_src probe -i\n(a\n  b)\n#+end_src\n
+point 4 0
+doc #+begin_src probe\n(a\n\n  \nb)\n#+end_src\n
+run 0 region:0:6
+gives #+begin_src probe\n(a\n\n  \n  b)\n#+end_src\n
+point 6 0
+run 2 region:0:6
+gives #+begin_src probe\n  (a\n\n    \n    b)\n#+end_src\n
+point 6 0
+doc #+begin_src probe-tabs\n(a\n(b\n(c\n(d\n(e\nf)))))\n#+end_src\n
+run 0 region:0:8
+gives #+begin_src probe-tabs\n(a\n  (b\n    (c\n      (d\n\t(e\n\t  f)))))\n#+end_src\n
+point 8 0
+run 2 region:0:8
+gives #+begin_src probe-tabs\n  (a\n    (b\n      (c\n        (d\n  \t(e\n  \t  f)))))\n#+end_src\n
+point 8 0
+doc #+begin_src PROBE\n  a\n    b\nc\n#+end_src\n
+run 0 region:0:5
+gives #+begin_src PROBE\na\nb\nc\n#+end_src\n
+point 5 0
+run 2 region:0:5
+gives #+begin_src PROBE\n  a\n  b\n  c\n#+end_src\n
+point 5 0
+doc - item\n #+begin_src probe\n  (a\n #+end_src\n\n
+run 0 region:3:4
+gives - item\n #+begin_src probe\n (a\n #+end_src\n\n
+point 4 0
+run 2 region:3:4
+gives - item\n #+begin_src probe\n   (a\n #+end_src\n\n
+point 4 0
+doc #+begin_src PROBE\n\n\n#+end_src\n\n
+run 0 region:2:3
+gives #+begin_src PROBE\n\n\n#+end_src\n\n
+point 3 0
+run 2 region:2:3
+gives #+begin_src PROBE\n\n\n#+end_src\n\n
+point 3 0
+doc * H\n #+begin_src PROBE\n\n        (\nc ;; d\n #+end_src\n\n    #+begin_src probe\n (\n    #+end_src\n
+run 0 region:2:10
+gives * H\n #+begin_src PROBE\n\n (\n c ;; d\n #+end_src\n\n #+begin_src probe\n (\n #+end_src\n
+point 10 0
+run 2 region:2:10
+gives * H\n #+begin_src PROBE\n\n   (\n   c ;; d\n #+end_src\n\n #+begin_src probe\n   (\n #+end_src\n
+point 10 0
+doc - item\n #+begin_src probe\n(a b)\n\t(\n      (a\n #+end_src\n\n
+run 0 region:1:7
+gives   - item\n    #+begin_src probe\n    (a b)\n    (\n      (a\n    #+end_src\n\n
+point 7 0
+run 2 region:1:7
+gives   - item\n    #+begin_src probe\n      (a b)\n      (\n        (a\n    #+end_src\n\n
+point 7 0
+doc text\n#+begin_src probe\nc ;; d\n (\n\n#+end_src\nafter\n #+begin_src probe\n(\n\t  ))\n\t  c ;; d\n    (defun f ()\n    )\n #+end_src\n\n
+run 0 tab:4 region:14:17
+gives text\n#+begin_src probe\nc ;; d\n (\n  \n#+end_src\nafter\n #+begin_src probe\n(\n\t  ))\n\t  c ;; d\n    (defun f ()\n    )\n #+end_src\n\n
+point 15 0
+run 2 tab:4 region:14:17
+gives text\n#+begin_src probe\n  c ;; d\n   (\n    \n#+end_src\nafter\n #+begin_src probe\n(\n\t  ))\n\t  c ;; d\n    (defun f ()\n    )\n #+end_src\n\n
+point 15 0
+doc #+begin_src probe\n  (\nz\n#+end_src\nafter\n    #+begin_src probe\n\t(a\n    #+end_src\n\n
+run 0 tab:2 region:1:4
+gives #+begin_src probe\n(\n  z\n#+end_src\nafter\n    #+begin_src probe\n\t(a\n    #+end_src\n\n
+point 4 0
+run 2 tab:2 region:1:4
+gives #+begin_src probe\n  (\n    z\n#+end_src\nafter\n    #+begin_src probe\n\t(a\n    #+end_src\n\n
+point 4 0
+doc text\n#+begin_src PROBE\n\tz\n  (x (y\n\tc ;; d\n#+end_src\nafter\n
+run 0 region:4:6
+gives text\n#+begin_src PROBE\nz\n(x (y\nc ;; d\n  #+end_src\nafter\n
+point 6 0
+run 2 region:4:6
+gives text\n#+begin_src PROBE\n  z\n  (x (y\n  c ;; d\n  #+end_src\nafter\n
+point 6 0
+doc - item\n #+begin_src probe -i\n\t  \n ))\n    )\n #+end_src\nafter\n
+run 0 region:6:8
+gives - item\n #+begin_src probe -i\n\t  \n ))\n    )\n #+end_src\nafter\n
+point 7 0
+run 2 region:6:8
+gives - item\n #+begin_src probe -i\n\t  \n ))\n    )\n #+end_src\nafter\n
+point 7 0
+doc * H\n #+begin_src PROBE\n        \n #+end_src\n
+run 0 region:0:5
+gives * H\n#+begin_src PROBE\n\n#+end_src\n
+point 4 0
+run 2 region:0:5
+gives * H\n#+begin_src PROBE\n\n#+end_src\n
+point 4 0
+doc   #+begin_src probe -i\n\t  \n\t  (\n\t\n      )\n(defun f ()\n  #+end_src\nafter\n #+name: b\n#+begin_src probe\n\t\n(\n    )\n x)\n  (\n#+end_src\n\n
+run 0 region:9:16
+gives   #+begin_src probe -i\n\t  \n\t  (\n\t\n      )\n(defun f ()\n  #+end_src\nafter\n #+name: b\n #+begin_src probe\n\n (\n )\n x)\n (\n #+end_src\n\n
+point 16 0
+run 2 region:9:16
+gives   #+begin_src probe -i\n\t  \n\t  (\n\t\n      )\n(defun f ()\n  #+end_src\nafter\n #+name: b\n #+begin_src probe\n\n   (\n   )\n   x)\n   (\n #+end_src\n\n
+point 16 0
+doc * H\n- item\n    #+begin_src probe -i\n    (defun f ()\n      (\n b)\n    #+end_src\n#+begin_src probe\n b)\nz\n b)\n (defun f ()\n\t(\n    x)\n#+end_src\n\n
+run 0 region:15:18
+gives * H\n- item\n    #+begin_src probe -i\n    (defun f ()\n      (\n b)\n    #+end_src\n#+begin_src probe\n b)\nz\n b)\n (defun f ()\n\t(\n    x)\n#+end_src\n\n
+point 16 0
+run 2 region:15:18
+gives * H\n- item\n    #+begin_src probe -i\n    (defun f ()\n      (\n b)\n    #+end_src\n#+begin_src probe\n b)\nz\n b)\n (defun f ()\n\t(\n    x)\n#+end_src\n\n
+point 16 0
+doc text\n  #+begin_src probe\n    \n  #+end_src\n\n#+begin_src PROBE\n\t  \n\t(a b)\n(defun f ()\n(a b)\n#+end_src\n\n
+run 0 region:8:14
+gives text\n  #+begin_src probe\n    \n  #+end_src\n\n#+begin_src PROBE\n\n(a b)\n(defun f ()\n(a b)\n        #+end_src\n\n
+point 12 0
+run 2 region:8:14
+gives text\n  #+begin_src probe\n    \n  #+end_src\n\n#+begin_src PROBE\n\n  (a b)\n  (defun f ()\n  (a b)\n        #+end_src\n\n
+point 12 0
+doc #+name: b\n  #+begin_src probe\n)\n\t(a b)\n        x)\n\t  z\n  #+end_src\n\n
+run 0 region:3:4
+gives #+name: b\n  #+begin_src probe\n)\n(a b)\nx)\nz\n  #+end_src\n\n
+point 4 0
+run 2 region:3:4
+gives #+name: b\n  #+begin_src probe\n  )\n  (a b)\n  x)\n  z\n  #+end_src\n\n
+point 4 0
+doc   #+begin_src probe\n(\n        )\n\t  (a\n  #+end_src\n #+begin_src probe -i\n(\n\tz\nx)\n(\n        \n #+end_src\nafter\n
+run 0 region:2:11
+gives   #+begin_src probe\n  (\n  )\n  (a\n#+end_src\n  #+begin_src probe -i\n(\n  z\n  x)\n(\n  \n #+end_src\nafter\n
+point 11 0
+run 2 region:2:11
+gives   #+begin_src probe\n    (\n    )\n    (a\n#+end_src\n  #+begin_src probe -i\n(\n  z\n  x)\n(\n  \n #+end_src\nafter\n
+point 11 0
+doc * H\n- item\n#+name: b\n  #+begin_src probe-tabs\n\t)\n(a b)\n        )\n  )\n))\n  #+end_src\n#+begin_src PROBE\n))\n#+end_src\n\n
+run 0 region:9:15
+gives * H\n- item\n#+name: b\n  #+begin_src probe-tabs\n)\n(a b)\n)\n)\n))\n#+end_src\n#+begin_src PROBE\n))\n#+end_src\n\n
+point 14 0
+run 2 region:9:15
+gives * H\n- item\n#+name: b\n  #+begin_src probe-tabs\n  )\n  (a b)\n  )\n  )\n  ))\n#+end_src\n#+begin_src PROBE\n  ))\n#+end_src\n\n
+point 14 0
+doc text\n #+begin_src probe\n        b)\n (x (y\n))\n\tx)\n))\n    )\n #+end_src\n  #+begin_src probe-tabs\n\t  )\n\t  (x (y\n (a\n    (x (y\n  c ;; d\n\t  (a\n  #+end_src\n
+run 0 region:5:9
+gives text\n #+begin_src probe\n b)\n (x (y\n ))\n x)\n ))\n )\n#+end_src\n  #+begin_src probe-tabs\n\t  )\n\t  (x (y\n (a\n    (x (y\n  c ;; d\n\t  (a\n  #+end_src\n
+point 9 0
+run 2 region:5:9
+gives text\n #+begin_src probe\n   b)\n   (x (y\n   ))\n   x)\n   ))\n   )\n#+end_src\n  #+begin_src probe-tabs\n\t  )\n\t  (x (y\n (a\n    (x (y\n  c ;; d\n\t  (a\n  #+end_src\n
+point 9 0
+doc text\n  #+name: b\n#+begin_src probe\n(a\n\t  ))\n (a\n        ))\nb)\n)\n#+end_src\nafter\n
+run 0 tab:4 region:9:13
+gives text\n  #+name: b\n#+begin_src probe\n  (a\n  ))\n  (a\n  ))\n  b)\n  )\n  #+end_src\n  after\n
+point 11 0
+run 2 tab:4 region:9:13
+gives text\n  #+name: b\n#+begin_src probe\n    (a\n    ))\n    (a\n    ))\n    b)\n    )\n  #+end_src\n  after\n
+point 11 0
+doc * H\n    #+begin_src probe\n        c ;; d\n    #+end_src\nafter\n
+run 0 region:2:3
+gives * H\n    #+begin_src probe\n    c ;; d\n    #+end_src\nafter\n
+point 3 0
+run 2 region:2:3
+gives * H\n    #+begin_src probe\n      c ;; d\n    #+end_src\nafter\n
+point 3 0
+doc * H\n- item\n#+begin_src probe\nx)\n    c ;; d\n\t  x)\n        (\nc ;; d\n#+end_src\nafter\n
+run 0 tab:5 region:6:9
+gives * H\n- item\n#+begin_src probe\nx)\nc ;; d\nx)\n(\nc ;; d\n#+end_src\nafter\n
+point 9 0
+run 2 tab:5 region:6:9
+gives * H\n- item\n#+begin_src probe\n  x)\n  c ;; d\n  x)\n  (\n  c ;; d\n  #+end_src\nafter\n
+point 9 0
+doc - item\n  #+begin_src probe\n(\n b)\n  #+end_src\n #+name: b\n#+begin_src PROBE\n      (a\n )\n x)\n#+end_src\n\n
+run 0 region:10:13
+gives - item\n  #+begin_src probe\n(\n b)\n  #+end_src\n #+name: b\n#+begin_src PROBE\n(a\n)\nx)\n#+end_src\n\n
+point 12 0
+run 2 region:10:13
+gives - item\n  #+begin_src probe\n(\n b)\n  #+end_src\n #+name: b\n#+begin_src PROBE\n  (a\n  )\n  x)\n#+end_src\n\n
+point 12 0
+doc * H\n#+begin_src probe\nz\n#+end_src\n\n#+begin_src probe -i\n(\n\t))\n      ))\n (defun f ()\n)\n#+end_src\nafter\n
+run 0 region:10:15
+gives * H\n#+begin_src probe\nz\n#+end_src\n\n#+begin_src probe -i\n(\n))\n))\n(defun f ()\n)\n #+end_src\nafter\n
+point 13 0
+run 2 region:10:15
+gives * H\n#+begin_src probe\nz\n#+end_src\n\n#+begin_src probe -i\n(\n))\n))\n(defun f ()\n)\n #+end_src\nafter\n
+point 13 0
+doc * H\n- item\n    #+begin_src probe-tabs\nz\nz\n\t(a b)\n  z\n\t  z\n  b)\n    #+end_src\n
+run 0 region:5:11
+gives * H\n- item\n    #+begin_src probe-tabs\n    z\n    z\n    (a b)\n    z\n    z\n    b)\n#+end_src\n
+point 10 0
+run 2 region:5:11
+gives * H\n- item\n    #+begin_src probe-tabs\n      z\n      z\n      (a b)\n      z\n      z\n      b)\n#+end_src\n
+point 10 0
+doc * H\n- item\n#+begin_src probe -i\n(\n    (\n      (a\n  b)\n\n#+end_src\n\n
+run 0 region:6:10
+gives * H\n- item\n#+begin_src probe -i\n(\n  (\n    (a\n      b)\n\n      #+end_src\n\n
+point 10 0
+run 2 region:6:10
+gives * H\n- item\n#+begin_src probe -i\n(\n  (\n    (a\n      b)\n\n      #+end_src\n\n
+point 10 0
+doc * H\n- item\n    #+begin_src probe -i\n(x (y\n    #+end_src\nafter\n
+run 0 tab:3 region:4:7
+gives * H\n- item\n    #+begin_src probe -i\n(x (y\n    #+end_src\nafter\n
+point 6 0
+run 2 tab:3 region:4:7
+gives * H\n- item\n    #+begin_src probe -i\n(x (y\n    #+end_src\nafter\n
+point 6 0
+doc text\n#+begin_src probe\n      (x (y\n      )\n#+end_src\n
+run 0 tab:3 region:5:7
+gives text\n#+begin_src probe\n      (x (y\n  )\n#+end_src\n
+point 5 0
+run 2 tab:3 region:5:7
+gives text\n#+begin_src probe\n      (x (y\n    )\n#+end_src\n
+point 5 0
+doc text\n  #+begin_src probe-tabs\n(a b)\n  #+end_src\n\n#+begin_src probe-tabs\n      (\n \n  x)\n    (a b)\n        (defun f ()\n    \n#+end_src\n\n
+run 0 region:14:16
+gives text\n  #+begin_src probe-tabs\n(a b)\n  #+end_src\n\n#+begin_src probe-tabs\n      (\n \n  x)\n    (a b)\n        (defun f ()\n    \n#+end_src\n\n
+point 14 0
+run 2 region:14:16
+gives text\n  #+begin_src probe-tabs\n(a b)\n  #+end_src\n\n#+begin_src probe-tabs\n      (\n \n  x)\n    (a b)\n        (defun f ()\n    \n#+end_src\n\n
+point 14 0
+doc text\n#+begin_src probe-tabs\n      (defun f ()\n  z\n )\n#+end_src\n\n #+begin_src probe\n  (defun f ()\n b)\n      (a\n(x (y\n (\n #+end_src\n
+run 0 tab:12 region:4:11
+gives text\n#+begin_src probe-tabs\n(defun f ()\n  z\n)\n  #+end_src\n\n#+begin_src probe\n(defun f ()\n  b)\n(a\n  (x (y\n      (\n #+end_src\n
+point 11 0
+run 2 tab:12 region:4:11
+gives text\n#+begin_src probe-tabs\n  (defun f ()\n    z\n  )\n  #+end_src\n\n#+begin_src probe\n  (defun f ()\n    b)\n  (a\n    (x (y\n        (\n #+end_src\n
+point 11 0
+doc * H\n #+begin_src probe\n\t  (x (y\n )\n\n\t  (a b)\n  ))\n #+end_src\nafter\n
+run 0 region:0:8
+gives * H\n#+begin_src probe\n(x (y\n  )\n\n  (a b)\n))\n#+end_src\nafter\n
+point 8 0
+run 2 region:0:8
+gives * H\n#+begin_src probe\n  (x (y\n    )\n\n    (a b)\n  ))\n#+end_src\nafter\n
+point 8 0
+doc #+begin_src probe -i\n)\n    ))\n#+end_src\nafter\n
+run 0 region:4:7
+gives #+begin_src probe -i\n)\n    ))\n#+end_src\nafter\n
+point 5 0
+run 2 region:4:7
+gives #+begin_src probe -i\n)\n    ))\n#+end_src\nafter\n
+point 5 0
+doc * H\n- item\n#+begin_src probe-tabs\n      c ;; d\n  (a\n\n\t  (defun f ()\n\t(defun f ()\n#+end_src\nafter\n#+begin_src probe\nc ;; d\n#+end_src\n\n
+run 0 region:5:10
+gives * H\n- item\n#+begin_src probe-tabs\nc ;; d\n(a\n\n  (defun f ()\n    (defun f ()\n  #+end_src\nafter\n#+begin_src probe\nc ;; d\n#+end_src\n\n
+point 10 0
+run 2 region:5:10
+gives * H\n- item\n#+begin_src probe-tabs\n  c ;; d\n  (a\n\n    (defun f ()\n      (defun f ()\n  #+end_src\nafter\n#+begin_src probe\nc ;; d\n#+end_src\n\n
+point 10 0
+doc * H\n- item\n  #+begin_src probe-tabs\n  \n  #+end_src\n  #+begin_src probe-tabs\n      (a\n    (a b)\n  #+end_src\nafter\n
+run 0 region:10:11
+gives * H\n- item\n  #+begin_src probe-tabs\n  \n  #+end_src\n  #+begin_src probe-tabs\n      (a\n    (a b)\n  #+end_src\nafter\n
+point 10 0
+run 2 region:10:11
+gives * H\n- item\n  #+begin_src probe-tabs\n  \n  #+end_src\n  #+begin_src probe-tabs\n      (a\n    (a b)\n  #+end_src\nafter\n
+point 10 0
+doc text\n  #+begin_src probe -i\n      (\n  x)\nx)\n)\n  #+end_src\n    #+begin_src probe -i\n  b)\n(defun f ()\n (a b)\n    #+end_src\n\n
+run 0 region:2:12
+gives text\n  #+begin_src probe -i\n(\n  x)\nx)\n)\n  #+end_src\n  #+begin_src probe -i\nb)\n(defun f ()\n(a b)\n  #+end_src\n\n
+point 12 0
+run 2 region:2:12
+gives text\n  #+begin_src probe -i\n(\n  x)\nx)\n)\n  #+end_src\n  #+begin_src probe -i\nb)\n(defun f ()\n(a b)\n  #+end_src\n\n
+point 12 0
+doc * H\n#+begin_src PROBE\n        (defun f ()\n(x (y\n      b)\n\t  b)\n#+end_src\n\n
+run 0 region:6:8
+gives * H\n#+begin_src PROBE\n(defun f ()\n(x (y\nb)\nb)\n#+end_src\n\n
+point 8 0
+run 2 region:6:8
+gives * H\n#+begin_src PROBE\n  (defun f ()\n  (x (y\n  b)\n  b)\n#+end_src\n\n
+point 8 0
+doc  #+begin_src probe\n        (a b)\n        (defun f ()\n b)\n \n #+end_src\n\n
+run 0 region:4:8
+gives  #+begin_src probe\n (a b)\n (defun f ()\n   b)\n\n #+end_src\n\n
+point 7 0
+run 2 region:4:8
+gives  #+begin_src probe\n   (a b)\n   (defun f ()\n     b)\n\n #+end_src\n\n
+point 7 0
+doc * H\n- item\n  #+name: b\n#+begin_src probe-tabs\n        b)\n  (a b)\nc ;; d\n(x (y\n#+end_src\n
+run 0 region:3:7
+gives * H\n- item\n  #+name: b\n#+begin_src probe-tabs\nb)\n(a b)\nc ;; d\n(x (y\n#+end_src\n
+point 7 0
+run 2 region:3:7
+gives * H\n- item\n  #+name: b\n#+begin_src probe-tabs\n  b)\n  (a b)\n  c ;; d\n  (x (y\n#+end_src\n
+point 7 0
+doc - item\n#+begin_src PROBE\n\n    (x (y\nz\n\t\n \n(defun f ()\n#+end_src\n
+run 0 region:9:10
+gives - item\n#+begin_src PROBE\n\n    (x (y\nz\n\t\n \n(defun f ()\n#+end_src\n
+point 9 0
+run 2 region:9:10
+gives - item\n#+begin_src PROBE\n\n    (x (y\nz\n\t\n \n(defun f ()\n#+end_src\n
+point 9 0
+doc - item\n#+begin_src probe\nc ;; d\n      \nc ;; d\n#+end_src\n\n
+run 0 region:7:9
+gives - item\n#+begin_src probe\nc ;; d\n      \nc ;; d\n#+end_src\n\n
+point 7 0
+run 2 region:7:9
+gives - item\n#+begin_src probe\nc ;; d\n      \nc ;; d\n#+end_src\n\n
+point 7 0
+doc * H\n    #+begin_src PROBE\n\n      (a b)\n    #+end_src\nafter\n
+run 0 region:5:8
+gives * H\n    #+begin_src PROBE\n\n      (a b)\n    #+end_src\n    after\n
+point 6 0
+run 2 region:5:8
+gives * H\n    #+begin_src PROBE\n\n      (a b)\n    #+end_src\n    after\n
+point 6 0
+doc * H\n- item\n    #+begin_src probe -i\n      \n  (a b)\n\n    #+end_src\n\n#+begin_src PROBE\n\tb)\nc ;; d\n(\nx)\n        c ;; d\n#+end_src\nafter\n
+run 0 region:7:10
+gives * H\n- item\n    #+begin_src probe -i\n      \n  (a b)\n\n    #+end_src\n\n#+begin_src PROBE\nb)\nc ;; d\n(\nx)\nc ;; d\n#+end_src\nafter\n
+point 10 0
+run 2 region:7:10
+gives * H\n- item\n    #+begin_src probe -i\n      \n  (a b)\n\n    #+end_src\n\n#+begin_src PROBE\n  b)\n  c ;; d\n  (\n  x)\n  c ;; d\n#+end_src\nafter\n
+point 10 0
+doc * H\n #+begin_src probe\nc ;; d\n\t  \n      c ;; d\n #+end_src\nafter\n#+begin_src probe -i\n      x)\n#+end_src\n\n
+run 0 region:0:12
+gives * H\n#+begin_src probe\nc ;; d\n\nc ;; d\n#+end_src\nafter\n#+begin_src probe -i\nx)\n#+end_src\n\n
+point 11 0
+run 2 region:0:12
+gives * H\n#+begin_src probe\n  c ;; d\n\n  c ;; d\n#+end_src\nafter\n#+begin_src probe -i\nx)\n#+end_src\n\n
+point 11 0
+doc * H\n- item\n    #+begin_src PROBE\n)\n    #+end_src\n#+name: b\n#+begin_src probe\n      z\n#+end_src\nafter\n
+run 0 tab:7 region:1:2
+gives * H\n- item\n    #+begin_src PROBE\n)\n    #+end_src\n#+name: b\n#+begin_src probe\nz\n#+end_src\nafter\n
+point 2 0
+run 2 tab:7 region:1:2
+gives * H\n- item\n    #+begin_src PROBE\n)\n    #+end_src\n#+name: b\n#+begin_src probe\n  z\n#+end_src\nafter\n
+point 2 0
+doc - item\n #+name: b\n  #+begin_src probe-tabs\n(\n  #+end_src\nafter\n
+run 0 region:0:1
+gives - item\n #+name: b\n  #+begin_src probe-tabs\n(\n  #+end_src\nafter\n
+point 1 0
+run 2 region:0:1
+gives - item\n #+name: b\n  #+begin_src probe-tabs\n(\n  #+end_src\nafter\n
+point 1 0
+doc #+begin_src probe\n      (a\n\t  c ;; d\n#+end_src\nafter\n#+begin_src probe-tabs\n(a b)\n    (x (y\n#+end_src\nafter\n
+run 0 region:9:11
+gives #+begin_src probe\n      (a\n\t  c ;; d\n#+end_src\nafter\n#+begin_src probe-tabs\n(a b)\n    (x (y\n#+end_src\nafter\n
+point 10 0
+run 2 region:9:11
+gives #+begin_src probe\n      (a\n\t  c ;; d\n#+end_src\nafter\n#+begin_src probe-tabs\n(a b)\n    (x (y\n#+end_src\nafter\n
+point 10 0
+doc * H\n- item\n #+begin_src probe-tabs\n\t  \n x)\nx)\n #+end_src\nafter\n#+begin_src probe\n    z\n#+end_src\n\n
+run 0 region:0:12
+gives * H\n- item\n  #+begin_src probe-tabs\n\n  x)\n  x)\n  #+end_src\nafter\n#+begin_src probe\nz\n#+end_src\n\n
+point 12 0
+run 2 region:0:12
+gives * H\n- item\n  #+begin_src probe-tabs\n\n    x)\n    x)\n  #+end_src\nafter\n#+begin_src probe\n  z\n#+end_src\n\n
+point 12 0
+doc - item\n#+begin_src probe\n\t  c ;; d\n )\n#+end_src\n
+run 0 region:4:7
+gives - item\n#+begin_src probe\nc ;; d\n)\n#+end_src\n
+point 5 0
+run 2 region:4:7
+gives - item\n#+begin_src probe\n  c ;; d\n  )\n#+end_src\n
+point 5 0
+doc text\n  #+name: b\n    #+begin_src probe\n(defun f ()\n))\n    (a\n    #+end_src\nafter\n    #+begin_src PROBE\n\t  (defun f ()\n  \n        (x (y\n    #+end_src\n\n
+run 0 tab:10 region:0:5
+gives text\n#+name: b\n#+begin_src probe\n(defun f ()\n))\n(a\n    #+end_src\nafter\n    #+begin_src PROBE\n      (defun f ()\n      \n    (x (y\n    #+end_src\n\n
+point 5 0
+run 2 tab:10 region:0:5
+gives text\n#+name: b\n#+begin_src probe\n  (defun f ()\n  ))\n  (a\n    #+end_src\nafter\n    #+begin_src PROBE\n        (defun f ()\n        \n      (x (y\n    #+end_src\n\n
+point 5 0
+doc text\n  #+name: b\n  #+begin_src probe\nb)\n        (x (y\n        \n  #+end_src\n\n
+run 0 region:8:10
+gives text\n  #+name: b\n  #+begin_src probe\nb)\n        (x (y\n        \n  #+end_src\n\n
+point 8 0
+run 2 region:8:10
+gives text\n  #+name: b\n  #+begin_src probe\nb)\n        (x (y\n        \n  #+end_src\n\n
+point 8 0
+doc text\n    #+begin_src PROBE\n \n\t(a b)\n    #+end_src\nafter\n#+begin_src probe\n(a\n (defun f ()\n  \n\t  (a b)\n\t  (x (y\n\t\n#+end_src\nafter\n
+run 0 region:13:16
+gives text\n    #+begin_src PROBE\n \n\t(a b)\n    #+end_src\nafter\n#+begin_src probe\n(a\n  (defun f ()\n    \n    (a b)\n    (x (y\n\t\n#+end_src\nafter\n
+point 15 0
+run 2 region:13:16
+gives text\n    #+begin_src PROBE\n \n\t(a b)\n    #+end_src\nafter\n#+begin_src probe\n  (a\n    (defun f ()\n      \n      (a b)\n      (x (y\n  \t\n#+end_src\nafter\n
+point 15 0
+doc - item\n#+name: b\n    #+begin_src probe\n\t  (a b)\n(\n\n    #+end_src\n\n#+begin_src probe\n  b)\n#+end_src\n
+run 0 tab:3 region:5:8
+gives - item\n#+name: b\n    #+begin_src probe\n(a b)\n(\n\n#+end_src\n\n#+begin_src probe\n  b)\n#+end_src\n
+point 8 0
+run 2 tab:3 region:5:8
+gives - item\n#+name: b\n    #+begin_src probe\n  (a b)\n  (\n\n#+end_src\n\n#+begin_src probe\n  b)\n#+end_src\n
+point 8 0
+doc * H\n- item\n#+begin_src PROBE\n(defun f ()\nb)\n    (a b)\n))\n#+end_src\nafter\n
+run 0 region:8:10
+gives * H\n- item\n#+begin_src PROBE\n(defun f ()\nb)\n    (a b)\n))\n#+end_src\nafter\n
+point 9 0
+run 2 region:8:10
+gives * H\n- item\n#+begin_src PROBE\n(defun f ()\nb)\n    (a b)\n))\n#+end_src\nafter\n
+point 9 0
+doc #+begin_src probe-tabs\n z\n\n\t(x (y\n))\n(a b)\n#+end_src\n#+begin_src PROBE\n  ))\n\t  (x (y\n      x)\n    (a\n#+end_src\n
+run 0 tab:1 region:5:13
+gives #+begin_src probe-tabs\nz\n\n(x (y\n  ))\n(a b)\n#+end_src\n#+begin_src PROBE\n))\n(x (y\nx)\n(a\n#+end_src\n
+point 13 0
+run 2 tab:1 region:5:13
+gives #+begin_src probe-tabs\n  z\n\n  (x (y\n    ))\n  (a b)\n  #+end_src\n#+begin_src PROBE\n  ))\n  (x (y\n  x)\n  (a\n#+end_src\n
+point 13 0
+doc * H\n- item\n#+begin_src PROBE\n    c ;; d\n    (\n)\n (defun f ()\n        c ;; d\n    \n#+end_src\nafter\n
+run 0 tab:3 region:0:2
+gives * H\n- item\n#+begin_src PROBE\nc ;; d\n    (\n)\n (defun f ()\n        c ;; d\n    \n#+end_src\nafter\n
+point 2 0
+run 2 tab:3 region:0:2
+gives * H\n- item\n#+begin_src PROBE\n  c ;; d\n      (\n  )\n   (defun f ()\n          c ;; d\n      \n#+end_src\nafter\n
+point 2 0
+doc #+begin_src probe\n(\n#+end_src\n
+run 0 region:1:5
+gives #+begin_src probe\n(\n#+end_src\n
+point 3 0
+run 2 region:1:5
+gives #+begin_src probe\n  (\n#+end_src\n
+point 3 0
+doc text\n  #+begin_src probe\n    (x (y\n))\n  #+end_src\n\n #+begin_src probe\n c ;; d\n(\n #+end_src\nafter\n
+run 0 region:7:9
+gives text\n  #+begin_src probe\n    (x (y\n))\n  #+end_src\n\n #+begin_src probe\n c ;; d\n (\n #+end_src\nafter\n
+point 9 0
+run 2 region:7:9
+gives text\n  #+begin_src probe\n    (x (y\n))\n  #+end_src\n\n #+begin_src probe\n   c ;; d\n   (\n #+end_src\nafter\n
+point 9 0
+doc - item\n #+begin_src probe\nc ;; d\n\t  (defun f ()\n      \n        (a b)\n(a b)\n x)\n #+end_src\nafter\n
+run 0 tab:2 region:10:12
+gives - item\n #+begin_src probe\n c ;; d\n \t  (defun f ()\n       \n         (a b)\n (a b)\n  x)\n #+end_src\nafter\n
+point 10 0
+run 2 tab:2 region:10:12
+gives - item\n #+begin_src probe\n   c ;; d\n   \t  (defun f ()\n         \n           (a b)\n   (a b)\n    x)\n #+end_src\nafter\n
+point 10 0
+doc - item\n    #+begin_src probe -i\n(a b)\n        (a\n    #+end_src\n
+run 0 tab:2 region:2:6
+gives - item\n    #+begin_src probe -i\n(a b)\n(a\n    #+end_src\n
+point 5 0
+run 2 tab:2 region:2:6
+gives - item\n    #+begin_src probe -i\n(a b)\n(a\n    #+end_src\n
+point 5 0
+doc * H\n- item\n #+begin_src probe\n(defun f ()\n  \n  (x (y\n #+end_src\nafter\n#+begin_src probe\n      x)\n    (\n      b)\n#+end_src\n
+run 0 region:9:15
+gives * H\n- item\n #+begin_src probe\n(defun f ()\n  \n  (x (y\n #+end_src\nafter\n#+begin_src probe\nx)\n(\nb)\n#+end_src\n
+point 13 0
+run 2 region:9:15
+gives * H\n- item\n #+begin_src probe\n(defun f ()\n  \n  (x (y\n #+end_src\nafter\n#+begin_src probe\n  x)\n  (\n  b)\n#+end_src\n
+point 13 0
+doc * H\n- item\n#+begin_src probe\n\t(a b)\n (defun f ()\n#+end_src\n\n#+begin_src probe\n  \n        (a\n#+end_src\nafter\n
+run 0 region:0:10
+gives * H\n- item\n#+begin_src probe\n(a b)\n(defun f ()\n#+end_src\n\n#+begin_src probe\n\n(a\n#+end_src\nafter\n
+point 10 0
+run 2 region:0:10
+gives * H\n- item\n#+begin_src probe\n  (a b)\n  (defun f ()\n#+end_src\n\n#+begin_src probe\n\n  (a\n#+end_src\nafter\n
+point 10 0
+doc     #+begin_src probe\n    x)\n\t\n\t  (\n    #+end_src\nafter\n
+run 0 region:3:4
+gives     #+begin_src probe\n    x)\n\n    (\n    #+end_src\nafter\n
+point 4 0
+run 2 region:3:4
+gives     #+begin_src probe\n      x)\n\n      (\n    #+end_src\nafter\n
+point 4 0
+doc * H\n- item\n#+begin_src probe-tabs\n\t))\n#+end_src\nafter\n
+run 0 region:1:5
+gives * H\n- item\n#+begin_src probe-tabs\n))\n#+end_src\nafter\n
+point 5 0
+run 2 region:1:5
+gives * H\n- item\n#+begin_src probe-tabs\n  ))\n#+end_src\nafter\n
+point 5 0
+doc text\n    #+begin_src probe -i\n \n\t(x (y\n    #+end_src\n
+run 0 tab:2 region:2:4
+gives text\n    #+begin_src probe -i\n\n(x (y\n    #+end_src\n
+point 4 0
+run 2 tab:2 region:2:4
+gives text\n    #+begin_src probe -i\n\n(x (y\n    #+end_src\n
+point 4 0
+doc - item\n    #+begin_src probe\n))\n\t  (\n    #+end_src\n#+begin_src probe\n\n(a b)\n    (a b)\n      \n#+end_src\nafter\n
+run 0 tab:9 region:8:12
+gives - item\n    #+begin_src probe\n))\n\t  (\n    #+end_src\n#+begin_src probe\n\n(a b)\n(a b)\n\n#+end_src\nafter\n
+point 12 0
+run 2 tab:9 region:8:12
+gives - item\n    #+begin_src probe\n))\n\t  (\n    #+end_src\n#+begin_src probe\n\n  (a b)\n  (a b)\n\n  #+end_src\nafter\n
+point 12 0
+doc * H\n- item\n#+name: b\n#+begin_src PROBE\n(a b)\n  ))\n        (a b)\n#+end_src\n
+run 0 tab:6 region:8:10
+gives * H\n- item\n#+name: b\n#+begin_src PROBE\n(a b)\n  ))\n  (a b)\n#+end_src\n
+point 8 0
+run 2 tab:6 region:8:10
+gives * H\n- item\n#+name: b\n#+begin_src PROBE\n  (a b)\n    ))\n    (a b)\n#+end_src\n
+point 8 0
+doc  #+begin_src probe\n  (defun f ()\n\t  (\n        (x (y\n))\n  (x (y\n #+end_src\n\n
+run 0 region:4:6
+gives  #+begin_src probe\n (defun f ()\n   (\n     (x (y\n       ))\n     (x (y\n #+end_src\n\n
+point 6 0
+run 2 region:4:6
+gives  #+begin_src probe\n   (defun f ()\n     (\n       (x (y\n         ))\n       (x (y\n #+end_src\n\n
+point 6 0
+doc * H\n- item\n  #+name: b\n#+begin_src probe\n (\n        b)\n\t\nc ;; d\n#+end_src\nafter\n
+run 0 tab:5 region:8:11
+gives * H\n- item\n  #+name: b\n#+begin_src probe\n(\n  b)\n\nc ;; d\n#+end_src\nafter\n
+point 10 0
+run 2 tab:5 region:8:11
+gives * H\n- item\n  #+name: b\n#+begin_src probe\n  (\n    b)\n\n  c ;; d\n#+end_src\nafter\n
+point 10 0
+doc * H\n- item\n#+begin_src probe\n\t  \n (a b)\n#+end_src\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\nafter\n
+run 0 region:10:12
+gives * H\n- item\n#+begin_src probe\n\t  \n (a b)\n#+end_src\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\nafter\n
+point 10 0
+run 2 region:10:12
+gives * H\n- item\n#+begin_src probe\n\t  \n (a b)\n#+end_src\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\nafter\n
+point 10 0
+doc text\n #+name: b\n #+begin_src probe-tabs\n (x (y\n #+end_src\n
+run 0 region:3:5
+gives text\n #+name: b\n #+begin_src probe-tabs\n (x (y\n #+end_src\n
+point 5 0
+run 2 region:3:5
+gives text\n #+name: b\n #+begin_src probe-tabs\n   (x (y\n #+end_src\n
+point 5 0
+doc * H\n- item\n #+begin_src PROBE\n)\n    \n #+end_src\n\n#+begin_src probe\n\t\n    (x (y\n\t(a b)\n      (a\n#+end_src\n
+run 0 region:6:14
+gives * H\n- item\n #+begin_src PROBE\n)\n    \n #+end_src\n\n#+begin_src probe\n\n(x (y\n    (a b)\n    (a\n#+end_src\n
+point 13 0
+run 2 region:6:14
+gives * H\n- item\n #+begin_src PROBE\n)\n    \n #+end_src\n\n#+begin_src probe\n\n  (x (y\n      (a b)\n      (a\n#+end_src\n
+point 13 0
+doc * H\n#+begin_src probe\n(\n  (a\n z\n#+end_src\n\n  #+name: b\n    #+begin_src probe-tabs\nb)\n    #+end_src\n\n
+run 0 region:7:14
+gives * H\n#+begin_src probe\n(\n  (a\n z\n#+end_src\n\n#+name: b\n#+begin_src probe-tabs\nb)\n#+end_src\n\n
+point 12 0
+run 2 region:7:14
+gives * H\n#+begin_src probe\n(\n  (a\n z\n#+end_src\n\n#+name: b\n#+begin_src probe-tabs\n  b)\n#+end_src\n\n
+point 12 0
+doc - item\n#+begin_src probe\n      ))\n        \n    (a b)\n  \n        ))\n(a\n#+end_src\n
+run 0 region:7:11
+gives - item\n#+begin_src probe\n))\n\n(a b)\n\n))\n(a\n        #+end_src\n
+point 9 0
+run 2 region:7:11
+gives - item\n#+begin_src probe\n  ))\n\n  (a b)\n\n  ))\n  (a\n        #+end_src\n
+point 9 0
+doc - item\n    #+begin_src PROBE\n      x)\n        \n    \n\t  (defun f ()\n    #+end_src\n#+begin_src probe-tabs\n        \n#+end_src\nafter\n
+run 0 region:11:13
+gives - item\n    #+begin_src PROBE\n      x)\n        \n    \n\t  (defun f ()\n    #+end_src\n#+begin_src probe-tabs\n        \n#+end_src\nafter\n
+point 11 0
+run 2 region:11:13
+gives - item\n    #+begin_src PROBE\n      x)\n        \n    \n\t  (defun f ()\n    #+end_src\n#+begin_src probe-tabs\n        \n#+end_src\nafter\n
+point 11 0
+doc #+begin_src probe\nx)\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n))\n(x (y\nb)\n#+end_src\n\n
+run 0 region:11:13
+gives #+begin_src probe\nx)\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n))\n(x (y\nb)\n#+end_src\n\n
+point 11 0
+run 2 region:11:13
+gives #+begin_src probe\nx)\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n))\n(x (y\nb)\n#+end_src\n\n
+point 11 0
+doc  #+begin_src probe\n      (defun f ()\n))\n(a b)\n\t  \n (\n        z\n #+end_src\nafter\n #+begin_src probe\n      (\n    c ;; d\n z\n #+end_src\n\n
+run 0 tab:2 region:3:7
+gives  #+begin_src probe\n (defun f ()\n ))\n (a b)\n\n (\n z\n #+end_src\nafter\n #+begin_src probe\n      (\n    c ;; d\n z\n #+end_src\n\n
+point 7 0
+run 2 tab:2 region:3:7
+gives  #+begin_src probe\n   (defun f ()\n   ))\n   (a b)\n\n   (\n   z\n #+end_src\nafter\n #+begin_src probe\n      (\n    c ;; d\n z\n #+end_src\n\n
+point 7 0
+doc - item\n    #+begin_src probe\n\t  (\n    (defun f ()\n    ))\n\tx)\n    #+end_src\n\n#+begin_src PROBE\n\t\n      (a b)\n#+end_src\n\n
+run 0 region:6:11
+gives     - item\n      #+begin_src probe\n      (\n        (defun f ()\n        ))\n      x)\n      #+end_src\n\n    #+begin_src PROBE\n\n    (a b)\n#+end_src\n\n
+point 11 0
+run 2 region:6:11
+gives     - item\n      #+begin_src probe\n        (\n          (defun f ()\n          ))\n        x)\n      #+end_src\n\n    #+begin_src PROBE\n\n      (a b)\n#+end_src\n\n
+point 11 0
+doc * H\n#+begin_src probe\n(defun f ()\n\n ))\n#+end_src\nafter\n    #+begin_src probe -i\nb)\nc ;; d\n(\n    (\n  ))\n    #+end_src\n
+run 0 region:0:3
+gives * H\n#+begin_src probe\n(defun f ()\n\n))\n#+end_src\nafter\n    #+begin_src probe -i\nb)\nc ;; d\n(\n    (\n  ))\n    #+end_src\n
+point 3 0
+run 2 region:0:3
+gives * H\n#+begin_src probe\n  (defun f ()\n\n  ))\n#+end_src\nafter\n    #+begin_src probe -i\nb)\nc ;; d\n(\n    (\n  ))\n    #+end_src\n
+point 3 0
+doc * H\n- item\n#+begin_src PROBE\n x)\n#+end_src\n\n #+begin_src probe\n        \nx)\n  (a b)\n b)\n(\n\tc ;; d\n #+end_src\n\n
+run 0 region:13:17
+gives * H\n- item\n#+begin_src PROBE\n x)\n#+end_src\n\n #+begin_src probe\n\n x)\n (a b)\n b)\n (\n c ;; d\n #+end_src\n\n
+point 15 0
+run 2 region:13:17
+gives * H\n- item\n#+begin_src PROBE\n x)\n#+end_src\n\n #+begin_src probe\n\n   x)\n   (a b)\n   b)\n   (\n   c ;; d\n #+end_src\n\n
+point 15 0
+doc - item\n #+begin_src probe\n      (x (y\n #+end_src\nafter\n
+run 0 region:1:3
+gives - item\n  #+begin_src probe\n  (x (y\n #+end_src\nafter\n
+point 3 0
+run 2 region:1:3
+gives - item\n  #+begin_src probe\n    (x (y\n #+end_src\nafter\n
+point 3 0
+doc * H\n#+begin_src probe\n        \n  \n#+end_src\n #+begin_src probe\nb)\n(defun f ()\n\t  (a b)\n #+end_src\n
+run 0 tab:7 region:1:9
+gives * H\n#+begin_src probe\n\n\n#+end_src\n#+begin_src probe\nb)\n(defun f ()\n(a b)\n #+end_src\n
+point 9 0
+run 2 tab:7 region:1:9
+gives * H\n#+begin_src probe\n\n\n#+end_src\n#+begin_src probe\n  b)\n  (defun f ()\n  (a b)\n #+end_src\n
+point 9 0
+doc text\n#+begin_src PROBE\n\t  \n      b)\nx)\n(\n    (a\n        (x (y\n#+end_src\n\n
+run 0 region:10:12
+gives text\n#+begin_src PROBE\n\t  \n      b)\nx)\n(\n    (a\n        (x (y\n#+end_src\n\n
+point 10 0
+run 2 region:10:12
+gives text\n#+begin_src PROBE\n\t  \n      b)\nx)\n(\n    (a\n        (x (y\n#+end_src\n\n
+point 10 0
+doc text\n #+begin_src probe\n        c ;; d\nz\nc ;; d\n #+end_src\n  #+begin_src probe -i\n  ))\n)\n)\n  #+end_src\n
+run 0 tab:7 region:6:8
+gives text\n #+begin_src probe\n        c ;; d\nz\nc ;; d\n #+end_src\n #+begin_src probe -i\n))\n)\n)\n  #+end_src\n
+point 8 0
+run 2 tab:7 region:6:8
+gives text\n #+begin_src probe\n        c ;; d\nz\nc ;; d\n #+end_src\n #+begin_src probe -i\n))\n)\n)\n  #+end_src\n
+point 8 0
+doc - item\n  #+begin_src probe-tabs\n        z\n \n  z\n      c ;; d\n        z\n ))\n  #+end_src\n
+run 0 tab:3 region:1:5
+gives - item\n  #+begin_src probe-tabs\n  z\n\n  z\n  c ;; d\n  z\n  ))\n  #+end_src\n
+point 5 0
+run 2 tab:3 region:1:5
+gives - item\n  #+begin_src probe-tabs\n    z\n\n    z\n    c ;; d\n    z\n    ))\n  #+end_src\n
+point 5 0
+doc * H\n#+name: b\n#+begin_src probe -i\n(a\n  )\n\tx)\n#+end_src\n
+run 0 region:3:7
+gives * H\n#+name: b\n#+begin_src probe -i\n(a\n)\nx)\n#+end_src\n
+point 7 0
+run 2 region:3:7
+gives * H\n#+name: b\n#+begin_src probe -i\n(a\n)\nx)\n#+end_src\n
+point 7 0
+doc * H\n- item\n#+begin_src probe-tabs\nc ;; d\n\t  z\n#+end_src\n\n
+run 0 region:0:6
+gives * H\n- item\n#+begin_src probe-tabs\nc ;; d\nz\n#+end_src\n\n
+point 6 0
+run 2 region:0:6
+gives * H\n- item\n#+begin_src probe-tabs\n  c ;; d\n  z\n#+end_src\n\n
+point 6 0
+doc #+begin_src probe\n\n        \n#+end_src\nafter\n  #+begin_src probe\nx)\n\t))\n\n (a\n(a\n  #+end_src\n\n
+run 0 region:9:14
+gives #+begin_src probe\n\n        \n#+end_src\nafter\n  #+begin_src probe\n  x)\n  ))\n\n  (a\n  (a\n        #+end_src\n\n
+point 13 0
+run 2 region:9:14
+gives #+begin_src probe\n\n        \n#+end_src\nafter\n  #+begin_src probe\n    x)\n    ))\n\n    (a\n    (a\n        #+end_src\n\n
+point 13 0
+doc     #+begin_src probe\n(x (y\n  \n    #+end_src\nafter\n
+run 0 region:4:5
+gives     #+begin_src probe\n(x (y\n  \n    #+end_src\n    after\n
+point 5 0
+run 2 region:4:5
+gives     #+begin_src probe\n(x (y\n  \n    #+end_src\n    after\n
+point 5 0
+doc - item\n#+begin_src probe\n(a\n\tx)\n      (defun f ()\n(x (y\n(\n#+end_src\nafter\n
+run 0 region:0:6
+gives - item\n#+begin_src probe\n(a\n  x)\n(defun f ()\n  (x (y\n      (\n#+end_src\nafter\n
+point 6 0
+run 2 region:0:6
+gives - item\n#+begin_src probe\n  (a\n    x)\n  (defun f ()\n    (x (y\n        (\n#+end_src\nafter\n
+point 6 0
+doc - item\n  #+name: b\n#+begin_src probe\n    (x (y\n#+end_src\nafter\n
+run 0 region:1:7
+gives - item\n  #+name: b\n#+begin_src probe\n(x (y\n#+end_src\nafter\n
+point 6 0
+run 2 region:1:7
+gives - item\n  #+name: b\n#+begin_src probe\n  (x (y\n#+end_src\nafter\n
+point 6 0
+doc - item\n #+begin_src probe -i\n    \n #+end_src\n  #+name: b\n#+begin_src probe\n      \n\t  \n      ))\n#+end_src\n
+run 0 tab:7 region:8:10
+gives - item\n #+begin_src probe -i\n    \n #+end_src\n  #+name: b\n#+begin_src probe\n\n\n))\n#+end_src\n
+point 10 0
+run 2 tab:7 region:8:10
+gives - item\n #+begin_src probe -i\n    \n #+end_src\n  #+name: b\n#+begin_src probe\n\n\n  ))\n#+end_src\n
+point 10 0
+doc text\n#+begin_src probe -i\n\t  b)\n      ))\n#+end_src\n
+run 0 region:2:4
+gives text\n#+begin_src probe -i\nb)\n))\n#+end_src\n
+point 4 0
+run 2 region:2:4
+gives text\n#+begin_src probe -i\nb)\n))\n#+end_src\n
+point 4 0
+doc * H\n- item\n#+name: b\n#+begin_src probe\n)\n#+end_src\n
+run 0 tab:4 region:0:2
+gives * H\n- item\n#+name: b\n#+begin_src probe\n)\n#+end_src\n
+point 2 0
+run 2 tab:4 region:0:2
+gives * H\n- item\n#+name: b\n#+begin_src probe\n  )\n#+end_src\n
+point 2 0
+doc * H\n  #+name: b\n #+begin_src probe\nz\nc ;; d\n #+end_src\n\n
+run 0 region:6:8
+gives * H\n  #+name: b\n #+begin_src probe\nz\nc ;; d\n #+end_src\n\n
+point 7 0
+run 2 region:6:8
+gives * H\n  #+name: b\n #+begin_src probe\nz\nc ;; d\n #+end_src\n\n
+point 7 0
+doc * H\n#+name: b\n#+begin_src probe -i\nz\n#+end_src\n#+begin_src PROBE\n\tc ;; d\n(x (y\n(a\n\tx)\n#+end_src\n\n
+run 0 region:0:11
+gives * H\n#+name: b\n#+begin_src probe -i\nz\n#+end_src\n#+begin_src PROBE\nc ;; d\n(x (y\n(a\nx)\n#+end_src\n\n
+point 11 0
+run 2 region:0:11
+gives * H\n#+name: b\n#+begin_src probe -i\nz\n#+end_src\n#+begin_src PROBE\n  c ;; d\n  (x (y\n  (a\n  x)\n#+end_src\n\n
+point 11 0
+doc text\n#+name: b\n #+begin_src probe\n      \n\n (\n    (defun f ()\n\t  (a b)\n        ))\n #+end_src\n\n
+run 0 region:11:13
+gives text\n#+name: b\n #+begin_src probe\n      \n\n (\n    (defun f ()\n\t  (a b)\n        ))\n #+end_src\n\n
+point 11 0
+run 2 region:11:13
+gives text\n#+name: b\n #+begin_src probe\n      \n\n (\n    (defun f ()\n\t  (a b)\n        ))\n #+end_src\n\n
+point 11 0
+doc text\n#+begin_src probe\n\t\n  (defun f ()\n#+end_src\n    #+begin_src probe\n\t(a\n      (x (y\n\tx)\n    ))\n(a b)\n\t  x)\n    #+end_src\n
+run 0 region:13:15
+gives text\n#+begin_src probe\n\t\n  (defun f ()\n#+end_src\n    #+begin_src probe\n\t(a\n      (x (y\n\tx)\n    ))\n(a b)\n\t  x)\n    #+end_src\n
+point 13 0
+run 2 region:13:15
+gives text\n#+begin_src probe\n\t\n  (defun f ()\n#+end_src\n    #+begin_src probe\n\t(a\n      (x (y\n\tx)\n    ))\n(a b)\n\t  x)\n    #+end_src\n
+point 13 0
+doc text\n#+begin_src probe\n\t  (a b)\n        )\nb)\n        b)\n  )\n#+end_src\n\n#+begin_src PROBE\nb)\n        z\n x)\n#+end_src\n
+run 0 region:13:14
+gives text\n#+begin_src probe\n\t  (a b)\n        )\nb)\n        b)\n  )\n#+end_src\n\n#+begin_src PROBE\nb)\nz\nx)\n#+end_src\n
+point 14 0
+run 2 region:13:14
+gives text\n#+begin_src probe\n\t  (a b)\n        )\nb)\n        b)\n  )\n#+end_src\n\n#+begin_src PROBE\n  b)\n  z\n  x)\n#+end_src\n
+point 14 0
+doc     #+begin_src probe\n        (a b)\n\n        z\n (\n    #+end_src\n#+begin_src probe\n  c ;; d\n  (a b)\n\n#+end_src\nafter\n
+run 0 tab:2 region:8:13
+gives     #+begin_src probe\n           (a b)\n    \n           z\n    (\n    #+end_src\n#+begin_src probe\nc ;; d\n(a b)\n\n  #+end_src\nafter\n
+point 12 0
+run 2 tab:2 region:8:13
+gives     #+begin_src probe\n             (a b)\n      \n             z\n      (\n    #+end_src\n#+begin_src probe\n  c ;; d\n  (a b)\n\n  #+end_src\nafter\n
+point 12 0
+doc - item\n  #+begin_src probe\n c ;; d\nz\nz\n  #+end_src\n\n
+run 0 region:6:9
+gives - item\n  #+begin_src probe\n c ;; d\nz\nz\n  #+end_src\n\n
+point 7 0
+run 2 region:6:9
+gives - item\n  #+begin_src probe\n c ;; d\nz\nz\n  #+end_src\n\n
+point 7 0
+doc #+name: b\n#+begin_src probe-tabs\n  (\n    ))\n(a\n#+end_src\n #+name: b\n    #+begin_src probe -i\n    )\n c ;; d\n\t)\n    (defun f ()\n))\n    #+end_src\nafter\n
+run 0 region:13:17
+gives #+name: b\n#+begin_src probe-tabs\n  (\n    ))\n(a\n#+end_src\n #+name: b\n    #+begin_src probe -i\n)\nc ;; d\n)\n(defun f ()\n))\n #+end_src\n after\n
+point 15 0
+run 2 region:13:17
+gives #+name: b\n#+begin_src probe-tabs\n  (\n    ))\n(a\n#+end_src\n #+name: b\n    #+begin_src probe -i\n)\nc ;; d\n)\n(defun f ()\n))\n #+end_src\n after\n
+point 15 0
+doc - item\n  #+begin_src probe\n(a b)\nb)\n  #+end_src\n\n
+run 0 region:3:5
+gives - item\n  #+begin_src probe\n  (a b)\n  b)\n#+end_src\n\n
+point 5 0
+run 2 region:3:5
+gives - item\n  #+begin_src probe\n    (a b)\n    b)\n#+end_src\n\n
+point 5 0
+doc #+name: b\n#+begin_src probe -i\n      (a\n#+end_src\nafter\n #+name: b\n#+begin_src probe\nx)\n#+end_src\n\n
+run 0 region:2:9
+gives #+name: b\n#+begin_src probe -i\n(a\n#+end_src\nafter\n#+name: b\n#+begin_src probe\nx)\n#+end_src\n\n
+point 9 0
+run 2 region:2:9
+gives #+name: b\n#+begin_src probe -i\n(a\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n  x)\n#+end_src\n\n
+point 9 0
+doc text\n#+begin_src probe -i\n (\nc ;; d\n (x (y\n\t  )\n#+end_src\nafter\n
+run 0 tab:4 region:2:5
+gives text\n#+begin_src probe -i\n(\n  c ;; d\n  (x (y\n    )\n#+end_src\nafter\n
+point 5 0
+run 2 tab:4 region:2:5
+gives text\n#+begin_src probe -i\n(\n  c ;; d\n  (x (y\n    )\n#+end_src\nafter\n
+point 5 0
+doc   #+begin_src probe\n        (x (y\n\t))\n      x)\n)\n  #+end_src\nafter\n #+begin_src PROBE\nz\nx)\n #+end_src\nafter\n
+run 0 region:8:13
+gives   #+begin_src probe\n        (x (y\n\t))\n      x)\n)\n  #+end_src\nafter\n #+begin_src PROBE\n z\n x)\n #+end_src\n after\n
+point 12 0
+run 2 region:8:13
+gives   #+begin_src probe\n        (x (y\n\t))\n      x)\n)\n  #+end_src\nafter\n #+begin_src PROBE\n   z\n   x)\n #+end_src\n after\n
+point 12 0
+doc * H\n- item\n#+begin_src probe-tabs\nb)\n\n \n\n#+end_src\n\n#+begin_src probe\n        (a\n    \n))\n    x)\n        x)\n#+end_src\n\n
+run 0 region:8:16
+gives * H\n- item\n#+begin_src probe-tabs\nb)\n\n \n\n#+end_src\n\n#+begin_src probe\n(a\n  \n))\nx)\nx)\n#+end_src\n\n
+point 16 0
+run 2 region:8:16
+gives * H\n- item\n#+begin_src probe-tabs\nb)\n\n \n\n#+end_src\n\n#+begin_src probe\n  (a\n    \n  ))\n  x)\n  x)\n#+end_src\n\n
+point 16 0
+doc * H\n #+begin_src probe-tabs\n b)\n  (x (y\n (x (y\n      (defun f ()\n    (x (y\n #+end_src\nafter\n
+run 0 tab:2 region:4:5
+gives * H\n #+begin_src probe-tabs\n b)\n (x (y\n   (x (y\n       (defun f ()\n \t(x (y\n #+end_src\nafter\n
+point 5 0
+run 2 tab:2 region:4:5
+gives * H\n #+begin_src probe-tabs\n   b)\n   (x (y\n     (x (y\n         (defun f ()\n   \t(x (y\n #+end_src\nafter\n
+point 5 0
+doc text\n  #+begin_src probe -i\n    ))\n    c ;; d\n (\n (x (y\n    z\nz\n  #+end_src\n
+run 0 region:4:5
+gives text\n  #+begin_src probe -i\n))\nc ;; d\n(\n(x (y\n  z\n  z\n  #+end_src\n
+point 5 0
+run 2 region:4:5
+gives text\n  #+begin_src probe -i\n))\nc ;; d\n(\n(x (y\n  z\n  z\n  #+end_src\n
+point 5 0
+doc - item\n#+begin_src PROBE\n    (x (y\n    c ;; d\nc ;; d\n ))\n#+end_src\n#+begin_src probe-tabs\n\t  (a b)\n        (a b)\n  (defun f ()\n (defun f ()\n (x (y\n\t))\n#+end_src\nafter\n
+run 0 region:15:16
+gives - item\n#+begin_src PROBE\n    (x (y\n    c ;; d\nc ;; d\n ))\n#+end_src\n#+begin_src probe-tabs\n\t  (a b)\n        (a b)\n  (defun f ()\n (defun f ()\n (x (y\n\t))\n#+end_src\nafter\n
+point 16 0
+run 2 region:15:16
+gives - item\n#+begin_src PROBE\n    (x (y\n    c ;; d\nc ;; d\n ))\n#+end_src\n#+begin_src probe-tabs\n\t  (a b)\n        (a b)\n  (defun f ()\n (defun f ()\n (x (y\n\t))\n#+end_src\nafter\n
+point 16 0
+doc * H\n  #+begin_src probe\n      b)\n      x)\n  #+end_src\n
+run 0 tab:3 region:5:6
+gives * H\n  #+begin_src probe\n      b)\n  x)\n  #+end_src\n
+point 5 0
+run 2 tab:3 region:5:6
+gives * H\n  #+begin_src probe\n      b)\n    x)\n  #+end_src\n
+point 5 0
+doc * H\n- item\n#+begin_src probe-tabs\n      (a b)\n  (x (y\n        \nz\n ))\n\t  \n#+end_src\nafter\n#+begin_src probe -i\n      x)\n        (a b)\n\t  x)\n      z\n\t  ))\n (a\n#+end_src\n
+run 0 tab:14 region:11:14
+gives * H\n- item\n#+begin_src probe-tabs\n      (a b)\n  (x (y\n        \nz\n ))\n\t  \n#+end_src\nafter\n#+begin_src probe -i\nx)\n(a b)\nx)\nz\n))\n(a\n#+end_src\n
+point 14 0
+run 2 tab:14 region:11:14
+gives * H\n- item\n#+begin_src probe-tabs\n      (a b)\n  (x (y\n        \nz\n ))\n\t  \n#+end_src\nafter\n#+begin_src probe -i\nx)\n(a b)\nx)\nz\n))\n(a\n#+end_src\n
+point 14 0
+doc * H\n- item\n#+begin_src probe\n (defun f ()\n#+end_src\n
+run 0 tab:3 region:5:6
+gives * H\n- item\n#+begin_src probe\n(defun f ()\n#+end_src\n
+point 5 0
+run 2 tab:3 region:5:6
+gives * H\n- item\n#+begin_src probe\n  (defun f ()\n#+end_src\n
+point 5 0
+doc * H\n#+begin_src PROBE\n(x (y\n (a\n#+end_src\n
+run 0 tab:2 region:5:7
+gives * H\n#+begin_src PROBE\n(x (y\n (a\n#+end_src\n
+point 5 0
+run 2 tab:2 region:5:7
+gives * H\n#+begin_src PROBE\n  (x (y\n  (a\n#+end_src\n
+point 5 0
+doc * H\n- item\n#+begin_src probe -i\n        (\n ))\n\t  (defun f ()\n      (a b)\nz\n(defun f ()\n#+end_src\n
+run 0 region:6:8
+gives * H\n- item\n#+begin_src probe -i\n(\n))\n(defun f ()\n(a b)\nz\n(defun f ()\n#+end_src\n
+point 8 0
+run 2 region:6:8
+gives * H\n- item\n#+begin_src probe -i\n(\n))\n(defun f ()\n(a b)\nz\n(defun f ()\n#+end_src\n
+point 8 0
+doc * H\n- item\n#+begin_src probe -i\n\t  \n    ))\n\t  (a\n#+end_src\n#+begin_src probe\n\t)\n)\n    (x (y\n\t  (\n#+end_src\n\n
+run 0 region:0:12
+gives * H\n- item\n#+begin_src probe -i\n\n))\n(a\n#+end_src\n#+begin_src probe\n)\n)\n(x (y\n(\n#+end_src\n\n
+point 12 0
+run 2 region:0:12
+gives * H\n- item\n#+begin_src probe -i\n\n))\n(a\n#+end_src\n#+begin_src probe\n  )\n  )\n  (x (y\n  (\n#+end_src\n\n
+point 12 0
+doc - item\n #+begin_src probe-tabs\n (a b)\n        ))\n(a b)\nb)\n\tc ;; d\n      b)\n #+end_src\nafter\n
+run 0 region:4:9
+gives - item\n #+begin_src probe-tabs\n (a b)\n ))\n (a b)\n b)\n c ;; d\n b)\n        #+end_src\nafter\n
+point 9 0
+run 2 region:4:9
+gives - item\n #+begin_src probe-tabs\n   (a b)\n   ))\n   (a b)\n   b)\n   c ;; d\n   b)\n        #+end_src\nafter\n
+point 9 0
+doc * H\n#+begin_src probe\n\tb)\n\t  x)\n))\n        b)\nc ;; d\n\t(defun f ()\n#+end_src\nafter\n
+run 0 region:10:12
+gives * H\n#+begin_src probe\n\tb)\n\t  x)\n))\n        b)\nc ;; d\n\t(defun f ()\n#+end_src\nafter\n
+point 10 0
+run 2 region:10:12
+gives * H\n#+begin_src probe\n\tb)\n\t  x)\n))\n        b)\nc ;; d\n\t(defun f ()\n#+end_src\nafter\n
+point 10 0
+doc text\n#+begin_src probe-tabs\n\t  \n  c ;; d\n\t(defun f ()\n#+end_src\n\n #+name: b\n#+begin_src PROBE\n  (defun f ()\nx)\n\t\n c ;; d\n\n#+end_src\nafter\n
+run 0 region:15:17
+gives text\n#+begin_src probe-tabs\n\t  \n  c ;; d\n\t(defun f ()\n#+end_src\n\n #+name: b\n#+begin_src PROBE\n  (defun f ()\nx)\n\t\n c ;; d\n\n#+end_src\n after\n
+point 16 0
+run 2 region:15:17
+gives text\n#+begin_src probe-tabs\n\t  \n  c ;; d\n\t(defun f ()\n#+end_src\n\n #+name: b\n#+begin_src PROBE\n  (defun f ()\nx)\n\t\n c ;; d\n\n#+end_src\n after\n
+point 16 0
+doc * H\n- item\n#+begin_src probe -i\n \n\t)\n#+end_src\nafter\n
+run 0 tab:4 region:1:9
+gives * H\n- item\n#+begin_src probe -i\n\n)\n#+end_src\nafter\n
+point 7 0
+run 2 tab:4 region:1:9
+gives * H\n- item\n#+begin_src probe -i\n\n)\n#+end_src\nafter\n
+point 7 0
+doc #+begin_src probe\n  (defun f ()\n(a b)\n      \n(x (y\n#+end_src\n\n
+run 0 tab:2 region:7:9
+gives #+begin_src probe\n  (defun f ()\n  (a b)\n      \n(x (y\n#+end_src\n\n
+point 7 0
+run 2 tab:2 region:7:9
+gives #+begin_src probe\n    (defun f ()\n    (a b)\n        \n  (x (y\n#+end_src\n\n
+point 7 0
+doc * H\n- item\n    #+begin_src probe\n  c ;; d\n      c ;; d\n    #+end_src\n #+begin_src probe-tabs\n      (a b)\n(a\n #+end_src\n
+run 0 region:3:9
+gives * H\n- item\n    #+begin_src probe\n    c ;; d\n    c ;; d\n    #+end_src\n    #+begin_src probe-tabs\n    (a b)\n    (a\n #+end_src\n
+point 9 0
+run 2 region:3:9
+gives * H\n- item\n    #+begin_src probe\n      c ;; d\n      c ;; d\n    #+end_src\n    #+begin_src probe-tabs\n      (a b)\n      (a\n #+end_src\n
+point 9 0
+doc - item\n#+begin_src probe-tabs\nx)\n  x)\n  b)\n  c ;; d\n\t\n#+end_src\n
+run 0 tab:6 region:6:10
+gives - item\n#+begin_src probe-tabs\nx)\nx)\nb)\nc ;; d\n\n#+end_src\n
+point 8 0
+run 2 tab:6 region:6:10
+gives - item\n#+begin_src probe-tabs\n  x)\n  x)\n  b)\n  c ;; d\n\n#+end_src\n
+point 8 0
+doc * H\n- item\n#+begin_src probe -i\n      c ;; d\nx)\n\n#+end_src\nafter\n#+begin_src probe\n  (a\n    z\n (a\n#+end_src\nafter\n
+run 0 region:11:16
+gives * H\n- item\n#+begin_src probe -i\n      c ;; d\nx)\n\n#+end_src\nafter\n#+begin_src probe\n(a\n  z\n  (a\n    #+end_src\nafter\n
+point 14 0
+run 2 region:11:16
+gives * H\n- item\n#+begin_src probe -i\n      c ;; d\nx)\n\n#+end_src\nafter\n#+begin_src probe\n  (a\n    z\n    (a\n    #+end_src\nafter\n
+point 14 0
+doc * H\n    #+begin_src probe -i\n\t  \n    (defun f ()\n        c ;; d\n\tz\n    #+end_src\n\n
+run 0 tab:4 region:7:10
+gives * H\n    #+begin_src probe -i\n\t  \n    (defun f ()\n  c ;; d\n\tz\n    #+end_src\n\n
+point 8 0
+run 2 tab:4 region:7:10
+gives * H\n    #+begin_src probe -i\n\t  \n    (defun f ()\n  c ;; d\n\tz\n    #+end_src\n\n
+point 8 0
+doc - item\n#+begin_src probe\n(x (y\n(defun f ()\n#+end_src\n#+begin_src probe\n      (\n(a\n#+end_src\nafter\n
+run 0 region:4:6
+gives - item\n#+begin_src probe\n(x (y\n    (defun f ()\n#+end_src\n#+begin_src probe\n      (\n(a\n#+end_src\nafter\n
+point 6 0
+run 2 region:4:6
+gives - item\n#+begin_src probe\n  (x (y\n      (defun f ()\n#+end_src\n#+begin_src probe\n      (\n(a\n#+end_src\nafter\n
+point 6 0
+doc - item\n#+begin_src probe\n    z\n(a b)\n(x (y\n(defun f ()\n    ))\n#+end_src\nafter\n
+run 0 region:5:6
+gives - item\n#+begin_src probe\nz\n(a b)\n(x (y\n    (defun f ()\n    ))\n#+end_src\nafter\n
+point 6 0
+run 2 region:5:6
+gives - item\n#+begin_src probe\n  z\n  (a b)\n  (x (y\n      (defun f ()\n      ))\n#+end_src\nafter\n
+point 6 0
+doc text\n#+name: b\n    #+begin_src probe -i\n      )\n    #+end_src\n
+run 0 region:2:3
+gives text\n#+name: b\n#+begin_src probe -i\n      )\n    #+end_src\n
+point 3 0
+run 2 region:2:3
+gives text\n#+name: b\n#+begin_src probe -i\n      )\n    #+end_src\n
+point 3 0
+doc - item\n  #+begin_src PROBE\n\tb)\n\tc ;; d\n\t(x (y\n  (a\n))\n  #+end_src\n
+run 0 region:2:8
+gives - item\n  #+begin_src PROBE\n  b)\n  c ;; d\n  (x (y\n  (a\n  ))\n  #+end_src\n
+point 8 0
+run 2 region:2:8
+gives - item\n  #+begin_src PROBE\n    b)\n    c ;; d\n    (x (y\n    (a\n    ))\n  #+end_src\n
+point 8 0
+doc #+name: b\n #+begin_src probe-tabs\n ))\nb)\n    z\nx)\n        c ;; d\n #+end_src\nafter\n
+run 0 region:2:7
+gives #+name: b\n #+begin_src probe-tabs\n))\nb)\nz\nx)\nc ;; d\n #+end_src\nafter\n
+point 7 0
+run 2 region:2:7
+gives #+name: b\n #+begin_src probe-tabs\n  ))\n  b)\n  z\n  x)\n  c ;; d\n #+end_src\nafter\n
+point 7 0
+doc - item\n#+begin_src probe\n      ))\n    (x (y\n#+end_src\nafter\n    #+begin_src probe\n\t(defun f ()\n c ;; d\n    #+end_src\nafter\n
+run 0 tab:3 region:0:11
+gives - item\n#+begin_src probe\n))\n(x (y\n#+end_src\nafter\n#+begin_src probe\n(defun f ()\n  c ;; d\n#+end_src\nafter\n
+point 11 0
+run 2 tab:3 region:0:11
+gives - item\n#+begin_src probe\n  ))\n  (x (y\n#+end_src\nafter\n#+begin_src probe\n  (defun f ()\n    c ;; d\n#+end_src\nafter\n
+point 11 0
+doc * H\n#+begin_src probe\n(a\n      b)\n(a b)\n(x (y\n\t  (x (y\n#+end_src\n
+run 0 region:6:10
+gives * H\n#+begin_src probe\n(a\n  b)\n(a b)\n(x (y\n    (x (y\n#+end_src\n
+point 8 0
+run 2 region:6:10
+gives * H\n#+begin_src probe\n  (a\n    b)\n  (a b)\n  (x (y\n      (x (y\n#+end_src\n
+point 8 0
+doc * H\n#+begin_src probe\n (\n    (a b)\n    (a\n(x (y\n#+end_src\n\n
+run 0 region:0:4
+gives * H\n#+begin_src probe\n(\n  (a b)\n  (a\n    (x (y\n#+end_src\n\n
+point 4 0
+run 2 region:0:4
+gives * H\n#+begin_src probe\n  (\n    (a b)\n    (a\n      (x (y\n#+end_src\n\n
+point 4 0
+doc text\n  #+name: b\n    #+begin_src probe -i\n\t  (x (y\n    #+end_src\nafter\n
+run 0 region:2:4
+gives text\n  #+name: b\n  #+begin_src probe -i\n(x (y\n    #+end_src\nafter\n
+point 4 0
+run 2 region:2:4
+gives text\n  #+name: b\n  #+begin_src probe -i\n(x (y\n    #+end_src\nafter\n
+point 4 0
+doc - item\n#+begin_src probe -i\n(x (y\n#+end_src\n    #+begin_src probe -i\n(a b)\n        x)\n  (\n      b)\n    #+end_src\n\n
+run 0 region:5:6
+gives - item\n#+begin_src probe -i\n(x (y\n#+end_src\n    #+begin_src probe -i\n(a b)\nx)\n(\nb)\n    #+end_src\n\n
+point 6 0
+run 2 region:5:6
+gives - item\n#+begin_src probe -i\n(x (y\n#+end_src\n    #+begin_src probe -i\n(a b)\nx)\n(\nb)\n    #+end_src\n\n
+point 6 0
+doc * H\n#+begin_src probe\n  (defun f ()\n\t\n#+end_src\n
+run 0 region:3:6
+gives * H\n#+begin_src probe\n(defun f ()\n  \n#+end_src\n
+point 5 0
+run 2 region:3:6
+gives * H\n#+begin_src probe\n  (defun f ()\n    \n#+end_src\n
+point 5 0
+doc text\n#+name: b\n#+begin_src probe -i\n(x (y\n    b)\n      ))\n      x)\n#+end_src\n\n
+run 0 tab:4 region:5:8
+gives text\n#+name: b\n#+begin_src probe -i\n(x (y\n    b)\n))\nx)\n    #+end_src\n\n
+point 8 0
+run 2 tab:4 region:5:8
+gives text\n#+name: b\n#+begin_src probe -i\n(x (y\n    b)\n))\nx)\n    #+end_src\n\n
+point 8 0
+doc - item\n#+begin_src probe\n (x (y\n      b)\n#+end_src\n    #+begin_src probe\n x)\n        z\n  ))\n(defun f ()\n    #+end_src\n
+run 0 region:4:11
+gives - item\n#+begin_src probe\n(x (y\n    b)\n#+end_src\n#+begin_src probe\nx)\nz\n))\n(defun f ()\n#+end_src\n
+point 11 0
+run 2 region:4:11
+gives - item\n#+begin_src probe\n  (x (y\n      b)\n#+end_src\n#+begin_src probe\n  x)\n  z\n  ))\n  (defun f ()\n#+end_src\n
+point 11 0
+doc * H\n- item\n  #+begin_src probe\nc ;; d\n\tx)\n  #+end_src\nafter\n
+run 0 region:1:6
+gives * H\n- item\n  #+begin_src probe\n  c ;; d\n  x)\n  #+end_src\nafter\n
+point 6 0
+run 2 region:1:6
+gives * H\n- item\n  #+begin_src probe\n    c ;; d\n    x)\n  #+end_src\nafter\n
+point 6 0
+doc text\n  #+begin_src probe\nz\n(a b)\n      ))\n )\n  #+end_src\n
+run 0 tab:2 region:4:8
+gives text\n  #+begin_src probe\n  z\n  (a b)\n  ))\n  )\n  #+end_src\n
+point 7 0
+run 2 tab:2 region:4:8
+gives text\n  #+begin_src probe\n    z\n    (a b)\n    ))\n    )\n    #+end_src\n
+point 7 0
+doc - item\n    #+begin_src probe-tabs\n\t(a\n    #+end_src\n\n
+run 0 region:3:5
+gives     - item\n      #+begin_src probe-tabs\n      (a\n      #+end_src\n\n
+point 5 0
+run 2 region:3:5
+gives     - item\n      #+begin_src probe-tabs\n        (a\n      #+end_src\n\n
+point 5 0
+doc * H\n- item\n#+name: b\n    #+begin_src probe\n z\n  (a b)\n\t(a\n\t)\n    #+end_src\n #+name: b\n #+begin_src probe-tabs\n(x (y\n\n\t(defun f ()\n      (a b)\n (defun f ()\n x)\n #+end_src\n\n
+run 0 region:9:17
+gives * H\n- item\n#+name: b\n    #+begin_src probe\n z\n  (a b)\n\t(a\n\t)\n    #+end_src\n#+name: b\n#+begin_src probe-tabs\n(x (y\n\n    (defun f ()\n      (a b)\n      (defun f ()\n\tx)\n #+end_src\n\n
+point 17 0
+run 2 region:9:17
+gives * H\n- item\n#+name: b\n    #+begin_src probe\n z\n  (a b)\n\t(a\n\t)\n    #+end_src\n#+name: b\n#+begin_src probe-tabs\n  (x (y\n\n      (defun f ()\n        (a b)\n        (defun f ()\n  \tx)\n #+end_src\n\n
+point 17 0
+doc * H\n- item\n#+begin_src PROBE\n    x)\n  (\n\tb)\n(x (y\n \n#+end_src\n
+run 0 region:6:9
+gives * H\n- item\n#+begin_src PROBE\nx)\n(\nb)\n(x (y\n\n        #+end_src\n
+point 9 0
+run 2 region:6:9
+gives * H\n- item\n#+begin_src PROBE\n  x)\n  (\n  b)\n  (x (y\n\n        #+end_src\n
+point 9 0
+doc - item\n#+begin_src probe\nc ;; d\n        c ;; d\n    ))\nb)\n(\n#+end_src\n  #+begin_src PROBE\n)\n    b)\n(\n  #+end_src\nafter\n
+run 0 region:10:12
+gives - item\n#+begin_src probe\nc ;; d\n        c ;; d\n    ))\nb)\n(\n#+end_src\n  #+begin_src PROBE\n  )\n  b)\n  (\n  #+end_src\nafter\n
+point 12 0
+run 2 region:10:12
+gives - item\n#+begin_src probe\nc ;; d\n        c ;; d\n    ))\nb)\n(\n#+end_src\n  #+begin_src PROBE\n    )\n    b)\n    (\n  #+end_src\nafter\n
+point 12 0
+doc text\n#+begin_src PROBE\n (a b)\n      c ;; d\n\t  (\n\t  c ;; d\nx)\n#+end_src\n\n#+begin_src probe\n  \n    \n        (x (y\n\n        z\n#+end_src\nafter\n
+run 0 region:2:6
+gives text\n#+begin_src PROBE\n(a b)\nc ;; d\n(\nc ;; d\nx)\n#+end_src\n\n#+begin_src probe\n  \n    \n        (x (y\n\n        z\n#+end_src\nafter\n
+point 6 0
+run 2 region:2:6
+gives text\n#+begin_src PROBE\n  (a b)\n  c ;; d\n  (\n  c ;; d\n  x)\n#+end_src\n\n#+begin_src probe\n  \n    \n        (x (y\n\n        z\n#+end_src\nafter\n
+point 6 0
+doc * H\n- item\n#+begin_src probe\n      (a\n  ))\n      b)\n      (\n (a\n#+end_src\nafter\n
+run 0 region:10:12
+gives * H\n- item\n#+begin_src probe\n      (a\n  ))\n      b)\n      (\n (a\n#+end_src\nafter\n
+point 10 0
+run 2 region:10:12
+gives * H\n- item\n#+begin_src probe\n      (a\n  ))\n      b)\n      (\n (a\n#+end_src\nafter\n
+point 10 0
+doc * H\n- item\n#+begin_src probe\n        (a b)\n#+end_src\nafter\n
+run 0 region:2:8
+gives * H\n- item\n#+begin_src probe\n(a b)\n#+end_src\nafter\n
+point 6 0
+run 2 region:2:8
+gives * H\n- item\n#+begin_src probe\n  (a b)\n#+end_src\nafter\n
+point 6 0
+doc * H\n- item\n #+begin_src probe\n\t  (x (y\n\t  x)\n ))\n \n  b)\n b)\n #+end_src\nafter\n
+run 0 tab:7 region:0:12
+gives * H\n- item\n  #+begin_src probe\n  (x (y\n      x)\n  ))\n\n  b)\n  b)\n  #+end_src\nafter\n
+point 11 0
+run 2 tab:7 region:0:12
+gives * H\n- item\n  #+begin_src probe\n    (x (y\n        x)\n    ))\n\n    b)\n    b)\n  #+end_src\nafter\n
+point 11 0
+doc * H\n #+begin_src probe-tabs\n(a\n #+end_src\n
+run 0 region:2:6
+gives * H\n #+begin_src probe-tabs\n (a\n #+end_src\n
+point 4 0
+run 2 region:2:6
+gives * H\n #+begin_src probe-tabs\n   (a\n #+end_src\n
+point 4 0
+doc text\n    #+begin_src probe -i\n  (a b)\n    #+end_src\n
+run 0 region:3:6
+gives text\n    #+begin_src probe -i\n(a b)\n    #+end_src\n
+point 4 0
+run 2 region:3:6
+gives text\n    #+begin_src probe -i\n(a b)\n    #+end_src\n
+point 4 0
+doc * H\n- item\n#+begin_src PROBE\n (defun f ()\n      b)\n x)\n(a\n#+end_src\n\n#+begin_src probe\n        \n\t)\n\t(a b)\n#+end_src\n
+run 0 tab:10 region:14:16
+gives * H\n- item\n#+begin_src PROBE\n (defun f ()\n      b)\n x)\n(a\n#+end_src\n\n#+begin_src probe\n\n)\n(a b)\n#+end_src\n
+point 14 0
+run 2 tab:10 region:14:16
+gives * H\n- item\n#+begin_src PROBE\n (defun f ()\n      b)\n x)\n(a\n#+end_src\n\n#+begin_src probe\n  \n  )\n  (a b)\n#+end_src\n
+point 14 0
+doc * H\n- item\n  #+name: b\n    #+begin_src PROBE\n    c ;; d\n\t  (x (y\n \n  (a\n    #+end_src\n  #+begin_src probe -i\n(a b)\n(a\n(a b)\n (\n    (a\n(x (y\n  #+end_src\n\n
+run 0 tab:4 region:0:8
+gives * H\n- item\n  #+name: b\n  #+begin_src PROBE\n  c ;; d\n  (x (y\n\n  (a\n    #+end_src\n  #+begin_src probe -i\n(a b)\n(a\n(a b)\n (\n    (a\n(x (y\n  #+end_src\n\n
+point 8 0
+run 2 tab:4 region:0:8
+gives * H\n- item\n  #+name: b\n  #+begin_src PROBE\n    c ;; d\n    (x (y\n\n    (a\n    #+end_src\n  #+begin_src probe -i\n(a b)\n(a\n(a b)\n (\n    (a\n(x (y\n  #+end_src\n\n
+point 8 0
+doc * H\n- item\n #+begin_src probe\n x)\n      (a b)\n\tb)\n #+end_src\n\n#+begin_src probe -i\n\t))\n#+end_src\n
+run 0 region:1:9
+gives * H\n- item\n  #+begin_src probe\n  x)\n  (a b)\n  b)\n  #+end_src\n\n#+begin_src probe -i\n\t))\n#+end_src\n
+point 9 0
+run 2 region:1:9
+gives * H\n- item\n  #+begin_src probe\n    x)\n    (a b)\n    b)\n  #+end_src\n\n#+begin_src probe -i\n\t))\n#+end_src\n
+point 9 0
+doc text\n #+begin_src probe\n)\n        (x (y\nz\n\t  z\n #+end_src\n#+begin_src probe\n))\n\t  c ;; d\n        ))\n      )\n#+end_src\n\n
+run 0 tab:2 region:7:12
+gives text\n #+begin_src probe\n )\n         (x (y\n z\n \t  z\n #+end_src\n #+begin_src probe\n ))\n c ;; d\n ))\n )\n#+end_src\n\n
+point 12 0
+run 2 tab:2 region:7:12
+gives text\n #+begin_src probe\n   )\n           (x (y\n   z\n   \t  z\n #+end_src\n #+begin_src probe\n   ))\n   c ;; d\n   ))\n   )\n#+end_src\n\n
+point 12 0
+doc * H\n  #+name: b\n#+begin_src probe\n\t  z\n      b)\n#+end_src\n\n
+run 0 tab:4 region:0:9
+gives * H\n#+name: b\n#+begin_src probe\nz\nb)\n#+end_src\n\n
+point 7 0
+run 2 tab:4 region:0:9
+gives * H\n#+name: b\n#+begin_src probe\n  z\n  b)\n#+end_src\n\n
+point 7 0
+doc * H\n- item\n    #+begin_src probe\n\n(a\n(a\n    #+end_src\n\n    #+begin_src probe -i\n        (defun f ()\n (\n    #+end_src\n
+run 0 region:1:4
+gives * H\n- item\n  #+begin_src probe\n\n  (a\n    (a\n    #+end_src\n\n    #+begin_src probe -i\n        (defun f ()\n (\n    #+end_src\n
+point 4 0
+run 2 region:1:4
+gives * H\n- item\n  #+begin_src probe\n\n    (a\n      (a\n    #+end_src\n\n    #+begin_src probe -i\n        (defun f ()\n (\n    #+end_src\n
+point 4 0
+doc - item\n    #+begin_src probe-tabs\n(x (y\n    #+end_src\nafter\n
+run 0 tab:2 region:2:5
+gives - item\n    #+begin_src probe-tabs\n    (x (y\n    #+end_src\nafter\n
+point 5 0
+run 2 tab:2 region:2:5
+gives - item\n    #+begin_src probe-tabs\n      (x (y\n    #+end_src\nafter\n
+point 5 0
+doc #+begin_src probe -i\n\t(defun f ()\n#+end_src\n\n
+run 0 region:2:5
+gives #+begin_src probe -i\n(defun f ()\n#+end_src\n\n
+point 4 0
+run 2 region:2:5
+gives #+begin_src probe -i\n(defun f ()\n#+end_src\n\n
+point 4 0
+doc  #+begin_src PROBE\n  (a b)\n #+end_src\n
+run 0 region:2:3
+gives  #+begin_src PROBE\n (a b)\n #+end_src\n
+point 3 0
+run 2 region:2:3
+gives  #+begin_src PROBE\n   (a b)\n #+end_src\n
+point 3 0
+doc  #+begin_src probe-tabs\n      )\n #+end_src\nafter\n
+run 0 region:4:6
+gives  #+begin_src probe-tabs\n      )\n #+end_src\nafter\n
+point 4 0
+run 2 region:4:6
+gives  #+begin_src probe-tabs\n      )\n #+end_src\nafter\n
+point 4 0
+doc * H\n#+begin_src probe\nz\n\t(a\n#+end_src\nafter\n  #+name: b\n#+begin_src PROBE\n      (a\n#+end_src\n\n
+run 0 region:5:8
+gives * H\n#+begin_src probe\nz\n\t(a\n#+end_src\nafter\n#+name: b\n#+begin_src PROBE\n      (a\n#+end_src\n\n
+point 8 0
+run 2 region:5:8
+gives * H\n#+begin_src probe\nz\n\t(a\n#+end_src\nafter\n#+name: b\n#+begin_src PROBE\n      (a\n#+end_src\n\n
+point 8 0
+doc * H\n- item\n#+name: b\n  #+begin_src probe\n\t))\n      (defun f ()\n    \n  #+end_src\n #+begin_src probe -i\n z\n        (a b)\n\t  z\n(\n\t  (x (y\n      x)\n #+end_src\n
+run 0 region:8:14
+gives * H\n- item\n#+name: b\n  #+begin_src probe\n\t))\n      (defun f ()\n    \n  #+end_src\n#+begin_src probe -i\nz\n(a b)\nz\n(\n  (x (y\n      x)\n #+end_src\n
+point 14 0
+run 2 region:8:14
+gives * H\n- item\n#+name: b\n  #+begin_src probe\n\t))\n      (defun f ()\n    \n  #+end_src\n#+begin_src probe -i\nz\n(a b)\nz\n(\n  (x (y\n      x)\n #+end_src\n
+point 14 0
+doc   #+begin_src PROBE\n(a\n\t  )\n\t(\n  #+end_src\n\n
+run 0 region:4:8
+gives   #+begin_src PROBE\n  (a\n  )\n  (\n  #+end_src\n\n
+point 6 0
+run 2 region:4:8
+gives   #+begin_src PROBE\n    (a\n    )\n    (\n  #+end_src\n\n
+point 6 0
+doc - item\n#+begin_src probe-tabs\nb)\n\t  (defun f ()\n b)\n\t  z\n#+end_src\n #+name: b\n#+begin_src probe\n )\n    z\n  )\n#+end_src\nafter\n
+run 0 region:4:5
+gives - item\n#+begin_src probe-tabs\nb)\n(defun f ()\nb)\nz\n#+end_src\n #+name: b\n#+begin_src probe\n )\n    z\n  )\n#+end_src\nafter\n
+point 5 0
+run 2 region:4:5
+gives - item\n#+begin_src probe-tabs\n  b)\n  (defun f ()\n  b)\n  z\n#+end_src\n #+name: b\n#+begin_src probe\n )\n    z\n  )\n#+end_src\nafter\n
+point 5 0
+doc text\n#+begin_src probe\n      b)\nx)\n(defun f ()\n#+end_src\n\n #+begin_src probe -i\n\t  (a\n        (\n\n      \nx)\n #+end_src\n\n
+run 0 tab:3 region:13:15
+gives text\n#+begin_src probe\n      b)\nx)\n(defun f ()\n#+end_src\n\n #+begin_src probe -i\n(a\n  (\n\n    \n    x)\n #+end_src\n\n
+point 15 0
+run 2 tab:3 region:13:15
+gives text\n#+begin_src probe\n        b)\n  x)\n  (defun f ()\n#+end_src\n\n #+begin_src probe -i\n(a\n  (\n\n    \n    x)\n #+end_src\n\n
+point 15 0
+doc - item\n #+name: b\n    #+begin_src probe\n(\n    #+end_src\n\n#+begin_src probe\n(defun f ()\n  )\n#+end_src\n
+run 0 region:10:12
+gives - item\n #+name: b\n    #+begin_src probe\n(\n    #+end_src\n\n#+begin_src probe\n(defun f ()\n  )\n#+end_src\n
+point 10 0
+run 2 region:10:12
+gives - item\n #+name: b\n    #+begin_src probe\n(\n    #+end_src\n\n#+begin_src probe\n(defun f ()\n  )\n#+end_src\n
+point 10 0
+doc - item\n#+begin_src probe\n  c ;; d\n    ))\n        x)\nc ;; d\nb)\n    )\n#+end_src\n  #+begin_src probe\nb)\n  (defun f ()\n  (\n(defun f ()\n\t  c ;; d\n  #+end_src\nafter\n
+run 0 region:5:19
+gives - item\n#+begin_src probe\nc ;; d\n))\nx)\nc ;; d\nb)\n)\n        #+end_src\n#+begin_src probe\nb)\n(defun f ()\n(\n  (defun f ()\n    c ;; d\n#+end_src\nafter\n
+point 17 0
+run 2 region:5:19
+gives - item\n#+begin_src probe\n  c ;; d\n  ))\n  x)\n  c ;; d\n  b)\n  )\n        #+end_src\n#+begin_src probe\n  b)\n  (defun f ()\n  (\n    (defun f ()\n      c ;; d\n#+end_src\nafter\n
+point 17 0
+doc * H\n#+begin_src probe\n  \n\t))\n (a b)\nx)\n (\n#+end_src\n\n
+run 0 region:2:5
+gives * H\n#+begin_src probe\n\n))\n(a b)\nx)\n(\n#+end_src\n\n
+point 5 0
+run 2 region:2:5
+gives * H\n#+begin_src probe\n\n  ))\n  (a b)\n  x)\n  (\n#+end_src\n\n
+point 5 0
+doc * H\n- item\n#+begin_src probe\n        x)\n(\n        \n#+end_src\nafter\n
+run 0 region:3:4
+gives * H\n- item\n#+begin_src probe\nx)\n(\n\n#+end_src\nafter\n
+point 4 0
+run 2 region:3:4
+gives * H\n- item\n#+begin_src probe\n  x)\n  (\n\n#+end_src\nafter\n
+point 3 4
+doc * H\n #+begin_src probe -i\n(defun f ()\n      (a b)\nz\nb)\n #+end_src\n\n #+begin_src probe-tabs\n  x)\n\t  )\nx)\n        (x (y\n  \n\t(a b)\n #+end_src\n
+run 0 tab:2 region:13:18
+gives * H\n #+begin_src probe -i\n(defun f ()\n      (a b)\nz\nb)\n #+end_src\n\n #+begin_src probe-tabs\n x)\n )\n x)\n (x (y\n\n (a b)\n        #+end_src\n
+point 16 0
+run 2 tab:2 region:13:18
+gives * H\n #+begin_src probe -i\n(defun f ()\n      (a b)\nz\nb)\n #+end_src\n\n #+begin_src probe-tabs\n   x)\n   )\n   x)\n   (x (y\n\n   (a b)\n        #+end_src\n
+point 16 0
+doc * H\n- item\n    #+begin_src probe\nz\n    #+end_src\n\n#+begin_src probe -i\n        (\n\t  )\n(\n#+end_src\nafter\n
+run 0 tab:3 region:11:13
+gives * H\n- item\n    #+begin_src probe\n    z\n    #+end_src\n\n#+begin_src probe -i\n        (\n\t  )\n(\n#+end_src\nafter\n
+point 12 0
+run 2 tab:3 region:11:13
+gives * H\n- item\n    #+begin_src probe\n      z\n    #+end_src\n\n#+begin_src probe -i\n        (\n\t  )\n(\n#+end_src\nafter\n
+point 12 0
+doc   #+name: b\n #+begin_src probe-tabs\n    x)\n\t  (a b)\n  )\n\t  \n #+end_src\n#+begin_src probe-tabs\n        x)\n\t(x (y\n(a\n (a\n(x (y\n#+end_src\nafter\n
+run 0 tab:10 region:2:9
+gives   #+name: b\n #+begin_src probe-tabs\n  x)\n  (a b)\n  )\n\n  #+end_src\n  #+begin_src probe-tabs\n  x)\n  (x (y\n    (a\n      (a\n        (x (y\n#+end_src\nafter\n
+point 9 0
+run 2 tab:10 region:2:9
+gives   #+name: b\n #+begin_src probe-tabs\n    x)\n    (a b)\n    )\n\n  #+end_src\n  #+begin_src probe-tabs\n    x)\n    (x (y\n      (a\n        (a\n          (x (y\n#+end_src\nafter\n
+point 9 0
+doc text\n#+begin_src PROBE\n))\n  z\n      ))\n z\n#+end_src\n#+begin_src probe\n      z\n        \n        (defun f ()\n#+end_src\nafter\n
+run 0 region:2:8
+gives text\n#+begin_src PROBE\n))\nz\n))\nz\n#+end_src\n#+begin_src probe\n      z\n        \n        (defun f ()\n#+end_src\nafter\n
+point 8 0
+run 2 region:2:8
+gives text\n#+begin_src PROBE\n  ))\n  z\n  ))\n  z\n#+end_src\n#+begin_src probe\n      z\n        \n        (defun f ()\n#+end_src\nafter\n
+point 8 0
+doc   #+name: b\n#+begin_src probe\n\n    x)\n    b)\n(defun f ()\n\t  )\n(defun f ()\n#+end_src\n\n#+begin_src probe -i\nx)\n\t  \n\n        )\n  (defun f ()\n (defun f ()\n#+end_src\n
+run 0 region:2:17
+gives   #+name: b\n#+begin_src probe\n\n  x)\n  b)\n  (defun f ()\n  )\n  (defun f ()\n  #+end_src\n\n  #+begin_src probe -i\nx)\n\n\n)\n(defun f ()\n(defun f ()\n#+end_src\n
+point 17 0
+run 2 region:2:17
+gives   #+name: b\n#+begin_src probe\n\n    x)\n    b)\n    (defun f ()\n    )\n    (defun f ()\n  #+end_src\n\n  #+begin_src probe -i\nx)\n\n\n)\n(defun f ()\n(defun f ()\n#+end_src\n
+point 17 0
+doc text\n #+name: b\n#+begin_src probe -i\n      ))\nx)\n \n      b)\n#+end_src\n
+run 0 region:5:7
+gives text\n #+name: b\n#+begin_src probe -i\n))\nx)\n\nb)\n#+end_src\n
+point 7 0
+run 2 region:5:7
+gives text\n #+name: b\n#+begin_src probe -i\n))\nx)\n\nb)\n#+end_src\n
+point 7 0
+doc * H\n#+begin_src probe\n      b)\n\n\t  \n (a\n      (a b)\n        c ;; d\n#+end_src\nafter\n
+run 0 region:1:10
+gives * H\n#+begin_src probe\nb)\n\n\n(a\n(a b)\nc ;; d\n#+end_src\nafter\n
+point 10 0
+run 2 region:1:10
+gives * H\n#+begin_src probe\n  b)\n\n\n  (a\n  (a b)\n  c ;; d\n#+end_src\nafter\n
+point 10 0
+doc #+begin_src probe-tabs\n    c ;; d\n\t  (x (y\n(a\nc ;; d\n#+end_src\n\n
+run 0 region:3:6
+gives #+begin_src probe-tabs\nc ;; d\n(x (y\n    (a\n      c ;; d\n          #+end_src\n\n
+point 6 0
+run 2 region:3:6
+gives #+begin_src probe-tabs\n  c ;; d\n  (x (y\n      (a\n        c ;; d\n          #+end_src\n\n
+point 6 0
+doc - item\n  #+name: b\n  #+begin_src probe\n  )\n(a\n        (a b)\n (a b)\n\t  (defun f ()\n      (defun f ()\n  #+end_src\n\n
+run 0 region:9:12
+gives   - item\n    #+name: b\n    #+begin_src probe\n    )\n    (a\n    (a b)\n    (a b)\n    (defun f ()\n      (defun f ()\n    #+end_src\n\n
+point 11 0
+run 2 region:9:12
+gives   - item\n    #+name: b\n    #+begin_src probe\n      )\n      (a\n      (a b)\n      (a b)\n      (defun f ()\n        (defun f ()\n    #+end_src\n\n
+point 11 0
+doc   #+name: b\n    #+begin_src probe-tabs\n    )\n    #+end_src\nafter\n#+begin_src probe\n        \nc ;; d\n  (defun f ()\n  b)\nz\n  ))\n#+end_src\n\n
+run 0 tab:8 region:4:15
+gives   #+name: b\n    #+begin_src probe-tabs\n    )\n    #+end_src\n  after\n  #+begin_src probe\n\n  c ;; d\n  (defun f ()\n    b)\n  z\n  ))\n  #+end_src\n\n
+point 14 0
+run 2 tab:8 region:4:15
+gives   #+name: b\n    #+begin_src probe-tabs\n    )\n    #+end_src\n  after\n  #+begin_src probe\n\n    c ;; d\n    (defun f ()\n      b)\n    z\n    ))\n  #+end_src\n\n
+point 14 0
+doc - item\n#+begin_src probe\nc ;; d\n (a b)\n#+end_src\n
+run 0 region:4:7
+gives - item\n#+begin_src probe\nc ;; d\n(a b)\n#+end_src\n
+point 5 0
+run 2 region:4:7
+gives - item\n#+begin_src probe\n  c ;; d\n  (a b)\n#+end_src\n
+point 5 0
+doc * H\n  #+begin_src probe\n x)\n        c ;; d\n  #+end_src\n
+run 0 tab:2 region:2:3
+gives * H\n  #+begin_src probe\n  x)\n  c ;; d\n  #+end_src\n
+point 3 0
+run 2 tab:2 region:2:3
+gives * H\n  #+begin_src probe\n    x)\n    c ;; d\n  #+end_src\n
+point 3 0
+doc - item\n#+begin_src probe\n      (a b)\n)\n        z\n(x (y\n#+end_src\nafter\n
+run 0 tab:5 region:2:10
+gives - item\n#+begin_src probe\n(a b)\n)\nz\n(x (y\n#+end_src\nafter\n
+point 8 0
+run 2 tab:5 region:2:10
+gives - item\n#+begin_src probe\n  (a b)\n  )\n  z\n  (x (y\n#+end_src\nafter\n
+point 8 0
+doc * H\n#+begin_src probe-tabs\n(a b)\n(\n#+end_src\n\n  #+begin_src probe\n\n    (a b)\n\t  ))\n  #+end_src\n\n
+run 0 tab:9 region:2:5
+gives * H\n#+begin_src probe-tabs\n(a b)\n(\n#+end_src\n\n  #+begin_src probe\n\n    (a b)\n  ))\n  #+end_src\n\n
+point 5 0
+run 2 tab:9 region:2:5
+gives * H\n#+begin_src probe-tabs\n  (a b)\n  (\n#+end_src\n\n  #+begin_src probe\n\n    (a b)\n    ))\n  #+end_src\n\n
+point 5 0
+doc #+name: b\n#+begin_src probe\n\t\n\n\t  ))\n \n    (defun f ()\n#+end_src\n\n #+begin_src probe-tabs\n(a\n    \n #+end_src\nafter\n
+run 0 region:6:15
+gives #+name: b\n#+begin_src probe\n\n\n))\n\n(defun f ()\n          #+end_src\n\n#+begin_src probe-tabs\n(a\n  \n#+end_src\nafter\n
+point 14 0
+run 2 region:6:15
+gives #+name: b\n#+begin_src probe\n\n\n  ))\n\n  (defun f ()\n          #+end_src\n\n#+begin_src probe-tabs\n  (a\n    \n#+end_src\nafter\n
+point 14 0
+doc text\n  #+begin_src probe-tabs\n ))\n\t  (a\n  #+end_src\nafter\n  #+name: b\n #+begin_src PROBE\n\n      ))\n        (a\n #+end_src\n
+run 0 region:11:14
+gives text\n  #+begin_src probe-tabs\n ))\n\t  (a\n  #+end_src\nafter\n  #+name: b\n #+begin_src PROBE\n\n  ))\n  (a\n  #+end_src\n
+point 12 0
+run 2 region:11:14
+gives text\n  #+begin_src probe-tabs\n ))\n\t  (a\n  #+end_src\nafter\n  #+name: b\n #+begin_src PROBE\n\n    ))\n    (a\n  #+end_src\n
+point 12 0
+doc text\n  #+begin_src probe\n)\n  z\n\tz\n    (defun f ()\n\t  (a\n  #+end_src\nafter\n    #+begin_src probe\n\n (x (y\n  b)\n  c ;; d\n c ;; d\n\t(a\n    #+end_src\n\n
+run 0 region:1:18
+gives text\n#+begin_src probe\n)\nz\nz\n(defun f ()\n(a\n#+end_src\nafter\n#+begin_src probe\n\n(x (y\n    b)\n  c ;; d\n  c ;; d\n  (a\n#+end_src\n\n
+point 18 0
+run 2 region:1:18
+gives text\n#+begin_src probe\n  )\n  z\n  z\n  (defun f ()\n  (a\n#+end_src\nafter\n#+begin_src probe\n\n  (x (y\n      b)\n    c ;; d\n    c ;; d\n    (a\n#+end_src\n\n
+point 18 0
+doc text\n#+begin_src probe\n\t  z\n (a b)\n#+end_src\n\n #+name: b\n#+begin_src probe\n \n\n#+end_src\nafter\n
+run 0 region:10:14
+gives text\n#+begin_src probe\n\t  z\n (a b)\n#+end_src\n\n #+name: b\n#+begin_src probe\n\n\n #+end_src\n after\n
+point 12 0
+run 2 region:10:14
+gives text\n#+begin_src probe\n\t  z\n (a b)\n#+end_src\n\n #+name: b\n#+begin_src probe\n\n\n #+end_src\n after\n
+point 12 0
+doc - item\n#+begin_src PROBE\n(defun f ()\n    (defun f ()\n#+end_src\n\n
+run 0 region:1:5
+gives - item\n#+begin_src PROBE\n(defun f ()\n(defun f ()\n#+end_src\n\n
+point 5 0
+run 2 region:1:5
+gives - item\n#+begin_src PROBE\n  (defun f ()\n  (defun f ()\n#+end_src\n\n
+point 5 0
+doc  #+name: b\n#+begin_src PROBE\n \n(x (y\n))\n\t  (defun f ()\n (x (y\n#+end_src\n\n
+run 0 tab:2 region:1:8
+gives  #+name: b\n #+begin_src PROBE\n\n (x (y\n ))\n (defun f ()\n (x (y\n #+end_src\n\n
+point 8 0
+run 2 tab:2 region:1:8
+gives  #+name: b\n #+begin_src PROBE\n\n   (x (y\n   ))\n   (defun f ()\n   (x (y\n #+end_src\n\n
+point 8 0
+doc text\n #+name: b\n#+begin_src PROBE\n    \n\t  (\n\t)\n)\n#+end_src\n\n
+run 0 region:9:10
+gives text\n #+name: b\n#+begin_src PROBE\n    \n\t  (\n\t)\n)\n#+end_src\n\n
+point 9 0
+run 2 region:9:10
+gives text\n #+name: b\n#+begin_src PROBE\n    \n\t  (\n\t)\n)\n#+end_src\n\n
+point 9 0
+doc * H\n- item\n#+begin_src probe-tabs\n\t\n(a b)\n\t  \n(x (y\n(a\n\t))\n#+end_src\nafter\n#+begin_src probe\n\t  )\n#+end_src\n\n
+run 0 region:1:10
+gives * H\n- item\n#+begin_src probe-tabs\n\n(a b)\n\n(x (y\n    (a\n    ))\n#+end_src\nafter\n#+begin_src probe\n\t  )\n#+end_src\n\n
+point 10 0
+run 2 region:1:10
+gives * H\n- item\n#+begin_src probe-tabs\n\n  (a b)\n\n  (x (y\n      (a\n      ))\n#+end_src\nafter\n#+begin_src probe\n\t  )\n#+end_src\n\n
+point 10 0
+doc - item\n#+begin_src probe-tabs\n        x)\n      (a\n\t  (x (y\n#+end_src\n\n
+run 0 tab:2 region:3:4
+gives - item\n#+begin_src probe-tabs\nx)\n(a\n(x (y\n#+end_src\n\n
+point 4 0
+run 2 tab:2 region:3:4
+gives - item\n#+begin_src probe-tabs\n  x)\n  (a\n  (x (y\n#+end_src\n\n
+point 4 0
+doc * H\n- item\n    #+begin_src probe\n    z\n  \n \n  )\n    #+end_src\n\n
+run 0 region:3:5
+gives * H\n- item\n    #+begin_src probe\n    z\n\n\n    )\n    #+end_src\n\n
+point 5 0
+run 2 region:3:5
+gives * H\n- item\n    #+begin_src probe\n      z\n\n\n      )\n    #+end_src\n\n
+point 6 2
+doc - item\n  #+begin_src probe -i\nc ;; d\n    \n(a\n\n(x (y\n        )\n  #+end_src\nafter\n
+run 0 region:1:9
+gives - item\n  #+begin_src probe -i\nc ;; d\n\n(a\n\n  (x (y\n    )\n  #+end_src\nafter\n
+point 9 0
+run 2 region:1:9
+gives - item\n  #+begin_src probe -i\nc ;; d\n\n(a\n\n  (x (y\n    )\n  #+end_src\nafter\n
+point 9 0
+doc   #+name: b\n#+begin_src probe -i\n      \n\t  ))\n\t))\n    (a b)\n \n#+end_src\nafter\n
+run 0 region:4:7
+gives   #+name: b\n#+begin_src probe -i\n\n))\n))\n(a b)\n\n#+end_src\nafter\n
+point 7 0
+run 2 region:4:7
+gives   #+name: b\n#+begin_src probe -i\n\n))\n))\n(a b)\n\n#+end_src\nafter\n
+point 7 0
+doc * H\n#+begin_src probe\n        ))\n      x)\n    (\n      \n#+end_src\n
+run 0 region:5:7
+gives * H\n#+begin_src probe\n))\nx)\n(\n\n#+end_src\n
+point 7 0
+run 2 region:5:7
+gives * H\n#+begin_src probe\n  ))\n  x)\n  (\n\n#+end_src\n
+point 7 0
+doc * H\n- item\n #+begin_src probe\n ))\n  \n    c ;; d\n z\n #+end_src\n\n
+run 0 region:8:9
+gives * H\n- item\n #+begin_src probe\n ))\n  \n    c ;; d\n z\n #+end_src\n\n
+point 9 0
+run 2 region:8:9
+gives * H\n- item\n #+begin_src probe\n ))\n  \n    c ;; d\n z\n #+end_src\n\n
+point 9 0
+doc * H\n- item\n  #+name: b\n#+begin_src probe-tabs\n\t(x (y\n        z\n    ))\n#+end_src\n\n#+begin_src probe\n\tx)\n        ))\n )\n#+end_src\n
+run 0 region:6:14
+gives * H\n- item\n  #+name: b\n#+begin_src probe-tabs\n(x (y\n    z\n  ))\n        #+end_src\n\n#+begin_src probe\nx)\n))\n)\n#+end_src\n
+point 14 0
+run 2 region:6:14
+gives * H\n- item\n  #+name: b\n#+begin_src probe-tabs\n  (x (y\n      z\n    ))\n        #+end_src\n\n#+begin_src probe\n  x)\n  ))\n  )\n#+end_src\n
+point 14 0
+doc text\n  #+name: b\n #+begin_src PROBE\n    b)\n  (x (y\n\t\n (\n #+end_src\n
+run 0 region:6:8
+gives text\n  #+name: b\n #+begin_src PROBE\n  b)\n  (x (y\n\n  (\n  #+end_src\n
+point 8 0
+run 2 region:6:8
+gives text\n  #+name: b\n #+begin_src PROBE\n    b)\n    (x (y\n\n    (\n  #+end_src\n
+point 8 0
+doc * H\n- item\n#+begin_src PROBE\n        (a\n x)\n#+end_src\n\n
+run 0 region:2:6
+gives * H\n- item\n#+begin_src PROBE\n(a\nx)\n#+end_src\n\n
+point 6 0
+run 2 region:2:6
+gives * H\n- item\n#+begin_src PROBE\n  (a\n  x)\n#+end_src\n\n
+point 6 0
+doc * H\n  #+begin_src probe\n (defun f ()\n  #+end_src\n    #+begin_src probe-tabs\nz\n\t\n        )\nx)\n    #+end_src\nafter\n
+run 0 region:9:13
+gives * H\n  #+begin_src probe\n (defun f ()\n  #+end_src\n    #+begin_src probe-tabs\n    z\n\n    )\n    x)\n    #+end_src\n    after\n
+point 11 0
+run 2 region:9:13
+gives * H\n  #+begin_src probe\n (defun f ()\n  #+end_src\n    #+begin_src probe-tabs\n      z\n\n      )\n      x)\n    #+end_src\n    after\n
+point 11 0
+doc * H\n- item\n#+name: b\n#+begin_src probe\n    \n\t  x)\n (a\n#+end_src\n
+run 0 region:0:5
+gives * H\n- item\n#+name: b\n#+begin_src probe\n\nx)\n(a\n#+end_src\n
+point 5 0
+run 2 region:0:5
+gives * H\n- item\n#+name: b\n#+begin_src probe\n\n  x)\n  (a\n#+end_src\n
+point 5 0
+doc * H\n- item\n#+begin_src probe-tabs\n (defun f ()\n        z\n\tz\nb)\n  (defun f ()\n(x (y\n#+end_src\n\n#+name: b\n  #+begin_src probe\n(a b)\nx)\n  \n  #+end_src\n\n
+run 0 region:8:17
+gives * H\n- item\n#+begin_src probe-tabs\n(defun f ()\n  z\n  z\n  b)\n(defun f ()\n  (x (y\n  #+end_src\n\n#+name: b\n#+begin_src probe\n(a b)\nx)\n\n#+end_src\n\n
+point 17 0
+run 2 region:8:17
+gives * H\n- item\n#+begin_src probe-tabs\n  (defun f ()\n    z\n    z\n    b)\n  (defun f ()\n    (x (y\n  #+end_src\n\n#+name: b\n#+begin_src probe\n  (a b)\n  x)\n\n#+end_src\n\n
+point 17 0
+doc * H\n #+begin_src probe\n        (\n #+end_src\nafter\n
+run 0 tab:2 region:1:6
+gives * H\n#+begin_src probe\n(\n#+end_src\nafter\n
+point 5 0
+run 2 tab:2 region:1:6
+gives * H\n#+begin_src probe\n  (\n#+end_src\nafter\n
+point 5 0
+doc text\n#+begin_src probe-tabs\n\t  (x (y\n\t(a\n\t)\n\t  c ;; d\nc ;; d\n        (defun f ()\n#+end_src\n\n
+run 0 region:5:11
+gives text\n#+begin_src probe-tabs\n(x (y\n    (a\n    )\n    c ;; d\n    c ;; d\n    (defun f ()\n        #+end_src\n\n
+point 10 0
+run 2 region:5:11
+gives text\n#+begin_src probe-tabs\n  (x (y\n      (a\n      )\n      c ;; d\n      c ;; d\n      (defun f ()\n        #+end_src\n\n
+point 10 0
+doc text\n#+name: b\n#+begin_src probe\nx)\n(\n\n#+end_src\n
+run 0 region:0:3
+gives text\n#+name: b\n#+begin_src probe\nx)\n(\n\n#+end_src\n
+point 3 0
+run 2 region:0:3
+gives text\n#+name: b\n#+begin_src probe\nx)\n(\n\n#+end_src\n
+point 3 0
+doc - item\n  #+begin_src PROBE\n      \n        z\n    )\n))\n  #+end_src\nafter\n
+run 0 region:1:5
+gives - item\n  #+begin_src PROBE\n\n  z\n  )\n  ))\n  #+end_src\nafter\n
+point 5 0
+run 2 region:1:5
+gives - item\n  #+begin_src PROBE\n\n    z\n    )\n    ))\n  #+end_src\nafter\n
+point 5 4
+doc - item\n#+begin_src probe\n(a b)\n\t  )\n#+end_src\n
+run 0 tab:2 region:1:3
+gives - item\n#+begin_src probe\n(a b)\n)\n#+end_src\n
+point 3 0
+run 2 tab:2 region:1:3
+gives - item\n#+begin_src probe\n  (a b)\n  )\n#+end_src\n
+point 3 0
+doc  #+begin_src PROBE\n      x)\n(a b)\n #+end_src\n
+run 0 region:3:5
+gives  #+begin_src PROBE\n x)\n (a b)\n #+end_src\n
+point 4 0
+run 2 region:3:5
+gives  #+begin_src PROBE\n   x)\n   (a b)\n #+end_src\n
+point 4 0
+doc * H\n  #+begin_src probe\n  x)\nz\n  c ;; d\n    \n  #+end_src\nafter\n
+run 0 region:1:5
+gives * H\n#+begin_src probe\nx)\nz\nc ;; d\n\n  #+end_src\nafter\n
+point 5 0
+run 2 region:1:5
+gives * H\n#+begin_src probe\n  x)\n  z\n  c ;; d\n\n  #+end_src\nafter\n
+point 5 0
+doc * H\n#+begin_src probe -i\n  b)\n#+end_src\nafter\n #+begin_src probe\n\t  \n      (\n    x)\n    (x (y\n  (x (y\n #+end_src\nafter\n
+run 0 region:8:11
+gives * H\n#+begin_src probe -i\n  b)\n#+end_src\nafter\n #+begin_src probe\n\n (\n   x)\n (x (y\n     (x (y\n #+end_src\nafter\n
+point 11 0
+run 2 region:8:11
+gives * H\n#+begin_src probe -i\n  b)\n#+end_src\nafter\n #+begin_src probe\n\n   (\n     x)\n   (x (y\n       (x (y\n #+end_src\nafter\n
+point 11 0
+doc   #+name: b\n#+begin_src probe\n (defun f ()\n        x)\n  (x (y\n#+end_src\n#+begin_src probe -i\n\t  \n#+end_src\n\n
+run 0 region:9:10
+gives   #+name: b\n#+begin_src probe\n (defun f ()\n        x)\n  (x (y\n#+end_src\n#+begin_src probe -i\n\t  \n#+end_src\n\n
+point 10 0
+run 2 region:9:10
+gives   #+name: b\n#+begin_src probe\n (defun f ()\n        x)\n  (x (y\n#+end_src\n#+begin_src probe -i\n\t  \n#+end_src\n\n
+point 10 0
+doc * H\n- item\n#+begin_src PROBE\n        \n      x)\n (a\n\t  )\n    (x (y\n#+end_src\nafter\n#+begin_src probe -i\n\t  b)\n#+end_src\n\n
+run 0 region:14:15
+gives * H\n- item\n#+begin_src PROBE\n        \n      x)\n (a\n\t  )\n    (x (y\n#+end_src\nafter\n#+begin_src probe -i\n\t  b)\n#+end_src\n\n
+point 14 0
+run 2 region:14:15
+gives * H\n- item\n#+begin_src PROBE\n        \n      x)\n (a\n\t  )\n    (x (y\n#+end_src\nafter\n#+begin_src probe -i\n\t  b)\n#+end_src\n\n
+point 14 0
+doc text\n  #+begin_src probe\n\n    (x (y\n  #+end_src\n\n    #+begin_src probe\n\t)\n\tb)\n      \n)\n      ))\n      (\n    #+end_src\nafter\n
+run 0 tab:12 region:12:16
+gives text\n  #+begin_src probe\n\n    (x (y\n  #+end_src\n\n    #+begin_src probe\n    )\n    b)\n\n    )\n    ))\n    (\n          #+end_src\n    after\n
+point 15 0
+run 2 tab:12 region:12:16
+gives text\n  #+begin_src probe\n\n    (x (y\n  #+end_src\n\n    #+begin_src probe\n      )\n      b)\n\n      )\n      ))\n      (\n            #+end_src\n    after\n
+point 15 0
+doc text\n #+begin_src PROBE\n\t)\n\t  \n #+end_src\n\n
+run 0 tab:3 region:2:3
+gives text\n #+begin_src PROBE\n )\n\n #+end_src\n\n
+point 3 0
+run 2 tab:3 region:2:3
+gives text\n #+begin_src PROBE\n   )\n\n #+end_src\n\n
+point 3 0
+doc text\n  #+name: b\n#+begin_src PROBE\n  x)\n      (defun f ()\n#+end_src\n
+run 0 region:1:4
+gives text\n#+name: b\n#+begin_src PROBE\nx)\n(defun f ()\n#+end_src\n
+point 4 0
+run 2 region:1:4
+gives text\n#+name: b\n#+begin_src PROBE\n  x)\n  (defun f ()\n#+end_src\n
+point 4 0
+doc * H\n- item\n#+begin_src probe\n\n#+end_src\n
+run 0 region:4:7
+gives * H\n- item\n#+begin_src probe\n\n#+end_src\n
+point 5 0
+run 2 region:4:7
+gives * H\n- item\n#+begin_src probe\n\n#+end_src\n
+point 5 0
+doc #+begin_src probe -i\n\tc ;; d\n#+end_src\n\n #+begin_src probe-tabs\n        (defun f ()\nc ;; d\n #+end_src\n\n
+run 0 tab:5 region:3:6
+gives #+begin_src probe -i\n\tc ;; d\n#+end_src\n\n#+begin_src probe-tabs\n(defun f ()\n  c ;; d\n #+end_src\n\n
+point 6 0
+run 2 tab:5 region:3:6
+gives #+begin_src probe -i\n\tc ;; d\n#+end_src\n\n#+begin_src probe-tabs\n  (defun f ()\n    c ;; d\n #+end_src\n\n
+point 6 0
+doc * H\n #+name: b\n #+begin_src PROBE\n  ))\n #+end_src\n
+run 0 region:3:6
+gives * H\n #+name: b\n #+begin_src PROBE\n ))\n #+end_src\n
+point 5 0
+run 2 region:3:6
+gives * H\n #+name: b\n #+begin_src PROBE\n   ))\n #+end_src\n
+point 5 0
+doc - item\n#+begin_src probe\n\t)\n  (a\n\n\t\n        \n (x (y\n#+end_src\nafter\n
+run 0 region:7:11
+gives - item\n#+begin_src probe\n)\n(a\n\n\n\n(x (y\n  #+end_src\nafter\n
+point 10 0
+run 2 region:7:11
+gives - item\n#+begin_src probe\n  )\n  (a\n\n\n\n  (x (y\n  #+end_src\nafter\n
+point 10 0
+doc text\n#+begin_src probe -i\n        (x (y\n#+end_src\n\n
+run 0 tab:2 region:0:6
+gives text\n#+begin_src probe -i\n(x (y\n#+end_src\n\n
+point 5 0
+run 2 tab:2 region:0:6
+gives text\n#+begin_src probe -i\n(x (y\n#+end_src\n\n
+point 5 0
+doc * H\n- item\n    #+begin_src probe\n    z\n    \n    #+end_src\n\n
+run 0 tab:4 region:1:6
+gives * H\n- item\n  #+begin_src probe\n  z\n\n  #+end_src\n\n
+point 6 0
+run 2 tab:4 region:1:6
+gives * H\n- item\n  #+begin_src probe\n    z\n\n  #+end_src\n\n
+point 6 0
+doc text\n#+begin_src probe -i\nx)\n(\n\t(defun f ()\n\t\n  (a\n(a b)\n#+end_src\n\n #+begin_src probe\n      (defun f ()\n  x)\n #+end_src\n\n
+run 0 tab:3 region:7:12
+gives text\n#+begin_src probe -i\nx)\n(\n(defun f ()\n  \n  (a\n    (a b)\n  #+end_src\n\n#+begin_src probe\n(defun f ()\n  x)\n #+end_src\n\n
+point 12 0
+run 2 tab:3 region:7:12
+gives text\n#+begin_src probe -i\nx)\n(\n(defun f ()\n  \n  (a\n    (a b)\n  #+end_src\n\n#+begin_src probe\n  (defun f ()\n    x)\n #+end_src\n\n
+point 12 0
+doc #+name: b\n #+begin_src probe\n  ))\nz\n    )\n #+end_src\nafter\n #+begin_src probe\n (x (y\n  (x (y\n(\n(a b)\n \n      b)\n #+end_src\n\n
+run 0 region:2:15
+gives #+name: b\n #+begin_src probe\n))\nz\n)\n#+end_src\nafter\n#+begin_src probe\n(x (y\n    (x (y\n        (\n          (a b)\n          \n          b)\n#+end_src\n\n
+point 15 0
+run 2 region:2:15
+gives #+name: b\n #+begin_src probe\n  ))\n  z\n  )\n#+end_src\nafter\n#+begin_src probe\n  (x (y\n      (x (y\n          (\n            (a b)\n            \n            b)\n#+end_src\n\n
+point 15 0
+doc * H\n  #+name: b\n  #+begin_src probe -i\n x)\n\n  z\n(\nb)\n      (x (y\n  #+end_src\nafter\n
+run 0 region:11:13
+gives * H\n  #+name: b\n  #+begin_src probe -i\n x)\n\n  z\n(\nb)\n      (x (y\n  #+end_src\nafter\n
+point 11 0
+run 2 region:11:13
+gives * H\n  #+name: b\n  #+begin_src probe -i\n x)\n\n  z\n(\nb)\n      (x (y\n  #+end_src\nafter\n
+point 11 0
+doc text\n#+name: b\n    #+begin_src probe -i\n\t  \n    #+end_src\nafter\n#+name: b\n    #+begin_src probe-tabs\n    b)\n      c ;; d\n    #+end_src\n
+run 0 tab:9 region:0:5
+gives text\n#+name: b\n#+begin_src probe -i\n\n#+end_src\nafter\n#+name: b\n    #+begin_src probe-tabs\n    b)\nc ;; d\n    #+end_src\n
+point 5 0
+run 2 tab:9 region:0:5
+gives text\n#+name: b\n#+begin_src probe -i\n\n#+end_src\nafter\n#+name: b\n    #+begin_src probe-tabs\n    b)\n  c ;; d\n    #+end_src\n
+point 5 0
+doc * H\n  #+begin_src probe -i\n(a\n  #+end_src\n\n
+run 0 region:1:3
+gives * H\n#+begin_src probe -i\n(a\n  #+end_src\n\n
+point 3 0
+run 2 region:1:3
+gives * H\n#+begin_src probe -i\n(a\n  #+end_src\n\n
+point 3 0
+doc   #+name: b\n#+begin_src probe\n c ;; d\nz\n#+end_src\nafter\n#+name: b\n #+begin_src probe -i\n\t  \n \n    c ;; d\n    (a b)\n\t(a\n        (a\n #+end_src\n\n
+run 0 tab:11 region:9:18
+gives   #+name: b\n#+begin_src probe\n c ;; d\nz\n#+end_src\nafter\n#+name: b\n #+begin_src probe -i\n\n\nc ;; d\n(a b)\n(a\n  (a\n#+end_src\n\n
+point 16 0
+run 2 tab:11 region:9:18
+gives   #+name: b\n#+begin_src probe\n c ;; d\nz\n#+end_src\nafter\n#+name: b\n #+begin_src probe -i\n\n\nc ;; d\n(a b)\n(a\n  (a\n#+end_src\n\n
+point 16 0
+doc - item\n  #+begin_src probe\n(defun f ()\n        \n\tz\n\t(\n(a\n  #+end_src\n
+run 0 region:8:9
+gives - item\n  #+begin_src probe\n(defun f ()\n        \n\tz\n\t(\n(a\n  #+end_src\n
+point 8 0
+run 2 region:8:9
+gives - item\n  #+begin_src probe\n(defun f ()\n        \n\tz\n\t(\n(a\n  #+end_src\n
+point 8 0
+doc * H\n  #+begin_src probe\n    \n  #+end_src\n\n
+run 0 tab:2 region:1:4
+gives * H\n#+begin_src probe\n\n#+end_src\n\n
+point 4 0
+run 2 tab:2 region:1:4
+gives * H\n#+begin_src probe\n\n#+end_src\n\n
+point 4 0
+doc text\n#+begin_src probe -i\n    b)\n(defun f ()\n  b)\n#+end_src\n\n    #+begin_src probe\n c ;; d\n (defun f ()\n      (a\n      (a b)\n (\n\tz\n    #+end_src\n
+run 0 region:11:16
+gives text\n#+begin_src probe -i\n    b)\n(defun f ()\n  b)\n#+end_src\n\n    #+begin_src probe\n    c ;; d\n    (defun f ()\n      (a\n        (a b)\n        (\n          z\n      #+end_src\n
+point 15 0
+run 2 region:11:16
+gives text\n#+begin_src probe -i\n    b)\n(defun f ()\n  b)\n#+end_src\n\n    #+begin_src probe\n      c ;; d\n      (defun f ()\n        (a\n          (a b)\n          (\n            z\n      #+end_src\n
+point 15 0
+doc * H\n  #+name: b\n    #+begin_src PROBE\n      \n\t\nx)\n  )\n    #+end_src\n
+run 0 region:7:10
+gives * H\n  #+name: b\n    #+begin_src PROBE\n\n\n  x)\n  )\n  #+end_src\n
+point 8 0
+run 2 region:7:10
+gives * H\n  #+name: b\n    #+begin_src PROBE\n\n\n    x)\n    )\n  #+end_src\n
+point 8 0
+doc * H\n#+begin_src probe -i\n x)\n\t  (x (y\n        )\n    c ;; d\n#+end_src\nafter\n
+run 0 region:3:7
+gives * H\n#+begin_src probe -i\nx)\n(x (y\n)\nc ;; d\n #+end_src\nafter\n
+point 7 0
+run 2 region:3:7
+gives * H\n#+begin_src probe -i\nx)\n(x (y\n)\nc ;; d\n #+end_src\nafter\n
+point 7 0
+doc text\n  #+begin_src probe\n(\nc ;; d\n      ))\n        \n    z\n  #+end_src\n
+run 0 region:3:10
+gives text\n  #+begin_src probe\n  (\n    c ;; d\n  ))\n\n  z\n#+end_src\n
+point 8 0
+run 2 region:3:10
+gives text\n  #+begin_src probe\n    (\n      c ;; d\n    ))\n\n    z\n#+end_src\n
+point 8 0
+doc     #+begin_src probe\nb)\n    #+end_src\n\n
+run 0 tab:1 region:1:2
+gives     #+begin_src probe\n    b)\n    #+end_src\n\n
+point 2 0
+run 2 tab:1 region:1:2
+gives     #+begin_src probe\n      b)\n    #+end_src\n\n
+point 2 0
+doc - item\n  #+name: b\n    #+begin_src probe-tabs\n\t  x)\n\n        (x (y\n  (a b)\n    #+end_src\n\n#+begin_src probe\n  c ;; d\n        \n\t  (a\n      c ;; d\n#+end_src\nafter\n
+run 0 region:14:16
+gives - item\n  #+name: b\n    #+begin_src probe-tabs\n\t  x)\n\n        (x (y\n  (a b)\n    #+end_src\n\n#+begin_src probe\nc ;; d\n\n(a\n  c ;; d\n#+end_src\nafter\n
+point 16 0
+run 2 region:14:16
+gives - item\n  #+name: b\n    #+begin_src probe-tabs\n\t  x)\n\n        (x (y\n  (a b)\n    #+end_src\n\n#+begin_src probe\n  c ;; d\n\n  (a\n    c ;; d\n#+end_src\nafter\n
+point 16 0
+doc text\n#+name: b\n#+begin_src probe\n ))\n\t(x (y\n    (x (y\n(\n    )\nx)\n#+end_src\nafter\n
+run 0 region:0:9
+gives text\n#+name: b\n#+begin_src probe\n))\n(x (y\n(x (y\n    (\n    )\n    x)\n#+end_src\nafter\n
+point 9 0
+run 2 region:0:9
+gives text\n#+name: b\n#+begin_src probe\n  ))\n  (x (y\n  (x (y\n      (\n      )\n      x)\n#+end_src\nafter\n
+point 9 0
+doc * H\n#+begin_src probe\n (\n(a b)\n\n    \n      )\n#+end_src\n
+run 0 region:3:8
+gives * H\n#+begin_src probe\n(\n  (a b)\n\n  \n)\n #+end_src\n
+point 8 0
+run 2 region:3:8
+gives * H\n#+begin_src probe\n  (\n    (a b)\n\n    \n  )\n #+end_src\n
+point 8 0
+doc - item\n #+begin_src probe\n    x)\n        \n\n      x)\nb)\n #+end_src\n#+name: b\n#+begin_src PROBE\n (a b)\n        (defun f ()\n        \nz\n  \n        c ;; d\n#+end_src\nafter\n
+run 0 region:0:1
+gives - item\n #+begin_src probe\n    x)\n        \n\n      x)\nb)\n #+end_src\n#+name: b\n#+begin_src PROBE\n (a b)\n        (defun f ()\n        \nz\n  \n        c ;; d\n#+end_src\nafter\n
+point 1 0
+run 2 region:0:1
+gives - item\n #+begin_src probe\n    x)\n        \n\n      x)\nb)\n #+end_src\n#+name: b\n#+begin_src PROBE\n (a b)\n        (defun f ()\n        \nz\n  \n        c ;; d\n#+end_src\nafter\n
+point 1 0
+doc text\n    #+begin_src probe\n    c ;; d\n        z\n    #+end_src\n\n
+run 0 region:6:8
+gives text\n    #+begin_src probe\n    c ;; d\n        z\n    #+end_src\n\n
+point 6 0
+run 2 region:6:8
+gives text\n    #+begin_src probe\n    c ;; d\n        z\n    #+end_src\n\n
+point 6 0
+doc * H\n- item\n#+begin_src probe\n\t  (x (y\n    \n\t(\n    (defun f ()\n\t  z\n#+end_src\n\n
+run 0 region:2:4
+gives * H\n- item\n#+begin_src probe\n(x (y\n\n    (\n      (defun f ()\n        z\n#+end_src\n\n
+point 5 0
+run 2 region:2:4
+gives * H\n- item\n#+begin_src probe\n  (x (y\n\n      (\n        (defun f ()\n          z\n#+end_src\n\n
+point 5 0
+doc text\n#+begin_src probe-tabs\n\tz\n(a b)\n \n  (x (y\n#+end_src\n
+run 0 region:7:8
+gives text\n#+begin_src probe-tabs\n\tz\n(a b)\n \n  (x (y\n#+end_src\n
+point 7 0
+run 2 region:7:8
+gives text\n#+begin_src probe-tabs\n\tz\n(a b)\n \n  (x (y\n#+end_src\n
+point 7 0
+doc   #+name: b\n#+begin_src PROBE\n      \n    \nx)\nb)\n#+end_src\n\n
+run 0 region:0:1
+gives #+name: b\n#+begin_src PROBE\n      \n    \nx)\nb)\n#+end_src\n\n
+point 1 0
+run 2 region:0:1
+gives #+name: b\n#+begin_src PROBE\n      \n    \nx)\nb)\n#+end_src\n\n
+point 1 0
+doc * H\n- item\n#+name: b\n  #+begin_src PROBE\n\t  \n  #+end_src\nafter\n
+run 0 region:2:6
+gives * H\n- item\n#+name: b\n#+begin_src PROBE\n\n#+end_src\nafter\n
+point 6 0
+run 2 region:2:6
+gives * H\n- item\n#+name: b\n#+begin_src PROBE\n\n#+end_src\nafter\n
+point 6 0
+doc text\n  #+name: b\n #+begin_src probe -i\n        \n      (defun f ()\n z\n\n #+end_src\nafter\n
+run 0 region:1:8
+gives text\n#+name: b\n#+begin_src probe -i\n\n(defun f ()\n  z\n\n#+end_src\nafter\n
+point 8 0
+run 2 region:1:8
+gives text\n#+name: b\n#+begin_src probe -i\n\n(defun f ()\n  z\n\n#+end_src\nafter\n
+point 8 0
+doc * H\n- item\n #+begin_src probe-tabs\n )\n        z\n      ))\n (a\n(x (y\n\tb)\n #+end_src\n\n #+begin_src probe -i\n\n  (a\n  (a\n)\n #+end_src\n
+run 0 region:0:12
+gives * H\n- item\n  #+begin_src probe-tabs\n  )\n  z\n  ))\n  (a\n  (x (y\n  b)\n  #+end_src\n\n  #+begin_src probe -i\n\n  (a\n  (a\n)\n #+end_src\n
+point 12 0
+run 2 region:0:12
+gives * H\n- item\n  #+begin_src probe-tabs\n    )\n    z\n    ))\n    (a\n    (x (y\n    b)\n  #+end_src\n\n  #+begin_src probe -i\n\n  (a\n  (a\n)\n #+end_src\n
+point 12 0
+doc text\n    #+begin_src probe-tabs\n\t(x (y\n    #+end_src\n\n
+run 0 region:0:7
+gives text\n#+begin_src probe-tabs\n(x (y\n#+end_src\n\n
+point 5 0
+run 2 region:0:7
+gives text\n#+begin_src probe-tabs\n  (x (y\n#+end_src\n\n
+point 5 0
+doc * H\n- item\n #+begin_src PROBE\n\t  (x (y\n      (x (y\n      \n        (\n\t\n #+end_src\n
+run 0 tab:3 region:7:11
+gives * H\n- item\n #+begin_src PROBE\n (x (y\n (x (y\n\n (\n\n #+end_src\n
+point 9 0
+run 2 tab:3 region:7:11
+gives * H\n- item\n #+begin_src PROBE\n   (x (y\n   (x (y\n\n   (\n\n #+end_src\n
+point 9 0
+doc * H\n- item\n #+begin_src probe\nb)\n #+end_src\n #+begin_src probe\n\t  (a b)\n\t(a\n(x (y\n(\n\t(a b)\n\t  (\n #+end_src\nafter\n
+run 0 region:12:15
+gives * H\n- item\n #+begin_src probe\nb)\n #+end_src\n #+begin_src probe\n (a b)\n (a\n   (x (y\n       (\n \t(a b)\n \t(\n #+end_src\nafter\n
+point 14 0
+run 2 region:12:15
+gives * H\n- item\n #+begin_src probe\nb)\n #+end_src\n #+begin_src probe\n   (a b)\n   (a\n     (x (y\n         (\n   \t(a b)\n   \t(\n #+end_src\nafter\n
+point 14 0
+doc   #+begin_src probe\n \n        \n  #+end_src\nafter\n#+begin_src probe\n\t(x (y\nb)\n#+end_src\nafter\n
+run 0 region:4:11
+gives   #+begin_src probe\n \n        \n  #+end_src\n  after\n  #+begin_src probe\n  (x (y\n      b)\n  #+end_src\n  after\n
+point 10 0
+run 2 region:4:11
+gives   #+begin_src probe\n \n        \n  #+end_src\n  after\n  #+begin_src probe\n    (x (y\n        b)\n  #+end_src\n  after\n
+point 10 0
+doc text\n #+name: b\n#+begin_src probe\n\t  c ;; d\n    (a\n    (a\n#+end_src\n\n#+name: b\n #+begin_src probe -i\n    c ;; d\n  (\n    \n      (\n #+end_src\nafter\n
+run 0 region:4:8
+gives text\n #+name: b\n#+begin_src probe\n c ;; d\n (a\n   (a\n          #+end_src\n\n#+name: b\n #+begin_src probe -i\n    c ;; d\n  (\n    \n      (\n #+end_src\nafter\n
+point 8 0
+run 2 region:4:8
+gives text\n #+name: b\n#+begin_src probe\n   c ;; d\n   (a\n     (a\n          #+end_src\n\n#+name: b\n #+begin_src probe -i\n    c ;; d\n  (\n    \n      (\n #+end_src\nafter\n
+point 8 0
+doc text\n#+begin_src probe\n  (\n    b)\n)\n        b)\n        (\n        c ;; d\n#+end_src\n\n
+run 0 tab:6 region:5:6
+gives text\n#+begin_src probe\n(\n  b)\n)\nb)\n(\nc ;; d\n#+end_src\n\n
+point 6 0
+run 2 tab:6 region:5:6
+gives text\n#+begin_src probe\n  (\n    b)\n  )\n  b)\n  (\n  c ;; d\n#+end_src\n\n
+point 6 0
+doc - item\n #+begin_src probe-tabs\n    (a\n #+end_src\nafter\n#+begin_src probe\n(a\n  c ;; d\n  )\nz\n    (x (y\n#+end_src\nafter\n
+run 0 region:8:15
+gives - item\n #+begin_src probe-tabs\n    (a\n #+end_src\nafter\n#+begin_src probe\n(a\n  c ;; d\n)\nz\n(x (y\n  #+end_src\nafter\n
+point 13 0
+run 2 region:8:15
+gives - item\n #+begin_src probe-tabs\n    (a\n #+end_src\nafter\n#+begin_src probe\n  (a\n    c ;; d\n  )\n  z\n  (x (y\n  #+end_src\nafter\n
+point 13 0
+doc - item\n    #+begin_src probe\n\t  (defun f ()\n    #+end_src\n#+begin_src probe\n\n\t  )\nz\n        )\n#+end_src\n\n
+run 0 region:2:13
+gives - item\n    #+begin_src probe\n    (defun f ()\n    #+end_src\n#+begin_src probe\n\n)\nz\n)\n#+end_src\n\n
+point 11 0
+run 2 region:2:13
+gives - item\n    #+begin_src probe\n      (defun f ()\n    #+end_src\n#+begin_src probe\n\n  )\n  z\n  )\n#+end_src\n\n
+point 11 0
+doc #+begin_src probe\n        (a b)\n      ))\n z\n      \n#+end_src\n\n
+run 0 region:7:9
+gives #+begin_src probe\n        (a b)\n      ))\n z\n      \n#+end_src\n\n
+point 7 0
+run 2 region:7:9
+gives #+begin_src probe\n        (a b)\n      ))\n z\n      \n#+end_src\n\n
+point 7 0
+doc * H\n- item\n    #+begin_src probe\n c ;; d\n    #+end_src\n#+begin_src probe -i\n\nz\nx)\n\t  \n\tb)\n#+end_src\n\n
+run 0 region:1:14
+gives * H\n- item\n  #+begin_src probe\n  c ;; d\n  #+end_src\n#+begin_src probe -i\n\nz\nx)\n\nb)\n#+end_src\n\n
+point 13 0
+run 2 region:1:14
+gives * H\n- item\n  #+begin_src probe\n    c ;; d\n  #+end_src\n#+begin_src probe -i\n\nz\nx)\n\nb)\n#+end_src\n\n
+point 13 0
+doc  #+begin_src probe-tabs\n\n  \n        b)\n      )\n(a b)\n #+end_src\nafter\n#+begin_src probe-tabs\n        (x (y\n \n\t(defun f ()\n        z\n#+end_src\n\n
+run 0 tab:3 region:4:15
+gives  #+begin_src probe-tabs\n\n\n b)\n )\n (a b)\n #+end_src\n after\n #+begin_src probe-tabs\n (x (y\n\n     (defun f ()\n       z\n #+end_src\n\n
+point 15 0
+run 2 tab:3 region:4:15
+gives  #+begin_src probe-tabs\n\n\n   b)\n   )\n   (a b)\n   #+end_src\n after\n #+begin_src probe-tabs\n   (x (y\n\n       (defun f ()\n         z\n #+end_src\n\n
+point 15 0
+doc * H\n  #+begin_src probe\n)\n\t))\n  #+end_src\n#+name: b\n#+begin_src PROBE\n\t  \nx)\n\n    (a b)\n      ))\n#+end_src\nafter\n
+run 0 region:9:13
+gives * H\n  #+begin_src probe\n)\n\t))\n  #+end_src\n#+name: b\n#+begin_src PROBE\n\nx)\n\n(a b)\n))\n#+end_src\nafter\n
+point 13 0
+run 2 region:9:13
+gives * H\n  #+begin_src probe\n)\n\t))\n  #+end_src\n#+name: b\n#+begin_src PROBE\n\n  x)\n\n  (a b)\n  ))\n#+end_src\nafter\n
+point 13 0
+doc - item\n#+begin_src probe-tabs\n    b)\n  z\n#+end_src\nafter\n
+run 0 tab:2 region:5:7
+gives - item\n#+begin_src probe-tabs\nb)\n  z\n#+end_src\nafter\n
+point 6 0
+run 2 tab:2 region:5:7
+gives - item\n#+begin_src probe-tabs\n  b)\n  z\n#+end_src\nafter\n
+point 6 0
+doc - item\n#+begin_src probe-tabs\n  (defun f ()\nb)\n(x (y\n\t(defun f ()\n  \n  \n#+end_src\n
+run 0 region:9:11
+gives - item\n#+begin_src probe-tabs\n  (defun f ()\nb)\n(x (y\n\t(defun f ()\n  \n  \n#+end_src\n
+point 9 0
+run 2 region:9:11
+gives - item\n#+begin_src probe-tabs\n  (defun f ()\nb)\n(x (y\n\t(defun f ()\n  \n  \n#+end_src\n
+point 9 0
+doc   #+name: b\n  #+begin_src probe\n  x)\n  #+end_src\n    #+begin_src probe\n\t))\n  (x (y\n    #+end_src\n\n
+run 0 tab:6 region:8:10
+gives   #+name: b\n  #+begin_src probe\n  x)\n  #+end_src\n    #+begin_src probe\n        ))\n    (x (y\n    #+end_src\n\n
+point 9 0
+run 2 tab:6 region:8:10
+gives   #+name: b\n  #+begin_src probe\n  x)\n  #+end_src\n    #+begin_src probe\n        ))\n      (x (y\n    #+end_src\n\n
+point 9 0
+doc - item\n#+begin_src probe-tabs\n\t\n\t  (\n        x)\nb)\n  (x (y\n#+end_src\n\n
+run 0 region:0:4
+gives - item\n#+begin_src probe-tabs\n\n(\n  x)\nb)\n(x (y\n#+end_src\n\n
+point 4 0
+run 2 region:0:4
+gives - item\n#+begin_src probe-tabs\n\n  (\n    x)\n  b)\n  (x (y\n#+end_src\n\n
+point 4 0
+doc - item\n#+begin_src probe -i\n\tz\n#+end_src\n\n
+run 0 region:4:6
+gives - item\n#+begin_src probe -i\n\tz\n#+end_src\n\n
+point 5 0
+run 2 region:4:6
+gives - item\n#+begin_src probe -i\n\tz\n#+end_src\n\n
+point 5 0
+doc - item\n #+begin_src PROBE\n\t  (x (y\n))\n #+end_src\n #+begin_src probe\n    (defun f ()\n))\n    (\n      (x (y\n #+end_src\n
+run 0 region:8:10
+gives - item\n #+begin_src PROBE\n\t  (x (y\n))\n #+end_src\n #+begin_src probe\n (defun f ()\n ))\n (\n (x (y\n #+end_src\n
+point 10 0
+run 2 region:8:10
+gives - item\n #+begin_src PROBE\n\t  (x (y\n))\n #+end_src\n #+begin_src probe\n   (defun f ()\n   ))\n   (\n   (x (y\n #+end_src\n
+point 10 0
+doc * H\n#+begin_src PROBE\n        (a b)\n      (\n#+end_src\nafter\n
+run 0 region:4:5
+gives * H\n#+begin_src PROBE\n(a b)\n(\n#+end_src\nafter\n
+point 5 0
+run 2 region:4:5
+gives * H\n#+begin_src PROBE\n  (a b)\n  (\n#+end_src\nafter\n
+point 5 0
+doc   #+begin_src probe\n      ))\n  c ;; d\n\t  (\n \n    )\n\t)\n  #+end_src\nafter\n
+run 0 region:0:7
+gives #+begin_src probe\n))\nc ;; d\n(\n\n)\n)\n  #+end_src\nafter\n
+point 7 0
+run 2 region:0:7
+gives #+begin_src probe\n  ))\n  c ;; d\n  (\n\n  )\n  )\n  #+end_src\nafter\n
+point 7 0
+doc text\n  #+begin_src PROBE\n(a b)\n\t(a b)\n  #+end_src\n#+begin_src probe\n\t(\n      c ;; d\n\t  \n#+end_src\nafter\n
+run 0 region:2:5
+gives text\n  #+begin_src PROBE\n  (a b)\n  (a b)\n  #+end_src\n#+begin_src probe\n\t(\n      c ;; d\n\t  \n#+end_src\nafter\n
+point 5 0
+run 2 region:2:5
+gives text\n  #+begin_src PROBE\n    (a b)\n    (a b)\n  #+end_src\n#+begin_src probe\n\t(\n      c ;; d\n\t  \n#+end_src\nafter\n
+point 5 0
+doc - item\n#+begin_src probe\n(\n\t\n\t  c ;; d\n\t  (a b)\n\t  x)\n#+end_src\nafter\n#+name: b\n    #+begin_src probe\n\t  (x (y\n x)\nz\n    #+end_src\n\n
+run 0 region:1:8
+gives - item\n#+begin_src probe\n(\n  \n  c ;; d\n  (a b)\n  x)\n#+end_src\nafter\n#+name: b\n    #+begin_src probe\n\t  (x (y\n x)\nz\n    #+end_src\n\n
+point 8 0
+run 2 region:1:8
+gives - item\n#+begin_src probe\n  (\n    \n    c ;; d\n    (a b)\n    x)\n#+end_src\nafter\n#+name: b\n    #+begin_src probe\n\t  (x (y\n x)\nz\n    #+end_src\n\n
+point 8 0
+doc - item\n#+begin_src probe\n    z\n  (a\n\t  ))\n        c ;; d\n#+end_src\nafter\n
+run 0 region:8:10
+gives - item\n#+begin_src probe\n    z\n  (a\n\t  ))\n        c ;; d\n#+end_src\nafter\n
+point 8 0
+run 2 region:8:10
+gives - item\n#+begin_src probe\n    z\n  (a\n\t  ))\n        c ;; d\n#+end_src\nafter\n
+point 8 0
+doc * H\n#+begin_src probe -i\n  b)\n        (\n  (a\n  )\n))\n#+end_src\n
+run 0 region:0:8
+gives * H\n#+begin_src probe -i\nb)\n(\n(a\n)\n))\n#+end_src\n
+point 8 0
+run 2 region:0:8
+gives * H\n#+begin_src probe -i\nb)\n(\n(a\n)\n))\n#+end_src\n
+point 8 0
+doc - item\n  #+name: b\n  #+begin_src probe-tabs\n))\n  #+end_src\nafter\n
+run 0 region:2:3
+gives - item\n  #+name: b\n  #+begin_src probe-tabs\n))\n  #+end_src\nafter\n
+point 3 0
+run 2 region:2:3
+gives - item\n  #+name: b\n  #+begin_src probe-tabs\n))\n  #+end_src\nafter\n
+point 3 0
+doc text\n  #+name: b\n #+begin_src probe\n\tx)\n\t  (x (y\n\t  (a\n      )\n    b)\n #+end_src\nafter\n
+run 0 region:2:9
+gives text\n  #+name: b\n  #+begin_src probe\n  x)\n  (x (y\n    (a\n    )\n    b)\n  #+end_src\nafter\n
+point 9 0
+run 2 region:2:9
+gives text\n  #+name: b\n  #+begin_src probe\n    x)\n    (x (y\n      (a\n      )\n      b)\n  #+end_src\nafter\n
+point 9 0
+doc * H\n- item\n  #+begin_src probe -i\n\t(a b)\n      z\n  #+end_src\nafter\n #+name: b\n    #+begin_src probe\nz\n\n      b)\n        (a b)\n        (defun f ()\n\t  x)\n    #+end_src\n\n
+run 0 region:10:11
+gives * H\n- item\n  #+begin_src probe -i\n\t(a b)\n      z\n  #+end_src\nafter\n #+name: b\n    #+begin_src probe\nz\n\n      b)\n        (a b)\n        (defun f ()\n\t  x)\n    #+end_src\n\n
+point 11 0
+run 2 region:10:11
+gives * H\n- item\n  #+begin_src probe -i\n\t(a b)\n      z\n  #+end_src\nafter\n #+name: b\n    #+begin_src probe\nz\n\n      b)\n        (a b)\n        (defun f ()\n\t  x)\n    #+end_src\n\n
+point 11 0
+doc - item\n #+begin_src probe -i\nc ;; d\n #+end_src\nafter\n
+run 0 tab:2 region:4:5
+gives - item\n #+begin_src probe -i\nc ;; d\n #+end_src\nafter\n
+point 5 0
+run 2 tab:2 region:4:5
+gives - item\n #+begin_src probe -i\nc ;; d\n #+end_src\nafter\n
+point 5 0
+doc * H\n#+begin_src probe -i\n        (a\n\t(x (y\n      c ;; d\n#+end_src\n
+run 0 tab:4 region:4:5
+gives * H\n#+begin_src probe -i\n(a\n  (x (y\n      c ;; d\n#+end_src\n
+point 5 0
+run 2 tab:4 region:4:5
+gives * H\n#+begin_src probe -i\n(a\n  (x (y\n      c ;; d\n#+end_src\n
+point 5 0
+doc * H\n#+begin_src probe-tabs\n\n\t  ))\n\t  ))\n      b)\n#+end_src\n#+name: b\n#+begin_src probe\n c ;; d\n  c ;; d\n  ))\n\t(a\n\n(\n#+end_src\n\n
+run 0 region:0:10
+gives * H\n#+begin_src probe-tabs\n\n))\n))\nb)\n#+end_src\n#+name: b\n#+begin_src probe\nc ;; d\nc ;; d\n))\n(a\n\n(\n#+end_src\n\n
+point 10 0
+run 2 region:0:10
+gives * H\n#+begin_src probe-tabs\n\n  ))\n  ))\n  b)\n#+end_src\n#+name: b\n#+begin_src probe\n  c ;; d\n  c ;; d\n  ))\n  (a\n\n  (\n#+end_src\n\n
+point 10 0
+doc #+begin_src probe -i\n(a b)\n  c ;; d\n(defun f ()\n#+end_src\n\n
+run 0 region:2:5
+gives #+begin_src probe -i\n(a b)\nc ;; d\n(defun f ()\n#+end_src\n\n
+point 5 0
+run 2 region:2:5
+gives #+begin_src probe -i\n(a b)\nc ;; d\n(defun f ()\n#+end_src\n\n
+point 5 0
+doc   #+name: b\n#+begin_src probe-tabs\nz\n#+end_src\n
+run 0 region:4:6
+gives   #+name: b\n#+begin_src probe-tabs\nz\n#+end_src\n
+point 4 0
+run 2 region:4:6
+gives   #+name: b\n#+begin_src probe-tabs\nz\n#+end_src\n
+point 4 0
+doc text\n#+begin_src probe-tabs\n x)\n#+end_src\nafter\n#+begin_src probe-tabs\n    (\n (a\n      c ;; d\n#+end_src\n\n
+run 0 region:10:11
+gives text\n#+begin_src probe-tabs\n x)\n#+end_src\nafter\n#+begin_src probe-tabs\n    (\n (a\n      c ;; d\n#+end_src\n\n
+point 11 0
+run 2 region:10:11
+gives text\n#+begin_src probe-tabs\n x)\n#+end_src\nafter\n#+begin_src probe-tabs\n    (\n (a\n      c ;; d\n#+end_src\n\n
+point 11 0
+doc - item\n#+begin_src probe\n    x)\n\t  (\n      \n#+end_src\nafter\n
+run 0 region:6:9
+gives - item\n#+begin_src probe\n    x)\n\t  (\n      \n#+end_src\nafter\n
+point 7 0
+run 2 region:6:9
+gives - item\n#+begin_src probe\n    x)\n\t  (\n      \n#+end_src\nafter\n
+point 7 0
+doc * H\n- item\n#+name: b\n #+begin_src probe -i\n\t(a\n #+end_src\n\n
+run 0 region:2:5
+gives * H\n- item\n#+name: b\n#+begin_src probe -i\n(a\n #+end_src\n\n
+point 5 0
+run 2 region:2:5
+gives * H\n- item\n#+name: b\n#+begin_src probe -i\n(a\n #+end_src\n\n
+point 5 0
+doc - item\n  #+begin_src PROBE\n)\n\n b)\n  #+end_src\n\n  #+begin_src PROBE\nb)\n z\n\t  (defun f ()\n\t  \n  #+end_src\n\n
+run 0 region:9:11
+gives - item\n  #+begin_src PROBE\n)\n\n b)\n  #+end_src\n\n  #+begin_src PROBE\n  b)\n  z\n  (defun f ()\n\n  #+end_src\n\n
+point 11 0
+run 2 region:9:11
+gives - item\n  #+begin_src PROBE\n)\n\n b)\n  #+end_src\n\n  #+begin_src PROBE\n    b)\n    z\n    (defun f ()\n\n  #+end_src\n\n
+point 11 0
+doc * H\n- item\n#+begin_src probe\nc ;; d\n)\n        \n(a\n    (x (y\n)\n#+end_src\nafter\n
+run 0 tab:5 region:9:11
+gives * H\n- item\n#+begin_src probe\nc ;; d\n)\n\n(a\n(x (y\n  )\n#+end_src\nafter\n
+point 11 0
+run 2 tab:5 region:9:11
+gives * H\n- item\n#+begin_src probe\n  c ;; d\n  )\n\n  (a\n  (x (y\n    )\n#+end_src\nafter\n
+point 11 0
+doc * H\n- item\n #+name: b\n #+begin_src probe-tabs\n\tx)\n (a\nz\n    (x (y\n(defun f ()\n\t(\n #+end_src\nafter\n#+begin_src probe\n(\n)\n  (a\n(a b)\nc ;; d\n  \n#+end_src\nafter\n
+run 0 region:13:15
+gives * H\n- item\n #+name: b\n #+begin_src probe-tabs\n\tx)\n (a\nz\n    (x (y\n(defun f ()\n\t(\n #+end_src\nafter\n#+begin_src probe\n(\n)\n(a\n  (a b)\n  c ;; d\n  \n#+end_src\nafter\n
+point 15 0
+run 2 region:13:15
+gives * H\n- item\n #+name: b\n #+begin_src probe-tabs\n\tx)\n (a\nz\n    (x (y\n(defun f ()\n\t(\n #+end_src\nafter\n#+begin_src probe\n  (\n  )\n  (a\n    (a b)\n    c ;; d\n    \n#+end_src\nafter\n
+point 15 0
+doc text\n #+name: b\n #+begin_src probe\n\t))\n #+end_src\nafter\n
+run 0 region:4:8
+gives text\n #+name: b\n #+begin_src probe\n ))\n #+end_src\n after\n
+point 6 0
+run 2 region:4:8
+gives text\n #+name: b\n #+begin_src probe\n   ))\n #+end_src\n after\n
+point 6 0
+doc * H\n- item\n    #+begin_src probe-tabs\n      b)\n\t(\n    #+end_src\nafter\n
+run 0 tab:4 region:1:8
+gives * H\n- item\n  #+begin_src probe-tabs\n  b)\n  (\n  #+end_src\nafter\n
+point 7 0
+run 2 tab:4 region:1:8
+gives * H\n- item\n  #+begin_src probe-tabs\n    b)\n    (\n  #+end_src\nafter\n
+point 7 0
+doc * H\n#+begin_src probe\nx)\n      z\n    )\n\t  x)\n      (a b)\n#+end_src\n#+begin_src probe-tabs\n\n#+end_src\n\n
+run 0 region:4:12
+gives * H\n#+begin_src probe\nx)\nz\n)\nx)\n(a b)\n      #+end_src\n#+begin_src probe-tabs\n\n#+end_src\n\n
+point 12 0
+run 2 region:4:12
+gives * H\n#+begin_src probe\n  x)\n  z\n  )\n  x)\n  (a b)\n      #+end_src\n#+begin_src probe-tabs\n\n#+end_src\n\n
+point 12 0
+doc text\n#+begin_src probe -i\n  )\n\n#+end_src\n    #+begin_src PROBE\n      x)\n        z\n  )\n      z\n\t  )\n\n    #+end_src\n
+run 0 tab:8 region:9:11
+gives text\n#+begin_src probe -i\n  )\n\n#+end_src\n    #+begin_src PROBE\n    x)\n    z\n    )\n    z\n    )\n\n    #+end_src\n
+point 11 0
+run 2 tab:8 region:9:11
+gives text\n#+begin_src probe -i\n  )\n\n#+end_src\n    #+begin_src PROBE\n      x)\n      z\n      )\n      z\n      )\n\n    #+end_src\n
+point 11 0
+doc * H\n#+begin_src probe\n        (a\n      ))\n#+end_src\n\n
+run 0 tab:2 region:2:8
+gives * H\n#+begin_src probe\n(a\n))\n#+end_src\n\n
+point 6 0
+run 2 tab:2 region:2:8
+gives * H\n#+begin_src probe\n  (a\n  ))\n#+end_src\n\n
+point 6 0
+doc * H\n- item\n #+name: b\n    #+begin_src PROBE\n\t(a b)\n  (defun f ()\n    #+end_src\n\n #+begin_src PROBE\n \nz\n #+end_src\n\n
+run 0 tab:4 region:7:9
+gives * H\n- item\n #+name: b\n    #+begin_src PROBE\n (a b)\n  (defun f ()\n    #+end_src\n\n #+begin_src PROBE\n \nz\n #+end_src\n\n
+point 9 0
+run 2 tab:4 region:7:9
+gives * H\n- item\n #+name: b\n    #+begin_src PROBE\n   (a b)\n   (defun f ()\n    #+end_src\n\n #+begin_src PROBE\n \nz\n #+end_src\n\n
+point 9 0
+doc #+begin_src probe\n      \n        b)\n))\n  b)\n#+end_src\n#+begin_src probe\n        \n#+end_src\n
+run 0 region:8:10
+gives #+begin_src probe\n      \n        b)\n))\n  b)\n#+end_src\n#+begin_src probe\n\n#+end_src\n
+point 9 0
+run 2 region:8:10
+gives #+begin_src probe\n      \n        b)\n))\n  b)\n#+end_src\n#+begin_src probe\n\n#+end_src\n
+point 9 0
+doc * H\n#+begin_src probe -i\n        ))\n\t  (a\n#+end_src\n\n  #+name: b\n#+begin_src probe\n  (a\nc ;; d\n#+end_src\nafter\n
+run 0 region:11:12
+gives * H\n#+begin_src probe -i\n        ))\n\t  (a\n#+end_src\n\n  #+name: b\n#+begin_src probe\n  (a\nc ;; d\n#+end_src\n  after\n
+point 12 0
+run 2 region:11:12
+gives * H\n#+begin_src probe -i\n        ))\n\t  (a\n#+end_src\n\n  #+name: b\n#+begin_src probe\n  (a\nc ;; d\n#+end_src\n  after\n
+point 12 0
+doc * H\n#+begin_src probe-tabs\nx)\n#+end_src\n
+run 0 tab:2 region:0:5
+gives * H\n#+begin_src probe-tabs\nx)\n#+end_src\n
+point 4 0
+run 2 tab:2 region:0:5
+gives * H\n#+begin_src probe-tabs\n  x)\n#+end_src\n
+point 4 0
+doc - item\n#+begin_src probe\n  x)\n#+end_src\n\n
+run 0 tab:2 region:5:6
+gives - item\n#+begin_src probe\nx)\n#+end_src\n\n
+point 5 0
+run 2 tab:2 region:5:6
+gives - item\n#+begin_src probe\n  x)\n#+end_src\n\n
+point 5 0
+doc #+begin_src probe\n (defun f ()\n#+end_src\n#+name: b\n#+begin_src probe\n    (a\n      (defun f ()\n        (x (y\n#+end_src\n\n
+run 0 region:6:12
+gives #+begin_src probe\n (defun f ()\n#+end_src\n#+name: b\n#+begin_src probe\n(a\n  (defun f ()\n    (x (y\n    #+end_src\n\n
+point 10 0
+run 2 region:6:12
+gives #+begin_src probe\n (defun f ()\n#+end_src\n#+name: b\n#+begin_src probe\n  (a\n    (defun f ()\n      (x (y\n    #+end_src\n\n
+point 10 0
+doc - item\n #+begin_src probe -i\n(a b)\n\tb)\n      (defun f ()\n #+end_src\n\n  #+begin_src PROBE\n        x)\n        b)\n  #+end_src\n
+run 0 tab:9 region:5:7
+gives - item\n #+begin_src probe -i\n(a b)\nb)\n(defun f ()\n #+end_src\n\n  #+begin_src PROBE\n        x)\n        b)\n  #+end_src\n
+point 7 0
+run 2 tab:9 region:5:7
+gives - item\n #+begin_src probe -i\n(a b)\nb)\n(defun f ()\n #+end_src\n\n  #+begin_src PROBE\n        x)\n        b)\n  #+end_src\n
+point 7 0
+doc - item\n#+begin_src probe\n        (\n      \n  \n#+end_src\n#+begin_src probe -i\n      )\n\t  b)\n#+end_src\nafter\n
+run 0 region:7:10
+gives - item\n#+begin_src probe\n        (\n      \n  \n#+end_src\n#+begin_src probe -i\n)\nb)\n#+end_src\nafter\n
+point 10 0
+run 2 region:7:10
+gives - item\n#+begin_src probe\n        (\n      \n  \n#+end_src\n#+begin_src probe -i\n)\nb)\n#+end_src\nafter\n
+point 10 0
+doc - item\n#+begin_src probe\n(\n)\n    ))\n))\n#+end_src\n#+name: b\n#+begin_src probe\n        z\n\n        \n    ))\n    (x (y\n#+end_src\nafter\n
+run 0 region:3:15
+gives - item\n#+begin_src probe\n(\n)\n))\n))\n#+end_src\n#+name: b\n#+begin_src probe\nz\n\n\n))\n(x (y\n#+end_src\nafter\n
+point 15 0
+run 2 region:3:15
+gives - item\n#+begin_src probe\n  (\n  )\n  ))\n  ))\n#+end_src\n#+name: b\n#+begin_src probe\n  z\n\n\n  ))\n  (x (y\n#+end_src\nafter\n
+point 15 0
+doc - item\n#+name: b\n    #+begin_src probe\n      \n      z\n        \n\n\t))\n    #+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n\t(x (y\n    x)\n)\n      (a\n  \n  (\n#+end_src\nafter\n
+run 0 region:13:17
+gives - item\n#+name: b\n    #+begin_src probe\n      \n      z\n        \n\n\t))\n    #+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n(x (y\n    x)\n)\n(a\n  \n  (\n#+end_src\nafter\n
+point 17 0
+run 2 region:13:17
+gives - item\n#+name: b\n    #+begin_src probe\n      \n      z\n        \n\n\t))\n    #+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n(x (y\n    x)\n)\n(a\n  \n  (\n#+end_src\nafter\n
+point 17 0
+doc text\n  #+begin_src probe-tabs\n\n(a b)\n      (x (y\n      b)\n \n\n  #+end_src\nafter\n
+run 0 tab:5 region:3:5
+gives text\n  #+begin_src probe-tabs\n\n  (a b)\n  (x (y\n      b)\n    \n\n  #+end_src\nafter\n
+point 5 0
+run 2 tab:5 region:3:5
+gives text\n  #+begin_src probe-tabs\n\n    (a b)\n    (x (y\n        b)\n      \n\n  #+end_src\nafter\n
+point 5 0
+doc   #+begin_src probe\n    c ;; d\n\tc ;; d\n  #+end_src\n    #+begin_src probe\n      )\nb)\n\t  \n    (\n )\n    #+end_src\n\n
+run 0 region:7:8
+gives   #+begin_src probe\n    c ;; d\n\tc ;; d\n  #+end_src\n    #+begin_src probe\n      )\nb)\n\t  \n    (\n )\n    #+end_src\n\n
+point 8 0
+run 2 region:7:8
+gives   #+begin_src probe\n    c ;; d\n\tc ;; d\n  #+end_src\n    #+begin_src probe\n      )\nb)\n\t  \n    (\n )\n    #+end_src\n\n
+point 8 0
+doc text\n#+name: b\n#+begin_src probe\n b)\n(a b)\n\t  b)\n#+end_src\nafter\n    #+begin_src probe-tabs\n (x (y\n        z\n    #+end_src\n
+run 0 region:9:11
+gives text\n#+name: b\n#+begin_src probe\n b)\n(a b)\n\t  b)\n#+end_src\nafter\n    #+begin_src probe-tabs\n    (x (y\n        z\n    #+end_src\n
+point 11 0
+run 2 region:9:11
+gives text\n#+name: b\n#+begin_src probe\n b)\n(a b)\n\t  b)\n#+end_src\nafter\n    #+begin_src probe-tabs\n      (x (y\n          z\n    #+end_src\n
+point 11 0
+doc * H\n    #+begin_src probe\n\t  (\n\n  b)\n    #+end_src\n
+run 0 tab:3 region:3:5
+gives * H\n    #+begin_src probe\n    (\n      \n      b)\n    #+end_src\n
+point 5 0
+run 2 tab:3 region:3:5
+gives * H\n    #+begin_src probe\n      (\n        \n        b)\n    #+end_src\n
+point 5 0
+doc text\n    #+begin_src probe\n \n    #+end_src\n\n    #+begin_src probe -i\n        (a b)\n    #+end_src\nafter\n
+run 0 region:0:3
+gives text\n#+begin_src probe\n\n    #+end_src\n\n    #+begin_src probe -i\n        (a b)\n    #+end_src\nafter\n
+point 3 0
+run 2 region:0:3
+gives text\n#+begin_src probe\n\n    #+end_src\n\n    #+begin_src probe -i\n        (a b)\n    #+end_src\nafter\n
+point 3 0
+doc * H\n#+begin_src probe -i\n  z\n\t  (a\n#+end_src\n\n#+name: b\n#+begin_src probe\n      ))\n(x (y\n        c ;; d\n c ;; d\n#+end_src\n\n
+run 0 tab:11 region:1:7
+gives * H\n#+begin_src probe -i\nz\n(a\n#+end_src\n\n#+name: b\n#+begin_src probe\n      ))\n(x (y\n        c ;; d\nc ;; d\n#+end_src\n\n
+point 7 0
+run 2 tab:11 region:1:7
+gives * H\n#+begin_src probe -i\nz\n(a\n#+end_src\n\n#+name: b\n#+begin_src probe\n        ))\n  (x (y\n          c ;; d\n  c ;; d\n#+end_src\n\n
+point 7 0
+doc #+begin_src probe\n  )\n\t(defun f ()\n    (x (y\n  (x (y\n      \n        (a\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n)\n(x (y\n (a\n\t\n (x (y\n#+end_src\n\n
+run 0 region:16:20
+gives #+begin_src probe\n  )\n\t(defun f ()\n    (x (y\n  (x (y\n      \n        (a\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n)\n(x (y\n(a\n  \n  (x (y\n #+end_src\n\n
+point 19 0
+run 2 region:16:20
+gives #+begin_src probe\n  )\n\t(defun f ()\n    (x (y\n  (x (y\n      \n        (a\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n)\n(x (y\n(a\n  \n  (x (y\n #+end_src\n\n
+point 19 0
+doc #+begin_src probe-tabs\n (defun f ()\n        )\n  c ;; d\n#+end_src\n\n
+run 0 region:4:7
+gives #+begin_src probe-tabs\n(defun f ()\n)\nc ;; d\n#+end_src\n\n
+point 6 0
+run 2 region:4:7
+gives #+begin_src probe-tabs\n  (defun f ()\n  )\n  c ;; d\n#+end_src\n\n
+point 6 0
+doc * H\n  #+begin_src probe\n    \n(a b)\n        x)\n\t(a\n  #+end_src\n
+run 0 tab:3 region:7:9
+gives * H\n  #+begin_src probe\n    \n  (a b)\n        x)\n        (a\n  #+end_src\n
+point 7 0
+run 2 tab:3 region:7:9
+gives * H\n  #+begin_src probe\n\n    (a b)\n        x)\n        (a\n  #+end_src\n
+point 7 0
+doc text\n #+begin_src probe\n\t  (\n    \n\t  (defun f ()\n(\n        \nz\n #+end_src\nafter\n  #+begin_src probe\n  (a\n  #+end_src\n\n
+run 0 region:12:13
+gives text\n #+begin_src probe\n\t  (\n    \n\t  (defun f ()\n(\n        \nz\n #+end_src\nafter\n  #+begin_src probe\n  (a\n  #+end_src\n\n
+point 13 0
+run 2 region:12:13
+gives text\n #+begin_src probe\n\t  (\n    \n\t  (defun f ()\n(\n        \nz\n #+end_src\nafter\n  #+begin_src probe\n    (a\n  #+end_src\n\n
+point 13 0
+doc - item\n #+begin_src probe-tabs\n(defun f ()\n  (defun f ()\n #+end_src\n\n#+begin_src PROBE\nz\n#+end_src\nafter\n
+run 0 tab:7 region:2:9
+gives  - item\n   #+begin_src probe-tabs\n   (defun f ()\n     (defun f ()\n   #+end_src\n\n #+begin_src PROBE\n z\n #+end_src\nafter\n
+point 9 0
+run 2 tab:7 region:2:9
+gives  - item\n   #+begin_src probe-tabs\n     (defun f ()\n       (defun f ()\n   #+end_src\n\n #+begin_src PROBE\n   z\n #+end_src\nafter\n
+point 9 0
+doc  #+name: b\n#+begin_src PROBE\n x)\n\t(defun f ()\n#+end_src\nafter\n
+run 0 region:6:7
+gives  #+name: b\n#+begin_src PROBE\n x)\n\t(defun f ()\n#+end_src\nafter\n
+point 6 0
+run 2 region:6:7
+gives  #+name: b\n#+begin_src PROBE\n x)\n\t(defun f ()\n#+end_src\nafter\n
+point 6 0
+doc * H\n- item\n#+begin_src probe -i\n z\n)\n  x)\n  )\n (x (y\n      z\n#+end_src\nafter\n#+begin_src probe\n\t  (a b)\n\t  x)\n(x (y\n\t  \n    )\n#+end_src\n
+run 0 tab:13 region:10:19
+gives * H\n- item\n#+begin_src probe -i\n z\n)\n  x)\n  )\n (x (y\n      z\n#+end_src\nafter\n#+begin_src probe\n(a b)\nx)\n(x (y\n  \n)\n#+end_src\n
+point 18 0
+run 2 tab:13 region:10:19
+gives * H\n- item\n#+begin_src probe -i\n z\n)\n  x)\n  )\n (x (y\n      z\n#+end_src\nafter\n#+begin_src probe\n  (a b)\n  x)\n  (x (y\n    \n  )\n#+end_src\n
+point 18 0
+doc - item\n#+begin_src probe\n (x (y\n  z\n\tz\n      x)\n#+end_src\n#+begin_src probe -i\n x)\n (a\n  (x (y\n))\n#+end_src\n
+run 0 tab:4 region:5:8
+gives - item\n#+begin_src probe\n(x (y\n    z\n    z\n    x)\n    #+end_src\n#+begin_src probe -i\n x)\n (a\n  (x (y\n))\n#+end_src\n
+point 8 0
+run 2 tab:4 region:5:8
+gives - item\n#+begin_src probe\n  (x (y\n      z\n      z\n      x)\n      #+end_src\n#+begin_src probe -i\n x)\n (a\n  (x (y\n))\n#+end_src\n
+point 8 0
+doc * H\n- item\n#+begin_src probe -i\n  (a b)\n#+end_src\nafter\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\n
+run 0 tab:3 region:2:3
+gives * H\n- item\n#+begin_src probe -i\n(a b)\n#+end_src\nafter\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\n
+point 3 0
+run 2 tab:3 region:2:3
+gives * H\n- item\n#+begin_src probe -i\n(a b)\n#+end_src\nafter\n #+begin_src probe-tabs\n(defun f ()\n #+end_src\n
+point 3 0
+doc #+begin_src probe\nz\n\t  x)\n\tz\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n        (x (y\n#+end_src\nafter\n
+run 0 region:2:6
+gives #+begin_src probe\nz\nx)\nz\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n        (x (y\n#+end_src\nafter\n
+point 6 0
+run 2 region:2:6
+gives #+begin_src probe\n  z\n  x)\n  z\n#+end_src\nafter\n  #+name: b\n#+begin_src probe -i\n)\n        (x (y\n#+end_src\nafter\n
+point 6 0
+doc * H\n- item\n    #+begin_src probe-tabs\nz\n    (a b)\n \n  (x (y\n c ;; d\n    #+end_src\n
+run 0 region:1:7
+gives * H\n- item\n  #+begin_src probe-tabs\n  z\n  (a b)\n\n  (x (y\n      c ;; d\n    #+end_src\n
+point 7 0
+run 2 region:1:7
+gives * H\n- item\n  #+begin_src probe-tabs\n    z\n    (a b)\n\n    (x (y\n        c ;; d\n    #+end_src\n
+point 7 0
+doc * H\n  #+begin_src PROBE\n        (x (y\n(a b)\n        (a b)\nx)\n  #+end_src\n\n  #+name: b\n#+begin_src probe\n      b)\n      (a\n(a b)\n        ))\nc ;; d\n    \n#+end_src\n\n
+run 0 region:15:18
+gives * H\n  #+begin_src PROBE\n        (x (y\n(a b)\n        (a b)\nx)\n  #+end_src\n\n  #+name: b\n#+begin_src probe\n  b)\n  (a\n  (a b)\n  ))\n  c ;; d\n\n  #+end_src\n\n
+point 18 0
+run 2 region:15:18
+gives * H\n  #+begin_src PROBE\n        (x (y\n(a b)\n        (a b)\nx)\n  #+end_src\n\n  #+name: b\n#+begin_src probe\n    b)\n    (a\n    (a b)\n    ))\n    c ;; d\n\n  #+end_src\n\n
+point 18 0
+doc * H\n  #+begin_src probe\n(defun f ()\n(a\n\n      c ;; d\n        c ;; d\n )\n  #+end_src\n\n#+begin_src PROBE\n)\n    ))\n#+end_src\n
+run 0 region:14:16
+gives * H\n  #+begin_src probe\n(defun f ()\n(a\n\n      c ;; d\n        c ;; d\n )\n  #+end_src\n\n#+begin_src PROBE\n)\n    ))\n#+end_src\n
+point 14 0
+run 2 region:14:16
+gives * H\n  #+begin_src probe\n(defun f ()\n(a\n\n      c ;; d\n        c ;; d\n )\n  #+end_src\n\n#+begin_src PROBE\n)\n    ))\n#+end_src\n
+point 14 0
+doc * H\n#+begin_src probe -i\n\t(a\n        )\n\n (\n\t  (\n#+end_src\n\n#+begin_src probe\n\t(a b)\n (\n\t(x (y\n(defun f ()\n  \n#+end_src\n
+run 0 region:6:16
+gives * H\n#+begin_src probe -i\n(a\n)\n\n(\n  (\n #+end_src\n\n#+begin_src probe\n(a b)\n(\n  (x (y\n      (defun f ()\n        \n#+end_src\n
+point 16 0
+run 2 region:6:16
+gives * H\n#+begin_src probe -i\n(a\n)\n\n(\n  (\n #+end_src\n\n#+begin_src probe\n  (a b)\n  (\n    (x (y\n        (defun f ()\n          \n#+end_src\n
+point 16 0
+doc text\n#+name: b\n#+begin_src probe -i\n(a b)\n(x (y\nc ;; d\nz\n#+end_src\nafter\n    #+begin_src PROBE\n      ))\n\n        (a\n    (a b)\n )\n        ))\n    #+end_src\n\n
+run 0 tab:6 region:15:17
+gives text\n#+name: b\n#+begin_src probe -i\n(a b)\n(x (y\nc ;; d\n    z\n#+end_src\nafter\n    #+begin_src PROBE\n    ))\n\n    (a\n    (a b)\n    )\n    ))\n #+end_src\n\n
+point 17 0
+run 2 tab:6 region:15:17
+gives text\n#+name: b\n#+begin_src probe -i\n(a b)\n(x (y\nc ;; d\n    z\n#+end_src\nafter\n    #+begin_src PROBE\n      ))\n\n      (a\n      (a b)\n      )\n      ))\n #+end_src\n\n
+point 17 0
+doc text\n #+begin_src probe -i\n\t  )\n #+end_src\n
+run 0 region:4:6
+gives text\n #+begin_src probe -i\n\t  )\n #+end_src\n
+point 4 0
+run 2 region:4:6
+gives text\n #+begin_src probe -i\n\t  )\n #+end_src\n
+point 4 0
+doc - item\n #+name: b\n#+begin_src probe -i\nb)\n        x)\n    )\n    c ;; d\n#+end_src\nafter\n#+begin_src probe\n \n      x)\nb)\n        b)\nb)\n  c ;; d\n#+end_src\n\n
+run 0 region:2:10
+gives - item\n #+name: b\n#+begin_src probe -i\nb)\nx)\n)\nc ;; d\n#+end_src\nafter\n#+begin_src probe\n \n      x)\nb)\n        b)\nb)\n  c ;; d\n#+end_src\n\n
+point 10 0
+run 2 region:2:10
+gives - item\n #+name: b\n#+begin_src probe -i\nb)\nx)\n)\nc ;; d\n#+end_src\nafter\n#+begin_src probe\n \n      x)\nb)\n        b)\nb)\n  c ;; d\n#+end_src\n\n
+point 10 0
+doc text\n#+begin_src probe-tabs\n\t  \n \n      (x (y\n      (a\n  c ;; d\n#+end_src\n
+run 0 tab:6 region:1:5
+gives text\n#+begin_src probe-tabs\n\n\n(x (y\n    (a\n      c ;; d\n#+end_src\n
+point 5 0
+run 2 tab:6 region:1:5
+gives text\n#+begin_src probe-tabs\n\n\n  (x (y\n      (a\n        c ;; d\n#+end_src\n
+point 5 0
+doc - item\n #+begin_src probe -i\nx)\nz\n  (a\n #+end_src\n #+begin_src probe-tabs\n      c ;; d\n(a b)\n      (defun f ()\n        ))\n #+end_src\n
+run 0 region:9:14
+gives - item\n #+begin_src probe -i\nx)\nz\n  (a\n #+end_src\n #+begin_src probe-tabs\n c ;; d\n (a b)\n (defun f ()\n ))\n#+end_src\n
+point 12 0
+run 2 region:9:14
+gives - item\n #+begin_src probe -i\nx)\nz\n  (a\n #+end_src\n #+begin_src probe-tabs\n   c ;; d\n   (a b)\n   (defun f ()\n   ))\n#+end_src\n
+point 12 0
+doc text\n#+name: b\n#+begin_src PROBE\n(defun f ()\n\t  )\n        b)\nc ;; d\n(defun f ()\n  b)\n#+end_src\n  #+begin_src PROBE\n\t  \n    (x (y\n (a\n        (\n      (a\n  #+end_src\n
+run 0 region:12:17
+gives text\n#+name: b\n#+begin_src PROBE\n(defun f ()\n\t  )\n        b)\nc ;; d\n(defun f ()\n  b)\n#+end_src\n  #+begin_src PROBE\n\n  (x (y\n  (a\n  (\n  (a\n  #+end_src\n
+point 17 0
+run 2 region:12:17
+gives text\n#+name: b\n#+begin_src PROBE\n(defun f ()\n\t  )\n        b)\nc ;; d\n(defun f ()\n  b)\n#+end_src\n  #+begin_src PROBE\n\n    (x (y\n    (a\n    (\n    (a\n  #+end_src\n
+point 17 0
+doc * H\n- item\n #+begin_src probe-tabs\n)\n #+end_src\n
+run 0 region:4:5
+gives * H\n- item\n #+begin_src probe-tabs\n )\n #+end_src\n
+point 5 0
+run 2 region:4:5
+gives * H\n- item\n #+begin_src probe-tabs\n   )\n #+end_src\n
+point 5 0
+doc * H\n- item\n#+begin_src probe\n\t)\n\tc ;; d\n      z\n)\n#+end_src\n #+begin_src probe-tabs\n    )\n #+end_src\n\n
+run 0 tab:5 region:9:14
+gives * H\n- item\n#+begin_src probe\n\t)\n\tc ;; d\nz\n)\n#+end_src\n #+begin_src probe-tabs\n )\n #+end_src\n\n
+point 12 0
+run 2 tab:5 region:9:14
+gives * H\n- item\n#+begin_src probe\n  \t)\n  \tc ;; d\n  z\n  )\n#+end_src\n #+begin_src probe-tabs\n   )\n #+end_src\n\n
+point 12 0
+doc - item\n#+begin_src probe-tabs\n\t  (a b)\n      (a\n ))\n#+end_src\n#+begin_src probe -i\n\t  c ;; d\n#+end_src\n\n
+run 0 tab:7 region:6:11
+gives - item\n#+begin_src probe-tabs\n\t  (a b)\n      (a\n ))\n#+end_src\n#+begin_src probe -i\nc ;; d\n#+end_src\n\n
+point 10 0
+run 2 tab:7 region:6:11
+gives - item\n#+begin_src probe-tabs\n\t  (a b)\n      (a\n ))\n#+end_src\n#+begin_src probe -i\nc ;; d\n#+end_src\n\n
+point 10 0
+doc * H\n- item\n  #+begin_src probe\n  (\n  #+end_src\n
+run 0 region:2:3
+gives * H\n- item\n  #+begin_src probe\n  (\n  #+end_src\n
+point 3 0
+run 2 region:2:3
+gives * H\n- item\n  #+begin_src probe\n  (\n  #+end_src\n
+point 3 0
+doc - item\n  #+name: b\n#+begin_src PROBE\n\t(defun f ()\n#+end_src\n\n#+begin_src PROBE\n  (x (y\n#+end_src\n
+run 0 region:8:9
+gives - item\n  #+name: b\n#+begin_src PROBE\n\t(defun f ()\n#+end_src\n\n#+begin_src PROBE\n(x (y\n#+end_src\n
+point 9 0
+run 2 region:8:9
+gives - item\n  #+name: b\n#+begin_src PROBE\n\t(defun f ()\n#+end_src\n\n#+begin_src PROBE\n  (x (y\n#+end_src\n
+point 9 0
+doc  #+begin_src probe\nx)\n\t(a\n \n\t  z\n\t(a b)\n    (a\n #+end_src\nafter\n
+run 0 region:0:5
+gives #+begin_src probe\nx)\n(a\n\nz\n(a b)\n(a\n #+end_src\nafter\n
+point 5 0
+run 2 region:0:5
+gives #+begin_src probe\n  x)\n  (a\n\n  z\n  (a b)\n  (a\n #+end_src\nafter\n
+point 5 0
+doc - item\n#+begin_src probe\n        (defun f ()\n (x (y\nx)\n#+end_src\n\n  #+name: b\n  #+begin_src probe\n        \n      b)\n  #+end_src\n\n
+run 0 region:4:9
+gives - item\n#+begin_src probe\n(defun f ()\n  (x (y\n      x)\n #+end_src\n\n#+name: b\n#+begin_src probe\n        \n      b)\n  #+end_src\n\n
+point 9 0
+run 2 region:4:9
+gives - item\n#+begin_src probe\n  (defun f ()\n    (x (y\n        x)\n #+end_src\n\n#+name: b\n#+begin_src probe\n        \n      b)\n  #+end_src\n\n
+point 9 0
+doc   #+begin_src probe\n    z\n        \n  #+end_src\n\n
+run 0 tab:1 region:4:6
+gives   #+begin_src probe\n  z\n        \n  #+end_src\n\n
+point 5 0
+run 2 tab:1 region:4:6
+gives   #+begin_src probe\n    z\n        \n  #+end_src\n\n
+point 5 0
+doc text\n    #+begin_src PROBE\n\t  \n\t  (defun f ()\n )\n  (a\n))\n(a b)\n    #+end_src\n\n#+begin_src probe -i\n \n    (a b)\n  \n#+end_src\n
+run 0 region:4:7
+gives text\n    #+begin_src PROBE\n\n    (defun f ()\n    )\n    (a\n    ))\n    (a b)\n    #+end_src\n\n#+begin_src probe -i\n \n    (a b)\n  \n#+end_src\n
+point 7 0
+run 2 region:4:7
+gives text\n    #+begin_src PROBE\n\n      (defun f ()\n      )\n      (a\n      ))\n      (a b)\n    #+end_src\n\n#+begin_src probe -i\n \n    (a b)\n  \n#+end_src\n
+point 7 0
+doc - item\n#+begin_src probe-tabs\n\t(x (y\n#+end_src\n  #+begin_src probe-tabs\n (a\n\t  b)\n    ))\n    (a b)\n\t  (a\n  #+end_src\n
+run 0 tab:6 region:3:10
+gives - item\n#+begin_src probe-tabs\n(x (y\n#+end_src\n#+begin_src probe-tabs\n(a\n  b)\n))\n(a b)\n(a\n  #+end_src\n
+point 10 0
+run 2 tab:6 region:3:10
+gives - item\n#+begin_src probe-tabs\n  (x (y\n#+end_src\n#+begin_src probe-tabs\n  (a\n    b)\n  ))\n  (a b)\n  (a\n  #+end_src\n
+point 10 0
+doc  #+begin_src PROBE\n(x (y\n (x (y\n        ))\n #+end_src\n\n
+run 0 region:2:4
+gives  #+begin_src PROBE\n (x (y\n (x (y\n ))\n #+end_src\n\n
+point 4 0
+run 2 region:2:4
+gives  #+begin_src PROBE\n   (x (y\n   (x (y\n   ))\n #+end_src\n\n
+point 4 0
+doc - item\n#+name: b\n#+begin_src PROBE\n        (\n))\n\t  \n#+end_src\nafter\n
+run 0 region:6:8
+gives - item\n#+name: b\n#+begin_src PROBE\n(\n))\n\n#+end_src\nafter\n
+point 8 0
+run 2 region:6:8
+gives - item\n#+name: b\n#+begin_src PROBE\n  (\n  ))\n\n#+end_src\nafter\n
+point 8 0
+doc - item\n    #+begin_src probe\n        (\n(a\n(defun f ()\n\t)\n  ))\n(\n    #+end_src\n
+run 0 tab:7 region:4:7
+gives - item\n    #+begin_src probe\n    (\n      (a\n        (defun f ()\n        )\n      ))\n    (\n    #+end_src\n
+point 7 0
+run 2 tab:7 region:4:7
+gives - item\n    #+begin_src probe\n      (\n        (a\n          (defun f ()\n          )\n        ))\n      (\n    #+end_src\n
+point 7 0
+doc     #+begin_src probe -i\n        (x (y\n    #+end_src\n\n#+begin_src probe\n    z\n\t  x)\n (\n\t  b)\n))\n      \n#+end_src\n
+run 0 region:8:10
+gives     #+begin_src probe -i\n        (x (y\n    #+end_src\n\n#+begin_src probe\nz\nx)\n(\nb)\n))\n\n#+end_src\n
+point 10 0
+run 2 region:8:10
+gives     #+begin_src probe -i\n        (x (y\n    #+end_src\n\n#+begin_src probe\n  z\n  x)\n  (\n  b)\n  ))\n\n#+end_src\n
+point 10 0
+doc * H\n- item\n  #+begin_src probe\n  (x (y\nc ;; d\n  #+end_src\n#+name: b\n #+begin_src PROBE\n        b)\n      ))\n\tb)\n(\n(\n #+end_src\n\n
+run 0 region:4:17
+gives * H\n- item\n  #+begin_src probe\n  (x (y\n      c ;; d\n  #+end_src\n#+name: b\n#+begin_src PROBE\nb)\n))\nb)\n(\n(\n#+end_src\n\n
+point 15 0
+run 2 region:4:17
+gives * H\n- item\n  #+begin_src probe\n    (x (y\n        c ;; d\n  #+end_src\n#+name: b\n#+begin_src PROBE\n  b)\n  ))\n  b)\n  (\n  (\n#+end_src\n\n
+point 15 0
+doc - item\n#+begin_src probe\n ))\nc ;; d\n(a\n(x (y\n#+end_src\nafter\n  #+begin_src probe\n        \n  c ;; d\n  #+end_src\n
+run 0 region:12:13
+gives - item\n#+begin_src probe\n ))\nc ;; d\n(a\n(x (y\n#+end_src\nafter\n  #+begin_src probe\n        \n  c ;; d\n  #+end_src\n
+point 12 0
+run 2 region:12:13
+gives - item\n#+begin_src probe\n ))\nc ;; d\n(a\n(x (y\n#+end_src\nafter\n  #+begin_src probe\n        \n  c ;; d\n  #+end_src\n
+point 12 0
+doc text\n#+begin_src probe -i\n        z\n#+end_src\n\n  #+name: b\n#+begin_src probe\n\n(a\n(defun f ()\n#+end_src\nafter\n
+run 0 region:7:9
+gives text\n#+begin_src probe -i\n        z\n#+end_src\n\n  #+name: b\n#+begin_src probe\n\n  (a\n    (defun f ()\n#+end_src\nafter\n
+point 9 0
+run 2 region:7:9
+gives text\n#+begin_src probe -i\n        z\n#+end_src\n\n  #+name: b\n#+begin_src probe\n\n    (a\n      (defun f ()\n#+end_src\nafter\n
+point 9 0
+doc * H\n#+begin_src probe -i\n\t  (defun f ()\n\n      )\n      (a b)\n\t  ))\n#+end_src\n\n
+run 0 region:0:11
+gives * H\n#+begin_src probe -i\n(defun f ()\n\n)\n(a b)\n))\n#+end_src\n\n
+point 9 0
+run 2 region:0:11
+gives * H\n#+begin_src probe -i\n(defun f ()\n\n)\n(a b)\n))\n#+end_src\n\n
+point 9 0
+doc - item\n#+begin_src probe\n\t\n      \nz\n    b)\n    )\n    (a b)\n#+end_src\n\n
+run 0 region:2:8
+gives - item\n#+begin_src probe\n\n\nz\nb)\n)\n(a b)\n#+end_src\n\n
+point 8 0
+run 2 region:2:8
+gives - item\n#+begin_src probe\n\n\n  z\n  b)\n  )\n  (a b)\n#+end_src\n\n
+point 8 0
+doc - item\n #+begin_src PROBE\nx)\n      ))\n))\n #+end_src\n\n
+run 0 region:2:3
+gives - item\n #+begin_src PROBE\n x)\n ))\n ))\n #+end_src\n\n
+point 3 0
+run 2 region:2:3
+gives - item\n #+begin_src PROBE\n   x)\n   ))\n   ))\n #+end_src\n\n
+point 2 0
+doc text\n #+begin_src probe-tabs\n      )\n    (defun f ()\n\n\t  ))\n(a b)\n #+end_src\nafter\n#+begin_src PROBE\n\n  c ;; d\n        c ;; d\n#+end_src\nafter\n
+run 0 region:14:16
+gives text\n #+begin_src probe-tabs\n      )\n    (defun f ()\n\n\t  ))\n(a b)\n #+end_src\nafter\n#+begin_src PROBE\n\n  c ;; d\n        c ;; d\n#+end_src\nafter\n
+point 15 0
+run 2 region:14:16
+gives text\n #+begin_src probe-tabs\n      )\n    (defun f ()\n\n\t  ))\n(a b)\n #+end_src\nafter\n#+begin_src PROBE\n\n  c ;; d\n        c ;; d\n#+end_src\nafter\n
+point 15 0
+doc * H\n- item\n  #+begin_src probe\n\t  )\n        (x (y\n    )\n  x)\n        \n  #+end_src\n\n#+begin_src probe -i\n      (x (y\n\t  x)\n        (x (y\n  x)\n      )\n#+end_src\nafter\n
+run 0 region:8:11
+gives * H\n  - item\n    #+begin_src probe\n    )\n    (x (y\n    )\n    x)\n\n    #+end_src\n\n  #+begin_src probe -i\n      (x (y\n\t  x)\n        (x (y\n  x)\n      )\n#+end_src\nafter\n
+point 11 0
+run 2 region:8:11
+gives * H\n  - item\n    #+begin_src probe\n      )\n      (x (y\n      )\n      x)\n\n    #+end_src\n\n  #+begin_src probe -i\n      (x (y\n\t  x)\n        (x (y\n  x)\n      )\n#+end_src\nafter\n
+point 11 0
+doc - item\n#+begin_src PROBE\n(defun f ()\n  (\n)\n\t  (a b)\n(\n\t(a\n#+end_src\n #+begin_src probe -i\n))\n  (x (y\n  \nb)\n        \n\n #+end_src\nafter\n
+run 0 region:18:19
+gives - item\n#+begin_src PROBE\n(defun f ()\n  (\n)\n\t  (a b)\n(\n\t(a\n#+end_src\n #+begin_src probe -i\n))\n  (x (y\n  \nb)\n        \n\n #+end_src\nafter\n
+point 18 0
+run 2 region:18:19
+gives - item\n#+begin_src PROBE\n(defun f ()\n  (\n)\n\t  (a b)\n(\n\t(a\n#+end_src\n #+begin_src probe -i\n))\n  (x (y\n  \nb)\n        \n\n #+end_src\nafter\n
+point 18 0
+doc * H\n#+begin_src probe\n      \n      (a b)\n\t\n      c ;; d\n#+end_src\n\n  #+name: b\n #+begin_src probe\n\t  (a\n c ;; d\n #+end_src\nafter\n
+run 0 region:14:15
+gives * H\n#+begin_src probe\n      \n      (a b)\n\t\n      c ;; d\n#+end_src\n\n  #+name: b\n #+begin_src probe\n\t  (a\n c ;; d\n #+end_src\nafter\n
+point 14 0
+run 2 region:14:15
+gives * H\n#+begin_src probe\n      \n      (a b)\n\t\n      c ;; d\n#+end_src\n\n  #+name: b\n #+begin_src probe\n\t  (a\n c ;; d\n #+end_src\nafter\n
+point 14 0
+doc * H\n- item\n#+name: b\n #+begin_src probe-tabs\n        (defun f ()\n      c ;; d\n    (defun f ()\n #+end_src\nafter\n    #+begin_src probe\n  ))\n (defun f ()\n (defun f ()\n    #+end_src\n\n
+run 0 region:14:15
+gives * H\n- item\n#+name: b\n #+begin_src probe-tabs\n        (defun f ()\n      c ;; d\n    (defun f ()\n #+end_src\nafter\n    #+begin_src probe\n  ))\n (defun f ()\n (defun f ()\n    #+end_src\n\n
+point 15 0
+run 2 region:14:15
+gives * H\n- item\n#+name: b\n #+begin_src probe-tabs\n        (defun f ()\n      c ;; d\n    (defun f ()\n #+end_src\nafter\n    #+begin_src probe\n  ))\n (defun f ()\n (defun f ()\n    #+end_src\n\n
+point 15 0
+doc * H\n#+begin_src probe\n\t  c ;; d\nc ;; d\n#+end_src\nafter\n#+begin_src probe\n    z\n#+end_src\n\n
+run 0 region:10:12
+gives * H\n#+begin_src probe\n\t  c ;; d\nc ;; d\n#+end_src\nafter\n#+begin_src probe\n    z\n#+end_src\n\n
+point 10 0
+run 2 region:10:12
+gives * H\n#+begin_src probe\n\t  c ;; d\nc ;; d\n#+end_src\nafter\n#+begin_src probe\n    z\n#+end_src\n\n
+point 10 0
+doc * H\n- item\n #+name: b\n#+begin_src probe -i\n\tx)\n ))\n(\n#+end_src\n\n
+run 0 region:9:10
+gives * H\n- item\n #+name: b\n#+begin_src probe -i\n\tx)\n ))\n(\n#+end_src\n\n
+point 9 0
+run 2 region:9:10
+gives * H\n- item\n #+name: b\n#+begin_src probe -i\n\tx)\n ))\n(\n#+end_src\n\n
+point 9 0
+doc  #+begin_src probe\n (x (y\n \n #+end_src\nafter\n
+run 0 tab:2 region:5:7
+gives  #+begin_src probe\n (x (y\n     \n #+end_src\nafter\n
+point 5 0
+run 2 tab:2 region:5:7
+gives  #+begin_src probe\n   (x (y\n       \n #+end_src\nafter\n
+point 5 0
+doc * H\n    #+begin_src probe\n\t  z\n    (a b)\nc ;; d\n    #+end_src\nafter\n
+run 0 region:0:2
+gives * H\n#+begin_src probe\n\t  z\n    (a b)\nc ;; d\n    #+end_src\nafter\n
+point 2 0
+run 2 region:0:2
+gives * H\n#+begin_src probe\n\t  z\n    (a b)\nc ;; d\n    #+end_src\nafter\n
+point 2 0
+doc text\n#+begin_src probe-tabs\n\tz\n)\n#+end_src\n
+run 0 region:1:7
+gives text\n#+begin_src probe-tabs\nz\n)\n#+end_src\n
+point 5 0
+run 2 region:1:7
+gives text\n#+begin_src probe-tabs\n  z\n  )\n#+end_src\n
+point 5 0
+doc text\n    #+begin_src probe\n\t  (\n\t  \n      b)\n    #+end_src\n\n
+run 0 region:7:9
+gives text\n    #+begin_src probe\n\t  (\n\t  \n      b)\n    #+end_src\n\n
+point 7 0
+run 2 region:7:9
+gives text\n    #+begin_src probe\n\t  (\n\t  \n      b)\n    #+end_src\n\n
+point 7 0
+doc #+begin_src probe-tabs\n      \n  \n ))\n        \n  (x (y\n#+end_src\n\n
+run 0 region:5:7
+gives #+begin_src probe-tabs\n\n\n))\n\n(x (y\n #+end_src\n\n
+point 7 0
+run 2 region:5:7
+gives #+begin_src probe-tabs\n\n\n  ))\n\n  (x (y\n #+end_src\n\n
+point 7 0
+doc * H\n  #+begin_src probe\nb)\n    )\n    (a b)\n)\n  #+end_src\n
+run 0 region:5:6
+gives * H\n  #+begin_src probe\n  b)\n  )\n  (a b)\n  )\n  #+end_src\n
+point 6 0
+run 2 region:5:6
+gives * H\n  #+begin_src probe\n    b)\n    )\n    (a b)\n    )\n  #+end_src\n
+point 6 0
+doc * H\n#+name: b\n#+begin_src probe\n    )\n#+end_src\n #+name: b\n#+begin_src PROBE\n(defun f ()\nx)\n#+end_src\n\n
+run 0 tab:3 region:5:6
+gives * H\n#+name: b\n#+begin_src probe\n)\n#+end_src\n#+name: b\n#+begin_src PROBE\n(defun f ()\nx)\n#+end_src\n\n
+point 6 0
+run 2 tab:3 region:5:6
+gives * H\n#+name: b\n#+begin_src probe\n  )\n#+end_src\n#+name: b\n#+begin_src PROBE\n(defun f ()\nx)\n#+end_src\n\n
+point 6 0
+doc #+begin_src probe\n        x)\n    ))\n(\n\t  \n#+end_src\n    #+begin_src PROBE\n      (\n z\n\t  ))\n(a\n  c ;; d\n    b)\n    #+end_src\n
+run 0 tab:7 region:3:8
+gives #+begin_src probe\nx)\n))\n(\n\n    #+end_src\n#+begin_src PROBE\n(\nz\n))\n(a\nc ;; d\nb)\n    #+end_src\n
+point 8 0
+run 2 tab:7 region:3:8
+gives #+begin_src probe\n  x)\n  ))\n  (\n\n    #+end_src\n#+begin_src PROBE\n  (\n  z\n  ))\n  (a\n  c ;; d\n  b)\n    #+end_src\n
+point 8 0
+doc #+begin_src probe -i\n\tz\n#+end_src\n
+run 0 tab:1 region:1:4
+gives #+begin_src probe -i\nz\n#+end_src\n
+point 3 0
+run 2 tab:1 region:1:4
+gives #+begin_src probe -i\nz\n#+end_src\n
+point 3 0
+doc - item\n #+begin_src probe\n    \n    ))\n        b)\n    z\nz\n #+end_src\n
+run 0 region:4:7
+gives - item\n #+begin_src probe\n\n ))\n b)\n z\n z\n #+end_src\n
+point 7 0
+run 2 region:4:7
+gives - item\n #+begin_src probe\n\n   ))\n   b)\n   z\n   z\n #+end_src\n
+point 7 0
+doc  #+name: b\n  #+begin_src probe -i\n\t  (a\nz\n  #+end_src\n\n #+begin_src PROBE\n        b)\nc ;; d\n  )\n        \n      x)\n #+end_src\n
+run 0 region:8:14
+gives  #+name: b\n  #+begin_src probe -i\n\t  (a\nz\n  #+end_src\n\n #+begin_src PROBE\n b)\n c ;; d\n )\n\n x)\n        #+end_src\n
+point 13 0
+run 2 region:8:14
+gives  #+name: b\n  #+begin_src probe -i\n\t  (a\nz\n  #+end_src\n\n #+begin_src PROBE\n   b)\n   c ;; d\n   )\n\n   x)\n        #+end_src\n
+point 13 0
+doc     #+begin_src probe\n\t  c ;; d\n\t  (a b)\n      z\n        )\n(a\n    #+end_src\n
+run 0 region:2:8
+gives     #+begin_src probe\n    c ;; d\n    (a b)\n    z\n    )\n    (a\n          #+end_src\n
+point 7 0
+run 2 region:2:8
+gives     #+begin_src probe\n      c ;; d\n      (a b)\n      z\n      )\n      (a\n          #+end_src\n
+point 7 0
+doc * H\n#+begin_src probe\nc ;; d\n    c ;; d\nc ;; d\n        (a b)\n(a\n\tc ;; d\n#+end_src\n\n
+run 0 region:7:12
+gives * H\n#+begin_src probe\nc ;; d\nc ;; d\nc ;; d\n(a b)\n(a\n  c ;; d\n#+end_src\n\n
+point 10 0
+run 2 region:7:12
+gives * H\n#+begin_src probe\n  c ;; d\n  c ;; d\n  c ;; d\n  (a b)\n  (a\n    c ;; d\n#+end_src\n\n
+point 10 0
+doc - item\n    #+begin_src probe-tabs\nz\n    (a\n    #+end_src\n\n
+run 0 region:1:4
+gives - item\n  #+begin_src probe-tabs\n  z\n  (a\n    #+end_src\n\n
+point 4 0
+run 2 region:1:4
+gives - item\n  #+begin_src probe-tabs\n    z\n    (a\n    #+end_src\n\n
+point 4 0
+doc     #+begin_src PROBE\n      \n(x (y\n    x)\n    #+end_src\nafter\n
+run 0 region:6:7
+gives     #+begin_src PROBE\n      \n(x (y\n    x)\n    #+end_src\nafter\n
+point 6 0
+run 2 region:6:7
+gives     #+begin_src PROBE\n      \n(x (y\n    x)\n    #+end_src\nafter\n
+point 6 0
+doc - item\n#+begin_src probe-tabs\nb)\n(\n    \nc ;; d\nb)\n#+end_src\n
+run 0 tab:6 region:6:9
+gives - item\n#+begin_src probe-tabs\nb)\n(\n\nc ;; d\nb)\n#+end_src\n
+point 8 0
+run 2 tab:6 region:6:9
+gives - item\n#+begin_src probe-tabs\n  b)\n  (\n\n  c ;; d\n  b)\n  #+end_src\n
+point 8 0
+doc text\n#+begin_src probe\n      (\n#+end_src\nafter\n #+begin_src probe\n  c ;; d\n  x)\n        (defun f ()\n        (a b)\n #+end_src\nafter\n
+run 0 region:10:11
+gives text\n#+begin_src probe\n      (\n#+end_src\nafter\n #+begin_src probe\n c ;; d\n x)\n (defun f ()\n (a b)\n #+end_src\nafter\n
+point 11 0
+run 2 region:10:11
+gives text\n#+begin_src probe\n      (\n#+end_src\nafter\n #+begin_src probe\n   c ;; d\n   x)\n   (defun f ()\n   (a b)\n #+end_src\nafter\n
+point 11 0
+doc * H\n- item\n#+begin_src probe-tabs\n\t  b)\n        (x (y\n      )\n(a b)\n\t  (\n\t  z\n#+end_src\n    #+begin_src PROBE\n\n    ))\n\t  z\n    #+end_src\nafter\n
+run 0 region:6:10
+gives * H\n- item\n#+begin_src probe-tabs\nb)\n(x (y\n)\n(a b)\n(\n  z\n      #+end_src\n    #+begin_src PROBE\n\n    ))\n\t  z\n    #+end_src\nafter\n
+point 10 0
+run 2 region:6:10
+gives * H\n- item\n#+begin_src probe-tabs\n  b)\n  (x (y\n  )\n  (a b)\n  (\n    z\n      #+end_src\n    #+begin_src PROBE\n\n    ))\n\t  z\n    #+end_src\nafter\n
+point 10 0
+doc - item\n #+name: b\n#+begin_src probe\n      x)\n#+end_src\n\n#+begin_src probe\n\n\t(x (y\n#+end_src\nafter\n
+run 0 region:3:7
+gives - item\n #+name: b\n#+begin_src probe\nx)\n#+end_src\n\n#+begin_src probe\n\n\t(x (y\n#+end_src\nafter\n
+point 7 0
+run 2 region:3:7
+gives - item\n #+name: b\n#+begin_src probe\n  x)\n#+end_src\n\n#+begin_src probe\n\n\t(x (y\n#+end_src\nafter\n
+point 7 0
+doc - item\n#+begin_src probe\n\n  x)\n        )\n(a b)\n\n#+end_src\n
+run 0 region:4:6
+gives - item\n#+begin_src probe\n\nx)\n)\n(a b)\n\n#+end_src\n
+point 6 0
+run 2 region:4:6
+gives - item\n#+begin_src probe\n\n  x)\n  )\n  (a b)\n\n#+end_src\n
+point 6 0
+doc   #+begin_src probe\n)\n      \n(x (y\n  #+end_src\nafter\n
+run 0 region:5:7
+gives   #+begin_src probe\n)\n      \n(x (y\n  #+end_src\n  after\n
+point 6 0
+run 2 region:5:7
+gives   #+begin_src probe\n)\n      \n(x (y\n  #+end_src\n  after\n
+point 6 0
+doc * H\n#+begin_src PROBE\n        \n#+end_src\nafter\n
+run 0 region:5:7
+gives * H\n#+begin_src PROBE\n        \n#+end_src\nafter\n
+point 5 0
+run 2 region:5:7
+gives * H\n#+begin_src PROBE\n        \n#+end_src\nafter\n
+point 5 0
+doc - item\n#+begin_src probe\n(defun f ()\n  (a\n\n    ))\nz\n#+end_src\n
+run 0 region:1:6
+gives - item\n#+begin_src probe\n(defun f ()\n  (a\n\n  ))\nz\n#+end_src\n
+point 6 0
+run 2 region:1:6
+gives - item\n#+begin_src probe\n  (defun f ()\n    (a\n\n    ))\n  z\n#+end_src\n
+point 6 0
+doc * H\n #+begin_src probe\nx)\nx)\n\t(defun f ()\n      z\n  c ;; d\n      z\n #+end_src\n\n
+run 0 region:6:8
+gives * H\n #+begin_src probe\n x)\n x)\n (defun f ()\n z\n c ;; d\n z\n #+end_src\n\n
+point 8 0
+run 2 region:6:8
+gives * H\n #+begin_src probe\n   x)\n   x)\n   (defun f ()\n   z\n   c ;; d\n   z\n #+end_src\n\n
+point 8 0
+doc - item\n #+begin_src probe -i\n\tc ;; d\n        (defun f ()\n #+end_src\n #+name: b\n  #+begin_src PROBE\n\t(x (y\nx)\n))\n        \nx)\nb)\n  #+end_src\n
+run 0 region:2:5
+gives - item\n #+begin_src probe -i\nc ;; d\n(defun f ()\n #+end_src\n #+name: b\n  #+begin_src PROBE\n\t(x (y\nx)\n))\n        \nx)\nb)\n  #+end_src\n
+point 5 0
+run 2 region:2:5
+gives - item\n #+begin_src probe -i\nc ;; d\n(defun f ()\n #+end_src\n #+name: b\n  #+begin_src PROBE\n\t(x (y\nx)\n))\n        \nx)\nb)\n  #+end_src\n
+point 5 0
+doc * H\n- item\n  #+begin_src probe\n        (\n        z\n(a b)\n)\n  (defun f ()\n))\n  #+end_src\nafter\n
+run 0 tab:5 region:10:12
+gives * H\n- item\n  #+begin_src probe\n          (\n          z\n    (a b)\n  )\n    (defun f ()\n  ))\n  #+end_src\nafter\n
+point 11 0
+run 2 tab:5 region:10:12
+gives * H\n- item\n  #+begin_src probe\n            (\n            z\n      (a b)\n    )\n      (defun f ()\n    ))\n  #+end_src\nafter\n
+point 11 0
+doc     #+begin_src probe\n        (defun f ()\n    #+end_src\nafter\n #+name: b\n#+begin_src probe\n      (defun f ()\n#+end_src\n
+run 0 region:0:6
+gives #+begin_src probe\n(defun f ()\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n      (defun f ()\n#+end_src\n
+point 6 0
+run 2 region:0:6
+gives #+begin_src probe\n  (defun f ()\n#+end_src\nafter\n#+name: b\n#+begin_src probe\n      (defun f ()\n#+end_src\n
+point 6 0
+doc * H\n- item\n    #+begin_src probe\nb)\n\n      )\n  z\n    #+end_src\n#+begin_src probe\n\tb)\n(x (y\n#+end_src\nafter\n
+run 0 region:8:9
+gives * H\n- item\n    #+begin_src probe\nb)\n\n      )\n  z\n    #+end_src\n#+begin_src probe\n\tb)\n(x (y\n#+end_src\nafter\n
+point 9 0
+run 2 region:8:9
+gives * H\n- item\n    #+begin_src probe\nb)\n\n      )\n  z\n    #+end_src\n#+begin_src probe\n\tb)\n(x (y\n#+end_src\nafter\n
+point 9 0
+doc - item\n#+name: b\n #+begin_src probe-tabs\n\t  b)\n (a b)\nb)\n #+end_src\n\n
+run 0 region:5:7
+gives - item\n#+name: b\n #+begin_src probe-tabs\nb)\n(a b)\nb)\n #+end_src\n\n
+point 7 0
+run 2 region:5:7
+gives - item\n#+name: b\n #+begin_src probe-tabs\n  b)\n  (a b)\n  b)\n #+end_src\n\n
+point 7 0
+doc   #+begin_src probe -i\n\t  x)\n        c ;; d\n      (x (y\n  #+end_src\nafter\n
+run 0 region:4:5
+gives   #+begin_src probe -i\nx)\nc ;; d\n(x (y\n  #+end_src\nafter\n
+point 5 0
+run 2 region:4:5
+gives   #+begin_src probe -i\nx)\nc ;; d\n(x (y\n  #+end_src\nafter\n
+point 5 0
+doc text\n#+begin_src probe\n\n\t  c ;; d\n\n\t  (a\n#+end_src\n\n
+run 0 region:7:10
+gives text\n#+begin_src probe\n\n\t  c ;; d\n\n\t  (a\n#+end_src\n\n
+point 8 0
+run 2 region:7:10
+gives text\n#+begin_src probe\n\n\t  c ;; d\n\n\t  (a\n#+end_src\n\n
+point 8 0
+doc * H\n#+begin_src PROBE\n(a b)\n        \n    ))\n  (\n      (x (y\n      (\n#+end_src\nafter\n
+run 0 region:10:12
+gives * H\n#+begin_src PROBE\n(a b)\n        \n    ))\n  (\n      (x (y\n      (\n#+end_src\nafter\n
+point 10 0
+run 2 region:10:12
+gives * H\n#+begin_src PROBE\n(a b)\n        \n    ))\n  (\n      (x (y\n      (\n#+end_src\nafter\n
+point 10 0
+doc - item\n  #+begin_src probe -i\n\t  (defun f ()\n    b)\n        z\n  #+end_src\nafter\n  #+name: b\n    #+begin_src probe\n  z\n\t\n))\n    #+end_src\n
+run 0 region:1:5
+gives - item\n  #+begin_src probe -i\n(defun f ()\n  b)\nz\n  #+end_src\nafter\n  #+name: b\n    #+begin_src probe\n  z\n\t\n))\n    #+end_src\n
+point 5 0
+run 2 region:1:5
+gives - item\n  #+begin_src probe -i\n(defun f ()\n  b)\nz\n  #+end_src\nafter\n  #+name: b\n    #+begin_src probe\n  z\n\t\n))\n    #+end_src\n
+point 5 0
+doc * H\n- item\n#+name: b\n  #+begin_src probe\n\t(\n\t(a\n\n      ))\n  #+end_src\nafter\n    #+begin_src probe\n        z\nz\nc ;; d\n      (x (y\n    #+end_src\n
+run 0 region:10:12
+gives * H\n- item\n#+name: b\n  #+begin_src probe\n\t(\n\t(a\n\n      ))\n  #+end_src\nafter\n#+begin_src probe\nz\nz\nc ;; d\n(x (y\n    #+end_src\n
+point 12 0
+run 2 region:10:12
+gives * H\n- item\n#+name: b\n  #+begin_src probe\n\t(\n\t(a\n\n      ))\n  #+end_src\nafter\n#+begin_src probe\n  z\n  z\n  c ;; d\n  (x (y\n    #+end_src\n
+point 12 0
+doc text\n    #+begin_src probe\n\t)\nx)\n    #+end_src\n\n
+run 0 region:6:7
+gives text\n    #+begin_src probe\n\t)\nx)\n    #+end_src\n\n
+point 6 0
+run 2 region:6:7
+gives text\n    #+begin_src probe\n\t)\nx)\n    #+end_src\n\n
+point 6 0
+doc   #+name: b\n#+begin_src probe\n    b)\n      \n(defun f ()\n    b)\n    )\nz\n#+end_src\nafter\n
+run 0 region:9:11
+gives   #+name: b\n#+begin_src probe\n    b)\n      \n(defun f ()\n    b)\n    )\nz\n#+end_src\n  after\n
+point 10 0
+run 2 region:9:11
+gives   #+name: b\n#+begin_src probe\n    b)\n      \n(defun f ()\n    b)\n    )\nz\n#+end_src\n  after\n
+point 10 0
+doc - item\n#+begin_src probe\nc ;; d\nx)\n\n  (x (y\n        (a\n\t(a b)\n#+end_src\n\n#+begin_src probe -i\n    c ;; d\n(x (y\n    (a b)\n  (a\nb)\n        (defun f ()\n#+end_src\n
+run 0 region:1:11
+gives - item\n#+begin_src probe\nc ;; d\nx)\n\n(x (y\n  (a\n    (a b)\n#+end_src\n\n#+begin_src probe -i\n    c ;; d\n(x (y\n    (a b)\n  (a\nb)\n        (defun f ()\n#+end_src\n
+point 11 0
+run 2 region:1:11
+gives - item\n#+begin_src probe\n  c ;; d\n  x)\n\n  (x (y\n    (a\n      (a b)\n#+end_src\n\n#+begin_src probe -i\n    c ;; d\n(x (y\n    (a b)\n  (a\nb)\n        (defun f ()\n#+end_src\n
+point 11 0
+doc * H\n    #+begin_src probe -i\nb)\nc ;; d\n\t  (defun f ()\n\tx)\n      x)\n    #+end_src\n#+begin_src PROBE\n      (a b)\n      b)\n\n b)\n#+end_src\n
+run 0 region:9:12
+gives * H\n    #+begin_src probe -i\nb)\nc ;; d\n\t  (defun f ()\n\tx)\n      x)\n    #+end_src\n#+begin_src PROBE\n(a b)\nb)\n\nb)\n#+end_src\n
+point 12 0
+run 2 region:9:12
+gives * H\n    #+begin_src probe -i\nb)\nc ;; d\n\t  (defun f ()\n\tx)\n      x)\n    #+end_src\n#+begin_src PROBE\n  (a b)\n  b)\n\n  b)\n#+end_src\n
+point 12 0
+doc text\n#+begin_src probe\n\t  c ;; d\n\n\t  b)\n#+end_src\nafter\n
+run 0 region:5:7
+gives text\n#+begin_src probe\nc ;; d\n\nb)\n#+end_src\nafter\n
+point 7 0
+run 2 region:5:7
+gives text\n#+begin_src probe\n  c ;; d\n\n  b)\n#+end_src\nafter\n
+point 7 0
+doc text\n  #+begin_src probe\n  b)\n(\n  #+end_src\n\n  #+name: b\n#+begin_src probe\n      ))\n#+end_src\n\n
+run 0 region:5:13
+gives text\n  #+begin_src probe\n  b)\n(\n  #+end_src\n\n  #+name: b\n  #+begin_src probe\n  ))\n  #+end_src\n\n
+point 11 0
+run 2 region:5:13
+gives text\n  #+begin_src probe\n  b)\n(\n  #+end_src\n\n  #+name: b\n  #+begin_src probe\n    ))\n  #+end_src\n\n
+point 11 0
+doc - item\n#+begin_src probe -i\n(defun f ()\n  \n      c ;; d\n#+end_src\nafter\n
+run 0 region:1:6
+gives - item\n#+begin_src probe -i\n(defun f ()\n  \n  c ;; d\n#+end_src\nafter\n
+point 6 0
+run 2 region:1:6
+gives - item\n#+begin_src probe -i\n(defun f ()\n  \n  c ;; d\n#+end_src\nafter\n
+point 6 0
+doc * H\n    #+begin_src probe\n        z\n z\n    #+end_src\n\n
+run 0 tab:3 region:4:8
+gives * H\n    #+begin_src probe\n    z\n    z\n    #+end_src\n\n
+point 6 0
+run 2 tab:3 region:4:8
+gives * H\n    #+begin_src probe\n      z\n      z\n    #+end_src\n\n
+point 6 0
+doc * H\n- item\n  #+begin_src probe\n        z\n\n      (a\n      (defun f ()\nb)\n  #+end_src\n\n  #+name: b\n  #+begin_src PROBE\n\t(a\n))\n  #+end_src\n
+run 0 tab:3 region:15:17
+gives * H\n- item\n  #+begin_src probe\n  z\n\n        (a\n        (defun f ()\n  b)\n  #+end_src\n\n  #+name: b\n  #+begin_src PROBE\n\t(a\n))\n  #+end_src\n
+point 15 0
+run 2 tab:3 region:15:17
+gives * H\n- item\n  #+begin_src probe\n    z\n\n          (a\n          (defun f ()\n    b)\n  #+end_src\n\n  #+name: b\n  #+begin_src PROBE\n\t(a\n))\n  #+end_src\n
+point 15 0
+doc * H\n  #+begin_src PROBE\n z\n  #+end_src\nafter\n#+begin_src probe\n \n  )\n\t  ))\n\tx)\n\n\t  \n#+end_src\n\n
+run 0 tab:9 region:9:16
+gives * H\n  #+begin_src PROBE\n z\n  #+end_src\nafter\n#+begin_src probe\n\n)\n))\nx)\n\n\n          #+end_src\n\n
+point 14 0
+run 2 tab:9 region:9:16
+gives * H\n  #+begin_src PROBE\n z\n  #+end_src\nafter\n#+begin_src probe\n\n  )\n  ))\n  x)\n\n\n          #+end_src\n\n
+point 14 0
+doc     #+begin_src probe\n  \n)\n\n  )\n    #+end_src\n\n
+run 0 region:7:8
+gives     #+begin_src probe\n  \n)\n\n  )\n    #+end_src\n\n
+point 7 0
+run 2 region:7:8
+gives     #+begin_src probe\n  \n)\n\n  )\n    #+end_src\n\n
+point 7 0
+doc text\n#+begin_src probe\n))\n#+end_src\nafter\n#+begin_src probe -i\n\tc ;; d\nz\n\tb)\n#+end_src\nafter\n
+run 0 region:8:13
+gives text\n#+begin_src probe\n))\n#+end_src\nafter\n#+begin_src probe -i\nc ;; d\nz\nb)\n#+end_src\nafter\n
+point 11 0
+run 2 region:8:13
+gives text\n#+begin_src probe\n))\n#+end_src\nafter\n#+begin_src probe -i\nc ;; d\nz\nb)\n#+end_src\nafter\n
+point 11 0
+doc * H\n- item\n#+begin_src probe\n(a b)\n#+end_src\n#+begin_src probe\n)\n        (defun f ()\n#+end_src\n\n
+run 0 region:5:10
+gives * H\n- item\n#+begin_src probe\n(a b)\n#+end_src\n#+begin_src probe\n)\n(defun f ()\n#+end_src\n\n
+point 10 0
+run 2 region:5:10
+gives * H\n- item\n#+begin_src probe\n(a b)\n#+end_src\n#+begin_src probe\n  )\n  (defun f ()\n#+end_src\n\n
+point 10 0
+doc * H\n- item\n#+begin_src probe -i\n\t  x)\n    c ;; d\n\t  (defun f ()\n        z\n#+end_src\n
+run 0 region:8:9
+gives * H\n- item\n#+begin_src probe -i\n\t  x)\n    c ;; d\n\t  (defun f ()\n        z\n#+end_src\n
+point 8 0
+run 2 region:8:9
+gives * H\n- item\n#+begin_src probe -i\n\t  x)\n    c ;; d\n\t  (defun f ()\n        z\n#+end_src\n
+point 8 0
+doc   #+begin_src probe\n\t\n  #+end_src\nafter\n#+begin_src PROBE\n      \n\t  \n      x)\n        (a b)\n    (a\n#+end_src\nafter\n
+run 0 tab:7 region:8:9
+gives   #+begin_src probe\n\t\n  #+end_src\nafter\n#+begin_src PROBE\n\n\nx)\n(a b)\n(a\n#+end_src\nafter\n
+point 9 0
+run 2 tab:7 region:8:9
+gives   #+begin_src probe\n\t\n  #+end_src\nafter\n#+begin_src PROBE\n\n\n  x)\n  (a b)\n  (a\n#+end_src\nafter\n
+point 9 0
+doc - item\n  #+begin_src probe -i\n    (x (y\nx)\n))\n \n  #+end_src\n\n #+begin_src probe\n (\n(x (y\n \n(defun f ()\n  (defun f ()\n #+end_src\n\n
+run 0 tab:5 region:16:17
+gives - item\n  #+begin_src probe -i\n    (x (y\nx)\n))\n\n  #+end_src\n\n #+begin_src probe\n (\n(x (y\n \n(defun f ()\n  (defun f ()\n #+end_src\n\n
+point 16 0
+run 2 tab:5 region:16:17
+gives - item\n  #+begin_src probe -i\n    (x (y\nx)\n))\n\n  #+end_src\n\n #+begin_src probe\n (\n(x (y\n \n(defun f ()\n  (defun f ()\n #+end_src\n\n
+point 16 0
+doc #+name: b\n  #+begin_src probe-tabs\n    \n\t  b)\n(a\nz\n (a\n  #+end_src\n  #+name: b\n#+begin_src probe\n    (a b)\n\t(defun f ()\n  x)\n    ))\n      z\n#+end_src\n
+run 0 region:2:10
+gives #+name: b\n  #+begin_src probe-tabs\n\nb)\n(a\nz\n(a\n#+end_src\n#+name: b\n#+begin_src probe\n    (a b)\n\t(defun f ()\n  x)\n    ))\n      z\n#+end_src\n
+point 10 0
+run 2 region:2:10
+gives #+name: b\n  #+begin_src probe-tabs\n\n  b)\n  (a\n  z\n  (a\n#+end_src\n#+name: b\n#+begin_src probe\n    (a b)\n\t(defun f ()\n  x)\n    ))\n      z\n#+end_src\n
+point 10 0
+doc * H\n- item\n#+begin_src probe\n(x (y\n        x)\n\t(a b)\n#+end_src\nafter\n
+run 0 region:3:10
+gives * H\n- item\n#+begin_src probe\n(x (y\n    x)\n  (a b)\n#+end_src\nafter\n
+point 8 0
+run 2 region:3:10
+gives * H\n- item\n#+begin_src probe\n  (x (y\n      x)\n    (a b)\n#+end_src\nafter\n
+point 8 0

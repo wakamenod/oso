@@ -214,43 +214,40 @@ impl Editor {
             bounds.push(first..leads.len());
         }
         let columns = targets(rope, settings, how, &leads, &bounds)?;
-        // Every new indentation, one after another in one string.
-        let mut texts = String::new();
-        let mut changes: Vec<(Range<usize>, Range<usize>)> = Vec::new();
-        for (lead, column) in leads.iter().zip(columns) {
-            let Some(column) = column else {
-                continue;
-            };
-            if is_right(lead, column, settings) {
-                continue;
-            }
-            let from = texts.len();
-            if !lead.blank {
-                push_indentation(&mut texts, settings, column);
-            }
-            if texts.len() > limit {
-                return Err(IndentError::TooMuchText);
-            }
-            if changes.len() == MAX_CHANGED_LINES {
-                return Err(IndentError::TooLarge);
-            }
-            changes.push((lead.start..lead.start + lead.bytes, from..texts.len()));
+        let made = Indentations::new(&leads, columns, settings, limit)?;
+        // In Org, then the code of each src block the regions reach, by its language (ADR 0242).
+        let src = match how {
+            How::Org => self.src_region(rope, &runs, &made)?,
+            _ => Vec::new(),
+        };
+        let inserted = made.texts.len() + src.iter().map(|(_, text)| text.len()).sum::<usize>();
+        if inserted > limit {
+            return Err(IndentError::TooMuchText);
         }
-        if changes.is_empty() {
+        let changed = made.changes.len() + src.len();
+        if changed > MAX_CHANGED_LINES {
+            return Err(IndentError::TooLarge);
+        }
+        if changed == 0 {
             return Ok(());
         }
         let shown = set.mark_active();
         let id = window.buffer();
-        let changed = changes.len();
         self.start_layer_step(changed);
-        let edits: Vec<_> = changes
-            .into_iter()
+        let edits = made.replacements();
+        if !edits.is_empty() {
+            self.apply_edits(id, &edits)?;
+        }
+        let src: Vec<_> = src
+            .iter()
             .map(|(range, text)| Replacement {
-                range,
-                text: &texts[text],
+                range: range.clone(),
+                text,
             })
             .collect();
-        self.apply_edits(id, &edits)?;
+        if !src.is_empty() {
+            self.apply_edits(id, &src)?;
+        }
         if self.indent_rigidly_layer() {
             self.current_mut().0.selections.set_mark_active(shown);
             let mark = self.current().1.undo_mark();
@@ -260,6 +257,66 @@ impl Editor {
             }
         }
         Ok(())
+    }
+}
+
+/// The new indentation of each line a region command changes.
+pub(super) struct Indentations {
+    /// Every new indentation, one after another in one string.
+    pub(super) texts: String,
+    /// Each line's indentation, by its range in the text, and its new one, by its range in
+    /// `texts`.
+    pub(super) changes: Vec<(Range<usize>, Range<usize>)>,
+}
+
+impl Indentations {
+    /// The new indentation of each of `leads` that `columns` changes, in `settings`' style.
+    ///
+    /// # Errors
+    ///
+    /// More than `limit` bytes, or more than [`MAX_CHANGED_LINES`] lines.
+    fn new(
+        leads: &[Lead],
+        columns: Vec<Option<usize>>,
+        settings: Settings,
+        limit: usize,
+    ) -> Result<Self, IndentError> {
+        let mut made = Self {
+            texts: String::new(),
+            changes: Vec::new(),
+        };
+        for (lead, column) in leads.iter().zip(columns) {
+            let Some(column) = column else {
+                continue;
+            };
+            if is_right(lead, column, settings) {
+                continue;
+            }
+            let from = made.texts.len();
+            if !lead.blank {
+                push_indentation(&mut made.texts, settings, column);
+            }
+            if made.texts.len() > limit {
+                return Err(IndentError::TooMuchText);
+            }
+            if made.changes.len() == MAX_CHANGED_LINES {
+                return Err(IndentError::TooLarge);
+            }
+            made.changes
+                .push((lead.start..lead.start + lead.bytes, from..made.texts.len()));
+        }
+        Ok(made)
+    }
+
+    /// The changes as one edit's replacements.
+    fn replacements(&self) -> Vec<Replacement<'_>> {
+        self.changes
+            .iter()
+            .map(|(range, text)| Replacement {
+                range: range.clone(),
+                text: &self.texts[text.clone()],
+            })
+            .collect()
     }
 }
 

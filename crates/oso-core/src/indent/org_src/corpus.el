@@ -10,7 +10,8 @@
 ;;
 ;;   HOME=$(mktemp -d) emacs -Q --batch -l corpus.el > corpus.txt
 ;;
-;; CORPUS_COUNT sets how many documents are generated (400). Each is run with
+;; CORPUS_COUNT sets how many documents are generated for `TAB' and `RET' (400), and as many
+;; again for `C-M-\', after them from a seed of their own. Each is run with
 ;; `org-src-content-indentation' 0 and 2.
 ;;
 ;; Output, one record a line; texts escape `\' as `\\', newlines as `\n' and tabs as `\t':
@@ -19,7 +20,8 @@
 ;;   run CI OP...      with `org-src-content-indentation' CI, OPs one after another, each
 ;;                     `tab:LINE', TAB with point at the end of line LINE's indentation, or
 ;;                     `ret:LINE:AT', RET with point after character AT of line LINE, or at
-;;                     its end if it is shorter, lines 0-based
+;;                     its end if it is shorter, or `region:FROM:TO', `C-M-\' from line FROM's
+;;                     start to line TO's (the text's end past its last line), lines 0-based
 ;;   gives TEXT        the document after
 ;;   point LINE COL    where point is after, the line 0-based
 
@@ -78,7 +80,11 @@
         (pcase (car op)
           ('tab (back-to-indentation) (execute-kbd-macro (kbd "TAB")))
           ('ret (forward-char (min (nth 2 op) (- (line-end-position) (point))))
-                (execute-kbd-macro (kbd "RET")))))
+                (execute-kbd-macro (kbd "RET")))
+          ('region (let ((from (point)))
+                     (goto-char (point-min))
+                     (forward-line (nth 2 op))
+                     (indent-region from (point))))))
       (list (buffer-string) (1- (line-number-at-pos)) (current-column)))))
 
 ;;; Generated documents
@@ -143,12 +149,36 @@
     ("#+name: x\n  #+begin_src probe\n(a\nb)\n  #+end_src\n" (tab 3))
     ("#+begin_src probe\n(a (b))\n#+end_src\n" (ret 1 3))))
 
+(defun corpus-region (text)
+  "A `C-M-\\' over TEXT, from a line to a later one, maybe after a `TAB'."
+  (let* ((lines (1+ (cl-count ?\n text)))
+         (from (random lines))
+         (to (+ from 1 (random (- (1+ lines) from))))
+         (code (corpus-code-lines text)))
+    (append (when (and code (zerop (random 4))) (list (list 'tab (car (corpus-pick code)))))
+            (list (list 'region from to)))))
+
+(defvar corpus-region-written
+  '(("#+begin_src probe\n(a\nb\n(c\nd))\n#+end_src\n" (region 0 5))
+    ("* H\n  #+begin_src probe\n(a\n  b)\n    #+end_src\nafter\n" (region 0 6))
+    ("- item\n#+begin_src probe\n(a\nb)\n#+end_src\n" (region 3 4))
+    ("#+begin_src probe\n(a\nb)\n#+end_src\n" (region 0 1))
+    ("#+begin_src probe\n(a\nb)\n#+end_src\n" (region 3 4))
+    ("#+begin_src probe -i\n  (a\nb)\n#+end_src\n" (region 0 4))
+    ("#+begin_src probe\n(a\n\n  \nb)\n#+end_src\n" (region 0 6))
+    ("#+begin_src probe-tabs\n(a\n(b\n(c\n(d\n(e\nf)))))\n#+end_src\n" (region 0 8))
+    ("#+begin_src PROBE\n  a\n    b\nc\n#+end_src\n" (region 0 5))))
+
 (let ((count (string-to-number (or (getenv "CORPUS_COUNT") "400"))))
   (random "oso-org-src-indent")
   (dolist (case (append corpus-written
                         (cl-loop repeat count
                                  collect (let ((text (corpus-document)))
-                                           (cons text (corpus-ops text))))))
+                                           (cons text (corpus-ops text))))
+                        (progn (random "oso-org-src-region") corpus-region-written)
+                        (cl-loop repeat count
+                                 collect (let ((text (corpus-document)))
+                                           (cons text (corpus-region text))))))
     (let ((text (car case)) (ops (cdr case)))
       (princ (format "doc %s\n" (corpus-escape text)))
       (dolist (ci '(0 2))

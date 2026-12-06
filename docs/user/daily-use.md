@@ -1560,7 +1560,8 @@ modern = true
 
 `TAB` on a line of a src block's code indents it by the block's language, as Org does with its
 default `org-src-tab-acts-natively`: a `#+begin_src sh` block's code as a shell script in oso, a
-`#+begin_src go` block's as Go, with tabs. `RET` in a block indents the new line the same way.
+`#+begin_src go` block's as Go, with tabs. `RET` in a block indents the new line the same way,
+and `C-M-\` indents the whole code of every block its region reaches.
 The languages are those whose code oso highlights in src blocks; any other, such as Python, takes
 the indentation of the line before.
 

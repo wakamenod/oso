@@ -23,8 +23,8 @@
 
 use std::ops::Range;
 
-use super::{Answer, Budget, LINE_COST, Settings, Style};
-use crate::org::element::{Kind, Section, bounds};
+use super::{Answer, Budget, LINE_COST, Line, Settings, Style};
+use crate::org::element::{Element, Kind, Section, bounds};
 use crate::rope::Rope;
 
 /// The width of a tab in Org's columns: Org's `tab-width` is always 8.
@@ -70,21 +70,25 @@ pub(crate) fn code_line(rope: &Rope, start: usize, budget: &mut Budget) -> Optio
     if element.kind != Kind::SrcBlock || start <= element.post_affiliated {
         return None;
     }
-    let closing = super::org::closing_line(&section, element);
-    if start >= closing {
+    let mut line = block(&section, element, in_item);
+    if start >= line.code.end {
         return None;
     }
-    let first_line = section.next_line(element.post_affiliated);
-    let mut row = 0;
-    let mut line = first_line;
-    while line < start {
-        line = section.next_line(line);
-        row += 1;
+    let mut at = line.code.start;
+    while at < start {
+        at = section.next_line(at);
+        line.row += 1;
     }
+    Some(line)
+}
+
+/// Src block `element` of `section`, as a [`CodeLine`] at its first code line.
+fn block(section: &Section, element: &Element, in_item: bool) -> CodeLine {
+    let closing = super::org::closing_line(section, element);
     let (language, preserve) = header(section.line(element.post_affiliated));
-    Some(CodeLine {
-        code: first_line..closing,
-        row,
+    CodeLine {
+        code: section.next_line(element.post_affiliated)..closing,
+        row: 0,
         first: columns(
             leading(section.line(section.line_start(element.begin))),
             ORG_TAB,
@@ -92,7 +96,64 @@ pub(crate) fn code_line(rope: &Rope, start: usize, budget: &mut Budget) -> Optio
         language,
         preserve,
         in_item,
-    })
+    }
+}
+
+/// The src blocks whose code Org's `C-M-\` over rows `rows` of `rope` indents natively, in
+/// order: those it reaches from the first of the rows with text, a block whose code starts
+/// before the rows end, or that they start in. `None` past the budget.
+pub(crate) fn region_blocks(
+    rope: &Rope,
+    rows: Range<usize>,
+    budget: &mut Budget,
+) -> Option<Vec<CodeLine>> {
+    let end = rows.end.min(rope.line_count());
+    let mut row = rows.start;
+    let blank = |row: usize| {
+        let range = rope.line_start(row)..rope.line_end(row);
+        rope.chunks_in_range(range).all(|text| {
+            text.bytes()
+                .all(|byte| matches!(byte, b' ' | b'\t' | b'\r'))
+        })
+    };
+    while row < end && blank(row) {
+        row += 1;
+    }
+    let mut blocks = Vec::new();
+    let mut section: Option<Section> = None;
+    while row < end {
+        let start = rope.line_start(row);
+        // The empty line after the text's last line break holds nothing.
+        if start == rope.len() {
+            break;
+        }
+        if !section
+            .as_ref()
+            .is_some_and(|section| section.range().contains(&start))
+        {
+            let range = bounds(rope, start);
+            if !budget.spend(range.len() + LINE_COST) {
+                return None;
+            }
+            section = Some(Section::read(rope, range));
+        }
+        let Some(section) = section.as_ref() else {
+            break;
+        };
+        let path = section.at(start);
+        let Some(&element) = path.last().filter(|element| element.kind == Kind::SrcBlock) else {
+            row += 1;
+            continue;
+        };
+        let in_item = path.iter().any(|element| element.kind == Kind::Item);
+        let found = block(section, element, in_item);
+        if rope.offset_to_point(found.code.start).row < end {
+            blocks.push(found);
+        }
+        // On past the block's blank lines after it, which are its own.
+        row = (row + 1).max(rope.offset_to_point(element.end.min(rope.len())).row);
+    }
+    Some(blocks)
 }
 
 /// The language word of a `#+begin_src` line and whether its switches hold `-i`. Org reads
@@ -209,6 +270,47 @@ impl Native {
         self.natively(code, row, indent, true)
     }
 
+    /// What `C-M-\\` does to the whole of `code`, the text of a block's code lines, each with
+    /// its line break, as Org's `indent-region` in its edit buffer: without the indentation its
+    /// lines share, every line but an empty one indented by `indent`, which answers the columns
+    /// of the code read as a buffer of its own for the rows asked, then the base back in front.
+    pub(crate) fn region(
+        self,
+        code: &str,
+        indent: impl FnOnce(&Rope, &[Line]) -> Vec<Answer>,
+    ) -> Vec<(Range<usize>, String)> {
+        let mut lines = code_lines(code);
+        let old: Vec<String> = lines.iter().map(|line| line.blanks.clone()).collect();
+        if self.base.is_some() {
+            remove_common(&mut lines, self.org);
+        }
+        let rows: Vec<Line> = (0..lines.len())
+            .filter(|&row| !lines[row].is_empty())
+            .map(Line::Row)
+            .collect();
+        let answers = indent(&edit_rope(&lines), &rows);
+        let width = self.language.tab_width().get() as usize;
+        for (row, answer) in rows.iter().zip(answers) {
+            if let (Line::Row(row), Answer::Column(column)) = (*row, answer) {
+                let style = self.language.style();
+                lines[row].blanks = indent_line_to(&lines[row].blanks, column, style, width);
+            }
+        }
+        self.write_back(&mut lines);
+        changes(code, &lines, &old)
+    }
+
+    /// Puts the base back in front of every line that is not empty.
+    fn write_back(self, lines: &mut [CodeText<'_>]) {
+        let base = self.base.unwrap_or(0);
+        if base > 0 {
+            let front = indent_to(0, base, self.org, ORG_TAB);
+            for line in lines.iter_mut().filter(|line| !line.is_empty()) {
+                line.blanks.insert_str(0, &front);
+            }
+        }
+    }
+
     fn natively(
         self,
         code: &str,
@@ -216,17 +318,7 @@ impl Native {
         indent: impl FnOnce(&Rope, usize) -> Answer,
         held: bool,
     ) -> Vec<(Range<usize>, String)> {
-        let mut lines: Vec<CodeText<'_>> = code
-            .split_inclusive('\n')
-            .map(|line| {
-                let line = line.strip_suffix('\n').unwrap_or(line);
-                let rest = line.trim_start_matches([' ', '\t']);
-                CodeText {
-                    blanks: line[..line.len() - rest.len()].to_owned(),
-                    rest,
-                }
-            })
-            .collect();
+        let mut lines = code_lines(code);
         if row >= lines.len() {
             return Vec::new();
         }
@@ -241,35 +333,56 @@ impl Native {
             lines[row].blanks = indent_line_to(&lines[row].blanks, base, self.org, ORG_TAB);
             remove_common(&mut lines, self.org);
         }
-        let edit: String = lines
-            .iter()
-            .map(|line| format!("{}{}\n", line.blanks, unescaped(line.rest)))
-            .collect();
-        if let Answer::Column(column) = indent(&Rope::from(edit.as_str()), row) {
+        if let Answer::Column(column) = indent(&edit_rope(&lines), row) {
             let width = self.language.tab_width().get() as usize;
             let style = self.language.style();
             lines[row].blanks = indent_line_to(&lines[row].blanks, column, style, width);
         }
-        let base = self.base.unwrap_or(0);
-        if base > 0 {
-            let front = indent_to(0, base, self.org, ORG_TAB);
-            for line in lines.iter_mut().filter(|line| !line.is_empty()) {
-                line.blanks.insert_str(0, &front);
-            }
-        }
-        if self.base.is_some() && lines[row].is_empty() {
+        self.write_back(&mut lines);
+        if let Some(base) = self.base
+            && lines[row].is_empty()
+        {
             lines[row].blanks = indent_to(0, base, self.org, ORG_TAB);
         }
-        let mut changed = Vec::new();
-        let mut start = 0;
-        for ((line, old), text) in lines.iter().zip(&old).zip(code.split_inclusive('\n')) {
-            if line.blanks != *old {
-                changed.push((start..start + old.len(), line.blanks.clone()));
-            }
-            start += text.len();
-        }
-        changed
+        changes(code, &lines, &old)
     }
+}
+
+/// The lines of `code`, each with its line break.
+fn code_lines(code: &str) -> Vec<CodeText<'_>> {
+    code.split_inclusive('\n')
+        .map(|line| {
+            let line = line.strip_suffix('\n').unwrap_or(line);
+            let rest = line.trim_start_matches([' ', '\t']);
+            CodeText {
+                blanks: line[..line.len() - rest.len()].to_owned(),
+                rest,
+            }
+        })
+        .collect()
+}
+
+/// The code as Org's edit buffer holds it: `lines`, their escaping commas gone.
+fn edit_rope(lines: &[CodeText<'_>]) -> Rope {
+    let edit: String = lines
+        .iter()
+        .map(|line| format!("{}{}\n", line.blanks, unescaped(line.rest)))
+        .collect();
+    Rope::from(edit.as_str())
+}
+
+/// The new blanks of each line of `code` whose `lines` changed from `old`, by the range of the
+/// old ones in `code`.
+fn changes(code: &str, lines: &[CodeText<'_>], old: &[String]) -> Vec<(Range<usize>, String)> {
+    let mut changed = Vec::new();
+    let mut start = 0;
+    for ((line, old), text) in lines.iter().zip(old).zip(code.split_inclusive('\n')) {
+        if line.blanks != *old {
+            changed.push((start..start + old.len(), line.blanks.clone()));
+        }
+        start += text.len();
+    }
+    changed
 }
 
 /// `rest` as Org's edit buffer has it: a comma that escapes a `*` or `#+` at the line's start,

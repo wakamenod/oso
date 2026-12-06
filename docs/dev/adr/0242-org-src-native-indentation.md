@@ -38,7 +38,11 @@ files; none of it is copied (ADR 0020):
   text away, makes and indents an empty new line, then puts the text back after the cursor.
 - **A language without a mode** opens the edit buffer in Fundamental mode, whose
   `indent-according-to-mode` gives the line before's indentation, or none if it is blank.
-- **`C-M-\`** over a block shifts it to Org's column, then indents all its code natively.
+- **`C-M-\`** gives a block's opening and closing lines Org's column, as before. If the region
+  reaches the block's first code line, from before the block or from inside it, Org then indents
+  all of its code in the edit buffer, by steps 2 to 4 for every line but an empty one, each line
+  on the text the one before left. A region that starts inside a block leaves the block's
+  opening line as it is.
 
 ## Decision
 
@@ -74,10 +78,17 @@ A line reads its section, as Org's rule does (ADR 0228), and copies the block's 
 within the command's read budget (1 MiB); past it the line keeps its indentation. The
 language's rules read the copy within the same budget, as over a buffer of its own.
 
+### 5. `C-M-\` over src blocks
+
+In an Org buffer of the person's, `C-M-\` takes Org's own columns as before (ADR 0228), then
+indents the whole code of every block the region reaches, as above, by the rules and setting of
+section 2. Both are one command's edits, one undo step, within `indent-region`'s budget and
+limits. Org does not reindent a saved buffer, so Org stays out of `[save] indent` (ADR 0216).
+
 ## Changes to accepted ADRs
 
-- ADR 0228, part B: a src block's code lines no longer keep their indentation on `TAB` and
-  `RET`; this ADR indents them.
+- ADR 0228, part B: a src block's code lines no longer keep their indentation on `TAB`, `RET`
+  and `C-M-\`; this ADR indents them.
 
 ## Consequences
 
@@ -119,9 +130,21 @@ language's rules read the copy within the same budget, as over a buffer of its o
 - **Divergences:** a language word in another case than Org's own (`SH`) takes its mode, as
   the block's highlighting does, where Emacs finds none and uses Fundamental mode.
 
+- **`C-M-\`,** the second part: `indent::region_blocks` finds the blocks a run of rows reaches,
+  from its first line with text, and `Native::region` indents a block's whole code. The editor
+  works out Org's own columns first, then the code's from the text with them made, and applies
+  the two as one command's edits. `corpus.el` prints what Org's `C-M-\` does in 409 more
+  documents (9 written, 400 from a seed of their own, some after a `TAB`), each with content
+  indentation 0 and 2. The test runs oso's Org pass, then the native one: every one of the
+  818 texts matches, 1,636 with `TAB`'s and `RET`'s.
+- **Divergence, from ADR 0228:** Org's pass may move lines outside the region: a plain list
+  that starts before it moves as a whole. Emacs changes them; oso's `C-M-\` changes only the
+  region's lines, as it did before this ADR. The test applies every line Org's pass changes; with
+  only the region's, 12 of the 1,636 texts differ, each in such a list's lines before the
+  region. The code's columns do not, as they follow the block's opening line.
+
 ### Left
 
-- `C-M-\` over src blocks, and with it a save's reindent (ADR 0216), indenting their code
-  natively: the next part of this ADR.
+- Lines outside the region that Org's pass moves (above).
 - Python's own rules, which need a Python mode.
 - Settings for `org-src-tab-acts-natively` and `org-src-preserve-indentation`.
