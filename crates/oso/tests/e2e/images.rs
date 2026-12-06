@@ -1,7 +1,8 @@
 //! Pictures through a running instance (ADR 0231, steps 4a and 4b): a picture's file opens in
 //! image-mode, read-only, and on macOS, the one OS with the view helper so far, the window draws
-//! it at one of its pixels to one of the screen's, from the text area's top left; and
-//! image-mode's keys turn, flip and zoom it.
+//! it at one of its pixels to one of the screen's, from the text area's top left; image-mode's
+//! keys turn, flip and zoom it; `n` and `p` visit the directory's other pictures in place of its
+//! buffer, and `C-c C-c` shows its file as text and back.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a picture is fitted, and the helper's decoding are in unit tests.
@@ -188,6 +189,60 @@ fn image_mode_s_keys_turn_flip_and_zoom_the_picture() {
     app.send_keys("i +");
     app.wait_for("20% larger", |state| {
         shown(state).is_some_and(|shown| shown["width"] == 77 && shown["height"] == 38)
+    });
+}
+
+/// The names of the buffers `state` lists.
+fn buffer_names(state: &Value) -> Vec<String> {
+    let buffers = state["buffers"].as_array().cloned().unwrap_or_default();
+    buffers
+        .iter()
+        .filter_map(|buffer| buffer["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn n_and_p_visit_the_directory_s_pictures_and_c_c_c_c_shows_the_text() {
+    let scratch = Scratch::new("image-files");
+    for name in ["a.bmp", "b.bmp", "c.bmp"] {
+        scratch.write(name, &bmp((8, 8), RED));
+    }
+    scratch.write("note.txt", b"not a picture\n");
+    let mut app = App::start(Some(&scratch.path().join("a.bmp")), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("a.bmp in image-mode", |state| {
+        state["buffer"]["name"] == "a.bmp" && state["buffer"]["read_only"] == "image"
+    });
+
+    // Each picture in turn, in place of the one before; note.txt is passed over.
+    for name in ["b.bmp", "c.bmp"] {
+        app.send_keys("n");
+        app.wait_for(name, |state| {
+            state["buffer"]["name"] == name && state["buffer"]["read_only"] == "image"
+        });
+    }
+    let state = app.state();
+    let names = buffer_names(&state);
+    assert!(
+        !names.iter().any(|name| name == "a.bmp" || name == "b.bmp"),
+        "the pictures before were killed: {names:?}"
+    );
+    app.send_keys("n");
+    app.wait_for("the end", |state| {
+        state["echo"] == "No next file in this directory" && state["buffer"]["name"] == "c.bmp"
+    });
+    app.send_keys("p");
+    app.wait_for("back to b.bmp", |state| state["buffer"]["name"] == "b.bmp");
+
+    // Its file as text, binary as a BMP's is, and back.
+    app.send_keys("C-c C-c");
+    app.wait_for("the text", |state| {
+        state["buffer"]["name"] == "b.bmp" && state["buffer"]["read_only"] == "binary"
+    });
+    app.send_keys("C-c C-c");
+    app.wait_for("the picture again", |state| {
+        state["buffer"]["read_only"] == "image"
     });
 }
 

@@ -128,6 +128,7 @@ impl App {
             UserEvent::Wrap(report) => self.wrap_reported(report),
             UserEvent::Viewed => self.viewed(),
             UserEvent::NotViewed(slot, not_asked) => self.not_viewed(slot, not_asked),
+            UserEvent::PictureFound(found) => self.picture_found(*found),
             UserEvent::Syntax(report) => self.syntax_reported(report),
             // `before_waiting` asks for the job again.
             UserEvent::WrapLost => {}

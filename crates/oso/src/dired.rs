@@ -184,6 +184,33 @@ pub(crate) fn position_of_name(rows: &[Row], name: &std::ffi::OsStr) -> Option<u
     rows.iter().position(|shown| shown.name == name)
 }
 
+impl order::Keyed for oso_platform::file_meta::EntryMeta {
+    fn enters(&self) -> bool {
+        // A link is taken as leading to no directory: its target is not looked at.
+        self.kind == oso_platform::file_meta::EntryKind::Directory
+    }
+
+    fn modified(&self) -> Option<std::time::SystemTime> {
+        self.modified
+    }
+
+    fn len(&self) -> u64 {
+        self.len
+    }
+
+    fn name(&self) -> &[u8] {
+        self.name.as_encoded_bytes()
+    }
+}
+
+/// Orders `entries` of one directory, neither `.` nor `..` among them, as a new listing of it
+/// orders its rows (ADR 0134): what image-mode's `n` and `p` follow where no listing of the
+/// directory is open (ADR 0231, step 4b-2).
+pub(crate) fn sort_as_listed(entries: &mut [oso_platform::file_meta::EntryMeta]) {
+    let sort = Options::default().sort;
+    entries.sort_unstable_by(|a, b| order::compare(a, b, sort));
+}
+
 /// The marks after a request's remarks.
 #[derive(Clone, Debug)]
 pub(crate) struct Remarked {

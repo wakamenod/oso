@@ -373,6 +373,7 @@ pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
 pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
 pub fn oso_core::buffer::Buffer::is_image(&self) -> bool
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
+pub fn oso_core::buffer::Buffer::picture_as_text(&self) -> core::option::Option<oso_core::buffer::ImageFormat>
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
 impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::goal_column(&self) -> core::option::Option<usize>
@@ -2118,6 +2119,7 @@ pub oso_core::editor::ImageChange::Scale(f64)
 pub oso_core::editor::ImageChange::Scroll(oso_core::editor::ImageScroll)
 pub oso_core::editor::ImageChange::Turn(i8)
 pub oso_core::editor::ImageChange::Turned(u8)
+pub oso_core::editor::ImageChange::Visit(i64)
 pub oso_core::editor::ImageChange::Zoom(f64)
 impl core::clone::Clone for oso_core::editor::ImageChange
 pub fn oso_core::editor::ImageChange::clone(&self) -> oso_core::editor::ImageChange
@@ -4571,6 +4573,8 @@ pub fn oso_core::editor::Editor::request_enghi(&mut self, oso_core::editor::Engh
 pub fn oso_core::editor::Editor::take_enghi_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::EnghiRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_image(&mut self, oso_core::editor::ImageRequest)
+pub fn oso_core::editor::Editor::show_as_picture(&mut self, oso_core::buffer::BufferId) -> core::result::Result<(), &'static str>
+pub fn oso_core::editor::Editor::show_picture_as_text(&mut self, oso_core::buffer::BufferId) -> bool
 pub fn oso_core::editor::Editor::take_image_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::ImageRequest>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::request_jejeje(&mut self, oso_core::editor::JejejeRequest)

@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use oso_core::buffer::Buffer;
+use oso_core::buffer::{Buffer, ImageFormat, Mode};
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
 use oso_core::editor::{Editor, ImageChange, ImageFit, ImageRequest, ImageScroll};
 
@@ -200,4 +200,94 @@ fn w_copies_the_picture_s_whole_path() {
     assert_eq!(result, Ok(()));
     let written = editor.take_clipboard_write().expect("a clipboard write");
     assert_eq!(written.text(), "/p/a.png");
+}
+
+#[test]
+fn n_and_p_ask_for_the_picture_that_many_on_or_back() {
+    let visit = |name: &str, args| asked(name, args);
+    assert_eq!(
+        visit("image-next-file", Args::NONE),
+        [ImageChange::Visit(1)]
+    );
+    assert_eq!(
+        visit("image-previous-file", Args::NONE),
+        [ImageChange::Visit(-1)]
+    );
+    assert_eq!(
+        visit("image-next-file", prefix(Prefix::Number(3))),
+        [ImageChange::Visit(3)]
+    );
+    assert_eq!(
+        visit("image-previous-file", prefix(Prefix::Negative)),
+        [ImageChange::Visit(1)]
+    );
+}
+
+/// The last line `*Messages*` holds.
+fn last_message(editor: &Editor) -> String {
+    let messages = editor.buffer(editor.messages_buffer()).unwrap();
+    let text = messages.text().to_string();
+    text.lines().last().unwrap_or_default().to_owned()
+}
+
+#[test]
+fn c_c_c_c_shows_the_file_as_text_and_back_with_emacs_s_words() {
+    let mut editor = editor("text");
+    let mut svg = Buffer::visiting(PathBuf::from("/p/a.svg"));
+    svg.apply_load(oso_core::load::decode_all(
+        b"<svg/>",
+        oso_core::display_map::TabWidth::default(),
+    ));
+    let id = editor.add_buffer(svg);
+    editor.show(id);
+
+    assert_eq!(
+        run(&mut editor, "image-toggle-display", Args::NONE).0,
+        Ok(())
+    );
+    let buffer = editor.buffer(id).unwrap();
+    assert_eq!(buffer.mode(), Mode::Fundamental);
+    assert_eq!(buffer.picture_as_text(), Some(ImageFormat::Svg));
+    assert_eq!(
+        last_message(&editor),
+        "Type C-c C-c to view the image as an image"
+    );
+
+    assert_eq!(
+        run(&mut editor, "image-toggle-display", Args::NONE).0,
+        Ok(())
+    );
+    assert_eq!(
+        editor.buffer(id).unwrap().mode(),
+        Mode::Image(ImageFormat::Svg)
+    );
+    assert_eq!(
+        last_message(&editor),
+        "Type C-c C-c to view the image as text"
+    );
+}
+
+#[test]
+fn a_png_s_text_view_goes_back_with_no_word() {
+    let mut editor = picture();
+    let id = editor.window().buffer();
+    assert_eq!(
+        run(&mut editor, "image-toggle-display", Args::NONE).0,
+        Ok(())
+    );
+    assert_eq!(editor.buffer(id).unwrap().mode(), Mode::Fundamental);
+    let before = last_message(&editor);
+    assert_eq!(
+        run(&mut editor, "image-toggle-display", Args::NONE).0,
+        Ok(())
+    );
+    assert_eq!(
+        editor.buffer(id).unwrap().mode(),
+        Mode::Image(ImageFormat::Png)
+    );
+    assert_eq!(
+        last_message(&editor),
+        before,
+        "Emacs says nothing for a PNG"
+    );
 }

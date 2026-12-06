@@ -261,7 +261,7 @@ impl App {
     /// Carries out what image-mode's keys asked since the last event, each on its window's view
     /// as the last frame laid the window out, and says why one could not be.
     pub(in crate::app) fn sync_images(&mut self) {
-        let requests = self.editor.take_image_requests();
+        let requests = self.take_view_requests();
         if requests.is_empty() {
             return;
         }

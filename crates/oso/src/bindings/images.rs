@@ -1,7 +1,8 @@
 //! image-mode's own key bindings (ADR 0231, step 4b), in a keymap above the global one in an
 //! image-mode buffer: Emacs's `image-mode-map` as `emacs -Q` has it, the motion and scrolling
 //! keys among them, as its remaps of the global commands give them. `S-SPC` is not here: oso
-//! reads a shifted space as a space (ADR 0033), so `DEL` scrolls back.
+//! reads a shifted space as a space (ADR 0033), so `DEL` scrolls back. A picture's file shown as
+//! text has `C-c C-c` alone, as Emacs's `image-minor-mode-map` without its hex view.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -44,6 +45,12 @@ pub const IMAGE: &[(&str, &str)] = &[
     ("M->", "image-eob"),
     (">", "image-eob"),
     ("w", "image-mode-copy-file-name-as-kill"),
+    ("n", "image-next-file"),
+    ("p", "image-previous-file"),
+    ("C-c C-c", "image-toggle-display"),
     ("g", "revert-buffer"),
     ("q", "quit-window"),
 ];
+
+/// The key of a picture's file shown as text by `C-c C-c`, above the global ones and its mode's.
+pub const AS_TEXT: &[(&str, &str)] = &[("C-c C-c", "image-toggle-display")];

@@ -878,6 +878,9 @@ mod tests {
         "global-whitespace-mode",
         // It writes the clipboard (ADR 0231).
         "image-mode-copy-file-name-as-kill",
+        // They open another file, as `C-x C-f` does (ADR 0231, step 4b-2).
+        "image-next-file",
+        "image-previous-file",
         "imenu",
         // The theme, which is the person's and is remembered on disk (ADR 0089).
         "load-theme",

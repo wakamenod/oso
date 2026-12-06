@@ -1,11 +1,14 @@
 //! image-mode's commands (ADR 0231, step 4b): sizing, turning, flipping and scrolling the picture
-//! the selected window shows, as Emacs's image-mode does, and copying its file's name. Each asks
-//! the host, which keeps each window's view of a picture.
+//! the selected window shows, as Emacs's image-mode does, copying its file's name, visiting the
+//! next picture in its directory, and showing its file as text and back (`C-c C-c`). Each change
+//! to a view or visit asks the host, which keeps each window's view of a picture and reads
+//! directories.
 //!
 //! Must not depend on: the view helper or its client, or `bindings`; a command sees only the
 //! host-owned state and does not know its keys.
 
 use oso_core::buffer::BufferId;
+use oso_core::buffer::ImageFormat;
 use oso_core::command::{ArgSpec, Args, Command, CommandError, CommandFn, Ctx, Prefix, Reach};
 use oso_core::editor::{ImageChange, ImageFit, ImageRequest, ImageScroll};
 
@@ -184,6 +187,29 @@ pub const COMMANDS: &[Command] = &[
         run: copy_file_name,
         state: None,
     },
+    Command {
+        name: "image-next-file",
+        doc: "Visit the next picture in this one's directory, in place of its buffer.\n\nWith a numeric argument N, the Nth picture after it, or before it if N is negative. The order is an open dired listing's of the directory, else the one a new listing would show; it stops at the last picture.",
+        args: ArgSpec::Count,
+        // It opens a file, as `C-x C-f` does.
+        reach: Reach::Person,
+        run: |ctx, args| ask(ctx, ImageChange::Visit(signed(args))),
+        state: None,
+    },
+    Command {
+        name: "image-previous-file",
+        doc: "Visit the picture before this one in its directory, in place of its buffer.\n\nWith a numeric argument N, the Nth picture before it, or after it if N is negative. The order is an open dired listing's of the directory, else the one a new listing would show; it stops at the first picture.",
+        args: ArgSpec::Count,
+        // It opens a file, as `C-x C-f` does.
+        reach: Reach::Person,
+        run: |ctx, args| ask(ctx, ImageChange::Visit(signed(args).saturating_neg())),
+        state: None,
+    },
+    view(
+        "image-toggle-display",
+        "Show the picture's file as text, in Fundamental mode, or a picture's file shown so as the picture again.\n\nAn SVG's text may then be edited; once saved, it shows as a picture again.",
+        toggle_display,
+    ),
 ];
 
 /// The image-mode buffer the selected window shows, or why there is none.
@@ -212,6 +238,12 @@ fn ask(ctx: &mut Ctx<'_>, change: ImageChange) -> Result<(), CommandError> {
 /// The count `args` give, 1 with none.
 fn count(args: Args) -> i64 {
     i64::try_from(args.count()).unwrap_or(i64::MAX)
+}
+
+/// The number `args` give, negative too, 1 with none, as Emacs's `p` reads one.
+fn signed(args: Args) -> i64 {
+    let value = args.raw().map_or(1, Prefix::value);
+    i64::try_from(value).unwrap_or(i64::MAX)
 }
 
 /// A window `toward` with no number, `M--` alone a window the other way, or a number of lines.
@@ -302,6 +334,30 @@ fn copy_file_name(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let secret = buffer.is_some_and(oso_core::buffer::Buffer::is_secret);
     ctx.editor.kill_new(&path, secret);
     ctx.editor.message(path);
+    Ok(())
+}
+
+/// `C-c C-c`: the picture as text, or back, saying how to go the other way, as Emacs does: back
+/// only for a picture whose file is text.
+fn toggle_display(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let (_, buffer) = ctx.editor.current();
+    let (shown_as_text, is_image) = (buffer.picture_as_text(), buffer.is_image());
+    let id = ctx.editor.window().buffer();
+    if is_image {
+        ctx.editor.show_picture_as_text(id);
+        ctx.editor
+            .message("Type C-c C-c to view the image as an image");
+    } else if let Some(format) = shown_as_text {
+        ctx.editor.show_as_picture(id).map_err(CommandError::new)?;
+        if format == ImageFormat::Svg {
+            ctx.editor.message("Type C-c C-c to view the image as text");
+        }
+    } else {
+        return Err(CommandError::new(
+            "Not a picture, nor a picture's file shown as text",
+        ));
+    }
+    ctx.request_redraw();
     Ok(())
 }
 

@@ -261,6 +261,8 @@ pub struct Buffer {
     /// The picture its file's leading bytes say, read with [`Self::shebang`] for a file judged
     /// ordinary, which gives image-mode where its name gives Fundamental (ADR 0231).
     picture: Option<ImageFormat>,
+    /// The picture `C-c C-c` shows as text, until a mode is set again (ADR 0231, step 4b-2).
+    picture_as_text: Option<ImageFormat>,
 }
 
 impl Buffer {
@@ -335,6 +337,7 @@ impl Buffer {
             diagnosed: None,
             shebang: None,
             picture: None,
+            picture_as_text: None,
         }
     }
 
