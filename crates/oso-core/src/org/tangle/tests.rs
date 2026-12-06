@@ -307,9 +307,18 @@ fn targets_emacs_hands_to_a_file_handler_are_refused() {
             "{name}"
         );
     }
-    for name in ["a.gzip", "a.zip.txt", "/a:b", "/a/b:c"] {
+    for name in ["a.gzip", "a.zip.txt"] {
         let text = format!("#+begin_src sh :tangle {name}\nx\n#+end_src\n");
         assert_eq!(planned(&text).targets().len(), 1, "{name}");
+    }
+    // A `:` in a name is a file's on Unix, and a drive or an NTFS stream on Windows.
+    for name in ["/a:b", "/a/b:c", "a:b"] {
+        let text = format!("#+begin_src sh :tangle {name}\nx\n#+end_src\n");
+        if cfg!(windows) {
+            assert_eq!(refusal(&text).reason, Reason::Path, "{name}");
+        } else {
+            assert_eq!(planned(&text).targets().len(), 1, "{name}");
+        }
     }
 }
 
