@@ -191,6 +191,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   window's text area, with a gutter for a language server's signs and line numbers at its
   left, above its modeline row, a
   divider column between side by side windows, and the echo area ([ADR 0057](adr/0057-frame-layout.md), [ADR 0097](adr/0097-visual-aids.md), [ADR 0112](adr/0112-window-splits.md)).
+  The browser area's windows are stacked at the frame's right, outside the tree as the side
+  window is at its left, a share of the frame's columns wide, and show page buffers only
+  (`editor/windows/area.rs`, [ADR 0234](adr/0234-a-browser-area-at-the-frames-right.md)).
 - **Selections** are per window and support multiple cursors
   (`oso_core::selection::SelectionSet`). Each selection has a cursor, a
   goal column for vertical motion and its own mark. The set says whether the

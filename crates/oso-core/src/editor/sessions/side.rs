@@ -84,7 +84,10 @@ impl Editor {
     /// Whether `id` is a tiled window: one of the tree's, the side window or a docked one
     /// (ADR 0170).
     pub(in crate::editor) fn is_tiled_id(&self, id: WindowId) -> bool {
-        self.splits.contains(id) || self.side_window() == Some(id) || self.is_docked(id)
+        self.splits.contains(id)
+            || self.side_window() == Some(id)
+            || self.is_docked(id)
+            || self.in_area(id)
     }
 
     /// Whether the side window is the selected tiled window, or the one beneath the prompts.
@@ -93,8 +96,9 @@ impl Editor {
     }
 
     /// The tree's window the tree's commands act on: the selected tiled window, or, while the
-    /// side window is, the tree's window selected last; while a docked window is, the window
-    /// it is laid out in (ADR 0170). Beneath a prompt, as if none were open.
+    /// side window or one of the browser area's is (ADR 0234), the tree's window selected last;
+    /// while a docked window is, the window it is laid out in (ADR 0170). Beneath a prompt, as
+    /// if none were open.
     pub fn tree_window(&self) -> WindowId {
         self.tree_id()
     }
@@ -106,7 +110,7 @@ impl Editor {
         {
             return host;
         }
-        if !self.side_selected() && !self.dock_selected() {
+        if !self.side_selected() && !self.dock_selected() && !self.area_selected() {
             return self.tiled_id();
         }
         let last = self.recent.iter().find(|id| self.splits.contains(**id));
@@ -121,10 +125,11 @@ impl Editor {
             .unwrap_or_else(|| self.tiled_index())
     }
 
-    /// Selects the tree's window selected last while the side window is selected, or a docked
-    /// window's host while it is, as the tree's commands do before they act.
+    /// Selects the tree's window selected last while the side window or one of the browser
+    /// area's is selected, or a docked window's host while it is, as the tree's commands do
+    /// before they act.
     pub(in crate::editor) fn leave_side(&mut self) {
-        if self.side_selected() || self.dock_selected() {
+        if self.side_selected() || self.dock_selected() || self.area_selected() {
             self.make_tiled(self.tree_id());
         }
     }

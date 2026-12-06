@@ -1,6 +1,6 @@
 # 0194. Spaces on and off
 
-- Status: Accepted
+- Status: Accepted, amended by 0234
 - Date: 2026-11-29
 
 ## Context

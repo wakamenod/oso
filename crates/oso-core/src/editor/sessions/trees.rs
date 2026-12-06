@@ -95,9 +95,13 @@ impl Editor {
             self.windows[index].set_tail(tail);
         }
         let side = self.side_window();
-        let side_selected = self.side_selected();
+        // The side window, or one of the browser area's (ADR 0234), stays selected.
+        let side_selected = (self.side_selected() || self.area_selected()).then(|| self.tiled_id());
         let last = self.tree_id();
-        let stays = |window: &Window| Some(window.id()) == side || window.docked().is_some();
+        let area = self.area_windows();
+        let stays = |window: &Window| {
+            Some(window.id()) == side || window.docked().is_some() || area.contains(&window.id())
+        };
         let (kept, out): (Vec<Window>, Vec<Window>) = std::mem::take(&mut self.windows)
             .into_iter()
             .partition(stays);
@@ -116,7 +120,7 @@ impl Editor {
         self.recent = tree.recent;
         self.pairs = tree.pairs;
         self.moved_windows.clear();
-        if side_selected && let Some(side) = side {
+        if let Some(side) = side_selected {
             self.recent.insert(0, side);
         }
         let first = self.recent.first().copied();
