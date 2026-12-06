@@ -198,6 +198,8 @@ pub struct App {
     next_id: u64,
     /// Whether a state has shown the surface. From then on, no reply is a freeze.
     surface_seen: bool,
+    /// The keys [`App::send_keys`] sent last, which a prefix still pending must end.
+    last_keys: String,
     dir: ControlDir,
     /// The directory it was started in, unless another instance started it.
     cwd: Option<PathBuf>,
@@ -275,6 +277,7 @@ impl App {
             writer: stream,
             next_id: 1,
             surface_seen: false,
+            last_keys: String::new(),
             dir,
             cwd: Some(cwd.to_owned()),
             process,
@@ -320,6 +323,7 @@ impl App {
             writer: stream,
             next_id: 1,
             surface_seen: false,
+            last_keys: String::new(),
             dir,
             cwd: None,
             process: Process {
@@ -520,8 +524,23 @@ impl App {
     }
 
     /// Sends keys in Emacs notation. The keys have been handled when it returns.
+    ///
+    /// A prefix pending that the keys sent last did not leave fails the flow at once: a key
+    /// from outside it, such as one typed as its window took the keyboard, would make the keys
+    /// sent now mean something else, and the flow time out waiting for what they never did.
     pub fn send_keys(&mut self, keys: &str) {
+        let state = self.state();
+        if let Some(pending) = state["keys"]["pending"].as_str()
+            && !left_pending(&self.last_keys, pending)
+        {
+            panic!(
+                "a key from outside the test reached the window (pending: {pending}, the keys \
+                 sent last: {:?})",
+                self.last_keys
+            );
+        }
         self.call("send-keys", Some(json!({ "keys": keys })));
+        keys.clone_into(&mut self.last_keys);
     }
 
     /// Runs a command by name. The command has run when it returns.
@@ -1038,6 +1057,14 @@ fn keep_log(stderr: impl Read, log: &Mutex<Vec<u8>>) {
 
 /// The result in a response line, or its error message. Keeps the line itself
 /// out of the message, since it can hold buffer text.
+/// Whether `pending`, the keys of a prefix still pending, is none or what the end of `sent`, the
+/// keys a flow sent last, left.
+fn left_pending(sent: &str, pending: &str) -> bool {
+    let pending: Vec<&str> = pending.split_whitespace().collect();
+    let sent: Vec<&str> = sent.split_whitespace().collect();
+    sent.ends_with(&pending)
+}
+
 fn response_result(line: &str) -> Result<Value, String> {
     let mut response: Value =
         serde_json::from_str(line).map_err(|e| format!("not a JSON response: {e}"))?;
@@ -1521,4 +1548,13 @@ fn the_autofill_helper_is_read_from_the_services_block_only() {
     assert!(may_quit("exit", None));
     assert!(may_quit("send-keys", Some(&json!({ "keys": "C-x C-c" }))));
     assert!(!may_quit("send-keys", Some(&json!({ "keys": "C-x C-s" }))));
+}
+
+#[test]
+fn a_prefix_pending_is_the_flows_only_if_its_last_keys_left_it() {
+    assert!(left_pending("C-x C-j", ""));
+    assert!(left_pending("C-x", "C-x"));
+    assert!(left_pending("C-u s C-x 4", "C-x 4"));
+    assert!(!left_pending("C-x C-j", "C-c"));
+    assert!(!left_pending("", "C-c"));
 }
