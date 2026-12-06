@@ -24,7 +24,7 @@ mod beside;
 mod pop_up;
 
 pub(super) use area::Area;
-pub use area::{AreaShare, Placed};
+pub use area::{AreaLayout, AreaShare, BrowserArea, Placed};
 pub use pop_up::PopUp;
 
 /// `delete-window` refused: the window is the only one.

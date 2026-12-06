@@ -317,6 +317,9 @@ impl App {
         let ids = self.take_windows(named, state.windows);
         // Before its keys, which were typed there (ADR 0165, part 4c-2).
         self.native_windows_carried(&state.native_windows, &ids, selected);
+        if let Some(area) = state.area {
+            self.take_area(named, area);
+        }
         self.try_restore_positions();
         self.dispatcher
             .restore_pending(&mut self.editor, &state.pending_keys);
@@ -328,6 +331,21 @@ impl App {
             let _ = self.editor.load_theme(&theme);
         }
         self.request_redraw();
+    }
+
+    /// Lays the browser area out again as the state says, each window on its page buffer of
+    /// `named`; a window on a buffer that is no page's here, such as a page not carried, is
+    /// left out by the editor (ADR 0234).
+    fn take_area(&mut self, named: &[BufferId], area: carry::area::AreaEntry) {
+        let pages = (area.windows.iter())
+            .filter_map(|at| at.and_then(|at| named.get(at).copied()))
+            .collect();
+        self.editor.set_area_layout(&oso_core::editor::AreaLayout {
+            pages,
+            tiling: area.layout,
+            selected: area.selected,
+            hidden: area.hidden,
+        });
     }
 
     /// Splits the frame as the state's layout says, shows each window's buffer, keeps each

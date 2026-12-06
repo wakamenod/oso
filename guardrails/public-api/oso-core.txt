@@ -3443,6 +3443,19 @@ impl core::fmt::Display for oso_core::editor::YankPopError
 pub fn oso_core::editor::YankPopError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::YankPopError
 impl core::marker::StructuralPartialEq for oso_core::editor::YankPopError
+pub struct oso_core::editor::AreaLayout
+pub oso_core::editor::AreaLayout::hidden: bool
+pub oso_core::editor::AreaLayout::pages: alloc::vec::Vec<oso_core::buffer::BufferId>
+pub oso_core::editor::AreaLayout::selected: core::option::Option<usize>
+pub oso_core::editor::AreaLayout::tiling: oso_core::frame::Tiling
+impl core::clone::Clone for oso_core::editor::AreaLayout
+pub fn oso_core::editor::AreaLayout::clone(&self) -> oso_core::editor::AreaLayout
+impl core::cmp::Eq for oso_core::editor::AreaLayout
+impl core::cmp::PartialEq for oso_core::editor::AreaLayout
+pub fn oso_core::editor::AreaLayout::eq(&self, &oso_core::editor::AreaLayout) -> bool
+impl core::fmt::Debug for oso_core::editor::AreaLayout
+pub fn oso_core::editor::AreaLayout::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::AreaLayout
 pub struct oso_core::editor::AreaShare(_)
 impl oso_core::editor::AreaShare
 pub const oso_core::editor::AreaShare::DEFAULT: Self
@@ -3487,6 +3500,11 @@ pub fn oso_core::editor::AskedVisit::eq(&self, &oso_core::editor::AskedVisit) ->
 impl core::fmt::Debug for oso_core::editor::AskedVisit
 pub fn oso_core::editor::AskedVisit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::AskedVisit
+pub struct oso_core::editor::BrowserArea
+impl core::default::Default for oso_core::editor::BrowserArea
+pub fn oso_core::editor::BrowserArea::default() -> oso_core::editor::BrowserArea
+impl core::fmt::Debug for oso_core::editor::BrowserArea
+pub fn oso_core::editor::BrowserArea::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::BufferEdit
 pub oso_core::editor::BufferEdit::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::BufferEdit::edits: alloc::vec::Vec<(core::ops::range::Range<usize>, alloc::string::String)>
@@ -3980,6 +3998,10 @@ pub fn oso_core::editor::Editor::place_page(&mut self, oso_core::buffer::BufferI
 pub fn oso_core::editor::Editor::resize_area(&mut self, isize) -> core::result::Result<oso_core::editor::AreaShare, oso_core::editor::CannotResize>
 pub fn oso_core::editor::Editor::set_area_share(&mut self, oso_core::editor::AreaShare)
 pub fn oso_core::editor::Editor::set_area_shown(&mut self, bool) -> bool
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::area_layout(&self) -> core::option::Option<oso_core::editor::AreaLayout>
+pub fn oso_core::editor::Editor::set_area_layout(&mut self, &oso_core::editor::AreaLayout) -> alloc::vec::Vec<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::swap_area(&mut self, oso_core::editor::BrowserArea) -> oso_core::editor::BrowserArea
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::around_secret(&self) -> bool
 pub fn oso_core::editor::Editor::begin_command(&mut self)

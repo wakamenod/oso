@@ -435,6 +435,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   extension's page, `W`'s file page and `browser-open`'s; a judge's pages stay in the tree.
   The area's width, a share of the frame, is remembered in `oso/browser-area`
   (`app/browser/area_file.rs`), read and written on a thread of its own as `oso/theme` is.
+  Each spaces mode keeps its own area (`BrowserArea`, `Editor::swap_area`, in the spaces'
+  switch), and a restart carries the front one's as `area` in the state (`carry/area.rs`,
+  `Editor::area_layout` and `Editor::set_area_layout`).
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the
