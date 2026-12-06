@@ -19,7 +19,7 @@ use super::super::super::App;
 use super::super::super::draw::ImageShows;
 use super::super::cache::{Key, Pixels};
 use super::super::pages::PdfView;
-use super::{Images, NotAsked};
+use super::{Images, NotAsked, whole};
 
 /// The line a PDF's view shows where no helper runs.
 #[cfg(not(target_os = "macos"))]
@@ -78,19 +78,24 @@ impl Images {
         }
     }
 
-    /// Makes `change` to `window`'s view of the PDF `buffer`, or says why not; nothing before
-    /// a frame has shown it.
+    /// Makes `change` to `window`'s view of the PDF `buffer`, where a line is `cell`, or says
+    /// why not; nothing before a frame has shown it. A turn is made in every window that shows
+    /// the buffer, as pdf-tools' rotation is the buffer's.
     fn change_pdf(
         &mut self,
-        window: WindowId,
-        buffer: BufferId,
+        (window, buffer): (WindowId, BufferId),
         change: PdfChange,
+        cell: (u32, u32),
     ) -> Result<(), String> {
+        if let PdfChange::Rotate(_) = change {
+            let mut views = self.pdfs.iter_mut().filter(|view| view.buffer == buffer);
+            return views.try_for_each(|view| view.change(change, cell));
+        }
         let view = self
             .pdfs
             .iter_mut()
             .find(|view| view.window == window && view.buffer == buffer);
-        view.map_or(Ok(()), |view| view.change(change))
+        view.map_or(Ok(()), |view| view.change(change, cell))
     }
 
     /// The view of `pair`, a window and a PDF buffer at its revision, in the frame being made,
@@ -240,7 +245,8 @@ impl Images {
     }
 
     /// Adds to the agent channel's `entry` for the PDF `buffer` what its views say: its page
-    /// count, the page a window shows, from 1, how it fits, and its size there.
+    /// count, the page a window shows, from 1, how it fits, its size there as turned, how far
+    /// it is scrolled and how far turned clockwise, in degrees.
     pub(super) fn add_pdf(&self, buffer: BufferId, entry: &mut serde_json::Value) {
         entry["kind"] = serde_json::json!("pdf");
         let Some(view) = self
@@ -251,29 +257,37 @@ impl Images {
             return;
         };
         let shown = view
-            .picture
-            .as_ref()
-            .map(|picture| serde_json::json!({ "width": picture.width, "height": picture.height }));
+            .shown_size()
+            .map(|(width, height)| serde_json::json!({ "width": width, "height": height }));
+        let (x, y) = view.scrolled();
         entry["pdf"] = serde_json::json!({
             "pages": view.pages,
             "page": view.page + 1,
             "fit": view.fit.name(),
             "cached": self.cache.count(buffer, view.revision),
             "shown": shown,
+            "scroll": { "x": x, "y": y },
+            "rotation": u32::from(view.turns) * 90,
         });
     }
 }
 
 impl App {
-    /// Makes what pdf-view-mode's key asked of `window`'s view of the PDF `buffer`, or says why
-    /// not, and draws a frame for it.
+    /// Makes what pdf-view-mode's key asked of `window`'s view of the PDF `buffer`, a line the
+    /// height of a cell as the last frame laid them out, or says why not, and draws a frame
+    /// for it.
     pub(in crate::app) fn change_pdf(
         &mut self,
         window: WindowId,
         buffer: BufferId,
         change: PdfChange,
     ) {
-        if let Err(why) = self.images.change_pdf(window, buffer, change) {
+        let cell = self.view.as_ref().map_or((0, 0), |view| {
+            let grid = view.render_state.pixel_grid();
+            let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
+            (whole(cell[0] - origin[0]), whole(cell[1] - origin[1]))
+        });
+        if let Err(why) = self.images.change_pdf((window, buffer), change, cell) {
             self.editor.message(why);
         }
         self.note_pages();

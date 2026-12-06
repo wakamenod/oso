@@ -67,7 +67,7 @@ impl PdfView {
                 continue;
             }
             let size = self.size(page);
-            let Some(boxed) = self.fit.boxed(size, self.area.0) else {
+            let Some(boxed) = self.boxed(size, self.area.0) else {
                 self.ahead.waiting = Some(page);
                 return Some(Ask::Page { page });
             };

@@ -13,11 +13,15 @@
 //!   or `-` does not follow the window.
 //! - Past the first or the last page, a key says so and changes nothing, as pdf-tools does.
 //! - The pages before and after the one shown are drawn ahead into the cache (`ahead`).
+//! - Its page scrolls within the window, and at its edge `SPC`, `DEL`, `C-n` and `C-p` go on to
+//!   the next or the previous page (`scroll`, step 5c). `R` turns the pages of its buffer in
+//!   every window, as pdf-tools' rotation is the buffer's; the helper draws a page upright, in
+//!   the box its fit gives turned, and the renderer turns it.
 
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::PdfChange;
+use oso_core::editor::{ImageScroll, PdfChange};
 use oso_core::window::WindowId;
 use oso_render::{PaneImage, Shown};
 use oso_view::client::{Answer, Ask, Unavailable};
@@ -29,6 +33,7 @@ use super::view::{REFIT_AFTER, VIEW_IDS};
 
 mod ahead;
 mod fit;
+mod scroll;
 
 pub(super) use ahead::Ahead;
 pub(super) use fit::Fit;
@@ -67,6 +72,13 @@ pub(super) struct PdfView {
     pub(super) seen: bool,
     /// The pages drawn ahead.
     pub(super) ahead: Ahead,
+    /// How far its page is scrolled, in device pixels, as it shows; `u32::MAX` down for its
+    /// bottom, once drawn.
+    scroll: (u32, u32),
+    /// How many quarters clockwise its pages are turned.
+    pub(super) turns: u8,
+    /// The box and page its picture was drawn for.
+    drawn: Option<((u32, u32), u32)>,
 }
 
 impl PdfView {
@@ -89,14 +101,20 @@ impl PdfView {
             stopped: None,
             seen: false,
             ahead: Ahead::new(slot + 1),
+            scroll: (0, 0),
+            turns: 0,
+            drawn: None,
         }
     }
 
-    /// It started again for its file's new revision, keeping the page and the fit of `old`, as
-    /// pdf-tools keeps them on a revert; the page comes within the new count once probed.
+    /// It started again for its file's new revision, keeping the page, the fit, the turn and
+    /// the scroll of `old`, as pdf-tools keeps them on a revert; the page comes within the new
+    /// count once probed.
     pub(super) fn carrying(mut self, old: &Self) -> Self {
         self.page = old.page;
         self.fit = old.fit;
+        self.turns = old.turns;
+        self.scroll = old.scroll;
         self
     }
 
@@ -123,16 +141,23 @@ impl PdfView {
         self.sizes.push((page, size));
     }
 
-    /// What its window shows now: its page from the top, centred across where narrower than
-    /// the window's text area, at the size the helper drew it.
+    /// The box the helper draws a page of `size` points in for a text area of `area`: the one
+    /// its fit gives the page as turned, turned back, as the helper draws upright.
+    fn boxed(&self, size: Option<(u32, u32)>, area: (u32, u32)) -> Option<(u32, u32)> {
+        let turned = |size| fit::turned(size, self.turns);
+        self.fit.boxed(size.map(turned), area).map(turned)
+    }
+
+    /// What its window shows now: its page, turned, scrolled within it, centred across where
+    /// narrower than the window's text area, at the size the helper drew it.
     pub(super) fn shows(&self) -> ImageShows {
         if let Some(picture) = &self.picture {
-            let size = (picture.width, picture.height);
+            let size = fit::turned((picture.width, picture.height), self.turns);
             let shown = Shown {
-                width: picture.width,
-                height: picture.height,
-                scroll: (0, 0),
-                turns: 0,
+                width: size.0,
+                height: size.1,
+                scroll: self.scrolled(),
+                turns: self.turns,
                 flipped: false,
                 inset: fit::inset(size, self.area.0),
             };
@@ -144,9 +169,15 @@ impl PdfView {
         }
     }
 
-    /// Makes `change` to its page or fit, or says why not. Nothing changes before its pages are
-    /// counted.
-    pub(super) fn change(&mut self, change: PdfChange) -> Result<(), String> {
+    /// Makes `change` to its page, its fit, its turn or its scroll, where a line is `cell`'s
+    /// height and a column its width, or says why not. Nothing changes before its pages are
+    /// counted, but its turn.
+    pub(super) fn change(&mut self, change: PdfChange, cell: (u32, u32)) -> Result<(), String> {
+        if let PdfChange::Rotate(quarters) = change {
+            self.turns = fit::turn(self.turns, quarters);
+            self.urgent = true;
+            return Ok(());
+        }
         let Some(pages) = self.pages else {
             return Ok(());
         };
@@ -157,22 +188,23 @@ impl PdfView {
                 if to > i64::from(last) {
                     return Err("Last page".into());
                 }
-                self.page = u32::try_from(to).map_err(|_| "First page".to_owned())?;
+                self.show_page(u32::try_from(to).map_err(|_| "First page".to_owned())?);
             }
-            PdfChange::First => self.page = 0,
-            PdfChange::Last => self.page = last,
+            PdfChange::First => self.show_page(0),
+            PdfChange::Last => self.show_page(last),
             PdfChange::Goto(number) => {
-                self.page = u32::try_from(number)
+                let page = u32::try_from(number)
                     .ok()
                     .filter(|number| (1..=pages).contains(number))
-                    .ok_or_else(|| format!("No such page: {number}"))?
-                    - 1;
+                    .ok_or_else(|| format!("No such page: {number}"))?;
+                self.show_page(page - 1);
             }
             PdfChange::Zoom(factor) => {
                 let Some(size) = self.size(self.page) else {
                     return Ok(());
                 };
-                let Some(scale) = fit::scale_in(self.fit, size, self.area.0) else {
+                let turned = fit::turned(size, self.turns);
+                let Some(scale) = fit::scale_in(self.fit, turned, self.area.0) else {
                     return Ok(());
                 };
                 self.fit = Fit::Scale(fit::zoomed(scale, size, factor)?);
@@ -180,9 +212,25 @@ impl PdfView {
             PdfChange::Reset | PdfChange::FitPage => self.fit = Fit::Page,
             PdfChange::FitWidth => self.fit = Fit::Width,
             PdfChange::FitHeight => self.fit = Fit::Height,
+            // Scrolling within the page asks nothing.
+            PdfChange::Scroll(by) => {
+                self.scroll_by(by, cell);
+                return Ok(());
+            }
+            PdfChange::ScrollOrPage(by) => self.scroll_or_page(by, cell, true)?,
+            PdfChange::LineOrPage(lines) => {
+                self.scroll_or_page(ImageScroll::Lines(lines), cell, false)?;
+            }
+            PdfChange::Rotate(_) => {}
         }
         self.urgent = true;
         Ok(())
+    }
+
+    /// Shows `page` from its top, scrolled across as it was, as pdf-tools' `pdf-view-goto-page`.
+    fn show_page(&mut self, page: u32) {
+        self.page = page;
+        self.scroll.1 = 0;
     }
 
     /// Takes in its answer; pixels become its page's picture at `version`, which the cache gave
@@ -210,8 +258,11 @@ impl PdfView {
                 width,
                 height,
                 rgba,
+                frame,
                 ..
             } => {
+                let own = frame == self.page;
+                self.drawn = self.asked;
                 self.picture = Some(PaneImage {
                     id: VIEW_IDS | self.slot,
                     version,
@@ -220,6 +271,10 @@ impl PdfView {
                     height,
                     pixels: rgba,
                 });
+                // Its scroll within its own page, its bottom among it, once that page shows.
+                if own {
+                    self.scroll = self.scrolled();
+                }
             }
             other => self.stopped = Some(why(&other)),
         }
@@ -241,7 +296,7 @@ impl PdfView {
             self.waiting = true;
             return Some(Ask::Page { page: self.page });
         };
-        let boxed = self.fit.boxed(Some(size), area)?;
+        let boxed = self.boxed(Some(size), area)?;
         let settled = self.urgent
             || !self.fit.follows_window()
             || now.duration_since(self.area.1) >= REFIT_AFTER;
@@ -266,7 +321,7 @@ impl PdfView {
     /// When it asks again to fit its window's new size, if it waits for that.
     pub(super) fn refit_at(&self) -> Option<Instant> {
         let (asked, page) = self.asked?;
-        let boxed = self.fit.boxed(self.size(page), self.area.0);
+        let boxed = self.boxed(self.size(page), self.area.0);
         let refits = self.stopped.is_none()
             && self.fit.follows_window()
             && self.area.0.0 > 0

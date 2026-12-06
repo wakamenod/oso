@@ -947,6 +947,48 @@ viewer. Search stays step 6.
     size; the renderer's inset cut at the pane's edges. e2e: a three-page PDF of tall pages
     the flow makes: its first page centred, `n`, `M->` and `n` saying "Last page", `M-<`,
     `M-g g 2 RET`, `+` 10% wider, `W` as wide as the window, and `0` back to the first view.
+- **5c-1, scrolling on to the next page, and turning:** 5c is two PRs: 5c-1 scrolling and `R`,
+  5c-2 the history, registers and the saved page. pdf-tools' `pdf-view.el` and `pdf-history.el`
+  were read for what they do, nothing copied (the author's coordinator's leave).
+  - **Keys:** `SPC` and `C-v` (`pdf-view-scroll-up-or-next-page`), `DEL` and `M-v`
+    (`pdf-view-scroll-down-or-previous-page`) scroll a window less two lines, or with a numeric
+    argument that many lines; `C-n`, `<down>` and the author's `j`
+    (`pdf-view-next-line-or-next-page`), `C-p`, `<up>` and `k`
+    (`pdf-view-previous-line-or-previous-page`) a line, a cell's height. At the page's edge, as
+    pdf-tools' default `pdf-view-continuous` does, a scroll down shows the next page from its
+    top and one up the previous page from its bottom, scrolled across as before. `S-SPC` is not
+    bound, as in image-mode (ADR 0033).
+  - Past the last or the first page, `SPC` and `DEL` say "Last page" or "First page", where
+    pdf-tools' own error names the page past the end; `C-n` and `C-p` say nothing, as
+    pdf-tools ignores that error there.
+  - pdf-view-mode's map is image-mode's below its own: `RET` (`image-next-line`) scrolls a
+    line within the page, and `C-f`, `C-b`, `C-a`, `C-e`, the side arrows, `<home>` and `<end>`
+    across, image-mode's commands, which scroll a PDF's page within it (`PdfChange::Scroll`).
+    `<` and `>` go to the first and last page, as pdf-tools' remaps of `beginning-of-buffer` and
+    `end-of-buffer` make special-mode's keys do.
+  - A page's number, from `n`, `p`, `M-g g` and the rest, shows that page from its top,
+    scrolled across as before, as `pdf-view-goto-page` does. A fit or a zoom keeps the scroll,
+    within the page drawn.
+  - Until the helper draws the page for a new fit or turn, a scroll goes by the size it will
+    draw it at, from the page's points: pdf-tools draws before the next key, but here a `SPC`
+    right after `W` would otherwise take the whole page still shown for its bottom and go on.
+  - **`R`** (`pdf-view-rotate`) turns the pages a quarter clockwise, anticlockwise with a
+    prefix argument, in every window that shows the buffer, as pdf-tools' rotation is the
+    buffer's; a revert keeps it. The helper draws a page upright, in the box its fit gives the
+    page as turned, turned back, so the cache keeps upright pages; the renderer turns it with
+    `Shown::turns`, as a picture's.
+  - `PdfChange` gains `Scroll(ImageScroll)`, `ScrollOrPage(ImageScroll)`, `LineOrPage(i64)` and
+    `Rotate(i8)`.
+  - Agents: `state`'s `pdf` gains `scroll`, `x` and `y` in pixels, and `rotation`, 0, 90, 180
+    or 270; `shown` is the page's size as turned.
+  - Tests: each new command's request; a page scrolled by lines, columns and windows within
+    itself; on to the next page from its top and back to the previous one's bottom once
+    drawn, across kept, and a page's number from its top; a scroll right after a fit; the ends saying so for a window and
+    not for a line; a turned page asked upright in the turned box and shown turned and
+    centred; a turn kept across a revert and made before the count. e2e: a three-page PDF of
+    tall pages fitted to the width: `SPC` scrolls within the page, then goes on to page 2 from
+    its top; `DEL` goes back to page 1's bottom; `C-n` there goes on; `P R` shows the page
+    turned, wider than tall.
 
 ## Changes to accepted ADRs
 

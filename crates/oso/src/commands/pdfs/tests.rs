@@ -1,5 +1,5 @@
-//! Tests of pdf-view-mode's commands (ADR 0231, step 5b-2): what each asks of the host for the
-//! selected window's PDF, and what each refuses.
+//! Tests of pdf-view-mode's commands (ADR 0231, steps 5b-2 and 5c): what each asks of the host
+//! for the selected window's PDF, image-mode's scrolling among them, and what each refuses.
 //!
 //! Must not depend on: the host or the view helper; they read only what was asked.
 
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use oso_core::buffer::Buffer;
 use oso_core::command::{Args, Ctx, ExecuteError, Invocation, Prefix};
-use oso_core::editor::{Editor, ImageChange, PdfChange};
+use oso_core::editor::{Editor, ImageChange, ImageScroll, PdfChange};
 
 use crate::commands::tests::{editor, run};
 
@@ -135,4 +135,53 @@ fn zoom_goes_by_pdf_tools_resize_factor_and_fits_ask_their_fit() {
     ] {
         assert_eq!(asked(name, Args::NONE), pdf_change(change), "{name}");
     }
+}
+
+#[test]
+fn a_scroll_goes_by_a_window_or_by_lines_and_on_to_another_page() {
+    let up = "pdf-view-scroll-up-or-next-page";
+    let down = "pdf-view-scroll-down-or-previous-page";
+    let screens = |n| pdf_change(PdfChange::ScrollOrPage(ImageScroll::Screens(n)));
+    let lines = |n| pdf_change(PdfChange::ScrollOrPage(ImageScroll::Lines(n)));
+    assert_eq!(asked(up, Args::NONE), screens(1));
+    assert_eq!(asked(up, prefix(Prefix::Number(3))), lines(3));
+    assert_eq!(asked(up, prefix(Prefix::Negative)), screens(-1));
+    assert_eq!(asked(down, Args::NONE), screens(-1));
+    assert_eq!(asked(down, prefix(Prefix::Number(2))), lines(-2));
+    assert_eq!(
+        asked("pdf-view-next-line-or-next-page", prefix(Prefix::Number(4))),
+        pdf_change(PdfChange::LineOrPage(4))
+    );
+    assert_eq!(
+        asked("pdf-view-previous-line-or-previous-page", Args::NONE),
+        pdf_change(PdfChange::LineOrPage(-1))
+    );
+}
+
+#[test]
+fn image_mode_s_scrolling_scrolls_a_pdf_s_page_within_it() {
+    assert_eq!(
+        asked("image-forward-hscroll", prefix(Prefix::Number(2))),
+        pdf_change(PdfChange::Scroll(ImageScroll::Columns(2)))
+    );
+    assert_eq!(
+        asked("image-next-line", Args::NONE),
+        pdf_change(PdfChange::Scroll(ImageScroll::Lines(1)))
+    );
+    assert_eq!(
+        asked("image-eol", Args::NONE),
+        pdf_change(PdfChange::Scroll(ImageScroll::Right))
+    );
+}
+
+#[test]
+fn rotate_turns_clockwise_or_with_a_prefix_anticlockwise() {
+    assert_eq!(
+        asked("pdf-view-rotate", Args::NONE),
+        pdf_change(PdfChange::Rotate(1))
+    );
+    assert_eq!(
+        asked("pdf-view-rotate", prefix(Prefix::Universal(4))),
+        pdf_change(PdfChange::Rotate(-1))
+    );
 }
