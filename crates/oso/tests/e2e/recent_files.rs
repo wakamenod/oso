@@ -91,13 +91,24 @@ fn recent_files_are_kept_over_a_quit_and_open_from_c_x_c_r_and_c_x_b() {
             && state["prompts"] == serde_json::json!([])
     });
 
-    // `C-x b` lists `notes.md` after the buffers, previews nothing of it, and opens it.
+    // `C-x b` lists `notes.md` after the buffers and reads nothing of it, `C-M-n` draws its first
+    // lines in the window behind the float with nothing opened (ADR 0232, PR B), and `RET`
+    // opens it.
     again.send_keys("C-x b");
     again.send_keys(&typing("notes"));
     let state = again.wait_for("the file row", |state| {
         state["prompts"][0]["completion"]["preview_kind"] == "not-open"
     });
     assert!(rows(&state).iter().any(|row| row.ends_with("/notes.md")));
+    assert!(state["prompts"][0]["completion"]["behind_kind"].is_null());
+    again.send_keys("C-M-n");
+    let state = again.wait_for("its lines behind", |state| {
+        state["prompts"][0]["completion"]["behind_kind"] == "excerpt"
+    });
+    assert_eq!(
+        state["buffer"]["name"], "plan.md",
+        "the window still shows its own"
+    );
     again.send_keys("RET");
     again.wait_for("notes.md open", |state| {
         state["buffer"]["name"] == "notes.md" && state["buffer"]["loading"].is_null()

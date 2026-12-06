@@ -793,6 +793,64 @@ Planned through the orchestrator and approved (2026-12-06), as it fills in the a
 - **Public items** beyond the list above: `buffer::ChangedBy` with `Buffer::changed_by`,
   `Buffer::note_changed_by` and `Buffer::forget_changed_by`.
 
+#### Step 10a as built: Org's visibility, and a batch refold
+
+Step 10 comes as five pull requests: 10a the pieces below, with no visible change; 10b
+`org-cycle` and `org-global-cycle` with the ` ▼` placeholder; 10c visibility at open and after a
+reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits`.
+
+- **Matched against Emacs, case by case.** `org/visibility/corpus.el` prints what Org 9.8.10
+  hides (`emacs -Q --batch`, a scratch HOME, synthetic text) for 65 documents, five written
+  and 60 generated from a fixed seed with headings of three levels, drawers, src blocks, blank
+  lines, `ARCHIVE` tags and `#+STARTUP` lines: at open; after `S-TAB` once, twice and three
+  times; after `C-u 2 S-TAB`; at open for each startup value; after `TAB` one to three times on
+  each heading; and after one `TAB` on each heading from the view at open. A test checks every
+  case, about 1,700 of them, against `org::visibility`; written from Org's behaviour and its
+  documented functions, with no Lisp copied.
+- **Three kinds of folds.** Org keeps its outline's folds apart from its drawers' and blocks':
+  a drawer opened with `TAB` stays open through `S-TAB` and through `TAB` on its heading, and a
+  block folded stays folded until `SHOW ALL`, which shows the blocks but not the drawers. The
+  overview and the contents also fold the drawers above the first heading. So the functions
+  give the folds of the kinds they change, and the caller keeps the others, which it tells
+  apart by their ranges: a drawer's or block's fold runs from the end of its opening line to
+  the end of its closing line (`Container::fold`), and an outline fold starts at a heading's
+  line end, where none of those starts. FoldMap gets no kinds.
+- **Org's adjustments, all matched:** two blank lines or more before a heading that shows keep
+  one blank line shown (`org-cycle-separator-lines`, 2); white space at the end of the text
+  never hides; a subtree tagged `ARCHIVE` folds again after CONTENTS, SHOW ALL, CHILDREN,
+  SUBTREE and at open; a subtree's fold stops before its last line break at the end of the
+  text, and before trailing blank lines there. `C-u N S-TAB` runs none of them, as in Org.
+- **`TAB`'s next state** is read from the text that shows, as Org reads it, line by line from
+  the heading, a line that starts where hidden text ends taken whole: from the content view a
+  heading whose body is folded goes to CHILDREN at once. A subtree with no heading under it
+  skips CHILDREN; a heading with nothing under it changes nothing (EMPTY ENTRY). CHILDREN also
+  shows the lines of the headings around the heading and of their children, as Org's `tree`
+  context does.
+- **Headings** are every line of stars and a space. A `* x` line inside what would be a block
+  ends the block, both for Emacs's outline and for `org::lines`, which looks for a block's
+  closing line only up to the next heading; so folding and highlighting agree on headings.
+- **`#+STARTUP`:** `overview`, `content`, `showall`, `show2levels` to `show5levels`,
+  `showeverything`, `fold`, `nofold`, `hideblocks`, `nohideblocks`, `hidedrawers` and
+  `nohidedrawers`, later words over earlier ones; others are passed over. `:VISIBILITY:`
+  properties come with 10c.
+- **A batch refold.** `DisplayMap::refold(range, keep, folds, placeholder)`, and
+  `Editor::refold` over a buffer with one splice for its windows: every fold inside `range`, at
+  any depth, goes unless `keep` keeps it, and `folds` come, nested with those that stay, as
+  `fold` would put them in one after another. One take and one put of the tree, however many
+  folds change: 100,000 come and go in one call each.
+- **Cost.** The outline's one pass notes the blank lines before each heading, so the global
+  functions read only the headings and the bytes at the text's end, O(h log h); `cycle` reads
+  the subtree's headings and those of the subtrees around it, the same at most. On 100,000
+  headings (release): CONTENTS 6 ms, the view at open 0.2 ms, `TAB` showing 100,000 children
+  6 ms. `Outline::new` on 9 MB with 100,000 headings took 12 ms (release), so 10b parses it on
+  the UI thread up to 1 MiB and in a job above that, applying the result only to unchanged
+  text.
+- **Public items** beyond the list above (`org::Outline`'s change is within it):
+  `org::Container` with `fold()`; `Outline::blocks`, `Outline::startup`; `Outline::drawers` as
+  `Container`s; `Headline::archived`; `org::Visibility`; `org::Startup` with `read` and `folds`;
+  `org::global_folds`; `org::Cycle`, `org::Hidden` with `of`, `org::Cycled` and `org::cycle`;
+  `DisplayMap::refold` and `Editor::refold`.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run

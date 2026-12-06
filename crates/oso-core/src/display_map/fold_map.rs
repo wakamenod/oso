@@ -609,5 +609,6 @@ pub(super) fn follow(
 #[cfg(test)]
 mod edit_tests;
 mod lines;
+mod refold;
 #[cfg(test)]
 mod tests;

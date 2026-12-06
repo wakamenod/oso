@@ -49,7 +49,7 @@ impl Doc {
     }
 
     /// The text with what is hidden in brackets, as the probes printed it.
-    fn shown(&self) -> String {
+    pub(super) fn shown(&self) -> String {
         let snapshot = self.map.snapshot();
         let mut out = String::new();
         let mut hidden = false;
@@ -334,151 +334,14 @@ fn text_after_a_folds_end_joins_its_line() {
     assert_eq!(folds.line_start(1, tab), 17);
 }
 
-// The model.
-
-/// Every fold, nested ones too, as a plain range in the order folded, folded and edited as
-/// the map should. Of two with the same range, the one folded first holds the other.
-#[derive(Clone, Debug, Default)]
-struct Model {
-    folds: Vec<Range<usize>>,
-}
-
-/// Whether two ranges overlap with neither holding the other.
-fn crosses(a: &Range<usize>, b: &Range<usize>) -> bool {
-    let overlap = a.start < b.end && b.start < a.end;
-    let holds = |x: &Range<usize>, y: &Range<usize>| x.start <= y.start && y.end <= x.end;
-    overlap && !holds(a, b) && !holds(b, a)
-}
-
-impl Model {
-    fn fold(&mut self, range: Range<usize>) {
-        if self.folds.contains(&range) {
-            return;
-        }
-        let mut union = range;
-        loop {
-            let before = union.clone();
-            for fold in &self.folds {
-                if crosses(fold, &union) {
-                    union = union.start.min(fold.start)..union.end.max(fold.end);
-                }
-            }
-            if union == before {
-                break;
-            }
-        }
-        self.folds.push(union);
-    }
-
-    /// Whether fold `index` is inside no other.
-    fn outermost(&self, index: usize) -> bool {
-        let fold = &self.folds[index];
-        !self.folds.iter().enumerate().any(|(other, outer)| {
-            other != index
-                && outer.start <= fold.start
-                && fold.end <= outer.end
-                && (outer != fold || other < index)
-        })
-    }
-
-    fn unfold(&mut self, range: Range<usize>) {
-        let end = range.end.max(range.start + 1);
-        let shown: Vec<bool> = (0..self.folds.len())
-            .map(|index| {
-                let fold = &self.folds[index];
-                self.outermost(index) && fold.start < end && fold.end > range.start
-            })
-            .collect();
-        let mut index = 0;
-        self.folds.retain(|_| {
-            index += 1;
-            !shown[index - 1]
-        });
-    }
-
-    /// Each position moves as a marker would: a start goes after text inserted at it, an
-    /// end stays before it.
-    /// Every fold's ends as markers through an edit: a deletion and then an insertion, at
-    /// which a start advances and an end does not; or, `replace`d, as Emacs's
-    /// `adjust_markers_for_replace` moves them, unless it replaced nothing.
-    fn edit(&mut self, replaced: Range<usize>, inserted: usize, replace: bool) {
-        let (a, b) = (replaced.start, replaced.end);
-        if replace && b > a {
-            let moved = |x: usize| {
-                if x >= b {
-                    x - (b - a) + inserted
-                } else if x > a {
-                    a
-                } else {
-                    x
-                }
-            };
-            self.folds = self
-                .folds
-                .iter()
-                .map(|fold| moved(fold.start)..moved(fold.end))
-                .filter(|fold| fold.start < fold.end)
-                .collect();
-            return;
-        }
-        let moved = |x: usize, advances: bool| {
-            let x = if x <= a {
-                x
-            } else if x < b {
-                a
-            } else {
-                x - (b - a)
-            };
-            if x > a || (x == a && advances) {
-                x + inserted
-            } else {
-                x
-            }
-        };
-        self.folds = self
-            .folds
-            .iter()
-            .map(|fold| moved(fold.start, true)..moved(fold.end, false))
-            .filter(|fold| fold.start < fold.end)
-            .collect();
-    }
-
-    /// The outermost folds, in order.
-    fn outer(&self) -> Vec<Range<usize>> {
-        let mut folds: Vec<Range<usize>> = (0..self.folds.len())
-            .filter(|&index| self.outermost(index))
-            .map(|index| self.folds[index].clone())
-            .collect();
-        folds.sort_by_key(|fold| fold.start);
-        folds
-    }
-
-    fn hides(&self, offset: usize) -> bool {
-        self.folds.iter().any(|fold| fold.contains(&offset))
-    }
-
-    /// Where display lines start: after each line break that shows.
-    fn line_starts(&self, text: &str) -> Vec<usize> {
-        let mut starts = vec![0];
-        for (index, byte) in text.bytes().enumerate() {
-            if byte == b'\n' && !self.hides(index) {
-                starts.push(index + 1);
-            }
-        }
-        starts
-    }
-
-    fn line_of(&self, text: &str, offset: usize) -> usize {
-        self.line_starts(text)
-            .partition_point(|&start| start <= offset)
-            - 1
-    }
-}
+mod model;
+use model::{Model, kept};
 
 #[derive(Clone, Debug)]
 enum Op {
     Fold(usize, usize),
     Unfold(usize, usize),
+    Refold(usize, usize, Vec<(usize, usize)>),
     Edit(usize, usize, String, bool),
 }
 
@@ -486,6 +349,8 @@ fn op() -> impl Strategy<Value = Op> {
     prop_oneof![
         3 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Op::Fold(a, b)),
         1 => (any::<usize>(), any::<usize>()).prop_map(|(a, b)| Op::Unfold(a, b)),
+        1 => (any::<usize>(), any::<usize>(), prop::collection::vec((any::<usize>(), any::<usize>()), 0..5))
+            .prop_map(|(a, b, folds)| Op::Refold(a, b, folds)),
         4 => (any::<usize>(), 0..4usize, "[ab\n日]{0,4}", any::<bool>())
             .prop_map(|(a, len, text, replace)| Op::Edit(a, len, text, replace)),
     ]
@@ -522,6 +387,19 @@ proptest! {
                     let (a, b) = (boundary(&doc.text, a), boundary(&doc.text, b));
                     doc.map.unfold(a.min(b)..a.max(b));
                     model.unfold(a.min(b)..a.max(b));
+                }
+                Op::Refold(a, b, folds) => {
+                    let (a, b) = (boundary(&doc.text, a), boundary(&doc.text, b));
+                    let range = a.min(b)..a.max(b);
+                    let folds: Vec<Range<usize>> = folds
+                        .into_iter()
+                        .map(|(x, y)| {
+                            let (x, y) = (boundary(&doc.text, x), boundary(&doc.text, y));
+                            x.min(y)..x.max(y)
+                        })
+                        .collect();
+                    doc.map.refold(range.clone(), &kept, &folds, "…");
+                    model.refold(range, &folds);
                 }
                 Op::Edit(a, len, with, replace) => {
                     let a = boundary(&doc.text, a);

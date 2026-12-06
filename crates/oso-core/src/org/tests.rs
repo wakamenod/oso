@@ -276,9 +276,7 @@ fn todo_and_tags_are_offsets_in_the_rope() {
     );
 }
 
-#[test]
-fn the_outline_has_headings_src_blocks_and_drawers() {
-    let text = "\
+const OUTLINE_TEXT: &str = "\
 :PROPERTIES:
 :ID: x
 :END:
@@ -294,6 +292,10 @@ fn the_outline_has_headings_src_blocks_and_drawers() {
   #+begin_src\tjson
 {}
   #+end_src";
+
+#[test]
+fn the_outline_has_headings_src_blocks_and_drawers() {
+    let text = OUTLINE_TEXT;
     let rope = Rope::from(text);
     let outline = Outline::new(&rope);
     let at = |needle: &str| text.find(needle).unwrap();
@@ -303,15 +305,20 @@ fn the_outline_has_headings_src_blocks_and_drawers() {
             Headline {
                 line: at("* One")..at("* One") + 5,
                 level: 1,
+                archived: false,
+                separator: None,
             },
             Headline {
                 line: at("** Two")..at("** Two") + 6,
                 level: 2,
+                archived: false,
+                separator: None,
             },
         ]
     );
     assert_eq!(outline.drawers.len(), 1);
-    assert_eq!(outline.drawers[0], 0..at(":END:") + 5);
+    assert_eq!(outline.drawers[0].range, 0..at(":END:") + 5);
+    assert_eq!(outline.drawers[0].fold(), 12..at(":END:") + 5);
     let first = at("#+begin_src emacs");
     let second = at("#+BEGIN_SRC");
     let third = at("  #+begin_src");
@@ -338,5 +345,91 @@ fn the_outline_has_headings_src_blocks_and_drawers() {
     assert_eq!(
         &text[outline.src_blocks[0].language.clone().unwrap()],
         "emacs-lisp"
+    );
+}
+
+#[test]
+fn the_outline_knows_archived_headings_nested_blocks_and_startup_words() {
+    let text = "\
+#+STARTUP: overview hideblocks
+#+startup:   nohidedrawers
+* A :x:ARCHIVE:
+* B :ARCHIVED:
+* C :archive:
+#+begin_quote
+#+begin_src sh
+* not closed
+#+end_src
+#+end_quote
+#+begin_quote
+#+begin_src sh
+x
+#+end_src
+#+end_quote
+";
+    let outline = Outline::new(&Rope::from(text));
+    // Only the tag `ARCHIVE` itself, in its case.
+    assert_eq!(
+        outline
+            .headings
+            .iter()
+            .map(|heading| heading.archived)
+            .collect::<Vec<_>>(),
+        [true, false, false, false]
+    );
+    assert_eq!(
+        outline
+            .startup
+            .iter()
+            .map(|value| &text[value.clone()])
+            .collect::<Vec<_>>(),
+        [" overview hideblocks", "   nohidedrawers"]
+    );
+    // A blank line shows before a heading with two or more right before it.
+    let blanks = Rope::from("* A\n\n  \n\t\n* B\n\n* C\n");
+    let separators: Vec<_> = Outline::new(&blanks)
+        .headings
+        .iter()
+        .map(|heading| heading.separator.clone())
+        .collect();
+    assert_eq!(separators, [None, Some(5..7), None]);
+    // A block that a heading cuts is none; the outer of two nested ones comes first.
+    let second = text.rfind("#+begin_quote").unwrap();
+    let inner = text.rfind("#+begin_src").unwrap();
+    assert_eq!(
+        outline
+            .blocks
+            .iter()
+            .map(|block| block.range.clone())
+            .collect::<Vec<_>>(),
+        [
+            second..text.len() - 1,
+            inner..text.rfind("#+end_src").unwrap() + 9,
+        ]
+    );
+}
+
+#[test]
+fn the_outline_has_every_block_in_order() {
+    let text = OUTLINE_TEXT;
+    let outline = Outline::new(&Rope::from(text));
+    let at = |needle: &str| text.find(needle).unwrap();
+    // Every block, the example and the src blocks, in order.
+    assert_eq!(
+        outline
+            .blocks
+            .iter()
+            .map(|block| block.range.clone())
+            .collect::<Vec<_>>(),
+        [
+            at("#+begin_src emacs")..at("#+end_src\n**") + 9,
+            at("#+BEGIN_SRC")..at("#+END_SRC") + 9,
+            at("#+begin_example")..at("#+end_example") + 13,
+            at("  #+begin_src")..text.len(),
+        ]
+    );
+    assert_eq!(
+        outline.blocks[2].fold(),
+        at("#+begin_example") + 15..at("#+end_example") + 13
     );
 }

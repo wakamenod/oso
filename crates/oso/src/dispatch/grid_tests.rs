@@ -105,7 +105,8 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
     for (id, window) in regions.windows() {
         // What the frame draws there: while `C-x b` previews behind it, the stand-in's regions,
         // rows, gutter and modeline (ADR 0232).
-        let drawn = editor.drawn_window(*id).map(|(_, _, regions)| regions);
+        let drawn = (editor.drawn_excerpt(*id).map(|(_, _, regions)| regions))
+            .or_else(|| editor.drawn_window(*id).map(|(_, _, regions)| regions));
         let window = drawn.as_ref().unwrap_or(window);
         let (text, divider) = (window.text, window.divider.map_or(0, |d| d.columns));
         let rows = text.rows + window.modeline.rows;
@@ -901,6 +902,30 @@ mod scenarios {
             editor,
             &["C-x b", "C-n C-n", "C-g"],
         );
+    }
+
+    #[test]
+    fn c_m_n_draws_a_recent_files_first_lines_behind_the_float_until_a_buffers_row() {
+        // The host's read stands in for the preview's thread (ADR 0232, PR B).
+        let mut editor = with_recent_files();
+        let mut dispatcher = Dispatcher::new();
+        let mut frames = Vec::new();
+        for keys in ["C-x b", "C-n C-n", "C-M-n", "read", "C-p"] {
+            if keys == "read" {
+                let request = editor.take_preview_request().unwrap();
+                let at = (1, oso_core::editor::VisitColumn::Chars(0));
+                let lines = b"# Todo\n\n- budget\n- hiring\n";
+                let excerpt = oso_core::editor::Excerpt::new(lines, 1, at, None);
+                let read = oso_core::editor::FilePreviewRead::Text(excerpt);
+                editor.preview_read(request.generation, read);
+                editor.follow_cursor();
+            } else {
+                let sequence: KeySequence = keys.parse().unwrap();
+                dispatcher.handle_keys(&mut editor, sequence.0);
+            }
+            frames.push(format!("keys: {keys}\n{}", flashing_grid(&editor, false)));
+        }
+        assert_frames("buffers_recent_file_behind", b"budget\nhiring\n", &frames);
     }
 
     #[test]

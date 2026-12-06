@@ -8,7 +8,6 @@
 //! it reads. The rest move the selection, which the editor keeps with the prompt.
 
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::Preview;
 use oso_core::minibuffer::PromptError;
 
 /// The commands of completion.
@@ -82,7 +81,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "preview-completion",
-        doc: "Preview the selected candidate where it stands, without moving, as consult's `C-M-n` and `C-M-p`.\n\nThe previews that follow the selection already show it. In `C-x b`, a recent file's row says it is not open: its file is read only on `RET` (ADR 0232).",
+        doc: "Preview the selected candidate where it stands, without moving, as consult's `C-M-n` and `C-M-p`.\n\nThe previews that follow the selection already show it. In `C-x b`, a recent file's first lines are read and drawn in the window behind the float, with nothing opened (ADR 0232).",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: preview_completion,
@@ -145,10 +144,12 @@ fn preview_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if candidates.is_empty() {
         return Err(CommandError::new("No match"));
     }
-    // A recent file's row of `C-x b`: no reader draws its lines behind yet (ADR 0232).
-    if ctx.editor.preview() == Some(Preview::NotOpen) {
-        return Err(CommandError::new("not open"));
-    }
+    // A recent file's row of `C-x b`: its lines are read, then drawn behind the float
+    // (ADR 0232, PR B).
+    ctx.editor
+        .preview_selected_file()
+        .map_err(CommandError::new)?;
+    ctx.request_redraw();
     Ok(())
 }
 

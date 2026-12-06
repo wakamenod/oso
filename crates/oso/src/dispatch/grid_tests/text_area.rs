@@ -64,16 +64,21 @@ pub(super) fn draw_text_area(
     let area = regions.text;
     let (gutter, pad) = gutter_rows(editor, (id, regions.gutter.columns), screen, area.rows);
     let divider = if regions.divider.is_some() { "┃" } else { "" };
-    let Some((window, buffer, _)) = editor.drawn_window(id) else {
-        return;
+    // The stand-in `C-x b` previews behind its float draws its rows alone, a buffer's or a
+    // recent file's lines from their start (ADR 0232).
+    let behind = editor.window_behind() == Some(id);
+    let (display, point) = if let Some((display, _, _)) = editor.drawn_excerpt(id) {
+        let point = display.offset_to_display_point(0);
+        (display, point)
+    } else {
+        let Some((window, buffer, _)) = editor.drawn_window(id) else {
+            return;
+        };
+        let display = buffer.display();
+        let point = window.cursor_point(&display);
+        (display, point)
     };
-    // The stand-in `C-x b` previews behind its float draws its rows alone (ADR 0232).
-    let behind = editor
-        .preview_behind()
-        .is_some_and(|(behind, _)| behind == id);
     let mark = if id == editor.window().id() { '^' } else { 'o' };
-    let display = buffer.display();
-    let point = window.cursor_point(&display);
     let preedit = editor.preedit().filter(|_| screen.preedit().is_some());
     // The cursor box as the renderer draws it.
     let (place, cells) = motion::cursor_box(&display, point, preedit);

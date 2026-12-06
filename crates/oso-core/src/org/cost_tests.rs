@@ -176,8 +176,8 @@ proptest! {
         for heading in &outline.headings {
             prop_assert!(on(&heading.line, &text));
         }
-        for drawer in &outline.drawers {
-            prop_assert!(on(drawer, &text));
+        for container in outline.drawers.iter().chain(&outline.blocks) {
+            prop_assert!(on(&container.range, &text) && on(&container.fold(), &text));
         }
     }
 

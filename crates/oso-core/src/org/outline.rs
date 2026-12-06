@@ -1,5 +1,5 @@
-//! A document's outline, for [`Outline`]: its headings, its src blocks with their language,
-//! and its drawers, from one pass of the line parser.
+//! A document's outline, for [`Outline`]: its headings, its blocks, its src blocks with their
+//! language, its drawers and its `#+STARTUP` words, from one pass of the line parser.
 //!
 //! Must not depend on: `buffer`, `syntax` or `display_map`.
 
@@ -16,6 +16,30 @@ pub struct Headline {
     pub line: Range<usize>,
     /// How many stars it has.
     pub level: usize,
+    /// Whether its own tags hold `ARCHIVE`, which keeps its subtree folded as Org's cycling
+    /// keeps it.
+    pub archived: bool,
+    /// With two blank lines or more right before it, the one before the last, without its line
+    /// break: where `org-cycle-separator-lines` shows a blank line from.
+    pub(crate) separator: Option<Range<usize>>,
+}
+
+/// A block or a drawer in an [`Outline`]: lines that an opening line and a closing line hold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Container {
+    /// From the start of its opening line to the end of its closing line, without that
+    /// line's break.
+    pub range: Range<usize>,
+    /// The end of its opening line, before the line break.
+    pub opening_end: usize,
+}
+
+impl Container {
+    /// What Org hides when it folds it: from the end of its opening line to the end of its
+    /// closing line, so that the opening line shows.
+    pub fn fold(&self) -> Range<usize> {
+        self.opening_end..self.range.end
+    }
 }
 
 /// A src block in an [`Outline`]: `#+begin_src`, its body and `#+end_src`.
@@ -31,16 +55,22 @@ pub struct SrcBlock {
     pub language: Option<Range<usize>>,
 }
 
-/// A document's headings, src blocks and drawers, in the order they start. Offsets are bytes in
-/// the rope.
+/// A document's headings, blocks and drawers, in the order they start, and its `#+STARTUP`
+/// words. Offsets are bytes in the rope.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outline {
-    /// The headings.
+    /// The headings: every line of stars and a space, as Emacs's outline reads them, as no
+    /// block or drawer holds one.
     pub headings: Vec<Headline>,
+    /// The blocks, each closed by its `#+end_NAME`, src blocks too, an outer one before those
+    /// it holds.
+    pub blocks: Vec<Container>,
     /// The src blocks, each closed by its `#+end_src`.
     pub src_blocks: Vec<SrcBlock>,
-    /// The drawers, each from the start of its `:NAME:` line to the end of its `:END:` line.
-    pub drawers: Vec<Range<usize>>,
+    /// The drawers, each from its `:NAME:` line to its `:END:` line.
+    pub drawers: Vec<Container>,
+    /// What each `#+STARTUP:` line says after its colon, in order.
+    pub startup: Vec<Range<usize>>,
 }
 
 impl Outline {
@@ -56,13 +86,41 @@ impl Outline {
         // A src block opened and not yet closed: raw blocks hold no block, so the next end
         // closes it.
         let mut src: Option<(usize, usize, Option<Range<usize>>)> = None;
-        let mut drawer: Option<usize> = None;
+        let mut drawer: Option<(usize, usize)> = None;
+        // The last two lines read, if they were blank: spaces and tabs only.
+        let mut blank: [Option<Range<usize>>; 2] = [None, None];
+        // The blocks open around the line read, as indices in `outline.blocks`.
+        let mut open_blocks: Vec<usize> = Vec::new();
         while let Some((range, element)) = parse.next() {
+            let separator = note_blank(&mut blank, parse.text(), &range);
             match element {
-                Element::Heading { level, .. } => {
-                    outline.headings.push(Headline { line: range, level })
+                Element::Heading { level, tags, .. } => {
+                    let archived = tags.is_some_and(|tags| {
+                        let text = &parse.text()[tags.start - range.start..tags.end - range.start];
+                        text.split(':').any(|tag| tag == "ARCHIVE")
+                    });
+                    outline.headings.push(Headline {
+                        line: range,
+                        level,
+                        archived,
+                        separator,
+                    });
+                }
+                Element::Keyword => {
+                    if let Some(value) = startup_value(parse.text()) {
+                        outline
+                            .startup
+                            .push(range.start + value.start..range.start + value.end);
+                    }
                 }
                 Element::BlockBegin => {
+                    // Its place among the blocks, before those it holds; its end comes with
+                    // its closing line.
+                    open_blocks.push(outline.blocks.len());
+                    outline.blocks.push(Container {
+                        range: range.clone(),
+                        opening_end: range.end,
+                    });
                     src = src_language(parse.text()).map(|language| {
                         (
                             range.start,
@@ -72,6 +130,10 @@ impl Outline {
                     });
                 }
                 Element::BlockEnd => {
+                    if let Some(block) = open_blocks.pop().and_then(|at| outline.blocks.get_mut(at))
+                    {
+                        block.range.end = range.end;
+                    }
                     if let Some((start, body, language)) = src.take() {
                         outline.src_blocks.push(SrcBlock {
                             range: start..range.end,
@@ -80,17 +142,52 @@ impl Outline {
                         });
                     }
                 }
-                Element::DrawerBegin => drawer = Some(range.start),
+                Element::DrawerBegin => drawer = Some((range.start, range.end)),
                 Element::DrawerEnd => {
-                    if let Some(start) = drawer.take() {
-                        outline.drawers.push(start..range.end);
+                    if let Some((start, opening_end)) = drawer.take() {
+                        outline.drawers.push(Container {
+                            range: start..range.end,
+                            opening_end,
+                        });
                     }
                 }
                 _ => {}
             }
         }
+        // A block that nothing closed, which the parser does not open, is no block.
+        outline
+            .blocks
+            .retain(|block| block.range.end > block.opening_end);
         (outline, parse.work())
     }
+}
+
+/// Notes whether `line`, at `range`, is blank, spaces and tabs only, in `blank`, the last two
+/// lines read; and gives the one before the last of two blank lines right before it.
+fn note_blank(
+    blank: &mut [Option<Range<usize>>; 2],
+    line: &str,
+    range: &Range<usize>,
+) -> Option<Range<usize>> {
+    let separator = match blank {
+        [Some(before), Some(_)] => Some(before.clone()),
+        _ => None,
+    };
+    if line.bytes().all(|byte| byte == b' ' || byte == b'\t') {
+        *blank = [blank[1].take(), Some(range.clone())];
+    } else {
+        *blank = [None, None];
+    }
+    separator
+}
+
+/// If `line` is a `#+STARTUP:` keyword, the bytes of what it says after the colon. The key's
+/// case does not count, as in Org.
+fn startup_value(line: &str) -> Option<Range<usize>> {
+    let indent = line.len() - line.trim_start_matches([' ', '\t']).len();
+    let key = line.get(indent..indent + "#+startup:".len())?;
+    key.eq_ignore_ascii_case("#+startup:")
+        .then_some(indent + key.len()..line.len())
 }
 
 /// If `line` opens a src block, its language word's bytes in the line, if it has one.

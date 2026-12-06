@@ -35,6 +35,7 @@ mod crossing;
 mod diagnosed;
 mod edit;
 mod edited;
+mod folds;
 mod highlighting;
 mod internal;
 mod mode;
@@ -492,24 +493,6 @@ impl Buffer {
     /// A snapshot of the display model, at the buffer's revision. O(1).
     pub fn display(&self) -> DisplaySnapshot {
         self.display.snapshot().at_revision(self.revision)
-    }
-
-    /// Hides `range` behind `placeholder` in every window on the buffer (ADR 0229); see
-    /// [`DisplayMap::fold`]. The editor brings the windows along ([`Editor::fold`]).
-    ///
-    /// [`Editor::fold`]: crate::editor::Editor::fold
-    pub(crate) fn fold(&mut self, range: std::ops::Range<usize>, placeholder: &str) -> bool {
-        self.display.fold(range, placeholder)
-    }
-
-    /// The folds a search shows for now (ADR 0229, 6), following the edits as folds do.
-    pub(crate) fn opened(&mut self) -> &mut Vec<crate::display_map::Opened> {
-        self.display.opened()
-    }
-
-    /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
-    pub(crate) fn unfold(&mut self, range: std::ops::Range<usize>) -> bool {
-        self.display.unfold(range)
     }
 
     /// Whether the text holds bidirectional controls, for the modeline's warning. O(1).

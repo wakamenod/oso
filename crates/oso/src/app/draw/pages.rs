@@ -69,7 +69,7 @@ pub(super) fn then_draw<R>(
 /// dimmed snapshot, under its line, where another window has its view.
 pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut Vec<Pane<'a>>) {
     // Not where `C-x b` previews another buffer behind its float (ADR 0232).
-    let behind = editor.preview_behind().map(|(window, _)| window);
+    let behind = editor.window_behind();
     for page in pages.iter().filter(|page| Some(page.window) != behind) {
         let (content, line) = match &page.shows {
             PageShows::Live | PageShows::Elsewhere(None) => continue,
@@ -113,7 +113,7 @@ pub(super) fn covered(
     covered.clear();
     // Where `C-x b` previews another buffer behind its float, the page's view hides, as for a
     // float over it, wherever the float is (ADR 0232).
-    let behind = editor.preview_behind().map(|(window, _)| window);
+    let behind = editor.window_behind();
     if let Some(window) = behind.filter(|window| pages.iter().any(|page| page.window == *window)) {
         covered.push(window);
     }
