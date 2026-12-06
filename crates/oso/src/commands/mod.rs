@@ -229,6 +229,12 @@ fn refuse_secret_answer(ctx: &Ctx<'_>, why: &'static str) -> Result<(), CommandE
     Ok(())
 }
 
+/// The text the prompt of the command `name` opens holding, if it opens holding any: a review's
+/// filter (ADR 0122, step 6b), or a listing's `ls` switches (ADR 0134).
+pub(crate) fn prompt_text(editor: &oso_core::editor::Editor, name: &str) -> Option<String> {
+    review::prompt_text(editor, name).or_else(|| dired::prompt_text(editor, name))
+}
+
 /// `place` as the person reads it in a question or a message: under `home` as `~`, and only its
 /// last `cells` characters, after `…`, when it is longer, as its end tells it from others.
 pub(crate) fn shown_place(

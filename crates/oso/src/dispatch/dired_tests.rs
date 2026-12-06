@@ -31,6 +31,8 @@ fn listed() -> (Dispatcher, Editor, BufferId) {
             rows: 4,
             details: true,
             order: ListingOrder::Name,
+            note: String::new(),
+            switches: String::new(),
             marked: 0,
             flagged: 0,
         },

@@ -27,7 +27,7 @@ fn a_listing_is_handed_over_to_be_listed_again() {
         .unwrap();
     assert_eq!(listing.directory, PathBuf::from(&directory));
     assert!(listing.details);
-    assert!(!listing.by_date);
+    assert_eq!(listing.switches, crate::dired::switches::DEFAULT);
     let shown = &parsed.buffers[parsed.window().shown];
     assert_eq!(shown.listing.as_ref(), Some(&listing));
 }
@@ -45,4 +45,41 @@ fn a_listing_with_a_path_is_refused() {
         });
     });
     assert!(parse(&state).is_err());
+}
+
+/// A listing's switches go as they were; a state from before them gives the default's, with
+/// `-t` for one that was by date (ADR 0134).
+#[test]
+fn a_listing_carries_its_switches_and_an_older_state_its_order() {
+    let listing_of = |listing: serde_json::Value| {
+        let state = with(|state| {
+            let buffers = state["buffers"].as_array_mut().unwrap();
+            buffers.push(json!({ "id": 99, "path": null, "listing": listing }));
+        });
+        let parsed = parse(&state).unwrap();
+        (parsed.buffers.iter())
+            .find_map(|buffer| buffer.listing.clone())
+            .unwrap()
+            .switches
+    };
+    let directory = absolute("/p");
+    assert_eq!(
+        listing_of(json!({
+            "directory": directory, "details": true, "by_date": false, "switches": "-alS",
+            "line": 0
+        })),
+        "-alS"
+    );
+    assert_eq!(
+        listing_of(json!({
+            "directory": directory, "details": true, "by_date": true, "line": 0
+        })),
+        "-aBhl --group-directories-first -t"
+    );
+    assert_eq!(
+        listing_of(json!({
+            "directory": directory, "details": true, "by_date": false, "line": 0
+        })),
+        crate::dired::switches::DEFAULT
+    );
 }

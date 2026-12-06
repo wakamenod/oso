@@ -150,7 +150,7 @@ fn c_copies_to_the_next_windows_listing_and_asks_before_writing_over() {
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn r_moves_a_file_whose_buffer_follows_and_refuses_one_with_unsaved_edits() {
-    let scratch = Scratch::new("dired-move");
+    let scratch = Scratch::new("dired-ops-move");
     let notes = scratch.write("notes.md", b"agenda\n");
     let plan = scratch.write("plan.md", b"budget\n");
     std::fs::create_dir(scratch.path().join("sub")).unwrap();

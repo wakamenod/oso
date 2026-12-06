@@ -39,6 +39,7 @@ fn state(editor: &Editor, id: BufferId, listing: &Listing) -> Value {
             "directory": directory,
             "details": listing.details,
             "by_date": listing.order == oso_core::editor::ListingOrder::Date,
+            "switches": listing.switches,
             "line": line,
         },
     })

@@ -32,7 +32,8 @@ mod marks;
 
 pub use marks::{RowMark, RowState};
 
-/// How a listing orders its rows, directories first in each (ADR 0134).
+/// How a listing orders its rows, as far as the core tells: by name or by date. The host may
+/// order by more, as its switches ask, and words the modeline for it (`Listing::note`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ListingOrder {
     /// By name, ignoring ASCII case.
@@ -75,6 +76,12 @@ pub struct Listing {
     /// Whether the rows show their details, or only their names (`(`).
     pub details: bool,
     pub order: ListingOrder,
+    /// What the modeline says of the order, as the host words it from the listing's switches;
+    /// empty for what `order` says.
+    pub note: String,
+    /// The `ls` switches the listing is ordered by, as the host keeps them, which `C-u s` shows
+    /// and a restart carries; empty when the host keeps none.
+    pub switches: String,
     /// How many rows are marked.
     pub marked: usize,
     /// How many rows are flagged for deletion (`d`).
@@ -92,7 +99,11 @@ impl Listing {
     /// What the modeline says after the mode: the order, and how many rows are marked and
     /// flagged.
     fn note(&self) -> String {
-        let mut note = self.order.note().to_owned();
+        let mut note = if self.note.is_empty() {
+            self.order.note().to_owned()
+        } else {
+            self.note.clone()
+        };
         if self.marked > 0 {
             note.push_str(&format!("  {} marked", self.marked));
         }
@@ -147,8 +158,11 @@ pub enum ListingRequest {
     },
     /// Show the rows with their details or without (`(`).
     ToggleDetails { buffer: BufferId },
-    /// Order the rows by name or by time (`s`).
+    /// Order the rows by time, or back from it, as `s` changes the listing's switches.
     ToggleSort { buffer: BufferId },
+    /// Order the rows as the `ls` switches `switches` ask (`C-u s`); the host refuses the
+    /// switches it does not honour.
+    SetSwitches { buffer: BufferId, switches: String },
     /// Mark the rows at `lines`, or unmark them (`m`, `u`, `DEL`).
     Mark {
         buffer: BufferId,

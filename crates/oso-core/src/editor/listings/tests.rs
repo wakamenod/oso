@@ -29,6 +29,8 @@ fn shown(
             rows: 3,
             details: true,
             order: super::super::ListingOrder::Name,
+            note: String::new(),
+            switches: String::new(),
             marked: 0,
             flagged: 0,
         },
@@ -304,4 +306,18 @@ fn the_highlights_a_new_listing_replaces_go_back_to_the_host() {
     // The ones before come back, for the host to free off the UI thread.
     let given = editor.set_listing_text(id, text(), shown("/tmp/d", 1, Vec::new()));
     assert_eq!(given.map(|given| given.len()), Some(TEXT.len()));
+}
+
+#[test]
+fn the_modeline_says_the_hosts_note_for_the_order_when_it_gives_one() {
+    let mut editor = Editor::default();
+    let id = editor.add_listing(PathBuf::from("/tmp/d"));
+    editor.show(id);
+    let mut given = shown("/tmp/d", 3, Vec::new());
+    given.record.note = "-alS".to_owned();
+    given.record.switches = "-alS".to_owned();
+    given.record.marked = 1;
+    editor.set_listing_text(id, decode_all(TEXT.as_bytes(), Default::default()), given);
+    assert_eq!(editor.buffer(id).unwrap().mode_note(), "-alS  1 marked");
+    assert_eq!(editor.listing(id).unwrap().switches, "-alS");
 }

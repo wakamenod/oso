@@ -2327,6 +2327,9 @@ pub oso_core::editor::ListingRequest::Rename::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::Rename::target: std::path::PathBuf
 pub oso_core::editor::ListingRequest::Revert
 pub oso_core::editor::ListingRequest::Revert::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::SetSwitches
+pub oso_core::editor::ListingRequest::SetSwitches::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::SetSwitches::switches: alloc::string::String
 pub oso_core::editor::ListingRequest::ToggleDetails
 pub oso_core::editor::ListingRequest::ToggleDetails::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::ToggleMarks
@@ -4557,8 +4560,10 @@ pub oso_core::editor::Listing::flagged: usize
 pub oso_core::editor::Listing::header_lines: usize
 pub oso_core::editor::Listing::marked: usize
 pub oso_core::editor::Listing::name_column: usize
+pub oso_core::editor::Listing::note: alloc::string::String
 pub oso_core::editor::Listing::order: oso_core::editor::ListingOrder
 pub oso_core::editor::Listing::rows: usize
+pub oso_core::editor::Listing::switches: alloc::string::String
 impl oso_core::editor::Listing
 pub fn oso_core::editor::Listing::name_start(&self, &oso_core::rope::Rope, usize) -> usize
 impl core::clone::Clone for oso_core::editor::Listing

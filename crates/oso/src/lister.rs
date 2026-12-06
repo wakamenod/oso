@@ -379,20 +379,31 @@ fn serve_dired(
         if let Ok(built) = &mut answer.built {
             built.stamp = stamp;
         }
-        let replaced = {
-            let mut answers = lock(&shared.answers);
-            let old = answers
-                .iter()
-                .position(|old| matches!(old, Answer::Dired(old) if old.buffer == answer.buffer));
-            let replaced = old.map(|index| answers.swap_remove(index));
-            answers.push(Answer::Dired(Box::new(answer)));
-            replaced
-        };
+        let replaced = put_dired_answer(&mut lock(&shared.answers), answer);
         drop(replaced);
         if !wake() {
             lock(&shared.queue).waiting.clear();
         }
     });
+}
+
+/// Puts `answer` among the untaken `answers` in place of one for the same buffer, unless that
+/// one is newer: a listing of another directory, which another worker reads, can end after a
+/// newer one for the buffer was put. What is left out is handed back, to be freed outside the
+/// lock.
+fn put_dired_answer(answers: &mut Vec<Answer>, answer: crate::dired::Answer) -> Option<Answer> {
+    let old = answers
+        .iter()
+        .position(|old| matches!(old, Answer::Dired(old) if old.buffer == answer.buffer));
+    if let Some(index) = old
+        && let Answer::Dired(old) = &answers[index]
+        && old.generation > answer.generation
+    {
+        return Some(Answer::Dired(Box::new(answer)));
+    }
+    let replaced = old.map(|index| answers.swap_remove(index));
+    answers.push(Answer::Dired(Box::new(answer)));
+    replaced
 }
 
 fn answer(request: Request) -> Answer {

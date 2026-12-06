@@ -179,6 +179,7 @@ pub(super) fn build(
             name: entry.name.clone(),
             enters: entry.enters(),
             modified: entry.modified,
+            len: entry.len,
             face: entry.face(),
             name_len: decoded_len(&name),
         });

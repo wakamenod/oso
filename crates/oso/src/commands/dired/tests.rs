@@ -32,6 +32,8 @@ fn listed_text(text: &str, rows: usize) -> (Editor, oso_core::buffer::BufferId) 
             rows,
             details: true,
             order: oso_core::editor::ListingOrder::Name,
+            note: String::new(),
+            switches: String::new(),
             marked: 0,
             flagged: 0,
         },
