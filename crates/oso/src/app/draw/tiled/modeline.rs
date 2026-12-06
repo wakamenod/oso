@@ -87,7 +87,8 @@ pub(in crate::app) fn statuses_into(editor: &Editor, out: &mut Vec<(WindowId, St
     out.resize_with(windows.len(), || (windows[0].0, Status::default()));
     for ((id, status), (window, _)) in out.iter_mut().zip(windows) {
         *id = *window;
-        editor.status_into(*window, status);
+        // What it draws: while `C-x b` previews behind it, the selected buffer's (ADR 0232).
+        editor.drawn_status_into(*window, status);
     }
 }
 

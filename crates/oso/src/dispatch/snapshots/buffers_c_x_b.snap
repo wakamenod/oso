@@ -3,7 +3,7 @@ source: crates/oso/src/dispatch/grid_tests.rs
 description: "text: notes\\n"
 ---
 keys: C-x b
-│notes                                                                                               │
+│                                                                                                    │
 :o                                                                                                   :
 │                                                                                                    │
 │                                                                                                    │
@@ -26,29 +26,29 @@ keys: C-x b
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  1:0  Fundamental  UTF-8 LF                                                                 -
+-%% *Messages*  1:0  Fundamental  UTF-8 LF                                                           -
 "                                                                                                    "
 float at row 1, column 19: 19 x 62
 │ 1/2 Switch to buffer:                                        │
 :                       ^                                      :
-│>*Messages*          0  …│o                                   │
-│ test                6  …│                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│>*Messages*          0  Fundamental                           │
+│ test                6  Fundamental                           │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: t e
 │notes                                                                                               │
@@ -79,25 +79,25 @@ keys: t e
 float at row 1, column 19: 19 x 62
 │ 1/1 Switch to buffer: te                                     │
 :                         ^                                    :
-│>test          6  Fundam…│ootes                               │
-: **                       :
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│>test          6  Fundamental                                 │
+: **                                                           :
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: C-p
 │notes                                                                                               │
@@ -128,25 +128,25 @@ keys: C-p
 float at row 1, column 19: 19 x 62
 │ 0/1 Switch to buffer: te                                     │
 :                         ^                                    :
-│ test          6  Fundam…│                                    │
-: **                       :
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│ test          6  Fundamental                                 │
+: **                                                           :
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: C-g
 │notes                                                                                               │

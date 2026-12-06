@@ -5,9 +5,11 @@
 //! Must not depend on: key presses or commands; a frame only reads the editor's state.
 
 use oso_core::buffer::BufferId;
+use oso_core::complete::{self, Candidates};
 use oso_core::display_map::{DisplayPoint, DisplaySnapshot};
 use oso_core::editor::{Editor, Preview};
 use oso_core::frame::CellRect;
+use oso_core::minibuffer::PromptLayout;
 use oso_core::syntax::Highlights;
 use oso_core::window::Screen;
 use oso_render::{
@@ -16,6 +18,50 @@ use oso_render::{
 
 use super::{Lines, Parts, Screens};
 use crate::app::draw::transcript::styled;
+
+/// With no preview beside the list, as `C-x b`'s, which previews behind the float (ADR 0232):
+/// where the selected row is, and the row with [`WITHHELD`] for its annotation while what it
+/// names may hold secrets, as the preview said.
+pub(super) fn withheld_row(
+    editor: &Editor,
+    layout: &PromptLayout,
+    candidates: Option<&Candidates>,
+) -> Option<(usize, complete::Candidate)> {
+    let candidates = candidates?;
+    let beside = layout.regions.preview.columns > 0;
+    if beside || editor.preview() != Some(Preview::Withheld) {
+        return None;
+    }
+    let place = candidates.selected()?;
+    let candidate = candidates.selected_candidate()?;
+    let said = complete::Candidate::new(candidate.text(), candidate.binding(), WITHHELD);
+    let said = match candidate.mark() {
+        Some(mark) => said.with_mark(mark),
+        None => said,
+    };
+    Some((place, said))
+}
+
+/// The column between the candidates and a preview, one cell a row.
+pub(super) const DIVIDER: &str = "│";
+
+/// What a preview shows of a buffer that may hold secrets, or one not judged yet (ADR 0088),
+/// and with no preview beside the list, the selected row's annotation (ADR 0232).
+pub(super) const WITHHELD: &str = "may hold secrets";
+
+/// What a preview shows of a recent file no buffer visits, which is not read (ADR 0148).
+pub(super) const NOT_OPEN: &str = "not open";
+
+/// The row at `place` as the list draws it: `candidate`, or the selected row's `withheld` one.
+pub(super) fn row_shown<'a>(
+    withheld: Option<&'a (usize, complete::Candidate)>,
+    (place, candidate): (usize, &'a complete::Candidate),
+) -> &'a complete::Candidate {
+    match withheld {
+        Some((selected, said)) if *selected == place => said,
+        _ => candidate,
+    }
+}
 
 /// The base of a preview pane's id: each previewed buffer's pane has its own, so that the rows
 /// shaped for it are kept while that buffer stays selected (ADR 0088).

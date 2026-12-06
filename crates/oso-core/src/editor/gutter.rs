@@ -14,8 +14,10 @@ use std::ops::Range;
 use super::Editor;
 use super::diagnostics::{line_sign, starts_in_view};
 use super::reviews::Numbering;
+use crate::buffer::Buffer;
 use crate::diagnostic::Severity;
 use crate::frame;
+use crate::frame::WindowRegions;
 use crate::review::{Rows, Side};
 use crate::window::{Screen, Window, WindowId};
 
@@ -200,10 +202,27 @@ impl Editor {
     /// number and sign are on its first view row, and the rows it continues on stay blank
     /// (ADR 0100).
     pub fn gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
+        self.gutter_of(self.window_in_tree(id), screen, gutter);
+    }
+
+    /// As [`Editor::gutter_into`], for what the tiled window `id` draws: while `C-x b` previews
+    /// behind it, the selected buffer's numbers in the stand-in's gutter, as
+    /// [`Editor::drawn_screen_of`] shows its rows (ADR 0232).
+    pub fn drawn_gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
+        self.gutter_of(self.drawn_window(id), screen, gutter);
+    }
+
+    /// The gutter of `found`, a window with the buffer it shows and its regions.
+    fn gutter_of(
+        &self,
+        found: Option<(&Window, &Buffer, WindowRegions)>,
+        screen: &Screen,
+        gutter: &mut Gutter,
+    ) {
         gutter.text.clear();
         gutter.rows.clear();
         gutter.signs.clear();
-        let Some((window, buffer, regions)) = self.window_in_tree(id) else {
+        let Some((window, buffer, regions)) = found else {
             return;
         };
         let columns = regions.gutter.columns;

@@ -361,6 +361,7 @@ mod tests {
         "insert-completion",
         "last-completion",
         "next-completion",
+        "preview-completion",
         "previous-completion",
         "scroll-completions-down",
         "scroll-completions-up",

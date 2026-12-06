@@ -36,6 +36,19 @@ impl Editor {
         window.screen_into(&buffer.display(), preedit, out);
     }
 
+    /// The rows a frame draws of the tiled window `id`, into `out`: as [`Editor::screen_of`],
+    /// or while `C-x b` previews behind it, the stand-in's rows of the selected buffer
+    /// (ADR 0232). Only drawing reads these.
+    pub fn drawn_screen_of(&self, id: WindowId, out: &mut Screen) {
+        match self.preview_behind() {
+            Some((behind, _)) if behind == id => match self.drawn_window(id) {
+                Some((window, buffer, _)) => window.screen_into(&buffer.display(), None, out),
+                None => out.clear(),
+            },
+            _ => self.screen_of(id, out),
+        }
+    }
+
     /// What each tiled window shows of its buffer, as the bytes of its rows in view, a buffer
     /// float's (ADR 0193) and a server's description at point, into `out`, which is emptied first: the syntax worker
     /// highlights these first (ADR 0111). A few seeks a window, with no row laid out.
@@ -45,6 +58,12 @@ impl Editor {
             if let Some((window, buffer, _)) = self.window_in_tree(window.id()) {
                 out.push((window.buffer(), window.shown_bytes(&buffer.display())));
             }
+        }
+        // What `C-x b` shows behind its float, so that it is coloured too (ADR 0232).
+        if let Some((window, buffer, _)) =
+            (self.preview_behind()).and_then(|(id, _)| self.drawn_window(id))
+        {
+            out.push((window.buffer(), window.shown_bytes(&buffer.display())));
         }
         // A float that shows a buffer, its rows in view, while it shows (ADR 0193).
         if self.buffer_float_layout().is_some() {

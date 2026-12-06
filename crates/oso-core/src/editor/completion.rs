@@ -30,8 +30,11 @@ pub struct CompletionStyle {
     /// Any text is an answer, not only a candidate's: a buffer or a file that need not exist
     /// yet (ADR 0087, ADR 0088).
     pub takes_input: bool,
-    /// The float shows the selected candidate beside the list, as `C-x b` does (ADR 0088).
+    /// The float shows the selected candidate beside the list, as `C-.` does (ADR 0088).
     pub preview: bool,
+    /// The window beneath the float shows the selected buffer in place of its own, as
+    /// `C-x b` does, and the list takes the float's width (ADR 0232).
+    pub behind: bool,
 }
 
 impl Editor {
@@ -86,6 +89,12 @@ impl Editor {
             prompt.completion = Some((candidates, revision));
         }
         self.relayout_prompt();
+        // A reader opens its prompt once its command has ended: what `C-x b` shows behind its
+        // float shows at once (ADR 0232).
+        if style.behind {
+            self.behind.prompt = Some(id);
+        }
+        self.fit_behind();
         Ok(id)
     }
 

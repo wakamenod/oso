@@ -16,6 +16,10 @@ pub const COMPLETION: &[(&str, &str)] = &[
     ("M->", "last-completion"),
     ("C-v", "scroll-completions-up"),
     ("M-v", "scroll-completions-down"),
+    // consult's keys that preview without moving, as the author's consult has them
+    // (ADR 0232).
+    ("C-M-n", "preview-completion"),
+    ("C-M-p", "preview-completion"),
     ("TAB", "insert-completion"),
     ("M-RET", "exit-minibuffer-input"),
 ];

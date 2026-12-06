@@ -1,0 +1,288 @@
+//! Tests of `C-x b`'s stand-in behind its float (ADR 0232).
+//!
+//! Must not depend on: the host's window, threads or I/O.
+
+use std::path::PathBuf;
+
+use super::super::edit_tests::plain_edit;
+use super::super::test_buffers::secret_buffer;
+use super::*;
+use crate::complete::Candidate;
+use crate::editor::CompletionStyle;
+use crate::editor::SCRATCH;
+use crate::frame::FrameSize;
+use crate::selection::SelectionSet;
+use crate::window::Scroll;
+
+/// Sixty numbered lines.
+fn lines() -> String {
+    (1..=60).map(|line| format!("line {line}\n")).collect()
+}
+
+/// An editor in a frame of 20 rows by 80 columns, with `a` and `b` of sixty lines each, on
+/// `*scratch*`.
+fn editor() -> (Editor, BufferId, BufferId) {
+    let mut editor = Editor::default();
+    editor.set_frame_size(FrameSize {
+        rows: 20,
+        columns: 80,
+    });
+    let a = editor.add_buffer(Buffer::from_text("a", &lines()));
+    let b = editor.add_buffer(Buffer::from_text("b", &lines()));
+    (editor, a, b)
+}
+
+/// Opens `C-x b` listing `names`, as the dispatcher does, and ends the command as the host
+/// does.
+fn switch(editor: &mut Editor, names: &[&str]) {
+    let rows: Vec<Candidate> = names
+        .iter()
+        .map(|name| Candidate::new(*name, "", ""))
+        .collect();
+    let style = CompletionStyle {
+        given_order: true,
+        takes_input: true,
+        behind: true,
+        ..CompletionStyle::default()
+    };
+    editor
+        .open_completion_as("Switch to buffer:", "buffer", rows.into(), style)
+        .unwrap();
+    editor.follow_cursor();
+}
+
+/// Moves `C-x b`'s selection by `by` rows and ends the command.
+fn step(editor: &mut Editor, by: isize) {
+    editor.move_completion(by).unwrap();
+    editor.follow_cursor();
+}
+
+/// What the tiled window draws: its buffer, primary cursor and top.
+fn drawn(editor: &Editor) -> (BufferId, usize, usize) {
+    let id = editor.tiled().0.id();
+    let (window, buffer, _) = editor.drawn_window(id).unwrap();
+    let cursor = window.selections.primary().cursor;
+    let _ = buffer;
+    (window.buffer(), cursor, window.scroll().start)
+}
+
+/// All a visit could change: the window's buffer, cursors, view, places and way back, the
+/// order of the buffers and the recent files.
+fn visible(editor: &Editor) -> String {
+    let window = editor.tiled().0;
+    format!(
+        "{:?} {:?} {:?} {:?} {:?} {:?} {:?}",
+        window.buffer(),
+        window.selections,
+        window.scroll(),
+        window.places().collect::<Vec<_>>(),
+        window.way_back(),
+        editor.buffers_by_recency(),
+        editor.recent_files(),
+    )
+}
+
+#[test]
+fn the_window_draws_the_selected_buffer_and_stays_on_its_own() {
+    let (mut editor, a, b) = editor();
+    let scratch = editor.window().buffer();
+    switch(&mut editor, &["b", "a"]);
+    let id = editor.tiled().0.id();
+    assert_eq!(editor.preview_behind(), Some((id, b)));
+    assert_eq!(drawn(&editor).0, b);
+    assert_eq!(
+        editor.tiled().0.buffer(),
+        scratch,
+        "the window itself stays"
+    );
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    assert_eq!(drawn(&editor).0, a);
+    // Nothing behind once it closes.
+    editor.quit();
+    editor.follow_cursor();
+    assert_eq!(editor.preview_behind(), None);
+    assert_eq!(drawn(&editor).0, scratch);
+}
+
+#[test]
+fn it_draws_the_window_where_ret_puts_it() {
+    let (mut editor, a, b) = editor();
+    editor.show(a);
+    editor.restore_positions(
+        SelectionSet::new(400),
+        Scroll {
+            start: 300,
+            left: 0,
+        },
+    );
+    let scratch = editor.buffer_named(SCRATCH).unwrap();
+    editor.show(scratch);
+    switch(&mut editor, &["a", "b"]);
+    let at_a = drawn(&editor);
+    assert_eq!(at_a.0, a);
+    assert_eq!((at_a.1, at_a.2), (400, 300), "where the window left it");
+    step(&mut editor, 1);
+    let at_b = drawn(&editor);
+    assert_eq!(
+        (at_b.0, at_b.1, at_b.2),
+        (b, 0, 0),
+        "a buffer it never showed, at its start"
+    );
+    editor.quit();
+    editor.show(a);
+    editor.follow_cursor();
+    let window = editor.window();
+    assert_eq!(
+        (
+            window.buffer(),
+            window.selections.primary().cursor,
+            window.scroll().start
+        ),
+        at_a,
+        "RET lands where the preview drew"
+    );
+}
+
+#[test]
+fn moving_and_cancelling_change_nothing_a_visit_would() {
+    let (mut editor, a, _) = editor();
+    editor.show(a);
+    editor.restore_positions(
+        SelectionSet::new(200),
+        Scroll {
+            start: 100,
+            left: 0,
+        },
+    );
+    editor.note_persons_command();
+    let before = visible(&editor);
+    switch(&mut editor, &["b", "*scratch*", "a"]);
+    for by in [1, 1, -1, -1, 1] {
+        step(&mut editor, by);
+        assert_eq!(
+            visible(&editor),
+            before,
+            "moving through the list visits nothing"
+        );
+    }
+    editor.quit();
+    editor.follow_cursor();
+    assert_eq!(
+        visible(&editor),
+        before,
+        "C-g puts nothing back, as nothing moved"
+    );
+}
+
+#[test]
+fn a_buffer_that_may_hold_secrets_never_shows_and_the_last_safe_one_stays() {
+    let (mut editor, a, _) = editor();
+    let secret = editor.add_buffer(secret_buffer());
+    let unjudged = editor.add_buffer(Buffer::visiting(PathBuf::from("/tmp/notes.txt")));
+    let unjudged_name = editor.buffer(unjudged).unwrap().name().to_owned();
+    // The first row may hold secrets: the window shows its own.
+    switch(&mut editor, &[".env", "a", &unjudged_name]);
+    assert_eq!(editor.preview_behind(), None);
+    step(&mut editor, 1);
+    let id = editor.tiled().0.id();
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    // Onto one not judged yet, and back onto the secret one: `a` stays.
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    step(&mut editor, -2);
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    assert_ne!(drawn(&editor).0, secret);
+    assert!(!editor.shows_secret());
+}
+
+#[test]
+fn a_buffer_found_to_hold_secrets_while_behind_stops_showing_at_once() {
+    let (mut editor, _, _) = editor();
+    let path = PathBuf::from("/tmp/notes.txt");
+    let mut notes = Buffer::visiting(path.clone());
+    notes.judge_secret(Some(std::slice::from_ref(&path)));
+    let notes = editor.add_buffer(notes);
+    let name = editor.buffer(notes).unwrap().name().to_owned();
+    switch(&mut editor, &[&name]);
+    assert_eq!(editor.preview_behind().map(|(_, id)| id), Some(notes));
+    // Its file turns out to be reached through a link to one that may hold secrets.
+    let link = PathBuf::from("/tmp/.env");
+    editor
+        .buffer_mut(notes)
+        .unwrap()
+        .judge_secret(Some(std::slice::from_ref(&link)));
+    assert_eq!(
+        editor.preview_behind(),
+        None,
+        "before any command ends, the next frame draws the window's own"
+    );
+    assert_ne!(drawn(&editor).0, notes);
+}
+
+#[test]
+fn the_row_of_the_buffer_shown_draws_the_window_as_it_is() {
+    let (mut editor, a, _) = editor();
+    editor.show(a);
+    switch(&mut editor, &["b", "a"]);
+    assert!(editor.preview_behind().is_some());
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), None);
+    assert_eq!(drawn(&editor).0, a);
+}
+
+#[test]
+fn the_list_takes_the_floats_width() {
+    let (mut editor, _, _) = editor();
+    switch(&mut editor, &["a", "b"]);
+    let regions = editor.prompt_layout().unwrap().regions;
+    assert_eq!(regions.preview.columns, 0);
+    assert_eq!(regions.candidates.columns, regions.inner.columns);
+}
+
+#[test]
+fn an_edit_of_the_buffer_behind_is_followed() {
+    let (mut editor, a, _) = editor();
+    switch(&mut editor, &["a"]);
+    plain_edit(&mut editor, a, 0..0, "new first line\n");
+    let id = editor.tiled().0.id();
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    let (window, buffer, _) = editor.drawn_window(id).unwrap();
+    assert_eq!(window.buffer(), a);
+    assert!(buffer.text().len() > lines().len());
+}
+
+#[test]
+fn the_stand_in_takes_the_gutter_its_buffer_needs_in_the_windows_area() {
+    let (mut editor, _, _) = editor();
+    editor.set_visual_aids(crate::editor::VisualAids {
+        line_numbers: true,
+        ..crate::editor::VisualAids::default()
+    });
+    let long: String = (1..=2000).map(|line| format!("{line}\n")).collect();
+    editor.add_buffer(Buffer::from_text("long", &long));
+    switch(&mut editor, &["long"]);
+    let id = editor.tiled().0.id();
+    let own = *editor.regions(id).unwrap();
+    let (_, _, regions) = editor.drawn_window(id).unwrap();
+    assert_eq!(regions.area(), own.area());
+    assert!(regions.gutter.columns > own.gutter.columns);
+    assert_eq!(regions.modeline, own.modeline);
+}
+
+#[test]
+fn the_selected_buffer_shows_behind_as_the_prompt_opens() {
+    // A reader opens its prompt after its command ended, with no command end after it.
+    let (mut editor, a, _) = editor();
+    let rows = [Candidate::new("a", "", "")];
+    let style = CompletionStyle {
+        given_order: true,
+        takes_input: true,
+        behind: true,
+        ..CompletionStyle::default()
+    };
+    editor
+        .open_completion_as("Switch to buffer:", "buffer", rows.into(), style)
+        .unwrap();
+    assert_eq!(editor.preview_behind().map(|(_, id)| id), Some(a));
+}

@@ -40,6 +40,7 @@ mod agent;
 mod aids;
 mod apply;
 mod auto_pair;
+mod behind;
 mod browser;
 mod buffer_float;
 mod click;
@@ -297,6 +298,8 @@ pub struct Editor {
     prompt_layout: Option<PromptLayout>,
     /// The preview's rows of the buffer it shows, while that buffer wraps (ADR 0100).
     preview_wrap: Option<wraps::PreviewWrap>,
+    /// `C-x b`'s stand-in for the window it previews in (ADR 0232).
+    behind: behind::Behind,
     /// The number of the next prompt's id.
     next_prompt: u64,
     /// The command running got a passphrase, so what it says stays out of the log.
@@ -449,6 +452,7 @@ impl Editor {
             outcome: None,
             prompt_layout: None,
             preview_wrap: None,
+            behind: behind::Behind::default(),
             next_prompt: 0,
             passphrase_command: false,
             save_over_asked: None,

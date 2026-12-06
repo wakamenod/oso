@@ -33,7 +33,7 @@ pub(super) use buffer::buffer_float_panes;
 pub(super) use hover::hover_panes;
 
 use calendar::Calendar;
-use preview::preview_panes;
+use preview::{DIVIDER, NOT_OPEN, WITHHELD, preview_panes};
 use row::{SPACES, candidate_spans};
 
 /// What the innermost prompt shows, worked out for one frame.
@@ -59,6 +59,10 @@ pub(super) struct Parts<'a> {
     chips: [(CellRect, Face); 3],
     /// A date prompt's calendar (ADR 0193).
     calendar: Option<Calendar>,
+    /// With no preview beside the list, as `C-x b`'s, which previews behind the float
+    /// (ADR 0232): the selected row, where it is, saying in its annotation that it may hold
+    /// secrets, as the preview did.
+    withheld_row: Option<(usize, complete::Candidate)>,
 }
 
 impl<'a> Parts<'a> {
@@ -117,7 +121,9 @@ impl<'a> Parts<'a> {
                 })
                 .collect()
         });
+        let withheld_row = preview::withheld_row(editor, layout, list.as_ref().map(|list| list.0));
         Some(Self {
+            withheld_row,
             calendar: Calendar::of_prompt(prompt),
             layout,
             label: prompt.label(),
@@ -156,8 +162,9 @@ impl<'a> Parts<'a> {
         let rows = candidates
             .shown(shown.rows)
             .enumerate()
-            .map(|(row, (_, candidate))| {
+            .map(|(row, (place, candidate))| {
                 let at = (shown.columns, column, lead);
+                let candidate = preview::row_shown(self.withheld_row.as_ref(), (place, candidate));
                 // A search's row: its path and line, then its text, matched by the search.
                 if let Some((prefix, found)) =
                     self.search_rows.as_ref().and_then(|rows| rows.get(row))
@@ -317,15 +324,6 @@ pub(super) struct Spans<'a> {
     /// A date prompt's calendar's rows.
     calendar: Vec<Vec<Span<'a>>>,
 }
-
-/// The column between the candidates and a preview, one cell a row.
-const DIVIDER: &str = "│";
-
-/// What a preview shows of a buffer that may hold secrets, or one not judged yet (ADR 0088).
-const WITHHELD: &str = "may hold secrets";
-
-/// What a preview shows of a recent file no buffer visits, which is not read (ADR 0148).
-const NOT_OPEN: &str = "not open";
 
 impl<'a> Spans<'a> {
     /// The rows as the panes take them.

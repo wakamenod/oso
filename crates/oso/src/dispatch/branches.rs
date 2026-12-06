@@ -27,6 +27,7 @@ const STYLE: CompletionStyle = CompletionStyle {
     given_order: true,
     takes_input: true,
     preview: false,
+    behind: false,
 };
 
 /// A command waiting for the host to list the current project's branches.

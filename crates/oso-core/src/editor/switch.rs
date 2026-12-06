@@ -110,15 +110,7 @@ impl Editor {
             self.windows[index].way_back_mut().clear();
         }
         self.note_secret_shown();
-        // A transcript it never showed starts at its end, any other buffer where another window
-        // left it (ADR 0112, ADR 0165).
-        let elsewhere = if let Some(end) = self.native_end_place(buffer) {
-            Some(end)
-        } else if self.windows[index].has_shown(buffer) {
-            None
-        } else {
-            self.place_elsewhere(index, buffer)
-        };
+        let elsewhere = self.place_arriving(index, buffer);
         // The wrap it drops gives back what is left of the command's budget.
         let budget = self.gather_wrap_budget();
         self.wrap_pool = budget;
@@ -141,6 +133,19 @@ impl Editor {
         self.note_secret_shown();
         // The docks of a host it left, or now shows, go where that host is shown (ADR 0170).
         self.docks_follow(before, buffer);
+    }
+
+    /// Where the window at `index` comes into `buffer` when it keeps no place of its own there:
+    /// a transcript at its end, as it always does, and any other buffer it never showed where
+    /// another window left it (ADR 0112, ADR 0165).
+    pub(super) fn place_arriving(&self, index: usize, buffer: BufferId) -> Option<Place> {
+        if let Some(end) = self.native_end_place(buffer) {
+            Some(end)
+        } else if self.windows[index].has_shown(buffer) {
+            None
+        } else {
+            self.place_elsewhere(index, buffer)
+        }
     }
 
     /// Where the tiled window selected most recently that showed `buffer`, other than the one at
@@ -290,9 +295,10 @@ impl Editor {
             return self.buffer_preview_at(id, cursor);
         }
         let prompt = self.prompt()?;
+        // `C-x b` previews in the window behind its float (ADR 0232).
         let candidates = prompt
             .candidates()
-            .filter(|candidates| candidates.previews())?;
+            .filter(|candidates| candidates.previews() || self.previews_behind())?;
         let name = candidates.selected_candidate()?.text();
         // A recent file `C-x b` lists after the buffers is not read to preview it (ADR 0148).
         let Some(id) = self.buffer_named(name) else {

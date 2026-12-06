@@ -156,6 +156,19 @@ fn c_x_b_lists_the_files_no_buffer_visits_after_the_buffers_and_opens_one() {
     assert_eq!(rows(&editor)[3].1, "file");
     send(&mut d, &mut editor, "C-n C-n C-n");
     assert_eq!(editor.preview(), Some(Preview::NotOpen));
+    // `C-M-n` and `C-M-p` preview the row where it is: a file's says it is not open, and the
+    // selection stays (ADR 0232).
+    for keys in ["C-M-n", "C-M-p"] {
+        send(&mut d, &mut editor, keys);
+        // Beside the answer, as `No match` is, which is where Emacs's minibuffer says it.
+        assert_eq!(
+            editor.prompt().unwrap().message(),
+            Some("not open"),
+            "{keys}"
+        );
+        let candidates = editor.prompt().unwrap().candidates().unwrap();
+        assert_eq!(candidates.selected(), Some(3), "{keys}");
+    }
     send(&mut d, &mut editor, "RET");
     let visits = editor.take_visits();
     assert_eq!(visits, [(home().join("main.rs"), oso_core::load::UNASKED)]);

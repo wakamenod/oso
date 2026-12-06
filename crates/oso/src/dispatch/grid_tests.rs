@@ -53,7 +53,7 @@
 use oso_core::buffer::Buffer;
 
 use oso_core::display_map::{Preedit, text_clusters};
-use oso_core::editor::{Editor, Status};
+use oso_core::editor::{Editor, Preview, Status};
 use oso_core::frame::{self, CellRect, FrameSize};
 use oso_core::key::KeySequence;
 use oso_core::minibuffer::{self, Kind, Prompt, PromptLayout};
@@ -103,6 +103,10 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
     let mut lines = Vec::new();
     let mut screen = Screen::default();
     for (id, window) in regions.windows() {
+        // What the frame draws there: while `C-x b` previews behind it, the stand-in's regions,
+        // rows, gutter and modeline (ADR 0232).
+        let drawn = editor.drawn_window(*id).map(|(_, _, regions)| regions);
+        let window = drawn.as_ref().unwrap_or(window);
         let (text, divider) = (window.text, window.divider.map_or(0, |d| d.columns));
         let rows = text.rows + window.modeline.rows;
         let columns = window.gutter.columns + text.columns + divider;
@@ -116,8 +120,8 @@ fn flashing_grid(editor: &Editor, flashing: bool) -> String {
         if rows == 0 || columns == 0 {
             continue;
         }
-        editor.status_into(*id, &mut status);
-        editor.screen_of(*id, &mut screen);
+        editor.drawn_status_into(*id, &mut status);
+        editor.drawn_screen_of(*id, &mut screen);
         let flash = editor.flash_cells(*id, &screen).filter(|_| flashing);
         draw_text_area(editor, (*id, window), &screen, flash, &mut lines);
         let modeline = [
@@ -298,6 +302,27 @@ fn draw_answer_region(editor: &Editor, inner: CellRect, pad: &str) -> Option<Str
         .then(|| format!("+{pad} {marks} {pad}+"))
 }
 
+/// The annotation of the candidate at `place`: with no preview beside the list, as `C-x b`'s,
+/// the selected row says it may hold secrets, as the app's float does (ADR 0232).
+fn annotation<'a>(
+    editor: &Editor,
+    layout: &PromptLayout,
+    (place, candidate): (usize, &'a oso_core::complete::Candidate),
+) -> &'a str {
+    let selected = editor
+        .prompt()
+        .and_then(|prompt| prompt.candidates())
+        .and_then(|candidates| candidates.selected());
+    let withheld = layout.regions.preview.columns == 0
+        && selected == Some(place)
+        && editor.preview() == Some(Preview::Withheld);
+    if withheld {
+        "may hold secrets"
+    } else {
+        candidate.annotation()
+    }
+}
+
 /// A list's rows below the answer's padding, as the renderer draws them.
 fn draw_candidates(editor: &Editor, edge: char, lines: &mut Vec<String>) {
     let (Some(prompt), Some(layout)) = (editor.prompt(), editor.prompt_layout()) else {
@@ -337,11 +362,8 @@ fn draw_candidates(editor: &Editor, edge: char, lines: &mut Vec<String>) {
             }
             continue;
         };
-        let (text, binding, note) = (
-            candidate.text(),
-            candidate.binding(),
-            candidate.annotation(),
-        );
+        let (text, binding) = (candidate.text(), candidate.binding());
+        let note = annotation(editor, layout, (place, candidate));
         let row = minibuffer::candidate_row(text, binding, note, rows.columns, column);
         let shown = &text[..row.text];
         let mut spans = vec![shown.to_owned()];

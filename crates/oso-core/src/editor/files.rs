@@ -103,9 +103,8 @@ impl Editor {
         base: PathBuf,
     ) -> Result<PromptId, PromptError> {
         let style = CompletionStyle {
-            given_order: false,
             takes_input: true,
-            preview: false,
+            ..CompletionStyle::default()
         };
         let id = self.open_completion_as(label, history, Arc::from([]), style)?;
         if let Some(prompt) = self.prompts.last_mut()
