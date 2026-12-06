@@ -1093,6 +1093,58 @@ which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-c
   `org-update-checkbox-count-maybe` would; letters as bullets, off by Org's default, are not
   items here.
 
+#### Org's `TAB` indentation, part B as built: `org-indent-line` and `org-indent-region`
+
+- **Where it applies:** `TAB` where Org neither cycles nor moves anything (off headings,
+  items' first lines, drawers' and blocks' first and last lines) indents the line as
+  `org-indent-line`; `RET` indents the line it opens the same way (`electric-indent-mode`,
+  oso's default); `C-M-\`, and `TAB` with a region shown off a heading or an item, indent
+  the region as `org-indent-region`. Before, `TAB` went to the next tab stop (8 columns) and
+  `RET` copied the line before's indentation.
+- **The rule,** with `org-adapt-indentation` nil, as `org-indent-mode` sets it: headings and
+  items' first lines keep their indentation, and Org never indents them; a src block's code
+  lines keep theirs (Org indents them by the block's language: a later step of their own).
+  Elsewhere a line goes where its element's context puts it: an element's first line as the
+  element before it in its container, or at its container's contents' column when it is the
+  first (an item's text column, one past its bullet; a drawer's or a block's first line's;
+  0 in a section); a line inside an element as the line with text above it, at its
+  container's contents' column right below the container's first line, and under the
+  element's first line from a drawer's or a block's closing line on. The region goes
+  element by element over the text as it changes: a paragraph's, a table's and a one-line
+  element's lines all take the first line's column, a plain list and an example block move
+  as a whole, a drawer's or a block's first and last lines take it and what is between is
+  done the same way, but an example's, a verse's and a src block's lines.
+- **Org's elements:** the rule reads the section around the line into Org's element tree
+  (`org::element`, crate-private): headlines, sections, paragraphs, plain lists and items,
+  drawers, property drawers and node properties, planning and clock lines, keywords and
+  affiliated keywords, babel calls, comments, fixed-width lines, horizontal rules, tables and
+  their rows, footnote definitions, diary sexps, and the greater and lesser blocks, each with
+  its start, where its affiliated keywords end, its contents and its end past its blank
+  lines, as `org-element-at-point` finds them. Inline tasks, LaTeX environments, dynamic
+  blocks and description lists' tags are not told apart (part of Q4, left).
+- **Matched against Emacs:** `indent/org/corpus.el` prints, for 308 documents (8 written,
+  300 from a fixed seed with every element above, nested lists with bodies and blocks,
+  affiliated keywords, odd indentation and tabs), the element Org reads at each line's start
+  and end with its bounds and parents, the column `org-indent-line` gives each line, the
+  column of the line `RET` opens at each line's end, and every line's column after `C-M-\`
+  over all of it. All 12,038 elements match; all 5,896 `org-indent-line` columns but src
+  code lines; all 5,517 `RET` columns but in tables, where `RET` goes to the next row, and
+  in src blocks; and all 5,896 region columns but src code lines. 108 of the documents again with
+  `org-indent-mode` on, as the person has it (`org-startup-indented`), give the same columns
+  everywhere: its indentation commands read `org-adapt-indentation` nil and nothing of the
+  virtual indentation, which is step 11's.
+- **Several cursors:** `TAB` indents each cursor's line, `RET` each new line, and `C-M-\`
+  each region, in one step, as for the other modes (ADR 0115).
+- **Cost:** a section is copied out of the rope and read once for the lines of a `TAB`, and
+  once more for each new line of a `RET`, within the command's read budget (1 MiB), past which
+  a line keeps its indentation. The region reads the section again after each element that
+  changed a line, as Org reads it again, within `indent-region`'s budget (6 MiB), past which
+  it refuses as too large.
+- **Left:** Org's own `RET` in a table (to the next row) and on a link; indentation by
+  `org-indent-mode`'s per-level virtual prefix (step 11); a src block's code by its language
+  (Q1); inline tasks, LaTeX environments and property values' alignment (Q4).
+- **Public items:** `indent::org`, as the other modes' rules; the rest is crate-private.
+
 ### Steps
 
 Each step is its own pull request with its tests. Steps 5 to 7 need only step 2 and can run

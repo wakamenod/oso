@@ -492,6 +492,8 @@ impl Mode {
             Self::TypeScript => Some(indent::typescript),
             Self::Go => Some(indent::go),
             Self::Yaml => Some(indent::yaml),
+            // ADR 0228, Org's `TAB` indentation.
+            Self::Org => Some(indent::org),
             // ADR 0215.
             Self::Ruby => Some(indent::ruby),
             Self::C => Some(indent::c),
@@ -507,7 +509,6 @@ impl Mode {
             | Self::ReviewMessage
             | Self::Latex
             | Self::Swift
-            | Self::Org
             | Self::EmacsLisp
             | Self::Lua => Some(indent::fundamental),
             Self::CopyList

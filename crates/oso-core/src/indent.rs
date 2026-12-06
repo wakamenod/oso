@@ -18,12 +18,15 @@ mod c;
 mod fundamental;
 mod markdown;
 mod nesting;
+mod org;
 mod origin;
 mod pass;
 mod ruby;
 mod rust;
 mod toml;
 mod yaml;
+
+use std::ops::Range;
 
 use crate::display_map::TabWidth;
 use crate::rope::Rope;
@@ -298,6 +301,24 @@ pub fn ruby(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget
 /// in, and one after `\` lined up with the command's first argument.
 pub fn bash(rope: &Rope, settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
     pass::answers::<bash::Bash>(rope, settings, lines, budget)
+}
+
+/// The answers of Org's rules for `lines` (ADR 0228): the column Org's `org-indent-line`
+/// gives each line from the elements around it, with `org-adapt-indentation` nil; headings,
+/// an item's first line and a src block's code keep theirs. Each section asked about is read
+/// once, within the budget; past it a line keeps its indentation.
+pub fn org(rope: &Rope, _settings: Settings, lines: &[Line], budget: &mut Budget) -> Vec<Answer> {
+    org::answers(rope, lines, budget)
+}
+
+/// The new column of each line Org's `C-M-\\` changes over `region` of `rope` (ADR 0228), as
+/// `org-indent-region` leaves them, in order, as (row, column); `None` past the budget.
+pub(crate) fn org_region(
+    rope: &Rope,
+    region: Range<usize>,
+    budget: &mut Budget,
+) -> Option<Vec<(usize, usize)>> {
+    org::region(rope, region, budget)
 }
 
 /// The answers of YAML's rules for `lines` (ADR 0164): an existing line keeps its
