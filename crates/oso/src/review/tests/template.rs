@@ -11,6 +11,7 @@
 )]
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -47,9 +48,15 @@ impl Tree {
                 self.read_dir(root, &path);
             } else {
                 assert!(kind.is_file(), "a template holds only files: {path:?}");
-                let permissions = entry.metadata().unwrap().permissions();
-                let bytes = fs::read(root.join(&path)).unwrap();
-                self.files.push((path, bytes, permissions));
+                let read = entry
+                    .metadata()
+                    .and_then(|metadata| Ok((fs::read(root.join(&path))?, metadata.permissions())));
+                match read {
+                    Ok((bytes, permissions)) => self.files.push((path, bytes, permissions)),
+                    // Removed since the folder was listed, as a lock git let go of.
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                    Err(e) => panic!("cannot read {path:?}: {e}"),
+                }
             }
         }
     }
