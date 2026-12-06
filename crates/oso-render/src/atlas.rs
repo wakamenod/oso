@@ -277,8 +277,10 @@ fn runs(pending: &[Pending]) -> impl Iterator<Item = &[Pending]> {
 }
 
 /// `sprite`'s bitmap, drawn by `painter`: as large a square as fits `cells` cells and the row's
-/// height, centred there, the cells being its own and any space it spills into (ADR 0231), placed from the pen at the cells' left and from the baseline up to
-/// its top. `None` for cells too small to draw in.
+/// height, centred there, the cells being its own and any space it spills into (ADR 0231), placed
+/// from the pen at the cells' left and from the baseline up to its top. Over more than one cell
+/// it keeps a fifth of a cell clear at each side, so it never meets the next character. `None`
+/// for cells too small to draw in.
 fn sprite_bitmap(
     painter: &mut Painter,
     metrics: CellMetrics,
@@ -286,7 +288,8 @@ fn sprite_bitmap(
     cells: u32,
 ) -> Option<GlyphBitmap> {
     let width = metrics.width * cells.max(1) as f32;
-    let side = width.min(metrics.height).floor();
+    let clear = if cells > 1 { 0.4 * metrics.width } else { 0.0 };
+    let side = (width - clear).min(metrics.height).floor();
     if side < 1.0 {
         return None;
     }
@@ -548,11 +551,12 @@ mod tests {
         // Its top is 4.5 px below the row's, so 8.5 px above the baseline.
         assert_eq!(one.top, 9);
         assert!(valid(&one, 64));
-        // Two cells: as tall as the row, centred across.
+        // Two cells: 1.6 of them, centred across and down.
         let two = sprite_bitmap(&mut painter, metrics, Sprite::Done, 2).unwrap();
-        assert_eq!((two.width, two.left, two.top), (16, 0, 13));
-        // A mark with room for a space after it: none of it past that space (ADR 0231).
-        assert!(two.left >= 0 && (two.left as f32 + two.width as f32) <= 2.0 * metrics.width);
+        assert_eq!((two.width, two.left, two.top), (13, 2, 11));
+        // A mark with room for a space after it: a pixel clear at least of either side, so it
+        // never meets the next character (ADR 0231).
+        assert!(two.left >= 1 && (two.left as f32 + two.width as f32) <= 2.0 * metrics.width - 1.0);
         // No room: nothing.
         let none = CellMetrics {
             width: 0.5,

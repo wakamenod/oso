@@ -379,16 +379,17 @@ release builds. The figures are medians of 20 runs after 3 warmups.
   bolder marks: a mark fills its cell's square past the blank border of Lucide's grid, and a
   stroke is at least 1.5 device pixels wide, so its ink matches the font's marks at an 8-pixel
   cell; larger cells draw Lucide's own stroke.
-- **A mark spills into a plain space after it** (the author's choice, 2026-12-06). Its square
-  is then up to the row's height, centred over its cell and the space, and never past the
-  space. It spills only where that space shows, has the background of the mark's cell, and
-  holds no cursor box; elsewhere, as before a character, at a row's end or in a blink's
-  one-cell box, it keeps its own cell. Only a mark in a text face spills, not a fold's
-  placeholder. The mark still takes its own cell: the text, copying and agents see what they
-  saw.
+- **A state mark spills into a plain space after it** (the author's choice, 2026-12-06). Its
+  square is then up to the row's height and 1.6 cells, centred over its cell and the space,
+  so a fifth of a cell stays clear at each side and it never meets the next character. It
+  spills only where that space shows, has the background of the mark's cell, and holds no
+  cursor box; elsewhere, as before a character, at a row's end or in a blink's one-cell box,
+  it keeps its own cell. The state marks, the title's counts and the spinner spill; a fold's
+  chevrons and placeholder keep their cell. The mark still takes its own cell: the text,
+  copying and agents see what they saw.
   The author chose the icons for the states (2026-12-06): `git-pull-request-arrow` for ready
   for review, `bell` for done (its turn ended, not yet seen), `coffee` for idle (seen,
-  waiting) and `power-off` for stopped; `third-party.md` maps the rest.
+  waiting) and `circle-stop` for stopped (after `power-off` read as a blob at 8 px); `third-party.md` maps the rest.
 - **A subset of SVG.** The marks use paths with plain colour fills and strokes. A tree with a
   clip path, a mask, a filter, group opacity, a gradient or pattern, an image or text is not
   drawn, and the mark draws its character. A test holds every embedded SVG to the subset.

@@ -35,5 +35,5 @@ Tarball `lucide-static-1.88.0.tgz`, npm integrity
 | `git-pull-request-arrow` | ISC | `◆` ready for review |
 | `bell` | ISC | `●` done: its turn ended, not yet seen |
 | `coffee` | ISC | `○` idle: seen, waiting |
-| `power-off` | ISC | `■` stopped |
+| `circle-stop` | ISC | `■` stopped |
 | `loader-circle` | ISC | `⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏` the spinner's frames |

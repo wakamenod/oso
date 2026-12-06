@@ -503,8 +503,9 @@ impl Rows {
 /// grapheme in `glyphs`: one glyph over the grapheme's cells. A mark's grapheme is a piece of
 /// its own, so its glyphs are those at its column. `glyphs` stay sorted by column.
 ///
-/// A mark followed by a plain space in `text` has room for one cell more: drawing lets it
-/// spill there, larger, where that cell allows (ADR 0231). It still takes its own cells.
+/// A mark that [spills](Sprite::spills) followed by a plain space in `text` has room for one
+/// cell more: drawing lets it spill there, larger, where that cell allows (ADR 0231). It still
+/// takes its own cells.
 fn place_sprites(
     text: &str,
     graphemes: &[Grapheme],
@@ -520,7 +521,7 @@ fn place_sprites(
         };
         glyphs.retain(|glyph| glyph.column != grapheme.column);
         let cells = grapheme.cells.max(1);
-        let room = cells + u32::from(space_after(text, graphemes, index));
+        let room = cells + u32::from(sprite.spills() && space_after(text, graphemes, index));
         let at = glyphs.partition_point(|glyph| glyph.column < grapheme.column);
         glyphs.insert(
             at,
@@ -706,6 +707,16 @@ pub(crate) mod tests {
         );
         // A wide space is no plain one.
         assert_eq!(room(3)[0], (GlyphRef::Sprite(Sprite::Review, 1), 0, 1));
+        // A fold's chevron keeps its cell before a space.
+        let text = "▸ a\n";
+        let buffer = Buffer::from_text("t", text);
+        let mut rows = Rows::default();
+        rows.set_sprites(&at(&[0]));
+        let shaped = rows.row(&buffer.display(), 0, 0..128, None, &mut system);
+        assert_eq!(
+            shaped.glyphs[0].key,
+            GlyphRef::Sprite(Sprite::FoldClosed, 1)
+        );
     }
 
     #[test]

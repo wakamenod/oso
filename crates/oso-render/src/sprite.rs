@@ -62,7 +62,7 @@ const SOURCES: [&[u8]; 10] = [
     include_bytes!("sprite/lucide/git-pull-request-arrow.svg"),
     include_bytes!("sprite/lucide/bell.svg"),
     include_bytes!("sprite/lucide/coffee.svg"),
-    include_bytes!("sprite/lucide/power-off.svg"),
+    include_bytes!("sprite/lucide/circle-stop.svg"),
     include_bytes!("sprite/lucide/loader-circle.svg"),
 ];
 
@@ -106,6 +106,12 @@ impl Sprite {
             Self::Stopped => 8,
             Self::Spinner(_) => 9,
         }
+    }
+
+    /// Whether it may spill into a plain space after it, larger (ADR 0231): a state mark or the
+    /// spinner may; a fold's chevron and placeholder keep their cell.
+    pub(crate) fn spills(self) -> bool {
+        !matches!(self, Self::FoldOpen | Self::FoldClosed | Self::Placeholder)
     }
 
     /// How far its SVG is turned, clockwise, in degrees.
