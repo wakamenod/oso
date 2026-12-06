@@ -1261,9 +1261,9 @@ fn references_are_listed_by_file_and_one_is_gone_to_at_once() {
     });
 }
 
-/// The agent reads the list of references the person has open as the person sees it: its rows,
-/// the one selected and the preview's lines; its own `M-?` is still refused, and says where to
-/// look (ADR 0138, step 15).
+/// The agent reads the list of references the person has open as the person sees it: its rows
+/// and the one selected, with no preview, as the person's shows behind the float on `C-M-n`
+/// only (ADR 0233); its own `M-?` is still refused, and says where to look (ADR 0138, step 15).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn an_agent_reads_the_list_of_references_the_person_has_open() {
@@ -1285,7 +1285,7 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
     let list = loop {
         let state = agent.call("state", None).unwrap();
         let list = state["prompts"][0]["list"].clone();
-        if list["selected"] == 1 && list["preview"]["kind"] == "buffer" {
+        if list["selected"] == 1 {
             break list;
         }
         assert!(started.elapsed().as_secs() < 10, "no list: {state}");
@@ -1306,13 +1306,7 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
         (&rows[2]["line"], &rows[2]["text"]),
         (&json!(2), &json!("pub fn main() {}"))
     );
-    let preview = &list["preview"];
-    let at = preview["at"].as_u64().unwrap_or(u64::MAX) as usize;
-    assert_eq!(
-        preview["rows"][at],
-        json!({ "line": 1, "text": "fn main() {}" }),
-        "{list}"
-    );
+    assert_eq!(list["preview"], Value::Null, "{list}");
 
     app.send_keys("C-g");
     app.wait_for("the list closed", |state| state["prompts"] == json!([]));

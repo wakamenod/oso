@@ -487,7 +487,9 @@ fn text<'a>(
     drawn: &Drawn<'a>,
     (labels, index): (std::ops::Range<usize>, usize),
 ) -> PaneContent<'a> {
-    if let Some(view) = excerpt(editor, id, cells) {
+    // The band and matches of a row's place (ADR 0233, PR E), from the window's cells.
+    let fills = (drawn.behind.get(index)).map_or(&[][..], |behind| &behind.fills[..]);
+    if let Some(view) = excerpt(editor, id, cells, fills) {
         return view;
     }
     // While `C-x b` previews behind it, the stand-in that shows the selected buffer, its
@@ -524,10 +526,7 @@ fn text<'a>(
         // Where the screen was laid out with it: the selected window, not beneath a prompt
         // (ADR 0104).
         preedit: editor.preedit().filter(|_| screen.preedit().is_some()),
-        fills: drawn
-            .behind
-            .get(index)
-            .map_or(&[][..], |behind| &behind.fills[..]),
+        fills,
         labels: drawn.labels.get(labels).unwrap_or_default(),
         whitespace: editor.visual_aids().whitespace
             || (drawn.natives.filter(|_| buffer.is_native_session()))
