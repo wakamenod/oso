@@ -707,6 +707,8 @@ mod org_heading_tests;
 #[cfg(test)]
 mod org_reveal_tests;
 #[cfg(test)]
+mod org_tab_level_tests;
+#[cfg(test)]
 mod org_tests;
 #[cfg(test)]
 mod pair_tests;

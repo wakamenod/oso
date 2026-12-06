@@ -24,6 +24,9 @@ use std::ops::Range;
 use super::outline::Outline;
 use crate::rope::Rope;
 
+pub(crate) mod cycle;
+pub(crate) mod write;
+
 /// The columns a tab indents to the next multiple of, as Org's `tab-width`.
 const TAB_WIDTH: usize = 8;
 

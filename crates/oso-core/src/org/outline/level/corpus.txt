@@ -1,0 +1,1873 @@
+; Made by corpus.el with Org 9.8.10 in Emacs 32.0.50.
+doc * H\n** \n
+at 7
+tab 1 6 - * H\n* \n
+tab 2 7 - * H\n** \n
+tab 3 6 - * H\n* \n
+tab 4 7 - * H\n** \n
+tab 5 6 - * H\n* \n
+stars 1 4 - * H\n* \n
+stars 2 4 SUBTREE_(NO_CHILDREN) * H\n* \n
+doc * H\n* \n
+at 6
+tab 1 7 - * H\n** \n
+tab 2 6 - * H\n* \n
+tab 3 7 - * H\n** \n
+tab 4 6 - * H\n* \n
+tab 5 7 - * H\n** \n
+stars 1 4 - * H\n** \n
+stars 2 4 SUBTREE_(NO_CHILDREN) * H\n** \n
+doc ** \n
+at 3
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 0 - * \n
+stars 2 0 SUBTREE_(NO_CHILDREN) * \n
+doc * A\n** B\n*** \n
+at 13
+tab 1 11 - * A\n** B\n* \n
+tab 2 12 - * A\n** B\n** \n
+tab 3 13 - * A\n** B\n*** \n
+tab 4 11 - * A\n** B\n* \n
+tab 5 12 - * A\n** B\n** \n
+stars 1 9 - * A\n** B\n* \n
+stars 2 9 SUBTREE_(NO_CHILDREN) * A\n** B\n* \n
+doc * A\n*** B\n** \n
+at 13
+tab 1 12 - * A\n*** B\n* \n
+tab 2 14 - * A\n*** B\n*** \n
+tab 3 15 - * A\n*** B\n**** \n
+tab 4 13 - * A\n*** B\n** \n
+tab 5 12 - * A\n*** B\n* \n
+stars 1 10 - * A\n*** B\n* \n
+stars 2 10 SUBTREE_(NO_CHILDREN) * A\n*** B\n* \n
+doc * A\n** B\n**** \n
+at 14
+tab 1 11 - * A\n** B\n* \n
+tab 2 12 - * A\n** B\n** \n
+tab 3 13 - * A\n** B\n*** \n
+tab 4 11 - * A\n** B\n* \n
+tab 5 12 - * A\n** B\n** \n
+stars 1 9 - * A\n** B\n* \n
+stars 2 9 SUBTREE_(NO_CHILDREN) * A\n** B\n* \n
+doc intro\n** \n
+at 9
+tab 1 8 - intro\n* \n
+tab 2 8 - intro\n* \n
+tab 3 8 - intro\n* \n
+tab 4 8 - intro\n* \n
+tab 5 8 - intro\n* \n
+stars 1 6 - intro\n* \n
+stars 2 6 SUBTREE_(NO_CHILDREN) intro\n* \n
+doc * H\n** TODO \n
+at 12
+tab 1 11 - * H\n* TODO \n
+tab 2 12 - * H\n** TODO \n
+tab 3 11 - * H\n* TODO \n
+tab 4 12 - * H\n** TODO \n
+tab 5 11 - * H\n* TODO \n
+stars 1 6 SUBTREE_(NO_CHILDREN) * H\n** TODO \n
+stars 2 6 SUBTREE_(NO_CHILDREN) * H\n** TODO \n
+doc intro\n* H0\nbody\n* \t\n
+at 19
+tab 1 20 - intro\n* H0\nbody\n** \t\n
+tab 2 19 - intro\n* H0\nbody\n* \t\n
+tab 3 20 - intro\n* H0\nbody\n** \t\n
+tab 4 19 - intro\n* H0\nbody\n* \t\n
+tab 5 20 - intro\n* H0\nbody\n** \t\n
+stars 1 16 - intro\n* H0\nbody\n** \t\n
+stars 2 16 SUBTREE_(NO_CHILDREN) intro\n* H0\nbody\n** \t\n
+doc ** 
+at 3
+tab 1 2 - * 
+tab 2 2 - * 
+tab 3 2 - * 
+tab 4 2 - * 
+tab 5 2 - * 
+stars 1 0 - * 
+stars 2 0 EMPTY_ENTRY * 
+doc * TODO \t\n* H1\n** H2\n
+at 8
+tab 1 8 - * TODO \t\n* H1\n** H2\n
+tab 2 8 - * TODO \t\n* H1\n** H2\n
+tab 3 8 - * TODO \t\n* H1\n** H2\n
+tab 4 8 - * TODO \t\n* H1\n** H2\n
+tab 5 8 - * TODO \t\n* H1\n** H2\n
+stars 1 1 EMPTY_ENTRY * TODO \t\n* H1\n** H2\n
+stars 2 1 EMPTY_ENTRY * TODO \t\n* H1\n** H2\n
+doc *** \n*** H1\n*** H2\n
+at 4
+tab 1 2 - * \n*** H1\n*** H2\n
+tab 2 2 - * \n*** H1\n*** H2\n
+tab 3 2 - * \n*** H1\n*** H2\n
+tab 4 2 - * \n*** H1\n*** H2\n
+tab 5 2 - * \n*** H1\n*** H2\n
+stars 1 0 - * \n*** H1\n*** H2\n
+stars 2 0 FOLDED * \n*** H1\n*** H2\n
+doc *** H0\n**** H1\n*** \n**** H3\n**** H4\n**** H5\nbody\n
+at 19
+tab 1 18 - *** H0\n**** H1\n** \n**** H3\n**** H4\n**** H5\nbody\n
+tab 2 17 - *** H0\n**** H1\n* \n**** H3\n**** H4\n**** H5\nbody\n
+tab 3 20 - *** H0\n**** H1\n**** \n**** H3\n**** H4\n**** H5\nbody\n
+tab 4 21 - *** H0\n**** H1\n***** \n**** H3\n**** H4\n**** H5\nbody\n
+tab 5 19 - *** H0\n**** H1\n*** \n**** H3\n**** H4\n**** H5\nbody\n
+stars 1 15 - *** H0\n**** H1\n** \n**** H3\n**** H4\n**** H5\nbody\n
+stars 2 15 FOLDED *** H0\n**** H1\n** \n**** H3\n**** H4\n**** H5\nbody\n
+doc intro\n* \n
+at 8
+tab 1 8 - intro\n* \n
+tab 2 8 - intro\n* \n
+tab 3 8 - intro\n* \n
+tab 4 8 - intro\n* \n
+tab 5 8 - intro\n* \n
+stars 1 7 - intro\n* \n
+stars 2 7 - intro\n* \n
+doc * H0\n* H1\n* TODO \t\n
+at 18
+tab 1 19 - * H0\n* H1\n** TODO \t\n
+tab 2 18 - * H0\n* H1\n* TODO \t\n
+tab 3 19 - * H0\n* H1\n** TODO \t\n
+tab 4 18 - * H0\n* H1\n* TODO \t\n
+tab 5 19 - * H0\n* H1\n** TODO \t\n
+stars 1 11 SUBTREE_(NO_CHILDREN) * H0\n* H1\n* TODO \t\n
+stars 2 11 SUBTREE_(NO_CHILDREN) * H0\n* H1\n* TODO \t\n
+doc intro\n** H0\nbody\n**** H1\n**** 
+at 30
+tab 1 31 - intro\n** H0\nbody\n**** H1\n***** 
+tab 2 29 - intro\n** H0\nbody\n**** H1\n*** 
+tab 3 28 - intro\n** H0\nbody\n**** H1\n** 
+tab 4 27 - intro\n** H0\nbody\n**** H1\n* 
+tab 5 30 - intro\n** H0\nbody\n**** H1\n**** 
+stars 1 25 - intro\n** H0\nbody\n**** H1\n***** 
+stars 2 25 EMPTY_ENTRY intro\n** H0\nbody\n**** H1\n***** 
+doc * H0\nbody\n* \n** H2\n** H3\n
+at 12
+tab 1 13 - * H0\nbody\n** \n** H2\n** H3\n
+tab 2 12 - * H0\nbody\n* \n** H2\n** H3\n
+tab 3 13 - * H0\nbody\n** \n** H2\n** H3\n
+tab 4 12 - * H0\nbody\n* \n** H2\n** H3\n
+tab 5 13 - * H0\nbody\n** \n** H2\n** H3\n
+stars 1 10 - * H0\nbody\n** \n** H2\n** H3\n
+stars 2 10 EMPTY_ENTRY * H0\nbody\n** \n** H2\n** H3\n
+doc *** H0\n*  \n
+at 10
+tab 1 12 - *** H0\n***  \n
+tab 2 13 - *** H0\n****  \n
+tab 3 11 - *** H0\n**  \n
+tab 4 10 - *** H0\n*  \n
+tab 5 12 - *** H0\n***  \n
+stars 1 7 - *** H0\n***  \n
+stars 2 7 SUBTREE_(NO_CHILDREN) *** H0\n***  \n
+doc ** H0\nbody\n** \n*** H2\nbody\n
+at 14
+tab 1 15 - ** H0\nbody\n*** \n*** H2\nbody\n
+tab 2 13 - ** H0\nbody\n* \n*** H2\nbody\n
+tab 3 14 - ** H0\nbody\n** \n*** H2\nbody\n
+tab 4 15 - ** H0\nbody\n*** \n*** H2\nbody\n
+tab 5 13 - ** H0\nbody\n* \n*** H2\nbody\n
+stars 1 11 - ** H0\nbody\n*** \n*** H2\nbody\n
+stars 2 11 EMPTY_ENTRY ** H0\nbody\n*** \n*** H2\nbody\n
+doc ** \n*** H1\nbody\n
+at 3
+tab 1 2 - * \n*** H1\nbody\n
+tab 2 2 - * \n*** H1\nbody\n
+tab 3 2 - * \n*** H1\nbody\n
+tab 4 2 - * \n*** H1\nbody\n
+tab 5 2 - * \n*** H1\nbody\n
+stars 1 0 - * \n*** H1\nbody\n
+stars 2 0 FOLDED * \n*** H1\nbody\n
+doc * \n
+at 2
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 1 - * \n
+stars 2 1 - * \n
+doc * 
+at 2
+tab 1 2 - * 
+tab 2 2 - * 
+tab 3 2 - * 
+tab 4 2 - * 
+tab 5 2 - * 
+stars 1 1 - * 
+stars 2 1 - * 
+doc ** \n**** H1\nbody\n
+at 3
+tab 1 2 - * \n**** H1\nbody\n
+tab 2 2 - * \n**** H1\nbody\n
+tab 3 2 - * \n**** H1\nbody\n
+tab 4 2 - * \n**** H1\nbody\n
+tab 5 2 - * \n**** H1\nbody\n
+stars 1 0 - * \n**** H1\nbody\n
+stars 2 0 FOLDED * \n**** H1\nbody\n
+doc intro\n* \n
+at 8
+tab 1 8 - intro\n* \n
+tab 2 8 - intro\n* \n
+tab 3 8 - intro\n* \n
+tab 4 8 - intro\n* \n
+tab 5 8 - intro\n* \n
+stars 1 7 - intro\n* \n
+stars 2 7 - intro\n* \n
+doc * H0\n* H1\n***  \n
+at 15
+tab 1 13 - * H0\n* H1\n*  \n
+tab 2 14 - * H0\n* H1\n**  \n
+tab 3 13 - * H0\n* H1\n*  \n
+tab 4 14 - * H0\n* H1\n**  \n
+tab 5 13 - * H0\n* H1\n*  \n
+stars 1 10 - * H0\n* H1\n*  \n
+stars 2 10 SUBTREE_(NO_CHILDREN) * H0\n* H1\n*  \n
+doc * H0\n* \n
+at 7
+tab 1 8 - * H0\n** \n
+tab 2 7 - * H0\n* \n
+tab 3 8 - * H0\n** \n
+tab 4 7 - * H0\n* \n
+tab 5 8 - * H0\n** \n
+stars 1 5 - * H0\n** \n
+stars 2 5 SUBTREE_(NO_CHILDREN) * H0\n** \n
+doc intro\n* H0\n* H1\n* TODO \n* H3\n* H4\n
+at 23
+tab 1 24 - intro\n* H0\n* H1\n** TODO \n* H3\n* H4\n
+tab 2 23 - intro\n* H0\n* H1\n* TODO \n* H3\n* H4\n
+tab 3 24 - intro\n* H0\n* H1\n** TODO \n* H3\n* H4\n
+tab 4 23 - intro\n* H0\n* H1\n* TODO \n* H3\n* H4\n
+tab 5 24 - intro\n* H0\n* H1\n** TODO \n* H3\n* H4\n
+stars 1 17 EMPTY_ENTRY intro\n* H0\n* H1\n* TODO \n* H3\n* H4\n
+stars 2 17 EMPTY_ENTRY intro\n* H0\n* H1\n* TODO \n* H3\n* H4\n
+doc * H0\nbody\n* \n** H2\n
+at 12
+tab 1 13 - * H0\nbody\n** \n** H2\n
+tab 2 12 - * H0\nbody\n* \n** H2\n
+tab 3 13 - * H0\nbody\n** \n** H2\n
+tab 4 12 - * H0\nbody\n* \n** H2\n
+tab 5 13 - * H0\nbody\n** \n** H2\n
+stars 1 10 - * H0\nbody\n** \n** H2\n
+stars 2 10 EMPTY_ENTRY * H0\nbody\n** \n** H2\n
+doc *** H0\n**** \n** H2\nbody\n*** H3\n
+at 12
+tab 1 10 - *** H0\n** \n** H2\nbody\n*** H3\n
+tab 2 9 - *** H0\n* \n** H2\nbody\n*** H3\n
+tab 3 11 - *** H0\n*** \n** H2\nbody\n*** H3\n
+tab 4 12 - *** H0\n**** \n** H2\nbody\n*** H3\n
+tab 5 10 - *** H0\n** \n** H2\nbody\n*** H3\n
+stars 1 7 - *** H0\n** \n** H2\nbody\n*** H3\n
+stars 2 7 EMPTY_ENTRY *** H0\n** \n** H2\nbody\n*** H3\n
+doc intro\n* H0\n** H1\n** H2\nbody\n*** \t\n
+at 33
+tab 1 31 - intro\n* H0\n** H1\n** H2\nbody\n* \t\n
+tab 2 32 - intro\n* H0\n** H1\n** H2\nbody\n** \t\n
+tab 3 33 - intro\n* H0\n** H1\n** H2\nbody\n*** \t\n
+tab 4 31 - intro\n* H0\n** H1\n** H2\nbody\n* \t\n
+tab 5 32 - intro\n* H0\n** H1\n** H2\nbody\n** \t\n
+stars 1 28 - intro\n* H0\n** H1\n** H2\nbody\n* \t\n
+stars 2 28 SUBTREE_(NO_CHILDREN) intro\n* H0\n** H1\n** H2\nbody\n* \t\n
+doc * H0\nbody\n* \t\n** H2\n
+at 13
+tab 1 14 - * H0\nbody\n** \t\n** H2\n
+tab 2 13 - * H0\nbody\n* \t\n** H2\n
+tab 3 14 - * H0\nbody\n** \t\n** H2\n
+tab 4 13 - * H0\nbody\n* \t\n** H2\n
+tab 5 14 - * H0\nbody\n** \t\n** H2\n
+stars 1 10 - * H0\nbody\n** \t\n** H2\n
+stars 2 10 EMPTY_ENTRY * H0\nbody\n** \t\n** H2\n
+doc * TODO \t\n* H1\n*** H2\n
+at 8
+tab 1 8 - * TODO \t\n* H1\n*** H2\n
+tab 2 8 - * TODO \t\n* H1\n*** H2\n
+tab 3 8 - * TODO \t\n* H1\n*** H2\n
+tab 4 8 - * TODO \t\n* H1\n*** H2\n
+tab 5 8 - * TODO \t\n* H1\n*** H2\n
+stars 1 1 EMPTY_ENTRY * TODO \t\n* H1\n*** H2\n
+stars 2 1 EMPTY_ENTRY * TODO \t\n* H1\n*** H2\n
+doc ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n***  \n
+at 38
+tab 1 36 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n*  \n
+tab 2 37 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n**  \n
+tab 3 38 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n***  \n
+tab 4 36 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n*  \n
+tab 5 37 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n**  \n
+stars 1 33 - ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n*  \n
+stars 2 33 SUBTREE_(NO_CHILDREN) ** H0\n** H1\n* H2\n* H3\nbody\n** H4\n*  \n
+doc * H0\n** H1\n* \n* H3\n*** H4\n
+at 13
+tab 1 14 - * H0\n** H1\n** \n* H3\n*** H4\n
+tab 2 15 - * H0\n** H1\n*** \n* H3\n*** H4\n
+tab 3 13 - * H0\n** H1\n* \n* H3\n*** H4\n
+tab 4 14 - * H0\n** H1\n** \n* H3\n*** H4\n
+tab 5 15 - * H0\n** H1\n*** \n* H3\n*** H4\n
+stars 1 11 - * H0\n** H1\n** \n* H3\n*** H4\n
+stars 2 11 EMPTY_ENTRY * H0\n** H1\n** \n* H3\n*** H4\n
+doc * H0\n*  \n** H2\nbody
+at 8
+tab 1 9 - * H0\n**  \n** H2\nbody
+tab 2 8 - * H0\n*  \n** H2\nbody
+tab 3 9 - * H0\n**  \n** H2\nbody
+tab 4 8 - * H0\n*  \n** H2\nbody
+tab 5 9 - * H0\n**  \n** H2\nbody
+stars 1 5 - * H0\n**  \n** H2\nbody
+stars 2 5 EMPTY_ENTRY * H0\n**  \n** H2\nbody
+doc intro\n* DONE  \n
+at 14
+tab 1 14 - intro\n* DONE  \n
+tab 2 14 - intro\n* DONE  \n
+tab 3 14 - intro\n* DONE  \n
+tab 4 14 - intro\n* DONE  \n
+tab 5 14 - intro\n* DONE  \n
+stars 1 7 SUBTREE_(NO_CHILDREN) intro\n* DONE  \n
+stars 2 7 SUBTREE_(NO_CHILDREN) intro\n* DONE  \n
+doc *** H0\n** H1\n**** \n**** H3
+at 18
+tab 1 15 - *** H0\n** H1\n* \n**** H3
+tab 2 16 - *** H0\n** H1\n** \n**** H3
+tab 3 17 - *** H0\n** H1\n*** \n**** H3
+tab 4 15 - *** H0\n** H1\n* \n**** H3
+tab 5 16 - *** H0\n** H1\n** \n**** H3
+stars 1 13 - *** H0\n** H1\n* \n**** H3
+stars 2 13 FOLDED *** H0\n** H1\n* \n**** H3
+doc ** DONE \n
+at 8
+tab 1 7 - * DONE \n
+tab 2 7 - * DONE \n
+tab 3 7 - * DONE \n
+tab 4 7 - * DONE \n
+tab 5 7 - * DONE \n
+stars 1 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+stars 2 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+doc * H0\nbody\n** DONE \n*** H2\n
+at 18
+tab 1 17 - * H0\nbody\n* DONE \n*** H2\n
+tab 2 18 - * H0\nbody\n** DONE \n*** H2\n
+tab 3 17 - * H0\nbody\n* DONE \n*** H2\n
+tab 4 18 - * H0\nbody\n** DONE \n*** H2\n
+tab 5 17 - * H0\nbody\n* DONE \n*** H2\n
+stars 1 12 FOLDED * H0\nbody\n** DONE \n*** H2\n
+stars 2 12 CHILDREN * H0\nbody\n** DONE \n*** H2\n
+doc intro\n*** H0\nbody\n*** \n
+at 22
+tab 1 23 - intro\n*** H0\nbody\n**** \n
+tab 2 21 - intro\n*** H0\nbody\n** \n
+tab 3 20 - intro\n*** H0\nbody\n* \n
+tab 4 22 - intro\n*** H0\nbody\n*** \n
+tab 5 23 - intro\n*** H0\nbody\n**** \n
+stars 1 18 - intro\n*** H0\nbody\n**** \n
+stars 2 18 SUBTREE_(NO_CHILDREN) intro\n*** H0\nbody\n**** \n
+doc intro\n* H0\n** H1\n**  \n** H3\nbody\n** H4\n*** H5\nbody\n
+at 21
+tab 1 22 - intro\n* H0\n** H1\n***  \n** H3\nbody\n** H4\n*** H5\nbody\n
+tab 2 20 - intro\n* H0\n** H1\n*  \n** H3\nbody\n** H4\n*** H5\nbody\n
+tab 3 21 - intro\n* H0\n** H1\n**  \n** H3\nbody\n** H4\n*** H5\nbody\n
+tab 4 22 - intro\n* H0\n** H1\n***  \n** H3\nbody\n** H4\n*** H5\nbody\n
+tab 5 20 - intro\n* H0\n** H1\n*  \n** H3\nbody\n** H4\n*** H5\nbody\n
+stars 1 17 - intro\n* H0\n** H1\n***  \n** H3\nbody\n** H4\n*** H5\nbody\n
+stars 2 17 EMPTY_ENTRY intro\n* H0\n** H1\n***  \n** H3\nbody\n** H4\n*** H5\nbody\n
+doc * H0\n** H1\n*** TODO \n***** H3\n
+at 20
+tab 1 18 - * H0\n** H1\n* TODO \n***** H3\n
+tab 2 19 - * H0\n** H1\n** TODO \n***** H3\n
+tab 3 20 - * H0\n** H1\n*** TODO \n***** H3\n
+tab 4 18 - * H0\n** H1\n* TODO \n***** H3\n
+tab 5 19 - * H0\n** H1\n** TODO \n***** H3\n
+stars 1 14 FOLDED * H0\n** H1\n*** TODO \n***** H3\n
+stars 2 14 CHILDREN * H0\n** H1\n*** TODO \n***** H3\n
+doc intro\n* 
+at 8
+tab 1 8 - intro\n* 
+tab 2 8 - intro\n* 
+tab 3 8 - intro\n* 
+tab 4 8 - intro\n* 
+tab 5 8 - intro\n* 
+stars 1 7 - intro\n* 
+stars 2 7 - intro\n* 
+doc intro\n* H0\n*** H1\n*** TODO \n
+at 27
+tab 1 28 - intro\n* H0\n*** H1\n**** TODO \n
+tab 2 26 - intro\n* H0\n*** H1\n** TODO \n
+tab 3 25 - intro\n* H0\n*** H1\n* TODO \n
+tab 4 27 - intro\n* H0\n*** H1\n*** TODO \n
+tab 5 28 - intro\n* H0\n*** H1\n**** TODO \n
+stars 1 21 SUBTREE_(NO_CHILDREN) intro\n* H0\n*** H1\n*** TODO \n
+stars 2 21 SUBTREE_(NO_CHILDREN) intro\n* H0\n*** H1\n*** TODO \n
+doc intro\n* H0\nbody\n** H1\n**** H2\nbody\n***** 
+at 41
+tab 1 39 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n*** 
+tab 2 38 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n** 
+tab 3 37 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n* 
+tab 4 40 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n**** 
+tab 5 41 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n***** 
+stars 1 35 - intro\n* H0\nbody\n** H1\n**** H2\nbody\n*** 
+stars 2 35 EMPTY_ENTRY intro\n* H0\nbody\n** H1\n**** H2\nbody\n*** 
+doc * H0\nbody\n* H1\nbody\n*** 
+at 24
+tab 1 22 - * H0\nbody\n* H1\nbody\n* 
+tab 2 23 - * H0\nbody\n* H1\nbody\n** 
+tab 3 22 - * H0\nbody\n* H1\nbody\n* 
+tab 4 23 - * H0\nbody\n* H1\nbody\n** 
+tab 5 22 - * H0\nbody\n* H1\nbody\n* 
+stars 1 20 - * H0\nbody\n* H1\nbody\n* 
+stars 2 20 EMPTY_ENTRY * H0\nbody\n* H1\nbody\n* 
+doc * \n* H1\n* H2
+at 2
+tab 1 2 - * \n* H1\n* H2
+tab 2 2 - * \n* H1\n* H2
+tab 3 2 - * \n* H1\n* H2
+tab 4 2 - * \n* H1\n* H2
+tab 5 2 - * \n* H1\n* H2
+stars 1 1 - * \n* H1\n* H2
+stars 2 1 - * \n* H1\n* H2
+doc *** H0\n***** H1\nbody\n***** H2\n***** DONE \n
+at 41
+tab 1 42 - *** H0\n***** H1\nbody\n***** H2\n****** DONE \n
+tab 2 40 - *** H0\n***** H1\nbody\n***** H2\n**** DONE \n
+tab 3 39 - *** H0\n***** H1\nbody\n***** H2\n*** DONE \n
+tab 4 38 - *** H0\n***** H1\nbody\n***** H2\n** DONE \n
+tab 5 37 - *** H0\n***** H1\nbody\n***** H2\n* DONE \n
+stars 1 35 SUBTREE_(NO_CHILDREN) *** H0\n***** H1\nbody\n***** H2\n***** DONE \n
+stars 2 35 SUBTREE_(NO_CHILDREN) *** H0\n***** H1\nbody\n***** H2\n***** DONE \n
+doc intro\n* H0\n* \t\n*** H2\n**** H3\n
+at 14
+tab 1 15 - intro\n* H0\n** \t\n*** H2\n**** H3\n
+tab 2 14 - intro\n* H0\n* \t\n*** H2\n**** H3\n
+tab 3 15 - intro\n* H0\n** \t\n*** H2\n**** H3\n
+tab 4 14 - intro\n* H0\n* \t\n*** H2\n**** H3\n
+tab 5 15 - intro\n* H0\n** \t\n*** H2\n**** H3\n
+stars 1 11 - intro\n* H0\n** \t\n*** H2\n**** H3\n
+stars 2 11 FOLDED intro\n* H0\n** \t\n*** H2\n**** H3\n
+doc *** H0\nbody\n***** \n***** H2\n***** H3\nbody\n*** H4
+at 18
+tab 1 15 - *** H0\nbody\n** \n***** H2\n***** H3\nbody\n*** H4
+tab 2 14 - *** H0\nbody\n* \n***** H2\n***** H3\nbody\n*** H4
+tab 3 16 - *** H0\nbody\n*** \n***** H2\n***** H3\nbody\n*** H4
+tab 4 17 - *** H0\nbody\n**** \n***** H2\n***** H3\nbody\n*** H4
+tab 5 15 - *** H0\nbody\n** \n***** H2\n***** H3\nbody\n*** H4
+stars 1 12 - *** H0\nbody\n** \n***** H2\n***** H3\nbody\n*** H4
+stars 2 12 FOLDED *** H0\nbody\n** \n***** H2\n***** H3\nbody\n*** H4
+doc *** H0\nbody\n***** H1\n***** H2\n**** \n**** H4\n
+at 35
+tab 1 34 - *** H0\nbody\n***** H1\n***** H2\n*** \n**** H4\n
+tab 2 33 - *** H0\nbody\n***** H1\n***** H2\n** \n**** H4\n
+tab 3 32 - *** H0\nbody\n***** H1\n***** H2\n* \n**** H4\n
+tab 4 36 - *** H0\nbody\n***** H1\n***** H2\n***** \n**** H4\n
+tab 5 37 - *** H0\nbody\n***** H1\n***** H2\n****** \n**** H4\n
+stars 1 30 - *** H0\nbody\n***** H1\n***** H2\n*** \n**** H4\n
+stars 2 30 FOLDED *** H0\nbody\n***** H1\n***** H2\n*** \n**** H4\n
+doc intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n** DONE 
+at 46
+tab 1 45 - intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n* DONE 
+tab 2 46 - intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n** DONE 
+tab 3 45 - intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n* DONE 
+tab 4 46 - intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n** DONE 
+tab 5 45 - intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n* DONE 
+stars 1 40 EMPTY_ENTRY intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n** DONE 
+stars 2 40 EMPTY_ENTRY intro\n* H0\n* H1\n** H2\n** H3\nbody\n* H4\n** DONE 
+doc ** H0\n**** H1\n***** \n
+at 20
+tab 1 18 - ** H0\n**** H1\n*** \n
+tab 2 17 - ** H0\n**** H1\n** \n
+tab 3 16 - ** H0\n**** H1\n* \n
+tab 4 19 - ** H0\n**** H1\n**** \n
+tab 5 20 - ** H0\n**** H1\n***** \n
+stars 1 14 - ** H0\n**** H1\n*** \n
+stars 2 14 SUBTREE_(NO_CHILDREN) ** H0\n**** H1\n*** \n
+doc ** DONE  \n*** H1\n** H2\n*** H3\n
+at 9
+tab 1 8 - * DONE  \n*** H1\n** H2\n*** H3\n
+tab 2 8 - * DONE  \n*** H1\n** H2\n*** H3\n
+tab 3 8 - * DONE  \n*** H1\n** H2\n*** H3\n
+tab 4 8 - * DONE  \n*** H1\n** H2\n*** H3\n
+tab 5 8 - * DONE  \n*** H1\n** H2\n*** H3\n
+stars 1 2 FOLDED ** DONE  \n*** H1\n** H2\n*** H3\n
+stars 2 2 CHILDREN ** DONE  \n*** H1\n** H2\n*** H3\n
+doc intro\n*** H0\n** H1\nbody\n**** H2\n*****  \n
+at 39
+tab 1 37 - intro\n*** H0\n** H1\nbody\n**** H2\n***  \n
+tab 2 36 - intro\n*** H0\n** H1\nbody\n**** H2\n**  \n
+tab 3 35 - intro\n*** H0\n** H1\nbody\n**** H2\n*  \n
+tab 4 38 - intro\n*** H0\n** H1\nbody\n**** H2\n****  \n
+tab 5 39 - intro\n*** H0\n** H1\nbody\n**** H2\n*****  \n
+stars 1 32 - intro\n*** H0\n** H1\nbody\n**** H2\n***  \n
+stars 2 32 SUBTREE_(NO_CHILDREN) intro\n*** H0\n** H1\nbody\n**** H2\n***  \n
+doc *** H0\n** DONE  \n** H2\nbody\n
+at 16
+tab 1 15 - *** H0\n* DONE  \n** H2\nbody\n
+tab 2 17 - *** H0\n*** DONE  \n** H2\nbody\n
+tab 3 18 - *** H0\n**** DONE  \n** H2\nbody\n
+tab 4 16 - *** H0\n** DONE  \n** H2\nbody\n
+tab 5 15 - *** H0\n* DONE  \n** H2\nbody\n
+stars 1 9 EMPTY_ENTRY *** H0\n** DONE  \n** H2\nbody\n
+stars 2 9 EMPTY_ENTRY *** H0\n** DONE  \n** H2\nbody\n
+doc *** H0\n**** H1\n***  \n* H3\n*** H4\n
+at 20
+tab 1 19 - *** H0\n**** H1\n**  \n* H3\n*** H4\n
+tab 2 18 - *** H0\n**** H1\n*  \n* H3\n*** H4\n
+tab 3 21 - *** H0\n**** H1\n****  \n* H3\n*** H4\n
+tab 4 22 - *** H0\n**** H1\n*****  \n* H3\n*** H4\n
+tab 5 20 - *** H0\n**** H1\n***  \n* H3\n*** H4\n
+stars 1 15 - *** H0\n**** H1\n**  \n* H3\n*** H4\n
+stars 2 15 EMPTY_ENTRY *** H0\n**** H1\n**  \n* H3\n*** H4\n
+doc *** H0\n***** H1\n***** H2\n***  \n***** H4\nbody\n**** H5\n
+at 30
+tab 1 29 - *** H0\n***** H1\n***** H2\n**  \n***** H4\nbody\n**** H5\n
+tab 2 28 - *** H0\n***** H1\n***** H2\n*  \n***** H4\nbody\n**** H5\n
+tab 3 32 - *** H0\n***** H1\n***** H2\n*****  \n***** H4\nbody\n**** H5\n
+tab 4 33 - *** H0\n***** H1\n***** H2\n******  \n***** H4\nbody\n**** H5\n
+tab 5 31 - *** H0\n***** H1\n***** H2\n****  \n***** H4\nbody\n**** H5\n
+stars 1 25 - *** H0\n***** H1\n***** H2\n**  \n***** H4\nbody\n**** H5\n
+stars 2 25 FOLDED *** H0\n***** H1\n***** H2\n**  \n***** H4\nbody\n**** H5\n
+doc *** H0\n*** H1\nbody\n***** \n
+at 25
+tab 1 22 - *** H0\n*** H1\nbody\n** \n
+tab 2 21 - *** H0\n*** H1\nbody\n* \n
+tab 3 23 - *** H0\n*** H1\nbody\n*** \n
+tab 4 24 - *** H0\n*** H1\nbody\n**** \n
+tab 5 22 - *** H0\n*** H1\nbody\n** \n
+stars 1 19 - *** H0\n*** H1\nbody\n** \n
+stars 2 19 SUBTREE_(NO_CHILDREN) *** H0\n*** H1\nbody\n** \n
+doc ** H0\n*** DONE 
+at 15
+tab 1 13 - ** H0\n* DONE 
+tab 2 14 - ** H0\n** DONE 
+tab 3 15 - ** H0\n*** DONE 
+tab 4 13 - ** H0\n* DONE 
+tab 5 14 - ** H0\n** DONE 
+stars 1 9 EMPTY_ENTRY ** H0\n*** DONE 
+stars 2 9 EMPTY_ENTRY ** H0\n*** DONE 
+doc ** \t\n
+at 4
+tab 1 3 - * \t\n
+tab 2 3 - * \t\n
+tab 3 3 - * \t\n
+tab 4 3 - * \t\n
+tab 5 3 - * \t\n
+stars 1 0 - * \t\n
+stars 2 0 SUBTREE_(NO_CHILDREN) * \t\n
+doc * DONE 
+at 7
+tab 1 7 - * DONE 
+tab 2 7 - * DONE 
+tab 3 7 - * DONE 
+tab 4 7 - * DONE 
+tab 5 7 - * DONE 
+stars 1 1 EMPTY_ENTRY * DONE 
+stars 2 1 EMPTY_ENTRY * DONE 
+doc intro\n** 
+at 9
+tab 1 8 - intro\n* 
+tab 2 8 - intro\n* 
+tab 3 8 - intro\n* 
+tab 4 8 - intro\n* 
+tab 5 8 - intro\n* 
+stars 1 6 - intro\n* 
+stars 2 6 EMPTY_ENTRY intro\n* 
+doc *** H0\n*****  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+at 14
+tab 1 11 - *** H0\n**  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+tab 2 10 - *** H0\n*  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+tab 3 12 - *** H0\n***  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+tab 4 13 - *** H0\n****  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+tab 5 11 - *** H0\n**  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+stars 1 7 - *** H0\n**  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+stars 2 7 FOLDED *** H0\n**  \n*** H2\nbody\n***** H3\n***** H4\nbody\n*** H5\n
+doc intro\n* H0\n* H1\nbody\n** H2\n** TODO 
+at 35
+tab 1 36 - intro\n* H0\n* H1\nbody\n** H2\n*** TODO 
+tab 2 34 - intro\n* H0\n* H1\nbody\n** H2\n* TODO 
+tab 3 35 - intro\n* H0\n* H1\nbody\n** H2\n** TODO 
+tab 4 36 - intro\n* H0\n* H1\nbody\n** H2\n*** TODO 
+tab 5 34 - intro\n* H0\n* H1\nbody\n** H2\n* TODO 
+stars 1 29 EMPTY_ENTRY intro\n* H0\n* H1\nbody\n** H2\n** TODO 
+stars 2 29 EMPTY_ENTRY intro\n* H0\n* H1\nbody\n** H2\n** TODO 
+doc ***  \n*** H1\n
+at 5
+tab 1 3 - *  \n*** H1\n
+tab 2 3 - *  \n*** H1\n
+tab 3 3 - *  \n*** H1\n
+tab 4 3 - *  \n*** H1\n
+tab 5 3 - *  \n*** H1\n
+stars 1 0 - *  \n*** H1\n
+stars 2 0 FOLDED *  \n*** H1\n
+doc * H0\n* DONE \n** H2\nbody
+at 12
+tab 1 13 - * H0\n** DONE \n** H2\nbody
+tab 2 12 - * H0\n* DONE \n** H2\nbody
+tab 3 13 - * H0\n** DONE \n** H2\nbody
+tab 4 12 - * H0\n* DONE \n** H2\nbody
+tab 5 13 - * H0\n** DONE \n** H2\nbody
+stars 1 6 FOLDED * H0\n* DONE \n** H2\nbody
+stars 2 6 CHILDREN * H0\n* DONE \n** H2\nbody
+doc **  \n*** H1\n
+at 4
+tab 1 3 - *  \n*** H1\n
+tab 2 3 - *  \n*** H1\n
+tab 3 3 - *  \n*** H1\n
+tab 4 3 - *  \n*** H1\n
+tab 5 3 - *  \n*** H1\n
+stars 1 0 - *  \n*** H1\n
+stars 2 0 FOLDED *  \n*** H1\n
+doc * TODO \t\n
+at 8
+tab 1 8 - * TODO \t\n
+tab 2 8 - * TODO \t\n
+tab 3 8 - * TODO \t\n
+tab 4 8 - * TODO \t\n
+tab 5 8 - * TODO \t\n
+stars 1 1 SUBTREE_(NO_CHILDREN) * TODO \t\n
+stars 2 1 SUBTREE_(NO_CHILDREN) * TODO \t\n
+doc *** H0\n* \n** H2\nbody\n** H3
+at 9
+tab 1 11 - *** H0\n*** \n** H2\nbody\n** H3
+tab 2 12 - *** H0\n**** \n** H2\nbody\n** H3
+tab 3 10 - *** H0\n** \n** H2\nbody\n** H3
+tab 4 9 - *** H0\n* \n** H2\nbody\n** H3
+tab 5 11 - *** H0\n*** \n** H2\nbody\n** H3
+stars 1 7 - *** H0\n*** \n** H2\nbody\n** H3
+stars 2 7 EMPTY_ENTRY *** H0\n*** \n** H2\nbody\n** H3
+doc intro\n** H0\nbody\n* H1\n* H2\n* 
+at 29
+tab 1 30 - intro\n** H0\nbody\n* H1\n* H2\n** 
+tab 2 29 - intro\n** H0\nbody\n* H1\n* H2\n* 
+tab 3 30 - intro\n** H0\nbody\n* H1\n* H2\n** 
+tab 4 29 - intro\n** H0\nbody\n* H1\n* H2\n* 
+tab 5 30 - intro\n** H0\nbody\n* H1\n* H2\n** 
+stars 1 27 - intro\n** H0\nbody\n* H1\n* H2\n** 
+stars 2 27 EMPTY_ENTRY intro\n** H0\nbody\n* H1\n* H2\n** 
+doc ** DONE \n
+at 8
+tab 1 7 - * DONE \n
+tab 2 7 - * DONE \n
+tab 3 7 - * DONE \n
+tab 4 7 - * DONE \n
+tab 5 7 - * DONE \n
+stars 1 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+stars 2 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+doc *** DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+at 10
+tab 1 8 - * DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+tab 2 8 - * DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+tab 3 8 - * DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+tab 4 8 - * DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+tab 5 8 - * DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+stars 1 3 EMPTY_ENTRY *** DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+stars 2 3 EMPTY_ENTRY *** DONE  \n*** H1\n*** H2\n* H3\n*** H4\nbody\n**** H5\nbody\n
+doc * \t\n
+at 3
+tab 1 3 - * \t\n
+tab 2 3 - * \t\n
+tab 3 3 - * \t\n
+tab 4 3 - * \t\n
+tab 5 3 - * \t\n
+stars 1 1 - * \t\n
+stars 2 1 - * \t\n
+doc ** H0\n** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+at 15
+tab 1 16 - ** H0\n*** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+tab 2 14 - ** H0\n* TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+tab 3 15 - ** H0\n** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+tab 4 16 - ** H0\n*** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+tab 5 14 - ** H0\n* TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+stars 1 8 EMPTY_ENTRY ** H0\n** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+stars 2 8 EMPTY_ENTRY ** H0\n** TODO \t\n* H2\n* H3\nbody\n* H4\nbody\n** H5\n
+doc * H0\n** H1\n**** 
+at 16
+tab 1 13 - * H0\n** H1\n* 
+tab 2 14 - * H0\n** H1\n** 
+tab 3 15 - * H0\n** H1\n*** 
+tab 4 13 - * H0\n** H1\n* 
+tab 5 14 - * H0\n** H1\n** 
+stars 1 11 - * H0\n** H1\n* 
+stars 2 11 EMPTY_ENTRY * H0\n** H1\n* 
+doc intro\n**  \n
+at 10
+tab 1 9 - intro\n*  \n
+tab 2 9 - intro\n*  \n
+tab 3 9 - intro\n*  \n
+tab 4 9 - intro\n*  \n
+tab 5 9 - intro\n*  \n
+stars 1 6 - intro\n*  \n
+stars 2 6 SUBTREE_(NO_CHILDREN) intro\n*  \n
+doc * DONE \n*** H1\n*** H2\n*** H3\n
+at 7
+tab 1 7 - * DONE \n*** H1\n*** H2\n*** H3\n
+tab 2 7 - * DONE \n*** H1\n*** H2\n*** H3\n
+tab 3 7 - * DONE \n*** H1\n*** H2\n*** H3\n
+tab 4 7 - * DONE \n*** H1\n*** H2\n*** H3\n
+tab 5 7 - * DONE \n*** H1\n*** H2\n*** H3\n
+stars 1 1 FOLDED * DONE \n*** H1\n*** H2\n*** H3\n
+stars 2 1 CHILDREN * DONE \n*** H1\n*** H2\n*** H3\n
+doc ** DONE \t\n
+at 9
+tab 1 8 - * DONE \t\n
+tab 2 8 - * DONE \t\n
+tab 3 8 - * DONE \t\n
+tab 4 8 - * DONE \t\n
+tab 5 8 - * DONE \t\n
+stars 1 2 SUBTREE_(NO_CHILDREN) ** DONE \t\n
+stars 2 2 SUBTREE_(NO_CHILDREN) ** DONE \t\n
+doc * H0\n** H1\nbody\n*** H2\n*** TODO 
+at 32
+tab 1 33 - * H0\n** H1\nbody\n*** H2\n**** TODO 
+tab 2 31 - * H0\n** H1\nbody\n*** H2\n** TODO 
+tab 3 30 - * H0\n** H1\nbody\n*** H2\n* TODO 
+tab 4 32 - * H0\n** H1\nbody\n*** H2\n*** TODO 
+tab 5 33 - * H0\n** H1\nbody\n*** H2\n**** TODO 
+stars 1 26 EMPTY_ENTRY * H0\n** H1\nbody\n*** H2\n*** TODO 
+stars 2 26 EMPTY_ENTRY * H0\n** H1\nbody\n*** H2\n*** TODO 
+doc * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+at 7
+tab 1 7 - * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+tab 2 7 - * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+tab 3 7 - * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+tab 4 7 - * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+tab 5 7 - * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+stars 1 1 EMPTY_ENTRY * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+stars 2 1 EMPTY_ENTRY * TODO \n* H1\n*** H2\n**** H3\n**** H4\n
+doc intro\n**  
+at 10
+tab 1 9 - intro\n*  
+tab 2 9 - intro\n*  
+tab 3 9 - intro\n*  
+tab 4 9 - intro\n*  
+tab 5 9 - intro\n*  
+stars 1 6 - intro\n*  
+stars 2 6 EMPTY_ENTRY intro\n*  
+doc intro\n* H0\nbody\n** H1\nbody\n*** \n
+at 31
+tab 1 29 - intro\n* H0\nbody\n** H1\nbody\n* \n
+tab 2 30 - intro\n* H0\nbody\n** H1\nbody\n** \n
+tab 3 31 - intro\n* H0\nbody\n** H1\nbody\n*** \n
+tab 4 29 - intro\n* H0\nbody\n** H1\nbody\n* \n
+tab 5 30 - intro\n* H0\nbody\n** H1\nbody\n** \n
+stars 1 27 - intro\n* H0\nbody\n** H1\nbody\n* \n
+stars 2 27 SUBTREE_(NO_CHILDREN) intro\n* H0\nbody\n** H1\nbody\n* \n
+doc *** DONE 
+at 9
+tab 1 7 - * DONE 
+tab 2 7 - * DONE 
+tab 3 7 - * DONE 
+tab 4 7 - * DONE 
+tab 5 7 - * DONE 
+stars 1 3 EMPTY_ENTRY *** DONE 
+stars 2 3 EMPTY_ENTRY *** DONE 
+doc intro\n** H0\nbody\n** H1\n** \n
+at 26
+tab 1 27 - intro\n** H0\nbody\n** H1\n*** \n
+tab 2 25 - intro\n** H0\nbody\n** H1\n* \n
+tab 3 26 - intro\n** H0\nbody\n** H1\n** \n
+tab 4 27 - intro\n** H0\nbody\n** H1\n*** \n
+tab 5 25 - intro\n** H0\nbody\n** H1\n* \n
+stars 1 23 - intro\n** H0\nbody\n** H1\n*** \n
+stars 2 23 SUBTREE_(NO_CHILDREN) intro\n** H0\nbody\n** H1\n*** \n
+doc intro\n* H0\nbody\n* H1\nbody\n* H2\n**  \n**** H4\n
+at 35
+tab 1 34 - intro\n* H0\nbody\n* H1\nbody\n* H2\n*  \n**** H4\n
+tab 2 35 - intro\n* H0\nbody\n* H1\nbody\n* H2\n**  \n**** H4\n
+tab 3 34 - intro\n* H0\nbody\n* H1\nbody\n* H2\n*  \n**** H4\n
+tab 4 35 - intro\n* H0\nbody\n* H1\nbody\n* H2\n**  \n**** H4\n
+tab 5 34 - intro\n* H0\nbody\n* H1\nbody\n* H2\n*  \n**** H4\n
+stars 1 31 - intro\n* H0\nbody\n* H1\nbody\n* H2\n*  \n**** H4\n
+stars 2 31 FOLDED intro\n* H0\nbody\n* H1\nbody\n* H2\n*  \n**** H4\n
+doc intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n***** \n***** H5\n
+at 56
+tab 1 57 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n****** \n***** H5\n
+tab 2 55 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n**** \n***** H5\n
+tab 3 54 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n*** \n***** H5\n
+tab 4 53 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n** \n***** H5\n
+tab 5 52 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n* \n***** H5\n
+stars 1 50 - intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n****** \n***** H5\n
+stars 2 50 EMPTY_ENTRY intro\n*** H0\n***** H1\nbody\n***** H2\nbody\n***** H3\n****** \n***** H5\n
+doc *  \n* H1
+at 3
+tab 1 3 - *  \n* H1
+tab 2 3 - *  \n* H1
+tab 3 3 - *  \n* H1
+tab 4 3 - *  \n* H1
+tab 5 3 - *  \n* H1
+stars 1 1 - *  \n* H1
+stars 2 1 - *  \n* H1
+doc * \n* H1\n** H2
+at 2
+tab 1 2 - * \n* H1\n** H2
+tab 2 2 - * \n* H1\n** H2
+tab 3 2 - * \n* H1\n** H2
+tab 4 2 - * \n* H1\n** H2
+tab 5 2 - * \n* H1\n** H2
+stars 1 1 - * \n* H1\n** H2
+stars 2 1 - * \n* H1\n** H2
+doc ** H0\n** H1\n* 
+at 14
+tab 1 15 - ** H0\n** H1\n** 
+tab 2 16 - ** H0\n** H1\n*** 
+tab 3 14 - ** H0\n** H1\n* 
+tab 4 15 - ** H0\n** H1\n** 
+tab 5 16 - ** H0\n** H1\n*** 
+stars 1 12 - ** H0\n** H1\n** 
+stars 2 12 EMPTY_ENTRY ** H0\n** H1\n** 
+doc intro\n* \n** H1\n
+at 8
+tab 1 8 - intro\n* \n** H1\n
+tab 2 8 - intro\n* \n** H1\n
+tab 3 8 - intro\n* \n** H1\n
+tab 4 8 - intro\n* \n** H1\n
+tab 5 8 - intro\n* \n** H1\n
+stars 1 7 - intro\n* \n** H1\n
+stars 2 7 - intro\n* \n** H1\n
+doc *** H0\n***** H1\n***** H2\nbody\n***** \n
+at 36
+tab 1 37 - *** H0\n***** H1\n***** H2\nbody\n****** \n
+tab 2 35 - *** H0\n***** H1\n***** H2\nbody\n**** \n
+tab 3 34 - *** H0\n***** H1\n***** H2\nbody\n*** \n
+tab 4 33 - *** H0\n***** H1\n***** H2\nbody\n** \n
+tab 5 32 - *** H0\n***** H1\n***** H2\nbody\n* \n
+stars 1 30 - *** H0\n***** H1\n***** H2\nbody\n****** \n
+stars 2 30 SUBTREE_(NO_CHILDREN) *** H0\n***** H1\n***** H2\nbody\n****** \n
+doc *** H0\n**** \n
+at 12
+tab 1 10 - *** H0\n** \n
+tab 2 9 - *** H0\n* \n
+tab 3 11 - *** H0\n*** \n
+tab 4 12 - *** H0\n**** \n
+tab 5 10 - *** H0\n** \n
+stars 1 7 - *** H0\n** \n
+stars 2 7 SUBTREE_(NO_CHILDREN) *** H0\n** \n
+doc intro\n*** H0\n**** H1\n*****  \n
+at 28
+tab 1 26 - intro\n*** H0\n**** H1\n***  \n
+tab 2 25 - intro\n*** H0\n**** H1\n**  \n
+tab 3 24 - intro\n*** H0\n**** H1\n*  \n
+tab 4 27 - intro\n*** H0\n**** H1\n****  \n
+tab 5 28 - intro\n*** H0\n**** H1\n*****  \n
+stars 1 21 - intro\n*** H0\n**** H1\n***  \n
+stars 2 21 SUBTREE_(NO_CHILDREN) intro\n*** H0\n**** H1\n***  \n
+doc * H0\n* H1\n** H2\nbody\n*** \t\n**** H4
+at 26
+tab 1 24 - * H0\n* H1\n** H2\nbody\n* \t\n**** H4
+tab 2 25 - * H0\n* H1\n** H2\nbody\n** \t\n**** H4
+tab 3 26 - * H0\n* H1\n** H2\nbody\n*** \t\n**** H4
+tab 4 24 - * H0\n* H1\n** H2\nbody\n* \t\n**** H4
+tab 5 25 - * H0\n* H1\n** H2\nbody\n** \t\n**** H4
+stars 1 21 - * H0\n* H1\n** H2\nbody\n* \t\n**** H4
+stars 2 21 FOLDED * H0\n* H1\n** H2\nbody\n* \t\n**** H4
+doc intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n*** \t
+at 47
+tab 1 48 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n**** \t
+tab 2 46 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n** \t
+tab 3 45 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n* \t
+tab 4 47 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n*** \t
+tab 5 48 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n**** \t
+stars 1 42 - intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n**** \t
+stars 2 42 EMPTY_ENTRY intro\n*** H0\n* H1\n* H2\n*** H3\n*** H4\nbody\n**** \t
+doc * DONE \n
+at 7
+tab 1 7 - * DONE \n
+tab 2 7 - * DONE \n
+tab 3 7 - * DONE \n
+tab 4 7 - * DONE \n
+tab 5 7 - * DONE \n
+stars 1 1 SUBTREE_(NO_CHILDREN) * DONE \n
+stars 2 1 SUBTREE_(NO_CHILDREN) * DONE \n
+doc ** H0\n**** \n***** H2\n*** H3\n***** H4
+at 11
+tab 1 8 - ** H0\n* \n***** H2\n*** H3\n***** H4
+tab 2 9 - ** H0\n** \n***** H2\n*** H3\n***** H4
+tab 3 10 - ** H0\n*** \n***** H2\n*** H3\n***** H4
+tab 4 8 - ** H0\n* \n***** H2\n*** H3\n***** H4
+tab 5 9 - ** H0\n** \n***** H2\n*** H3\n***** H4
+stars 1 6 - ** H0\n* \n***** H2\n*** H3\n***** H4
+stars 2 6 FOLDED ** H0\n* \n***** H2\n*** H3\n***** H4
+doc * \n
+at 2
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 1 - * \n
+stars 2 1 - * \n
+doc ** \n*** H1\nbody\n
+at 3
+tab 1 2 - * \n*** H1\nbody\n
+tab 2 2 - * \n*** H1\nbody\n
+tab 3 2 - * \n*** H1\nbody\n
+tab 4 2 - * \n*** H1\nbody\n
+tab 5 2 - * \n*** H1\nbody\n
+stars 1 0 - * \n*** H1\nbody\n
+stars 2 0 FOLDED * \n*** H1\nbody\n
+doc * \t\n
+at 3
+tab 1 3 - * \t\n
+tab 2 3 - * \t\n
+tab 3 3 - * \t\n
+tab 4 3 - * \t\n
+tab 5 3 - * \t\n
+stars 1 1 - * \t\n
+stars 2 1 - * \t\n
+doc * TODO \t
+at 8
+tab 1 8 - * TODO \t
+tab 2 8 - * TODO \t
+tab 3 8 - * TODO \t
+tab 4 8 - * TODO \t
+tab 5 8 - * TODO \t
+stars 1 1 EMPTY_ENTRY * TODO \t
+stars 2 1 EMPTY_ENTRY * TODO \t
+doc *** \n** H1\n** H2\nbody
+at 4
+tab 1 2 - * \n** H1\n** H2\nbody
+tab 2 2 - * \n** H1\n** H2\nbody
+tab 3 2 - * \n** H1\n** H2\nbody
+tab 4 2 - * \n** H1\n** H2\nbody
+tab 5 2 - * \n** H1\n** H2\nbody
+stars 1 0 - * \n** H1\n** H2\nbody
+stars 2 0 FOLDED * \n** H1\n** H2\nbody
+doc ** \n**** H1\n
+at 3
+tab 1 2 - * \n**** H1\n
+tab 2 2 - * \n**** H1\n
+tab 3 2 - * \n**** H1\n
+tab 4 2 - * \n**** H1\n
+tab 5 2 - * \n**** H1\n
+stars 1 0 - * \n**** H1\n
+stars 2 0 FOLDED * \n**** H1\n
+doc ** TODO \n*** H1\n*** H2\n**** H3\n
+at 8
+tab 1 7 - * TODO \n*** H1\n*** H2\n**** H3\n
+tab 2 7 - * TODO \n*** H1\n*** H2\n**** H3\n
+tab 3 7 - * TODO \n*** H1\n*** H2\n**** H3\n
+tab 4 7 - * TODO \n*** H1\n*** H2\n**** H3\n
+tab 5 7 - * TODO \n*** H1\n*** H2\n**** H3\n
+stars 1 2 FOLDED ** TODO \n*** H1\n*** H2\n**** H3\n
+stars 2 2 CHILDREN ** TODO \n*** H1\n*** H2\n**** H3\n
+doc *  \n* H1\n
+at 3
+tab 1 3 - *  \n* H1\n
+tab 2 3 - *  \n* H1\n
+tab 3 3 - *  \n* H1\n
+tab 4 3 - *  \n* H1\n
+tab 5 3 - *  \n* H1\n
+stars 1 1 - *  \n* H1\n
+stars 2 1 - *  \n* H1\n
+doc * H0\n* H1\n** H2\n* H3\nbody\n** H4\n*  
+at 35
+tab 1 36 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n**  
+tab 2 37 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n***  
+tab 3 35 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n*  
+tab 4 36 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n**  
+tab 5 37 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n***  
+stars 1 32 - * H0\n* H1\n** H2\n* H3\nbody\n** H4\n**  
+stars 2 32 EMPTY_ENTRY * H0\n* H1\n** H2\n* H3\nbody\n** H4\n**  
+doc * \n
+at 2
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 1 - * \n
+stars 2 1 - * \n
+doc *** DONE 
+at 9
+tab 1 7 - * DONE 
+tab 2 7 - * DONE 
+tab 3 7 - * DONE 
+tab 4 7 - * DONE 
+tab 5 7 - * DONE 
+stars 1 3 EMPTY_ENTRY *** DONE 
+stars 2 3 EMPTY_ENTRY *** DONE 
+doc *** TODO  \n
+at 10
+tab 1 8 - * TODO  \n
+tab 2 8 - * TODO  \n
+tab 3 8 - * TODO  \n
+tab 4 8 - * TODO  \n
+tab 5 8 - * TODO  \n
+stars 1 3 SUBTREE_(NO_CHILDREN) *** TODO  \n
+stars 2 3 SUBTREE_(NO_CHILDREN) *** TODO  \n
+doc intro\n*** H0\nbody\n* H1\nbody\n* 
+at 30
+tab 1 31 - intro\n*** H0\nbody\n* H1\nbody\n** 
+tab 2 30 - intro\n*** H0\nbody\n* H1\nbody\n* 
+tab 3 31 - intro\n*** H0\nbody\n* H1\nbody\n** 
+tab 4 30 - intro\n*** H0\nbody\n* H1\nbody\n* 
+tab 5 31 - intro\n*** H0\nbody\n* H1\nbody\n** 
+stars 1 28 - intro\n*** H0\nbody\n* H1\nbody\n** 
+stars 2 28 EMPTY_ENTRY intro\n*** H0\nbody\n* H1\nbody\n** 
+doc *** H0\n***** H1\n***** DONE  \n
+at 28
+tab 1 29 - *** H0\n***** H1\n****** DONE  \n
+tab 2 27 - *** H0\n***** H1\n**** DONE  \n
+tab 3 26 - *** H0\n***** H1\n*** DONE  \n
+tab 4 25 - *** H0\n***** H1\n** DONE  \n
+tab 5 24 - *** H0\n***** H1\n* DONE  \n
+stars 1 21 SUBTREE_(NO_CHILDREN) *** H0\n***** H1\n***** DONE  \n
+stars 2 21 SUBTREE_(NO_CHILDREN) *** H0\n***** H1\n***** DONE  \n
+doc * \t\n** H1\n* H2\nbody
+at 3
+tab 1 3 - * \t\n** H1\n* H2\nbody
+tab 2 3 - * \t\n** H1\n* H2\nbody
+tab 3 3 - * \t\n** H1\n* H2\nbody
+tab 4 3 - * \t\n** H1\n* H2\nbody
+tab 5 3 - * \t\n** H1\n* H2\nbody
+stars 1 1 - * \t\n** H1\n* H2\nbody
+stars 2 1 - * \t\n** H1\n* H2\nbody
+doc ** H0\n** H1\nbody\n**** DONE \t\n** H3\n**** H4\nbody\n*** H5
+at 28
+tab 1 25 - ** H0\n** H1\nbody\n* DONE \t\n** H3\n**** H4\nbody\n*** H5
+tab 2 26 - ** H0\n** H1\nbody\n** DONE \t\n** H3\n**** H4\nbody\n*** H5
+tab 3 27 - ** H0\n** H1\nbody\n*** DONE \t\n** H3\n**** H4\nbody\n*** H5
+tab 4 25 - ** H0\n** H1\nbody\n* DONE \t\n** H3\n**** H4\nbody\n*** H5
+tab 5 26 - ** H0\n** H1\nbody\n** DONE \t\n** H3\n**** H4\nbody\n*** H5
+stars 1 21 EMPTY_ENTRY ** H0\n** H1\nbody\n**** DONE \t\n** H3\n**** H4\nbody\n*** H5
+stars 2 21 EMPTY_ENTRY ** H0\n** H1\nbody\n**** DONE \t\n** H3\n**** H4\nbody\n*** H5
+doc * \n*** H1\n**** H2
+at 2
+tab 1 2 - * \n*** H1\n**** H2
+tab 2 2 - * \n*** H1\n**** H2
+tab 3 2 - * \n*** H1\n**** H2
+tab 4 2 - * \n*** H1\n**** H2
+tab 5 2 - * \n*** H1\n**** H2
+stars 1 1 - * \n*** H1\n**** H2
+stars 2 1 - * \n*** H1\n**** H2
+doc *** H0\n*** H1\n*** \n**** H3\n** H4
+at 18
+tab 1 19 - *** H0\n*** H1\n**** \n**** H3\n** H4
+tab 2 17 - *** H0\n*** H1\n** \n**** H3\n** H4
+tab 3 16 - *** H0\n*** H1\n* \n**** H3\n** H4
+tab 4 18 - *** H0\n*** H1\n*** \n**** H3\n** H4
+tab 5 19 - *** H0\n*** H1\n**** \n**** H3\n** H4
+stars 1 14 - *** H0\n*** H1\n**** \n**** H3\n** H4
+stars 2 14 EMPTY_ENTRY *** H0\n*** H1\n**** \n**** H3\n** H4
+doc intro\n** TODO \t\n
+at 15
+tab 1 14 - intro\n* TODO \t\n
+tab 2 14 - intro\n* TODO \t\n
+tab 3 14 - intro\n* TODO \t\n
+tab 4 14 - intro\n* TODO \t\n
+tab 5 14 - intro\n* TODO \t\n
+stars 1 8 SUBTREE_(NO_CHILDREN) intro\n** TODO \t\n
+stars 2 8 SUBTREE_(NO_CHILDREN) intro\n** TODO \t\n
+doc ** 
+at 3
+tab 1 2 - * 
+tab 2 2 - * 
+tab 3 2 - * 
+tab 4 2 - * 
+tab 5 2 - * 
+stars 1 0 - * 
+stars 2 0 EMPTY_ENTRY * 
+doc ** TODO \n
+at 8
+tab 1 7 - * TODO \n
+tab 2 7 - * TODO \n
+tab 3 7 - * TODO \n
+tab 4 7 - * TODO \n
+tab 5 7 - * TODO \n
+stars 1 2 SUBTREE_(NO_CHILDREN) ** TODO \n
+stars 2 2 SUBTREE_(NO_CHILDREN) ** TODO \n
+doc * \t\n*** H1\n*** H2\n* H3\n* H4
+at 3
+tab 1 3 - * \t\n*** H1\n*** H2\n* H3\n* H4
+tab 2 3 - * \t\n*** H1\n*** H2\n* H3\n* H4
+tab 3 3 - * \t\n*** H1\n*** H2\n* H3\n* H4
+tab 4 3 - * \t\n*** H1\n*** H2\n* H3\n* H4
+tab 5 3 - * \t\n*** H1\n*** H2\n* H3\n* H4
+stars 1 1 - * \t\n*** H1\n*** H2\n* H3\n* H4
+stars 2 1 - * \t\n*** H1\n*** H2\n* H3\n* H4
+doc * H0\n* H1\n* \n
+at 12
+tab 1 13 - * H0\n* H1\n** \n
+tab 2 12 - * H0\n* H1\n* \n
+tab 3 13 - * H0\n* H1\n** \n
+tab 4 12 - * H0\n* H1\n* \n
+tab 5 13 - * H0\n* H1\n** \n
+stars 1 10 - * H0\n* H1\n** \n
+stars 2 10 SUBTREE_(NO_CHILDREN) * H0\n* H1\n** \n
+doc * H0\n* TODO \t\n* H2
+at 13
+tab 1 14 - * H0\n** TODO \t\n* H2
+tab 2 13 - * H0\n* TODO \t\n* H2
+tab 3 14 - * H0\n** TODO \t\n* H2
+tab 4 13 - * H0\n* TODO \t\n* H2
+tab 5 14 - * H0\n** TODO \t\n* H2
+stars 1 6 EMPTY_ENTRY * H0\n* TODO \t\n* H2
+stars 2 6 EMPTY_ENTRY * H0\n* TODO \t\n* H2
+doc *** H0\n* H1\nbody\n*** H2\n*** \t\n
+at 29
+tab 1 30 - *** H0\n* H1\nbody\n*** H2\n**** \t\n
+tab 2 28 - *** H0\n* H1\nbody\n*** H2\n** \t\n
+tab 3 27 - *** H0\n* H1\nbody\n*** H2\n* \t\n
+tab 4 29 - *** H0\n* H1\nbody\n*** H2\n*** \t\n
+tab 5 30 - *** H0\n* H1\nbody\n*** H2\n**** \t\n
+stars 1 24 - *** H0\n* H1\nbody\n*** H2\n**** \t\n
+stars 2 24 SUBTREE_(NO_CHILDREN) *** H0\n* H1\nbody\n*** H2\n**** \t\n
+doc * TODO \n
+at 7
+tab 1 7 - * TODO \n
+tab 2 7 - * TODO \n
+tab 3 7 - * TODO \n
+tab 4 7 - * TODO \n
+tab 5 7 - * TODO \n
+stars 1 1 SUBTREE_(NO_CHILDREN) * TODO \n
+stars 2 1 SUBTREE_(NO_CHILDREN) * TODO \n
+doc ** H0\nbody\n* \n
+at 13
+tab 1 14 - ** H0\nbody\n** \n
+tab 2 15 - ** H0\nbody\n*** \n
+tab 3 13 - ** H0\nbody\n* \n
+tab 4 14 - ** H0\nbody\n** \n
+tab 5 15 - ** H0\nbody\n*** \n
+stars 1 11 - ** H0\nbody\n** \n
+stars 2 11 SUBTREE_(NO_CHILDREN) ** H0\nbody\n** \n
+doc * H0\n** H1\n**** H2\n***** \n***** H4\n***** H5\nbody
+at 25
+tab 1 23 - * H0\n** H1\n**** H2\n*** \n***** H4\n***** H5\nbody
+tab 2 22 - * H0\n** H1\n**** H2\n** \n***** H4\n***** H5\nbody
+tab 3 21 - * H0\n** H1\n**** H2\n* \n***** H4\n***** H5\nbody
+tab 4 24 - * H0\n** H1\n**** H2\n**** \n***** H4\n***** H5\nbody
+tab 5 25 - * H0\n** H1\n**** H2\n***** \n***** H4\n***** H5\nbody
+stars 1 19 - * H0\n** H1\n**** H2\n*** \n***** H4\n***** H5\nbody
+stars 2 19 FOLDED * H0\n** H1\n**** H2\n*** \n***** H4\n***** H5\nbody
+doc intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n* \n
+at 48
+tab 1 50 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n*** \n
+tab 2 51 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n**** \n
+tab 3 49 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n** \n
+tab 4 48 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n* \n
+tab 5 50 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n*** \n
+stars 1 46 - intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n*** \n
+stars 2 46 SUBTREE_(NO_CHILDREN) intro\n** H0\n** H1\nbody\n** H2\nbody\n*** H3\nbody\n*** \n
+doc intro\n*** DONE  \n*** H1\n**** H2\n
+at 16
+tab 1 14 - intro\n* DONE  \n*** H1\n**** H2\n
+tab 2 14 - intro\n* DONE  \n*** H1\n**** H2\n
+tab 3 14 - intro\n* DONE  \n*** H1\n**** H2\n
+tab 4 14 - intro\n* DONE  \n*** H1\n**** H2\n
+tab 5 14 - intro\n* DONE  \n*** H1\n**** H2\n
+stars 1 9 EMPTY_ENTRY intro\n*** DONE  \n*** H1\n**** H2\n
+stars 2 9 EMPTY_ENTRY intro\n*** DONE  \n*** H1\n**** H2\n
+doc ** DONE \n
+at 8
+tab 1 7 - * DONE \n
+tab 2 7 - * DONE \n
+tab 3 7 - * DONE \n
+tab 4 7 - * DONE \n
+tab 5 7 - * DONE \n
+stars 1 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+stars 2 2 SUBTREE_(NO_CHILDREN) ** DONE \n
+doc ** H0\n** DONE \n*** H2\n
+at 14
+tab 1 15 - ** H0\n*** DONE \n*** H2\n
+tab 2 13 - ** H0\n* DONE \n*** H2\n
+tab 3 14 - ** H0\n** DONE \n*** H2\n
+tab 4 15 - ** H0\n*** DONE \n*** H2\n
+tab 5 13 - ** H0\n* DONE \n*** H2\n
+stars 1 8 FOLDED ** H0\n** DONE \n*** H2\n
+stars 2 8 CHILDREN ** H0\n** DONE \n*** H2\n
+doc *** H0\n*** H1\nbody\n*** DONE \n**** H3\n**** H4\nbody\n***** H5
+at 28
+tab 1 29 - *** H0\n*** H1\nbody\n**** DONE \n**** H3\n**** H4\nbody\n***** H5
+tab 2 27 - *** H0\n*** H1\nbody\n** DONE \n**** H3\n**** H4\nbody\n***** H5
+tab 3 26 - *** H0\n*** H1\nbody\n* DONE \n**** H3\n**** H4\nbody\n***** H5
+tab 4 28 - *** H0\n*** H1\nbody\n*** DONE \n**** H3\n**** H4\nbody\n***** H5
+tab 5 29 - *** H0\n*** H1\nbody\n**** DONE \n**** H3\n**** H4\nbody\n***** H5
+stars 1 22 FOLDED *** H0\n*** H1\nbody\n*** DONE \n**** H3\n**** H4\nbody\n***** H5
+stars 2 22 CHILDREN *** H0\n*** H1\nbody\n*** DONE \n**** H3\n**** H4\nbody\n***** H5
+doc *** H0\n**** H1\n**** TODO \t\n
+at 26
+tab 1 27 - *** H0\n**** H1\n***** TODO \t\n
+tab 2 25 - *** H0\n**** H1\n*** TODO \t\n
+tab 3 24 - *** H0\n**** H1\n** TODO \t\n
+tab 4 23 - *** H0\n**** H1\n* TODO \t\n
+tab 5 26 - *** H0\n**** H1\n**** TODO \t\n
+stars 1 19 SUBTREE_(NO_CHILDREN) *** H0\n**** H1\n**** TODO \t\n
+stars 2 19 SUBTREE_(NO_CHILDREN) *** H0\n**** H1\n**** TODO \t\n
+doc intro\n* H0\n* \n** H2\n*** H3\n*** H4\nbody\n
+at 13
+tab 1 14 - intro\n* H0\n** \n** H2\n*** H3\n*** H4\nbody\n
+tab 2 13 - intro\n* H0\n* \n** H2\n*** H3\n*** H4\nbody\n
+tab 3 14 - intro\n* H0\n** \n** H2\n*** H3\n*** H4\nbody\n
+tab 4 13 - intro\n* H0\n* \n** H2\n*** H3\n*** H4\nbody\n
+tab 5 14 - intro\n* H0\n** \n** H2\n*** H3\n*** H4\nbody\n
+stars 1 11 - intro\n* H0\n** \n** H2\n*** H3\n*** H4\nbody\n
+stars 2 11 EMPTY_ENTRY intro\n* H0\n** \n** H2\n*** H3\n*** H4\nbody\n
+doc *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n**** TODO 
+at 54
+tab 1 53 - *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n*** TODO 
+tab 2 52 - *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n** TODO 
+tab 3 51 - *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n* TODO 
+tab 4 55 - *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n***** TODO 
+tab 5 56 - *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n****** TODO 
+stars 1 48 EMPTY_ENTRY *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n**** TODO 
+stars 2 48 EMPTY_ENTRY *** H0\n** H1\n* H2\nbody\n*** H3\nbody\n***** H4\n**** TODO 
+doc *** H0\nbody\n*** H1\n***** H2\nbody\n***** \n***** H4\n***** H5\n
+at 39
+tab 1 40 - *** H0\nbody\n*** H1\n***** H2\nbody\n****** \n***** H4\n***** H5\n
+tab 2 38 - *** H0\nbody\n*** H1\n***** H2\nbody\n**** \n***** H4\n***** H5\n
+tab 3 37 - *** H0\nbody\n*** H1\n***** H2\nbody\n*** \n***** H4\n***** H5\n
+tab 4 36 - *** H0\nbody\n*** H1\n***** H2\nbody\n** \n***** H4\n***** H5\n
+tab 5 35 - *** H0\nbody\n*** H1\n***** H2\nbody\n* \n***** H4\n***** H5\n
+stars 1 33 - *** H0\nbody\n*** H1\n***** H2\nbody\n****** \n***** H4\n***** H5\n
+stars 2 33 EMPTY_ENTRY *** H0\nbody\n*** H1\n***** H2\nbody\n****** \n***** H4\n***** H5\n
+doc intro\n***  \n**** H1
+at 11
+tab 1 9 - intro\n*  \n**** H1
+tab 2 9 - intro\n*  \n**** H1
+tab 3 9 - intro\n*  \n**** H1
+tab 4 9 - intro\n*  \n**** H1
+tab 5 9 - intro\n*  \n**** H1
+stars 1 6 - intro\n*  \n**** H1
+stars 2 6 FOLDED intro\n*  \n**** H1
+doc * \t\n** H1\nbody\n
+at 3
+tab 1 3 - * \t\n** H1\nbody\n
+tab 2 3 - * \t\n** H1\nbody\n
+tab 3 3 - * \t\n** H1\nbody\n
+tab 4 3 - * \t\n** H1\nbody\n
+tab 5 3 - * \t\n** H1\nbody\n
+stars 1 1 - * \t\n** H1\nbody\n
+stars 2 1 - * \t\n** H1\nbody\n
+doc * H0\n* H1\n** H2\n* DONE \n* H4\n
+at 23
+tab 1 24 - * H0\n* H1\n** H2\n** DONE \n* H4\n
+tab 2 25 - * H0\n* H1\n** H2\n*** DONE \n* H4\n
+tab 3 23 - * H0\n* H1\n** H2\n* DONE \n* H4\n
+tab 4 24 - * H0\n* H1\n** H2\n** DONE \n* H4\n
+tab 5 25 - * H0\n* H1\n** H2\n*** DONE \n* H4\n
+stars 1 17 EMPTY_ENTRY * H0\n* H1\n** H2\n* DONE \n* H4\n
+stars 2 17 EMPTY_ENTRY * H0\n* H1\n** H2\n* DONE \n* H4\n
+doc * H0\nbody\n* H1\n* H2\n* DONE  \n* H4\n
+at 28
+tab 1 29 - * H0\nbody\n* H1\n* H2\n** DONE  \n* H4\n
+tab 2 28 - * H0\nbody\n* H1\n* H2\n* DONE  \n* H4\n
+tab 3 29 - * H0\nbody\n* H1\n* H2\n** DONE  \n* H4\n
+tab 4 28 - * H0\nbody\n* H1\n* H2\n* DONE  \n* H4\n
+tab 5 29 - * H0\nbody\n* H1\n* H2\n** DONE  \n* H4\n
+stars 1 21 EMPTY_ENTRY * H0\nbody\n* H1\n* H2\n* DONE  \n* H4\n
+stars 2 21 EMPTY_ENTRY * H0\nbody\n* H1\n* H2\n* DONE  \n* H4\n
+doc * H0\nbody\n** H1\n* \n* H3
+at 18
+tab 1 19 - * H0\nbody\n** H1\n** \n* H3
+tab 2 20 - * H0\nbody\n** H1\n*** \n* H3
+tab 3 18 - * H0\nbody\n** H1\n* \n* H3
+tab 4 19 - * H0\nbody\n** H1\n** \n* H3
+tab 5 20 - * H0\nbody\n** H1\n*** \n* H3
+stars 1 16 - * H0\nbody\n** H1\n** \n* H3
+stars 2 16 EMPTY_ENTRY * H0\nbody\n** H1\n** \n* H3
+doc * TODO \t\n* H1\nbody\n* H2\nbody
+at 8
+tab 1 8 - * TODO \t\n* H1\nbody\n* H2\nbody
+tab 2 8 - * TODO \t\n* H1\nbody\n* H2\nbody
+tab 3 8 - * TODO \t\n* H1\nbody\n* H2\nbody
+tab 4 8 - * TODO \t\n* H1\nbody\n* H2\nbody
+tab 5 8 - * TODO \t\n* H1\nbody\n* H2\nbody
+stars 1 1 EMPTY_ENTRY * TODO \t\n* H1\nbody\n* H2\nbody
+stars 2 1 EMPTY_ENTRY * TODO \t\n* H1\nbody\n* H2\nbody
+doc ** \n*** H1\n
+at 3
+tab 1 2 - * \n*** H1\n
+tab 2 2 - * \n*** H1\n
+tab 3 2 - * \n*** H1\n
+tab 4 2 - * \n*** H1\n
+tab 5 2 - * \n*** H1\n
+stars 1 0 - * \n*** H1\n
+stars 2 0 FOLDED * \n*** H1\n
+doc ** TODO  
+at 9
+tab 1 8 - * TODO  
+tab 2 8 - * TODO  
+tab 3 8 - * TODO  
+tab 4 8 - * TODO  
+tab 5 8 - * TODO  
+stars 1 2 EMPTY_ENTRY ** TODO  
+stars 2 2 EMPTY_ENTRY ** TODO  
+doc intro\n*** H0\n** DONE \t\n*** H2\n*** H3\nbody\n
+at 22
+tab 1 21 - intro\n*** H0\n* DONE \t\n*** H2\n*** H3\nbody\n
+tab 2 23 - intro\n*** H0\n*** DONE \t\n*** H2\n*** H3\nbody\n
+tab 3 24 - intro\n*** H0\n**** DONE \t\n*** H2\n*** H3\nbody\n
+tab 4 22 - intro\n*** H0\n** DONE \t\n*** H2\n*** H3\nbody\n
+tab 5 21 - intro\n*** H0\n* DONE \t\n*** H2\n*** H3\nbody\n
+stars 1 15 FOLDED intro\n*** H0\n** DONE \t\n*** H2\n*** H3\nbody\n
+stars 2 15 CHILDREN intro\n*** H0\n** DONE \t\n*** H2\n*** H3\nbody\n
+doc ** H0\n* DONE \n** H2\n** H3\n* H4\nbody\n
+at 13
+tab 1 14 - ** H0\n** DONE \n** H2\n** H3\n* H4\nbody\n
+tab 2 15 - ** H0\n*** DONE \n** H2\n** H3\n* H4\nbody\n
+tab 3 13 - ** H0\n* DONE \n** H2\n** H3\n* H4\nbody\n
+tab 4 14 - ** H0\n** DONE \n** H2\n** H3\n* H4\nbody\n
+tab 5 15 - ** H0\n*** DONE \n** H2\n** H3\n* H4\nbody\n
+stars 1 7 FOLDED ** H0\n* DONE \n** H2\n** H3\n* H4\nbody\n
+stars 2 7 CHILDREN ** H0\n* DONE \n** H2\n** H3\n* H4\nbody\n
+doc * TODO \n
+at 7
+tab 1 7 - * TODO \n
+tab 2 7 - * TODO \n
+tab 3 7 - * TODO \n
+tab 4 7 - * TODO \n
+tab 5 7 - * TODO \n
+stars 1 1 SUBTREE_(NO_CHILDREN) * TODO \n
+stars 2 1 SUBTREE_(NO_CHILDREN) * TODO \n
+doc *** H0\nbody\n**** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+at 22
+tab 1 20 - *** H0\nbody\n** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+tab 2 19 - *** H0\nbody\n* TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+tab 3 21 - *** H0\nbody\n*** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+tab 4 22 - *** H0\nbody\n**** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+tab 5 20 - *** H0\nbody\n** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+stars 1 16 EMPTY_ENTRY *** H0\nbody\n**** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+stars 2 16 EMPTY_ENTRY *** H0\nbody\n**** TODO \n*** H2\nbody\n**** H3\nbody\n*** H4\nbody\n* H5\nbody\n
+doc * \n* H1\n* H2
+at 2
+tab 1 2 - * \n* H1\n* H2
+tab 2 2 - * \n* H1\n* H2
+tab 3 2 - * \n* H1\n* H2
+tab 4 2 - * \n* H1\n* H2
+tab 5 2 - * \n* H1\n* H2
+stars 1 1 - * \n* H1\n* H2
+stars 2 1 - * \n* H1\n* H2
+doc * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+at 7
+tab 1 7 - * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+tab 2 7 - * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+tab 3 7 - * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+tab 4 7 - * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+tab 5 7 - * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+stars 1 1 EMPTY_ENTRY * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+stars 2 1 EMPTY_ENTRY * DONE \n* H1\nbody\n** H2\n* H3\n* H4\nbody\n** H5
+doc intro\n* 
+at 8
+tab 1 8 - intro\n* 
+tab 2 8 - intro\n* 
+tab 3 8 - intro\n* 
+tab 4 8 - intro\n* 
+tab 5 8 - intro\n* 
+stars 1 7 - intro\n* 
+stars 2 7 - intro\n* 
+doc intro\n* H0\n** H1\n* \n* H3\nbody\n
+at 19
+tab 1 20 - intro\n* H0\n** H1\n** \n* H3\nbody\n
+tab 2 21 - intro\n* H0\n** H1\n*** \n* H3\nbody\n
+tab 3 19 - intro\n* H0\n** H1\n* \n* H3\nbody\n
+tab 4 20 - intro\n* H0\n** H1\n** \n* H3\nbody\n
+tab 5 21 - intro\n* H0\n** H1\n*** \n* H3\nbody\n
+stars 1 17 - intro\n* H0\n** H1\n** \n* H3\nbody\n
+stars 2 17 EMPTY_ENTRY intro\n* H0\n** H1\n** \n* H3\nbody\n
+doc ***  \n**** H1\n*** H2\nbody\n
+at 5
+tab 1 3 - *  \n**** H1\n*** H2\nbody\n
+tab 2 3 - *  \n**** H1\n*** H2\nbody\n
+tab 3 3 - *  \n**** H1\n*** H2\nbody\n
+tab 4 3 - *  \n**** H1\n*** H2\nbody\n
+tab 5 3 - *  \n**** H1\n*** H2\nbody\n
+stars 1 0 - *  \n**** H1\n*** H2\nbody\n
+stars 2 0 FOLDED *  \n**** H1\n*** H2\nbody\n
+doc intro\n** H0\nbody\n* TODO  \n
+at 25
+tab 1 26 - intro\n** H0\nbody\n** TODO  \n
+tab 2 27 - intro\n** H0\nbody\n*** TODO  \n
+tab 3 25 - intro\n** H0\nbody\n* TODO  \n
+tab 4 26 - intro\n** H0\nbody\n** TODO  \n
+tab 5 27 - intro\n** H0\nbody\n*** TODO  \n
+stars 1 18 SUBTREE_(NO_CHILDREN) intro\n** H0\nbody\n* TODO  \n
+stars 2 18 SUBTREE_(NO_CHILDREN) intro\n** H0\nbody\n* TODO  \n
+doc intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+at 8
+tab 1 8 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+tab 2 8 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+tab 3 8 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+tab 4 8 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+tab 5 8 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+stars 1 7 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+stars 2 7 - intro\n* \n* H1\nbody\n** H2\nbody\n**** H3\n** H4\nbody\n
+doc intro\n*** H0\nbody\n** H1\nbody\n** DONE \n**** H3\nbody\n***** H4\nbody\n
+at 37
+tab 1 38 - intro\n*** H0\nbody\n** H1\nbody\n*** DONE \n**** H3\nbody\n***** H4\nbody\n
+tab 2 36 - intro\n*** H0\nbody\n** H1\nbody\n* DONE \n**** H3\nbody\n***** H4\nbody\n
+tab 3 37 - intro\n*** H0\nbody\n** H1\nbody\n** DONE \n**** H3\nbody\n***** H4\nbody\n
+tab 4 38 - intro\n*** H0\nbody\n** H1\nbody\n*** DONE \n**** H3\nbody\n***** H4\nbody\n
+tab 5 36 - intro\n*** H0\nbody\n** H1\nbody\n* DONE \n**** H3\nbody\n***** H4\nbody\n
+stars 1 31 FOLDED intro\n*** H0\nbody\n** H1\nbody\n** DONE \n**** H3\nbody\n***** H4\nbody\n
+stars 2 31 CHILDREN intro\n*** H0\nbody\n** H1\nbody\n** DONE \n**** H3\nbody\n***** H4\nbody\n
+doc intro\n* TODO \n* H1\n
+at 13
+tab 1 13 - intro\n* TODO \n* H1\n
+tab 2 13 - intro\n* TODO \n* H1\n
+tab 3 13 - intro\n* TODO \n* H1\n
+tab 4 13 - intro\n* TODO \n* H1\n
+tab 5 13 - intro\n* TODO \n* H1\n
+stars 1 7 EMPTY_ENTRY intro\n* TODO \n* H1\n
+stars 2 7 EMPTY_ENTRY intro\n* TODO \n* H1\n
+doc ** H0\n** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+at 9
+tab 1 10 - ** H0\n*** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+tab 2 8 - ** H0\n* \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+tab 3 9 - ** H0\n** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+tab 4 10 - ** H0\n*** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+tab 5 8 - ** H0\n* \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+stars 1 6 - ** H0\n*** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+stars 2 6 EMPTY_ENTRY ** H0\n*** \n*** H2\nbody\n***** H3\nbody\n***** H4\n**** H5\n
+doc * H0\n** TODO 
+at 13
+tab 1 12 - * H0\n* TODO 
+tab 2 13 - * H0\n** TODO 
+tab 3 12 - * H0\n* TODO 
+tab 4 13 - * H0\n** TODO 
+tab 5 12 - * H0\n* TODO 
+stars 1 7 EMPTY_ENTRY * H0\n** TODO 
+stars 2 7 EMPTY_ENTRY * H0\n** TODO 
+doc intro\n* H0\n* H1\n** DONE  \n*** H3\n
+at 25
+tab 1 24 - intro\n* H0\n* H1\n* DONE  \n*** H3\n
+tab 2 25 - intro\n* H0\n* H1\n** DONE  \n*** H3\n
+tab 3 24 - intro\n* H0\n* H1\n* DONE  \n*** H3\n
+tab 4 25 - intro\n* H0\n* H1\n** DONE  \n*** H3\n
+tab 5 24 - intro\n* H0\n* H1\n* DONE  \n*** H3\n
+stars 1 18 FOLDED intro\n* H0\n* H1\n** DONE  \n*** H3\n
+stars 2 18 CHILDREN intro\n* H0\n* H1\n** DONE  \n*** H3\n
+doc ** H0\nbody\n** DONE  \n* H2\n
+at 20
+tab 1 21 - ** H0\nbody\n*** DONE  \n* H2\n
+tab 2 19 - ** H0\nbody\n* DONE  \n* H2\n
+tab 3 20 - ** H0\nbody\n** DONE  \n* H2\n
+tab 4 21 - ** H0\nbody\n*** DONE  \n* H2\n
+tab 5 19 - ** H0\nbody\n* DONE  \n* H2\n
+stars 1 13 EMPTY_ENTRY ** H0\nbody\n** DONE  \n* H2\n
+stars 2 13 EMPTY_ENTRY ** H0\nbody\n** DONE  \n* H2\n
+doc * H0\nbody\n* DONE  \n* H2\n
+at 18
+tab 1 19 - * H0\nbody\n** DONE  \n* H2\n
+tab 2 18 - * H0\nbody\n* DONE  \n* H2\n
+tab 3 19 - * H0\nbody\n** DONE  \n* H2\n
+tab 4 18 - * H0\nbody\n* DONE  \n* H2\n
+tab 5 19 - * H0\nbody\n** DONE  \n* H2\n
+stars 1 11 EMPTY_ENTRY * H0\nbody\n* DONE  \n* H2\n
+stars 2 11 EMPTY_ENTRY * H0\nbody\n* DONE  \n* H2\n
+doc *** \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+at 4
+tab 1 2 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+tab 2 2 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+tab 3 2 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+tab 4 2 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+tab 5 2 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+stars 1 0 - * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+stars 2 0 FOLDED * \n**** H1\n***** H2\n***** H3\n***** H4\n***** H5\nbody
+doc ** H0\nbody\n** H1\n* \n
+at 19
+tab 1 20 - ** H0\nbody\n** H1\n** \n
+tab 2 21 - ** H0\nbody\n** H1\n*** \n
+tab 3 19 - ** H0\nbody\n** H1\n* \n
+tab 4 20 - ** H0\nbody\n** H1\n** \n
+tab 5 21 - ** H0\nbody\n** H1\n*** \n
+stars 1 17 - ** H0\nbody\n** H1\n** \n
+stars 2 17 SUBTREE_(NO_CHILDREN) ** H0\nbody\n** H1\n** \n
+doc * H0\n* H1\n* H2\n** \n** H4\n
+at 18
+tab 1 17 - * H0\n* H1\n* H2\n* \n** H4\n
+tab 2 18 - * H0\n* H1\n* H2\n** \n** H4\n
+tab 3 17 - * H0\n* H1\n* H2\n* \n** H4\n
+tab 4 18 - * H0\n* H1\n* H2\n** \n** H4\n
+tab 5 17 - * H0\n* H1\n* H2\n* \n** H4\n
+stars 1 15 - * H0\n* H1\n* H2\n* \n** H4\n
+stars 2 15 FOLDED * H0\n* H1\n* H2\n* \n** H4\n
+doc * 
+at 2
+tab 1 2 - * 
+tab 2 2 - * 
+tab 3 2 - * 
+tab 4 2 - * 
+tab 5 2 - * 
+stars 1 1 - * 
+stars 2 1 - * 
+doc * H0\n* \n* H2\nbody\n* H3\nbody\n
+at 7
+tab 1 8 - * H0\n** \n* H2\nbody\n* H3\nbody\n
+tab 2 7 - * H0\n* \n* H2\nbody\n* H3\nbody\n
+tab 3 8 - * H0\n** \n* H2\nbody\n* H3\nbody\n
+tab 4 7 - * H0\n* \n* H2\nbody\n* H3\nbody\n
+tab 5 8 - * H0\n** \n* H2\nbody\n* H3\nbody\n
+stars 1 5 - * H0\n** \n* H2\nbody\n* H3\nbody\n
+stars 2 5 EMPTY_ENTRY * H0\n** \n* H2\nbody\n* H3\nbody\n
+doc *** H0\n*** H1\nbody\n* H2\n** H3\n**** \n***** H5
+at 35
+tab 1 32 - *** H0\n*** H1\nbody\n* H2\n** H3\n* \n***** H5
+tab 2 33 - *** H0\n*** H1\nbody\n* H2\n** H3\n** \n***** H5
+tab 3 34 - *** H0\n*** H1\nbody\n* H2\n** H3\n*** \n***** H5
+tab 4 32 - *** H0\n*** H1\nbody\n* H2\n** H3\n* \n***** H5
+tab 5 33 - *** H0\n*** H1\nbody\n* H2\n** H3\n** \n***** H5
+stars 1 30 - *** H0\n*** H1\nbody\n* H2\n** H3\n* \n***** H5
+stars 2 30 FOLDED *** H0\n*** H1\nbody\n* H2\n** H3\n* \n***** H5
+doc ** \t\n
+at 4
+tab 1 3 - * \t\n
+tab 2 3 - * \t\n
+tab 3 3 - * \t\n
+tab 4 3 - * \t\n
+tab 5 3 - * \t\n
+stars 1 0 - * \t\n
+stars 2 0 SUBTREE_(NO_CHILDREN) * \t\n
+doc *** TODO \n
+at 9
+tab 1 7 - * TODO \n
+tab 2 7 - * TODO \n
+tab 3 7 - * TODO \n
+tab 4 7 - * TODO \n
+tab 5 7 - * TODO \n
+stars 1 3 SUBTREE_(NO_CHILDREN) *** TODO \n
+stars 2 3 SUBTREE_(NO_CHILDREN) *** TODO \n
+doc **  \n*** H1\n**** H2\n**** H3\n
+at 4
+tab 1 3 - *  \n*** H1\n**** H2\n**** H3\n
+tab 2 3 - *  \n*** H1\n**** H2\n**** H3\n
+tab 3 3 - *  \n*** H1\n**** H2\n**** H3\n
+tab 4 3 - *  \n*** H1\n**** H2\n**** H3\n
+tab 5 3 - *  \n*** H1\n**** H2\n**** H3\n
+stars 1 0 - *  \n*** H1\n**** H2\n**** H3\n
+stars 2 0 FOLDED *  \n*** H1\n**** H2\n**** H3\n
+doc ** \n
+at 3
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 0 - * \n
+stars 2 0 SUBTREE_(NO_CHILDREN) * \n
+doc intro\n* \n
+at 8
+tab 1 8 - intro\n* \n
+tab 2 8 - intro\n* \n
+tab 3 8 - intro\n* \n
+tab 4 8 - intro\n* \n
+tab 5 8 - intro\n* \n
+stars 1 7 - intro\n* \n
+stars 2 7 - intro\n* \n
+doc * H0\n*  \n* H2\nbody\n
+at 8
+tab 1 9 - * H0\n**  \n* H2\nbody\n
+tab 2 8 - * H0\n*  \n* H2\nbody\n
+tab 3 9 - * H0\n**  \n* H2\nbody\n
+tab 4 8 - * H0\n*  \n* H2\nbody\n
+tab 5 9 - * H0\n**  \n* H2\nbody\n
+stars 1 5 - * H0\n**  \n* H2\nbody\n
+stars 2 5 EMPTY_ENTRY * H0\n**  \n* H2\nbody\n
+doc intro\n* H0\n*** H1\n**** H2\n***** TODO  \n***** H4\n***** H5\n
+at 38
+tab 1 36 - intro\n* H0\n*** H1\n**** H2\n*** TODO  \n***** H4\n***** H5\n
+tab 2 35 - intro\n* H0\n*** H1\n**** H2\n** TODO  \n***** H4\n***** H5\n
+tab 3 34 - intro\n* H0\n*** H1\n**** H2\n* TODO  \n***** H4\n***** H5\n
+tab 4 37 - intro\n* H0\n*** H1\n**** H2\n**** TODO  \n***** H4\n***** H5\n
+tab 5 38 - intro\n* H0\n*** H1\n**** H2\n***** TODO  \n***** H4\n***** H5\n
+stars 1 31 EMPTY_ENTRY intro\n* H0\n*** H1\n**** H2\n***** TODO  \n***** H4\n***** H5\n
+stars 2 31 EMPTY_ENTRY intro\n* H0\n*** H1\n**** H2\n***** TODO  \n***** H4\n***** H5\n
+doc * H0\nbody\n* H1\n** H2\n*** DONE \n**** H4\n**** H5\nbody\n
+at 30
+tab 1 28 - * H0\nbody\n* H1\n** H2\n* DONE \n**** H4\n**** H5\nbody\n
+tab 2 29 - * H0\nbody\n* H1\n** H2\n** DONE \n**** H4\n**** H5\nbody\n
+tab 3 30 - * H0\nbody\n* H1\n** H2\n*** DONE \n**** H4\n**** H5\nbody\n
+tab 4 28 - * H0\nbody\n* H1\n** H2\n* DONE \n**** H4\n**** H5\nbody\n
+tab 5 29 - * H0\nbody\n* H1\n** H2\n** DONE \n**** H4\n**** H5\nbody\n
+stars 1 24 FOLDED * H0\nbody\n* H1\n** H2\n*** DONE \n**** H4\n**** H5\nbody\n
+stars 2 24 CHILDREN * H0\nbody\n* H1\n** H2\n*** DONE \n**** H4\n**** H5\nbody\n
+doc ** 
+at 3
+tab 1 2 - * 
+tab 2 2 - * 
+tab 3 2 - * 
+tab 4 2 - * 
+tab 5 2 - * 
+stars 1 0 - * 
+stars 2 0 EMPTY_ENTRY * 
+doc * H0\n* H1\n** H2\nbody\n*  \n* H4\nbody\n*** H5
+at 24
+tab 1 25 - * H0\n* H1\n** H2\nbody\n**  \n* H4\nbody\n*** H5
+tab 2 26 - * H0\n* H1\n** H2\nbody\n***  \n* H4\nbody\n*** H5
+tab 3 24 - * H0\n* H1\n** H2\nbody\n*  \n* H4\nbody\n*** H5
+tab 4 25 - * H0\n* H1\n** H2\nbody\n**  \n* H4\nbody\n*** H5
+tab 5 26 - * H0\n* H1\n** H2\nbody\n***  \n* H4\nbody\n*** H5
+stars 1 21 - * H0\n* H1\n** H2\nbody\n**  \n* H4\nbody\n*** H5
+stars 2 21 EMPTY_ENTRY * H0\n* H1\n** H2\nbody\n**  \n* H4\nbody\n*** H5
+doc ** H0\n** H1\n* TODO \n* H3\n* H4\n
+at 19
+tab 1 20 - ** H0\n** H1\n** TODO \n* H3\n* H4\n
+tab 2 21 - ** H0\n** H1\n*** TODO \n* H3\n* H4\n
+tab 3 19 - ** H0\n** H1\n* TODO \n* H3\n* H4\n
+tab 4 20 - ** H0\n** H1\n** TODO \n* H3\n* H4\n
+tab 5 21 - ** H0\n** H1\n*** TODO \n* H3\n* H4\n
+stars 1 13 EMPTY_ENTRY ** H0\n** H1\n* TODO \n* H3\n* H4\n
+stars 2 13 EMPTY_ENTRY ** H0\n** H1\n* TODO \n* H3\n* H4\n
+doc * H0\nbody\n* H1\n* H2\n* DONE \n* H4\nbody\n
+at 27
+tab 1 28 - * H0\nbody\n* H1\n* H2\n** DONE \n* H4\nbody\n
+tab 2 27 - * H0\nbody\n* H1\n* H2\n* DONE \n* H4\nbody\n
+tab 3 28 - * H0\nbody\n* H1\n* H2\n** DONE \n* H4\nbody\n
+tab 4 27 - * H0\nbody\n* H1\n* H2\n* DONE \n* H4\nbody\n
+tab 5 28 - * H0\nbody\n* H1\n* H2\n** DONE \n* H4\nbody\n
+stars 1 21 EMPTY_ENTRY * H0\nbody\n* H1\n* H2\n* DONE \n* H4\nbody\n
+stars 2 21 EMPTY_ENTRY * H0\nbody\n* H1\n* H2\n* DONE \n* H4\nbody\n
+doc intro\n*** H0\n*** H1\n*** \n**** H3\n
+at 24
+tab 1 25 - intro\n*** H0\n*** H1\n**** \n**** H3\n
+tab 2 23 - intro\n*** H0\n*** H1\n** \n**** H3\n
+tab 3 22 - intro\n*** H0\n*** H1\n* \n**** H3\n
+tab 4 24 - intro\n*** H0\n*** H1\n*** \n**** H3\n
+tab 5 25 - intro\n*** H0\n*** H1\n**** \n**** H3\n
+stars 1 20 - intro\n*** H0\n*** H1\n**** \n**** H3\n
+stars 2 20 EMPTY_ENTRY intro\n*** H0\n*** H1\n**** \n**** H3\n
+doc intro\n* H0\n** DONE 
+at 19
+tab 1 18 - intro\n* H0\n* DONE 
+tab 2 19 - intro\n* H0\n** DONE 
+tab 3 18 - intro\n* H0\n* DONE 
+tab 4 19 - intro\n* H0\n** DONE 
+tab 5 18 - intro\n* H0\n* DONE 
+stars 1 13 EMPTY_ENTRY intro\n* H0\n** DONE 
+stars 2 13 EMPTY_ENTRY intro\n* H0\n** DONE 
+doc * \n
+at 2
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 1 - * \n
+stars 2 1 - * \n
+doc * H0\nbody\n** H1\n**** H2\nbody\n**** DONE \n
+at 39
+tab 1 40 - * H0\nbody\n** H1\n**** H2\nbody\n***** DONE \n
+tab 2 38 - * H0\nbody\n** H1\n**** H2\nbody\n*** DONE \n
+tab 3 37 - * H0\nbody\n** H1\n**** H2\nbody\n** DONE \n
+tab 4 36 - * H0\nbody\n** H1\n**** H2\nbody\n* DONE \n
+tab 5 39 - * H0\nbody\n** H1\n**** H2\nbody\n**** DONE \n
+stars 1 33 SUBTREE_(NO_CHILDREN) * H0\nbody\n** H1\n**** H2\nbody\n**** DONE \n
+stars 2 33 SUBTREE_(NO_CHILDREN) * H0\nbody\n** H1\n**** H2\nbody\n**** DONE \n
+doc intro\n** H0\n** H1\nbody\n**** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+at 34
+tab 1 31 - intro\n** H0\n** H1\nbody\n* DONE \t\n***** H3\nbody\n***** H4\nbody\n
+tab 2 32 - intro\n** H0\n** H1\nbody\n** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+tab 3 33 - intro\n** H0\n** H1\nbody\n*** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+tab 4 31 - intro\n** H0\n** H1\nbody\n* DONE \t\n***** H3\nbody\n***** H4\nbody\n
+tab 5 32 - intro\n** H0\n** H1\nbody\n** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+stars 1 27 FOLDED intro\n** H0\n** H1\nbody\n**** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+stars 2 27 CHILDREN intro\n** H0\n** H1\nbody\n**** DONE \t\n***** H3\nbody\n***** H4\nbody\n
+doc *** H0\nbody\n**** \t\n*** H2\n***** H3\nbody\n***** H4\n
+at 18
+tab 1 16 - *** H0\nbody\n** \t\n*** H2\n***** H3\nbody\n***** H4\n
+tab 2 15 - *** H0\nbody\n* \t\n*** H2\n***** H3\nbody\n***** H4\n
+tab 3 17 - *** H0\nbody\n*** \t\n*** H2\n***** H3\nbody\n***** H4\n
+tab 4 18 - *** H0\nbody\n**** \t\n*** H2\n***** H3\nbody\n***** H4\n
+tab 5 16 - *** H0\nbody\n** \t\n*** H2\n***** H3\nbody\n***** H4\n
+stars 1 12 - *** H0\nbody\n** \t\n*** H2\n***** H3\nbody\n***** H4\n
+stars 2 12 FOLDED *** H0\nbody\n** \t\n*** H2\n***** H3\nbody\n***** H4\n
+doc intro\n* H0\nbody\n* H1\n* H2\n* H3\n* TODO \n** H5\n
+at 38
+tab 1 39 - intro\n* H0\nbody\n* H1\n* H2\n* H3\n** TODO \n** H5\n
+tab 2 38 - intro\n* H0\nbody\n* H1\n* H2\n* H3\n* TODO \n** H5\n
+tab 3 39 - intro\n* H0\nbody\n* H1\n* H2\n* H3\n** TODO \n** H5\n
+tab 4 38 - intro\n* H0\nbody\n* H1\n* H2\n* H3\n* TODO \n** H5\n
+tab 5 39 - intro\n* H0\nbody\n* H1\n* H2\n* H3\n** TODO \n** H5\n
+stars 1 32 FOLDED intro\n* H0\nbody\n* H1\n* H2\n* H3\n* TODO \n** H5\n
+stars 2 32 CHILDREN intro\n* H0\nbody\n* H1\n* H2\n* H3\n* TODO \n** H5\n
+doc intro\n* \n
+at 8
+tab 1 8 - intro\n* \n
+tab 2 8 - intro\n* \n
+tab 3 8 - intro\n* \n
+tab 4 8 - intro\n* \n
+tab 5 8 - intro\n* \n
+stars 1 7 - intro\n* \n
+stars 2 7 - intro\n* \n
+doc intro\n*** H0\n* DONE \t\n* H2
+at 21
+tab 1 23 - intro\n*** H0\n*** DONE \t\n* H2
+tab 2 24 - intro\n*** H0\n**** DONE \t\n* H2
+tab 3 22 - intro\n*** H0\n** DONE \t\n* H2
+tab 4 21 - intro\n*** H0\n* DONE \t\n* H2
+tab 5 23 - intro\n*** H0\n*** DONE \t\n* H2
+stars 1 14 EMPTY_ENTRY intro\n*** H0\n* DONE \t\n* H2
+stars 2 14 EMPTY_ENTRY intro\n*** H0\n* DONE \t\n* H2
+doc * DONE \n** H1\n* H2\n** H3\n
+at 7
+tab 1 7 - * DONE \n** H1\n* H2\n** H3\n
+tab 2 7 - * DONE \n** H1\n* H2\n** H3\n
+tab 3 7 - * DONE \n** H1\n* H2\n** H3\n
+tab 4 7 - * DONE \n** H1\n* H2\n** H3\n
+tab 5 7 - * DONE \n** H1\n* H2\n** H3\n
+stars 1 1 FOLDED * DONE \n** H1\n* H2\n** H3\n
+stars 2 1 CHILDREN * DONE \n** H1\n* H2\n** H3\n
+doc * H0\n*** DONE  \n
+at 15
+tab 1 13 - * H0\n* DONE  \n
+tab 2 14 - * H0\n** DONE  \n
+tab 3 13 - * H0\n* DONE  \n
+tab 4 14 - * H0\n** DONE  \n
+tab 5 13 - * H0\n* DONE  \n
+stars 1 8 SUBTREE_(NO_CHILDREN) * H0\n*** DONE  \n
+stars 2 8 SUBTREE_(NO_CHILDREN) * H0\n*** DONE  \n
+doc * H0\nbody\n* H1\nbody\n**  \n** H3\n
+at 24
+tab 1 23 - * H0\nbody\n* H1\nbody\n*  \n** H3\n
+tab 2 24 - * H0\nbody\n* H1\nbody\n**  \n** H3\n
+tab 3 23 - * H0\nbody\n* H1\nbody\n*  \n** H3\n
+tab 4 24 - * H0\nbody\n* H1\nbody\n**  \n** H3\n
+tab 5 23 - * H0\nbody\n* H1\nbody\n*  \n** H3\n
+stars 1 20 - * H0\nbody\n* H1\nbody\n*  \n** H3\n
+stars 2 20 FOLDED * H0\nbody\n* H1\nbody\n*  \n** H3\n
+doc *** H0\n***** H1\nbody\n***** H2\nbody\n*** \t
+at 40
+tab 1 39 - *** H0\n***** H1\nbody\n***** H2\nbody\n** \t
+tab 2 38 - *** H0\n***** H1\nbody\n***** H2\nbody\n* \t
+tab 3 42 - *** H0\n***** H1\nbody\n***** H2\nbody\n***** \t
+tab 4 43 - *** H0\n***** H1\nbody\n***** H2\nbody\n****** \t
+tab 5 41 - *** H0\n***** H1\nbody\n***** H2\nbody\n**** \t
+stars 1 35 - *** H0\n***** H1\nbody\n***** H2\nbody\n** \t
+stars 2 35 EMPTY_ENTRY *** H0\n***** H1\nbody\n***** H2\nbody\n** \t
+doc *** TODO \t\n
+at 10
+tab 1 8 - * TODO \t\n
+tab 2 8 - * TODO \t\n
+tab 3 8 - * TODO \t\n
+tab 4 8 - * TODO \t\n
+tab 5 8 - * TODO \t\n
+stars 1 3 SUBTREE_(NO_CHILDREN) *** TODO \t\n
+stars 2 3 SUBTREE_(NO_CHILDREN) *** TODO \t\n
+doc * H0\n** H1\nbody\n*** H2\n*** H3\n* TODO \n* H5\nbody\n
+at 37
+tab 1 39 - * H0\n** H1\nbody\n*** H2\n*** H3\n*** TODO \n* H5\nbody\n
+tab 2 40 - * H0\n** H1\nbody\n*** H2\n*** H3\n**** TODO \n* H5\nbody\n
+tab 3 38 - * H0\n** H1\nbody\n*** H2\n*** H3\n** TODO \n* H5\nbody\n
+tab 4 37 - * H0\n** H1\nbody\n*** H2\n*** H3\n* TODO \n* H5\nbody\n
+tab 5 39 - * H0\n** H1\nbody\n*** H2\n*** H3\n*** TODO \n* H5\nbody\n
+stars 1 31 EMPTY_ENTRY * H0\n** H1\nbody\n*** H2\n*** H3\n* TODO \n* H5\nbody\n
+stars 2 31 EMPTY_ENTRY * H0\n** H1\nbody\n*** H2\n*** H3\n* TODO \n* H5\nbody\n
+doc *** TODO \t\n
+at 10
+tab 1 8 - * TODO \t\n
+tab 2 8 - * TODO \t\n
+tab 3 8 - * TODO \t\n
+tab 4 8 - * TODO \t\n
+tab 5 8 - * TODO \t\n
+stars 1 3 SUBTREE_(NO_CHILDREN) *** TODO \t\n
+stars 2 3 SUBTREE_(NO_CHILDREN) *** TODO \t\n
+doc ** H0\nbody\n*** H1\n***** H2\n***** DONE \t
+at 39
+tab 1 40 - ** H0\nbody\n*** H1\n***** H2\n****** DONE \t
+tab 2 38 - ** H0\nbody\n*** H1\n***** H2\n**** DONE \t
+tab 3 37 - ** H0\nbody\n*** H1\n***** H2\n*** DONE \t
+tab 4 36 - ** H0\nbody\n*** H1\n***** H2\n** DONE \t
+tab 5 35 - ** H0\nbody\n*** H1\n***** H2\n* DONE \t
+stars 1 32 EMPTY_ENTRY ** H0\nbody\n*** H1\n***** H2\n***** DONE \t
+stars 2 32 EMPTY_ENTRY ** H0\nbody\n*** H1\n***** H2\n***** DONE \t
+doc *** H0\n* H1\n** H2\n*** H3\n**  \n
+at 29
+tab 1 28 - *** H0\n* H1\n** H2\n*** H3\n*  \n
+tab 2 30 - *** H0\n* H1\n** H2\n*** H3\n***  \n
+tab 3 31 - *** H0\n* H1\n** H2\n*** H3\n****  \n
+tab 4 29 - *** H0\n* H1\n** H2\n*** H3\n**  \n
+tab 5 28 - *** H0\n* H1\n** H2\n*** H3\n*  \n
+stars 1 25 - *** H0\n* H1\n** H2\n*** H3\n*  \n
+stars 2 25 SUBTREE_(NO_CHILDREN) *** H0\n* H1\n** H2\n*** H3\n*  \n
+doc ** H0\n* H1\n* TODO \n* H3\n** H4\n
+at 18
+tab 1 19 - ** H0\n* H1\n** TODO \n* H3\n** H4\n
+tab 2 18 - ** H0\n* H1\n* TODO \n* H3\n** H4\n
+tab 3 19 - ** H0\n* H1\n** TODO \n* H3\n** H4\n
+tab 4 18 - ** H0\n* H1\n* TODO \n* H3\n** H4\n
+tab 5 19 - ** H0\n* H1\n** TODO \n* H3\n** H4\n
+stars 1 12 EMPTY_ENTRY ** H0\n* H1\n* TODO \n* H3\n** H4\n
+stars 2 12 EMPTY_ENTRY ** H0\n* H1\n* TODO \n* H3\n** H4\n
+doc *** H0\n**** \t\n*** H2\n
+at 13
+tab 1 11 - *** H0\n** \t\n*** H2\n
+tab 2 10 - *** H0\n* \t\n*** H2\n
+tab 3 12 - *** H0\n*** \t\n*** H2\n
+tab 4 13 - *** H0\n**** \t\n*** H2\n
+tab 5 11 - *** H0\n** \t\n*** H2\n
+stars 1 7 - *** H0\n** \t\n*** H2\n
+stars 2 7 FOLDED *** H0\n** \t\n*** H2\n
+doc intro\n* H0\nbody\n** TODO \n**** H2\n
+at 24
+tab 1 23 - intro\n* H0\nbody\n* TODO \n**** H2\n
+tab 2 24 - intro\n* H0\nbody\n** TODO \n**** H2\n
+tab 3 23 - intro\n* H0\nbody\n* TODO \n**** H2\n
+tab 4 24 - intro\n* H0\nbody\n** TODO \n**** H2\n
+tab 5 23 - intro\n* H0\nbody\n* TODO \n**** H2\n
+stars 1 18 FOLDED intro\n* H0\nbody\n** TODO \n**** H2\n
+stars 2 18 CHILDREN intro\n* H0\nbody\n** TODO \n**** H2\n
+doc * H0\n* H1\n*** DONE 
+at 19
+tab 1 17 - * H0\n* H1\n* DONE 
+tab 2 18 - * H0\n* H1\n** DONE 
+tab 3 17 - * H0\n* H1\n* DONE 
+tab 4 18 - * H0\n* H1\n** DONE 
+tab 5 17 - * H0\n* H1\n* DONE 
+stars 1 13 EMPTY_ENTRY * H0\n* H1\n*** DONE 
+stars 2 13 EMPTY_ENTRY * H0\n* H1\n*** DONE 
+doc intro\n*** DONE \n* H1\n* H2\n* H3\n** H4
+at 15
+tab 1 13 - intro\n* DONE \n* H1\n* H2\n* H3\n** H4
+tab 2 13 - intro\n* DONE \n* H1\n* H2\n* H3\n** H4
+tab 3 13 - intro\n* DONE \n* H1\n* H2\n* H3\n** H4
+tab 4 13 - intro\n* DONE \n* H1\n* H2\n* H3\n** H4
+tab 5 13 - intro\n* DONE \n* H1\n* H2\n* H3\n** H4
+stars 1 9 EMPTY_ENTRY intro\n*** DONE \n* H1\n* H2\n* H3\n** H4
+stars 2 9 EMPTY_ENTRY intro\n*** DONE \n* H1\n* H2\n* H3\n** H4
+doc * \n* H1\n* H2\n** H3
+at 2
+tab 1 2 - * \n* H1\n* H2\n** H3
+tab 2 2 - * \n* H1\n* H2\n** H3
+tab 3 2 - * \n* H1\n* H2\n** H3
+tab 4 2 - * \n* H1\n* H2\n** H3
+tab 5 2 - * \n* H1\n* H2\n** H3
+stars 1 1 - * \n* H1\n* H2\n** H3
+stars 2 1 - * \n* H1\n* H2\n** H3
+doc * H0\n* H1\n* \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+at 12
+tab 1 13 - * H0\n* H1\n** \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+tab 2 12 - * H0\n* H1\n* \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+tab 3 13 - * H0\n* H1\n** \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+tab 4 12 - * H0\n* H1\n* \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+tab 5 13 - * H0\n* H1\n** \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+stars 1 10 - * H0\n* H1\n** \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+stars 2 10 EMPTY_ENTRY * H0\n* H1\n** \n* H3\nbody\n** H4\nbody\n*** H5\nbody
+doc ** \t
+at 4
+tab 1 3 - * \t
+tab 2 3 - * \t
+tab 3 3 - * \t
+tab 4 3 - * \t
+tab 5 3 - * \t
+stars 1 0 - * \t
+stars 2 0 EMPTY_ENTRY * \t
+doc *** H0\n* \n* H2\n* H3\n** H4\n
+at 9
+tab 1 11 - *** H0\n*** \n* H2\n* H3\n** H4\n
+tab 2 12 - *** H0\n**** \n* H2\n* H3\n** H4\n
+tab 3 10 - *** H0\n** \n* H2\n* H3\n** H4\n
+tab 4 9 - *** H0\n* \n* H2\n* H3\n** H4\n
+tab 5 11 - *** H0\n*** \n* H2\n* H3\n** H4\n
+stars 1 7 - *** H0\n*** \n* H2\n* H3\n** H4\n
+stars 2 7 EMPTY_ENTRY *** H0\n*** \n* H2\n* H3\n** H4\n
+doc ** DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+at 8
+tab 1 7 - * DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+tab 2 7 - * DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+tab 3 7 - * DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+tab 4 7 - * DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+tab 5 7 - * DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+stars 1 2 FOLDED ** DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+stars 2 2 CHILDREN ** DONE \n*** H1\n*** H2\n**** H3\n**** H4\nbody\n**** H5
+doc ** \n
+at 3
+tab 1 2 - * \n
+tab 2 2 - * \n
+tab 3 2 - * \n
+tab 4 2 - * \n
+tab 5 2 - * \n
+stars 1 0 - * \n
+stars 2 0 SUBTREE_(NO_CHILDREN) * \n

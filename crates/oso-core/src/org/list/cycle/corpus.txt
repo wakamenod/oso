@@ -1,0 +1,2449 @@
+; Made by corpus.el with Org 9.8.10 in Emacs 32.0.50.
+doc * H\n- a\n- \n
+at 10
+tab 1 12 - * H\n- a\n  - \n
+tab 2 10 - * H\n- a\n- \n
+tab 3 12 - * H\n- a\n  - \n
+tab 4 10 - * H\n- a\n- \n
+doc * H\n- a\n  - b\n  - \n
+at 18
+tab 1 20 - * H\n- a\n  - b\n    - \n
+tab 2 16 - * H\n- a\n  - b\n- \n
+tab 3 18 - * H\n- a\n  - b\n  - \n
+tab 4 20 - * H\n- a\n  - b\n    - \n
+doc * H\n- \n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n- \n
+tab 2 6 ERROR_Cannot_move_item * H\n- \n
+tab 3 6 ERROR_Cannot_move_item * H\n- \n
+tab 4 6 ERROR_Cannot_move_item * H\n- \n
+doc * H\n- a\n  - \n  - c\n
+at 12
+tab 1 12 ERROR_Cannot_move_item * H\n- a\n  - \n  - c\n
+tab 2 12 ERROR_Cannot_move_item * H\n- a\n  - \n  - c\n
+tab 3 12 ERROR_Cannot_move_item * H\n- a\n  - \n  - c\n
+tab 4 12 ERROR_Cannot_move_item * H\n- a\n  - \n  - c\n
+doc * H\n1. a\n2. \n3. c\n
+at 12
+tab 1 15 - * H\n1. a\n   1. \n2. c\n
+tab 2 12 - * H\n1. a\n2. \n3. c\n
+tab 3 15 - * H\n1. a\n   1. \n2. c\n
+tab 4 12 - * H\n1. a\n2. \n3. c\n
+doc * H\n- [ ] a\n  - [X] b\n  - [ ]\n
+at 29
+tab 1 31 - * H\n- [ ] a\n  - [ ] b\n    - [ ]\n
+tab 2 28 - * H\n- [ ] a\n  - [ ] b\n- [ ] \n
+tab 3 30 - * H\n- [ ] a\n  - [ ] b\n  - [ ] \n
+tab 4 32 - * H\n- [ ] a\n  - [ ] b\n    - [ ] \n
+doc * H\n- a\n    - b\n- \n
+at 18
+tab 1 18 - * H\n- a\n  - b\n  - \n
+tab 2 20 - * H\n- a\n  - b\n    - \n
+tab 3 16 - * H\n- a\n  - b\n- \n
+tab 4 18 - * H\n- a\n  - b\n  - \n
+doc * H\n-   a\n+ \n
+at 12
+tab 1 12 - * H\n- a\n  + \n
+tab 2 10 - * H\n- a\n- \n
+tab 3 12 - * H\n- a\n  - \n
+tab 4 10 - * H\n- a\n- \n
+doc * H\n- item 0\n   - item 1\n   - [-] item 2\n   -\titem 3\n   -\t[-] item 4\n   *\n   - [X] item 6\nafter\n
+at 73
+tab 1 71 - * H\n- item 0\n  - item 1\n  - [-] item 2\n  - item 3\n  - [-] item 4\n    * \n  - [X] item 6\nafter\n
+tab 2 69 - * H\n- item 0\n  - item 1\n  - [-] item 2\n  - item 3\n  - [-] item 4\n  - \n  - [X] item 6\nafter\n
+tab 3 71 - * H\n- item 0\n  - item 1\n  - [-] item 2\n  - item 3\n  - [-] item 4\n    * \n  - [X] item 6\nafter\n
+tab 4 69 - * H\n- item 0\n  - item 1\n  - [-] item 2\n  - item 3\n  - [-] item 4\n  - \n  - [X] item 6\nafter\n
+doc * H\n1)\titem 0\n    * item 1\n       1)  [X] item 2\n    * [ ]\n2. [-] item 4\n3. item 5\n\n4.  item 6\nafter\n
+at 58
+tab 1 56 - * H\n1) item 0\n   * item 1\n     1) [X] item 2\n     2) [ ]\n2) [-] item 4\n3) item 5\n\n4) item 6\nafter\n
+tab 2 52 - * H\n1) item 0\n   * item 1\n     1) [ ] item 2\n\t1) [ ]\n2) [-] item 4\n3) item 5\n\n4) item 6\nafter\n
+tab 3 52 - * H\n1) item 0\n   * item 1\n     1) [ ] item 2\n2) [ ] \n3) [-] item 4\n4) item 5\n\n5) item 6\nafter\n
+tab 4 54 - * H\n1) item 0\n   * item 1\n     1) [ ] item 2\n   * [ ] \n2) [-] item 4\n3) item 5\n\n4) item 6\nafter\n
+doc * H\n1. [ ]\n2.\t[-] item 1\n3. [X] item 2\n4) item 3\n
+at 10
+tab 1 10 ERROR_Cannot_move_item * H\n1. [ ]\n2.\t[-] item 1\n3. [X] item 2\n4) item 3\n
+tab 2 10 ERROR_Cannot_move_item * H\n1. [ ]\n2.\t[-] item 1\n3. [X] item 2\n4) item 3\n
+tab 3 10 ERROR_Cannot_move_item * H\n1. [ ]\n2.\t[-] item 1\n3. [X] item 2\n4) item 3\n
+tab 4 10 ERROR_Cannot_move_item * H\n1. [ ]\n2.\t[-] item 1\n3. [X] item 2\n4) item 3\n
+doc - [ ] item 0\n    body\n+\n+ item 2\n    1. item 3\n       body\n\n    2.\titem 4\n+ item 5\n    body\n* G\n
+at 23
+tab 1 26 - - [ ] item 0\n    body\n  + \n- item 2\n  1. item 3\n     body\n\n  2. item 4\n- item 5\n    body\n* G\n
+tab 2 24 - - [ ] item 0\n    body\n- \n- item 2\n  1. item 3\n     body\n\n  2. item 4\n- item 5\n    body\n* G\n
+tab 3 26 - - [ ] item 0\n    body\n  - \n- item 2\n  1. item 3\n     body\n\n  2. item 4\n- item 5\n    body\n* G\n
+tab 4 24 - - [ ] item 0\n    body\n- \n- item 2\n  1. item 3\n     body\n\n  2. item 4\n- item 5\n    body\n* G\n
+doc * H\n- [ ]\n-\t[-] item 1\n  - [X] item 2\n\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n-\t[-] item 1\n  - [X] item 2\n\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n-\t[-] item 1\n  - [X] item 2\n\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n-\t[-] item 1\n  - [X] item 2\n\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n-\t[-] item 1\n  - [X] item 2\n\n
+doc * H\n6.  [X] item 0\n     body\n     *\n     *  [X] item 2\n        body\n     - item 3\n     - item 4\n         body\n2.\t[ ] item 5\n     body\nafter\n
+at 35
+tab 1 35 ERROR_Cannot_move_item * H\n6.  [X] item 0\n     body\n     *\n     *  [X] item 2\n        body\n     - item 3\n     - item 4\n         body\n2.\t[ ] item 5\n     body\nafter\n
+tab 2 35 ERROR_Cannot_move_item * H\n6.  [X] item 0\n     body\n     *\n     *  [X] item 2\n        body\n     - item 3\n     - item 4\n         body\n2.\t[ ] item 5\n     body\nafter\n
+tab 3 35 ERROR_Cannot_move_item * H\n6.  [X] item 0\n     body\n     *\n     *  [X] item 2\n        body\n     - item 3\n     - item 4\n         body\n2.\t[ ] item 5\n     body\nafter\n
+tab 4 35 ERROR_Cannot_move_item * H\n6.  [X] item 0\n     body\n     *\n     *  [X] item 2\n        body\n     - item 3\n     - item 4\n         body\n2.\t[ ] item 5\n     body\nafter\n
+doc 1.\n2. [@4] item 1\n     -  [ ] item 2\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1.\n2. [@4] item 1\n     -  [ ] item 2\n
+tab 2 2 ERROR_Cannot_move_item 1.\n2. [@4] item 1\n     -  [ ] item 2\n
+tab 3 2 ERROR_Cannot_move_item 1.\n2. [@4] item 1\n     -  [ ] item 2\n
+tab 4 2 ERROR_Cannot_move_item 1.\n2. [@4] item 1\n     -  [ ] item 2\n
+doc   + item 0\n  * item 1\n  *  [ ] item 2\n  -\n* G\n
+at 41
+tab 1 43 -   + item 0\n  + item 1\n  + [ ] item 2\n    - \n* G\n
+tab 2 41 -   + item 0\n  + item 1\n  + [ ] item 2\n  + \n* G\n
+tab 3 43 -   + item 0\n  + item 1\n  + [ ] item 2\n    + \n* G\n
+tab 4 41 -   + item 0\n  + item 1\n  + [ ] item 2\n  + \n* G\n
+doc * H\n- [ ]\n+  item 1\n   body\n   + item 2\n   +\t[-] item 3\n\n      1) [@4] item 4\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n   + item 2\n   +\t[-] item 3\n\n      1) [@4] item 4\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n   + item 2\n   +\t[-] item 3\n\n      1) [@4] item 4\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n   + item 2\n   +\t[-] item 3\n\n      1) [@4] item 4\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n   + item 2\n   +\t[-] item 3\n\n      1) [@4] item 4\n
+doc * H\n  1.\t[-] item 0\n  2.\titem 1\n      -\n      * item 3\n        -\t[-] item 4\n          body\n      -\t[X] item 5\n
+at 39
+tab 1 39 ERROR_Cannot_move_item * H\n  1.\t[-] item 0\n  2.\titem 1\n      -\n      * item 3\n        -\t[-] item 4\n          body\n      -\t[X] item 5\n
+tab 2 39 ERROR_Cannot_move_item * H\n  1.\t[-] item 0\n  2.\titem 1\n      -\n      * item 3\n        -\t[-] item 4\n          body\n      -\t[X] item 5\n
+tab 3 39 ERROR_Cannot_move_item * H\n  1.\t[-] item 0\n  2.\titem 1\n      -\n      * item 3\n        -\t[-] item 4\n          body\n      -\t[X] item 5\n
+tab 4 39 ERROR_Cannot_move_item * H\n  1.\t[-] item 0\n  2.\titem 1\n      -\n      * item 3\n        -\t[-] item 4\n          body\n      -\t[X] item 5\n
+doc * H\n- [ ] item 0\n  + [ ]\n
+at 24
+tab 1 22 - * H\n- [ ] item 0\n- [ ]\n
+tab 2 25 - * H\n- [ ] item 0\n  + [ ] \n
+tab 3 23 - * H\n- [ ] item 0\n- [ ] \n
+tab 4 25 - * H\n- [ ] item 0\n  + [ ] \n
+doc * H\n-\t[-] item 0\n  body\n-\n* G\n
+at 25
+tab 1 28 - * H\n- [-] item 0\n  body\n  - \n* G\n
+tab 2 26 - * H\n- [-] item 0\n  body\n- \n* G\n
+tab 3 28 - * H\n- [-] item 0\n  body\n  - \n* G\n
+tab 4 26 - * H\n- [-] item 0\n  body\n- \n* G\n
+doc 1)\t[X] item 0\n2.\titem 1\n     * [ ]\n     - [ ] item 3\n       - [-] item 4\n     + item 5\n     *\t[X] item 6\n* G\n
+at 34
+tab 1 34 ERROR_Cannot_move_item 1)\t[X] item 0\n2.\titem 1\n     * [ ]\n     - [ ] item 3\n       - [-] item 4\n     + item 5\n     *\t[X] item 6\n* G\n
+tab 2 34 ERROR_Cannot_move_item 1)\t[X] item 0\n2.\titem 1\n     * [ ]\n     - [ ] item 3\n       - [-] item 4\n     + item 5\n     *\t[X] item 6\n* G\n
+tab 3 34 ERROR_Cannot_move_item 1)\t[X] item 0\n2.\titem 1\n     * [ ]\n     - [ ] item 3\n       - [-] item 4\n     + item 5\n     *\t[X] item 6\n* G\n
+tab 4 34 ERROR_Cannot_move_item 1)\t[X] item 0\n2.\titem 1\n     * [ ]\n     - [ ] item 3\n       - [-] item 4\n     + item 5\n     *\t[X] item 6\n* G\n
+doc   - item 0\n  - [X] item 1\n    body\n    1.  [X] item 2\n        body\n    2.  [X] item 3\n        body\n    3) [ ]\n  *  [ ] item 5\n\n  -  [X] item 6\n* G\n
+at 109
+tab 1 108 -   - item 0\n  - [-] item 1\n    body\n    1. [X] item 2\n       body\n    2. [ ] item 3\n       body\n       1) [ ]\n  - [ ] item 5\n\n  - [X] item 6\n* G\n
+tab 2 103 -   - item 0\n  - [-] item 1\n    body\n    1. [X] item 2\n       body\n    2. [ ] item 3\n       body\n  - [ ] \n  - [ ] item 5\n\n  - [X] item 6\n* G\n
+tab 3 106 -   - item 0\n  - [-] item 1\n    body\n    1. [X] item 2\n       body\n    2. [ ] item 3\n       body\n    3. [ ] \n  - [ ] item 5\n\n  - [X] item 6\n* G\n
+tab 4 109 -   - item 0\n  - [-] item 1\n    body\n    1. [X] item 2\n       body\n    2. [ ] item 3\n       body\n       1. [ ] \n  - [ ] item 5\n\n  - [X] item 6\n* G\n
+doc * H\n1. [X] item 0\n2) item 1\n3)  item 2\n2. item 3\n   1. item 4\n      -\n   5) [X] item 6\nafter\n
+at 69
+tab 1 67 - * H\n1. [X] item 0\n2. item 1\n3. item 2\n4. item 3\n   1. item 4\n   2. \n   3. [X] item 6\nafter\n
+tab 2 69 - * H\n1. [X] item 0\n2. item 1\n3. item 2\n4. item 3\n   1. item 4\n      - \n   2. [X] item 6\nafter\n
+tab 3 67 - * H\n1. [X] item 0\n2. item 1\n3. item 2\n4. item 3\n   1. item 4\n   2. \n   3. [X] item 6\nafter\n
+tab 4 69 - * H\n1. [X] item 0\n2. item 1\n3. item 2\n4. item 3\n   1. item 4\n      - \n   2. [X] item 6\nafter\n
+doc   1.\t[ ] item 0\n       body\n  2.\n  3) item 2\n       body\n       - item 3\nafter\n
+at 32
+tab 1 36 -   1. [ ] item 0\n       body\n     1. \n  2. item 2\n       body\n     - item 3\nafter\n
+tab 2 33 -   1. [ ] item 0\n       body\n  2. \n  3. item 2\n       body\n     - item 3\nafter\n
+tab 3 36 -   1. [ ] item 0\n       body\n     1. \n  2. item 2\n       body\n     - item 3\nafter\n
+tab 4 33 -   1. [ ] item 0\n       body\n  2. \n  3. item 2\n       body\n     - item 3\nafter\n
+doc - item 0\n+  item 1\n   body\n\n+ item 2\n  body\n-\n-  [ ] item 4\n   -  [X] item 5\n\nafter\n
+at 45
+tab 1 46 - - item 0\n- item 1\n  body\n\n- item 2\n  body\n  - \n- [X] item 4\n  - [X] item 5\n\nafter\n
+tab 2 44 - - item 0\n- item 1\n  body\n\n- item 2\n  body\n- \n- [X] item 4\n  - [X] item 5\n\nafter\n
+tab 3 46 - - item 0\n- item 1\n  body\n\n- item 2\n  body\n  - \n- [X] item 4\n  - [X] item 5\n\nafter\n
+tab 4 44 - - item 0\n- item 1\n  body\n\n- item 2\n  body\n- \n- [X] item 4\n  - [X] item 5\n\nafter\n
+doc   -\n  -  [-] item 1\n       body\n  -\titem 2\n* G\n
+at 3
+tab 1 3 ERROR_Cannot_move_item   -\n  -  [-] item 1\n       body\n  -\titem 2\n* G\n
+tab 2 3 ERROR_Cannot_move_item   -\n  -  [-] item 1\n       body\n  -\titem 2\n* G\n
+tab 3 3 ERROR_Cannot_move_item   -\n  -  [-] item 1\n       body\n  -\titem 2\n* G\n
+tab 4 3 ERROR_Cannot_move_item   -\n  -  [-] item 1\n       body\n  -\titem 2\n* G\n
+doc   1) item 0\n  2.\nafter\n
+at 16
+tab 1 20 -   1) item 0\n     1. \nafter\n
+tab 2 17 -   1) item 0\n  2) \nafter\n
+tab 3 20 -   1) item 0\n     1) \nafter\n
+tab 4 17 -   1) item 0\n  2) \nafter\n
+doc * H\n  + item 0\n  - [X] item 1\n     - item 2\n       body\n  *\t[X] item 3\n    * item 4\n    + [ ] item 5\n    + [ ]\n* G\n
+at 110
+tab 1 110 - * H\n  + item 0\n  + [X] item 1\n    - item 2\n      body\n  + [ ] item 3\n    * item 4\n    * [ ] item 5\n      + [ ]\n* G\n
+tab 2 107 - * H\n  + item 0\n  + [X] item 1\n    - item 2\n      body\n  + [ ] item 3\n    * item 4\n    * [ ] item 5\n  + [ ] \n* G\n
+tab 3 109 - * H\n  + item 0\n  + [X] item 1\n    - item 2\n      body\n  + [ ] item 3\n    * item 4\n    * [ ] item 5\n    * [ ] \n* G\n
+tab 4 111 - * H\n  + item 0\n  + [X] item 1\n    - item 2\n      body\n  + [ ] item 3\n    * item 4\n    * [ ] item 5\n      * [ ] \n* G\n
+doc -  item 0\n\n-\n- item 2\n  body\n- item 3\n  +\t[-] item 4\n\n+ [-] item 5\n
+at 12
+tab 1 14 - - item 0\n\n  - \n- item 2\n  body\n- item 3\n  + [-] item 4\n\n- [-] item 5\n
+tab 2 12 - - item 0\n\n- \n- item 2\n  body\n- item 3\n  + [-] item 4\n\n- [-] item 5\n
+tab 3 14 - - item 0\n\n  - \n- item 2\n  body\n- item 3\n  + [-] item 4\n\n- [-] item 5\n
+tab 4 12 - - item 0\n\n- \n- item 2\n  body\n- item 3\n  + [-] item 4\n\n- [-] item 5\n
+doc * H\n-  [-] item 0\n   body\n+ item 1\n- item 2\n-  [ ] item 3\n    body\n-\n
+at 68
+tab 1 67 - * H\n- [-] item 0\n  body\n- item 1\n- item 2\n- [ ] item 3\n   body\n  - \n
+tab 2 65 - * H\n- [-] item 0\n  body\n- item 1\n- item 2\n- [ ] item 3\n   body\n- \n
+tab 3 67 - * H\n- [-] item 0\n  body\n- item 1\n- item 2\n- [ ] item 3\n   body\n  - \n
+tab 4 65 - * H\n- [-] item 0\n  body\n- item 1\n- item 2\n- [ ] item 3\n   body\n- \n
+doc * H\n  -\n  - item 1\n  -\titem 2\n      +  item 3\n         body\n  *  item 4\n     body\n     -\titem 5\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  -\n  - item 1\n  -\titem 2\n      +  item 3\n         body\n  *  item 4\n     body\n     -\titem 5\n
+tab 2 7 ERROR_Cannot_move_item * H\n  -\n  - item 1\n  -\titem 2\n      +  item 3\n         body\n  *  item 4\n     body\n     -\titem 5\n
+tab 3 7 ERROR_Cannot_move_item * H\n  -\n  - item 1\n  -\titem 2\n      +  item 3\n         body\n  *  item 4\n     body\n     -\titem 5\n
+tab 4 7 ERROR_Cannot_move_item * H\n  -\n  - item 1\n  -\titem 2\n      +  item 3\n         body\n  *  item 4\n     body\n     -\titem 5\n
+doc * H\n+ [-] item 0\n\n  1)\titem 1\n     body\n  2.\n  3) [@4] [X] item 3\n     body\nafter\n
+at 44
+tab 1 48 - * H\n+ [X] item 0\n\n  1) item 1\n     body\n     1. \n  4) [@4] [X] item 3\n     body\nafter\n
+tab 2 45 - * H\n+ [X] item 0\n\n  1) item 1\n     body\n  2) \n  4) [@4] [X] item 3\n     body\nafter\n
+tab 3 48 - * H\n+ [X] item 0\n\n  1) item 1\n     body\n     1) \n  4) [@4] [X] item 3\n     body\nafter\n
+tab 4 45 - * H\n+ [X] item 0\n\n  1) item 1\n     body\n  2) \n  4) [@4] [X] item 3\n     body\nafter\n
+doc   - [X] item 0\n    *\t[ ] item 1\n    * [ ] item 2\n       1)\n       2. item 4\n            * item 5\n
+at 58
+tab 1 58 ERROR_Cannot_move_item   - [X] item 0\n    *\t[ ] item 1\n    * [ ] item 2\n       1)\n       2. item 4\n            * item 5\n
+tab 2 58 ERROR_Cannot_move_item   - [X] item 0\n    *\t[ ] item 1\n    * [ ] item 2\n       1)\n       2. item 4\n            * item 5\n
+tab 3 58 ERROR_Cannot_move_item   - [X] item 0\n    *\t[ ] item 1\n    * [ ] item 2\n       1)\n       2. item 4\n            * item 5\n
+tab 4 58 ERROR_Cannot_move_item   - [X] item 0\n    *\t[ ] item 1\n    * [ ] item 2\n       1)\n       2. item 4\n            * item 5\n
+doc * H\n  - item 0\n    1. [@4]\n
+at 26
+tab 1 23 - * H\n  - item 0\n  - [@4]\n
+tab 2 27 - * H\n  - item 0\n    4. [@4] \n
+tab 3 24 - * H\n  - item 0\n  - [@4] \n
+tab 4 27 - * H\n  - item 0\n    4. [@4] \n
+doc * H\n+\t[X] item 0\n  + item 1\n    +\n    - item 3\nafter\n
+at 33
+tab 1 33 ERROR_Cannot_move_item * H\n+\t[X] item 0\n  + item 1\n    +\n    - item 3\nafter\n
+tab 2 33 ERROR_Cannot_move_item * H\n+\t[X] item 0\n  + item 1\n    +\n    - item 3\nafter\n
+tab 3 33 ERROR_Cannot_move_item * H\n+\t[X] item 0\n  + item 1\n    +\n    - item 3\nafter\n
+tab 4 33 ERROR_Cannot_move_item * H\n+\t[X] item 0\n  + item 1\n    +\n    - item 3\nafter\n
+doc * H\n4)  [X] item 0\n\n2. [ ]\n3. [X] item 2\n* G\n
+at 26
+tab 1 28 - * H\n1) [ ] item 0\n\n   1. [ ]\n2) [X] item 2\n* G\n
+tab 2 26 - * H\n1) [ ] item 0\n\n2) [ ] \n3) [X] item 2\n* G\n
+tab 3 29 - * H\n1) [ ] item 0\n\n   1) [ ] \n2) [X] item 2\n* G\n
+tab 4 26 - * H\n1) [ ] item 0\n\n2) [ ] \n3) [X] item 2\n* G\n
+doc * H\n-\n+ [X] item 1\n- item 2\n    body\n\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n- item 2\n    body\n\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n- item 2\n    body\n\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n- item 2\n    body\n\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n- item 2\n    body\n\n
+doc * H\n+ [ ]\n- item 1\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n
+tab 2 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n
+tab 3 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n
+tab 4 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n
+doc * H\n+ item 0\n-  item 1\n+ item 2\n- [ ]\n-\titem 4\n   body\n\n   -  item 5\nafter\n
+at 37
+tab 1 38 - * H\n+ item 0\n+ item 1\n+ item 2\n  - [ ]\n+ item 4\n   body\n\n  - item 5\nafter\n
+tab 2 37 - * H\n+ item 0\n+ item 1\n+ item 2\n+ [ ] \n+ item 4\n   body\n\n  - item 5\nafter\n
+tab 3 39 - * H\n+ item 0\n+ item 1\n+ item 2\n  + [ ] \n+ item 4\n   body\n\n  - item 5\nafter\n
+tab 4 37 - * H\n+ item 0\n+ item 1\n+ item 2\n+ [ ] \n+ item 4\n   body\n\n  - item 5\nafter\n
+doc * H\n  * [ ] item 0\n  -\n  - item 2\n\n    1. [X] item 3\n* G\n
+at 22
+tab 1 25 - * H\n  * [ ] item 0\n    - \n  * item 2\n\n    1. [X] item 3\n* G\n
+tab 2 23 - * H\n  * [ ] item 0\n  * \n  * item 2\n\n    1. [X] item 3\n* G\n
+tab 3 25 - * H\n  * [ ] item 0\n    * \n  * item 2\n\n    1. [X] item 3\n* G\n
+tab 4 23 - * H\n  * [ ] item 0\n  * \n  * item 2\n\n    1. [X] item 3\n* G\n
+doc 1)\t[@4] item 0\n\n3.\t[-] item 1\n     -\n     + item 3\n       body\n3.  [ ] item 4\n     body\n
+at 36
+tab 1 36 ERROR_Cannot_move_item 1)\t[@4] item 0\n\n3.\t[-] item 1\n     -\n     + item 3\n       body\n3.  [ ] item 4\n     body\n
+tab 2 36 ERROR_Cannot_move_item 1)\t[@4] item 0\n\n3.\t[-] item 1\n     -\n     + item 3\n       body\n3.  [ ] item 4\n     body\n
+tab 3 36 ERROR_Cannot_move_item 1)\t[@4] item 0\n\n3.\t[-] item 1\n     -\n     + item 3\n       body\n3.  [ ] item 4\n     body\n
+tab 4 36 ERROR_Cannot_move_item 1)\t[@4] item 0\n\n3.\t[-] item 1\n     -\n     + item 3\n       body\n3.  [ ] item 4\n     body\n
+doc * H\n+ item 0\n+\t[X] item 1\n  body\n  - item 2\n    body\n    -\t[ ] item 3\n  + [ ]\n+ item 5\n* G\n
+at 77
+tab 1 79 - * H\n+ item 0\n+ [X] item 1\n  body\n  - item 2\n    body\n    - [ ] item 3\n    - [ ]\n+ item 5\n* G\n
+tab 2 81 - * H\n+ item 0\n+ [X] item 1\n  body\n  - item 2\n    body\n    - [ ] item 3\n      - [ ]\n+ item 5\n* G\n
+tab 3 76 - * H\n+ item 0\n+ [X] item 1\n  body\n  - item 2\n    body\n    - [ ] item 3\n+ [ ] \n+ item 5\n* G\n
+tab 4 78 - * H\n+ item 0\n+ [ ] item 1\n  body\n  - item 2\n    body\n    - [ ] item 3\n  - [ ] \n+ item 5\n* G\n
+doc 1. [ ] item 0\n     body\n2. [ ]\n3. item 2\n    body\n\n4. [X] item 3\n   -  item 4\n      2.  item 5\n\n      2. item 6\n\nafter\n
+at 30
+tab 1 33 - 1. [ ] item 0\n     body\n   1. [ ]\n2. item 2\n    body\n\n3. [X] item 3\n   - item 4\n     1. item 5\n\n     2. item 6\n\nafter\n
+tab 2 31 - 1. [ ] item 0\n     body\n2. [ ] \n3. item 2\n    body\n\n4. [X] item 3\n   - item 4\n     1. item 5\n\n     2. item 6\n\nafter\n
+tab 3 34 - 1. [ ] item 0\n     body\n   1. [ ] \n2. item 2\n    body\n\n3. [X] item 3\n   - item 4\n     1. item 5\n\n     2. item 6\n\nafter\n
+tab 4 31 - 1. [ ] item 0\n     body\n2. [ ] \n3. item 2\n    body\n\n4. [X] item 3\n   - item 4\n     1. item 5\n\n     2. item 6\n\nafter\n
+doc -  item 0\n\n- [ ]\n* G\n
+at 16
+tab 1 17 - - item 0\n\n  - [ ]\n* G\n
+tab 2 16 - - item 0\n\n- [ ] \n* G\n
+tab 3 18 - - item 0\n\n  - [ ] \n* G\n
+tab 4 16 - - item 0\n\n- [ ] \n* G\n
+doc * H\n- item 0\n+ item 1\n    +\n- item 3\n
+at 27
+tab 1 24 - * H\n- item 0\n- item 1\n- \n- item 3\n
+tab 2 26 - * H\n- item 0\n- item 1\n  + \n- item 3\n
+tab 3 24 - * H\n- item 0\n- item 1\n- \n- item 3\n
+tab 4 26 - * H\n- item 0\n- item 1\n  + \n- item 3\n
+doc   1.\n  2. item 1\n      body\n* G\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   1.\n  2. item 1\n      body\n* G\n
+tab 2 4 ERROR_Cannot_move_item   1.\n  2. item 1\n      body\n* G\n
+tab 3 4 ERROR_Cannot_move_item   1.\n  2. item 1\n      body\n* G\n
+tab 4 4 ERROR_Cannot_move_item   1.\n  2. item 1\n      body\n* G\n
+doc * H\n1) item 0\n2. item 1\n   - [X] item 2\n\n     *\titem 3\n     * [ ]\n     - item 5\n         + [-] item 6\n* G\n
+at 65
+tab 1 67 - * H\n1) item 0\n2) item 1\n   - [X] item 2\n\n     * item 3\n       * [ ]\n     * item 5\n       + [-] item 6\n* G\n
+tab 2 66 - * H\n1) item 0\n2) item 1\n   - [ ] item 2\n\n     * item 3\n     * [ ] \n     * item 5\n       + [-] item 6\n* G\n
+tab 3 68 - * H\n1) item 0\n2) item 1\n   - [ ] item 2\n\n     * item 3\n       * [ ] \n     * item 5\n       + [-] item 6\n* G\n
+tab 4 66 - * H\n1) item 0\n2) item 1\n   - [ ] item 2\n\n     * item 3\n     * [ ] \n     * item 5\n       + [-] item 6\n* G\n
+doc * H\n  + item 0\n    body\n    *\titem 1\n      body\n      -\n
+at 55
+tab 1 54 - * H\n  + item 0\n    body\n    * item 1\n      body\n    * \n
+tab 2 52 - * H\n  + item 0\n    body\n    * item 1\n      body\n  + \n
+tab 3 56 - * H\n  + item 0\n    body\n    * item 1\n      body\n      - \n
+tab 4 54 - * H\n  + item 0\n    body\n    * item 1\n      body\n    * \n
+doc * H\n1. [ ] item 0\n   - [ ] item 1\n2. [-] item 2\n   body\n3) [ ]\n4. item 4\n
+at 62
+tab 1 65 - * H\n1. [ ] item 0\n   - [ ] item 1\n2. [ ] item 2\n   body\n   1) [ ]\n3. item 4\n
+tab 2 63 - * H\n1. [ ] item 0\n   - [ ] item 1\n2. [ ] item 2\n   body\n3. [ ] \n4. item 4\n
+tab 3 66 - * H\n1. [ ] item 0\n   - [ ] item 1\n2. [ ] item 2\n   body\n   1. [ ] \n3. item 4\n
+tab 4 63 - * H\n1. [ ] item 0\n   - [ ] item 1\n2. [ ] item 2\n   body\n3. [ ] \n4. item 4\n
+doc * H\n  * item 0\n     1)\t[@4] [-] item 1\n\n     2. item 2\n     3.\n  -  item 4\n     body\n\n  -\titem 5\nafter\n
+at 62
+tab 1 63 - * H\n  * item 0\n    4) [@4] [-] item 1\n\n    5) item 2\n       1. \n  * item 4\n    body\n\n  * item 5\nafter\n
+tab 2 60 - * H\n  * item 0\n    4) [@4] [-] item 1\n\n    5) item 2\n    6) \n  * item 4\n    body\n\n  * item 5\nafter\n
+tab 3 57 - * H\n  * item 0\n    4) [@4] [-] item 1\n\n    5) item 2\n  * \n  * item 4\n    body\n\n  * item 5\nafter\n
+tab 4 63 - * H\n  * item 0\n    4) [@4] [-] item 1\n\n    5) item 2\n       1. \n  * item 4\n    body\n\n  * item 5\nafter\n
+doc -  item 0\n\n   1.  [X] item 1\n   2)\n   3)  item 3\n       body\n       1. [ ] item 4\n          body\n          -  item 5\nafter\n
+at 34
+tab 1 34 - - item 0\n\n  1. [X] item 1\n     1) \n  2. item 3\n     body\n     1. [ ] item 4\n        body\n\t- item 5\nafter\n
+tab 2 31 - - item 0\n\n  1. [X] item 1\n  2. \n  3. item 3\n     body\n     1. [ ] item 4\n        body\n\t- item 5\nafter\n
+tab 3 34 - - item 0\n\n  1. [X] item 1\n     1) \n  2. item 3\n     body\n     1. [ ] item 4\n        body\n\t- item 5\nafter\n
+tab 4 31 - - item 0\n\n  1. [X] item 1\n  2. \n  3. item 3\n     body\n     1. [ ] item 4\n        body\n\t- item 5\nafter\n
+doc 1. [@4] item 0\n   1. item 1\n      - item 2\n\n        - [ ]\n* G\n
+at 57
+tab 1 55 - 4. [@4] item 0\n   1. item 1\n      - item 2\n\n      - [ ]\n* G\n
+tab 2 53 - 4. [@4] item 0\n   1. item 1\n      - item 2\n\n   2. [ ]\n* G\n
+tab 3 50 - 4. [@4] item 0\n   1. item 1\n      - item 2\n\n5. [ ]\n* G\n
+tab 4 51 - 4. [@4] item 0\n   1. item 1\n      - item 2\n\n\t- [ ] \n* G\n
+doc * H\n  +\t[ ] item 0\n  *\n  - [X] item 2\n  - item 3\n\n
+at 22
+tab 1 25 - * H\n  + [ ] item 0\n    * \n  + [X] item 2\n  + item 3\n\n
+tab 2 23 - * H\n  + [ ] item 0\n  + \n  + [X] item 2\n  + item 3\n\n
+tab 3 25 - * H\n  + [ ] item 0\n    + \n  + [X] item 2\n  + item 3\n\n
+tab 4 23 - * H\n  + [ ] item 0\n  + \n  + [X] item 2\n  + item 3\n\n
+doc 1. item 0\n   body\n2.  [-] item 1\n3.\n4. [X] item 3\n     body\n\n     - item 4\n        body\n
+at 35
+tab 1 38 - 1. item 0\n   body\n2. [-] item 1\n   1. \n3. [X] item 3\n     body\n\n   - item 4\n      body\n
+tab 2 35 - 1. item 0\n   body\n2. [-] item 1\n3. \n4. [X] item 3\n     body\n\n   - item 4\n      body\n
+tab 3 38 - 1. item 0\n   body\n2. [-] item 1\n   1. \n3. [X] item 3\n     body\n\n   - item 4\n      body\n
+tab 4 35 - 1. item 0\n   body\n2. [-] item 1\n3. \n4. [X] item 3\n     body\n\n   - item 4\n      body\n
+doc * H\n  *\n  - [-] item 1\n    body\n  +  item 2\n       body\n  * [X] item 3\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  *\n  - [-] item 1\n    body\n  +  item 2\n       body\n  * [X] item 3\n
+tab 2 7 ERROR_Cannot_move_item * H\n  *\n  - [-] item 1\n    body\n  +  item 2\n       body\n  * [X] item 3\n
+tab 3 7 ERROR_Cannot_move_item * H\n  *\n  - [-] item 1\n    body\n  +  item 2\n       body\n  * [X] item 3\n
+tab 4 7 ERROR_Cannot_move_item * H\n  *\n  - [-] item 1\n    body\n  +  item 2\n       body\n  * [X] item 3\n
+doc * H\n1) item 0\n   4) [ ] item 1\n       body\n\n       +\n   2) [X] item 3\nafter\n
+at 52
+tab 1 50 - * H\n1) item 0\n   1) [ ] item 1\n       body\n\n   2) \n   3) [X] item 3\nafter\n
+tab 2 52 - * H\n1) item 0\n   1) [ ] item 1\n       body\n\n      + \n   2) [X] item 3\nafter\n
+tab 3 50 - * H\n1) item 0\n   1) [ ] item 1\n       body\n\n   2) \n   3) [X] item 3\nafter\n
+tab 4 52 - * H\n1) item 0\n   1) [ ] item 1\n       body\n\n      + \n   2) [X] item 3\nafter\n
+doc * H\n+ item 0\n  body\n  -\t[ ] item 1\n    body\n    1.\n  - item 3\n-  item 4\n   body\nafter\n
+at 50
+tab 1 48 - * H\n+ item 0\n  body\n  - [ ] item 1\n    body\n  - \n  - item 3\n+ item 4\n  body\nafter\n
+tab 2 51 - * H\n+ item 0\n  body\n  - [ ] item 1\n    body\n    1. \n  - item 3\n+ item 4\n  body\nafter\n
+tab 3 48 - * H\n+ item 0\n  body\n  - [ ] item 1\n    body\n  - \n  - item 3\n+ item 4\n  body\nafter\n
+tab 4 51 - * H\n+ item 0\n  body\n  - [ ] item 1\n    body\n    1. \n  - item 3\n+ item 4\n  body\nafter\n
+doc * H\n1) [@4] item 0\n     - [-] item 1\n     -\t[-] item 2\n       * item 3\n         - [ ]\n         + [X] item 5\n* G\n
+at 85
+tab 1 85 ERROR_Cannot_move_item * H\n1) [@4] item 0\n     - [-] item 1\n     -\t[-] item 2\n       * item 3\n         - [ ]\n         + [X] item 5\n* G\n
+tab 2 85 ERROR_Cannot_move_item * H\n1) [@4] item 0\n     - [-] item 1\n     -\t[-] item 2\n       * item 3\n         - [ ]\n         + [X] item 5\n* G\n
+tab 3 85 ERROR_Cannot_move_item * H\n1) [@4] item 0\n     - [-] item 1\n     -\t[-] item 2\n       * item 3\n         - [ ]\n         + [X] item 5\n* G\n
+tab 4 85 ERROR_Cannot_move_item * H\n1) [@4] item 0\n     - [-] item 1\n     -\t[-] item 2\n       * item 3\n         - [ ]\n         + [X] item 5\n* G\n
+doc -\n+  [X] item 1\n-  item 2\n* G\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n+  [X] item 1\n-  item 2\n* G\n
+tab 2 1 ERROR_Cannot_move_item -\n+  [X] item 1\n-  item 2\n* G\n
+tab 3 1 ERROR_Cannot_move_item -\n+  [X] item 1\n-  item 2\n* G\n
+tab 4 1 ERROR_Cannot_move_item -\n+  [X] item 1\n-  item 2\n* G\n
+doc * H\n- item 0\n\n  -\n  -\titem 2\n- item 3\n
+at 17
+tab 1 17 ERROR_Cannot_move_item * H\n- item 0\n\n  -\n  -\titem 2\n- item 3\n
+tab 2 17 ERROR_Cannot_move_item * H\n- item 0\n\n  -\n  -\titem 2\n- item 3\n
+tab 3 17 ERROR_Cannot_move_item * H\n- item 0\n\n  -\n  -\titem 2\n- item 3\n
+tab 4 17 ERROR_Cannot_move_item * H\n- item 0\n\n  -\n  -\titem 2\n- item 3\n
+doc * H\n-\t[ ] item 0\n+ item 1\n  body\n  - item 2\n     *\n     -\titem 4\n        body\n* G\n
+at 50
+tab 1 50 ERROR_Cannot_move_item * H\n-\t[ ] item 0\n+ item 1\n  body\n  - item 2\n     *\n     -\titem 4\n        body\n* G\n
+tab 2 50 ERROR_Cannot_move_item * H\n-\t[ ] item 0\n+ item 1\n  body\n  - item 2\n     *\n     -\titem 4\n        body\n* G\n
+tab 3 50 ERROR_Cannot_move_item * H\n-\t[ ] item 0\n+ item 1\n  body\n  - item 2\n     *\n     -\titem 4\n        body\n* G\n
+tab 4 50 ERROR_Cannot_move_item * H\n-\t[ ] item 0\n+ item 1\n  body\n  - item 2\n     *\n     -\titem 4\n        body\n* G\n
+doc * H\n  1.\t[-] item 0\n       body\n       *  [X] item 1\n       -\n  2.\titem 3\n      body\n      -\t[X] item 4\n  3) [ ] item 5\n  4. [X] item 6\n* G\n
+at 61
+tab 1 59 - * H\n  1. [X] item 0\n       body\n     * [X] item 1\n       - \n  2. item 3\n      body\n     - [X] item 4\n  3. [ ] item 5\n  4. [X] item 6\n* G\n
+tab 2 59 - * H\n  1. [X] item 0\n       body\n     * [X] item 1\n       - \n  2. item 3\n      body\n     - [X] item 4\n  3. [ ] item 5\n  4. [X] item 6\n* G\n
+tab 3 57 - * H\n  1. [X] item 0\n       body\n     * [X] item 1\n     * \n  2. item 3\n      body\n     - [X] item 4\n  3. [ ] item 5\n  4. [X] item 6\n* G\n
+tab 4 55 - * H\n  1. [X] item 0\n       body\n     * [X] item 1\n  2. \n  3. item 3\n      body\n     - [X] item 4\n  4. [ ] item 5\n  5. [X] item 6\n* G\n
+doc * H\n+  [-] item 0\n   -  [-] item 1\n      body\n      - [X] item 2\n        body\n        + [X] item 3\n        + [ ]\nafter\n
+at 112
+tab 1 101 - * H\n+ [ ] item 0\n  - [ ] item 1\n    body\n    - [ ] item 2\n      body\n      + [ ] item 3\n        + [ ]\nafter\n
+tab 2 95 - * H\n+ [ ] item 0\n  - [ ] item 1\n    body\n    - [ ] item 2\n      body\n      + [ ] item 3\n\t+ [ ] \nafter\n
+tab 3 100 - * H\n+ [ ] item 0\n  - [ ] item 1\n    body\n    - [ ] item 2\n      body\n      + [ ] item 3\n      + [ ] \nafter\n
+tab 4 98 - * H\n+ [ ] item 0\n  - [ ] item 1\n    body\n    - [ ] item 2\n      body\n      + [ ] item 3\n    - [ ] \nafter\n
+doc -\titem 0\n  body\n- item 1\n  +\t[X] item 2\n    + [ ]\n    - [ ] item 4\n\nafter\n
+at 49
+tab 1 49 ERROR_Cannot_move_item -\titem 0\n  body\n- item 1\n  +\t[X] item 2\n    + [ ]\n    - [ ] item 4\n\nafter\n
+tab 2 49 ERROR_Cannot_move_item -\titem 0\n  body\n- item 1\n  +\t[X] item 2\n    + [ ]\n    - [ ] item 4\n\nafter\n
+tab 3 49 ERROR_Cannot_move_item -\titem 0\n  body\n- item 1\n  +\t[X] item 2\n    + [ ]\n    - [ ] item 4\n\nafter\n
+tab 4 49 ERROR_Cannot_move_item -\titem 0\n  body\n- item 1\n  +\t[X] item 2\n    + [ ]\n    - [ ] item 4\n\nafter\n
+doc   1) item 0\n     body\n  2) [-] item 1\n  3. [ ] item 2\n     * item 3\n     *\n* G\n
+at 74
+tab 1 77 -   1) item 0\n     body\n  2) [-] item 1\n  3) [ ] item 2\n     * item 3\n       * \n* G\n
+tab 2 73 -   1) item 0\n     body\n  2) [-] item 1\n  3) [ ] item 2\n     * item 3\n  4) \n* G\n
+tab 3 75 -   1) item 0\n     body\n  2) [-] item 1\n  3) [ ] item 2\n     * item 3\n     * \n* G\n
+tab 4 77 -   1) item 0\n     body\n  2) [-] item 1\n  3) [ ] item 2\n     * item 3\n       * \n* G\n
+doc * H\n  * item 0\n    body\n  *  item 1\n  * [-] item 2\n      1. [X] item 3\n      2) [@4]\n      3. [@4] item 5\n      6.\t[@4] item 6\nafter\n
+at 84
+tab 1 82 - * H\n  * item 0\n    body\n  * item 1\n  * [X] item 2\n    1. [X] item 3\n       4) [@4]\n    4. [@4] item 5\n    4. [@4] item 6\nafter\n
+tab 2 80 - * H\n  * item 0\n    body\n  * item 1\n  * [X] item 2\n    1. [X] item 3\n    4. [@4] \n    4. [@4] item 5\n    4. [@4] item 6\nafter\n
+tab 3 83 - * H\n  * item 0\n    body\n  * item 1\n  * [X] item 2\n    1. [X] item 3\n       4) [@4] \n    4. [@4] item 5\n    4. [@4] item 6\nafter\n
+tab 4 80 - * H\n  * item 0\n    body\n  * item 1\n  * [X] item 2\n    1. [X] item 3\n    4. [@4] \n    4. [@4] item 5\n    4. [@4] item 6\nafter\n
+doc * H\n1. item 0\n6)\nafter\n
+at 16
+tab 1 20 - * H\n1. item 0\n   1) \nafter\n
+tab 2 17 - * H\n1. item 0\n2. \nafter\n
+tab 3 20 - * H\n1. item 0\n   1. \nafter\n
+tab 4 17 - * H\n1. item 0\n2. \nafter\n
+doc * H\n5) item 0\n2)  item 1\n3. [@4] [ ]\n4. [X] item 3\n   body\n5. item 4\n* G\n
+at 36
+tab 1 38 - * H\n1) item 0\n2) item 1\n   4. [@4] [ ]\n3) [X] item 3\n   body\n4) item 4\n* G\n
+tab 2 36 - * H\n1) item 0\n2) item 1\n4) [@4] [ ] \n5) [X] item 3\n   body\n6) item 4\n* G\n
+tab 3 39 - * H\n1) item 0\n2) item 1\n   4) [@4] [ ] \n3) [X] item 3\n   body\n4) item 4\n* G\n
+tab 4 36 - * H\n1) item 0\n2) item 1\n4) [@4] [ ] \n5) [X] item 3\n   body\n6) item 4\n* G\n
+doc +  [ ] item 0\n+\t[-] item 1\n    body\n    1.\n    2.  [X] item 3\n        body\n
+at 42
+tab 1 42 ERROR_Cannot_move_item +  [ ] item 0\n+\t[-] item 1\n    body\n    1.\n    2.  [X] item 3\n        body\n
+tab 2 42 ERROR_Cannot_move_item +  [ ] item 0\n+\t[-] item 1\n    body\n    1.\n    2.  [X] item 3\n        body\n
+tab 3 42 ERROR_Cannot_move_item +  [ ] item 0\n+\t[-] item 1\n    body\n    1.\n    2.  [X] item 3\n        body\n
+tab 4 42 ERROR_Cannot_move_item +  [ ] item 0\n+\t[-] item 1\n    body\n    1.\n    2.  [X] item 3\n        body\n
+doc   4. item 0\n  2) [ ]\n  3) item 2\n      body\n  4) [-] item 3\n* G\n
+at 20
+tab 1 23 -   1. item 0\n     1) [ ]\n  2. item 2\n      body\n  3. [-] item 3\n* G\n
+tab 2 21 -   1. item 0\n  2. [ ] \n  3. item 2\n      body\n  4. [-] item 3\n* G\n
+tab 3 24 -   1. item 0\n     1. [ ] \n  2. item 2\n      body\n  3. [-] item 3\n* G\n
+tab 4 21 -   1. item 0\n  2. [ ] \n  3. item 2\n      body\n  4. [-] item 3\n* G\n
+doc * H\n-  item 0\n\n-\n- [ ] item 2\n   body\n\n   * [ ] item 3\n      1)\t[-] item 4\n\n      2.\titem 5\n         body\n* G\n
+at 16
+tab 1 18 - * H\n- item 0\n\n  - \n- [-] item 2\n   body\n\n  * [-] item 3\n    1) [-] item 4\n\n    2) item 5\n       body\n* G\n
+tab 2 16 - * H\n- item 0\n\n- \n- [-] item 2\n   body\n\n  * [-] item 3\n    1) [-] item 4\n\n    2) item 5\n       body\n* G\n
+tab 3 18 - * H\n- item 0\n\n  - \n- [-] item 2\n   body\n\n  * [-] item 3\n    1) [-] item 4\n\n    2) item 5\n       body\n* G\n
+tab 4 16 - * H\n- item 0\n\n- \n- [-] item 2\n   body\n\n  * [-] item 3\n    1) [-] item 4\n\n    2) item 5\n       body\n* G\n
+doc * H\n1) [X] item 0\n2.\n* G\n
+at 20
+tab 1 24 - * H\n1) [X] item 0\n   1. \n* G\n
+tab 2 21 - * H\n1) [X] item 0\n2) \n* G\n
+tab 3 24 - * H\n1) [X] item 0\n   1) \n* G\n
+tab 4 21 - * H\n1) [X] item 0\n2) \n* G\n
+doc 1. item 0\n2) [ ] item 1\n   - item 2\n     body\n   - [-] item 3\n     *\n   - item 5\n* G\n
+at 68
+tab 1 67 - 1. item 0\n2. [-] item 1\n   - item 2\n     body\n   - [-] item 3\n   - \n   - item 5\n* G\n
+tab 2 69 - 1. item 0\n2. [-] item 1\n   - item 2\n     body\n   - [-] item 3\n     * \n   - item 5\n* G\n
+tab 3 67 - 1. item 0\n2. [-] item 1\n   - item 2\n     body\n   - [-] item 3\n   - \n   - item 5\n* G\n
+tab 4 69 - 1. item 0\n2. [-] item 1\n   - item 2\n     body\n   - [-] item 3\n     * \n   - item 5\n* G\n
+doc * H\n- [X] item 0\n    1. item 1\n    2) [-] item 2\n    3. item 3\n       1. [@4] [X] item 4\n            body\n\n       2. [ ]\n
+at 120
+tab 1 104 - * H\n- [-] item 0\n  1. item 1\n  2. [-] item 2\n  3. item 3\n     4. [@4] [ ] item 4\n          body\n\n\t1. [ ]\n
+tab 2 109 - * H\n- [-] item 0\n  1. item 1\n  2. [-] item 2\n  3. item 3\n     4. [@4] [ ] item 4\n          body\n\n     5. [ ] \n
+tab 3 106 - * H\n- [-] item 0\n  1. item 1\n  2. [-] item 2\n  3. item 3\n     4. [@4] [ ] item 4\n          body\n\n  4. [ ] \n
+tab 4 103 - * H\n- [-] item 0\n  1. item 1\n  2. [-] item 2\n  3. item 3\n     4. [@4] [ ] item 4\n          body\n\n- [ ] \n
+doc * H\n1)\n2. [ ] item 1\n     body\n     4.\t[@4] item 2\n     2) item 3\n          - item 4\n              * [ ] item 5\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1)\n2. [ ] item 1\n     body\n     4.\t[@4] item 2\n     2) item 3\n          - item 4\n              * [ ] item 5\n
+tab 2 6 ERROR_Cannot_move_item * H\n1)\n2. [ ] item 1\n     body\n     4.\t[@4] item 2\n     2) item 3\n          - item 4\n              * [ ] item 5\n
+tab 3 6 ERROR_Cannot_move_item * H\n1)\n2. [ ] item 1\n     body\n     4.\t[@4] item 2\n     2) item 3\n          - item 4\n              * [ ] item 5\n
+tab 4 6 ERROR_Cannot_move_item * H\n1)\n2. [ ] item 1\n     body\n     4.\t[@4] item 2\n     2) item 3\n          - item 4\n              * [ ] item 5\n
+doc - item 0\n+\titem 1\n  -\t[X] item 2\n  - [ ]\n  * [X] item 4\n     body\n     - [ ] item 5\n* G\n
+at 40
+tab 1 42 - - item 0\n- item 1\n  - [ ] item 2\n    - [ ]\n  - [ ] item 4\n     body\n    - [ ] item 5\n* G\n
+tab 2 41 - - item 0\n- item 1\n  - [ ] item 2\n  - [ ] \n  - [ ] item 4\n     body\n    - [ ] item 5\n* G\n
+tab 3 43 - - item 0\n- item 1\n  - [ ] item 2\n    - [ ] \n  - [ ] item 4\n     body\n    - [ ] item 5\n* G\n
+tab 4 41 - - item 0\n- item 1\n  - [ ] item 2\n  - [ ] \n  - [ ] item 4\n     body\n    - [ ] item 5\n* G\n
+doc * H\n  1. [ ] item 0\n     1. item 1\n        body\n\n     2.\nafter\n
+at 56
+tab 1 53 - * H\n  1. [ ] item 0\n     1. item 1\n        body\n\n\t1. \nafter\n
+tab 2 54 - * H\n  1. [ ] item 0\n     1. item 1\n        body\n\n  2. \nafter\n
+tab 3 57 - * H\n  1. [ ] item 0\n     1. item 1\n        body\n\n     2. \nafter\n
+tab 4 53 - * H\n  1. [ ] item 0\n     1. item 1\n        body\n\n\t1. \nafter\n
+doc 1. [ ] item 0\n2)  item 1\n    1.\t[X] item 2\n        body\n3.\n4. [-] item 4\n
+at 58
+tab 1 59 - 1. [ ] item 0\n2. item 1\n   1. [X] item 2\n       body\n   2. \n3. [-] item 4\n
+tab 2 62 - 1. [ ] item 0\n2. item 1\n   1. [X] item 2\n       body\n      1. \n3. [-] item 4\n
+tab 3 56 - 1. [ ] item 0\n2. item 1\n   1. [X] item 2\n       body\n3. \n4. [-] item 4\n
+tab 4 59 - 1. [ ] item 0\n2. item 1\n   1. [X] item 2\n       body\n   2. \n3. [-] item 4\n
+doc * H\n1. [ ]\n2. item 1\n   body\n\n
+at 10
+tab 1 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. item 1\n   body\n\n
+tab 2 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. item 1\n   body\n\n
+tab 3 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. item 1\n   body\n\n
+tab 4 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. item 1\n   body\n\n
+doc 1. [ ] item 0\n2.\nafter\n
+at 16
+tab 1 20 - 1. [ ] item 0\n   1. \nafter\n
+tab 2 17 - 1. [ ] item 0\n2. \nafter\n
+tab 3 20 - 1. [ ] item 0\n   1. \nafter\n
+tab 4 17 - 1. [ ] item 0\n2. \nafter\n
+doc * H\n+ item 0\n  body\n- [ ]\n+  [-] item 2\n   1) [@4] [X] item 3\n      - [X] item 4\n      + item 5\n         body\n\n         - item 6\n
+at 25
+tab 1 27 - * H\n+ item 0\n  body\n  - [ ]\n+ [X] item 2\n  4) [@4] [X] item 3\n     - [X] item 4\n     - item 5\n        body\n\n       - item 6\n
+tab 2 26 - * H\n+ item 0\n  body\n+ [ ] \n+ [X] item 2\n  4) [@4] [X] item 3\n     - [X] item 4\n     - item 5\n        body\n\n       - item 6\n
+tab 3 28 - * H\n+ item 0\n  body\n  + [ ] \n+ [X] item 2\n  4) [@4] [X] item 3\n     - [X] item 4\n     - item 5\n        body\n\n       - item 6\n
+tab 4 26 - * H\n+ item 0\n  body\n+ [ ] \n+ [X] item 2\n  4) [@4] [X] item 3\n     - [X] item 4\n     - item 5\n        body\n\n       - item 6\n
+doc -\n- [-] item 1\n   3. [-] item 2\n      body\n-\titem 3\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n- [-] item 1\n   3. [-] item 2\n      body\n-\titem 3\n
+tab 2 1 ERROR_Cannot_move_item -\n- [-] item 1\n   3. [-] item 2\n      body\n-\titem 3\n
+tab 3 1 ERROR_Cannot_move_item -\n- [-] item 1\n   3. [-] item 2\n      body\n-\titem 3\n
+tab 4 1 ERROR_Cannot_move_item -\n- [-] item 1\n   3. [-] item 2\n      body\n-\titem 3\n
+doc * H\n  1.\t[X] item 0\n     + item 1\n     * [-] item 2\n       -\n
+at 60
+tab 1 59 - * H\n  1. [-] item 0\n     + item 1\n     + [-] item 2\n     + \n
+tab 2 57 - * H\n  1. [-] item 0\n     + item 1\n     + [-] item 2\n  2. \n
+tab 3 61 - * H\n  1. [-] item 0\n     + item 1\n     + [-] item 2\n       - \n
+tab 4 59 - * H\n  1. [-] item 0\n     + item 1\n     + [-] item 2\n     + \n
+doc - [ ]\n-  [ ] item 1\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item - [ ]\n-  [ ] item 1\n* G\n
+tab 2 5 ERROR_Cannot_move_item - [ ]\n-  [ ] item 1\n* G\n
+tab 3 5 ERROR_Cannot_move_item - [ ]\n-  [ ] item 1\n* G\n
+tab 4 5 ERROR_Cannot_move_item - [ ]\n-  [ ] item 1\n* G\n
+doc * H\n  5. [@4]\n  2. item 1\n       body\n  3.\titem 2\nafter\n
+at 13
+tab 1 13 ERROR_Cannot_move_item * H\n  5. [@4]\n  2. item 1\n       body\n  3.\titem 2\nafter\n
+tab 2 13 ERROR_Cannot_move_item * H\n  5. [@4]\n  2. item 1\n       body\n  3.\titem 2\nafter\n
+tab 3 13 ERROR_Cannot_move_item * H\n  5. [@4]\n  2. item 1\n       body\n  3.\titem 2\nafter\n
+tab 4 13 ERROR_Cannot_move_item * H\n  5. [@4]\n  2. item 1\n       body\n  3.\titem 2\nafter\n
+doc * H\n- item 0\n  1) [ ] item 1\n     * [ ]\n     -  item 3\n        -  [ ] item 4\n
+at 39
+tab 1 39 ERROR_Cannot_move_item * H\n- item 0\n  1) [ ] item 1\n     * [ ]\n     -  item 3\n        -  [ ] item 4\n
+tab 2 39 ERROR_Cannot_move_item * H\n- item 0\n  1) [ ] item 1\n     * [ ]\n     -  item 3\n        -  [ ] item 4\n
+tab 3 39 ERROR_Cannot_move_item * H\n- item 0\n  1) [ ] item 1\n     * [ ]\n     -  item 3\n        -  [ ] item 4\n
+tab 4 39 ERROR_Cannot_move_item * H\n- item 0\n  1) [ ] item 1\n     * [ ]\n     -  item 3\n        -  [ ] item 4\n
+doc * H\n+ [-] item 0\n  body\n  1) [-] item 1\n- item 2\n+\titem 3\n    1.  [ ] item 4\n        body\n    2.  [@4] [X] item 5\n+\nafter\n
+at 115
+tab 1 110 - * H\n+ [-] item 0\n  body\n  1) [-] item 1\n+ item 2\n+ item 3\n  1. [ ] item 4\n     body\n  4. [@4] [X] item 5\n  5. \nafter\n
+tab 2 113 - * H\n+ [-] item 0\n  body\n  1) [-] item 1\n+ item 2\n+ item 3\n  1. [ ] item 4\n     body\n  4. [@4] [X] item 5\n     1. \nafter\n
+tab 3 107 - * H\n+ [-] item 0\n  body\n  1) [-] item 1\n+ item 2\n+ item 3\n  1. [ ] item 4\n     body\n  4. [@4] [X] item 5\n+ \nafter\n
+tab 4 110 - * H\n+ [-] item 0\n  body\n  1) [-] item 1\n+ item 2\n+ item 3\n  1. [ ] item 4\n     body\n  4. [@4] [X] item 5\n  5. \nafter\n
+doc * H\n- item 0\n  - [-] item 1\n  + item 2\n    *\n  * item 4\nafter\n
+at 44
+tab 1 43 - * H\n- item 0\n  - [-] item 1\n  - item 2\n  - \n  - item 4\nafter\n
+tab 2 45 - * H\n- item 0\n  - [-] item 1\n  - item 2\n    * \n  - item 4\nafter\n
+tab 3 43 - * H\n- item 0\n  - [-] item 1\n  - item 2\n  - \n  - item 4\nafter\n
+tab 4 45 - * H\n- item 0\n  - [-] item 1\n  - item 2\n    * \n  - item 4\nafter\n
+doc * H\n- item 0\n  -\n  - [X] item 2\n* G\n
+at 16
+tab 1 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  - [X] item 2\n* G\n
+tab 2 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  - [X] item 2\n* G\n
+tab 3 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  - [X] item 2\n* G\n
+tab 4 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  - [X] item 2\n* G\n
+doc + [ ]\n-  [X] item 1\n- [X] item 2\n    body\n    1)\titem 3\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item + [ ]\n-  [X] item 1\n- [X] item 2\n    body\n    1)\titem 3\nafter\n
+tab 2 5 ERROR_Cannot_move_item + [ ]\n-  [X] item 1\n- [X] item 2\n    body\n    1)\titem 3\nafter\n
+tab 3 5 ERROR_Cannot_move_item + [ ]\n-  [X] item 1\n- [X] item 2\n    body\n    1)\titem 3\nafter\n
+tab 4 5 ERROR_Cannot_move_item + [ ]\n-  [X] item 1\n- [X] item 2\n    body\n    1)\titem 3\nafter\n
+doc -\t[-] item 0\n  *\t[-] item 1\n     -\titem 2\n     * [-] item 3\n       + item 4\n       +\titem 5\n           body\n       +\n* G\n
+at 116
+tab 1 106 - - [-] item 0\n  * [-] item 1\n    - item 2\n    - [-] item 3\n      + item 4\n      + item 5\n          body\n\t+ \n* G\n
+tab 2 111 - - [-] item 0\n  * [-] item 1\n    - item 2\n    - [-] item 3\n      + item 4\n      + item 5\n          body\n      + \n* G\n
+tab 3 109 - - [-] item 0\n  * [-] item 1\n    - item 2\n    - [-] item 3\n      + item 4\n      + item 5\n          body\n    - \n* G\n
+tab 4 107 - - [-] item 0\n  * [-] item 1\n    - item 2\n    - [-] item 3\n      + item 4\n      + item 5\n          body\n  * \n* G\n
+doc 1. [ ]\n2. [-] item 1\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item 1. [ ]\n2. [-] item 1\n* G\n
+tab 2 6 ERROR_Cannot_move_item 1. [ ]\n2. [-] item 1\n* G\n
+tab 3 6 ERROR_Cannot_move_item 1. [ ]\n2. [-] item 1\n* G\n
+tab 4 6 ERROR_Cannot_move_item 1. [ ]\n2. [-] item 1\n* G\n
+doc 1) item 0\n4. item 1\n   body\n3.\n
+at 30
+tab 1 34 - 1) item 0\n2) item 1\n   body\n   1. \n
+tab 2 31 - 1) item 0\n2) item 1\n   body\n3) \n
+tab 3 34 - 1) item 0\n2) item 1\n   body\n   1) \n
+tab 4 31 - 1) item 0\n2) item 1\n   body\n3) \n
+doc   -\n  + [X] item 1\n     * item 2\n         + item 3\n
+at 3
+tab 1 3 ERROR_Cannot_move_item   -\n  + [X] item 1\n     * item 2\n         + item 3\n
+tab 2 3 ERROR_Cannot_move_item   -\n  + [X] item 1\n     * item 2\n         + item 3\n
+tab 3 3 ERROR_Cannot_move_item   -\n  + [X] item 1\n     * item 2\n         + item 3\n
+tab 4 3 ERROR_Cannot_move_item   -\n  + [X] item 1\n     * item 2\n         + item 3\n
+doc * H\n1.  item 0\n     *\n     + [X] item 2\n
+at 21
+tab 1 21 ERROR_Cannot_move_item * H\n1.  item 0\n     *\n     + [X] item 2\n
+tab 2 21 ERROR_Cannot_move_item * H\n1.  item 0\n     *\n     + [X] item 2\n
+tab 3 21 ERROR_Cannot_move_item * H\n1.  item 0\n     *\n     + [X] item 2\n
+tab 4 21 ERROR_Cannot_move_item * H\n1.  item 0\n     *\n     + [X] item 2\n
+doc * H\n- [X] item 0\n+ [ ] item 1\n   *\n* G\n
+at 34
+tab 1 32 - * H\n- [X] item 0\n- [ ] item 1\n- \n* G\n
+tab 2 34 - * H\n- [X] item 0\n- [ ] item 1\n  * \n* G\n
+tab 3 32 - * H\n- [X] item 0\n- [ ] item 1\n- \n* G\n
+tab 4 34 - * H\n- [X] item 0\n- [ ] item 1\n  * \n* G\n
+doc * H\n  -\n  +  item 1\n* G\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  -\n  +  item 1\n* G\n
+tab 2 7 ERROR_Cannot_move_item * H\n  -\n  +  item 1\n* G\n
+tab 3 7 ERROR_Cannot_move_item * H\n  -\n  +  item 1\n* G\n
+tab 4 7 ERROR_Cannot_move_item * H\n  -\n  +  item 1\n* G\n
+doc * H\n+ item 0\n- item 1\n    1) [@4] [-] item 2\n        1)  item 3\n            body\n            *\t[X] item 4\n            -\t[-] item 5\n            +\n* G\n
+at 144
+tab 1 104 - * H\n+ item 0\n+ item 1\n  4) [@4] [-] item 2\n     1) item 3\n        body\n\t* [X] item 4\n\t* [-] item 5\n\t  + \n* G\n
+tab 2 102 - * H\n+ item 0\n+ item 1\n  4) [@4] [-] item 2\n     1) item 3\n        body\n\t* [X] item 4\n\t* [-] item 5\n\t* \n* G\n
+tab 3 107 - * H\n+ item 0\n+ item 1\n  4) [@4] [-] item 2\n     1) item 3\n        body\n\t* [X] item 4\n\t* [-] item 5\n     2) \n* G\n
+tab 4 104 - * H\n+ item 0\n+ item 1\n  4) [@4] [-] item 2\n     1) item 3\n        body\n\t* [X] item 4\n\t* [-] item 5\n  5) \n* G\n
+doc - item 0\n\n+ [ ]\n+ item 2\n+\t[-] item 3\n* G\n
+at 15
+tab 1 17 - - item 0\n\n  + [ ]\n- item 2\n- [-] item 3\n* G\n
+tab 2 16 - - item 0\n\n- [ ] \n- item 2\n- [-] item 3\n* G\n
+tab 3 18 - - item 0\n\n  - [ ] \n- item 2\n- [-] item 3\n* G\n
+tab 4 16 - - item 0\n\n- [ ] \n- item 2\n- [-] item 3\n* G\n
+doc * H\n- item 0\n- [-] item 1\n  body\n\n  5. [ ]\n
+at 42
+tab 1 39 - * H\n- item 0\n- [-] item 1\n  body\n\n- [ ]\n
+tab 2 43 - * H\n- item 0\n- [ ] item 1\n  body\n\n  1. [ ] \n
+tab 3 40 - * H\n- item 0\n- [ ] item 1\n  body\n\n- [ ] \n
+tab 4 43 - * H\n- item 0\n- [ ] item 1\n  body\n\n  1. [ ] \n
+doc * H\n- item 0\n  body\n-\n-  item 2\n\n+ item 3\nafter\n
+at 21
+tab 1 24 - * H\n- item 0\n  body\n  - \n- item 2\n\n- item 3\nafter\n
+tab 2 22 - * H\n- item 0\n  body\n- \n- item 2\n\n- item 3\nafter\n
+tab 3 24 - * H\n- item 0\n  body\n  - \n- item 2\n\n- item 3\nafter\n
+tab 4 22 - * H\n- item 0\n  body\n- \n- item 2\n\n- item 3\nafter\n
+doc + item 0\n   *\t[ ] item 1\n      body\n      1. [X] item 2\n         body\n      2)\n      3. [ ] item 4\n         * item 5\n* G\n
+at 78
+tab 1 74 - + item 0\n  * [-] item 1\n     body\n    1. [X] item 2\n       body\n       1) \n    2. [ ] item 4\n       * item 5\n* G\n
+tab 2 71 - + item 0\n  * [-] item 1\n     body\n    1. [X] item 2\n       body\n    2. \n    3. [ ] item 4\n       * item 5\n* G\n
+tab 3 74 - + item 0\n  * [-] item 1\n     body\n    1. [X] item 2\n       body\n       1) \n    2. [ ] item 4\n       * item 5\n* G\n
+tab 4 71 - + item 0\n  * [-] item 1\n     body\n    1. [X] item 2\n       body\n    2. \n    3. [ ] item 4\n       * item 5\n* G\n
+doc * H\n- [ ]\n- [ ] item 1\nafter\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+doc * H\n1.\titem 0\n   body\n2. [@4]\n3. [ ] item 2\n5. [-] item 3\n     body\n5.\t[ ] item 4\n
+at 29
+tab 1 32 - * H\n1. item 0\n   body\n   4. [@4]\n2. [ ] item 2\n3. [-] item 3\n     body\n4. [ ] item 4\n
+tab 2 30 - * H\n1. item 0\n   body\n4. [@4] \n5. [ ] item 2\n6. [-] item 3\n     body\n7. [ ] item 4\n
+tab 3 33 - * H\n1. item 0\n   body\n   4. [@4] \n2. [ ] item 2\n3. [-] item 3\n     body\n4. [ ] item 4\n
+tab 4 30 - * H\n1. item 0\n   body\n4. [@4] \n5. [ ] item 2\n6. [-] item 3\n     body\n7. [ ] item 4\n
+doc * H\n1. item 0\n   3.\n   2.\titem 2\n\n* G\n
+at 19
+tab 1 19 ERROR_Cannot_move_item * H\n1. item 0\n   3.\n   2.\titem 2\n\n* G\n
+tab 2 19 ERROR_Cannot_move_item * H\n1. item 0\n   3.\n   2.\titem 2\n\n* G\n
+tab 3 19 ERROR_Cannot_move_item * H\n1. item 0\n   3.\n   2.\titem 2\n\n* G\n
+tab 4 19 ERROR_Cannot_move_item * H\n1. item 0\n   3.\n   2.\titem 2\n\n* G\n
+doc * H\n+ item 0\n   body\n-\n- item 2\n  +\t[X] item 3\n* G\n
+at 22
+tab 1 25 - * H\n+ item 0\n   body\n  - \n+ item 2\n  + [X] item 3\n* G\n
+tab 2 23 - * H\n+ item 0\n   body\n+ \n+ item 2\n  + [X] item 3\n* G\n
+tab 3 25 - * H\n+ item 0\n   body\n  + \n+ item 2\n  + [X] item 3\n* G\n
+tab 4 23 - * H\n+ item 0\n   body\n+ \n+ item 2\n  + [X] item 3\n* G\n
+doc * H\n- item 0\n- item 1\n  - [ ]\n-\titem 3\n  *\t[ ] item 4\n* G\n
+at 29
+tab 1 27 - * H\n- item 0\n- item 1\n- [ ]\n- item 3\n  * [ ] item 4\n* G\n
+tab 2 30 - * H\n- item 0\n- item 1\n  - [ ] \n- item 3\n  * [ ] item 4\n* G\n
+tab 3 28 - * H\n- item 0\n- item 1\n- [ ] \n- item 3\n  * [ ] item 4\n* G\n
+tab 4 30 - * H\n- item 0\n- item 1\n  - [ ] \n- item 3\n  * [ ] item 4\n* G\n
+doc * H\n- [-] item 0\n\n- item 1\n    body\n    + [ ] item 2\n    +\nafter\n
+at 58
+tab 1 57 - * H\n- [-] item 0\n\n- item 1\n    body\n  + [ ] item 2\n    + \nafter\n
+tab 2 57 - * H\n- [-] item 0\n\n- item 1\n    body\n  + [ ] item 2\n    + \nafter\n
+tab 3 55 - * H\n- [-] item 0\n\n- item 1\n    body\n  + [ ] item 2\n  + \nafter\n
+tab 4 53 - * H\n- [-] item 0\n\n- item 1\n    body\n  + [ ] item 2\n- \nafter\n
+doc * H\n  *  [X] item 0\n\n     -  [-] item 1\n         body\n     *\n     - item 3\n* G\n
+at 60
+tab 1 57 - * H\n  * [-] item 0\n\n    - [-] item 1\n       body\n      * \n    - item 3\n* G\n
+tab 2 55 - * H\n  * [-] item 0\n\n    - [-] item 1\n       body\n    - \n    - item 3\n* G\n
+tab 3 57 - * H\n  * [-] item 0\n\n    - [-] item 1\n       body\n      * \n    - item 3\n* G\n
+tab 4 55 - * H\n  * [-] item 0\n\n    - [-] item 1\n       body\n    - \n    - item 3\n* G\n
+doc -  [ ] item 0\n   body\n+ item 1\n   body\n-\n
+at 40
+tab 1 41 - - [ ] item 0\n  body\n- item 1\n   body\n  - \n
+tab 2 39 - - [ ] item 0\n  body\n- item 1\n   body\n- \n
+tab 3 41 - - [ ] item 0\n  body\n- item 1\n   body\n  - \n
+tab 4 39 - - [ ] item 0\n  body\n- item 1\n   body\n- \n
+doc - item 0\n  body\n-\n* G\n
+at 17
+tab 1 20 - - item 0\n  body\n  - \n* G\n
+tab 2 18 - - item 0\n  body\n- \n* G\n
+tab 3 20 - - item 0\n  body\n  - \n* G\n
+tab 4 18 - - item 0\n  body\n- \n* G\n
+doc 2. [ ]\n2) item 1\n   body\n
+at 6
+tab 1 6 ERROR_Cannot_move_item 2. [ ]\n2) item 1\n   body\n
+tab 2 6 ERROR_Cannot_move_item 2. [ ]\n2) item 1\n   body\n
+tab 3 6 ERROR_Cannot_move_item 2. [ ]\n2) item 1\n   body\n
+tab 4 6 ERROR_Cannot_move_item 2. [ ]\n2) item 1\n   body\n
+doc   1. item 0\n     body\n     - [ ]\n  2. [ ] item 2\n      body\n  3. [X] item 3\n  4.  [-] item 4\n        body\nafter\n
+at 32
+tab 1 30 -   1. item 0\n     body\n  2. [ ]\n  3. [ ] item 2\n      body\n  4. [X] item 3\n  5. [-] item 4\n       body\nafter\n
+tab 2 33 -   1. item 0\n     body\n     - [ ] \n  2. [ ] item 2\n      body\n  3. [X] item 3\n  4. [-] item 4\n       body\nafter\n
+tab 3 31 -   1. item 0\n     body\n  2. [ ] \n  3. [ ] item 2\n      body\n  4. [X] item 3\n  5. [-] item 4\n       body\nafter\n
+tab 4 33 -   1. item 0\n     body\n     - [ ] \n  2. [ ] item 2\n      body\n  3. [X] item 3\n  4. [-] item 4\n       body\nafter\n
+doc - item 0\n+\titem 1\n+ [ ]\n- item 3\n   body\n- [-] item 4\n    body\n    - [ ] item 5\n* G\n
+at 23
+tab 1 25 - - item 0\n- item 1\n  + [ ]\n- item 3\n   body\n- [ ] item 4\n    body\n  - [ ] item 5\n* G\n
+tab 2 24 - - item 0\n- item 1\n- [ ] \n- item 3\n   body\n- [ ] item 4\n    body\n  - [ ] item 5\n* G\n
+tab 3 26 - - item 0\n- item 1\n  - [ ] \n- item 3\n   body\n- [ ] item 4\n    body\n  - [ ] item 5\n* G\n
+tab 4 24 - - item 0\n- item 1\n- [ ] \n- item 3\n   body\n- [ ] item 4\n    body\n  - [ ] item 5\n* G\n
+doc * H\n-\t[X] item 0\n   -\n   - [ ] item 2\n   + item 3\n   - [ ] item 4\n   - [-] item 5\n* G\n
+at 21
+tab 1 21 ERROR_Cannot_move_item * H\n-\t[X] item 0\n   -\n   - [ ] item 2\n   + item 3\n   - [ ] item 4\n   - [-] item 5\n* G\n
+tab 2 21 ERROR_Cannot_move_item * H\n-\t[X] item 0\n   -\n   - [ ] item 2\n   + item 3\n   - [ ] item 4\n   - [-] item 5\n* G\n
+tab 3 21 ERROR_Cannot_move_item * H\n-\t[X] item 0\n   -\n   - [ ] item 2\n   + item 3\n   - [ ] item 4\n   - [-] item 5\n* G\n
+tab 4 21 ERROR_Cannot_move_item * H\n-\t[X] item 0\n   -\n   - [ ] item 2\n   + item 3\n   - [ ] item 4\n   - [-] item 5\n* G\n
+doc - [ ]\n- item 1\n-\titem 2\n  1. [ ] item 3\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item - [ ]\n- item 1\n-\titem 2\n  1. [ ] item 3\n* G\n
+tab 2 5 ERROR_Cannot_move_item - [ ]\n- item 1\n-\titem 2\n  1. [ ] item 3\n* G\n
+tab 3 5 ERROR_Cannot_move_item - [ ]\n- item 1\n-\titem 2\n  1. [ ] item 3\n* G\n
+tab 4 5 ERROR_Cannot_move_item - [ ]\n- item 1\n-\titem 2\n  1. [ ] item 3\n* G\n
+doc - item 0\n- [ ] item 1\n+ item 2\n  body\n  1.  [ ] item 3\n- [ ]\n* G\n
+at 60
+tab 1 62 - - item 0\n- [ ] item 1\n- item 2\n  body\n  1. [ ] item 3\n  2. [ ]\n* G\n
+tab 2 65 - - item 0\n- [ ] item 1\n- item 2\n  body\n  1. [ ] item 3\n     1. [ ]\n* G\n
+tab 3 60 - - item 0\n- [ ] item 1\n- item 2\n  body\n  1. [ ] item 3\n- [ ] \n* G\n
+tab 4 63 - - item 0\n- [ ] item 1\n- item 2\n  body\n  1. [ ] item 3\n  2. [ ] \n* G\n
+doc * H\n  - [ ] item 0\n    1.\nafter\n
+at 25
+tab 1 23 - * H\n  - [ ] item 0\n  - \nafter\n
+tab 2 26 - * H\n  - [ ] item 0\n    1. \nafter\n
+tab 3 23 - * H\n  - [ ] item 0\n  - \nafter\n
+tab 4 26 - * H\n  - [ ] item 0\n    1. \nafter\n
+doc * H\n-\t[X] item 0\n- [X] item 1\n  1. item 2\n      +\t[X] item 3\n         - [ ]\n* G\n
+at 75
+tab 1 70 - * H\n- [X] item 0\n- [X] item 1\n  1. item 2\n     + [X] item 3\n     + [ ]\n* G\n
+tab 2 68 - * H\n- [X] item 0\n- [ ] item 1\n  1. item 2\n     + [X] item 3\n  2. [ ]\n* G\n
+tab 3 65 - * H\n- [X] item 0\n- [ ] item 1\n  1. item 2\n     + [X] item 3\n- [ ]\n* G\n
+tab 4 73 - * H\n- [X] item 0\n- [ ] item 1\n  1. item 2\n     + [ ] item 3\n       - [ ] \n* G\n
+doc * H\n1)\t[X] item 0\n   * [X] item 1\n   + item 2\n   *\n   -  [-] item 4\n      body\n      - [X] item 5\n        body\n\n      + item 6\nafter\n
+at 50
+tab 1 53 - * H\n1) [X] item 0\n   * [X] item 1\n   * item 2\n     * \n   * [X] item 4\n     body\n     - [X] item 5\n       body\n\n     - item 6\nafter\n
+tab 2 51 - * H\n1) [X] item 0\n   * [X] item 1\n   * item 2\n   * \n   * [X] item 4\n     body\n     - [X] item 5\n       body\n\n     - item 6\nafter\n
+tab 3 53 - * H\n1) [X] item 0\n   * [X] item 1\n   * item 2\n     * \n   * [X] item 4\n     body\n     - [X] item 5\n       body\n\n     - item 6\nafter\n
+tab 4 51 - * H\n1) [X] item 0\n   * [X] item 1\n   * item 2\n   * \n   * [X] item 4\n     body\n     - [X] item 5\n       body\n\n     - item 6\nafter\n
+doc 1.  item 0\n    1. [@4]\n
+at 22
+tab 1 17 - 1. item 0\n4. [@4]\n
+tab 2 21 - 1. item 0\n   4. [@4] \n
+tab 3 18 - 1. item 0\n4. [@4] \n
+tab 4 21 - 1. item 0\n   4. [@4] \n
+doc * H\n-\t[-] item 0\n  body\n  + [ ] item 1\n  + [-] item 2\n  - item 3\n  -\n  * item 5\n      body\n-\t[X] item 6\n\n
+at 68
+tab 1 71 - * H\n- [-] item 0\n  body\n  + [ ] item 1\n  + [-] item 2\n  + item 3\n    - \n  + item 5\n      body\n- [X] item 6\n\n
+tab 2 69 - * H\n- [-] item 0\n  body\n  + [ ] item 1\n  + [-] item 2\n  + item 3\n  + \n  + item 5\n      body\n- [X] item 6\n\n
+tab 3 71 - * H\n- [-] item 0\n  body\n  + [ ] item 1\n  + [-] item 2\n  + item 3\n    + \n  + item 5\n      body\n- [X] item 6\n\n
+tab 4 69 - * H\n- [-] item 0\n  body\n  + [ ] item 1\n  + [-] item 2\n  + item 3\n  + \n  + item 5\n      body\n- [X] item 6\n\n
+doc * H\n- [ ] item 0\n+\n* G\n
+at 18
+tab 1 21 - * H\n- [ ] item 0\n  + \n* G\n
+tab 2 19 - * H\n- [ ] item 0\n- \n* G\n
+tab 3 21 - * H\n- [ ] item 0\n  - \n* G\n
+tab 4 19 - * H\n- [ ] item 0\n- \n* G\n
+doc * H\n+  [ ] item 0\n-\n+ [ ] item 2\nafter\n
+at 19
+tab 1 21 - * H\n+ [ ] item 0\n  - \n+ [ ] item 2\nafter\n
+tab 2 19 - * H\n+ [ ] item 0\n+ \n+ [ ] item 2\nafter\n
+tab 3 21 - * H\n+ [ ] item 0\n  + \n+ [ ] item 2\nafter\n
+tab 4 19 - * H\n+ [ ] item 0\n+ \n+ [ ] item 2\nafter\n
+doc -  item 0\n\n-\n-\t[ ] item 2\n* G\n
+at 12
+tab 1 14 - - item 0\n\n  - \n- [ ] item 2\n* G\n
+tab 2 12 - - item 0\n\n- \n- [ ] item 2\n* G\n
+tab 3 14 - - item 0\n\n  - \n- [ ] item 2\n* G\n
+tab 4 12 - - item 0\n\n- \n- [ ] item 2\n* G\n
+doc * H\n+ [-] item 0\n+\n
+at 18
+tab 1 21 - * H\n+ [-] item 0\n  + \n
+tab 2 19 - * H\n+ [-] item 0\n+ \n
+tab 3 21 - * H\n+ [-] item 0\n  + \n
+tab 4 19 - * H\n+ [-] item 0\n+ \n
+doc * H\n  * [X] item 0\n      1. [@4] [ ]\n      2. [@4] [-] item 2\n         body\n
+at 36
+tab 1 36 ERROR_Cannot_move_item * H\n  * [X] item 0\n      1. [@4] [ ]\n      2. [@4] [-] item 2\n         body\n
+tab 2 36 ERROR_Cannot_move_item * H\n  * [X] item 0\n      1. [@4] [ ]\n      2. [@4] [-] item 2\n         body\n
+tab 3 36 ERROR_Cannot_move_item * H\n  * [X] item 0\n      1. [@4] [ ]\n      2. [@4] [-] item 2\n         body\n
+tab 4 36 ERROR_Cannot_move_item * H\n  * [X] item 0\n      1. [@4] [ ]\n      2. [@4] [-] item 2\n         body\n
+doc * H\n  *\titem 0\n      - item 1\n        body\n  * [ ]\n  *  item 3\n
+at 50
+tab 1 48 - * H\n  * item 0\n    - item 1\n      body\n    - [ ]\n  * item 3\n
+tab 2 50 - * H\n  * item 0\n    - item 1\n      body\n      - [ ]\n  * item 3\n
+tab 3 47 - * H\n  * item 0\n    - item 1\n      body\n  * [ ] \n  * item 3\n
+tab 4 49 - * H\n  * item 0\n    - item 1\n      body\n    - [ ] \n  * item 3\n
+doc * H\n1.\n2.\t[ ] item 1\n   * [-] item 2\n\n       1.  item 3\n\n            - item 4\n       2. [-] item 5\n            + [ ] item 6\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2.\t[ ] item 1\n   * [-] item 2\n\n       1.  item 3\n\n            - item 4\n       2. [-] item 5\n            + [ ] item 6\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2.\t[ ] item 1\n   * [-] item 2\n\n       1.  item 3\n\n            - item 4\n       2. [-] item 5\n            + [ ] item 6\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2.\t[ ] item 1\n   * [-] item 2\n\n       1.  item 3\n\n            - item 4\n       2. [-] item 5\n            + [ ] item 6\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2.\t[ ] item 1\n   * [-] item 2\n\n       1.  item 3\n\n            - item 4\n       2. [-] item 5\n            + [ ] item 6\n
+doc * H\n- [X] item 0\n  1. [ ]\n
+at 25
+tab 1 22 - * H\n- [X] item 0\n- [ ]\n
+tab 2 26 - * H\n- [ ] item 0\n  1. [ ] \n
+tab 3 23 - * H\n- [ ] item 0\n- [ ] \n
+tab 4 26 - * H\n- [ ] item 0\n  1. [ ] \n
+doc   +  item 0\n       body\n  +\n  + item 2\nafter\n
+at 27
+tab 1 28 -   + item 0\n      body\n    + \n  + item 2\nafter\n
+tab 2 26 -   + item 0\n      body\n  + \n  + item 2\nafter\n
+tab 3 28 -   + item 0\n      body\n    + \n  + item 2\nafter\n
+tab 4 26 -   + item 0\n      body\n  + \n  + item 2\nafter\n
+doc * H\n  *\t[-] item 0\n  + [-] item 1\n    - [X] item 2\n      -\n      -\titem 4\n        body\n\n      *  item 5\n
+at 58
+tab 1 58 ERROR_Cannot_move_item * H\n  *\t[-] item 0\n  + [-] item 1\n    - [X] item 2\n      -\n      -\titem 4\n        body\n\n      *  item 5\n
+tab 2 58 ERROR_Cannot_move_item * H\n  *\t[-] item 0\n  + [-] item 1\n    - [X] item 2\n      -\n      -\titem 4\n        body\n\n      *  item 5\n
+tab 3 58 ERROR_Cannot_move_item * H\n  *\t[-] item 0\n  + [-] item 1\n    - [X] item 2\n      -\n      -\titem 4\n        body\n\n      *  item 5\n
+tab 4 58 ERROR_Cannot_move_item * H\n  *\t[-] item 0\n  + [-] item 1\n    - [X] item 2\n      -\n      -\titem 4\n        body\n\n      *  item 5\n
+doc + item 0\n   -\n+ item 2\n  body\n
+at 13
+tab 1 11 - + item 0\n+ \n+ item 2\n  body\n
+tab 2 13 - + item 0\n  - \n+ item 2\n  body\n
+tab 3 11 - + item 0\n+ \n+ item 2\n  body\n
+tab 4 13 - + item 0\n  - \n+ item 2\n  body\n
+doc * H\n  1)\n  2) item 1\n       - item 2\n
+at 8
+tab 1 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n       - item 2\n
+tab 2 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n       - item 2\n
+tab 3 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n       - item 2\n
+tab 4 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n       - item 2\n
+doc * H\n1) item 0\n   body\n4. [ ]\nafter\n
+at 28
+tab 1 31 - * H\n1) item 0\n   body\n   1. [ ]\nafter\n
+tab 2 29 - * H\n1) item 0\n   body\n2) [ ] \nafter\n
+tab 3 32 - * H\n1) item 0\n   body\n   1) [ ] \nafter\n
+tab 4 29 - * H\n1) item 0\n   body\n2) [ ] \nafter\n
+doc * H\n1) item 0\n     body\n2.\titem 1\n   body\n3. [ ]\n4) [-] item 3\n     body\n     *  item 4\n5)\titem 5\n   + [ ] item 6\n* G\n
+at 48
+tab 1 51 - * H\n1) item 0\n     body\n2) item 1\n   body\n   1. [ ]\n3) [-] item 3\n     body\n   * item 4\n4) item 5\n   + [ ] item 6\n* G\n
+tab 2 49 - * H\n1) item 0\n     body\n2) item 1\n   body\n3) [ ] \n4) [-] item 3\n     body\n   * item 4\n5) item 5\n   + [ ] item 6\n* G\n
+tab 3 52 - * H\n1) item 0\n     body\n2) item 1\n   body\n   1) [ ] \n3) [-] item 3\n     body\n   * item 4\n4) item 5\n   + [ ] item 6\n* G\n
+tab 4 49 - * H\n1) item 0\n     body\n2) item 1\n   body\n3) [ ] \n4) [-] item 3\n     body\n   * item 4\n5) item 5\n   + [ ] item 6\n* G\n
+doc * H\n1. [ ] item 0\n2) item 1\n3. [ ] item 2\n4.  [@4] item 3\n5.\titem 4\n   1.\n6. [ ] item 6\n
+at 73
+tab 1 70 - * H\n1. [ ] item 0\n2. item 1\n3. [ ] item 2\n4. [@4] item 3\n5. item 4\n6. \n7. [ ] item 6\n
+tab 2 73 - * H\n1. [ ] item 0\n2. item 1\n3. [ ] item 2\n4. [@4] item 3\n5. item 4\n   1. \n6. [ ] item 6\n
+tab 3 70 - * H\n1. [ ] item 0\n2. item 1\n3. [ ] item 2\n4. [@4] item 3\n5. item 4\n6. \n7. [ ] item 6\n
+tab 4 73 - * H\n1. [ ] item 0\n2. item 1\n3. [ ] item 2\n4. [@4] item 3\n5. item 4\n   1. \n6. [ ] item 6\n
+doc * H\n-\n- [-] item 1\n- item 2\n  body\n+  [ ] item 3\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n- [-] item 1\n- item 2\n  body\n+  [ ] item 3\n* G\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n- [-] item 1\n- item 2\n  body\n+  [ ] item 3\n* G\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n- [-] item 1\n- item 2\n  body\n+  [ ] item 3\n* G\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n- [-] item 1\n- item 2\n  body\n+  [ ] item 3\n* G\n
+doc * H\n  1.\titem 0\n     -  [-] item 1\n          body\n\n          1.  item 2\n\n          2.\t[X] item 3\n              +\n              -\t[X] item 5\n
+at 112
+tab 1 112 ERROR_Cannot_move_item * H\n  1.\titem 0\n     -  [-] item 1\n          body\n\n          1.  item 2\n\n          2.\t[X] item 3\n              +\n              -\t[X] item 5\n
+tab 2 112 ERROR_Cannot_move_item * H\n  1.\titem 0\n     -  [-] item 1\n          body\n\n          1.  item 2\n\n          2.\t[X] item 3\n              +\n              -\t[X] item 5\n
+tab 3 112 ERROR_Cannot_move_item * H\n  1.\titem 0\n     -  [-] item 1\n          body\n\n          1.  item 2\n\n          2.\t[X] item 3\n              +\n              -\t[X] item 5\n
+tab 4 112 ERROR_Cannot_move_item * H\n  1.\titem 0\n     -  [-] item 1\n          body\n\n          1.  item 2\n\n          2.\t[X] item 3\n              +\n              -\t[X] item 5\n
+doc 1. item 0\n    - item 1\n      1. [ ]\n      2)  item 3\nafter\n
+at 35
+tab 1 35 ERROR_Cannot_move_item 1. item 0\n    - item 1\n      1. [ ]\n      2)  item 3\nafter\n
+tab 2 35 ERROR_Cannot_move_item 1. item 0\n    - item 1\n      1. [ ]\n      2)  item 3\nafter\n
+tab 3 35 ERROR_Cannot_move_item 1. item 0\n    - item 1\n      1. [ ]\n      2)  item 3\nafter\n
+tab 4 35 ERROR_Cannot_move_item 1. item 0\n    - item 1\n      1. [ ]\n      2)  item 3\nafter\n
+doc * H\n- item 0\n\n- item 1\n-\t[X] item 2\n\n- [X] item 3\n+ [ ]\n
+at 55
+tab 1 57 - * H\n- item 0\n\n- item 1\n- [X] item 2\n\n- [ ] item 3\n  + [ ]\n
+tab 2 56 - * H\n- item 0\n\n- item 1\n- [X] item 2\n\n- [ ] item 3\n- [ ] \n
+tab 3 58 - * H\n- item 0\n\n- item 1\n- [X] item 2\n\n- [ ] item 3\n  - [ ] \n
+tab 4 56 - * H\n- item 0\n\n- item 1\n- [X] item 2\n\n- [ ] item 3\n- [ ] \n
+doc * H\n1. [X] item 0\n   body\n2.\t[@4] [ ] item 1\n3. [ ]\n4.  [ ] item 3\n5) [X] item 4\n     *\titem 5\nafter\n
+at 51
+tab 1 54 - * H\n1. [X] item 0\n   body\n4. [@4] [ ] item 1\n   1. [ ]\n5. [ ] item 3\n6. [X] item 4\n   * item 5\nafter\n
+tab 2 52 - * H\n1. [X] item 0\n   body\n4. [@4] [ ] item 1\n5. [ ] \n6. [ ] item 3\n7. [X] item 4\n   * item 5\nafter\n
+tab 3 55 - * H\n1. [X] item 0\n   body\n4. [@4] [ ] item 1\n   1. [ ] \n5. [ ] item 3\n6. [X] item 4\n   * item 5\nafter\n
+tab 4 52 - * H\n1. [X] item 0\n   body\n4. [@4] [ ] item 1\n5. [ ] \n6. [ ] item 3\n7. [X] item 4\n   * item 5\nafter\n
+doc * H\n  * [X] item 0\n  - item 1\n    1)  [-] item 2\n        body\n        1) [-] item 3\n        2. item 4\n    2)\t[ ] item 5\n    3)\n
+at 126
+tab 1 126 - * H\n  * [X] item 0\n  * item 1\n    1) [-] item 2\n       body\n       1) [-] item 3\n       2) item 4\n    2) [ ] item 5\n       1) \n
+tab 2 120 - * H\n  * [X] item 0\n  * item 1\n    1) [-] item 2\n       body\n       1) [-] item 3\n       2) item 4\n    2) [ ] item 5\n  * \n
+tab 3 123 - * H\n  * [X] item 0\n  * item 1\n    1) [-] item 2\n       body\n       1) [-] item 3\n       2) item 4\n    2) [ ] item 5\n    3) \n
+tab 4 126 - * H\n  * [X] item 0\n  * item 1\n    1) [-] item 2\n       body\n       1) [-] item 3\n       2) item 4\n    2) [ ] item 5\n       1) \n
+doc - item 0\n    body\n    - [ ]\n-\t[X] item 2\n* G\n
+at 27
+tab 1 23 - - item 0\n    body\n- [ ]\n- [X] item 2\n* G\n
+tab 2 26 - - item 0\n    body\n  - [ ] \n- [X] item 2\n* G\n
+tab 3 24 - - item 0\n    body\n- [ ] \n- [X] item 2\n* G\n
+tab 4 26 - - item 0\n    body\n  - [ ] \n- [X] item 2\n* G\n
+doc * H\n- [X] item 0\n- [ ]\n+ [ ] item 2\n  body\n  -\t[ ] item 3\n    1.\t[@4] [-] item 4\n
+at 22
+tab 1 24 - * H\n- [ ] item 0\n  - [ ]\n- [-] item 2\n  body\n  - [-] item 3\n    4. [@4] [-] item 4\n
+tab 2 23 - * H\n- [ ] item 0\n- [ ] \n- [-] item 2\n  body\n  - [-] item 3\n    4. [@4] [-] item 4\n
+tab 3 25 - * H\n- [ ] item 0\n  - [ ] \n- [-] item 2\n  body\n  - [-] item 3\n    4. [@4] [-] item 4\n
+tab 4 23 - * H\n- [ ] item 0\n- [ ] \n- [-] item 2\n  body\n  - [-] item 3\n    4. [@4] [-] item 4\n
+doc 1. [ ] item 0\n   body\n   1) [-] item 1\n      1. [@4] [-] item 2\n         body\n   6. [ ]\nafter\n
+at 87
+tab 1 90 - 1. [-] item 0\n   body\n   1) [-] item 1\n      4. [@4] [-] item 2\n         body\n      5. [ ]\nafter\n
+tab 2 86 - 1. [ ] item 0\n   body\n   1) [ ] item 1\n      4. [@4] [ ] item 2\n         body\n\t 1. [ ]\nafter\n
+tab 3 85 - 1. [ ] item 0\n   body\n   1) [ ] item 1\n      4. [@4] [ ] item 2\n         body\n2. [ ] \nafter\n
+tab 4 88 - 1. [ ] item 0\n   body\n   1) [ ] item 1\n      4. [@4] [ ] item 2\n         body\n   2) [ ] \nafter\n
+doc   1.\n  2. [@4] [ ] item 1\n      body\n  3. [ ] item 2\n\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   1.\n  2. [@4] [ ] item 1\n      body\n  3. [ ] item 2\n\n
+tab 2 4 ERROR_Cannot_move_item   1.\n  2. [@4] [ ] item 1\n      body\n  3. [ ] item 2\n\n
+tab 3 4 ERROR_Cannot_move_item   1.\n  2. [@4] [ ] item 1\n      body\n  3. [ ] item 2\n\n
+tab 4 4 ERROR_Cannot_move_item   1.\n  2. [@4] [ ] item 1\n      body\n  3. [ ] item 2\n\n
+doc - [ ]\n+ [ ] item 1\n    - item 2\n      body\n    -\t[-] item 3\n-\t[X] item 4\n- [ ] item 5\n\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item - [ ]\n+ [ ] item 1\n    - item 2\n      body\n    -\t[-] item 3\n-\t[X] item 4\n- [ ] item 5\n\nafter\n
+tab 2 5 ERROR_Cannot_move_item - [ ]\n+ [ ] item 1\n    - item 2\n      body\n    -\t[-] item 3\n-\t[X] item 4\n- [ ] item 5\n\nafter\n
+tab 3 5 ERROR_Cannot_move_item - [ ]\n+ [ ] item 1\n    - item 2\n      body\n    -\t[-] item 3\n-\t[X] item 4\n- [ ] item 5\n\nafter\n
+tab 4 5 ERROR_Cannot_move_item - [ ]\n+ [ ] item 1\n    - item 2\n      body\n    -\t[-] item 3\n-\t[X] item 4\n- [ ] item 5\n\nafter\n
+doc - [ ]\n+\t[X] item 1\n  body\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item - [ ]\n+\t[X] item 1\n  body\n* G\n
+tab 2 5 ERROR_Cannot_move_item - [ ]\n+\t[X] item 1\n  body\n* G\n
+tab 3 5 ERROR_Cannot_move_item - [ ]\n+\t[X] item 1\n  body\n* G\n
+tab 4 5 ERROR_Cannot_move_item - [ ]\n+\t[X] item 1\n  body\n* G\n
+doc   2)\n  2.\t[ ] item 1\n  6)  [ ] item 2\n      - [ ] item 3\n        body\n\n      *\t[ ] item 4\n        body\n  4.  item 5\nafter\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   2)\n  2.\t[ ] item 1\n  6)  [ ] item 2\n      - [ ] item 3\n        body\n\n      *\t[ ] item 4\n        body\n  4.  item 5\nafter\n
+tab 2 4 ERROR_Cannot_move_item   2)\n  2.\t[ ] item 1\n  6)  [ ] item 2\n      - [ ] item 3\n        body\n\n      *\t[ ] item 4\n        body\n  4.  item 5\nafter\n
+tab 3 4 ERROR_Cannot_move_item   2)\n  2.\t[ ] item 1\n  6)  [ ] item 2\n      - [ ] item 3\n        body\n\n      *\t[ ] item 4\n        body\n  4.  item 5\nafter\n
+tab 4 4 ERROR_Cannot_move_item   2)\n  2.\t[ ] item 1\n  6)  [ ] item 2\n      - [ ] item 3\n        body\n\n      *\t[ ] item 4\n        body\n  4.  item 5\nafter\n
+doc   -\t[-] item 0\n    6.  [X] item 1\n  -\n* G\n
+at 37
+tab 1 40 -   - [X] item 0\n    1. [X] item 1\n    2. \n* G\n
+tab 2 43 -   - [X] item 0\n    1. [X] item 1\n       1. \n* G\n
+tab 3 37 -   - [X] item 0\n    1. [X] item 1\n  - \n* G\n
+tab 4 40 -   - [X] item 0\n    1. [X] item 1\n    2. \n* G\n
+doc * H\n- [-] item 0\n  +  item 1\n  -\n  + [-] item 3\n      body\n      +\titem 4\n      - [ ] item 5\n* G\n
+at 32
+tab 1 34 - * H\n- [ ] item 0\n  + item 1\n    - \n  + [ ] item 3\n      body\n    + item 4\n    + [ ] item 5\n* G\n
+tab 2 32 - * H\n- [ ] item 0\n  + item 1\n  + \n  + [ ] item 3\n      body\n    + item 4\n    + [ ] item 5\n* G\n
+tab 3 34 - * H\n- [ ] item 0\n  + item 1\n    + \n  + [ ] item 3\n      body\n    + item 4\n    + [ ] item 5\n* G\n
+tab 4 32 - * H\n- [ ] item 0\n  + item 1\n  + \n  + [ ] item 3\n      body\n    + item 4\n    + [ ] item 5\n* G\n
+doc - [ ] item 0\n-\titem 1\n-\n- item 3\n  - [ ] item 4\n    -\t[-] item 5\nafter\n
+at 23
+tab 1 26 - - [ ] item 0\n- item 1\n  - \n- item 3\n  - [-] item 4\n    - [-] item 5\nafter\n
+tab 2 24 - - [ ] item 0\n- item 1\n- \n- item 3\n  - [-] item 4\n    - [-] item 5\nafter\n
+tab 3 26 - - [ ] item 0\n- item 1\n  - \n- item 3\n  - [-] item 4\n    - [-] item 5\nafter\n
+tab 4 24 - - [ ] item 0\n- item 1\n- \n- item 3\n  - [-] item 4\n    - [-] item 5\nafter\n
+doc   1.  item 0\n        * item 1\n        - [ ] item 2\n  2.  [ ] item 3\n       *\n       - item 5\n
+at 76
+tab 1 76 ERROR_Cannot_move_item   1.  item 0\n        * item 1\n        - [ ] item 2\n  2.  [ ] item 3\n       *\n       - item 5\n
+tab 2 76 ERROR_Cannot_move_item   1.  item 0\n        * item 1\n        - [ ] item 2\n  2.  [ ] item 3\n       *\n       - item 5\n
+tab 3 76 ERROR_Cannot_move_item   1.  item 0\n        * item 1\n        - [ ] item 2\n  2.  [ ] item 3\n       *\n       - item 5\n
+tab 4 76 ERROR_Cannot_move_item   1.  item 0\n        * item 1\n        - [ ] item 2\n  2.  [ ] item 3\n       *\n       - item 5\n
+doc * H\n- item 0\n   - item 1\n     *  item 2\n         -  item 3\n         - item 4\n         *\titem 5\n           body\n         -\n
+at 121
+tab 1 98 - * H\n- item 0\n  - item 1\n    * item 2\n      - item 3\n      - item 4\n      - item 5\n        body\n\t- \n
+tab 2 103 - * H\n- item 0\n  - item 1\n    * item 2\n      - item 3\n      - item 4\n      - item 5\n        body\n      - \n
+tab 3 101 - * H\n- item 0\n  - item 1\n    * item 2\n      - item 3\n      - item 4\n      - item 5\n        body\n    * \n
+tab 4 99 - * H\n- item 0\n  - item 1\n    * item 2\n      - item 3\n      - item 4\n      - item 5\n        body\n  - \n
+doc +  item 0\n-  [-] item 1\n   - [-] item 2\n- [ ]\n* G\n
+at 45
+tab 1 44 - + item 0\n+ [-] item 1\n  - [-] item 2\n  - [ ]\n* G\n
+tab 2 46 - + item 0\n+ [ ] item 1\n  - [ ] item 2\n    - [ ]\n* G\n
+tab 3 43 - + item 0\n+ [ ] item 1\n  - [ ] item 2\n+ [ ] \n* G\n
+tab 4 45 - + item 0\n+ [ ] item 1\n  - [ ] item 2\n  - [ ] \n* G\n
+doc * H\n+ item 0\n  body\n-\titem 1\n  -\n+ item 3\n  body\nafter\n
+at 32
+tab 1 31 - * H\n+ item 0\n  body\n+ item 1\n+ \n+ item 3\n  body\nafter\n
+tab 2 33 - * H\n+ item 0\n  body\n+ item 1\n  - \n+ item 3\n  body\nafter\n
+tab 3 31 - * H\n+ item 0\n  body\n+ item 1\n+ \n+ item 3\n  body\nafter\n
+tab 4 33 - * H\n+ item 0\n  body\n+ item 1\n  - \n+ item 3\n  body\nafter\n
+doc 1.  item 0\n    - [X] item 1\n        body\n        3.\t[X] item 2\n           +  item 3\n\n           - [ ]\n           +\titem 5\n
+at 101
+tab 1 76 - 1. item 0\n   - [X] item 1\n       body\n     1. [X] item 2\n\t+ item 3\n\n\t  - [ ]\n\t+ item 5\n
+tab 2 74 - 1. item 0\n   - [ ] item 1\n       body\n     1. [ ] item 2\n\t+ item 3\n\n\t+ [ ]\n\t+ item 5\n
+tab 3 77 - 1. item 0\n   - [ ] item 1\n       body\n     1. [ ] item 2\n\t+ item 3\n\n\t  - [ ] \n\t+ item 5\n
+tab 4 75 - 1. item 0\n   - [ ] item 1\n       body\n     1. [ ] item 2\n\t+ item 3\n\n\t+ [ ] \n\t+ item 5\n
+doc * H\n-\t[X] item 0\n- item 1\n    body\n\n- [ ]\n+  item 3\n-\titem 4\n+\t[X] item 5\n  body\n+ item 6\nafter\n
+at 41
+tab 1 43 - * H\n- [X] item 0\n- item 1\n    body\n\n  - [ ]\n- item 3\n- item 4\n- [X] item 5\n  body\n- item 6\nafter\n
+tab 2 42 - * H\n- [X] item 0\n- item 1\n    body\n\n- [ ] \n- item 3\n- item 4\n- [X] item 5\n  body\n- item 6\nafter\n
+tab 3 44 - * H\n- [X] item 0\n- item 1\n    body\n\n  - [ ] \n- item 3\n- item 4\n- [X] item 5\n  body\n- item 6\nafter\n
+tab 4 42 - * H\n- [X] item 0\n- item 1\n    body\n\n- [ ] \n- item 3\n- item 4\n- [X] item 5\n  body\n- item 6\nafter\n
+doc * H\n+ [X] item 0\n    *\n* G\n
+at 22
+tab 1 19 - * H\n+ [X] item 0\n+ \n* G\n
+tab 2 21 - * H\n+ [X] item 0\n  * \n* G\n
+tab 3 19 - * H\n+ [X] item 0\n+ \n* G\n
+tab 4 21 - * H\n+ [X] item 0\n  * \n* G\n
+doc * H\n-\n- item 1\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n- item 1\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n- item 1\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n- item 1\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n- item 1\n
+doc * H\n  1. item 0\n  5)\t[X] item 1\n\n  3)\t[X] item 2\n     +\n  4) [X] item 4\n     - item 5\n       body\n     - [ ] item 6\n
+at 55
+tab 1 54 - * H\n  1. item 0\n  2. [X] item 1\n\n  3. [X] item 2\n  4. \n  5. [ ] item 4\n     - item 5\n       body\n     - [ ] item 6\n
+tab 2 56 - * H\n  1. item 0\n  2. [X] item 1\n\n  3. [X] item 2\n     + \n  4. [ ] item 4\n     - item 5\n       body\n     - [ ] item 6\n
+tab 3 54 - * H\n  1. item 0\n  2. [X] item 1\n\n  3. [X] item 2\n  4. \n  5. [ ] item 4\n     - item 5\n       body\n     - [ ] item 6\n
+tab 4 56 - * H\n  1. item 0\n  2. [X] item 1\n\n  3. [X] item 2\n     + \n  4. [ ] item 4\n     - item 5\n       body\n     - [ ] item 6\n
+doc +\n+\titem 1\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item +\n+\titem 1\nafter\n
+tab 2 1 ERROR_Cannot_move_item +\n+\titem 1\nafter\n
+tab 3 1 ERROR_Cannot_move_item +\n+\titem 1\nafter\n
+tab 4 1 ERROR_Cannot_move_item +\n+\titem 1\nafter\n
+doc * H\n  - item 0\n    body\n    * item 1\n    +\n    - item 3\n        1.\titem 4\n           body\n        2)\titem 5\n           body\n           *\titem 6\n
+at 42
+tab 1 45 - * H\n  - item 0\n    body\n    * item 1\n      + \n    * item 3\n      1. item 4\n         body\n      2. item 5\n         body\n\t * item 6\n
+tab 2 43 - * H\n  - item 0\n    body\n    * item 1\n    * \n    * item 3\n      1. item 4\n         body\n      2. item 5\n         body\n\t * item 6\n
+tab 3 45 - * H\n  - item 0\n    body\n    * item 1\n      * \n    * item 3\n      1. item 4\n         body\n      2. item 5\n         body\n\t * item 6\n
+tab 4 43 - * H\n  - item 0\n    body\n    * item 1\n    * \n    * item 3\n      1. item 4\n         body\n      2. item 5\n         body\n\t * item 6\n
+doc * H\n2. item 0\n   1. item 1\n   2. [ ] item 2\n2. [@4] [ ] item 3\n4.\n4. [X] item 5\n     body\nafter\n
+at 65
+tab 1 69 - * H\n1. item 0\n   1. item 1\n   2. [ ] item 2\n4. [@4] [ ] item 3\n   1. \n5. [X] item 5\n     body\nafter\n
+tab 2 66 - * H\n1. item 0\n   1. item 1\n   2. [ ] item 2\n4. [@4] [ ] item 3\n5. \n6. [X] item 5\n     body\nafter\n
+tab 3 69 - * H\n1. item 0\n   1. item 1\n   2. [ ] item 2\n4. [@4] [ ] item 3\n   1. \n5. [X] item 5\n     body\nafter\n
+tab 4 66 - * H\n1. item 0\n   1. item 1\n   2. [ ] item 2\n4. [@4] [ ] item 3\n5. \n6. [X] item 5\n     body\nafter\n
+doc   + [-] item 0\n\n  +\n  - [ ] item 2\n    body\n\n    + [ ] item 3\n      body\n  + [-] item 4\n* G\n
+at 19
+tab 1 22 -   + [-] item 0\n\n    + \n  + [ ] item 2\n    body\n\n    + [ ] item 3\n      body\n  + [-] item 4\n* G\n
+tab 2 20 -   + [-] item 0\n\n  + \n  + [ ] item 2\n    body\n\n    + [ ] item 3\n      body\n  + [-] item 4\n* G\n
+tab 3 22 -   + [-] item 0\n\n    + \n  + [ ] item 2\n    body\n\n    + [ ] item 3\n      body\n  + [-] item 4\n* G\n
+tab 4 20 -   + [-] item 0\n\n  + \n  + [ ] item 2\n    body\n\n    + [ ] item 3\n      body\n  + [-] item 4\n* G\n
+doc   1)\n  2. item 1\n  3. item 2\n     body\n  4. item 3\n     * [ ] item 4\nafter\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   1)\n  2. item 1\n  3. item 2\n     body\n  4. item 3\n     * [ ] item 4\nafter\n
+tab 2 4 ERROR_Cannot_move_item   1)\n  2. item 1\n  3. item 2\n     body\n  4. item 3\n     * [ ] item 4\nafter\n
+tab 3 4 ERROR_Cannot_move_item   1)\n  2. item 1\n  3. item 2\n     body\n  4. item 3\n     * [ ] item 4\nafter\n
+tab 4 4 ERROR_Cannot_move_item   1)\n  2. item 1\n  3. item 2\n     body\n  4. item 3\n     * [ ] item 4\nafter\n
+doc * H\n  +\n  - item 1\n  -\titem 2\nafter\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  +\n  - item 1\n  -\titem 2\nafter\n
+tab 2 7 ERROR_Cannot_move_item * H\n  +\n  - item 1\n  -\titem 2\nafter\n
+tab 3 7 ERROR_Cannot_move_item * H\n  +\n  - item 1\n  -\titem 2\nafter\n
+tab 4 7 ERROR_Cannot_move_item * H\n  +\n  - item 1\n  -\titem 2\nafter\n
+doc * H\n-  item 0\n   body\n\n-\n+ [ ] item 2\n- item 3\n\n* G\n
+at 24
+tab 1 25 - * H\n- item 0\n  body\n\n  - \n- [ ] item 2\n- item 3\n\n* G\n
+tab 2 23 - * H\n- item 0\n  body\n\n- \n- [ ] item 2\n- item 3\n\n* G\n
+tab 3 25 - * H\n- item 0\n  body\n\n  - \n- [ ] item 2\n- item 3\n\n* G\n
+tab 4 23 - * H\n- item 0\n  body\n\n- \n- [ ] item 2\n- item 3\n\n* G\n
+doc * H\n1.\t[-] item 0\n2. item 1\n    body\n3) [ ] item 2\n   body\n4)\nafter\n
+at 61
+tab 1 65 - * H\n1. [-] item 0\n2. item 1\n    body\n3. [ ] item 2\n   body\n   1) \nafter\n
+tab 2 62 - * H\n1. [-] item 0\n2. item 1\n    body\n3. [ ] item 2\n   body\n4. \nafter\n
+tab 3 65 - * H\n1. [-] item 0\n2. item 1\n    body\n3. [ ] item 2\n   body\n   1. \nafter\n
+tab 4 62 - * H\n1. [-] item 0\n2. item 1\n    body\n3. [ ] item 2\n   body\n4. \nafter\n
+doc * H\n  +\n  *  item 1\n     body\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  +\n  *  item 1\n     body\n
+tab 2 7 ERROR_Cannot_move_item * H\n  +\n  *  item 1\n     body\n
+tab 3 7 ERROR_Cannot_move_item * H\n  +\n  *  item 1\n     body\n
+tab 4 7 ERROR_Cannot_move_item * H\n  +\n  *  item 1\n     body\n
+doc * H\n1) [ ] item 0\n2) [@4] item 1\n   6. [@4] item 2\n   2) [-] item 3\n\n3)\t[@4] item 4\n    body\n\n    1.\n* G\n
+at 100
+tab 1 97 - * H\n1) [ ] item 0\n4) [@4] item 1\n   4. [@4] item 2\n   5. [-] item 3\n\n4) [@4] item 4\n    body\n\n5) \n* G\n
+tab 2 100 - * H\n1) [ ] item 0\n4) [@4] item 1\n   4. [@4] item 2\n   5. [-] item 3\n\n4) [@4] item 4\n    body\n\n   1. \n* G\n
+tab 3 97 - * H\n1) [ ] item 0\n4) [@4] item 1\n   4. [@4] item 2\n   5. [-] item 3\n\n4) [@4] item 4\n    body\n\n5) \n* G\n
+tab 4 100 - * H\n1) [ ] item 0\n4) [@4] item 1\n   4. [@4] item 2\n   5. [-] item 3\n\n4) [@4] item 4\n    body\n\n   1. \n* G\n
+doc * H\n  + item 0\n  + item 1\n    body\n  *\n  *  item 3\nafter\n
+at 38
+tab 1 41 - * H\n  + item 0\n  + item 1\n    body\n    * \n  + item 3\nafter\n
+tab 2 39 - * H\n  + item 0\n  + item 1\n    body\n  + \n  + item 3\nafter\n
+tab 3 41 - * H\n  + item 0\n  + item 1\n    body\n    + \n  + item 3\nafter\n
+tab 4 39 - * H\n  + item 0\n  + item 1\n    body\n  + \n  + item 3\nafter\n
+doc * H\n  +\n  + item 1\n* G\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  +\n  + item 1\n* G\n
+tab 2 7 ERROR_Cannot_move_item * H\n  +\n  + item 1\n* G\n
+tab 3 7 ERROR_Cannot_move_item * H\n  +\n  + item 1\n* G\n
+tab 4 7 ERROR_Cannot_move_item * H\n  +\n  + item 1\n* G\n
+doc 1)\n2. [ ] item 1\n* G\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1)\n2. [ ] item 1\n* G\n
+tab 2 2 ERROR_Cannot_move_item 1)\n2. [ ] item 1\n* G\n
+tab 3 2 ERROR_Cannot_move_item 1)\n2. [ ] item 1\n* G\n
+tab 4 2 ERROR_Cannot_move_item 1)\n2. [ ] item 1\n* G\n
+doc * H\n- item 0\n\n  + [ ] item 1\n    + [X] item 2\n    - item 3\n        body\n        - [ ]\n        * item 5\n           body\nafter\n
+at 85
+tab 1 85 ERROR_Cannot_move_item * H\n- item 0\n\n  + [ ] item 1\n    + [X] item 2\n    - item 3\n        body\n        - [ ]\n        * item 5\n           body\nafter\n
+tab 2 85 ERROR_Cannot_move_item * H\n- item 0\n\n  + [ ] item 1\n    + [X] item 2\n    - item 3\n        body\n        - [ ]\n        * item 5\n           body\nafter\n
+tab 3 85 ERROR_Cannot_move_item * H\n- item 0\n\n  + [ ] item 1\n    + [X] item 2\n    - item 3\n        body\n        - [ ]\n        * item 5\n           body\nafter\n
+tab 4 85 ERROR_Cannot_move_item * H\n- item 0\n\n  + [ ] item 1\n    + [X] item 2\n    - item 3\n        body\n        - [ ]\n        * item 5\n           body\nafter\n
+doc * H\n  * [ ]\n  -\titem 1\n
+at 11
+tab 1 11 ERROR_Cannot_move_item * H\n  * [ ]\n  -\titem 1\n
+tab 2 11 ERROR_Cannot_move_item * H\n  * [ ]\n  -\titem 1\n
+tab 3 11 ERROR_Cannot_move_item * H\n  * [ ]\n  -\titem 1\n
+tab 4 11 ERROR_Cannot_move_item * H\n  * [ ]\n  -\titem 1\n
+doc   - item 0\n  *\n  - item 2\n* G\n
+at 14
+tab 1 17 -   - item 0\n    * \n  - item 2\n* G\n
+tab 2 15 -   - item 0\n  - \n  - item 2\n* G\n
+tab 3 17 -   - item 0\n    - \n  - item 2\n* G\n
+tab 4 15 -   - item 0\n  - \n  - item 2\n* G\n
+doc * H\n  - item 0\n    + item 1\n      body\n      -\n* G\n
+at 46
+tab 1 45 - * H\n  - item 0\n    + item 1\n      body\n    + \n* G\n
+tab 2 43 - * H\n  - item 0\n    + item 1\n      body\n  - \n* G\n
+tab 3 47 - * H\n  - item 0\n    + item 1\n      body\n      - \n* G\n
+tab 4 45 - * H\n  - item 0\n    + item 1\n      body\n    + \n* G\n
+doc * H\n  1)\n  2) item 1\n  3. item 2\n       body\n  4. [X] item 3\n  5.\t[X] item 4\n     +\t[-] item 5\n       body\n     + [-] item 6\nafter\n
+at 8
+tab 1 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n  3. item 2\n       body\n  4. [X] item 3\n  5.\t[X] item 4\n     +\t[-] item 5\n       body\n     + [-] item 6\nafter\n
+tab 2 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n  3. item 2\n       body\n  4. [X] item 3\n  5.\t[X] item 4\n     +\t[-] item 5\n       body\n     + [-] item 6\nafter\n
+tab 3 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n  3. item 2\n       body\n  4. [X] item 3\n  5.\t[X] item 4\n     +\t[-] item 5\n       body\n     + [-] item 6\nafter\n
+tab 4 8 ERROR_Cannot_move_item * H\n  1)\n  2) item 1\n  3. item 2\n       body\n  4. [X] item 3\n  5.\t[X] item 4\n     +\t[-] item 5\n       body\n     + [-] item 6\nafter\n
+doc * H\n  + [ ] item 0\n     + [ ]\n     *\t[X] item 2\n     +  [-] item 3\n
+at 29
+tab 1 29 ERROR_Cannot_move_item * H\n  + [ ] item 0\n     + [ ]\n     *\t[X] item 2\n     +  [-] item 3\n
+tab 2 29 ERROR_Cannot_move_item * H\n  + [ ] item 0\n     + [ ]\n     *\t[X] item 2\n     +  [-] item 3\n
+tab 3 29 ERROR_Cannot_move_item * H\n  + [ ] item 0\n     + [ ]\n     *\t[X] item 2\n     +  [-] item 3\n
+tab 4 29 ERROR_Cannot_move_item * H\n  + [ ] item 0\n     + [ ]\n     *\t[X] item 2\n     +  [-] item 3\n
+doc * H\n  1. [@4] [X] item 0\n      * [ ] item 1\n          body\n          + item 2\n            -\n            -\titem 4\n\n
+at 91
+tab 1 91 ERROR_Cannot_move_item * H\n  1. [@4] [X] item 0\n      * [ ] item 1\n          body\n          + item 2\n            -\n            -\titem 4\n\n
+tab 2 91 ERROR_Cannot_move_item * H\n  1. [@4] [X] item 0\n      * [ ] item 1\n          body\n          + item 2\n            -\n            -\titem 4\n\n
+tab 3 91 ERROR_Cannot_move_item * H\n  1. [@4] [X] item 0\n      * [ ] item 1\n          body\n          + item 2\n            -\n            -\titem 4\n\n
+tab 4 91 ERROR_Cannot_move_item * H\n  1. [@4] [X] item 0\n      * [ ] item 1\n          body\n          + item 2\n            -\n            -\titem 4\n\n
+doc * H\n  1. [X] item 0\n  2.  item 1\n      body\n  3. [X] item 2\n  4. item 3\n     body\n\n  5. [@4]\n  6) item 5\n\nafter\n
+at 92
+tab 1 93 - * H\n  1. [X] item 0\n  2. item 1\n     body\n  3. [X] item 2\n  4. item 3\n     body\n\n     4. [@4]\n  5. item 5\n\nafter\n
+tab 2 91 - * H\n  1. [X] item 0\n  2. item 1\n     body\n  3. [X] item 2\n  4. item 3\n     body\n\n  4. [@4] \n  5. item 5\n\nafter\n
+tab 3 94 - * H\n  1. [X] item 0\n  2. item 1\n     body\n  3. [X] item 2\n  4. item 3\n     body\n\n     4. [@4] \n  5. item 5\n\nafter\n
+tab 4 91 - * H\n  1. [X] item 0\n  2. item 1\n     body\n  3. [X] item 2\n  4. item 3\n     body\n\n  4. [@4] \n  5. item 5\n\nafter\n
+doc * H\n1. [@4] [ ]\n2.  [ ] item 1\n* G\n
+at 15
+tab 1 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2.  [ ] item 1\n* G\n
+tab 2 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2.  [ ] item 1\n* G\n
+tab 3 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2.  [ ] item 1\n* G\n
+tab 4 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2.  [ ] item 1\n* G\n
+doc * H\n1) [@4] item 0\n     body\n3. item 1\n   - item 2\n     - item 3\n       body\n\n     *\n     - [-] item 5\n        +  item 6\nafter\n
+at 84
+tab 1 87 - * H\n4) [@4] item 0\n     body\n5) item 1\n   - item 2\n     - item 3\n       body\n\n       * \n     - [-] item 5\n       + item 6\nafter\n
+tab 2 85 - * H\n4) [@4] item 0\n     body\n5) item 1\n   - item 2\n     - item 3\n       body\n\n     - \n     - [-] item 5\n       + item 6\nafter\n
+tab 3 87 - * H\n4) [@4] item 0\n     body\n5) item 1\n   - item 2\n     - item 3\n       body\n\n       - \n     - [-] item 5\n       + item 6\nafter\n
+tab 4 85 - * H\n4) [@4] item 0\n     body\n5) item 1\n   - item 2\n     - item 3\n       body\n\n     - \n     - [-] item 5\n       + item 6\nafter\n
+doc - [ ] item 0\n  body\n  + [ ] item 1\n    body\n  * [ ]\nafter\n
+at 51
+tab 1 53 - - [ ] item 0\n  body\n  + [ ] item 1\n    body\n    * [ ]\nafter\n
+tab 2 50 - - [ ] item 0\n  body\n  + [ ] item 1\n    body\n- [ ] \nafter\n
+tab 3 52 - - [ ] item 0\n  body\n  + [ ] item 1\n    body\n  + [ ] \nafter\n
+tab 4 54 - - [ ] item 0\n  body\n  + [ ] item 1\n    body\n    + [ ] \nafter\n
+doc   1. [ ] item 0\n     - [X] item 1\n  2) item 2\n       - [ ]\nafter\n
+at 58
+tab 1 54 -   1. [X] item 0\n     - [X] item 1\n  2. item 2\n  3. [ ]\nafter\n
+tab 2 57 -   1. [X] item 0\n     - [X] item 1\n  2. item 2\n     - [ ] \nafter\n
+tab 3 55 -   1. [X] item 0\n     - [X] item 1\n  2. item 2\n  3. [ ] \nafter\n
+tab 4 57 -   1. [X] item 0\n     - [X] item 1\n  2. item 2\n     - [ ] \nafter\n
+doc - [X] item 0\n- item 1\n+ item 2\n\n    -  [ ] item 3\n        body\n    + [ ] item 4\n        body\n        *\n        *  item 6\n           body\n\n
+at 102
+tab 1 102 ERROR_Cannot_move_item - [X] item 0\n- item 1\n+ item 2\n\n    -  [ ] item 3\n        body\n    + [ ] item 4\n        body\n        *\n        *  item 6\n           body\n\n
+tab 2 102 ERROR_Cannot_move_item - [X] item 0\n- item 1\n+ item 2\n\n    -  [ ] item 3\n        body\n    + [ ] item 4\n        body\n        *\n        *  item 6\n           body\n\n
+tab 3 102 ERROR_Cannot_move_item - [X] item 0\n- item 1\n+ item 2\n\n    -  [ ] item 3\n        body\n    + [ ] item 4\n        body\n        *\n        *  item 6\n           body\n\n
+tab 4 102 ERROR_Cannot_move_item - [X] item 0\n- item 1\n+ item 2\n\n    -  [ ] item 3\n        body\n    + [ ] item 4\n        body\n        *\n        *  item 6\n           body\n\n
+doc * H\n1.  [-] item 0\n    + [ ] item 1\n    *\nafter\n
+at 41
+tab 1 41 - * H\n1. [ ] item 0\n   + [ ] item 1\n     * \nafter\n
+tab 2 39 - * H\n1. [ ] item 0\n   + [ ] item 1\n   + \nafter\n
+tab 3 37 - * H\n1. [ ] item 0\n   + [ ] item 1\n2. \nafter\n
+tab 4 41 - * H\n1. [ ] item 0\n   + [ ] item 1\n     * \nafter\n
+doc * H\n-\n- item 1\n   body\n   + [X] item 2\n   + item 3\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n- item 1\n   body\n   + [X] item 2\n   + item 3\n* G\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n- item 1\n   body\n   + [X] item 2\n   + item 3\n* G\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n- item 1\n   body\n   + [X] item 2\n   + item 3\n* G\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n- item 1\n   body\n   + [X] item 2\n   + item 3\n* G\n
+doc * H\n- [-] item 0\n-  item 1\n- item 2\n+  [X] item 3\n+ [ ] item 4\n-\nafter\n
+at 64
+tab 1 65 - * H\n- [-] item 0\n- item 1\n- item 2\n- [X] item 3\n- [ ] item 4\n  - \nafter\n
+tab 2 63 - * H\n- [-] item 0\n- item 1\n- item 2\n- [X] item 3\n- [ ] item 4\n- \nafter\n
+tab 3 65 - * H\n- [-] item 0\n- item 1\n- item 2\n- [X] item 3\n- [ ] item 4\n  - \nafter\n
+tab 4 63 - * H\n- [-] item 0\n- item 1\n- item 2\n- [X] item 3\n- [ ] item 4\n- \nafter\n
+doc * H\n1.\titem 0\n2) [ ] item 1\n   body\n   -\t[-] item 2\n   +\n   - item 4\n     body\n     * item 5\n        body\nafter\n
+at 56
+tab 1 59 - * H\n1. item 0\n2. [-] item 1\n   body\n   - [-] item 2\n     + \n   - item 4\n     body\n     * item 5\n        body\nafter\n
+tab 2 57 - * H\n1. item 0\n2. [-] item 1\n   body\n   - [-] item 2\n   - \n   - item 4\n     body\n     * item 5\n        body\nafter\n
+tab 3 59 - * H\n1. item 0\n2. [-] item 1\n   body\n   - [-] item 2\n     - \n   - item 4\n     body\n     * item 5\n        body\nafter\n
+tab 4 57 - * H\n1. item 0\n2. [-] item 1\n   body\n   - [-] item 2\n   - \n   - item 4\n     body\n     * item 5\n        body\nafter\n
+doc - [ ]\n+ item 1\n- [-] item 2\n  body\n  * item 3\n    * [-] item 4\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item - [ ]\n+ item 1\n- [-] item 2\n  body\n  * item 3\n    * [-] item 4\nafter\n
+tab 2 5 ERROR_Cannot_move_item - [ ]\n+ item 1\n- [-] item 2\n  body\n  * item 3\n    * [-] item 4\nafter\n
+tab 3 5 ERROR_Cannot_move_item - [ ]\n+ item 1\n- [-] item 2\n  body\n  * item 3\n    * [-] item 4\nafter\n
+tab 4 5 ERROR_Cannot_move_item - [ ]\n+ item 1\n- [-] item 2\n  body\n  * item 3\n    * [-] item 4\nafter\n
+doc * H\n- [ ]\n+ [X] item 1\n- [X] item 2\n  body\n\n  - item 3\n    body\n- [ ] item 4\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [X] item 1\n- [X] item 2\n  body\n\n  - item 3\n    body\n- [ ] item 4\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [X] item 1\n- [X] item 2\n  body\n\n  - item 3\n    body\n- [ ] item 4\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [X] item 1\n- [X] item 2\n  body\n\n  - item 3\n    body\n- [ ] item 4\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [X] item 1\n- [X] item 2\n  body\n\n  - item 3\n    body\n- [ ] item 4\n
+doc * H\n-\n+ [X] item 1\n+\titem 2\n+  item 3\n- [ ] item 4\n\n  1.  [-] item 5\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n+\titem 2\n+  item 3\n- [ ] item 4\n\n  1.  [-] item 5\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n+\titem 2\n+  item 3\n- [ ] item 4\n\n  1.  [-] item 5\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n+\titem 2\n+  item 3\n- [ ] item 4\n\n  1.  [-] item 5\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n+ [X] item 1\n+\titem 2\n+  item 3\n- [ ] item 4\n\n  1.  [-] item 5\n
+doc * H\n2.\n2) [-] item 1\n3. item 2\n4. [@4] item 3\n\n5) [X] item 4\n    body\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n2.\n2) [-] item 1\n3. item 2\n4. [@4] item 3\n\n5) [X] item 4\n    body\n* G\n
+tab 2 6 ERROR_Cannot_move_item * H\n2.\n2) [-] item 1\n3. item 2\n4. [@4] item 3\n\n5) [X] item 4\n    body\n* G\n
+tab 3 6 ERROR_Cannot_move_item * H\n2.\n2) [-] item 1\n3. item 2\n4. [@4] item 3\n\n5) [X] item 4\n    body\n* G\n
+tab 4 6 ERROR_Cannot_move_item * H\n2.\n2) [-] item 1\n3. item 2\n4. [@4] item 3\n\n5) [X] item 4\n    body\n* G\n
+doc * H\n1. [ ]\n2) [-] item 1\n3.  item 2\n4. item 3\n    body\n* G\n
+at 10
+tab 1 10 ERROR_Cannot_move_item * H\n1. [ ]\n2) [-] item 1\n3.  item 2\n4. item 3\n    body\n* G\n
+tab 2 10 ERROR_Cannot_move_item * H\n1. [ ]\n2) [-] item 1\n3.  item 2\n4. item 3\n    body\n* G\n
+tab 3 10 ERROR_Cannot_move_item * H\n1. [ ]\n2) [-] item 1\n3.  item 2\n4. item 3\n    body\n* G\n
+tab 4 10 ERROR_Cannot_move_item * H\n1. [ ]\n2) [-] item 1\n3.  item 2\n4. item 3\n    body\n* G\n
+doc 1. item 0\n2.\n3. item 2\n* G\n
+at 12
+tab 1 16 - 1. item 0\n   1. \n2. item 2\n* G\n
+tab 2 13 - 1. item 0\n2. \n3. item 2\n* G\n
+tab 3 16 - 1. item 0\n   1. \n2. item 2\n* G\n
+tab 4 13 - 1. item 0\n2. \n3. item 2\n* G\n
+doc * H\n1.\titem 0\n   body\n   +\n* G\n
+at 26
+tab 1 25 - * H\n1. item 0\n   body\n2. \n* G\n
+tab 2 27 - * H\n1. item 0\n   body\n   + \n* G\n
+tab 3 25 - * H\n1. item 0\n   body\n2. \n* G\n
+tab 4 27 - * H\n1. item 0\n   body\n   + \n* G\n
+doc * H\n+ item 0\n  body\n+ [ ]\n- item 2\n   body\n* G\n
+at 25
+tab 1 27 - * H\n+ item 0\n  body\n  + [ ]\n+ item 2\n   body\n* G\n
+tab 2 26 - * H\n+ item 0\n  body\n+ [ ] \n+ item 2\n   body\n* G\n
+tab 3 28 - * H\n+ item 0\n  body\n  + [ ] \n+ item 2\n   body\n* G\n
+tab 4 26 - * H\n+ item 0\n  body\n+ [ ] \n+ item 2\n   body\n* G\n
+doc * H\n-  [-] item 0\n    1)\n    2. [X] item 2\n       + [-] item 3\nafter\n
+at 24
+tab 1 24 ERROR_Cannot_move_item * H\n-  [-] item 0\n    1)\n    2. [X] item 2\n       + [-] item 3\nafter\n
+tab 2 24 ERROR_Cannot_move_item * H\n-  [-] item 0\n    1)\n    2. [X] item 2\n       + [-] item 3\nafter\n
+tab 3 24 ERROR_Cannot_move_item * H\n-  [-] item 0\n    1)\n    2. [X] item 2\n       + [-] item 3\nafter\n
+tab 4 24 ERROR_Cannot_move_item * H\n-  [-] item 0\n    1)\n    2. [X] item 2\n       + [-] item 3\nafter\n
+doc - item 0\n\n-\nafter\n
+at 11
+tab 1 14 - - item 0\n\n  - \nafter\n
+tab 2 12 - - item 0\n\n- \nafter\n
+tab 3 14 - - item 0\n\n  - \nafter\n
+tab 4 12 - - item 0\n\n- \nafter\n
+doc * H\n+\n-  item 1\n+ item 2\n    body\n+ item 3\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n+\n-  item 1\n+ item 2\n    body\n+ item 3\n
+tab 2 5 ERROR_Cannot_move_item * H\n+\n-  item 1\n+ item 2\n    body\n+ item 3\n
+tab 3 5 ERROR_Cannot_move_item * H\n+\n-  item 1\n+ item 2\n    body\n+ item 3\n
+tab 4 5 ERROR_Cannot_move_item * H\n+\n-  item 1\n+ item 2\n    body\n+ item 3\n
+doc * H\n  - [X] item 0\n    body\n    *\titem 1\n      - item 2\n      *\titem 3\n\n         - [ ]\n         - [X] item 5\n           body\n         - item 6\n
+at 86
+tab 1 86 ERROR_Cannot_move_item * H\n  - [X] item 0\n    body\n    *\titem 1\n      - item 2\n      *\titem 3\n\n         - [ ]\n         - [X] item 5\n           body\n         - item 6\n
+tab 2 86 ERROR_Cannot_move_item * H\n  - [X] item 0\n    body\n    *\titem 1\n      - item 2\n      *\titem 3\n\n         - [ ]\n         - [X] item 5\n           body\n         - item 6\n
+tab 3 86 ERROR_Cannot_move_item * H\n  - [X] item 0\n    body\n    *\titem 1\n      - item 2\n      *\titem 3\n\n         - [ ]\n         - [X] item 5\n           body\n         - item 6\n
+tab 4 86 ERROR_Cannot_move_item * H\n  - [X] item 0\n    body\n    *\titem 1\n      - item 2\n      *\titem 3\n\n         - [ ]\n         - [X] item 5\n           body\n         - item 6\n
+doc - item 0\n  body\n  +\nafter\n
+at 19
+tab 1 18 - - item 0\n  body\n- \nafter\n
+tab 2 20 - - item 0\n  body\n  + \nafter\n
+tab 3 18 - - item 0\n  body\n- \nafter\n
+tab 4 20 - - item 0\n  body\n  + \nafter\n
+doc * H\n1)\n2)  [ ] item 1\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1)\n2)  [ ] item 1\n
+tab 2 6 ERROR_Cannot_move_item * H\n1)\n2)  [ ] item 1\n
+tab 3 6 ERROR_Cannot_move_item * H\n1)\n2)  [ ] item 1\n
+tab 4 6 ERROR_Cannot_move_item * H\n1)\n2)  [ ] item 1\n
+doc * H\n  6)  [-] item 0\n       body\n       + [ ] item 1\n       - [ ] item 2\n          + [ ] item 3\n          -  item 4\n             body\n             -\titem 5\n          +\n* G\n
+at 167
+tab 1 132 - * H\n  1) [ ] item 0\n      body\n     + [ ] item 1\n     + [ ] item 2\n       + [ ] item 3\n       + item 4\n         body\n\t - item 5\n\t - \n* G\n
+tab 2 137 - * H\n  1) [ ] item 0\n      body\n     + [ ] item 1\n     + [ ] item 2\n       + [ ] item 3\n       + item 4\n         body\n\t - item 5\n       + \n* G\n
+tab 3 135 - * H\n  1) [ ] item 0\n      body\n     + [ ] item 1\n     + [ ] item 2\n       + [ ] item 3\n       + item 4\n         body\n\t - item 5\n     + \n* G\n
+tab 4 133 - * H\n  1) [ ] item 0\n      body\n     + [ ] item 1\n     + [ ] item 2\n       + [ ] item 3\n       + item 4\n         body\n\t - item 5\n  2) \n* G\n
+doc * H\n1) item 0\n4.\t[ ] item 1\n   body\n3.  [@4] item 2\n      body\n4) [X] item 3\n     1. [-] item 4\n        body\n        4. [-] item 5\n           body\n\n     2.\n* G\n
+at 155
+tab 1 147 - * H\n1) item 0\n2) [ ] item 1\n   body\n4) [@4] item 2\n     body\n5) [-] item 3\n   1. [-] item 4\n      body\n      1. [-] item 5\n         body\n\n      2. \n* G\n
+tab 2 143 - * H\n1) item 0\n2) [ ] item 1\n   body\n4) [@4] item 2\n     body\n5) [-] item 3\n   1. [-] item 4\n      body\n      1. [-] item 5\n         body\n\n\t 1. \n* G\n
+tab 3 141 - * H\n1) item 0\n2) [ ] item 1\n   body\n4) [@4] item 2\n     body\n5) [-] item 3\n   1. [-] item 4\n      body\n      1. [-] item 5\n         body\n\n6) \n* G\n
+tab 4 144 - * H\n1) item 0\n2) [ ] item 1\n   body\n4) [@4] item 2\n     body\n5) [-] item 3\n   1. [-] item 4\n      body\n      1. [-] item 5\n         body\n\n   2. \n* G\n
+doc * H\n1)  [X] item 0\n     body\n     -\t[X] item 1\n       body\n3.\n3.  item 3\n    -  [-] item 4\n         body\n
+at 61
+tab 1 58 - * H\n1) [X] item 0\n    body\n   - [X] item 1\n     body\n   - \n2) item 3\n   - [-] item 4\n       body\n
+tab 2 60 - * H\n1) [X] item 0\n    body\n   - [X] item 1\n     body\n     - \n2) item 3\n   - [-] item 4\n       body\n
+tab 3 56 - * H\n1) [X] item 0\n    body\n   - [X] item 1\n     body\n2) \n3) item 3\n   - [-] item 4\n       body\n
+tab 4 58 - * H\n1) [X] item 0\n    body\n   - [X] item 1\n     body\n   - \n2) item 3\n   - [-] item 4\n       body\n
+doc * H\n1. [X] item 0\n   -\n   -\t[ ] item 2\n     5. item 3\n        +  item 4\n        - [-] item 5\n        -\t[ ] item 6\n
+at 22
+tab 1 22 ERROR_Cannot_move_item * H\n1. [X] item 0\n   -\n   -\t[ ] item 2\n     5. item 3\n        +  item 4\n        - [-] item 5\n        -\t[ ] item 6\n
+tab 2 22 ERROR_Cannot_move_item * H\n1. [X] item 0\n   -\n   -\t[ ] item 2\n     5. item 3\n        +  item 4\n        - [-] item 5\n        -\t[ ] item 6\n
+tab 3 22 ERROR_Cannot_move_item * H\n1. [X] item 0\n   -\n   -\t[ ] item 2\n     5. item 3\n        +  item 4\n        - [-] item 5\n        -\t[ ] item 6\n
+tab 4 22 ERROR_Cannot_move_item * H\n1. [X] item 0\n   -\n   -\t[ ] item 2\n     5. item 3\n        +  item 4\n        - [-] item 5\n        -\t[ ] item 6\n
+doc - item 0\n   -\n   + item 2\n     body\n     1.  [-] item 3\n         - item 4\n\n         - [-] item 5\n\nafter\n
+at 13
+tab 1 13 ERROR_Cannot_move_item - item 0\n   -\n   + item 2\n     body\n     1.  [-] item 3\n         - item 4\n\n         - [-] item 5\n\nafter\n
+tab 2 13 ERROR_Cannot_move_item - item 0\n   -\n   + item 2\n     body\n     1.  [-] item 3\n         - item 4\n\n         - [-] item 5\n\nafter\n
+tab 3 13 ERROR_Cannot_move_item - item 0\n   -\n   + item 2\n     body\n     1.  [-] item 3\n         - item 4\n\n         - [-] item 5\n\nafter\n
+tab 4 13 ERROR_Cannot_move_item - item 0\n   -\n   + item 2\n     body\n     1.  [-] item 3\n         - item 4\n\n         - [-] item 5\n\nafter\n
+doc 1. item 0\n    * [ ]\n
+at 19
+tab 1 16 - 1. item 0\n2. [ ]\n
+tab 2 19 - 1. item 0\n   * [ ] \n
+tab 3 17 - 1. item 0\n2. [ ] \n
+tab 4 19 - 1. item 0\n   * [ ] \n
+doc * H\n+ [ ]\n+ item 1\n    body\n    - [ ] item 2\n      1. item 3\n          - [-] item 4\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n+ [ ]\n+ item 1\n    body\n    - [ ] item 2\n      1. item 3\n          - [-] item 4\n
+tab 2 9 ERROR_Cannot_move_item * H\n+ [ ]\n+ item 1\n    body\n    - [ ] item 2\n      1. item 3\n          - [-] item 4\n
+tab 3 9 ERROR_Cannot_move_item * H\n+ [ ]\n+ item 1\n    body\n    - [ ] item 2\n      1. item 3\n          - [-] item 4\n
+tab 4 9 ERROR_Cannot_move_item * H\n+ [ ]\n+ item 1\n    body\n    - [ ] item 2\n      1. item 3\n          - [-] item 4\n
+doc * H\n  *\n  -  item 1\n* G\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  *\n  -  item 1\n* G\n
+tab 2 7 ERROR_Cannot_move_item * H\n  *\n  -  item 1\n* G\n
+tab 3 7 ERROR_Cannot_move_item * H\n  *\n  -  item 1\n* G\n
+tab 4 7 ERROR_Cannot_move_item * H\n  *\n  -  item 1\n* G\n
+doc * H\n+  [-] item 0\n   1. item 1\n        body\n        - [ ]\n        - [ ] item 3\n        * item 4\n* G\n
+at 57
+tab 1 57 ERROR_Cannot_move_item * H\n+  [-] item 0\n   1. item 1\n        body\n        - [ ]\n        - [ ] item 3\n        * item 4\n* G\n
+tab 2 57 ERROR_Cannot_move_item * H\n+  [-] item 0\n   1. item 1\n        body\n        - [ ]\n        - [ ] item 3\n        * item 4\n* G\n
+tab 3 57 ERROR_Cannot_move_item * H\n+  [-] item 0\n   1. item 1\n        body\n        - [ ]\n        - [ ] item 3\n        * item 4\n* G\n
+tab 4 57 ERROR_Cannot_move_item * H\n+  [-] item 0\n   1. item 1\n        body\n        - [ ]\n        - [ ] item 3\n        * item 4\n* G\n
+doc +  item 0\n     body\n+\t[ ] item 1\n   body\n   -\n* G\n
+at 45
+tab 1 41 - + item 0\n    body\n+ [ ] item 1\n   body\n+ \n* G\n
+tab 2 43 - + item 0\n    body\n+ [ ] item 1\n   body\n  - \n* G\n
+tab 3 41 - + item 0\n    body\n+ [ ] item 1\n   body\n+ \n* G\n
+tab 4 43 - + item 0\n    body\n+ [ ] item 1\n   body\n  - \n* G\n
+doc 1)\t[@4] item 0\n\n2)\n3. item 2\n\n
+at 18
+tab 1 22 - 4) [@4] item 0\n\n   1) \n5) item 2\n\n
+tab 2 19 - 4) [@4] item 0\n\n5) \n6) item 2\n\n
+tab 3 22 - 4) [@4] item 0\n\n   1) \n5) item 2\n\n
+tab 4 19 - 4) [@4] item 0\n\n5) \n6) item 2\n\n
+doc * H\n1) [X] item 0\n     body\n     1)  [@4] [X] item 1\n         *  [ ] item 2\n         + item 3\n           body\n\n         +\n         -  [-] item 5\n         - [-] item 6\n           body\nafter\n
+at 121
+tab 1 101 - * H\n1) [-] item 0\n     body\n   4) [@4] [-] item 1\n      * [ ] item 2\n      * item 3\n        body\n\n\t+ \n      * [-] item 5\n      * [-] item 6\n        body\nafter\n
+tab 2 106 - * H\n1) [-] item 0\n     body\n   4) [@4] [-] item 1\n      * [ ] item 2\n      * item 3\n        body\n\n      * \n      * [-] item 5\n      * [-] item 6\n        body\nafter\n
+tab 3 101 - * H\n1) [-] item 0\n     body\n   4) [@4] [-] item 1\n      * [ ] item 2\n      * item 3\n        body\n\n\t+ \n      * [-] item 5\n      * [-] item 6\n        body\nafter\n
+tab 4 106 - * H\n1) [-] item 0\n     body\n   4) [@4] [-] item 1\n      * [ ] item 2\n      * item 3\n        body\n\n      * \n      * [-] item 5\n      * [-] item 6\n        body\nafter\n
+doc * H\n1) [@4] [X] item 0\n   - [ ]\n
+at 31
+tab 1 29 - * H\n4) [@4] [X] item 0\n5) [ ]\n
+tab 2 32 - * H\n4) [@4] [ ] item 0\n   - [ ] \n
+tab 3 30 - * H\n4) [@4] [ ] item 0\n5) [ ] \n
+tab 4 32 - * H\n4) [@4] [ ] item 0\n   - [ ] \n
+doc -\n- item 1\n* G\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n- item 1\n* G\n
+tab 2 1 ERROR_Cannot_move_item -\n- item 1\n* G\n
+tab 3 1 ERROR_Cannot_move_item -\n- item 1\n* G\n
+tab 4 1 ERROR_Cannot_move_item -\n- item 1\n* G\n
+doc * H\n2.\n2.  [ ] item 1\nafter\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n2.\n2.  [ ] item 1\nafter\n
+tab 2 6 ERROR_Cannot_move_item * H\n2.\n2.  [ ] item 1\nafter\n
+tab 3 6 ERROR_Cannot_move_item * H\n2.\n2.  [ ] item 1\nafter\n
+tab 4 6 ERROR_Cannot_move_item * H\n2.\n2.  [ ] item 1\nafter\n
+doc   * [ ] item 0\n  +\t[-] item 1\n\n      -\n      - item 3\n          body\n
+at 38
+tab 1 38 ERROR_Cannot_move_item   * [ ] item 0\n  +\t[-] item 1\n\n      -\n      - item 3\n          body\n
+tab 2 38 ERROR_Cannot_move_item   * [ ] item 0\n  +\t[-] item 1\n\n      -\n      - item 3\n          body\n
+tab 3 38 ERROR_Cannot_move_item   * [ ] item 0\n  +\t[-] item 1\n\n      -\n      - item 3\n          body\n
+tab 4 38 ERROR_Cannot_move_item   * [ ] item 0\n  +\t[-] item 1\n\n      -\n      - item 3\n          body\n
+doc * H\n- [ ]\n+ [ ] item 1\n   1. [ ] item 2\n   2) item 3\n      - item 4\nafter\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [ ] item 1\n   1. [ ] item 2\n   2) item 3\n      - item 4\nafter\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [ ] item 1\n   1. [ ] item 2\n   2) item 3\n      - item 4\nafter\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [ ] item 1\n   1. [ ] item 2\n   2) item 3\n      - item 4\nafter\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n+ [ ] item 1\n   1. [ ] item 2\n   2) item 3\n      - item 4\nafter\n
+doc * H\n1)  [ ] item 0\n    - [ ]\n2. [-] item 2\n\n* G\n
+at 28
+tab 1 24 - * H\n1) [ ] item 0\n2) [ ]\n3) [-] item 2\n\n* G\n
+tab 2 27 - * H\n1) [ ] item 0\n   - [ ] \n2) [-] item 2\n\n* G\n
+tab 3 25 - * H\n1) [ ] item 0\n2) [ ] \n3) [-] item 2\n\n* G\n
+tab 4 27 - * H\n1) [ ] item 0\n   - [ ] \n2) [-] item 2\n\n* G\n
+doc 1.\n2) item 1\nafter\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1.\n2) item 1\nafter\n
+tab 2 2 ERROR_Cannot_move_item 1.\n2) item 1\nafter\n
+tab 3 2 ERROR_Cannot_move_item 1.\n2) item 1\nafter\n
+tab 4 2 ERROR_Cannot_move_item 1.\n2) item 1\nafter\n
+doc * H\n  * [X] item 0\n\n  * [ ] item 1\n  -\t[X] item 2\n  - [X] item 3\n    body\n  *\n  - [-] item 5\n    body\n* G\n
+at 77
+tab 1 80 - * H\n  * [X] item 0\n\n  * [ ] item 1\n  * [X] item 2\n  * [X] item 3\n    body\n    * \n  * [-] item 5\n    body\n* G\n
+tab 2 78 - * H\n  * [X] item 0\n\n  * [ ] item 1\n  * [X] item 2\n  * [X] item 3\n    body\n  * \n  * [-] item 5\n    body\n* G\n
+tab 3 80 - * H\n  * [X] item 0\n\n  * [ ] item 1\n  * [X] item 2\n  * [X] item 3\n    body\n    * \n  * [-] item 5\n    body\n* G\n
+tab 4 78 - * H\n  * [X] item 0\n\n  * [ ] item 1\n  * [X] item 2\n  * [X] item 3\n    body\n  * \n  * [-] item 5\n    body\n* G\n
+doc +\titem 0\n  body\n\n- item 1\n    *  item 2\n-  [X] item 3\n   body\n- item 4\n\n+ [ ]\n* G\n
+at 77
+tab 1 74 - + item 0\n  body\n\n+ item 1\n  * item 2\n+ [X] item 3\n  body\n+ item 4\n\n  + [ ]\n* G\n
+tab 2 73 - + item 0\n  body\n\n+ item 1\n  * item 2\n+ [X] item 3\n  body\n+ item 4\n\n+ [ ] \n* G\n
+tab 3 75 - + item 0\n  body\n\n+ item 1\n  * item 2\n+ [X] item 3\n  body\n+ item 4\n\n  + [ ] \n* G\n
+tab 4 73 - + item 0\n  body\n\n+ item 1\n  * item 2\n+ [X] item 3\n  body\n+ item 4\n\n+ [ ] \n* G\n
+doc * H\n+ item 0\n- [ ]\n+ [ ] item 2\n- item 3\nafter\n
+at 18
+tab 1 20 - * H\n+ item 0\n  - [ ]\n+ [ ] item 2\n+ item 3\nafter\n
+tab 2 19 - * H\n+ item 0\n+ [ ] \n+ [ ] item 2\n+ item 3\nafter\n
+tab 3 21 - * H\n+ item 0\n  + [ ] \n+ [ ] item 2\n+ item 3\nafter\n
+tab 4 19 - * H\n+ item 0\n+ [ ] \n+ [ ] item 2\n+ item 3\nafter\n
+doc * H\n- [ ]\n-\titem 1\n* G\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n-\titem 1\n* G\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n-\titem 1\n* G\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n-\titem 1\n* G\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n-\titem 1\n* G\n
+doc * H\n  -\titem 0\n    body\n  + [ ]\n  - [-] item 2\n    body\n* G\n
+at 31
+tab 1 33 - * H\n  - item 0\n    body\n    + [ ]\n  - [-] item 2\n    body\n* G\n
+tab 2 32 - * H\n  - item 0\n    body\n  - [ ] \n  - [-] item 2\n    body\n* G\n
+tab 3 34 - * H\n  - item 0\n    body\n    - [ ] \n  - [-] item 2\n    body\n* G\n
+tab 4 32 - * H\n  - item 0\n    body\n  - [ ] \n  - [-] item 2\n    body\n* G\n
+doc * H\n1.\n2.\titem 1\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2.\titem 1\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2.\titem 1\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2.\titem 1\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2.\titem 1\n
+doc * H\n  +  [ ] item 0\n  - [-] item 1\n    body\n    - item 2\n  -\n  - [-] item 4\n
+at 60
+tab 1 62 - * H\n  + [ ] item 0\n  + [-] item 1\n    body\n    - item 2\n    - \n  + [-] item 4\n
+tab 2 64 - * H\n  + [ ] item 0\n  + [-] item 1\n    body\n    - item 2\n      - \n  + [-] item 4\n
+tab 3 60 - * H\n  + [ ] item 0\n  + [-] item 1\n    body\n    - item 2\n  + \n  + [-] item 4\n
+tab 4 62 - * H\n  + [ ] item 0\n  + [-] item 1\n    body\n    - item 2\n    - \n  + [-] item 4\n
+doc * H\n-  item 0\n   body\n   -  item 1\n   * [ ]\n   * item 3\n* G\n
+at 43
+tab 1 40 - * H\n- item 0\n  body\n  - item 1\n    * [ ]\n  - item 3\n* G\n
+tab 2 39 - * H\n- item 0\n  body\n  - item 1\n  - [ ] \n  - item 3\n* G\n
+tab 3 41 - * H\n- item 0\n  body\n  - item 1\n    * [ ] \n  - item 3\n* G\n
+tab 4 39 - * H\n- item 0\n  body\n  - item 1\n  - [ ] \n  - item 3\n* G\n
+doc * H\n- [ ] item 0\n\n    - item 1\n      body\n\n-\n
+at 44
+tab 1 43 - * H\n- [ ] item 0\n\n  - item 1\n    body\n\n  - \n
+tab 2 45 - * H\n- [ ] item 0\n\n  - item 1\n    body\n\n    - \n
+tab 3 41 - * H\n- [ ] item 0\n\n  - item 1\n    body\n\n- \n
+tab 4 43 - * H\n- [ ] item 0\n\n  - item 1\n    body\n\n  - \n
+doc * H\n1)\n2. [@4] item 1\n2.\t[X] item 2\n4. item 3\n6. [@4] [-] item 4\n   - [ ] item 5\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1)\n2. [@4] item 1\n2.\t[X] item 2\n4. item 3\n6. [@4] [-] item 4\n   - [ ] item 5\n
+tab 2 6 ERROR_Cannot_move_item * H\n1)\n2. [@4] item 1\n2.\t[X] item 2\n4. item 3\n6. [@4] [-] item 4\n   - [ ] item 5\n
+tab 3 6 ERROR_Cannot_move_item * H\n1)\n2. [@4] item 1\n2.\t[X] item 2\n4. item 3\n6. [@4] [-] item 4\n   - [ ] item 5\n
+tab 4 6 ERROR_Cannot_move_item * H\n1)\n2. [@4] item 1\n2.\t[X] item 2\n4. item 3\n6. [@4] [-] item 4\n   - [ ] item 5\n
+doc - [ ] item 0\n  +\t[X] item 1\n     -  item 2\n     - item 3\n       body\n     -\nafter\n
+at 75
+tab 1 73 - - [X] item 0\n  + [X] item 1\n    - item 2\n    - item 3\n      body\n      - \nafter\n
+tab 2 71 - - [X] item 0\n  + [X] item 1\n    - item 2\n    - item 3\n      body\n    - \nafter\n
+tab 3 69 - - [X] item 0\n  + [X] item 1\n    - item 2\n    - item 3\n      body\n  + \nafter\n
+tab 4 67 - - [X] item 0\n  + [X] item 1\n    - item 2\n    - item 3\n      body\n- \nafter\n
+doc * H\n+ item 0\n+\n-\titem 2\nafter\n
+at 14
+tab 1 17 - * H\n+ item 0\n  + \n+ item 2\nafter\n
+tab 2 15 - * H\n+ item 0\n+ \n+ item 2\nafter\n
+tab 3 17 - * H\n+ item 0\n  + \n+ item 2\nafter\n
+tab 4 15 - * H\n+ item 0\n+ \n+ item 2\nafter\n
+doc * H\n- [ ] item 0\n  1. [@4]\n-  [-] item 2\n    1. [ ] item 3\n
+at 26
+tab 1 23 - * H\n- [ ] item 0\n- [@4]\n- [ ] item 2\n  1. [ ] item 3\n
+tab 2 27 - * H\n- [ ] item 0\n  4. [@4] \n- [ ] item 2\n  1. [ ] item 3\n
+tab 3 24 - * H\n- [ ] item 0\n- [@4] \n- [ ] item 2\n  1. [ ] item 3\n
+tab 4 27 - * H\n- [ ] item 0\n  4. [@4] \n- [ ] item 2\n  1. [ ] item 3\n
+doc * H\n1) [-] item 0\n2)  [@4] item 1\n    body\n    -\n    *\t[X] item 3\n
+at 48
+tab 1 48 ERROR_Cannot_move_item * H\n1) [-] item 0\n2)  [@4] item 1\n    body\n    -\n    *\t[X] item 3\n
+tab 2 48 ERROR_Cannot_move_item * H\n1) [-] item 0\n2)  [@4] item 1\n    body\n    -\n    *\t[X] item 3\n
+tab 3 48 ERROR_Cannot_move_item * H\n1) [-] item 0\n2)  [@4] item 1\n    body\n    -\n    *\t[X] item 3\n
+tab 4 48 ERROR_Cannot_move_item * H\n1) [-] item 0\n2)  [@4] item 1\n    body\n    -\n    *\t[X] item 3\n
+doc * H\n+  item 0\n+\n- item 2\n
+at 15
+tab 1 17 - * H\n+ item 0\n  + \n+ item 2\n
+tab 2 15 - * H\n+ item 0\n+ \n+ item 2\n
+tab 3 17 - * H\n+ item 0\n  + \n+ item 2\n
+tab 4 15 - * H\n+ item 0\n+ \n+ item 2\n
+doc * H\n-\titem 0\n+ [ ] item 1\n    - [X] item 2\n        + item 3\n\n           +\n           -  item 5\n\n* G\n
+at 73
+tab 1 73 ERROR_Cannot_move_item * H\n-\titem 0\n+ [ ] item 1\n    - [X] item 2\n        + item 3\n\n           +\n           -  item 5\n\n* G\n
+tab 2 73 ERROR_Cannot_move_item * H\n-\titem 0\n+ [ ] item 1\n    - [X] item 2\n        + item 3\n\n           +\n           -  item 5\n\n* G\n
+tab 3 73 ERROR_Cannot_move_item * H\n-\titem 0\n+ [ ] item 1\n    - [X] item 2\n        + item 3\n\n           +\n           -  item 5\n\n* G\n
+tab 4 73 ERROR_Cannot_move_item * H\n-\titem 0\n+ [ ] item 1\n    - [X] item 2\n        + item 3\n\n           +\n           -  item 5\n\n* G\n
+doc * H\n+ item 0\n\n  * [ ] item 1\n  *\n  *\titem 3\n\n    - item 4\n      body\n      * item 5\n      +\t[-] item 6\nafter\n
+at 32
+tab 1 35 - * H\n+ item 0\n\n  * [ ] item 1\n    * \n  * item 3\n\n    - item 4\n      body\n      * item 5\n      * [-] item 6\nafter\n
+tab 2 33 - * H\n+ item 0\n\n  * [ ] item 1\n  * \n  * item 3\n\n    - item 4\n      body\n      * item 5\n      * [-] item 6\nafter\n
+tab 3 35 - * H\n+ item 0\n\n  * [ ] item 1\n    * \n  * item 3\n\n    - item 4\n      body\n      * item 5\n      * [-] item 6\nafter\n
+tab 4 33 - * H\n+ item 0\n\n  * [ ] item 1\n  * \n  * item 3\n\n    - item 4\n      body\n      * item 5\n      * [-] item 6\nafter\n
+doc * H\n+ [ ]\n- item 1\n  body\n\n  1. [ ] item 2\n  2. [X] item 3\n\n* G\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n  body\n\n  1. [ ] item 2\n  2. [X] item 3\n\n* G\n
+tab 2 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n  body\n\n  1. [ ] item 2\n  2. [X] item 3\n\n* G\n
+tab 3 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n  body\n\n  1. [ ] item 2\n  2. [X] item 3\n\n* G\n
+tab 4 9 ERROR_Cannot_move_item * H\n+ [ ]\n- item 1\n  body\n\n  1. [ ] item 2\n  2. [X] item 3\n\n* G\n
+doc * H\n+\t[ ] item 0\n-\titem 1\n+ [X] item 2\n+ item 3\n   +\t[ ] item 4\n   +\n
+at 68
+tab 1 69 - * H\n+ [ ] item 0\n+ item 1\n+ [X] item 2\n+ item 3\n  + [ ] item 4\n    + \n
+tab 2 67 - * H\n+ [ ] item 0\n+ item 1\n+ [X] item 2\n+ item 3\n  + [ ] item 4\n  + \n
+tab 3 65 - * H\n+ [ ] item 0\n+ item 1\n+ [X] item 2\n+ item 3\n  + [ ] item 4\n+ \n
+tab 4 69 - * H\n+ [ ] item 0\n+ item 1\n+ [X] item 2\n+ item 3\n  + [ ] item 4\n    + \n
+doc * H\n  1.  item 0\n  2)\n  3. [@4] [X] item 2\n* G\n
+at 21
+tab 1 24 - * H\n  1. item 0\n     1) \n  4. [@4] [X] item 2\n* G\n
+tab 2 21 - * H\n  1. item 0\n  2. \n  4. [@4] [X] item 2\n* G\n
+tab 3 24 - * H\n  1. item 0\n     1. \n  4. [@4] [X] item 2\n* G\n
+tab 4 21 - * H\n  1. item 0\n  2. \n  4. [@4] [X] item 2\n* G\n
+doc * H\n- [ ] item 0\n  1. [X] item 1\n  5.  [@4] [-] item 2\n  3)\n  3.\titem 4\n  5. [-] item 5\n* G\n
+at 59
+tab 1 62 - * H\n- [-] item 0\n  1. [X] item 1\n  4. [@4] [-] item 2\n     1) \n  5. item 4\n  6. [-] item 5\n* G\n
+tab 2 59 - * H\n- [-] item 0\n  1. [X] item 1\n  4. [@4] [-] item 2\n  5. \n  6. item 4\n  7. [-] item 5\n* G\n
+tab 3 62 - * H\n- [-] item 0\n  1. [X] item 1\n  4. [@4] [-] item 2\n     1. \n  5. item 4\n  6. [-] item 5\n* G\n
+tab 4 59 - * H\n- [-] item 0\n  1. [X] item 1\n  4. [@4] [-] item 2\n  5. \n  6. item 4\n  7. [-] item 5\n* G\n
+doc * H\n+\titem 0\n  + item 1\n  * [-] item 2\n    body\n    + item 3\n      +  [-] item 4\n           body\n      +\n    * [-] item 6\n
+at 104
+tab 1 98 - * H\n+ item 0\n  + item 1\n  + [-] item 2\n    body\n    + item 3\n      + [-] item 4\n          body\n\t+ \n    + [-] item 6\n
+tab 2 101 - * H\n+ item 0\n  + item 1\n  + [-] item 2\n    body\n    + item 3\n      + [-] item 4\n          body\n    + \n    + [-] item 6\n
+tab 3 103 - * H\n+ item 0\n  + item 1\n  + [-] item 2\n    body\n    + item 3\n      + [-] item 4\n          body\n      + \n    + [-] item 6\n
+tab 4 98 - * H\n+ item 0\n  + item 1\n  + [-] item 2\n    body\n    + item 3\n      + [-] item 4\n          body\n\t+ \n    + [-] item 6\n
+doc - item 0\n-\nafter\n
+at 10
+tab 1 13 - - item 0\n  - \nafter\n
+tab 2 11 - - item 0\n- \nafter\n
+tab 3 13 - - item 0\n  - \nafter\n
+tab 4 11 - - item 0\n- \nafter\n
+doc * H\n- [ ]\n- [ ] item 1\nafter\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n- [ ] item 1\nafter\n
+doc * H\n- item 0\n+ item 1\n  1. [@4]\n  2.  [@4] item 3\n      1. [@4] item 4\n           -\t[-] item 5\n             body\nafter\n
+at 31
+tab 1 31 ERROR_Cannot_move_item * H\n- item 0\n+ item 1\n  1. [@4]\n  2.  [@4] item 3\n      1. [@4] item 4\n           -\t[-] item 5\n             body\nafter\n
+tab 2 31 ERROR_Cannot_move_item * H\n- item 0\n+ item 1\n  1. [@4]\n  2.  [@4] item 3\n      1. [@4] item 4\n           -\t[-] item 5\n             body\nafter\n
+tab 3 31 ERROR_Cannot_move_item * H\n- item 0\n+ item 1\n  1. [@4]\n  2.  [@4] item 3\n      1. [@4] item 4\n           -\t[-] item 5\n             body\nafter\n
+tab 4 31 ERROR_Cannot_move_item * H\n- item 0\n+ item 1\n  1. [@4]\n  2.  [@4] item 3\n      1. [@4] item 4\n           -\t[-] item 5\n             body\nafter\n
+doc 1) [@4] item 0\n2.\titem 1\n   body\n2. [ ]\n4) item 3\n\n   +\titem 4\n     body\n     3. item 5\n   +\titem 6\n     body\n
+at 39
+tab 1 42 - 4) [@4] item 0\n5) item 1\n   body\n   1. [ ]\n6) item 3\n\n   + item 4\n     body\n     1. item 5\n   + item 6\n     body\n
+tab 2 40 - 4) [@4] item 0\n5) item 1\n   body\n6) [ ] \n7) item 3\n\n   + item 4\n     body\n     1. item 5\n   + item 6\n     body\n
+tab 3 43 - 4) [@4] item 0\n5) item 1\n   body\n   1) [ ] \n6) item 3\n\n   + item 4\n     body\n     1. item 5\n   + item 6\n     body\n
+tab 4 40 - 4) [@4] item 0\n5) item 1\n   body\n6) [ ] \n7) item 3\n\n   + item 4\n     body\n     1. item 5\n   + item 6\n     body\n
+doc * H\n-  item 0\n   body\n+ [ ]\n+  [-] item 2\n+ [-] item 3\nafter\n
+at 27
+tab 1 27 - * H\n- item 0\n  body\n  + [ ]\n- [-] item 2\n- [-] item 3\nafter\n
+tab 2 26 - * H\n- item 0\n  body\n- [ ] \n- [-] item 2\n- [-] item 3\nafter\n
+tab 3 28 - * H\n- item 0\n  body\n  - [ ] \n- [-] item 2\n- [-] item 3\nafter\n
+tab 4 26 - * H\n- item 0\n  body\n- [ ] \n- [-] item 2\n- [-] item 3\nafter\n
+doc * H\n+ item 0\n  1. item 1\n\n  2)\nafter\n
+at 30
+tab 1 34 - * H\n+ item 0\n  1. item 1\n\n     1) \nafter\n
+tab 2 28 - * H\n+ item 0\n  1. item 1\n\n+ \nafter\n
+tab 3 31 - * H\n+ item 0\n  1. item 1\n\n  2. \nafter\n
+tab 4 34 - * H\n+ item 0\n  1. item 1\n\n     1. \nafter\n
+doc * H\n+\n- item 1\n\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n+\n- item 1\n\nafter\n
+tab 2 5 ERROR_Cannot_move_item * H\n+\n- item 1\n\nafter\n
+tab 3 5 ERROR_Cannot_move_item * H\n+\n- item 1\n\nafter\n
+tab 4 5 ERROR_Cannot_move_item * H\n+\n- item 1\n\nafter\n
+doc - [-] item 0\n  - [ ]\n  * [X] item 2\nafter\n
+at 20
+tab 1 20 ERROR_Cannot_move_item - [-] item 0\n  - [ ]\n  * [X] item 2\nafter\n
+tab 2 20 ERROR_Cannot_move_item - [-] item 0\n  - [ ]\n  * [X] item 2\nafter\n
+tab 3 20 ERROR_Cannot_move_item - [-] item 0\n  - [ ]\n  * [X] item 2\nafter\n
+tab 4 20 ERROR_Cannot_move_item - [-] item 0\n  - [ ]\n  * [X] item 2\nafter\n
+doc * H\n- [X] item 0\n  body\n  1. item 1\n      body\n      1.\nafter\n
+at 55
+tab 1 52 - * H\n- [X] item 0\n  body\n  1. item 1\n      body\n  2. \nafter\n
+tab 2 49 - * H\n- [X] item 0\n  body\n  1. item 1\n      body\n- \nafter\n
+tab 3 55 - * H\n- [X] item 0\n  body\n  1. item 1\n      body\n     1. \nafter\n
+tab 4 52 - * H\n- [X] item 0\n  body\n  1. item 1\n      body\n  2. \nafter\n
+doc + [ ]\n- item 1\n-  item 2\n   body\n-\titem 3\n  body\n- item 4\n  body\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item + [ ]\n- item 1\n-  item 2\n   body\n-\titem 3\n  body\n- item 4\n  body\nafter\n
+tab 2 5 ERROR_Cannot_move_item + [ ]\n- item 1\n-  item 2\n   body\n-\titem 3\n  body\n- item 4\n  body\nafter\n
+tab 3 5 ERROR_Cannot_move_item + [ ]\n- item 1\n-  item 2\n   body\n-\titem 3\n  body\n- item 4\n  body\nafter\n
+tab 4 5 ERROR_Cannot_move_item + [ ]\n- item 1\n-  item 2\n   body\n-\titem 3\n  body\n- item 4\n  body\nafter\n
+doc * H\n1. item 0\n2.\nafter\n
+at 16
+tab 1 20 - * H\n1. item 0\n   1. \nafter\n
+tab 2 17 - * H\n1. item 0\n2. \nafter\n
+tab 3 20 - * H\n1. item 0\n   1. \nafter\n
+tab 4 17 - * H\n1. item 0\n2. \nafter\n
+doc 1. item 0\n   body\n2)\t[ ] item 1\n3. [ ] item 2\n     body\n4) [ ] item 3\n   + item 4\n      body\n   -  [-] item 5\n   *\nafter\n
+at 114
+tab 1 116 - 1. item 0\n   body\n2. [ ] item 1\n3. [ ] item 2\n     body\n4. [-] item 3\n   + item 4\n      body\n   + [-] item 5\n     * \nafter\n
+tab 2 112 - 1. item 0\n   body\n2. [ ] item 1\n3. [ ] item 2\n     body\n4. [-] item 3\n   + item 4\n      body\n   + [-] item 5\n5. \nafter\n
+tab 3 114 - 1. item 0\n   body\n2. [ ] item 1\n3. [ ] item 2\n     body\n4. [-] item 3\n   + item 4\n      body\n   + [-] item 5\n   + \nafter\n
+tab 4 116 - 1. item 0\n   body\n2. [ ] item 1\n3. [ ] item 2\n     body\n4. [-] item 3\n   + item 4\n      body\n   + [-] item 5\n     + \nafter\n
+doc * H\n+  item 0\n    * [ ]\n    -\t[X] item 2\n\n      -\t[ ] item 3\n         +  item 4\n         - [-] item 5\n         - [X] item 6\n            body\nafter\n
+at 23
+tab 1 23 ERROR_Cannot_move_item * H\n+  item 0\n    * [ ]\n    -\t[X] item 2\n\n      -\t[ ] item 3\n         +  item 4\n         - [-] item 5\n         - [X] item 6\n            body\nafter\n
+tab 2 23 ERROR_Cannot_move_item * H\n+  item 0\n    * [ ]\n    -\t[X] item 2\n\n      -\t[ ] item 3\n         +  item 4\n         - [-] item 5\n         - [X] item 6\n            body\nafter\n
+tab 3 23 ERROR_Cannot_move_item * H\n+  item 0\n    * [ ]\n    -\t[X] item 2\n\n      -\t[ ] item 3\n         +  item 4\n         - [-] item 5\n         - [X] item 6\n            body\nafter\n
+tab 4 23 ERROR_Cannot_move_item * H\n+  item 0\n    * [ ]\n    -\t[X] item 2\n\n      -\t[ ] item 3\n         +  item 4\n         - [-] item 5\n         - [X] item 6\n            body\nafter\n
+doc * H\n  1.  item 0\n\n  2. [@4]\n  3.  [ ] item 2\n  4.\t[ ] item 3\n     body\n
+at 27
+tab 1 29 - * H\n  1. item 0\n\n     4. [@4]\n  2. [ ] item 2\n  3. [ ] item 3\n     body\n
+tab 2 27 - * H\n  1. item 0\n\n  4. [@4] \n  5. [ ] item 2\n  6. [ ] item 3\n     body\n
+tab 3 30 - * H\n  1. item 0\n\n     4. [@4] \n  2. [ ] item 2\n  3. [ ] item 3\n     body\n
+tab 4 27 - * H\n  1. item 0\n\n  4. [@4] \n  5. [ ] item 2\n  6. [ ] item 3\n     body\n
+doc * H\n1. [ ] item 0\n     1.\n     2. [ ] item 2\n          1) [X] item 3\n          2.\titem 4\n          3.\t[X] item 5\n* G\n
+at 25
+tab 1 25 ERROR_Cannot_move_item * H\n1. [ ] item 0\n     1.\n     2. [ ] item 2\n          1) [X] item 3\n          2.\titem 4\n          3.\t[X] item 5\n* G\n
+tab 2 25 ERROR_Cannot_move_item * H\n1. [ ] item 0\n     1.\n     2. [ ] item 2\n          1) [X] item 3\n          2.\titem 4\n          3.\t[X] item 5\n* G\n
+tab 3 25 ERROR_Cannot_move_item * H\n1. [ ] item 0\n     1.\n     2. [ ] item 2\n          1) [X] item 3\n          2.\titem 4\n          3.\t[X] item 5\n* G\n
+tab 4 25 ERROR_Cannot_move_item * H\n1. [ ] item 0\n     1.\n     2. [ ] item 2\n          1) [X] item 3\n          2.\titem 4\n          3.\t[X] item 5\n* G\n
+doc * H\n1. [ ]\n2. [-] item 1\n\n   - [X] item 2\n   - item 3\n
+at 10
+tab 1 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. [-] item 1\n\n   - [X] item 2\n   - item 3\n
+tab 2 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. [-] item 1\n\n   - [X] item 2\n   - item 3\n
+tab 3 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. [-] item 1\n\n   - [X] item 2\n   - item 3\n
+tab 4 10 ERROR_Cannot_move_item * H\n1. [ ]\n2. [-] item 1\n\n   - [X] item 2\n   - item 3\n
+doc * H\n1.\t[X] item 0\n     3)\titem 1\n\n     2. item 2\n\n        - item 3\n          - [-] item 4\n          -\n          * [X] item 6\nafter\n
+at 101
+tab 1 87 - * H\n1. [X] item 0\n   1) item 1\n\n   2) item 2\n\n      - item 3\n\t- [-] item 4\n          - \n\t- [X] item 6\nafter\n
+tab 2 80 - * H\n1. [X] item 0\n   1) item 1\n\n   2) item 2\n\n      - item 3\n\t- [-] item 4\n\t  - \n\t- [X] item 6\nafter\n
+tab 3 78 - * H\n1. [X] item 0\n   1) item 1\n\n   2) item 2\n\n      - item 3\n\t- [-] item 4\n\t- \n\t- [X] item 6\nafter\n
+tab 4 80 - * H\n1. [X] item 0\n   1) item 1\n\n   2) item 2\n\n      - item 3\n\t- [-] item 4\n\t  - \n\t- [X] item 6\nafter\n
+doc * H\n  - item 0\n    - item 1\n    - item 2\n      + [-] item 3\n         body\n\n      + [ ]\n      - [-] item 5\n        +  [ ] item 6\n           body\n* G\n
+at 86
+tab 1 81 - * H\n  - item 0\n    - item 1\n    - item 2\n      + [ ] item 3\n         body\n\n\t+ [ ]\n      + [ ] item 5\n        + [ ] item 6\n          body\n* G\n
+tab 2 87 - * H\n  - item 0\n    - item 1\n    - item 2\n      + [ ] item 3\n         body\n\n      + [ ] \n      + [ ] item 5\n        + [ ] item 6\n          body\n* G\n
+tab 3 82 - * H\n  - item 0\n    - item 1\n    - item 2\n      + [ ] item 3\n         body\n\n\t+ [ ] \n      + [ ] item 5\n        + [ ] item 6\n          body\n* G\n
+tab 4 87 - * H\n  - item 0\n    - item 1\n    - item 2\n      + [ ] item 3\n         body\n\n      + [ ] \n      + [ ] item 5\n        + [ ] item 6\n          body\n* G\n
+doc - item 0\n+ item 1\n  + [ ]\n  +  item 3\n     body\n* G\n
+at 25
+tab 1 25 ERROR_Cannot_move_item - item 0\n+ item 1\n  + [ ]\n  +  item 3\n     body\n* G\n
+tab 2 25 ERROR_Cannot_move_item - item 0\n+ item 1\n  + [ ]\n  +  item 3\n     body\n* G\n
+tab 3 25 ERROR_Cannot_move_item - item 0\n+ item 1\n  + [ ]\n  +  item 3\n     body\n* G\n
+tab 4 25 ERROR_Cannot_move_item - item 0\n+ item 1\n  + [ ]\n  +  item 3\n     body\n* G\n
+doc - item 0\n    *  item 1\n         + [ ]\nafter\n
+at 37
+tab 1 27 - - item 0\n  * item 1\n  * [ ]\nafter\n
+tab 2 25 - - item 0\n  * item 1\n- [ ]\nafter\n
+tab 3 30 - - item 0\n  * item 1\n    + [ ] \nafter\n
+tab 4 28 - - item 0\n  * item 1\n  * [ ] \nafter\n
+doc 1.\n2) [ ] item 1\n* G\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1.\n2) [ ] item 1\n* G\n
+tab 2 2 ERROR_Cannot_move_item 1.\n2) [ ] item 1\n* G\n
+tab 3 2 ERROR_Cannot_move_item 1.\n2) [ ] item 1\n* G\n
+tab 4 2 ERROR_Cannot_move_item 1.\n2) [ ] item 1\n* G\n
+doc -\n- item 1\n  *\titem 2\n  - item 3\n    *  [ ] item 4\n\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n- item 1\n  *\titem 2\n  - item 3\n    *  [ ] item 4\n\nafter\n
+tab 2 1 ERROR_Cannot_move_item -\n- item 1\n  *\titem 2\n  - item 3\n    *  [ ] item 4\n\nafter\n
+tab 3 1 ERROR_Cannot_move_item -\n- item 1\n  *\titem 2\n  - item 3\n    *  [ ] item 4\n\nafter\n
+tab 4 1 ERROR_Cannot_move_item -\n- item 1\n  *\titem 2\n  - item 3\n    *  [ ] item 4\n\nafter\n
+doc * H\n1. [ ] item 0\n    body\n3)\t[ ] item 1\n   body\n   1. item 2\n      body\n\n      1.\n      2)\titem 4\n          body\n* G\n
+at 82
+tab 1 82 ERROR_Cannot_move_item * H\n1. [ ] item 0\n    body\n3)\t[ ] item 1\n   body\n   1. item 2\n      body\n\n      1.\n      2)\titem 4\n          body\n* G\n
+tab 2 82 ERROR_Cannot_move_item * H\n1. [ ] item 0\n    body\n3)\t[ ] item 1\n   body\n   1. item 2\n      body\n\n      1.\n      2)\titem 4\n          body\n* G\n
+tab 3 82 ERROR_Cannot_move_item * H\n1. [ ] item 0\n    body\n3)\t[ ] item 1\n   body\n   1. item 2\n      body\n\n      1.\n      2)\titem 4\n          body\n* G\n
+tab 4 82 ERROR_Cannot_move_item * H\n1. [ ] item 0\n    body\n3)\t[ ] item 1\n   body\n   1. item 2\n      body\n\n      1.\n      2)\titem 4\n          body\n* G\n
+doc   -  [X] item 0\n  + [ ]\n
+at 23
+tab 1 24 -   - [ ] item 0\n    + [ ]\n
+tab 2 23 -   - [ ] item 0\n  - [ ] \n
+tab 3 25 -   - [ ] item 0\n    - [ ] \n
+tab 4 23 -   - [ ] item 0\n  - [ ] \n
+doc * H\n+ item 0\n  body\n-  item 1\n- [ ] item 2\n+ item 3\n  1. [@4] [ ]\nafter\n
+at 65
+tab 1 61 - * H\n+ item 0\n  body\n+ item 1\n+ [ ] item 2\n+ item 3\n+ [@4] [ ]\nafter\n
+tab 2 65 - * H\n+ item 0\n  body\n+ item 1\n+ [ ] item 2\n+ item 3\n  4. [@4] [ ] \nafter\n
+tab 3 62 - * H\n+ item 0\n  body\n+ item 1\n+ [ ] item 2\n+ item 3\n+ [@4] [ ] \nafter\n
+tab 4 65 - * H\n+ item 0\n  body\n+ item 1\n+ [ ] item 2\n+ item 3\n  4. [@4] [ ] \nafter\n
+doc * H\n1. item 0\n2) item 1\n3. item 2\n4. [ ] item 3\n    body\n    * [X] item 4\n      body\n5)\t[X] item 5\n6.\n
+at 101
+tab 1 103 - * H\n1. item 0\n2. item 1\n3. item 2\n4. [X] item 3\n    body\n   * [X] item 4\n     body\n5. [X] item 5\n   1. \n
+tab 2 100 - * H\n1. item 0\n2. item 1\n3. item 2\n4. [X] item 3\n    body\n   * [X] item 4\n     body\n5. [X] item 5\n6. \n
+tab 3 103 - * H\n1. item 0\n2. item 1\n3. item 2\n4. [X] item 3\n    body\n   * [X] item 4\n     body\n5. [X] item 5\n   1. \n
+tab 4 100 - * H\n1. item 0\n2. item 1\n3. item 2\n4. [X] item 3\n    body\n   * [X] item 4\n     body\n5. [X] item 5\n6. \n
+doc * H\n1.\n2.  [ ] item 1\n      +  [ ] item 2\n         body\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2.  [ ] item 1\n      +  [ ] item 2\n         body\n* G\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2.  [ ] item 1\n      +  [ ] item 2\n         body\n* G\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2.  [ ] item 1\n      +  [ ] item 2\n         body\n* G\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2.  [ ] item 1\n      +  [ ] item 2\n         body\n* G\n
+doc * H\n1.\titem 0\n2) [ ] item 1\n   body\n   1. item 2\n       -\n   2.  [@4] [-] item 4\n\n   3.\t[X] item 5\n* G\n
+at 57
+tab 1 55 - * H\n1. item 0\n2. [-] item 1\n   body\n   1. item 2\n   2. \n   4. [@4] [-] item 4\n\n   5. [X] item 5\n* G\n
+tab 2 57 - * H\n1. item 0\n2. [-] item 1\n   body\n   1. item 2\n      - \n   4. [@4] [-] item 4\n\n   5. [X] item 5\n* G\n
+tab 3 55 - * H\n1. item 0\n2. [-] item 1\n   body\n   1. item 2\n   2. \n   4. [@4] [-] item 4\n\n   5. [X] item 5\n* G\n
+tab 4 57 - * H\n1. item 0\n2. [-] item 1\n   body\n   1. item 2\n      - \n   4. [@4] [-] item 4\n\n   5. [X] item 5\n* G\n
+doc * H\n+\n+ [X] item 1\n    + [X] item 2\n    *  [ ] item 3\n* G\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n+\n+ [X] item 1\n    + [X] item 2\n    *  [ ] item 3\n* G\n
+tab 2 5 ERROR_Cannot_move_item * H\n+\n+ [X] item 1\n    + [X] item 2\n    *  [ ] item 3\n* G\n
+tab 3 5 ERROR_Cannot_move_item * H\n+\n+ [X] item 1\n    + [X] item 2\n    *  [ ] item 3\n* G\n
+tab 4 5 ERROR_Cannot_move_item * H\n+\n+ [X] item 1\n    + [X] item 2\n    *  [ ] item 3\n* G\n
+doc * H\n  - [ ]\n  * item 1\n    body\n    - [-] item 2\n    - [X] item 3\n    -\titem 4\n
+at 11
+tab 1 11 ERROR_Cannot_move_item * H\n  - [ ]\n  * item 1\n    body\n    - [-] item 2\n    - [X] item 3\n    -\titem 4\n
+tab 2 11 ERROR_Cannot_move_item * H\n  - [ ]\n  * item 1\n    body\n    - [-] item 2\n    - [X] item 3\n    -\titem 4\n
+tab 3 11 ERROR_Cannot_move_item * H\n  - [ ]\n  * item 1\n    body\n    - [-] item 2\n    - [X] item 3\n    -\titem 4\n
+tab 4 11 ERROR_Cannot_move_item * H\n  - [ ]\n  * item 1\n    body\n    - [-] item 2\n    - [X] item 3\n    -\titem 4\n
+doc * H\n+ [X] item 0\n- [-] item 1\n  -\titem 2\n      body\n      + [-] item 3\n        body\n        - [ ] item 4\n          body\n        +\n* G\n
+at 129
+tab 1 122 - * H\n+ [X] item 0\n+ [-] item 1\n  - item 2\n      body\n    + [ ] item 3\n      body\n      - [ ] item 4\n        body\n        + \n* G\n
+tab 2 115 - * H\n+ [X] item 0\n+ [-] item 1\n  - item 2\n      body\n    + [ ] item 3\n      body\n      - [ ] item 4\n        body\n\t+ \n* G\n
+tab 3 120 - * H\n+ [X] item 0\n+ [-] item 1\n  - item 2\n      body\n    + [ ] item 3\n      body\n      - [ ] item 4\n        body\n      - \n* G\n
+tab 4 118 - * H\n+ [X] item 0\n+ [-] item 1\n  - item 2\n      body\n    + [ ] item 3\n      body\n      - [ ] item 4\n        body\n    + \n* G\n
+doc * H\n  1.  [@4] [ ] item 0\n      body\n      *\t[X] item 1\n  2)  [ ] item 2\n       body\n  3.  item 3\n      -\n      +\titem 5\n\n
+at 105
+tab 1 105 ERROR_Cannot_move_item * H\n  1.  [@4] [ ] item 0\n      body\n      *\t[X] item 1\n  2)  [ ] item 2\n       body\n  3.  item 3\n      -\n      +\titem 5\n\n
+tab 2 105 ERROR_Cannot_move_item * H\n  1.  [@4] [ ] item 0\n      body\n      *\t[X] item 1\n  2)  [ ] item 2\n       body\n  3.  item 3\n      -\n      +\titem 5\n\n
+tab 3 105 ERROR_Cannot_move_item * H\n  1.  [@4] [ ] item 0\n      body\n      *\t[X] item 1\n  2)  [ ] item 2\n       body\n  3.  item 3\n      -\n      +\titem 5\n\n
+tab 4 105 ERROR_Cannot_move_item * H\n  1.  [@4] [ ] item 0\n      body\n      *\t[X] item 1\n  2)  [ ] item 2\n       body\n  3.  item 3\n      -\n      +\titem 5\n\n
+doc * H\n  +\titem 0\n    body\n    1)\n    2.  [@4] [ ] item 2\n         body\n         +\t[-] item 3\n           -\t[-] item 4\n           * item 5\n
+at 30
+tab 1 30 ERROR_Cannot_move_item * H\n  +\titem 0\n    body\n    1)\n    2.  [@4] [ ] item 2\n         body\n         +\t[-] item 3\n           -\t[-] item 4\n           * item 5\n
+tab 2 30 ERROR_Cannot_move_item * H\n  +\titem 0\n    body\n    1)\n    2.  [@4] [ ] item 2\n         body\n         +\t[-] item 3\n           -\t[-] item 4\n           * item 5\n
+tab 3 30 ERROR_Cannot_move_item * H\n  +\titem 0\n    body\n    1)\n    2.  [@4] [ ] item 2\n         body\n         +\t[-] item 3\n           -\t[-] item 4\n           * item 5\n
+tab 4 30 ERROR_Cannot_move_item * H\n  +\titem 0\n    body\n    1)\n    2.  [@4] [ ] item 2\n         body\n         +\t[-] item 3\n           -\t[-] item 4\n           * item 5\n
+doc * H\n3.  [@4] [ ] item 0\n    body\n    6. [-] item 1\n       - item 2\n         body\n         *\nafter\n
+at 91
+tab 1 84 - * H\n4. [@4] [-] item 0\n   body\n   1. [-] item 1\n      - item 2\n        body\n      - \nafter\n
+tab 2 82 - * H\n4. [@4] [-] item 0\n   body\n   1. [-] item 1\n      - item 2\n        body\n   2. \nafter\n
+tab 3 79 - * H\n4. [@4] [-] item 0\n   body\n   1. [-] item 1\n      - item 2\n        body\n5. \nafter\n
+tab 4 79 - * H\n4. [@4] [-] item 0\n   body\n   1. [-] item 1\n      - item 2\n        body\n\t* \nafter\n
+doc * H\n- [-] item 0\n- item 1\n    *\nafter\n
+at 31
+tab 1 28 - * H\n- [-] item 0\n- item 1\n- \nafter\n
+tab 2 30 - * H\n- [-] item 0\n- item 1\n  * \nafter\n
+tab 3 28 - * H\n- [-] item 0\n- item 1\n- \nafter\n
+tab 4 30 - * H\n- [-] item 0\n- item 1\n  * \nafter\n
+doc * H\n  - [-] item 0\n  + [ ] item 1\n    + item 2\n      body\n      -\n      -\t[ ] item 4\n         body\n
+at 65
+tab 1 65 ERROR_Cannot_move_item * H\n  - [-] item 0\n  + [ ] item 1\n    + item 2\n      body\n      -\n      -\t[ ] item 4\n         body\n
+tab 2 65 ERROR_Cannot_move_item * H\n  - [-] item 0\n  + [ ] item 1\n    + item 2\n      body\n      -\n      -\t[ ] item 4\n         body\n
+tab 3 65 ERROR_Cannot_move_item * H\n  - [-] item 0\n  + [ ] item 1\n    + item 2\n      body\n      -\n      -\t[ ] item 4\n         body\n
+tab 4 65 ERROR_Cannot_move_item * H\n  - [-] item 0\n  + [ ] item 1\n    + item 2\n      body\n      -\n      -\t[ ] item 4\n         body\n
+doc * H\n1. [@4] [X] item 0\n   - [ ]\n
+at 31
+tab 1 29 - * H\n4. [@4] [X] item 0\n5. [ ]\n
+tab 2 32 - * H\n4. [@4] [ ] item 0\n   - [ ] \n
+tab 3 30 - * H\n4. [@4] [ ] item 0\n5. [ ] \n
+tab 4 32 - * H\n4. [@4] [ ] item 0\n   - [ ] \n
+doc -  [ ] item 0\n   body\n+ item 1\n   body\n   1. item 2\n   2. [@4]\n   6. item 4\n        1.  item 5\n
+at 62
+tab 1 61 - - [ ] item 0\n  body\n- item 1\n   body\n  1. item 2\n     4. [@4]\n  2. item 4\n     1. item 5\n
+tab 2 59 - - [ ] item 0\n  body\n- item 1\n   body\n  1. item 2\n  4. [@4] \n  5. item 4\n     1. item 5\n
+tab 3 62 - - [ ] item 0\n  body\n- item 1\n   body\n  1. item 2\n     4. [@4] \n  2. item 4\n     1. item 5\n
+tab 4 59 - - [ ] item 0\n  body\n- item 1\n   body\n  1. item 2\n  4. [@4] \n  5. item 4\n     1. item 5\n
+doc * H\n+  item 0\n+ item 1\n\n- [X] item 2\n- item 3\n\n-\n- [X] item 5\n  1. [-] item 6\nafter\n
+at 48
+tab 1 50 - * H\n+ item 0\n+ item 1\n\n+ [X] item 2\n+ item 3\n\n  - \n+ [-] item 5\n  1. [-] item 6\nafter\n
+tab 2 48 - * H\n+ item 0\n+ item 1\n\n+ [X] item 2\n+ item 3\n\n+ \n+ [-] item 5\n  1. [-] item 6\nafter\n
+tab 3 50 - * H\n+ item 0\n+ item 1\n\n+ [X] item 2\n+ item 3\n\n  + \n+ [-] item 5\n  1. [-] item 6\nafter\n
+tab 4 48 - * H\n+ item 0\n+ item 1\n\n+ [X] item 2\n+ item 3\n\n+ \n+ [-] item 5\n  1. [-] item 6\nafter\n
+doc * H\n  * item 0\n    3. [ ] item 1\n       body\n       - item 2\n       * item 3\n         +  [X] item 4\n              body\n       -\n    2. [-] item 6\n         body\n
+at 127
+tab 1 121 - * H\n  * item 0\n    1. [ ] item 1\n       body\n       - item 2\n       - item 3\n         + [X] item 4\n             body\n\t + \n    2. [-] item 6\n         body\n
+tab 2 123 - * H\n  * item 0\n    1. [ ] item 1\n       body\n       - item 2\n       - item 3\n         + [X] item 4\n             body\n\t   + \n    2. [-] item 6\n         body\n
+tab 3 124 - * H\n  * item 0\n    1. [ ] item 1\n       body\n       - item 2\n       - item 3\n         + [X] item 4\n             body\n    2. \n    3. [-] item 6\n         body\n
+tab 4 126 - * H\n  * item 0\n    1. [ ] item 1\n       body\n       - item 2\n       - item 3\n         + [X] item 4\n             body\n       - \n    2. [-] item 6\n         body\n
+doc * H\n- [ ]\n+  item 1\n   body\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n+  item 1\n   body\n
+doc * H\n  -\n  + item 1\n    - item 2\n    -\t[ ] item 3\n      body\n
+at 7
+tab 1 7 ERROR_Cannot_move_item * H\n  -\n  + item 1\n    - item 2\n    -\t[ ] item 3\n      body\n
+tab 2 7 ERROR_Cannot_move_item * H\n  -\n  + item 1\n    - item 2\n    -\t[ ] item 3\n      body\n
+tab 3 7 ERROR_Cannot_move_item * H\n  -\n  + item 1\n    - item 2\n    -\t[ ] item 3\n      body\n
+tab 4 7 ERROR_Cannot_move_item * H\n  -\n  + item 1\n    - item 2\n    -\t[ ] item 3\n      body\n
+doc * H\n+  item 0\n   - [-] item 1\n-\n* G\n
+at 31
+tab 1 32 - * H\n+ item 0\n  - [-] item 1\n  - \n* G\n
+tab 2 34 - * H\n+ item 0\n  - [-] item 1\n    - \n* G\n
+tab 3 30 - * H\n+ item 0\n  - [-] item 1\n+ \n* G\n
+tab 4 32 - * H\n+ item 0\n  - [-] item 1\n  - \n* G\n
+doc * H\n- item 0\n  -\n  -  item 2\n\n-  [X] item 3\n
+at 16
+tab 1 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  -  item 2\n\n-  [X] item 3\n
+tab 2 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  -  item 2\n\n-  [X] item 3\n
+tab 3 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  -  item 2\n\n-  [X] item 3\n
+tab 4 16 ERROR_Cannot_move_item * H\n- item 0\n  -\n  -  item 2\n\n-  [X] item 3\n
+doc * H\n  * [ ] item 0\n  - [ ]\n  -  item 2\nafter\n
+at 26
+tab 1 28 - * H\n  * [ ] item 0\n    - [ ]\n  * item 2\nafter\n
+tab 2 27 - * H\n  * [ ] item 0\n  * [ ] \n  * item 2\nafter\n
+tab 3 29 - * H\n  * [ ] item 0\n    * [ ] \n  * item 2\nafter\n
+tab 4 27 - * H\n  * [ ] item 0\n  * [ ] \n  * item 2\nafter\n
+doc * H\n1. [-] item 0\n   - [X] item 1\n     body\n   - [X] item 2\n     5) [ ]\n     2. [-] item 4\n         -\titem 5\n* G\n
+at 71
+tab 1 71 ERROR_Cannot_move_item * H\n1. [-] item 0\n   - [X] item 1\n     body\n   - [X] item 2\n     5) [ ]\n     2. [-] item 4\n         -\titem 5\n* G\n
+tab 2 71 ERROR_Cannot_move_item * H\n1. [-] item 0\n   - [X] item 1\n     body\n   - [X] item 2\n     5) [ ]\n     2. [-] item 4\n         -\titem 5\n* G\n
+tab 3 71 ERROR_Cannot_move_item * H\n1. [-] item 0\n   - [X] item 1\n     body\n   - [X] item 2\n     5) [ ]\n     2. [-] item 4\n         -\titem 5\n* G\n
+tab 4 71 ERROR_Cannot_move_item * H\n1. [-] item 0\n   - [X] item 1\n     body\n   - [X] item 2\n     5) [ ]\n     2. [-] item 4\n         -\titem 5\n* G\n
+doc 1.\t[@4] [-] item 0\n   body\n3.\t[X] item 1\n   body\n4) [X] item 2\n   +\n* G\n
+at 67
+tab 1 66 - 4. [@4] [-] item 0\n   body\n5. [X] item 1\n   body\n6. [X] item 2\n7. \n* G\n
+tab 2 68 - 4. [@4] [-] item 0\n   body\n5. [X] item 1\n   body\n6. [X] item 2\n   + \n* G\n
+tab 3 66 - 4. [@4] [-] item 0\n   body\n5. [X] item 1\n   body\n6. [X] item 2\n7. \n* G\n
+tab 4 68 - 4. [@4] [-] item 0\n   body\n5. [X] item 1\n   body\n6. [X] item 2\n   + \n* G\n
+doc * H\n- [X] item 0\n+\titem 1\n  body\n+ item 2\n    body\n+ [ ]\n+\t[-] item 4\n  body\n
+at 56
+tab 1 58 - * H\n- [X] item 0\n- item 1\n  body\n- item 2\n    body\n  + [ ]\n- [-] item 4\n  body\n
+tab 2 57 - * H\n- [X] item 0\n- item 1\n  body\n- item 2\n    body\n- [ ] \n- [-] item 4\n  body\n
+tab 3 59 - * H\n- [X] item 0\n- item 1\n  body\n- item 2\n    body\n  - [ ] \n- [-] item 4\n  body\n
+tab 4 57 - * H\n- [X] item 0\n- item 1\n  body\n- item 2\n    body\n- [ ] \n- [-] item 4\n  body\n
+doc * H\n1. item 0\n2. item 1\n   1. item 2\n   2. [ ] item 3\n   3)\n3)  item 5\n    body\n4. [ ] item 6\n   body\nafter\n
+at 59
+tab 1 63 - * H\n1. item 0\n2. item 1\n   1. item 2\n   2. [ ] item 3\n      1) \n3. item 5\n   body\n4. [ ] item 6\n   body\nafter\n
+tab 2 57 - * H\n1. item 0\n2. item 1\n   1. item 2\n   2. [ ] item 3\n3. \n4. item 5\n   body\n5. [ ] item 6\n   body\nafter\n
+tab 3 60 - * H\n1. item 0\n2. item 1\n   1. item 2\n   2. [ ] item 3\n   3. \n3. item 5\n   body\n4. [ ] item 6\n   body\nafter\n
+tab 4 63 - * H\n1. item 0\n2. item 1\n   1. item 2\n   2. [ ] item 3\n      1. \n3. item 5\n   body\n4. [ ] item 6\n   body\nafter\n
+doc * H\n  -  item 0\n  -  [X] item 1\n      1. [@4] item 2\n      2. [@4] [ ]\nafter\n
+at 70
+tab 1 67 - * H\n  - item 0\n  - [X] item 1\n    4. [@4] item 2\n       4. [@4] [ ]\nafter\n
+tab 2 65 - * H\n  - item 0\n  - [ ] item 1\n    4. [@4] item 2\n    4. [@4] [ ] \nafter\n
+tab 3 62 - * H\n  - item 0\n  - [ ] item 1\n    4. [@4] item 2\n  - [@4] [ ] \nafter\n
+tab 4 68 - * H\n  - item 0\n  - [ ] item 1\n    4. [@4] item 2\n       4. [@4] [ ] \nafter\n
+doc - item 0\n   body\n   + [X] item 1\n\n       * [ ] item 2\n       - item 3\n\n   - [ ] item 4\n   + [-] item 5\n   - [ ]\n
+at 111
+tab 1 103 - - item 0\n   body\n  + [ ] item 1\n\n    * [ ] item 2\n    * item 3\n\n  + [ ] item 4\n  + [ ] item 5\n    - [ ]\n
+tab 2 102 - - item 0\n   body\n  + [ ] item 1\n\n    * [ ] item 2\n    * item 3\n\n  + [ ] item 4\n  + [ ] item 5\n  + [ ] \n
+tab 3 100 - - item 0\n   body\n  + [ ] item 1\n\n    * [ ] item 2\n    * item 3\n\n  + [ ] item 4\n  + [ ] item 5\n- [ ] \n
+tab 4 104 - - item 0\n   body\n  + [ ] item 1\n\n    * [ ] item 2\n    * item 3\n\n  + [ ] item 4\n  + [ ] item 5\n    - [ ] \n
+doc * H\n- [X] item 0\n  body\n- [ ] item 1\n-  item 2\n   body\n   1.\n   2) item 4\n   3.  item 5\nafter\n
+at 60
+tab 1 60 ERROR_Cannot_move_item * H\n- [X] item 0\n  body\n- [ ] item 1\n-  item 2\n   body\n   1.\n   2) item 4\n   3.  item 5\nafter\n
+tab 2 60 ERROR_Cannot_move_item * H\n- [X] item 0\n  body\n- [ ] item 1\n-  item 2\n   body\n   1.\n   2) item 4\n   3.  item 5\nafter\n
+tab 3 60 ERROR_Cannot_move_item * H\n- [X] item 0\n  body\n- [ ] item 1\n-  item 2\n   body\n   1.\n   2) item 4\n   3.  item 5\nafter\n
+tab 4 60 ERROR_Cannot_move_item * H\n- [X] item 0\n  body\n- [ ] item 1\n-  item 2\n   body\n   1.\n   2) item 4\n   3.  item 5\nafter\n
+doc - [-] item 0\n\n- [ ]\n-  [X] item 2\n- item 3\n    - item 4\n    + item 5\nafter\n
+at 19
+tab 1 21 - - [ ] item 0\n\n  - [ ]\n- [X] item 2\n- item 3\n  - item 4\n  - item 5\nafter\n
+tab 2 20 - - [ ] item 0\n\n- [ ] \n- [X] item 2\n- item 3\n  - item 4\n  - item 5\nafter\n
+tab 3 22 - - [ ] item 0\n\n  - [ ] \n- [X] item 2\n- item 3\n  - item 4\n  - item 5\nafter\n
+tab 4 20 - - [ ] item 0\n\n- [ ] \n- [X] item 2\n- item 3\n  - item 4\n  - item 5\nafter\n
+doc * H\n+ [ ] item 0\n- item 1\n    body\n+\titem 2\n\n-  item 3\n   body\n+ [ ]\nafter\n
+at 68
+tab 1 68 - * H\n+ [ ] item 0\n+ item 1\n    body\n+ item 2\n\n+ item 3\n  body\n  + [ ]\nafter\n
+tab 2 67 - * H\n+ [ ] item 0\n+ item 1\n    body\n+ item 2\n\n+ item 3\n  body\n+ [ ] \nafter\n
+tab 3 69 - * H\n+ [ ] item 0\n+ item 1\n    body\n+ item 2\n\n+ item 3\n  body\n  + [ ] \nafter\n
+tab 4 67 - * H\n+ [ ] item 0\n+ item 1\n    body\n+ item 2\n\n+ item 3\n  body\n+ [ ] \nafter\n
+doc * H\n1. item 0\n\n4. [ ]\nafter\n
+at 21
+tab 1 24 - * H\n1. item 0\n\n   1. [ ]\nafter\n
+tab 2 22 - * H\n1. item 0\n\n2. [ ] \nafter\n
+tab 3 25 - * H\n1. item 0\n\n   1. [ ] \nafter\n
+tab 4 22 - * H\n1. item 0\n\n2. [ ] \nafter\n
+doc -\t[X] item 0\n  body\n  * item 1\n+\titem 2\n  *\n  +\t[X] item 4\n-  item 5\n
+at 43
+tab 1 43 ERROR_Cannot_move_item -\t[X] item 0\n  body\n  * item 1\n+\titem 2\n  *\n  +\t[X] item 4\n-  item 5\n
+tab 2 43 ERROR_Cannot_move_item -\t[X] item 0\n  body\n  * item 1\n+\titem 2\n  *\n  +\t[X] item 4\n-  item 5\n
+tab 3 43 ERROR_Cannot_move_item -\t[X] item 0\n  body\n  * item 1\n+\titem 2\n  *\n  +\t[X] item 4\n-  item 5\n
+tab 4 43 ERROR_Cannot_move_item -\t[X] item 0\n  body\n  * item 1\n+\titem 2\n  *\n  +\t[X] item 4\n-  item 5\n
+doc * H\n-\n+ [-] item 1\n\n  1) [X] item 2\n     body\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n+ [-] item 1\n\n  1) [X] item 2\n     body\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n+ [-] item 1\n\n  1) [X] item 2\n     body\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n+ [-] item 1\n\n  1) [X] item 2\n     body\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n+ [-] item 1\n\n  1) [X] item 2\n     body\n
+doc * H\n-\n-  item 1\n- [-] item 2\n  body\n  * [-] item 3\n  + item 4\n\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n-  item 1\n- [-] item 2\n  body\n  * [-] item 3\n  + item 4\n\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n-  item 1\n- [-] item 2\n  body\n  * [-] item 3\n  + item 4\n\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n-  item 1\n- [-] item 2\n  body\n  * [-] item 3\n  + item 4\n\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n-  item 1\n- [-] item 2\n  body\n  * [-] item 3\n  + item 4\n\n
+doc * H\n1. [@4] [ ]\n2. [ ] item 1\n    body\n3.\titem 2\n
+at 15
+tab 1 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2. [ ] item 1\n    body\n3.\titem 2\n
+tab 2 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2. [ ] item 1\n    body\n3.\titem 2\n
+tab 3 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2. [ ] item 1\n    body\n3.\titem 2\n
+tab 4 15 ERROR_Cannot_move_item * H\n1. [@4] [ ]\n2. [ ] item 1\n    body\n3.\titem 2\n
+doc -\n- [ ] item 1\n+\titem 2\n\n  * item 3\n  - [X] item 4\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n- [ ] item 1\n+\titem 2\n\n  * item 3\n  - [X] item 4\n
+tab 2 1 ERROR_Cannot_move_item -\n- [ ] item 1\n+\titem 2\n\n  * item 3\n  - [X] item 4\n
+tab 3 1 ERROR_Cannot_move_item -\n- [ ] item 1\n+\titem 2\n\n  * item 3\n  - [X] item 4\n
+tab 4 1 ERROR_Cannot_move_item -\n- [ ] item 1\n+\titem 2\n\n  * item 3\n  - [X] item 4\n
+doc 1. [X] item 0\n   body\n   1)\n2. [-] item 2\n* G\n
+at 27
+tab 1 25 - 1. [X] item 0\n   body\n2. \n3. [-] item 2\n* G\n
+tab 2 28 - 1. [X] item 0\n   body\n   1) \n2. [-] item 2\n* G\n
+tab 3 25 - 1. [X] item 0\n   body\n2. \n3. [-] item 2\n* G\n
+tab 4 28 - 1. [X] item 0\n   body\n   1) \n2. [-] item 2\n* G\n
+doc * H\n+ [X] item 0\n    -\n* G\n
+at 22
+tab 1 19 - * H\n+ [X] item 0\n+ \n* G\n
+tab 2 21 - * H\n+ [X] item 0\n  - \n* G\n
+tab 3 19 - * H\n+ [X] item 0\n+ \n* G\n
+tab 4 21 - * H\n+ [X] item 0\n  - \n* G\n
+doc + [-] item 0\n+\n* G\n
+at 14
+tab 1 17 - + [-] item 0\n  + \n* G\n
+tab 2 15 - + [-] item 0\n+ \n* G\n
+tab 3 17 - + [-] item 0\n  + \n* G\n
+tab 4 15 - + [-] item 0\n+ \n* G\n
+doc * H\n1. item 0\n2)  [-] item 1\n    body\n3. [ ] item 2\n4) [ ]\n5. item 4\n    body\n\n
+at 58
+tab 1 59 - * H\n1. item 0\n2. [-] item 1\n   body\n3. [ ] item 2\n   1) [ ]\n4. item 4\n    body\n\n
+tab 2 57 - * H\n1. item 0\n2. [-] item 1\n   body\n3. [ ] item 2\n4. [ ] \n5. item 4\n    body\n\n
+tab 3 60 - * H\n1. item 0\n2. [-] item 1\n   body\n3. [ ] item 2\n   1. [ ] \n4. item 4\n    body\n\n
+tab 4 57 - * H\n1. item 0\n2. [-] item 1\n   body\n3. [ ] item 2\n4. [ ] \n5. item 4\n    body\n\n
+doc - [-] item 0\n  body\n-\n* G\n
+at 21
+tab 1 24 - - [-] item 0\n  body\n  - \n* G\n
+tab 2 22 - - [-] item 0\n  body\n- \n* G\n
+tab 3 24 - - [-] item 0\n  body\n  - \n* G\n
+tab 4 22 - - [-] item 0\n  body\n- \n* G\n
+doc * H\n+  item 0\n   body\n+ [-] item 1\n- [-] item 2\n\n-\n+ [ ] item 4\nafter\n
+at 50
+tab 1 51 - * H\n+ item 0\n  body\n+ [-] item 1\n+ [-] item 2\n\n  - \n+ [ ] item 4\nafter\n
+tab 2 49 - * H\n+ item 0\n  body\n+ [-] item 1\n+ [-] item 2\n\n+ \n+ [ ] item 4\nafter\n
+tab 3 51 - * H\n+ item 0\n  body\n+ [-] item 1\n+ [-] item 2\n\n  + \n+ [ ] item 4\nafter\n
+tab 4 49 - * H\n+ item 0\n  body\n+ [-] item 1\n+ [-] item 2\n\n+ \n+ [ ] item 4\nafter\n
+doc * H\n-\titem 0\n+ [ ]\n-\titem 2\n  body\n- [ ] item 3\n
+at 18
+tab 1 20 - * H\n- item 0\n  + [ ]\n- item 2\n  body\n- [ ] item 3\n
+tab 2 19 - * H\n- item 0\n- [ ] \n- item 2\n  body\n- [ ] item 3\n
+tab 3 21 - * H\n- item 0\n  - [ ] \n- item 2\n  body\n- [ ] item 3\n
+tab 4 19 - * H\n- item 0\n- [ ] \n- item 2\n  body\n- [ ] item 3\n
+doc * H\n-\t[ ] item 0\n+ [-] item 1\n  1. item 2\n     - item 3\n       body\n\n  2. [ ]\n  3.\t[-] item 5\n     +\titem 6\n
+at 77
+tab 1 79 - * H\n- [ ] item 0\n- [-] item 1\n  1. item 2\n     - item 3\n       body\n\n     - [ ]\n  2. [-] item 5\n     + item 6\n
+tab 2 81 - * H\n- [ ] item 0\n- [-] item 1\n  1. item 2\n     - item 3\n       body\n\n       - [ ]\n  2. [-] item 5\n     + item 6\n
+tab 3 78 - * H\n- [ ] item 0\n- [-] item 1\n  1. item 2\n     - item 3\n       body\n\n  2. [ ] \n  3. [-] item 5\n     + item 6\n
+tab 4 80 - * H\n- [ ] item 0\n- [-] item 1\n  1. item 2\n     - item 3\n       body\n\n     - [ ] \n  2. [-] item 5\n     + item 6\n
+doc 1) item 0\n\n2)\n3.\titem 2\n     -\titem 3\n* G\n
+at 13
+tab 1 17 - 1) item 0\n\n   1) \n2) item 2\n   - item 3\n* G\n
+tab 2 14 - 1) item 0\n\n2) \n3) item 2\n   - item 3\n* G\n
+tab 3 17 - 1) item 0\n\n   1) \n2) item 2\n   - item 3\n* G\n
+tab 4 14 - 1) item 0\n\n2) \n3) item 2\n   - item 3\n* G\n
+doc * H\n- [-] item 0\n  * [-] item 1\n  -  [-] item 2\n  * item 3\n    * [X] item 4\n      body\n    +\n    - [-] item 6\nafter\n
+at 92
+tab 1 94 - * H\n- [-] item 0\n  * [-] item 1\n  * [-] item 2\n  * item 3\n    * [X] item 4\n      body\n      + \n    * [-] item 6\nafter\n
+tab 2 92 - * H\n- [-] item 0\n  * [-] item 1\n  * [-] item 2\n  * item 3\n    * [X] item 4\n      body\n    * \n    * [-] item 6\nafter\n
+tab 3 94 - * H\n- [-] item 0\n  * [-] item 1\n  * [-] item 2\n  * item 3\n    * [X] item 4\n      body\n      * \n    * [-] item 6\nafter\n
+tab 4 92 - * H\n- [-] item 0\n  * [-] item 1\n  * [-] item 2\n  * item 3\n    * [X] item 4\n      body\n    * \n    * [-] item 6\nafter\n
+doc * H\n1. item 0\n2)\titem 1\n\n3.\t[ ] item 2\n   * item 3\n4. item 4\n5.\n* G\n
+at 63
+tab 1 67 - * H\n1. item 0\n2. item 1\n\n3. [ ] item 2\n   * item 3\n4. item 4\n   1. \n* G\n
+tab 2 64 - * H\n1. item 0\n2. item 1\n\n3. [ ] item 2\n   * item 3\n4. item 4\n5. \n* G\n
+tab 3 67 - * H\n1. item 0\n2. item 1\n\n3. [ ] item 2\n   * item 3\n4. item 4\n   1. \n* G\n
+tab 4 64 - * H\n1. item 0\n2. item 1\n\n3. [ ] item 2\n   * item 3\n4. item 4\n5. \n* G\n
+doc * H\n- item 0\n  body\n  - item 1\n  + item 2\n     - [ ]\n* G\n
+at 52
+tab 1 49 - * H\n- item 0\n  body\n  - item 1\n  - item 2\n  - [ ]\n* G\n
+tab 2 47 - * H\n- item 0\n  body\n  - item 1\n  - item 2\n- [ ]\n* G\n
+tab 3 52 - * H\n- item 0\n  body\n  - item 1\n  - item 2\n    - [ ] \n* G\n
+tab 4 50 - * H\n- item 0\n  body\n  - item 1\n  - item 2\n  - [ ] \n* G\n
+doc   + [-] item 0\n    body\n  -\n  * item 2\nafter\n
+at 27
+tab 1 30 -   + [-] item 0\n    body\n    - \n  + item 2\nafter\n
+tab 2 28 -   + [-] item 0\n    body\n  + \n  + item 2\nafter\n
+tab 3 30 -   + [-] item 0\n    body\n    + \n  + item 2\nafter\n
+tab 4 28 -   + [-] item 0\n    body\n  + \n  + item 2\nafter\n
+doc * H\n- item 0\n  body\n- [ ]\n+ [ ] item 2\n+ item 3\n* G\n
+at 25
+tab 1 27 - * H\n- item 0\n  body\n  - [ ]\n- [ ] item 2\n- item 3\n* G\n
+tab 2 26 - * H\n- item 0\n  body\n- [ ] \n- [ ] item 2\n- item 3\n* G\n
+tab 3 28 - * H\n- item 0\n  body\n  - [ ] \n- [ ] item 2\n- item 3\n* G\n
+tab 4 26 - * H\n- item 0\n  body\n- [ ] \n- [ ] item 2\n- item 3\n* G\n
+doc   6.\n  2. item 1\n  3. item 2\n     body\nafter\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   6.\n  2. item 1\n  3. item 2\n     body\nafter\n
+tab 2 4 ERROR_Cannot_move_item   6.\n  2. item 1\n  3. item 2\n     body\nafter\n
+tab 3 4 ERROR_Cannot_move_item   6.\n  2. item 1\n  3. item 2\n     body\nafter\n
+tab 4 4 ERROR_Cannot_move_item   6.\n  2. item 1\n  3. item 2\n     body\nafter\n
+doc * H\n1.  [X] item 0\n    -\n    +\titem 2\n\n    -\t[-] item 3\nafter\n
+at 24
+tab 1 24 ERROR_Cannot_move_item * H\n1.  [X] item 0\n    -\n    +\titem 2\n\n    -\t[-] item 3\nafter\n
+tab 2 24 ERROR_Cannot_move_item * H\n1.  [X] item 0\n    -\n    +\titem 2\n\n    -\t[-] item 3\nafter\n
+tab 3 24 ERROR_Cannot_move_item * H\n1.  [X] item 0\n    -\n    +\titem 2\n\n    -\t[-] item 3\nafter\n
+tab 4 24 ERROR_Cannot_move_item * H\n1.  [X] item 0\n    -\n    +\titem 2\n\n    -\t[-] item 3\nafter\n
+doc 1.\t[ ] item 0\n   body\n2) [ ]\n
+at 28
+tab 1 31 - 1. [ ] item 0\n   body\n   1) [ ]\n
+tab 2 29 - 1. [ ] item 0\n   body\n2. [ ] \n
+tab 3 32 - 1. [ ] item 0\n   body\n   1. [ ] \n
+tab 4 29 - 1. [ ] item 0\n   body\n2. [ ] \n
+doc * H\n1.\n2.  item 1\n\n5. [-] item 2\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2.  item 1\n\n5. [-] item 2\n* G\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2.  item 1\n\n5. [-] item 2\n* G\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2.  item 1\n\n5. [-] item 2\n* G\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2.  item 1\n\n5. [-] item 2\n* G\n
+doc * H\n- [ ]\n- item 1\n\n* G\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n- item 1\n\n* G\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n- item 1\n\n* G\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n- item 1\n\n* G\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n- item 1\n\n* G\n
+doc 1) [@4] item 0\n\n    -\n    + [X] item 2\n2. [@4] item 3\nafter\n
+at 21
+tab 1 21 ERROR_Cannot_move_item 1) [@4] item 0\n\n    -\n    + [X] item 2\n2. [@4] item 3\nafter\n
+tab 2 21 ERROR_Cannot_move_item 1) [@4] item 0\n\n    -\n    + [X] item 2\n2. [@4] item 3\nafter\n
+tab 3 21 ERROR_Cannot_move_item 1) [@4] item 0\n\n    -\n    + [X] item 2\n2. [@4] item 3\nafter\n
+tab 4 21 ERROR_Cannot_move_item 1) [@4] item 0\n\n    -\n    + [X] item 2\n2. [@4] item 3\nafter\n
+doc 1) [@4]\n2.  item 1\n4) [ ] item 2\n* G\n
+at 7
+tab 1 7 ERROR_Cannot_move_item 1) [@4]\n2.  item 1\n4) [ ] item 2\n* G\n
+tab 2 7 ERROR_Cannot_move_item 1) [@4]\n2.  item 1\n4) [ ] item 2\n* G\n
+tab 3 7 ERROR_Cannot_move_item 1) [@4]\n2.  item 1\n4) [ ] item 2\n* G\n
+tab 4 7 ERROR_Cannot_move_item 1) [@4]\n2.  item 1\n4) [ ] item 2\n* G\n
+doc   - item 0\n    body\n  * [ ]\n  + [X] item 2\n     body\n\n  - [ ] item 3\n  - item 4\n  -  [X] item 5\n\n* G\n
+at 27
+tab 1 29 -   - item 0\n    body\n    * [ ]\n  - [X] item 2\n     body\n\n  - [ ] item 3\n  - item 4\n  - [X] item 5\n\n* G\n
+tab 2 28 -   - item 0\n    body\n  - [ ] \n  - [X] item 2\n     body\n\n  - [ ] item 3\n  - item 4\n  - [X] item 5\n\n* G\n
+tab 3 30 -   - item 0\n    body\n    - [ ] \n  - [X] item 2\n     body\n\n  - [ ] item 3\n  - item 4\n  - [X] item 5\n\n* G\n
+tab 4 28 -   - item 0\n    body\n  - [ ] \n  - [X] item 2\n     body\n\n  - [ ] item 3\n  - item 4\n  - [X] item 5\n\n* G\n
+doc +\n-\t[-] item 1\n+\t[ ] item 2\n  body\n  + [ ] item 3\n  -  item 4\n     + item 5\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item +\n-\t[-] item 1\n+\t[ ] item 2\n  body\n  + [ ] item 3\n  -  item 4\n     + item 5\nafter\n
+tab 2 1 ERROR_Cannot_move_item +\n-\t[-] item 1\n+\t[ ] item 2\n  body\n  + [ ] item 3\n  -  item 4\n     + item 5\nafter\n
+tab 3 1 ERROR_Cannot_move_item +\n-\t[-] item 1\n+\t[ ] item 2\n  body\n  + [ ] item 3\n  -  item 4\n     + item 5\nafter\n
+tab 4 1 ERROR_Cannot_move_item +\n-\t[-] item 1\n+\t[ ] item 2\n  body\n  + [ ] item 3\n  -  item 4\n     + item 5\nafter\n
+doc * H\n4) [ ] item 0\n\n     1. item 1\n2. item 2\n   4.\n   6. item 4\n       body\n* G\n
+at 49
+tab 1 49 ERROR_Cannot_move_item * H\n4) [ ] item 0\n\n     1. item 1\n2. item 2\n   4.\n   6. item 4\n       body\n* G\n
+tab 2 49 ERROR_Cannot_move_item * H\n4) [ ] item 0\n\n     1. item 1\n2. item 2\n   4.\n   6. item 4\n       body\n* G\n
+tab 3 49 ERROR_Cannot_move_item * H\n4) [ ] item 0\n\n     1. item 1\n2. item 2\n   4.\n   6. item 4\n       body\n* G\n
+tab 4 49 ERROR_Cannot_move_item * H\n4) [ ] item 0\n\n     1. item 1\n2. item 2\n   4.\n   6. item 4\n       body\n* G\n
+doc * H\n- item 0\n  - item 1\n\n    + [X] item 2\n       -\n       - item 4\n       +  [-] item 5\n       -  item 6\n* G\n
+at 50
+tab 1 50 ERROR_Cannot_move_item * H\n- item 0\n  - item 1\n\n    + [X] item 2\n       -\n       - item 4\n       +  [-] item 5\n       -  item 6\n* G\n
+tab 2 50 ERROR_Cannot_move_item * H\n- item 0\n  - item 1\n\n    + [X] item 2\n       -\n       - item 4\n       +  [-] item 5\n       -  item 6\n* G\n
+tab 3 50 ERROR_Cannot_move_item * H\n- item 0\n  - item 1\n\n    + [X] item 2\n       -\n       - item 4\n       +  [-] item 5\n       -  item 6\n* G\n
+tab 4 50 ERROR_Cannot_move_item * H\n- item 0\n  - item 1\n\n    + [X] item 2\n       -\n       - item 4\n       +  [-] item 5\n       -  item 6\n* G\n
+doc * H\n+ item 0\n- item 1\n  body\n  * [X] item 2\n-\n+\t[ ] item 4\nafter\n
+at 45
+tab 1 48 - * H\n+ item 0\n+ item 1\n  body\n  * [X] item 2\n  * \n+ [ ] item 4\nafter\n
+tab 2 50 - * H\n+ item 0\n+ item 1\n  body\n  * [X] item 2\n    * \n+ [ ] item 4\nafter\n
+tab 3 46 - * H\n+ item 0\n+ item 1\n  body\n  * [X] item 2\n+ \n+ [ ] item 4\nafter\n
+tab 4 48 - * H\n+ item 0\n+ item 1\n  body\n  * [X] item 2\n  * \n+ [ ] item 4\nafter\n
+doc * H\n-  item 0\n   + [X] item 1\n       body\n   *\t[ ] item 2\n-\n- [X] item 4\n* G\n
+at 59
+tab 1 58 - * H\n- item 0\n  + [X] item 1\n      body\n  + [ ] item 2\n  + \n- [X] item 4\n* G\n
+tab 2 60 - * H\n- item 0\n  + [X] item 1\n      body\n  + [ ] item 2\n    + \n- [X] item 4\n* G\n
+tab 3 56 - * H\n- item 0\n  + [X] item 1\n      body\n  + [ ] item 2\n- \n- [X] item 4\n* G\n
+tab 4 58 - * H\n- item 0\n  + [X] item 1\n      body\n  + [ ] item 2\n  + \n- [X] item 4\n* G\n
+doc * H\n  + [ ] item 0\n    body\n  + [ ] item 1\n  -\n  - [X] item 3\n
+at 46
+tab 1 49 - * H\n  + [ ] item 0\n    body\n  + [ ] item 1\n    - \n  + [X] item 3\n
+tab 2 47 - * H\n  + [ ] item 0\n    body\n  + [ ] item 1\n  + \n  + [X] item 3\n
+tab 3 49 - * H\n  + [ ] item 0\n    body\n  + [ ] item 1\n    + \n  + [X] item 3\n
+tab 4 47 - * H\n  + [ ] item 0\n    body\n  + [ ] item 1\n  + \n  + [X] item 3\n
+doc -\t[-] item 0\n+  [-] item 1\n\n-  item 2\n- [ ]\n
+at 43
+tab 1 43 - - [-] item 0\n- [-] item 1\n\n- item 2\n  - [ ]\n
+tab 2 42 - - [-] item 0\n- [-] item 1\n\n- item 2\n- [ ] \n
+tab 3 44 - - [-] item 0\n- [-] item 1\n\n- item 2\n  - [ ] \n
+tab 4 42 - - [-] item 0\n- [-] item 1\n\n- item 2\n- [ ] \n
+doc 1.\n2. item 1\n   1.  item 2\n6) item 3\n    1.  [ ] item 4\n4. [ ] item 5\n    body\n* G\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1.\n2. item 1\n   1.  item 2\n6) item 3\n    1.  [ ] item 4\n4. [ ] item 5\n    body\n* G\n
+tab 2 2 ERROR_Cannot_move_item 1.\n2. item 1\n   1.  item 2\n6) item 3\n    1.  [ ] item 4\n4. [ ] item 5\n    body\n* G\n
+tab 3 2 ERROR_Cannot_move_item 1.\n2. item 1\n   1.  item 2\n6) item 3\n    1.  [ ] item 4\n4. [ ] item 5\n    body\n* G\n
+tab 4 2 ERROR_Cannot_move_item 1.\n2. item 1\n   1.  item 2\n6) item 3\n    1.  [ ] item 4\n4. [ ] item 5\n    body\n* G\n
+doc + [X] item 0\n   1. [@4]\n   2) [@4] [ ] item 2\n\n   3. [-] item 3\n* G\n
+at 23
+tab 1 23 ERROR_Cannot_move_item + [X] item 0\n   1. [@4]\n   2) [@4] [ ] item 2\n\n   3. [-] item 3\n* G\n
+tab 2 23 ERROR_Cannot_move_item + [X] item 0\n   1. [@4]\n   2) [@4] [ ] item 2\n\n   3. [-] item 3\n* G\n
+tab 3 23 ERROR_Cannot_move_item + [X] item 0\n   1. [@4]\n   2) [@4] [ ] item 2\n\n   3. [-] item 3\n* G\n
+tab 4 23 ERROR_Cannot_move_item + [X] item 0\n   1. [@4]\n   2) [@4] [ ] item 2\n\n   3. [-] item 3\n* G\n
+doc * H\n1. [@4]\n2) [-] item 1\n3) item 2\n   body\n   1.  [ ] item 3\n4. [-] item 4\n     body\n5. item 5\n   body\nafter\n
+at 11
+tab 1 11 ERROR_Cannot_move_item * H\n1. [@4]\n2) [-] item 1\n3) item 2\n   body\n   1.  [ ] item 3\n4. [-] item 4\n     body\n5. item 5\n   body\nafter\n
+tab 2 11 ERROR_Cannot_move_item * H\n1. [@4]\n2) [-] item 1\n3) item 2\n   body\n   1.  [ ] item 3\n4. [-] item 4\n     body\n5. item 5\n   body\nafter\n
+tab 3 11 ERROR_Cannot_move_item * H\n1. [@4]\n2) [-] item 1\n3) item 2\n   body\n   1.  [ ] item 3\n4. [-] item 4\n     body\n5. item 5\n   body\nafter\n
+tab 4 11 ERROR_Cannot_move_item * H\n1. [@4]\n2) [-] item 1\n3) item 2\n   body\n   1.  [ ] item 3\n4. [-] item 4\n     body\n5. item 5\n   body\nafter\n
+doc * H\n-\titem 0\n- [ ] item 1\n\n-\titem 2\n   1.\n+\t[-] item 4\n\n-\t[ ] item 5\n
+at 41
+tab 1 38 - * H\n- item 0\n- [ ] item 1\n\n- item 2\n- \n- [-] item 4\n\n- [ ] item 5\n
+tab 2 41 - * H\n- item 0\n- [ ] item 1\n\n- item 2\n  1. \n- [-] item 4\n\n- [ ] item 5\n
+tab 3 38 - * H\n- item 0\n- [ ] item 1\n\n- item 2\n- \n- [-] item 4\n\n- [ ] item 5\n
+tab 4 41 - * H\n- item 0\n- [ ] item 1\n\n- item 2\n  1. \n- [-] item 4\n\n- [ ] item 5\n
+doc -\t[X] item 0\n-\n* G\n
+at 14
+tab 1 17 - - [X] item 0\n  - \n* G\n
+tab 2 15 - - [X] item 0\n- \n* G\n
+tab 3 17 - - [X] item 0\n  - \n* G\n
+tab 4 15 - - [X] item 0\n- \n* G\n
+doc * H\n-\titem 0\n-\n+  item 2\n+ item 3\n\n+  item 4\n   body\nafter\n
+at 14
+tab 1 17 - * H\n- item 0\n  - \n- item 2\n- item 3\n\n- item 4\n  body\nafter\n
+tab 2 15 - * H\n- item 0\n- \n- item 2\n- item 3\n\n- item 4\n  body\nafter\n
+tab 3 17 - * H\n- item 0\n  - \n- item 2\n- item 3\n\n- item 4\n  body\nafter\n
+tab 4 15 - * H\n- item 0\n- \n- item 2\n- item 3\n\n- item 4\n  body\nafter\n
+doc -\n-\titem 1\n* G\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n-\titem 1\n* G\n
+tab 2 1 ERROR_Cannot_move_item -\n-\titem 1\n* G\n
+tab 3 1 ERROR_Cannot_move_item -\n-\titem 1\n* G\n
+tab 4 1 ERROR_Cannot_move_item -\n-\titem 1\n* G\n
+doc * H\n- item 0\n-\t[ ] item 1\n  body\n+  item 2\n-\n
+at 44
+tab 1 46 - * H\n- item 0\n- [ ] item 1\n  body\n- item 2\n  - \n
+tab 2 44 - * H\n- item 0\n- [ ] item 1\n  body\n- item 2\n- \n
+tab 3 46 - * H\n- item 0\n- [ ] item 1\n  body\n- item 2\n  - \n
+tab 4 44 - * H\n- item 0\n- [ ] item 1\n  body\n- item 2\n- \n
+doc -  [X] item 0\n   *\n+ [-] item 2\n  body\n  + item 3\n* G\n
+at 18
+tab 1 15 - - [X] item 0\n- \n- [-] item 2\n  body\n  + item 3\n* G\n
+tab 2 17 - - [X] item 0\n  * \n- [-] item 2\n  body\n  + item 3\n* G\n
+tab 3 15 - - [X] item 0\n- \n- [-] item 2\n  body\n  + item 3\n* G\n
+tab 4 17 - - [X] item 0\n  * \n- [-] item 2\n  body\n  + item 3\n* G\n
+doc * H\n1. item 0\n2.  item 1\n\n3) [ ] item 2\n   1) [@4]\n   2. [ ] item 4\n      body\n
+at 50
+tab 1 50 ERROR_Cannot_move_item * H\n1. item 0\n2.  item 1\n\n3) [ ] item 2\n   1) [@4]\n   2. [ ] item 4\n      body\n
+tab 2 50 ERROR_Cannot_move_item * H\n1. item 0\n2.  item 1\n\n3) [ ] item 2\n   1) [@4]\n   2. [ ] item 4\n      body\n
+tab 3 50 ERROR_Cannot_move_item * H\n1. item 0\n2.  item 1\n\n3) [ ] item 2\n   1) [@4]\n   2. [ ] item 4\n      body\n
+tab 4 50 ERROR_Cannot_move_item * H\n1. item 0\n2.  item 1\n\n3) [ ] item 2\n   1) [@4]\n   2. [ ] item 4\n      body\n
+doc +\n- item 1\n  1. [@4] item 2\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item +\n- item 1\n  1. [@4] item 2\nafter\n
+tab 2 1 ERROR_Cannot_move_item +\n- item 1\n  1. [@4] item 2\nafter\n
+tab 3 1 ERROR_Cannot_move_item +\n- item 1\n  1. [@4] item 2\nafter\n
+tab 4 1 ERROR_Cannot_move_item +\n- item 1\n  1. [@4] item 2\nafter\n
+doc * H\n+\titem 0\n  -\titem 1\n    body\n\n    - [ ]\n    - item 3\n  - item 4\n    body\n- item 5\n  body\n\n  + [X] item 6\n\nafter\n
+at 43
+tab 1 43 ERROR_Cannot_move_item * H\n+\titem 0\n  -\titem 1\n    body\n\n    - [ ]\n    - item 3\n  - item 4\n    body\n- item 5\n  body\n\n  + [X] item 6\n\nafter\n
+tab 2 43 ERROR_Cannot_move_item * H\n+\titem 0\n  -\titem 1\n    body\n\n    - [ ]\n    - item 3\n  - item 4\n    body\n- item 5\n  body\n\n  + [X] item 6\n\nafter\n
+tab 3 43 ERROR_Cannot_move_item * H\n+\titem 0\n  -\titem 1\n    body\n\n    - [ ]\n    - item 3\n  - item 4\n    body\n- item 5\n  body\n\n  + [X] item 6\n\nafter\n
+tab 4 43 ERROR_Cannot_move_item * H\n+\titem 0\n  -\titem 1\n    body\n\n    - [ ]\n    - item 3\n  - item 4\n    body\n- item 5\n  body\n\n  + [X] item 6\n\nafter\n
+doc +\n+  item 1\n   6)  [ ] item 2\n         - item 3\n         - [-] item 4\n         - [-] item 5\n
+at 1
+tab 1 1 ERROR_Cannot_move_item +\n+  item 1\n   6)  [ ] item 2\n         - item 3\n         - [-] item 4\n         - [-] item 5\n
+tab 2 1 ERROR_Cannot_move_item +\n+  item 1\n   6)  [ ] item 2\n         - item 3\n         - [-] item 4\n         - [-] item 5\n
+tab 3 1 ERROR_Cannot_move_item +\n+  item 1\n   6)  [ ] item 2\n         - item 3\n         - [-] item 4\n         - [-] item 5\n
+tab 4 1 ERROR_Cannot_move_item +\n+  item 1\n   6)  [ ] item 2\n         - item 3\n         - [-] item 4\n         - [-] item 5\n
+doc   + item 0\n    - [-] item 1\n  *  item 2\n     * [X] item 3\n       body\n     *\n     - [X] item 5\n* G\n
+at 76
+tab 1 75 -   + item 0\n    - [-] item 1\n  + item 2\n    * [X] item 3\n      body\n      * \n    * [X] item 5\n* G\n
+tab 2 73 -   + item 0\n    - [-] item 1\n  + item 2\n    * [X] item 3\n      body\n    * \n    * [X] item 5\n* G\n
+tab 3 75 -   + item 0\n    - [-] item 1\n  + item 2\n    * [X] item 3\n      body\n      * \n    * [X] item 5\n* G\n
+tab 4 73 -   + item 0\n    - [-] item 1\n  + item 2\n    * [X] item 3\n      body\n    * \n    * [X] item 5\n* G\n
+doc * H\n  - item 0\n      -\n* G\n
+at 22
+tab 1 19 - * H\n  - item 0\n  - \n* G\n
+tab 2 21 - * H\n  - item 0\n    - \n* G\n
+tab 3 19 - * H\n  - item 0\n  - \n* G\n
+tab 4 21 - * H\n  - item 0\n    - \n* G\n
+doc -\n-\t[ ] item 1\n+\t[ ] item 2\n\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item -\n-\t[ ] item 1\n+\t[ ] item 2\n\nafter\n
+tab 2 1 ERROR_Cannot_move_item -\n-\t[ ] item 1\n+\t[ ] item 2\n\nafter\n
+tab 3 1 ERROR_Cannot_move_item -\n-\t[ ] item 1\n+\t[ ] item 2\n\nafter\n
+tab 4 1 ERROR_Cannot_move_item -\n-\t[ ] item 1\n+\t[ ] item 2\n\nafter\n
+doc * H\n- [ ]\n- [-] item 1\nafter\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n- [-] item 1\nafter\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n- [-] item 1\nafter\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n- [-] item 1\nafter\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n- [-] item 1\nafter\n
+doc   * [ ]\n  * item 1\n  *  [X] item 2\n* G\n
+at 7
+tab 1 7 ERROR_Cannot_move_item   * [ ]\n  * item 1\n  *  [X] item 2\n* G\n
+tab 2 7 ERROR_Cannot_move_item   * [ ]\n  * item 1\n  *  [X] item 2\n* G\n
+tab 3 7 ERROR_Cannot_move_item   * [ ]\n  * item 1\n  *  [X] item 2\n* G\n
+tab 4 7 ERROR_Cannot_move_item   * [ ]\n  * item 1\n  *  [X] item 2\n* G\n
+doc * H\n1)  [X] item 0\n2. item 1\n\n3. [X] item 2\n4. [@4]\n5. [-] item 4\n   body\n
+at 51
+tab 1 53 - * H\n1) [X] item 0\n2) item 1\n\n3) [X] item 2\n   4. [@4]\n4) [-] item 4\n   body\n
+tab 2 51 - * H\n1) [X] item 0\n2) item 1\n\n3) [X] item 2\n4) [@4] \n5) [-] item 4\n   body\n
+tab 3 54 - * H\n1) [X] item 0\n2) item 1\n\n3) [X] item 2\n   4) [@4] \n4) [-] item 4\n   body\n
+tab 4 51 - * H\n1) [X] item 0\n2) item 1\n\n3) [X] item 2\n4) [@4] \n5) [-] item 4\n   body\n
+doc * H\n  + [X] item 0\n  * [X] item 1\n    body\n    - item 2\n\n      - [ ]\n* G\n
+at 68
+tab 1 66 - * H\n  + [X] item 0\n  + [ ] item 1\n    body\n    - item 2\n\n    - [ ]\n* G\n
+tab 2 64 - * H\n  + [X] item 0\n  + [ ] item 1\n    body\n    - item 2\n\n  + [ ]\n* G\n
+tab 3 69 - * H\n  + [X] item 0\n  + [ ] item 1\n    body\n    - item 2\n\n      - [ ] \n* G\n
+tab 4 67 - * H\n  + [X] item 0\n  + [ ] item 1\n    body\n    - item 2\n\n    - [ ] \n* G\n
+doc * H\n-  [-] item 0\n-\n- item 2\n   1. item 3\n   2.  item 4\n\n* G\n
+at 19
+tab 1 21 - * H\n- [-] item 0\n  - \n- item 2\n  1. item 3\n  2. item 4\n\n* G\n
+tab 2 19 - * H\n- [-] item 0\n- \n- item 2\n  1. item 3\n  2. item 4\n\n* G\n
+tab 3 21 - * H\n- [-] item 0\n  - \n- item 2\n  1. item 3\n  2. item 4\n\n* G\n
+tab 4 19 - * H\n- [-] item 0\n- \n- item 2\n  1. item 3\n  2. item 4\n\n* G\n
+doc * H\n- item 0\n-\n-\titem 2\n- [X] item 3\n  body\n+  [X] item 4\nafter\n
+at 14
+tab 1 17 - * H\n- item 0\n  - \n- item 2\n- [X] item 3\n  body\n- [X] item 4\nafter\n
+tab 2 15 - * H\n- item 0\n- \n- item 2\n- [X] item 3\n  body\n- [X] item 4\nafter\n
+tab 3 17 - * H\n- item 0\n  - \n- item 2\n- [X] item 3\n  body\n- [X] item 4\nafter\n
+tab 4 15 - * H\n- item 0\n- \n- item 2\n- [X] item 3\n  body\n- [X] item 4\nafter\n
+doc * H\n+\n- [ ] item 1\n    *  item 2\n       body\n+  item 3\n+ [X] item 4\n-  [ ] item 5\n- item 6\n  body\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n+\n- [ ] item 1\n    *  item 2\n       body\n+  item 3\n+ [X] item 4\n-  [ ] item 5\n- item 6\n  body\nafter\n
+tab 2 5 ERROR_Cannot_move_item * H\n+\n- [ ] item 1\n    *  item 2\n       body\n+  item 3\n+ [X] item 4\n-  [ ] item 5\n- item 6\n  body\nafter\n
+tab 3 5 ERROR_Cannot_move_item * H\n+\n- [ ] item 1\n    *  item 2\n       body\n+  item 3\n+ [X] item 4\n-  [ ] item 5\n- item 6\n  body\nafter\n
+tab 4 5 ERROR_Cannot_move_item * H\n+\n- [ ] item 1\n    *  item 2\n       body\n+  item 3\n+ [X] item 4\n-  [ ] item 5\n- item 6\n  body\nafter\n
+doc * H\n- item 0\n   1) item 1\n-\n-  [-] item 3\n   body\n- item 4\n  1. item 5\n
+at 27
+tab 1 30 - * H\n- item 0\n  1) item 1\n  2) \n- [-] item 3\n  body\n- item 4\n  1. item 5\n
+tab 2 33 - * H\n- item 0\n  1) item 1\n     1) \n- [-] item 3\n  body\n- item 4\n  1. item 5\n
+tab 3 27 - * H\n- item 0\n  1) item 1\n- \n- [-] item 3\n  body\n- item 4\n  1. item 5\n
+tab 4 30 - * H\n- item 0\n  1) item 1\n  2) \n- [-] item 3\n  body\n- item 4\n  1. item 5\n
+doc * H\n-  [-] item 0\n+ item 1\n-\nafter\n
+at 28
+tab 1 30 - * H\n- [-] item 0\n- item 1\n  - \nafter\n
+tab 2 28 - * H\n- [-] item 0\n- item 1\n- \nafter\n
+tab 3 30 - * H\n- [-] item 0\n- item 1\n  - \nafter\n
+tab 4 28 - * H\n- [-] item 0\n- item 1\n- \nafter\n
+doc - [-] item 0\n- item 1\n-  [X] item 2\n   +\n   -  item 4\n        4.  item 5\n            +  [-] item 6\n\nafter\n
+at 40
+tab 1 40 ERROR_Cannot_move_item - [-] item 0\n- item 1\n-  [X] item 2\n   +\n   -  item 4\n        4.  item 5\n            +  [-] item 6\n\nafter\n
+tab 2 40 ERROR_Cannot_move_item - [-] item 0\n- item 1\n-  [X] item 2\n   +\n   -  item 4\n        4.  item 5\n            +  [-] item 6\n\nafter\n
+tab 3 40 ERROR_Cannot_move_item - [-] item 0\n- item 1\n-  [X] item 2\n   +\n   -  item 4\n        4.  item 5\n            +  [-] item 6\n\nafter\n
+tab 4 40 ERROR_Cannot_move_item - [-] item 0\n- item 1\n-  [X] item 2\n   +\n   -  item 4\n        4.  item 5\n            +  [-] item 6\n\nafter\n
+doc * H\n-  [X] item 0\n     body\n     -\t[-] item 1\n       1. item 2\n     -\titem 3\n         1. [@4] [ ]\n
+at 97
+tab 1 78 - * H\n- [-] item 0\n    body\n  - [-] item 1\n    1. item 2\n  - item 3\n  - [@4] [ ]\n
+tab 2 76 - * H\n- [-] item 0\n    body\n  - [-] item 1\n    1. item 2\n  - item 3\n- [@4] [ ]\n
+tab 3 82 - * H\n- [-] item 0\n    body\n  - [-] item 1\n    1. item 2\n  - item 3\n    4. [@4] [ ] \n
+tab 4 79 - * H\n- [-] item 0\n    body\n  - [-] item 1\n    1. item 2\n  - item 3\n  - [@4] [ ] \n
+doc * H\n- item 0\n-  [-] item 1\n   * item 2\n\n     * item 3\n     - item 4\n     * [ ]\n     - [X] item 6\n* G\n
+at 78
+tab 1 75 - * H\n- item 0\n- [-] item 1\n  * item 2\n\n    * item 3\n    * item 4\n      * [ ]\n    * [X] item 6\n* G\n
+tab 2 74 - * H\n- item 0\n- [-] item 1\n  * item 2\n\n    * item 3\n    * item 4\n    * [ ] \n    * [X] item 6\n* G\n
+tab 3 76 - * H\n- item 0\n- [-] item 1\n  * item 2\n\n    * item 3\n    * item 4\n      * [ ] \n    * [X] item 6\n* G\n
+tab 4 74 - * H\n- item 0\n- [-] item 1\n  * item 2\n\n    * item 3\n    * item 4\n    * [ ] \n    * [X] item 6\n* G\n
+doc * H\n- [ ] item 0\n-\titem 1\n\n+\n
+at 28
+tab 1 31 - * H\n- [ ] item 0\n- item 1\n\n  + \n
+tab 2 29 - * H\n- [ ] item 0\n- item 1\n\n- \n
+tab 3 31 - * H\n- [ ] item 0\n- item 1\n\n  - \n
+tab 4 29 - * H\n- [ ] item 0\n- item 1\n\n- \n
+doc * H\n1.\n2)  item 1\n6)\t[ ] item 2\n    body\n4. item 3\n   -  [X] item 4\nafter\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2)  item 1\n6)\t[ ] item 2\n    body\n4. item 3\n   -  [X] item 4\nafter\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2)  item 1\n6)\t[ ] item 2\n    body\n4. item 3\n   -  [X] item 4\nafter\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2)  item 1\n6)\t[ ] item 2\n    body\n4. item 3\n   -  [X] item 4\nafter\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2)  item 1\n6)\t[ ] item 2\n    body\n4. item 3\n   -  [X] item 4\nafter\n
+doc * H\n1. [@4] item 0\n2. [X] item 1\n   1. item 2\n      body\n      1.\n      2. [-] item 4\n          - [ ] item 5\n            body\n\n          - [-] item 6\n            body\n
+at 65
+tab 1 65 ERROR_Cannot_move_item * H\n1. [@4] item 0\n2. [X] item 1\n   1. item 2\n      body\n      1.\n      2. [-] item 4\n          - [ ] item 5\n            body\n\n          - [-] item 6\n            body\n
+tab 2 65 ERROR_Cannot_move_item * H\n1. [@4] item 0\n2. [X] item 1\n   1. item 2\n      body\n      1.\n      2. [-] item 4\n          - [ ] item 5\n            body\n\n          - [-] item 6\n            body\n
+tab 3 65 ERROR_Cannot_move_item * H\n1. [@4] item 0\n2. [X] item 1\n   1. item 2\n      body\n      1.\n      2. [-] item 4\n          - [ ] item 5\n            body\n\n          - [-] item 6\n            body\n
+tab 4 65 ERROR_Cannot_move_item * H\n1. [@4] item 0\n2. [X] item 1\n   1. item 2\n      body\n      1.\n      2. [-] item 4\n          - [ ] item 5\n            body\n\n          - [-] item 6\n            body\n
+doc 1.\n2)  [-] item 1\n3. [X] item 2\n4) item 3\n* G\n
+at 2
+tab 1 2 ERROR_Cannot_move_item 1.\n2)  [-] item 1\n3. [X] item 2\n4) item 3\n* G\n
+tab 2 2 ERROR_Cannot_move_item 1.\n2)  [-] item 1\n3. [X] item 2\n4) item 3\n* G\n
+tab 3 2 ERROR_Cannot_move_item 1.\n2)  [-] item 1\n3. [X] item 2\n4) item 3\n* G\n
+tab 4 2 ERROR_Cannot_move_item 1.\n2)  [-] item 1\n3. [X] item 2\n4) item 3\n* G\n
+doc +\titem 0\n  body\n  *\n
+at 19
+tab 1 18 - + item 0\n  body\n+ \n
+tab 2 20 - + item 0\n  body\n  * \n
+tab 3 18 - + item 0\n  body\n+ \n
+tab 4 20 - + item 0\n  body\n  * \n
+doc   * [X] item 0\n    -\n    *\titem 2\n      body\n      - item 3\n      - item 4\n
+at 20
+tab 1 20 ERROR_Cannot_move_item   * [X] item 0\n    -\n    *\titem 2\n      body\n      - item 3\n      - item 4\n
+tab 2 20 ERROR_Cannot_move_item   * [X] item 0\n    -\n    *\titem 2\n      body\n      - item 3\n      - item 4\n
+tab 3 20 ERROR_Cannot_move_item   * [X] item 0\n    -\n    *\titem 2\n      body\n      - item 3\n      - item 4\n
+tab 4 20 ERROR_Cannot_move_item   * [X] item 0\n    -\n    *\titem 2\n      body\n      - item 3\n      - item 4\n
+doc - [-] item 0\n   *\titem 1\n       body\n   +\t[ ] item 2\n   -\n   -\titem 4\n   + item 5\n
+at 57
+tab 1 56 - - [ ] item 0\n  * item 1\n      body\n  * [ ] item 2\n    - \n  * item 4\n  * item 5\n
+tab 2 54 - - [ ] item 0\n  * item 1\n      body\n  * [ ] item 2\n  * \n  * item 4\n  * item 5\n
+tab 3 56 - - [ ] item 0\n  * item 1\n      body\n  * [ ] item 2\n    - \n  * item 4\n  * item 5\n
+tab 4 54 - - [ ] item 0\n  * item 1\n      body\n  * [ ] item 2\n  * \n  * item 4\n  * item 5\n
+doc * H\n1.\n2. [X] item 1\n   body\n   - item 2\n      body\n3. [X] item 3\n   body\n   - item 4\n     - item 5\n       body\n\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2. [X] item 1\n   body\n   - item 2\n      body\n3. [X] item 3\n   body\n   - item 4\n     - item 5\n       body\n\n* G\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2. [X] item 1\n   body\n   - item 2\n      body\n3. [X] item 3\n   body\n   - item 4\n     - item 5\n       body\n\n* G\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2. [X] item 1\n   body\n   - item 2\n      body\n3. [X] item 3\n   body\n   - item 4\n     - item 5\n       body\n\n* G\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2. [X] item 1\n   body\n   - item 2\n      body\n3. [X] item 3\n   body\n   - item 4\n     - item 5\n       body\n\n* G\n
+doc * H\n  1.  item 0\n      * [-] item 1\n      +\t[X] item 2\n      +\t[-] item 3\n  2. item 4\n\n  3.\n  4.  item 6\n\n
+at 91
+tab 1 91 - * H\n  1. item 0\n     * [-] item 1\n     * [X] item 2\n     * [-] item 3\n  2. item 4\n\n     1. \n  3. item 6\n\n
+tab 2 88 - * H\n  1. item 0\n     * [-] item 1\n     * [X] item 2\n     * [-] item 3\n  2. item 4\n\n  3. \n  4. item 6\n\n
+tab 3 91 - * H\n  1. item 0\n     * [-] item 1\n     * [X] item 2\n     * [-] item 3\n  2. item 4\n\n     1. \n  3. item 6\n\n
+tab 4 88 - * H\n  1. item 0\n     * [-] item 1\n     * [X] item 2\n     * [-] item 3\n  2. item 4\n\n  3. \n  4. item 6\n\n
+doc * H\n- [-] item 0\n  body\n- item 1\n  body\n  1.\n  2)  [@4] [-] item 3\n        body\n        * item 4\n* G\n
+at 44
+tab 1 44 ERROR_Cannot_move_item * H\n- [-] item 0\n  body\n- item 1\n  body\n  1.\n  2)  [@4] [-] item 3\n        body\n        * item 4\n* G\n
+tab 2 44 ERROR_Cannot_move_item * H\n- [-] item 0\n  body\n- item 1\n  body\n  1.\n  2)  [@4] [-] item 3\n        body\n        * item 4\n* G\n
+tab 3 44 ERROR_Cannot_move_item * H\n- [-] item 0\n  body\n- item 1\n  body\n  1.\n  2)  [@4] [-] item 3\n        body\n        * item 4\n* G\n
+tab 4 44 ERROR_Cannot_move_item * H\n- [-] item 0\n  body\n- item 1\n  body\n  1.\n  2)  [@4] [-] item 3\n        body\n        * item 4\n* G\n
+doc - item 0\n  body\n+ [ ]\n+  item 2\n     - item 3\n
+at 21
+tab 1 23 - - item 0\n  body\n  + [ ]\n- item 2\n  - item 3\n
+tab 2 22 - - item 0\n  body\n- [ ] \n- item 2\n  - item 3\n
+tab 3 24 - - item 0\n  body\n  - [ ] \n- item 2\n  - item 3\n
+tab 4 22 - - item 0\n  body\n- [ ] \n- item 2\n  - item 3\n
+doc * H\n- item 0\n-\n
+at 14
+tab 1 17 - * H\n- item 0\n  - \n
+tab 2 15 - * H\n- item 0\n- \n
+tab 3 17 - * H\n- item 0\n  - \n
+tab 4 15 - * H\n- item 0\n- \n
+doc * H\n- [-] item 0\n  + item 1\n      *  [X] item 2\n         + [X] item 3\n         * [ ] item 4\n         - [ ] item 5\n         +\n
+at 124
+tab 1 105 - * H\n- [-] item 0\n  + item 1\n    * [-] item 2\n      + [X] item 3\n      + [ ] item 4\n      + [ ] item 5\n\t+ \n
+tab 2 110 - * H\n- [-] item 0\n  + item 1\n    * [-] item 2\n      + [X] item 3\n      + [ ] item 4\n      + [ ] item 5\n      + \n
+tab 3 108 - * H\n- [-] item 0\n  + item 1\n    * [-] item 2\n      + [X] item 3\n      + [ ] item 4\n      + [ ] item 5\n    * \n
+tab 4 106 - * H\n- [-] item 0\n  + item 1\n    * [-] item 2\n      + [X] item 3\n      + [ ] item 4\n      + [ ] item 5\n  + \n
+doc * H\n  -  item 0\n  -  item 1\n       body\n  +\n  - [X] item 3\n  -\titem 4\nafter\n
+at 43
+tab 1 43 - * H\n  - item 0\n  - item 1\n      body\n    + \n  - [X] item 3\n  - item 4\nafter\n
+tab 2 41 - * H\n  - item 0\n  - item 1\n      body\n  - \n  - [X] item 3\n  - item 4\nafter\n
+tab 3 43 - * H\n  - item 0\n  - item 1\n      body\n    - \n  - [X] item 3\n  - item 4\nafter\n
+tab 4 41 - * H\n  - item 0\n  - item 1\n      body\n  - \n  - [X] item 3\n  - item 4\nafter\n
+doc   * [ ]\n  *\t[-] item 1\n    + item 2\n      - [-] item 3\n    - [-] item 4\n        body\n        - item 5\n          +\titem 6\nafter\n
+at 7
+tab 1 7 ERROR_Cannot_move_item   * [ ]\n  *\t[-] item 1\n    + item 2\n      - [-] item 3\n    - [-] item 4\n        body\n        - item 5\n          +\titem 6\nafter\n
+tab 2 7 ERROR_Cannot_move_item   * [ ]\n  *\t[-] item 1\n    + item 2\n      - [-] item 3\n    - [-] item 4\n        body\n        - item 5\n          +\titem 6\nafter\n
+tab 3 7 ERROR_Cannot_move_item   * [ ]\n  *\t[-] item 1\n    + item 2\n      - [-] item 3\n    - [-] item 4\n        body\n        - item 5\n          +\titem 6\nafter\n
+tab 4 7 ERROR_Cannot_move_item   * [ ]\n  *\t[-] item 1\n    + item 2\n      - [-] item 3\n    - [-] item 4\n        body\n        - item 5\n          +\titem 6\nafter\n
+doc * H\n-\titem 0\n\n  - item 1\n      -  item 2\n      -\n  * item 4\n    body\n  - [-] item 5\n- item 6\n   body\n* G\n
+at 48
+tab 1 46 - * H\n- item 0\n\n  - item 1\n    - item 2\n      - \n  - item 4\n    body\n  - [-] item 5\n- item 6\n   body\n* G\n
+tab 2 46 - * H\n- item 0\n\n  - item 1\n    - item 2\n      - \n  - item 4\n    body\n  - [-] item 5\n- item 6\n   body\n* G\n
+tab 3 44 - * H\n- item 0\n\n  - item 1\n    - item 2\n    - \n  - item 4\n    body\n  - [-] item 5\n- item 6\n   body\n* G\n
+tab 4 42 - * H\n- item 0\n\n  - item 1\n    - item 2\n  - \n  - item 4\n    body\n  - [-] item 5\n- item 6\n   body\n* G\n
+doc   - [ ]\n  *\t[ ] item 1\n\n  +  [ ] item 2\n
+at 7
+tab 1 7 ERROR_Cannot_move_item   - [ ]\n  *\t[ ] item 1\n\n  +  [ ] item 2\n
+tab 2 7 ERROR_Cannot_move_item   - [ ]\n  *\t[ ] item 1\n\n  +  [ ] item 2\n
+tab 3 7 ERROR_Cannot_move_item   - [ ]\n  *\t[ ] item 1\n\n  +  [ ] item 2\n
+tab 4 7 ERROR_Cannot_move_item   - [ ]\n  *\t[ ] item 1\n\n  +  [ ] item 2\n
+doc * H\n-\titem 0\n+ item 1\n  body\n+ item 2\n   body\n   1.\n   3.  item 4\n   3. item 5\n* G\n
+at 51
+tab 1 51 ERROR_Cannot_move_item * H\n-\titem 0\n+ item 1\n  body\n+ item 2\n   body\n   1.\n   3.  item 4\n   3. item 5\n* G\n
+tab 2 51 ERROR_Cannot_move_item * H\n-\titem 0\n+ item 1\n  body\n+ item 2\n   body\n   1.\n   3.  item 4\n   3. item 5\n* G\n
+tab 3 51 ERROR_Cannot_move_item * H\n-\titem 0\n+ item 1\n  body\n+ item 2\n   body\n   1.\n   3.  item 4\n   3. item 5\n* G\n
+tab 4 51 ERROR_Cannot_move_item * H\n-\titem 0\n+ item 1\n  body\n+ item 2\n   body\n   1.\n   3.  item 4\n   3. item 5\n* G\n
+doc * H\n- item 0\n+\n+\t[-] item 2\n- item 3\n- [X] item 4\n- [-] item 5\nafter\n
+at 14
+tab 1 17 - * H\n- item 0\n  + \n- [-] item 2\n- item 3\n- [X] item 4\n- [-] item 5\nafter\n
+tab 2 15 - * H\n- item 0\n- \n- [-] item 2\n- item 3\n- [X] item 4\n- [-] item 5\nafter\n
+tab 3 17 - * H\n- item 0\n  - \n- [-] item 2\n- item 3\n- [X] item 4\n- [-] item 5\nafter\n
+tab 4 15 - * H\n- item 0\n- \n- [-] item 2\n- item 3\n- [X] item 4\n- [-] item 5\nafter\n
+doc * H\n1.  [-] item 0\n2) [ ]\n* G\n
+at 25
+tab 1 27 - * H\n1. [ ] item 0\n   1) [ ]\n* G\n
+tab 2 25 - * H\n1. [ ] item 0\n2. [ ] \n* G\n
+tab 3 28 - * H\n1. [ ] item 0\n   1. [ ] \n* G\n
+tab 4 25 - * H\n1. [ ] item 0\n2. [ ] \n* G\n
+doc +\n+ item 1\n  1. item 2\n-\titem 3\n- [-] item 4\n- item 5\n   1. item 6\nafter\n
+at 1
+tab 1 1 ERROR_Cannot_move_item +\n+ item 1\n  1. item 2\n-\titem 3\n- [-] item 4\n- item 5\n   1. item 6\nafter\n
+tab 2 1 ERROR_Cannot_move_item +\n+ item 1\n  1. item 2\n-\titem 3\n- [-] item 4\n- item 5\n   1. item 6\nafter\n
+tab 3 1 ERROR_Cannot_move_item +\n+ item 1\n  1. item 2\n-\titem 3\n- [-] item 4\n- item 5\n   1. item 6\nafter\n
+tab 4 1 ERROR_Cannot_move_item +\n+ item 1\n  1. item 2\n-\titem 3\n- [-] item 4\n- item 5\n   1. item 6\nafter\n
+doc   * item 0\n  - [-] item 1\n  - item 2\n\n  - [ ]\n  - [-] item 4\n  *\titem 5\n      -\titem 6\nafter\n
+at 45
+tab 1 47 -   * item 0\n  * [-] item 1\n  * item 2\n\n    - [ ]\n  * [-] item 4\n  * item 5\n    - item 6\nafter\n
+tab 2 46 -   * item 0\n  * [-] item 1\n  * item 2\n\n  * [ ] \n  * [-] item 4\n  * item 5\n    - item 6\nafter\n
+tab 3 48 -   * item 0\n  * [-] item 1\n  * item 2\n\n    * [ ] \n  * [-] item 4\n  * item 5\n    - item 6\nafter\n
+tab 4 46 -   * item 0\n  * [-] item 1\n  * item 2\n\n  * [ ] \n  * [-] item 4\n  * item 5\n    - item 6\nafter\n
+doc * H\n- [ ]\n+  [-] item 1\n   1. item 2\n      - [X] item 3\n\n
+at 9
+tab 1 9 ERROR_Cannot_move_item * H\n- [ ]\n+  [-] item 1\n   1. item 2\n      - [X] item 3\n\n
+tab 2 9 ERROR_Cannot_move_item * H\n- [ ]\n+  [-] item 1\n   1. item 2\n      - [X] item 3\n\n
+tab 3 9 ERROR_Cannot_move_item * H\n- [ ]\n+  [-] item 1\n   1. item 2\n      - [X] item 3\n\n
+tab 4 9 ERROR_Cannot_move_item * H\n- [ ]\n+  [-] item 1\n   1. item 2\n      - [X] item 3\n\n
+doc * H\n-  item 0\n- item 1\n   -\n* G\n
+at 27
+tab 1 24 - * H\n- item 0\n- item 1\n- \n* G\n
+tab 2 26 - * H\n- item 0\n- item 1\n  - \n* G\n
+tab 3 24 - * H\n- item 0\n- item 1\n- \n* G\n
+tab 4 26 - * H\n- item 0\n- item 1\n  - \n* G\n
+doc + [ ] item 0\n    body\n    - item 1\n    +\titem 2\n    * [X] item 3\n    -\t[X] item 4\n      body\n    +\n
+at 98
+tab 1 89 - + [X] item 0\n    body\n  - item 1\n  - item 2\n  - [X] item 3\n  - [X] item 4\n    body\n    + \n
+tab 2 89 - + [X] item 0\n    body\n  - item 1\n  - item 2\n  - [X] item 3\n  - [X] item 4\n    body\n    + \n
+tab 3 87 - + [X] item 0\n    body\n  - item 1\n  - item 2\n  - [X] item 3\n  - [X] item 4\n    body\n  - \n
+tab 4 85 - + [X] item 0\n    body\n  - item 1\n  - item 2\n  - [X] item 3\n  - [X] item 4\n    body\n+ \n
+doc * H\n1)\titem 0\n     body\n\n4) [@4] [ ] item 1\n3. item 2\n   body\n4. [@4]\n5.\titem 4\n2)\t[ ] item 5\nafter\n
+at 69
+tab 1 72 - * H\n1) item 0\n     body\n\n4) [@4] [ ] item 1\n5) item 2\n   body\n   4. [@4]\n6) item 4\n7) [ ] item 5\nafter\n
+tab 2 70 - * H\n1) item 0\n     body\n\n4) [@4] [ ] item 1\n5) item 2\n   body\n4) [@4] \n5) item 4\n6) [ ] item 5\nafter\n
+tab 3 73 - * H\n1) item 0\n     body\n\n4) [@4] [ ] item 1\n5) item 2\n   body\n   4) [@4] \n6) item 4\n7) [ ] item 5\nafter\n
+tab 4 70 - * H\n1) item 0\n     body\n\n4) [@4] [ ] item 1\n5) item 2\n   body\n4) [@4] \n5) item 4\n6) [ ] item 5\nafter\n
+doc * H\n1.\n2. [-] item 1\n* G\n
+at 6
+tab 1 6 ERROR_Cannot_move_item * H\n1.\n2. [-] item 1\n* G\n
+tab 2 6 ERROR_Cannot_move_item * H\n1.\n2. [-] item 1\n* G\n
+tab 3 6 ERROR_Cannot_move_item * H\n1.\n2. [-] item 1\n* G\n
+tab 4 6 ERROR_Cannot_move_item * H\n1.\n2. [-] item 1\n* G\n
+doc 1. [ ]\n2) item 1\n3.  item 2\nafter\n
+at 6
+tab 1 6 ERROR_Cannot_move_item 1. [ ]\n2) item 1\n3.  item 2\nafter\n
+tab 2 6 ERROR_Cannot_move_item 1. [ ]\n2) item 1\n3.  item 2\nafter\n
+tab 3 6 ERROR_Cannot_move_item 1. [ ]\n2) item 1\n3.  item 2\nafter\n
+tab 4 6 ERROR_Cannot_move_item 1. [ ]\n2) item 1\n3.  item 2\nafter\n
+doc   - [X] item 0\n     body\n     - [ ]\n     +\t[-] item 2\n         + [X] item 3\n         * [X] item 4\n* G\n
+at 35
+tab 1 35 ERROR_Cannot_move_item   - [X] item 0\n     body\n     - [ ]\n     +\t[-] item 2\n         + [X] item 3\n         * [X] item 4\n* G\n
+tab 2 35 ERROR_Cannot_move_item   - [X] item 0\n     body\n     - [ ]\n     +\t[-] item 2\n         + [X] item 3\n         * [X] item 4\n* G\n
+tab 3 35 ERROR_Cannot_move_item   - [X] item 0\n     body\n     - [ ]\n     +\t[-] item 2\n         + [X] item 3\n         * [X] item 4\n* G\n
+tab 4 35 ERROR_Cannot_move_item   - [X] item 0\n     body\n     - [ ]\n     +\t[-] item 2\n         + [X] item 3\n         * [X] item 4\n* G\n
+doc * H\n  1. [X] item 0\n  2) [@4] item 1\n  3. item 2\n     1. item 3\n        1.\n* G\n
+at 74
+tab 1 72 - * H\n  1. [X] item 0\n  4. [@4] item 1\n  5. item 2\n     1. item 3\n     2. \n* G\n
+tab 2 69 - * H\n  1. [X] item 0\n  4. [@4] item 1\n  5. item 2\n     1. item 3\n  6. \n* G\n
+tab 3 68 - * H\n  1. [X] item 0\n  4. [@4] item 1\n  5. item 2\n     1. item 3\n\t1. \n* G\n
+tab 4 72 - * H\n  1. [X] item 0\n  4. [@4] item 1\n  5. item 2\n     1. item 3\n     2. \n* G\n
+doc * H\n-  [-] item 0\n   1)\n   2.\t[X] item 2\n   3) item 3\n      body\n      +\titem 4\n   4.  [@4] item 5\n       body\n\n
+at 23
+tab 1 23 ERROR_Cannot_move_item * H\n-  [-] item 0\n   1)\n   2.\t[X] item 2\n   3) item 3\n      body\n      +\titem 4\n   4.  [@4] item 5\n       body\n\n
+tab 2 23 ERROR_Cannot_move_item * H\n-  [-] item 0\n   1)\n   2.\t[X] item 2\n   3) item 3\n      body\n      +\titem 4\n   4.  [@4] item 5\n       body\n\n
+tab 3 23 ERROR_Cannot_move_item * H\n-  [-] item 0\n   1)\n   2.\t[X] item 2\n   3) item 3\n      body\n      +\titem 4\n   4.  [@4] item 5\n       body\n\n
+tab 4 23 ERROR_Cannot_move_item * H\n-  [-] item 0\n   1)\n   2.\t[X] item 2\n   3) item 3\n      body\n      +\titem 4\n   4.  [@4] item 5\n       body\n\n
+doc   1)\n  2. item 1\n     body\n     + item 2\n       body\n\n       3. [-] item 3\n           body\n     - [X] item 4\n  3)  [-] item 5\n\n  4.  item 6\nafter\n
+at 4
+tab 1 4 ERROR_Cannot_move_item   1)\n  2. item 1\n     body\n     + item 2\n       body\n\n       3. [-] item 3\n           body\n     - [X] item 4\n  3)  [-] item 5\n\n  4.  item 6\nafter\n
+tab 2 4 ERROR_Cannot_move_item   1)\n  2. item 1\n     body\n     + item 2\n       body\n\n       3. [-] item 3\n           body\n     - [X] item 4\n  3)  [-] item 5\n\n  4.  item 6\nafter\n
+tab 3 4 ERROR_Cannot_move_item   1)\n  2. item 1\n     body\n     + item 2\n       body\n\n       3. [-] item 3\n           body\n     - [X] item 4\n  3)  [-] item 5\n\n  4.  item 6\nafter\n
+tab 4 4 ERROR_Cannot_move_item   1)\n  2. item 1\n     body\n     + item 2\n       body\n\n       3. [-] item 3\n           body\n     - [X] item 4\n  3)  [-] item 5\n\n  4.  item 6\nafter\n
+doc * H\n1.\titem 0\n   body\n   + item 1\n   - item 2\n2.\n
+at 48
+tab 1 51 - * H\n1. item 0\n   body\n   + item 1\n   + item 2\n   + \n
+tab 2 53 - * H\n1. item 0\n   body\n   + item 1\n   + item 2\n     + \n
+tab 3 49 - * H\n1. item 0\n   body\n   + item 1\n   + item 2\n2. \n
+tab 4 51 - * H\n1. item 0\n   body\n   + item 1\n   + item 2\n   + \n
+doc * H\n- item 0\n  1. item 1\n+\t[-] item 2\n   1) [ ] item 3\n      body\n      -\n* G\n
+at 73
+tab 1 69 - * H\n- item 0\n  1. item 1\n- [ ] item 2\n  1) [ ] item 3\n     body\n  2) \n* G\n
+tab 2 66 - * H\n- item 0\n  1. item 1\n- [ ] item 2\n  1) [ ] item 3\n     body\n- \n* G\n
+tab 3 71 - * H\n- item 0\n  1. item 1\n- [ ] item 2\n  1) [ ] item 3\n     body\n     - \n* G\n
+tab 4 69 - * H\n- item 0\n  1. item 1\n- [ ] item 2\n  1) [ ] item 3\n     body\n  2) \n* G\n
+doc * H\n-\n-  [X] item 1\n\n+ item 2\n  body\n  +\t[X] item 3\n+ [ ] item 4\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n-  [X] item 1\n\n+ item 2\n  body\n  +\t[X] item 3\n+ [ ] item 4\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n-  [X] item 1\n\n+ item 2\n  body\n  +\t[X] item 3\n+ [ ] item 4\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n-  [X] item 1\n\n+ item 2\n  body\n  +\t[X] item 3\n+ [ ] item 4\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n-  [X] item 1\n\n+ item 2\n  body\n  +\t[X] item 3\n+ [ ] item 4\n
+doc * H\n1) [X] item 0\n   body\n2) item 1\n   body\n   - [-] item 2\n   *\n3)\t[@4] [X] item 4\nafter\n
+at 64
+tab 1 67 - * H\n1) [X] item 0\n   body\n2) item 1\n   body\n   - [-] item 2\n     * \n4) [@4] [X] item 4\nafter\n
+tab 2 63 - * H\n1) [X] item 0\n   body\n2) item 1\n   body\n   - [-] item 2\n3) \n4) [@4] [X] item 4\nafter\n
+tab 3 65 - * H\n1) [X] item 0\n   body\n2) item 1\n   body\n   - [-] item 2\n   - \n4) [@4] [X] item 4\nafter\n
+tab 4 67 - * H\n1) [X] item 0\n   body\n2) item 1\n   body\n   - [-] item 2\n     - \n4) [@4] [X] item 4\nafter\n
+doc * H\n1.\t[X] item 0\n     body\n2. item 1\n3)\n
+at 40
+tab 1 44 - * H\n1. [X] item 0\n     body\n2. item 1\n   1) \n
+tab 2 41 - * H\n1. [X] item 0\n     body\n2. item 1\n3. \n
+tab 3 44 - * H\n1. [X] item 0\n     body\n2. item 1\n   1. \n
+tab 4 41 - * H\n1. [X] item 0\n     body\n2. item 1\n3. \n
+doc * H\n-\n+\titem 1\n-\titem 2\n  body\n- item 3\nafter\n
+at 5
+tab 1 5 ERROR_Cannot_move_item * H\n-\n+\titem 1\n-\titem 2\n  body\n- item 3\nafter\n
+tab 2 5 ERROR_Cannot_move_item * H\n-\n+\titem 1\n-\titem 2\n  body\n- item 3\nafter\n
+tab 3 5 ERROR_Cannot_move_item * H\n-\n+\titem 1\n-\titem 2\n  body\n- item 3\nafter\n
+tab 4 5 ERROR_Cannot_move_item * H\n-\n+\titem 1\n-\titem 2\n  body\n- item 3\nafter\n
+doc * H\n1.\t[@4] [-] item 0\n   -\n   -  [-] item 2\n      +\t[-] item 3\n      * item 4\n\n* G\n
+at 27
+tab 1 27 ERROR_Cannot_move_item * H\n1.\t[@4] [-] item 0\n   -\n   -  [-] item 2\n      +\t[-] item 3\n      * item 4\n\n* G\n
+tab 2 27 ERROR_Cannot_move_item * H\n1.\t[@4] [-] item 0\n   -\n   -  [-] item 2\n      +\t[-] item 3\n      * item 4\n\n* G\n
+tab 3 27 ERROR_Cannot_move_item * H\n1.\t[@4] [-] item 0\n   -\n   -  [-] item 2\n      +\t[-] item 3\n      * item 4\n\n* G\n
+tab 4 27 ERROR_Cannot_move_item * H\n1.\t[@4] [-] item 0\n   -\n   -  [-] item 2\n      +\t[-] item 3\n      * item 4\n\n* G\n
+doc * H\n  - [-] item 0\n\n     1) [ ]\n  +\t[-] item 2\n* G\n
+at 31
+tab 1 27 - * H\n  - [-] item 0\n\n  - [ ]\n  - [-] item 2\n* G\n
+tab 2 31 - * H\n  - [ ] item 0\n\n    1) [ ] \n  - [-] item 2\n* G\n
+tab 3 28 - * H\n  - [ ] item 0\n\n  - [ ] \n  - [-] item 2\n* G\n
+tab 4 31 - * H\n  - [ ] item 0\n\n    1) [ ] \n  - [-] item 2\n* G\n
+doc * H\n2) item 0\n    - item 1\n5. item 2\n   body\n\n   - item 3\n3. [X] item 4\n   body\n   +\n
+at 84
+tab 1 82 - * H\n1) item 0\n   - item 1\n2) item 2\n   body\n\n   - item 3\n3) [X] item 4\n   body\n4) \n
+tab 2 84 - * H\n1) item 0\n   - item 1\n2) item 2\n   body\n\n   - item 3\n3) [X] item 4\n   body\n   + \n
+tab 3 82 - * H\n1) item 0\n   - item 1\n2) item 2\n   body\n\n   - item 3\n3) [X] item 4\n   body\n4) \n
+tab 4 84 - * H\n1) item 0\n   - item 1\n2) item 2\n   body\n\n   - item 3\n3) [X] item 4\n   body\n   + \n
+doc * H\n  + [ ] item 0\n  -\n* G\n
+at 22
+tab 1 25 - * H\n  + [ ] item 0\n    - \n* G\n
+tab 2 23 - * H\n  + [ ] item 0\n  + \n* G\n
+tab 3 25 - * H\n  + [ ] item 0\n    + \n* G\n
+tab 4 23 - * H\n  + [ ] item 0\n  + \n* G\n
+doc 1. [X] item 0\n    body\n\n    - [ ]\nafter\n
+at 33
+tab 1 30 - 1. [X] item 0\n    body\n\n2. [ ]\nafter\n
+tab 2 33 - 1. [ ] item 0\n    body\n\n   - [ ] \nafter\n
+tab 3 31 - 1. [ ] item 0\n    body\n\n2. [ ] \nafter\n
+tab 4 33 - 1. [ ] item 0\n    body\n\n   - [ ] \nafter\n
+doc * H\n  1.\t[X] item 0\n  2.  [@4] [ ] item 1\n  3. [ ]\n* G\n
+at 50
+tab 1 52 - * H\n  1. [X] item 0\n  4. [@4] [ ] item 1\n     1. [ ]\n* G\n
+tab 2 50 - * H\n  1. [X] item 0\n  4. [@4] [ ] item 1\n  5. [ ] \n* G\n
+tab 3 53 - * H\n  1. [X] item 0\n  4. [@4] [ ] item 1\n     1. [ ] \n* G\n
+tab 4 50 - * H\n  1. [X] item 0\n  4. [@4] [ ] item 1\n  5. [ ] \n* G\n

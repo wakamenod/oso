@@ -1043,8 +1043,55 @@ on a plain list item.
   list from there up, 25 ms; and FOLDED then CHILDREN on a list nested 2,000 deep, 10 ms.
 - **Left:** `TAB` on an empty item, `- ` alone, re-indents it in Org
   (`org-cycle-level-after-item/entry-creation`, `t`); here it says `EMPTY ENTRY`. A small
-  pull request after this one adds it.
+  pull request after this one adds it (part A below).
 - **Public items** beyond the list above: `org::cycle_item`.
+
+#### Org's `TAB` indentation, part A as built: empty headings and items change level
+
+Org's `TAB` indentation comes in two pull requests: A, `TAB` on an empty heading or item,
+which `org-cycle` does before anything else (`org-cycle-level-after-item/entry-creation`,
+`t`); B, `org-indent-line` for `TAB` elsewhere, `RET` and the region.
+
+- **An empty heading** (`org-cycle-level`): with the cursor where only spaces and tabs follow
+  it on a heading with stars, spaces, perhaps `TODO` or `DONE` and a space, and nothing else,
+  `TAB` sets its level from the heading above's, or 0 at the top: the first heading goes to
+  level 1; one at the level above goes a level down; under a top-level heading, to level 1;
+  at level 1, back to the level above; above it, a level up; below it, to one above it. So
+  `TAB`s in a row go round the levels that make sense there. The stars and the space after
+  them change, nothing else; a cursor right after the keyword steps over the space after it.
+  A cursor right after the stars of `** ` goes to the line's start, and the next `TAB` cycles
+  the heading, as in Org.
+- **An empty item** (`org-cycle-item-indentation`): an item with nothing after its bullet,
+  counter, checkbox and tag. The first `TAB` moves it under the item before it, or, with
+  none, out to its parent's level if it is the last of its sub-list; else Org's error `Cannot
+  move item`. The `TAB`s right after it go on in that direction while they can, then put it
+  back as it was, which starts the cycle over, or from there out if it went in first.
+- **Each move writes the whole list back,** as `org-list-write-struct` does, in a
+  crate-private writer (`org::list::write`) that later item commands can share: every item is
+  indented by its parent's column and bullet, ordered bullets are counted again keeping
+  `[@N]` counters, an unordered item takes the bullet of the one before it, bullet spacing
+  becomes one space, a parent's checkbox follows its children's, and the lines under an item
+  shift with it, with tabs where Emacs's `indent-tabs-mode` puts them. So the first `TAB` on
+  an empty item can change other lines of a list Org would write otherwise. The edits are the
+  changed part of each changed line, one undo step, so marks and folds elsewhere stay.
+- **Several cursors:** the primary decides; when it is at an empty heading's end or on an
+  empty item, every cursor that is moves too, one after the other on the text the ones
+  before left, each with its own cycle, in one step. An error at any cursor refuses the
+  command.
+- **Matched against Emacs:** `org/outline/level/corpus.el` prints the text, the cursor and
+  what Org said after one to five `TAB`s (one keyboard macro each) at an empty heading's end,
+  and two right after its stars, in 208 outlines (8 written, 200 from a fixed seed with
+  keywords, tags, trailing blanks and text before the first heading): 1,456 cases.
+  `org/list/cycle/corpus.el` does so for one to four `TAB`s on an empty item in 408 lists (8
+  written, 400 from a fixed seed with ordered and unordered bullets, counters, checkboxes,
+  bodies, blank lines, odd child columns and extra blanks after bullets): 1,632 cases, 839 of
+  them changing other lines too. All match.
+- **Cost:** a `TAB` reads the document's text once more for each cursor that moves; the list
+  is written in a few passes over its items and lines, with maps where Org searches lists,
+  so 20,000 items cost little.
+- **Left:** a statistics cookie, `[1/3]`, is not counted again after a move, as
+  `org-update-checkbox-count-maybe` would; letters as bullets, off by Org's default, are not
+  items here.
 
 ### Steps
 

@@ -12,6 +12,7 @@ use super::Element;
 use super::parse::Parse;
 use crate::rope::Rope;
 
+pub(crate) mod level;
 mod properties;
 
 /// A heading in an [`Outline`].
