@@ -5,3 +5,6 @@ patches/** -text
 # Shell scripts run under bash, which a CR at a line's end breaks; `just ci` runs some on
 # Windows, where Git may check text out with CRLF.
 *.sh text eol=lf
+# The Org tangle golden fixtures are the bytes Emacs read and wrote, line endings included
+# (ADR 0228); Git on Windows would otherwise check them out with CRLF.
+crates/oso-core/src/org/tangle/fixtures/*/** -text

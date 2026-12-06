@@ -39,9 +39,9 @@ pub(super) fn target(value: &str, dir: &Path, home: &Path) -> Result<PathBuf, Pa
     } else if value.starts_with('~') {
         // Another user's home.
         return Err(PathError::Unusual);
-    } else if value.starts_with('/') {
-        PathBuf::from(value)
     } else {
+        // An absolute value replaces `dir`, and on Windows keeps its drive, as Emacs gives a
+        // rooted name the default directory's drive.
         dir.join(value)
     };
     let path = normalize(&joined).ok_or(PathError::Unusual)?;
@@ -59,7 +59,12 @@ const HANDLED_ENDINGS: [&str; 16] = [
 
 /// Whether Emacs hands `path` to a file handler when it writes it: see the module's notes.
 fn handled(path: &Path) -> bool {
-    let text = path.to_string_lossy();
+    // With the forward slashes Emacs writes on Windows too, where the path has backslashes.
+    let text = if cfg!(windows) {
+        path.to_string_lossy().replace('\\', "/")
+    } else {
+        path.to_string_lossy().into_owned()
+    };
     if let Some(rest) = text.strip_prefix('/')
         && let Some(colon) = rest.find(':')
     {

@@ -562,11 +562,13 @@ fn modes_are_read_as_org_reads_them() {
 fn paths_are_made_as_org_makes_them() {
     let dir = Path::new("/w/d");
     let home = Path::new(HOME);
-    let ok = |v: &str| target(v, dir, home).map(|p| p.to_string_lossy().into_owned());
-    assert_eq!(ok("a"), Ok("/w/d/a".to_owned()));
-    assert_eq!(ok("~/a"), Ok("/h/a".to_owned()));
-    assert_eq!(ok("../../a"), Ok("/a".to_owned()));
-    assert_eq!(ok("x//y"), Ok("/w/d/x/y".to_owned()));
+    // Compared as paths, which on Windows take either slash.
+    let ok = |v: &str| target(v, dir, home);
+    assert_eq!(ok("a"), Ok("/w/d/a".into()));
+    assert_eq!(ok("~/a"), Ok("/h/a".into()));
+    assert_eq!(ok("../../a"), Ok("/a".into()));
+    assert_eq!(ok("x//y"), Ok("/w/d/x/y".into()));
+    assert_eq!(ok("/x/./y"), Ok("/x/y".into()));
     assert_eq!(ok("../../../a"), Err(PathError::Unusual));
     assert_eq!(ok("a\0b"), Err(PathError::Unusual));
     assert_eq!(ok("~root/a"), Err(PathError::Unusual));
