@@ -44,8 +44,10 @@ impl Editor {
         }
     }
 
-    /// The window [`Editor::other_or_split_below`] takes, if there is one.
-    fn window_beside(&self, take: impl Fn(&Self, &Window) -> bool) -> Option<WindowId> {
+    /// The window [`Editor::other_or_split_below`] takes, if there is one, with no window split
+    /// off and the selection unchanged: the first after the selected one in `C-x o`'s order that
+    /// `take` accepts, the selected one never, nor the host of a docked one selected.
+    pub fn window_beside(&self, take: impl Fn(&Self, &Window) -> bool) -> Option<WindowId> {
         let me = self.tiled_id();
         let takes = |id: WindowId| {
             self.window_by_id(id)

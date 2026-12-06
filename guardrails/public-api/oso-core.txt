@@ -4306,6 +4306,7 @@ pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Optio
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::other_or_split_below(&mut self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
+pub fn oso_core::editor::Editor::window_beside(&self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::page_find(&mut self, &str) -> core::option::Option<oso_core::editor::PageFind>
 pub fn oso_core::editor::Editor::set_migemo(&mut self, bool)

@@ -1380,13 +1380,15 @@ are not in `M-x` and `C-c j` is unbound. oso never downloads or updates `je`.
   buffer's directory or one above, and opens the page of the task named as the directory is
   (`a`, `b`, …), else the contest's. Only AtCoder, Codeforces, yukicoder and AOJ pages open;
   any other address is shown and put in the kill ring. In a build with the browser, the page
-  opens there, in the other window, and your file stays selected. With one window, the page
+  opens there, and your file stays selected. If another window already shows a page of one of
+  these judges, the new page goes there, and no other window changes; the page it covers stays
+  in the buffer list. Otherwise it opens in the other window. With one window, the page
   opens at its right, as `C-x 3` splits, if the window is at least 80 columns wide, else
   below it. A site on `[browser] brave_sites` opens in Brave. Without the browser, the system's browser
   opens it.
 - `s` (`jejeje-submit`), in a build with the browser, fills the AtCoder task's submit page
   with the current buffer's code, saved or not, at most 512 KiB; you press the submit button.
-  It reads `.je-meta.json` as `w` does, opens the task's submit page in the other window (or
+  It reads `.je-meta.json` as `w` does, opens the task's submit page where `w` opens a page (or
   takes the one already there), and once it has loaded asks for the language among those the
   page offers: the one you picked last for the file's extension first, then those the
   extension suggests, so `RET` usually does. The language and the code go in the page's form,
