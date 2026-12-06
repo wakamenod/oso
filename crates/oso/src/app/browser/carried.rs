@@ -20,8 +20,9 @@ impl App {
         let pages: Vec<(BufferId, Value)> = {
             let engine = self.browser.engine.borrow();
             (engine.pages.iter())
-                // An agent's page stays: it is its connection's, which a restart ends (B6a).
-                .filter(|page| !page.gone && page.agent.is_none())
+                // An agent's page stays: it is its connection's, which a restart ends (B6a). So
+                // does a file page, by its mark (ADR 0206, "A listed file in a page: `W`").
+                .filter(|page| !page.gone && page.agent.is_none() && page.file.is_none())
                 .filter_map(|page| {
                     let name = self.editor.buffer(page.buffer)?.name();
                     let (address, title) = page.carried();
@@ -50,17 +51,42 @@ impl App {
     }
 
     /// A page buffer the instance before held, made again here under the name it had, its
-    /// page to load once shown.
+    /// page to load once shown; none for a `file:` address, which no state may give a page
+    /// (ADR 0206, "A listed file in a page: `W`").
     pub(in crate::app) fn page_handed_over(
         &mut self,
         entry: PageEntry,
         added: &mut Vec<BufferId>,
-    ) -> BufferId {
+    ) -> Option<BufferId> {
+        if a_file(&entry.address) {
+            return None;
+        }
         let buffer = self.editor.add_page_buffer(&entry.name);
         added.push(buffer);
         let mut page = Page::new(buffer, entry.address, entry.title);
         page.withheld = entry.withheld;
         self.browser.engine.borrow_mut().pages.push(page);
-        buffer
+        Some(buffer)
+    }
+}
+
+/// Whether `address` is a `file:` one, whatever its case or the spaces before it.
+fn a_file(address: &str) -> bool {
+    let start = address.trim_start().as_bytes();
+    start.len() >= 5 && start[..5].eq_ignore_ascii_case(b"file:")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::a_file;
+
+    #[test]
+    fn no_state_gives_a_page_a_file() {
+        for address in ["file:///etc/passwd", "FILE:///x", "  file:x", "File:"] {
+            assert!(a_file(address), "{address}");
+        }
+        for address in ["https://example.com/file:", "about:blank", "fil", ""] {
+            assert!(!a_file(address), "{address}");
+        }
     }
 }

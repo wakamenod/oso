@@ -220,6 +220,7 @@ A mock at 80 columns, with details shown:
 | `C-o` | `dired-display-file` | another window, the listing still selected; added after step 1b |
 | `C-x C-q` | `dired-toggle-read-only` | edits the names, as wdired; added after step 1b |
 | `C-c C-c` | `wdired-finish-edit` | while the names are edited: renames and points links again; added after step 1b |
+| `W` | `browse-url-of-dired-file` | an HTML file in oso's browser, as ADR 0206's "A listed file in a page: `W`" says; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
