@@ -1,0 +1,165 @@
+//! The helper as oso starts it (ADR 0231): a child with one end of a control stream's pair at
+//! its descriptor 3. Without that channel, or without its sandbox, it stops before reading any
+//! request; on macOS it answers requests inside the sandbox until oso closes the channel.
+//!
+//! Must not depend on: anything but the crates' public items.
+
+#![cfg(unix)]
+
+use std::os::fd::{AsFd, BorrowedFd};
+
+use oso_platform::process::{Child, Executable, PassedFd, Sink, Source, Spawn, spawn};
+
+/// Exit codes `serve` gives.
+const NO_CHANNEL: i32 = 2;
+
+/// Starts the helper, with `channel` as its descriptor 3 if given.
+fn start(channel: Option<BorrowedFd<'_>>) -> Child {
+    let helper = Executable::absolute(env!("CARGO_BIN_EXE_oso-view-helper")).unwrap();
+    spawn(&Spawn {
+        executable: &helper,
+        args: &[],
+        cwd: None,
+        project: None,
+        inherit: &[],
+        stdin: Source::Closed,
+        stdout: Sink::Null,
+        stderr: Sink::Null,
+        own_process_group: false,
+        own_session: false,
+        set: &[],
+        terminal: None,
+        pass_fd: channel.map(PassedFd::new),
+        args_logged: true,
+    })
+    .unwrap()
+}
+
+#[test]
+fn without_a_socket_at_descriptor_3_it_stops_at_once() {
+    let mut child = start(None);
+    assert_eq!(
+        child.wait().unwrap().code(),
+        Some(NO_CHANNEL),
+        "nothing open there"
+    );
+    let (_reader, writer) = std::io::pipe().unwrap();
+    let mut child = start(Some(writer.as_fd()));
+    assert_eq!(child.wait().unwrap().code(), Some(NO_CHANNEL), "a pipe");
+}
+
+/// No system but macOS has a sandbox oso uses yet: the helper decodes nothing there.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn without_a_sandbox_it_stops_before_any_request() {
+    use oso_platform::control::ControlStream;
+    let (_ours, theirs) = ControlStream::pair().unwrap();
+    let mut child = start(Some(theirs.as_fd()));
+    drop(theirs);
+    assert_eq!(child.wait().unwrap().code(), Some(3));
+}
+
+#[cfg(target_os = "macos")]
+mod in_its_sandbox {
+    use std::io::Cursor;
+    use std::os::fd::{AsFd, OwnedFd};
+    use std::time::Duration;
+
+    use image::{ImageFormat, Rgba, RgbaImage};
+    use oso_platform::control::ControlStream;
+    use oso_platform::process::Child;
+    use oso_platform::shared_map::SharedMap;
+    use oso_view::channel::Channel;
+    use oso_view::limits::MAP_LEN;
+    use oso_view::message::{Format, Reply, Request};
+
+    use super::start;
+
+    /// The helper started and greeted with a mapping, which it answered.
+    fn ready() -> (Child, Channel, SharedMap) {
+        let (ours, theirs) = ControlStream::pair().unwrap();
+        let child = start(Some(theirs.as_fd()));
+        drop(theirs);
+        ours.set_read_timeout(Some(Duration::from_secs(10)))
+            .unwrap();
+        let channel = Channel::new(ours);
+        let map = SharedMap::create(MAP_LEN).unwrap();
+        let hello = Request::Hello {
+            map_len: u32::try_from(MAP_LEN).unwrap(),
+        };
+        channel.send_request(&hello, map.as_fd()).unwrap();
+        assert_eq!(channel.receive_reply().unwrap(), Reply::Ready);
+        (child, channel, map)
+    }
+
+    /// A descriptor of an unlinked file holding `bytes`.
+    fn file(bytes: &[u8]) -> OwnedFd {
+        let mut name = [0u8; 8];
+        oso_platform::random::fill(&mut name).unwrap();
+        let name: String = name.iter().map(|byte| format!("{byte:02x}")).collect();
+        let path = std::env::temp_dir().join(format!("oso-view-helper-{name}"));
+        std::fs::write(&path, bytes).unwrap();
+        let file = std::fs::File::open(&path).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        file.into()
+    }
+
+    #[test]
+    fn it_answers_requests_until_the_channel_closes() {
+        let (mut child, channel, map) = ready();
+        let image = RgbaImage::from_pixel(3, 2, Rgba([10, 20, 30, 255]));
+        let mut png = Vec::new();
+        image
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .unwrap();
+        let png = file(&png);
+        channel
+            .send_request(&Request::Probe { id: 1 }, png.as_fd())
+            .unwrap();
+        assert_eq!(
+            channel.receive_reply().unwrap(),
+            Reply::Info {
+                id: 1,
+                format: Format::Png,
+                width: 3,
+                height: 2,
+                frames: 1
+            }
+        );
+        let decode = Request::Decode {
+            id: 2,
+            max_width: 100,
+            max_height: 100,
+            frame: 0,
+        };
+        channel.send_request(&decode, png.as_fd()).unwrap();
+        let reply = channel.receive_reply().unwrap();
+        assert!(
+            matches!(
+                reply,
+                Reply::Pixels {
+                    id: 2,
+                    width: 3,
+                    height: 2,
+                    ..
+                }
+            ),
+            "{reply:?}"
+        );
+        let mut pixels = Vec::new();
+        map.copy_out(0, 3 * 2 * 4, &mut pixels).unwrap();
+        assert!(pixels.chunks(4).all(|pixel| pixel == [10, 20, 30, 255]));
+        drop(channel);
+        assert_eq!(child.wait().unwrap().code(), Some(0));
+    }
+
+    #[test]
+    fn a_second_mapping_stops_it() {
+        let (mut child, channel, map) = ready();
+        let hello = Request::Hello {
+            map_len: u32::try_from(MAP_LEN).unwrap(),
+        };
+        channel.send_request(&hello, map.as_fd()).unwrap();
+        assert_eq!(child.wait().unwrap().code(), Some(4));
+    }
+}

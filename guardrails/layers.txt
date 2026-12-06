@@ -15,8 +15,9 @@
 # ADR (ADR 0038). Edits need the author's approval.
 
 [workspace]
-# `oso-browser-helper` is the executable of the browser's helper apps (ADR 0206).
-oso oso-browser-helper
+# `oso-browser-helper` is the executable of the browser's helper apps (ADR 0206), and
+# `oso-view-helper` the view helper, which decodes pictures out of oso's process (ADR 0231).
+oso oso-browser-helper oso-view-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
 # (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206). `oso-view` holds
 # the view helper's protocol (ADR 0231).
@@ -56,8 +57,9 @@ file_meta random host thread_time
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
 # is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
 # snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).
-# `sandbox` shuts the view helper into the system's sandbox (ADR 0231).
-library signature image keychain sandbox
+# `sandbox` shuts the view helper into the system's sandbox, and `image_io` holds its ImageIO
+# decoders, with the `view-decoders` feature (ADR 0231).
+library signature image keychain sandbox image_io
 
 [oso-render]
 capture
@@ -150,6 +152,15 @@ capi
 [oso-browser-helper]
 # Only `main`, which runs `oso_browser::run_helper` (ADR 0206).
 crate
+
+[oso-view-helper]
+# The view helper (ADR 0231): `serve` runs its life, `decode` answers one request through the
+# decoders, which read what `file` and `sniff` give and give `picture`'s plain data.
+crate
+serve
+decode
+raster vector system
+file sniff picture
 
 [oso-lsp]
 # The client's parts, each over the bounds in `limits` (ADR 0138): a server's threads

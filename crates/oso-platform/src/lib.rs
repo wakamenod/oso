@@ -7,7 +7,8 @@
 //! macOS, loading a library by its path and checking that code is signed as this app is, for
 //! CEF's framework, and decoding a web page's snapshot (ADR 0206); and reading a generic password
 //! from the person's keychain, for a dist's token (ADR 0212). For the view helper (ADR 0231),
-//! memory shared with a child, on Unix, and shutting a process into the system's sandbox.
+//! memory shared with a child, on Unix, and shutting a process into the system's sandbox; with
+//! the `view-decoders` feature, on macOS, the helper's ImageIO decoders.
 //!
 //! Must not depend on: any workspace crate (`oso-core`, `oso-render`, `oso`),
 //! wgpu or winit.
@@ -22,6 +23,8 @@ pub mod file_meta;
 pub mod host;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod image;
+#[cfg(all(feature = "view-decoders", target_os = "macos"))]
+pub mod image_io;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod keychain;
 #[cfg(all(feature = "browser", target_os = "macos"))]
