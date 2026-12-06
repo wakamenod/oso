@@ -157,6 +157,13 @@ fn image_mode_s_keys_turn_flip_and_zoom_the_picture() {
     let file = scratch.write("halves.bmp", &halves);
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
+    app.wait_for("image-mode", |state| {
+        state["buffer"]["read_only"] == "image"
+    });
+    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     app.wait_for("the picture at its own size", |state| {
         shown(state).is_some_and(|shown| shown["width"] == 64 && shown["height"] == 32)
     });
@@ -337,6 +344,13 @@ fn a_jpeg_turns_as_its_exif_orientation_says() {
     let file = scratch.write("turned.jpg", &with_orientation(HALVES_JPEG, 6));
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
+    app.wait_for("image-mode", |state| {
+        state["buffer"]["read_only"] == "image"
+    });
+    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     let state = app.wait_for("turned as its orientation says", |state| {
         turn(state) == Some((90, 16, 32))
     });
@@ -444,6 +458,13 @@ fn a_gif_s_frames_show_with_f_b_and_f_and_ret_plays_it_once() {
     let file = scratch.write("frames.gif", FRAMES_GIF);
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
+    app.wait_for("image-mode", |state| {
+        state["buffer"]["read_only"] == "image"
+    });
+    // No view helper starts off macOS, so nothing is decoded there (ADR 0231).
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     let state = app.wait_for("the first frame, still", |state| {
         frame(state) == Some((1, false))
     });
