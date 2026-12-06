@@ -1320,7 +1320,8 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
 /// `C-M-i` asks for completions and opens the popup under the word, its items matched against
 /// it in the server's order; typing narrows it, and `TAB` inserts the server's edit, replacing
 /// the word. The matches' common prefix goes in first, and a sole match goes in whole, as
-/// Emacs's `completion-at-point` does with Corfu (ADR 0238).
+/// Emacs's `completion-at-point` does with Corfu, and a row not the first is previewed in place
+/// of the word, going in before a key not the popup's own (ADR 0238).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn completion_at_point_pops_up_narrows_and_inserts() {
@@ -1382,6 +1383,16 @@ fn completion_at_point_pops_up_narrows_and_inserts() {
     let (text, end) = row(&state, 2);
     assert_eq!(text, "print", "{state}");
     assert_eq!(state["cursor"]["column"], end, "{state}");
+    // The second row is previewed in place of the word, nothing changed yet (ADR 0238); a key
+    // not the popup's own puts it in first.
+    app.send_keys("C-n");
+    let state = app.wait_for("the preview", |state| {
+        state["popup"]["preview"] == json!("printf")
+    });
+    assert_eq!(row(&state, 2).0, "print", "{state}");
+    app.send_keys("C-e");
+    let state = app.wait_for("the preview in", |state| row(state, 2).0 == "printf");
+    assert!(state["popup"].is_null(), "{state}");
     // The third's one match goes in whole, with no popup.
     app.send_keys("C-g RET p r i n t l C-M-i");
     let state = app.wait_for("the sole match in", |state| row(state, 3).0 == "println");

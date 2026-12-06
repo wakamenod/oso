@@ -1455,7 +1455,10 @@ pub struct oso_core::display_map::Preedit
 impl oso_core::display_map::Preedit
 pub fn oso_core::display_map::Preedit::caret(&self) -> core::option::Option<(usize, usize)>
 pub fn oso_core::display_map::Preedit::cells(&self) -> usize
+pub fn oso_core::display_map::Preedit::hides(&self) -> usize
+pub fn oso_core::display_map::Preedit::is_preview(&self) -> bool
 pub fn oso_core::display_map::Preedit::new(alloc::string::String, core::option::Option<core::ops::range::Range<usize>>) -> Self
+pub fn oso_core::display_map::Preedit::preview(alloc::string::String, usize) -> Self
 pub fn oso_core::display_map::Preedit::range(&self) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::display_map::Preedit::segment(&self) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::display_map::Preedit::text(&self) -> &str
@@ -4165,6 +4168,9 @@ pub fn oso_core::editor::Editor::comment_dwim(&mut self, usize) -> core::result:
 pub fn oso_core::editor::Editor::comment_kill(&mut self, isize) -> core::result::Result<(), oso_core::editor::CommentError>
 pub fn oso_core::editor::Editor::comment_line(&mut self, isize, usize) -> core::result::Result<(), oso_core::editor::CommentError>
 pub fn oso_core::editor::Editor::comment_region(&mut self, oso_core::editor::CommentAct, usize) -> core::result::Result<(), oso_core::editor::CommentError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::commit_completion_preview(&mut self)
+pub fn oso_core::editor::Editor::completion_preview(&self) -> core::option::Option<&oso_core::display_map::Preedit>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_failed(&mut self)
 pub fn oso_core::editor::Editor::completion_pending(&self) -> bool

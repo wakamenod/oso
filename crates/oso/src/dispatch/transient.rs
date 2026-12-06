@@ -4,7 +4,9 @@
 //! closes for good, the command running as it always does; a key no keymap binds, a menu and
 //! the mouse close each.
 //! After a command, the popup follows its word, and the person's typing is noted for
-//! completing by itself (step 9b).
+//! completing by itself (step 9b). While the popup previews its selected row, any of the
+//! person's commands but the popup's own inserts that row first, and anything else's takes the
+//! preview away with the popup (ADR 0238).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 
@@ -14,8 +16,10 @@ use oso_core::editor::Editor;
 use super::{Dispatcher, Step};
 
 /// Closes every layer a key opened for a while: for a key no keymap binds, a menu that opens,
-/// or a press or a wheel turn of the mouse.
+/// or a press or a wheel turn of the mouse, each the person's, which first inserts the
+/// completion popup's previewed row (ADR 0238).
 pub(super) fn close_all(editor: &mut Editor) {
+    editor.commit_completion_preview();
     editor.set_indent_rigidly_layer(false);
     editor.close_completion_popup();
     editor.close_hover();
@@ -65,6 +69,16 @@ impl Dispatcher {
         // `C-x TAB`'s keys' edits join, so its commands keep it open.
         if step == Step::Apart || !self.keymaps.rigid_commands.contains(&id) {
             editor.set_indent_rigidly_layer(false);
+        }
+        // A preview goes in for the person's command not the popup's own, and goes away for
+        // anything else's (ADR 0238).
+        let own = step != Step::Apart && self.keymaps.popup_own.contains(&id);
+        if editor.completion_preview().is_some() && !own {
+            if self.not_input || editor.runs_for_agent() {
+                editor.close_completion_popup();
+            } else {
+                editor.commit_completion_preview();
+            }
         }
         if editor.completion_popup().is_some()
             && (step == Step::Apart || !self.keymaps.popup_commands.contains(&id))

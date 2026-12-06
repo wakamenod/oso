@@ -1,0 +1,30 @@
+---
+source: crates/oso/src/dispatch/grid_tests.rs
+description: "text: fn main() {\\n    let x = fo\\n}\\n"
+---
+keys: C-n
+│ ┆fn main() {                                      │
+│ ┆    let x = format                               │
+:                    ^                              :
+│ ┆}                                                │
+│ ┆                                                 │
+│ ┆                                                 │
+│ ┆                                                 │
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
+"                                                  "
+popup at row 2, column 12: 2 x 23
+│ foo     function fn() │
+: **                    :
+│>format  function fn() │
+: **                    :
+
+keys: C-g
+│ ┆fn main() {                                      │
+│ ┆    let x = fo                                   │
+:                ^                                  :
+│ ┆}                                                │
+│ ┆                                                 │
+│ ┆                                                 │
+│ ┆                                                 │
+=-- t.rs  lsp  2:14  Fundamental  UTF-8 LF         =
+"                                                  "

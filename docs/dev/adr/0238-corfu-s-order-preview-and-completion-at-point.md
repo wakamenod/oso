@@ -86,8 +86,9 @@ Each of the three is built in its own pull request, in this order.
 - **Where (b) differs from Corfu with lsp-mode:** Corfu previews the candidate's label, as
   `push(…)`, and lsp-mode then inserts the item's text, as `push`. oso previews the text the row
   inserts.
-- **Public API:** (a) adds none. (c) adds `CompletionPopupAnswer::invoked`. (b) is given with
-  its pull request.
+- **Public API:** (a) adds none. (c) adds `CompletionPopupAnswer::invoked`. (b) adds
+  `Preedit::preview`, `Preedit::hides`, `Preedit::is_preview`, `Editor::completion_preview` and
+  `Editor::commit_completion_preview`.
 
 ## Changes to accepted ADRs
 
@@ -151,3 +152,33 @@ named gains `0238`.
   already typed; a sole match whole, its resolve asked once; an automatic answer; case; items
   that replace more than the word; several cursors. The `C-M-i` end-to-end flow gains the
   prefix and the sole match.
+
+### (b) The preview (2026-12-06)
+
+- The preview is a preedit that hides cells: `Preedit::preview(text, hides)` is drawn at the
+  word's start in place of the `hides` cells of the word before the cursor, and what follows
+  moves by its cells less those. An input method's preedit hides none. So `row_clusters`, the
+  screen's rows, wrapped lines (`spliced_rows`), the cursor box, the frame's cells, the
+  diagnostics' underlines, the renderer and the text-grid snapshots all draw it through the
+  preedit's path. The screen maps the line's columns through it in one place
+  (`window/screen/splice.rs`).
+- The renderer draws its clusters in the text's face, uncoloured, with no underline.
+- `Editor::completion_preview` (`popup/preview.rs`) gives it while the popup's selected row is
+  not the first. It is worked out as the popup opens, moves and follows the word, and drawn only
+  while the popup, its row, the buffer's revision and the primary cursor are those it was worked
+  out for, in the selected window, with no prompt or isearch open. The preedit takes its place
+  only by committing it.
+- A row whose text replaces more than the text before the cursor on its line, or holds a line
+  break, shows none, as a preview hides only cells before the cursor.
+- `Editor::commit_completion_preview` inserts the row as `TAB` does, as one undo step of its
+  own, its resolve asked after if it was not asked yet. The dispatcher calls it before a
+  command of the person's that is not the popup's own (`C-n`, `C-p`, the arrows, `TAB`, `RET`,
+  `C-g`), typing among them, and in `close_all`, for an unbound key, a menu or the mouse. An
+  agent's command, or one the host runs, closes the popup and inserts nothing. An input
+  method's composition commits it first, so the composition goes on after it.
+- `get-state`'s popup gains `preview`, its text or null.
+- Tests: the splice that hides, in a row, a wrapped line, the screen's columns and the cursor
+  box; the preview shown off the first row only, with no edit, gone with the popup or a moved
+  cursor; its commit as one undo step; a composition committing it; rows that replace past the
+  cursor. The text-grid snapshots draw it, `x` putting it in and two undos giving the word
+  back, and `C-g` dropping it. The end-to-end flow previews a row, then types after it.

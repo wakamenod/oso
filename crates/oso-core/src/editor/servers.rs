@@ -63,6 +63,8 @@ pub(super) struct Servers {
     /// The item `C-M-i` inserted whole, by its answer's serial and place, for the host to
     /// resolve once (ADR 0238).
     resolve_inserted: Option<(u64, usize)>,
+    /// The selected row's text drawn in place of the word, while not the first (ADR 0238).
+    preview: Option<popup::Preview>,
     /// Where the person last typed, for the host to judge whether to complete (step 9b).
     typed: Option<AskAt>,
     /// The description shown at point, `C-c C-d` (step 10).

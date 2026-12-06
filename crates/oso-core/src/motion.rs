@@ -306,8 +306,8 @@ pub fn cursor_cells(display: &DisplaySnapshot, point: DisplayPoint) -> usize {
 }
 
 /// Where the cursor box at `point` goes on the row as shown, and the cells it covers,
-/// with `preedit` spliced in at `point` (ADR 0069): on the preedit's caret, or else just
-/// after the preedit, on what follows it.
+/// with `preedit` spliced in at `point`, over the cells it hides before it (ADR 0069,
+/// ADR 0238): on the preedit's caret, or else just after the preedit, on what follows it.
 pub fn cursor_box(
     display: &DisplaySnapshot,
     point: DisplayPoint,
@@ -316,10 +316,11 @@ pub fn cursor_box(
     let Some(preedit) = preedit else {
         return (point, cursor_cells(display, point));
     };
+    let start = point.column.saturating_sub(preedit.hides());
     match preedit.caret() {
-        Some((before, cells)) => (DisplayPoint::new(point.row, point.column + before), cells),
+        Some((before, cells)) => (DisplayPoint::new(point.row, start + before), cells),
         None => (
-            DisplayPoint::new(point.row, point.column + preedit.cells()),
+            DisplayPoint::new(point.row, start + preedit.cells()),
             cursor_cells(display, point),
         ),
     }
@@ -839,6 +840,18 @@ mod tests {
         assert_eq!(
             cursor_box(&d, at, Some(&converting)),
             (DisplayPoint::new(0, 5), 2)
+        );
+    }
+
+    #[test]
+    fn the_cursor_box_goes_after_a_preview_drawn_over_the_word() {
+        let d = display("ab日");
+        // At 日, after `ab`, which a preview of three cells is drawn over.
+        let at = DisplayPoint::new(0, 2);
+        let preview = Preedit::preview("abc".into(), 2);
+        assert_eq!(
+            cursor_box(&d, at, Some(&preview)),
+            (DisplayPoint::new(0, 3), 2)
         );
     }
 

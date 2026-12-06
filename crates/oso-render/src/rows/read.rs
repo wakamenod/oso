@@ -50,6 +50,12 @@ impl Rows {
         // From the first cluster, which may start before the first column.
         self.base = columns.start;
         let mut first = true;
+        // A completion's preview is drawn as the text it would be (ADR 0238).
+        let composed = if preedit.is_some_and(|(_, preedit)| preedit.is_preview()) {
+            Face::Text
+        } else {
+            Face::Preedit
+        };
         row_clusters(display, start, preedit, self.whitespace, |cluster, own| {
             if cluster.column >= columns.end {
                 return ControlFlow::Break(());
@@ -65,7 +71,7 @@ impl Rows {
             // A fold's placeholder in its own face, which no highlight or style changes
             // (ADR 0229).
             let shown = if own {
-                Face::Preedit
+                composed
             } else if cluster.kind == CellKind::Placeholder {
                 Face::FoldPlaceholder
             } else {

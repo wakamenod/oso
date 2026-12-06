@@ -71,6 +71,8 @@ pub(super) struct Keymaps {
     pub(super) popup: Keymap,
     /// The commands the popup stays open for: its own, and typing.
     pub(super) popup_commands: Vec<CommandId>,
+    /// Its own alone, which keep its preview; any other of the person's commits it (ADR 0238).
+    pub(super) popup_own: Vec<CommandId>,
     /// `self-insert-command`, the person's typing of which may complete by itself (step 9b).
     pub(super) self_insert: Option<CommandId>,
     /// `keyboard-quit`, which stops a rename waiting for its server (step 14, Q7).
@@ -104,7 +106,7 @@ impl Keymaps {
         let (digits, minus) = bindings::prefix_keymaps(registry);
         let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
-        let (popup, popup_commands) = bindings::popup_keymap(registry);
+        let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
         Self {
             global,
             user: Keymap::new(),
@@ -125,6 +127,7 @@ impl Keymaps {
             rigid_commands: bindings::rigid_commands(registry),
             popup,
             popup_commands,
+            popup_own,
             self_insert: registry.lookup("self-insert-command"),
             keyboard_quit: registry.lookup("keyboard-quit"),
             hover: bindings::hover_keymap(registry),
@@ -161,6 +164,7 @@ impl Keymaps {
             rigid_commands: _,
             popup,
             popup_commands: _,
+            popup_own: _,
             self_insert: _,
             keyboard_quit: _,
             hover,
