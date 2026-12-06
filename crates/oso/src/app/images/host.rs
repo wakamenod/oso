@@ -1,6 +1,6 @@
-//! Pictures in image-mode on Unix (ADR 0231, step 4a): each tiled window that shows an
-//! image-mode buffer draws the picture the view helper decodes, at most as large as the
-//! window's text area, or one line that says why it does not.
+//! Pictures in image-mode on Unix (ADR 0231, steps 4a and 4b): each tiled window that shows an
+//! image-mode buffer draws the picture the view helper decodes, as large, turned, flipped and
+//! scrolled as image-mode's keys asked, or one line that says why it does not.
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread. The helper is found and
 //! each file opened on a thread of its own, oso-view-open, which hands the file to the viewer,
@@ -9,7 +9,7 @@
 //! - A view is a (window, buffer) pair. It probes its file first, then asks for the picture
 //!   scaled down to fit the window's text area in device pixels, never up, as Emacs's
 //!   `image-auto-resize` set to t does. A window whose size changed asks again once it has kept
-//!   its new size for a second.
+//!   its new size for a second; a key that changed the view asks at once.
 //! - A load of the buffer, a revert among them, starts its views again: the file may have
 //!   changed.
 //! - A view not shown in a frame lets go of its pixels; one whose window or buffer is gone is
@@ -25,6 +25,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::ImageRequest;
 use oso_core::frame::PixelGrid;
 use oso_core::window::WindowId;
 use oso_view::client::{Ask, Viewer};
@@ -34,6 +35,7 @@ use oso_view::message::Format;
 
 use super::super::App;
 use super::super::draw::{ImageDrawn, ImageShows};
+use super::transform::Room;
 use super::view::{Info, View};
 
 #[cfg(target_os = "macos")]
@@ -204,18 +206,17 @@ impl Images {
         self.views.iter().filter_map(View::refit_at).min()
     }
 
-    /// What a view of `buffer` read of its picture's header, and the size it shows it at, if
-    /// it does, for agents.
-    fn info(&self, buffer: BufferId) -> Option<(Info, Option<(u32, u32)>)> {
+    /// A view of `buffer` that read its picture's header, for agents.
+    fn info(&self, buffer: BufferId) -> Option<(Info, &View)> {
         let mut views = self.views.iter().filter(|view| view.buffer == buffer);
         let view = views.find(|view| view.info.is_some())?;
-        let shown = (view.picture.as_ref()).map(|picture| (picture.width, picture.height));
-        Some((view.info?, shown))
+        Some((view.info?, view))
     }
 
     /// Adds to each buffer of the agent channel's `state` that shows a picture, unless it may
     /// hold secrets or is withheld from agents, `kind` and what its header says: its mode, its
-    /// format, its size, its frames, and the size a window shows it at.
+    /// format, its size, its frames, and how a window shows it: its size there, its turn in
+    /// degrees, its flip and its scroll.
     pub(in crate::app) fn add_to_state(
         &self,
         editor: &oso_core::editor::Editor,
@@ -236,15 +237,19 @@ impl Images {
             }
             entry["kind"] = serde_json::json!("image");
             entry["mode"] = serde_json::json!(buffer.mode().name());
-            if let Some((info, shown)) = self.info(id) {
+            if let Some((info, view)) = self.info(id) {
+                let shown = view.picture.as_ref().and(view.shown());
                 entry["image"] = serde_json::json!({
                     "format": format_name(info.format),
                     "width": info.width,
                     "height": info.height,
                     "frames": info.frames,
-                    "shown": shown.map(|(width, height)| serde_json::json!({
-                        "width": width,
-                        "height": height,
+                    "shown": shown.map(|shown| serde_json::json!({
+                        "width": shown.width,
+                        "height": shown.height,
+                        "rotation": u32::from(shown.turns) * 90,
+                        "flipped": shown.flipped,
+                        "scroll": { "x": shown.scroll.0, "y": shown.scroll.1 },
                     })),
                 });
             }
@@ -253,6 +258,49 @@ impl Images {
 }
 
 impl App {
+    /// Carries out what image-mode's keys asked since the last event, each on its window's view
+    /// as the last frame laid the window out, and says why one could not be.
+    pub(in crate::app) fn sync_images(&mut self) {
+        let requests = self.editor.take_image_requests();
+        if requests.is_empty() {
+            return;
+        }
+        let grid = self
+            .view
+            .as_ref()
+            .map(|view| view.render_state.pixel_grid());
+        for ImageRequest {
+            window,
+            buffer,
+            change,
+        } in requests
+        {
+            let regions = self
+                .editor
+                .frame()
+                .windows()
+                .iter()
+                .find(|(id, _)| *id == window);
+            let (Some(grid), Some((_, regions))) = (grid, regions) else {
+                continue;
+            };
+            let Some(revision) = self.editor.buffer(buffer).map(|buffer| buffer.revision()) else {
+                continue;
+            };
+            let rect = grid.rect(regions.text);
+            let (origin, cell) = (grid.cell(0, 0), grid.cell(1, 1));
+            let room = Room {
+                area: (whole(rect.width), whole(rect.height)),
+                cell: (whole(cell[0] - origin[0]), whole(cell[1] - origin[1])),
+            };
+            let view = self.images.view_for(window, buffer, revision);
+            if let Err(why) = view.change(change, room) {
+                self.editor.message(why);
+            }
+        }
+        self.request_redraw();
+    }
+
     /// Before a frame: each tiled window that shows an image-mode buffer, and what it shows,
     /// into `out`, asking for what its views need.
     pub(in crate::app) fn image_draws(&mut self, grid: PixelGrid, out: &mut Vec<ImageDrawn>) {

@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::pane::{ImageView, PaneImage, Placement};
+use crate::pane::{ImageView, PaneImage, Placement, Shown};
 
 /// Two pixels side by side: red, then blue.
 fn red_then_blue() -> PaneImage {
@@ -89,4 +89,52 @@ fn icons_are_drawn_a_row_each_to_scale_and_rows_without_one_show_the_background(
     );
     assert_is(&pixels, (42, 18), [0.0, 0.0, 1.0, 1.0], "its right half");
     assert_is(&pixels, (20, 38), PAPER(), "the row with none");
+}
+
+#[test]
+#[ignore = "needs a GPU"]
+fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
+    let image = red_then_blue();
+    // A quarter turn clockwise puts red above blue; the flip then changes nothing across. Shown
+    // 40 x 80 from x 8, y 8: red over y 8..48, blue over y 48..88, in a pane 30 pixels tall
+    // past the picture's bottom (rows 0 to 4 are y 8..108).
+    let turned = |flipped| Pane {
+        content: PaneContent::Image(ImageView {
+            image: &image,
+            dim: false,
+            placement: Placement::Shown(Shown {
+                width: 40,
+                height: 80,
+                scroll: (0, 0),
+                turns: 1,
+                flipped,
+            }),
+        }),
+        ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
+    };
+    for flipped in [false, true] {
+        let pixels = draw(&[turned(flipped)]);
+        assert_is(&pixels, (28, 20), [1.0, 0.0, 0.0, 1.0], "red on top");
+        assert_is(&pixels, (28, 76), [0.0, 0.0, 1.0, 1.0], "blue below");
+        assert_is(&pixels, (28, 100), PAPER(), "the pane below the picture");
+        assert_is(&pixels, (70, 20), PAPER(), "the pane right of the picture");
+    }
+    // Upright and flipped, blue is on the left.
+    let flipped = Pane {
+        content: PaneContent::Image(ImageView {
+            image: &image,
+            dim: false,
+            placement: Placement::Shown(Shown {
+                width: 80,
+                height: 40,
+                scroll: (0, 0),
+                turns: 0,
+                flipped: true,
+            }),
+        }),
+        ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
+    };
+    let pixels = draw(&[flipped]);
+    assert_is(&pixels, (20, 28), [0.0, 0.0, 1.0, 1.0], "blue on the left");
+    assert_is(&pixels, (76, 28), [1.0, 0.0, 0.0, 1.0], "red on the right");
 }

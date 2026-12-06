@@ -190,6 +190,8 @@ impl App {
         if self.dispatcher.menu_open() && !state["float"].is_null() {
             state["float"]["shown"] = json!(false);
         }
+        // How each picture shows, which only the app's views know, as agents read it (ADR 0231).
+        self.images.add_to_state(&self.editor, &mut state);
         // What the host hides until it is set up (ADR 0191).
         state["hidden_commands"] = json!(&self.editor.hidden_commands()[..]);
         // An `M-v` held while a dictation's text is due (ADR 0175).

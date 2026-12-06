@@ -320,6 +320,10 @@ impl App {
         if self.wheel_terminal(window, (rows, columns), at) {
             return Some((window, false));
         }
+        // Over a picture, the wheel scrolls it, and with Control zooms it (ADR 0231).
+        if self.wheel_picture(window, rows, columns) {
+            return Some((window, false));
+        }
         if crate::dispatch::holds_input(&self.editor) {
             match self
                 .held_wheel
@@ -342,6 +346,55 @@ impl App {
             self.request_redraw();
         }
         Some((window, moved))
+    }
+}
+
+impl App {
+    /// Scrolls the picture `window` shows by `rows` and `columns`, or with Control held zooms
+    /// it a step, in for a turn up and out for a turn down, as Emacs's `C-<wheel-up>` and
+    /// `C-<wheel-down>` do. False where it shows no picture.
+    fn wheel_picture(&mut self, window: WindowId, rows: isize, columns: isize) -> bool {
+        use oso_core::editor::{ImageChange, ImageRequest, ImageScroll};
+        let Some(buffer) = self
+            .editor
+            .windows()
+            .find(|shown| shown.id() == window)
+            .map(oso_core::window::Window::buffer)
+        else {
+            return false;
+        };
+        if !self
+            .editor
+            .buffer(buffer)
+            .is_some_and(|shown| shown.is_image())
+        {
+            return false;
+        }
+        let lines = |count: isize| i64::try_from(count).unwrap_or_default();
+        let changes = if self.modifiers.contains(Held::CONTROL) {
+            match rows.signum() {
+                -1 => vec![ImageChange::Zoom(1.2)],
+                1 => vec![ImageChange::Zoom(0.8)],
+                _ => Vec::new(),
+            }
+        } else {
+            [
+                (rows != 0).then(|| ImageChange::Scroll(ImageScroll::Lines(lines(rows)))),
+                (columns != 0).then(|| ImageChange::Scroll(ImageScroll::Columns(lines(columns)))),
+            ]
+            .into_iter()
+            .flatten()
+            .collect()
+        };
+        for change in changes {
+            self.editor.request_image(ImageRequest {
+                window,
+                buffer,
+                change,
+            });
+        }
+        self.sync_images();
+        true
     }
 }
 
