@@ -68,8 +68,8 @@ pub(crate) use crossing::StagedCrossing;
 pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
 pub(crate) use fields::Fields;
-pub use mode::Mode;
 pub(crate) use mode::Reveal;
+pub use mode::{ImageFormat, Mode};
 pub(crate) use names::{base as file_base, distinct as distinct_names};
 pub use read_only::ReadOnly;
 pub use server::ServerMark;
@@ -258,6 +258,9 @@ pub struct Buffer {
     diagnosed: Option<crate::diagnostic::Diagnostics>,
     /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
     shebang: Option<&'static str>,
+    /// The picture its file's leading bytes say, read with [`Self::shebang`] for a file judged
+    /// ordinary, which gives image-mode where its name gives Fundamental (ADR 0231).
+    picture: Option<ImageFormat>,
 }
 
 impl Buffer {
@@ -331,6 +334,7 @@ impl Buffer {
             highlighting: highlighting::Highlighting::default(),
             diagnosed: None,
             shebang: None,
+            picture: None,
         }
     }
 
@@ -580,6 +584,8 @@ impl Buffer {
             Some(ReadOnly::InvalidUtf8)
         } else if self.loading.is_some() {
             Some(ReadOnly::Loading)
+        } else if self.is_image() {
+            Some(ReadOnly::Image)
         } else {
             None
         }

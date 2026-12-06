@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06); step 4 as built, in part (2026-12-06)
 - Date: 2026-12-06
 
 ## Context
@@ -554,6 +554,48 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     `image-webp`, `resvg` and `objc2-image-io`, no `view-decoders` on oso-platform, and no
     `png-format` on tiny-skia 0.12, while the helper's own tree holds them all. A build of the
     whole workspace is `just release-safety`'s to check.
+
+## Step 4, as built
+
+Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the budgets.
+
+- **4a, the view:**
+  - `Mode::Image(ImageFormat)` in oso-core, named `Image[png]` and so on with Emacs's
+    `image-type`. A name gives it by extension, ignoring case; `heic`, `heif`, `tif` and `tiff`
+    only on macOS. A name that gives Fundamental gives it when the file's first bytes say PNG,
+    JPEG, GIF or WebP, read with the shebang once the text is all in, and only for a file
+    judged ordinary. A file that may hold secrets keeps Fundamental, as its mode shows no hint
+    of its bytes.
+  - The buffer's text stays the file's bytes. `ReadOnly::Image` (`"image"`) keeps it from edits,
+    an SVG's text among them, and a save says "Cannot save a picture shown as one". Its window
+    has no line numbers. No major-mode keys yet: they are 4b's.
+  - The host's `app/images` keeps a view for each (window, buffer) pair. It probes the file,
+    then asks for the picture fitted to the window's text area in device pixels, scaled down
+    only, and asks again once a new size has held for 1 s. A load of the buffer, a revert
+    among them, starts its views again. A view not drawn in a frame lets go of its pixels, and
+    one whose window or buffer is gone is dropped.
+  - A thread, `oso-view-open`, finds the helper beside oso's executable where links lead, and
+    starts the viewer with no arguments and `Bounds::default()`, which a test pins down. It
+    opens each file as oso opens any file, with `file_meta::open_for_reading`, off the UI
+    thread. Off macOS no helper starts, and a view says "Images are not yet shown on Linux."
+  - The client premultiplies a reply's pixels on its own thread and hands them over as
+    `Arc<[u8]>`, so the UI thread neither converts nor copies a picture. The renderer's
+    `ImageView` takes a `Placement`: `Width` for a page's snapshot, as before, and `Pixels`,
+    one of the picture's pixels to one of the screen's, cut at the pane's edges.
+  - A view that has no picture says why in one line: decoding, too large with its size, the
+    file too large, a format not read here, too much memory, too long, a damaged file, no
+    helper beside oso, no sandbox, the helper failing again and again, or "Restart oso: its
+    image helper is from another build." That last one comes from `Hello`'s protocol version:
+    the helper exits 5 on another version, and the client never starts it again.
+  - Agents: `state` gives an image buffer `kind` `"image"`, its `mode`, and an `image` object
+    with its format, size, frames and the size it is shown at, unless it may hold secrets or
+    is withheld. `text` refuses it in one line that says it shows a picture and that `state`
+    describes it.
+  - `just run`, `run-dev`, `dev`, `run-release`, `e2e` and `e2e-remote` build the helper beside
+    oso, in a cargo invocation of its own. `just dev`'s rebuilds are oso's alone.
+  - Opening a picture runs nothing of the file's: only the sandboxed helper reads its bytes.
+  - e2e: a 64 × 48 BMP made by the flow opens read-only and, on macOS, is drawn at its own
+    size.
 
 ## Changes to accepted ADRs
 

@@ -118,6 +118,7 @@ impl Table {
             | Mode::Usage
             | Mode::PageList
             | Mode::Tangle
+            | Mode::Image(_)
             | Mode::GitDiscarded
             | Mode::Conversation
             | Mode::RenamePreview

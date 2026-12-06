@@ -123,6 +123,7 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
             {
                 return terminal_rows(editor, screen_of, id, start_row, rows);
             }
+            picture(editor, id)?;
             (id, What::Rows { start_row, rows })
         }
         TextOf::Region => {
@@ -140,6 +141,7 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
                 .mark
                 .filter(|_| window.selections.mark_active().is_active())
                 .ok_or("no region is active")?;
+            picture(editor, window.buffer())?;
             let range = mark.min(primary.cursor)..mark.max(primary.cursor);
             if range.len() > MAX_REGION {
                 return Err(format!("the region is more than {MAX_REGION} bytes"));
@@ -148,6 +150,19 @@ pub fn start(editor: &Editor, screen_of: ScreenOf<'_>, of: TextOf) -> Result<Tex
         }
     };
     snapshot(editor, id, what)
+}
+
+/// Refuses the text of a buffer that shows a picture (ADR 0231) with one line that says so: its
+/// text is its file's bytes, and `state` says what the picture is.
+fn picture(editor: &Editor, id: BufferId) -> Result<(), String> {
+    match editor.buffer(id).filter(|buffer| buffer.is_image()) {
+        Some(buffer) => Err(format!(
+            "the buffer shows a picture ({}): its text is the file's bytes; state gives its \
+             format and size",
+            buffer.mode().name()
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The rows `start_row` to `start_row + rows` of the terminal `id`'s screen as its windows

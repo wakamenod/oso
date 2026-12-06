@@ -66,6 +66,29 @@ impl core::hash::Hash for oso_core::buffer::EditError
 pub fn oso_core::buffer::EditError::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::EditError
 impl core::marker::StructuralPartialEq for oso_core::buffer::EditError
+pub enum oso_core::buffer::ImageFormat
+pub oso_core::buffer::ImageFormat::Bmp
+pub oso_core::buffer::ImageFormat::Gif
+pub oso_core::buffer::ImageFormat::Heic
+pub oso_core::buffer::ImageFormat::Jpeg
+pub oso_core::buffer::ImageFormat::Png
+pub oso_core::buffer::ImageFormat::Svg
+pub oso_core::buffer::ImageFormat::Tiff
+pub oso_core::buffer::ImageFormat::Webp
+impl oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::name(self) -> &'static str
+pub fn oso_core::buffer::ImageFormat::of_leading_bytes(&[u8]) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::clone(&self) -> oso_core::buffer::ImageFormat
+impl core::cmp::Eq for oso_core::buffer::ImageFormat
+impl core::cmp::PartialEq for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::eq(&self, &oso_core::buffer::ImageFormat) -> bool
+impl core::fmt::Debug for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::buffer::ImageFormat
+impl core::marker::StructuralPartialEq for oso_core::buffer::ImageFormat
 pub enum oso_core::buffer::Mode
 pub oso_core::buffer::Mode::Answer
 pub oso_core::buffer::Mode::Bash
@@ -95,6 +118,7 @@ pub oso_core::buffer::Mode::GitPrMessage
 pub oso_core::buffer::Mode::GitStatus
 pub oso_core::buffer::Mode::Go
 pub oso_core::buffer::Mode::Html
+pub oso_core::buffer::Mode::Image(oso_core::buffer::ImageFormat)
 pub oso_core::buffer::Mode::JavaScript
 pub oso_core::buffer::Mode::Jejeje
 pub oso_core::buffer::Mode::Json
@@ -152,6 +176,7 @@ impl core::marker::StructuralPartialEq for oso_core::buffer::Mode
 pub enum oso_core::buffer::ReadOnly
 pub oso_core::buffer::ReadOnly::Binary
 pub oso_core::buffer::ReadOnly::Field
+pub oso_core::buffer::ReadOnly::Image
 pub oso_core::buffer::ReadOnly::Internal
 pub oso_core::buffer::ReadOnly::InvalidUtf8
 pub oso_core::buffer::ReadOnly::Loading
@@ -346,6 +371,7 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
 pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
+pub fn oso_core::buffer::Buffer::is_image(&self) -> bool
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
 impl oso_core::buffer::Buffer

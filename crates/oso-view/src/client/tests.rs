@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use oso_platform::process::Executable;
 
-use super::{Answer, Ask, Bounds, Job, Unavailable, Viewer};
+use super::{Answer, Ask, Bounds, Job, Unavailable, Viewer, premultiply};
 
 /// Ready (length 1, tag 1), as printf writes it to descriptor 3.
 const READY: &str = r"printf '\001\000\000\000\001' >&3";
@@ -130,6 +130,17 @@ fn a_helper_with_no_sandbox_is_never_started_again() {
 }
 
 #[test]
+fn a_helper_of_another_build_is_never_started_again() {
+    let starts = Starts::new();
+    let (viewer, woken) = viewer("exit 5", &starts.0, Bounds::default());
+    for _ in 0..2 {
+        let (got, _) = answer(&viewer, &woken, probe(0));
+        assert_eq!(got, Answer::Unavailable(Unavailable::Mismatch));
+    }
+    assert_eq!(starts.count(), 1);
+}
+
+#[test]
 fn a_helper_that_was_ready_may_hang_again_and_again() {
     let starts = Starts::new();
     let script = format!("{READY}; exec sleep 60");
@@ -195,4 +206,11 @@ fn a_new_request_replaces_one_waiting_in_its_slot_and_closes_its_file() {
         .collect();
     assert_eq!(slots, [0, 1]);
     assert!(viewer.take().is_empty());
+}
+
+#[test]
+fn pixels_are_premultiplied_rounding_to_the_nearest() {
+    let mut rgba = [200, 100, 0, 255, 200, 100, 3, 128, 255, 255, 255, 0];
+    premultiply(&mut rgba);
+    assert_eq!(rgba, [200, 100, 0, 255, 100, 50, 2, 128, 0, 0, 0, 0]);
 }

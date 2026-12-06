@@ -71,7 +71,7 @@ mod in_its_sandbox {
     use oso_platform::shared_map::SharedMap;
     use oso_view::channel::Channel;
     use oso_view::limits::MAP_LEN;
-    use oso_view::message::{Format, Reply, Request};
+    use oso_view::message::{Format, PROTOCOL_VERSION, Reply, Request};
 
     use super::start;
 
@@ -85,6 +85,7 @@ mod in_its_sandbox {
         let channel = Channel::new(ours);
         let map = SharedMap::create(MAP_LEN).unwrap();
         let hello = Request::Hello {
+            version: PROTOCOL_VERSION,
             map_len: u32::try_from(MAP_LEN).unwrap(),
         };
         channel.send_request(&hello, map.as_fd()).unwrap();
@@ -211,10 +212,27 @@ mod in_its_sandbox {
         assert!(rgba.chunks(4).all(|pixel| pixel == [10, 20, 30, 255]));
     }
 
+    /// An oso of another build, as after an install beside a running oso, gets no answer.
+    #[test]
+    fn another_version_of_the_protocol_stops_it_before_it_is_ready() {
+        let (ours, theirs) = ControlStream::pair().unwrap();
+        let mut child = start(Some(theirs.as_fd()));
+        drop(theirs);
+        let channel = Channel::new(ours);
+        let map = SharedMap::create(MAP_LEN).unwrap();
+        let hello = Request::Hello {
+            version: PROTOCOL_VERSION + 1,
+            map_len: u32::try_from(MAP_LEN).unwrap(),
+        };
+        channel.send_request(&hello, map.as_fd()).unwrap();
+        assert_eq!(child.wait().unwrap().code(), Some(5));
+    }
+
     #[test]
     fn a_second_mapping_stops_it() {
         let (mut child, channel, map) = ready();
         let hello = Request::Hello {
+            version: PROTOCOL_VERSION,
             map_len: u32::try_from(MAP_LEN).unwrap(),
         };
         channel.send_request(&hello, map.as_fd()).unwrap();

@@ -16,6 +16,9 @@ oso-syntax.workspace = true
 oso-term.workspace = true
 # The language server client: its threads, the protocol and the bounds (ADR 0138).
 oso-lsp.workspace = true
+# The view helper's client: its thread, the protocol and the bounds (ADR 0231). No decoder:
+# crates/oso/tests/no_decoders.rs checks that.
+oso-view.workspace = true
 pollster.workspace = true
 log.workspace = true
 env_logger.workspace = true

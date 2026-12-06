@@ -1,6 +1,7 @@
-//! A pane that shows a picture (ADR 0206, B3c): as wide as the pane from its top left, its
-//! height to scale and cut at the pane's bottom, dimmed half way to the text's background when
-//! asked; and a column of small pictures, one a row, as a list's icons.
+//! A pane that shows a picture (ADR 0206, B3c; ADR 0231): from the pane's top left, as wide as
+//! the pane with its height to scale, or at one of its pixels to one of the screen's, cut at the
+//! pane's edges, dimmed half way to the text's background when asked; and a column of small
+//! pictures, one a row, as a list's icons.
 //!
 //! Must not depend on: `text_pane` or `grid_pane`; a picture has no text.
 
@@ -8,7 +9,7 @@ use oso_core::frame::CellRect;
 
 use super::Draws;
 use crate::image::{ImageDraw, ImageInstance, MAX_IMAGES};
-use crate::pane::{Face, ImageView, PaneImage};
+use crate::pane::{Face, ImageView, PaneImage, Placement};
 use crate::text::Layout;
 
 /// How far a dimmed picture goes towards the background.
@@ -28,7 +29,12 @@ pub(super) fn draw_image(
     let Some(rect) = layout.frame_cells(region) else {
         return;
     };
-    let Some(instance) = placed(rect, (image.width, image.height)) else {
+    let size = (image.width, image.height);
+    let placed = match view.placement {
+        Placement::Width => placed(rect, size),
+        Placement::Pixels => at_pixels(rect, size),
+    };
+    let Some(instance) = placed else {
         return;
     };
     let dim = if view.dim {
@@ -120,11 +126,53 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
     })
 }
 
+/// Where a picture of `size` goes in `rect` at one of its pixels to one of the screen's, from
+/// the top left, cut at the right and the bottom.
+fn at_pixels(
+    rect: oso_core::frame::PixelRect,
+    (width, height): (u32, u32),
+) -> Option<ImageInstance> {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a picture's sides fit an f32's mantissa"
+    )]
+    let (width, height) = (width as f32, height as f32);
+    if rect.width <= 0.0 || rect.height <= 0.0 {
+        return None;
+    }
+    let (shown_width, shown_height) = (width.min(rect.width), height.min(rect.height));
+    Some(ImageInstance {
+        rect: [rect.x, rect.y, shown_width, shown_height],
+        uv: [0.0, 0.0, shown_width / width, shown_height / height],
+        dim: [0.0; 4],
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use oso_core::frame::PixelRect;
 
-    use super::{fitted, placed};
+    use super::{at_pixels, fitted, placed};
+
+    #[test]
+    fn a_picture_at_its_pixels_is_cut_at_the_right_and_the_bottom() {
+        let rect = PixelRect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 50.0,
+        };
+        let small = at_pixels(rect, (40, 30)).unwrap();
+        assert_eq!(
+            (small.rect, small.uv),
+            ([10.0, 20.0, 40.0, 30.0], [0.0, 0.0, 1.0, 1.0])
+        );
+        let large = at_pixels(rect, (200, 100)).unwrap();
+        assert_eq!(
+            (large.rect, large.uv),
+            ([10.0, 20.0, 100.0, 50.0], [0.0, 0.0, 0.5, 0.5])
+        );
+    }
 
     #[test]
     fn an_icon_is_as_large_as_fits_to_scale_and_centred() {
