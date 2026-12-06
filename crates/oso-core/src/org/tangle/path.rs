@@ -6,7 +6,7 @@
 //!
 //! A path Org would make differently from that, or one that names a directory, is refused
 //! rather than guessed: `~user`, a leading `//`, a `..` above the root, a NUL byte, and a value
-//! ending in `/`, `.` or `..`. So is a path Emacs 32 hands to a file handler rather than
+//! ending in `/`, `.` or `..`, and on Windows a name holding a `:`. So is a path Emacs 32 hands to a file handler rather than
 //! writing the bytes: a compressed or `.gpg` name, which it compresses or encrypts, and a
 //! remote or quoted one (`/host:`, `/-:`, `/:`), which TRAMP or its quoting reads. Names are
 //! matched ignoring case, which refuses more than Emacs's handlers match, never less.
@@ -44,11 +44,20 @@ pub(super) fn target(value: &str, dir: &Path, home: &Path) -> Result<PathBuf, Pa
         // rooted name the default directory's drive.
         dir.join(value)
     };
+    if cfg!(windows) && joined.components().any(|c| stream(&c)) {
+        return Err(PathError::Unusual);
+    }
     let path = normalize(&joined).ok_or(PathError::Unusual)?;
     if handled(&path) {
         return Err(PathError::Unusual);
     }
     Ok(path)
+}
+
+/// Whether `component` holds a `:`, which on Windows makes a name a drive (`a:`) or an NTFS
+/// stream (`a:b`, file `a`'s stream `b`), never a file of that name.
+fn stream(component: &Component<'_>) -> bool {
+    matches!(component, Component::Normal(name) if name.as_encoded_bytes().contains(&b':'))
 }
 
 /// The endings of the names Emacs compresses or encrypts as it writes them.
