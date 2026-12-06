@@ -37,6 +37,7 @@ fn answer(editor: &Editor, items: Vec<CompletionPopupItem>) -> CompletionPopupAn
     CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,
@@ -65,6 +66,7 @@ fn an_answer_opens_the_popup_over_the_word_matched_and_a_stale_one_does_not() {
     let stale = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at: AskAt {
             offset: 3,
             ..editor.ask_at()

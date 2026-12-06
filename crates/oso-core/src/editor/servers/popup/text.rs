@@ -1,6 +1,6 @@
 //! The text the completion popup reads (ADR 0138, step 9): the identifier before the cursor,
-//! a range's text, compared where it lies, an offset moved through the edits since a revision,
-//! and a row's text as it shows.
+//! the other cursors' words like it, a range's text, compared where it lies, an offset moved
+//! through the edits since a revision, and a row's text as it shows.
 //!
 //! Must not depend on: `command`, `keymap` or the host.
 
@@ -10,7 +10,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 use crate::buffer::Buffer;
 use crate::rope::Rope;
-use crate::selection::{OffsetEdit, follow_sorted};
+use crate::selection::{OffsetEdit, SelectionSet, follow_sorted};
 use crate::sum_tree::Bias;
 
 use super::{SHOWN_BYTES_MAX, WORD_BYTES_MAX};
@@ -79,6 +79,25 @@ pub(super) fn text_is(text: &Rope, range: Range<usize>, word: &str) -> bool {
         rest = tail;
     }
     rest.is_empty()
+}
+
+/// The words before the cursors other than the primary that are `word`, whole: where the
+/// popup's insert goes at them too (ADR 0138, Q21).
+pub(super) fn others_with_word<'a>(
+    text: &'a Rope,
+    selections: &'a SelectionSet,
+    word: &'a str,
+) -> impl Iterator<Item = Range<usize>> + 'a {
+    let primary = selections.primary_index();
+    let cursors = selections.as_slice().iter().enumerate();
+    cursors.filter_map(move |(index, selection)| {
+        let at = selection.cursor;
+        if index == primary || word.is_empty() || at < word.len() {
+            return None;
+        }
+        let before = at - word.len();
+        (text_is(text, before..at, word) && word_start(text, at) == before).then_some(before..at)
+    })
 }
 
 /// Whether the text of `range` holds `c`.

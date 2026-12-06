@@ -42,6 +42,7 @@ fn popped(text: &str, (rows, columns): (usize, usize), at: usize, labels: &[&str
     let answer = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,

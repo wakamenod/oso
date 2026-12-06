@@ -1319,32 +1319,15 @@ fn an_agent_reads_the_list_of_references_the_person_has_open() {
 
 /// `C-M-i` asks for completions and opens the popup under the word, its items matched against
 /// it in the server's order; typing narrows it, and `TAB` inserts the server's edit, replacing
-/// the word.
+/// the word. The matches' common prefix goes in first, and a sole match goes in whole, as
+/// Emacs's `completion-at-point` does with Corfu (ADR 0238).
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
 fn completion_at_point_pops_up_narrows_and_inserts() {
     let scratch = Scratch::new("lsp-completion");
     set_mode(scratch.path(), 0o700);
     let root = project(&scratch, "proj-lsp", &["main.rs"]);
-    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
-    let script = json!({
-        "rules": [
-            {"method": "initialize", "do": [{"reply": {"capabilities": {
-                "positionEncoding": "utf-8",
-                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
-                "completionProvider": {},
-            }}}]},
-            {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
-                {"label": "format", "kind": 3, "detail": "macro format!", "textEdit": {"range": range(1, 0, 2), "newText": "format!()"}},
-                {"label": "foo", "kind": 6},
-                {"label": "bar", "kind": 6},
-            ]}}]},
-            {"method": "shutdown", "do": [{"reply": null}]},
-        ],
-        "log_documents": true,
-        "log_positions": true,
-        "encoding": "utf-8",
-    });
+    let script = completion_at_point_script();
     let script = scratch.write("conf/fake-lsp.json", script.to_string().as_bytes());
     let toml = format!(
         "[lsp.servers.rust-analyzer]\ncommand = [{:?}, {:?}]\n",
@@ -1380,10 +1363,66 @@ fn completion_at_point_pops_up_narrows_and_inserts() {
     assert_eq!(state["cursor"]["column"], 9);
     let text = app.call("get-text", Some(json!({ "start_row": 0, "rows": 3 })));
     assert!(text.to_string().contains("format!()"), "{text}");
+
+    // The second answer's matches share `print`, which goes in before the popup shows. The
+    // rows below are read trimmed, whatever `RET` indented them by.
+    let row = |state: &Value, at: usize| {
+        let row = state["text"]["rows"][at].as_str().unwrap_or_default();
+        (row.trim_start().to_owned(), row.len())
+    };
+    app.send_keys("RET p r i C-M-i");
+    let state = app.wait_for("the popup after the prefix", |state| {
+        !state["popup"].is_null()
+    });
+    assert_eq!(
+        state["popup"]["rows"],
+        json!(["println", "printf"]),
+        "{state}"
+    );
+    let (text, end) = row(&state, 2);
+    assert_eq!(text, "print", "{state}");
+    assert_eq!(state["cursor"]["column"], end, "{state}");
+    // The third's one match goes in whole, with no popup.
+    app.send_keys("C-g RET p r i n t l C-M-i");
+    let state = app.wait_for("the sole match in", |state| row(state, 3).0 == "println");
+    assert!(state["popup"].is_null(), "{state}");
+    assert_eq!(state["cursor"]["column"], row(&state, 3).1, "{state}");
     // Last: showing the log closes a popup.
     // The fake server's stderr comes in its own time: waited for, as each line below.
     lsp_log_with(&mut app, "main.rs", "asked textDocument/completion 1:2", 1);
     lsp_log_with(&mut app, "main.rs", "answered with 3 completions", 1);
+}
+
+/// The fake server's script for `C-M-i`: a list with a server's edit, then one whose matches
+/// share a prefix longer than the word, then one with a single match.
+fn completion_at_point_script() -> Value {
+    let range = |line: u32, start: u32, end: u32| json!({"start": {"line": line, "character": start}, "end": {"line": line, "character": end}});
+    json!({
+        "rules": [
+            {"method": "initialize", "do": [{"reply": {"capabilities": {
+                "positionEncoding": "utf-8",
+                "textDocumentSync": {"openClose": true, "change": 2, "save": true},
+                "completionProvider": {},
+            }}}]},
+            {"method": "textDocument/completion", "nth": 2, "do": [{"reply": {"isIncomplete": false, "items": [
+                {"label": "println", "kind": 3},
+                {"label": "printf", "kind": 3},
+            ]}}]},
+            {"method": "textDocument/completion", "nth": 3, "do": [{"reply": {"isIncomplete": false, "items": [
+                {"label": "println", "kind": 3},
+                {"label": "format", "kind": 3},
+            ]}}]},
+            {"method": "textDocument/completion", "do": [{"reply": {"isIncomplete": false, "items": [
+                {"label": "format", "kind": 3, "detail": "macro format!", "textEdit": {"range": range(1, 0, 2), "newText": "format!()"}},
+                {"label": "foo", "kind": 6},
+                {"label": "bar", "kind": 6},
+            ]}}]},
+            {"method": "shutdown", "do": [{"reply": null}]},
+        ],
+        "log_documents": true,
+        "log_positions": true,
+        "encoding": "utf-8",
+    })
 }
 
 /// The person's typing asks by itself: a trigger character at once, three identifier

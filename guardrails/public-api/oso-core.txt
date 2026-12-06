@@ -3616,6 +3616,7 @@ pub fn oso_core::editor::CompletionPopup::fmt(&self, &mut core::fmt::Formatter<'
 pub struct oso_core::editor::CompletionPopupAnswer
 pub oso_core::editor::CompletionPopupAnswer::at: oso_core::editor::AskAt
 pub oso_core::editor::CompletionPopupAnswer::incomplete: bool
+pub oso_core::editor::CompletionPopupAnswer::invoked: bool
 pub oso_core::editor::CompletionPopupAnswer::items: alloc::vec::Vec<oso_core::editor::CompletionPopupItem>
 pub oso_core::editor::CompletionPopupAnswer::revision: u64
 pub oso_core::editor::CompletionPopupAnswer::serial: u64

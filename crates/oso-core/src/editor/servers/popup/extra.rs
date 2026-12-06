@@ -47,8 +47,12 @@ const NOT_MADE: &str = "The completion's other edits no longer fit the text: not
 
 impl Editor {
     /// The item the host should resolve, by its answer's serial and its place in the answer:
-    /// the selected one, once, unless it came with its edits besides its own.
+    /// the selected one, once, unless it came with its edits besides its own; or the one
+    /// `C-M-i` inserted whole, once (ADR 0238).
     pub fn take_completion_resolve(&mut self) -> Option<(u64, usize)> {
+        if let Some(inserted) = self.servers.resolve_inserted.take() {
+            return Some(inserted);
+        }
         let popup = self.servers.popup.as_mut()?;
         let item = popup.matched.selected_item()?;
         let known = popup.extras.get(item).is_some_and(Option::is_some);

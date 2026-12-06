@@ -86,7 +86,8 @@ Each of the three is built in its own pull request, in this order.
 - **Where (b) differs from Corfu with lsp-mode:** Corfu previews the candidate's label, as
   `push(…)`, and lsp-mode then inserts the item's text, as `push`. oso previews the text the row
   inserts.
-- **Public API:** (a) adds none. (c) and (b) are given with their pull requests.
+- **Public API:** (a) adds none. (c) adds `CompletionPopupAnswer::invoked`. (b) is given with
+  its pull request.
 
 ## Changes to accepted ADRs
 
@@ -133,3 +134,20 @@ named gains `0238`.
 - The editor's popup calls it as it opens and as it follows the word. Nothing else uses it.
 - Tests: the groups and their order, the exact match, case, and narrowing in `complete`; the
   popup's order as it opens and narrows in the editor.
+
+### (c) `C-M-i` completes first (2026-12-06)
+
+- `CompletionPopupAnswer` gains `invoked`, which the host sets for the ask that is not quiet:
+  `C-M-i`'s. `Editor::open_completion_popup` then hands an answer that opened to
+  `complete_invoked` (`popup/expand.rs`).
+- A sole match goes in through `completion_popup_insert`, as `TAB` puts it. When it has no
+  edits besides its own yet, `take_completion_resolve` gives it to the host once, so its resolve
+  is asked for after the insert and its edits join the insert's undo step (step 9b).
+- The common prefix is worked out over the matches' insert texts, in whole characters. It goes
+  in as one edit at the primary and at each other cursor whose word is the same, through the
+  same test of the other cursors' words as an item's insert (`others_with_word`), and the popup
+  follows the new word.
+- Tests: the prefix in, one undo step back; an exact match first after it; the common part
+  already typed; a sole match whole, its resolve asked once; an automatic answer; case; items
+  that replace more than the word; several cursors. The `C-M-i` end-to-end flow gains the
+  prefix and the sole match.
