@@ -1,6 +1,6 @@
 # 0138. Language servers
 
-- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233 and 0236
+- Status: Accepted, amended by 0147, 0157, 0164, 0190, 0192, 0233, 0236 and 0238
 - Date: 2026-11-15
 
 ## Context

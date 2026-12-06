@@ -1,0 +1,40 @@
+//! The completion popup's order (ADR 0238, as Corfu's `corfu-move-to-front` `prefix`): an exact
+//! match of the input first, then the matches whose text starts with it, then the rest, each in
+//! the order given.
+//!
+//! Must not depend on: `editor`; the popup says when, after each input it matches.
+//!
+//! The test is case-sensitive, as Emacs's `completion-ignore-case` is nil by default, whatever
+//! the matcher's smart case. Matching narrows over the matches in the order they show, so the
+//! two groups are put back in the order given each time, not kept from the input before.
+
+use super::Candidates;
+use super::merge::exact_in;
+
+impl Candidates {
+    /// Puts the matches whose text starts with the input matched last ahead of the rest, each
+    /// group in the order given, and an exact match first of all, for a list in the order given
+    /// ([`Candidates::in_given_order`]). Nothing changes while nothing is typed or the order is
+    /// already so, so the selection stays.
+    pub(crate) fn prefix_first(&mut self) {
+        debug_assert!(self.given_order, "for a list in the order given");
+        let Some(input) = self.input.as_deref().filter(|input| !input.is_empty()) else {
+            return;
+        };
+        let starts = |index: &u32| self.items[*index as usize].text().starts_with(input);
+        // In the order given an index's place is the index itself (`in_given_order`).
+        let (mut front, mut back): (Vec<u32>, Vec<u32>) =
+            self.matches.iter().copied().partition(starts);
+        front.sort_unstable();
+        back.sort_unstable();
+        if front.iter().chain(&back).eq(self.matches.iter()) {
+            return;
+        }
+        front.append(&mut back);
+        self.matches = front.into();
+        self.exact = exact_in(&self.items, &self.matches, Some(input));
+    }
+}
+
+#[cfg(test)]
+mod tests;

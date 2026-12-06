@@ -91,6 +91,28 @@ fn an_answer_opens_the_popup_over_the_word_matched_and_a_stale_one_does_not() {
 }
 
 #[test]
+fn items_that_start_with_the_word_come_first_as_it_opens_and_narrows() {
+    // As Corfu's `corfu-move-to-front` `prefix` (ADR 0238), the server's order kept in each
+    // group.
+    let mut editor = editing("let x = pr", 10);
+    let items = vec![
+        item("xprint", None),
+        item("print_x", None),
+        item("sprint", None),
+        item("prax", None),
+    ];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    assert_eq!(labels(&editor), ["print_x", "prax", "xprint", "sprint"]);
+    let id = editor.window().buffer();
+    editor.apply_edits(id, &[edit(10..10, "i")]).unwrap();
+    editor.follow_completion_popup();
+    assert_eq!(labels(&editor), ["print_x", "xprint", "sprint"]);
+    assert_eq!(selected(&editor), Some(0));
+}
+
+#[test]
 fn typing_narrows_and_leaving_the_word_closes_it() {
     let mut editor = editing("fo", 2);
     let items = vec![item("foo", None), item("format", None)];
