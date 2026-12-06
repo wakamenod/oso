@@ -578,14 +578,16 @@ impl Buffer {
             Some(ReadOnly::Page)
         } else if self.internal && !self.takes_typing && self.fields.is_none() {
             Some(ReadOnly::Internal)
+        } else if self.is_image() && self.loading.is_none() {
+            // Before binary: nearly every picture's file is, and image-mode is the reason that
+            // tells the person and agents what the buffer is (ADR 0231).
+            Some(ReadOnly::Image)
         } else if self.info.binary {
             Some(ReadOnly::Binary)
         } else if !self.invalid_bytes().is_empty() {
             Some(ReadOnly::InvalidUtf8)
         } else if self.loading.is_some() {
             Some(ReadOnly::Loading)
-        } else if self.is_image() {
-            Some(ReadOnly::Image)
         } else {
             None
         }

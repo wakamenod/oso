@@ -228,6 +228,21 @@ mod tests {
         assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
     }
 
+    /// ADR 0231: a picture's file, binary as nearly every one is, is read-only for image-mode,
+    /// which says what it is, and for loading while it loads.
+    #[test]
+    fn a_binary_picture_is_read_only_as_an_image() {
+        let mut buffer = loaded_bytes("/p/a.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", true);
+        assert!(buffer.file_info().binary);
+        assert_eq!(buffer.read_only(), Some(crate::buffer::ReadOnly::Image));
+        let mut text = loaded_bytes("/p/a.svg", b"<svg/>", true);
+        assert_eq!(text.read_only(), Some(crate::buffer::ReadOnly::Image));
+        assert!(buffer.set_mode(Mode::Fundamental));
+        assert_eq!(buffer.read_only(), Some(crate::buffer::ReadOnly::Binary));
+        assert!(text.set_mode(Mode::Fundamental));
+        assert_eq!(text.read_only(), None);
+    }
+
     #[test]
     fn a_file_named_for_no_mode_takes_its_shebang_once_judged_ordinary() {
         let script = "#!/usr/bin/env bash\necho hi\n";
