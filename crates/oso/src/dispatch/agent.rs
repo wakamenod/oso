@@ -176,6 +176,10 @@ impl Dispatcher {
             if editor.side_window() == Some(editor.tiled().0.id()) {
                 return refused(SIDE_REFUSED.into());
             }
+            // The person's pages there are theirs to close (ADR 0234).
+            if editor.area_selected() {
+                return refused(AREA_REFUSED.into());
+            }
             if another_takes_keys(editor) {
                 return refused(KEYS_REFUSED.into());
             }
@@ -296,6 +300,9 @@ const CARD_REFUSED: &str =
 
 /// Why the agent may not delete the side window.
 const SIDE_REFUSED: &str = "hiding the list of sessions is the person's";
+
+/// Why the agent may not delete a window of the browser area.
+const AREA_REFUSED: &str = "closing a page in the browser area is the person's";
 
 /// Whether the person's next keys go to the side window, a docked window (ADR 0170), or a
 /// buffer with keys of its own.
@@ -959,6 +966,21 @@ mod tests {
         assert_eq!(look(&mut dispatcher, &mut editor, "delete-window"), Ok(()));
         assert_eq!(editor.tiled().0.id(), first);
         assert_eq!(editor.side_window(), Some(side));
+    }
+
+    #[test]
+    fn the_agent_never_closes_a_page_in_the_browser_area() {
+        let (mut dispatcher, mut editor) = (Dispatcher::new(), editor("abc"));
+        editor.set_frame_size(oso_core::frame::FrameSize {
+            rows: 24,
+            columns: 120,
+        });
+        let page = editor.add_page_buffer("example.com");
+        let area = editor.place_page(page).unwrap().window();
+        editor.select_window(area);
+        let ran = look(&mut dispatcher, &mut editor, "delete-window");
+        assert_eq!(ran, Err(super::AREA_REFUSED.into()));
+        assert_eq!(editor.area_windows(), [area]);
     }
 
     #[test]

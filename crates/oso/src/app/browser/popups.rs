@@ -85,18 +85,21 @@ impl App {
         // A new window of a page opened from withheld text is withheld too (ADR 0198).
         let withheld = self.page_withheld(opener);
         let buffer = self.adopt_page_buffer(address, (id, spare), withheld);
-        if let Some(other) = self.other_window() {
-            self.editor.show_in(other, buffer);
-            if foreground {
-                self.editor.select_window(other);
-            }
-        }
-        let echo = if withheld {
+        let mut echo = if withheld {
             Echo::Withheld
         } else {
             Echo::Shown
         };
-        self.echo_as(echo, format!("Opened a window from {host}"));
+        // In the browser area, and selected, as such a window is often a sign-in (ADR 0234).
+        let placed = self.place_in_area(buffer, &mut echo);
+        let note = placed
+            .as_ref()
+            .map_or("", |(_, note)| note.as_str())
+            .to_owned();
+        if foreground && let Some((window, _)) = placed {
+            self.editor.select_window(window);
+        }
+        self.echo_as(echo, format!("Opened a window from {host}{note}"));
         self.keep_popup_spare();
         self.sync_pages();
         self.request_redraw();

@@ -1,11 +1,18 @@
-//! The other window, for what a page opens beside itself (ADR 0206, B4b, B4c), and a window
-//! split off the selected one, for a page opened beside what the person reads (ADR 0198).
+//! Where a new page of the person's goes: the browser area (ADR 0234), and the other window,
+//! for a page's text and a judge's pages (ADR 0206, B4b, B4c, ADR 0191).
 //!
 //! Must not depend on: CEF or how a frame is drawn; this only picks windows and opens a page
 //! buffer.
 //!
-//! - **The other window:** a link `F` or a page's text follows, in a new page, and a page's
-//!   text itself; and a judge's page that `jejeje-browse-problem` opens beside the solution
+//! - **The browser area:** a link `F` or a page's text follows, an address in a native
+//!   session's reply (ADR 0198), a page an agent shows (`browser_show`), a page's new window,
+//!   an extension's page, `W`'s file page and an address the person types, each in a new page
+//!   buffer, go to the area at the frame's right ([`App::place_in_area`]): below its pages, or
+//!   in place of the one used least recently when it has no room for one more, which the echo
+//!   area says, as it says when the frame has no room for the area. No other window changes,
+//!   and the selection stays, but for a page's new window (B4e-2) and a typed address.
+//! - **The other window:** a page's text itself, from the area the tree's window selected
+//!   last; and a judge's page that `jejeje-browse-problem` opens beside the solution
 //!   (ADR 0191). A frame with one window gets one below; for a judge's page, at the right if
 //!   the window is at least [`PROBLEM_ACROSS`] columns wide, as `C-x 3` splits, else below; and
 //!   so a task's submit page that `jejeje-submit` fills (ADR 0227). A docked window (ADR 0170)
@@ -14,33 +21,49 @@
 //! - **The judge's window:** a judge's page goes first to a window that already shows a page
 //!   on a judge's site, as Emacs's `display-buffer-reuse-window` does, the first in `C-x o`'s
 //!   order, the selected one never: no window is split, and the others keep what they show
-//!   (ADR 0191). Docked windows and an agent's own page (B6a) do not count.
-//! - **A split:** an address in a native session's reply opens in a window split off the
-//!   transcript's: at the right if that window is at least [`PAGE_ACROSS`] columns wide, else
-//!   below; the selection stays where it was, in the side window or a docked one too (ADR
-//!   0121, ADR 0170). A window too small to split opens nothing.
+//!   (ADR 0191). Docked windows, the browser area's and an agent's own page (B6a) do not
+//!   count: a judge's pages stay in the tree.
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, Placed};
 use oso_core::frame::{TooSmall, Way};
 use oso_core::window::{Window, WindowId};
 
 use super::super::App;
 use super::Echo;
 
-/// The fewest columns of a window split at the right for a page, not below: two halves of 80.
-const PAGE_ACROSS: usize = 160;
-
 /// The fewest columns of the only window split at the right for a judge's problem page beside
 /// the solution, not below: two halves of 40.
 const PROBLEM_ACROSS: usize = 80;
 
 impl App {
-    /// The window a new page of the person's goes to, the selection staying: the other window,
-    /// for now. A file page goes there through this, so that a browser area can take new pages
-    /// later by changing it alone (the orchestrator, 2026-12-06).
-    pub(super) fn window_for_new_page(&mut self) -> Option<WindowId> {
-        self.other_window()
+    /// Shows `buffer`, a new page buffer of the person's, in the browser area (ADR 0234), the
+    /// selection staying, and gives its window and what the echo area adds to what it says of
+    /// the page: the page it took the place of, with no room for another, or that the frame has
+    /// no room for the area. `echo` becomes withheld when the page it took the place of was.
+    /// None for a buffer that is not a page's.
+    pub(super) fn place_in_area(
+        &mut self,
+        buffer: BufferId,
+        echo: &mut Echo,
+    ) -> Option<(WindowId, String)> {
+        let placed = self.editor.place_page(buffer)?;
+        let note = match placed {
+            Placed::Reused { replaced, .. } => {
+                let engine = self.browser.engine.borrow();
+                if (engine.pages.iter()).any(|page| page.buffer == replaced && page.withheld) {
+                    *echo = Echo::Withheld;
+                }
+                drop(engine);
+                let name = (self.editor.buffer(replaced)).map_or("", |buffer| buffer.name());
+                format!(" in place of {name}: no room for another page")
+            }
+            Placed::New(_) if !self.editor.area_has_cells() => {
+                "; the frame is too narrow for the browser area".to_owned()
+            }
+            Placed::New(_) => String::new(),
+        };
+        Some((placed.window(), note))
     }
 
     /// The window after the selected one, or a new one below it when the frame has one; the
@@ -62,17 +85,39 @@ impl App {
         }
     }
 
-    /// Opens `address`, a link's, in a new page buffer shown in the other window, the selection
+    /// `browser-open`: a new page buffer for `address`, shown in the browser area and selected
+    /// (ADR 0234); its page opens once CEF runs, which this loads the first time. A site for
+    /// Brave opens there.
+    pub(in crate::app) fn open_page(&mut self, address: String) {
+        // Asked again here, as a command's ask is only text by the time the host takes it.
+        if !super::address::page_address(&address) {
+            self.editor
+                .message("The browser opens http:, https:, data: and about:blank only");
+            return;
+        }
+        if self.sent_to_brave(&address) {
+            return;
+        }
+        let buffer = self.open_page_buffer(address, false);
+        // In the browser area, and selected, as the person asked for it (ADR 0234).
+        let mut echo = Echo::Shown;
+        if let Some((window, note)) = self.place_in_area(buffer, &mut echo) {
+            self.editor.select_window(window);
+            if !note.is_empty() {
+                self.echo_as(echo, format!("Opened the page{note}"));
+            }
+        }
+        self.request_redraw();
+    }
+
+    /// Opens `address`, a link's, in a new page buffer shown in the browser area, the selection
     /// staying, if it is an `http:` or `https:` address of at most 2 KiB that a page may open;
     /// the echo area names its host. A site for Brave opens there. Whether a page buffer opened.
     pub(in crate::app) fn open_page_in_other_window(&mut self, address: String) -> bool {
         if !self.left_for_a_page(&address, Echo::Shown) {
             return false;
         }
-        let Some(other) = self.window_for_new_page() else {
-            return false;
-        };
-        self.show_new_page(other, address, Echo::Shown, None);
+        self.show_new_page(None, address, Echo::Shown, None);
         true
     }
 
@@ -99,7 +144,7 @@ impl App {
         let judged = self.judge_pages();
         let picked = judge_or_other(&mut self.editor, &judged);
         let window = self.room_said(picked)?;
-        Some(self.show_new_page(window, address, Echo::Shown, said))
+        Some(self.show_new_page(Some(window), address, Echo::Shown, said))
     }
 
     /// The page buffers whose page shows a judge's site now, an agent's own pages (B6a) and
@@ -113,12 +158,12 @@ impl App {
             .collect()
     }
 
-    /// Opens `address` in a new page buffer shown in a new window split off the selected one,
-    /// at the right or below ([`split_for_page`]), the selection staying, if it is an `http:` or
-    /// `https:` address of at most 2 KiB that a page may open. A site for Brave opens there,
-    /// and no window is split. The echo area says `said`, else the host, as `echo` says; a
-    /// window too small to split opens nothing. Whether a page buffer opened.
-    pub(in crate::app) fn open_page_in_split(
+    /// Opens `address` in a new page buffer shown in the browser area, the selection staying,
+    /// if it is an `http:` or `https:` address of at most 2 KiB that a page may open, as an
+    /// agent's shown page and an address in a native session's reply do. A site for Brave
+    /// opens there. The echo area says `said`, else the host, as `echo` says. Whether a page
+    /// buffer opened.
+    pub(in crate::app) fn open_page_in_area(
         &mut self,
         address: String,
         echo: Echo,
@@ -127,11 +172,7 @@ impl App {
         if !self.left_for_a_page(&address, echo) {
             return false;
         }
-        let Some(split) = split_for_page(&mut self.editor) else {
-            self.echo_as(echo, "No room to split the window for the page".into());
-            return false;
-        };
-        self.show_new_page(split, address, echo, said);
+        self.show_new_page(None, address, echo, said);
         true
     }
 
@@ -147,21 +188,28 @@ impl App {
         !self.sent_to_brave_saying(address, echo)
     }
 
-    /// Shows a new page buffer for `address` in `window`, and gives it; the echo area says
-    /// `said`, else the host, as `echo` says.
+    /// Shows a new page buffer for `address` in `window`, or in the browser area without one,
+    /// and gives it; the echo area says `said`, else the host, as `echo` says, and where in the
+    /// area it went ([`App::place_in_area`]).
     fn show_new_page(
         &mut self,
-        window: WindowId,
+        window: Option<WindowId>,
         address: String,
-        echo: Echo,
+        mut echo: Echo,
         said: Option<String>,
     ) -> BufferId {
         let said =
             said.or_else(|| super::names::host_of(&address).map(|host| format!("Opening {host}")));
         let buffer = self.open_page_buffer(address, echo == Echo::Withheld);
-        self.editor.show_in(window, buffer);
+        let note = match window {
+            Some(window) => {
+                self.editor.show_in(window, buffer);
+                String::new()
+            }
+            None => (self.place_in_area(buffer, &mut echo)).map_or_else(String::new, |(_, n)| n),
+        };
         if let Some(said) = said {
-            self.echo_as(echo, said);
+            self.echo_as(echo, said + &note);
         }
         self.request_redraw();
         buffer
@@ -175,8 +223,10 @@ fn judge_window(editor: &Editor, judged: &[BufferId]) -> Option<WindowId> {
     if judged.is_empty() {
         return None;
     }
-    let shows = |_: &Editor, window: &Window| {
-        window.docked().is_none() && judged.contains(&window.buffer())
+    let shows = |editor: &Editor, window: &Window| {
+        window.docked().is_none()
+            && !editor.in_area(window.id())
+            && judged.contains(&window.buffer())
     };
     editor.window_beside(shows)
 }
@@ -226,39 +276,15 @@ fn lone_columns(editor: &Editor) -> Option<usize> {
     }
     let tree = editor.tree_window();
     // A docked window has no modeline, and one the frame has no room for no cells.
-    let others = (editor.frame().windows().iter())
-        .any(|(id, regions)| *id != tree && Some(*id) != side && regions.modeline.rows > 0);
+    // Nor the browser area's (ADR 0234).
+    let others = (editor.frame().windows().iter()).any(|(id, regions)| {
+        *id != tree && Some(*id) != side && !editor.in_area(*id) && regions.modeline.rows > 0
+    });
     let columns = editor
         .frame()
         .regions(tree)
         .map(|regions| regions.area().columns);
     columns.filter(|_| !others)
-}
-
-/// Splits the window the selected one stands for, the tree's (ADR 0121, ADR 0170), at the
-/// right if it is at least [`PAGE_ACROSS`] columns wide, else below, and selects again the
-/// window selected before, as a split from the side window or a docked one selects the tree's.
-/// The new window, or none when there is no room, which the log says.
-fn split_for_page(editor: &mut Editor) -> Option<WindowId> {
-    let here = editor.window().id();
-    let columns =
-        (editor.frame().regions(editor.tree_window())).map_or(0, |regions| regions.area().columns);
-    let way = if columns >= PAGE_ACROSS {
-        Way::Across
-    } else {
-        Way::Down
-    };
-    let split = match editor.split_window(way, false) {
-        Ok(split) => split,
-        Err(error) => {
-            log::debug!("no window split for a page: {error}");
-            return None;
-        }
-    };
-    if editor.window().id() != here {
-        editor.select_window(here);
-    }
-    Some(split)
 }
 
 #[cfg(test)]

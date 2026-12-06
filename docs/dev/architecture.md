@@ -429,8 +429,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Page`, with a `Loan` of a connection and a site; the agent reaches it as its own, and each
   act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`).
   An agent's `browser_show` (`agent/show.rs`) asks, as `browser_open` does (`agent/start.rs`),
-  and opens a page buffer of the person's on `y`, which is no agent's, in a window split off
-  the selected one (`open_page_in_split`, ADR 0198's).
+  and opens a page buffer of the person's on `y`, which is no agent's, in the browser area
+  (`open_page_in_area`). Every new page of the person's goes there (`App::place_in_area` in
+  `app/browser/other.rs`, ADR 0234): a link's, a reply's address, a page's new window, an
+  extension's page, `W`'s file page and `browser-open`'s; a judge's pages stay in the tree.
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

@@ -44,6 +44,19 @@ top rows take clicks as any other row does
 
 ## Windows
 
+- The browser area holds web pages at the frame's right, 2/5 of its width at first, outside the
+  windows `C-x 2` and `C-x 3` make, as Emacs's side windows are (ADR 0234). A link's page (`F`,
+  a page's text, an address in a native session's reply), a page an agent shows, a page's new
+  window, `W`'s file page and `browser-open`'s open there, each below the last, the rows shared
+  evenly; with no room for one more, the page used least recently gives its window, and the echo
+  area says `in place of *web: HOST*: no room for another page`. Nothing else changes, and the
+  selection stays, but a page's new window and `browser-open`'s page are selected. The area
+  shows pages only: `C-x b` or `C-x C-f` of anything else there shows it in the window selected
+  last outside the area and selects it. `C-x o` and `windmove` reach it, `C-x 1` outside it
+  keeps it, `C-x 0` closes a page's window and on the last hides the area, and `C-x 1`, `C-x 2`
+  and `C-x 3` in it say `Cannot make side window the only window` or `Cannot split side window
+  or parent of side window`. A killed page's windows there close. A frame too narrow for its 24
+  columns gives it none, and the echo area says so when a page opens.
 - A frame splits into windows stacked (`C-x 2`) or side by side (`C-x 3`), and the new window
   below or at the right is selected; `C-x 0` deletes the selected one, `C-x 1` the others, and `C-x o` selects the next. `C-x +` balances them, and
   `C-x ^`, `C-x }` and `C-x {` resize ([ADR 0112](adr/0112-window-splits.md)).
@@ -670,7 +683,7 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   above with point on the one left, `j` reads a file's path from the listing's directory and
   goes to its row's name, setting the mark where point was (a path not in the directory listed
   moves nothing, as in Emacs), `g` lists it again, `w` copies the names at the cursors (`0 w`
-  their absolute paths), `W` shows an HTML file in oso's browser in the other window, `q` shows
+  their absolute paths), `W` shows an HTML file in oso's browser, in the browser area, `q` shows
   the buffer before. `C-x k` kills a listing, and `C-x b` goes
   back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
@@ -689,8 +702,8 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   Emacs. Each file already at a new name is asked about (`File … already exists; rename to it
   anyway?`): `y` writes over it, `n` leaves the row, `C-g` renames nothing. Swaps and cycles
   work. A file with unsaved edits stops it. Then the listing is listed again; there is no undo.
-- `W` (`browse-url-of-dired-file`) shows the file at point in oso's browser, in the other
-  window, as a page with no script that loads nothing else from the disk or the network, opens
+- `W` (`browse-url-of-dired-file`) shows the file at point in oso's browser, in the browser
+  area, as a page with no script that loads nothing else from the disk or the network, opens
   no window or download, is named `*web*` and is withheld from agents. Only a regular `.html`,
   `.htm` or `.xhtml` file opens, a link where it leads; a directory, a file that may hold
   secrets, or anything else says why not. A web link of it opens, as an ordinary page, only with
