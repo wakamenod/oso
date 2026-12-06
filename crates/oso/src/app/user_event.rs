@@ -8,7 +8,7 @@ use oso_core::buffer::BufferId;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 use super::browser;
 use super::{
-    clipboard, dictation, enghi, jejeje, migemo, org, reviews, servers, sessions, syntax,
+    clipboard, dictation, enghi, images, jejeje, migemo, org, reviews, servers, sessions, syntax,
     terminals, vcs,
 };
 #[cfg(feature = "dev")]
@@ -129,6 +129,18 @@ pub enum UserEvent {
         SessionKey,
         Box<Result<crate::sessions::images::Kept, String>>,
     ),
+    /// The viewer has answers to take (ADR 0231).
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the view helper has no client here")
+    )]
+    Viewed,
+    /// A picture's request never reached the view helper (ADR 0231).
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the view helper has no client here")
+    )]
+    NotViewed(u64, images::NotAsked),
     /// A hosted session's start thread found something (ADR 0121).
     SessionStart(crate::sessions::start::Report),
     /// The list `session-adopt` completes over was made (ADR 0121).

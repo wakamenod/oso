@@ -224,7 +224,8 @@ impl Modes {
         ]
     }
 
-    /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
+    /// The keys of `buffer`'s major mode, above the global ones, if it has its own: image-mode's
+    /// come with ADR 0231's step 4b.
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
         match buffer.mode() {
             Mode::Fundamental
@@ -247,6 +248,7 @@ impl Modes {
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove
+            | Mode::Image(_)
             | Mode::Todo => None,
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),

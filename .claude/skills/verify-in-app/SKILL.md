@@ -23,11 +23,15 @@ supported.
 
 ```sh
 cargo build --locked -p oso --features dev
+cargo build --locked -p oso-view-helper --features oso-view-helper/helper
 OSO_STATE_DIR="$SCRATCH/state" RUST_LOG=oso=debug,wgpu=warn \
   ./target/debug/oso > "$SCRATCH/oso.log" 2>&1 &
 echo $! > "$SCRATCH/oso.pid"
 ```
 
+- The view helper is built in a cargo invocation of its own, beside oso in `target/debug`, so
+  that its decoders never unify into oso (ADR 0231). Without it, a picture's window says that
+  there is no view helper beside oso.
 - `OSO_STATE_DIR` keeps the instance's state out of the person's (ADR 0146): the sessions
   it remembers, its spaces, emergency copies and reviews. Without it, a session the check
   starts, adopts or forks lands in the person's own record. Set `XDG_CONFIG_HOME` (`APPDATA`

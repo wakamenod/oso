@@ -10,7 +10,7 @@ use oso_platform::sandbox;
 use oso_platform::shared_map::SharedMapWriter;
 use oso_view::channel::Channel;
 use oso_view::limits::MAP_LEN;
-use oso_view::message::{Reply, Request};
+use oso_view::message::{PROTOCOL_VERSION, Reply, Request};
 
 use crate::decode;
 
@@ -20,6 +20,9 @@ pub(crate) const NO_CHANNEL: u8 = 2;
 pub(crate) const NO_SANDBOX: u8 = 3;
 /// Exit code: the first message was not a mapping that could be opened.
 pub(crate) const NO_MAPPING: u8 = 4;
+/// Exit code: the first message speaks another version of the protocol: oso and this helper
+/// are of different builds.
+pub(crate) const WRONG_VERSION: u8 = 5;
 
 /// Runs the helper. Its exit code says why it stopped; 0 when oso closed the channel.
 pub(crate) fn run() -> ExitCode {
@@ -32,8 +35,9 @@ pub(crate) fn run() -> ExitCode {
         return ExitCode::from(NO_SANDBOX);
     }
     let channel = Channel::new(stream);
-    let Some(mut map) = hello(&channel) else {
-        return ExitCode::from(NO_MAPPING);
+    let mut map = match hello(&channel) {
+        Ok(map) => map,
+        Err(code) => return ExitCode::from(code),
     };
     while let Ok((request, fd)) = channel.receive_request() {
         let reply = match request {
@@ -54,17 +58,21 @@ pub(crate) fn run() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The mapping the first message brings, opened, once [`Reply::Ready`] is sent for it.
-fn hello(channel: &Channel) -> Option<SharedMapWriter> {
-    let (request, fd) = channel.receive_request().ok()?;
-    let Request::Hello { map_len } = request else {
-        return None;
+/// The mapping the first message brings, opened, once [`Reply::Ready`] is sent for it; else
+/// the exit code that says why not.
+fn hello(channel: &Channel) -> Result<SharedMapWriter, u8> {
+    let (request, fd) = channel.receive_request().map_err(|_| NO_MAPPING)?;
+    let Request::Hello { version, map_len } = request else {
+        return Err(NO_MAPPING);
     };
-    let len = usize::try_from(map_len).ok()?;
-    if len != MAP_LEN {
-        return None;
+    if version != PROTOCOL_VERSION {
+        return Err(WRONG_VERSION);
     }
-    let map = SharedMapWriter::open(fd, len).ok()?;
-    channel.send_reply(&Reply::Ready).ok()?;
-    Some(map)
+    let len = usize::try_from(map_len).map_err(|_| NO_MAPPING)?;
+    if len != MAP_LEN {
+        return Err(NO_MAPPING);
+    }
+    let map = SharedMapWriter::open(fd, len).map_err(|_| NO_MAPPING)?;
+    channel.send_reply(&Reply::Ready).map_err(|_| NO_MAPPING)?;
+    Ok(map)
 }

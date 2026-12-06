@@ -11,9 +11,10 @@
 //!   either it is killed and reaped, and the next request starts another. Its memory is read
 //!   each 50 ms while a reply is awaited, so a spike shorter than that can pass unseen; the
 //!   time bounds it all the same.
-//! - A helper that ends with exit 3 has no sandbox here: nothing is decoded for the rest of the
-//!   viewer's life, and no helper is started again. Three that end before they are ready, in a
-//!   row, leave the viewer unavailable for a minute.
+//! - A helper that ends with exit 3 has no sandbox here, and one that ends with exit 5 is of
+//!   another build than oso, as after an install beside a running oso: either way nothing is
+//!   decoded for the rest of the viewer's life, and no helper is started again. Three that end
+//!   before they are ready, in a row, leave the viewer unavailable for a minute.
 //! - A reply that names another request, is of the wrong kind, or claims more than was asked
 //!   is the helper's fault: it is killed, and the request failed.
 //! - Dropping the [`Viewer`] ends its thread and the helper within a slice, without waiting.
@@ -31,7 +32,7 @@ use oso_platform::shared_map::SharedMap;
 
 use crate::channel::Channel;
 use crate::limits;
-use crate::message::{Format, Refusal, Reply, Request};
+use crate::message::{Format, PROTOCOL_VERSION, Refusal, Reply, Request};
 
 /// Called on the viewer's thread each time an answer is ready to [`Viewer::take`].
 pub type Wake = Box<dyn Fn() + Send>;
@@ -47,6 +48,9 @@ const BROKEN_FOR: Duration = Duration::from_secs(60);
 
 /// The helper's exit code when it cannot enter its sandbox.
 const NO_SANDBOX: i32 = 3;
+
+/// The helper's exit code when it speaks another version of the protocol.
+const WRONG_VERSION: i32 = 5;
 
 /// How long a helper whose channel closed is given to end by itself before it is killed.
 const ENDING: Duration = Duration::from_millis(200);
@@ -101,13 +105,15 @@ pub enum Answer {
         height: u32,
         frames: u32,
     },
-    /// The frame as `width` × `height` RGBA, straight alpha, rows top to bottom.
+    /// The frame as `width` × `height` RGBA, premultiplied as a renderer draws it, rows top to
+    /// bottom: multiplied on the viewer's thread, so the UI thread neither converts nor copies
+    /// it.
     Pixels {
         width: u32,
         height: u32,
         frame: u32,
         delay_ms: u32,
-        rgba: Vec<u8>,
+        rgba: Arc<[u8]>,
     },
     Refused(Refusal),
     /// The file could not be read, or the helper broke the protocol or ended.
@@ -124,6 +130,8 @@ pub enum Answer {
 pub enum Unavailable {
     /// It cannot enter a sandbox on this system: final for the viewer.
     NoSandbox,
+    /// It is of another build than oso, which must be started again: final for the viewer.
+    Mismatch,
     /// The program could not be started.
     NotStarted,
     /// Helpers kept ending before they were ready: none starts for a minute.
@@ -207,8 +215,11 @@ struct State {
 enum Life {
     Idle,
     Running(Helper),
-    NoSandbox,
-    Broken { until: Instant },
+    /// Final: no helper starts again, for this reason.
+    Over(Unavailable),
+    Broken {
+        until: Instant,
+    },
 }
 
 /// A helper that is ready: its process, the channel to it, the mapping it writes, and the
@@ -234,6 +245,7 @@ impl Drop for Helper {
 enum Ended {
     NotStarted,
     NoSandbox,
+    Mismatch,
     Time,
     Memory,
     Died,
@@ -311,7 +323,7 @@ impl Worker {
     /// Why no helper may start now, if none may.
     fn unavailable(&mut self) -> Option<Unavailable> {
         match self.life {
-            Life::NoSandbox => Some(Unavailable::NoSandbox),
+            Life::Over(why) => Some(why),
             Life::Broken { until } if Instant::now() < until => Some(Unavailable::Broken),
             Life::Broken { .. } => {
                 self.life = Life::Idle;
@@ -324,9 +336,14 @@ impl Worker {
 
     /// The answer when a helper ended before it was ready, and what that leaves for the next.
     fn died_early(&mut self, ended: Ended) -> Answer {
-        if ended == Ended::NoSandbox {
-            self.life = Life::NoSandbox;
-            return Answer::Unavailable(Unavailable::NoSandbox);
+        let over = match ended {
+            Ended::NoSandbox => Some(Unavailable::NoSandbox),
+            Ended::Mismatch => Some(Unavailable::Mismatch),
+            _ => None,
+        };
+        if let Some(why) = over {
+            self.life = Life::Over(why);
+            return Answer::Unavailable(why);
         }
         self.early_deaths += 1;
         if self.early_deaths >= EARLY_DEATHS {
@@ -373,7 +390,10 @@ impl Worker {
             .spawn(move || read_replies(&Channel::new(reader), &sender))
             .map_err(|_| Ended::NotStarted)?;
         let map_len = u32::try_from(limits::MAP_LEN).map_err(|_| Ended::NotStarted)?;
-        let hello = Request::Hello { map_len };
+        let hello = Request::Hello {
+            version: PROTOCOL_VERSION,
+            map_len,
+        };
         if helper
             .channel
             .send_request(&hello, helper.map.as_fd())
@@ -460,6 +480,7 @@ fn ending(helper: &mut Helper) -> Ended {
     while started.elapsed() < ENDING {
         match helper.child.try_wait() {
             Ok(Some(status)) if status.code() == Some(NO_SANDBOX) => return Ended::NoSandbox,
+            Ok(Some(status)) if status.code() == Some(WRONG_VERSION) => return Ended::Mismatch,
             Ok(Some(_)) | Err(_) => return Ended::Died,
             Ok(None) => std::thread::sleep(Duration::from_millis(10)),
         }
@@ -511,15 +532,31 @@ fn checked(helper: &Helper, request: &Request, reply: Reply) -> Result<Answer, E
             let len = limits::rgba_len(width, height).ok_or(Ended::Wrong)?;
             let mut rgba = Vec::new();
             helper.map.copy_out(0, len, &mut rgba).ok_or(Ended::Wrong)?;
+            premultiply(&mut rgba);
             Ok(Answer::Pixels {
                 width,
                 height,
                 frame,
                 delay_ms,
-                rgba,
+                rgba: rgba.into(),
             })
         }
         _ => Err(Ended::Wrong),
+    }
+}
+
+/// Multiplies each pixel's colour by its alpha, rounding to the nearest.
+fn premultiply(rgba: &mut [u8]) {
+    for pixel in rgba.chunks_exact_mut(4) {
+        let alpha = u16::from(pixel[3]);
+        if alpha == 255 {
+            continue;
+        }
+        for channel in &mut pixel[..3] {
+            let product = u16::from(*channel) * alpha + 127;
+            // At most 255 × 255 + 127, whose quotient by 255 fits a byte.
+            *channel = u8::try_from(product / 255).unwrap_or(u8::MAX);
+        }
     }
 }
 
@@ -529,6 +566,7 @@ fn answer_for(ended: Ended) -> Answer {
         Ended::Time => Answer::TimedOut,
         Ended::Memory => Answer::TooMuchMemory,
         Ended::NoSandbox => Answer::Unavailable(Unavailable::NoSandbox),
+        Ended::Mismatch => Answer::Unavailable(Unavailable::Mismatch),
         Ended::NotStarted => Answer::Unavailable(Unavailable::NotStarted),
         Ended::Died | Ended::Wrong | Ended::Closing => Answer::Failed,
     }

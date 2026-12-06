@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use super::*;
-use crate::pane::{ImageView, PaneImage};
+use crate::pane::{ImageView, PaneImage, Placement};
 
 /// Two pixels side by side: red, then blue.
 fn red_then_blue() -> PaneImage {
@@ -29,6 +29,7 @@ fn a_picture_fills_its_panes_width_to_scale_under_what_is_in_front() {
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: false,
+            placement: Placement::Width,
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };
@@ -58,6 +59,7 @@ fn a_dimmed_picture_goes_half_way_to_the_background() {
         content: PaneContent::Image(ImageView {
             image: &image,
             dim: true,
+            placement: Placement::Width,
         }),
         ..pane(0, (0, 0, 4, 10), 0, Some(Face::Text), &[])
     };

@@ -1579,6 +1579,7 @@ dependencies = [
  "oso-render",
  "oso-syntax",
  "oso-term",
+ "oso-view",
  "pollster",
  "proptest",
  "regex",

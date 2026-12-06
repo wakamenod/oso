@@ -22,7 +22,7 @@ pub oso_view::client::Answer::Pixels
 pub oso_view::client::Answer::Pixels::delay_ms: u32
 pub oso_view::client::Answer::Pixels::frame: u32
 pub oso_view::client::Answer::Pixels::height: u32
-pub oso_view::client::Answer::Pixels::rgba: alloc::vec::Vec<u8>
+pub oso_view::client::Answer::Pixels::rgba: alloc::sync::Arc<[u8]>
 pub oso_view::client::Answer::Pixels::width: u32
 pub oso_view::client::Answer::Refused(oso_view::message::Refusal)
 pub oso_view::client::Answer::TimedOut
@@ -53,6 +53,7 @@ impl core::marker::Copy for oso_view::client::Ask
 impl core::marker::StructuralPartialEq for oso_view::client::Ask
 pub enum oso_view::client::Unavailable
 pub oso_view::client::Unavailable::Broken
+pub oso_view::client::Unavailable::Mismatch
 pub oso_view::client::Unavailable::NoSandbox
 pub oso_view::client::Unavailable::NotStarted
 impl core::clone::Clone for oso_view::client::Unavailable
@@ -198,6 +199,7 @@ pub oso_view::message::Request::Decode::max_height: u32
 pub oso_view::message::Request::Decode::max_width: u32
 pub oso_view::message::Request::Hello
 pub oso_view::message::Request::Hello::map_len: u32
+pub oso_view::message::Request::Hello::version: u32
 pub oso_view::message::Request::Probe
 pub oso_view::message::Request::Probe::id: u64
 impl oso_view::message::Request
@@ -214,4 +216,5 @@ pub fn oso_view::message::Request::fmt(&self, &mut core::fmt::Formatter<'_>) -> 
 impl core::marker::Copy for oso_view::message::Request
 impl core::marker::StructuralPartialEq for oso_view::message::Request
 pub const oso_view::message::MAX_MESSAGE: usize
+pub const oso_view::message::PROTOCOL_VERSION: u32
 pub fn oso_view::message::body_len([u8; 4]) -> core::result::Result<usize, oso_view::message::Error>

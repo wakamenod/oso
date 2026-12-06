@@ -35,6 +35,7 @@ mod greps;
 mod handover;
 mod held_starts;
 mod idle_quit;
+mod images;
 mod ime;
 mod input;
 mod jejeje;
@@ -242,6 +243,8 @@ pub struct App {
     handover: handover::Handover,
     /// `oso-restart`: what it starts, and the restart under way (ADR 0133).
     restart: restart::Restart,
+    /// The windows' views of pictures, and the thread that opens their files (ADR 0231).
+    images: images::Images,
     /// The browser: its updater, if its thread started (ADR 0206, step B7), and CEF (B1d).
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser: browser::Browser,
@@ -367,6 +370,7 @@ impl App {
             remote_questions: Vec::new(),
             handover: handover::Handover::default(),
             restart: restart::Restart::default(),
+            images: images::Images::default(),
             #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
             browser: browser::Browser::new(browser_updates),
         }

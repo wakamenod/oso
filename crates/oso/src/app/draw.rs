@@ -31,12 +31,14 @@ mod card;
 mod chip;
 mod echo;
 mod float;
+mod images;
 mod menu;
 mod pages;
 mod spaces;
 mod tiled;
 mod transcript;
 
+pub(super) use images::{ImageDrawn, ImageShows};
 pub(super) use pages::PageDrawn;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(super) use pages::PageShows;
@@ -70,6 +72,9 @@ pub(super) struct Cells {
     pub(super) pages: Vec<PageDrawn>,
     /// Those of them a float covers part of, for the host after the frame.
     pub(super) covered: Vec<WindowId>,
+    /// The windows that show image-mode buffers, and what they show, which the host gives
+    /// (ADR 0231).
+    pub(super) images: Vec<ImageDrawn>,
 }
 
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -133,6 +138,10 @@ type Shows<'a> = (
 
 /// As [`with_panes`], with the open menu's float over the tiled panes, if one is open
 /// (ADR 0117).
+#[expect(
+    clippy::too_many_lines,
+    reason = "each kind of pane's spans are made here, as they must outlive the list of panes"
+)]
 pub(super) fn with_frame<R>(
     (editor, terminals, bands, natives): Shows<'_>,
     open_menu: Option<&OpenMenu<'_>>,
@@ -178,6 +187,9 @@ pub(super) fn with_frame<R>(
     let lines = float_spans.as_ref().map(|spans| spans.lines());
     let mut list: Vec<Pane<'_>> = reuse(std::mem::take(&mut cells.panes));
     pages::tiled_panes(editor, &drawn, &cells.pages, &mut list);
+    let image_spans = images::spans(&cells.images);
+    let image_lines = images::lines(&image_spans);
+    images::show(&cells.images, &image_lines, &mut list);
     // After the windows, so that no amount of text can take its place (ADR 0061).
     echo::panes(editor, status, &echo, &mut list);
     let preview_fills = [
@@ -423,6 +435,20 @@ impl App {
         }
     }
 
+    /// Before a frame: gives it the windows that show image-mode buffers, and what they show
+    /// (ADR 0231), asking for the pictures they need.
+    fn give_image_draws(&mut self) {
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        let grid = view.render_state.pixel_grid();
+        let mut images = std::mem::take(&mut view.cells.images);
+        self.image_draws(grid, &mut images);
+        if let Some(view) = self.view.as_mut() {
+            view.cells.images = images;
+        }
+    }
+
     /// After a frame: the page windows a float covered in it hide their pages' views.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     fn take_covered_pages(&mut self) {
@@ -455,6 +481,8 @@ impl App {
         // Where a web page's view covers a window's text, and what shows there (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         self.give_page_draws();
+        // What the windows that show pictures draw (ADR 0231).
+        self.give_image_draws();
         let Some(view) = self.view.as_mut() else {
             return;
         };

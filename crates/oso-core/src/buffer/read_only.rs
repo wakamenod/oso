@@ -20,11 +20,14 @@ pub enum ReadOnly {
     Page,
     /// Outside the parts that take typing: a listing's names while they are edited (ADR 0134).
     Field,
+    /// A picture's file shown in image-mode, whose window draws the picture (ADR 0231): its
+    /// text is the file's own, which an SVG's would be, and is not edited under the picture.
+    Image,
 }
 
 impl ReadOnly {
-    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"` or
-    /// `"field"`.
+    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"`,
+    /// `"field"` or `"image"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Loading => "loading",
@@ -34,6 +37,7 @@ impl ReadOnly {
             Self::Terminal => "terminal",
             Self::Page => "page",
             Self::Field => "field",
+            Self::Image => "image",
         }
     }
 }

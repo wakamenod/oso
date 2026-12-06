@@ -127,7 +127,8 @@ fn quotes(mode: Mode) -> Option<Quotes> {
         | Mode::Jejeje
         | Mode::Usage
         | Mode::PageList
-        | Mode::Tangle => None,
+        | Mode::Tangle
+        | Mode::Image(_) => None,
     }
 }
 

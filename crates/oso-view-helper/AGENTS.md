@@ -7,8 +7,9 @@ and speaks `oso-view`'s protocol with it.
 - `serve`: the helper's life. It takes its end of the channel at descriptor 3 with
   `ControlStream::inherited` (exit 2 if that is not a socket of its user), loads ImageIO's
   decoders, enters the sandbox (exit 3 if it cannot: no decoding outside it, on any system),
-  opens the mapping the first message brings (exit 4 if it cannot), then answers one request at
-  a time until oso closes the channel (exit 0).
+  checks the protocol's version in the first message (exit 5 if it is another build's), opens
+  the mapping it brings (exit 4 if it cannot), then answers one request at a time until oso
+  closes the channel (exit 0).
 - `decode`: one request's answer. The file comes as a descriptor and is read whole, at most
   `MAX_IMAGE_FILE` bytes (`file`); its format comes from its bytes, never its name (`sniff`);
   its size comes from its header and is checked against the limits before any pixel is

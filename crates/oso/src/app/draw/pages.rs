@@ -9,7 +9,9 @@
 use oso_core::editor::Editor;
 use oso_core::frame::CellRect;
 use oso_core::window::WindowId;
-use oso_render::{Bands, Face, ImageView, Layer, Pane, PaneContent, PaneImage, Rules, Span};
+use oso_render::{
+    Bands, Face, ImageView, Layer, Pane, PaneContent, PaneImage, Placement, Rules, Span,
+};
 
 use super::tiled::{self, Part, pane_id};
 
@@ -73,13 +75,23 @@ pub(super) fn show_shots<'a>(editor: &Editor, pages: &'a [PageDrawn], list: &mut
     for page in pages.iter().filter(|page| Some(page.window) != behind) {
         let (content, line) = match &page.shows {
             PageShows::Live | PageShows::Elsewhere(None) => continue,
-            PageShows::Shot(Some(image)) => {
-                (PaneContent::Image(ImageView { image, dim: false }), false)
-            }
+            PageShows::Shot(Some(image)) => (
+                PaneContent::Image(ImageView {
+                    image,
+                    dim: false,
+                    placement: Placement::Width,
+                }),
+                false,
+            ),
             PageShows::Shot(None) => (PaneContent::Lines(&[]), false),
-            PageShows::Elsewhere(Some(image)) => {
-                (PaneContent::Image(ImageView { image, dim: true }), true)
-            }
+            PageShows::Elsewhere(Some(image)) => (
+                PaneContent::Image(ImageView {
+                    image,
+                    dim: true,
+                    placement: Placement::Width,
+                }),
+                true,
+            ),
         };
         let id = pane_id(page.window, Part::Text);
         let Some(pane) = list.iter_mut().find(|pane| pane.id == id) else {

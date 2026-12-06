@@ -29,12 +29,15 @@ impl App {
     /// The agent channel's `state`, with each buffer's language server named.
     pub(in crate::app) fn agent_state(&mut self, buffer_offset: usize) -> Reply {
         self.agent_log_often("state");
-        Ok(crate::channel::state::state(
+        let mut state = crate::channel::state::state(
             &self.editor,
             self.dispatcher.menu_name(),
             buffer_offset,
             (&|id| self.server_name(id), self.xrefs_server()),
-        ))
+        );
+        // What a picture's header says, which only the app's views know (ADR 0231).
+        self.images.add_to_state(&self.editor, &mut state);
+        Ok(state)
     }
 
     /// The agent channel's `diagnostics`: checked here and taken from the editor and the

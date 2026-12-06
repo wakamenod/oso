@@ -14,11 +14,16 @@ use crate::limits;
 /// The most bytes of a message after its length.
 pub const MAX_MESSAGE: usize = 64;
 
+/// The version of these messages, which [`Request::Hello`] carries. Raise it with any change to
+/// a message's bytes or meaning: an oso and a helper of different builds then fail plainly, as
+/// after an install that replaced the helper beside a running oso.
+pub const PROTOCOL_VERSION: u32 = 1;
+
 /// What oso asks the helper. Each brings one descriptor with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Request {
-    /// The first message: the shared mapping, of `map_len` bytes.
-    Hello { map_len: u32 },
+    /// The first message: the protocol's `version` and the shared mapping, of `map_len` bytes.
+    Hello { version: u32, map_len: u32 },
     /// Read the file's header only: its format, size and frames.
     Probe { id: u64 },
     /// Decode one frame of the file, scaled down to fit `max_width` × `max_height`, into the
@@ -108,7 +113,7 @@ impl Request {
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Writer::default();
         match *self {
-            Self::Hello { map_len } => out.u8(1).u32(map_len),
+            Self::Hello { version, map_len } => out.u8(1).u32(version).u32(map_len),
             Self::Probe { id } => out.u8(2).u64(id),
             Self::Decode {
                 id,
@@ -125,6 +130,7 @@ impl Request {
         let mut read = Reader::new(body)?;
         let request = match read.u8()? {
             1 => Self::Hello {
+                version: read.u32()?,
                 map_len: read.u32()?,
             },
             2 => Self::Probe { id: read.u64()? },

@@ -10,7 +10,8 @@ use crate::limits::{MAP_LEN, MAX_SIDE};
 
 fn request() -> impl Strategy<Value = Request> {
     prop_oneof![
-        any::<u32>().prop_map(|map_len| Request::Hello { map_len }),
+        (any::<u32>(), any::<u32>())
+            .prop_map(|(version, map_len)| Request::Hello { version, map_len }),
         any::<u64>().prop_map(|id| Request::Probe { id }),
         (any::<u64>(), any::<u32>(), any::<u32>(), any::<u32>()).prop_map(
             |(id, max_width, max_height, frame)| Request::Decode {

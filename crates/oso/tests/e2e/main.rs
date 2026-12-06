@@ -38,6 +38,7 @@ mod git_status;
 mod handover;
 mod harness;
 mod highlight;
+mod images;
 mod ime;
 mod indent;
 mod isearch;
