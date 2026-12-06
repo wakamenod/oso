@@ -95,6 +95,15 @@ impl App {
     /// No request is made here.
     pub(in crate::app) fn not_viewed(&mut self, _slot: u64, _not_asked: NotAsked) {}
 
+    /// No PDF's page shows here, so pdf-view-mode's keys change nothing.
+    pub(in crate::app) fn change_pdf(
+        &mut self,
+        _window: oso_core::window::WindowId,
+        _buffer: oso_core::buffer::BufferId,
+        _change: oso_core::editor::PdfChange,
+    ) {
+    }
+
     /// No picture is fitted again here.
     pub(in crate::app) fn image_refit_deadline(&self) -> Option<Instant> {
         None

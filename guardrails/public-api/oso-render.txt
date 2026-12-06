@@ -613,6 +613,7 @@ impl core::marker::StructuralPartialEq for oso_render::Rules
 pub struct oso_render::Shown
 pub oso_render::Shown::flipped: bool
 pub oso_render::Shown::height: u32
+pub oso_render::Shown::inset: (u32, u32)
 pub oso_render::Shown::scroll: (u32, u32)
 pub oso_render::Shown::turns: u8
 pub oso_render::Shown::width: u32

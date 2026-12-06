@@ -2,7 +2,8 @@
 //! picture of its image-mode buffer, its size, its turn and flip, or where it is scrolled, to
 //! visit the next picture in its directory, or to play an animation, show another of its frames
 //! or change its speed (step 4c); and `C-c C-c`, which shows a picture's file as text and back,
-//! as Emacs's `image-toggle-display` does.
+//! as Emacs's `image-toggle-display` does. pdf-view-mode's keys ask through the same queue, to
+//! change a window's page of a PDF or how it fits (step 5b).
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or helper; the host
 //! keeps each window's view of a picture and decodes off the UI thread.
@@ -63,6 +64,32 @@ pub enum ImageChange {
     FrameNumber(i64),
     /// Change how fast its animation plays.
     Speed(ImageSpeed),
+    /// Change the page of a PDF the window shows, or how it shows it (step 5b).
+    Pdf(PdfChange),
+}
+
+/// A change to a window's view of a PDF, as pdf-tools' pdf-view-mode makes it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PdfChange {
+    /// Show the page this many after the one shown, before it if negative; past the first or
+    /// the last, stay and say so (`n`, `p`).
+    Next(i64),
+    /// Show the first page (`M-<`).
+    First,
+    /// Show the last page (`M->`).
+    Last,
+    /// Show this page, counted from 1, if there is one (`M-g g`).
+    Goto(i64),
+    /// Show it at its size as shown times this, which is more than 0 (`+`, `-`).
+    Zoom(f64),
+    /// Show it as it first showed: the page fitted to the window (`0`).
+    Reset,
+    /// Show the whole page as large as the window takes (`P`).
+    FitPage,
+    /// Show the page as wide as the window (`W`).
+    FitWidth,
+    /// Show the page as tall as the window (`H`).
+    FitHeight,
 }
 
 /// A change to how fast an animation plays, as Emacs's image-mode makes it.
@@ -269,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn an_animation_s_frame_follows_its_mode_in_the_modeline() {
+    fn an_animation_s_frame_follows_its_mode_with_no_position_or_encoding() {
         let (mut editor, id) = showing("a.gif", b"GIF89a");
         let modeline = |editor: &Editor| {
             let mut status = crate::editor::Status::default();
@@ -278,15 +305,13 @@ mod tests {
         };
         assert!(!modeline(&editor).contains("Image[gif] ["), "no note yet");
         editor.set_mode_note(id, "[2/12]".into());
-        assert!(
-            modeline(&editor).contains("Image[gif] [2/12]"),
-            "{}",
-            modeline(&editor)
-        );
+        let line = modeline(&editor);
+        assert!(line.contains("a.gif  Image[gif] [2/12]"), "{line}");
+        assert!(!line.contains("1:0") && !line.contains("LF"), "{line}");
     }
 
     #[test]
-    fn a_pdf_s_page_is_its_window_s_note_after_its_mode() {
+    fn a_pdf_s_page_is_its_window_s_in_place_of_a_position() {
         let (mut editor, _) = showing("a.pdf", b"%PDF-1.7\n");
         let window = editor.tiled().0.id();
         let modeline = |editor: &Editor| {
@@ -294,14 +319,11 @@ mod tests {
             editor.status_into(window, &mut status);
             status.modeline()
         };
-        assert!(modeline(&editor).contains("PDFView"));
-        assert!(!modeline(&editor).contains("PDFView P"), "no page yet");
+        assert!(modeline(&editor).contains("a.pdf  PDFView"), "no page yet");
         editor.set_view_note(window, "P3/12".into());
-        assert!(
-            modeline(&editor).contains("PDFView P3/12"),
-            "{}",
-            modeline(&editor)
-        );
+        let line = modeline(&editor);
+        assert!(line.contains("a.pdf  P3/12  PDFView"), "{line}");
+        assert!(!line.contains("1:0") && !line.contains("LF"), "{line}");
         editor.set_view_note(window, String::new());
         assert_eq!(editor.view_note(window), "");
     }

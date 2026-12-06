@@ -1,7 +1,8 @@
 //! PDFs in pdf-view-mode in the images host (ADR 0231, step 5b): each window's view of a PDF
-//! buffer beside the pictures' views, its pages kept in the same cache by page, its requests
-//! sent through the same opener to the helper in its PDF role, its window's modeline's `P3/12`,
-//! and what agents learn of it.
+//! buffer beside the pictures' views, its pages kept in the same cache by page, those before
+//! and after drawn ahead into it, its requests sent through the same opener to the helper in
+//! its PDF role, what pdf-view-mode's keys change, its window's modeline's `P3/12`, and what
+//! agents learn of it.
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread; what a view asks and
 //! shows is `pages`'.
@@ -10,7 +11,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, PdfChange};
 use oso_core::window::WindowId;
 use oso_view::client::{Answer, Ask};
 
@@ -33,9 +34,11 @@ pub(super) fn pdf_not_asked_line(not_asked: NotAsked) -> &'static str {
 }
 
 impl Images {
-    /// Whether the request of `slot` is a PDF view's.
+    /// Whether the request of `slot` is a PDF view's, or one it made ahead.
     pub(super) fn is_pdf_slot(&self, slot: u64) -> bool {
-        self.pdfs.iter().any(|view| view.slot == slot)
+        self.pdfs
+            .iter()
+            .any(|view| view.slot == slot || view.ahead.slot == slot)
     }
 
     /// Stops the view, a picture's or a PDF's, whose request of `slot` could not be made, with
@@ -50,8 +53,9 @@ impl Images {
         }
     }
 
-    /// Where `window`'s view of the PDF `buffer` is, made, or started again if the buffer
-    /// loaded since.
+    /// Where `window`'s view of the PDF `buffer` is, made, or started again on the same page
+    /// and fit if the buffer loaded since. A view takes two slots: its own and its drawing
+    /// ahead's.
     fn pdf_at(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> usize {
         let at = self
             .pdfs
@@ -61,16 +65,32 @@ impl Images {
         match at {
             Some(at) if self.pdfs[at].revision == revision => at,
             Some(at) => {
-                self.next_slot += 1;
-                self.pdfs[at] = PdfView::new(window, buffer, slot, revision);
+                self.next_slot += 2;
+                let view = PdfView::new(window, buffer, slot, revision);
+                self.pdfs[at] = view.carrying(&self.pdfs[at]);
                 at
             }
             None => {
-                self.next_slot += 1;
+                self.next_slot += 2;
                 self.pdfs.push(PdfView::new(window, buffer, slot, revision));
                 self.pdfs.len() - 1
             }
         }
+    }
+
+    /// Makes `change` to `window`'s view of the PDF `buffer`, or says why not; nothing before
+    /// a frame has shown it.
+    fn change_pdf(
+        &mut self,
+        window: WindowId,
+        buffer: BufferId,
+        change: PdfChange,
+    ) -> Result<(), String> {
+        let view = self
+            .pdfs
+            .iter_mut()
+            .find(|view| view.window == window && view.buffer == buffer);
+        view.map_or(Ok(()), |view| view.change(change))
     }
 
     /// The view of `pair`, a window and a PDF buffer at its revision, in the frame being made,
@@ -119,12 +139,45 @@ impl Images {
                 frame: page,
             });
         }
-        (view.shows(), ask.map(|ask| (view.slot, ask)))
+        let ask = ask.map(|ask| (view.slot, ask));
+        // Once it asks nothing of its own, the pages before and after it.
+        if ask.is_none() {
+            let holds = |asked, frame| {
+                cache.holds(Key {
+                    buffer,
+                    revision,
+                    asked,
+                    frame,
+                })
+            };
+            let slot = view.ahead.slot;
+            return (view.shows(), view.next_ahead(holds).map(|ask| (slot, ask)));
+        }
+        (view.shows(), ask)
     }
 
-    /// Takes in the answer to the request of `slot`, a PDF view's, its page's pixels kept in
-    /// the cache.
+    /// Takes in the answer to the request of `slot`, a PDF view's or one it made ahead, its
+    /// pixels kept in the cache.
     pub(super) fn pdf_answered(&mut self, slot: u64, answer: Answer) {
+        if let Some(view) = self.pdfs.iter_mut().find(|view| view.ahead.slot == slot) {
+            let (buffer, revision) = (view.buffer, view.revision);
+            let key = |(asked, frame)| Key {
+                buffer,
+                revision,
+                asked,
+                frame,
+            };
+            if let Some((asked, (width, height), rgba)) = view.answered_ahead(answer) {
+                let pixels = Pixels {
+                    width,
+                    height,
+                    rgba,
+                    delay_ms: 0,
+                };
+                self.cache.put(key(asked), pixels);
+            }
+            return;
+        }
         let Some(view) = self.pdfs.iter_mut().find(|view| view.slot == slot) else {
             return;
         };
@@ -204,7 +257,7 @@ impl Images {
         entry["pdf"] = serde_json::json!({
             "pages": view.pages,
             "page": view.page + 1,
-            "fit": "page",
+            "fit": view.fit.name(),
             "cached": self.cache.count(buffer, view.revision),
             "shown": shown,
         });
@@ -212,6 +265,21 @@ impl Images {
 }
 
 impl App {
+    /// Makes what pdf-view-mode's key asked of `window`'s view of the PDF `buffer`, or says why
+    /// not, and draws a frame for it.
+    pub(in crate::app) fn change_pdf(
+        &mut self,
+        window: WindowId,
+        buffer: BufferId,
+        change: PdfChange,
+    ) {
+        if let Err(why) = self.images.change_pdf(window, buffer, change) {
+            self.editor.message(why);
+        }
+        self.note_pages();
+        self.request_redraw();
+    }
+
     /// Says in each window's modeline which page of its PDF shows, where that changed.
     pub(super) fn note_pages(&mut self) {
         let notes: Vec<(WindowId, String)> = self

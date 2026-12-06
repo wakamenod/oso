@@ -51,6 +51,7 @@ mod minibuffer;
 mod modes;
 mod motion;
 pub(crate) mod org;
+mod pdfs;
 mod point;
 mod popup;
 mod prefix;
@@ -139,6 +140,7 @@ const TABLES: &[&[Command]] = &[
     files::COMMANDS,
     help::COMMANDS,
     images::COMMANDS,
+    pdfs::COMMANDS,
     enghi::COMMANDS,
     indent::COMMANDS,
     isearch::COMMANDS,

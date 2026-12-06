@@ -109,6 +109,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 scroll: (0, 0),
                 turns: 1,
                 flipped,
+                inset: (0, 0),
             }),
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])
@@ -131,6 +132,7 @@ fn a_shown_picture_is_turned_then_flipped_and_cut_at_the_pane() {
                 scroll: (0, 0),
                 turns: 0,
                 flipped: true,
+                inset: (0, 0),
             }),
         }),
         ..pane(0, (0, 0, 5, 10), 0, Some(Face::Text), &[])

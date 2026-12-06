@@ -1,7 +1,8 @@
 //! PDFs through a running instance (ADR 0231, step 5b): a PDF's file opens in pdf-view-mode,
 //! read-only, and on macOS, the one OS with the view helper so far, the window draws its first
-//! page fitted to the text area, its modeline says `PDFView P1/2`, and agents learn its page
-//! count and the page shown.
+//! page fitted to the text area, its modeline says `P1/2  PDFView`, and agents learn its page
+//! count and the page shown; pdf-view-mode's keys go through the pages, stop at the last saying
+//! so, go to a page typed, centre a narrow page, zoom it and fit it to the window's width.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -19,27 +20,42 @@ const RED: [u8; 3] = [255, 0, 0];
 /// The second page's.
 const BLUE: [u8; 3] = [0, 0, 255];
 
+/// The third page's, in the keys' flow.
+const GREEN: [u8; 3] = [0, 255, 0];
+
 /// A PDF of two pages of 200 × 100 points, the first all red, the second all blue: made here,
 /// so the flow reads no file but its own.
 fn two_pages() -> Vec<u8> {
-    let page = |contents: u32| {
+    pdf((200, 100), &["1 0 0", "0 0 1"])
+}
+
+/// A PDF of a page of `size` points for each of `fills`, each page all that colour.
+fn pdf((width, height): (u32, u32), fills: &[&str]) -> Vec<u8> {
+    let page = |contents: usize| {
         format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << >> \
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}] /Resources << >> \
              /Contents {contents} 0 R >>"
         )
     };
     let stream = |fill: &str| {
-        let body = format!("{fill} rg 0 0 200 100 re f");
+        let body = format!("{fill} rg 0 0 {width} {height} re f");
         format!("<< /Length {} >>\nstream\n{body}\nendstream", body.len())
     };
-    let objects = [
+    let kids: Vec<String> = (0..fills.len())
+        .map(|at| format!("{} 0 R", 3 + 2 * at))
+        .collect();
+    let mut objects = vec![
         "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
-        "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>".to_owned(),
-        page(4),
-        stream("1 0 0"),
-        page(6),
-        stream("0 0 1"),
+        format!(
+            "<< /Type /Pages /Kids [{}] /Count {} >>",
+            kids.join(" "),
+            fills.len()
+        ),
     ];
+    for (at, fill) in fills.iter().enumerate() {
+        objects.push(page(4 + 2 * at));
+        objects.push(stream(fill));
+    }
     let mut out = b"%PDF-1.4\n".to_vec();
     let mut offsets = Vec::new();
     for (at, object) in objects.iter().enumerate() {
@@ -94,7 +110,7 @@ fn a_pdf_opens_read_only_and_its_first_page_is_drawn_fitted_to_the_window() {
         shown_pdf(state).is_some()
             && state["modeline"]
                 .as_str()
-                .is_some_and(|modeline| modeline.contains("PDFView P1/2"))
+                .is_some_and(|modeline| modeline.contains("P1/2  PDFView"))
     });
     let pdf = shown_pdf(&state).expect("waited for");
     assert_eq!(
@@ -125,4 +141,121 @@ fn a_pdf_opens_read_only_and_its_first_page_is_drawn_fitted_to_the_window() {
         "the first page is drawn once, at the size it fits: {red} red pixels for {whole}"
     );
     assert_eq!(count(&shot, BLUE), 0, "the second page is not drawn");
+}
+
+/// The middle across of the screenshot's pixels that are `colour`, and how many there are.
+fn across(shot: &Png, colour: [u8; 3]) -> (f64, usize) {
+    let (mut x, mut n) = (0.0, 0);
+    for (at, pixel) in shot.rgba.chunks_exact(4).enumerate() {
+        if (0..3).all(|channel| pixel[channel].abs_diff(colour[channel]) <= 8) {
+            x += f64::from(at as u32 % shot.width);
+            n += 1;
+        }
+    }
+    (x / n.max(1) as f64, n)
+}
+
+/// Waits until the screenshot shows `colour` and none of `others`, and gives it.
+fn wait_for_colour(app: &mut App, colour: [u8; 3], others: &[[u8; 3]]) -> Png {
+    let started = Instant::now();
+    loop {
+        let shot = app.screenshot();
+        let shows = count(&shot, colour) > 1000;
+        let alone = others.iter().all(|other| count(&shot, *other) == 0);
+        if shows && alone {
+            return shot;
+        }
+        assert!(
+            started.elapsed() < Duration::from_secs(10),
+            "{colour:?} did not show alone"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Waits until the modeline shows `page` and gives the state.
+fn wait_for_page(app: &mut App, page: &str) -> Value {
+    let what = format!("{page}  PDFView");
+    app.wait_for(&what, |state| {
+        shown_pdf(state).is_some()
+            && state["modeline"]
+                .as_str()
+                .is_some_and(|modeline| modeline.contains(&what))
+    })
+}
+
+/// The width a `state` gives the PDF's page shown, and its fit.
+fn shown_width(state: &Value) -> (u64, String) {
+    let pdf = shown_pdf(state).expect("a page shows");
+    let width = pdf["shown"]["width"].as_u64().expect("a width");
+    (width, pdf["fit"].as_str().unwrap_or_default().to_owned())
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn pdf_view_mode_s_keys_go_through_the_pages_and_fit_them() {
+    let scratch = Scratch::new("pdf-keys");
+    let file = scratch.write("three.pdf", &pdf((100, 200), &["1 0 0", "0 1 0", "0 0 1"]));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    let first = wait_for_page(&mut app, "P1/3");
+    let (fitted, fit) = shown_width(&first);
+    assert_eq!(fit, "page");
+    let shot = wait_for_colour(&mut app, RED, &[GREEN, BLUE]);
+    // A page half as wide as tall is narrower than the window: centred across it.
+    let (middle, _) = across(&shot, RED);
+    let half = f64::from(shot.width) / 2.0;
+    assert!(
+        (middle - half).abs() <= 12.0,
+        "the page is centred: its middle at {middle}, the window's at {half}"
+    );
+
+    app.send_keys("n");
+    wait_for_page(&mut app, "P2/3");
+    wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+    app.send_keys("M->");
+    wait_for_page(&mut app, "P3/3");
+    wait_for_colour(&mut app, BLUE, &[RED, GREEN]);
+    app.send_keys("n");
+    app.wait_for("Last page", |state| state["echo"] == "Last page");
+    wait_for_page(&mut app, "P3/3");
+    app.send_keys("M-<");
+    wait_for_page(&mut app, "P1/3");
+
+    app.send_keys("M-g g");
+    app.wait_for("the page prompt", |state| {
+        state["prompts"][0]["prompt"] == "Goto page: "
+    });
+    app.send_keys("2 RET");
+    wait_for_page(&mut app, "P2/3");
+    wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+
+    app.send_keys("+");
+    let zoomed = app.wait_for("a zoom", |state| {
+        shown_pdf(state).is_some_and(|_| shown_width(state).1 == "scale")
+            && shown_width(state).0 != fitted
+    });
+    let (width, _) = shown_width(&zoomed);
+    let wanted = fitted as f64 * 1.1;
+    assert!(
+        (width as f64 - wanted).abs() <= 2.0,
+        "`+` shows it 10% larger: {width} for {wanted}"
+    );
+    app.send_keys("W");
+    let wide = app.wait_for("fit width", |state| {
+        shown_pdf(state).is_some_and(|_| shown_width(state).1 == "width")
+            && shown_width(state).0 > width
+    });
+    let (wide, _) = shown_width(&wide);
+    assert!(wide > 2 * fitted, "as wide as the window: {wide}");
+    app.send_keys("0");
+    app.wait_for("the first view again", |state| {
+        shown_pdf(state).is_some_and(|_| shown_width(state) == (fitted, "page".to_owned()))
+    });
 }

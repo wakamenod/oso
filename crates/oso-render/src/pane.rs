@@ -263,6 +263,9 @@ pub struct Shown {
     pub turns: u8,
     /// Mirrored left to right.
     pub flipped: bool,
+    /// How far from the pane's top left it starts, in pixels: a PDF's page narrower than its
+    /// window is centred across it (ADR 0231, step 5b); a picture's is none.
+    pub inset: (u32, u32),
 }
 
 /// A picture a pane shows: `width` x `height` pixels, RGBA, 8 bits each, sRGB, premultiplied,

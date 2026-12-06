@@ -48,6 +48,22 @@ pub(super) fn push_state(
             None => write!(out, "Loading {} MiB{GAP}", progress.read >> 20),
         };
     }
+    // A picture's or a PDF's buffer has no line, column or encoding worth saying: a PDF's page
+    // takes the position's place, as pdf-tools' `P3/12` does, and a picture's animation says
+    // which frame shows after its mode, `[2/12]`, as Emacs's `mode-line-process` does in
+    // image-mode (ADR 0231, steps 4c and 5b).
+    if buffer.is_viewed() {
+        if buffer.is_pdf() && !view_note.is_empty() {
+            push_cut(out, view_note, NOTE_CELLS);
+            out.push_str(GAP);
+        }
+        out.push_str(buffer.mode().name());
+        if buffer.is_image() && !buffer.mode_note().is_empty() {
+            out.push(' ');
+            push_cut(out, buffer.mode_note(), NOTE_CELLS);
+        }
+        return None;
+    }
     match buffer.verdict() {
         // Nothing has loaded, and whether it may hold secrets is not known yet.
         Verdict::Unjudged => {}
@@ -78,17 +94,6 @@ pub(super) fn push_state(
         return None;
     }
     out.push_str(buffer.mode().name());
-    // A picture's animation says which frame shows, as Emacs's `mode-line-process` does in
-    // image-mode, `[2/12]` (ADR 0231, step 4c).
-    if buffer.is_image() && !buffer.mode_note().is_empty() {
-        out.push(' ');
-        push_cut(out, buffer.mode_note(), NOTE_CELLS);
-    }
-    // A PDF's page is its window's, as pdf-tools' `P3/12` is (ADR 0231, step 5).
-    if buffer.is_pdf() && !view_note.is_empty() {
-        out.push(' ');
-        push_cut(out, view_note, NOTE_CELLS);
-    }
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),
     // nor a review, text oso writes, whose hunk count follows, in a pane's narrow modeline too

@@ -1,18 +1,20 @@
 //! Tests of one window's view of a PDF (ADR 0231, step 5b): its probe, its first page fitted,
-//! its refit once a new size settles, its page brought within the count, and its lines.
+//! its refit once a new size settles, its page brought within the count, and its lines; the
+//! page keys and their edges, zoom and the fits, the page kept across a revert, the page
+//! centred across, and the pages drawn ahead.
 //!
 //! Must not depend on: the host or the viewer; answers are made here.
 
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::Buffer;
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, PdfChange};
 use oso_view::client::{Answer, Ask, Unavailable};
 use oso_view::message::{Format, Refusal};
 
 use super::super::super::draw::ImageShows;
 use super::super::view::REFIT_AFTER;
-use super::{PdfView, why};
+use super::{Fit, PdfView, why};
 
 fn view() -> PdfView {
     let editor = Editor::with_buffer(Buffer::from_text("a.pdf", ""));
@@ -155,4 +157,213 @@ fn each_answer_without_a_page_has_a_line_of_its_own_about_a_pdf() {
         assert!(line.contains("PDF") || line.contains("page"), "{line}");
         assert!(!line.contains("picture"), "{line}");
     }
+}
+
+/// A view of a PDF of `pages` US Letter pages whose first page shows fitted to 800 × 600.
+fn shown(pages: u32) -> (PdfView, Instant) {
+    let mut view = view();
+    let now = Instant::now();
+    view.next_ask((800, 600), now);
+    view.answered(info(pages), 1);
+    view.next_ask((800, 600), now);
+    view.answered(pixels(464, 600), 2);
+    (view, now)
+}
+
+fn page_size(page: u32) -> Answer {
+    Answer::Page {
+        page,
+        width: 612,
+        height: 792,
+        turns: 0,
+    }
+}
+
+#[test]
+fn pages_go_by_steps_and_stop_at_the_edges_saying_so() {
+    let (mut view, now) = shown(3);
+    assert_eq!(view.change(PdfChange::Next(1)), Ok(()));
+    assert_eq!(view.note(), "P2/3");
+    assert_eq!(
+        view.next_ask((800, 600), now),
+        Some(Ask::Page { page: 1 }),
+        "its size first"
+    );
+    view.answered(page_size(1), 3);
+    assert_eq!(
+        view.next_ask((800, 600), now),
+        Some(Ask::Decode {
+            max_width: 800,
+            max_height: 600,
+            frame: 1,
+        })
+    );
+    assert_eq!(view.change(PdfChange::Next(2)), Err("Last page".into()));
+    assert_eq!(view.change(PdfChange::Next(-2)), Err("First page".into()));
+    assert_eq!(view.note(), "P2/3", "nothing changed");
+    view.change(PdfChange::Last).unwrap();
+    assert_eq!(view.note(), "P3/3");
+    view.change(PdfChange::First).unwrap();
+    assert_eq!(view.note(), "P1/3");
+    view.change(PdfChange::Goto(3)).unwrap();
+    assert_eq!(view.note(), "P3/3");
+    for number in [0, 4, -1] {
+        assert_eq!(
+            view.change(PdfChange::Goto(number)),
+            Err(format!("No such page: {number}"))
+        );
+    }
+}
+
+#[test]
+fn nothing_changes_before_the_pages_are_counted() {
+    let mut view = view();
+    assert_eq!(view.change(PdfChange::Next(1)), Ok(()));
+    assert_eq!(view.change(PdfChange::Zoom(1.1)), Ok(()));
+    assert_eq!((view.page, view.fit), (0, Fit::Page));
+}
+
+#[test]
+fn a_zoom_goes_from_the_scale_shown_and_fits_ask_their_boxes_at_once() {
+    let (mut view, now) = shown(2);
+    view.change(PdfChange::Zoom(1.1)).unwrap();
+    let Fit::Scale(scale) = view.fit else {
+        panic!("a scale: {:?}", view.fit);
+    };
+    assert!(
+        (scale - 600.0 / 792.0 * 1.1).abs() < 1e-9,
+        "fit page's, as large as fits"
+    );
+    assert_eq!(
+        view.next_ask((800, 600), now),
+        Some(Ask::Decode {
+            max_width: 510,
+            max_height: 660,
+            frame: 0,
+        })
+    );
+    view.answered(pixels(510, 660), 3);
+    view.change(PdfChange::Zoom(1.0 / 1.1)).unwrap();
+    assert_eq!(view.fit, Fit::Scale(scale / 1.1), "from the scale itself");
+    view.answered(Answer::Failed, 4);
+    let mut asks = Vec::new();
+    for (change, fit) in [
+        (PdfChange::FitWidth, Fit::Width),
+        (PdfChange::FitHeight, Fit::Height),
+        (PdfChange::FitPage, Fit::Page),
+    ] {
+        let (mut view, now) = shown(2);
+        view.change(change).unwrap();
+        assert_eq!(view.fit, fit);
+        asks.push(view.next_ask((800, 600), now));
+    }
+    let decode = |max_width, max_height| {
+        Some(Ask::Decode {
+            max_width,
+            max_height,
+            frame: 0,
+        })
+    };
+    assert_eq!(
+        asks,
+        [decode(800, 16384), decode(16384, 600), None],
+        "at once; the page fitted already is not asked again"
+    );
+    let (mut view, _) = shown(2);
+    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.change(PdfChange::Reset).unwrap();
+    assert_eq!(view.fit, Fit::Page, "0 goes back to the first view");
+}
+
+#[test]
+fn a_scale_does_not_follow_the_window() {
+    let (mut view, now) = shown(2);
+    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.next_ask((800, 600), now);
+    view.answered(pixels(510, 660), 3);
+    assert_eq!(view.next_ask((400, 300), now + REFIT_AFTER), None);
+    assert_eq!(view.refit_at(), None);
+}
+
+#[test]
+fn a_revert_keeps_the_page_and_the_fit_within_the_new_count() {
+    let (mut view, _) = shown(5);
+    view.change(PdfChange::Goto(4)).unwrap();
+    view.change(PdfChange::FitWidth).unwrap();
+    let mut again = PdfView::new(view.window, view.buffer, 9, 2).carrying(&view);
+    assert_eq!((again.page, again.fit), (3, Fit::Width));
+    assert_eq!(again.next_ask((800, 600), Instant::now()), Some(Ask::Probe));
+    again.answered(info(2), 3);
+    assert_eq!(again.note(), "P2/2");
+}
+
+#[test]
+fn a_page_narrower_than_the_window_is_centred_across_from_the_top() {
+    let (view, _) = shown(1);
+    let ImageShows::Picture(_, shown) = view.shows() else {
+        panic!("the page shows");
+    };
+    assert_eq!(shown.inset, (168, 0));
+}
+
+#[test]
+fn the_pages_after_and_before_are_drawn_ahead_once_its_own_shows() {
+    let (mut view, now) = shown(3);
+    view.change(PdfChange::Next(1)).unwrap();
+    assert_eq!(
+        view.next_ahead(|_, _| false),
+        None,
+        "not before its own page"
+    );
+    view.next_ask((800, 600), now);
+    view.answered(page_size(1), 3);
+    view.next_ask((800, 600), now);
+    view.answered(pixels(464, 600), 4);
+    let decode = |frame| Ask::Decode {
+        max_width: 800,
+        max_height: 600,
+        frame,
+    };
+    assert_eq!(view.next_ahead(|_, _| false), Some(decode(2)));
+    assert_eq!(view.next_ahead(|_, _| false), None, "one at a time");
+    let drawn = view.answered_ahead(pixels(464, 600)).unwrap();
+    assert_eq!((drawn.0, drawn.1), (((800, 600), 2), (464, 600)));
+    assert_eq!(
+        view.next_ahead(|_, page| page == 2),
+        Some(decode(0)),
+        "the cache holds the next"
+    );
+    assert_eq!(view.answered_ahead(Answer::Failed), None);
+    assert_eq!(
+        view.next_ahead(|_, page| page == 2),
+        None,
+        "a page it could not draw is not asked again"
+    );
+}
+
+#[test]
+fn a_scale_draws_ahead_once_it_knows_the_page_s_size() {
+    let (mut view, now) = shown(2);
+    view.change(PdfChange::Zoom(1.1)).unwrap();
+    view.next_ask((800, 600), now);
+    view.answered(pixels(510, 660), 3);
+    assert_eq!(view.next_ahead(|_, _| false), Some(Ask::Page { page: 1 }));
+    assert_eq!(view.answered_ahead(page_size(1)), None);
+    assert_eq!(
+        view.next_ahead(|_, _| false),
+        Some(Ask::Decode {
+            max_width: 510,
+            max_height: 660,
+            frame: 1,
+        })
+    );
+}
+
+#[test]
+fn a_zoom_right_after_a_fit_starts_from_that_fit_not_the_picture_still_shown() {
+    let (mut view, _) = shown(2);
+    view.change(PdfChange::FitWidth).unwrap();
+    // The page drawn at fit page still shows: the zoom goes from fit width's scale.
+    view.change(PdfChange::Zoom(1.1)).unwrap();
+    assert_eq!(view.fit, Fit::Scale(800.0 / 612.0 * 1.1));
 }

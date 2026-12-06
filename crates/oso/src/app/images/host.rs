@@ -630,6 +630,7 @@ mod tests {
             scroll: (0, 0),
             turns: 0,
             flipped: false,
+            inset: (0, 0),
         };
         let picture = |id, bytes| ImageDrawn {
             window,

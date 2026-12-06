@@ -2,7 +2,10 @@
 //! image-mode buffer: Emacs's `image-mode-map` as `emacs -Q` has it, the motion and scrolling
 //! keys among them, as its remaps of the global commands give them. `S-SPC` is not here: oso
 //! reads a shifted space as a space (ADR 0033), so `DEL` scrolls back. A picture's file shown as
-//! text has `C-c C-c` alone, as Emacs's `image-minor-mode-map` without its hex view.
+//! text has `C-c C-c` alone, as Emacs's `image-minor-mode-map` without its hex view. A PDF's
+//! buffer has pdf-tools' `pdf-view-mode-map` for its pages, zoom and fits (step 5b-2), with
+//! `C-x ]` and `C-x [` for its remaps of `forward-page` and `backward-page`; scrolling, the
+//! history, registers, the outline and search come with later steps.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -62,3 +65,26 @@ pub const IMAGE: &[(&str, &str)] = &[
 
 /// The key of a picture's file shown as text by `C-c C-c`, above the global ones and its mode's.
 pub const AS_TEXT: &[(&str, &str)] = &[("C-c C-c", "image-toggle-display")];
+
+/// Key sequences and the commands they run, in a pdf-view-mode buffer only.
+pub const PDF: &[(&str, &str)] = &[
+    ("n", "pdf-view-next-page-command"),
+    ("p", "pdf-view-previous-page-command"),
+    ("<next>", "pdf-view-next-page-command"),
+    ("<prior>", "pdf-view-previous-page-command"),
+    ("C-x ]", "pdf-view-next-page-command"),
+    ("C-x [", "pdf-view-previous-page-command"),
+    ("M-<", "pdf-view-first-page"),
+    ("M->", "pdf-view-last-page"),
+    ("M-g g", "pdf-view-goto-page"),
+    ("M-g M-g", "pdf-view-goto-page"),
+    ("+", "pdf-view-enlarge"),
+    ("=", "pdf-view-enlarge"),
+    ("-", "pdf-view-shrink"),
+    ("0", "pdf-view-scale-reset"),
+    ("W", "pdf-view-fit-width-to-window"),
+    ("H", "pdf-view-fit-height-to-window"),
+    ("P", "pdf-view-fit-page-to-window"),
+    ("g", "revert-buffer"),
+    ("q", "quit-window"),
+];
