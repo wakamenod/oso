@@ -12,7 +12,7 @@ impl Editor {
     /// Whether Org buffers opened from now on start with `org-indent-mode` on, unless their
     /// `#+STARTUP` says, as `org-startup-indented` (`[org] startup-indented`, ADR 0237).
     pub fn set_org_startup_indented(&mut self, on: bool) {
-        self.org_visibilities.startup_indented = on;
+        self.org_visibilities.looks.indented = on;
     }
 
     /// Whether `org-indent-mode` is on in buffer `id`.
@@ -35,6 +35,7 @@ impl Editor {
         } else {
             PrefixRule::None
         };
+        self.org_visibilities.looks.early.remove(&id);
         self.set_line_prefixes(id, rule);
         Ok(())
     }
@@ -42,7 +43,7 @@ impl Editor {
     /// Gives Org buffer `id`, as it opens, `org-indent-mode` as its `#+STARTUP` says, `on`,
     /// or else as [`Editor::set_org_startup_indented`] set.
     pub(super) fn org_indent_at_open(&mut self, id: BufferId, on: Option<bool>) {
-        let rule = if on.unwrap_or(self.org_visibilities.startup_indented) {
+        let rule = if on.unwrap_or(self.org_visibilities.looks.indented) {
             PrefixRule::Org
         } else {
             PrefixRule::None
