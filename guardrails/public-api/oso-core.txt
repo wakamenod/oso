@@ -4037,6 +4037,9 @@ pub fn oso_core::editor::Editor::draft(&self) -> core::option::Option<(oso_core:
 pub fn oso_core::editor::Editor::kill_review_comment(&mut self, oso_core::editor::ReviewId, oso_core::review::CommentId) -> core::result::Result<usize, oso_core::review::CommentError>
 pub fn oso_core::editor::Editor::open_draft(&mut self, oso_core::editor::ReviewId, oso_core::editor::DraftFor, &str) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::drawn_excerpt(&self, oso_core::window::WindowId) -> core::option::Option<(oso_core::display_map::DisplaySnapshot, u64, oso_core::frame::WindowRegions)>
+pub fn oso_core::editor::Editor::preview_selected_file(&mut self) -> core::result::Result<(), &'static str>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
 pub fn oso_core::editor::Editor::fit_gutter(&mut self) -> bool
 pub fn oso_core::editor::Editor::gutter_into(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut oso_core::editor::Gutter)
@@ -4054,6 +4057,7 @@ pub fn oso_core::editor::Editor::status_into(&self, oso_core::window::WindowId, 
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::drawn_window(&self, oso_core::window::WindowId) -> core::option::Option<(&oso_core::window::Window, &oso_core::buffer::Buffer, oso_core::frame::WindowRegions)>
 pub fn oso_core::editor::Editor::preview_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId)>
+pub fn oso_core::editor::Editor::window_behind(&self) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::edit_lines(&mut self) -> core::result::Result<(), oso_core::editor::CursorError>
 pub fn oso_core::editor::Editor::isearch_mark(&mut self, core::option::Option<oso_core::editor::Toward>) -> core::result::Result<(), oso_core::editor::CursorError>

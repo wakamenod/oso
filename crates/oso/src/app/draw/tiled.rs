@@ -42,6 +42,7 @@ mod labels;
 mod modeline;
 mod numbers;
 pub(super) mod placeholder;
+mod preview;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 use behind::Behind;
@@ -49,6 +50,8 @@ use composer::{rule_panes, rules_of};
 pub(super) use ids::{Part, pane_id};
 use labels::{label_runs, labels_of};
 use modeline::{MODELINE_SPANS, modeline_face, modeline_spans};
+pub(super) use preview::previews_behind;
+use preview::{docked_behind, drawn_regions, excerpt};
 
 /// What a window's text fills and draws besides its rows, kept from frame to frame so that
 /// none of it is allocated again: the regions' (ADR 0071), isearch's matches' (ADR 0082), the
@@ -121,28 +124,6 @@ impl WindowCells {
         self.transcript.fill(editor, (id, screen));
         self.card.fill(editor, (id, screen), &mut self.band);
     }
-}
-
-/// Whether `C-x b` previews behind its float in the tiled window `id`, which then draws the
-/// selected buffer in place of its own (ADR 0232).
-pub(super) fn previews_behind(editor: &Editor, id: WindowId) -> bool {
-    editor
-        .preview_behind()
-        .is_some_and(|(behind, _)| behind == id)
-}
-
-/// Whether the tiled window `id` is docked in the window `C-x b` previews behind, whose host's
-/// buffer that window no longer draws while it does (ADR 0232).
-fn docked_behind(editor: &Editor, id: WindowId) -> bool {
-    let Some((behind, _)) = editor.preview_behind() else {
-        return false;
-    };
-    let host = editor
-        .window_by_id(behind)
-        .map(oso_core::window::Window::buffer);
-    (editor.window_by_id(id))
-        .and_then(oso_core::window::Window::docked)
-        .is_some_and(|(docked, _)| Some(docked) == host)
 }
 
 /// Fills in what every tiled window draws, in the tree's order, into `cells`, which keeps a
@@ -446,15 +427,6 @@ fn gutter_panes<'a>(
     }
 }
 
-/// The regions the tiled window `id`, laid out at `regions`, draws in: while `C-x b` previews
-/// behind it, the same area with the gutter the selected buffer takes (ADR 0232).
-fn drawn_regions(editor: &Editor, id: WindowId, regions: &WindowRegions) -> WindowRegions {
-    match editor.drawn_window(id) {
-        Some((_, _, drawn)) if previews_behind(editor, id) => drawn,
-        _ => *regions,
-    }
-}
-
 /// A gutter's sign column, its first cell if it has `signs`, and the rest, for the numbers.
 fn split_gutter(gutter: CellRect, signs: bool) -> (Option<CellRect>, CellRect) {
     if !signs || gutter.columns == 0 {
@@ -498,6 +470,9 @@ fn text<'a>(
     drawn: &Drawn<'a>,
     (labels, index): (std::ops::Range<usize>, usize),
 ) -> PaneContent<'a> {
+    if let Some(view) = excerpt(editor, id, cells) {
+        return view;
+    }
     // While `C-x b` previews behind it, the stand-in that shows the selected buffer, its
     // cursor hollow as every window's beneath a prompt (ADR 0232).
     let Some((window, buffer, _)) = editor.drawn_window(id) else {

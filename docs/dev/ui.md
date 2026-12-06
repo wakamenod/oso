@@ -426,8 +426,11 @@ are rounded.
 - `C-.` lists the mark ring, with the buffer around the selected mark in the preview.
 - After the buffers, `C-x b` lists the recent files no buffer visits, each its path from `~/`
   marked `file`; on their rows the window behind keeps the last buffer shown, `C-M-n` and `C-M-p`
-  say `not open` beside the answer, and `RET` opens one
-  ([ADR 0148](adr/0148-recent-files.md)).
+  draw the file's first lines there, read with nothing opened, uncoloured and unwrapped, and `RET`
+  opens one ([ADR 0148](adr/0148-recent-files.md),
+  [ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)). A file that may hold secrets
+  says `may hold secrets` beside the answer, and one that cannot be read, as one right in the
+  home directory, `not read`.
 
 ### Recent files (`C-x C-r`)
 

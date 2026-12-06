@@ -209,7 +209,11 @@ impl Editor {
     /// behind it, the selected buffer's numbers in the stand-in's gutter, as
     /// [`Editor::drawn_screen_of`] shows its rows (ADR 0232).
     pub fn drawn_gutter_into(&self, id: WindowId, screen: &Screen, gutter: &mut Gutter) {
-        self.gutter_of(self.drawn_window(id), screen, gutter);
+        // A recent file's lines behind `C-x b`'s float have none (ADR 0232, PR B).
+        let found = self
+            .drawn_window(id)
+            .filter(|_| self.excerpt_name(id).is_none());
+        self.gutter_of(found, screen, gutter);
     }
 
     /// The gutter of `found`, a window with the buffer it shows and its regions.

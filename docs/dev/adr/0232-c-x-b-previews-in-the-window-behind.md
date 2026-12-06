@@ -182,3 +182,49 @@ accepted, the status of ADR 0088, ADR 0100 and ADR 0148 gains `0232`. The author
 - **A temporary buffer for a recent file's preview, as consult's:** it would read the file into
   a buffer an agent sees and start what an open starts.
 - **Keeping ADR 0088's split:** steady, but not what the author uses.
+
+## As built (PR B, 2026-12-06)
+
+The later change "Recent files" names: `C-M-n` and `C-M-p` on a recent file's row draw its
+lines behind the float. The coordinator's answers for the author, on 2026-12-06: the lines start
+at the file's first, as `RET` opens it; unwrapped, from the first column, with no line numbers,
+as the author's Emacs has `truncate-lines` and no line numbers; the home directory rule kept; and
+this section rather than a new ADR.
+
+- **Read as a project search's row is** (ADR 0114): `preview-completion` names the selected
+  row's file, and `Editor::take_preview_request` asks the host's `oso-preview` thread for it,
+  from its directory, a directory at a time, following no link, a regular file only, at
+  offset 0. It asks for twice the window's text rows, as the reader keeps half of them for the
+  lines before the place, of which the first line has none. A newer press, a buffer's row or
+  the prompt's end stops the read; a read for an older press is dropped.
+- **No buffer is made.** The lines are the reader's excerpt, with its display model built on
+  that thread. Nothing opens, no server starts, no recent file or buffer order changes, and the
+  agent channel sees nothing of it.
+- **Drawn as a stand-in**, as a buffer is: the window's whole area, no gutter, the lines from
+  their start with a hollow cursor at it, and a modeline with the file's name, marked `%%` as
+  nothing of it can be changed there, and `not open` in place of the position. `Editor::window_behind` names the window that draws either, and
+  `Editor::drawn_excerpt` gives the lines, the revision they are shaped at and the regions.
+- **They stay** as the selection moves over other rows that show no buffer, as the last buffer
+  does. A buffer's row puts the buffer in their place, and they do not come back on the file's
+  row until the key is pressed again.
+- **What keeps them from showing is said beside the answer**, as a command's message is while
+  a prompt is open: `may hold secrets` for a name that may hold them, which is never read, or a
+  file the reader finds may hold them; `not read` for a file the reader cannot read, among them
+  any in a directory that is or holds the home directory, such as `~/.zshrc`.
+- **Uncoloured.** Emacs colours consult's preview, as `global-font-lock-mode` runs in the file's
+  temporary buffer. Here the excerpt is not parsed, as the float's file previews are not:
+  colouring it would mean running `oso-syntax` on the preview's thread, with the language found
+  from the name and the highlights carried with the excerpt to drawing. That is left for its own
+  change.
+- **The dev socket:** `completion.behind_kind` is `buffer`, `excerpt` or `null`.
+- **Where it lives:** `oso-core`'s `editor/behind/recent.rs`, a private module, with a fourth
+  `Lister`, `Recent`, in `editor/file_preview.rs`; the public API gains
+  `Editor::preview_selected_file`, `Editor::window_behind` and `Editor::drawn_excerpt`. In
+  `oso`, `commands/complete.rs` calls the first, `app/draw/tiled/preview.rs` (split out of `tiled.rs`)
+  draws the lines, and `app/draw/pages.rs` covers a page's view as for a buffer.
+- **Tests:** `editor/behind/tests.rs` (the keyed read and its request, drawn from the start with
+  nothing visited, kept over file rows and replaced by a buffer's, an older press's read
+  dropped, withheld and unreadable reads said); `dispatch/recent_tests.rs` (`C-M-n` and `C-M-p`
+  ask for the row's file and keep the selection); the snapshot `buffers_recent_file_behind`; and
+  `just e2e`'s `recent_files.rs` (`behind_kind` is `excerpt` after `C-M-n`, the window still on
+  its own buffer).

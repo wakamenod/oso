@@ -286,3 +286,148 @@ fn the_selected_buffer_shows_behind_as_the_prompt_opens() {
         .unwrap();
     assert_eq!(editor.preview_behind().map(|(_, id)| id), Some(a));
 }
+
+/// The home directory of the recent files' tests, spelled for the OS.
+fn home() -> PathBuf {
+    if cfg!(windows) {
+        PathBuf::from(r"C:\Users\me")
+    } else {
+        PathBuf::from("/home/me")
+    }
+}
+
+/// An editor as [`editor`]'s that remembers `~/notes/todo.md` and `~/src/main.rs`, with `C-x b`
+/// open on `a`, then those two files' rows, the first file's selected.
+fn on_a_file_row() -> (Editor, BufferId) {
+    let (mut editor, a, _) = editor();
+    editor.set_home(Some(home()));
+    editor.remember_recent_files([
+        home().join("notes").join("todo.md"),
+        home().join("src").join("main.rs"),
+    ]);
+    switch(&mut editor, &["a", "~/notes/todo.md", "~/src/main.rs"]);
+    step(&mut editor, 1);
+    (editor, a)
+}
+
+/// Gives the host's read of `request`: `lines` from the file's first line.
+fn read(editor: &mut Editor, request: &crate::editor::FilePreviewRequest, lines: &str) {
+    let at = (1, crate::editor::VisitColumn::Chars(0));
+    let excerpt = crate::editor::Excerpt::new(lines.as_bytes(), 1, at, None);
+    editor.preview_read(
+        request.generation,
+        crate::editor::FilePreviewRead::Text(excerpt),
+    );
+    editor.follow_cursor();
+}
+
+#[test]
+fn c_m_n_on_a_recent_files_row_reads_its_start_and_draws_it_behind_opening_nothing() {
+    let (mut editor, a) = on_a_file_row();
+    // The row alone asks for nothing: the window keeps the last buffer, `a`.
+    assert!(editor.take_preview_request().is_none());
+    assert_eq!(editor.preview_behind().map(|(_, id)| id), Some(a));
+    let before = visible(&editor);
+    let buffers = editor.buffers_by_recency().len();
+    editor.preview_selected_file().unwrap();
+    let request = editor.take_preview_request().expect("the file is read");
+    assert_eq!(request.root, home().join("notes"));
+    assert_eq!(&*request.path, "todo.md");
+    assert_eq!(request.at.line(), 1);
+    let id = editor.tiled().0.id();
+    let rows = editor.regions(id).unwrap().text.rows;
+    assert_eq!(
+        request.rows,
+        2 * rows,
+        "half before its first line, which has none"
+    );
+    // Until it comes, the last buffer stays.
+    assert_eq!(editor.window_behind(), Some(id));
+    read(&mut editor, &request, "first\nsecond\n");
+    assert_eq!(editor.preview_behind(), None);
+    assert_eq!(editor.window_behind(), Some(id));
+    let (display, _, regions) = editor.drawn_excerpt(id).expect("its lines are drawn");
+    assert_eq!(display.len(), "first\nsecond".len());
+    assert_eq!(regions.gutter.columns, 0);
+    assert_eq!(regions.area(), editor.regions(id).unwrap().area());
+    let mut status = crate::editor::Status::default();
+    editor.drawn_status_into(id, &mut status);
+    assert_eq!(
+        (status.name.as_str(), status.state.as_str()),
+        ("%% todo.md  ", "not open")
+    );
+    let mut screen = crate::window::Screen::default();
+    editor.drawn_screen_of(id, &mut screen);
+    assert_eq!(screen.rows().len(), 2);
+    assert_eq!(visible(&editor), before, "nothing is visited");
+    assert_eq!(
+        editor.buffers_by_recency().len(),
+        buffers,
+        "nor any buffer made"
+    );
+    assert!(editor.take_visits().is_empty());
+}
+
+#[test]
+fn the_lines_stay_on_another_files_row_and_a_buffers_row_takes_their_place() {
+    let (mut editor, a) = on_a_file_row();
+    editor.preview_selected_file().unwrap();
+    let request = editor.take_preview_request().unwrap();
+    read(&mut editor, &request, "todo\n");
+    let id = editor.tiled().0.id();
+    step(&mut editor, 1);
+    assert!(
+        editor.drawn_excerpt(id).is_some(),
+        "as the last buffer stays"
+    );
+    step(&mut editor, -2);
+    assert!(editor.drawn_excerpt(id).is_none());
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    // Back on the file's row, nothing comes back until it is asked for again.
+    step(&mut editor, 1);
+    assert_eq!(editor.preview_behind(), Some((id, a)));
+    assert!(editor.take_preview_request().is_none());
+    editor.preview_selected_file().unwrap();
+    let request = editor.take_preview_request().unwrap();
+    read(&mut editor, &request, "todo\n");
+    assert!(editor.drawn_excerpt(id).is_some());
+    editor.quit();
+    editor.follow_cursor();
+    assert_eq!(editor.window_behind(), None);
+    assert!(editor.take_preview_request().is_none());
+}
+
+#[test]
+fn a_read_for_an_older_press_is_dropped() {
+    let (mut editor, _) = on_a_file_row();
+    editor.preview_selected_file().unwrap();
+    let first = editor.take_preview_request().unwrap();
+    step(&mut editor, 1);
+    editor.preview_selected_file().unwrap();
+    let second = editor.take_preview_request().unwrap();
+    assert_eq!(&*second.path, "main.rs");
+    let id = editor.tiled().0.id();
+    read(&mut editor, &first, "todo\n");
+    assert!(editor.drawn_excerpt(id).is_none());
+    read(&mut editor, &second, "main\n");
+    let (display, _, _) = editor.drawn_excerpt(id).unwrap();
+    assert_eq!(display.len(), "main".len());
+}
+
+#[test]
+fn a_file_found_to_hold_secrets_or_not_read_says_so_and_draws_nothing() {
+    for (read, said) in [
+        (crate::editor::FilePreviewRead::Withheld, "may hold secrets"),
+        (crate::editor::FilePreviewRead::Unreadable, "not read"),
+    ] {
+        let (mut editor, a) = on_a_file_row();
+        editor.preview_selected_file().unwrap();
+        let request = editor.take_preview_request().unwrap();
+        editor.preview_read(request.generation, read);
+        editor.follow_cursor();
+        let id = editor.tiled().0.id();
+        assert!(editor.drawn_excerpt(id).is_none(), "{said}");
+        assert_eq!(editor.preview_behind(), Some((id, a)), "{said}");
+        assert_eq!(editor.prompt().unwrap().message(), Some(said));
+    }
+}

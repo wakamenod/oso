@@ -40,6 +40,10 @@ impl Editor {
     /// or while `C-x b` previews behind it, the stand-in's rows of the selected buffer
     /// (ADR 0232). Only drawing reads these.
     pub fn drawn_screen_of(&self, id: WindowId, out: &mut Screen) {
+        // A recent file's lines in its place (ADR 0232, PR B).
+        if self.excerpt_screen(id, out) {
+            return;
+        }
         match self.preview_behind() {
             Some((behind, _)) if behind == id => match self.drawn_window(id) {
                 Some((window, buffer, _)) => window.screen_into(&buffer.display(), None, out),

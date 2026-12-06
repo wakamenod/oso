@@ -259,6 +259,15 @@ fn push_waits(out: &mut String, buffer: &Buffer) {
 
 /// `--`, or `**` once modified, with `%` in the first place for a read-only buffer,
 /// as Emacs marks them.
+/// The marker of what cannot be changed and is not modified.
+fn marker_read_only() -> &'static str {
+    "%% "
+}
+
+/// The cells a recent file's modeline keeps for its marker, its gaps and `not open`
+/// (ADR 0232, PR B).
+const NOT_OPEN_CELLS: usize = 16;
+
 fn marker(buffer: &Buffer) -> &'static str {
     match (buffer.read_only().is_some(), buffer.is_modified()) {
         (false, false) => "--",
@@ -359,6 +368,29 @@ impl Editor {
     /// behind it, the modeline of the selected buffer there (ADR 0232). Only drawing reads it.
     pub fn drawn_status_into(&self, id: WindowId, status: &mut Status) {
         self.status_of(id, self.drawn_window(id), status);
+        // A recent file's lines behind `C-x b`'s float: its name, and that it is not open, with
+        // nothing of the window's own buffer (ADR 0232, PR B).
+        if let Some(name) = self.excerpt_name(id) {
+            for part in [&mut status.warnings, &mut status.project, &mut status.lsp] {
+                part.clear();
+            }
+            for part in [&mut status.lsp_counts, &mut status.waits, &mut status.name] {
+                part.clear();
+            }
+            // Read-only, as nothing of it can be changed here, its name cut to leave the state.
+            status.name.push_str(marker_read_only());
+            let columns = self
+                .regions(id)
+                .map_or(0, |regions| regions.modeline.columns);
+            let cells = columns.saturating_sub(NOT_OPEN_CELLS);
+            push_cut(&mut status.name, name, cells);
+            status.name.push_str(GAP);
+            status.state.clear();
+            status.state.push_str(super::behind::NOT_OPEN);
+            status.restricted = "";
+            status.counts = Counts::default();
+            status.messages_in_view = None;
+        }
     }
 
     /// The status of the window `id`, as `found`, it with the buffer it shows and its regions,
