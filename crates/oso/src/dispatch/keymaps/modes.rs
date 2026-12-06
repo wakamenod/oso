@@ -1,9 +1,9 @@
 //! The major modes' own keymaps, each above the global one in a buffer of its mode, and which
 //! of them a buffer's mode reads: Markdown's, Org's and `*Tangle*`'s, the emergency copies', the
 //! worktree and session lists', a review's, a directory listing's, `*lsp-rename*`'s, git's, a web
-//! page's and its text's, a terminal's, a terminal's copy's and a session's, and a native
+//! page's and its text's, a terminal's, a terminal's copy's and a session's, a native
 //! session's (ADR 0064, ADR 0120, ADR 0121, ADR 0122, ADR 0127, ADR 0132, ADR 0134, ADR 0138,
-//! ADR 0145, ADR 0165, ADR 0203, ADR 0206, ADR 0228).
+//! ADR 0145, ADR 0165, ADR 0203, ADR 0206, ADR 0228), and image-mode's (ADR 0231).
 //!
 //! Must not depend on: `app` or winit; key sequences stay testable without a window.
 //!
@@ -22,6 +22,8 @@ pub(super) struct Modes {
     copy: [Keymap; 2],
     /// Markdown's own keys, above the global ones in a Markdown buffer.
     markdown: Keymap,
+    /// image-mode's own keys, above the global ones in an image-mode buffer (ADR 0231).
+    image: Keymap,
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
     org: [Keymap; 2],
     /// A `*Brief*` buffer's own keys, and a `*Worktrees*` buffer's, above the global ones
@@ -94,6 +96,7 @@ impl Modes {
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymap(registry),
+            image: bindings::image_keymap(registry),
             org: [
                 bindings::org_keymap(registry),
                 bindings::tangle_keymap(registry),
@@ -140,10 +143,11 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 41] {
+    pub(super) fn all(&self) -> [&Keymap; 42] {
         let Self {
             copy: [list, copy],
             markdown,
+            image,
             org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
@@ -183,6 +187,7 @@ impl Modes {
             list,
             copy,
             markdown,
+            image,
             org,
             tangle,
             brief,
@@ -224,8 +229,7 @@ impl Modes {
         ]
     }
 
-    /// The keys of `buffer`'s major mode, above the global ones, if it has its own: image-mode's
-    /// come with ADR 0231's step 4b.
+    /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
         match buffer.mode() {
             Mode::Fundamental
@@ -248,8 +252,8 @@ impl Modes {
             | Mode::EmacsLisp
             | Mode::Lua
             | Mode::SessionMove
-            | Mode::Image(_)
             | Mode::Todo => None,
+            Mode::Image(_) => Some(&self.image),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),
             Mode::Card => Some(&self.card),

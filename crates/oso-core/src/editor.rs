@@ -63,6 +63,7 @@ mod git;
 mod global_marks;
 mod gutter;
 mod hidden;
+mod images;
 mod indent;
 mod isearch;
 mod jejeje;
@@ -129,6 +130,7 @@ pub use files::Looked;
 pub use git::*;
 pub use global_marks::GlobalMarks;
 pub use gutter::Gutter;
+pub use images::{ImageChange, ImageFit, ImageRequest, ImageScroll};
 pub use indent::{CommentAct, CommentError, IndentError, Shift};
 pub use isearch::{Isearch, MatchCells};
 pub use jejeje::JejejeRequest;
@@ -390,6 +392,8 @@ pub struct Editor {
     browser_requests: Vec<BrowserRequest>,
     /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
     tangle_requests: Vec<TangleRequest>,
+    /// What image-mode's keys asked of the host (ADR 0231), in order.
+    image_requests: Vec<ImageRequest>,
     /// What Org's visibility commands keep for each buffer, and asked of the host (ADR 0228).
     org_visibilities: org_visibility::OrgVisibilities,
 }
@@ -510,6 +514,7 @@ impl Editor {
             enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
+            image_requests: Vec::new(),
             org_visibilities: org_visibility::OrgVisibilities::default(),
         };
         let id = editor.add_buffer(buffer);
@@ -588,16 +593,6 @@ impl Editor {
             .find_map(|(other, buffer)| (*other == id).then_some(buffer))
             .expect("every window shows a buffer that exists");
         (window, buffer)
-    }
-
-    /// The buffer `window` shows.
-    #[expect(
-        clippy::expect_used,
-        reason = "every window shows a buffer that exists: kill_buffer moves windows off a buffer before it goes"
-    )]
-    pub fn shown(&self, window: &Window) -> &Buffer {
-        self.buffer(window.buffer())
-            .expect("every window shows a buffer that exists")
     }
 }
 

@@ -1,5 +1,6 @@
 //! The tiled windows of the frame (ADR 0112): splitting, deleting, selecting and resizing
-//! them, the one the wheel scrolls at a cell, and the order they were selected in.
+//! them, the one the wheel scrolls at a cell, the order they were selected in, and the buffer a
+//! window shows.
 //!
 //! Must not depend on: `command`, `keymap` or the host's window. The tree's rules are pure
 //! functions of the tree and the cells, in the frame's module; this applies them to the
@@ -548,6 +549,18 @@ impl Editor {
         let before = self.frame.clone();
         self.lay_out(self.frame.size());
         self.frame != before
+    }
+}
+
+impl Editor {
+    /// The buffer `window` shows.
+    #[expect(
+        clippy::expect_used,
+        reason = "every window shows a buffer that exists: kill_buffer moves windows off a buffer before it goes"
+    )]
+    pub fn shown(&self, window: &Window) -> &crate::buffer::Buffer {
+        self.buffer(window.buffer())
+            .expect("every window shows a buffer that exists")
     }
 }
 

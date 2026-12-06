@@ -598,6 +598,47 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
   - Opening a picture runs nothing of the file's: only the sandboxed helper reads its bytes.
   - e2e: a 64 × 48 BMP made by the flow opens read-only and, on macOS, is drawn at its own
     size.
+- **4b, the keys,** is two PRs: 4b-1 the view's keys, and 4b-2 `n`, `p` and `C-c C-c`.
+- **4b-1, the view's keys:**
+  - image-mode has its own keymap, Emacs's `image-mode-map` as `emacs -Q` 32 has it, with the
+    global motion and scrolling keys it remaps: `i +`, `i -`, `s w`, `s h`, `s i`, `s b`,
+    `s o`, `s 0`, `s s`, `s p`, `i r`, `s r`, `i h`, `i v`; `SPC`, `DEL`, `C-v`, `M-v`,
+    `<next>`, `<prior>`, `C-n`, `C-p`, `C-f`, `C-b`, `C-a`, `C-e`, `M-<`, `M->`, `<`, `>`
+    and the arrows, `<home>` and `<end>`; `w`, `g` and `q`. `S-SPC` is not bound: oso reads a
+    shifted space as a space (ADR 0033), and `DEL` scrolls back.
+  - Each command asks the host through the editor, with an `ImageRequest`: a change to the
+    selected window's view of its picture. They are `Look`, as scrolling is, but `w`, which
+    writes the clipboard, is `Person`. `g` and `q` are `revert-buffer` and `quit-window`.
+  - What each does is Emacs's code in `image-mode.el` and `image.el`, the same in 31 and 32:
+    `i +` and `i -` multiply the size shown by 1 ± N/10, N 2 unless given, and keep that
+    scale; `s s` and `s p` give a scale of the picture's own size; `s w` fits the window both
+    ways, larger or smaller; `s i` and `s h` fit its width or its height and scroll the other
+    way; `s b` fits down only, as a picture first shows. `i r` turns a quarter clockwise, back
+    with a prefix argument; `i h` flips; `i v` turns half and flips. The turn is drawn before
+    the flip, as `image.el` says. `s 0` makes it as it first showed; `s o` shows its own size
+    and keeps its turn, as Emacs's code does. Scrolls go by a line or a column of text, or a
+    window less two lines, and stop at the picture's edges; the picture stays at the window's
+    top left.
+  - `C-<wheel>` zooms a step a turn, in for up and out for down; the wheel alone scrolls a
+    picture.
+  - Choices that differ from Emacs:
+    - `s r` takes only quarter turns, and says "Only quarter turns are shown here" otherwise.
+    - A flip stays through `s` keys other than `s 0`: Emacs loses it there only as a side
+      effect of making the image again.
+    - A picture's larger side shows at most 32768 pixels; a zoom past that says it is as large
+      as it can be.
+  - It is decoded at the size it shows, but never past its own size nor 8192 pixels a side; the
+    GPU scales it up from there, so a zoom in decodes nothing. A key's change asks at once; a
+    window's new size still waits 1 s.
+  - The renderer's `Placement::Pixels` is now `Placement::Shown(Shown)`: the size it shows at,
+    its scroll, its quarter turns and its flip. Each corner of the picture's quad names its own
+    point of the picture, so one quad draws any turn and flip.
+  - Agents: `state`'s `image.shown` gives the size shown, `rotation` in degrees, `flipped` and
+    `scroll`. The dev socket's `get-state` gives the same.
+  - e2e: a 64 × 32 BMP, red left and blue right, made by the flow, is turned by `i r` (red on
+    top), flipped by `s 0 i h` (blue on the left) and zoomed by `i +` (77 × 38).
+- **Left to do next:** Emacs 32 turns a picture as its EXIF orientation says when it opens
+  (`exif-orientation`, a rotation only). oso does not read EXIF yet.
 
 ## Changes to accepted ADRs
 
