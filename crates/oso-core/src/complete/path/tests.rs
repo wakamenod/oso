@@ -247,3 +247,17 @@ fn found_in_stops_at_the_most_it_keeps() {
     let found = found_in(listed, (false, false), 13, &|| false).unwrap();
     assert_eq!(found.len(), 13, "no name past the most is made");
 }
+
+#[test]
+fn a_path_is_expanded_by_its_names_alone() {
+    let cases = [
+        ("/a/b/../c/./d", "/a/c/d"),
+        ("/a/link/../b", "/a/b"),
+        ("/../..", "/"),
+        ("/a/..", "/"),
+        ("a/../../b", "../b"),
+    ];
+    for (path, expanded_to) in cases {
+        assert_eq!(expanded(Path::new(path)), Path::new(expanded_to), "{path}");
+    }
+}
