@@ -1791,3 +1791,1235 @@ tab 0 1 7-37
 tab 0 2 
 tab 0 3 7-37
 tabc 0 
+doc :PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+STARTUP: hideblocks\n* A\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n
+open 12-38 64-109
+overview 12-38 64-108
+contents 12-38 64-108
+all 12-38
+levels2 12-38 64-108
+startup-overview 12-38 64-109
+startup-content 12-38 64-109
+startup-showall 79-94
+startup-show2levels 12-38 64-109
+startup-show3levels 12-38 64-109
+startup-showeverything 
+tab 61 1 12-38 64-108
+tab 61 2 12-38 100-108
+tab 61 3 12-38 64-108
+tabc 61 12-38 79-94
+doc * A\nbody\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* B\n
+open 3-47
+overview 3-47
+contents 3-47
+all 
+levels2 3-47
+startup-overview 3-47
+startup-content 3-47
+startup-showall 21-47
+startup-show2levels 3-47
+startup-show3levels 3-47
+startup-showeverything 
+tab 0 1 3-47
+tab 0 2 21-47
+tab 0 3 3-47
+tabc 0 21-47
+tab 48 1 21-47
+tab 48 2 21-47
+tab 48 3 21-47
+tabc 48 3-47
+doc * A\n:PROPERTIES:\n:VISIBILITY+: folded\n:END:\nbody\n
+open 3-48
+overview 3-48
+contents 3-48
+all 
+levels2 3-48
+startup-overview 3-48
+startup-content 3-48
+startup-showall 16-43
+startup-show2levels 3-48
+startup-show3levels 3-48
+startup-showeverything 
+tab 0 1 3-48
+tab 0 2 16-43
+tab 0 3 3-48
+tabc 0 16-43
+doc * A :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY: all\n:END:\nbody\n** B\nx\n
+open 13-61
+overview 13-61
+contents 13-61
+all 13-61
+levels2 13-54 59-61
+startup-overview 13-61
+startup-content 13-61
+startup-showall 13-61
+startup-show2levels 13-61
+startup-show3levels 13-61
+startup-showeverything 
+tab 0 1 13-61
+tab 0 2 13-61
+tab 0 3 13-61
+tabc 0 13-61
+tab 55 1 26-49 59-61
+tab 55 2 26-49
+tab 55 3 26-49 59-61
+tabc 55 13-54
+doc #+STARTUP: showall\n*** H89 :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\ntext\n*** H53\n:properties:\n:VISIBILITY: content\n:END:\n*** H73 :ARCHIVE:\n:properties:\n:K: v\n:VISIBILITY: children\n:END:\n*** H89 :t:\ntext\n** H21 :t:\n:properties:\n:VISIBILITY: bogus\n:END:\n:LOG:\nl\n:END:\n#+begin_src sh\necho\n#+end_src\n
+open 36-79 87-127 145-192 220-302
+overview 36-79 87-127 145-192 204-209 220-302
+contents 36-79 87-127 145-192 204-209 220-302
+all 36-79 145-192
+levels2 220-302
+startup-overview 36-79 87-127 145-192 220-302
+startup-content 36-79 87-127 145-192 220-302
+startup-showall 36-79 87-127 145-192 220-302
+startup-show2levels 36-79 87-127 145-192 220-302
+startup-show3levels 36-79 87-127 145-192 220-302
+startup-showeverything 36-79 87-127 145-192 220-302
+tab 19 1 36-79 100-127 158-192 233-258 264-272
+tab 19 2 36-79 100-127 158-192 233-258 264-272
+tab 19 3 36-79 100-127 158-192 233-258 264-272
+tabc 19 36-79 87-127 145-192 220-302
+tab 80 1 49-74 87-127 158-192 233-258 264-272
+tab 80 2 49-74 100-127 158-192 233-258 264-272
+tab 80 3 49-74 87-127 158-192 233-258 264-272
+tabc 80 36-79 100-127 145-192 220-302
+tab 128 1 49-74 100-127 145-192 233-258 264-272
+tab 128 2 49-74 100-127 145-192 233-258 264-272
+tab 128 3 49-74 100-127 145-192 233-258 264-272
+tabc 128 36-79 87-127 145-192 220-302
+tab 193 1 49-74 100-127 158-192 204-209 233-258 264-272
+tab 193 2 49-74 100-127 158-192 233-258 264-272
+tab 193 3 49-74 100-127 158-192 204-209 233-258 264-272
+tabc 193 36-79 87-127 145-192 204-209 220-302
+tab 210 1 49-74 100-127 158-192 220-302
+tab 210 2 49-74 100-127 158-192 233-258 264-272
+tab 210 3 49-74 100-127 158-192 220-302
+tabc 210 36-79 87-127 145-192 233-258 264-272
+doc ** H81\n:properties:\n:VISIBILITY: all\n:END:\n\ntext\n* H81 :t:\ntext\ntext\ntext\n* H99 :t:\ntext\n* H36\n#+begin_src sh\necho\n#+end_src\ntext\n*** H38 :ARCHIVE:\n:properties:\n:VISIBILITY: bogus\n:END:\n* H37\ntext\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n
+open 19-42 58-73 83-88 94-129 147-185 191-240
+overview 6-48 58-73 83-88 94-185 191-240
+contents 6-48 58-73 83-88 94-129 147-185 191-240
+all 147-185
+levels2 6-48 58-73 83-88 94-185 191-240
+startup-overview 19-42 58-73 83-88 94-185 191-240
+startup-content 19-42 58-73 83-88 94-129 147-185 191-240
+startup-showall 19-42 147-185 232-240
+startup-show2levels 19-42 58-73 83-88 94-185 191-240
+startup-show3levels 19-42 58-73 83-88 94-129 147-185 191-240
+startup-showeverything 
+tab 0 1 6-48 160-185 232-240
+tab 0 2 19-42 160-185 232-240
+tab 0 3 6-48 160-185 232-240
+tabc 0 6-48 58-73 83-88 94-129 147-185 191-240
+tab 49 1 19-42 58-73 160-185 232-240
+tab 49 2 19-42 160-185 232-240
+tab 49 3 19-42 58-73 160-185 232-240
+tabc 49 19-42 83-88 94-129 147-185 191-240
+tab 74 1 19-42 83-88 160-185 232-240
+tab 74 2 19-42 160-185 232-240
+tab 74 3 19-42 83-88 160-185 232-240
+tabc 74 19-42 58-73 94-129 147-185 191-240
+tab 89 1 19-42 94-185 232-240
+tab 89 2 19-42 147-185 232-240
+tab 89 3 19-42 147-185 232-240
+tabc 89 19-42 58-73 83-88 94-185 191-240
+tab 130 1 19-42 147-185 232-240
+tab 130 2 19-42 147-185 232-240
+tab 130 3 19-42 147-185 232-240
+tabc 130 19-42 58-73 83-88 94-129 147-185 191-240
+tab 186 1 19-42 160-185 191-240
+tab 186 2 19-42 160-185 232-240
+tab 186 3 19-42 160-185 191-240
+tabc 186 19-42 58-73 83-88 94-129 147-185 232-240
+doc * H57\ntext\n:PROPERTIES:\n:VISIBILITY:\n:END:\ntext\ntext\n
+open 5-52
+overview 5-52
+contents 5-52
+all 
+levels2 5-52
+startup-overview 5-52
+startup-content 5-52
+startup-showall 23-42
+startup-show2levels 5-52
+startup-show3levels 5-52
+startup-showeverything 
+tab 0 1 5-52
+tab 0 2 23-42
+tab 0 3 5-52
+tabc 0 23-42
+doc #+STARTUP: overview\n** H19\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n:LOG:\nl\n:END:\n\n
+open 67-90 96-104
+overview 26-104
+contents 26-104
+all 
+levels2 26-104
+startup-overview 67-90 96-104
+startup-content 67-90 96-104
+startup-showall 67-90 96-104
+startup-show2levels 67-90 96-104
+startup-show3levels 67-90 96-104
+startup-showeverything 67-90 96-104
+tab 20 1 26-104
+tab 20 2 67-90 96-104
+tab 20 3 26-104
+tabc 20 26-104
+doc * H6 :t:\ntext\ntext\n*** H53\n:PROPERTIES:\n:visibility: children\n:END:\n* H12\n
+open 8-18 39-67
+overview 8-67
+contents 8-18 26-67
+all 
+levels2 8-67
+startup-overview 8-18 39-67
+startup-content 8-18 39-67
+startup-showall 39-67
+startup-show2levels 8-18 39-67
+startup-show3levels 8-18 39-67
+startup-showeverything 
+tab 0 1 8-67
+tab 0 2 26-67
+tab 0 3 39-67
+tabc 0 8-67
+tab 19 1 26-67
+tab 19 2 39-67
+tab 19 3 26-67
+tabc 19 8-18 26-67
+tab 68 1 39-67
+tab 68 2 39-67
+tab 68 3 39-67
+tabc 68 8-18 39-67
+doc #+STARTUP: fold\n*** H74\n:properties:\n:VISIBILITY: content\n:END:\n:LOG:\nl\n:END:\n* H53\n
+open 23-77
+overview 23-77
+contents 23-77
+all 
+levels2 
+startup-overview 23-77
+startup-content 23-77
+startup-showall 23-77
+startup-show2levels 23-77
+startup-show3levels 23-77
+startup-showeverything 23-77
+tab 16 1 23-77
+tab 16 2 36-63 69-77
+tab 16 3 23-77
+tabc 16 36-63 69-77
+tab 78 1 36-63 69-77
+tab 78 2 36-63 69-77
+tab 78 3 36-63 69-77
+tabc 78 23-77
+doc #+STARTUP: fold\n*** H64\ntext\n:PROPERTIES:\n:VISIBILITY: all\n:END:\ntext\n** H87\ntext\n:PROPERTIES:\n:VISIBILITY: content\n:END:\n#+begin_src sh\necho\n#+end_src\n* H96\nSCHEDULED: <2026-12-06 Sun>\n:properties:\n:VISIBILITY: children\n:END:\n#+begin_src sh\necho\n#+end_src\n* H19 :t:\n:PROPERTIES:\n:VISIBILITY: children\n:END:\n:LOG:\nl\n:END:\n\n*** H3\n:PROPERTIES:\n:VISIBILITY: all\n:END:\ntext\n#+begin_src sh\necho\n#+end_src\n** H83\ntext\n:PROPERTIES:\n:K: v\n:VISIBILITY: folded\n:END:\n#+begin_src sh\necho\n#+end_src\n\n
+open 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+overview 23-69 76-151 157-256 266-487
+contents 23-69 76-151 157-256 266-322 329-400 407-487
+all 
+levels2 76-151 157-256 266-400 407-487
+startup-overview 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+startup-content 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+startup-showall 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+startup-show2levels 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+startup-show3levels 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+startup-showeverything 23-69 76-151 198-226 279-307 313-321 342-365 407-487
+tab 16 1 23-69 94-121 198-226 279-307 313-321 342-365 425-457
+tab 16 2 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tab 16 3 23-69 94-121 198-226 279-307 313-321 342-365 425-457
+tabc 16 41-64 76-151 198-226 279-307 313-321 342-365 407-487
+tab 70 1 41-64 76-151 198-226 279-307 313-321 342-365 425-457
+tab 70 2 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tab 70 3 41-64 76-151 198-226 279-307 313-321 342-365 425-457
+tabc 70 23-69 94-121 198-226 279-307 313-321 342-365 407-487
+tab 152 1 41-64 94-121 157-256 279-307 313-321 342-365 425-457
+tab 152 2 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tab 152 3 41-64 94-121 157-256 279-307 313-321 342-365 425-457
+tabc 152 23-69 76-151 157-256 279-307 313-321 342-365 407-487
+tab 257 1 41-64 94-121 198-226 266-487
+tab 257 2 41-64 94-121 198-226 279-307 313-321 329-400 407-487
+tab 257 3 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tabc 257 23-69 76-151 198-226 266-487
+tab 323 1 41-64 94-121 198-226 279-307 313-321 329-400 425-457
+tab 323 2 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tab 323 3 41-64 94-121 198-226 279-307 313-321 329-400 425-457
+tabc 323 23-69 76-151 198-226 279-307 313-321 329-400 407-487
+tab 401 1 41-64 94-121 198-226 279-307 313-321 342-365 407-487
+tab 401 2 41-64 94-121 198-226 279-307 313-321 342-365 425-457
+tab 401 3 41-64 94-121 198-226 279-307 313-321 342-365 407-487
+tabc 401 23-69 76-151 198-226 279-307 313-321 342-365 425-457
+doc ** H78\nSCHEDULED: <2026-12-06 Sun>\n:properties:\n:VISIBILITY: content\n:END:\n*** H82\n:properties:\n:VISIBILITY:\n:END:\n:LOG:\nl\n:END:\n** H65\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\ntext\n:LOG:\nl\n:END:\n*** H69 :ARCHIVE:\ntext\n*** H86 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n:properties:\n:VISIBILITY: children\n:END:\ntext\n
+open 6-74 82-128 135-215 233-307
+overview 6-128 135-307
+contents 6-74 82-128 135-192 210-215 233-307
+all 210-215 233-307
+levels2 6-128 135-307
+startup-overview 6-74 82-128 135-215 233-307
+startup-content 6-74 82-128 135-215 233-307
+startup-showall 6-74 82-128 135-215 233-307
+startup-show2levels 6-74 82-128 135-215 233-307
+startup-show3levels 6-74 82-128 135-215 233-307
+startup-showeverything 
+tab 0 1 6-128 148-173 184-192 274-302
+tab 0 2 47-74 82-128 148-173 184-192 274-302
+tab 0 3 47-74 95-114 120-128 148-173 184-192 274-302
+tabc 0 6-128 135-215 233-307
+tab 75 1 47-74 82-128 148-173 184-192 274-302
+tab 75 2 47-74 95-114 120-128 148-173 184-192 274-302
+tab 75 3 47-74 82-128 148-173 184-192 274-302
+tabc 75 6-74 95-114 120-128 135-215 233-307
+tab 129 1 47-74 95-114 120-128 135-307
+tab 129 2 47-74 95-114 120-128 148-173 184-192 210-215 233-307
+tab 129 3 47-74 95-114 120-128 148-173 184-192 210-215 233-307
+tabc 129 6-74 82-128 135-307
+tab 193 1 47-74 95-114 120-128 148-173 184-192 210-215 274-302
+tab 193 2 47-74 95-114 120-128 148-173 184-192 210-215 274-302
+tab 193 3 47-74 95-114 120-128 148-173 184-192 210-215 274-302
+tabc 193 6-74 82-128 135-307
+tab 216 1 47-74 95-114 120-128 148-173 184-192 233-307
+tab 216 2 47-74 95-114 120-128 148-173 184-192 233-307
+tab 216 3 47-74 95-114 120-128 148-173 184-192 233-307
+tabc 216 6-74 82-128 135-215 233-307
+doc #+STARTUP: overview\n*** H97 :ARCHIVE:\ntext\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\ntext\ntext\n*** H12\n** H46 :ARCHIVE:\n* H4\n
+open 37-90
+overview 37-90
+contents 37-90
+all 37-90
+levels2 
+startup-overview 37-90
+startup-content 37-90
+startup-showall 37-90
+startup-show2levels 37-90
+startup-show3levels 37-90
+startup-showeverything 37-90
+tab 20 1 37-90
+tab 20 2 37-90
+tab 20 3 37-90
+tabc 20 37-90
+tab 91 1 55-80
+tab 91 2 55-80
+tab 91 3 55-80
+tabc 91 37-90
+tab 99 1 55-80
+tab 99 2 55-80
+tab 99 3 55-80
+tabc 99 37-90
+tab 116 1 55-80
+tab 116 2 55-80
+tab 116 3 55-80
+tabc 116 37-90
+doc #+STARTUP: showall\n* H98 :ARCHIVE:\n:PROPERTIES:\n:K: v\n:visibility: children\n:END:\n** H6\nSCHEDULED: <2026-12-06 Sun>\ntext\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n* H90 :ARCHIVE:\n* H36\n:PROPERTIES:\n:K: v\n:VISIBILITY: children\n:END:\n** H54\n:properties:\n:VISIBILITY: children\n:END:\n#+begin_src sh\necho\n#+end_src\n#+begin_src sh\necho\n#+end_src\n** H16 :t:\n:properties:\n:K: v\n:visibility: children\n:END:\ntext\ntext\n** H35 :t:\n:properties:\n:VISIBILITY: folded\n:END:\n:LOG:\nl\n:END:\n:LOG:\nl\n:END:\n
+open 34-156 191-225 245-273 357-391 412-479
+overview 34-156 178-479
+contents 34-156 178-225 232-333 344-401 412-479
+all 34-156
+levels2 34-81 87-156 178-225 232-333 344-401 412-479
+startup-overview 34-156 191-225 245-273 357-391 412-479
+startup-content 34-156 191-225 245-273 357-391 412-479
+startup-showall 34-156 191-225 245-273 357-391 412-479
+startup-show2levels 34-156 191-225 245-273 357-391 412-479
+startup-show3levels 34-156 191-225 245-273 357-391 412-479
+startup-showeverything 34-156 191-225 245-273 357-391 412-479
+tab 19 1 34-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 19 2 34-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 19 3 34-156 191-225 245-273 357-391 425-451 457-465 471-479
+tabc 19 34-156 191-225 245-273 357-391 412-479
+tab 82 1 47-81 87-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 82 2 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 82 3 47-81 87-156 191-225 245-273 357-391 425-451 457-465 471-479
+tabc 82 34-81 133-156 191-225 245-273 357-391 412-479
+tab 157 1 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 157 2 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 157 3 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tabc 157 34-156 191-225 245-273 357-391 412-479
+tab 173 1 47-81 133-156 178-479
+tab 173 2 47-81 133-156 191-225 232-333 344-401 412-479
+tab 173 3 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tabc 173 34-156 178-479
+tab 226 1 47-81 133-156 191-225 232-333 357-391 425-451 457-465 471-479
+tab 226 2 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 226 3 47-81 133-156 191-225 232-333 357-391 425-451 457-465 471-479
+tabc 226 34-156 191-225 232-333 357-391 412-479
+tab 334 1 47-81 133-156 191-225 245-273 344-401 425-451 457-465 471-479
+tab 334 2 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 334 3 47-81 133-156 191-225 245-273 344-401 425-451 457-465 471-479
+tabc 334 34-156 191-225 245-273 344-401 412-479
+tab 402 1 47-81 133-156 191-225 245-273 357-391 412-479
+tab 402 2 47-81 133-156 191-225 245-273 357-391 425-451 457-465 471-479
+tab 402 3 47-81 133-156 191-225 245-273 357-391 412-479
+tabc 402 34-156 191-225 245-273 357-391 425-451 457-465 471-479
+doc #+STARTUP: show2levels\n** H31 :t:\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\ntext\n** H3\ntext\ntext\n
+open 33-111 117-127
+overview 33-111 117-127
+contents 33-111 117-127
+all 
+levels2 33-111 117-127
+startup-overview 33-111 117-127
+startup-content 33-111 117-127
+startup-showall 33-111 117-127
+startup-show2levels 33-111 117-127
+startup-show3levels 33-111 117-127
+startup-showeverything 33-111 117-127
+tab 23 1 33-111
+tab 23 2 74-106
+tab 23 3 33-111
+tabc 23 74-106 117-127
+tab 112 1 74-106 117-127
+tab 112 2 74-106
+tab 112 3 74-106 117-127
+tabc 112 33-111
+doc ** H79\nSCHEDULED: <2026-12-06 Sun>\n\n\n** H21\n#+begin_src sh\necho\n#+end_src\n** H9\n:PROPERTIES:\n:VISIBILITY:\n:END:\n
+open 6-35 43-73 79-111
+overview 6-35 43-73 79-111
+contents 6-35 43-73 79-111
+all 
+levels2 6-35 43-73 79-111
+startup-overview 6-35 43-73 79-111
+startup-content 6-35 43-73 79-111
+startup-showall 92-111
+startup-show2levels 6-35 43-73 79-111
+startup-show3levels 6-35 43-73 79-111
+startup-showeverything 
+tab 0 1 6-35 92-111
+tab 0 2 92-111
+tab 0 3 6-35 92-111
+tabc 0 43-73 79-111
+tab 37 1 43-73 92-111
+tab 37 2 92-111
+tab 37 3 43-73 92-111
+tabc 37 6-35 79-111
+tab 74 1 79-111
+tab 74 2 92-111
+tab 74 3 79-111
+tabc 74 6-35 43-73 92-111
+doc * H17\n
+open 
+overview 
+contents 
+all 
+levels2 
+startup-overview 
+startup-content 
+startup-showall 
+startup-show2levels 
+startup-show3levels 
+startup-showeverything 
+tab 0 1 
+tab 0 2 
+tab 0 3 
+tabc 0 
+doc *** H32\n:properties:\n:K: v\n:VISIBILITY:\n:END:\n:LOG:\nl\n:END:\n
+open 7-59
+overview 7-59
+contents 7-59
+all 
+levels2 
+startup-overview 7-59
+startup-content 7-59
+startup-showall 20-45 51-59
+startup-show2levels 20-45 51-59
+startup-show3levels 7-59
+startup-showeverything 
+tab 0 1 7-59
+tab 0 2 20-45 51-59
+tab 0 3 7-59
+tabc 0 20-45 51-59
+doc * H76 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:K: v\n:VISIBILITY: content\n:END:\n#+begin_src sh\necho\n#+end_src\n** H3\n\n** H82 :ARCHIVE:\n:properties:\n:visibility: children\n:END:\ntext\n\n
+open 15-189
+overview 15-189
+contents 15-189
+all 15-189
+levels2 15-119 125-126 143-189
+startup-overview 15-189
+startup-content 15-189
+startup-showall 15-189
+startup-show2levels 15-189
+startup-show3levels 15-189
+startup-showeverything 
+tab 0 1 15-189
+tab 0 2 15-189
+tab 0 3 15-189
+tabc 0 15-189
+tab 120 1 56-89 156-184
+tab 120 2 56-89 156-184
+tab 120 3 56-89 156-184
+tabc 120 15-119 143-189
+tab 127 1 56-89 143-189
+tab 127 2 56-89 143-189
+tab 127 3 56-89 143-189
+tabc 127 15-119 125-126 143-189
+doc #+STARTUP: showall\n** H31 :t:\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\ntext\n** H27 :t:\ntext\n** H31\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\n:LOG:\nl\n:END:\n#+begin_src sh\necho\n#+end_src\n** H4 :t:\n** H58 :t:\n*** H58\nSCHEDULED: <2026-12-06 Sun>\ntext\n:LOG:\nl\n:END:\n
+open 29-79 102-191 259-267
+overview 29-79 90-95 102-191 212-267
+contents 29-79 90-95 102-191 220-267
+all 
+levels2 29-79 90-95 102-191 212-267
+startup-overview 29-79 102-191 259-267
+startup-content 29-79 102-191 259-267
+startup-showall 29-79 102-191 259-267
+startup-show2levels 29-79 102-191 259-267
+startup-show3levels 29-79 102-191 259-267
+startup-showeverything 29-79 102-191 259-267
+tab 19 1 29-79 115-147 153-161 259-267
+tab 19 2 42-74 115-147 153-161 259-267
+tab 19 3 29-79 115-147 153-161 259-267
+tabc 19 42-74 102-191 259-267
+tab 80 1 42-74 90-95 115-147 153-161 259-267
+tab 80 2 42-74 115-147 153-161 259-267
+tab 80 3 42-74 90-95 115-147 153-161 259-267
+tabc 80 29-79 90-95 102-191 259-267
+tab 96 1 42-74 102-191 259-267
+tab 96 2 42-74 115-147 153-161 259-267
+tab 96 3 42-74 102-191 259-267
+tabc 96 29-79 115-147 153-161 259-267
+tab 192 1 42-74 115-147 153-161 259-267
+tab 192 2 42-74 115-147 153-161 259-267
+tab 192 3 42-74 115-147 153-161 259-267
+tabc 192 29-79 102-191 259-267
+tab 202 1 42-74 115-147 153-161 212-267
+tab 202 2 42-74 115-147 153-161 220-267
+tab 202 3 42-74 115-147 153-161 259-267
+tabc 202 29-79 102-191 212-267
+tab 213 1 42-74 115-147 153-161 220-267
+tab 213 2 42-74 115-147 153-161 259-267
+tab 213 3 42-74 115-147 153-161 220-267
+tabc 213 29-79 102-191 220-267
+doc ** H54 :t:\n:PROPERTIES:\n:K: v\n:visibility: children\n:END:\n\n*** H73\n:LOG:\nl\n:END:\n:LOG:\nl\n:END:\n*** H89 :ARCHIVE:\n
+open 23-57 66-94
+overview 10-112
+contents 10-58 66-94
+all 
+levels2 10-112
+startup-overview 23-57 66-94
+startup-content 23-57 66-94
+startup-showall 23-57 66-94
+startup-show2levels 23-57 66-94
+startup-show3levels 23-57 66-94
+startup-showeverything 
+tab 0 1 10-112
+tab 0 2 23-57 66-94
+tab 0 3 23-57 72-80 86-94
+tabc 0 10-112
+tab 59 1 23-57 66-94
+tab 59 2 23-57 72-80 86-94
+tab 59 3 23-57 66-94
+tabc 59 23-57 72-80 86-94
+tab 95 1 23-57 72-80 86-94
+tab 95 2 23-57 72-80 86-94
+tab 95 3 23-57 72-80 86-94
+tabc 95 23-57 66-94
+doc * H19 :ARCHIVE:\ntext\n:PROPERTIES:\n:VISIBILITY: showall\n:END:\ntext\n#+begin_src sh\necho\n#+end_src\n*** H4\nSCHEDULED: <2026-12-06 Sun>\ntext\ntext\n*** H31\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY:\n:END:\ntext\n\n* H86\ntext\n\n
+open 15-214 220-225
+overview 15-214 220-225
+contents 15-214 220-225
+all 15-214
+levels2 15-214 220-225
+startup-overview 15-214 220-225
+startup-content 15-214 220-225
+startup-showall 15-214
+startup-show2levels 15-214 220-225
+startup-show3levels 15-214 220-225
+startup-showeverything 
+tab 0 1 15-214
+tab 0 2 15-214
+tab 0 3 15-214
+tabc 0 15-214 220-225
+tab 96 1 33-60 102-140 189-208
+tab 96 2 33-60 189-208
+tab 96 3 33-60 102-140 189-208
+tabc 96 15-95 148-214 220-225
+tab 141 1 33-60 148-214
+tab 141 2 33-60 189-208
+tab 141 3 33-60 148-214
+tabc 141 15-95 102-140 189-208 220-225
+tab 215 1 33-60 189-208 220-225
+tab 215 2 33-60 189-208
+tab 215 3 33-60 189-208 220-225
+tabc 215 15-214
+doc ** H34 :ARCHIVE:\n:properties:\n:visibility: children\n:END:\n*** H47 :t:\n\n* H23 :t:\ntext\n:properties:\n:VISIBILITY:\n:END:\n
+open 16-70 80-117
+overview 16-70 80-117
+contents 16-70 80-117
+all 16-70
+levels2 16-70 80-117
+startup-overview 16-70 80-117
+startup-content 16-70 80-117
+startup-showall 16-70 98-117
+startup-show2levels 16-70 80-117
+startup-show3levels 16-70 80-117
+startup-showeverything 
+tab 0 1 16-70 98-117
+tab 0 2 16-70 98-117
+tab 0 3 16-70 98-117
+tabc 0 16-70 80-117
+tab 58 1 29-57 98-117
+tab 58 2 29-57 98-117
+tab 58 3 29-57 98-117
+tabc 58 16-57 80-117
+tab 71 1 29-57 80-117
+tab 71 2 29-57 98-117
+tab 71 3 29-57 80-117
+tabc 71 16-70 98-117
+doc *** H32\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\n:LOG:\nl\n:END:\ntext\n
+open 7-71
+overview 7-71
+contents 7-71
+all 
+levels2 
+startup-overview 7-71
+startup-content 7-71
+startup-showall 7-71
+startup-show2levels 7-71
+startup-show3levels 7-71
+startup-showeverything 
+tab 0 1 7-71
+tab 0 2 20-52 58-66
+tab 0 3 7-71
+tabc 0 20-52 58-66
+doc * H55\ntext\n:PROPERTIES:\n:K: v\n:VISIBILITY: bogus\n:END:\n\n** H71\ntext\n*** H20\n:LOG:\nl\n:END:\n* H89\n:PROPERTIES:\n:K: v\n:VISIBILITY: showall\n:END:\n#+begin_src sh\necho\n#+end_src\n#+begin_src sh\necho\n#+end_src\n* H95 :ARCHIVE:\ntext\n
+open 5-55 62-67 75-89 108-141 217-222
+overview 5-89 95-201 217-222
+contents 5-55 62-67 75-89 95-201 217-222
+all 217-222
+levels2 5-55 62-89 95-201 217-222
+startup-overview 5-89 108-141 217-222
+startup-content 5-55 62-67 75-89 108-141 217-222
+startup-showall 23-54 81-89 108-141 217-222
+startup-show2levels 5-55 62-89 108-141 217-222
+startup-show3levels 5-55 62-67 75-89 108-141 217-222
+startup-showeverything 
+tab 0 1 5-89 108-141
+tab 0 2 23-54 62-89 108-141
+tab 0 3 23-54 81-89 108-141
+tabc 0 5-89 108-141 217-222
+tab 56 1 23-54 62-89 108-141
+tab 56 2 23-54 75-89 108-141
+tab 56 3 23-54 81-89 108-141
+tabc 56 5-55 62-89 108-141 217-222
+tab 68 1 23-54 75-89 108-141
+tab 68 2 23-54 81-89 108-141
+tab 68 3 23-54 75-89 108-141
+tabc 68 5-55 62-67 81-89 108-141 217-222
+tab 90 1 23-54 81-89 95-201
+tab 90 2 23-54 81-89 108-141
+tab 90 3 23-54 81-89 95-201
+tabc 90 5-55 62-67 75-89 95-201 217-222
+tab 202 1 23-54 81-89 108-141 217-222
+tab 202 2 23-54 81-89 108-141 217-222
+tab 202 3 23-54 81-89 108-141 217-222
+tabc 202 5-55 62-67 75-89 108-141 217-222
+doc #+STARTUP: content\n** H26\ntext\n\n*** H7\nSCHEDULED: <2026-12-06 Sun>\ntext\n:LOG:\nl\n:END:\n*** H61\ntext\n:PROPERTIES:\n:VISIBILITY:\n:END:\ntext\n*** H53\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\ntext\n*** H59 :ARCHIVE:\ntext\n*** H86\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: showall\n:END:\ntext\n:LOG:\nl\n:END:\n
+open 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+overview 25-304
+contents 25-31 38-85 93-135 143-186 204-209 217-304
+all 204-209
+levels2 25-304
+startup-overview 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+startup-content 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+startup-showall 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+startup-show2levels 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+startup-show3levels 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+startup-showeverything 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+tab 19 1 25-304
+tab 19 2 38-85 93-135 143-186 204-209 217-304
+tab 19 3 77-85 111-130 156-181 204-209 258-285 296-304
+tabc 19 25-304
+tab 32 1 38-85 111-130 156-181 258-285 296-304
+tab 32 2 77-85 111-130 156-181 258-285 296-304
+tab 32 3 38-85 111-130 156-181 258-285 296-304
+tabc 32 25-31 77-85 93-135 143-186 204-209 258-285 296-304
+tab 86 1 77-85 93-135 156-181 258-285 296-304
+tab 86 2 77-85 111-130 156-181 258-285 296-304
+tab 86 3 77-85 93-135 156-181 258-285 296-304
+tabc 86 25-31 38-85 111-130 143-186 204-209 258-285 296-304
+tab 136 1 77-85 111-130 143-186 258-285 296-304
+tab 136 2 77-85 111-130 156-181 258-285 296-304
+tab 136 3 77-85 111-130 143-186 258-285 296-304
+tabc 136 25-31 38-85 93-135 156-181 204-209 258-285 296-304
+tab 187 1 77-85 111-130 156-181 204-209 258-285 296-304
+tab 187 2 77-85 111-130 156-181 204-209 258-285 296-304
+tab 187 3 77-85 111-130 156-181 204-209 258-285 296-304
+tabc 187 25-31 38-85 93-135 143-186 204-209 258-285 296-304
+tab 210 1 77-85 111-130 156-181 217-304
+tab 210 2 77-85 111-130 156-181 258-285 296-304
+tab 210 3 77-85 111-130 156-181 217-304
+tabc 210 25-31 38-85 93-135 143-186 204-209 217-304
+doc *** H3 :t:\nSCHEDULED: <2026-12-06 Sun>\n** H5 :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY: content\n:END:\ntext\n#+begin_src sh\necho\n#+end_src\n* H79\n\n:LOG:\nl\n:END:\n* H80\n:properties:\n:VISIBILITY:\n:END:\n:LOG:\nl\n:END:\n
+open 10-38 54-129 135-150 156-202
+overview 10-38 54-129 135-150 156-202
+contents 10-38 54-129 135-150 156-202
+all 54-129
+levels2 54-129 135-150 156-202
+startup-overview 10-38 54-129 135-150 156-202
+startup-content 10-38 54-129 135-150 156-202
+startup-showall 54-129 142-150 169-188 194-202
+startup-show2levels 54-129 135-150 156-202
+startup-show3levels 10-38 54-129 135-150 156-202
+startup-showeverything 
+tab 0 1 10-38 67-94 142-150 169-188 194-202
+tab 0 2 67-94 142-150 169-188 194-202
+tab 0 3 10-38 67-94 142-150 169-188 194-202
+tabc 0 54-129 135-150 156-202
+tab 39 1 54-129 142-150 169-188 194-202
+tab 39 2 54-129 142-150 169-188 194-202
+tab 39 3 54-129 142-150 169-188 194-202
+tabc 39 10-38 54-129 135-150 156-202
+tab 130 1 67-94 135-150 169-188 194-202
+tab 130 2 67-94 142-150 169-188 194-202
+tab 130 3 67-94 135-150 169-188 194-202
+tabc 130 10-38 54-129 142-150 156-202
+tab 151 1 67-94 142-150 156-202
+tab 151 2 67-94 142-150 169-188 194-202
+tab 151 3 67-94 142-150 156-202
+tabc 151 10-38 54-129 135-150 169-188 194-202
+doc *** H50 :t:\nSCHEDULED: <2026-12-06 Sun>\ntext\n** H14\ntext\n:properties:\n:VISIBILITY:\n:END:\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n
+open 11-44 51-132
+overview 11-44 51-132
+contents 11-44 51-132
+all 
+levels2 51-132
+startup-overview 11-44 51-132
+startup-content 11-44 51-132
+startup-showall 69-88 124-132
+startup-show2levels 51-132
+startup-show3levels 11-44 51-132
+startup-showeverything 
+tab 0 1 11-44 69-88 124-132
+tab 0 2 69-88 124-132
+tab 0 3 11-44 69-88 124-132
+tabc 0 51-132
+tab 45 1 51-132
+tab 45 2 69-88 124-132
+tab 45 3 51-132
+tabc 45 11-44 69-88 124-132
+doc * H23 :t:\n:PROPERTIES:\n:VISIBILITY: children\n:END:\n*** H41 :ARCHIVE:\n:PROPERTIES:\n:K: v\n:visibility: children\n:END:\n:LOG:\nl\n:END:\n** H98 :ARCHIVE:\n\n#+begin_src sh\necho\n#+end_src\n** H24 :t:\n:properties:\n:VISIBILITY: bogus\n:END:\ntext\n*** H73\n*** H44\n:properties:\n:VISIBILITY: children\n:END:\n:LOG:\nl\n:END:\n\n* H16\nSCHEDULED: <2026-12-06 Sun>\n:properties:\n:VISIBILITY: children\n:END:\n
+open 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+overview 9-303 309-378
+contents 9-50 68-129 146-177 188-231 247-303 309-378
+all 68-129 146-177
+levels2 9-129 146-177 188-303 309-378
+startup-overview 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+startup-content 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+startup-showall 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+startup-show2levels 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+startup-show3levels 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+startup-showeverything 
+tab 0 1 9-303 350-378
+tab 0 2 22-50 68-129 146-177 188-303 350-378
+tab 0 3 22-50 68-129 146-177 201-226 260-288 294-302 350-378
+tabc 0 9-303 350-378
+tab 51 1 22-50 68-129 201-226 260-288 294-302 350-378
+tab 51 2 22-50 68-129 201-226 260-288 294-302 350-378
+tab 51 3 22-50 68-129 201-226 260-288 294-302 350-378
+tabc 51 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+tab 130 1 22-50 81-115 121-129 146-177 201-226 260-288 294-302 350-378
+tab 130 2 22-50 81-115 121-129 146-177 201-226 260-288 294-302 350-378
+tab 130 3 22-50 81-115 121-129 146-177 201-226 260-288 294-302 350-378
+tabc 130 22-50 68-129 146-177 188-239 260-288 294-302 350-378
+tab 178 1 22-50 81-115 121-129 188-303 350-378
+tab 178 2 22-50 81-115 121-129 201-226 247-303 350-378
+tab 178 3 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tabc 178 22-50 68-129 146-177 188-303 350-378
+tab 232 1 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tab 232 2 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tab 232 3 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tabc 232 22-50 68-129 146-177 188-303 350-378
+tab 240 1 22-50 81-115 121-129 201-226 247-303 350-378
+tab 240 2 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tab 240 3 22-50 81-115 121-129 201-226 247-303 350-378
+tabc 240 22-50 68-129 146-177 188-239 247-303 350-378
+tab 304 1 22-50 81-115 121-129 201-226 260-288 294-302 309-378
+tab 304 2 22-50 81-115 121-129 201-226 260-288 294-302 350-378
+tab 304 3 22-50 81-115 121-129 201-226 260-288 294-302 309-378
+tabc 304 22-50 68-129 146-177 188-239 260-288 294-302 309-378
+doc #+STARTUP: showall\n* H80\n:PROPERTIES:\n:K: v\n:VISIBILITY: children\n:END:\n** H76\n:LOG:\nl\n:END:\n
+open 37-71 78-92
+overview 24-92
+contents 24-71 78-92
+all 
+levels2 24-71 78-92
+startup-overview 37-71 78-92
+startup-content 37-71 78-92
+startup-showall 37-71 78-92
+startup-show2levels 37-71 78-92
+startup-show3levels 37-71 78-92
+startup-showeverything 37-71 78-92
+tab 19 1 24-92
+tab 19 2 37-71 78-92
+tab 19 3 37-71 84-92
+tabc 19 24-92
+tab 72 1 37-71 78-92
+tab 72 2 37-71 84-92
+tab 72 3 37-71 78-92
+tabc 72 37-71 84-92
+doc #+STARTUP: overview\n*** H88 :t:\n:PROPERTIES:\n:VISIBILITY: children\n:END:\n*** H68\ntext\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+begin_src sh\necho\n#+end_src\n
+open 44-72 80-154
+overview 31-72 80-154
+contents 31-72 80-154
+all 
+levels2 
+startup-overview 44-72 80-154
+startup-content 44-72 80-154
+startup-showall 44-72 80-154
+startup-show2levels 44-72 80-154
+startup-show3levels 44-72 80-154
+startup-showeverything 44-72 80-154
+tab 20 1 31-72 98-124
+tab 20 2 44-72 98-124
+tab 20 3 31-72 98-124
+tabc 20 31-72 80-154
+tab 73 1 44-72 80-154
+tab 73 2 44-72 98-124
+tab 73 3 44-72 80-154
+tabc 73 44-72 98-124
+doc #+STARTUP: content\n*** H23\n:properties:\n:VISIBILITY:\n:END:\n** H8 :t:\ntext\n:properties:\n:visibility: children\n:END:\n:LOG:\nl\n:END:\ntext\n
+open 26-58 68-133
+overview 26-58 68-133
+contents 26-58 68-133
+all 
+levels2 68-133
+startup-overview 26-58 68-133
+startup-content 26-58 68-133
+startup-showall 26-58 68-133
+startup-show2levels 26-58 68-133
+startup-show3levels 26-58 68-133
+startup-showeverything 26-58 68-133
+tab 19 1 26-58 86-114 120-128
+tab 19 2 39-58 86-114 120-128
+tab 19 3 26-58 86-114 120-128
+tabc 19 39-58 68-133
+tab 59 1 39-58 68-133
+tab 59 2 39-58 86-114 120-128
+tab 59 3 39-58 68-133
+tabc 59 26-58 86-114 120-128
+doc * H96 :t:\nSCHEDULED: <2026-12-06 Sun>\ntext\n* H0\n:properties:\n:VISIBILITY: content\n:END:\n\n#+begin_src sh\necho\n#+end_src\n
+open 9-42 47-118
+overview 9-42 47-118
+contents 9-42 47-118
+all 
+levels2 9-42 47-118
+startup-overview 9-42 47-118
+startup-content 9-42 47-118
+startup-showall 47-118
+startup-show2levels 9-42 47-118
+startup-show3levels 9-42 47-118
+startup-showeverything 
+tab 0 1 9-42 60-87
+tab 0 2 60-87
+tab 0 3 9-42 60-87
+tabc 0 47-118
+tab 43 1 47-118
+tab 43 2 60-87
+tab 43 3 47-118
+tabc 43 9-42 60-87
+doc #+STARTUP: overview\n** H40\ntext\n:properties:\n:K: v\n:VISIBILITY: content\n:END:\n
+open 26-77
+overview 26-77
+contents 26-77
+all 
+levels2 26-77
+startup-overview 26-77
+startup-content 26-77
+startup-showall 26-77
+startup-show2levels 26-77
+startup-show3levels 26-77
+startup-showeverything 26-77
+tab 20 1 26-77
+tab 20 2 44-77
+tab 20 3 26-77
+tabc 20 44-77
+doc *** H93 :ARCHIVE:\n:PROPERTIES:\n:K: v\n:VISIBILITY: folded\n:END:\n\n*** H63 :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\ntext\n:LOG:\nl\n:END:\n* H73 :t:\n:properties:\n:K: v\n:VISIBILITY: content\n:END:\ntext\ntext\n
+open 17-63 81-139 149-205
+overview 17-63 81-139 149-205
+contents 17-63 81-139 149-205
+all 17-63 81-139
+levels2 149-205
+startup-overview 17-63 81-139 149-205
+startup-content 17-63 81-139 149-205
+startup-showall 17-63 81-139 149-205
+startup-show2levels 17-63 81-139 149-205
+startup-show3levels 17-63 81-139 149-205
+startup-showeverything 
+tab 0 1 17-63 94-120 131-139 162-195
+tab 0 2 17-63 94-120 131-139 162-195
+tab 0 3 17-63 94-120 131-139 162-195
+tabc 0 17-63 81-139 149-205
+tab 64 1 30-62 81-139 162-195
+tab 64 2 30-62 81-139 162-195
+tab 64 3 30-62 81-139 162-195
+tabc 64 17-63 81-139 149-205
+tab 140 1 30-62 94-120 131-139 149-205
+tab 140 2 30-62 94-120 131-139 162-195
+tab 140 3 30-62 94-120 131-139 149-205
+tabc 140 17-63 81-139 162-195
+doc #+STARTUP: show2levels\n** H86\n:properties:\n:VISIBILITY: showall\n:END:\n*** H78\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\ntext\n* H92\n:PROPERTIES:\n:VISIBILITY: children\n:END:\n\n\n*** H96\n:PROPERTIES:\n:VISIBILITY: content\n:END:\n*** H60\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n*** H70\ntext\n\n** H60\nSCHEDULED: <2026-12-06 Sun>\ntext\ntext\n
+open 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+overview 29-120 126-392
+contents 29-69 77-120 126-168 177-217 225-333 341-347 354-392
+all 
+levels2 29-120 126-347 354-392
+startup-overview 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+startup-content 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+startup-showall 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+startup-show2levels 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+startup-show3levels 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+startup-showeverything 42-69 77-120 139-167 177-217 266-289 325-333 341-347 354-392
+tab 23 1 29-120 139-167 190-217 266-289 325-333
+tab 23 2 42-69 77-120 139-167 190-217 266-289 325-333
+tab 23 3 42-69 90-115 139-167 190-217 266-289 325-333
+tabc 23 29-120 139-167 177-217 266-289 325-333 341-347 354-392
+tab 70 1 42-69 77-120 139-167 190-217 266-289 325-333
+tab 70 2 42-69 90-115 139-167 190-217 266-289 325-333
+tab 70 3 42-69 77-120 139-167 190-217 266-289 325-333
+tabc 70 42-69 90-115 139-167 177-217 266-289 325-333 341-347 354-392
+tab 121 1 42-69 90-115 126-392
+tab 121 2 42-69 90-115 139-167 177-217 225-333 341-347 354-392
+tab 121 3 42-69 90-115 139-167 190-217 266-289 325-333
+tabc 121 42-69 77-120 126-392
+tab 170 1 42-69 90-115 139-167 177-217 266-289 325-333
+tab 170 2 42-69 90-115 139-167 190-217 266-289 325-333
+tab 170 3 42-69 90-115 139-167 177-217 266-289 325-333
+tabc 170 42-69 77-120 139-167 190-217 266-289 325-333 341-347 354-392
+tab 218 1 42-69 90-115 139-167 190-217 225-333
+tab 218 2 42-69 90-115 139-167 190-217 266-289 325-333
+tab 218 3 42-69 90-115 139-167 190-217 225-333
+tabc 218 42-69 77-120 139-167 177-217 225-333 341-347 354-392
+tab 334 1 42-69 90-115 139-167 190-217 266-289 325-333 341-347
+tab 334 2 42-69 90-115 139-167 190-217 266-289 325-333
+tab 334 3 42-69 90-115 139-167 190-217 266-289 325-333 341-347
+tabc 334 42-69 77-120 139-167 177-217 266-289 325-333 354-392
+tab 348 1 42-69 90-115 139-167 190-217 266-289 325-333 354-392
+tab 348 2 42-69 90-115 139-167 190-217 266-289 325-333
+tab 348 3 42-69 90-115 139-167 190-217 266-289 325-333 354-392
+tabc 348 42-69 77-120 139-167 177-217 266-289 325-333 341-347
+doc #+STARTUP: fold\n** H89\n:properties:\n:K: v\n  :VISIBILITY:  content  \n:END:\n#+begin_src sh\necho\n#+end_src\ntext\n*** H98\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\ntext\n*** H72\n#+begin_src sh\necho\n#+end_src\n** H28\n:properties:\n  :VISIBILITY:  content  \n:END:\n* H53 :ARCHIVE:\n\n#+begin_src sh\necho\n#+end_src\n* H55 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: children\n:END:\n:LOG:\nl\n:END:\n
+open 22-108 116-166 174-204 211-256 272-303 319-402
+overview 22-204 211-256 272-303 319-402
+contents 22-108 116-166 174-204 211-256 272-303 319-402
+all 272-303 319-402
+levels2 22-204 211-256 272-303 319-402
+startup-overview 22-108 116-166 174-204 211-256 272-303 319-402
+startup-content 22-108 116-166 174-204 211-256 272-303 319-402
+startup-showall 22-108 116-166 174-204 211-256 272-303 319-402
+startup-show2levels 22-108 116-166 174-204 211-256 272-303 319-402
+startup-show3levels 22-108 116-166 174-204 211-256 272-303 319-402
+startup-showeverything 22-108 116-166 174-204 211-256 272-303 319-402
+tab 16 1 22-204 224-256 360-388 394-402
+tab 16 2 35-73 116-166 174-204 224-256 360-388 394-402
+tab 16 3 35-73 129-161 224-256 360-388 394-402
+tabc 16 22-204 211-256 272-303 319-402
+tab 109 1 35-73 116-166 224-256 360-388 394-402
+tab 109 2 35-73 129-161 224-256 360-388 394-402
+tab 109 3 35-73 116-166 224-256 360-388 394-402
+tabc 109 22-108 129-161 174-204 211-256 272-303 319-402
+tab 167 1 35-73 129-161 174-204 224-256 360-388 394-402
+tab 167 2 35-73 129-161 224-256 360-388 394-402
+tab 167 3 35-73 129-161 174-204 224-256 360-388 394-402
+tabc 167 22-108 116-166 211-256 272-303 319-402
+tab 205 1 35-73 129-161 211-256 360-388 394-402
+tab 205 2 35-73 129-161 224-256 360-388 394-402
+tab 205 3 35-73 129-161 211-256 360-388 394-402
+tabc 205 22-108 116-166 174-204 224-256 272-303 319-402
+tab 257 1 35-73 129-161 224-256 272-303 360-388 394-402
+tab 257 2 35-73 129-161 224-256 272-303 360-388 394-402
+tab 257 3 35-73 129-161 224-256 272-303 360-388 394-402
+tabc 257 22-108 116-166 174-204 211-256 272-303 319-402
+tab 304 1 35-73 129-161 224-256 319-402
+tab 304 2 35-73 129-161 224-256 319-402
+tab 304 3 35-73 129-161 224-256 319-402
+tabc 304 22-108 116-166 174-204 211-256 272-303 319-402
+doc ** H12 :t:\ntext\n\n
+open 10-15
+overview 10-15
+contents 10-15
+all 
+levels2 10-15
+startup-overview 10-15
+startup-content 10-15
+startup-showall 
+startup-show2levels 10-15
+startup-show3levels 10-15
+startup-showeverything 
+tab 0 1 10-15
+tab 0 2 
+tab 0 3 10-15
+tabc 0 
+doc * H59 :t:\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\n\n** H57 :t:\ntext\n:PROPERTIES:\n:VISIBILITY: bogus\n:END:\n:LOG:\nl\n:END:\n\n** H61\n:properties:\n:K: v\n  :VISIBILITY:  content  \n:END:\n#+begin_src sh\necho\n#+end_src\n** H8 :t:\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\n** H31 :t:\n
+open 9-55 66-124 131-212 222-267
+overview 9-278
+contents 9-55 66-124 131-212 222-267
+all 
+levels2 9-55 66-124 131-212 222-267
+startup-overview 9-55 66-124 131-212 222-267
+startup-content 9-55 66-124 131-212 222-267
+startup-showall 9-55 66-124 131-212 222-267
+startup-show2levels 9-55 66-124 131-212 222-267
+startup-show3levels 9-55 66-124 131-212 222-267
+startup-showeverything 
+tab 0 1 9-278
+tab 0 2 22-54 66-124 131-212 222-267
+tab 0 3 22-54 84-109 115-123 144-182 235-267
+tabc 0 9-278
+tab 56 1 22-54 66-124 144-182 235-267
+tab 56 2 22-54 84-109 115-123 144-182 235-267
+tab 56 3 22-54 66-124 144-182 235-267
+tabc 56 9-55 84-109 115-123 131-212 222-267
+tab 125 1 22-54 84-109 115-123 131-212 235-267
+tab 125 2 22-54 84-109 115-123 144-182 235-267
+tab 125 3 22-54 84-109 115-123 131-212 235-267
+tabc 125 9-55 66-124 144-182 222-267
+tab 213 1 22-54 84-109 115-123 144-182 222-267
+tab 213 2 22-54 84-109 115-123 144-182 235-267
+tab 213 3 22-54 84-109 115-123 144-182 222-267
+tabc 213 9-55 66-124 131-212 235-267
+tab 268 1 22-54 84-109 115-123 144-182 235-267
+tab 268 2 22-54 84-109 115-123 144-182 235-267
+tab 268 3 22-54 84-109 115-123 144-182 235-267
+tabc 268 9-55 66-124 131-212 222-267
+doc *** H78 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n** H80\n:PROPERTIES:\n:K: v\n:VISIBILITY: showall\n:END:\n#+begin_src sh\necho\n#+end_src\n#+begin_src sh\necho\n#+end_src\n** H46\n:PROPERTIES:\n:visibility: children\n:END:\n\n\n
+open 17-45 65-98 178-206
+overview 17-45 52-158 165-206
+contents 17-45 52-158 165-206
+all 17-45
+levels2 52-158 165-206
+startup-overview 17-45 65-98 178-206
+startup-content 17-45 65-98 178-206
+startup-showall 17-45 65-98 178-206
+startup-show2levels 17-45 65-98 178-206
+startup-show3levels 17-45 65-98 178-206
+startup-showeverything 
+tab 0 1 17-45 65-98 178-206
+tab 0 2 17-45 65-98 178-206
+tab 0 3 17-45 65-98 178-206
+tabc 0 17-45 65-98 178-206
+tab 46 1 52-158 178-206
+tab 46 2 65-98 178-206
+tab 46 3 52-158 178-206
+tabc 46 17-45 52-158 178-206
+tab 159 1 65-98 165-206
+tab 159 2 65-98 178-206
+tab 159 3 65-98 165-206
+tabc 159 17-45 65-98 165-206
+doc * H1\nSCHEDULED: <2026-12-06 Sun>\ntext\n** H85 :t:\n:PROPERTIES:\n:K: v\n:VISIBILITY: showall\n:END:\ntext\n\n* H40 :t:\n:PROPERTIES:\n  :VISIBILITY:  content  \n:END:\n
+open 4-37 61-94 110-155
+overview 4-100 110-155
+contents 4-37 48-100 110-155
+all 
+levels2 4-37 48-100 110-155
+startup-overview 4-38 61-94 110-155
+startup-content 4-37 61-94 110-155
+startup-showall 61-94 110-155
+startup-show2levels 4-37 61-94 110-155
+startup-show3levels 4-37 61-94 110-155
+startup-showeverything 
+tab 0 1 4-100 123-155
+tab 0 2 48-100 123-155
+tab 0 3 61-94 123-155
+tabc 0 4-100 110-155
+tab 38 1 48-100 123-155
+tab 38 2 61-94 123-155
+tab 38 3 48-100 123-155
+tabc 38 4-37 48-100 110-155
+tab 101 1 61-94 110-155
+tab 101 2 61-94 123-155
+tab 101 3 61-94 110-155
+tabc 101 4-37 61-94 123-155
+doc #+STARTUP: showall\n*** H91\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n*** H24\n:properties:\n:visibility: children\n:END:\ntext\n:LOG:\nl\n:END:\n*** H79\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n* H57\n:PROPERTIES:\n:visibility: children\n:END:\n\n\n* H38 :ARCHIVE:\n:PROPERTIES:\n:visibility: children\n:END:\n\ntext\n
+open 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+overview 26-134 142-202 210-274 280-322 339-386
+contents 26-134 142-202 210-274 280-322 339-386
+all 339-386
+levels2 280-322 339-386
+startup-overview 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+startup-content 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+startup-showall 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+startup-show2levels 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+startup-show3levels 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+startup-showeverything 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+tab 19 1 26-134 155-183 194-202 251-274 293-321 352-380
+tab 19 2 67-90 126-134 155-183 194-202 251-274 293-321 352-380
+tab 19 3 26-134 155-183 194-202 251-274 293-321 352-380
+tabc 19 26-134 155-183 194-202 251-274 293-321 339-386
+tab 135 1 67-90 126-134 142-202 251-274 293-321 352-380
+tab 135 2 67-90 126-134 155-183 194-202 251-274 293-321 352-380
+tab 135 3 67-90 126-134 142-202 251-274 293-321 352-380
+tabc 135 67-90 126-134 142-202 251-274 293-321 339-386
+tab 203 1 67-90 126-134 155-183 194-202 210-274 293-321 352-380
+tab 203 2 67-90 126-134 155-183 194-202 251-274 293-321 352-380
+tab 203 3 67-90 126-134 155-183 194-202 210-274 293-321 352-380
+tabc 203 67-90 126-134 155-183 194-202 210-274 293-321 339-386
+tab 275 1 67-90 126-134 155-183 194-202 251-274 280-322 352-380
+tab 275 2 67-90 126-134 155-183 194-202 251-274 293-321 352-380
+tab 275 3 67-90 126-134 155-183 194-202 251-274 280-322 352-380
+tabc 275 67-90 126-134 155-183 194-202 251-274 280-322 339-386
+tab 324 1 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+tab 324 2 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+tab 324 3 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+tabc 324 67-90 126-134 155-183 194-202 251-274 293-321 339-386
+doc #+STARTUP: show2levels\n* H70 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n*** H2\nSCHEDULED: <2026-12-06 Sun>\n*** H58 :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY:\n:END:\n*** H58\ntext\n#+begin_src sh\necho\n#+end_src\n* H31 :t:\n:PROPERTIES:\n:K: v\n:VISIBILITY: all\n:END:\n:LOG:\nl\n:END:\n** H50\n
+open 38-233 256-285 291-299
+overview 38-233 243-306
+contents 38-233 243-299
+all 38-233
+levels2 38-233 243-299
+startup-overview 38-233 256-285 291-299
+startup-content 38-233 256-285 291-299
+startup-showall 38-233 256-285 291-299
+startup-show2levels 38-233 256-285 291-299
+startup-show3levels 38-233 256-285 291-299
+startup-showeverything 38-233 256-285 291-299
+tab 23 1 38-233 256-285 291-299
+tab 23 2 38-233 256-285 291-299
+tab 23 3 38-233 256-285 291-299
+tabc 23 38-233 256-285 291-299
+tab 106 1 79-105 112-140 171-190 256-285 291-299
+tab 106 2 79-105 171-190 256-285 291-299
+tab 106 3 79-105 112-140 171-190 256-285 291-299
+tabc 106 38-105 158-190 198-233 256-285 291-299
+tab 141 1 79-105 158-190 256-285 291-299
+tab 141 2 79-105 158-190 256-285 291-299
+tab 141 3 79-105 158-190 256-285 291-299
+tabc 141 38-105 112-140 158-190 198-233 256-285 291-299
+tab 191 1 79-105 171-190 198-233 256-285 291-299
+tab 191 2 79-105 171-190 256-285 291-299
+tab 191 3 79-105 171-190 198-233 256-285 291-299
+tabc 191 38-105 112-140 158-190 256-285 291-299
+tab 234 1 79-105 171-190 243-306
+tab 234 2 79-105 171-190 256-285 291-299
+tab 234 3 79-105 171-190 256-285 291-299
+tabc 234 38-233 243-306
+tab 300 1 79-105 171-190 256-285 291-299
+tab 300 2 79-105 171-190 256-285 291-299
+tab 300 3 79-105 171-190 256-285 291-299
+tabc 300 38-233 256-285 291-299
+doc * H55 :t:\n** H78 :t:\n:properties:\n  :VISIBILITY:  content  \n:END:\ntext\n* H83 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:visibility: children\n:END:\n* H34 :ARCHIVE:\nSCHEDULED: <2026-12-06 Sun>\ntext\ntext\n
+open 20-70 86-155 171-209
+overview 9-70 86-155 171-209
+contents 20-70 86-155 171-209
+all 86-155 171-209
+levels2 20-70 86-155 171-209
+startup-overview 20-70 86-155 171-209
+startup-content 20-70 86-155 171-209
+startup-showall 20-70 86-155 171-209
+startup-show2levels 20-70 86-155 171-209
+startup-show3levels 20-70 86-155 171-209
+startup-showeverything 
+tab 0 1 9-70 127-155
+tab 0 2 20-70 127-155
+tab 0 3 33-65 127-155
+tabc 0 9-70 86-155 171-209
+tab 10 1 20-70 127-155
+tab 10 2 33-65 127-155
+tab 10 3 20-70 127-155
+tabc 10 33-65 86-155 171-209
+tab 71 1 33-65 86-155
+tab 71 2 33-65 86-155
+tab 71 3 33-65 86-155
+tabc 71 20-70 86-155 171-209
+tab 156 1 33-65 127-155 171-209
+tab 156 2 33-65 127-155 171-209
+tab 156 3 33-65 127-155 171-209
+tabc 156 20-70 86-155 171-209
+doc # c\n  :PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n
+open 18-44 48-54
+overview 18-44 48-53
+contents 18-44 48-53
+all 18-44
+levels2 18-44 48-53
+startup-overview 18-44 48-54
+startup-content 18-44 48-54
+startup-showall 
+startup-show2levels 18-44 48-54
+startup-show3levels 18-44 48-54
+startup-showeverything 
+tab 45 1 18-44 48-53
+tab 45 2 18-44
+tab 45 3 18-44 48-53
+tabc 45 18-44
+doc # c\n\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n
+open 17-43 47-52
+overview 17-43 47-52
+contents 17-43 47-52
+all 17-43
+levels2 17-43 47-52
+startup-overview 17-43 47-52
+startup-content 17-43 47-52
+startup-showall 17-43
+startup-show2levels 17-43 47-52
+startup-show3levels 17-43 47-52
+startup-showeverything 
+tab 44 1 17-43 47-52
+tab 44 2 17-43
+tab 44 3 17-43 47-52
+tabc 44 17-43
+doc \n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n
+open 13-39 43-48
+overview 13-39 43-48
+contents 13-39 43-48
+all 13-39
+levels2 13-39 43-48
+startup-overview 13-39 43-48
+startup-content 13-39 43-48
+startup-showall 13-39
+startup-show2levels 13-39 43-48
+startup-show3levels 13-39 43-48
+startup-showeverything 
+tab 40 1 13-39 43-48
+tab 40 2 13-39
+tab 40 3 13-39 43-48
+tabc 40 13-39
+doc * A\n\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nbody\n** B\n
+open 3-48
+overview 3-53
+contents 3-48
+all 
+levels2 3-48
+startup-overview 3-53
+startup-content 3-48
+startup-showall 17-43
+startup-show2levels 3-48
+startup-show3levels 3-48
+startup-showeverything 
+tab 0 1 3-53
+tab 0 2 17-43
+tab 0 3 17-43
+tabc 0 3-53
+tab 49 1 17-43
+tab 49 2 17-43
+tab 49 3 17-43
+tabc 49 3-48
+doc * A\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n** B\n
+open 3-83
+overview 3-83
+contents 3-78
+all 
+levels2 3-78
+startup-overview 3-83
+startup-content 3-83
+startup-showall 3-83
+startup-show2levels 3-83
+startup-show3levels 3-83
+startup-showeverything 
+tab 0 1 3-83
+tab 0 2 16-42 55-78
+tab 0 3 16-42 55-78
+tabc 0 16-42 55-78
+tab 79 1 16-42 55-78
+tab 79 2 16-42 55-78
+tab 79 3 16-42 55-78
+tabc 79 3-78
+doc * A\n:PROPERTIES:\n:VISIBILITY: folded\n:VISIBILITY: all\n:END:\nbody\n** B\n
+open 16-59
+overview 3-69
+contents 3-64
+all 
+levels2 3-64
+startup-overview 16-59
+startup-content 16-59
+startup-showall 16-59
+startup-show2levels 16-59
+startup-show3levels 16-59
+startup-showeverything 
+tab 0 1 3-69
+tab 0 2 16-59
+tab 0 3 16-59
+tabc 0 3-69
+tab 65 1 16-59
+tab 65 2 16-59
+tab 65 3 16-59
+tabc 65 16-59

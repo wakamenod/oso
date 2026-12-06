@@ -307,12 +307,14 @@ fn the_outline_has_headings_src_blocks_and_drawers() {
                 level: 1,
                 archived: false,
                 separator: None,
+                visibility: None,
             },
             Headline {
                 line: at("** Two")..at("** Two") + 6,
                 level: 2,
                 archived: false,
                 separator: None,
+                visibility: None,
             },
         ]
     );
@@ -431,5 +433,33 @@ fn the_outline_has_every_block_in_order() {
     assert_eq!(
         outline.blocks[2].fold(),
         at("#+begin_example") + 15..at("#+end_example") + 13
+    );
+}
+
+#[test]
+fn the_outline_reads_visibility_only_in_a_headings_own_property_drawer() {
+    let text = ":PROPERTIES:\n:VISIBILITY: folded\n:END:\n\
+                * A\n:properties:\n  :visibility:  children  \n:END:\n\
+                * B\nSCHEDULED: <2026-12-06 Sun>\n:PROPERTIES:\n:VISIBILITY: content\n:END:\n\
+                * C\nbody\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n\
+                * D\n:PROPERTIES:\n:VISIBILITY+: all\n:VISIBILITY:\n:END:\n\
+                * E\n:LOG:\n:VISIBILITY: all\n:END:\n";
+    let outline = Outline::new(&Rope::from(text));
+    let values: Vec<Option<&str>> = outline
+        .headings
+        .iter()
+        .map(|heading| heading.visibility.clone().map(|value| &text[value]))
+        .collect();
+    assert_eq!(
+        values,
+        [Some("children"), Some("content"), None, None, None]
+    );
+    assert_eq!(outline.top_visibility, Some(13));
+    assert_eq!(
+        Outline::new(&Rope::from(
+            "intro\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n"
+        ))
+        .top_visibility,
+        None
     );
 }

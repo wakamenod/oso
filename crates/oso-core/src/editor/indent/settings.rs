@@ -113,13 +113,15 @@ impl Editor {
     }
 
     /// Sets the mode of the buffer `id`, and gives it the mode's indentation under what
-    /// EditorConfig gave it. Returns false if its mode cannot change, as an internal buffer's.
+    /// EditorConfig gave it; Org mode folds it as Org opens a buffer, as Emacs's `org-mode`
+    /// does (ADR 0228). Returns false if its mode cannot change, as an internal buffer's.
     pub fn set_buffer_mode(&mut self, id: BufferId, mode: Mode) -> bool {
         let set = self
             .buffer_mut(id)
             .is_some_and(|buffer| buffer.set_mode(mode));
         if set {
             self.give_mode_indent(id);
+            self.org_opened(id);
         }
         set
     }

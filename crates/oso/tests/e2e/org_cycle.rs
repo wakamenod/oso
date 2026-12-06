@@ -1,6 +1,7 @@
-//! Org's visibility keys through a running instance (ADR 0228, step 10): `TAB` on a heading
-//! folds its subtree behind ` ▼`, shows its children, then all of it; `TAB` on a drawer's line
-//! folds it, and it stays folded as `S-TAB` cycles the buffer from the overview.
+//! Org's visibility through a running instance (ADR 0228, step 10): an Org file opens in
+//! Org's content view, and `revert-buffer` folds it so again; `TAB` on a heading folds its
+//! subtree behind ` ▼`, shows its children, then all of it; `TAB` on a drawer's line folds it,
+//! and it stays folded as `S-TAB` cycles the buffer from the overview.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -24,8 +25,14 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     let file = scratch.write("notes.org", TEXT.as_bytes());
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
+    // Opened as Org opens a file: the headings, each body folded.
+    let contents = json!(["* A ▼", "** A1 ▼", "* B ▼", ""]);
+    app.wait_for("the content view", |state| rows(state) == contents);
+    app.send_keys("C-u C-u C-u TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "Entire buffer visible, including drawers");
     assert_eq!(
-        rows(&app.state()),
+        rows(&state),
         json!([
             "* A", ":LOG:", "l", ":END:", "body", "** A1", "x", "* B", "b", ""
         ])
@@ -79,4 +86,8 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     let state = app.state();
     assert_eq!(state["echo"], "SHOW ALL");
     assert_eq!(rows(&state), drawer);
+
+    // A revert runs Org's opening again.
+    app.run_command("revert-buffer", None).unwrap();
+    app.wait_for("the content view again", |state| rows(state) == contents);
 }

@@ -123,14 +123,20 @@ impl Editor {
     }
 
     /// Puts in the text of `id`'s file read again as [`Editor::reload`] does, over unsaved edits
-    /// too, as a person asked with [`Editor::request_revert`]. The edits are one undo away.
+    /// too, as a person asked with [`Editor::request_revert`]. The edits are one undo away. An
+    /// Org buffer is then folded as Org opens it, the same text too, as `revert-buffer` runs
+    /// Org mode again (ADR 0228); a reload keeps its folds, as `auto-revert-mode` does.
     pub fn revert(
         &mut self,
         id: BufferId,
         reloaded: Reloaded,
         read_from: ContentId,
     ) -> (ReloadOutcome, Leftover) {
-        self.put_reload_in(id, reloaded, read_from, true)
+        let reverted = self.put_reload_in(id, reloaded, read_from, true);
+        if matches!(reverted.0, ReloadOutcome::Reloaded | ReloadOutcome::Same) {
+            self.org_opened(id);
+        }
+        reverted
     }
 
     /// Asks the host to read the selected window's buffer again from its file, discarding its

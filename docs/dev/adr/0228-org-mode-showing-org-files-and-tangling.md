@@ -797,7 +797,7 @@ Planned through the orchestrator and approved (2026-12-06), as it fills in the a
 
 Step 10 comes as six pull requests: 10a the pieces below, with no visible change; 10b
 `org-cycle` and `org-shifttab` with the ` ▼` placeholder; 10c visibility at open and after a
-reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits`; 10f `TAB`
+revert; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits`; 10f `TAB`
 on a plain list item.
 
 - **Matched against Emacs, case by case.** `org/visibility/corpus.el` prints what Org 9.8.10
@@ -835,7 +835,7 @@ on a plain list item.
 - **`#+STARTUP`:** `overview`, `content`, `showall`, `show2levels` to `show5levels`,
   `showeverything`, `fold`, `nofold`, `hideblocks`, `nohideblocks`, `hidedrawers` and
   `nohidedrawers`, later words over earlier ones; others are passed over. `:VISIBILITY:`
-  properties come with 10c.
+  properties came with 10c.
 - **A batch refold.** `DisplayMap::refold(range, keep, folds, placeholder)`, and
   `Editor::refold` over a buffer with one splice for its windows: every fold inside `range`, at
   any depth, goes unless `keep` keeps it, and `folds` come, nested with those that stay, as
@@ -863,8 +863,8 @@ on a plain list item.
   shows (10a); on the first or last line of a block or a drawer, that one folds or shows, and a
   cursor its fold hides goes to its first line's start; elsewhere `indent-for-tab-command`, as
   `org-cycle-emulate-tab` is `t`, or in a read-only buffer the heading above. `C-u` cycles the
-  buffer, `C-u C-u` gives the view at open (`content` unless `#+STARTUP` says; `:VISIBILITY:`
-  comes with 10c), `C-u C-u C-u` shows everything, drawers too, and `M-N` shows all of the
+  buffer, `C-u C-u` gives the view at open (`content` unless `#+STARTUP` says, and the
+  `:VISIBILITY:` properties since 10c), `C-u C-u C-u` shows everything, drawers too, and `M-N` shows all of the
   subtree N levels up, refusing at the top as `outline-up-heading` does.
 - **`org-shifttab`:** OVERVIEW, CONTENTS and SHOW ALL, from the overview unless `S-TAB` ran just
   before; `C-u N S-TAB` shows N levels and the cycle goes on from the overview; `C-u S-TAB`
@@ -890,6 +890,44 @@ on a plain list item.
 - **Public items** beyond the list above: `editor::{OrgCall, OrgCommand, OrgDone, OrgPrefix,
   OrgOutlineRequest, ORG_OUTLINE_LIMIT}`; `Editor::org_visibility`, `take_org_outline_requests`
   and `org_outline_read`; `org::cycle`'s `open_archived`; `Cycled::children_skipped`.
+
+#### Step 10c as built: the view at open, and `:VISIBILITY:`
+
+- **When:** an Org buffer is folded as Org opens a file once its file is all in, after
+  `revert-buffer`, the same text too, and when its mode is set to Org
+  (`Editor::set_buffer_mode`), as each runs Org mode in Emacs; oso has no `org-mode` command
+  yet (left, below). Its folds start over: those it had go, and its
+  cycles start again. A file changed on disk and read again keeps its folds, as
+  `auto-revert-mode` keeps the mode and runs no Org startup. Probed in `emacs -Q --batch`. A restart's carried buffers keep theirs.
+- **What:** `content` unless `#+STARTUP` says otherwise, then each heading's `:VISIBILITY:` in
+  buffer order, after the global view and the blocks and before the archived subtrees, the
+  drawers and the blank lines: the property folds its subtree, then `children` shows the entry
+  and the children's lines, `content` the subtree's headings, `all` and `showall` all of it;
+  any other value leaves it folded. Opening says nothing.
+- **Which properties count,** as Org's `org-at-property-p`: only in a heading's own property
+  drawer, right after its line or its planning line (`SCHEDULED:`, `DEADLINE:`, `CLOSED:`) with
+  no blank line between, key in any case, the value trimmed; a drawer after body text or a
+  blank line, `:VISIBILITY+:` and an empty value do not. The outline's one pass reads them (`Headline::visibility`).
+- **A `:VISIBILITY:` before the first heading,** in the document's property drawer, which
+  only comment lines may come before, no blank line, makes Org
+  stop opening with `Before first headline at position N in buffer NAME`: the global view and
+  the blocks are made, nothing after. oso does the same and says the same error, at open and
+  on `C-u C-u TAB` (`Outline::top_visibility`).
+- **Matched against Emacs:** the corpus gains ten written documents and 40 generated ones with
+  properties in their own drawer and elsewhere, planning lines, blank lines, lower-case keys,
+  padded, unknown and empty values, two drawers and an archived heading; the earlier 65
+  documents and their cases are unchanged. 2,851 cases; 210 of them differ without the
+  properties' step.
+- **A large buffer:** above `ORG_OUTLINE_LIMIT` the host reads the outline on its
+  `oso-org-outline` thread (`OrgCommand::Startup`), one opening asked at a time per buffer; on
+  changed text it asks once more, wherever the cursor is, and then gives up as 10b does. Up to
+  the limit, the outline is read on the UI thread, 1.5 ms at most (10a).
+- **Checks that read rows:** the Org typing benchmark and the Org highlighting flow open their
+  synthetic files with `#+STARTUP: showeverything`, so they measure and read what they did.
+- **Left:** an `org-mode` command, as Emacs's `M-x org-mode`, comes as its own small change
+  after step 10; through `Editor::set_buffer_mode` it folds the buffer as Org opens it.
+- **Public items** beyond the list above: `Editor::org_opened`, `OrgCommand::Startup`,
+  `Headline::visibility` and `Outline::top_visibility`.
 
 ### Steps
 

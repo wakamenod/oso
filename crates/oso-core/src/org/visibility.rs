@@ -110,6 +110,12 @@ impl Startup {
                 doc.other
                     .hide_all(outline.blocks.iter().map(Container::fold).collect());
             }
+            if outline.top_visibility.is_some() {
+                // Org refuses the document's own `:VISIBILITY:` with an error, which ends
+                // its opening here.
+                return doc.folds();
+            }
+            doc.visibility_properties();
             doc.hide_archived(0..doc.len);
             if self.hide_drawers {
                 doc.hide_drawers(0..doc.len);
@@ -390,6 +396,54 @@ impl<'a> Doc<'a> {
             if level > 0 && heading.level > level {
                 continue;
             }
+            folds.push(heading.line.end..last);
+            last = heading.line.start.saturating_sub(1);
+        }
+        self.hide_spans(folds);
+    }
+
+    /// `org-cycle-set-visibility-according-to-property`: each heading with a `:VISIBILITY:`
+    /// value, in order, folds its subtree, then shows its children (`children`), its headings
+    /// (`content`) or all of it (`all`, `showall`); any other value leaves it folded.
+    fn visibility_properties(&mut self) {
+        for index in 0..self.outline.headings.len() {
+            let Some(value) = self.outline.headings[index].visibility.clone() else {
+                continue;
+            };
+            let value: String = self.rope.chunks_in_range(value).collect();
+            let line = self.line(index);
+            let end = self.subtree_fold_end(index);
+            self.hide(line.end..end);
+            match value.as_str() {
+                "children" => {
+                    let mut lines = vec![cycle::entry(self, index)];
+                    cycle::children_lines(self, index, &mut lines);
+                    self.show_all(lines);
+                }
+                "content" => self.content_of(index),
+                "all" | "showall" => self.show(line.start..self.subtree_end(index)),
+                _ => {}
+            }
+        }
+    }
+
+    /// The headings of heading `index`'s subtree, with their bodies folded, as `org-cycle-content`
+    /// shows them in the subtree narrowed to.
+    fn content_of(&mut self, index: usize) {
+        let line = self.line(index);
+        let end = self.subtree_fold_end(index);
+        self.show(line.start.saturating_sub(1)..line.end);
+        self.show(line.start..end);
+        let mut folds = Vec::new();
+        let mut last = end;
+        let below = self.subtree_end(index);
+        for heading in self.outline.headings[index..]
+            .iter()
+            .take_while(|heading| heading.line.start < below)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+        {
             folds.push(heading.line.end..last);
             last = heading.line.start.saturating_sub(1);
         }

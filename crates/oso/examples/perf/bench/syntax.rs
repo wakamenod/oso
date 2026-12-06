@@ -162,6 +162,9 @@ pub(super) fn highlighted_org_typing(
         TempDir::new("org").map_err(|e| format!("cannot create a temporary directory: {e}"))?;
     let path = dir.file("big.org");
     let mut text = String::with_capacity(BYTES + ORG.len());
+    // Opened with everything shown, as before Org's folds at open (ADR 0228, step 10c), so
+    // that the numbers stay comparable.
+    text.push_str("#+STARTUP: showeverything\n");
     while text.len() < BYTES {
         text.push_str(ORG);
     }

@@ -8,7 +8,8 @@
 ;;   HOME=$PWD emacs -Q --batch -l corpus.el > corpus.txt
 ;;
 ;; Lines: `doc TEXT' (line breaks written `\n'), then for it
-;; - `open': opened, with `org-startup-folded' set to `content' and its `#+STARTUP' words;
+;; - `open': opened, with `org-startup-folded' set to `content', its `#+STARTUP' words and its
+;;   `:VISIBILITY:' properties;
 ;; - `overview', `contents', `all': `S-TAB' once, twice and three times from all shown;
 ;; - `levels2': `C-u 2 S-TAB' (`org-shifttab' with 2) from all shown;
 ;; - `startup-WORD': opened with `org-startup-folded' set to WORD, its `#+STARTUP' words first;
@@ -58,6 +59,45 @@
     (let ((text (apply #'concat (nreverse parts))))
       (if (zerop (random 4)) (substring text 0 -1) text))))
 
+(defun corpus-random-visibility-doc ()
+  "A random Org document whose headings may have `:VISIBILITY:' properties, in their own
+property drawer or elsewhere."
+  (let ((parts nil) (n (+ 1 (random 7))))
+    (when (zerop (random 3))
+      (push (concat "#+STARTUP: "
+                    (nth (random 5) '("overview" "content" "showall" "show2levels" "fold"))
+                    "\n")
+            parts))
+    (dotimes (_ n)
+      (push (concat (make-string (1+ (random 3)) ?*) " H" (number-to-string (random 100))
+                    (nth (random 5) '("" "" "" " :t:" " :ARCHIVE:"))
+                    "\n")
+            parts)
+      (when (zerop (random 4)) (push "SCHEDULED: <2026-12-06 Sun>\n" parts))
+      (when (zerop (random 5)) (push "text\n" parts))
+      (when (> (random 3) 0)
+        (push (concat (nth (random 3) '(":PROPERTIES:\n" ":PROPERTIES:\n" ":properties:\n"))
+                      (if (zerop (random 3)) ":K: v\n" "")
+                      (nth (random 9) '(":VISIBILITY: folded\n" ":VISIBILITY: children\n"
+                                        ":VISIBILITY: content\n" ":VISIBILITY: all\n"
+                                        ":VISIBILITY: showall\n" ":visibility: children\n"
+                                        "  :VISIBILITY:  content  \n" ":VISIBILITY: bogus\n"
+                                        ":VISIBILITY:\n"))
+                      ":END:\n")
+              parts))
+      (dotimes (_ (random 3))
+        (push (pcase (random 5)
+                (0 ":LOG:\nl\n:END:\n")
+                (1 "#+begin_src sh\necho\n#+end_src\n")
+                (2 "\n")
+                (_ "text\n"))
+              parts)))
+    (apply #'concat (nreverse parts))))
+
+(defmacro corpus-try (&rest body)
+  "BODY, past an error such as Org's for a `:VISIBILITY:' before the first heading."
+  `(condition-case nil (progn ,@body) (error nil)))
+
 (defun corpus-fresh (text)
   "A new buffer holding TEXT, so that no local variable of an earlier case is left."
   (when (get-buffer "corpus") (kill-buffer "corpus"))
@@ -67,7 +107,7 @@
 (defun corpus-shown (text)
   "A new Org buffer holding TEXT, all of it shown."
   (corpus-fresh text)
-  (let ((org-startup-folded nil)) (org-mode))
+  (let ((org-startup-folded nil)) (corpus-try (org-mode)))
   (org-fold-show-all)
   (goto-char (point-min)))
 
@@ -88,10 +128,21 @@
                         "intro\n:PROPERTIES:\n:K: v\n:END:\n* A\n"
                         "* A\n\n\n\n"
                         "* A\n  \n\t\n** B\n")
-                      (let (docs) (dotimes (_ 60) (push (corpus-random-doc) docs)) docs)))
+                      (let (docs) (dotimes (_ 60) (push (corpus-random-doc) docs)) docs)
+                      '(":PROPERTIES:\n:VISIBILITY: folded\n:END:\n#+STARTUP: hideblocks\n* A\n#+begin_src sh\necho\n#+end_src\n:LOG:\nl\n:END:\n"
+                        "* A\nbody\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* B\n"
+                        "* A\n:PROPERTIES:\n:VISIBILITY+: folded\n:END:\nbody\n"
+                        "* A :ARCHIVE:\n:PROPERTIES:\n:VISIBILITY: all\n:END:\nbody\n** B\nx\n")
+                      (let (docs) (dotimes (_ 40) (push (corpus-random-visibility-doc) docs)) docs)
+                      '("# c\n  :PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n"
+                        "# c\n\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n"
+                        "\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\nbody\n"
+                        "* A\n\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\nbody\n** B\n"
+                        "* A\n:PROPERTIES:\n:VISIBILITY: folded\n:END:\n:PROPERTIES:\n:VISIBILITY: all\n:END:\n** B\n"
+                        "* A\n:PROPERTIES:\n:VISIBILITY: folded\n:VISIBILITY: all\n:END:\nbody\n** B\n")))
   (princ (format "doc %s\n" (replace-regexp-in-string "\n" "\\\\n" text)))
   (corpus-fresh text)
-  (let ((org-startup-folded 'content)) (org-mode))
+  (let ((org-startup-folded 'content)) (corpus-try (org-mode)))
   (corpus-print "open")
   (corpus-shown text) (corpus-global-cycle 1) (corpus-print "overview")
   (corpus-global-cycle 2) (corpus-print "contents")
@@ -101,7 +152,7 @@
     (corpus-shown text)
     (let ((org-startup-folded word))
       (org-set-regexps-and-options)
-      (org-cycle-set-startup-visibility))
+      (corpus-try (org-cycle-set-startup-visibility)))
     (corpus-print (format "startup-%s" word)))
   (corpus-shown text)
   (while (re-search-forward "^\\*+ " nil t)
@@ -113,7 +164,7 @@
           (org-cycle))
         (corpus-print (format "tab %d %d" (1- heading) (1+ i))))
       (corpus-fresh text)
-      (let ((org-startup-folded 'content)) (org-mode))
+      (let ((org-startup-folded 'content)) (corpus-try (org-mode)))
       (goto-char heading)
       (let ((last-command 'other) (this-command 'org-cycle)) (org-cycle))
       (corpus-print (format "tabc %d" (1- heading)))

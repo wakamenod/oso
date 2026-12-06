@@ -50,9 +50,10 @@ fn a_rust_file_is_drawn_in_colour_while_font_lock_is_on() {
 }
 
 /// A synthetic Org file: a title, a heading with a drawer, markup and a src block, whose
-/// comment only its grammar finds.
-const ORG: &str = "#+title: Notes\n* Inbox :work:\n:PROPERTIES:\n:ID: 42\n:END:\n\
-                   ** TODO Read *this* /now/\n#+begin_src sh\necho hi # c\n#+end_src\n";
+/// comment only its grammar finds. It opens with everything shown, as it is read by row.
+const ORG: &str = "#+title: Notes\n#+STARTUP: showeverything\n* Inbox :work:\n:PROPERTIES:\n\
+                   :ID: 42\n:END:\n** TODO Read *this* /now/\n#+begin_src sh\necho hi # c\n\
+                   #+end_src\n";
 
 /// An `.org` file opens in Org's mode and is highlighted by Org's own engine, which has no
 /// tree-sitter grammar (ADR 0228, step 3), its src block by its language's (step 4); on macOS,

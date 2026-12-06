@@ -1,13 +1,18 @@
-//! A document's outline, for [`Outline`]: its headings, its blocks, its src blocks with their
-//! language, its drawers and its `#+STARTUP` words, from one pass of the line parser.
+//! A document's outline, for [`Outline`]: its headings with their `:VISIBILITY:`, its blocks,
+//! its src blocks with their language, its drawers and its `#+STARTUP` words, from one pass of
+//! the line parser.
 //!
 //! Must not depend on: `buffer`, `syntax` or `display_map`.
 
 use std::ops::Range;
 
+use properties::Properties;
+
 use super::Element;
 use super::parse::Parse;
 use crate::rope::Rope;
+
+mod properties;
 
 /// A heading in an [`Outline`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +27,9 @@ pub struct Headline {
     /// With two blank lines or more right before it, the one before the last, without its line
     /// break: where `org-cycle-separator-lines` shows a blank line from.
     pub(crate) separator: Option<Range<usize>>,
+    /// The value of the `:VISIBILITY:` property in its own property drawer, the last if there
+    /// are several, which sets how its subtree opens (`folded`, `children`, `content`, `all`).
+    pub visibility: Option<Range<usize>>,
 }
 
 /// A block or a drawer in an [`Outline`]: lines that an opening line and a closing line hold.
@@ -71,6 +79,9 @@ pub struct Outline {
     pub drawers: Vec<Container>,
     /// What each `#+STARTUP:` line says after its colon, in order.
     pub startup: Vec<Range<usize>>,
+    /// Where the line of a `:VISIBILITY:` property starts in the property drawer at the top of
+    /// the document, before any heading, which Org refuses as it opens the file.
+    pub top_visibility: Option<usize>,
 }
 
 impl Outline {
@@ -91,8 +102,10 @@ impl Outline {
         let mut blank: [Option<Range<usize>>; 2] = [None, None];
         // The blocks open around the line read, as indices in `outline.blocks`.
         let mut open_blocks: Vec<usize> = Vec::new();
+        let mut properties = Properties::default();
         while let Some((range, element)) = parse.next() {
             let separator = note_blank(&mut blank, parse.text(), &range);
+            let (seen, at) = (element.clone(), range.clone());
             match element {
                 Element::Heading { level, tags, .. } => {
                     let archived = tags.is_some_and(|tags| {
@@ -104,6 +117,7 @@ impl Outline {
                         level,
                         archived,
                         separator,
+                        visibility: None,
                     });
                 }
                 Element::Keyword => {
@@ -153,6 +167,7 @@ impl Outline {
                 }
                 _ => {}
             }
+            properties.line(&mut outline, &at, &seen, parse.text());
         }
         // A block that nothing closed, which the parser does not open, is no block.
         outline
