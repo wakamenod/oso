@@ -14,4 +14,5 @@ pub const LISTING: &[&[(&str, &str)]] = &[
     crate::commands::dired::KEYS,
     crate::commands::dired::MARK_KEYS,
     crate::commands::dired::OPERATION_KEYS,
+    crate::commands::dired::NAME_KEYS,
 ];

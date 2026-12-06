@@ -18,10 +18,13 @@ pub enum ReadOnly {
     Terminal,
     /// A web page's buffer, whose text is what oso says of the page (ADR 0206).
     Page,
+    /// Outside the parts that take typing: a listing's names while they are edited (ADR 0134).
+    Field,
 }
 
 impl ReadOnly {
-    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"` or `"page"`.
+    /// `"loading"`, `"invalid-utf8"`, `"binary"`, `"internal"`, `"terminal"`, `"page"` or
+    /// `"field"`.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Loading => "loading",
@@ -30,6 +33,7 @@ impl ReadOnly {
             Self::Internal => "internal",
             Self::Terminal => "terminal",
             Self::Page => "page",
+            Self::Field => "field",
         }
     }
 }

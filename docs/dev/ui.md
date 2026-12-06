@@ -653,6 +653,12 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
   point on the name it was on.
+- `C-x C-q` edits the names in place, as wdired: only the names take typing, and a mark, a
+  detail, a link's target or a line break says `Text is read-only`. `C-n`/`C-p` go to the next
+  and previous name, undo takes back what was typed, and `C-c C-k` or `C-c ESC` gives every
+  name back (`Changes aborted`); `C-x C-q` again ends it when no name changed. `.`, `..` and a
+  name shown escaped stay as they are. Meanwhile the listing is not listed again, and is once
+  the editing ends. Renaming with `C-c C-c` comes in the next step.
 - `m` marks the row at point and moves down, `u` unmarks and moves down, `DEL` moves up and
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's

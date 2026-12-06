@@ -200,8 +200,18 @@ pub const KEYS: &[(&str, &str)] = &[
     ("-", "negative-argument"),
 ];
 
-/// The listing buffer the selected window shows, or why the command means nothing here.
+/// The listing buffer the selected window shows, or why the command means nothing here: no
+/// listing, or one whose names are being edited, which only the editing's own keys act on.
 pub(super) fn listing(ctx: &Ctx<'_>) -> Result<oso_core::buffer::BufferId, CommandError> {
+    let buffer = any_listing(ctx)?;
+    if ctx.editor.listing_names_editing(buffer) {
+        return Err(CommandError::new(names::EDITING));
+    }
+    Ok(buffer)
+}
+
+/// The listing buffer the selected window shows, its names being edited or not.
+pub(super) fn any_listing(ctx: &Ctx<'_>) -> Result<oso_core::buffer::BufferId, CommandError> {
     let (window, buffer) = ctx.editor.current();
     if buffer.mode() != Mode::Directory || ctx.editor.listing(window.buffer()).is_none() {
         return Err(CommandError::new("Not in a directory listing"));
@@ -324,7 +334,7 @@ fn goto_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 
 /// Moves every cursor `n` rows, to the start of the row's name, staying on the rows.
 pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError> {
-    let buffer = listing(ctx)?;
+    let buffer = any_listing(ctx)?;
     let Some(record) = ctx.editor.listing(buffer).cloned() else {
         return Ok(());
     };
@@ -349,13 +359,14 @@ pub(super) fn move_rows(ctx: &mut Ctx<'_>, n: isize) -> Result<(), CommandError>
 }
 
 fn next_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    listing(ctx)?;
+    // To the name, its editing too, as wdired's `wdired-next-line`.
+    any_listing(ctx)?;
     super::mark::shift_select(ctx);
     move_rows(ctx, args.count())
 }
 
 fn previous_line(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    listing(ctx)?;
+    any_listing(ctx)?;
     super::mark::shift_select(ctx);
     move_rows(ctx, args.count().saturating_neg())
 }
@@ -439,9 +450,11 @@ pub(crate) fn prompt_text(editor: &Editor, name: &str) -> Option<String> {
 }
 
 mod marks;
+mod names;
 mod ops;
 
 pub use marks::{COMMANDS as MARK_COMMANDS, KEYS as MARK_KEYS};
+pub use names::{COMMANDS as NAME_COMMANDS, EDITING_KEYS, KEYS as NAME_KEYS};
 pub use ops::{COMMANDS as OPERATION_COMMANDS, KEYS as OPERATION_KEYS};
 
 #[cfg(test)]

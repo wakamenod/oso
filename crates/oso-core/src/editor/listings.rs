@@ -29,8 +29,10 @@ use crate::syntax::Highlights;
 use crate::window::WindowId;
 
 mod marks;
+mod names;
 
 pub use marks::{RowMark, RowState};
+pub use names::NameField;
 
 /// How a listing orders its rows, as far as the core tells: by name or by date. The host may
 /// order by more, as its switches ask, and words the modeline for it (`Listing::note`).
@@ -163,6 +165,13 @@ pub enum ListingRequest {
     /// Order the rows as the `ls` switches `switches` ask (`C-u s`); the host refuses the
     /// switches it does not honour.
     SetSwitches { buffer: BufferId, switches: String },
+    /// Make the names the only text that takes typing (`C-x C-q`), those the host says may
+    /// change.
+    EditNames { buffer: BufferId },
+    /// Give every edited name its text back and end the editing (`C-c C-k`).
+    AbortNames { buffer: BufferId },
+    /// End the editing of names none of which changed (`C-x C-q` again).
+    LeaveNames { buffer: BufferId },
     /// Mark the rows at `lines`, or unmark them (`m`, `u`, `DEL`).
     Mark {
         buffer: BufferId,
@@ -454,7 +463,10 @@ impl Editor {
             lines,
         } = shown;
         let verdict = secret::judge(Some(&record.directory), resolved.as_deref());
-        let Some(buffer) = self.buffer_mut(id).filter(|buffer| is_listing(buffer)) else {
+        // One whose names are being edited keeps what the person typed (`names`).
+        let Some(buffer) =
+            (self.buffer_mut(id)).filter(|buffer| is_listing(buffer) && !buffer.has_fields())
+        else {
             return Some(highlights);
         };
         // Taken first, as the load would drop them here, on the UI thread.

@@ -57,7 +57,10 @@ impl Editor {
         let Some(record) = self.listings.records.get(&id).cloned() else {
             return;
         };
-        let Some(buffer) = self.buffer(id).filter(|buffer| is_listing(buffer)) else {
+        // A mark waits while the names are being edited, as the host's text does.
+        let Some(buffer) =
+            (self.buffer(id)).filter(|buffer| is_listing(buffer) && !buffer.has_fields())
+        else {
             return;
         };
         let text = buffer.text();

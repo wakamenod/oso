@@ -31,8 +31,9 @@ pub(super) struct Modes {
     sessions: Keymap,
     /// A review buffer's own keys, above the global ones (ADR 0122).
     review: Keymap,
-    /// A directory listing's own keys, above the global ones (ADR 0134).
-    dired: Keymap,
+    /// A directory listing's own keys, above the global ones (ADR 0134), and those while its
+    /// names are being edited.
+    dired: [Keymap; 2],
     /// `*lsp-rename*`'s own keys, above the global ones (ADR 0138, step 14).
     rename_preview: Keymap,
     /// A git status's own keys, above the global ones (ADR 0127).
@@ -100,7 +101,7 @@ impl Modes {
             worktrees: bindings::worktree_keymaps(registry),
             sessions: bindings::sessions_keymap(registry),
             review: bindings::review_keymap(registry),
-            dired: bindings::dired_keymap(registry),
+            dired: bindings::dired_keymaps(registry),
             rename_preview: bindings::rename_preview_keymap(registry),
             git: bindings::git_status_keymap(registry),
             git_commit: bindings::git_commit_keymap(registry),
@@ -135,7 +136,11 @@ impl Modes {
 
     /// Every major mode's keymap. Each field is named here, so that a keymap added to the
     /// struct cannot be left out of what `M-x` judges commands by.
-    pub(super) fn all(&self) -> [&Keymap; 40] {
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each keymap, so that none is left out"
+    )]
+    pub(super) fn all(&self) -> [&Keymap; 41] {
         let Self {
             copy: [list, copy],
             markdown,
@@ -143,7 +148,7 @@ impl Modes {
             worktrees: [brief, worktrees],
             sessions,
             review,
-            dired,
+            dired: [dired, wdired],
             rename_preview,
             git,
             git_commit,
@@ -185,6 +190,7 @@ impl Modes {
             sessions,
             review,
             dired,
+            wdired,
             rename_preview,
             git,
             git_commit,
@@ -250,7 +256,8 @@ impl Modes {
             Mode::Plan => Some(&self.plan),
             Mode::Enghi => Some(&self.enghi),
             Mode::Review => Some(&self.review),
-            Mode::Directory => Some(&self.dired),
+            // A listing whose names are edited takes letters as typing (ADR 0134).
+            Mode::Directory => Some(&self.dired[usize::from(buffer.has_fields())]),
             Mode::RenamePreview => Some(&self.rename_preview),
             Mode::GitStatus => Some(&self.git),
             Mode::GitCommit => Some(&self.git_commit),

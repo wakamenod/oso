@@ -138,3 +138,33 @@ fn c_o_shows_a_file_or_a_listing_and_dot_dot_the_one_above() {
     );
     assert_eq!(displayed(Path::new("/"), &row("..", true)), None);
 }
+
+/// `C-x C-q` edits only the names a row shows exactly: never `.` or `..`, nor one written
+/// escaped or not UTF-8.
+#[cfg(unix)]
+#[test]
+fn names_shown_exactly_are_the_ones_edited() {
+    use super::names::name_fields;
+    use std::os::unix::ffi::OsStringExt;
+    let row = |name: std::ffi::OsString, name_len: usize| Row {
+        name,
+        enters: false,
+        modified: None,
+        len: 0,
+        face: None,
+        name_len,
+    };
+    let rows = [
+        row(".".into(), 1),
+        row("..".into(), 2),
+        row("a.md".into(), 4),
+        row("two\nlines".into(), 11),
+        row("back\\slash".into(), 11),
+        row(std::ffi::OsString::from_vec(b"bad\xff".to_vec()), 6),
+        row("日本.txt".into(), "日本.txt".len()),
+    ];
+    let lines: Vec<(usize, usize)> = (name_fields(1, &rows).iter())
+        .map(|field| (field.line, field.len))
+        .collect();
+    assert_eq!(lines, [(3, 4), (7, "日本.txt".len())]);
+}

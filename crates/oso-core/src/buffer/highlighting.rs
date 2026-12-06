@@ -325,9 +325,16 @@ impl Buffer {
         language && (!self.internal || self.highlights_as_mode) && !self.is_secret()
     }
 
+    /// Whether its host-made highlights follow an edit or an undo, though it is never parsed: a
+    /// listing whose names are being edited (ADR 0134, "Editing names").
+    fn faces_follow_edits(&self) -> bool {
+        self.fields.is_some() && self.generated()
+    }
+
     /// What a buffer of `len` bytes keeps through an edit.
     fn keeps(&self, len: usize) -> Keep {
-        let highlights = self.highlightable(len);
+        // A listing being edited keeps a log too, which its faces follow by.
+        let highlights = self.highlightable(len) || self.faces_follow_edits();
         Keep {
             highlights,
             log: highlights || self.followed_now(),
@@ -342,7 +349,7 @@ impl Buffer {
 
     /// A copy of the highlighting to follow an undo staged over several turns (ADR 0119).
     pub(super) fn follow_highlighting(&self) -> FollowedHighlighting {
-        let highlights = self.may_highlight();
+        let highlights = self.may_highlight() || self.faces_follow_edits();
         self.highlighting.follow(Keep {
             highlights,
             log: highlights || self.followed_now(),
