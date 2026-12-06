@@ -377,3 +377,28 @@ Each PR updates `docs/user/daily-use.md` where it changes what the person sees, 
 - Any other row (a space, a repository, a group) says what `o` and `y` act on. The space's
   row is not taken as its orchestrator's: Q3 names the orchestrator's row only.
 - `?`'s legend and the user docs' key table name `o` and `y`.
+
+### PR 4: the read after `gh pr create` (2026-12-07)
+
+- `sessions::spaces::pulls::runs_pr_create` splits a command at `&&`, `||`, `;`, `|`, a lone
+  `&` and line breaks, and finds a part whose first three words are `gh pr create`.
+  - Unit tests cover the ADR's cases.
+  - Property tests check that the words after any separator count, and that a command without
+    "create" never does.
+- `app/sessions/hosting/native/pull_create.rs` looks at each batch of a native session's events
+  before they are folded into its rows. It looks for a result of a `Bash` call that runs
+  `gh pr create`, whatever the result.
+  - The call is found among the rows by its id (`Rows::call`), or among the batch's own
+    assistant messages, as a call and its result may come in one batch.
+  - `hosting/native.rs` gains two lines for it.
+- `read_after_pull_create` (`app/sessions/watch/pane/pulls.rs`) finds the linked worktree that
+  the session's directory is in, as git last listed it, and reads that repository with its pull
+  requests (reads 1 and 2), as `g` does. It does so only when a space holds that worktree, and
+  under the same once-a-minute limit.
+  - A main checkout, or a place in no space's worktree, starts no read.
+  - A listing already under way is not asked again.
+- **Read 4, `N c`:** a `gh pr create` run that oso starts carries `AfterRun::ReadSpacePulls`
+  with its project's root, and the same read follows once the run ended. It follows only a run
+  that went: a failed `N c` made nothing.
+- A TUI session's `gh pr create` is still found by the next read the person causes, as the
+  decision says.

@@ -105,6 +105,28 @@ impl App {
         }
     }
 
+    /// A pull request may have been made at `place`: a native session's `gh pr create` ended
+    /// there, or oso's own `N c` (ADR 0243). The repository of the linked worktree a space
+    /// holds that `place` is in is read with its pull requests, if a read is due; a place in
+    /// none starts no read, nor a main checkout, whose branch belongs to no space.
+    pub(in crate::app) fn read_after_pull_create(&mut self, place: &Path) {
+        let listed = &self.watch.view.pane.listed;
+        let found = listed.iter().find_map(|(root, worktrees)| {
+            (worktrees.iter())
+                .filter(|worktree| !worktree.primary)
+                .find(|worktree| {
+                    place.starts_with(&worktree.path) || same_place(&worktree.path, place)
+                })
+                .map(|worktree| (root.clone(), worktree.path.clone()))
+        });
+        let Some((root, worktree)) = found else {
+            return;
+        };
+        if (self.watch.spaces.iter()).any(|space| space.stored.holds_worktree(&worktree)) {
+            self.relist(&root, true);
+        }
+    }
+
     /// The linked worktrees spaces hold among those git last listed of the repository at
     /// `root`, each on a branch.
     fn held_in_spaces(&self, root: &Path) -> Vec<HeldWorktree> {

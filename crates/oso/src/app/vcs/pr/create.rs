@@ -71,9 +71,12 @@ enum Asked {
     },
 }
 
-/// What follows a run once it ended (step 5a-2): the pull request whose branch it pushed.
+/// What follows a run once it ended (step 5a-2): the pull request whose branch it pushed; or,
+/// after a pull request was made in the project at `place`, a read of a space's pull requests
+/// (ADR 0243).
 pub(in crate::app::vcs) enum AfterRun {
     CreatePr { run: PrRun, message: BufferId },
+    ReadSpacePulls { place: std::path::PathBuf },
 }
 
 /// A pull request's message being written.
@@ -347,7 +350,15 @@ impl App {
         then: AfterRun,
         done: bool,
     ) {
-        let AfterRun::CreatePr { run, message } = then;
+        let (run, message) = match then {
+            AfterRun::CreatePr { run, message } => (run, message),
+            AfterRun::ReadSpacePulls { place } => {
+                if done {
+                    self.read_after_pull_create(&place);
+                }
+                return;
+            }
+        };
         if !done {
             return self
                 .editor
@@ -372,10 +383,15 @@ impl App {
             return self.editor.message(RUNNING);
         }
         let (title, done) = (run.title(), run.done());
+        // A pull request made in a space's worktree goes into its record (ADR 0243).
+        let place = matches!(run, PrRun::Create { .. }).then(|| root.path().to_path_buf());
         if !self.ask_runner(repo, RunRequest::Pr { run }) {
             return;
         }
         self.run_began(repo, title, done);
+        if let (Some(place), Some(run)) = (place, self.gits.commits.repos[repo].run.as_mut()) {
+            run.then = Some(AfterRun::ReadSpacePulls { place });
+        }
         if let Some(buffer) = message {
             self.drop_pr_message(buffer);
         }

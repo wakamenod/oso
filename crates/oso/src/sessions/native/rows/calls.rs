@@ -175,6 +175,15 @@ impl Rows {
         Some(RowChange::Changed(row))
     }
 
+    /// Call `id`, while a row holds it.
+    pub fn call(&self, id: &str) -> Option<&Tool> {
+        let &(row, slot) = self.calls.get(id)?;
+        let Kind::Tools(tools) = &self.rows.get(row)?.kind else {
+            return None;
+        };
+        tools.get(slot)
+    }
+
     /// The person denied call `id` on its card (step 2e-2): its row says so, with `note`.
     pub fn denied(&mut self, id: &str, note: &str) -> Option<RowChange> {
         let note = note.to_owned();
