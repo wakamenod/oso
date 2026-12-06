@@ -217,6 +217,7 @@ A mock at 80 columns, with details shown:
 |---|---|---|
 | `RET`, `f` | `dired-find-file` | a file opens, a directory replaces the listing |
 | `o` | `dired-find-file-other-window` | |
+| `C-o` | `dired-display-file` | another window, the listing still selected; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |

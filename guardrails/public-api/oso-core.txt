@@ -2290,6 +2290,9 @@ pub oso_core::editor::ListingRequest::DeleteFlagged::buffer: oso_core::buffer::B
 pub oso_core::editor::ListingRequest::Dirline
 pub oso_core::editor::ListingRequest::Dirline::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Dirline::count: isize
+pub oso_core::editor::ListingRequest::Display
+pub oso_core::editor::ListingRequest::Display::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Display::line: usize
 pub oso_core::editor::ListingRequest::Flag
 pub oso_core::editor::ListingRequest::Flag::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Flag::lines: alloc::vec::Vec<usize>

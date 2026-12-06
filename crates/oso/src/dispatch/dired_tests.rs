@@ -130,3 +130,16 @@ fn c_n_and_down_go_by_rows_to_the_names() {
     send(&mut d, &mut editor, "<up>");
     assert_eq!(cursor(&editor), TEXT.find("a.md").unwrap());
 }
+
+#[test]
+fn c_o_asks_to_show_the_row_in_another_window() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "C-o");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::Display {
+            buffer: id,
+            line: 3
+        }]
+    );
+}

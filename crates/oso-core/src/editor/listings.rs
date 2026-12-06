@@ -128,6 +128,10 @@ pub enum ListingRequest {
         line: usize,
         other_window: bool,
     },
+    /// Show what the row at `line` of the listing `buffer` names in another window, splitting
+    /// the frame if it has one, with the listing's window still selected (`C-o`): a file as
+    /// `Visit` opens it, a directory, `.` and `..` among them, as a listing.
+    Display { buffer: BufferId, line: usize },
     /// List the directory above in place of the listing, with point on the one left.
     Up { buffer: BufferId },
     /// Move the selected window's point to the name of the row that names `path`, an entry of

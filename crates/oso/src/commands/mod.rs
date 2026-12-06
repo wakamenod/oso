@@ -523,6 +523,7 @@ mod tests {
         "dired",
         "dired-copy-filename-as-kill",
         "dired-create-directory",
+        "dired-display-file",
         "dired-do-copy",
         "dired-do-delete",
         "dired-do-delete-confirmed",

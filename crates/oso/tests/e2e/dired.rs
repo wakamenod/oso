@@ -1,7 +1,8 @@
 //! The directory editor in the running app (ADR 0134): `C-x C-j` and `C-x d` listing a real
 //! directory on the lister's threads, `RET` and `^` moving between directories in one buffer,
 //! opening a file, the watcher's refresh, `s` and `(`, a listing that may hold secrets, a
-//! listing over a restart, and `C-x C-f` listing a directory (ADR 0141).
+//! listing over a restart, `C-x C-f` listing a directory (ADR 0141), and `C-o` showing a row in
+//! another window.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The rows' text,
 //! their order and the platform's listing have their own tests.
@@ -290,4 +291,81 @@ fn c_x_c_f_ret_lists_the_buffers_directory_and_a_directory_typed() {
         .map(|buffer| &buffer["name"])
         .collect();
     assert!(!names.iter().any(|name| *name == "sub"), "{names:?}");
+}
+
+/// The buffer each window shows, in the frame's order, and which window is selected. A
+/// listing is an internal buffer, which `buffers` leaves out, so windows are told apart by id.
+fn windows(state: &Value) -> (Vec<Value>, usize) {
+    let windows = state["windows"].as_array().unwrap();
+    let buffers = windows
+        .iter()
+        .map(|window| window["buffer"].clone())
+        .collect();
+    let selected = windows
+        .iter()
+        .position(|window| window["selected"] == true)
+        .expect("a selected window");
+    (buffers, selected)
+}
+
+/// The id of the user's buffer named `name`, if there is one.
+fn buffer_named(state: &Value, name: &str) -> Option<Value> {
+    state["buffers"]
+        .as_array()?
+        .iter()
+        .find(|buffer| buffer["name"] == name)
+        .map(|buffer| buffer["id"].clone())
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn c_o_shows_a_row_in_another_window_and_stays_in_the_listing() {
+    let scratch = Scratch::new("dired-display");
+    let notes = scratch.write("listed/notes.md", b"agenda\n");
+    // A directory of its own, apart from the instance's state (ADR 0146, ADR 0148).
+    let name = "listed/".to_owned();
+    let mut app = App::start(Some(&notes), scratch.path());
+    app.wait_until_ready();
+    app.send_keys("C-x 1 C-x C-j");
+    let state = listed(&mut app, &name, "notes.md");
+    let listing = state["buffer"]["id"].clone();
+    let shown = rows(&mut app);
+    let point = row_of(&shown, "notes.md");
+    assert_eq!(state["cursor"]["row"], point);
+
+    // On a file: a second window shows it, and the listing's stays selected, point unmoved.
+    app.send_keys("C-o");
+    let state = app.wait_for("the file beside", |state| {
+        let file = buffer_named(state, "notes.md");
+        file.is_some_and(|file| windows(state).0.contains(&file))
+    });
+    let (buffers, selected) = windows(&state);
+    assert_eq!(buffers.len(), 2, "{buffers:?}");
+    assert_eq!(buffers[selected], listing);
+    assert_eq!(state["buffer"]["name"], name.as_str());
+    assert_eq!(state["cursor"]["row"], point);
+
+    // On `..`: the other window lists the directory above, with point on the one left.
+    let file = buffer_named(&state, "notes.md").unwrap();
+    go_to_row(&mut app, row_of(&shown, ".."));
+    app.send_keys("C-o");
+    let state = app.wait_for("the directory above beside", |state| {
+        let (buffers, selected) = windows(state);
+        buffers.len() == 2 && buffers[selected] == listing && buffers[1 - selected] != file
+    });
+    assert_eq!(state["buffer"]["name"], name.as_str());
+    assert_eq!(state["cursor"]["row"], row_of(&shown, ".."));
+    let above = scratch
+        .path()
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned()
+        + "/";
+    app.send_keys("C-x o");
+    listed(&mut app, &above, "listed");
+    let parent = rows(&mut app);
+    app.wait_for("point on the directory left", |state| {
+        state["cursor"]["row"] == row_of(&parent, "listed")
+    });
 }
