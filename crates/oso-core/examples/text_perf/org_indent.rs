@@ -1,13 +1,17 @@
 //! Timings of Org's virtual indentation (ADR 0237): turning `org-indent-mode` on in a window
 //! on a large Org buffer, a command that changes a heading's stars over a million lines, and
 //! building the rows a frame shows with every line after its prefix. Each is what the UI thread
-//! does; what a window leaves stale goes to its job.
+//! does; what a window leaves stale goes to its job. And of its glyphs (ADR 0240): turning
+//! `org-modern-mode` on, and reading a frame's rows as they are drawn, with glyphs and without.
 //!
 //! Must not depend on: other workspace crates or crate internals; it uses only the public API.
 
 use std::hint::black_box;
 
+use std::ops::ControlFlow;
+
 use oso_core::buffer::{Buffer, Mode, Replacement};
+use oso_core::display_map::{DisplayPoint, row_clusters};
 use oso_core::editor::Editor;
 use oso_core::selection::SelectionSet;
 use oso_core::window::{Screen, Scroll, ViewSize};
@@ -141,17 +145,58 @@ fn stars(label: &str, text: &str, indented: bool) {
     println!("org-indent {label:<26} stars {how:>3} p50 {p50:>9.2?} p99 {p99:>9.2?}  {jobs} job");
 }
 
-/// Every timing of Org's virtual indentation (`text_perf -- org-indent`).
+/// Reads the clusters of each row `editor`'s window shows, as a frame's renderer reads them.
+fn read_rows(editor: &Editor, screen: &Screen) -> usize {
+    let display = editor.current().1.display();
+    let mut clusters = 0;
+    for row in screen.rows() {
+        let from = DisplayPoint::new(row.line, row.column);
+        row_clusters(&display, from, None, false, |cluster, _| {
+            if cluster.column >= row.end_column {
+                return ControlFlow::Break(());
+            }
+            clusters += 1;
+            ControlFlow::Continue(())
+        });
+    }
+    clusters
+}
+
+/// Times turning `org-modern-mode` on in a window on `text`, at its middle, and reading the
+/// rows of a frame as they are drawn, with the glyphs and without.
+fn modern(label: &str, text: &str) {
+    let mut editor = org_window(text, text.len() / 2);
+    let id = editor.window().buffer();
+    let mut screen = Screen::default();
+    editor.screen(&mut screen);
+    let reads = |editor: &Editor| {
+        let mut samples: Vec<_> = (0..200)
+            .map(|_| time(|| black_box(read_rows(editor, &screen))).1)
+            .collect();
+        percentiles(&mut samples)
+    };
+    let (off50, off99) = reads(&editor);
+    let (_, on) = time(|| editor.set_org_modern(id, true));
+    let (p50, p99) = reads(&editor);
+    println!(
+        "org-modern {label:<26} on {on:>9.2?}  rows p50 {p50:>9.2?} p99 {p99:>9.2?}  (off p50 {off50:>9.2?} p99 {off99:>9.2?})"
+    );
+}
+
+/// Every timing of Org's virtual indentation and glyphs (`text_perf -- org-indent`).
 pub(super) fn org_indent_costs() {
     println!("== Org virtual indentation");
     let many = headings(1_000_000);
     turning_on("a million headings", &many);
+    modern("a million headings", &many);
     drop(many);
     let big = document(100 * MB);
     turning_on("100 MB document", &big);
+    modern("100 MB document", &big);
     drop(big);
     let one = one_section(1_000_000);
     turning_on("one heading, 1M lines", &one);
+    modern("one heading, 1M lines", &one);
     stars("one heading, 1M lines", &one, false);
     stars("one heading, 1M lines", &one, true);
 }

@@ -3,7 +3,7 @@
 //!
 //! Must not depend on: the WrapMap, windows or the renderer, which read the prefixes.
 
-use super::line_prefixes::{self, LinePrefixes, PrefixRule};
+use super::line_prefixes::{self, PrefixRule};
 use super::{DisplayMap, DisplayPoint, DisplaySnapshot};
 use crate::rope::Rope;
 use crate::sum_tree::Bias;
@@ -28,7 +28,10 @@ impl DisplayMap {
     /// an open (ADR 0237, "As built").
     pub(crate) fn set_prefix_rule(&mut self, buffer: &Rope, rule: PrefixRule) {
         if rule != self.prefixes.rule() {
-            self.prefixes = LinePrefixes::new(buffer, rule);
+            let glyphs = self.prefixes.glyphs();
+            self.prefixes.set(buffer, rule, glyphs);
+            // Leading stars are blank only without prefixes (ADR 0240).
+            self.fold_revision += u64::from(glyphs);
         }
     }
 }

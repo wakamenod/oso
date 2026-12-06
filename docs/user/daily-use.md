@@ -1525,6 +1525,25 @@ Otherwise it starts off, unless your configuration turns it on for every Org fil
 startup-indented = true
 ```
 
+## Drawing Org stars and bullets as symbols
+
+`M-x org-modern-mode` draws an Org buffer's heading stars and list bullets as the org-modern
+package does, each in the cell of the character it stands for, so nothing moves:
+
+- a heading's last star is its level's bullet, `◉ ○ ◈ ◇ ✳` for levels 1 to 5, in the heading's
+  colour;
+- the stars before it are blank, but stay as typed while `org-indent-mode` is on;
+- a `-` or `+` bullet is drawn as `◦`, and an indented `*` bullet as `•`.
+
+No text changes: copying, searching and moving see the characters as typed. Src, example and
+export blocks keep their text as typed. It starts off, unless your configuration turns it on for
+every Org file:
+
+```toml
+[org]
+modern = true
+```
+
 ## Tangling Org files
 
 In an Org file, `C-c C-v t` (or `C-c C-v C-t`) writes its source blocks to the files their

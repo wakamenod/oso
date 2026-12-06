@@ -37,6 +37,12 @@ lines among them, following edits as the other layers do. The WrapMap gives each
 left after its prefix, at most half a row, and the `window::Screen`'s rows carry it as a lead
 before their first cell, which drawing, the cursor, clicks and the input method read.
 
+The same index says where Org's stars and bullets are drawn as glyphs
+([ADR 0240](adr/0240-same-width-glyphs-org-modern.md)): a character in the cells of the one it
+stands for, which moves nothing. Only `row_clusters`, the clusters a frame draws, gives them, as
+`CellKind::Glyph` with the offset whose face each takes; every other reader of the clusters
+sees the buffer's text.
+
 - Each layer converts positions in both directions in O(log n), using
   summarized trees in the style of Zed's `SumTree`. oso implements its own
   `SumTree` in `oso-core`, and the buffer's rope is built on it too

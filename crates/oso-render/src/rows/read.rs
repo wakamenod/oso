@@ -65,8 +65,12 @@ impl Rows {
             }
             let first = self.graphemes.len();
             if !own {
-                self.clusters
-                    .push((cluster.column.saturating_sub(self.base), cluster.offset));
+                // A glyph takes the face of the text it names (ADR 0240).
+                let faced = match cluster.kind {
+                    CellKind::Glyph { faced_at } => faced_at,
+                    _ => cluster.offset,
+                };
+                (self.clusters).push((cluster.column.saturating_sub(self.base), faced));
             }
             // A fold's placeholder in its own face, which no highlight or style changes
             // (ADR 0229).

@@ -40,6 +40,7 @@ pub mod cell;
 mod checkpoints;
 mod fold_map;
 mod folded;
+mod glyphs;
 mod line_prefixes;
 mod opened;
 mod preedit;
@@ -159,7 +160,7 @@ impl DisplayCluster<'_> {
             return;
         }
         let text = match self.kind {
-            CellKind::Text | CellKind::Placeholder => self.text,
+            CellKind::Text | CellKind::Placeholder | CellKind::Glyph { .. } => self.text,
             // A space keeps ligatures from forming across the tab, and
             // draws nothing.
             CellKind::Tab => " ",
@@ -422,8 +423,9 @@ impl DisplaySnapshot {
         self
     }
 
-    /// A number that changes whenever `fold` or `unfold` changes the folds, which a buffer's
-    /// revision does not count: what is shown changed with no byte changed (ADR 0229). A
+    /// A number that changes whenever `fold` or `unfold` changes the folds, or glyphs are
+    /// turned on or off (ADR 0240), which a buffer's revision does not count: what is shown
+    /// changed with no byte changed (ADR 0229). A
     /// cache of rows checks it with the buffer's revision. Edits that move or remove folds
     /// change the buffer's revision instead.
     pub fn fold_revision(&self) -> u64 {

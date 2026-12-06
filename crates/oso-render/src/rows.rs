@@ -654,6 +654,32 @@ pub(crate) mod tests {
         );
     }
 
+    /// An Org buffer's stars and bullets are shaped as their glyphs in their cells, and a
+    /// heading's level bullet takes its title's face, the offset after its stars (ADR 0240).
+    #[test]
+    fn org_glyphs_are_shaped_in_their_cells_and_a_level_bullet_is_faced_as_its_title() {
+        use oso_core::buffer::Mode;
+        let mut buffer = Buffer::from_text("n.org", "*** Three\n  - item\n");
+        assert!(buffer.set_mode(Mode::Org));
+        let mut editor = oso_core::editor::Editor::with_buffer(buffer);
+        let id = editor.window().buffer();
+        assert_eq!(editor.set_org_modern(id, true), Ok(()));
+        let display = editor.buffer(id).unwrap().display();
+        let mut rows = Rows::default();
+        let mut system = Recorder::default();
+        let shaped = rows.row(&display, 0, 0..128, None, &mut system);
+        assert_eq!(system.shaped.concat(), "  ◈ Three");
+        let faced: Vec<usize> = shaped.clusters.iter().map(|&(_, at)| at).take(4).collect();
+        assert_eq!(
+            faced,
+            [0, 1, 3, 3],
+            "the bullet faced as the space after it"
+        );
+        system.shaped.clear();
+        rows.row(&display, 1, 0..128, None, &mut system);
+        assert_eq!(system.shaped.concat(), "  ◦ item");
+    }
+
     /// Each glyph's column, and its mark if it is one.
     fn sprites_of(row: &ShapedRow) -> Vec<(usize, Option<Sprite>)> {
         (row.glyphs.iter())

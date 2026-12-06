@@ -206,13 +206,14 @@ impl Kind {
                 class: Class::Mark,
                 ..Self::NOT_WORD
             },
-            // Word motion reads the buffer's pieces, which no placeholder is among.
+            // Word motion reads the buffer's pieces, which no placeholder or glyph is among.
             CellKind::Tab
             | CellKind::Control(_)
             | CellKind::Invisible(_)
             | CellKind::InvalidByte(_)
             | CellKind::LineBreak
-            | CellKind::Placeholder => Self::NOT_WORD,
+            | CellKind::Placeholder
+            | CellKind::Glyph { .. } => Self::NOT_WORD,
         }
     }
 

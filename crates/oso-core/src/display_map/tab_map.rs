@@ -498,7 +498,8 @@ impl TabMap {
             | CellKind::Invisible(_)
             | CellKind::PastLimit(_)
             | CellKind::InvalidByte(_)
-            | CellKind::Placeholder => {
+            | CellKind::Placeholder
+            | CellKind::Glyph { .. } => {
                 point.column = point.column.saturating_add(cells);
             }
         }

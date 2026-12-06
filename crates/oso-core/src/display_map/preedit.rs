@@ -210,10 +210,12 @@ pub fn row_clusters<'a>(
     whitespace: bool,
     mut each: impl FnMut(DisplayCluster<'a>, bool) -> ControlFlow<()>,
 ) {
-    // The buffer's clusters carry the whitespace marks if asked; a preedit's never do, as
-    // it is drawn as it is composed (ADR 0097).
+    // The buffer's clusters carry the whitespace marks if asked, and their line's glyphs
+    // (ADR 0240); a preedit's never do, as it is drawn as it is composed (ADR 0097).
+    let glyphs = display.line_glyphs(start.row);
     let marked = |mut cluster: DisplayCluster<'a>| {
         cluster.whitespace = whitespace;
+        glyphs.apply(&mut cluster);
         cluster
     };
     let Some((at, preedit)) = preedit else {
@@ -244,9 +246,10 @@ pub fn row_clusters<'a>(
     }
     let (width, hides) = (preedit.cells, preedit.hides);
     let from = (start.column + hides).saturating_sub(width).max(at + hides);
-    for mut cluster in display.clusters(DisplayPoint::new(start.row, from)) {
+    for cluster in display.clusters(DisplayPoint::new(start.row, from)) {
+        let mut cluster = marked(cluster);
         cluster.column = (cluster.column + width).saturating_sub(hides);
-        if each(marked(cluster), false).is_break() {
+        if each(cluster, false).is_break() {
             return;
         }
     }

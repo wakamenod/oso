@@ -1,5 +1,6 @@
-//! Where a buffer's headings are, for the prefixes its lines are drawn after (ADR 0237): Org's
-//! virtual indentation, as `org-indent-mode` draws it.
+//! Where a buffer's headings and blocks are, for the prefixes its lines are drawn after
+//! (ADR 0237), Org's virtual indentation as `org-indent-mode` draws it, and for the glyphs its
+//! stars and bullets are drawn as (ADR 0240), as org-modern draws them.
 //!
 //! Must not depend on: `selection`, `buffer`, `window`, `org` or other editor state.
 //!
@@ -38,10 +39,13 @@ pub(crate) enum PrefixRule {
     Org,
 }
 
-/// The headings of a buffer under [`PrefixRule::Org`], kept in step with its edits.
+/// The headings and blocks of a buffer while its lines have prefixes or glyphs, kept in step
+/// with its edits.
 #[derive(Clone, Default)]
 pub(crate) struct LinePrefixes {
     rule: PrefixRule,
+    /// Whether its stars and bullets are drawn as glyphs (ADR 0240).
+    glyphs: bool,
     tree: SumTree<Run>,
 }
 
@@ -50,23 +54,36 @@ impl fmt::Debug for LinePrefixes {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LinePrefixes")
             .field("rule", &self.rule)
+            .field("glyphs", &self.glyphs)
             .finish_non_exhaustive()
     }
 }
 
 /// A run of a buffer's bytes: a heading's line with its break, the opening or closing line of a
-/// block whose lines are its text, or the other lines between those.
+/// block, a line of stars and other whitespace than a space, which ends a block as Org
+/// fontifies it but is no heading ([`blocks`]), or the other lines between those.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Run {
     Gap(usize),
-    Heading { bytes: usize, level: usize },
-    Block { bytes: usize, mark: Mark },
+    Stop(usize),
+    Heading {
+        bytes: usize,
+        level: usize,
+    },
+    Block {
+        bytes: usize,
+        mark: Option<Mark>,
+        font: Option<blocks::Font>,
+    },
 }
 
 impl Run {
     fn bytes(self) -> usize {
         match self {
-            Self::Gap(bytes) | Self::Heading { bytes, .. } | Self::Block { bytes, .. } => bytes,
+            Self::Gap(bytes)
+            | Self::Stop(bytes)
+            | Self::Heading { bytes, .. }
+            | Self::Block { bytes, .. } => bytes,
         }
     }
 }
@@ -107,7 +124,7 @@ impl Item for Run {
         RunSummary {
             bytes: self.bytes(),
             last: match *self {
-                Self::Gap(_) | Self::Block { .. } => None,
+                Self::Gap(_) | Self::Stop(_) | Self::Block { .. } => None,
                 Self::Heading { level, .. } => Some(level),
             },
         }
@@ -135,24 +152,45 @@ impl Dimension<RunSummary> for Last {
 }
 
 impl LinePrefixes {
-    /// The headings of `rope` under `rule`: none but under [`PrefixRule::Org`]. O(n) for Org,
-    /// which reads every line's first bytes.
+    /// The headings of `rope` under `rule`, with no glyphs: none but under
+    /// [`PrefixRule::Org`]. O(n) for Org, which reads every line's first bytes.
+    #[cfg(test)]
     pub(crate) fn new(rope: &Rope, rule: PrefixRule) -> Self {
-        let tree = match rule {
-            PrefixRule::None => SumTree::new(),
-            PrefixRule::Org => runs(rope, 0, rope.len()).into_iter().collect(),
-        };
-        Self { rule, tree }
+        let mut prefixes = Self::default();
+        prefixes.set(rope, rule, false);
+        prefixes
     }
 
     pub(crate) fn rule(&self) -> PrefixRule {
         self.rule
     }
 
+    /// Whether the stars and bullets are drawn as glyphs (ADR 0240).
+    pub(crate) fn glyphs(&self) -> bool {
+        self.glyphs
+    }
+
+    /// Whether it holds the headings and blocks: while its lines have prefixes or glyphs.
+    fn indexed(&self) -> bool {
+        self.rule == PrefixRule::Org || self.glyphs
+    }
+
+    /// Gives `rope`'s lines prefixes as `rule` says, and glyphs if `glyphs`. O(n) where it
+    /// starts to hold the headings and blocks, which reads every line's first bytes; else O(1).
+    pub(crate) fn set(&mut self, rope: &Rope, rule: PrefixRule, glyphs: bool) {
+        let was = self.indexed();
+        (self.rule, self.glyphs) = (rule, glyphs);
+        match (was, self.indexed()) {
+            (false, true) => self.tree = runs(rope, 0, rope.len()).into_iter().collect(),
+            (true, false) => self.tree = SumTree::new(),
+            _ => {}
+        }
+    }
+
     /// Follows one edit of the buffer; `rope` is the text right after it. It reads again the
     /// lines the edit's new text is on.
     pub(crate) fn sync(&mut self, rope: &Rope, edit: &RopeEdit) {
-        if self.rule == PrefixRule::None {
+        if !self.indexed() {
             return;
         }
         // The lines the new text is on, in the new text; the same lines end, in the old,
@@ -167,7 +205,9 @@ impl LinePrefixes {
         let old_last = last + edit.old.len() - edit.new.len();
         let old_len = self.tree.extent::<Bytes>().0;
         if self.tree.is_empty() || old_len != rope.len() + edit.old.len() - edit.new.len() {
-            *self = Self::new(rope, self.rule);
+            let (rule, glyphs) = (self.rule, self.glyphs);
+            *self = Self::default();
+            self.set(rope, rule, glyphs);
             return;
         }
         // The runs the old lines meet, widened to whole runs, and to the gaps beside them so
@@ -230,8 +270,8 @@ impl LinePrefixes {
             }
             match back.item() {
                 Some(Run::Heading { .. }) | None => break,
-                Some(&Run::Block { mark, .. }) => before.push(mark),
-                Some(Run::Gap(_)) => {}
+                Some(&Run::Block { mark, .. }) => before.extend(mark),
+                Some(Run::Gap(_) | Run::Stop(_)) => {}
             }
         }
         before.reverse();
@@ -260,7 +300,9 @@ impl LinePrefixes {
         for _ in 0..MOST_RUNS {
             match ahead.item() {
                 Some(Run::Heading { .. }) | None => return false,
-                Some(Run::Block { mark, .. }) if mark.end && mark.name == name => return true,
+                Some(Run::Block {
+                    mark: Some(mark), ..
+                }) if mark.end && mark.name == name => return true,
                 _ => ahead.next(),
             }
         }
@@ -372,14 +414,19 @@ struct Lines {
     stars: Option<usize>,
     /// Its level, once its stars and a space are read.
     level: Option<usize>,
+    /// Whether its stars are followed by other whitespace than a space, once read.
+    stop: bool,
+    /// Whether its stars are followed by the first byte of a U+00A0.
+    no_break: bool,
     /// Its first bytes past its leading blanks, as many as a block's line needs.
     head: Vec<u8>,
     /// Whether text follows `head` past what it holds, blanks aside.
     more: bool,
 }
 
-/// The most bytes of a line [`Lines`] keeps: `#+begin_example` and a blank.
-const HEAD: usize = 16;
+/// The most bytes of a line [`Lines`] keeps: `#+begin_example` and a blank, and a block's name
+/// of up to 32 letters as Org's fontification reads it ([`blocks::Font`]).
+const HEAD: usize = 40;
 
 impl Lines {
     fn read(&mut self, byte: u8, at: usize) {
@@ -397,10 +444,22 @@ impl Lines {
                 self.more = true;
             }
         }
+        if std::mem::take(&mut self.no_break) {
+            self.stop = byte == 0xa0;
+        }
         self.stars = match (self.stars, byte) {
             (Some(count), b'*') => Some(count + 1),
             (Some(count), b' ') if count > 0 => {
                 self.level = Some(count);
+                None
+            }
+            // Whitespace to Org's fontification, which ends a block there (ADR 0240).
+            (Some(count), b'\t' | b'\n' | b'\r' | 0x0b | 0x0c) if count > 0 => {
+                self.stop = true;
+                None
+            }
+            (Some(count), 0xc2) if count > 0 => {
+                self.no_break = true;
                 None
             }
             _ => None,
@@ -415,6 +474,7 @@ impl Lines {
     fn settled(&self) -> bool {
         self.start.is_some()
             && self.stars.is_none()
+            && !self.no_break
             && (self.level.is_some()
                 || self.head.first().is_some_and(|&byte| byte != b'#')
                 || self.head.get(1).is_some_and(|&byte| byte != b'+'))
@@ -425,6 +485,12 @@ impl Lines {
         let Some(start) = self.start.take() else {
             return;
         };
+        if std::mem::take(&mut self.stop) {
+            push(&mut self.items, Run::Gap(self.gap));
+            self.gap = 0;
+            push(&mut self.items, Run::Stop(end - start));
+            return;
+        }
         match self.level.take() {
             Some(level) => {
                 push(&mut self.items, Run::Gap(self.gap));
@@ -437,19 +503,14 @@ impl Lines {
                     },
                 );
             }
-            None => match self.mark() {
-                Some(mark) => {
+            None => match (self.mark(), blocks::Font::read(&self.head)) {
+                (None, None) => self.gap += end - start,
+                (mark, font) => {
                     push(&mut self.items, Run::Gap(self.gap));
                     self.gap = 0;
-                    push(
-                        &mut self.items,
-                        Run::Block {
-                            bytes: end - start,
-                            mark,
-                        },
-                    );
+                    let bytes = end - start;
+                    push(&mut self.items, Run::Block { bytes, mark, font });
                 }
-                None => self.gap += end - start,
             },
         }
     }
@@ -495,5 +556,6 @@ impl Lines {
     }
 }
 
+mod blocks;
 #[cfg(test)]
 mod tests;

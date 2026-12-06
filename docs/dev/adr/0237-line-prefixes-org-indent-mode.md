@@ -1,6 +1,6 @@
 # 0237. Line prefixes: Org's virtual indentation
 
-- Status: Accepted
+- Status: Accepted, amended by 0240
 - Date: 2026-12-06
 
 ## Context

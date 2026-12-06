@@ -709,6 +709,8 @@ mod org_indent_mode_tests;
 #[cfg(test)]
 mod org_indent_tests;
 #[cfg(test)]
+mod org_modern_mode_tests;
+#[cfg(test)]
 mod org_reveal_tests;
 #[cfg(test)]
 mod org_tab_level_tests;
