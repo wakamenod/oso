@@ -31,6 +31,16 @@ pub enum NotAsked {
 pub(in crate::app) struct Images {}
 
 impl Images {
+    /// No PDF's page shows here, so no place is read or kept.
+    pub(in crate::app) fn new(_directory: Option<std::path::PathBuf>) -> Self {
+        Self::default()
+    }
+
+    /// No PDF's place is kept here.
+    pub(in crate::app) fn flush_places(&mut self) -> Option<std::sync::mpsc::Receiver<()>> {
+        None
+    }
+
     /// Adds `kind` and `mode` to each buffer of the agent channel's `state` that shows a
     /// picture, unless it may hold secrets or is withheld from agents.
     pub(in crate::app) fn add_to_state(&self, editor: &Editor, state: &mut serde_json::Value) {

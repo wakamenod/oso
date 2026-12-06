@@ -406,6 +406,11 @@ features beyond the browser (T11).
   has seen where its path leads, goes in, and the list read back is judged by its names again.
   The agent channel neither reads it nor opens a file from it, and nothing on it is looked at
   to list it.
+- The PDFs' saved places (ADR 0231, step 5c-2), `pdf-places` in oso's state directory, are
+  private (`0600`) and hold paths, page numbers, fits and turns, never contents. A path whose
+  name may hold secrets, or that the recent files would not keep, is never written, and the
+  file read back is judged by its names again. The agent channel neither reads it nor opens a
+  file from it.
 - The browser's history (ADR 0206, B4a), `browser/history` in oso's state directory, is private
   (`0600`) and holds the `http:` and `https:` addresses the person's pages loaded, their titles
   and times, for 90 days: never an address with a user or a password, nor its fragment. A

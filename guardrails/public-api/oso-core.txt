@@ -1380,14 +1380,15 @@ impl<'a> core::marker::StructuralPartialEq for oso_core::display_map::DisplayClu
 pub struct oso_core::display_map::DisplayMap
 impl oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::fold(&mut self, core::ops::range::Range<usize>, &str) -> bool
+pub fn oso_core::display_map::DisplayMap::refold(&mut self, core::ops::range::Range<usize>, &dyn core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
+pub fn oso_core::display_map::DisplayMap::unfold(&mut self, core::ops::range::Range<usize>) -> bool
+impl oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
 pub fn oso_core::display_map::DisplayMap::new(&oso_core::rope::Rope, oso_core::display_map::cell::TabWidth) -> Self
-pub fn oso_core::display_map::DisplayMap::refold(&mut self, core::ops::range::Range<usize>, &dyn core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
 pub fn oso_core::display_map::DisplayMap::set_tab_width(&mut self, &oso_core::rope::Rope, oso_core::display_map::cell::TabWidth)
 pub fn oso_core::display_map::DisplayMap::snapshot(&self) -> oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplayMap::sync(&mut self, &oso_core::rope::Rope, &oso_core::rope::RopeEdit)
 pub fn oso_core::display_map::DisplayMap::tab_width(&self) -> oso_core::display_map::cell::TabWidth
-pub fn oso_core::display_map::DisplayMap::unfold(&mut self, core::ops::range::Range<usize>) -> bool
 impl core::clone::Clone for oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::clone(&self) -> oso_core::display_map::DisplayMap
 pub struct oso_core::display_map::DisplayPoint
@@ -1425,13 +1426,14 @@ pub fn oso_core::display_map::DisplaySnapshot::clusters(&self, oso_core::display
 pub fn oso_core::display_map::DisplaySnapshot::column_after(&self, usize, usize, usize) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::display_point_to_offset(&self, oso_core::display_map::DisplayPoint, oso_core::sum_tree::Bias) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::fold_revision(&self) -> u64
-pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
 pub fn oso_core::display_map::DisplaySnapshot::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
-pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 pub fn oso_core::display_map::DisplaySnapshot::max_point(&self) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::offset_to_display_point(&self, usize) -> oso_core::display_map::DisplayPoint
 pub fn oso_core::display_map::DisplaySnapshot::row_cells(&self, usize) -> usize
 pub fn oso_core::display_map::DisplaySnapshot::row_count(&self) -> usize
+impl oso_core::display_map::DisplaySnapshot
+pub fn oso_core::display_map::DisplaySnapshot::folds_in(&self, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = oso_core::display_map::Fold<'_>> + '_
+pub fn oso_core::display_map::DisplaySnapshot::is_folded(&self, usize) -> bool
 impl core::clone::Clone for oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplaySnapshot::clone(&self) -> oso_core::display_map::DisplaySnapshot
 pub struct oso_core::display_map::Escape
@@ -2690,11 +2692,13 @@ pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -
 impl core::marker::Copy for oso_core::editor::PageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
 pub enum oso_core::editor::PdfChange
+pub oso_core::editor::PdfChange::Back(i64)
 pub oso_core::editor::PdfChange::First
 pub oso_core::editor::PdfChange::FitHeight
 pub oso_core::editor::PdfChange::FitPage
 pub oso_core::editor::PdfChange::FitWidth
 pub oso_core::editor::PdfChange::Goto(i64)
+pub oso_core::editor::PdfChange::JumpToRegister(char)
 pub oso_core::editor::PdfChange::Last
 pub oso_core::editor::PdfChange::LineOrPage(i64)
 pub oso_core::editor::PdfChange::Next(i64)
@@ -2702,6 +2706,7 @@ pub oso_core::editor::PdfChange::Reset
 pub oso_core::editor::PdfChange::Rotate(i8)
 pub oso_core::editor::PdfChange::Scroll(oso_core::editor::ImageScroll)
 pub oso_core::editor::PdfChange::ScrollOrPage(oso_core::editor::ImageScroll)
+pub oso_core::editor::PdfChange::ToRegister(char)
 pub oso_core::editor::PdfChange::Zoom(f64)
 impl core::clone::Clone for oso_core::editor::PdfChange
 pub fn oso_core::editor::PdfChange::clone(&self) -> oso_core::editor::PdfChange

@@ -55,6 +55,7 @@ use super::view::View;
 mod agents;
 mod opener;
 mod pdfs;
+mod places;
 
 #[cfg(target_os = "macos")]
 use opener::Open;
@@ -88,8 +89,9 @@ pub(in crate::app) struct Images {
     /// The viewer, once the opener found the helper and started it.
     viewer: SharedViewer,
     views: Vec<View>,
-    /// The PDFs' views (step 5b).
+    /// The PDFs' views (step 5b), and their registers and saved places (step 5c-2).
     pdfs: Vec<PdfView>,
+    kept: places::Kept,
     next_slot: u64,
     /// Each buffer's animation, of those views showed with more than one frame.
     animations: Animations,
@@ -230,7 +232,7 @@ impl App {
                     let revision = buffer.revision();
                     let pair = (*window, buffer_id, revision);
                     let (shows, ask) = if pdf {
-                        self.images.draw_pdf(pair, area, now)
+                        self.images.draw_pdf(pair, path, area, now)
                     } else {
                         let frame = self.images.animations.frame(buffer_id, revision);
                         self.images.draw_view(pair, area, frame, now)

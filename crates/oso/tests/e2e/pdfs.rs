@@ -4,7 +4,9 @@
 //! count and the page shown; pdf-view-mode's keys go through the pages, stop at the last saying
 //! so, go to a page typed, centre a narrow page, zoom it and fit it to the window's width; and
 //! (step 5c) scroll a page fitted to the width on to the next page at its bottom and back to the
-//! previous one's bottom at its top, and turn it.
+//! previous one's bottom at its top, and turn it; and (step 5c-2) walk the window's history of
+//! pages, keep a place in a register and show it again, and open the file again, after an exit,
+//! on the page and fit it showed last.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a page is fitted, and the helper's drawing are in unit tests.
@@ -337,4 +339,66 @@ fn pdf_view_mode_scrolls_on_to_the_next_page_at_the_edge_and_turns_the_page() {
         "a tall page turned shows wide: {shown}"
     );
     wait_for_colour(&mut app, GREEN, &[RED, BLUE]);
+}
+
+/// Waits until the prompt that says `prompt` is open.
+fn wait_for_prompt(app: &mut App, prompt: &str) {
+    app.wait_for(prompt, |state| state["prompts"][0]["prompt"] == prompt);
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn pdf_view_mode_s_history_and_registers_go_back_and_the_page_is_kept_over_an_exit() {
+    let scratch = Scratch::new("pdf-places");
+    let file = scratch.write("three.pdf", &pdf((100, 200), &["1 0 0", "0 1 0", "0 0 1"]));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    app.wait_for("pdf-view-mode", |state| {
+        state["buffer"]["read_only"] == "pdf"
+    });
+    if !cfg!(target_os = "macos") {
+        return;
+    }
+    wait_for_page(&mut app, "P1/3");
+
+    app.send_keys("M-g g");
+    wait_for_prompt(&mut app, "Goto page: ");
+    app.send_keys("3 RET");
+    wait_for_page(&mut app, "P3/3");
+    app.send_keys("B");
+    wait_for_page(&mut app, "P1/3");
+    app.send_keys("N");
+    wait_for_page(&mut app, "P3/3");
+    app.send_keys("N");
+    app.wait_for("the history's end", |state| {
+        state["echo"] == "Beginning of history"
+    });
+
+    app.send_keys("m");
+    wait_for_prompt(&mut app, "Position to register: ");
+    app.send_keys("a");
+    app.wait_for("the prompt closed", |state| {
+        state["prompts"] == serde_json::json!([])
+    });
+    app.send_keys("M-<");
+    wait_for_page(&mut app, "P1/3");
+    app.send_keys("'");
+    wait_for_prompt(&mut app, "Jump to register: ");
+    app.send_keys("a");
+    wait_for_page(&mut app, "P3/3");
+    wait_for_colour(&mut app, BLUE, &[RED, GREEN]);
+
+    app.send_keys("W");
+    app.wait_for("fit width", |state| {
+        shown_pdf(state).is_some_and(|_| shown_width(state).1 == "width")
+    });
+    // At once: the exit waits for the places' write itself.
+    let _ = app.exchange("exit", None);
+    app.wait_for_exit();
+
+    let mut again = App::start(Some(&file), scratch.path());
+    again.wait_until_ready();
+    let state = wait_for_page(&mut again, "P3/3");
+    assert_eq!(shown_width(&state).1, "width", "the fit is kept too");
+    wait_for_colour(&mut again, BLUE, &[RED, GREEN]);
 }

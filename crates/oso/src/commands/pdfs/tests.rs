@@ -185,3 +185,31 @@ fn rotate_turns_clockwise_or_with_a_prefix_anticlockwise() {
         pdf_change(PdfChange::Rotate(-1))
     );
 }
+
+#[test]
+fn the_history_goes_back_and_forward_by_a_numeric_argument() {
+    assert_eq!(
+        asked("pdf-history-backward", Args::NONE),
+        pdf_change(PdfChange::Back(1))
+    );
+    assert_eq!(
+        asked("pdf-history-forward", prefix(Prefix::Number(2))),
+        pdf_change(PdfChange::Back(-2))
+    );
+}
+
+#[test]
+fn a_register_s_name_is_the_character_typed() {
+    assert_eq!(
+        typed("pdf-view-position-to-register", "a"),
+        Ok(pdf_change(PdfChange::ToRegister('a')).to_vec())
+    );
+    assert_eq!(
+        typed("pdf-view-jump-to-register", "a"),
+        Ok(pdf_change(PdfChange::JumpToRegister('a')).to_vec())
+    );
+    assert_eq!(
+        typed("pdf-view-jump-to-register", ""),
+        Err("No register given".to_owned())
+    );
+}

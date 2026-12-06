@@ -1,7 +1,9 @@
 //! pdf-view-mode's commands (ADR 0231, step 5b-2): going to the next, previous, first, last or a
 //! numbered page of the PDF the selected window shows, zooming it and fitting it to the window,
 //! as pdf-tools' pdf-view-mode does; and scrolling it on to the next or the previous page at its
-//! edge, and turning its pages (step 5c). Each asks the host, which keeps each window's view of a
+//! edge, and turning its pages (step 5c); and walking the window's history of pages, as
+//! `pdf-history-minor-mode` does, and keeping its place in a register of the buffer's and
+//! showing it again (step 5c-2). Each asks the host, which keeps each window's view of a
 //! PDF and knows its page count, so says at an edge that there is no such page.
 //!
 //! Must not depend on: the view helper or its client, or `bindings`; a command sees only the
@@ -131,7 +133,54 @@ pub const COMMANDS: &[Command] = &[
             )
         },
     ),
+    counted(
+        "pdf-history-backward",
+        "Show the page shown before in this window's history of pages.\n\nWith a numeric argument N, N pages back, or forward if N is negative. Past the oldest it stays and says so.",
+        |ctx, args| ask(ctx, PdfChange::Back(signed(args))),
+    ),
+    counted(
+        "pdf-history-forward",
+        "Show the page shown after in this window's history of pages, once gone back.\n\nWith a numeric argument N, N pages forward, or back if N is negative. Past the newest it stays and says so.",
+        |ctx, args| ask(ctx, PdfChange::Back(signed(args).saturating_neg())),
+    ),
+    register(
+        "pdf-view-position-to-register",
+        "Keep the PDF's page shown, its fit and its scroll in a register, read as one character.\n\nEach PDF buffer has registers of its own, kept until oso exits.",
+        "Position to register: ",
+        |ctx, _| {
+            let name = register_name(ctx)?;
+            ask(ctx, PdfChange::ToRegister(name))
+        },
+    ),
+    register(
+        "pdf-view-jump-to-register",
+        "Show the page, the fit and the scroll kept in the PDF buffer's register, read as one character.",
+        "Jump to register: ",
+        |ctx, _| {
+            let name = register_name(ctx)?;
+            ask(ctx, PdfChange::JumpToRegister(name))
+        },
+    ),
 ];
+
+/// A view command that reads a register's name in a prompt that says `prompt`.
+const fn register(
+    name: &'static str,
+    doc: &'static str,
+    prompt: &'static str,
+    run: CommandFn,
+) -> Command {
+    Command {
+        args: ArgSpec::CountAndChar { prompt },
+        ..view(name, doc, run)
+    }
+}
+
+/// The register's name the prompt read.
+fn register_name(ctx: &Ctx<'_>) -> Result<char, CommandError> {
+    ctx.char_answer()
+        .ok_or_else(|| CommandError::new("No register given"))
+}
 
 /// Asks the host for `change` to the selected window's view of its PDF, or says it shows none.
 pub(super) fn ask(ctx: &mut Ctx<'_>, change: PdfChange) -> Result<(), CommandError> {

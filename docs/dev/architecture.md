@@ -899,6 +899,10 @@ The UI thread never blocks on I/O or parsing:
   writes it on `oso-recent` 1 s after the last change, merging another instance's. Every exit or
   restart's start waits for it with the sessions record, at most 1 s in all
   ([ADR 0148](adr/0148-recent-files.md)).
+- The PDFs' saved places (`app/images/host/places.rs`, ADR 0231, step 5c-2) are `oso/pdf-places`
+  under the state directory, read on `oso-pdf-places-read` at start and written on
+  `oso-pdf-places` as the recent files are, merged with another instance's and waited for with
+  them at an exit or a restart's start.
 - The browser's history (`app/browser/history.rs`, ADR 0206, B4a) is `browser/history` under the
   state directory, read on `oso-browser-history` at start and written there 1 s after the last
   change, merging another instance's and keeping the last clear's time, before which no visit

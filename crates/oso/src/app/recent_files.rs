@@ -227,8 +227,8 @@ impl App {
         }
     }
 
-    /// Hands the sessions, the spaces, the recent files, the prompt history, the reviews and the
-    /// browser's history to their threads, if they changed, and waits at most [`FLUSH_WAIT`] in
+    /// Hands the sessions, the spaces, the recent files, the prompt history, the PDFs' places,
+    /// the reviews and the browser's history to their threads, if they changed, and waits at most [`FLUSH_WAIT`] in
     /// all until they are written: before the process goes, or a restart's new instance reads
     /// them (ADR 0121, ADR 0148, ADR 0122, ADR 0206). Past the wait it goes on, and says so in
     /// the log.
@@ -238,6 +238,8 @@ impl App {
         self.hand_review_saves();
         self.sync_recent_files();
         let prompts = self.flush_prompt_history();
+        // The PDFs' saved places too (ADR 0231, step 5c-2).
+        let places = self.images.flush_places();
         let (done, answer) = mpsc::sync_channel(1);
         let asked =
             (self.recent.jobs.as_ref()).is_some_and(|jobs| jobs.send(Job::Flush(done)).is_ok());
@@ -252,6 +254,10 @@ impl App {
         let left = FLUSH_WAIT.saturating_sub(started.elapsed());
         if prompts.is_some_and(|written| written.recv_timeout(left) != Ok(true)) {
             log::warn!("the prompt history was not written within {FLUSH_WAIT:?}");
+        }
+        let left = FLUSH_WAIT.saturating_sub(started.elapsed());
+        if places.is_some_and(|written| written.recv_timeout(left).is_err()) {
+            log::warn!("the PDFs' places were not written within {FLUSH_WAIT:?}");
         }
         self.wait_review_saves(FLUSH_WAIT.saturating_sub(started.elapsed()));
         // The browser's history, written with the others, in the same second (ADR 0206, B4a).
