@@ -1,5 +1,6 @@
 //! Org mode's own key bindings (ADR 0228), in a keymap above the global one in an Org buffer:
-//! `C-c C-v t` and `C-c C-v C-t` tangle, and `TAB`, `S-TAB` and `C-c C-TAB` fold, as in Emacs.
+//! `C-c C-v t` and `C-c C-v C-t` tangle, `TAB`, `S-TAB` and `C-c C-TAB` fold, and `C-c C-n`,
+//! `C-c C-p`, `C-c C-f`, `C-c C-b` and `C-c C-u` go by headings, as in Emacs.
 //!
 //! Must not depend on: `dispatch`, `app` or winit; bindings are data.
 
@@ -10,4 +11,9 @@ pub const ORG: &[(&str, &str)] = &[
     ("TAB", "org-cycle"),
     ("S-TAB", "org-shifttab"),
     ("C-c C-TAB", "org-cycle-force-archived"),
+    ("C-c C-n", "org-next-visible-heading"),
+    ("C-c C-p", "org-previous-visible-heading"),
+    ("C-c C-f", "org-forward-heading-same-level"),
+    ("C-c C-b", "org-backward-heading-same-level"),
+    ("C-c C-u", "org-up-heading"),
 ];

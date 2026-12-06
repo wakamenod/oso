@@ -1,7 +1,8 @@
 //! Org's visibility through a running instance (ADR 0228, step 10): an Org file opens in
 //! Org's content view, and `revert-buffer` folds it so again; `TAB` on a heading folds its
 //! subtree behind ` ▼`, shows its children, then all of it; `TAB` on a drawer's line folds it,
-//! and it stays folded as `S-TAB` cycles the buffer from the overview.
+//! and it stays folded as `S-TAB` cycles the buffer from the overview; `C-c C-n`, `C-c C-p`,
+//! `C-c C-f` and `C-c C-u` go by the headings that show.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -90,4 +91,17 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     // A revert runs Org's opening again.
     app.run_command("revert-buffer", None).unwrap();
     app.wait_for("the content view again", |state| rows(state) == contents);
+
+    // By the headings that show in the content view; the cursor's row is its buffer line.
+    let row = |app: &mut App| app.state()["cursor"]["row"].clone();
+    app.send_keys("M-< C-c C-n");
+    assert_eq!(row(&mut app), 5, "`** A1`");
+    app.send_keys("C-c C-n");
+    assert_eq!(row(&mut app), 7, "`* B`");
+    app.send_keys("C-c C-u");
+    assert_eq!(app.state()["echo"], "Already at top level of the outline");
+    app.send_keys("C-c C-p C-c C-u");
+    assert_eq!(row(&mut app), 0, "`* A`, above `** A1`");
+    app.send_keys("C-c C-f");
+    assert_eq!(row(&mut app), 7, "`* B`, `* A`'s sibling");
 }
