@@ -17,18 +17,35 @@ fn m_g_g_and_m_g_m_g_read_a_line_in_a_float_and_go_there() {
     let file = scratch.write("lines.txt", &numbered_lines(60));
     let mut app = App::start(Some(&file), scratch.path());
     app.wait_until_ready();
-    let before = app.screenshot().foreground().expect("the text is drawn");
+    // Where M-x's float opens, which a prompt's opens on too (ADR 0241).
+    app.send_keys("M-x");
+    let state = app.state();
+    assert_eq!(state["prompts"][0]["kind"], "complete");
+    let completion = state["prompts"][0]["region"]["row"].clone();
+    app.send_keys("C-g");
+    assert_eq!(app.state()["prompts"], json!([]));
+    let before = app.screenshot();
+    assert!(before.foreground().is_some(), "the text is drawn");
 
     app.send_keys("M-g g");
     let state = app.state();
     let prompt = &state["prompts"][0];
     assert_eq!(prompt["kind"], "number");
     assert_eq!(prompt["prompt"], "Go to line: ");
-    assert_eq!(prompt["region"]["row"], 0, "attached to the top edge");
+    assert_eq!(
+        prompt["region"]["row"], completion,
+        "on M-x's float's top row"
+    );
+    assert!(completion.as_u64().unwrap() > 0, "off the top edge");
     assert_eq!(state["ime"]["wanted"], false, "a prompt reads keys");
     assert_eq!(state["buffer"]["name"], "lines.txt", "the window beneath");
-    let shown = app.screenshot().foreground().expect("the float is drawn");
-    assert_ne!(shown.pixels, before.pixels, "the float changed what shows");
+    // Off the top edge, the float leaves the first rows as they were.
+    let shown = app.screenshot();
+    let height = shown.height;
+    assert!(
+        shown.differs_in(&before, 0..height) > 0,
+        "the float changed what shows"
+    );
 
     app.send_keys("4 2");
     assert_eq!(app.state()["prompts"][0]["text"], "42");
