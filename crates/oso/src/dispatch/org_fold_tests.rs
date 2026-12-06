@@ -1,5 +1,6 @@
 //! Org's visibility keys through the [`Dispatcher`] (ADR 0228, step 10): `TAB` cycles a
-//! heading's subtree while it follows itself, toggles a drawer and indents in body text;
+//! heading's subtree while it follows itself, cycles a plain list item the same way, toggles a
+//! drawer and indents in body text;
 //! `S-TAB` cycles the buffer, `C-u 2 S-TAB` shows two levels; `C-c C-TAB` opens an archived
 //! subtree. Which text each state hides is oso-core's, against Emacs (Org 9.8.10).
 //!
@@ -125,4 +126,40 @@ fn an_archived_subtree_stays_folded_until_c_c_c_tab() {
     send(&mut d, &mut editor, "C-c C-TAB");
     assert_eq!(echo(&editor), "SUBTREE (NO CHILDREN)");
     assert!(folds(&editor).is_empty());
+}
+
+/// The first document of oso-core's `org/visibility/item` corpus, whose runs below Emacs
+/// printed.
+const LIST: &str = "* H\n- a\n  body a\n  - a1\n    x\n  - a2\n- b\n  - b1\n\n- c\nafter\n";
+
+#[test]
+fn tab_on_a_list_item_cycles_it_while_it_follows_itself() {
+    let (mut d, mut editor) = on(LIST, 4);
+    send(&mut d, &mut editor, "TAB");
+    assert_eq!(echo(&editor), "FOLDED");
+    assert_eq!(folds(&editor), [fold(7, 36)]);
+    send(&mut d, &mut editor, "TAB");
+    assert_eq!(echo(&editor), "CHILDREN");
+    assert_eq!(folds(&editor), [fold(23, 29)]);
+    send(&mut d, &mut editor, "TAB");
+    assert_eq!(echo(&editor), "SUBTREE");
+    assert!(folds(&editor).is_empty());
+    assert_eq!(cursors(&editor), [4], "the cursor stays");
+    // An item with nothing under it, and body text, which indents.
+    let (mut d, mut editor) = on(LIST, LIST.find("- a2").unwrap());
+    send(&mut d, &mut editor, "TAB");
+    assert_eq!(echo(&editor), "EMPTY ENTRY");
+    let (mut d, mut editor) = on(LIST, LIST.find("body").unwrap());
+    send(&mut d, &mut editor, "TAB");
+    assert_ne!(text(&editor), LIST, "TAB indents off an item's line");
+    assert!(folds(&editor).is_empty());
+}
+
+#[test]
+fn a_bullet_in_a_source_block_is_not_an_item() {
+    let text = "* H\n#+begin_src sh\n- x\n  y\n#+end_src\n";
+    let (mut d, mut editor) = on(text, text.find("- x").unwrap());
+    send(&mut d, &mut editor, "TAB");
+    assert!(folds(&editor).is_empty());
+    assert_ne!(echo(&editor), "FOLDED");
 }

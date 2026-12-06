@@ -1,4 +1,5 @@
-//! Org's visibility commands over a buffer (ADR 0228, step 10): `TAB` (`org-cycle`), `S-TAB`
+//! Org's visibility commands over a buffer (ADR 0228, step 10): `TAB` (`org-cycle`) on a
+//! heading, a drawer, a block or a plain list item, `S-TAB`
 //! (`org-shifttab`) and `C-c C-TAB` (`org-cycle-force-archived`), as Org 9.8 runs them with its
 //! defaults, and what they ask the host for a buffer too large to read its outline on the UI
 //! thread.
@@ -22,7 +23,7 @@ use std::ops::Range;
 
 use super::Editor;
 use crate::buffer::{BufferId, Mode};
-use crate::org::{Cycle, Hidden, Outline, Startup, Visibility, cycle, global_folds};
+use crate::org::{Cycle, Hidden, Outline, Startup, Visibility, cycle, cycle_item, global_folds};
 use crate::rope::Rope;
 use doc::{Doc, key};
 
@@ -328,6 +329,9 @@ impl Editor {
             return Ok(OrgDone::Done);
         }
         let Some(heading) = doc.heading_at(at) else {
+            if self.org_cycle_item(doc, at, repeated) {
+                return Ok(OrgDone::Done);
+            }
             if self.buffer(doc.id).is_some_and(|b| b.read_only().is_some()) {
                 let start = doc.heading_before(at)?;
                 self.org_move_cursor(doc.id, start);
@@ -368,6 +372,46 @@ impl Editor {
             self.message(ARCHIVED);
         }
         Ok(OrgDone::Done)
+    }
+
+    /// `TAB` on a plain list item's first line at `at`, as `org-cycle` cycles it with
+    /// `org-cycle-include-plain-lists` at its default (ADR 0228, step 10f). Whether an item
+    /// starts on the line.
+    fn org_cycle_item(&mut self, doc: &Doc<'_>, at: usize, repeated: bool) -> bool {
+        let hidden = doc.hidden(self);
+        let after_children = repeated && self.org_state(doc.id).subtree == Some(Cycle::Children);
+        let Some(cycled) = cycle_item(doc.text, doc.outline, at, &hidden, after_children) else {
+            return false;
+        };
+        let mut other = hidden.other;
+        other.sort_by_key(key);
+        self.refold(
+            doc.id,
+            cycled.range,
+            |fold| other.binary_search_by_key(&key(fold), key).is_ok(),
+            &cycled.folds,
+            ELLIPSIS,
+        );
+        self.org_state(doc.id).subtree = cycled.cycle;
+        self.message_unlogged(match cycled.cycle {
+            None => "EMPTY ENTRY",
+            Some(Cycle::Folded) => "FOLDED",
+            Some(Cycle::Children) => "CHILDREN",
+            Some(Cycle::Subtree) if cycled.children_skipped => "SUBTREE (NO CHILDREN)",
+            Some(Cycle::Subtree) => "SUBTREE",
+        });
+        // Org's cycle hook says so under an archived heading, as after the heading's `TAB`.
+        let index = doc
+            .outline
+            .headings
+            .partition_point(|heading| heading.line.start <= at);
+        let archived = index
+            .checked_sub(1)
+            .is_some_and(|index| doc.outline.headings[index].archived);
+        if archived && matches!(cycled.cycle, Some(Cycle::Children | Cycle::Subtree)) {
+            self.message(ARCHIVED);
+        }
+        true
     }
 
     /// Folds `container`, or shows it if it is folded, as `org-fold-hide-drawer-toggle` and

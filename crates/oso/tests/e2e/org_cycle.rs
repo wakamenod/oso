@@ -4,6 +4,7 @@
 //! and it stays folded as `S-TAB` cycles the buffer from the overview; `C-c C-n`, `C-c C-p`,
 //! `C-c C-f` and `C-c C-u` go by the headings that show; typing at a folded heading's end
 //! shows its entry first, and a search that ends in a fold shows Org's context around it.
+//! `TAB` on a plain list item folds it, shows its children, then all of it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -95,6 +96,7 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
 
     goes_by_headings(&mut app);
     shows_context_at_folds(&mut app);
+    cycles_a_list_item(&mut app, &scratch);
 }
 
 /// `C-c C-n`, `C-c C-p`, `C-c C-u` and `C-c C-f` in the content view, from the start; they end
@@ -130,5 +132,32 @@ fn shows_context_at_folds(app: &mut App) {
     assert_eq!(
         rows(&app.state()),
         json!(["* A ▼", "** A1", "x", "* B!", "b", ""])
+    );
+}
+
+/// In another Org file, `TAB` on a list item with a child: FOLDED, CHILDREN, SUBTREE.
+fn cycles_a_list_item(app: &mut App, scratch: &Scratch) {
+    let list = scratch.write("list.org", b"* L\n- a\n  body\n  - a1\n    x\n- b\n");
+    app.open_file(&list);
+    app.wait_for("the list's content view", |state| {
+        rows(state) == json!(["* L ▼", ""])
+    });
+    app.send_keys("C-u C-u C-u TAB M-< C-n TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "FOLDED");
+    assert_eq!(rows(&state), json!(["* L", "- a ▼", "- b", ""]));
+    app.send_keys("TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "CHILDREN");
+    assert_eq!(
+        rows(&state),
+        json!(["* L", "- a", "  body", "  - a1 ▼", "- b", ""])
+    );
+    app.send_keys("TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "SUBTREE");
+    assert_eq!(
+        rows(&state),
+        json!(["* L", "- a", "  body", "  - a1", "    x", "- b", ""])
     );
 }

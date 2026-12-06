@@ -16,6 +16,7 @@ use std::ops::Range;
 use crate::rope::Rope;
 
 mod line;
+mod list;
 mod markup;
 mod outline;
 mod parse;
@@ -29,7 +30,8 @@ pub use outline::{Container, Headline, Outline, SrcBlock};
 #[cfg(test)]
 pub(crate) use visibility::state_folds;
 pub use visibility::{
-    Cycle, Cycled, Detail, Hidden, Shown, Startup, Visibility, cycle, global_folds, show_context,
+    Cycle, Cycled, Detail, Hidden, Shown, Startup, Visibility, cycle, cycle_item, global_folds,
+    show_context,
 };
 
 /// The most bytes of an Org src block that is highlighted as its language, its `#+begin_src`

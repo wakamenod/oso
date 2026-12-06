@@ -1,0 +1,1727 @@
+; Made by corpus.el with Org 9.8.10 in Emacs 32.0.50.
+doc - a\n  b\n\n  c\n\n\n  d\n- e\n
+0 0 13 12 -
+19 0 23 22 -
+doc - a\nb\n- c\n
+0 0 4 3 -
+6 0 10 9 -
+doc - a\n - b\n  - c\n   x\n - d\ny\n
+0 0 25 24 4
+4 1 20 19 9
+9 2 20 19 -
+20 1 25 24 -
+doc   - a\n  text at bullet column\n  - b\n
+0 2 6 5 -
+30 2 36 35 -
+doc - a\n  #+begin_src sh\n- not an item\n  #+end_src\n- b\n
+0 0 47 46 -
+47 0 51 50 -
+doc - a\n#+begin_example\n- x\n#+end_example\n- b\n
+0 0 4 3 -
+38 0 42 41 -
+doc 1. a\n2) b\n   - c\n10. d\n* H\n- e\n
+0 0 5 4 -
+5 0 17 16 10
+10 3 17 16 -
+17 0 23 22 -
+27 0 31 30 -
+doc - a\n  :LOG:\n  - in drawer\n  :END:\n- b\n
+0 0 34 33 -
+12 2 25 25 -
+34 0 38 37 -
+doc - a\n\t- tab child\n- b\n
+0 0 17 16 4
+4 8 17 16 -
+17 0 21 20 -
+doc -\n- \n-x\n- y\n
+0 0 2 1 -
+2 0 5 4 -
+8 0 12 11 -
+doc   :LOG:\n  - in drawer\n    more\n  :END:\n- item\n  text\n\t- tab item\n  - item\n 10. item\n\tbody\n      - item
+8 2 30 30 -
+39 0 102 102 53
+53 8 65 64 -
+65 2 74 73 -
+74 1 102 102 90
+90 6 102 102 -
+doc :LOG:\n- in drawer\n  more\n:END:\n + item\n* item\n     #+begin_quote\n     - in quote\n     #+end_quote\n - [ ] item\n* H\n  - [ ] item\ntext at the margin\n1. item\n* item\n     :LOG:\n     - in drawer\n       more\n     :END:\n  * item\n     * item\n
+6 0 24 24 -
+31 1 39 38 -
+65 5 80 80 -
+98 1 110 109 -
+114 2 127 126 -
+146 0 154 153 -
+172 5 200 200 -
+212 2 233 232 221
+221 5 233 232 -
+doc       + item\n   -\n     - item\n       - child\n         body\n        body\n * item\n- item\n  - child\n    body\n      * item\n- item\n  - child\n    body\n -x\n      - item\n- [ ] item\n
+0 6 13 12 -
+13 3 72 71 18
+18 5 72 71 30
+30 7 72 71 -
+72 1 80 79 -
+80 0 97 96 87
+87 2 97 96 -
+106 6 119 118 -
+119 0 136 135 126
+126 2 136 135 -
+149 6 162 161 -
+162 0 173 172 -
+doc text at the margin\n  +\ntext at the margin\n #+begin_src sh\n - in src\n #+end_src\n  text\n* H\n1.x\n* H\n     body\n   2) item\n\ntext at the margin\n #+begin_src sh\n - in src\n #+end_src\n
+19 2 23 22 -
+108 3 119 118 -
+doc + item\n  - [ ] item\n      - item\n        - child\n          body\n- item\n  - child\n    body\n- item\n  - child\n    body\n
+0 0 64 63 7
+7 2 64 63 20
+20 6 64 63 33
+33 8 64 63 -
+64 0 90 89 71
+71 2 90 89 -
+90 0 116 115 97
+97 2 116 115 -
+doc       - item\n        - child\n          body\n      - item\n     body\ntext at the margin\n\n   :LOG:\n   - in drawer\n     more\n   :END:\n+ item\n  text\n
+0 6 44 43 13
+13 8 44 43 -
+44 6 57 56 -
+96 3 120 120 -
+130 0 144 143 -
+doc 10. item\n    #+begin_example\n- in example\n    #+end_example\n      -x\n  - item\n\ntext\n     :LOG:\n     - in drawer\n       more\n     :END:\n+\n  - item\n    text\n     1. item\n-\n#+begin_quote\n- in quote\n#+end_quote
+0 0 78 77 69
+69 2 78 77 -
+95 5 123 123 -
+135 0 168 167 137
+137 2 168 167 155
+155 5 168 167 -
+168 0 170 169 -
+184 0 194 194 -
+doc text at the margin\n + item\n10. item\n      body\n   text\n  + item\n  text\n1. item\ntext at the margin\n- [ ] item\n   #+begin_quote\n   - in quote\n   #+end_quote\n- item\n  - child\n    body\n
+19 1 27 26 -
+27 0 71 70 55
+55 2 64 63 -
+71 0 79 78 -
+98 0 155 154 -
+126 3 139 139 -
+155 0 181 180 162
+162 2 181 180 -
+doc   body\n      body\n- item\n  - child\n    body\n- [ ] item\n\tbody\n\n\n\n#+begin_quote\n- in quote\n#+end_quote\n   #+begin_src sh\n   - in src\n   #+end_src\n
+18 0 44 43 25
+25 2 44 43 -
+44 0 61 60 -
+78 0 88 88 -
+doc #+begin_quote\n- in quote\n#+end_quote\ntext at the margin\n* H\n    - item\n 10. item\n :LOG:\n - in drawer\n   more\n :END:\n:LOG:\n- in drawer\n  more\n:END:\n\n     :LOG:\n     - in drawer\n       more\n     :END:\n    body\n  #+begin_example\n- in example\n  #+end_example\n
+14 0 24 24 -
+60 4 71 70 -
+71 1 81 80 -
+88 1 108 108 -
+122 0 140 140 -
+159 5 187 187 -
+doc   #+begin_src sh\n  - in src\n  #+end_src\n\ntext at the margin\n2) item
+60 0 67 67 -
+doc \tbody\n 10. item\n #+begin_example\n- in example\n #+end_example\n10. item\n     #+begin_src sh\n     - in src\n     #+end_src\n     #+begin_example\n- in example\n     #+end_example\n  10. item\n      body
+6 1 16 15 -
+61 0 193 193 172
+172 2 193 193 -
+doc  - item\n   - child\n     body\n  text\n   * item\n     #+begin_example\n- in example\n     #+end_example\n\n
+0 1 99 98 8
+8 3 29 28 -
+36 3 99 98 -
+doc     text\n1. item\n    :LOG:\n    - in drawer\n      more\n    :END:\ntext at the margin\n      :LOG:\n      - in drawer\n        more\n      :END:\n
+9 0 64 63 -
+27 4 53 53 -
+95 6 125 125 -
+doc       text\n1. item\n1. item\n1.\n  :LOG:\n  - in drawer\n    more\n  :END:\n  body\n\tbody\n2) item\n\t- tab item\n     - [ ] item\n\n* H\n\n  2) item\n
+11 0 19 18 -
+19 0 27 26 -
+27 0 82 81 -
+38 2 60 60 -
+82 0 118 117 90
+90 8 102 101 -
+102 5 118 117 -
+124 2 134 133 -
+doc    #+begin_quote\n   - in quote\n   #+end_quote\n  #+begin_quote\n  - in quote\n  #+end_quote\n10. item\n- item\n  - child\n    body
+17 3 30 30 -
+62 2 74 74 -
+89 0 98 97 -
+98 0 123 123 105
+105 2 123 123 -
+doc  #+begin_quote\n - in quote\n #+end_quote\n    1. item\n\n
+15 1 26 26 -
+40 4 52 51 -
+doc   text\n      #+begin_src sh\n      - in src\n      #+end_src\n\n\n\tbody\n    body\n     * item\n text\n
+76 5 88 87 -
+doc  1.x\n      + item\n\tbody\n\tbody\n    - item\n      - child\n        body\n\n 10. item\n\n
+5 6 30 29 -
+30 4 69 67 41
+41 6 69 67 -
+69 1 79 78 -
+doc     body\n    - item\n     #+begin_src sh\n     - in src\n     #+end_src\n
+9 4 69 68 -
+doc      text\n    - item\n-x\n  text\n\n* H\n10. item\n\tbody\n* item\n   10. item\n  - item\n    - child\n      body\n  + item\n
+10 4 21 20 -
+36 0 51 50 -
+58 3 70 69 -
+70 2 102 101 79
+79 4 102 101 -
+102 2 111 110 -
+doc     body\n* H\n   2) item\n 2) item\n#+begin_quote\n- in quote\n#+end_quote\n  body\n+ item\n text\ntext at the margin\n-x\n* H\n  1.\n* H\n  * item\n
+13 3 24 23 -
+24 1 33 32 -
+47 0 57 57 -
+77 0 90 89 -
+116 2 121 120 -
+125 2 134 133 -
+doc   body\n    - [ ] item\n     :LOG:\n     - in drawer\n       more\n     :END:\n     - item\n2) item\n\n  body\n       body\n * item\ntext at the margin\ntext at the margin\n\ntext at the margin\n#+begin_src sh\n- in src\n#+end_src\n
+7 4 85 84 73
+33 5 61 61 -
+73 5 85 84 -
+85 0 93 92 -
+113 1 121 120 -
+doc \t- tab item\n* H\n   text\n      #+begin_src sh\n      - in src\n      #+end_src\ntext\n1. item\n  1. item\n   + item\n      2) item\n #+begin_src sh\n - in src\n #+end_src\n      + item\n  1. item\n  10. item\n
+0 8 12 11 -
+81 0 194 193 89
+89 2 123 122 99
+99 3 123 122 109
+109 6 123 122 -
+160 6 173 172 -
+173 2 183 182 -
+183 2 194 193 -
+doc - item\n  - child\n    body\n#+begin_example\n- in example\n#+end_example\n  text\n      body\n #+begin_quote\n - in quote\n #+end_quote\n #+begin_src sh\n - in src\n #+end_src\n      #+begin_src sh\n      - in src\n      #+end_src\n1. item\n  2) item\n* H\n      10. item\n   - item\n1. item\n    - item\n      - child\n        body\n
+0 0 26 25 7
+7 2 26 25 -
+102 1 113 113 -
+216 0 234 233 224
+224 2 234 233 -
+238 6 253 252 -
+253 3 263 262 -
+263 0 309 308 271
+271 4 309 308 282
+282 6 309 308 -
+doc #+begin_example\n- in example\n#+end_example\n+\n#+begin_example\n- in example\n#+end_example\n\tbody\n:LOG:\n- in drawer\n  more\n:END:\n      body\n\n\n* H\n     text\n\tbody\n#+begin_src sh\n- in src\n#+end_src\n\n    10. item\n
+43 0 45 44 -
+100 0 118 118 -
+193 4 206 205 -
+doc :LOG:\n- in drawer\n  more\n:END:\n     + item\n\n   #+begin_src sh\n   - in src\n   #+end_src\ntext at the margin\n
+6 0 24 24 -
+31 5 43 42 -
+doc      - [ ] item\n   - item\n     - child\n       body\n      body\n\t- tab item\n- item\n* H\n     body\n
+0 5 16 15 -
+16 3 74 73 26
+26 5 74 73 62
+62 8 74 73 -
+74 0 81 80 -
+doc  * item\n      1.x\ntext at the margin\n      text\n 2) item\n + item\n  body\n  * item
+0 1 18 17 -
+48 1 57 56 -
+57 1 80 80 72
+72 2 80 80 -
+doc       -x\n    1.\n\n\n* H\n* item\n
+9 4 16 15 -
+doc   - [ ] item\ntext\n* H\n
+0 2 13 12 -
+doc * H\n* H\n     - item\n       - child\n         body\n  10. item\n\n   + item\n\n      #+begin_example\n- in example\n      #+end_example\n\t- tab item\n      text
+8 5 49 48 20
+20 7 49 48 -
+49 2 149 149 61
+61 3 149 149 127
+127 8 139 138 -
+doc  - item\n   - child\n     body\ntext\n* H\ntext at the margin\n\n  1.\n  -x\n        body\n     - [ ] item\n      2) item\n
+0 1 29 28 8
+8 3 29 28 -
+58 2 63 62 -
+81 5 111 110 97
+97 6 111 110 -
+doc   #+begin_example\n- in example\n  #+end_example\n\ntext at the margin\n2) item\n* H\n    #+begin_quote\n    - in quote\n    #+end_quote\n- item\n  - child\n    body\n  1.\n\tbody\n   :LOG:\n   - in drawer\n     more\n   :END:\n      body\n     - item
+67 0 75 74 -
+97 4 111 111 -
+128 0 230 230 135
+135 2 154 153 -
+154 2 230 230 219
+174 3 198 198 -
+219 5 230 230 -
+doc  :LOG:\n - in drawer\n   more\n :END:\n\n text\n  1. item\n     2) item\n  + item\n   - item\n     - child\n       body\n   * item\n   - [ ] item\n      + item\n
+7 1 27 27 -
+42 2 65 64 52
+52 5 65 64 -
+65 2 146 145 74
+74 3 109 108 84
+84 5 109 108 -
+109 3 119 118 -
+119 3 146 145 133
+133 6 146 145 -
+doc 1.\n- [ ] item\n     - item\n       - child\n         body\n- [ ] item\n :LOG:\n - in drawer\n   more\n :END:\n 1.\n      + item\n text\n  :LOG:\n  - in drawer\n    more\n  :END:\n
+0 0 3 2 -
+3 0 55 54 14
+14 5 55 54 26
+26 7 55 54 -
+55 0 163 162 101
+73 1 93 93 -
+101 1 118 117 105
+105 6 118 117 -
+132 2 154 154 -
+doc \n\n\n\tbody\n1. item\n
+9 0 17 16 -
+doc 1. item\n    text\n- item\n\n
+0 0 17 16 -
+17 0 24 23 -
+doc  #+begin_src sh\n - in src\n #+end_src\n\t- tab item\n     - [ ] item\n    #+begin_src sh\n    - in src\n    #+end_src\n\tbody
+37 8 49 48 -
+49 5 65 64 -
+doc  text\n\t- tab item\n- [ ] item\n      1. item\n10. item\n\n     2) item
+6 8 18 17 -
+18 0 43 42 29
+29 6 43 42 -
+43 0 65 65 53
+53 5 65 65 -
+doc #+begin_src sh\n- in src\n#+end_src\n- \n  - item\n    - child\n      body\n#+begin_example\n- in example\n#+end_example\n text\n      #+begin_src sh\n      - in src\n      #+end_src\n
+34 0 69 68 37
+37 2 69 68 46
+46 4 69 68 -
+doc    body\n\n   text\n- [ ] item\ntext\n-\n\tbody\n  + item\ntext\n  #+begin_quote\n  - in quote\n  #+end_quote\n2) item\n     :LOG:\n     - in drawer\n       more\n     :END:\n  #+begin_quote\n  - in quote\n  #+end_quote\n  #+begin_src sh\n  - in src\n  #+end_src
+17 0 28 27 -
+33 0 50 49 41
+41 2 50 49 -
+71 2 83 83 -
+98 0 239 239 -
+117 5 145 145 -
+173 2 185 185 -
+doc \t- tab item\n+\n\n     + item\n    10. item
+0 8 12 11 -
+12 0 39 39 15
+15 5 27 26 -
+27 4 39 39 -
+doc text at the margin\n text\n  :LOG:\n  - in drawer\n    more\n  :END:\n     #+begin_example\n- in example\n     #+end_example\n  #+begin_example\n- in example\n  #+end_example\n+ item\n    body\n\t- tab item\n  - item\n    - child\n      body\n  #+begin_example\n- in example\n  #+end_example\n  + item
+33 2 55 55 -
+164 0 279 279 180
+180 8 192 191 -
+192 2 224 223 201
+201 4 224 223 -
+271 2 279 279 -
+doc \t- tab item\n2) item\ntext\ntext\n* H\n     text\n#+begin_quote\n- in quote\n#+end_quote\n  text\n\n- item\n  - child\n    body\n\n+ item
+0 8 12 11 -
+12 0 20 19 -
+58 0 68 68 -
+89 0 116 114 96
+96 2 116 114 -
+116 0 122 122 -
+doc #+begin_example\n- in example\n#+end_example\n  1.x\n    body\n- \n  text\n\n\t- tab item\n  - [ ] item\n
+58 0 94 93 69
+69 8 81 80 -
+81 2 94 93 -
+doc #+begin_quote\n- in quote\n#+end_quote\n  1. item\n      #+begin_example\n- in example\n      #+end_example\n     #+begin_example\n- in example\n     #+end_example\n
+14 0 24 24 -
+37 2 155 154 -
+doc  - [ ] item\n  #+begin_quote\n  - in quote\n  #+end_quote\n  text\n\n
+0 1 62 61 -
+28 2 40 40 -
+doc     #+begin_quote\n    - in quote\n    #+end_quote\n\t- tab item\n      #+begin_quote\n      - in quote\n      #+end_quote\n     2) item\ntext at the margin\n
+18 4 32 32 -
+49 8 61 60 -
+81 6 97 97 -
+116 5 129 128 -
+doc    text\n  :LOG:\n  - in drawer\n    more\n  :END:\n* H\n   - item\n   2) item\n\tbody\n#+begin_quote\n- in quote\n#+end_quote\n* H\n     + item\n  text\n
+16 2 38 38 -
+51 3 61 60 -
+61 3 78 77 -
+92 0 102 102 -
+119 5 131 130 -
+doc   text\n-\n   text\n  1.\n     body\n- \n
+7 0 32 31 17
+17 2 32 31 -
+32 0 35 34 -
+doc + item\n  - item\n    - child\n      body\n* H\n        body\n #+begin_example\n- in example\n #+end_example\n\n\tbody\n- item\n     + item\n text\n* H
+0 0 39 38 7
+7 2 39 38 16
+16 4 39 38 -
+108 0 133 132 115
+115 5 127 126 -
+doc + item\n\n\tbody\n  10. item\n\n    1. item\n
+0 0 38 37 14
+14 2 38 37 26
+26 4 38 37 -
+doc +\n\n\n  #+begin_src sh\n  - in src\n  #+end_src\n* H\n\n\n\t- tab item\n  - item\n    - child\n      body\n    #+begin_example\n- in example\n    #+end_example\n\n   #+begin_src sh\n   - in src\n   #+end_src\n
+0 0 2 1 -
+50 8 62 61 -
+62 2 83 82 71
+71 4 83 82 -
+doc    :LOG:\n   - in drawer\n     more\n   :END:\ntext at the margin\n    text\n* H\ntext at the margin\n\n\ntext at the margin\n:LOG:\n- in drawer\n  more\n:END:\ntext at the margin\n
+9 3 33 33 -
+121 0 139 139 -
+doc \n\n  2) item\n      * item\n#+begin_src sh\n- in src\n#+end_src\n\n
+2 2 25 24 12
+12 6 25 24 -
+doc       1.x\n1.\n      #+begin_src sh\n      - in src\n      #+end_src\n\n\t- tab item\n
+10 0 78 77 66
+66 8 78 77 -
+doc * H\n* H\n #+begin_example\n- in example\n #+end_example\n\n\t- tab item\ntext at the margin\n:LOG:\n- in drawer\n  more\n:END:\n      1. item\n   - [ ] item\n10. item\n    - item\n#+begin_quote\n- in quote\n#+end_quote\n   * item\n
+54 8 66 65 -
+91 0 109 109 -
+116 6 130 129 -
+130 3 144 143 -
+144 0 164 163 153
+153 4 164 163 -
+178 0 188 188 -
+201 3 211 210 -
+doc     text\ntext at the margin\n    - item\n      - child\n        body\n-\n2) item\n
+28 4 66 65 39
+39 6 66 65 -
+66 0 68 67 -
+68 0 76 75 -
+doc    text\n      - item\n     10. item\n      1. item\n        body\n #+begin_src sh\n - in src\n #+end_src\n      #+begin_quote\n      - in quote\n      #+end_quote\n
+8 6 21 20 -
+21 5 62 61 35
+35 6 62 61 -
+119 6 135 135 -
+doc      - item\n       - child\n         body\n- item\n  - child\n    body\ntext at the margin\ntext at the margin\ntext at the margin\n
+0 5 41 40 12
+12 7 41 40 -
+41 0 58 57 48
+48 2 58 57 -
+doc * H\n #+begin_example\n- in example\n #+end_example\n   :LOG:\n   - in drawer\n     more\n   :END:\n#+begin_src sh\n- in src\n#+end_src\n    #+begin_quote\n    - in quote\n    #+end_quote\n      * item\n
+58 3 82 82 -
+144 4 158 158 -
+175 6 188 187 -
+doc       10. item\n 2) item\n      + item\n-x\n   * item\n10. item\n+ item\n
+0 6 15 14 -
+15 1 37 36 24
+24 6 37 36 -
+40 3 50 49 -
+50 0 59 58 -
+59 0 66 65 -
+doc #+begin_example\n- in example\n#+end_example\n* item\n2) item\n  #+begin_src sh\n  - in src\n  #+end_src\ntext\n     #+begin_quote\n     - in quote\n     #+end_quote\n  :LOG:\n  - in drawer\n    more\n  :END:\ntext at the margin\n\n\tbody\n
+50 0 98 97 -
+122 5 137 137 -
+163 2 185 185 -
+doc      10. item\n\ntext at the margin\n  body\n    :LOG:\n    - in drawer\n      more\n    :END:\n2) item\n\n#+begin_src sh\n- in src\n#+end_src\n\n
+0 5 14 13 -
+51 4 77 77 -
+88 0 96 95 -
+doc 2) item\n+ item\n#+begin_quote\n- in quote\n#+end_quote\n\n#+begin_src sh\n- in src\n#+end_src\n- item\n  - child\n    body\ntext at the margin\n\n10. item\n    - [ ] item
+0 0 8 7 -
+8 0 15 14 -
+29 0 39 39 -
+87 0 113 112 94
+94 2 113 112 -
+133 0 156 156 142
+142 4 156 156 -
+doc      2) item\n  text\n      - item\n        - child\n          body\n #+begin_example\n- in example\n #+end_example\n\tbody\n    text\n    text\n  10. item\n\n      - item\n        - child\n          body\ntext\n   #+begin_src sh\n   - in src\n   #+end_src\ntext at the margin\n
+0 5 13 12 -
+20 6 64 63 33
+33 8 64 63 -
+133 2 189 188 145
+145 6 189 188 158
+158 8 189 188 -
+doc   - item\n text\n text\n  #+begin_src sh\n  - in src\n  #+end_src\n      body\n      10. item\n\n     #+begin_src sh\n     - in src\n     #+end_src\n    * item\n* H\n
+0 2 9 8 -
+72 6 88 86 -
+137 4 148 147 -
+doc \t- tab item\n  - item\n    - child\n      body\n  text\n   + item\n  body
+0 8 12 11 -
+12 2 33 32 21
+21 4 33 32 -
+51 3 61 60 -
+doc \t- tab item\ntext at the margin\n   - item\n     - child\n       body\n      #+begin_quote\n      - in quote\n      #+end_quote\n\n  #+begin_quote\n  - in quote\n  #+end_quote\n      - [ ] item\n10. item\n\n+ item\n
+0 8 12 11 -
+31 3 121 120 41
+41 5 121 120 -
+86 6 102 102 -
+138 2 150 150 -
+165 6 182 181 -
+182 0 192 190 -
+192 0 199 198 -
+doc \t- tab item\n    #+begin_src sh\n    - in src\n    #+end_src\n2) item\n - [ ] item\n\n   1. item\n   - [ ] item\n  2) item
+0 8 12 11 -
+58 0 113 113 66
+66 1 113 113 79
+79 3 90 89 -
+90 3 104 103 -
+104 2 113 113 -
+doc - [ ] item\ntext at the margin\n  - item\n    - child\n      body\n   * item\n* H\n   - [ ] item\n\t- tab item\n    + item\n
+0 0 11 10 -
+30 2 72 71 39
+39 4 62 61 -
+62 3 72 71 -
+76 3 113 112 90
+90 8 102 101 -
+102 4 113 112 -
+doc \t- tab item\ntext at the margin\n      +\n10. item\n      1. item\ntext at the margin\n- item\n
+0 8 12 11 -
+31 6 39 38 -
+39 0 62 61 48
+48 6 62 61 -
+81 0 88 87 -
+doc \n  2) item\n\t- tab item\n\n- item\n  - child\n    body\ntext at the margin\n\tbody\n     * item\n      - item\ntext\n
+1 2 24 22 11
+11 8 24 22 -
+24 0 50 49 31
+31 2 50 49 -
+75 5 100 99 87
+87 6 100 99 -
+doc     * item\n   text\n#+begin_src sh\n- in src\n#+end_src\n* H\n\n\t- tab item\n* H\n      #+begin_example\n- in example\n      #+end_example\n  - [ ] item\n  #+begin_src sh\n  - in src\n  #+end_src\n* H\n
+0 4 11 10 -
+58 8 70 69 -
+129 2 142 141 -
+doc  1. item\ntext at the margin\n    body\n    text\n   - [ ] item\n:LOG:\n- in drawer\n  more\n:END:\ntext at the margin\n #+begin_example\n- in example\n #+end_example\n
+0 1 9 8 -
+46 3 60 59 -
+66 0 84 84 -
+doc \t- tab item\n   text\n     - item\n     #+begin_src sh\n     - in src\n     #+end_src\ntext\n  1. item\n* H\n      text\n 1.
+0 8 12 11 -
+20 5 32 31 -
+86 2 96 95 -
+111 1 114 114 -
+doc      #+begin_quote\n     - in quote\n     #+end_quote\n\n  1. item\n  - item\n
+19 5 34 34 -
+53 2 63 62 -
+63 2 72 71 -
+doc * item\n    -\n 2) item\n* item\n      :LOG:\n      - in drawer\n        more\n      :END:\n      -\n - item\n   - child\n     body\ntext at the margin\n\t- tab item\n\n      - [ ] item\n+ item\n
+7 4 13 12 -
+13 1 22 21 -
+41 6 71 71 -
+84 6 92 91 -
+92 1 111 110 100
+100 3 111 110 -
+140 8 153 151 -
+153 6 170 169 -
+170 0 177 176 -
+doc   10. item\n+\n    text\n  #+begin_quote\n  - in quote\n  #+end_quote\n1. item\n     body\n 2) item\n     #+begin_example\n- in example\n     #+end_example\ntext at the margin\n
+0 2 11 10 -
+11 0 22 21 -
+38 2 50 50 -
+65 0 145 144 83
+83 1 145 144 -
+doc  * item\n1. item\n\n - [ ] item\n2) item\n\tbody\n- [ ] item\n\n        body\n1. item\n  2) item\n text\n      body
+0 1 8 7 -
+8 0 29 28 17
+17 1 29 28 -
+29 0 43 42 -
+43 0 68 67 -
+68 0 86 85 76
+76 2 86 85 -
+doc * H\n   - item\n     - child\n       body\n   - item\n     - child\n       body\n\ntext\n10. item\n
+4 3 39 38 14
+14 5 39 38 -
+39 3 74 73 49
+49 5 74 73 -
+80 0 89 88 -
+doc      - item\n       - child\n         body\ntext\n  #+begin_src sh\n  - in src\n  #+end_src\n #+begin_example\n- in example\n #+end_example\n 10. item\n    1.x\n
+0 5 41 40 12
+12 7 41 40 -
+131 1 149 148 -
+doc \n\n\n      - item\n     + item\n\t- tab item\n   * item\n* H\n   #+begin_example\n- in example\n   #+end_example\n      10. item\n* H\n     :LOG:\n     - in drawer\n       more\n     :END:\n
+3 6 16 15 -
+16 5 40 39 28
+28 8 40 39 -
+40 3 50 49 -
+103 6 118 117 -
+133 5 161 161 -
+doc    :LOG:\n   - in drawer\n     more\n   :END:\n     1. item\n\tbody\n\n  :LOG:\n  - in drawer\n    more\n  :END:\n* H\n\n
+9 3 33 33 -
+43 5 62 61 -
+71 2 93 93 -
+doc \n-x\ntext\n  - [ ] item\n    :LOG:\n    - in drawer\n      more\n    :END:\n  text\n\n  2) item\n* item\n
+9 2 69 68 -
+32 4 58 58 -
+77 2 87 86 -
+doc text at the margin\n  10. item\n - [ ] item\n  #+begin_quote\n  - in quote\n  #+end_quote\n     + item\n    - item\n      - child\n        body\n- [ ] item\n\n:LOG:\n- in drawer\n  more\n:END:\n#+begin_quote\n- in quote\n#+end_quote\n* item\n      #+begin_quote\n      - in quote\n      #+end_quote\n* H\n
+19 2 30 29 -
+30 1 42 41 -
+58 2 70 70 -
+85 5 97 96 -
+97 4 135 134 108
+108 6 135 134 -
+135 0 146 145 -
+153 0 171 171 -
+192 0 202 202 -
+242 6 258 258 -
+doc      + item\ntext\n      :LOG:\n      - in drawer\n        more\n      :END:\n      #+begin_src sh\n      - in src\n      #+end_src\n   text\n#+begin_example\n- in example\n#+end_example\n\n 10. item\n      body\n   :LOG:\n   - in drawer\n     more\n   :END:\n   - item\n     - child\n       body\n\tbody\n\ntext at the margin\n
+0 5 12 11 -
+29 6 59 59 -
+176 1 281 280 240
+206 3 230 230 -
+240 3 281 280 250
+250 5 281 280 -
+doc   body\n* H\n- \ntext\n     text\ntext at the margin\n        body
+11 0 14 13 -
+doc     text\n      - item\n :LOG:\n - in drawer\n   more\n :END:\n   - [ ] item
+9 6 22 21 -
+29 1 49 49 -
+57 3 70 70 -
+doc -\n    - item\n\n     * item\n
+0 0 26 25 2
+2 4 26 25 14
+14 5 26 25 -
+doc 10. item\n\n   +\n #+begin_src sh\n - in src\n #+end_src\n   #+begin_src sh\n   - in src\n   #+end_src\n\n      - item\n        - child\n          body\n  #+begin_src sh\n  - in src\n  #+end_src\n\n* item\n* H\n\n
+0 0 180 179 10
+10 3 15 14 96
+96 6 140 139 109
+109 8 140 139 -
+doc text at the margin\n     - item\n   10. item\n      -x
+19 5 31 30 -
+31 3 51 51 -
+doc - item\n    #+begin_example\n- in example\n    #+end_example\n\t- tab item\n    body\n\n      #+begin_quote\n      - in quote\n      #+end_quote\n- item\n  - child\n    body\n   - [ ] item\n    * item\n     1. item\n- [ ] item\n
+0 0 135 134 58
+58 8 70 69 -
+100 6 116 116 -
+135 0 199 198 142
+142 2 199 198 161
+161 3 199 198 175
+175 4 199 198 186
+186 5 199 198 -
+199 0 210 209 -
+doc   body\n     - \n\n     2) item\n
+7 5 16 14 -
+16 5 29 28 -
+doc 1. item\n     1. item\n  - [ ] item\n\n  1. item\n\n * item\n   - [ ] item\n      - item\n        - child\n          body\n
+0 0 112 111 8
+8 5 21 20 -
+21 2 35 33 -
+35 2 46 44 -
+46 1 112 111 54
+54 3 112 111 68
+68 6 112 111 81
+81 8 112 111 -
+doc \n  #+begin_example\n- in example\n  #+end_example\n  text\n     1. item\n
+55 5 68 67 -
+doc    text\n  2) item\n\t- tab item\ntext at the margin\n :LOG:\n - in drawer\n   more\n :END:\ntext at the margin
+8 2 30 29 18
+18 8 30 29 -
+56 1 76 76 -
+doc - [ ] item\n    body\n     10. item\n   #+begin_src sh\n   - in src\n   #+end_src\n  :LOG:\n  - in drawer\n    more\n  :END:\n\ntext\n\n     10. item\n    10. item\n#+begin_example\n- in example\n#+end_example
+0 0 116 115 20
+20 5 34 33 -
+85 2 107 107 -
+123 5 137 136 -
+137 4 150 149 -
+doc  - [ ] item\n\tbody\n   #+begin_src sh\n   - in src\n   #+end_src\n  #+begin_quote\n  - in quote\n  #+end_quote\n\ntext\n     1. item
+0 1 104 103 -
+77 2 89 89 -
+110 5 122 122 -
+doc \n      - item\ntext at the margin\n text\n #+begin_quote\n - in quote\n #+end_quote\n        body\n#+begin_example\n- in example\n#+end_example\n\tbody\n#+begin_example\n- in example\n#+end_example\ntext\n
+1 6 14 13 -
+54 1 65 65 -
+doc \n :LOG:\n - in drawer\n   more\n :END:\n1. item\n    2) item\n   #+begin_src sh\n   - in src\n   #+end_src\n\n#+begin_example\n- in example\n#+end_example\n  body\n        body\n
+8 1 28 28 -
+36 0 99 98 44
+44 4 56 55 -
+doc + item\n #+begin_src sh\n - in src\n #+end_src\n  1.x\n\t- tab item\ntext at the margin\ntext at the margin\n   #+begin_src sh\n   - in src\n   #+end_src\n+ item\n   1. item
+0 0 62 61 50
+50 8 62 61 -
+143 0 160 160 150
+150 3 160 160 -
+doc   * item\n     10. item\ntext at the margin\n text\n+ item\n  - \n      text\n     - item\n       - child\n         body\n  #+begin_example\n- in example\n  #+end_example\n     text\n
+0 2 23 22 9
+9 5 23 22 -
+48 0 169 168 55
+55 2 112 111 71
+71 5 112 111 83
+83 7 112 111 -
+doc \tbody\n\n  - item\n
+7 2 16 15 -
+doc     + item\n  :LOG:\n  - in drawer\n    more\n  :END:\n#+begin_src sh\n- in src\n#+end_src\n  body\n#+begin_src sh\n- in src\n#+end_src\n10. item\n* item\n#+begin_quote\n- in quote\n#+end_quote\n
+0 4 11 10 -
+19 2 41 41 -
+125 0 134 133 -
+155 0 165 165 -
+doc   text\n    text\n1.x\n      + item\n- item\n  - child\n    body\n  #+begin_quote\n  - in quote\n  #+end_quote\n
+20 6 33 32 -
+33 0 50 49 40
+40 2 50 49 -
+75 2 87 87 -
+doc 1. item\n- item\n  - child\n    body\n* H\n
+0 0 8 7 -
+8 0 34 33 15
+15 2 34 33 -
+doc * H\n* H\n- item\n  - child\n    body\n - item\n\tbody\n#+begin_quote\n- in quote\n#+end_quote\n:LOG:\n- in drawer\n  more\n:END:\ntext at the margin\n- item
+8 0 48 47 15
+15 2 34 33 -
+34 1 48 47 -
+62 0 72 72 -
+91 0 109 109 -
+135 0 141 141 -
+doc \tbody\n      -x\n  body\n 2) item\n  - item\n   1. item\n      body\n
+22 1 62 61 31
+31 2 62 61 40
+40 3 62 61 -
+doc * H\n      + item\n      - [ ] item\n   #+begin_example\n- in example\n   #+end_example\n :LOG:\n - in drawer\n   more\n :END:\n     2) item\n  10. item\n  :LOG:\n  - in drawer\n    more\n  :END:\n- item\n    2) item\n   1.x\n
+4 6 17 16 -
+17 6 34 33 -
+90 1 110 110 -
+118 5 131 130 -
+131 2 142 141 -
+150 2 172 172 -
+181 0 207 206 188
+188 4 200 199 -
+doc * H\n  text\n   #+begin_quote\n   - in quote\n   #+end_quote\n  #+begin_quote\n  - in quote\n  #+end_quote\n    - item\n      - child\n        body\ntext at the margin\n     1.x\n
+28 3 41 41 -
+73 2 85 85 -
+100 4 138 137 111
+111 6 138 137 -
+doc   #+begin_quote\n  - in quote\n  #+end_quote\n\n   + item\ntext at the margin\n#+begin_example\n- in example\n#+end_example\n+ item\n* H\n   :LOG:\n   - in drawer\n     more\n   :END:\n
+16 2 28 28 -
+44 3 54 53 -
+116 0 123 122 -
+136 3 160 160 -
+doc #+begin_quote\n- in quote\n#+end_quote\n      +\n- item\n  - child\n    body\n\n\n   2) item\n   text\n    #+begin_src sh\n    - in src\n    #+end_src\n  #+begin_src sh\n  - in src\n  #+end_src\n* H\n* H\n - [ ] item\n
+14 0 24 24 -
+37 6 45 44 -
+45 0 62 61 52
+52 2 62 61 -
+73 3 84 83 -
+186 1 198 197 -
+doc   :LOG:\n  - in drawer\n    more\n  :END:\n + item\n  + item\n  - item\n1.\n* H\n
+8 2 30 30 -
+39 1 65 64 47
+47 2 56 55 -
+56 2 65 64 -
+65 0 68 67 -
+doc    1.\n    :LOG:\n    - in drawer\n      more\n    :END:\n  2) item\n\n\n+\n  - item\n    - child\n      body\n\tbody\n  - item\n    - child\n      body\n
+0 3 53 52 -
+16 4 42 42 -
+53 2 63 62 -
+65 0 137 136 67
+67 2 105 104 76
+76 4 105 104 -
+105 2 137 136 114
+114 4 137 136 -
+doc #+begin_example\n- in example\n#+end_example\n    text\n     text\n- item\n  - child\n    body\n- [ ] item\n  - item\n    - child\n      body\n#+begin_quote\n- in quote\n#+end_quote\n10. item\n2) item\n\ntext at the margin\n
+62 0 88 87 69
+69 2 88 87 -
+88 0 131 130 99
+99 2 131 130 108
+108 4 131 130 -
+145 0 155 155 -
+168 0 177 176 -
+177 0 185 184 -
+doc     #+begin_quote\n    - in quote\n    #+end_quote\n- [ ] item\n#+begin_src sh\n- in src\n#+end_src\n2) item\n     #+begin_quote\n     - in quote\n     #+end_quote\n  text\n     text\n:LOG:\n- in drawer\n  more\n:END:\n- item\n  - child\n    body\n
+18 4 32 32 -
+49 0 60 59 -
+94 0 171 170 -
+121 5 136 136 -
+177 0 195 195 -
+202 0 228 227 209
+209 2 228 227 -
+doc    #+begin_quote\n   - in quote\n   #+end_quote\n   1.x\n   * item\n  text\n    - [ ] item\n      text\n+ item\n  #+begin_src sh\n  - in src\n  #+end_src\ntext at the margin\ntext at the margin\n- item\n  - child\n    body\n\n\n\tbody
+17 3 30 30 -
+53 3 63 62 -
+70 4 96 95 -
+96 0 103 102 -
+181 0 207 206 188
+188 2 207 206 -
+doc \n   2) item\n2) item\n  body\n\n- [ ] item\n   2) item\n#+begin_quote\n- in quote\n#+end_quote\n#+begin_src sh\n- in src\n#+end_src\n\t- tab item\n     +\n
+1 3 12 11 -
+12 0 20 19 -
+28 0 50 49 39
+39 3 50 49 -
+64 0 74 74 -
+121 8 133 132 -
+133 5 140 139 -
+doc * H\n\t- tab item\ntext\n
+4 8 16 15 -
+doc   #+begin_example\n- in example\n  #+end_example\n   #+begin_quote\n   - in quote\n   #+end_quote\n    #+begin_src sh\n    - in src\n    #+end_src\n
+64 3 77 77 -
+doc \n      - item\n        - child\n          body\n- item\n  - child\n    body\n   #+begin_example\n- in example\n   #+end_example\n1. item\n   #+begin_quote\n   - in quote\n   #+end_quote\n\t- tab item\n\n  1. item\n* H\n      - item\n        - child\n          body\n    - item\n1.x\n
+1 6 45 44 14
+14 8 45 44 -
+45 0 62 61 52
+52 2 62 61 -
+120 0 197 196 174
+145 3 158 158 -
+174 8 187 185 -
+187 2 197 196 -
+201 6 245 244 214
+214 8 245 244 -
+245 4 256 255 -
+doc    #+begin_example\n- in example\n   #+end_example\n* H\n   - item\n    - item\n      - child\n        body\ntext\n    +\n      - [ ] item\n     body\n 10. item\n
+53 3 101 100 63
+63 4 101 100 74
+74 6 101 100 -
+106 4 139 138 112
+112 6 129 128 -
+139 1 149 148 -
+doc #+begin_quote\n- in quote\n#+end_quote\n  #+begin_example\n- in example\n  #+end_example\n1. item\n* H\n\n     #+begin_src sh\n     - in src\n     #+end_src\n  10. item\n  1.x\n\n-x\n    #+begin_src sh\n    - in src\n    #+end_src\n
+14 0 24 24 -
+84 0 92 91 -
+146 2 157 156 -
+doc      text\n + item\n  #+begin_src sh\n  - in src\n  #+end_src\n\n  #+begin_src sh\n  - in src\n  #+end_src\n  10. item\n  1. item\n    text\n     - item\n       - child\n         body\n   10. item\n2) item\n#+begin_src sh\n- in src\n#+end_src\n
+10 1 182 181 99
+99 2 110 109 -
+110 2 182 181 129
+129 5 170 169 141
+141 7 170 169 -
+170 3 182 181 -
+182 0 190 189 -
+doc \tbody\n#+begin_quote\n- in quote\n#+end_quote\n  1. item\n       body\n- item\n  - child\n    body\n   text\n\tbody\n    #+begin_src sh\n    - in src\n    #+end_src\n
+20 0 30 30 -
+43 2 65 64 -
+65 0 151 150 72
+72 2 151 150 -
+doc - \n - item\n   - child\n     body\n    * item\n#+begin_example\n- in example\n#+end_example\n    #+begin_quote\n    - in quote\n    #+end_quote\n#+begin_example\n- in example\n#+end_example\n   1. item\n
+0 0 43 42 3
+3 1 43 42 11
+11 3 43 42 32
+32 4 43 42 -
+104 4 118 118 -
+178 3 189 188 -
+doc         body\n    1. item\n  * item\n - item\n   - child\n     body\n      body\n   #+begin_quote\n   - in quote\n   #+end_quote\n* H\n    text\n    - [ ] item
+13 4 25 24 -
+25 2 34 33 -
+34 1 74 73 42
+42 3 74 73 -
+91 3 104 104 -
+133 4 147 147 -
+doc    1. item\ntext at the margin\n  #+begin_src sh\n  - in src\n  #+end_src\n      * item\n text\n  10. item\n    :LOG:\n    - in drawer\n      more\n    :END:\n  :LOG:\n  - in drawer\n    more\n  :END:\n\tbody\n* H\n
+0 3 11 10 -
+70 6 83 82 -
+89 2 147 146 -
+110 4 136 136 -
+155 2 177 177 -
+doc  2) item\n  :LOG:\n  - in drawer\n    more\n  :END:\n  -x\n#+begin_src sh\n- in src\n#+end_src\n- item\n\ntext at the margin\n #+begin_src sh\n - in src\n #+end_src\ntext at the margin\n\n
+0 1 53 52 -
+17 2 39 39 -
+87 0 94 93 -
+doc \n  #+begin_example\n- in example\n  #+end_example\n   #+begin_quote\n   - in quote\n   #+end_quote\n+ item\n:LOG:\n- in drawer\n  more\n:END:\n\n   2) item\n
+65 3 78 78 -
+94 0 101 100 -
+107 0 125 125 -
+133 3 144 143 -
+doc 10. item\n10. item\n    body\n  - [ ] item\n\tbody\n\n   + item\n * item\n\n2) item\n
+0 0 9 8 -
+9 0 66 64 27
+27 2 57 56 47
+47 3 57 56 -
+57 1 66 64 -
+66 0 74 73 -
+doc   10. item\n- item\n  - child\n    body\n1. item\n  #+begin_quote\n  - in quote\n  #+end_quote\n- \n    - item\n      - child\n        body\n* H\n  1.\n      - [ ] item\n #+begin_src sh\n - in src\n #+end_src\n  :LOG:\n  - in drawer\n    more\n  :END:\n 1. item\n\tbody\n
+0 2 11 10 -
+11 0 37 36 18
+18 2 37 36 -
+37 0 45 44 -
+61 2 73 73 -
+88 0 129 128 91
+91 4 129 128 102
+102 6 129 128 -
+133 2 155 154 138
+138 6 155 154 -
+200 2 222 222 -
+231 1 246 245 -
+doc      10. item\n      * item\n1. item\n      - item\n    text\n + item\n     -x\n     10. item\ntext at the margin\n\n     1.x\n  * item\n\tbody
+0 5 27 26 14
+14 6 27 26 -
+27 0 48 47 35
+35 6 48 47 -
+57 1 65 64 -
+73 5 87 86 -
+116 2 130 130 -
+doc   body\n      #+begin_example\n- in example\n      #+end_example\n10. item\n* H\n\n  - [ ] item\ntext at the margin\n     #+begin_example\n- in example\n     #+end_example\n
+62 0 71 70 -
+76 2 89 88 -
+doc     body\n\n+ item\n   * item\n #+begin_example\n- in example\n #+end_example\n\n      body\n
+10 0 84 83 17
+17 3 27 26 -
+doc    * item\n      body\ntext at the margin\n\tbody\ntext at the margin\n\ntext\n:LOG:\n- in drawer\n  more\n:END:\n      2) item\n  - [ ] item\n   text\n    +\n    #+begin_quote\n    - in quote\n    #+end_quote\n   * item
+0 3 21 20 -
+77 0 95 95 -
+102 6 116 115 -
+116 2 129 128 -
+137 4 143 142 -
+161 4 175 175 -
+192 3 201 201 -
+doc   - [ ] item\n10. item\ntext at the margin\n      * item\n   2) item\n\n   #+begin_src sh\n   - in src\n   #+end_src\n      #+begin_quote\n      - in quote\n      #+end_quote\n#+begin_example\n- in example\n#+end_example\n\t- tab item\n1.\n  :LOG:\n  - in drawer\n    more\n  :END:\n  #+begin_src sh\n  - in src\n  #+end_src
+0 2 13 12 -
+13 0 22 21 -
+41 6 54 53 -
+54 3 65 64 -
+129 6 145 145 -
+207 8 219 218 -
+219 0 222 221 -
+230 2 252 252 -
+doc 1. item\n\n      #+begin_src sh\n      - in src\n      #+end_src\n    body\n     1. item\n    text\n      - [ ] item\n  body
+0 0 115 115 70
+70 5 83 82 92
+92 6 109 108 -
+doc      text\n     - item\n    2) item\n    10. item\n  1.\n#+begin_example\n- in example\n#+end_example\n\n     - item\n       - child\n         body\n
+10 5 22 21 -
+22 4 34 33 -
+34 4 47 46 -
+47 2 52 51 -
+96 5 137 136 108
+108 7 137 136 -
+doc #+begin_example\n- in example\n#+end_example\n+ item\n   #+begin_quote\n   - in quote\n   #+end_quote\n\n\n  +\n :LOG:\n - in drawer\n   more\n :END:\n
+43 0 96 95 -
+67 3 80 80 -
+98 2 102 101 -
+109 1 129 129 -
+doc \n  - item\n    - child\n      body\n   body\n      body\ntext\n\n    body\n  text\ntext at the margin\n   text\n - item\n #+begin_src sh\n - in src\n #+end_src\n* H
+1 2 52 51 10
+10 4 33 32 -
+101 1 109 108 -
+doc \n + item\n- [ ] item\n  :LOG:\n  - in drawer\n    more\n  :END:\n      body\n#+begin_quote\n- in quote\n#+end_quote\n  + item\n#+begin_quote\n- in quote\n#+end_quote\n
+1 1 9 8 -
+9 0 70 69 -
+28 2 50 50 -
+84 0 94 94 -
+107 2 116 115 -
+130 0 140 140 -
+doc text\n\n   * item\n#+begin_src sh\n- in src\n#+end_src\n  #+begin_example\n- in example\n  #+end_example\n\n\n      #+begin_src sh\n      - in src\n      #+end_src\n text\n  * item\n#+begin_src sh\n- in src\n#+end_src\n     - \n   body
+6 3 16 15 -
+157 2 166 165 -
+200 5 208 207 -
+doc   2) item\n     text\n  * item\n   * item\n\t- tab item\n:LOG:\n- in drawer\n  more\n:END:\n  - item\n  #+begin_quote\n  - in quote\n  #+end_quote\n    :LOG:\n    - in drawer\n      more\n    :END:\n    2) item\n
+0 2 20 19 -
+20 2 51 50 29
+29 3 51 50 39
+39 8 51 50 -
+57 0 75 75 -
+82 2 91 90 -
+107 2 119 119 -
+144 4 170 170 -
+181 4 193 192 -
+doc \tbody\n    2) item\ntext\n1. item\n  text\n\n
+6 4 18 17 -
+23 0 38 37 -
+doc text at the margin\n1. item\n\n* H\n
+19 0 27 26 -
+doc 1. item\n\t- tab item\n * item\n   #+begin_example\n- in example\n   #+end_example\n 10. item\n      1.\n  1.\n:LOG:\n- in drawer\n  more\n:END:
+0 0 101 100 8
+8 8 20 19 -
+20 1 77 76 -
+77 1 101 100 87
+87 6 96 95 -
+96 2 101 100 -
+107 0 125 125 -
+doc   2) item\n  + item\n  1. item\n- [ ] item\n* item\n\tbody\n  text\n#+begin_quote\n- in quote\n#+end_quote\n  10. item\ntext at the margin\n
+0 2 10 9 -
+10 2 19 18 -
+19 2 29 28 -
+29 0 40 39 -
+74 0 84 84 -
+97 2 108 107 -
+doc    text\n  #+begin_quote\n  - in quote\n  #+end_quote\n#+begin_quote\n- in quote\n#+end_quote\n- [ ] item\n    body\n- item\n  - child\n    body\n - item\n- item\n  text\n#+begin_src sh\n- in src\n#+end_src\n  :LOG:\n  - in drawer\n    more\n  :END:\n text\n
+24 2 36 36 -
+65 0 75 75 -
+88 0 108 107 -
+108 0 142 141 115
+115 2 134 133 -
+134 1 142 141 -
+142 0 156 155 -
+198 2 220 220 -
+doc    10. item\n    text\n  #+begin_quote\n  - in quote\n  #+end_quote\n  +\n* H\n   - item\n     - child\n       body\n  1.\n - [ ] item\n   #+begin_src sh\n   - in src\n   #+end_src
+0 3 21 20 -
+37 2 49 49 -
+64 2 68 67 -
+72 3 107 106 82
+82 5 107 106 -
+107 2 112 111 -
+112 1 124 123 -
+doc   body\n      body\n\n:LOG:\n- in drawer\n  more\n:END:
+25 0 43 43 -
+doc \tbody\n1. item\n* item\n\n   10. item\n#+begin_quote\n- in quote\n#+end_quote\n\n\n
+6 0 14 13 -
+22 3 34 33 -
+48 0 58 58 -
+doc      * item\n    - item\n       body
+0 5 12 11 -
+12 4 34 34 -
+doc    1. item\n  + item\n     - item\n       - child\n         body\n
+0 3 11 10 -
+11 2 61 60 20
+20 5 61 60 32
+32 7 61 60 -
+doc   text\n\tbody\n    - item\n      - child\n        body\n      :LOG:\n      - in drawer\n        more\n      :END:\n- item\n
+13 4 106 105 24
+24 6 51 50 -
+63 6 93 93 -
+106 0 113 112 -
+doc * H\ntext\ntext at the margin\n     10. item\n  :LOG:\n  - in drawer\n    more\n  :END:\n
+28 5 42 41 -
+50 2 72 72 -
+doc \tbody\n\t- tab item\n    - \n- item\n
+6 8 18 17 -
+18 4 25 24 -
+25 0 32 31 -
+doc   - item\n    - child\n      body\ntext at the margin\n   - [ ] item\n    10. item\n   body\n      #+begin_example\n- in example\n      #+end_example\n
+0 2 32 31 9
+9 4 32 31 -
+51 3 78 77 65
+65 4 78 77 -
+doc    2) item\n     2) item\ntext at the margin\ntext at the margin\n      2) item\n      #+begin_example\n- in example\n      #+end_example\n
+0 3 24 23 11
+11 5 24 23 -
+62 6 76 75 -
+doc text at the margin\n* item\n       body\n    * item\n     2) item\n -\ntext at the margin\n#+begin_quote\n- in quote\n#+end_quote\n #+begin_example\n- in example\n #+end_example\n
+38 4 62 61 49
+49 5 62 61 -
+62 1 65 64 -
+98 0 108 108 -
+doc text\n  - [ ] item\n\n    - [ ] item\n-x\n   10. item\n\n   :LOG:\n   - in drawer\n     more\n   :END:\n   -x\n
+5 2 34 33 19
+19 4 34 33 -
+37 3 49 48 -
+59 3 83 83 -
+doc      text\n  - item\n     - [ ] item\n
+10 2 35 34 19
+19 5 35 34 -
+doc - item\n  - child\n    body\n\n#+begin_quote\n- in quote\n#+end_quote\n- [ ] item\n    body\n1.\n 2) item\n     body\n     text\n  * item\n  1. item\ntext at the margin\n      text\n\n
+0 0 26 25 7
+7 2 26 25 -
+41 0 51 51 -
+64 0 84 83 -
+84 0 135 134 87
+87 1 135 134 116
+116 2 125 124 -
+125 2 135 134 -
+doc text at the margin\n      * item\n   -\n   text\n\n  body\n
+19 6 32 31 -
+32 3 37 36 -
+doc      + item\n  - item\n#+begin_src sh\n- in src\n#+end_src\n      body\n    - item\n      2) item\n    #+begin_src sh\n    - in src\n    #+end_src\n2) item\n      text\n
+0 5 12 11 -
+12 2 21 20 -
+66 4 91 90 77
+77 6 91 90 -
+137 0 156 155 -
+doc   - item\n2) item\n\n- item\n  - child\n    body\n#+begin_quote\n- in quote\n#+end_quote\ntext at the margin\n\n\n\n :LOG:\n - in drawer\n   more\n :END:\n+ item\ntext
+0 2 9 8 -
+9 0 18 16 -
+18 0 44 43 25
+25 2 44 43 -
+58 0 68 68 -
+110 1 130 130 -
+138 0 145 144 -
+doc text at the margin\n  2) item\n - item\n* H\n\n\n\t- tab item\n
+19 2 29 28 -
+29 1 37 36 -
+43 8 55 54 -
+doc    body\n\n    - [ ] item\n#+begin_example\n- in example\n#+end_example\n:LOG:\n- in drawer\n  more\n:END:\n  body\n
+9 4 24 23 -
+73 0 91 91 -
+doc #+begin_quote\n- in quote\n#+end_quote\n     #+begin_src sh\n     - in src\n     #+end_src\n\n- [ ] item\n\n  - item\n    - child\n      body\n      #+begin_src sh\n      - in src\n      #+end_src\n  2) item\n    10. item\n
+14 0 24 24 -
+87 0 206 205 99
+99 2 183 182 108
+108 4 183 182 -
+183 2 206 205 193
+193 4 206 205 -
+doc \t- tab item\n - [ ] item\n   #+begin_quote\n   - in quote\n   #+end_quote\n  * item\n        body\n      - [ ] item\n text\n#+begin_src sh\n- in src\n#+end_src\n* H\n#+begin_quote\n- in quote\n#+end_quote\n  :LOG:\n  - in drawer\n    more\n  :END:\n      1. item\n+\n
+0 8 12 11 -
+12 1 24 23 -
+41 3 54 54 -
+70 2 79 78 -
+92 6 109 108 -
+167 0 177 177 -
+198 2 220 220 -
+229 6 243 242 -
+243 0 245 244 -
+doc   text\n- item\n\n\ntext at the margin\n#+begin_src sh\n- in src\n#+end_src\ntext at the margin\n  - item\n* item\n  1. item\n    2) item\ntext\n   + item\n
+7 0 14 13 -
+88 2 97 96 -
+104 2 126 125 114
+114 4 126 125 -
+131 3 141 140 -
+doc \n\tbody\n* H\n\tbody\n* H\n1. item\n   - item\n     -\ntext\n      #+begin_example\n- in example\n      #+end_example\ntext at the margin\n#+begin_example\n- in example\n#+end_example\n   10. item\n\n
+21 0 46 45 29
+29 3 46 45 39
+39 5 46 45 -
+168 3 180 179 -
+doc      #+begin_quote\n     - in quote\n     #+end_quote\n  #+begin_example\n- in example\n  #+end_example\n  * item\n  #+begin_quote\n  - in quote\n  #+end_quote\n+ item\n* H\n  text\n    body\n   - item\n#+begin_example\n- in example\n#+end_example\n* H
+19 5 34 34 -
+99 2 108 107 -
+124 2 136 136 -
+151 0 158 157 -
+178 3 188 187 -
+doc    body\n  :LOG:\n  - in drawer\n    more\n  :END:\n\n  :LOG:\n  - in drawer\n    more\n  :END:\n    + item\n- item\n  - child\n    body\n10. item\n  text\n
+16 2 38 38 -
+56 2 78 78 -
+87 4 98 97 -
+98 0 115 114 105
+105 2 115 114 -
+124 0 140 139 -
+doc   text\n\n* H\n\n- [ ] item\n  body\n  text\n
+13 0 38 37 -
+doc     text\n  1. item\n10. item\n      1. item\n     #+begin_src sh\n     - in src\n     #+end_src\n* H\n* H\n- item\n - item\n   - child\n     body\n      body\n
+9 2 19 18 -
+19 0 91 90 28
+28 6 42 41 -
+99 0 146 145 106
+106 1 146 145 114
+114 3 146 145 -
+doc \n2) item\n\t- tab item\n\n       body\n  - item\n     - item\n      2) item\n10. item\n    body\n\n     body\n   1. item\n
+1 0 69 68 9
+9 8 22 20 -
+34 2 69 68 43
+43 5 69 68 55
+55 6 69 68 -
+69 0 109 108 98
+98 3 109 108 -
+doc     body\n1. item\n   2) item\n   10. item\n2) item\n\tbody\n- item\n  - child\n    body\n\t- tab item\n + item\ntext at the margin\n
+9 0 40 39 17
+17 3 28 27 -
+28 3 40 39 -
+40 0 54 53 -
+54 0 100 99 61
+61 2 92 91 80
+80 8 92 91 -
+92 1 100 99 -
+doc #+begin_src sh\n- in src\n#+end_src\n2) item\n\n\n:LOG:\n- in drawer\n  more\n:END:
+34 0 42 41 -
+50 0 68 68 -
+doc   2) item\n  body\n\n   + item\n\n 2) item\n      text\n  + item\n  body\n
+0 2 10 9 -
+18 3 29 27 -
+29 1 58 57 49
+49 2 58 57 -
+doc \n\n* H\n text\n     text\n      - [ ] item\n* item\n  * item\n  - item\n    - child\n      body\ntext\n  #+begin_quote\n  - in quote\n  #+end_quote\n      + item\n\n
+22 6 39 38 -
+46 2 55 54 -
+55 2 87 86 64
+64 4 87 86 -
+108 2 120 120 -
+135 6 148 147 -
+doc  #+begin_quote\n - in quote\n #+end_quote\n  - [ ] item\n\n     - item\n       - child\n         body\n\n   :LOG:\n   - in drawer\n     more\n   :END:\ntext at the margin\n* H\n #+begin_quote\n - in quote\n #+end_quote\n1. item\n    + item\n
+15 1 26 26 -
+40 2 139 138 54
+54 5 96 94 66
+66 7 96 94 -
+105 3 129 129 -
+177 1 188 188 -
+202 0 221 220 210
+210 4 221 220 -
+doc      #+begin_quote\n     - in quote\n     #+end_quote\n    - item\n      - child\n        body\n2) item\n      :LOG:\n      - in drawer\n        more\n      :END:\n   - item\n     - child\n       body\n2) item\n      1. item\n- item\n  1. item\n#+begin_src sh\n- in src\n#+end_src\n   #+begin_example\n- in example\n   #+end_example\n     body\n :LOG:\n - in drawer\n   more\n :END:\n     2) item\n
+19 5 34 34 -
+52 4 90 89 63
+63 6 90 89 -
+90 0 188 187 153
+110 6 140 140 -
+153 3 188 187 163
+163 5 188 187 -
+188 0 210 209 196
+196 6 210 209 -
+210 0 227 226 217
+217 2 227 226 -
+327 1 347 347 -
+355 5 368 367 -
+doc  text\n - item\n   - child\n     body\n\n- item\n  - child\n    body\n  #+begin_example\n- in example\n  #+end_example\n   - item\n   #+begin_src sh\n   - in src\n   #+end_src\n      #+begin_quote\n      - in quote\n      #+end_quote\n10. item\n* H\n1. item\n   #+begin_src sh\n   - in src\n   #+end_src\n  1. item\n     text\n
+6 1 36 34 14
+14 3 36 34 -
+36 0 217 216 43
+43 2 62 61 109
+109 3 119 118 -
+182 6 198 198 -
+217 0 226 225 -
+230 0 301 300 281
+281 2 301 300 -
+doc * H\n\n  body\n#+begin_src sh\n- in src\n#+end_src\n    #+begin_src sh\n    - in src\n    #+end_src\n\n     - item\n
+93 5 105 104 -
+doc * H\n - [ ] item\n10. item\n* H\ntext\n   2) item\ntext at the margin\n #+begin_src sh\n - in src\n #+end_src\n  #+begin_quote\n  - in quote\n  #+end_quote\n   * item\n\n\ntext\n\n
+4 1 16 15 -
+16 0 25 24 -
+34 3 45 44 -
+117 2 129 129 -
+144 3 154 153 -
+doc \t- tab item\n    1. item\n\tbody\n  #+begin_src sh\n  - in src\n  #+end_src\ntext\ntext at the margin\n  #+begin_src sh\n  - in src\n  #+end_src\n
+0 8 12 11 -
+12 4 24 23 -
+doc   :LOG:\n  - in drawer\n    more\n  :END:\n:LOG:\n- in drawer\n  more\n:END:\n- [ ] item\n  body\n  - item\n    - child\n      body\n      10. item\n  #+begin_example\n- in example\n  #+end_example\n* H\ntext at the margin
+8 2 30 30 -
+45 0 63 63 -
+70 0 182 181 88
+88 2 135 134 97
+97 4 135 134 120
+120 6 135 134 -
+doc   #+begin_quote\n  - in quote\n  #+end_quote\n   - item\n\tbody\ntext at the margin\n
+16 2 28 28 -
+43 3 59 58 -
+doc * H\n\n* item\n* H\n  1. item\ntext at the margin\n+ item\n 2) item\n       body\n:LOG:\n- in drawer\n  more\n:END:\n
+16 2 26 25 -
+45 0 73 72 52
+52 1 73 72 -
+79 0 97 97 -
+doc \n- [ ] item\n\tbody
+1 0 17 17 -
+doc #+begin_src sh\n- in src\n#+end_src\n  * item\n     #+begin_quote\n     - in quote\n     #+end_quote\n  10. item\n        body\n
+34 2 95 94 -
+62 5 77 77 -
+95 2 119 118 -
+doc       - item\n 10. item\n    body\n
+0 6 13 12 -
+13 1 23 22 -
+doc \n* H\n    body\n  1. item\n  body\n     #+begin_src sh\n     - in src\n     #+end_src\n#+begin_quote\n- in quote\n#+end_quote\n10. item\n:LOG:\n- in drawer\n  more\n:END:\n      - [ ] item\n#+begin_example\n- in example\n#+end_example\n\n
+14 2 24 23 -
+94 0 104 104 -
+117 0 126 125 -
+132 0 150 150 -
+157 6 174 173 -
+doc    #+begin_src sh\n   - in src\n   #+end_src\n  10. item\n\n  body\n   - [ ] item\n  text\n  2) item\ntext at the margin\n        body\n  - item\n    - child\n      body\n    body\n  text\n
+43 2 54 53 -
+62 3 76 75 -
+83 2 93 92 -
+125 2 166 165 134
+134 4 157 156 -
+doc     - \n- [ ] item\n* H\n\n   - item\n     - child\n       body\n 10. item\n    #+begin_src sh\n    - in src\n    #+end_src\n      #+begin_src sh\n      - in src\n      #+end_src\n\tbody\n* H\n
+0 4 7 6 -
+7 0 18 17 -
+23 3 58 57 33
+33 5 58 57 -
+58 1 172 171 -
+doc + item\n#+begin_src sh\n- in src\n#+end_src\n     #+begin_example\n- in example\n     #+end_example\n    #+begin_quote\n    - in quote\n    #+end_quote\n       body\n  :LOG:\n  - in drawer\n    more\n  :END:\n\n\t- tab item\n\t- tab item\n
+0 0 7 6 -
+112 4 126 126 -
+163 2 185 185 -
+195 8 207 206 -
+207 8 219 218 -
+doc text at the margin\n#+begin_src sh\n- in src\n#+end_src\n\n     1.x\n    text\n      +\n* item\n* item\n     - [ ] item\n* H\n\t- tab item\n
+72 6 80 79 -
+94 5 110 109 -
+114 8 126 125 -
+doc     - item\n      - child\n        body\n     - \n  1. item\n\n  * item\n1. item\n + item\n  1. item\n    10. item\n * item\n10. item\n text\n* H\n
+0 4 46 45 11
+11 6 38 37 -
+38 5 46 45 -
+46 2 57 55 -
+57 2 66 65 -
+66 0 113 112 74
+74 1 105 104 82
+82 2 105 104 92
+92 4 105 104 -
+105 1 113 112 -
+113 0 122 121 -
+doc  #+begin_quote\n - in quote\n #+end_quote\n\n:LOG:\n- in drawer\n  more\n:END:\n  + item\n1. item\n    - item\n      - child\n        body\n  #+begin_src sh\n  - in src\n  #+end_src\n#+begin_example\n- in example\n#+end_example\n   :LOG:\n   - in drawer\n     more\n   :END:\n  #+begin_example\n- in example\n  #+end_example\n  #+begin_quote\n  - in quote\n  #+end_quote\n      #+begin_example\n- in example\n      #+end_example\n  #+begin_quote\n  - in quote\n  #+end_quote\n
+15 1 26 26 -
+47 0 65 65 -
+72 2 81 80 -
+81 0 127 126 89
+89 4 127 126 100
+100 6 127 126 -
+219 3 243 243 -
+316 2 328 328 -
+414 2 426 426 -
+doc       #+begin_example\n- in example\n      #+end_example\n\tbody\n      #+begin_src sh\n      - in src\n      #+end_src\n   :LOG:\n   - in drawer\n     more\n   :END:\n* item\n  * item\n#+begin_example\n- in example\n#+end_example\n  :LOG:\n  - in drawer\n    more\n  :END:\n  body\n\n      * item\n
+122 3 146 146 -
+163 2 172 171 -
+223 2 245 245 -
+262 6 275 274 -
+doc    * item\n   text\n     :LOG:\n     - in drawer\n       more\n     :END:\n* H\n   +\n text\n
+0 3 10 9 -
+29 5 57 57 -
+73 3 78 77 -
+doc \tbody\n  - item\n    - child\n      body\n10. item\n\n     body\n\n  - [ ] item\n  text
+6 2 38 37 15
+15 4 38 37 -
+38 0 72 71 59
+59 2 72 71 -
+doc    #+begin_src sh\n   - in src\n   #+end_src\n\n     1.\n- [ ] item\n  #+begin_example\n- in example\n  #+end_example\ntext\n\n- [ ] item\ntext at the margin
+44 5 52 51 -
+52 0 63 62 -
+116 0 127 126 -
+doc     text\n* item\n\n* H\n* item
+doc 10. item\n\n     -x\n1.\n :LOG:\n - in drawer\n   more\n :END:\n  #+begin_quote\n  - in quote\n  #+end_quote\n* H\n* H\n  10. item\n\n  +\n
+0 0 18 17 -
+18 0 99 98 -
+28 1 48 48 -
+72 2 84 84 -
+107 2 119 117 -
+119 2 123 122 -
+doc     #+begin_src sh\n    - in src\n    #+end_src\n      - item\n     2) item\n      #+begin_example\n- in example\n      #+end_example\n 10. item\n\tbody\n\tbody
+46 6 59 58 -
+59 5 72 71 -
+127 1 148 148 -
+doc #+begin_quote\n- in quote\n#+end_quote\n* H\n  * item\n- item\n  - child\n    body\ntext at the margin\n     - [ ] item\ntext at the margin\n  - item\n    - child\n      body\n  - item\n  #+begin_example\n- in example\n  #+end_example\n      - item\n        - child\n          body\ntext at the margin\n     - [ ] item\n-
+14 0 24 24 -
+41 2 50 49 -
+50 0 76 75 57
+57 2 76 75 -
+95 5 111 110 -
+130 2 162 161 139
+139 4 162 161 -
+162 2 171 170 -
+218 6 262 261 231
+231 8 262 261 -
+281 5 297 296 -
+297 0 298 298 -
+doc     body\n  - item\n    :LOG:\n    - in drawer\n      more\n    :END:\n   #+begin_src sh\n   - in src\n   #+end_src\n   body\n- item\n
+9 2 116 115 -
+28 4 54 54 -
+116 0 123 122 -
+doc - item\n    #+begin_example\n- in example\n    #+end_example\n    2) item\n
+0 0 70 69 58
+58 4 70 69 -
+doc      10. item\n  - item\n  #+begin_quote\n  - in quote\n  #+end_quote\n- [ ] item\n   - item\n\ntext at the margin\n - item\n\t- tab item\n     body\n    1. item\n :LOG:\n - in drawer\n   more\n :END:\n
+0 5 14 13 -
+14 2 23 22 -
+39 2 51 51 -
+66 0 87 86 77
+77 3 87 86 -
+107 1 149 148 115
+115 8 127 126 -
+137 4 149 148 -
+156 1 176 176 -
+doc    + item\n\tbody\n   + item\n    :LOG:\n    - in drawer\n      more\n    :END:\ntext at the margin\n    * item\n  #+begin_example\n- in example\n  #+end_example\n      * item\n      #+begin_quote\n      - in quote\n      #+end_quote\n     +\n1. item
+0 3 16 15 -
+16 3 73 72 -
+36 4 62 62 -
+92 4 103 102 -
+150 6 163 162 -
+183 6 199 199 -
+218 5 225 224 -
+225 0 232 232 -
+doc text at the margin\n   text\n      text\n   #+begin_src sh\n   - in src\n   #+end_src\n1.\n   -\n  text\n\n - [ ] item\n  text\n
+81 0 116 115 84
+84 3 89 88 -
+97 1 116 115 -
+doc :LOG:\n- in drawer\n  more\n:END:\n  + item\n#+begin_src sh\n- in src\n#+end_src\n      - item\n        - child\n          body\n
+6 0 24 24 -
+31 2 40 39 -
+74 6 118 117 87
+87 8 118 117 -
+doc     text\n      #+begin_src sh\n      - in src\n      #+end_src\n  :LOG:\n  - in drawer\n    more\n  :END:\n     10. item\n    + item\n    text\n#+begin_quote\n- in quote\n#+end_quote\n    :LOG:\n    - in drawer\n      more\n    :END:\n    text\n  text\n  + item\n     #+begin_src sh\n     - in src\n     #+end_src\n  10. item\n   * item\n
+69 2 91 91 -
+100 5 114 113 -
+114 4 125 124 -
+148 0 158 158 -
+181 4 207 207 -
+234 2 292 291 -
+292 2 313 312 303
+303 3 313 312 -
+doc    - item\n     - child\n       body\n      :LOG:\n      - in drawer\n        more\n      :END:\n* item\n
+0 3 90 89 10
+10 5 90 89 -
+47 6 77 77 -
+doc text at the margin\n     - item\n       - child\n         body\n      body\ntext\n  1. item\n:LOG:\n- in drawer\n  more\n:END:\n    #+begin_quote\n    - in quote\n    #+end_quote\n #+begin_quote\n - in quote\n #+end_quote\n\t- tab item
+19 5 71 70 31
+31 7 60 59 -
+76 2 86 85 -
+92 0 110 110 -
+135 4 149 149 -
+181 1 192 192 -
+206 8 217 217 -
+doc    - item\n     - child\n       body\n  :LOG:\n  - in drawer\n    more\n  :END:\n* H\n#+begin_src sh\n- in src\n#+end_src\ntext\n+ item\n      +\n\n\n  text\n     2) item\n+ item\n      - item\n        - child\n          body\n  - item\n
+0 3 35 34 10
+10 5 35 34 -
+43 2 65 65 -
+117 0 132 131 124
+124 6 132 131 -
+141 5 154 153 -
+154 0 214 213 161
+161 6 205 204 174
+174 8 205 204 -
+205 2 214 213 -
+doc :LOG:\n- in drawer\n  more\n:END:\n  2) item\n* H\n10. item\n#+begin_example\n- in example\n#+end_example\n      - item\n      - item\n        - child\n          body\n  - item\n- \n   text\n\n  #+begin_example\n- in example\n  #+end_example\n#+begin_src sh\n- in src\n#+end_src\n\n
+6 0 24 24 -
+31 2 41 40 -
+45 0 54 53 -
+97 6 110 109 -
+110 6 154 153 123
+123 8 154 153 -
+154 2 163 162 -
+163 0 166 165 -
+doc #+begin_src sh\n- in src\n#+end_src\n- item\n  - child\n    body\n:LOG:\n- in drawer\n  more\n:END:
+34 0 60 59 41
+41 2 60 59 -
+66 0 84 84 -
+doc \n #+begin_example\n- in example\n #+end_example\n      - [ ] item\n* H\n\t- tab item
+46 6 63 62 -
+67 8 78 78 -
+doc      - item\n       - child\n         body\n  text\n1. item\n   text\n  1. item\n  * item\n    body\ntext
+0 5 41 40 12
+12 7 41 40 -
+48 0 56 55 -
+64 2 74 73 -
+74 2 83 82 -
+doc \n - item\n  #+begin_src sh\n  - in src\n  #+end_src\n  - item\n    - child\n      body\n  + item\n\t- tab item\n     - item\n       - child\n         body\n
+1 1 143 142 49
+49 2 81 80 58
+58 4 81 80 -
+81 2 143 142 90
+90 8 102 101 -
+102 5 143 142 114
+114 7 143 142 -
+doc       text\n 2) item\n      * item\n\t- tab item\n\n\n\n  text\n      body\n
+11 1 45 44 20
+20 6 45 44 33
+33 8 45 44 -
+doc text at the margin\n + item\n     1. item\n* H\n
+19 1 40 39 27
+27 5 40 39 -
+doc  2) item\n  1. item\n    #+begin_example\n- in example\n    #+end_example\n 10. item\n* H\n    2) item
+0 1 70 69 9
+9 2 70 69 -
+70 1 80 79 -
+84 4 95 95 -
+doc       #+begin_quote\n      - in quote\n      #+end_quote\n      text\n#+begin_example\n- in example\n#+end_example\n10. item\n  - item\n    - child\n      body\n     - [ ] item\ntext\n      #+begin_example\n- in example\n      #+end_example\n   :LOG:\n   - in drawer\n     more\n   :END:\n
+20 6 36 36 -
+109 0 166 165 118
+118 2 166 165 127
+127 4 166 165 150
+150 5 166 165 -
+235 3 259 259 -
+doc \tbody\n     1. item\ntext at the margin\n#+begin_src sh\n- in src\n#+end_src\n  + item\n      #+begin_src sh\n      - in src\n      #+end_src\n#+begin_src sh\n- in src\n#+end_src\n    1.\n\ntext at the margin
+6 5 19 18 -
+72 2 133 132 -
+167 4 174 173 -
+doc  #+begin_src sh\n - in src\n #+end_src\ntext\n#+begin_example\n- in example\n#+end_example\n      text\n- [ ] item\n\n  - item\n     * item\n* H\n\t- tab item\n   - item\n     - child\n       body\n
+96 0 129 128 108
+108 2 129 128 117
+117 5 129 128 -
+133 8 145 144 -
+145 3 168 167 155
+155 5 168 167 -
+doc   2) item\n      text\n  1. item\n
+0 2 21 20 -
+21 2 31 30 -
+doc #+begin_quote\n- in quote\n#+end_quote\n   body\n  10. item\n\t- tab item\n  body\n  - [ ] item\n\tbody\n1.x\n 1. item\ntext at the margin\n\tbody\n
+14 0 24 24 -
+45 2 68 67 56
+56 8 68 67 -
+75 2 94 93 -
+98 1 107 106 -
+doc      -\n  - item\n    - child\n      body\n     :LOG:\n     - in drawer\n       more\n     :END:\n  10. item
+0 5 7 6 -
+7 2 39 38 16
+16 4 39 38 -
+50 5 78 78 -
+90 2 100 100 -
+doc \n2) item\n  text\n   #+begin_quote\n   - in quote\n   #+end_quote\n  1. item\n     1.\n- item\n  - child\n    body\n#+begin_example\n- in example\n#+end_example\ntext\ntext\n   - item\n     - child\n       body\ntext at the margin\n
+1 0 80 79 62
+33 3 46 46 -
+62 2 80 79 72
+72 5 80 79 -
+80 0 106 105 87
+87 2 106 105 -
+159 3 194 193 169
+169 5 194 193 -
+doc text at the margin\n    body\n      #+begin_src sh\n      - in src\n      #+end_src\n    text\n     text\n
+doc + item\n  1.x\n   text\n - item\n   - child\n     body\n
+0 0 50 49 21
+21 1 50 49 29
+29 3 50 49 -
+doc \n10. item\n- \n   #+begin_example\n- in example\n   #+end_example\n     - [ ] item\n
+1 0 10 9 -
+10 0 78 77 62
+62 5 78 77 -
+doc :LOG:\n- in drawer\n  more\n:END:\n - item\ntext at the margin\n\n      #+begin_src sh\n      - in src\n      #+end_src\n  :LOG:\n  - in drawer\n    more\n  :END:\n* H\n #+begin_example\n- in example\n #+end_example\n    text\n * item\ntext\n
+6 0 24 24 -
+31 1 39 38 -
+119 2 141 141 -
+208 1 216 215 -
+doc * item\n\n      + item\n- \ntext at the margin\n  10. item\ntext at the margin\n* H\n\tbody\n  #+begin_example\n- in example\n  #+end_example
+8 6 21 20 -
+21 0 24 23 -
+43 2 54 53 -
+doc 1.\n10. item\n        body\ntext at the margin\n      #+begin_src sh\n      - in src\n      #+end_src\n      body\n     #+begin_src sh\n     - in src\n     #+end_src\n   body\ntext at the margin\n\n\n     - [ ] item\n\n
+0 0 3 2 -
+3 0 25 24 -
+185 5 201 200 -
+doc   - item\n    - child\n      body\n     #+begin_src sh\n     - in src\n     #+end_src\n* H\n\n* H\ntext at the margin\n    - item\n+\n* item\n   - item\n    - item\n   - \n    1. item\n    body
+0 2 81 80 9
+9 4 81 80 -
+109 4 120 119 -
+120 0 122 121 -
+129 3 150 149 139
+139 4 150 149 -
+150 3 176 176 156
+156 4 168 167 -
+doc      :LOG:\n     - in drawer\n       more\n     :END:\n    - item\n      - child\n        body\n - item\ntext\n    2) item\n     text\n   #+begin_example\n- in example\n   #+end_example\n  -x\ntext at the margin\n      #+begin_src sh\n      - in src\n      #+end_src\n
+11 5 39 39 -
+51 4 89 88 62
+62 6 89 88 -
+89 1 97 96 -
+102 4 124 123 -
+doc :LOG:\n- in drawer\n  more\n:END:\n #+begin_src sh\n - in src\n #+end_src\n\n     body\n
+6 0 24 24 -
+doc     text\n      #+begin_src sh\n      - in src\n      #+end_src\ntext\n* H\n 1. item\n- [ ] item\n  #+begin_example\n- in example\n  #+end_example\n - item\n   - child\n     body\n     - [ ] item\n  - item\n    - child\n      body\n     body\n   - item
+70 1 79 78 -
+79 0 233 233 137
+137 1 233 233 145
+145 3 182 181 166
+166 5 182 181 -
+182 2 233 233 191
+191 4 224 223 -
+224 3 233 233 -
+doc   text\n  text\n     #+begin_quote\n     - in quote\n     #+end_quote\n   #+begin_quote\n   - in quote\n   #+end_quote\ntext at the margin\n   #+begin_src sh\n   - in src\n   #+end_src\n\n   * item\ntext at the margin\n    body\ntext\n\t- tab item\n#+begin_quote\n- in quote\n#+end_quote\n
+33 5 48 48 -
+83 3 96 96 -
+175 3 185 184 -
+218 8 230 229 -
+244 0 254 254 -
+doc      10. item\n text\n    :LOG:\n    - in drawer\n      more\n    :END:\n  body\n   #+begin_src sh\n   - in src\n   #+end_src\n
+0 5 14 13 -
+30 4 56 56 -
+doc \n      body\n\n\n
+doc       2) item\n- [ ] item\n\n - [ ] item\n  :LOG:\n  - in drawer\n    more\n  :END:\n* H\n
+0 6 14 13 -
+14 0 38 37 26
+26 1 38 37 -
+46 2 68 68 -
+doc        body\n* item\n:LOG:\n- in drawer\n  more\n:END:\n  +\n\tbody\n  text\n  body\n  - item\n+ item\ntext\n\tbody\ntext at the margin\n
+25 0 43 43 -
+50 2 60 59 -
+74 2 83 82 -
+83 0 90 89 -
+doc       1. item\n     body\n    1. item\n    body\n    :LOG:\n    - in drawer\n      more\n    :END:\n  -x\n
+0 6 14 13 -
+24 4 36 35 -
+55 4 81 81 -
+doc   + item\n     #+begin_example\n- in example\n     #+end_example\n   #+begin_quote\n   - in quote\n   #+end_quote\n\tbody\n      +\n  #+begin_src sh\n  - in src\n  #+end_src\n  1. item\n:LOG:\n- in drawer\n  more\n:END:\n
+0 2 122 121 114
+79 3 92 92 -
+114 6 122 121 -
+162 2 172 171 -
+178 0 196 196 -
+doc #+begin_src sh\n- in src\n#+end_src\n - item\n   - child\n     body\n  10. item\n* H\n     - [ ] item\n#+begin_quote\n- in quote\n#+end_quote\n- [ ] item\n    #+begin_example\n- in example\n    #+end_example\n\n text\ntext\n     2) item\n
+34 1 74 73 42
+42 3 63 62 -
+63 2 74 73 -
+78 5 94 93 -
+108 0 118 118 -
+131 0 200 199 -
+205 5 218 217 -
+doc + item\n - [ ] item\n     * item\n    text\n\n   #+begin_quote\n   - in quote\n   #+end_quote\n   - [ ] item\ntext at the margin\n      -x\n   :LOG:\n   - in drawer\n     more\n   :END:\n  #+begin_example\n- in example\n  #+end_example\n\t- tab item\n#+begin_example\n- in example\n#+end_example\n\n
+0 0 101 100 7
+7 1 101 100 19
+19 5 31 30 -
+58 3 71 71 -
+87 3 101 100 -
+138 3 162 162 -
+219 8 231 230 -
+doc text\n     - item\n       - child\n         body\ntext\n1.x\n 2) item\n     - [ ] item\n     - [ ] item\n-x\n
+5 5 46 45 17
+17 7 46 45 -
+55 1 96 95 64
+64 5 80 79 -
+80 5 96 95 -
+doc   text\n\tbody\n\n   text\n* H\n  text\n   #+begin_example\n- in example\n   #+end_example\n\n    10. item\n
+83 4 96 95 -
+doc #+begin_example\n- in example\n#+end_example\n 1. item\n\n  #+begin_src sh\n  - in src\n  #+end_src\n- item\n  - child\n    body\n    :LOG:\n    - in drawer\n      more\n    :END:\n* H\n   text\n\n- item\n     text\n  - item\n#+begin_quote\n- in quote\n#+end_quote\n
+43 1 93 92 -
+93 0 166 165 100
+100 2 166 165 -
+129 4 155 155 -
+179 0 205 204 196
+196 2 205 204 -
+219 0 229 229 -
+doc     body\n  #+begin_quote\n  - in quote\n  #+end_quote\n - item\n  * item\n  #+begin_src sh\n  - in src\n  #+end_src\n      body\n      - item\n        - child\n          body\n     10. item
+25 2 37 37 -
+52 1 177 177 60
+60 2 69 68 120
+120 6 164 163 133
+133 8 164 163 -
+164 5 177 177 -
+doc    - item\n     - child\n       body\n  text\n10. item\n\n#+begin_example\n- in example\n#+end_example\n   * item\n10. item\n  - item\n    - child\n      body\n
+0 3 35 34 10
+10 5 35 34 -
+42 0 51 50 -
+95 3 105 104 -
+105 0 146 145 114
+114 2 146 145 123
+123 4 146 145 -
+doc      #+begin_example\n- in example\n     #+end_example\n     #+begin_src sh\n     - in src\n     #+end_src\n1. item\n+ item\n  text\n  2) item\n
+102 0 110 109 -
+110 0 134 133 124
+124 2 134 133 -
+doc - [ ] item\n     #+begin_example\n- in example\n     #+end_example\n      - \n\n\n    text\ntext at the margin\n #+begin_example\n- in example\n #+end_example\n:LOG:\n- in drawer\n  more\n:END:\n   1. item\n
+0 0 73 72 64
+64 6 73 72 -
+154 0 172 172 -
+179 3 190 189 -
+doc   text\n     + item\n :LOG:\n - in drawer\n   more\n :END:\n\tbody\ntext at the margin\n  text\n   - item\n  #+begin_quote\n  - in quote\n  #+end_quote\n#+begin_example\n- in example\n#+end_example\n
+7 5 19 18 -
+26 1 46 46 -
+86 3 96 95 -
+112 2 124 124 -
+doc   #+begin_quote\n  - in quote\n  #+end_quote\n      - item\n#+begin_example\n- in example\n#+end_example\n  * item\ntext at the margin\n
+16 2 28 28 -
+43 6 56 55 -
+99 2 108 107 -
+doc   text\n   + item\n    #+begin_quote\n    - in quote\n    #+end_quote\ntext\n    text\n#+begin_example\n- in example\n#+end_example\ntext at the margin\n
+7 3 66 65 -
+35 4 49 49 -
+doc     - item\n +\ntext\n      #+begin_quote\n      - in quote\n      #+end_quote\n
+0 4 11 10 -
+11 1 14 13 -
+39 6 55 55 -
+doc       10. item\n* H\n     -\n
+0 6 15 14 -
+19 5 26 25 -
+doc       -x\n* H\n\n
+doc    #+begin_src sh\n   - in src\n   #+end_src\n\n  + item\n  1. item\n- item\n  #+begin_example\n- in example\n  #+end_example\n  text\n    body\n\tbody\n\n
+44 2 53 52 -
+53 2 63 62 -
+63 0 70 69 -
+doc #+begin_example\n- in example\n#+end_example\n      + item\n  #+begin_example\n- in example\n  #+end_example\n    #+begin_src sh\n    - in src\n    #+end_src\n- item\n  - child\n    body\n     #+begin_quote\n     - in quote\n     #+end_quote\n\t- tab item
+43 6 56 55 -
+149 0 238 238 156
+156 2 238 238 227
+194 5 209 209 -
+227 8 238 238 -
+doc  #+begin_example\n- in example\n #+end_example\ntext\n    text\n   * item\n* H\n\n  - \n      + item\ntext at the margin\n      #+begin_src sh\n      - in src\n      #+end_src\n    :LOG:\n    - in drawer\n      more\n    :END:\n#+begin_src sh\n- in src\n#+end_src\n   - \n\n
+59 3 69 68 -
+74 2 92 91 79
+79 6 92 91 -
+173 4 199 199 -
+244 3 250 249 -
+doc     body\n    #+begin_quote\n    - in quote\n    #+end_quote\n      text\n  #+begin_quote\n  - in quote\n  #+end_quote\n
+27 4 41 41 -
+85 2 97 97 -
+doc - [ ] item\n   text\n* H\n\n
+0 0 19 18 -
+doc      - item\n       - child\n         body\n       body\n* H\n      * item\n1.\n  :LOG:\n  - in drawer\n    more\n  :END:\n+ item\n - [ ] item\n  text\n\tbody
+0 5 53 52 12
+12 7 41 40 -
+57 6 70 69 -
+70 0 73 72 -
+81 2 103 103 -
+112 0 143 143 119
+119 1 143 143 -
+doc   :LOG:\n  - in drawer\n    more\n  :END:\n\n  2) item\n\tbody\n   :LOG:\n   - in drawer\n     more\n   :END:\n  * item\n  #+begin_example\n- in example\n  #+end_example\n  - item\n\n     :LOG:\n     - in drawer\n       more\n     :END:\n       body\n 1.\n  * item\n
+8 2 30 30 -
+40 2 99 98 -
+65 3 89 89 -
+99 2 108 107 -
+155 2 228 227 -
+176 5 204 204 -
+228 1 241 240 232
+232 2 241 240 -
+doc      - item\n:LOG:\n- in drawer\n  more\n:END:\n      #+begin_example\n- in example\n      #+end_example\ntext at the margin\n + item\ntext at the margin\n\n
+0 5 12 11 -
+18 0 36 36 -
+117 1 125 124 -
+doc   #+begin_example\n- in example\n  #+end_example\n2) item\n  #+begin_quote\n  - in quote\n  #+end_quote\n   #+begin_example\n- in example\n   #+end_example\n   text\n1. item\n* H\n2) item\n
+47 0 155 154 -
+71 2 83 83 -
+155 0 163 162 -
+167 0 175 174 -
+doc     :LOG:\n    - in drawer\n      more\n    :END:\n      - \n    body\n #+begin_example\n- in example\n #+end_example\n#+begin_example\n- in example\n#+end_example\n  * item\n      1. item\n#+begin_quote\n- in quote\n#+end_quote\n* H\n   text\n + item\n        body\n * item\n
+10 4 36 36 -
+47 6 56 55 -
+153 2 176 175 162
+162 6 176 175 -
+190 0 200 200 -
+225 1 246 245 -
+246 1 254 253 -
+doc 2) item\n   * item\n  #+begin_src sh\n  - in src\n  #+end_src\n\tbody\ntext at the margin\n     text\n\n  - [ ] item\n\ntext at the margin\n :LOG:\n - in drawer\n   more\n :END:\n
+0 0 64 63 8
+8 3 18 17 -
+94 2 107 106 -
+134 1 154 154 -
+doc text at the margin\n\t- tab item\n   1. item\n     -\n   body\n\tbody\n      #+begin_example\n- in example\n      #+end_example\n
+19 8 31 30 -
+31 3 49 48 42
+42 5 49 48 -
+doc   -\n  body\n\n\n\t- tab item\n   body\n
+0 2 4 3 -
+13 8 25 24 -
+doc    +\n     :LOG:\n     - in drawer\n       more\n     :END:\n:LOG:\n- in drawer\n  more\n:END:\n\n* H\n - item\n   - child\n     body\n #+begin_example\n- in example\n #+end_example\n  #+begin_src sh\n  - in src\n  #+end_src\n\n\n     - [ ] item\ntext at the margin\n    #+begin_quote\n    - in quote\n    #+end_quote\n+ item\n
+0 3 56 55 -
+16 5 44 44 -
+62 0 80 80 -
+92 1 121 120 100
+100 3 121 120 -
+208 5 224 223 -
+261 4 275 275 -
+292 0 299 298 -
+doc   #+begin_example\n- in example\n  #+end_example\n  text\n:LOG:\n- in drawer\n  more\n:END:\n  -x\ntext at the margin\n\tbody\n\n     - item\n       - child\n         body\n#+begin_quote\n- in quote\n#+end_quote\n\n\n
+60 0 78 78 -
+116 5 157 156 128
+128 7 157 156 -
+171 0 181 181 -
+doc \n       body\n  :LOG:\n  - in drawer\n    more\n  :END:\ntext at the margin\n- item\n  - child\n    body\ntext\n\n #+begin_quote\n - in quote\n #+end_quote\ntext at the margin\n
+21 2 43 43 -
+71 0 97 96 78
+78 2 97 96 -
+118 1 129 129 -
+doc     * item\n     - [ ] item\n  #+begin_example\n- in example\n  #+end_example\n- item\ntext\n
+0 4 27 26 11
+11 5 27 26 -
+74 0 81 80 -
+doc       2) item\n10. item\ntext\ntext at the margin\n    - item\n  2) item\n    text\n   body\n- [ ] item\n2) item\n\n
+0 6 14 13 -
+14 0 23 22 -
+47 4 58 57 -
+58 2 68 67 -
+85 0 96 95 -
+96 0 104 103 -
+doc    #+begin_quote\n   - in quote\n   #+end_quote\n\n-x\n    #+begin_example\n- in example\n    #+end_example\n
+17 3 30 30 -
+doc \n- item\n10. item\n#+begin_example\n- in example\n#+end_example\n:LOG:\n- in drawer\n  more\n:END:\n
+1 0 8 7 -
+8 0 17 16 -
+66 0 84 84 -
+doc    #+begin_src sh\n   - in src\n   #+end_src\n#+begin_example\n- in example\n#+end_example\n#+begin_quote\n- in quote\n#+end_quote\n\t- tab item\n  10. item\n      - item\n        - child\n          body\n   text\ntext at the margin\ntext at the margin\n#+begin_example\n- in example\n#+end_example\n      +
+100 0 110 110 -
+123 8 135 134 -
+135 2 190 189 146
+146 6 190 189 159
+159 8 190 189 -
+279 6 286 286 -
+doc :LOG:\n- in drawer\n  more\n:END:\n     * item\n1. item\n     #+begin_quote\n     - in quote\n     #+end_quote\n\tbody\n- item\n  - child\n    body\n10. item\n     text\n    1. item\ntext\n + item\n2) item\ntext at the margin\n
+6 0 24 24 -
+31 5 43 42 -
+43 0 51 50 -
+70 5 85 85 -
+109 0 135 134 116
+116 2 135 134 -
+135 0 166 165 154
+154 4 166 165 -
+171 1 179 178 -
+179 0 187 186 -
+doc #+begin_example\n- in example\n#+end_example\n   * item\n* H\n      -\n    - \ntext at the margin\n      - item\n#+begin_quote\n- in quote\n#+end_quote
+43 3 53 52 -
+57 6 65 64 -
+65 4 72 71 -
+91 6 104 103 -
+118 0 128 128 -
+doc \n  1.x\n- item\n  - child\n    body\n    body\n\tbody\ntext at the margin\n\n    #+begin_quote\n    - in quote\n    #+end_quote\n:LOG:\n- in drawer\n  more\n:END:\ntext at the margin\n      - [ ] item\n-x\n\n
+7 0 48 47 14
+14 2 48 47 -
+86 4 100 100 -
+123 0 141 141 -
+167 6 184 183 -
+doc \t- tab item\n10. item\n  2) item\n #+begin_src sh\n - in src\n #+end_src\n\tbody\n10. item\n* H\n   + item\n     + item\n   #+begin_src sh\n   - in src\n   #+end_src\n
+0 8 12 11 -
+12 0 31 30 21
+21 2 31 30 -
+74 0 83 82 -
+87 3 109 108 97
+97 5 109 108 -
+doc       - item\n        - child\n          body\n  text\n#+begin_quote\n- in quote\n#+end_quote\n     2) item\n* H\n
+0 6 44 43 13
+13 8 44 43 -
+65 0 75 75 -
+88 5 101 100 -
+doc     10. item\n* H\n    #+begin_src sh\n    - in src\n    #+end_src\n  text\n:LOG:\n- in drawer\n  more\n:END:\n- \n   2) item\n  10. item\n* H\n  text\n
+0 4 13 12 -
+76 0 94 94 -
+101 0 126 125 104
+104 3 115 114 -
+115 2 126 125 -
+doc text\n  - [ ] item\n  - [ ] item\n#+begin_example\n- in example\n#+end_example\n\t- tab item\n   - item\n1.x\n      #+begin_src sh\n      - in src\n      #+end_src\n     + item\n
+5 2 18 17 -
+18 2 31 30 -
+74 8 86 85 -
+86 3 96 95 -
+152 5 164 163 -
+doc \n   + item\n#+begin_quote\n- in quote\n#+end_quote\n      body\n* H\n      #+begin_quote\n      - in quote\n      #+end_quote\n    * item\n- item\n  - child\n    body\n * item\n\n\ntext at the margin
+1 3 11 10 -
+25 0 35 35 -
+83 6 99 99 -
+118 4 129 128 -
+129 0 146 145 136
+136 2 146 145 -
+155 1 163 162 -
+doc * H\ntext at the margin\n+ item\n   #+begin_src sh\n   - in src\n   #+end_src\n- [ ] item\n10. item\n#+begin_example\n- in example\n#+end_example\n  -\n     #+begin_example\n- in example\n     #+end_example\n
+23 0 73 72 -
+73 0 84 83 -
+84 0 93 92 -
+136 2 193 192 -
+doc      :LOG:\n     - in drawer\n       more\n     :END:\n    text\n* item\n   #+begin_src sh\n   - in src\n   #+end_src\n10. item\n #+begin_example\n- in example\n #+end_example
+11 5 39 39 -
+110 0 163 163 -
+doc    1.x\n* H\n- item\n  - child\n    body\n- item\n2) item\n     + item\n
+11 0 37 36 18
+18 2 37 36 -
+37 0 44 43 -
+44 0 64 63 52
+52 5 64 63 -
+doc - item\n  - child\n    body\n      1.\n#+begin_src sh\n- in src\n#+end_src\n      text\n
+0 0 35 34 7
+7 2 35 34 26
+26 6 35 34 -
