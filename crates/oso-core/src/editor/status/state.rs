@@ -13,11 +13,11 @@ use crate::decode::{FileInfo, LineEnding};
 use crate::window::Window;
 
 /// Writes what the modeline says of `buffer`'s state into `out`, and where a native session's
-/// note is in it; `footer` if the window shows its footer, which says some of the note itself
-/// (ADR 0170).
+/// note is in it, with what the host notes for the window's PDF; `footer` if the window shows
+/// its footer, which says some of the note itself (ADR 0170).
 pub(super) fn push_state(
     out: &mut String,
-    window: &Window,
+    (window, view_note): (&Window, &str),
     buffer: &Buffer,
     footer: bool,
 ) -> Option<Range<usize>> {
@@ -83,6 +83,11 @@ pub(super) fn push_state(
     if buffer.is_image() && !buffer.mode_note().is_empty() {
         out.push(' ');
         push_cut(out, buffer.mode_note(), NOTE_CELLS);
+    }
+    // A PDF's page is its window's, as pdf-tools' `P3/12` is (ADR 0231, step 5).
+    if buffer.is_pdf() && !view_note.is_empty() {
+        out.push(' ');
+        push_cut(out, view_note, NOTE_CELLS);
     }
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),

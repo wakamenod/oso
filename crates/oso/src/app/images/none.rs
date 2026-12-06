@@ -1,6 +1,6 @@
 //! Pictures where oso has no client of the view helper yet, Windows (ADR 0231): each tiled
-//! window that shows an image-mode buffer says that pictures are not shown there, and agents
-//! learn only its kind and mode.
+//! window that shows an image-mode or pdf-view-mode buffer says that they are not shown there,
+//! and agents learn only its kind and mode.
 //!
 //! Must not depend on: the view helper or its client, which this system does not build.
 
@@ -14,6 +14,9 @@ use super::super::draw::{ImageDrawn, ImageShows};
 
 /// The line each image-mode window shows.
 const NOT_HERE: &str = "Images are not yet shown on this system.";
+
+/// The line each pdf-view-mode window shows (ADR 0231, step 5).
+const PDF_NOT_HERE: &str = "PDFs are shown on macOS only.";
 
 /// Why a request never reached the helper; no request is made here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +44,9 @@ impl Images {
             let Some((_, buffer)) = editor.buffers().find(|(each, _)| each.get() == id) else {
                 continue;
             };
-            if buffer.is_image() && !buffer.is_secret() && !buffer.withheld_from_agents() {
-                entry["kind"] = serde_json::json!("image");
+            if buffer.is_viewed() && !buffer.is_secret() && !buffer.withheld_from_agents() {
+                let kind = if buffer.is_pdf() { "pdf" } else { "image" };
+                entry["kind"] = serde_json::json!(kind);
                 entry["mode"] = serde_json::json!(buffer.mode().name());
             }
         }
@@ -62,16 +66,20 @@ impl App {
                 Some((previewed, buffer)) if previewed == *window => buffer,
                 _ => own.buffer(),
             };
-            if self
-                .editor
-                .buffer(buffer)
-                .is_some_and(|buffer| buffer.is_image())
-            {
-                out.push(ImageDrawn {
-                    window: *window,
-                    shows: ImageShows::Line(NOT_HERE.into()),
-                });
-            }
+            let Some(buffer) = self.editor.buffer(buffer) else {
+                continue;
+            };
+            let line = if buffer.is_pdf() {
+                PDF_NOT_HERE
+            } else if buffer.is_image() {
+                NOT_HERE
+            } else {
+                continue;
+            };
+            out.push(ImageDrawn {
+                window: *window,
+                shows: ImageShows::Line(line.into()),
+            });
         }
     }
 

@@ -120,6 +120,7 @@ impl Table {
             | Mode::PageList
             | Mode::Tangle
             | Mode::Image(_)
+            | Mode::Pdf
             | Mode::GitDiscarded
             | Mode::Conversation
             | Mode::RenamePreview

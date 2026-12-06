@@ -11,6 +11,14 @@ use super::Editor;
 use crate::buffer::{Buffer, BufferId, Mode};
 use crate::window::WindowId;
 
+/// What image-mode's keys asked of the host, in order, and what the host notes in each window's
+/// modeline for the PDF it shows, its page (step 5).
+#[derive(Default)]
+pub(super) struct Views {
+    requests: Vec<ImageRequest>,
+    notes: Vec<(WindowId, String)>,
+}
+
 /// What an image-mode command asks of the host: `change` to the view `window` has of `buffer`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ImageRequest {
@@ -105,12 +113,34 @@ pub enum ImageScroll {
 impl Editor {
     /// Asks the host for `request`.
     pub fn request_image(&mut self, request: ImageRequest) {
-        self.image_requests.push(request);
+        self.views.requests.push(request);
     }
 
     /// What image-mode commands asked of the host, oldest first.
     pub fn take_image_requests(&mut self) -> Vec<ImageRequest> {
-        std::mem::take(&mut self.image_requests)
+        std::mem::take(&mut self.views.requests)
+    }
+
+    /// Notes `note` in the modeline of `window` while it shows a PDF, after its mode, as
+    /// pdf-tools' `P3/12` is a window's (ADR 0231, step 5); an empty one notes nothing.
+    pub fn set_view_note(&mut self, window: WindowId, note: String) {
+        // A closed window's note goes too.
+        let windows = &self.windows;
+        self.views
+            .notes
+            .retain(|(each, _)| *each != window && windows.iter().any(|shown| shown.id() == *each));
+        if !note.is_empty() {
+            self.views.notes.push((window, note));
+        }
+    }
+
+    /// What the host notes in `window`'s modeline for its PDF, if anything.
+    pub fn view_note(&self, window: WindowId) -> &str {
+        self.views
+            .notes
+            .iter()
+            .find(|(each, _)| *each == window)
+            .map_or("", |(_, note)| note)
     }
 
     /// Shows the picture of the image-mode buffer `id` as its file's text, in Fundamental mode
@@ -253,5 +283,26 @@ mod tests {
             "{}",
             modeline(&editor)
         );
+    }
+
+    #[test]
+    fn a_pdf_s_page_is_its_window_s_note_after_its_mode() {
+        let (mut editor, _) = showing("a.pdf", b"%PDF-1.7\n");
+        let window = editor.tiled().0.id();
+        let modeline = |editor: &Editor| {
+            let mut status = crate::editor::Status::default();
+            editor.status_into(window, &mut status);
+            status.modeline()
+        };
+        assert!(modeline(&editor).contains("PDFView"));
+        assert!(!modeline(&editor).contains("PDFView P"), "no page yet");
+        editor.set_view_note(window, "P3/12".into());
+        assert!(
+            modeline(&editor).contains("PDFView P3/12"),
+            "{}",
+            modeline(&editor)
+        );
+        editor.set_view_note(window, String::new());
+        assert_eq!(editor.view_note(window), "");
     }
 }

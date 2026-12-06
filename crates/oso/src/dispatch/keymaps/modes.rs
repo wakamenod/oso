@@ -264,6 +264,8 @@ impl Modes {
             | Mode::Lua
             | Mode::SessionMove
             | Mode::Todo => None,
+            // pdf-view-mode's keys come with its commands (ADR 0231, step 5b-2).
+            Mode::Pdf => None,
             Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),

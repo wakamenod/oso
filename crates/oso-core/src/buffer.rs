@@ -258,9 +258,9 @@ pub struct Buffer {
     diagnosed: Option<crate::diagnostic::Diagnostics>,
     /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
     shebang: Option<&'static str>,
-    /// The picture its file's leading bytes say, read with [`Self::shebang`] for a file judged
-    /// ordinary, which gives image-mode where its name gives Fundamental (ADR 0231).
-    picture: Option<ImageFormat>,
+    /// The mode its file's leading bytes say, a picture's or a PDF's, read with the shebang for a
+    /// file judged ordinary, which it takes where its name gives Fundamental (ADR 0231).
+    leading: Option<Mode>,
     /// The picture `C-c C-c` shows as text, until a mode is set again (ADR 0231, step 4b-2).
     picture_as_text: Option<ImageFormat>,
 }
@@ -336,7 +336,7 @@ impl Buffer {
             highlighting: highlighting::Highlighting::default(),
             diagnosed: None,
             shebang: None,
-            picture: None,
+            leading: None,
             picture_as_text: None,
         }
     }
@@ -581,10 +581,10 @@ impl Buffer {
             Some(ReadOnly::Page)
         } else if self.internal && !self.takes_typing && self.fields.is_none() {
             Some(ReadOnly::Internal)
-        } else if self.is_image() && self.loading.is_none() {
-            // Before binary: nearly every picture's file is, and image-mode is the reason that
-            // tells the person and agents what the buffer is (ADR 0231).
-            Some(ReadOnly::Image)
+        } else if self.is_viewed() && self.loading.is_none() {
+            // Before binary: nearly every picture's or PDF's file is, and its mode is the reason
+            // that tells the person and agents what the buffer is (ADR 0231).
+            Some(self.viewed_read_only())
         } else if self.info.binary {
             Some(ReadOnly::Binary)
         } else if !self.invalid_bytes().is_empty() {

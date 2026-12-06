@@ -54,7 +54,12 @@ impl Images {
             let Some((id, buffer)) = editor.buffers().find(|(each, _)| each.get() == id) else {
                 continue;
             };
-            if !buffer.is_image() || buffer.is_secret() || buffer.withheld_from_agents() {
+            if !buffer.is_viewed() || buffer.is_secret() || buffer.withheld_from_agents() {
+                continue;
+            }
+            if buffer.is_pdf() {
+                entry["mode"] = serde_json::json!(buffer.mode().name());
+                self.add_pdf(id, entry);
                 continue;
             }
             entry["kind"] = serde_json::json!("image");

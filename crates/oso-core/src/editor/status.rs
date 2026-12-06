@@ -441,8 +441,8 @@ impl Editor {
         }
         warnings_into(buffer, self.docks_hidden(id), &mut status.warnings);
         status.state.clear();
-        let shows_footer = self.shows_footer(id);
-        let note = push_state(&mut status.state, window, buffer, shows_footer);
+        let shown = (window, self.view_note(window.id()));
+        let note = push_state(&mut status.state, shown, buffer, self.shows_footer(id));
         self.review_status_into(window.buffer(), &mut status.state);
         // `Def` while a keyboard macro is recorded, as Emacs's (ADR 0113).
         if id == tiled && self.macro_recording() {

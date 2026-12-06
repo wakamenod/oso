@@ -146,7 +146,7 @@ impl Editor {
     /// picture have none.
     pub(super) fn numbered_gutter_columns(&self, window: &Window) -> usize {
         let shown = self.shown(window);
-        if shown.is_terminal() || shown.is_page() || shown.is_image() {
+        if shown.is_terminal() || shown.is_page() || shown.is_viewed() {
             return self.gutter_columns(window);
         }
         let numbers = columns_for(shown.text().line_count());
@@ -173,7 +173,10 @@ impl Editor {
             // A terminal's grid has no lines of the buffer's to number (ADR 0120), nor has a
             // web page (ADR 0206) or a picture (ADR 0231).
             let shown = self.shown(window);
-            if !self.aids.line_numbers || shown.is_terminal() || shown.is_page() || shown.is_image()
+            if !self.aids.line_numbers
+                || shown.is_terminal()
+                || shown.is_page()
+                || shown.is_viewed()
             {
                 return 0;
             }
