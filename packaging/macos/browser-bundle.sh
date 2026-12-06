@@ -25,11 +25,11 @@
 #       came from in Contents/Resources/cef-version, which oso reads (ADR 0206, B7b).
 #   browser-bundle.sh sign APP IDENTITY none|secure [keep-framework]
 #       Signs APP from the inside out with IDENTITY (`-` for ad hoc), with no timestamp or a
-#       secure one, the framework too unless told to keep its signature, and prints the kind:
-#       ad-hoc, local or developer-id.
+#       secure one, the framework too unless told to keep its signature, and the view helper
+#       as app-bundle.sh does (ADR 0231), and prints the kind: ad-hoc, local or developer-id.
 #   browser-bundle.sh check APP
 #       Fails unless every Mach-O in APP has the hardened runtime and exactly the entitlements
-#       of the table for APP's kind of signature.
+#       of the table for APP's kind of signature, and the view helper none (ADR 0231).
 #
 # The state directory is oso's (ADR 0146): $OSO_STATE_DIR when it is an absolute path, else
 # ~/Library/Application Support/oso. Nothing in it is trusted when signing: what is signed comes
@@ -394,6 +394,8 @@ sign() {
         ents=$(entitlements_of "$what" "$kind")
         sign_one ${ents:+--entitlements "$ents"} "$frameworks/$name.app"
     done
+    # The view helper beside oso, with no entitlements whatever the kind (ADR 0231).
+    "$here/app-bundle.sh" sign-view-helper "$app" "$identity" "$3"
     ents=$(entitlements_of app "$kind")
     sign_one --identifier "$id" ${ents:+--entitlements "$ents"} "$app"
     echo "$kind"
@@ -446,7 +448,7 @@ check() {
     local frameworks=$app/Contents/Frameworks
     local framework=$frameworks/$framework_name
     # Only the Mach-Os signed here, each checked below: nothing else of CEF's runs unchecked.
-    local signed=("$app/Contents/MacOS/oso")
+    local signed=("$app/Contents/MacOS/oso" "$app/Contents/MacOS/oso-view-helper")
     for name in "${helpers[@]}"; do
         signed+=("$frameworks/$name.app/Contents/MacOS/$name")
     done
@@ -472,6 +474,7 @@ $(comm -23 <(echo "$found") <(echo "$expected"))"
             check_one "$lib" ""
         done
     fi
+    "$here/app-bundle.sh" check-view-helper "$app"
 }
 
 command=${1:-}

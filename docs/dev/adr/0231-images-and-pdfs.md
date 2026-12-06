@@ -529,9 +529,31 @@ Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and 
     the channel is.
   - Nothing in oso uses the client yet. Step 4's image-mode starts a `Viewer` when first needed,
     with the helper beside oso's own program.
-  - **For step 4 (oso-2, 2026-12-06):** oso calls `Viewer::start` with no arguments and
-    `Bounds::default()`, and a test pins that down. The arguments and other bounds are there
-    only for the client's own tests.
+  - **For step 4 (oso-2, 2026-12-06):**
+    - oso calls `Viewer::start` with no arguments and `Bounds::default()`, and a test pins
+      that down. The arguments and other bounds are there only for the client's own tests.
+    - `Hello` carries a protocol version, which the helper checks before it answers `Ready`.
+      Then an older oso that meets a newer helper after an install fails plainly, not
+      through early deaths (3c-2).
+- **3c-2, packaging and the guard test:**
+  - Every `oso.app` holds the helper as `Contents/MacOS/oso-view-helper`, beside oso, where
+    step 4 looks for it. `just install`, `just dist` and `just dev-bundle` build it with
+    `-p oso-view-helper --features oso-view-helper/helper` in a cargo invocation of its own,
+    so its decoders' features never unify into oso. On Linux nothing is installed.
+  - It is signed on its own, before the bundle that seals it: identifier
+    `io.github.wakamenod.oso.view-helper`, the hardened runtime, and no entitlements whatever
+    the bundle's kind, as `sandbox_init` needs none. `app-bundle.sh check` and
+    `browser-bundle.sh check` fail on a bundle without it, with another Mach-O, or with the
+    helper signed otherwise. `packaging/macos/app-bundle-test.sh` checks both scripts on
+    stand-in programs signed ad hoc, in `just script-tests`.
+  - An install replaces the helper while an older oso may run. That oso starts the new helper
+    at its next picture. If the protocol changed between the two builds, its requests fail
+    until oso is started again. A protocol version in `Hello` is on step 4's list above.
+  - The guard test, `crates/oso/tests/no_decoders.rs`: `cargo tree -p oso` with no feature,
+    `browser`, `dev`, and both, holds none of `image`, `png`, `zune-jpeg`, `gif`,
+    `image-webp`, `resvg` and `objc2-image-io`, no `view-decoders` on oso-platform, and no
+    `png-format` on tiny-skia 0.12, while the helper's own tree holds them all. A build of the
+    whole workspace is `just release-safety`'s to check.
 
 ## Changes to accepted ADRs
 

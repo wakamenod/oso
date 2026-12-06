@@ -135,6 +135,16 @@ install dir="" app="":
             | sed -n 's|.*"executable":"\([^"]*/oso\)".*|\1|p' | tail -n 1)
     fi
     [ -f "$bin" ] || { echo "error: cargo reported no oso binary"; exit 1; }
+    # On macOS, the view helper that decodes pictures in its sandbox, in a cargo invocation of its
+    # own, so that its decoders' features never reach oso's build (ADR 0231). Elsewhere none is
+    # installed: there is no sandbox for it yet, and oso starts none.
+    view_helper=""
+    if [ "$os" = Darwin ]; then
+        view_helper=$(cargo build --locked --release -p oso-view-helper \
+            --features oso-view-helper/helper --message-format=json-render-diagnostics \
+            | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
+        [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
+    fi
     commit=$(git describe --always --dirty 2>/dev/null || echo unknown)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     mkdir -p "$dir"
@@ -149,7 +159,7 @@ install dir="" app="":
         trap 'rm -rf "$stage"' EXIT
         new=$stage/oso.app
         # Shared with `just dist` (ADR 0205).
-        packaging/macos/app-bundle.sh assemble "$new" "$bin" "$crate" "$stage"
+        packaging/macos/app-bundle.sh assemble "$new" "$bin" "$crate" "$stage" "$view_helper"
         if [ -n "$browser" ]; then
             framework=""
             if [ -n "$cef" ]; then
@@ -178,6 +188,10 @@ install dir="" app="":
         # since `mv` onto a directory would move into it. A bundle without the browser has no
         # Frameworks, so one left by a browser install goes.
         mkdir -p "$app/Contents/MacOS"
+        # A running oso keeps its own binary but starts this helper at its next picture. If the
+        # protocol changed between the two builds, the helper refuses or breaks off each request,
+        # and oso shows no picture until it is started again (ADR 0231).
+        mv -f "$new/Contents/MacOS/oso-view-helper" "$app/Contents/MacOS/oso-view-helper"
         mv -f "$new/Contents/MacOS/oso" "$app/Contents/MacOS/oso"
         mv -f "$new/Contents/Info.plist" "$app/Contents/Info.plist"
         for part in Resources Frameworks _CodeSignature; do
@@ -316,7 +330,13 @@ dist:
     helper=$(sed -n 's|.*"executable":"\([^"]*/oso-browser-helper\)".*|\1|p' <<< "$built" | tail -n 1)
     unset built
     [ -f "$bin" ] && [ -f "$helper" ] || { echo "error: cargo reported no oso or no helper binary"; exit 1; }
-    for b in "$bin" "$helper"; do
+    # The view helper in a cargo invocation of its own, so that its decoders' features never
+    # reach oso's build (ADR 0231).
+    view_helper=$(cargo build --locked --release -p oso-view-helper \
+        --features oso-view-helper/helper --message-format=json-render-diagnostics \
+        | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
+    [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
+    for b in "$bin" "$helper" "$view_helper"; do
         [ "$(lipo -archs "$b")" = arm64 ] || { echo "error: $b is not for arm64 alone"; exit 1; }
     done
     [ -z "$(git status --porcelain)" ] \
@@ -324,7 +344,7 @@ dist:
     commit=$(git rev-parse --short HEAD)
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     app=$work/oso.app
-    packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work"
+    packaging/macos/app-bundle.sh assemble "$app" "$bin" "$crate" "$work" "$view_helper"
     packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" "$framework"
     cef=$(cat "$app/Contents/Resources/cef-version")
     rm -rf "$work/cef"
@@ -398,6 +418,11 @@ dev-bundle:
     helper=$(sed -n 's|.*"executable":"\([^"]*/oso-browser-helper\)".*|\1|p' <<< "$built" | tail -n 1)
     unset built
     [ -f "$bin" ] && [ -f "$helper" ] || { echo "error: cargo reported no oso or no helper binary"; exit 1; }
+    # The view helper in a cargo invocation of its own (ADR 0231).
+    view_helper=$(cargo build --locked -p oso-view-helper --features oso-view-helper/helper \
+        --message-format=json-render-diagnostics \
+        | sed -n 's|.*"executable":"\([^"]*/oso-view-helper\)".*|\1|p' | tail -n 1)
+    [ -f "$view_helper" ] || { echo "error: cargo reported no oso-view-helper binary"; exit 1; }
     crate=$(cargo pkgid --locked -p oso | sed 's/.*[#@]//')
     cef=$(packaging/macos/browser-bundle.sh newest)
     want=""
@@ -422,10 +447,12 @@ dev-bundle:
         packaging/macos/browser-bundle.sh assemble "$app" "$helper" "$crate" ${verified:+"$verified"}
         rm -rf "$out/cef-work"
     fi
-    tmp=$(mktemp "$app/Contents/MacOS/.oso.XXXXXX")
-    cp "$bin" "$tmp"
-    chmod 755 "$tmp"
-    mv -f "$tmp" "$app/Contents/MacOS/oso"
+    for part in "$view_helper:oso-view-helper" "$bin:oso"; do
+        tmp=$(mktemp "$app/Contents/MacOS/.oso.XXXXXX")
+        cp "${part%:*}" "$tmp"
+        chmod 755 "$tmp"
+        mv -f "$tmp" "$app/Contents/MacOS/${part##*:}"
+    done
     sed "s/@VERSION@/$crate/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
     xattr -cr "$app"
     packaging/macos/browser-bundle.sh sign "$app" - none $keep >/dev/null
@@ -540,10 +567,12 @@ snapshots-pending:
     @if [ -n "$(git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap')" ]; then echo "error: pending snapshots; run 'just snapshots' or delete them:"; git ls-files --cached --others -- 'crates/*.snap.new' 'crates/*.pending-snap'; exit 1; fi
 
 # The packaging scripts' tests, on sample text and throwaway ssh keys: nothing here reads a
-# keychain or codesigns, the dist build's tag check fetches from a temporary repository, and
-# the dists index is written to temporary files
-# Test the packaging scripts that read what other programs print, the dist tag check, the dists index and the dist setup's checks
+# keychain, only the bundle test signs, ad hoc, stand-in programs in a temporary directory, the
+# dist build's tag check fetches from a temporary repository, and the dists index is written to
+# temporary files
+# Test the bundle's signing and check, the packaging scripts that read what other programs print, the dist tag check, the dists index and the dist setup's checks
 script-tests:
+    bash packaging/macos/app-bundle-test.sh
     bash packaging/macos/developer-id-test.sh
     bash packaging/macos/dist-build-test.sh
     bash packaging/macos/dist-publish-test.sh
