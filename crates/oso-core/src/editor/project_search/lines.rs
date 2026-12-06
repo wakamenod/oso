@@ -348,9 +348,10 @@ impl Editor {
         }
         let (window, _) = self.tiled();
         let (buffer, from) = (window.buffer(), window.selections.primary().cursor);
+        // The selected row's match shows in the window behind the float (ADR 0233).
         let style = CompletionStyle {
             given_order: true,
-            preview: true,
+            behind: true,
             ..CompletionStyle::default()
         };
         let id = self.open_completion_as("Go to line:", history, Arc::from([]), style)?;
@@ -440,6 +441,8 @@ impl Editor {
             added.push(Candidate::unmatched(shown, ""));
         }
         self.add_search_rows(added, end, cut_here);
+        // The first rows select one, which the window behind shows (ADR 0233).
+        self.fit_behind();
     }
 
     /// Where the match of the row at `place` is in the buffer searched as it is now: at its
@@ -466,6 +469,21 @@ impl Editor {
         let place = self.project_search.places.get(item)?;
         let (id, offset) = self.line_place(place)?;
         self.buffer_preview_at(id, offset)
+    }
+
+    /// Whether the innermost prompt searches a buffer's lines.
+    pub(in crate::editor) fn searches_lines(&self) -> bool {
+        self.searches_project() && self.project_search.source.lines().is_some()
+    }
+
+    /// Where the selected row's match is, if the innermost prompt searches a buffer's lines, for
+    /// the window behind its float (ADR 0233).
+    pub(in crate::editor) fn selected_line_place(&self) -> Option<(BufferId, usize)> {
+        if !self.searches_lines() {
+            return None;
+        }
+        let item = self.prompts.last()?.candidates()?.selected_item()?;
+        self.line_place(self.project_search.places.get(item)?)
     }
 
     /// The answer of the innermost prompt's selected row, if it searches a buffer's lines: its

@@ -8,6 +8,7 @@
 use std::ops::Range;
 use std::path::Path;
 
+use crate::buffer::BufferId;
 use crate::display_map::{DisplayPoint, DisplaySnapshot};
 use crate::editor::file_preview::{Lister, PreviewAt, Wanted};
 use crate::editor::{Editor, MatchCells, Preview};
@@ -93,14 +94,53 @@ impl Editor {
                 .map(|(text, display, _)| (text, display, cursor, revision)),
             _ => None,
         };
-        let (Some(region), Some(preview), Some((text, display, cursor, revision))) =
-            (region, preview, shown)
-        else {
+        let (Some(region), Some(preview), Some(shown)) = (region, preview, shown) else {
             cells.preview_key = None;
             cells.current.clear();
             cells.others.clear();
             return;
         };
+        self.match_cells_in((region, screen), preview, shown, query, cells);
+    }
+
+    /// The cells the matches in view take in the window behind a buffer's line search's float,
+    /// its text region `region` as `screen` shows it ([`Editor::drawn_screen_of`]), into `cells`:
+    /// the match at `cursor` in the buffer `id` as the current one, the query's others in view
+    /// as the rest (ADR 0233). None unless the innermost prompt searches a buffer's lines.
+    pub(in crate::editor) fn line_matches_behind(
+        &self,
+        (region, screen): (CellRect, &Screen),
+        (id, cursor): (BufferId, usize),
+        cells: &mut MatchCells,
+    ) {
+        let query = self.project_search.query.as_deref();
+        let buffer = self.buffer(id).filter(|_| self.searches_lines());
+        let (Some(query), Some(buffer)) = (query, buffer) else {
+            cells.preview_key = None;
+            cells.current.clear();
+            cells.others.clear();
+            return;
+        };
+        let preview = Preview::Buffer {
+            id,
+            start: 0,
+            cursor,
+        };
+        let shown = (buffer.text(), buffer.display(), cursor, buffer.revision());
+        self.match_cells_in((region, screen), preview, shown, query, cells);
+    }
+
+    /// The cells of the matches of `query` in view in `region`, as `screen` shows `shown`'s text
+    /// at its revision, into `cells`: the one at its cursor as the current one. They are worked
+    /// out again only once what is shown, its rows or the search change.
+    fn match_cells_in(
+        &self,
+        (region, screen): (CellRect, &Screen),
+        preview: Preview,
+        (text, display, cursor, revision): (&Rope, DisplaySnapshot, usize, u64),
+        query: &LineQuery,
+        cells: &mut MatchCells,
+    ) {
         let top = screen
             .rows()
             .first()

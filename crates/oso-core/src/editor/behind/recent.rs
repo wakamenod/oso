@@ -179,6 +179,7 @@ impl Editor {
             regions,
             under,
             excerpt: true,
+            at: None,
         })
     }
 

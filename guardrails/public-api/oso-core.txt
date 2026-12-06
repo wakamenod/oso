@@ -4328,6 +4328,9 @@ pub fn oso_core::editor::Editor::set_row_map(&mut self, oso_core::window::Window
 pub fn oso_core::editor::Editor::turn_pair(&mut self, oso_core::window::WindowId, oso_core::frame::Way) -> core::result::Result<bool, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::unpair(&mut self, oso_core::window::WindowId) -> bool
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::place_behind(&self) -> core::option::Option<(oso_core::window::WindowId, oso_core::buffer::BufferId, usize)>
+pub fn oso_core::editor::Editor::place_cells(&self, oso_core::window::WindowId, &oso_core::window::Screen, &mut alloc::vec::Vec<oso_core::frame::CellRect>, &mut oso_core::editor::MatchCells)
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_cells(&self, &oso_core::window::Screen, &mut oso_core::editor::MatchCells)
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::preview_excerpt_display(&self) -> core::option::Option<oso_core::display_map::DisplaySnapshot>

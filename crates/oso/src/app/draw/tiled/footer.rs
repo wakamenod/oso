@@ -65,8 +65,9 @@ pub(in crate::app::draw) fn rows<'a>(
 
 /// The footer of window `id`, if it shows one.
 fn row<'a>(editor: &Editor, natives: &'a NativeSessions, id: WindowId) -> Option<Row<'a>> {
-    // None while `C-x b` previews another buffer behind its float there (ADR 0232).
-    if super::previews_behind(editor, id) {
+    // None while `C-x b` previews another buffer behind its float there (ADR 0232); a list's
+    // place is in its own (ADR 0233).
+    if super::previews_behind(editor, id) && editor.place_behind().is_none() {
         return None;
     }
     let region = editor.frame().footer(id)?;

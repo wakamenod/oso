@@ -58,33 +58,33 @@ keys: C-.
 float at row 1, column 19: 19 x 62
 │ 1/3 Go to mark:                                              │
 :                 ^                                            :
-│>3:0: Agenda             │# Notes                             │
-│ 6:0:                    │                                    │
-│ 1:0: # Notes            │ogenda                              │
-│                         │- budget                            │
-│                         │- hiring                            │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│>3:0: Agenda                                                  │
+│ 6:0:                                                         │
+│ 1:0: # Notes                                                 │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: C-n
 │# Notes                                                                                             │
 │                                                                                                    │
 │Agenda                                                                                              │
-:o                                                                                                   :
 │- budget                                                                                            │
 │- hiring                                                                                            │
 │                                                                                                    │
+:o                                                                                                   :
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
@@ -101,29 +101,29 @@ keys: C-n
 │                                                                                                    │
 │                                                                                                    │
 │                                                                                                    │
---- test  3:0  Fundamental  UTF-8 LF                                                                 -
+--- test  6:0  Fundamental  UTF-8 LF                                                                 -
 "                                                                                                    "
 float at row 1, column 19: 19 x 62
 │ 2/3 Go to mark:                                              │
 :                 ^                                            :
-│ 3:0: Agenda             │# Notes                             │
-│>6:0:                    │                                    │
-│ 1:0: # Notes            │Agenda                              │
-│                         │- budget                            │
-│                         │- hiring                            │
-│                         │o                                   │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
-│                         │                                    │
+│ 3:0: Agenda                                                  │
+│>6:0:                                                         │
+│ 1:0: # Notes                                                 │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
+│                                                              │
 
 keys: RET
 │# Notes                                                                                             │

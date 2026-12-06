@@ -95,11 +95,12 @@ impl Editor {
             .iter()
             .map(|(row, _)| Candidate::new(row.as_str(), "", ""))
             .collect();
+        // The selected place shows in the window behind the float (ADR 0233).
         let style = CompletionStyle {
             given_order: true,
             takes_input: false,
-            preview: true,
-            behind: false,
+            preview: false,
+            behind: true,
         };
         // No history: the rows are this buffer's text.
         let prompt = self.open_completion_as(label, "", items, style)?;

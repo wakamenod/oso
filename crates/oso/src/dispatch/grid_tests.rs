@@ -929,6 +929,44 @@ mod scenarios {
     }
 
     #[test]
+    fn m_s_l_draws_the_selected_match_behind_the_float_and_c_g_leaves_the_window() {
+        // The search runs here as on the host's thread (ADR 0233).
+        let text: String = (1..=40)
+            .map(|line| {
+                let mark = if line % 12 == 0 { " needle" } else { "" };
+                format!("line {line}{mark}\n")
+            })
+            .collect();
+        let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
+        aids_off(&mut editor);
+        editor.set_frame_size(FrameSize {
+            rows: 24,
+            columns: 100,
+        });
+        let mut dispatcher = Dispatcher::new();
+        let mut frames = Vec::new();
+        for keys in ["M-s l", "n e e d l e", "search", "C-n", "C-n", "C-g"] {
+            if keys == "search" {
+                let request = editor.take_line_search_request().unwrap();
+                let mut rows = Vec::new();
+                let oso_core::editor::LinesEnd::Ended(end) = request.run(&mut |row| {
+                    rows.extend(row);
+                    true
+                }) else {
+                    panic!("stopped");
+                };
+                editor.lines_found(request.generation, rows, Some(end));
+                editor.follow_cursor();
+            } else {
+                let sequence: KeySequence = keys.parse().unwrap();
+                dispatcher.handle_keys(&mut editor, sequence.0);
+            }
+            frames.push(format!("keys: {keys}\n{}", flashing_grid(&editor, false)));
+        }
+        assert_frames("lines_behind", text.as_bytes(), &frames);
+    }
+
+    #[test]
     fn c_x_c_r_lists_the_recent_files_newest_first() {
         let editor = with_recent_files();
         check_editor(
