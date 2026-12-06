@@ -37,7 +37,8 @@ fn c_c_t_opens_the_toggles_whose_heads_show_their_state_and_close_it() {
     assert_eq!(check(&d, &editor, "line numbers"), Some(false));
     assert_eq!(check(&d, &editor, "truncate lines"), Some(true));
     assert_eq!(check(&d, &editor, "whitespace cleanup"), None);
-    send(&mut d, &mut editor, "w");
+    assert_eq!(check(&d, &editor, "browser area"), Some(false));
+    send(&mut d, &mut editor, "W");
     assert_eq!(d.menu_name(), None, "a toggle closes the menu");
     assert!(!editor.visual_aids().whitespace);
     send(&mut d, &mut editor, "C-c t");

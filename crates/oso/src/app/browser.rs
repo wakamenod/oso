@@ -36,6 +36,7 @@
 mod address;
 mod agent;
 mod ahead;
+mod area_file;
 mod brave;
 mod carried;
 mod downloads;
@@ -171,6 +172,8 @@ pub(super) struct Browser {
     page_list: Option<page_list::PageList>,
     /// Starting CEF ahead of the first page ("Starting ahead").
     ahead: ahead::Ahead,
+    /// The browser area's width, remembered on disk (ADR 0234).
+    area_file: area_file::AreaFile,
 }
 
 impl Browser {
@@ -201,6 +204,12 @@ impl Browser {
             agent: agent::AgentWork::new(directory),
             page_list: None,
             ahead: ahead::Ahead::new(),
+            // Never a test's either.
+            area_file: area_file::AreaFile::start(
+                (!cfg!(test))
+                    .then(oso_platform::privacy::state_dir)
+                    .flatten(),
+            ),
         }
     }
 }
@@ -307,9 +316,10 @@ impl App {
         }
     }
 
-    /// After each event: what browser commands asked, of the updater, an install and CEF,
-    /// and the pages' places.
+    /// After each event: the browser area's width to remember (ADR 0234), what browser
+    /// commands asked, of the updater, an install and CEF, and the pages' places.
     pub(super) fn sync_browser(&mut self) {
+        self.remember_area_share();
         let requests = self.editor.take_browser_requests();
         self.sync_browser_update(requests.contains(&BrowserRequest::UpdateCheck));
         self.sync_browser_install(&requests);

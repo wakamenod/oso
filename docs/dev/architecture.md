@@ -433,6 +433,8 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   (`open_page_in_area`). Every new page of the person's goes there (`App::place_in_area` in
   `app/browser/other.rs`, ADR 0234): a link's, a reply's address, a page's new window, an
   extension's page, `W`'s file page and `browser-open`'s; a judge's pages stay in the tree.
+  The area's width, a share of the frame, is remembered in `oso/browser-area`
+  (`app/browser/area_file.rs`), read and written on a thread of its own as `oso/theme` is.
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

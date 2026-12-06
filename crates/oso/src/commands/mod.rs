@@ -10,6 +10,7 @@
 mod agent;
 pub(crate) mod agent_sessions;
 mod aids;
+mod area;
 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
 pub(crate) mod browser;
 mod buffers;
@@ -107,6 +108,7 @@ pub(super) fn minor_mode_said(mode: &str, on: bool) -> String {
 const TABLES: &[&[Command]] = &[
     aids::COMMANDS,
     agent::COMMANDS,
+    area::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     browser::COMMANDS,
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -895,6 +897,11 @@ mod tests {
         "lsp-shutdown",
         "lsp-start",
         "toggle-theme",
+        // The browser area, in front of the person, and its width, remembered on disk
+        // (ADR 0234).
+        "window-toggle-side-windows",
+        "browser-area-wider",
+        "browser-area-narrower",
         // The person's yes to the agent's question about saving.
         "save-buffer-the-agent-opened",
         // Keys: the channel passes a count or text instead.

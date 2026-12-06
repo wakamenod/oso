@@ -47,6 +47,8 @@ impl App {
         buffer: BufferId,
         echo: &mut Echo,
     ) -> Option<(WindowId, String)> {
+        // The width remembered applies before the area first shows.
+        self.take_area_share();
         let placed = self.editor.place_page(buffer)?;
         let note = match placed {
             Placed::Reused { replaced, .. } => {
