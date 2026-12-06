@@ -126,8 +126,16 @@ pub enum UserEvent {
         Box<Result<crate::sessions::images::Kept, String>>,
     ),
     /// The viewer has answers to take (ADR 0231).
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the view helper has no client here")
+    )]
     Viewed,
     /// A picture's request never reached the view helper (ADR 0231).
+    #[cfg_attr(
+        not(unix),
+        expect(dead_code, reason = "the view helper has no client here")
+    )]
     NotViewed(u64, images::NotAsked),
     /// A hosted session's start thread found something (ADR 0121).
     SessionStart(crate::sessions::start::Report),

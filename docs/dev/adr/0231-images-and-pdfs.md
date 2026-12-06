@@ -578,6 +578,8 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
     starts the viewer with no arguments and `Bounds::default()`, which a test pins down. It
     opens each file as oso opens any file, with `file_meta::open_for_reading`, off the UI
     thread. Off macOS no helper starts, and a view says "Images are not yet shown on Linux."
+    Windows builds no client of the helper (`oso_view::client` is Unix's), so `app/images`
+    there only says "Images are not yet shown on this system."
   - The client premultiplies a reply's pixels on its own thread and hands them over as
     `Arc<[u8]>`, so the UI thread neither converts nor copies a picture. The renderer's
     `ImageView` takes a `Placement`: `Width` for a page's snapshot, as before, and `Pixels`,

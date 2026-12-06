@@ -19,6 +19,13 @@ pub(in crate::app) struct ImageDrawn {
 /// What an image-mode window shows in place of its buffer's text.
 pub(in crate::app) enum ImageShows {
     /// The picture, decoded to fit the window.
+    #[cfg_attr(
+        not(unix),
+        expect(
+            dead_code,
+            reason = "no picture is decoded where the helper has no client"
+        )
+    )]
     Picture(PaneImage),
     /// Why there is no picture yet, or none at all; empty while the file loads.
     Line(String),
