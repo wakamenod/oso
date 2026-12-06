@@ -94,4 +94,12 @@ impl App {
 
     /// No picture is fitted again here.
     pub(in crate::app) fn image_refit_due(&mut self) {}
+
+    /// No animation plays here.
+    pub(in crate::app) fn image_frame_deadline(&self) -> Option<Instant> {
+        None
+    }
+
+    /// No animation plays here.
+    pub(in crate::app) fn image_frame_due(&mut self) {}
 }

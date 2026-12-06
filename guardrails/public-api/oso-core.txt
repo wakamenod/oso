@@ -2111,12 +2111,16 @@ impl core::fmt::Debug for oso_core::editor::GraphScope
 pub fn oso_core::editor::GraphScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::GraphScope
 pub enum oso_core::editor::ImageChange
+pub oso_core::editor::ImageChange::Animate
 pub oso_core::editor::ImageChange::Fit(oso_core::editor::ImageFit)
 pub oso_core::editor::ImageChange::Flip
 pub oso_core::editor::ImageChange::FlipVertically
+pub oso_core::editor::ImageChange::Frame(i64)
+pub oso_core::editor::ImageChange::FrameNumber(i64)
 pub oso_core::editor::ImageChange::Initial
 pub oso_core::editor::ImageChange::Scale(f64)
 pub oso_core::editor::ImageChange::Scroll(oso_core::editor::ImageScroll)
+pub oso_core::editor::ImageChange::Speed(oso_core::editor::ImageSpeed)
 pub oso_core::editor::ImageChange::Turn(i8)
 pub oso_core::editor::ImageChange::Turned(u8)
 pub oso_core::editor::ImageChange::Visit(i64)
@@ -2160,6 +2164,20 @@ impl core::fmt::Debug for oso_core::editor::ImageScroll
 pub fn oso_core::editor::ImageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::ImageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageScroll
+pub enum oso_core::editor::ImageSpeed
+pub oso_core::editor::ImageSpeed::Faster
+pub oso_core::editor::ImageSpeed::Reset
+pub oso_core::editor::ImageSpeed::Reverse
+pub oso_core::editor::ImageSpeed::Slower
+impl core::clone::Clone for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::clone(&self) -> oso_core::editor::ImageSpeed
+impl core::cmp::Eq for oso_core::editor::ImageSpeed
+impl core::cmp::PartialEq for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::eq(&self, &oso_core::editor::ImageSpeed) -> bool
+impl core::fmt::Debug for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ImageSpeed
+impl core::marker::StructuralPartialEq for oso_core::editor::ImageSpeed
 pub enum oso_core::editor::IndentError
 pub oso_core::editor::IndentError::Edit(oso_core::buffer::EditError)
 pub oso_core::editor::IndentError::NoMark

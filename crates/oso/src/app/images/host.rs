@@ -1,6 +1,7 @@
-//! Pictures in image-mode on Unix (ADR 0231, steps 4a and 4b): each tiled window that shows an
+//! Pictures in image-mode on Unix (ADR 0231, steps 4a to 4c): each tiled window that shows an
 //! image-mode buffer draws the picture the view helper decodes, as large, turned, flipped and
-//! scrolled as image-mode's keys asked, or one line that says why it does not.
+//! scrolled as image-mode's keys asked, or one line that says why it does not; of an animation,
+//! the frame its buffer's animation shows, which its modeline counts, `[2/12]`.
 //!
 //! Must not depend on: a decoder, or anything that blocks the UI thread. The helper is found and
 //! each file opened on a thread of its own, oso-view-open, which hands the file to the viewer,
@@ -13,7 +14,9 @@
 //! - A load of the buffer, a revert among them, starts its views again: the file may have
 //!   changed.
 //! - A view not shown in a frame lets go of its pixels; one whose window or buffer is gone is
-//!   dropped.
+//!   dropped. An animation no window shows stops.
+//! - An animation's next frame is due on a deadline of the event loop; each view of its buffer
+//!   then asks for it, and the animation goes on once one has shown it (`animation`).
 //! - Opening a picture's file runs nothing of the file's: the helper reads its bytes in its
 //!   sandbox. Off macOS no helper starts, and a view says that pictures are not shown there yet.
 
@@ -25,7 +28,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
-use oso_core::editor::ImageRequest;
+use oso_core::editor::{ImageChange, ImageRequest};
 use oso_core::frame::PixelGrid;
 use oso_core::window::WindowId;
 use oso_view::client::{Ask, Viewer};
@@ -35,6 +38,7 @@ use oso_view::message::Format;
 
 use super::super::App;
 use super::super::draw::{ImageDrawn, ImageShows};
+use super::animation::{Animations, TOO_BIG};
 use super::transform::Room;
 use super::view::{Info, View};
 
@@ -74,6 +78,8 @@ pub(in crate::app) struct Images {
     viewer: SharedViewer,
     views: Vec<View>,
     next_slot: u64,
+    /// Each buffer's animation, of those views showed with more than one frame.
+    animations: Animations,
 }
 
 /// The viewer as the opener's thread started it, shared with the UI thread, which takes its
@@ -216,7 +222,8 @@ impl Images {
     /// Adds to each buffer of the agent channel's `state` that shows a picture, unless it may
     /// hold secrets or is withheld from agents, `kind` and what its header says: its mode, its
     /// format, its size, its frames, and how a window shows it: its size there, its turn in
-    /// degrees, its flip and its scroll.
+    /// degrees, its flip and its scroll; and its animation's frame, from 1, whether it plays and
+    /// its speed.
     pub(in crate::app) fn add_to_state(
         &self,
         editor: &oso_core::editor::Editor,
@@ -239,12 +246,16 @@ impl Images {
             entry["mode"] = serde_json::json!(buffer.mode().name());
             if let Some((info, view)) = self.info(id) {
                 let shown = view.picture.as_ref().and(view.shown());
+                let animation = self.animations.of(id);
                 entry["image"] = serde_json::json!({
                     "format": format_name(info.format),
                     "width": info.width,
                     "height": info.height,
                     "frames": info.frames,
                     "orientation": info.orientation,
+                    "frame": animation.map_or(1, |animation| animation.frame + 1),
+                    "playing": animation.is_some_and(super::animation::Animation::playing),
+                    "speed": animation.map_or(1.0, |animation| animation.speed.factor()),
                     "shown": shown.map(|shown| serde_json::json!({
                         "width": shown.width,
                         "height": shown.height,
@@ -270,12 +281,24 @@ impl App {
             .view
             .as_ref()
             .map(|view| view.render_state.pixel_grid());
+        use ImageChange::{Animate, Frame, FrameNumber, Speed};
+        let now = Instant::now();
         for ImageRequest {
             window,
             buffer,
             change,
         } in requests
         {
+            if let Animate | Frame(_) | FrameNumber(_) | Speed(_) = change {
+                // Nothing changes before the file's header is read.
+                if let Some((info, view)) = self.images.info(buffer) {
+                    let key = (buffer, view.revision, info.frames);
+                    if let Some(said) = self.images.animations.change(key, change, now) {
+                        self.editor.message(said);
+                    }
+                }
+                continue;
+            }
             let regions = self
                 .editor
                 .frame()
@@ -299,7 +322,19 @@ impl App {
                 self.editor.message(why);
             }
         }
+        self.note_frames();
         self.request_redraw();
+    }
+
+    /// Says in each animated buffer's modeline which frame shows, where it changed.
+    fn note_frames(&mut self) {
+        for animation in self.images.animations.iter() {
+            let note = animation.note();
+            let buffer = self.editor.buffer(animation.buffer);
+            if buffer.is_some_and(|buffer| buffer.mode_note() != note) {
+                self.editor.set_mode_note(animation.buffer, note);
+            }
+        }
     }
 
     /// Before a frame: each tiled window that shows an image-mode buffer, and what it shows,
@@ -330,9 +365,10 @@ impl App {
                 (Some(path), None) => {
                     let rect = grid.rect(regions.text);
                     let area = (whole(rect.width), whole(rect.height));
+                    let frame = self.images.animations.frame(buffer_id, buffer.revision());
                     let view = self.images.view_for(*window, buffer_id, buffer.revision());
                     view.seen = true;
-                    if let Some(ask) = view.next_ask(area, now) {
+                    if let Some(ask) = view.next_ask(area, frame, now) {
                         asks.push((view.slot, path.to_path_buf(), ask));
                     }
                     view.shows()
@@ -375,6 +411,36 @@ impl App {
                 view.answered(answer);
             }
         }
+        self.frames_shown(Instant::now());
+        self.request_redraw();
+    }
+
+    /// Lets each animation go on whose awaited frame a window shows, and says in each animated
+    /// buffer's modeline which frame shows.
+    fn frames_shown(&mut self, now: Instant) {
+        for still in self.images.animate_shown(now) {
+            self.editor.set_mode_note(still, String::new());
+        }
+        self.note_frames();
+    }
+
+    /// When an animation's next frame is due, the earliest.
+    pub(in crate::app) fn image_frame_deadline(&self) -> Option<Instant> {
+        self.images.animations.due()
+    }
+
+    /// Shows each animation's frame that is due, asking a frame for it.
+    pub(in crate::app) fn image_frame_due(&mut self) {
+        let now = Instant::now();
+        if self.image_frame_deadline().is_none_or(|due| due > now) {
+            return;
+        }
+        let (_, stopped) = self.images.animations.tick(now);
+        if stopped {
+            self.editor.message(TOO_BIG);
+        }
+        // A window may show the frame already, as the first one played does.
+        self.frames_shown(now);
         self.request_redraw();
     }
 
@@ -404,6 +470,31 @@ impl App {
 }
 
 impl Images {
+    /// Makes an animation for each buffer a view read more than one frame of, and lets each
+    /// animation that awaits a frame go on if a view of its buffer shows that frame. Returns the
+    /// buffers whose animation it forgot, as their file has one frame now.
+    fn animate_shown(&mut self, now: Instant) -> Vec<BufferId> {
+        let mut stills = Vec::new();
+        for view in &self.views {
+            match view.info {
+                Some(info) if info.frames > 1 => {
+                    self.animations.get(view.buffer, view.revision, info.frames);
+                }
+                Some(_) if self.animations.forget(view.buffer) => stills.push(view.buffer),
+                _ => {}
+            }
+        }
+        let views = &self.views;
+        self.animations.showed(now, |buffer, frame| {
+            views
+                .iter()
+                .filter(|view| view.buffer == buffer && view.picture.is_some())
+                .find_map(|view| view.frame.filter(|(shown, _)| *shown == frame))
+                .map(|(_, delay_ms)| delay_ms)
+        });
+        stills
+    }
+
     /// `window`'s view of `buffer`, made, or started again if the buffer loaded since.
     fn view_for(&mut self, window: WindowId, buffer: BufferId, revision: u64) -> &mut View {
         let at = self
@@ -439,6 +530,11 @@ impl Images {
                 view.asked = None;
             }
         }
+        let views = &self.views;
+        self.animations.keep(
+            |buffer| editor.buffer(buffer).is_some(),
+            |buffer| views.iter().any(|view| view.buffer == buffer && view.seen),
+        );
     }
 }
 

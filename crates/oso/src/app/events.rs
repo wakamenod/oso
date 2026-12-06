@@ -253,6 +253,7 @@ impl App {
         self.completion_if_due();
         self.review_layout_due();
         self.image_refit_due();
+        self.image_frame_due();
         self.review_watch_due();
         self.review_ask_due();
         self.add_dirs_due(std::time::Instant::now());
@@ -390,6 +391,7 @@ impl App {
             self.sessions_deadline(),
             self.review_layout_deadline(),
             self.image_refit_deadline(),
+            self.image_frame_deadline(),
             self.review_watch_deadline(),
             self.review_ask_deadline(),
             self.add_dirs_deadline(),

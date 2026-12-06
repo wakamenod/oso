@@ -4,14 +4,15 @@
 //!
 //! Must not depend on: `serve`, `decode`, `vector` or `system`.
 
-use std::io::Cursor;
+use std::io::{BufRead, Cursor, Seek};
 
 use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
 use image::imageops::{self, FilterType};
 use image::metadata::Orientation;
 use image::{
-    AnimationDecoder, Frames, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, RgbaImage,
+    AnimationDecoder, Frame, Frames, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits,
+    RgbaImage,
 };
 use oso_view::limits::{
     BYTES_PER_PIXEL, DECODER_MEMORY, MAX_ANIMATION_BYTES, MAX_FRAMES, MAX_SIDE,
@@ -64,38 +65,54 @@ pub(crate) fn decode(
     (width, height): (u32, u32),
     out: &mut [u8],
 ) -> Result<u32, Problem> {
-    let (image, delay) = if frame == 0 && animation(bytes, format).is_none() {
+    let (image, delay) = if frame == 0 && animation(Cursor::new(bytes), format).is_none() {
         let mut reader = ImageReader::with_format(Cursor::new(bytes), image_format(format));
         reader.limits(limits());
         (reader.decode().map_err(problem)?.into_rgba8(), 0)
     } else {
-        let frames = animation(bytes, format).ok_or(Problem::NoFrame)?;
+        let frames = animation(Cursor::new(bytes), format).ok_or(Problem::NoFrame)?;
         let index = usize::try_from(frame).map_err(|_| Problem::NoFrame)?;
         if frame >= MAX_FRAMES {
             return Err(Problem::NoFrame);
         }
         let found = frames.into_iter().nth(index).ok_or(Problem::NoFrame)?;
         let found = found.map_err(problem)?;
-        let (numerator, denominator) = found.delay().numer_denom_ms();
-        let delay = numerator.checked_div(denominator).unwrap_or(0);
+        let delay = delay_ms(&found);
         (found.into_buffer(), delay)
     };
-    let image = if image.dimensions() == (width, height) {
+    scale_into(&image, (width, height), out)?;
+    Ok(delay)
+}
+
+/// How long `frame` shows, in milliseconds, as its file says; 0 for no delay.
+pub(crate) fn delay_ms(frame: &Frame) -> u32 {
+    let (numerator, denominator) = frame.delay().numer_denom_ms();
+    numerator.checked_div(denominator).unwrap_or(0)
+}
+
+/// `image` scaled to `width` × `height` into `out`, which holds exactly that much RGBA.
+pub(crate) fn scale_into(
+    image: &RgbaImage,
+    (width, height): (u32, u32),
+    out: &mut [u8],
+) -> Result<(), Problem> {
+    let scaled;
+    let raw = if image.dimensions() == (width, height) {
         image
     } else {
-        imageops::resize(&image, width, height, FilterType::Triangle)
+        scaled = imageops::resize(image, width, height, FilterType::Triangle);
+        &scaled
     };
-    let raw: &RgbaImage = &image;
     if raw.as_raw().len() != out.len() {
         return Err(Problem::Memory);
     }
     out.copy_from_slice(raw.as_raw());
-    Ok(delay)
+    Ok(())
 }
 
 /// How many frames show: those of an animation within the limits, else 1.
 fn frames(bytes: &[u8], format: Format, (width, height): (u32, u32)) -> u32 {
-    let Some(frames) = animation(bytes, format) else {
+    let Some(frames) = animation(Cursor::new(bytes), format) else {
         return 1;
     };
     let per_frame = u64::from(width) * u64::from(height) * BYTES_PER_PIXEL;
@@ -112,16 +129,19 @@ fn frames(bytes: &[u8], format: Format, (width, height): (u32, u32)) -> u32 {
     count.max(1)
 }
 
-/// The frames of `bytes` if they hold an animated GIF or WebP.
-fn animation(bytes: &[u8], format: Format) -> Option<Frames<'_>> {
+/// The frames `reader` holds if it holds an animated GIF or WebP, decoded within the limits.
+pub(crate) fn animation<'a, R: BufRead + Seek + 'a>(
+    reader: R,
+    format: Format,
+) -> Option<Frames<'a>> {
     match format {
         Format::Gif => {
-            let mut decoder = GifDecoder::new(Cursor::new(bytes)).ok()?;
+            let mut decoder = GifDecoder::new(reader).ok()?;
             decoder.set_limits(limits()).ok()?;
             Some(decoder.into_frames())
         }
         Format::Webp => {
-            let mut decoder = WebPDecoder::new(Cursor::new(bytes)).ok()?;
+            let mut decoder = WebPDecoder::new(reader).ok()?;
             if !decoder.has_animation() {
                 return None;
             }
@@ -159,7 +179,7 @@ fn image_format(format: Format) -> ImageFormat {
     }
 }
 
-fn problem(error: ImageError) -> Problem {
+pub(crate) fn problem(error: ImageError) -> Problem {
     match error {
         ImageError::Limits(_) => Problem::Memory,
         ImageError::Unsupported(_) => Problem::Unknown,
