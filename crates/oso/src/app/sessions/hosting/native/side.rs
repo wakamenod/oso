@@ -1,5 +1,6 @@
 //! A native session's side questions in the app (ADR 0239): `/btw` taken from the composer,
-//! `side-question`, the question read in the minibuffer, `*btw: NAME*` in the centred buffer
+//! `side-question`, the running session it reads from another buffer, the question read in the
+//! minibuffer, `*btw: NAME*` in the centred buffer
 //! float as `*usage*`'s, its keys, the echo line when an answer comes while it is closed, and
 //! the time-out of the question in flight, written to its CLI as a cancel. Answers and progress
 //! come through the control layer (`control`), and a process's end through `end`; each only
@@ -18,13 +19,16 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use oso_core::buffer::{Buffer, BufferId, Mode};
+use oso_core::complete::Candidate;
 use oso_core::editor::NativeAction;
 use oso_core::syntax::Highlights;
 
 use super::NativeSessions;
 use super::usage_view::PLACE;
 use crate::app::App;
-use crate::commands::side_question::SIDE_QUESTION_TEXT;
+use crate::commands::side_question::{
+    SIDE_QUESTION_SESSION, SIDE_QUESTION_TEXT, SIDE_SESSIONS_LIST,
+};
 use crate::sessions::native::side::drawn::{Drawn, draw};
 use crate::sessions::native::side::{Changed, Refusal, Typed, typed};
 use crate::sessions::worker::SessionKey;
@@ -42,6 +46,8 @@ const NO_CONTROL: &str =
 pub(super) struct Floats {
     buffers: HashMap<SessionKey, BufferId>,
     asking: Option<SessionKey>,
+    /// The sessions the picker listed, by the text each reads as.
+    picks: HashMap<String, SessionKey>,
 }
 
 impl App {
@@ -65,9 +71,58 @@ impl App {
             Some(_) => self
                 .editor
                 .message("In a terminal session, /btw is typed in its terminal"),
-            None => self
-                .editor
-                .message("Side questions are asked of a native session: select its window"),
+            None => self.side_pick(),
+        }
+    }
+
+    /// Reads which running native session `side-question` is for, the one shown last first.
+    fn side_pick(&mut self) {
+        let rank: HashMap<BufferId, usize> = (self.editor.buffers_by_recency().into_iter())
+            .enumerate()
+            .map(|(rank, buffer)| (buffer, rank))
+            .collect();
+        let mut running: Vec<(usize, SessionKey, String)> = (self.hosting.natives.map.iter())
+            .filter(|(_, native)| native.stream.is_some())
+            .filter_map(|(key, native)| {
+                let name = self.hosting.table.get(*key)?.name.clone();
+                let rank = rank.get(&native.buffer).copied().unwrap_or(usize::MAX);
+                Some((rank, *key, name))
+            })
+            .collect();
+        if running.is_empty() {
+            return self.editor.message("No native session runs to ask");
+        }
+        running.sort_unstable_by_key(|(rank, key, _)| (*rank, *key));
+        let mut picks = HashMap::with_capacity(running.len());
+        let mut rows = Vec::with_capacity(running.len());
+        for (_, key, name) in running {
+            let native = &self.hosting.natives.map[&key];
+            // A name two sessions share reads with its transcript's buffer's name.
+            let text = match picks.contains_key(&name) {
+                false => name,
+                true => (self.editor.buffer(native.buffer))
+                    .map_or_else(|| format!("{name} ({key})"), |b| b.name().to_owned()),
+            };
+            let said = match (native.side.waiting(), native.side.exchanges().len()) {
+                (Some(_), _) => "a side question is being answered".to_owned(),
+                (None, 0) => String::new(),
+                (None, 1) => "1 side question".to_owned(),
+                (None, count) => format!("{count} side questions"),
+            };
+            rows.push(Candidate::new(text.as_str(), "", said));
+            picks.insert(text, key);
+        }
+        self.hosting.natives.side.picks = picks;
+        self.editor.set_listed(SIDE_SESSIONS_LIST, rows.into());
+        self.open_host_prompt(SIDE_QUESTION_SESSION);
+    }
+
+    /// The session the picker's answer `name` stands for, if it still runs: its side questions.
+    pub(in crate::app) fn side_picked(&mut self, name: &str) {
+        let picks = std::mem::take(&mut self.hosting.natives.side.picks);
+        match picks.get(name) {
+            Some(key) if self.hosting.natives.has(*key) => self.side_open(*key),
+            _ => self.editor.message(format!("No native session {name}")),
         }
     }
 

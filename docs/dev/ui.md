@@ -1895,7 +1895,9 @@ a switch made with its command stands until that setting changes in the file
   another in the minibuffer, `k` cancels, `w` copies the last answer's Markdown, `x` forgets
   them. An answer while the float is closed says `Side question answered in NAME: C-c a q` and
   shows `btw ✓` before the footer's model until the float shows it; a bare `/btw` or `C-c a q`
-  (`side-question`) opens it, or with none asked reads one. On tier 1, with no process, or
+  (`side-question`) opens it, or with none asked reads one; from a buffer of no native
+  session, `C-c a q` first reads which running one (`Side question in session:`), the one shown
+  last first. On tier 1, with no process, or
   while one waits, the echo area says why and the composer keeps its text. Nothing queued goes while a
   restart is under way; while oso only waits to quit or restart when idle, it goes as at any
   time, and its turn holds that wait. A message holding secret text a yank brought is not sent. A restart

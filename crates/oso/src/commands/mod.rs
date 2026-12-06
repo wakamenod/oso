@@ -431,6 +431,7 @@ mod tests {
         "side-question-cancel",
         "side-question-clear",
         "side-question-copy",
+        "side-question-session",
         "side-question-text",
         // curl, through which enghi is called, and the system's opener (ADR 0191).
         "enghi-browse-gtd",

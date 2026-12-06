@@ -2,8 +2,8 @@
 //! `initialize` and each `side_question` by the id it was asked with: `/btw` in the composer
 //! asks beside the conversation and shows `*btw: NAME*` in the float, never sending a message;
 //! `k` cancels; an answer that comes while the float is closed says so in the echo area and
-//! marks the footer until `C-c a q` shows it; and a follow-up sends the answered exchanges back
-//! in `history`.
+//! marks the footer until `C-c a q` shows it; a follow-up sends the answered exchanges back
+//! in `history`; and from a file's buffer, `C-c a q` reads which running session first.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test: the lines, the
 //! rules and the text drawn have their own tests.
@@ -179,6 +179,8 @@ fn btw_asks_beside_the_conversation_and_its_answer_shows_in_a_float() {
     assert!(!footer(&state).contains("btw ✓"), "{}", footer(&state));
     close(&mut app);
 
+    picked_from_a_file(&mut app, &flow);
+
     // Nothing was sent to the conversation.
     assert!(
         !flow.scratch.path().join("sent.1").exists(),
@@ -186,4 +188,23 @@ fn btw_asks_beside_the_conversation_and_its_answer_shows_in_a_float() {
     );
     let _ = app.exchange("exit", None);
     app.wait_for_exit();
+}
+
+/// From a file's buffer, `C-c a q` reads which running session, and shows its float.
+fn picked_from_a_file(app: &mut App, flow: &Flow) {
+    app.open_file(&flow.project.join("notes.md"));
+    app.wait_for("the file", |state| state["buffer"]["name"] == "notes.md");
+    app.send_keys("C-c a q");
+    let state = app.wait_for("the session picker", |state| {
+        state["prompts"][0]["prompt"] == "Side question in session:"
+    });
+    assert_eq!(
+        state["prompts"][0]["completion"]["rows"],
+        json!(["proj"]),
+        "{state}"
+    );
+    app.send_keys("RET");
+    float_shown(app);
+    app.send_keys("q");
+    app.wait_for("the float closed", |state| state["float"].is_null());
 }

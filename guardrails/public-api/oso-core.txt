@@ -3188,6 +3188,7 @@ pub oso_core::editor::SessionRequest::Send::to: oso_core::editor::SendTo
 pub oso_core::editor::SessionRequest::SendBrief(oso_core::buffer::BufferId)
 pub oso_core::editor::SessionRequest::ShowList
 pub oso_core::editor::SessionRequest::SideQuestion(core::option::Option<alloc::string::String>)
+pub oso_core::editor::SessionRequest::SideQuestionSession(alloc::string::String)
 pub oso_core::editor::SessionRequest::Space(alloc::string::String)
 pub oso_core::editor::SessionRequest::Spaces(oso_core::editor::SpaceRequest)
 pub oso_core::editor::SessionRequest::SpacesMode(core::option::Option<bool>)

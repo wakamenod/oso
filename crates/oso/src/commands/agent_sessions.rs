@@ -105,6 +105,7 @@ pub fn listed_in_given_order(list: &str) -> bool {
         CLOSE_LIST,
         SESSIONS_LIST,
         SPACE_SESSIONS_LIST,
+        super::side_question::SIDE_SESSIONS_LIST,
     ]
     .contains(&list)
 }
