@@ -8,7 +8,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Done, Judge, Kind, Run, browse_problem, problem_page};
+use super::{Done, Judge, Kind, Run, browse_problem, judge_site, problem_page};
 #[cfg(unix)]
 use super::{template, version};
 
@@ -317,5 +317,34 @@ fn jejeje_starts_hidden_until_a_look_finds_je() {
     let editor = crate::app::starting_editor();
     for name in crate::commands::jejeje::HIDDEN {
         assert!(editor.hidden_commands().contains(&name), "{name}");
+    }
+}
+
+#[test]
+fn a_judge_s_site_is_one_of_the_four_hosts_over_https() {
+    for site in [
+        "https://atcoder.jp",
+        "https://atcoder.jp/contests/abc300/tasks/abc300_a",
+        "https://atcoder.jp/contests/abc300/submit?taskScreenName=abc300_a",
+        "https://atcoder.jp?lang=en",
+        "https://atcoder.jp#top",
+        "https://codeforces.com/problemset/problem/1/A",
+        "https://yukicoder.me/problems/no/1",
+        "https://onlinejudge.u-aizu.ac.jp/problems/ITP1_1_A",
+    ] {
+        assert!(judge_site(site), "{site}");
+    }
+    for other in [
+        "http://atcoder.jp/contests/abc300",
+        "https://atcoder.jp.example.com/contests",
+        "https://atcoder.jpx/",
+        "https://www.atcoder.jp/",
+        "https://user@atcoder.jp/",
+        "https://atcoder.jp:8443/",
+        "https://example.com/?u=https://atcoder.jp",
+        "atcoder.jp",
+        "",
+    ] {
+        assert!(!judge_site(other), "{other}");
     }
 }

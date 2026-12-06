@@ -9,7 +9,8 @@
 //! - Until a look finds one, `jejeje-*` and the `jejeje` menu are hidden, and `C-c j` unbound.
 //! - `jejeje-browse-problem` reads `.je-meta.json` from the buffer's directory up (`meta`) and
 //!   opens a judge's `https` page: in a build with the browser, in a new page buffer in the
-//!   other window, the selection staying, as a link `F` follows (ADR 0206); else through
+//!   window that shows a judge's page ([`judge_site`]), else the other window, the selection
+//!   staying, as a link `F` follows (ADR 0206); else through
 //!   `open_link`. Any other `http(s)` address of plain characters goes to the echo area and the
 //!   kill ring, and anything else to the echo area alone, as text.
 //! - `jejeje-template` asks `je config template_dir`, makes the directory if it is not there,
@@ -537,6 +538,28 @@ fn browse_problem(run: &Run) -> Done {
         }
         Err(done) => done,
     }
+}
+
+/// Whether `address`, the address a page shows, is a judge's site: `https://`, one of the four
+/// judges' hosts as written, then nothing, a path, a query or a fragment; in a dev build, also
+/// at the stand-in origin of `submit`. The browser puts a judge's next page in the window that
+/// shows such a page (ADR 0191).
+#[cfg_attr(
+    not(any(
+        test,
+        all(feature = "browser", target_os = "macos", target_arch = "aarch64")
+    )),
+    expect(
+        dead_code,
+        reason = "only a build with the browser opens a judge's page in a window"
+    )
+)]
+pub(in crate::app) fn judge_site(address: &str) -> bool {
+    let ends = |rest: &str| rest.is_empty() || rest.starts_with(['/', '?', '#']);
+    let judge = (address.strip_prefix("https://")).is_some_and(|rest| {
+        (meta::JUDGES.iter()).any(|judge| rest.strip_prefix(judge).is_some_and(ends))
+    });
+    judge || (address.strip_prefix(submit::origin().as_str())).is_some_and(ends)
 }
 
 /// Opens `url`, a judge's page, with the system's opener; what that came to.

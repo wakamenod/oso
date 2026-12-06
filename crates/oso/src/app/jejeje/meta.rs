@@ -19,7 +19,7 @@ pub(super) const MAX_META: u64 = 256 * 1024;
 /// The longest address opened, as the system's opener takes it.
 const MAX_LINK: usize = 2048;
 /// The judges whose pages open: AtCoder, Codeforces, yukicoder and AOJ, as `je` knows them.
-const JUDGES: [&str; 4] = [
+pub(super) const JUDGES: [&str; 4] = [
     "atcoder.jp",
     "codeforces.com",
     "yukicoder.me",
