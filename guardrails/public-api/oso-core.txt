@@ -8541,20 +8541,21 @@ impl core::marker::StructuralPartialEq for oso_core::window::RowMap
 pub struct oso_core::window::Screen
 impl oso_core::window::Screen
 pub fn oso_core::window::Screen::columns(&self) -> usize
-pub fn oso_core::window::Screen::drawn(&self, &oso_core::window::ScreenRow) -> core::ops::range::Range<usize>
-pub fn oso_core::window::Screen::lead(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::left(&self) -> usize
-pub fn oso_core::window::Screen::mark(&self, &oso_core::window::ScreenRow) -> core::option::Option<usize>
-pub fn oso_core::window::Screen::origin(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::preedit(&self) -> core::option::Option<(oso_core::display_map::DisplayPoint, usize)>
 pub fn oso_core::window::Screen::preedit_on(&self, &oso_core::window::ScreenRow) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::window::Screen::row_of(&self, oso_core::display_map::DisplayPoint) -> core::option::Option<usize>
 pub fn oso_core::window::Screen::rows(&self) -> &[oso_core::window::ScreenRow]
 pub fn oso_core::window::Screen::show_lines(&mut self, &oso_core::display_map::DisplaySnapshot, oso_core::window::ViewTop, oso_core::window::ViewSize)
-pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::span(&self) -> core::ops::range::Range<usize>
-pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
 pub fn oso_core::window::Screen::top(&self) -> usize
+impl oso_core::window::Screen
+pub fn oso_core::window::Screen::drawn(&self, &oso_core::window::ScreenRow) -> core::ops::range::Range<usize>
+pub fn oso_core::window::Screen::lead(&self, &oso_core::window::ScreenRow) -> usize
+pub fn oso_core::window::Screen::mark(&self, &oso_core::window::ScreenRow) -> core::option::Option<usize>
+pub fn oso_core::window::Screen::origin(&self, &oso_core::window::ScreenRow) -> usize
+pub fn oso_core::window::Screen::shown_end(&self, &oso_core::window::ScreenRow) -> usize
+pub fn oso_core::window::Screen::text_end(&self, &oso_core::window::ScreenRow) -> usize
 impl core::default::Default for oso_core::window::Screen
 pub fn oso_core::window::Screen::default() -> oso_core::window::Screen
 impl core::fmt::Debug for oso_core::window::Screen
