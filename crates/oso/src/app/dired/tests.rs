@@ -5,7 +5,6 @@
 use std::path::{Path, PathBuf};
 
 use super::lexically_clean;
-use super::names::name_fields;
 use super::visit::{Displayed, displayed, entry_named, nth_dirline};
 use crate::dired::Row;
 
@@ -145,6 +144,7 @@ fn c_o_shows_a_file_or_a_listing_and_dot_dot_the_one_above() {
 #[cfg(unix)]
 #[test]
 fn names_shown_exactly_are_the_ones_edited() {
+    use super::names::name_fields;
     use std::os::unix::ffi::OsStringExt;
     let row = |name: std::ffi::OsString, name_len: usize| Row {
         name,
