@@ -217,6 +217,10 @@ pub enum Mode {
 pub(crate) enum Reveal {
     /// Every fold over the cursor, the outer one and those inside it.
     Folds,
+    /// Org's context around the cursor (`org-fold-show-context`): at a jump the entry and the
+    /// lines of the headings above it, at a search's end its siblings' lines too (ADR 0228,
+    /// step 10e).
+    Context,
 }
 
 impl Mode {
@@ -354,12 +358,14 @@ impl Mode {
         }
     }
 
-    /// Which folds show when a command leaves a cursor inside one (ADR 0229, 5). Every mode
-    /// shows every fold over it, as Emacs's isearch does on plain overlays; Org's `lineage`
-    /// detail, which folds its siblings' text again, comes with its commands (ADR 0228,
-    /// step 10).
+    /// Which folds show when a command leaves a cursor inside one (ADR 0229, 5). Org shows
+    /// its context, as Org does (ADR 0228, step 10e); every other mode shows every fold over
+    /// it, as Emacs's isearch does on plain overlays.
     pub(crate) fn reveal(self) -> Reveal {
-        Reveal::Folds
+        match self {
+            Self::Org => Reveal::Context,
+            _ => Reveal::Folds,
+        }
     }
 
     /// Whether this is one of the buffers that show emergency copies.

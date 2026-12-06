@@ -15,8 +15,8 @@
 //! - No cursor stays inside a fold (ADR 0229, 5): a fold made over one takes it to its end, as
 //!   Emacs's point adjustment does for point that was already in the range, and one a command
 //!   left inside a fold, as a jump does, shows that fold for good at the command's end, as
-//!   Org's `org-fold-show-context` does. Every mode shows every fold over it; Org's own detail
-//!   is its step 10's.
+//!   Org's `org-fold-show-context` does. Every mode shows every fold over it but Org, which
+//!   shows its context (ADR 0228, step 10e).
 //! - isearch and query-replace show the folds over the current match for now and close them
 //!   again (ADR 0229, 6); the buffer keeps them, following its edits.
 
@@ -26,6 +26,7 @@ use super::Editor;
 use crate::buffer::{Buffer, BufferId, Reveal, Rewrap};
 use crate::display_map::wrap_map::Splice as WrapSplice;
 use crate::display_map::{DisplaySnapshot, Opened};
+use crate::org::Detail;
 use crate::rope::RopeEdit;
 
 impl Editor {
@@ -137,10 +138,14 @@ impl Editor {
             );
         }
         for (id, at) in inside {
-            let Some(Reveal::Folds) = self.buffer(id).map(|buffer| buffer.mode().reveal()) else {
+            let Some(reveal) = self.buffer(id).map(|buffer| buffer.mode().reveal()) else {
                 continue;
             };
-            // The outermost first, then those that come out of it.
+            if reveal == Reveal::Context && self.org_reveals_context(id) {
+                self.org_reveal(id, at, Detail::Ancestors);
+            }
+            // The outermost first, then those that come out of it: every fold over the
+            // cursor, or what Org's context left over it.
             while let Some(range) = self
                 .buffer(id)
                 .and_then(|buffer| holding(&buffer.display(), at))
@@ -211,7 +216,38 @@ impl Editor {
     /// Ends a search over `id` with point at `at`: the folds it shows for now that hold `at`
     /// stay shown for good, a fold whose end is `at` among them, and the others fold again,
     /// as Emacs's `isearch-open-necessary-overlays` does (Emacs 32).
+    ///
+    /// In Org, they all fold again, and if one held `at`, Org's `lineage` context shows
+    /// around it, as Org's `org-fold--isearch-reveal` does, the window's cursors staying where
+    /// the search left them.
     pub(crate) fn keep_opened(&mut self, id: BufferId, at: usize) {
+        let org = self
+            .buffer(id)
+            .is_some_and(|buffer| buffer.mode().reveal() == Reveal::Context)
+            && self.org_reveals_context(id);
+        if org {
+            let held = self.buffer_mut(id).is_some_and(|buffer| {
+                buffer
+                    .opened()
+                    .iter()
+                    .any(|fold| fold.range.start < at && at <= fold.range.end)
+            });
+            let kept: Vec<_> = self
+                .windows
+                .iter()
+                .map(|window| (window.buffer() == id).then(|| window.selections.clone()))
+                .collect();
+            self.close_opened(id, |_| false);
+            if held {
+                self.org_reveal(id, at, Detail::Lineage);
+            }
+            for (window, selections) in self.windows.iter_mut().zip(kept) {
+                if let Some(selections) = selections {
+                    window.selections = selections;
+                }
+            }
+            return;
+        }
         self.close_opened(id, |range| range.start < at && at <= range.end);
         if let Some(buffer) = self.buffer_mut(id) {
             buffer.opened().clear();

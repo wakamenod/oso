@@ -18,7 +18,7 @@ use std::borrow::Cow;
 
 use oso_core::buffer::{EditError, Replacement};
 use oso_core::command::{ArgSpec, Args, Command, CommandError, Ctx, Reach};
-use oso_core::editor::Editor;
+use oso_core::editor::{Editor, OrgEdit};
 use oso_core::motion::{self, Edge, WalkBudget};
 
 use super::replace::refuse_secret;
@@ -32,7 +32,7 @@ pub const MAX_CROSSINGS: usize = 256;
 pub const COMMANDS: &[Command] = &[
     Command {
         name: "self-insert-command",
-        doc: "Insert the typed character at every cursor, N times, in place of the region if it shows.\n\nSingle characters typed in a row undo together, up to 20 of them. A count over 1, text of several characters, or an input method's commit, is an undo step of its own. A negative N signals an error.\n\nWith `electric-pair-mode` on, a bracket or quote typed once brings its closer, the cursor between; typed over a region it wraps the region; and a closer typed before one it brought steps over it.",
+        doc: "Insert the typed character at every cursor, N times, in place of the region if it shows.\n\nSingle characters typed in a row undo together, up to 20 of them. A count over 1, text of several characters, or an input method's commit, is an undo step of its own. A negative N signals an error.\n\nWith `electric-pair-mode` on, a bracket or quote typed once brings its closer, the cursor between; typed over a region it wraps the region; and a closer typed before one it brought steps over it.\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Key,
         reach: Reach::Person,
         run: self_insert_command,
@@ -59,7 +59,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-backward-char",
-        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".",
+        doc: "Delete the N characters before every cursor (after it if N is negative), or the region if it shows.\n\nWith `electric-pair-mode` on and N of 1, a cursor between an empty pair, such as `()` or `\"\"`, deletes both. Characters are counted as in `forward-char`. A cursor with fewer than N characters before it deletes nothing and signals \"Beginning of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: delete_backward_char,
@@ -67,7 +67,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "delete-char",
-        doc: "Delete the N characters after every cursor (before it if N is negative), or the region if it shows.\n\nCharacters are counted as in `forward-char`. A cursor with fewer than N characters after it deletes nothing and signals \"End of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".",
+        doc: "Delete the N characters after every cursor (before it if N is negative), or the region if it shows.\n\nCharacters are counted as in `forward-char`. A cursor with fewer than N characters after it deletes nothing and signals \"End of buffer\"; other cursors still delete. So does one a count would read too much for, signaling \"Count too large\".\n\nIn an Org buffer, at a fold, Org's check comes first (`org-fold-catch-invisible-edits`): the entry there shows, and the edit goes on or is refused until repeated.",
         args: ArgSpec::Count,
         reach: Reach::Change,
         run: delete_char,
@@ -177,10 +177,11 @@ fn insert(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
 }
 
 fn self_insert_command(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
-    let input = ctx.input();
-    if input.is_empty() {
+    if ctx.input().is_empty() {
         return Err(CommandError::new("No text to insert"));
     }
+    org_check_edit(ctx, OrgEdit::Insert)?;
+    let input = ctx.input();
     if !type_paired(ctx, input, args.count())? {
         type_text(ctx, input, args.count())?;
     }
@@ -313,12 +314,25 @@ fn delete_regions(ctx: &mut Ctx<'_>) -> Result<(), CommandError> {
 }
 
 fn delete_backward_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    org_check_edit(ctx, OrgEdit::DeleteBackward)?;
     // Only `DEL` deletes a pair (ADR 0218), not `C-d` with a negative count.
     delete_clusters(ctx, args.count().saturating_neg(), true)
 }
 
 fn delete_char(ctx: &mut Ctx<'_>, args: Args) -> Result<(), CommandError> {
+    org_check_edit(ctx, OrgEdit::Delete)?;
     delete_clusters(ctx, args.count(), false)
+}
+
+/// In an Org buffer, Org's check before an edit of `kind` at a fold (ADR 0228, step 10e): the
+/// entry there shows first, and the edit goes on or is refused as Org's
+/// `org-fold-catch-invisible-edits` decides with its default, `smart`. Nothing elsewhere.
+pub(super) fn org_check_edit(ctx: &mut Ctx<'_>, kind: OrgEdit) -> Result<(), CommandError> {
+    let checked = ctx.editor.org_check_edit(kind);
+    if checked.is_err() {
+        ctx.request_redraw();
+    }
+    checked.map_err(CommandError::new)
 }
 
 fn tab_to_tab_stop(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {

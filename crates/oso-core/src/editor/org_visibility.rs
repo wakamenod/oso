@@ -526,6 +526,9 @@ impl Editor {
 }
 
 mod doc;
+mod reveal;
+
+pub use reveal::OrgEdit;
 
 #[cfg(test)]
 mod tests;

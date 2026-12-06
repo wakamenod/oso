@@ -195,7 +195,11 @@ fn show_children(doc: &mut Doc<'_>, index: usize) {
 /// The bytes whose outline folds changed from `before` to `doc`'s, every outline fold that meets
 /// them, before or after, inside; and the folds inside them now. An empty range at `at` if
 /// nothing changed.
-fn changed(before: &Spans, doc: &Doc<'_>, at: usize) -> (Range<usize>, Vec<Range<usize>>) {
+pub(super) fn changed(
+    before: &Spans,
+    doc: &Doc<'_>,
+    at: usize,
+) -> (Range<usize>, Vec<Range<usize>>) {
     let mut range = doc.touched.clone().unwrap_or(at..at);
     loop {
         let wider = before
@@ -221,7 +225,7 @@ pub(super) fn entry(doc: &Doc<'_>, index: usize) -> Range<usize> {
 }
 
 /// The line of heading `index` with the line break before it, as `org-fold-heading` shows it.
-fn heading_line(doc: &Doc<'_>, index: usize) -> Range<usize> {
+pub(super) fn heading_line(doc: &Doc<'_>, index: usize) -> Range<usize> {
     let line = doc.line(index);
     line.start.saturating_sub(1)..line.end
 }
@@ -235,7 +239,7 @@ fn entry_end(doc: &Doc<'_>, index: usize) -> usize {
 }
 
 /// The heading above heading `index`: the last before it of a higher level.
-fn parent(doc: &Doc<'_>, index: usize) -> Option<usize> {
+pub(super) fn parent(doc: &Doc<'_>, index: usize) -> Option<usize> {
     let level = doc.level(index);
     (0..index).rev().find(|&up| doc.level(up) < level)
 }

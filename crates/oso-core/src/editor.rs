@@ -142,7 +142,7 @@ pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
 pub use migemo::PageFind;
 pub use org_visibility::{
-    ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgOutlineRequest, OrgPrefix,
+    ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgEdit, OrgOutlineRequest, OrgPrefix,
 };
 pub use pairs::NoPair;
 pub use tangle::TangleRequest;

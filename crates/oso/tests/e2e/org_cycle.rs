@@ -2,7 +2,8 @@
 //! Org's content view, and `revert-buffer` folds it so again; `TAB` on a heading folds its
 //! subtree behind ` ▼`, shows its children, then all of it; `TAB` on a drawer's line folds it,
 //! and it stays folded as `S-TAB` cycles the buffer from the overview; `C-c C-n`, `C-c C-p`,
-//! `C-c C-f` and `C-c C-u` go by the headings that show.
+//! `C-c C-f` and `C-c C-u` go by the headings that show; typing at a folded heading's end
+//! shows its entry first, and a search that ends in a fold shows Org's context around it.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
 //! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
@@ -92,16 +93,42 @@ fn tab_and_s_tab_fold_an_org_file_as_org_does() {
     app.run_command("revert-buffer", None).unwrap();
     app.wait_for("the content view again", |state| rows(state) == contents);
 
+    goes_by_headings(&mut app);
+    shows_context_at_folds(&mut app);
+}
+
+/// `C-c C-n`, `C-c C-p`, `C-c C-u` and `C-c C-f` in the content view, from the start; they end
+/// on `* B`.
+fn goes_by_headings(app: &mut App) {
     // By the headings that show in the content view; the cursor's row is its buffer line.
     let row = |app: &mut App| app.state()["cursor"]["row"].clone();
     app.send_keys("M-< C-c C-n");
-    assert_eq!(row(&mut app), 5, "`** A1`");
+    assert_eq!(row(app), 5, "`** A1`");
     app.send_keys("C-c C-n");
-    assert_eq!(row(&mut app), 7, "`* B`");
+    assert_eq!(row(app), 7, "`* B`");
     app.send_keys("C-c C-u");
     assert_eq!(app.state()["echo"], "Already at top level of the outline");
     app.send_keys("C-c C-p C-c C-u");
-    assert_eq!(row(&mut app), 0, "`* A`, above `** A1`");
+    assert_eq!(row(app), 0, "`* A`, above `** A1`");
     app.send_keys("C-c C-f");
-    assert_eq!(row(&mut app), 7, "`* B`, `* A`'s sibling");
+    assert_eq!(row(app), 7, "`* B`, `* A`'s sibling");
+}
+
+/// From the end of the folded `* B`'s line: typing there shows its entry first, and a search
+/// into `** A1`'s fold shows Org's context around it.
+fn shows_context_at_folds(app: &mut App) {
+    // Typing at the end of the folded `* B` shows its entry, then types.
+    app.send_keys("C-e !");
+    let state = app.state();
+    assert_eq!(
+        state["echo"],
+        "Unfolding invisible region around point before editing"
+    );
+    assert_eq!(rows(&state), json!(["* A ▼", "** A1 ▼", "* B!", "b", ""]));
+    // A search into `** A1`'s fold shows its entry and the headings above, not `* A`'s.
+    app.send_keys("M-< C-s x RET");
+    assert_eq!(
+        rows(&app.state()),
+        json!(["* A ▼", "** A1", "x", "* B!", "b", ""])
+    );
 }

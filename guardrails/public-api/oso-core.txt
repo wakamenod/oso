@@ -2501,6 +2501,19 @@ impl core::fmt::Debug for oso_core::editor::OrgDone
 pub fn oso_core::editor::OrgDone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::OrgDone
 impl core::marker::StructuralPartialEq for oso_core::editor::OrgDone
+pub enum oso_core::editor::OrgEdit
+pub oso_core::editor::OrgEdit::Delete
+pub oso_core::editor::OrgEdit::DeleteBackward
+pub oso_core::editor::OrgEdit::Insert
+impl core::clone::Clone for oso_core::editor::OrgEdit
+pub fn oso_core::editor::OrgEdit::clone(&self) -> oso_core::editor::OrgEdit
+impl core::cmp::Eq for oso_core::editor::OrgEdit
+impl core::cmp::PartialEq for oso_core::editor::OrgEdit
+pub fn oso_core::editor::OrgEdit::eq(&self, &oso_core::editor::OrgEdit) -> bool
+impl core::fmt::Debug for oso_core::editor::OrgEdit
+pub fn oso_core::editor::OrgEdit::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::OrgEdit
+impl core::marker::StructuralPartialEq for oso_core::editor::OrgEdit
 pub enum oso_core::editor::OrgPrefix
 pub oso_core::editor::OrgPrefix::Number(isize)
 pub oso_core::editor::OrgPrefix::Universal(isize)
@@ -4392,6 +4405,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::XrefKind, u64, std::path::PathBuf) -> core::result::Result<oso_core::minibuffer::PromptId, oso_core::minibuffer::PromptError>
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_check_edit(&mut self, oso_core::editor::OrgEdit) -> core::result::Result<(), alloc::string::String>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
@@ -6856,6 +6871,19 @@ impl core::fmt::Debug for oso_core::org::Cycle
 pub fn oso_core::org::Cycle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::org::Cycle
 impl core::marker::StructuralPartialEq for oso_core::org::Cycle
+pub enum oso_core::org::Detail
+pub oso_core::org::Detail::Ancestors
+pub oso_core::org::Detail::Lineage
+pub oso_core::org::Detail::Local
+impl core::clone::Clone for oso_core::org::Detail
+pub fn oso_core::org::Detail::clone(&self) -> oso_core::org::Detail
+impl core::cmp::Eq for oso_core::org::Detail
+impl core::cmp::PartialEq for oso_core::org::Detail
+pub fn oso_core::org::Detail::eq(&self, &oso_core::org::Detail) -> bool
+impl core::fmt::Debug for oso_core::org::Detail
+pub fn oso_core::org::Detail::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::Detail
+impl core::marker::StructuralPartialEq for oso_core::org::Detail
 pub enum oso_core::org::Element
 pub oso_core::org::Element::BlockBegin
 pub oso_core::org::Element::BlockEnd
@@ -6985,6 +7013,18 @@ pub fn oso_core::org::Outline::default() -> oso_core::org::Outline
 impl core::fmt::Debug for oso_core::org::Outline
 pub fn oso_core::org::Outline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::org::Outline
+pub struct oso_core::org::Shown
+pub oso_core::org::Shown::folds: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Shown::opened: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Shown::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::org::Shown
+pub fn oso_core::org::Shown::clone(&self) -> oso_core::org::Shown
+impl core::cmp::Eq for oso_core::org::Shown
+impl core::cmp::PartialEq for oso_core::org::Shown
+pub fn oso_core::org::Shown::eq(&self, &oso_core::org::Shown) -> bool
+impl core::fmt::Debug for oso_core::org::Shown
+pub fn oso_core::org::Shown::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Shown
 pub struct oso_core::org::SrcBlock
 pub oso_core::org::SrcBlock::body: core::ops::range::Range<usize>
 pub oso_core::org::SrcBlock::language: core::option::Option<core::ops::range::Range<usize>>
@@ -7018,6 +7058,7 @@ pub fn oso_core::org::cycle(&oso_core::rope::Rope, &oso_core::org::Outline, usiz
 pub fn oso_core::org::global_folds(&oso_core::rope::Rope, &oso_core::org::Outline, oso_core::org::Visibility) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
 pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_
+pub fn oso_core::org::show_context(&oso_core::rope::Rope, &oso_core::org::Outline, &oso_core::org::Hidden, usize, oso_core::org::Detail) -> oso_core::org::Shown
 pub mod oso_core::project
 pub enum oso_core::project::DirIdentity
 pub oso_core::project::DirIdentity::Device
