@@ -4629,6 +4629,8 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::tab_to_tab_stop(&mut self) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::take_conversation_preview_request(&mut self) -> core::option::Option<oso_core::editor::ConversationPreviewRequest>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::windmove_swap_states(&mut self, oso_core::frame::Side) -> core::result::Result<(), oso_core::editor::NoWindow>
 impl core::default::Default for oso_core::editor::Editor
 pub fn oso_core::editor::Editor::default() -> Self
 pub struct oso_core::editor::Elsewhere

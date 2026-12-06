@@ -22,6 +22,7 @@ use crate::window::{ViewSize, Window, WindowId};
 mod area;
 mod beside;
 mod pop_up;
+mod swap;
 
 pub(super) use area::Area;
 pub use area::{AreaLayout, AreaShare, BrowserArea, Placed};
@@ -454,6 +455,13 @@ impl Editor {
     ///
     /// [`NoWindow`] with none there. Nothing changes.
     pub fn windmove(&mut self, side: Side) -> Result<(), NoWindow> {
+        let other = self.window_toward(side)?;
+        self.select_window(other);
+        Ok(())
+    }
+
+    /// The window [`Editor::windmove`] selects for `side`.
+    fn window_toward(&self, side: Side) -> Result<WindowId, NoWindow> {
         let id = self.tiled_id();
         let text = self.regions(id).ok_or(NoWindow(side))?.text;
         let (window, buffer) = self.tiled();
@@ -467,9 +475,7 @@ impl Editor {
             Side::Left | Side::Right => text.row + row.min(text.rows.saturating_sub(1)),
             Side::Up | Side::Down => text.column + column.min(text.columns.saturating_sub(1)),
         };
-        let other = self.frame.neighbour(id, side, cell).ok_or(NoWindow(side))?;
-        self.select_window(other);
-        Ok(())
+        self.frame.neighbour(id, side, cell).ok_or(NoWindow(side))
     }
 
     /// Makes the selected tiled window `cells` rows taller with [`Way::Down`], or columns wider
@@ -568,6 +574,8 @@ impl Editor {
 mod buffer_tests;
 #[cfg(test)]
 mod pop_up_tests;
+#[cfg(test)]
+mod swap_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
