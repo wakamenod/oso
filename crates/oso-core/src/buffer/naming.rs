@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use super::{Buffer, Mode};
+use super::{Buffer, ImageFormat, Mode};
 use crate::project::ProjectId;
 
 impl Buffer {
@@ -53,6 +53,8 @@ impl Buffer {
     /// The mode its file gives it: its name's, as [`Mode::for_path`] gives it, and for a name
     /// with no extension that gives Fundamental, the one its first line named an interpreter of
     /// ([`Mode::for_interpreter`]) when its text was all in and judged ordinary (ADR 0192). A
+    /// name that still gives Fundamental gives image-mode when the file's leading bytes say
+    /// PNG, JPEG, GIF or WebP, read when its text was all in and judged ordinary (ADR 0231). A
     /// buffer that may hold secrets shows no hint of its text in its mode, which agents see; and
     /// an edit of the line, which an agent can make, changes nothing until a write under a new
     /// name. Fundamental with no file.
@@ -60,8 +62,13 @@ impl Buffer {
         let Some(path) = self.path.as_deref() else {
             return Mode::Fundamental;
         };
-        self.interpreter()
-            .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter)
+        let mode = self
+            .interpreter()
+            .map_or_else(|| Mode::for_path(path), super::mode::mode_of_interpreter);
+        match self.picture {
+            Some(format) if mode == Mode::Fundamental && self.is_ordinary() => Mode::Image(format),
+            _ => mode,
+        }
     }
 
     /// The interpreter its first line named, of those that give a mode (`bash`, `sh`, `dash`,
@@ -73,14 +80,51 @@ impl Buffer {
         self.shebang.filter(|_| self.may_take_shebang())
     }
 
+    /// Whether it shows as a picture, in image-mode (ADR 0231): read-only, with no line numbers.
+    pub fn is_image(&self) -> bool {
+        matches!(self.mode, Mode::Image(_))
+    }
+
     /// Reads which interpreter its first line names, once its text is all in, where a shebang
-    /// may give its mode; otherwise forgets it. At most 129 bytes of the text are read.
+    /// may give its mode, and which picture its leading bytes say, for a file judged ordinary;
+    /// otherwise forgets them. At most 129 bytes of the text are read.
     pub(crate) fn read_shebang(&mut self) {
         let mut line = [0; super::mode::FIRST_LINE_MAX + 1];
         self.shebang = (self.loading.is_none() && self.may_take_shebang())
             .then(|| super::mode::first_line(&self.text, &mut line))
             .flatten()
             .and_then(super::mode::interpreter);
+        self.picture = (self.loading.is_none() && self.path.is_some() && self.is_ordinary())
+            .then(|| ImageFormat::of_leading_bytes(&self.leading_bytes()))
+            .flatten();
+    }
+
+    fn is_ordinary(&self) -> bool {
+        self.verdict() == crate::secret::Verdict::Ordinary
+    }
+
+    /// The file's first 12 bytes, or fewer, as they were on disk: the text's, with each U+FFFD
+    /// that stands for an invalid byte given back as that byte.
+    fn leading_bytes(&self) -> Vec<u8> {
+        const WANTED: usize = 12;
+        // Each byte is at most one U+FFFD, three bytes of the text.
+        let end = self.text.len().min(WANTED * 3);
+        let mut head = String::new();
+        for chunk in self.text.chunks_in_range(0..end) {
+            head.push_str(chunk);
+        }
+        let mut bytes = Vec::with_capacity(WANTED);
+        for (offset, ch) in head.char_indices() {
+            if bytes.len() >= WANTED {
+                break;
+            }
+            match self.invalid_bytes().get(offset) {
+                Some(byte) if ch == char::REPLACEMENT_CHARACTER => bytes.push(byte),
+                _ => bytes.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes()),
+            }
+        }
+        bytes.truncate(WANTED);
+        bytes
     }
 
     /// Whether a shebang may give its mode (ADR 0192): it visits a file whose name has no
@@ -89,7 +133,7 @@ impl Buffer {
     fn may_take_shebang(&self) -> bool {
         self.path.as_deref().is_some_and(|path| {
             path.extension().is_none() && Mode::for_path(path) == Mode::Fundamental
-        }) && self.verdict() == crate::secret::Verdict::Ordinary
+        }) && self.is_ordinary()
     }
 
     /// Changes whenever the name or the path does.
@@ -132,7 +176,7 @@ impl Buffer {
 mod tests {
     use std::path::PathBuf;
 
-    use crate::buffer::{Buffer, Mode};
+    use crate::buffer::{Buffer, ImageFormat, Mode};
     use crate::display_map::TabWidth;
     use crate::load::decode_all;
 
@@ -145,6 +189,58 @@ mod tests {
         }
         buffer.apply_load(decode_all(text.as_bytes(), TabWidth::default()));
         buffer
+    }
+
+    fn loaded_bytes(path: &str, bytes: &[u8], judged: bool) -> Buffer {
+        let path = PathBuf::from(path);
+        let mut buffer = Buffer::visiting(path.clone());
+        if judged {
+            buffer.judge_secret(Some(&[path]));
+        }
+        buffer.apply_load(decode_all(bytes, TabWidth::default()));
+        buffer
+    }
+
+    /// ADR 0231: a file whose name gives no mode opens in image-mode when its leading bytes
+    /// say a picture, its invalid bytes read back as they were on disk.
+    #[test]
+    fn a_file_named_for_no_mode_whose_bytes_say_a_picture_takes_image_mode() {
+        let png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0";
+        let jpeg = [0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, b'J', b'F', b'I', b'F'];
+        let mode =
+            |path: &str, bytes: &[u8], judged: bool| loaded_bytes(path, bytes, judged).file_mode();
+        assert_eq!(mode("/p/shot", png, true), Mode::Image(ImageFormat::Png));
+        assert_eq!(
+            mode("/p/a.txt", &jpeg, true),
+            Mode::Image(ImageFormat::Jpeg)
+        );
+        assert_eq!(mode("/p/shot", png, false), Mode::Fundamental, "unjudged");
+        assert_eq!(
+            mode("/p/.ssh/shot", png, true),
+            Mode::Fundamental,
+            "may hold secrets"
+        );
+        assert_eq!(
+            mode("/p/a.rs", png, true),
+            Mode::Rust,
+            "the name decides first"
+        );
+        assert_eq!(mode("/p/shot", b"plain text\n", true), Mode::Fundamental);
+    }
+
+    /// ADR 0231: a picture's file, binary as nearly every one is, is read-only for image-mode,
+    /// which says what it is, and for loading while it loads.
+    #[test]
+    fn a_binary_picture_is_read_only_as_an_image() {
+        let mut buffer = loaded_bytes("/p/a.png", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", true);
+        assert!(buffer.file_info().binary);
+        assert_eq!(buffer.read_only(), Some(crate::buffer::ReadOnly::Image));
+        let mut text = loaded_bytes("/p/a.svg", b"<svg/>", true);
+        assert_eq!(text.read_only(), Some(crate::buffer::ReadOnly::Image));
+        assert!(buffer.set_mode(Mode::Fundamental));
+        assert_eq!(buffer.read_only(), Some(crate::buffer::ReadOnly::Binary));
+        assert!(text.set_mode(Mode::Fundamental));
+        assert_eq!(text.read_only(), None);
     }
 
     #[test]

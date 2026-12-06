@@ -191,6 +191,9 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   window's text area, with a gutter for a language server's signs and line numbers at its
   left, above its modeline row, a
   divider column between side by side windows, and the echo area ([ADR 0057](adr/0057-frame-layout.md), [ADR 0097](adr/0097-visual-aids.md), [ADR 0112](adr/0112-window-splits.md)).
+  The browser area's windows are stacked at the frame's right, outside the tree as the side
+  window is at its left, a share of the frame's columns wide, and show page buffers only
+  (`editor/windows/area.rs`, [ADR 0234](adr/0234-a-browser-area-at-the-frames-right.md)).
 - **Selections** are per window and support multiple cursors
   (`oso_core::selection::SelectionSet`). Each selection has a cursor, a
   goal column for vertical motion and its own mark. The set says whether the
@@ -426,8 +429,10 @@ oso-render: lay out only visible rows on a monospace cell grid, draw with wgpu
   `Page`, with a `Loan` of a connection and a site; the agent reaches it as its own, and each
   act on it guards it in CEF for a second (`Cef::guard_page`, `Refusal::Guarded`).
   An agent's `browser_show` (`agent/show.rs`) asks, as `browser_open` does (`agent/start.rs`),
-  and opens a page buffer of the person's on `y`, which is no agent's, in a window split off
-  the selected one (`open_page_in_split`, ADR 0198's).
+  and opens a page buffer of the person's on `y`, which is no agent's, in the browser area
+  (`open_page_in_area`). Every new page of the person's goes there (`App::place_in_area` in
+  `app/browser/other.rs`, ADR 0234): a link's, a reply's address, a page's new window, an
+  extension's page, `W`'s file page and `browser-open`'s; a judge's pages stay in the tree.
   A page's Edit menu keys (`M-c`, `C-w`, `M-v`, `M-a`, `M-z`, `M-Z`) are oso's in a field or
   not (`dispatch::page::edit_key`): oso has no Edit menu, which Chromium on macOS runs them
   through, so the page buffer's keymap asks the host, which does them with `Cef::edit` in the

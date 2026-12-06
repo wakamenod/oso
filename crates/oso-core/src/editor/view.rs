@@ -45,7 +45,7 @@ impl Editor {
             window.set_gutter_floor(numbered.then_some((window.buffer(), numbers)));
         }
         let keep = self.tree_id();
-        let tree = (&self.splits, self.side_columns());
+        let tree = (&self.splits, self.side_columns(), self.area.columns());
         frame::layout_into(&mut self.frame, size, tree, keep, |id| {
             gutters
                 .iter()

@@ -140,7 +140,7 @@ fn a_padded_dock_has_a_row_above_and_below_its_text_and_the_footer_is_under_all(
     assert_eq!(hit(footer.row), Some((0, Part::Footer)));
     // Laid out again, with no docks, none is left over.
     let (size, splits) = (frame.size(), Splits::new(HOST));
-    layout_into(&mut frame, size, (&splits, None), HOST, |_| 4);
+    layout_into(&mut frame, size, (&splits, None, None), HOST, |_| 4);
     assert_eq!(
         (frame.footer(HOST), frame.padding(WindowId::new(3))),
         (None, None)

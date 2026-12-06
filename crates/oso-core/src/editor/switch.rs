@@ -70,8 +70,9 @@ impl Editor {
         if self.buffer(buffer).is_none() {
             return;
         }
-        // A docked window's buffer is its host's to say (ADR 0170): its host shows it.
-        if self.side_window() == Some(id) || self.is_docked(id) {
+        // A docked window's buffer is its host's to say (ADR 0170): its host shows it. The
+        // browser area shows pages only (ADR 0234).
+        if self.side_window() == Some(id) || self.is_docked(id) || self.area_refuses(id, buffer) {
             return self.show(buffer);
         }
         let Some(index) = self.window_index(id).filter(|&i| i < self.tiled_count()) else {
@@ -202,7 +203,7 @@ impl Editor {
     pub fn show(&mut self, buffer: BufferId) {
         if self.buffer(buffer).is_some() {
             self.window_moves_on();
-            let index = self.leave_side_at();
+            let index = self.show_index(buffer);
             self.window_shows(index, buffer);
         }
     }
@@ -466,6 +467,8 @@ impl Editor {
         {
             self.hide_side_window();
         }
+        // A page's windows in the browser area go with it (ADR 0234).
+        self.area_forget(id);
         for index in 0..self.windows.len() {
             if self.windows[index].buffer() != id {
                 continue;

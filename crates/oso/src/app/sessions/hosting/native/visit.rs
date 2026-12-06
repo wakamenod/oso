@@ -192,8 +192,8 @@ impl App {
         self.editor.echo_withheld_text(said);
     }
 
-    /// Opens `address`, a plain `http` or `https` one, in oso's browser, in a window split off
-    /// the transcript's, the selection staying (ADR 0206); a site for Brave opens there.
+    /// Opens `address`, a plain `http` or `https` one, in oso's browser, in the browser area,
+    /// the selection staying (ADR 0206, ADR 0234); a site for Brave opens there.
     #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
     fn open_address(
         &mut self,
@@ -204,7 +204,7 @@ impl App {
         _: &Path,
         _: bool,
     ) {
-        self.open_page_in_split(
+        self.open_page_in_area(
             address.to_owned(),
             crate::app::browser::Echo::Withheld,
             Some(format!("Opening {shown}")),

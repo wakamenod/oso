@@ -9,7 +9,9 @@ use std::path::Path;
 use crate::indent::{self, Answer, Budget, Line, Settings, Style};
 use crate::rope::Rope;
 
+mod image;
 mod interpreter;
+pub use image::ImageFormat;
 pub(crate) use interpreter::{FIRST_LINE_MAX, first_line, interpreter, mode_of_interpreter};
 
 /// The names of Ruby files with no extension, as Bundler, Rake, CocoaPods and the like name
@@ -210,6 +212,9 @@ pub enum Mode {
     /// `*Tangle*`, what the latest `org-babel-tangle` did (ADR 0228), which oso writes: a row a
     /// target, with its outcome, its block count, its mode when set and its path; `RET` visits it.
     Tangle,
+    /// A picture's file, as Emacs's image-mode shows it (ADR 0231): its window draws the picture
+    /// the view helper decodes, and its text stays the file's bytes, read-only.
+    Image(ImageFormat),
 }
 
 /// Which folds show when a command leaves a cursor inside one: [`Mode::reveal`].
@@ -286,6 +291,8 @@ impl Mode {
             Self::EmacsLisp
         } else if is("lua") {
             Self::Lua
+        } else if let Some(format) = ImageFormat::of_extension(extension) {
+            Self::Image(format)
         } else {
             Self::Fundamental
         }
@@ -355,6 +362,17 @@ impl Mode {
             Self::Usage => "Usage",
             Self::PageList => "Pages",
             Self::Tangle => "Tangle",
+            // As Emacs's image-mode names itself, with its `image-type`.
+            Self::Image(format) => match format {
+                ImageFormat::Png => "Image[png]",
+                ImageFormat::Jpeg => "Image[jpeg]",
+                ImageFormat::Gif => "Image[gif]",
+                ImageFormat::Webp => "Image[webp]",
+                ImageFormat::Bmp => "Image[bmp]",
+                ImageFormat::Svg => "Image[svg]",
+                ImageFormat::Heic => "Image[heic]",
+                ImageFormat::Tiff => "Image[tiff]",
+            },
         }
     }
 
@@ -431,6 +449,7 @@ impl Mode {
             | Self::Usage
             | Self::PageList
             | Self::Tangle
+            | Self::Image(_)
             | Self::GitDiscarded
             | Self::Conversation
             | Self::RenamePreview
@@ -514,6 +533,7 @@ impl Mode {
             | Self::Usage
             | Self::PageList
             | Self::Tangle
+            | Self::Image(_)
             | Self::Conversation
             | Self::RenamePreview
             | Self::SessionMove
@@ -533,7 +553,7 @@ impl Mode {
 mod tests {
     use std::path::Path;
 
-    use super::Mode;
+    use super::{ImageFormat, Mode};
 
     #[test]
     fn the_modes_of_language_servers_come_from_names_too() {
@@ -730,5 +750,37 @@ mod tests {
         assert_eq!(mode("main.rs.orig"), Mode::Fundamental);
         assert_eq!(mode("/"), Mode::Fundamental);
         assert_eq!(mode(""), Mode::Fundamental);
+    }
+
+    #[test]
+    fn a_picture_s_name_gives_image_mode_named_as_emacs_names_it() {
+        let mode = |path: &str| Mode::for_path(Path::new(path));
+        assert_eq!(mode("a.png"), Mode::Image(ImageFormat::Png));
+        assert_eq!(mode("A.JPG"), Mode::Image(ImageFormat::Jpeg));
+        assert_eq!(mode("a.jpeg"), Mode::Image(ImageFormat::Jpeg));
+        assert_eq!(mode("icon.svg"), Mode::Image(ImageFormat::Svg));
+        assert_eq!(mode("a.png").name(), "Image[png]");
+        assert_eq!(mode("a.jpg").name(), "Image[jpeg]");
+        let system = cfg!(target_os = "macos");
+        assert_eq!(
+            mode("photo.HEIC") == Mode::Image(ImageFormat::Heic),
+            system,
+            "only where the system decodes it"
+        );
+        assert_eq!(mode("scan.tif") == Mode::Image(ImageFormat::Tiff), system);
+        assert_eq!(mode("a.png.orig"), Mode::Fundamental);
+    }
+
+    #[test]
+    fn four_formats_are_known_by_their_leading_bytes() {
+        let of = ImageFormat::of_leading_bytes;
+        assert_eq!(of(b"\x89PNG\r\n\x1a\n\0\0"), Some(ImageFormat::Png));
+        assert_eq!(of(&[0xff, 0xd8, 0xff, 0xe0]), Some(ImageFormat::Jpeg));
+        assert_eq!(of(b"GIF89a"), Some(ImageFormat::Gif));
+        assert_eq!(of(b"RIFF\x10\0\0\0WEBPVP8 "), Some(ImageFormat::Webp));
+        assert_eq!(of(b"RIFF\x10\0\0\0WAVE"), None);
+        assert_eq!(of(b"BM"), None, "not by its bytes: BMP's are two letters");
+        assert_eq!(of(b"<svg"), None);
+        assert_eq!(of(b"\x89PN"), None);
     }
 }

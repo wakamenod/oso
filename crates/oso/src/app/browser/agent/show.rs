@@ -146,13 +146,11 @@ impl App {
             self.sent_to_brave(&address)
         } else {
             // A person's page, named as theirs are, the echo area naming its host.
-            self.open_page_in_split(address, Echo::Shown, None)
+            self.open_page_in_area(address, Echo::Shown, None)
         };
         if !opened {
             self.agent_log(&format!("browser_show: {host} did not open"));
-            let _ = reply.send(Err(
-                "the page did not open: the selected window had no room to split".into(),
-            ));
+            let _ = reply.send(Err("the page did not open".into()));
             return;
         }
         if how == Shown::Keep {

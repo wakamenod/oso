@@ -68,8 +68,8 @@ pub(crate) use crossing::StagedCrossing;
 pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
 pub(crate) use fields::Fields;
-pub use mode::Mode;
 pub(crate) use mode::Reveal;
+pub use mode::{ImageFormat, Mode};
 pub(crate) use names::{base as file_base, distinct as distinct_names};
 pub use read_only::ReadOnly;
 pub use server::ServerMark;
@@ -258,6 +258,9 @@ pub struct Buffer {
     diagnosed: Option<crate::diagnostic::Diagnostics>,
     /// The interpreter its first line named once loaded (ADR 0192): see [`Self::interpreter`].
     shebang: Option<&'static str>,
+    /// The picture its file's leading bytes say, read with [`Self::shebang`] for a file judged
+    /// ordinary, which gives image-mode where its name gives Fundamental (ADR 0231).
+    picture: Option<ImageFormat>,
 }
 
 impl Buffer {
@@ -331,6 +334,7 @@ impl Buffer {
             highlighting: highlighting::Highlighting::default(),
             diagnosed: None,
             shebang: None,
+            picture: None,
         }
     }
 
@@ -574,6 +578,10 @@ impl Buffer {
             Some(ReadOnly::Page)
         } else if self.internal && !self.takes_typing && self.fields.is_none() {
             Some(ReadOnly::Internal)
+        } else if self.is_image() && self.loading.is_none() {
+            // Before binary: nearly every picture's file is, and image-mode is the reason that
+            // tells the person and agents what the buffer is (ADR 0231).
+            Some(ReadOnly::Image)
         } else if self.info.binary {
             Some(ReadOnly::Binary)
         } else if !self.invalid_bytes().is_empty() {

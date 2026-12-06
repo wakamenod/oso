@@ -1,5 +1,6 @@
 //! A file page (ADR 0206, "A listed file in a page: `W`"): the page buffer for a file dired's
-//! `W` checked, shown where a new page goes, withheld as a page from a secret is.
+//! `W` checked, shown in the browser area as a new page is (ADR 0234), withheld as a page from a
+//! secret is.
 //!
 //! Must not depend on: dired or the file system; `W` checked the file and wrote its address.
 //!
@@ -33,11 +34,8 @@ pub(super) fn make_browser(
 
 impl App {
     /// Opens `address`, a `file:` address `W` wrote for a file it checked, in a new file page
-    /// shown where a new page goes, the selection staying.
+    /// shown in the browser area, the selection staying.
     pub(in crate::app) fn open_file_page(&mut self, address: String) {
-        let Some(window) = self.window_for_new_page() else {
-            return;
-        };
         let buffer = self.open_page_buffer(address.clone(), true);
         {
             let mut engine = self.browser.engine.borrow_mut();
@@ -45,10 +43,11 @@ impl App {
                 page.file = Some(address);
             }
         }
-        self.editor.show_in(window, buffer);
+        let mut echo = Echo::Withheld;
+        let note = (self.place_in_area(buffer, &mut echo)).map_or_else(String::new, |(_, n)| n);
         self.echo_as(
-            Echo::Withheld,
-            "Opening the file in a page with no script".into(),
+            echo,
+            format!("Opening the file in a page with no script{note}"),
         );
         self.request_redraw();
     }

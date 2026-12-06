@@ -18,9 +18,12 @@ use crate::frame::{
 };
 use crate::window::{ViewSize, Window, WindowId};
 
+mod area;
 mod beside;
 mod pop_up;
 
+pub(super) use area::Area;
+pub use area::{AreaShare, Placed};
 pub use pop_up::PopUp;
 
 /// `delete-window` refused: the window is the only one.
@@ -232,10 +235,15 @@ impl Editor {
     /// [`SoleWindow`] for the only window, a pair that is the whole frame, or a pair beneath an
     /// open prompt. Nothing changes.
     ///
-    /// In the side window, it hides the side window (ADR 0121).
+    /// In the side window, it hides the side window (ADR 0121); in the browser area, it deletes
+    /// the area's window, and hides the area on its last (ADR 0234).
     pub fn delete_window(&mut self) -> Result<(), SoleWindow> {
         if self.side_selected() {
             self.hide_side_window();
+            return Ok(());
+        }
+        if self.area_selected() {
+            self.delete_area_window();
             return Ok(());
         }
         // In a docked window, its host goes; its docks go where the host is shown next, or
@@ -302,28 +310,34 @@ impl Editor {
 
     /// Takes the window `id` out of the editor, once the tree no longer holds it, and selects
     /// the window selected most recently instead of it if it was selected: never the side
-    /// window, which only a click, `windmove` or its own command selects (ADR 0121).
+    /// window, which only a click, `windmove` or its own command selects (ADR 0121), nor the
+    /// browser area's (ADR 0234).
     pub(super) fn drop_window(&mut self, id: WindowId) {
-        let Some(index) = self.window_index(id) else {
-            return;
-        };
+        self.take_window(id);
+    }
+
+    /// [`Editor::drop_window`], which gives the window back.
+    pub(super) fn take_window(&mut self, id: WindowId) -> Option<Window> {
+        let index = self.window_index(id)?;
         // A buffer that may hold secrets goes off the screen with it (ADR 0063).
         if self.shown(&self.windows[index]).is_secret() {
             self.note_secret_shown();
             self.window_moves_on();
         }
         let was_tiled = self.tiled_index() == index;
-        self.windows.remove(index);
+        let window = self.windows.remove(index);
         self.recent.retain(|other| *other != id);
         self.forget_pair(id);
         if self.selected > index {
             self.selected -= 1;
         }
         let side = self.side_window();
-        let next = self.recent.iter().find(|other| Some(**other) != side);
+        let next =
+            (self.recent.iter()).find(|other| Some(**other) != side && !self.in_area(**other));
         if was_tiled && let Some(&next) = next {
             self.make_tiled(next);
         }
+        Some(window)
     }
 
     /// Makes the window `id` the selected tiled window, or the one beneath the prompts while
@@ -374,7 +388,7 @@ impl Editor {
         if id == self.tiled_id() || !self.is_tiled_id(id) {
             return;
         }
-        let side_hidden = self.side_window() == Some(id)
+        let side_hidden = (self.side_window() == Some(id) || self.in_area(id))
             && !self
                 .frame
                 .regions(id)
@@ -387,6 +401,7 @@ impl Editor {
             .frame
             .regions(id)
             .is_some_and(crate::frame::WindowRegions::has_cells);
+        self.note_area_use(id);
         self.make_tiled(id);
         // The selected window always has cells, so a frame too small for every window lays
         // out again around it; and a session's docks go to the window selected last that
@@ -466,10 +481,14 @@ impl Editor {
     /// [`CannotResize`] when nothing moved. Nothing changes.
     ///
     /// While the side window is selected, the tree's window selected last resizes, and is
-    /// selected (ADR 0121).
+    /// selected (ADR 0121). In the browser area, the area's window resizes among the area's,
+    /// and the area itself across (ADR 0234).
     pub fn resize_window(&mut self, way: Way, cells: isize) -> Result<(), CannotResize> {
         if cells == 0 {
             return Ok(());
+        }
+        if self.area_selected() {
+            return self.resize_area_window(way, cells);
         }
         let id = self.tree_id();
         self.set_split_gutter();
@@ -518,9 +537,13 @@ impl Editor {
         Ok(ids)
     }
 
-    /// Gives every child of every run of the tree the same weight, as `C-x +` does. Returns
-    /// whether any window's cells changed.
+    /// Gives every child of every run of the tree the same weight, as `C-x +` does, or each of
+    /// the browser area's windows the same rows while one of them is selected (ADR 0234).
+    /// Returns whether any window's cells changed.
     pub fn balance_windows(&mut self) -> bool {
+        if self.area_selected() {
+            return self.balance_area();
+        }
         self.splits.balance();
         let before = self.frame.clone();
         self.lay_out(self.frame.size());

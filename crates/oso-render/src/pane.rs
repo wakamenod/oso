@@ -221,8 +221,9 @@ pub enum PaneContent<'a> {
     /// half a row from its text (ADR 0170). It has no text. A pane of one row of lines below it may keep
     /// its band on its last pixels (ADR 0063).
     Rule { ink: Face, above: Face, below: Face },
-    /// A picture, as wide as the pane from its top left, its height to scale and cut at the
-    /// pane's bottom; what it leaves of the pane shows the background (ADR 0206, B3c).
+    /// A picture from the pane's top left, placed as its [`ImageView::placement`] says and cut
+    /// at the pane's edges; what it leaves of the pane shows the background (ADR 0206, B3c;
+    /// ADR 0231).
     Image(ImageView<'a>),
     /// A column of small pictures, one a row from the pane's top, such as the open web pages'
     /// icons (ADR 0206): each as large as fits a row's height and the pane's width, to scale,
@@ -235,6 +236,18 @@ pub struct ImageView<'a> {
     pub image: &'a PaneImage,
     /// Drawn half way to the text's background, as what shows only where it no longer is.
     pub dim: bool,
+    pub placement: Placement,
+}
+
+/// How a [`PaneContent::Image`]'s picture is sized in its pane.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Placement {
+    /// As wide as the pane, its height to scale and cut at the bottom: a web page's snapshot
+    /// (ADR 0206).
+    Width,
+    /// One of the picture's pixels to one of the screen's, cut at the right and the bottom: a
+    /// picture decoded at the size it shows, as image-mode's (ADR 0231).
+    Pixels,
 }
 
 /// A picture a pane shows: `width` x `height` pixels, RGBA, 8 bits each, sRGB, premultiplied,

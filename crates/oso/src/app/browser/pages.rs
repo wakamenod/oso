@@ -140,23 +140,6 @@ impl Page {
 }
 
 impl App {
-    /// `browser-open`: a new page buffer for `address`, shown in the selected window; its page
-    /// opens once CEF runs, which this loads the first time. A site for Brave opens there.
-    pub(in crate::app) fn open_page(&mut self, address: String) {
-        // Asked again here, as a command's ask is only text by the time the host takes it.
-        if !super::address::page_address(&address) {
-            self.editor
-                .message("The browser opens http:, https:, data: and about:blank only");
-            return;
-        }
-        if self.sent_to_brave(&address) {
-            return;
-        }
-        let buffer = self.open_page_buffer(address, false);
-        self.editor.show(buffer);
-        self.request_redraw();
-    }
-
     /// The name of a page buffer for `address`: `*web: <extension>*` for a loaded extension's
     /// page (B5), else after its host; `*web*` alone if the page is `withheld`.
     fn page_buffer_name(&self, address: &str, withheld: bool) -> String {

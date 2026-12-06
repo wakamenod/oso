@@ -523,6 +523,12 @@ impl App {
             self.page_list_icons(&mut icons);
             (pages, icons)
         };
+        // What the windows that show pictures draw, as the window's frame has them (ADR 0231).
+        let mut images = Vec::new();
+        if let Some(view) = &self.view {
+            let grid = view.render_state.pixel_grid();
+            self.image_draws(grid, &mut images);
+        }
         // Only the GPU submission happens here; the rest runs on a
         // background thread, which replies.
         let (Some(view), Some(dev)) = (self.view.as_mut(), self.dev.as_mut()) else {
@@ -536,6 +542,7 @@ impl App {
         let cells = &mut super::draw::Cells::default();
         // Marks as the window draws them (ADR 0231); the flash's beat is left out.
         cells.looks.marks_as_text = !self.configuration.marks_as_images();
+        cells.images = images;
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {
             cells.pages = pages;

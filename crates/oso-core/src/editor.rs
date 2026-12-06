@@ -166,7 +166,7 @@ pub use themes::NoSuchTheme;
 use trim::TRIM_ON_THE_UI_THREAD;
 pub use trim::{TrimId, TrimJob, TrimOutcome, TrimReport};
 pub use walks::{NotInProject, WalkEnd, WalkRequest};
-pub use windows::{CannotResize, NoWindow, PopUp, SoleWindow};
+pub use windows::{AreaShare, CannotResize, NoWindow, Placed, PopUp, SoleWindow};
 pub use yank_pop::YankPopError;
 
 /// The name of the window an editor starts with; the next takes 1.
@@ -321,6 +321,7 @@ pub struct Editor {
     dictation: dictation::Dictation,
     /// Agent sessions' requests, side window, marks and lists (ADR 0121).
     sessions: sessions::Sessions,
+    area: windows::Area,
     /// What commands asked of the host about terminals (ADR 0120).
     terminal_requests: Vec<TerminalRequest>,
     /// What commands asked of the host about language servers, and `*LSP*` (ADR 0138).
@@ -468,6 +469,7 @@ impl Editor {
             agent: agent::Agent::default(),
             dictation: dictation::Dictation::default(),
             sessions: sessions::Sessions::default(),
+            area: windows::Area::default(),
             terminal_requests: Vec::new(),
             servers: servers::Servers::default(),
             isearch: None,

@@ -123,7 +123,7 @@ impl Splits {
 
     /// The fewest columns a window of the tree keeps beside the narrowest gutter, as a split
     /// leaves it: what the side window leaves the tree (ADR 0121).
-    pub(super) fn least_columns(&self) -> usize {
+    pub(crate) fn least_columns(&self) -> usize {
         self.gutter + SPLIT_COLUMNS
     }
 
@@ -247,17 +247,18 @@ impl Splits {
             .unwrap_or(0)
     }
 
-    /// Divides `area` among the windows, the regions going into `out` in the tree's order.
+    /// Divides `area` among the windows, the regions going into `out` in the tree's order,
+    /// those at its right with a divider if `right`, as the browser area is there (ADR 0234).
     /// A window whose run cannot give it its smallest gets no cells, those last in the tree
     /// first, and never `keep`.
     pub(super) fn lay_out(
         &self,
-        area: CellRect,
+        (area, right): (CellRect, bool),
         keep: WindowId,
         gutter: &dyn Fn(WindowId) -> usize,
         out: &mut Vec<(WindowId, WindowRegions)>,
     ) {
-        self.root.lay_out(area, false, keep, gutter, out);
+        self.root.lay_out(area, right, keep, gutter, out);
     }
 }
 
@@ -595,6 +596,7 @@ impl Run {
 mod aside;
 mod cells;
 mod pair;
+mod stack;
 #[cfg(test)]
 mod tests;
 mod tiling;

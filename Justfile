@@ -19,6 +19,10 @@ perf_target := "target/perf-build"
 # `perf-remote` builds both sides here, apart from those, with the features asked for, the
 # base's own if given.
 perf_remote_target := "target/perf-remote"
+# The view helper, built beside oso in a cargo invocation of its own, so that its decoders
+# never unify into oso (ADR 0231): oso looks for it next to its own executable. `just dev`'s
+# rebuilds are oso's alone, so a change to the helper needs `just dev` started again.
+view_helper_build := "cargo build --locked --quiet -p oso-view-helper --features oso-view-helper/helper"
 # `e2e-remote` builds here, apart from target/debug, which the hook's `just ci` rebuilds
 # without the dev feature, so builds may go on during a run.
 e2e_remote_target := "target/e2e-remote"
@@ -472,26 +476,31 @@ dev-bundle:
 # Run with standard logging (wgpu warnings, oso at debug level); `just run FILE` opens FILE
 [positional-arguments]
 run *args:
+    {{view_helper_build}}
     RUST_LOG="wgpu=warn,oso=debug" cargo run --locked -p oso -- "$@"
 
 # Run with verbose logging (includes wgpu GPU init logs / backtraces enabled)
 [positional-arguments]
 run-verbose *args:
+    {{view_helper_build}}
     RUST_LOG="wgpu=debug,oso=debug" RUST_BACKTRACE=1 cargo run --locked -p oso -- "$@"
 
 # Run a dev build with the control socket; drive it with `oso ctl` (ADR 0023)
 [positional-arguments]
 run-dev *args:
+    {{view_helper_build}}
     RUST_LOG="wgpu=warn,oso=debug" cargo run --locked -p oso --features dev -- "$@"
 
 # Run a dev build and restart it on source changes, keeping its state (ADR 0023)
 [positional-arguments]
 dev *args:
+    {{view_helper_build}}
     RUST_LOG="wgpu=warn,oso=info" cargo run --locked -p oso --features dev -- dev "$@"
 
 # Run the release build
 [positional-arguments]
 run-release *args:
+    {{view_helper_build}} --release
     RUST_LOG="wgpu=warn,oso=info" cargo run --locked -p oso --release -- "$@"
 
 # ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -778,6 +787,8 @@ e2e runs="1":
     set -euo pipefail
     [[ "{{runs}}" =~ ^[0-9]+$ ]] || { echo "error: not a number of runs: {{runs}}"; exit 1; }
     export RUST_LOG=oso=debug,wgpu=warn
+    # The flows that open pictures need the view helper beside the oso they run.
+    {{view_helper_build}}
     for run in $(seq 1 {{runs}}); do
         cargo test --locked -p oso --features dev --test e2e -- --ignored --test-threads=1 \
             || { echo "e2e: run $run of {{runs}} failed"; exit 1; }
@@ -823,6 +834,10 @@ e2e-remote tests ref="":
         | jq -r 'select(.reason == "compiler-artifact" and .target.name == "e2e" and .profile.test) | .executable // empty' \
         | tail -n 1)
     [ -n "$exe" ] || { echo "error: cargo named no e2e test binary"; exit 1; }
+    # The view helper beside oso (ADR 0231), where the ref has its `helper` feature.
+    if grep -q '^helper = ' "$(dirname "$manifest")/crates/oso-view-helper/Cargo.toml" 2>/dev/null; then
+        {{view_helper_build}} --manifest-path "$manifest" --target-dir "$PWD/$target"
+    fi
     echo "e2e-remote: ${filters[*]} from $what; host: $host; run: $run" | tee "$out/what.txt"
     # Runs there as the ssh user, never as the CI runner's, in a directory of its own (ADR 0166).
     cat > "$out/run.sh" <<'REMOTE'
@@ -895,7 +910,8 @@ e2e-remote tests ref="":
     rsync -q "$exe" "$host:oso-e2e/$run/bin/e2e"
     bins=("$target/debug/oso" "$target/debug/fake-lsp-server" "$target/debug/fake-typewhisper")
     # A ref from before ADR 0191's E1 has no fake-enghi, and one before J2 no fake-je.
-    for fake in fake-enghi fake-je; do
+    # Nor has one before ADR 0231's step 3 the view helper.
+    for fake in fake-enghi fake-je oso-view-helper; do
         if [ -f "$target/debug/$fake" ]; then bins+=("$target/debug/$fake"); fi
     done
     rsync -q "${bins[@]}" "$host:oso-e2e/$run/bin/"

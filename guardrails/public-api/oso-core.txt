@@ -66,6 +66,29 @@ impl core::hash::Hash for oso_core::buffer::EditError
 pub fn oso_core::buffer::EditError::hash<__H: core::hash::Hasher>(&self, &mut __H)
 impl core::marker::Copy for oso_core::buffer::EditError
 impl core::marker::StructuralPartialEq for oso_core::buffer::EditError
+pub enum oso_core::buffer::ImageFormat
+pub oso_core::buffer::ImageFormat::Bmp
+pub oso_core::buffer::ImageFormat::Gif
+pub oso_core::buffer::ImageFormat::Heic
+pub oso_core::buffer::ImageFormat::Jpeg
+pub oso_core::buffer::ImageFormat::Png
+pub oso_core::buffer::ImageFormat::Svg
+pub oso_core::buffer::ImageFormat::Tiff
+pub oso_core::buffer::ImageFormat::Webp
+impl oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::name(self) -> &'static str
+pub fn oso_core::buffer::ImageFormat::of_leading_bytes(&[u8]) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::clone(&self) -> oso_core::buffer::ImageFormat
+impl core::cmp::Eq for oso_core::buffer::ImageFormat
+impl core::cmp::PartialEq for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::eq(&self, &oso_core::buffer::ImageFormat) -> bool
+impl core::fmt::Debug for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::buffer::ImageFormat
+pub fn oso_core::buffer::ImageFormat::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::buffer::ImageFormat
+impl core::marker::StructuralPartialEq for oso_core::buffer::ImageFormat
 pub enum oso_core::buffer::Mode
 pub oso_core::buffer::Mode::Answer
 pub oso_core::buffer::Mode::Bash
@@ -95,6 +118,7 @@ pub oso_core::buffer::Mode::GitPrMessage
 pub oso_core::buffer::Mode::GitStatus
 pub oso_core::buffer::Mode::Go
 pub oso_core::buffer::Mode::Html
+pub oso_core::buffer::Mode::Image(oso_core::buffer::ImageFormat)
 pub oso_core::buffer::Mode::JavaScript
 pub oso_core::buffer::Mode::Jejeje
 pub oso_core::buffer::Mode::Json
@@ -152,6 +176,7 @@ impl core::marker::StructuralPartialEq for oso_core::buffer::Mode
 pub enum oso_core::buffer::ReadOnly
 pub oso_core::buffer::ReadOnly::Binary
 pub oso_core::buffer::ReadOnly::Field
+pub oso_core::buffer::ReadOnly::Image
 pub oso_core::buffer::ReadOnly::Internal
 pub oso_core::buffer::ReadOnly::InvalidUtf8
 pub oso_core::buffer::ReadOnly::Loading
@@ -346,6 +371,7 @@ impl oso_core::buffer::Buffer
 pub fn oso_core::buffer::Buffer::directory(&self) -> core::option::Option<&std::path::Path>
 pub fn oso_core::buffer::Buffer::file_mode(&self) -> oso_core::buffer::Mode
 pub fn oso_core::buffer::Buffer::interpreter(&self) -> core::option::Option<&'static str>
+pub fn oso_core::buffer::Buffer::is_image(&self) -> bool
 pub fn oso_core::buffer::Buffer::naming(&self) -> u32
 pub fn oso_core::buffer::Buffer::project(&self) -> core::option::Option<oso_core::project::ProjectId>
 impl oso_core::buffer::Buffer
@@ -2576,6 +2602,22 @@ impl core::fmt::Debug for oso_core::editor::PageScroll
 pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
+pub enum oso_core::editor::Placed
+pub oso_core::editor::Placed::New(oso_core::window::WindowId)
+pub oso_core::editor::Placed::Reused
+pub oso_core::editor::Placed::Reused::replaced: oso_core::buffer::BufferId
+pub oso_core::editor::Placed::Reused::window: oso_core::window::WindowId
+impl oso_core::editor::Placed
+pub fn oso_core::editor::Placed::window(self) -> oso_core::window::WindowId
+impl core::clone::Clone for oso_core::editor::Placed
+pub fn oso_core::editor::Placed::clone(&self) -> oso_core::editor::Placed
+impl core::cmp::Eq for oso_core::editor::Placed
+impl core::cmp::PartialEq for oso_core::editor::Placed
+pub fn oso_core::editor::Placed::eq(&self, &oso_core::editor::Placed) -> bool
+impl core::fmt::Debug for oso_core::editor::Placed
+pub fn oso_core::editor::Placed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::Placed
+impl core::marker::StructuralPartialEq for oso_core::editor::Placed
 pub enum oso_core::editor::PrAct
 pub oso_core::editor::PrAct::CopyLink
 pub oso_core::editor::PrAct::Open
@@ -3352,6 +3394,23 @@ impl core::fmt::Display for oso_core::editor::YankPopError
 pub fn oso_core::editor::YankPopError::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::YankPopError
 impl core::marker::StructuralPartialEq for oso_core::editor::YankPopError
+pub struct oso_core::editor::AreaShare(_)
+impl oso_core::editor::AreaShare
+pub const oso_core::editor::AreaShare::DEFAULT: Self
+pub const oso_core::editor::AreaShare::MOST: u16
+pub fn oso_core::editor::AreaShare::get(self) -> u16
+pub fn oso_core::editor::AreaShare::new(u16) -> core::option::Option<Self>
+impl core::clone::Clone for oso_core::editor::AreaShare
+pub fn oso_core::editor::AreaShare::clone(&self) -> oso_core::editor::AreaShare
+impl core::cmp::Eq for oso_core::editor::AreaShare
+impl core::cmp::PartialEq for oso_core::editor::AreaShare
+pub fn oso_core::editor::AreaShare::eq(&self, &oso_core::editor::AreaShare) -> bool
+impl core::fmt::Debug for oso_core::editor::AreaShare
+pub fn oso_core::editor::AreaShare::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::hash::Hash for oso_core::editor::AreaShare
+pub fn oso_core::editor::AreaShare::hash<__H: core::hash::Hasher>(&self, &mut __H)
+impl core::marker::Copy for oso_core::editor::AreaShare
+impl core::marker::StructuralPartialEq for oso_core::editor::AreaShare
 pub struct oso_core::editor::AskAt
 pub oso_core::editor::AskAt::agent: bool
 pub oso_core::editor::AskAt::buffer: oso_core::buffer::BufferId
@@ -3862,6 +3921,17 @@ impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_edits(&mut self, oso_core::buffer::BufferId, &[oso_core::buffer::Replacement<'_>]) -> core::result::Result<(), oso_core::buffer::EditError>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::apply_server_edit(&mut self, alloc::vec::Vec<oso_core::editor::BufferEdit>) -> core::result::Result<oso_core::editor::EditApplied, &'static str>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::area_has_cells(&self) -> bool
+pub fn oso_core::editor::Editor::area_selected(&self) -> bool
+pub fn oso_core::editor::Editor::area_share(&self) -> oso_core::editor::AreaShare
+pub fn oso_core::editor::Editor::area_shown(&self) -> bool
+pub fn oso_core::editor::Editor::area_windows(&self) -> alloc::vec::Vec<oso_core::window::WindowId>
+pub fn oso_core::editor::Editor::in_area(&self, oso_core::window::WindowId) -> bool
+pub fn oso_core::editor::Editor::place_page(&mut self, oso_core::buffer::BufferId) -> core::option::Option<oso_core::editor::Placed>
+pub fn oso_core::editor::Editor::resize_area(&mut self, isize) -> core::result::Result<oso_core::editor::AreaShare, oso_core::editor::CannotResize>
+pub fn oso_core::editor::Editor::set_area_share(&mut self, oso_core::editor::AreaShare)
+pub fn oso_core::editor::Editor::set_area_shown(&mut self, bool) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::around_secret(&self) -> bool
 pub fn oso_core::editor::Editor::begin_command(&mut self)
