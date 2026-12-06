@@ -795,9 +795,10 @@ Planned through the orchestrator and approved (2026-12-06), as it fills in the a
 
 #### Step 10a as built: Org's visibility, and a batch refold
 
-Step 10 comes as five pull requests: 10a the pieces below, with no visible change; 10b
-`org-cycle` and `org-global-cycle` with the ` ▼` placeholder; 10c visibility at open and after a
-reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits`.
+Step 10 comes as six pull requests: 10a the pieces below, with no visible change; 10b
+`org-cycle` and `org-shifttab` with the ` ▼` placeholder; 10c visibility at open and after a
+reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits`; 10f `TAB`
+on a plain list item.
 
 - **Matched against Emacs, case by case.** `org/visibility/corpus.el` prints what Org 9.8.10
   hides (`emacs -Q --batch`, a scratch HOME, synthetic text) for 65 documents, five written
@@ -819,10 +820,12 @@ reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits
   one blank line shown (`org-cycle-separator-lines`, 2); white space at the end of the text
   never hides; a subtree tagged `ARCHIVE` folds again after CONTENTS, SHOW ALL, CHILDREN,
   SUBTREE and at open; a subtree's fold stops before its last line break at the end of the
-  text, and before trailing blank lines there. `C-u N S-TAB` runs none of them, as in Org.
+  text, and before trailing blank lines there. `C-u N S-TAB` (`org-shifttab`) shows the blank
+  lines as the overview does, and leaves archived subtrees as they were.
 - **`TAB`'s next state** is read from the text that shows, as Org reads it, line by line from
   the heading, a line that starts where hidden text ends taken whole: from the content view a
-  heading whose body is folded goes to CHILDREN at once. A subtree with no heading under it
+  heading whose children's lines show folds, as they are text that shows, and one with no
+  heading under it shows its body. A subtree with no heading under it
   skips CHILDREN; a heading with nothing under it changes nothing (EMPTY ENTRY). CHILDREN also
   shows the lines of the headings around the heading and of their children, as Org's `tree`
   context does.
@@ -850,6 +853,43 @@ reload; 10d heading motion; 10e Org's reveal and `org-fold-catch-invisible-edits
   `Container`s; `Headline::archived`; `org::Visibility`; `org::Startup` with `read` and `folds`;
   `org::global_folds`; `org::Cycle`, `org::Hidden` with `of`, `org::Cycled` and `org::cycle`;
   `DisplayMap::refold` and `Editor::refold`.
+
+#### Step 10b as built: `TAB`, `S-TAB` and `C-c C-TAB`
+
+- **Keys, in an Org buffer:** `TAB` runs `org-cycle`, `S-TAB` `org-shifttab` and `C-c C-TAB`
+  `org-cycle-force-archived`, as Org binds them, with Org's defaults (the author sets no
+  `org-cycle` option).
+- **`org-cycle`:** on a heading's line, anywhere on it, FOLDED, CHILDREN and SUBTREE, from what
+  shows (10a); on the first or last line of a block or a drawer, that one folds or shows, and a
+  cursor its fold hides goes to its first line's start; elsewhere `indent-for-tab-command`, as
+  `org-cycle-emulate-tab` is `t`, or in a read-only buffer the heading above. `C-u` cycles the
+  buffer, `C-u C-u` gives the view at open (`content` unless `#+STARTUP` says; `:VISIBILITY:`
+  comes with 10c), `C-u C-u C-u` shows everything, drawers too, and `M-N` shows all of the
+  subtree N levels up, refusing at the top as `outline-up-heading` does.
+- **`org-shifttab`:** OVERVIEW, CONTENTS and SHOW ALL, from the overview unless `S-TAB` ran just
+  before; `C-u N S-TAB` shows N levels and the cycle goes on from the overview; `C-u S-TAB`
+  gives the view at open.
+- **Say:** what Org says, unlogged: `FOLDED`, `CHILDREN`, `SUBTREE`, `SUBTREE (NO CHILDREN)`,
+  `EMPTY ENTRY`, `OVERVIEW`, `CONTENTS...done`, `SHOW ALL`, `Content view to level: N` and the
+  two startup messages; on an archived subtree, logged, `Subtree is archived and stays closed.
+  Use C-c C-<tab> to cycle it anyway.`
+- **State:** each buffer keeps Org's `org-cycle-subtree-status` and `org-cycle-global-status`
+  in the editor, private, dropped with the buffer; a command reads it only when it follows
+  itself (`Ctx::repeats`), as Org's `last-command`.
+- **One refold each**, every fold ` ▼`, keeping the drawers' and blocks' folds but where Org
+  shows them (SHOW ALL the blocks, `C-u C-u C-u` all).
+- **A large buffer:** above `ORG_OUTLINE_LIMIT`, 1 MiB, the command asks the host, whose
+  `oso-org-outline` thread reads the outline from the text as it was; the editor runs the
+  command if the revision is the same, else asks once more on the new text at the cursor, and
+  then says `The buffer changed while its outline was read`.
+- **Reach:** `org-cycle` and `org-cycle-force-archived` are `Change`, as off a heading they
+  indent; `org-shifttab` is `Look`.
+- **Step 10f:** Org's `TAB` on a plain list item cycles the item, as
+  `org-cycle-include-plain-lists` is `t` by default and the author's; until 10f it indents
+  here.
+- **Public items** beyond the list above: `editor::{OrgCall, OrgCommand, OrgDone, OrgPrefix,
+  OrgOutlineRequest, ORG_OUTLINE_LIMIT}`; `Editor::org_visibility`, `take_org_outline_requests`
+  and `org_outline_read`; `org::cycle`'s `open_archived`; `Cycled::children_skipped`.
 
 ### Steps
 

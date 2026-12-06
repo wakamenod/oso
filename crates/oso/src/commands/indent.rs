@@ -156,14 +156,21 @@ fn failed(error: IndentError) -> CommandError {
 }
 
 fn indent_for_tab_command(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
-    let set = &ctx.editor.window().selections;
+    tab(ctx.editor)?;
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// What `indent-for-tab-command` does, for a command that falls back to it, as Org's `TAB`
+/// does off a heading.
+pub(crate) fn tab(editor: &mut Editor) -> Result<(), CommandError> {
+    let set = &editor.window().selections;
     let shown = set.mark_active().is_active() && set.iter().any(|s| !s.range().is_empty());
     // A mode with no rules to reindent a region by indents as with none shown.
-    match shown.then(|| ctx.editor.indent_region(None, MAX_INSERT)) {
-        Some(Err(IndentError::NoRules)) | None => ctx.editor.indent_for_tab()?,
+    match shown.then(|| editor.indent_region(None, MAX_INSERT)) {
+        Some(Err(IndentError::NoRules)) | None => editor.indent_for_tab()?,
         Some(done) => done.map_err(failed)?,
     }
-    ctx.request_redraw();
     Ok(())
 }
 

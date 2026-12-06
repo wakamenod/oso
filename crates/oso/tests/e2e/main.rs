@@ -49,6 +49,7 @@ mod lsp;
 mod macros;
 mod mark;
 mod menus;
+mod org_cycle;
 mod png;
 mod projects;
 mod prompts;

@@ -421,6 +421,12 @@ impl DisplaySnapshot {
         self.revision
     }
 
+    /// Every fold's range, nested ones too, an outer one before those inside it (ADR 0229).
+    /// O(f).
+    pub(crate) fn every_fold(&self) -> Vec<std::ops::Range<usize>> {
+        self.folds.every()
+    }
+
     /// The buffer's invalid bytes.
     pub fn invalid_bytes(&self) -> &InvalidBytes {
         self.tab_map.invalid()

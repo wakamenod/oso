@@ -57,6 +57,9 @@ impl App {
         self.sync_enghi();
         // What the tangle commands asked (ADR 0228).
         self.sync_tangle();
+        // The outlines Org's visibility commands asked for, of buffers too large to read
+        // here (ADR 0228, step 10).
+        self.sync_org_outlines();
         // What commands asked of the browser: its updater, an install, CEF, and its pages'
         // places after a resize (ADR 0206).
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
@@ -116,6 +119,7 @@ impl App {
             UserEvent::Jejeje(done) => self.jejeje_done(done),
             UserEvent::Enghi(done) => self.enghi_done(done),
             UserEvent::Tangle(done) => self.tangle_done(event_loop, done),
+            UserEvent::OrgOutline(read) => self.org_outline_read(*read),
             UserEvent::UsageProbed(probed) => self.usage_probed(probed),
             UserEvent::Trim(report) => self.trim_reported(report),
             UserEvent::Search(report) => self.isearch_reported(report),

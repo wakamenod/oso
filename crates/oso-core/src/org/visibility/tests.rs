@@ -63,8 +63,15 @@ impl State<'_> {
     /// `TAB` on heading `index`, which keeps the drawers' and blocks' folds.
     fn cycle(&mut self, index: usize, after_children: bool) -> Option<Cycle> {
         let hidden = Hidden::of(self.outline, self.folds.iter().cloned());
-        let cycled = cycle(self.rope, self.outline, index, &hidden, after_children)
-            .expect("a heading of the outline");
+        let cycled = cycle(
+            self.rope,
+            self.outline,
+            index,
+            &hidden,
+            after_children,
+            false,
+        )
+        .expect("a heading of the outline");
         self.refold(
             cycled.range,
             |fold| hidden.other.contains(fold),
@@ -269,7 +276,7 @@ fn a_hundred_thousand_headings_cost_little_for_each_command() {
     assert_eq!(open.len(), 1);
     // From the overview, `TAB` on the top heading shows its children.
     let hidden = Hidden::of(&outline, open);
-    let cycled = cycle(&rope, &outline, 0, &hidden, false).expect("the top heading");
+    let cycled = cycle(&rope, &outline, 0, &hidden, false, false).expect("the top heading");
     assert_eq!(cycled.cycle, Some(Cycle::Children));
     assert_eq!(cycled.folds.len(), 100_000);
     assert!(started.elapsed() < std::time::Duration::from_secs(2));

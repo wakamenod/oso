@@ -21,6 +21,7 @@
 //! - A buffer an agent or something outside oso changed since its last yes asks again
 //!   (ADR 0228, Q11), and each `.org` file the person saves tangles after the save (`saved`).
 
+pub(super) mod outline;
 mod question;
 mod remembered;
 mod report;

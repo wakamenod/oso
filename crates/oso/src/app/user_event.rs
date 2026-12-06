@@ -54,6 +54,9 @@ pub enum UserEvent {
     /// The tangle's thread planned or wrote, or the Org files that tangle unasked were read
     /// (ADR 0228).
     Tangle(org::work::Done),
+    /// The Org outline's thread read a large buffer's outline for a visibility command
+    /// (ADR 0228, step 10).
+    OrgOutline(Box<org::outline::Read>),
     /// The probe asked for the plan's usage answered (ADR 0208).
     UsageProbed(sessions::Probed),
     /// The local time zone's offset from UTC, in seconds east, was read and changed, or none

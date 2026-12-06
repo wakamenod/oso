@@ -149,5 +149,6 @@ fn visit(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     Ok(())
 }
 
+pub(crate) mod fold;
 #[cfg(test)]
 mod tests;
