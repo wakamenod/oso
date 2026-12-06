@@ -82,6 +82,18 @@ pub(in crate::file_meta::directory) fn copy_file_to(
     std::fs::copy(from, to).map(|_| ())
 }
 
+pub(in crate::file_meta::directory) fn make_link(
+    _: &Inner,
+    _: &OsStr,
+    _: &std::path::Path,
+    _: bool,
+) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        "links are not made here yet",
+    ))
+}
+
 pub(in crate::file_meta::directory) fn copy_link_to(
     _: &Inner,
     _: &OsStr,

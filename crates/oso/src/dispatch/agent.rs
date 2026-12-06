@@ -708,7 +708,14 @@ mod tests {
         };
         let loaded = oso_core::load::decode_all(text.as_bytes(), Default::default());
         editor.set_listing_text(id, loaded, shown);
-        assert!(editor.edit_listing_names(id, &[NameField { line: 1, len: 4 }]));
+        assert!(editor.edit_listing_names(
+            id,
+            &[NameField {
+                line: 1,
+                len: 4,
+                target: None,
+            }]
+        ));
         // Not even a look: cursors an agent left would steer what the person types.
         for (name, given, reach) in [
             ("forward-char", Given::Nothing, Reach::Look),

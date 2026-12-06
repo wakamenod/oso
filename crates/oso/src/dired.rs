@@ -143,6 +143,9 @@ pub(crate) struct Row {
     pub(crate) face: Option<oso_core::syntax::Highlight>,
     /// The bytes its name takes in the text, as it is shown.
     pub(crate) name_len: usize,
+    /// The bytes its link's target takes after ` -> `, if the row shows the target exactly, so
+    /// that editing it means its words (ADR 0134, "Editing names").
+    pub(crate) target_len: Option<usize>,
 }
 
 /// The index in `rows`, a listing's ordered by `sort`, of the row named as `row` is, found by

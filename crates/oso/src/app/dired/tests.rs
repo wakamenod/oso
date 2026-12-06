@@ -31,6 +31,7 @@ fn j_finds_an_entry_of_the_directory_listed_by_its_name() {
         len: 0,
         face: None,
         name_len: name.len(),
+        target_len: None,
     };
     let rows: Vec<Row> = [".", "..", "a.md", "a.md~", "b.md", "sub"]
         .into_iter()
@@ -70,6 +71,7 @@ fn angle_brackets_count_directory_rows_and_no_links() {
         len: 0,
         face,
         name_len: name.len(),
+        target_len: None,
     };
     let dir = Some(Highlight::DiredDirectory);
     // Header on line 0; rows from line 1.
@@ -115,6 +117,7 @@ fn c_o_shows_a_file_or_a_listing_and_dot_dot_the_one_above() {
         len: 0,
         face: None,
         name_len: name.len(),
+        target_len: None,
     };
     let directory = Path::new("/home/me/src");
     assert_eq!(
@@ -153,6 +156,7 @@ fn names_shown_exactly_are_the_ones_edited() {
         len: 0,
         face: None,
         name_len,
+        target_len: None,
     };
     let rows = [
         row(".".into(), 1),
@@ -167,4 +171,60 @@ fn names_shown_exactly_are_the_ones_edited() {
         .map(|field| (field.line, field.len))
         .collect();
     assert_eq!(lines, [(3, 4), (7, "日本.txt".len())]);
+}
+
+/// `C-c C-c` refuses a new name that leaves the directory, and two rows to one name, before
+/// anything runs; an emptied name leaves its row, and an emptied target means `/dev/null`.
+#[test]
+fn what_was_typed_is_checked_before_anything_runs() {
+    use super::names::planned;
+    use oso_core::editor::EditedName;
+    let row = |name: &str| Row {
+        name: name.into(),
+        enters: false,
+        modified: None,
+        len: 0,
+        face: None,
+        name_len: name.len(),
+        target_len: None,
+    };
+    let edited = |line: usize, name: Option<&str>, target: Option<&str>| EditedName {
+        line,
+        name: name.map(str::to_owned),
+        target: target.map(str::to_owned),
+    };
+    let directory = Path::new("/d");
+    let (a, b, l) = (row("a"), row("b"), row("l"));
+    for refused in ["../x", "/tmp/x", "sub//x", "sub/", "./x", "x/./y", "x\0y"] {
+        let why = planned(directory, None, &[(&a, &edited(1, Some(refused), None))]);
+        assert!(
+            why.unwrap_err().contains("below this directory"),
+            "{refused:?}"
+        );
+    }
+    let twice = [
+        (&a, &edited(1, Some("c"), None)),
+        (&b, &edited(2, Some("c"), None)),
+    ];
+    assert_eq!(
+        planned(directory, None, &twice).unwrap_err(),
+        "Trying to rename 2 files to the same name"
+    );
+    let emptied = [(&a, &edited(1, Some(""), None))];
+    assert_eq!(planned(directory, None, &emptied), Ok(None));
+    let plan = planned(
+        directory,
+        None,
+        &[
+            (&a, &edited(1, Some("sub/new/a"), None)),
+            (&b, &edited(2, Some(""), None)),
+            (&l, &edited(3, None, Some(""))),
+        ],
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(plan.names, ["a", "l"]);
+    assert_eq!(plan.changes[0].to, Some(PathBuf::from("sub/new/a")));
+    assert_eq!(plan.changes[1].to, None);
+    assert_eq!(plan.changes[1].link, Some(PathBuf::from("/dev/null")));
 }

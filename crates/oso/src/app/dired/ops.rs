@@ -32,6 +32,8 @@ pub(in crate::app) struct Ops {
     asked: Option<Asked>,
     /// The operation running.
     running: Option<Running>,
+    /// The questions about renames that would write over files, one file at a time (`names`).
+    pub(super) names_asked: Option<super::names::Asked>,
 }
 
 /// What a question asks about.
@@ -57,7 +59,7 @@ const NAMED: usize = 3;
 
 /// A name as a question or a message says it: control, bidirectional and invisible characters
 /// as escapes, so that no name passes for another.
-fn said(name: &std::ffi::OsStr) -> String {
+pub(super) fn said(name: &std::ffi::OsStr) -> String {
     oso_core::editor::row_text(&name.to_string_lossy())
 }
 
@@ -149,6 +151,7 @@ impl App {
             directories: listed_directories,
             target,
             overwrite: None,
+            changes: Vec::new(),
         };
         let generation = listing.generation;
         if matches!(kind, Kind::Delete | Kind::Rename)
@@ -195,6 +198,7 @@ impl App {
             directories: Vec::new(),
             target: super::lexically_clean(&path, self.editor.start_directory()),
             overwrite: None,
+            changes: Vec::new(),
         };
         self.start_operation(buffer, plan);
     }
@@ -203,7 +207,7 @@ impl App {
     /// It compares by the words of each path, and by the real places the listing and each
     /// buffer's file were found at, so that a link or another spelling on the way does not hide
     /// one.
-    fn unsaved_under(&self, plan: &Plan) -> Option<String> {
+    pub(super) fn unsaved_under(&self, plan: &Plan) -> Option<String> {
         let real = (self.dired.by_buffer.values())
             .find(|listing| listing.directory == plan.directory)
             .and_then(|listing| listing.real.clone());
@@ -283,7 +287,7 @@ impl App {
         self.start_operation(asked.buffer, asked.plan);
     }
 
-    fn start_operation(&mut self, buffer: BufferId, plan: Plan) {
+    pub(super) fn start_operation(&mut self, buffer: BufferId, plan: Plan) {
         let ops = &mut self.dired.ops;
         let waker = self.waker.clone();
         let worker = ops.worker.get_or_insert_with(|| {
@@ -331,14 +335,16 @@ impl App {
     /// Forgets a question closed without its `y`: `n`, `C-g` or another prompt over it, so that
     /// nothing runs what was refused. `confirming` is whether a `y` came with this batch.
     pub(super) fn forget_refused_question(&mut self, confirming: bool) {
-        let open = (self.dired.ops.asked.as_ref()).is_some_and(|asked| {
-            self.editor
-                .prompts()
-                .iter()
-                .any(|prompt| prompt.id() == asked.prompt)
-        });
-        if !open && !confirming {
+        let open = |id| self.editor.prompts().iter().any(|prompt| prompt.id() == id);
+        let asked = (self.dired.ops.asked.as_ref()).is_some_and(|asked| open(asked.prompt));
+        let names = (self.dired.ops.names_asked.as_ref())
+            .is_some_and(|asked| asked.prompt.is_some_and(open));
+        if !asked && !confirming {
             self.dired.ops.asked = None;
+        }
+        // `C-g` on a question about a rename renames nothing; the names stay as typed.
+        if !names && !confirming && self.dired.ops.names_asked.take().is_some() {
+            self.editor.message("Nothing was renamed");
         }
     }
 
@@ -369,10 +375,17 @@ impl App {
     }
 
     fn operation_finished(&mut self, running: &Running, outcome: Outcome) {
+        let kind = running.plan.kind;
+        if kind == Kind::Names {
+            if !outcome.existing.is_empty() {
+                let plan = running.plan.clone();
+                return self.ask_name_overwrites(running.buffer, plan, outcome.existing);
+            }
+            self.names_renamed(running.buffer);
+        }
         if !outcome.existing.is_empty() {
             return self.ask_to_overwrite(running, outcome.existing);
         }
-        let kind = running.plan.kind;
         for (from, to) in &outcome.moved {
             self.editor.file_moved(from, to);
         }
@@ -470,6 +483,7 @@ fn verb(kind: Kind) -> &'static str {
         Kind::Rename => "Moving",
         Kind::Delete => "Deleting",
         Kind::Mkdir => "Making directories",
+        Kind::Names => "Renaming",
     }
 }
 

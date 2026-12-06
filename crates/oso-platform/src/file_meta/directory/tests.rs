@@ -8,7 +8,7 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, symlink};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::{Directory, EntryKind};
 
@@ -508,6 +508,32 @@ fn a_copy_keeps_the_mode_and_time_and_replaces_only_when_asked() {
     assert_eq!(fs::read(scratch.0.join("to/there")).unwrap(), b"text");
     // No file of its own is left beside it.
     assert_eq!(fs::read_dir(scratch.0.join("to")).unwrap().count(), 2);
+}
+
+#[test]
+fn a_link_is_made_with_its_words_as_given_and_over_one_only_when_asked() {
+    let scratch = Scratch::new("make-link");
+    symlink("a.txt", scratch.0.join("link")).unwrap();
+    let directory = Directory::open(&scratch.0).unwrap();
+    // Relative stays relative, and a target that is not there makes a dangling link.
+    directory
+        .make_link(name("new"), Path::new("nowhere/x"), false)
+        .unwrap();
+    assert_eq!(
+        fs::read_link(scratch.0.join("new")).unwrap(),
+        PathBuf::from("nowhere/x")
+    );
+    let refused = directory.make_link(name("link"), Path::new("b.txt"), false);
+    assert_eq!(refused.unwrap_err().kind(), ErrorKind::AlreadyExists);
+    directory
+        .make_link(name("link"), Path::new("/dev/null"), true)
+        .unwrap();
+    assert_eq!(
+        fs::read_link(scratch.0.join("link")).unwrap(),
+        PathBuf::from("/dev/null")
+    );
+    // No temporary name is left behind.
+    assert_eq!(fs::read_dir(&scratch.0).unwrap().count(), 2);
 }
 
 #[test]

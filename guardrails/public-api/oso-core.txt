@@ -2329,6 +2329,8 @@ pub oso_core::editor::ListingRequest::MarkRegexp::pattern: alloc::string::String
 pub oso_core::editor::ListingRequest::Mkdir
 pub oso_core::editor::ListingRequest::Mkdir::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Mkdir::path: std::path::PathBuf
+pub oso_core::editor::ListingRequest::NameOverwrite
+pub oso_core::editor::ListingRequest::NameOverwrite::yes: bool
 pub oso_core::editor::ListingRequest::Open
 pub oso_core::editor::ListingRequest::Open::directory: std::path::PathBuf
 pub oso_core::editor::ListingRequest::Open::point: core::option::Option<std::ffi::os_str::OsString>
@@ -2337,6 +2339,8 @@ pub oso_core::editor::ListingRequest::Rename
 pub oso_core::editor::ListingRequest::Rename::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Rename::lines: alloc::vec::Vec<usize>
 pub oso_core::editor::ListingRequest::Rename::target: std::path::PathBuf
+pub oso_core::editor::ListingRequest::RenameNames
+pub oso_core::editor::ListingRequest::RenameNames::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Revert
 pub oso_core::editor::ListingRequest::Revert::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::SetSwitches
@@ -3641,6 +3645,18 @@ impl core::fmt::Debug for oso_core::editor::EditApplied
 pub fn oso_core::editor::EditApplied::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::EditApplied
 impl core::marker::StructuralPartialEq for oso_core::editor::EditApplied
+pub struct oso_core::editor::EditedName
+pub oso_core::editor::EditedName::line: usize
+pub oso_core::editor::EditedName::name: core::option::Option<alloc::string::String>
+pub oso_core::editor::EditedName::target: core::option::Option<alloc::string::String>
+impl core::clone::Clone for oso_core::editor::EditedName
+pub fn oso_core::editor::EditedName::clone(&self) -> oso_core::editor::EditedName
+impl core::cmp::Eq for oso_core::editor::EditedName
+impl core::cmp::PartialEq for oso_core::editor::EditedName
+pub fn oso_core::editor::EditedName::eq(&self, &oso_core::editor::EditedName) -> bool
+impl core::fmt::Debug for oso_core::editor::EditedName
+pub fn oso_core::editor::EditedName::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::editor::EditedName
 pub struct oso_core::editor::Editor
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::add_buffer(&mut self, oso_core::buffer::Buffer) -> oso_core::buffer::BufferId
@@ -4124,7 +4140,7 @@ pub fn oso_core::editor::Editor::skip_like_this(&mut self, oso_core::editor::Tow
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::edit_listing_names(&mut self, oso_core::buffer::BufferId, &[oso_core::editor::NameField]) -> bool
 pub fn oso_core::editor::Editor::end_listing_names(&mut self, oso_core::buffer::BufferId, bool)
-pub fn oso_core::editor::Editor::listing_names_edited(&self, oso_core::buffer::BufferId) -> alloc::vec::Vec<(usize, alloc::string::String)>
+pub fn oso_core::editor::Editor::listing_names_edited(&self, oso_core::buffer::BufferId) -> alloc::vec::Vec<oso_core::editor::EditedName>
 pub fn oso_core::editor::Editor::listing_names_editing(&self, oso_core::buffer::BufferId) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::editorconfig_read(&mut self, &oso_core::editor::ProjectRequest, core::option::Option<oso_core::editorconfig::Applied>) -> bool
@@ -4671,6 +4687,7 @@ pub fn oso_core::editor::MatchCells::fmt(&self, &mut core::fmt::Formatter<'_>) -
 pub struct oso_core::editor::NameField
 pub oso_core::editor::NameField::len: usize
 pub oso_core::editor::NameField::line: usize
+pub oso_core::editor::NameField::target: core::option::Option<usize>
 impl core::clone::Clone for oso_core::editor::NameField
 pub fn oso_core::editor::NameField::clone(&self) -> oso_core::editor::NameField
 impl core::cmp::Eq for oso_core::editor::NameField

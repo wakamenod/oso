@@ -52,6 +52,7 @@ fn plan(kind: Kind, directory: &Path, names: &[&str], target: PathBuf) -> Plan {
         directories,
         target,
         overwrite: None,
+        changes: Vec::new(),
     }
 }
 

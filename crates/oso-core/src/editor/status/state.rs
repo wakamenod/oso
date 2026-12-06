@@ -72,6 +72,11 @@ pub(super) fn push_state(
             out.push_str(GAP);
         }
     }
+    // A listing whose names are edited says so, as wdired's mode does, and no order.
+    if buffer.mode() == Mode::Directory && buffer.has_fields() {
+        out.push_str("Editable Dired");
+        return None;
+    }
     out.push_str(buffer.mode().name());
     // A listing has no encoding: its order instead, as dired's `Dired by name` (ADR 0134). A git
     // status has none either (ADR 0127), nor a native session, whose state follows (ADR 0165),
