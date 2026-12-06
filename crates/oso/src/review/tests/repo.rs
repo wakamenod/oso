@@ -125,6 +125,12 @@ impl Repo {
             "user.email=t@t",
             "-c",
             "commit.gpgsign=false",
+            // No housekeeping left running after git returns, which could take files away
+            // while a template is read: a merge or a push starts it in the background.
+            "-c",
+            "gc.auto=0",
+            "-c",
+            "maintenance.auto=false",
         ]
         .map(OsString::from)
         .to_vec();
