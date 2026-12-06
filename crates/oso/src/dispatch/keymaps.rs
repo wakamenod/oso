@@ -66,11 +66,13 @@ pub(super) struct Keymaps {
     pub(super) rigid: Keymap,
     /// The commands the layer runs rather than closes for.
     pub(super) rigid_commands: Vec<CommandId>,
-    /// The completion popup's keys while it is open, before its selection was moved and
-    /// after, in the place of `C-x TAB`'s (ADR 0138, step 9).
-    pub(super) popup: [Keymap; 2],
+    /// The completion popup's keys while it is open, in the place of `C-x TAB`'s (ADR 0138,
+    /// step 9).
+    pub(super) popup: Keymap,
     /// The commands the popup stays open for: its own, and typing.
     pub(super) popup_commands: Vec<CommandId>,
+    /// Its own alone, which keep its preview; any other of the person's commits it (ADR 0238).
+    pub(super) popup_own: Vec<CommandId>,
     /// `self-insert-command`, the person's typing of which may complete by itself (step 9b).
     pub(super) self_insert: Option<CommandId>,
     /// `keyboard-quit`, which stops a rename waiting for its server (step 14, Q7).
@@ -104,7 +106,7 @@ impl Keymaps {
         let (digits, minus) = bindings::prefix_keymaps(registry);
         let [minibuffer, question, completing, draft, date] = bindings::prompt_keymaps(registry);
         let modes = Modes::new(registry);
-        let (popup, popup_commands) = bindings::popup_keymaps(registry);
+        let (popup, [popup_commands, popup_own]) = bindings::popup_keymap(registry);
         Self {
             global,
             user: Keymap::new(),
@@ -125,6 +127,7 @@ impl Keymaps {
             rigid_commands: bindings::rigid_commands(registry),
             popup,
             popup_commands,
+            popup_own,
             self_insert: registry.lookup("self-insert-command"),
             keyboard_quit: registry.lookup("keyboard-quit"),
             hover: bindings::hover_keymap(registry),
@@ -159,8 +162,9 @@ impl Keymaps {
             finding: _,
             rigid,
             rigid_commands: _,
-            popup: [popup, popup_moved],
+            popup,
             popup_commands: _,
+            popup_own: _,
             self_insert: _,
             keyboard_quit: _,
             hover,
@@ -189,7 +193,6 @@ impl Keymaps {
             page_find,
             rigid,
             popup,
-            popup_moved,
             hover,
             buffer_float,
             terminal_float,
@@ -214,10 +217,12 @@ impl Keymaps {
         };
         // One place for a layer a key opens for a while: the popup's, a description's or
         // `C-x TAB`'s.
-        let transient = match editor.completion_popup() {
-            Some(popup) => &self.popup[usize::from(popup.moved())],
-            None if editor.hover().is_some() => &self.hover,
-            None => &self.rigid,
+        let transient = if editor.completion_popup().is_some() {
+            &self.popup
+        } else if editor.hover().is_some() {
+            &self.hover
+        } else {
+            &self.rigid
         };
         [&self.prefix[1], &self.prefix[0], minor, transient, minor]
     }

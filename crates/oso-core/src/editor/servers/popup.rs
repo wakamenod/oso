@@ -74,8 +74,9 @@ impl fmt::Debug for CompletionPopupItem {
 
 /// What the host hands over of an answer: its ask's serial, by which an item's resolve names
 /// it, where it was asked, the revision of the text its items' ranges are in, its items in the
-/// server's order, and whether the server said the list is incomplete, so that typing asks
-/// again (step 9b).
+/// server's order, whether the server said the list is incomplete, so that typing asks
+/// again (step 9b), and whether `C-M-i` asked, which inserts a sole match or the matches'
+/// common prefix first (ADR 0238).
 #[derive(Debug)]
 pub struct CompletionPopupAnswer {
     pub serial: u64,
@@ -83,6 +84,7 @@ pub struct CompletionPopupAnswer {
     pub revision: u64,
     pub items: Vec<CompletionPopupItem>,
     pub incomplete: bool,
+    pub invoked: bool,
 }
 
 /// What an item inserts, and the range it replaces as places in the offsets followed.
@@ -109,8 +111,6 @@ pub struct CompletionPopup {
     matched: Candidates,
     /// What each row shows, by item.
     shown: Arc<[Candidate]>,
-    /// The selection was moved, so that `RET` inserts.
-    moved: bool,
     /// The answer's ask's serial, and whether the answer said the list is incomplete.
     serial: u64,
     incomplete: bool,
@@ -138,11 +138,6 @@ impl CompletionPopup {
     /// Whether none matches.
     pub fn is_empty(&self) -> bool {
         self.matched.is_empty()
-    }
-
-    /// Whether the selection was moved since it opened, so that `RET` inserts it.
-    pub fn moved(&self) -> bool {
-        self.moved
     }
 
     /// Whether the server said its list is incomplete, so that typing asks again.
@@ -177,16 +172,22 @@ impl Editor {
     /// Opens the popup for `answer`, if nothing moved since it was asked: the selected window
     /// shows its buffer at the revision asked about with the primary cursor where it was, no
     /// prompt is open, and the buffer does not hold secrets. A popup that was open closes.
+    /// When no popup was open, it does not open for one match that is the word as typed, as
+    /// `corfu-auto` does not and `completion-at-point` says `Sole match` (ADR 0236). An answer
+    /// `C-M-i` asked for inserts a sole match, or the matches' common prefix first (ADR 0238).
     ///
     /// # Errors
     ///
-    /// `Some("No completions")` with nothing to show, or `None` for a stale answer, which says
-    /// nothing.
+    /// `Some("No completions")` with nothing to show, `Some("Sole match")` with only the word
+    /// itself, or `None` for a stale answer, which says nothing.
     pub fn open_completion_popup(
         &mut self,
         answer: CompletionPopupAnswer,
     ) -> Result<(), Option<&'static str>> {
+        let was_open = self.servers.popup.is_some();
         self.close_completion_popup();
+        self.servers.resolve_inserted = None;
+        let invoked = answer.invoked;
         let (window, buffer) = self.current();
         let cursor = window.selections.primary().cursor;
         let stale = window.buffer() != answer.at.buffer
@@ -202,11 +203,24 @@ impl Editor {
         let text = buffer.text();
         let word = text_of(text, popup.followed[popup.ident]..cursor);
         popup.matched.set_input_with(&word, None);
+        popup.matched.prefix_first();
         if popup.matched.is_empty() {
             self.free_on_the_worker(Box::new(popup));
             return Err(Some("No completions"));
         }
+        // An open popup kept its sole exact match as the word was typed on to it; a new one
+        // has nothing to complete.
+        let sole_exact = popup.matched.len() == 1
+            && popup.matched.get(0).is_some_and(|only| only.text() == word);
+        if !was_open && sole_exact {
+            self.free_on_the_worker(Box::new(popup));
+            return Err(Some("Sole match"));
+        }
         self.servers.popup = Some(popup);
+        if invoked {
+            self.complete_invoked();
+        }
+        self.fit_completion_preview();
         Ok(())
     }
 
@@ -225,11 +239,13 @@ impl Editor {
         let to = (isize::try_from(at).unwrap_or(0) + by).rem_euclid(len);
         popup.matched.select(usize::try_from(to).unwrap_or(0));
         popup.matched.keep_in_view(COMPLETION_POPUP_ROWS);
-        popup.moved = true;
+        self.fit_completion_preview();
     }
 
-    /// Closes the popup, if one is open; what it held is freed on the completion worker.
+    /// Closes the popup, if one is open, and its preview with it, which inserts nothing; what
+    /// it held is freed on the completion worker.
     pub fn close_completion_popup(&mut self) {
+        self.servers.preview = None;
         if let Some(popup) = self.servers.popup.take() {
             self.free_on_the_worker(Box::new(popup));
         }
@@ -270,20 +286,12 @@ impl Editor {
             text: insert,
         }];
         let word = text_of(text, ident..cursor);
-        let primary = window.selections.primary_index();
-        for (index, selection) in window.selections.as_slice().iter().enumerate() {
-            let at = selection.cursor;
-            if index == primary || word.is_empty() || at < word.len() {
-                continue;
-            }
-            let before = at - word.len();
-            if text_is(text, before..at, &word) && word_start(text, at) == before {
-                edits.push(Replacement {
-                    range: before..at,
-                    text: insert,
-                });
-            }
-        }
+        edits.extend(
+            others_with_word(text, &window.selections, &word).map(|range| Replacement {
+                range,
+                text: insert,
+            }),
+        );
         let id = window.buffer();
         let main: Vec<Range<usize>> = edits.iter().map(|edit| edit.range.clone()).collect();
         let extra = popup.extras.get(item).and_then(Option::as_ref);
@@ -331,9 +339,11 @@ impl Editor {
             return;
         };
         popup.matched.set_input_with(&word, None);
+        popup.matched.prefix_first();
         if popup.matched.is_empty() {
             self.close_completion_popup();
         }
+        self.fit_completion_preview();
     }
 
     /// Where the popup goes over the selected window's text area, as `screen` shows the window
@@ -479,7 +489,6 @@ fn popup_of(
         inserts,
         matched: Candidates::in_given_order(matched.into()),
         shown: shown.into(),
-        moved: false,
         serial: answer.serial,
         incomplete: answer.incomplete,
         extras: extras_at,
@@ -487,13 +496,16 @@ fn popup_of(
     }
 }
 
+mod expand;
 mod extra;
+mod preview;
 mod text;
 mod typed;
 
-use text::{moved_to, shown_text, text_holds, text_is, text_of, word_start};
+use text::{moved_to, others_with_word, shown_text, text_holds, text_of, word_start};
 
 pub(in crate::editor) use extra::Inserted;
+pub(in crate::editor) use preview::Preview;
 pub use typed::CompletionTyped;
 
 #[cfg(test)]

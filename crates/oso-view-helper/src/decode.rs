@@ -1,14 +1,19 @@
 //! A request's answer: read the file, know its format by its bytes, check its size from its
 //! header against the limits, and only then decode it, at the size that fits, into the
-//! mapping (ADR 0231).
+//! mapping (ADR 0231). An animation's frames come from the one kept from the requests before,
+//! while its file is the same, so that playing it decodes each frame once (step 4c). A request
+//! for any other file lets go of it first, so that the helper never holds more than one
+//! request's worth.
 //!
 //! Must not depend on: `serve`; it answers one request and knows nothing of the channel.
 
+use std::fs::File;
 use std::os::fd::OwnedFd;
 
 use oso_view::limits::{self, MAX_IMAGE_FILE};
 use oso_view::message::{Format, Refusal, Reply};
 
+use crate::animation::Animation;
 use crate::file::{self, Unread};
 use crate::picture::{Header, Problem};
 use crate::{raster, sniff, vector};
@@ -19,9 +24,12 @@ pub(crate) fn warm_up() {
     crate::system::warm_up();
 }
 
-/// The answer to `Probe`: the file's format, size and frames.
-pub(crate) fn probe(id: u64, fd: OwnedFd) -> Reply {
-    let (bytes, format) = match read(fd) {
+/// The answer to `Probe`: the file's format, size and frames. The animation `kept` is let go
+/// of unless it is this file's.
+pub(crate) fn probe(id: u64, fd: OwnedFd, kept: &mut Option<Animation>) -> Reply {
+    let file = File::from(fd);
+    keep_only(kept, file::identity(&file));
+    let (bytes, format) = match read(file) {
         Ok(read) => read,
         Err(refusal) => return refused(id, refusal),
     };
@@ -40,14 +48,27 @@ pub(crate) fn probe(id: u64, fd: OwnedFd) -> Reply {
 }
 
 /// The answer to `Decode`: frame `frame` of the file, scaled down to fit `max_width` ×
-/// `max_height`, written at the start of `out` as straight RGBA.
+/// `max_height`, written at the start of `out` as straight RGBA. An animation's frame comes from
+/// `kept` while it is the same file's, and an animation read anew is kept in its place.
 pub(crate) fn decode(
     id: u64,
     fd: OwnedFd,
     (max_width, max_height, frame): (u32, u32, u32),
     out: &mut [u8],
+    kept: &mut Option<Animation>,
 ) -> Reply {
-    let (bytes, format) = match read(fd) {
+    let file = File::from(fd);
+    let identity = file::identity(&file);
+    let asked = (max_width, max_height, frame);
+    keep_only(kept, identity);
+    if let Some(animation) = kept.as_mut() {
+        let header = animation.header;
+        return answer(id, header, asked, out, |size, out| {
+            let (image, delay) = animation.frame(frame)?;
+            raster::scale_into(image, size, out).map(|()| delay)
+        });
+    }
+    let (bytes, format) = match read(file) {
         Ok(read) => read,
         Err(refusal) => return refused(id, refusal),
     };
@@ -58,6 +79,37 @@ pub(crate) fn decode(
     if !limits::allowed(header.width, header.height) {
         return too_large(id, header);
     }
+    if header.frames > 1
+        && let Some(identity) = identity
+    {
+        let Some(mut animation) = Animation::new(identity, format, header, bytes) else {
+            return failed(id, Problem::Broken);
+        };
+        let reply = answer(id, header, asked, out, |size, out| {
+            let (image, delay) = animation.frame(frame)?;
+            raster::scale_into(image, size, out).map(|()| delay)
+        });
+        *kept = Some(animation);
+        return reply;
+    }
+    answer(id, header, asked, out, |size, out| match format {
+        Format::Png | Format::Jpeg | Format::Gif | Format::Webp | Format::Bmp => {
+            raster::decode(&bytes, format, frame, size, out)
+        }
+        Format::Svg => vector::decode(&bytes, size, out).map(|()| 0),
+        Format::Heic | Format::Tiff => system_decode(&bytes, size, out).map(|()| 0),
+    })
+}
+
+/// The reply to a decode of frame `frame` of a picture with `header`, fitted into `max_width` ×
+/// `max_height`, which `draw` draws at that size into the start of `out` and gives the delay of.
+fn answer(
+    id: u64,
+    header: Header,
+    (max_width, max_height, frame): (u32, u32, u32),
+    out: &mut [u8],
+    draw: impl FnOnce((u32, u32), &mut [u8]) -> Result<u32, Problem>,
+) -> Reply {
     if frame >= header.frames {
         return refused(id, Refusal::NoFrame);
     }
@@ -68,14 +120,7 @@ pub(crate) fn decode(
     let Some(out) = out.get_mut(..len) else {
         return failed(id, Problem::Memory);
     };
-    let drawn = match format {
-        Format::Png | Format::Jpeg | Format::Gif | Format::Webp | Format::Bmp => {
-            raster::decode(&bytes, format, frame, (width, height), out)
-        }
-        Format::Svg => vector::decode(&bytes, (width, height), out).map(|()| 0),
-        Format::Heic | Format::Tiff => system_decode(&bytes, (width, height), out).map(|()| 0),
-    };
-    match drawn {
+    match draw((width, height), out) {
         Ok(delay_ms) => Reply::Pixels {
             id,
             width,
@@ -87,9 +132,19 @@ pub(crate) fn decode(
     }
 }
 
+/// Lets go of the animation `kept` unless it is of the file `identity` names.
+fn keep_only(kept: &mut Option<Animation>, identity: Option<file::Identity>) {
+    if kept
+        .as_ref()
+        .is_some_and(|animation| !animation.is_of(identity))
+    {
+        *kept = None;
+    }
+}
+
 /// The file's bytes and its format, or why it is refused.
-fn read(fd: OwnedFd) -> Result<(Vec<u8>, Format), Refusal> {
-    let bytes = match file::read(fd) {
+fn read(file: File) -> Result<(Vec<u8>, Format), Refusal> {
+    let bytes = match file::read(file) {
         Ok(bytes) => bytes,
         Err(Unread::TooLarge) => return Err(Refusal::FileTooLarge),
         // A descriptor that cannot be read is no picture the helper knows.
@@ -154,6 +209,8 @@ fn failed(id: u64, problem: Problem) -> Reply {
     }
 }
 
+#[cfg(test)]
+mod e2e_tests;
 #[cfg(test)]
 mod orientation_tests;
 #[cfg(test)]

@@ -1455,7 +1455,10 @@ pub struct oso_core::display_map::Preedit
 impl oso_core::display_map::Preedit
 pub fn oso_core::display_map::Preedit::caret(&self) -> core::option::Option<(usize, usize)>
 pub fn oso_core::display_map::Preedit::cells(&self) -> usize
+pub fn oso_core::display_map::Preedit::hides(&self) -> usize
+pub fn oso_core::display_map::Preedit::is_preview(&self) -> bool
 pub fn oso_core::display_map::Preedit::new(alloc::string::String, core::option::Option<core::ops::range::Range<usize>>) -> Self
+pub fn oso_core::display_map::Preedit::preview(alloc::string::String, usize) -> Self
 pub fn oso_core::display_map::Preedit::range(&self) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::display_map::Preedit::segment(&self) -> core::option::Option<core::ops::range::Range<usize>>
 pub fn oso_core::display_map::Preedit::text(&self) -> &str
@@ -2111,12 +2114,16 @@ impl core::fmt::Debug for oso_core::editor::GraphScope
 pub fn oso_core::editor::GraphScope::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::editor::GraphScope
 pub enum oso_core::editor::ImageChange
+pub oso_core::editor::ImageChange::Animate
 pub oso_core::editor::ImageChange::Fit(oso_core::editor::ImageFit)
 pub oso_core::editor::ImageChange::Flip
 pub oso_core::editor::ImageChange::FlipVertically
+pub oso_core::editor::ImageChange::Frame(i64)
+pub oso_core::editor::ImageChange::FrameNumber(i64)
 pub oso_core::editor::ImageChange::Initial
 pub oso_core::editor::ImageChange::Scale(f64)
 pub oso_core::editor::ImageChange::Scroll(oso_core::editor::ImageScroll)
+pub oso_core::editor::ImageChange::Speed(oso_core::editor::ImageSpeed)
 pub oso_core::editor::ImageChange::Turn(i8)
 pub oso_core::editor::ImageChange::Turned(u8)
 pub oso_core::editor::ImageChange::Visit(i64)
@@ -2160,6 +2167,20 @@ impl core::fmt::Debug for oso_core::editor::ImageScroll
 pub fn oso_core::editor::ImageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::ImageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::ImageScroll
+pub enum oso_core::editor::ImageSpeed
+pub oso_core::editor::ImageSpeed::Faster
+pub oso_core::editor::ImageSpeed::Reset
+pub oso_core::editor::ImageSpeed::Reverse
+pub oso_core::editor::ImageSpeed::Slower
+impl core::clone::Clone for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::clone(&self) -> oso_core::editor::ImageSpeed
+impl core::cmp::Eq for oso_core::editor::ImageSpeed
+impl core::cmp::PartialEq for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::eq(&self, &oso_core::editor::ImageSpeed) -> bool
+impl core::fmt::Debug for oso_core::editor::ImageSpeed
+pub fn oso_core::editor::ImageSpeed::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::ImageSpeed
+impl core::marker::StructuralPartialEq for oso_core::editor::ImageSpeed
 pub enum oso_core::editor::IndentError
 pub oso_core::editor::IndentError::Edit(oso_core::buffer::EditError)
 pub oso_core::editor::IndentError::NoMark
@@ -3592,13 +3613,13 @@ pub fn oso_core::editor::CompletionPopup::highlights(&self, &oso_core::complete:
 pub fn oso_core::editor::CompletionPopup::incomplete(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::is_empty(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::len(&self) -> usize
-pub fn oso_core::editor::CompletionPopup::moved(&self) -> bool
 pub fn oso_core::editor::CompletionPopup::rows(&self) -> impl core::iter::traits::iterator::Iterator<Item = (bool, &oso_core::complete::Candidate)>
 impl core::fmt::Debug for oso_core::editor::CompletionPopup
 pub fn oso_core::editor::CompletionPopup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::CompletionPopupAnswer
 pub oso_core::editor::CompletionPopupAnswer::at: oso_core::editor::AskAt
 pub oso_core::editor::CompletionPopupAnswer::incomplete: bool
+pub oso_core::editor::CompletionPopupAnswer::invoked: bool
 pub oso_core::editor::CompletionPopupAnswer::items: alloc::vec::Vec<oso_core::editor::CompletionPopupItem>
 pub oso_core::editor::CompletionPopupAnswer::revision: u64
 pub oso_core::editor::CompletionPopupAnswer::serial: u64
@@ -4147,6 +4168,9 @@ pub fn oso_core::editor::Editor::comment_dwim(&mut self, usize) -> core::result:
 pub fn oso_core::editor::Editor::comment_kill(&mut self, isize) -> core::result::Result<(), oso_core::editor::CommentError>
 pub fn oso_core::editor::Editor::comment_line(&mut self, isize, usize) -> core::result::Result<(), oso_core::editor::CommentError>
 pub fn oso_core::editor::Editor::comment_region(&mut self, oso_core::editor::CommentAct, usize) -> core::result::Result<(), oso_core::editor::CommentError>
+impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::commit_completion_preview(&mut self)
+pub fn oso_core::editor::Editor::completion_preview(&self) -> core::option::Option<&oso_core::display_map::Preedit>
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::completion_failed(&mut self)
 pub fn oso_core::editor::Editor::completion_pending(&self) -> bool

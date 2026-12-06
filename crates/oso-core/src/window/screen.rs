@@ -18,7 +18,8 @@
 //!   row's prefix is a lead: blank cells at the window's left edge before its origin, column 0.
 //! - With an input method's preedit on a row in view, the preedit's logical line is laid out
 //!   again with it in, as if inserted (`wrap_map`'s `spliced`), and its rows' columns count the
-//!   preedit's cells, as `row_clusters` draws them. The rows after it in view move down.
+//!   preedit's cells, as `row_clusters` draws them. The rows after it in view move down. A
+//!   completion's preview is such a preedit drawn over the word before the cursor (`splice.rs`).
 //!
 //! Building it reads the rows in view and no more: a seek to the top and one conversion a
 //! row, plus at most a screen of the preedit's line.
@@ -28,7 +29,7 @@ use std::ops::Range;
 
 use super::{Rows, Scroll, ViewSize, ViewTop, Window};
 use crate::display_map::wrap_map::{SplicedRow, WrapSnapshot};
-use crate::display_map::{CellKind, DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
+use crate::display_map::{DisplayPoint, DisplaySnapshot, LinePrefix, Preedit};
 use crate::motion;
 
 /// How many rows the preedit's line is laid out for past a screen: those an edit's rewrap
@@ -92,6 +93,8 @@ pub struct Screen {
     width: usize,
     /// The point of a preedit and its cells, which push what follows it on its line.
     preedit: Option<(DisplayPoint, usize)>,
+    /// The cells of that line a preview hides from its point (ADR 0238).
+    hides: usize,
     /// Room for laying out the preedit's line.
     spliced: Vec<SplicedRow>,
     /// The rows, by line and column, whose last cell is a space hanging in the mark's column,
@@ -276,7 +279,9 @@ impl Window {
             let (origin, lead) = origin_lead(point.column, 0, indent_at(wrap, display, point));
             return Some((row - top, origin, lead));
         };
+        // Where a preview drawn over the word before it starts.
         let point = display.offset_to_display_point(cursor);
+        let point = DisplayPoint::new(point.row, point.column.saturating_sub(preedit.hides()));
         let mut spliced = Vec::new();
         let limits = (
             self.size.rows.saturating_add(SPLICED_PAST_SCREEN),
@@ -339,9 +344,11 @@ fn fill(
     out.top = rows.row_of(scroll.start);
     out.columns = size.columns;
     out.left = if rows.wrapped() { 0 } else { scroll.left };
+    out.hides = preedit.map_or(0, Preedit::hides);
     out.preedit = preedit.map(|preedit| {
         let point = display.offset_to_display_point(cursor);
-        (point, preedit.cells())
+        let start = point.column.saturating_sub(preedit.hides());
+        (DisplayPoint::new(point.row, start), preedit.cells())
     });
     let wanted = size.rows;
     // A window too narrow to wrap shows a line a row, scrolled sideways (ADR 0104).
@@ -389,62 +396,9 @@ fn fill(
         }
         None => push_rows(out, (wrap, display), top..usize::MAX, wanted),
     }
-    // Where the last row's line goes on, if it does; past the cursor, a preedit's cells
-    // come before it.
-    let pushed = match out.preedit {
-        Some((at, cells)) if wrap.wraps() && in_view => Some((at, cells)),
-        _ => None,
-    };
-    if let Some(last) = out.rows.last_mut()
-        && last.continues
-        && last.end_column == usize::MAX
-    {
-        let point = display.offset_to_display_point(last.end);
-        last.end_column = match pushed {
-            Some((at, cells)) if at.row == point.row && last.end > cursor => point.column + cells,
-            _ => point.column,
-        };
-    }
-    find_hanging(out, display, pushed);
-}
-
-/// Notes the rows of `out` one cell wider than the wrap's width whose last cell is a U+0020,
-/// which hangs in the mark's column; a row wider than its width otherwise draws no mark
-/// (ADR 0100, ADR 0104). `pushed` is a preedit laid out in its line, whose cells come before
-/// what follows it there. One cluster read a row of that width.
-fn find_hanging(
-    out: &mut Screen,
-    display: &DisplaySnapshot,
-    pushed: Option<(DisplayPoint, usize)>,
-) {
-    out.hanging.clear();
-    let width = out.width;
-    for row in &out.rows {
-        let cells = (row.end_column.saturating_sub(row.column)).saturating_add(row.indent);
-        if !row.continues || cells != width.saturating_add(1) {
-            continue;
-        }
-        // The column in the buffer's line, with the preedit's cells taken out.
-        let column = row.column + width - row.indent;
-        let column = match pushed {
-            Some((at, cells)) if at.row == row.line && column >= at.column => {
-                match column.checked_sub(cells).filter(|&c| c >= at.column) {
-                    Some(column) => column,
-                    // In the preedit: no space of the buffer's.
-                    None => continue,
-                }
-            }
-            _ => column,
-        };
-        let point = DisplayPoint::new(row.line, column);
-        // A fold's placeholder's space never hangs (ADR 0229).
-        let space = display.clusters(point).next().is_some_and(|cluster| {
-            cluster.column == column && cluster.text == " " && cluster.kind == CellKind::Text
-        });
-        if space {
-            out.hanging.push((row.line, row.column));
-        }
-    }
+    // Where the last row's line goes on, if it does, and the rows a space hangs in, with a
+    // preedit laid out in its line counted.
+    out.end_last_row(display, cursor, wrap.wraps() && in_view);
 }
 
 /// Where the line after `line` starts, or the buffer's end.
@@ -562,5 +516,6 @@ fn push_spliced(
 }
 
 mod columns;
+mod splice;
 #[cfg(test)]
 mod tests;

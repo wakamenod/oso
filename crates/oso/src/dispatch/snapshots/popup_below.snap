@@ -26,8 +26,8 @@ popup at row 2, column 12: 3 x 25
 
 keys: C-p
 │ ┆fn main() {                                      │
-│ ┆    let x = fo                                   │
-:                ^                                  :
+│ ┆    let x = for_each                             │
+:                      ^                            :
 │ ┆}                                                │
 │ ┆                                                 │
 │ ┆                                                 │

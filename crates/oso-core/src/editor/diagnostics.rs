@@ -332,29 +332,24 @@ impl Rows<'_> {
     /// `offset`'s point, with a preedit on its line counted, as the screen's columns are.
     fn point(&self, offset: usize) -> DisplayPoint {
         let point = self.display.offset_to_display_point(offset);
-        match self.screen.preedit() {
-            Some((at, cells)) if at.row == point.row && point.column > at.column => {
-                DisplayPoint::new(point.row, point.column + cells)
-            }
-            _ => point,
-        }
+        self.screen.shown(point, false)
     }
 
-    /// The display column of the screen's `column` on `line`, without a preedit's cells.
+    /// The display column of the screen's `column` on `line`, without a preedit's cells: the
+    /// preedit's point in them.
     fn unpushed(&self, line: usize, column: usize) -> usize {
-        match self.screen.preedit() {
-            Some((at, cells)) if at.row == line && column > at.column => {
-                column.saturating_sub(cells).max(at.column)
-            }
-            _ => column,
-        }
+        (self.screen.buffer_column(line, column))
+            .or_else(|| self.screen.preedit().map(|(at, _)| at.column))
+            .unwrap_or(column)
     }
 
     /// The column after `row`'s line's text, with a preedit on it counted.
     fn line_end(&self, row: &ScreenRow) -> usize {
         let cells = self.display.row_cells(row.line);
         match self.screen.preedit() {
-            Some((at, preedit)) if at.row == row.line => cells + preedit,
+            Some((at, preedit)) if at.row == row.line => {
+                (cells + preedit).saturating_sub(self.screen.hides())
+            }
             _ => cells,
         }
     }

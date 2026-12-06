@@ -45,17 +45,9 @@ pub fn cursor_rect(
 }
 
 /// `point` with a preedit on `screen` counted: what follows the preedit on its line moves
-/// right by its cells.
+/// right by its cells, less those a preview hides (ADR 0238).
 fn pushed(screen: &Screen, point: DisplayPoint, at_preedit: bool) -> DisplayPoint {
-    match screen.preedit() {
-        Some((at, cells))
-            if at.row == point.row
-                && (point.column > at.column || (at_preedit && point.column == at.column)) =>
-        {
-            DisplayPoint::new(point.row, point.column + cells)
-        }
-        _ => point,
-    }
+    screen.shown(point, at_preedit)
 }
 
 /// The cells of the boxes of the cursors of `selections` but the primary, in a window with
@@ -114,7 +106,9 @@ fn shown_offsets(
         display.display_point_to_offset(point, Bias::Left)
     };
     let low = offset(origin.saturating_sub(pushed)).max(row.start);
-    let high = offset(screen.shown_end(row)).saturating_add(1);
+    // A preview shorter than the word it hides shows more of the line.
+    let right = screen.shown_end(row).saturating_add(screen.hides());
+    let high = offset(right).saturating_add(1);
     (low, high.min(row.end))
 }
 

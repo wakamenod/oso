@@ -1,7 +1,8 @@
 //! What image-mode's keys ask of the host (ADR 0231, step 4b): to change how a window shows the
-//! picture of its image-mode buffer, its size, its turn and flip, or where it is scrolled, or to
-//! visit the next picture in its directory; and `C-c C-c`, which shows a picture's file as text
-//! and back, as Emacs's `image-toggle-display` does.
+//! picture of its image-mode buffer, its size, its turn and flip, or where it is scrolled, to
+//! visit the next picture in its directory, or to play an animation, show another of its frames
+//! or change its speed (step 4c); and `C-c C-c`, which shows a picture's file as text and back,
+//! as Emacs's `image-toggle-display` does.
 //!
 //! Must not depend on: `command` or `keymap`, or the host's threads, files or helper; the host
 //! keeps each window's view of a picture and decodes off the UI thread.
@@ -43,6 +44,30 @@ pub enum ImageChange {
     /// the order a listing of the directory shows (`n`, `p`), in place of its buffer. Not
     /// cyclic.
     Visit(i64),
+    /// Play its animation once through, from the frame it shows or from the first if it shows
+    /// the last, or stop it if it plays (`RET`). The animation is the buffer's: every window
+    /// that shows it shows the same frame.
+    Animate,
+    /// Show the frame this many after the one it shows, before it if negative, stopping at the
+    /// first and the last (`f`, `b`).
+    Frame(i64),
+    /// Show this frame, counted from 1, or the first or the last past them (`F`).
+    FrameNumber(i64),
+    /// Change how fast its animation plays.
+    Speed(ImageSpeed),
+}
+
+/// A change to how fast an animation plays, as Emacs's image-mode makes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ImageSpeed {
+    /// Twice as fast (`a +`).
+    Faster,
+    /// Half as fast (`a -`).
+    Slower,
+    /// The other way, backwards from forwards (`a r`).
+    Reverse,
+    /// At the speed its file says, keeping its way (`a 0`).
+    Reset,
 }
 
 /// How a picture larger than its window fits it.
@@ -211,5 +236,22 @@ mod tests {
             Err("Save the picture's text first: it is shown from its file")
         );
         assert_eq!(editor.buffer(id).unwrap().mode(), Mode::Fundamental);
+    }
+
+    #[test]
+    fn an_animation_s_frame_follows_its_mode_in_the_modeline() {
+        let (mut editor, id) = showing("a.gif", b"GIF89a");
+        let modeline = |editor: &Editor| {
+            let mut status = crate::editor::Status::default();
+            editor.status_into(editor.tiled().0.id(), &mut status);
+            status.modeline()
+        };
+        assert!(!modeline(&editor).contains("Image[gif] ["), "no note yet");
+        editor.set_mode_note(id, "[2/12]".into());
+        assert!(
+            modeline(&editor).contains("Image[gif] [2/12]"),
+            "{}",
+            modeline(&editor)
+        );
     }
 }

@@ -38,7 +38,7 @@ pub(super) fn cursor_cells(view: &TextView<'_>, region: CellRect) -> Option<Cell
 /// may wrap over (ADR 0100).
 pub(super) fn preedit_lines(pane: &Pane<'_>) -> usize {
     match &pane.content {
-        PaneContent::Text(view) if view.preedit.is_some() => {
+        PaneContent::Text(view) if view.preedit.is_some_and(|preedit| !preedit.is_preview()) => {
             let rows = view.screen.rows().iter().take(pane.region.rows);
             2 * rows
                 .filter(|row| view.screen.preedit_on(row).is_some())
@@ -57,7 +57,8 @@ pub(super) fn underline_preedit(
     layout: &Layout,
     metrics: CellMetrics,
 ) {
-    let Some(preedit) = view.preedit else {
+    // A completion's preview has no underline (ADR 0238).
+    let Some(preedit) = view.preedit.filter(|preedit| !preedit.is_preview()) else {
         return;
     };
     let Some((at, _)) = view.screen.preedit() else {

@@ -37,6 +37,7 @@ fn answer(editor: &Editor, items: Vec<CompletionPopupItem>) -> CompletionPopupAn
     CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,
@@ -46,6 +47,12 @@ fn answer(editor: &Editor, items: Vec<CompletionPopupItem>) -> CompletionPopupAn
 fn labels(editor: &Editor) -> Vec<String> {
     let popup = editor.completion_popup().unwrap();
     popup.rows().map(|(_, row)| row.text().to_owned()).collect()
+}
+
+/// Where the selected row is.
+fn selected(editor: &Editor) -> Option<usize> {
+    let popup = editor.completion_popup().unwrap();
+    popup.rows().position(|(selected, _)| selected)
 }
 
 fn text(editor: &Editor) -> String {
@@ -59,6 +66,7 @@ fn an_answer_opens_the_popup_over_the_word_matched_and_a_stale_one_does_not() {
     let stale = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at: AskAt {
             offset: 3,
             ..editor.ask_at()
@@ -76,8 +84,34 @@ fn an_answer_opens_the_popup_over_the_word_matched_and_a_stale_one_does_not() {
         .open_completion_popup(answer(&editor, items))
         .unwrap();
     assert_eq!(labels(&editor), ["foo", "format"]);
-    assert!(!editor.completion_popup().unwrap().moved());
+    assert_eq!(
+        selected(&editor),
+        Some(0),
+        "the first is selected from the start"
+    );
     assert!(!format!("{:?}", editor.completion_popup().unwrap()).contains("foo"));
+}
+
+#[test]
+fn items_that_start_with_the_word_come_first_as_it_opens_and_narrows() {
+    // As Corfu's `corfu-move-to-front` `prefix` (ADR 0238), the server's order kept in each
+    // group.
+    let mut editor = editing("let x = pr", 10);
+    let items = vec![
+        item("xprint", None),
+        item("print_x", None),
+        item("sprint", None),
+        item("prax", None),
+    ];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    assert_eq!(labels(&editor), ["print_x", "prax", "xprint", "sprint"]);
+    let id = editor.window().buffer();
+    editor.apply_edits(id, &[edit(10..10, "i")]).unwrap();
+    editor.follow_completion_popup();
+    assert_eq!(labels(&editor), ["print_x", "xprint", "sprint"]);
+    assert_eq!(selected(&editor), Some(0));
 }
 
 #[test]
@@ -107,13 +141,48 @@ fn the_selection_wraps_and_moving_it_is_kept() {
         .open_completion_popup(answer(&editor, items))
         .unwrap();
     editor.completion_popup_move(-1);
-    let selected = |editor: &Editor| {
-        let popup = editor.completion_popup().unwrap();
-        popup.rows().position(|(selected, _)| selected)
-    };
     assert_eq!(selected(&editor), Some(2), "from the first to the last");
-    assert!(editor.completion_popup().unwrap().moved());
     editor.completion_popup_move(1);
+    assert_eq!(selected(&editor), Some(0));
+}
+
+#[test]
+fn a_sole_match_that_is_the_word_opens_nothing_but_an_open_popup_keeps_it() {
+    // Only the word as typed: nothing to complete, as `corfu-auto` opens nothing (ADR 0236).
+    let mut editor = editing("let x = print", 13);
+    let items = vec![item("print", None), item("format", None)];
+    assert_eq!(
+        editor.open_completion_popup(answer(&editor, items)),
+        Err(Some("Sole match"))
+    );
+    assert!(editor.completion_popup().is_none());
+    // With longer ones beside it, it opens, the exact one first and selected.
+    let items = vec![item("println", None), item("print", None)];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    assert_eq!(labels(&editor), ["print", "println"]);
+    assert_eq!(selected(&editor), Some(0));
+    // An answer while a popup is open, as an incomplete list's, keeps a sole exact match.
+    let items = vec![item("print", None)];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    assert_eq!(labels(&editor), ["print"]);
+    // Typing on to a sole exact match keeps the popup on it, as Corfu does.
+    let mut editor = editing("let x = prin", 12);
+    let items = vec![item("println", None), item("print", None)];
+    editor
+        .open_completion_popup(answer(&editor, items))
+        .unwrap();
+    assert_eq!(labels(&editor), ["println", "print"]);
+    let id = editor.window().buffer();
+    editor.apply_edits(id, &[edit(12..12, "t")]).unwrap();
+    editor.follow_completion_popup();
+    assert_eq!(labels(&editor), ["print", "println"], "the exact one first");
+    editor.apply_edits(id, &[edit(13..13, "ln")]).unwrap();
+    editor.follow_completion_popup();
+    assert_eq!(labels(&editor), ["println"]);
     assert_eq!(selected(&editor), Some(0));
 }
 

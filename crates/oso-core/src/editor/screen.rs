@@ -30,9 +30,12 @@ impl Editor {
             out.clear();
             return;
         };
-        // Not beneath a buffer float either, where keys go (ADR 0193).
+        // Not beneath a buffer float either, where keys go (ADR 0193). Or the completion
+        // popup's preview, drawn as a preedit is (ADR 0238).
         let selected = id == self.windows[self.selected].id() && self.prompts.is_empty();
-        let preedit = self.inline_preedit().filter(|_| selected);
+        let preedit = (self.inline_preedit())
+            .or_else(|| self.completion_preview())
+            .filter(|_| selected);
         window.screen_into(&buffer.display(), preedit, out);
     }
 

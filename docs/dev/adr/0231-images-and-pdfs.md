@@ -694,6 +694,93 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
   - e2e: a 32 × 16 JPEG, red left and blue right, held as the bytes `image`'s encoder makes of
     it (the helper's tests check that), with orientation 6 put in by the flow: it shows turned,
     16 × 32 with red on top; `i r` then `s 0`, and `i r` then `s r 0`, go back to 90.
+- **4c, animation:**
+  - Keys, as Emacs 32's `image-mode-map` has them: `RET` (`image-toggle-animation`), `f`, `b`
+    and `F` (`image-next-frame`, `image-previous-frame`, `image-goto-frame`), and `a +`, `a -`,
+    `a r`, `a 0` (`image-increase-speed`, `image-decrease-speed`, `image-reverse-speed`,
+    `image-reset-speed`). They are `Look`, as the view keys are. On a picture of one frame they
+    say "No image animation.", as Emacs does. `ImageChange` gains `Animate`, `Frame(i64)`,
+    `FrameNumber(i64)` and `Speed(ImageSpeed)`.
+  - As in Emacs, an animation opens still on its first frame. `RET` plays it once through
+    (`image-animate-loop` is nil) from the frame shown, or from the first if the last shows,
+    0.2 s after the key, and stops on the last frame, or the first backwards; `RET` again stops
+    it. `f` and `b` take a count and stop at the ends; `F` takes the number as a prefix argument,
+    or reads it in a prompt, "Show frame number: ".
+  - The animation is the buffer's, as Emacs keeps the frame on the image the buffer shows: every
+    window that shows the buffer shows the same frame, each decoded at its own size. Its
+    modeline says the frame after the mode, `Image[gif] [2/12]`, as Emacs's
+    `mode-line-process` does. An animation no window shows stops.
+  - Each frame shows for its delay over the speed's size, at least 10 ms, counted from when it
+    was asked for, or 10 ms after it showed if that is later, as Emacs takes the time a frame
+    took to load off its delay. How late the event loop takes each due frame adds up, the sum
+    cut by a tenth each frame; past 2 s it stops with Emacs's "Stopping animation; animation
+    possibly too big".
+  - A speed key says the speed as Emacs prints it ("Image speed is now 2", `0.5`, `-1`, and
+    `1.0` once halved), and starts a playing animation again from the frame shown.
+  - A choice that differs from Emacs: a frame whose delay is 0 shows for 100 ms. The `image`
+    crate gives 0 both for a GIF frame with no delay and for one that says 0; Emacs shows the
+    first for 100 ms and the second for 10 ms.
+  - The view helper keeps the last animation it decoded between requests: its bytes, its
+    decoder after the frame it gave last, and that frame at its own size. A request for the
+    next frame decodes that frame only; the same frame again, as a second window asks for it,
+    decodes nothing; an earlier one, as backwards play asks, starts the decoder again from the
+    first frame. It is used only for the same file, known by its device, inode, length and
+    modification time, and holds no more than one request may: the file within its limit, one
+    frame of a picture whose frames were counted within the animation limits. It lives in the
+    helper's process, so a helper killed or started again starts with none. The protocol does
+    not change. The module is `animation`, in `layers.txt` between `decode` and the decoders.
+  - A request for any other file, a probe too, lets go of the kept animation first, so the
+    helper never holds it and another file at once. The cost: two animations playing at once,
+    in two windows, take turns and start each other's decoder again, so each frame decodes
+    every frame before it, as before 4c.
+  - `state`'s `image` gives `frame`, from 1, `playing` and `speed`.
+  - e2e: an 8 × 8 GIF of three frames, red, green and blue, held as the bytes `image`'s encoder
+    makes of it (the helper's tests check that): it opens on frame 1, red, with `[1/3]` in the
+    modeline; `f` shows green, `F 3 RET` blue, `b` frame 2, `RET` plays to frame 3 and stops,
+    and `a +` says "Image speed is now 2".
+  - **Left to do next:** `image-animate-loop` (play forever), which Emacs sets only from its
+    menu; a key or a setting may come later. Decoding every frame once into oso, so that
+    backwards play and two animations at once cost no more than one played forwards, is 4d's
+    budget question. (Done in 4d-1, below.)
+- **4d, the budgets,** is two PRs: 4d-1 oso's decoded pixels, and 4d-2 the renderer's kept
+  textures.
+- **4d-1, decoded pixels:**
+  - Already built before 4d, as the Decision's Limits set them: the header's 16384 px and
+    100 megapixels, the 256 MiB file, the helper's 1 GiB of allocations and the kill past
+    1.5 GiB, 5 s a request, 64 MiB a reply, and an animation past 1000 frames or 512 MiB shown
+    still. Each says why in the view's line.
+  - oso keeps decoded pixels (`app/images/cache.rs`), keyed by the buffer, its revision, the box
+    a decode was asked to fit and the frame, since the helper's answer is the same for them.
+    One budget of 256 MiB counts every entry, those windows show now among them: a view's
+    picture and its entry share one `Arc`. Past it, entries no window drew in the last frame
+    leave first, least recently used first, then drawn ones; pixels past the budget alone are
+    not kept. A buffer gone, or loaded again, lets go of its entries.
+  - A view whose next request the cache can answer takes the pixels from it and asks the helper
+    nothing: a window shown again, a second window at the same size, and an animation played
+    again decode nothing.
+  - When `RET` plays an animation whose frames, at the size a seen window shows them, come to at
+    most 128 MiB (half the cache), each frame the cache lacks is asked for first to last, one at
+    a time, into the cache (`app/images/prefetch.rs`). One animation is decoded ahead at a time,
+    the others waiting their turn, so the helper's kept animation only goes forwards; backwards
+    play and two animations at once then read the cache. An answer with no pixels, or its buffer
+    gone or loaded again, stops it. Past 128 MiB an animation plays as in 4c.
+  - The pictures windows draw in one frame come to at most 256 MiB, counted in window order. A
+    window whose picture would pass it shows "Too many pictures are shown at once: this one waits
+    for room." until room frees. Browser snapshots keep ADR 0206's bounds; transcript images
+    join this budget in step 8.
+  - An animation stops when every seen window of its buffer has stopped, as after a frame that
+    timed out, rather than wait for a frame that will not come.
+  - Each put into the cache gives the pixels a version from one counter, and a view that shows
+    them gives that version to the renderer: the same pixels shown again keep it, so 4d-2's kept
+    textures are used again, and a picture's id never comes back with other pixels at a version
+    the renderer has seen.
+  - `state`'s `image` gains `cached`, how many of the buffer's pictures oso keeps decoded.
+  - Choices that differ from Emacs: Emacs's image cache lets an image go 300 s after it was
+    last shown (`image-cache-eviction-delay`); oso's keeps by bytes, with no timer. Emacs refuses
+    an image past 10 times the frame (`max-image-size` 10.0); oso's fixed header limits stand in
+    for it.
+  - e2e: the GIF flow checks that its three frames are kept after the first play, then plays
+    them again with `b RET`.
 
 ## Changes to accepted ADRs
 

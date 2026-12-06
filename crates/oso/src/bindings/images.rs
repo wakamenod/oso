@@ -1,4 +1,4 @@
-//! image-mode's own key bindings (ADR 0231, step 4b), in a keymap above the global one in an
+//! image-mode's own key bindings (ADR 0231, steps 4b and 4c), in a keymap above the global one in an
 //! image-mode buffer: Emacs's `image-mode-map` as `emacs -Q` has it, the motion and scrolling
 //! keys among them, as its remaps of the global commands give them. `S-SPC` is not here: oso
 //! reads a shifted space as a space (ADR 0033), so `DEL` scrolls back. A picture's file shown as
@@ -48,6 +48,14 @@ pub const IMAGE: &[(&str, &str)] = &[
     ("n", "image-next-file"),
     ("p", "image-previous-file"),
     ("C-c C-c", "image-toggle-display"),
+    ("RET", "image-toggle-animation"),
+    ("F", "image-goto-frame"),
+    ("f", "image-next-frame"),
+    ("b", "image-previous-frame"),
+    ("a +", "image-increase-speed"),
+    ("a -", "image-decrease-speed"),
+    ("a 0", "image-reset-speed"),
+    ("a r", "image-reverse-speed"),
     ("g", "revert-buffer"),
     ("q", "quit-window"),
 ];

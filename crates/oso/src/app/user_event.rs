@@ -131,14 +131,14 @@ pub enum UserEvent {
     ),
     /// The viewer has answers to take (ADR 0231).
     #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "the view helper has no client here")
+        not(target_os = "macos"),
+        expect(dead_code, reason = "no view helper starts here")
     )]
     Viewed,
     /// A picture's request never reached the view helper (ADR 0231).
     #[cfg_attr(
-        not(unix),
-        expect(dead_code, reason = "the view helper has no client here")
+        not(target_os = "macos"),
+        expect(dead_code, reason = "no view helper starts here")
     )]
     NotViewed(u64, images::NotAsked),
     /// The picture image-mode's `n` or `p` visits was found, or why none (ADR 0231).

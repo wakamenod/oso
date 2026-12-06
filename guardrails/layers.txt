@@ -155,10 +155,12 @@ crate
 
 [oso-view-helper]
 # The view helper (ADR 0231): `serve` runs its life, `decode` answers one request through the
-# decoders, which read what `file` and `sniff` give and give `picture`'s plain data.
+# decoders, which read what `file` and `sniff` give and give `picture`'s plain data. `animation`
+# keeps the last animation decoded between requests (step 4c).
 crate
 serve
 decode
+animation
 raster vector system
 file sniff picture
 

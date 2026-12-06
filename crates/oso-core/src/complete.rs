@@ -33,6 +33,7 @@ use job::{match_over, order_of};
 
 mod debug;
 mod folded;
+mod front;
 mod job;
 mod merge;
 pub(crate) mod path;

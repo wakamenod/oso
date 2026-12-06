@@ -10,7 +10,8 @@
 //! code line before takes one level more, as rustfmt lays out an expression over lines: a
 //! chain's calls sit together, one level past the line their chain starts on; an operand
 //! after `&&`, `+` or `|` sits with the one before it; and what follows a line of closers,
-//! such as `})` then `.await`, sits with the closers.
+//! such as `})` then `.await`, sits with the closers. A `| Pat` line of a `let`'s pattern, as
+//! in `if let A\n| B = x`, sits at the indentation of the line the `let` is on.
 
 mod lex;
 
@@ -171,6 +172,9 @@ pub(super) struct Rust {
     lines: u64,
     /// Where an operator line goes inside the brackets the line being read opens.
     operand: usize,
+    /// The indentation of the line a `let` is on whose pattern is still open, until its `=`
+    /// or `;`: where a line that starts with `| ` goes.
+    pattern: Option<usize>,
 }
 
 /// What lexing one line found.
@@ -240,6 +244,7 @@ impl Lexer for Rust {
             last_indent: 0,
             lines: 0,
             operand: 0,
+            pattern: None,
         }
     }
 
@@ -270,7 +275,9 @@ impl Lexer for Rust {
         if !text.trim_matches([' ', '\t', '\r']).is_empty() {
             self.last_indent = indent;
         }
-        let place = self.place(text.trim_start_matches([' ', '\t']).as_bytes());
+        let head = text.trim_start_matches([' ', '\t']).as_bytes();
+        let bar = self.bar(head).is_some();
+        let place = self.place(head);
         let continued = place.and_then(|place| self.continues(&place));
         let depth = self.depth();
         let in_string = matches!(self.inside, Inside::Str | Inside::Raw(_));
@@ -287,7 +294,7 @@ impl Lexer for Rust {
             }
             return;
         }
-        self.end_line(&tokens, indent, continued, depth);
+        self.end_line(&tokens, indent, continued, depth, bar);
     }
 
     fn answer(&self, head: &Head, _new: bool) -> Option<Answer> {
@@ -309,6 +316,9 @@ impl Lexer for Rust {
             let top = self.open.last();
             return Some(Answer::Column(top.map_or(0, |open| open.indent)));
         }
+        if let Some(column) = self.bar(head.text()) {
+            return Some(Answer::Column(column));
+        }
         let place = self.place(head.text())?;
         let column = match self.continues(&place) {
             Some((Start::Dot, previous)) => previous.chain,
@@ -326,6 +336,15 @@ impl Lexer for Rust {
 impl Rust {
     fn depth(&self) -> usize {
         self.open.len().saturating_add(self.deeper)
+    }
+
+    /// Where a line that starts with `text` goes if it is a `| Pat` line of an open `let`
+    /// pattern: the `let` line's indentation, as rustfmt writes `if let A\n| B = x`.
+    fn bar(&self, text: &[u8]) -> Option<usize> {
+        if self.inside != Inside::Code || self.deeper > 0 || !text.starts_with(b"| ") {
+            return None;
+        }
+        self.pattern
     }
 
     /// Where a line that starts with `text` is, or none inside a string or comment, or past
@@ -403,12 +422,24 @@ impl Rust {
         }
     }
 
-    fn end_line(&mut self, tokens: &Tokens, indent: usize, continued: Continued, depth: usize) {
+    /// Ends a line. A `| Pat` line of a `let` pattern, `bar`, lays out what follows as the
+    /// `let` line does, so that `&& ok` after `= x` goes one level past it.
+    fn end_line(
+        &mut self,
+        tokens: &Tokens,
+        indent: usize,
+        continued: Continued,
+        depth: usize,
+        bar: bool,
+    ) {
         self.lines = self.lines.wrapping_add(1);
         let Some(last) = tokens.last else {
             return;
         };
-        let (operand, chain, child) = self.layout(Some(tokens), indent, continued);
+        let (operand, chain, child) = match self.previous.filter(|_| bar) {
+            Some(previous) => (previous.operand, previous.chain, previous.child),
+            None => self.layout(Some(tokens), indent, continued),
+        };
         self.previous = Some(Previous {
             ends: last.ends(),
             closers: tokens.closers_only,

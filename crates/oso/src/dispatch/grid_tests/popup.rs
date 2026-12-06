@@ -1,6 +1,8 @@
 //! The completion popup at point in the text grid, and its snapshots (ADR 0138, step 9): under
 //! the word's start, its rows with their annotations, the selection moving and wrapping, typing
-//! narrowing it, and over the word's row where too few rows fit below.
+//! narrowing it, and over the word's row where too few rows fit below; a row not the first
+//! previewed in place of the word, put in by a key not the popup's own, dropped by `C-g`
+//! (ADR 0238).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU; these run on every OS with no
 //! window.
@@ -42,6 +44,7 @@ fn popped(text: &str, (rows, columns): (usize, usize), at: usize, labels: &[&str
     let answer = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,
@@ -112,4 +115,20 @@ fn the_popup_goes_over_the_word_where_too_few_rows_fit_below() {
     let text = "a\nb\nc\nd\nfo\n";
     let editor = popped(text, (8, 40), 10, &["foo", "format", "for_each", "fold"]);
     check_editor("popup_above", text.as_bytes(), editor, &["", "C-g"]);
+}
+
+#[test]
+fn a_previewed_row_goes_in_before_a_key_not_the_popups_own_and_c_g_drops_it() {
+    // The preview, then `x` puts the row in and types after it; two undos give back the word.
+    let text = "fn main() {\n    let x = fo\n}\n";
+    let editor = popped(text, (8, 50), 26, &["foo", "format"]);
+    let steps = ["C-n", "x", "C-z", "C-z"];
+    check_editor("popup_preview_commits", text.as_bytes(), editor, &steps);
+    let editor = popped(text, (8, 50), 26, &["foo", "format"]);
+    check_editor(
+        "popup_preview_quits",
+        text.as_bytes(),
+        editor,
+        &["C-n", "C-g"],
+    );
 }

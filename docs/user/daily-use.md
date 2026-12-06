@@ -338,10 +338,15 @@ each row `path:line: text` with a preview of its place; `RET` goes there. An age
 the list you have open, its rows and the preview's lines, but never opens one itself. A file outside any
 project that they lead to, such as the standard library's, joins the server until its buffer is
 killed. `C-M-i` completes the word before point in a popup under it, as Corfu does, and so does
-typing three letters of a word and pausing, or one of the server's characters such as `.`: typing
-narrows it, `C-n` and `C-p` move (from the last back to the first), `TAB` inserts, `RET`
-inserts once you have moved, and `C-g` or any other key closes it. An item that needs a `use`
-line adds it as it goes in; when that line is out of view, the echo area says which it is.
+typing three letters of a word and pausing, or one of the server's characters such as `.`. `C-M-i`
+first puts in what all the items start with, or the only item whole with no popup. Typing
+narrows it, the items that start with what you typed first, `C-n` and `C-p` move (from the last
+back to the first), `TAB` and `RET` insert the selected item, the first until you move, and
+`C-g` closes it. Off the first row, the word shows as the selected item would make it, with
+nothing changed yet; any other key puts that item in first and then does its work, so typing
+goes on after it, and `C-g` leaves the word as you typed it. No popup opens when the only item is the word you typed, so
+`RET` after it breaks the line. An item that needs a `use` line adds it as it goes in; when that
+line is out of view, the echo area says which it is.
 `C-c C-r` lists the server's code actions for the region, or for point, such as a fix for the
 error there or a refactoring, the one the server prefers selected; `RET` applies the one picked
 to the buffers it changes, each as one step to undo, and the echo area says what changed. One the

@@ -337,6 +337,7 @@ fn pop(editor: &mut Editor, labels: &[&str]) {
     let answer = CompletionPopupAnswer {
         serial: 1,
         incomplete: false,
+        invoked: false,
         at,
         revision: at.revision,
         items,
@@ -363,15 +364,18 @@ fn c_m_i_asks_for_completions_and_the_popup_s_keys_move_insert_and_close() {
         [ServerRequest::Complete(at)] => assert_eq!((at.buffer, at.offset), (id, 2)),
         other => panic!("{other:?}"),
     }
-    // Typing narrows; `RET` before a move closes it and breaks the line.
+    // Typing narrows, and `RET` inserts the first row at once, as `corfu-preselect` `valid`
+    // (ADR 0236); with the popup closed, `RET` breaks the line.
     pop(&mut editor, &["foo", "format"]);
     send(&mut d, &mut editor, "r RET");
     assert!(editor.completion_popup().is_none());
-    assert_eq!(text(&editor), "for\n");
-    // After a move, `RET` inserts.
+    assert_eq!(text(&editor), "format");
+    send(&mut d, &mut editor, "RET");
+    assert_eq!(text(&editor), "format\n");
+    // After a move, `RET` inserts the row moved to.
     pop(&mut editor, &["alpha", "beta"]);
     send(&mut d, &mut editor, "C-n RET");
-    assert_eq!(text(&editor), "for\nbeta");
+    assert_eq!(text(&editor), "format\nbeta");
     // `C-g` closes, and so does any other command, which then runs.
     pop(&mut editor, &["betamax"]);
     send(&mut d, &mut editor, "C-g");
@@ -379,7 +383,7 @@ fn c_m_i_asks_for_completions_and_the_popup_s_keys_move_insert_and_close() {
     pop(&mut editor, &["betamax"]);
     send(&mut d, &mut editor, "C-a");
     assert!(editor.completion_popup().is_none());
-    assert_eq!(cursor(&editor), 4, "C-a ran");
+    assert_eq!(cursor(&editor), 7, "C-a ran");
 }
 
 #[test]

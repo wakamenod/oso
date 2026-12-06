@@ -90,6 +90,23 @@ impl Editor {
         self.preedit.as_ref().filter(|_| self.isearch().is_none())
     }
 
+    /// What the window at `index` follows as drawn in its line, out of the editor while the
+    /// window is borrowed: the preedit, which the caller puts back, or else a copy of the
+    /// completion popup's preview (ADR 0238). Only in the selected window; no preedit in
+    /// isearch, whose line shows it.
+    pub(super) fn preedit_out(&mut self, index: usize) -> (Option<Preedit>, Option<Preedit>) {
+        if index != self.selected {
+            return (None, None);
+        }
+        let preview = (self.preedit.is_none())
+            .then(|| self.completion_preview().cloned())
+            .flatten();
+        let preedit = (self.isearch().is_none())
+            .then(|| self.preedit.take())
+            .flatten();
+        (preedit, preview)
+    }
+
     /// What an input method is composing, if anything (ADR 0069).
     pub fn preedit(&self) -> Option<&Preedit> {
         self.preedit.as_ref()
@@ -99,7 +116,13 @@ impl Editor {
     /// it, or in isearch on its line, where the view stays (ADR 0158). A preedit with no text
     /// is none. Returns whether the view moved.
     pub fn set_preedit(&mut self, preedit: Option<Preedit>) -> bool {
-        self.preedit = preedit.filter(|preedit| !preedit.text().is_empty());
+        let preedit = preedit.filter(|preedit| !preedit.text().is_empty());
+        // The person typing through an input method commits a completion's preview first, so
+        // that the composition goes on after it, as typed text does (ADR 0238).
+        if preedit.is_some() && self.preedit.is_none() {
+            self.commit_completion_preview();
+        }
+        self.preedit = preedit;
         if self.preedit.is_none() {
             self.preedit_withheld = false;
         }

@@ -961,9 +961,18 @@ impl Process {
 
     /// Whether it has exited.
     fn exited(&mut self) -> bool {
+        self.ended().is_some()
+    }
+
+    /// How it ended, once it has: its status, a signal among them, or only that it is gone
+    /// when it is not this process's child.
+    fn ended(&mut self) -> Option<String> {
         match &mut self.child {
-            Some(child) => matches!(child.try_wait(), Ok(Some(_))),
-            None => !process_exists(self.pid),
+            Some(child) => match child.try_wait() {
+                Ok(Some(status)) => Some(status.to_string()),
+                _ => None,
+            },
+            None => (!process_exists(self.pid)).then(|| "gone".to_owned()),
         }
     }
 
@@ -973,7 +982,9 @@ impl Process {
         let pid = self.pid;
         let started = Instant::now();
         loop {
-            assert!(!self.exited(), "the instance {pid} exited before listening");
+            if let Some(ended) = self.ended() {
+                panic!("the instance {pid} exited before listening: {ended}");
+            }
             assert!(
                 started.elapsed() < TIMEOUT,
                 "the instance did not listen within {TIMEOUT:?}"

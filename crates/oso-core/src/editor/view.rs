@@ -307,20 +307,17 @@ impl Editor {
     pub(super) fn follow_window(&mut self, index: usize) -> bool {
         self.sync_wrap(index);
         // The window is borrowed from the whole editor, so the preedit steps out.
-        let preedit = if index == self.selected && self.isearch.is_none() {
-            self.preedit.take()
-        } else {
-            None
-        };
+        let (preedit, preview) = self.preedit_out(index);
         let (window, buffer) = self.window_mut(index);
         let display = buffer.display();
         let before = window.scroll();
         // The cursor's row, then the rows in view once there, wrapped if provisional
         // (ADR 0103); a top they moved is found again, while the budget lasts.
         window.realize(&display, window.selections.primary().cursor, 0);
-        follow_in(window, &display, preedit.as_ref());
+        let shown = preedit.as_ref().or(preview.as_ref());
+        follow_in(window, &display, shown);
         while window.realize_view(&display) {
-            follow_in(window, &display, preedit.as_ref());
+            follow_in(window, &display, shown);
         }
         let moved = window.scroll() != before;
         if preedit.is_some() {

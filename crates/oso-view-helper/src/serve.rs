@@ -39,17 +39,25 @@ pub(crate) fn run() -> ExitCode {
         Ok(map) => map,
         Err(code) => return ExitCode::from(code),
     };
+    // The animation kept between requests: this process's alone, so a new helper starts clean.
+    let mut kept = None;
     while let Ok((request, fd)) = channel.receive_request() {
         let reply = match request {
             // A second mapping is a peer that does not follow the protocol.
             Request::Hello { .. } => return ExitCode::from(NO_MAPPING),
-            Request::Probe { id } => decode::probe(id, fd),
+            Request::Probe { id } => decode::probe(id, fd, &mut kept),
             Request::Decode {
                 id,
                 max_width,
                 max_height,
                 frame,
-            } => decode::decode(id, fd, (max_width, max_height, frame), map.bytes_mut()),
+            } => decode::decode(
+                id,
+                fd,
+                (max_width, max_height, frame),
+                map.bytes_mut(),
+                &mut kept,
+            ),
         };
         if channel.send_reply(&reply).is_err() {
             break;
