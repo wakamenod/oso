@@ -387,10 +387,10 @@ pub fn markdown_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, markdown::MARKDOWN).unwrap_or_default()
 }
 
-/// image-mode's own keymap, above the global one in an image-mode buffer, and a picture's file's
-/// shown as text (ADR 0231). Empty for a registry without their commands.
-pub fn image_keymaps(registry: &Registry) -> [Keymap; 2] {
-    [images::IMAGE, images::AS_TEXT]
+/// image-mode's own keymap, above the global one in an image-mode buffer, a picture's file's
+/// shown as text, and pdf-view-mode's (ADR 0231). Empty for a registry without their commands.
+pub fn image_keymaps(registry: &Registry) -> [Keymap; 3] {
+    [images::IMAGE, images::AS_TEXT, images::PDF]
         .map(|table| Keymap::from_table(registry, table).unwrap_or_default())
 }
 
@@ -655,7 +655,8 @@ mod tests {
     fn image_mode_s_keymap_binds_all_its_rows() {
         let registry = commands::registry();
         let keymaps = image_keymaps(&registry);
-        for (keymap, table) in keymaps.iter().zip([images::IMAGE, images::AS_TEXT]) {
+        let tables = [images::IMAGE, images::AS_TEXT, images::PDF];
+        for (keymap, table) in keymaps.iter().zip(tables) {
             for (keys, name) in table {
                 let keys: KeySequence = keys.parse().unwrap();
                 let Some(Binding::Command(id)) = keymap.lookup(&keys.0) else {

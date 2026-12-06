@@ -127,8 +127,8 @@ fn placed(rect: oso_core::frame::PixelRect, (width, height): (u32, u32)) -> Opti
 }
 
 /// Where a picture goes in `rect` as `shown` says: the part of it in view from its scroll,
-/// from the top left, and which point of the picture each corner of that part shows. None when
-/// none of it is in view.
+/// from the top left moved by its inset, and which point of the picture each corner of that
+/// part shows. None when none of it is in view.
 fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInstance> {
     #[expect(
         clippy::cast_precision_loss,
@@ -140,12 +140,18 @@ fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInsta
         shown.scroll.0 as f32,
         shown.scroll.1 as f32,
     );
-    if width <= 0.0 || height <= 0.0 || rect.width <= 0.0 || rect.height <= 0.0 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "an inset within a pane fits an f32's mantissa"
+    )]
+    let (inset_x, inset_y) = (shown.inset.0 as f32, shown.inset.1 as f32);
+    let (room_x, room_y) = (rect.width - inset_x, rect.height - inset_y);
+    if width <= 0.0 || height <= 0.0 || room_x <= 0.0 || room_y <= 0.0 {
         return None;
     }
     let (right, bottom) = (
-        (scroll_x + rect.width).min(width),
-        (scroll_y + rect.height).min(height),
+        (scroll_x + room_x).min(width),
+        (scroll_y + room_y).min(height),
     );
     if right <= scroll_x || bottom <= scroll_y {
         return None;
@@ -164,7 +170,12 @@ fn shown_in(rect: oso_core::frame::PixelRect, shown: Shown) -> Option<ImageInsta
         corner(x1, y1),
     ];
     Some(ImageInstance {
-        rect: [rect.x, rect.y, right - scroll_x, bottom - scroll_y],
+        rect: [
+            rect.x + inset_x,
+            rect.y + inset_y,
+            right - scroll_x,
+            bottom - scroll_y,
+        ],
         uv: [
             top_left.0,
             top_left.1,
@@ -205,6 +216,7 @@ mod tests {
             scroll,
             turns,
             flipped,
+            inset: (0, 0),
         }
     }
 
@@ -214,6 +226,31 @@ mod tests {
         width: 100.0,
         height: 50.0,
     };
+
+    #[test]
+    fn an_inset_moves_the_picture_and_cuts_it_at_the_pane_s_edges() {
+        let inset = Shown {
+            inset: (30, 5),
+            ..shown(40, 30, (0, 0), 0, false)
+        };
+        let drawn = shown_in(RECT, inset).unwrap();
+        assert_eq!(drawn.rect, [40.0, 25.0, 40.0, 30.0]);
+        let cut = Shown {
+            inset: (80, 30),
+            ..shown(40, 30, (0, 0), 0, false)
+        };
+        let drawn = shown_in(RECT, cut).unwrap();
+        assert_eq!(
+            drawn.rect,
+            [90.0, 50.0, 20.0, 20.0],
+            "cut at the right and the bottom"
+        );
+        let past = Shown {
+            inset: (100, 0),
+            ..shown(40, 30, (0, 0), 0, false)
+        };
+        assert!(shown_in(RECT, past).is_none(), "past the pane's right edge");
+    }
 
     #[test]
     fn a_picture_shown_upright_is_cut_at_the_pane_s_edges() {

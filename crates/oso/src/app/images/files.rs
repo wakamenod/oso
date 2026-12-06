@@ -32,7 +32,8 @@ pub(crate) struct Found {
 
 impl App {
     /// image-mode's requests since the last event, with the visits `n` and `p` asked for
-    /// started here: the rest change a window's view.
+    /// started here, and pdf-view-mode's made on its views (step 5b-2): the rest change a
+    /// window's view of a picture.
     pub(in crate::app) fn take_view_requests(&mut self) -> Vec<ImageRequest> {
         let mut rest = Vec::new();
         for request in self.editor.take_image_requests() {
@@ -40,6 +41,7 @@ impl App {
                 ImageChange::Visit(steps) => {
                     self.find_picture(request.window, request.buffer, steps);
                 }
+                ImageChange::Pdf(change) => self.change_pdf(request.window, request.buffer, change),
                 _ => rest.push(request),
             }
         }

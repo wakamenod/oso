@@ -1,19 +1,23 @@
-//! One window's view of one PDF buffer (ADR 0231, step 5b): which page it shows, what it asks of
-//! the view helper's PDF role next, the page or the line it shows, its modeline's `P3/12`, and
-//! the line that says why an answer gave no page.
+//! One window's view of one PDF buffer (ADR 0231, step 5b): which page it shows and how it fits
+//! it, what it asks of the view helper's PDF role next, the page or the line it shows, its
+//! modeline's `P3/12`, and the line that says why an answer gave no page.
 //!
 //! Must not depend on: the opener's thread, the viewer or the frame; a view only takes answers
 //! in and says what to ask.
 //!
-//! - It probes its file first, for its page count, then asks for its page fitted to the
-//!   window's text area in device pixels, up or down, as pdf-tools' `fit-page` with
-//!   `pdf-view-use-scaling` draws it. The helper keeps the page's shape within that box.
-//! - A window whose size changed asks again once it has kept its new size for a second, as
-//!   image-mode's views do.
+//! - It probes its file first, for its page count, then asks the size of the page it shows, then
+//!   the page drawn in the box its fit gives (`fit`): fitted to the window's text area in device
+//!   pixels at first, as pdf-tools' `fit-page` with `pdf-view-use-scaling` draws it.
+//! - A key that changed its page or fit asks at once. A window whose size changed asks again
+//!   once it has kept its new size for a second, as image-mode's views do; a scale set by `+`
+//!   or `-` does not follow the window.
+//! - Past the first or the last page, a key says so and changes nothing, as pdf-tools does.
+//! - The pages before and after the one shown are drawn ahead into the cache (`ahead`).
 
 use std::time::Instant;
 
 use oso_core::buffer::BufferId;
+use oso_core::editor::PdfChange;
 use oso_core::window::WindowId;
 use oso_render::{PaneImage, Shown};
 use oso_view::client::{Answer, Ask, Unavailable};
@@ -22,6 +26,15 @@ use oso_view::message::Refusal;
 
 use super::super::draw::ImageShows;
 use super::view::{REFIT_AFTER, VIEW_IDS};
+
+mod ahead;
+mod fit;
+
+pub(super) use ahead::Ahead;
+pub(super) use fit::Fit;
+
+/// The most page sizes a view keeps; past it they are read again.
+const MAX_SIZES: usize = 256;
 
 /// One window's view of one PDF buffer.
 pub(super) struct PdfView {
@@ -33,14 +46,18 @@ pub(super) struct PdfView {
     pub(super) revision: u64,
     /// How many pages the PDF has, once probed.
     pub(super) pages: Option<u32>,
-    /// Its first page's size in points, as it shows, once probed.
-    pub(super) first: Option<(u32, u32)>,
+    /// The sizes in points, as they show, of the pages read, by page.
+    sizes: Vec<(u32, (u32, u32))>,
     /// The page it shows, from 0.
     pub(super) page: u32,
+    /// How it fits its page.
+    pub(super) fit: Fit,
     /// A request is out and not answered yet.
     pub(super) waiting: bool,
     /// The box and page its picture was asked for, by which the cache keeps it.
     pub(super) asked: Option<((u32, u32), u32)>,
+    /// A key changed its page or fit: it asks at once, not once the window's size settled.
+    urgent: bool,
     /// The window's text area in device pixels, as last seen, and since when.
     area: ((u32, u32), Instant),
     pub(super) picture: Option<PaneImage>,
@@ -48,9 +65,12 @@ pub(super) struct PdfView {
     pub(super) stopped: Option<String>,
     /// Shown in the frame being made.
     pub(super) seen: bool,
+    /// The pages drawn ahead.
+    pub(super) ahead: Ahead,
 }
 
 impl PdfView {
+    /// A view whose requests use `slot`, and its drawing ahead `slot + 1`.
     pub(super) fn new(window: WindowId, buffer: BufferId, slot: u64, revision: u64) -> Self {
         Self {
             window,
@@ -58,33 +78,63 @@ impl PdfView {
             slot,
             revision,
             pages: None,
-            first: None,
+            sizes: Vec::new(),
             page: 0,
+            fit: Fit::Page,
             waiting: false,
             asked: None,
+            urgent: false,
             area: ((0, 0), Instant::now()),
             picture: None,
             stopped: None,
             seen: false,
+            ahead: Ahead::new(slot + 1),
         }
     }
 
-    /// What its window's modeline says after its mode: `P3/12`, once the pages are counted.
+    /// It started again for its file's new revision, keeping the page and the fit of `old`, as
+    /// pdf-tools keeps them on a revert; the page comes within the new count once probed.
+    pub(super) fn carrying(mut self, old: &Self) -> Self {
+        self.page = old.page;
+        self.fit = old.fit;
+        self
+    }
+
+    /// What its window's modeline says in place of a position: `P3/12`, once counted.
     pub(super) fn note(&self) -> String {
         self.pages
             .map(|pages| format!("P{}/{pages}", self.page + 1))
             .unwrap_or_default()
     }
 
-    /// What its window shows now: its page from the top left, at the size the helper drew it.
+    /// The size in points of `page`, as it shows, if read.
+    fn size(&self, page: u32) -> Option<(u32, u32)> {
+        self.sizes
+            .iter()
+            .find(|(each, _)| *each == page)
+            .map(|(_, size)| *size)
+    }
+
+    fn keep_size(&mut self, page: u32, size: (u32, u32)) {
+        if self.sizes.len() >= MAX_SIZES {
+            self.sizes.clear();
+        }
+        self.sizes.retain(|(each, _)| *each != page);
+        self.sizes.push((page, size));
+    }
+
+    /// What its window shows now: its page from the top, centred across where narrower than
+    /// the window's text area, at the size the helper drew it.
     pub(super) fn shows(&self) -> ImageShows {
         if let Some(picture) = &self.picture {
+            let size = (picture.width, picture.height);
             let shown = Shown {
                 width: picture.width,
                 height: picture.height,
                 scroll: (0, 0),
                 turns: 0,
                 flipped: false,
+                inset: fit::inset(size, self.area.0),
             };
             ImageShows::Picture(picture.clone(), shown)
         } else if let Some(line) = &self.stopped {
@@ -92,6 +142,47 @@ impl PdfView {
         } else {
             ImageShows::Line("Drawing the page…".into())
         }
+    }
+
+    /// Makes `change` to its page or fit, or says why not. Nothing changes before its pages are
+    /// counted.
+    pub(super) fn change(&mut self, change: PdfChange) -> Result<(), String> {
+        let Some(pages) = self.pages else {
+            return Ok(());
+        };
+        let last = pages.saturating_sub(1);
+        match change {
+            PdfChange::Next(steps) => {
+                let to = i64::from(self.page).saturating_add(steps);
+                if to > i64::from(last) {
+                    return Err("Last page".into());
+                }
+                self.page = u32::try_from(to).map_err(|_| "First page".to_owned())?;
+            }
+            PdfChange::First => self.page = 0,
+            PdfChange::Last => self.page = last,
+            PdfChange::Goto(number) => {
+                self.page = u32::try_from(number)
+                    .ok()
+                    .filter(|number| (1..=pages).contains(number))
+                    .ok_or_else(|| format!("No such page: {number}"))?
+                    - 1;
+            }
+            PdfChange::Zoom(factor) => {
+                let Some(size) = self.size(self.page) else {
+                    return Ok(());
+                };
+                let Some(scale) = fit::scale_in(self.fit, size, self.area.0) else {
+                    return Ok(());
+                };
+                self.fit = Fit::Scale(fit::zoomed(scale, size, factor)?);
+            }
+            PdfChange::Reset | PdfChange::FitPage => self.fit = Fit::Page,
+            PdfChange::FitWidth => self.fit = Fit::Width,
+            PdfChange::FitHeight => self.fit = Fit::Height,
+        }
+        self.urgent = true;
+        Ok(())
     }
 
     /// Takes in its answer; pixels become its page's picture at `version`, which the cache gave
@@ -106,9 +197,15 @@ impl PdfView {
                 ..
             } => {
                 self.pages = Some(frames);
-                self.first = Some((width, height));
+                self.keep_size(0, (width, height));
                 self.page = self.page.min(frames.saturating_sub(1));
             }
+            Answer::Page {
+                page,
+                width,
+                height,
+                ..
+            } => self.keep_size(page, (width, height)),
             Answer::Pixels {
                 width,
                 height,
@@ -140,30 +237,40 @@ impl PdfView {
             self.waiting = true;
             return Some(Ask::Probe);
         }
-        let settled = now.duration_since(self.area.1) >= REFIT_AFTER;
+        let Some(size) = self.size(self.page) else {
+            self.waiting = true;
+            return Some(Ask::Page { page: self.page });
+        };
+        let boxed = self.fit.boxed(Some(size), area)?;
+        let settled = self.urgent
+            || !self.fit.follows_window()
+            || now.duration_since(self.area.1) >= REFIT_AFTER;
         let wanted = match self.asked {
             None => true,
             // Another page is asked for at once, at the size that fits now.
-            Some((asked, page)) => page != self.page || (asked != area && settled),
+            Some((asked, page)) => page != self.page || (asked != boxed && settled),
         };
         if !wanted {
             return None;
         }
-        self.asked = Some((area, self.page));
+        self.asked = Some((boxed, self.page));
+        self.urgent = false;
         self.waiting = true;
         Some(Ask::Decode {
-            max_width: area.0,
-            max_height: area.1,
+            max_width: boxed.0,
+            max_height: boxed.1,
             frame: self.page,
         })
     }
 
     /// When it asks again to fit its window's new size, if it waits for that.
     pub(super) fn refit_at(&self) -> Option<Instant> {
+        let (asked, page) = self.asked?;
+        let boxed = self.fit.boxed(self.size(page), self.area.0);
         let refits = self.stopped.is_none()
-            && self
-                .asked
-                .is_some_and(|(asked, _)| asked != self.area.0 && self.area.0.0 > 0);
+            && self.fit.follows_window()
+            && self.area.0.0 > 0
+            && boxed.is_some_and(|boxed| boxed != asked);
         refits.then_some(self.area.1 + REFIT_AFTER)
     }
 }

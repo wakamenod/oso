@@ -2130,6 +2130,7 @@ pub oso_core::editor::ImageChange::FlipVertically
 pub oso_core::editor::ImageChange::Frame(i64)
 pub oso_core::editor::ImageChange::FrameNumber(i64)
 pub oso_core::editor::ImageChange::Initial
+pub oso_core::editor::ImageChange::Pdf(oso_core::editor::PdfChange)
 pub oso_core::editor::ImageChange::Scale(f64)
 pub oso_core::editor::ImageChange::Scroll(oso_core::editor::ImageScroll)
 pub oso_core::editor::ImageChange::Speed(oso_core::editor::ImageSpeed)
@@ -2687,6 +2688,24 @@ impl core::fmt::Debug for oso_core::editor::PageScroll
 pub fn oso_core::editor::PageScroll::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::PageScroll
 impl core::marker::StructuralPartialEq for oso_core::editor::PageScroll
+pub enum oso_core::editor::PdfChange
+pub oso_core::editor::PdfChange::First
+pub oso_core::editor::PdfChange::FitHeight
+pub oso_core::editor::PdfChange::FitPage
+pub oso_core::editor::PdfChange::FitWidth
+pub oso_core::editor::PdfChange::Goto(i64)
+pub oso_core::editor::PdfChange::Last
+pub oso_core::editor::PdfChange::Next(i64)
+pub oso_core::editor::PdfChange::Reset
+pub oso_core::editor::PdfChange::Zoom(f64)
+impl core::clone::Clone for oso_core::editor::PdfChange
+pub fn oso_core::editor::PdfChange::clone(&self) -> oso_core::editor::PdfChange
+impl core::cmp::PartialEq for oso_core::editor::PdfChange
+pub fn oso_core::editor::PdfChange::eq(&self, &oso_core::editor::PdfChange) -> bool
+impl core::fmt::Debug for oso_core::editor::PdfChange
+pub fn oso_core::editor::PdfChange::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::PdfChange
+impl core::marker::StructuralPartialEq for oso_core::editor::PdfChange
 pub enum oso_core::editor::Placed
 pub oso_core::editor::Placed::New(oso_core::window::WindowId)
 pub oso_core::editor::Placed::Reused

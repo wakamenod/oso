@@ -102,6 +102,7 @@ impl View {
             scroll: self.transform.clamped((info.width, info.height), area),
             turns: self.transform.turns,
             flipped: self.transform.flipped,
+            inset: (0, 0),
         })
     }
 

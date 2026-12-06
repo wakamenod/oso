@@ -902,6 +902,51 @@ viewer. Search stays step 6.
     e2e: a two-page PDF the flow makes opens read-only in pdf-view-mode; on macOS its first
     page draws at the size `state` gives, twice as wide as high, no pixel of the second page
     shows, and the modeline says `PDFView P1/2`.
+- **5b-2, the page keys, zoom, fits and drawing ahead:**
+  - **Keys**, pdf-tools' names: `n`, `p`, `<next>`, `<prior>`, `C-x ]` and `C-x [`
+    (`pdf-view-next-page-command`, `pdf-view-previous-page-command`, with a numeric argument);
+    `M-<`, `M->` (`pdf-view-first-page`, `pdf-view-last-page`); `M-g g` and `M-g M-g`
+    (`pdf-view-goto-page`, "Goto page: ", with its own history, or a numeric argument); `+`,
+    `=`, `-` (`pdf-view-enlarge`, `pdf-view-shrink`, by `pdf-view-resize-factor`, 1.1); `0`
+    (`pdf-view-scale-reset`); `W`, `H`, `P` (`pdf-view-fit-width-to-window`,
+    `-height-`, `-page-`); `g` and `q` as image-mode's. `Q` is left out: oso has no command
+    that kills the current buffer without asking which.
+  - Past the last or the first page a key says "Last page" or "First page" and changes
+    nothing; a page out of range says "No such page: 9", as pdf-tools does.
+  - `0` goes back to the first view, fit page, not to pdf-tools' default fit-width (the
+    author's coordinator's choice).
+  - The keys ask the host through image-mode's queue, as `ImageChange::Pdf(PdfChange)`, not a
+    queue of their own: `Editor` is at its size limit, and one queue keeps their order with
+    image-mode's.
+  - **Fits and zoom:** a view asks a page's size in points with `Ask::Page` before it draws
+    any page but the first, whose size the probe gives. Fit page asks the page drawn within
+    the text area, fit width within its width and `MAX_SIDE`, fit height within `MAX_SIDE` and
+    its height. A zoom sets a scale in device pixels a point, the scale its fit gives times or
+    over 1.1, not the picture still shown, which may be another fit's; a scale does not follow
+    the window's size. Below 0.1 a point, or past
+    `MAX_SIDE` or the mapping, the zoom says the page cannot be shown smaller or is as large
+    as it can be drawn.
+  - **Placement:** a page narrower than the text area is centred across it, from the top, as
+    pdf-tools' `pdf-view-center-in-window` does; a wider or taller one shows its top left
+    until 5c scrolls it. `oso_render::Shown` has an `inset`, the pixels from the pane's top
+    left to the picture; a picture's is none.
+  - **Drawing ahead:** once a view's page is drawn and no refit is due, it asks the next page,
+    then the previous one, at its fit, one at a time on a second slot of its own, into the
+    cache only; a page the cache holds is not asked, nor one the helper could not draw. `n`
+    and `p` then show a page from the cache with no request.
+  - **A revert** starts a view again on the same page, within the new count, and the same fit.
+  - **The modeline** of a picture's or a PDF's buffer says no line, column or encoding: a
+    PDF's page takes the position's place, `%% a.pdf  P3/12  PDFView`, as pdf-tools'
+    `mode-line-position` does, and a picture says `Image[gif] [2/12]`. Stock Emacs shows a
+    meaningless `All (1,0)` and a `=` there; neither says anything of a picture.
+  - Agents: `state`'s `pdf.fit` is `"page"`, `"width"`, `"height"` or `"scale"`.
+  - Tests: each command's request; a view's page steps and edges, goto, nothing before the
+    count, zoom from a fit and from a scale and its clamps, a zoom right after a fit, each fit's box asked at once, a
+    scale not following the window, a revert keeping page and fit, the centred inset, and the
+    pages drawn ahead, by box, once, skipped when cached or failed, and a scale's after its
+    size; the renderer's inset cut at the pane's edges. e2e: a three-page PDF of tall pages
+    the flow makes: its first page centred, `n`, `M->` and `n` saying "Last page", `M-<`,
+    `M-g g 2 RET`, `+` 10% wider, `W` as wide as the window, and `0` back to the first view.
 
 ## Changes to accepted ADRs
 

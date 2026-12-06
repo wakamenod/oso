@@ -185,12 +185,13 @@ impl Transform {
             ImageChange::Scroll(scroll) => self.scroll_by(scroll, size, room),
             // A visit changes no view: the host starts it before views are asked (`files`).
             // The host makes these elsewhere: a visit reads a directory, and an animation is
-            // its buffer's, not a window's.
+            // its buffer's, not a window's; a PDF's view makes its own (`pages`).
             ImageChange::Visit(_)
             | ImageChange::Animate
             | ImageChange::Frame(_)
             | ImageChange::FrameNumber(_)
-            | ImageChange::Speed(_) => {}
+            | ImageChange::Speed(_)
+            | ImageChange::Pdf(_) => {}
         }
         self.scroll = self.clamped(size, room.area);
         Ok(())
