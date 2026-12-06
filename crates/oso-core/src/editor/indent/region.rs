@@ -15,9 +15,9 @@ use std::ops::Range;
 
 use super::leads::{Lead, leads_of, read_cost};
 use super::{IndentError, MAX_COLUMN, indentation_bytes, reindenting};
-use crate::buffer::{BufferId, ContentId, EditError, Replacement};
+use crate::buffer::{BufferId, ContentId, EditError, Mode, Replacement};
 use crate::editor::Editor;
-use crate::indent::{Answer, Budget, LINE_LOOKBACK, Line, Settings, Style};
+use crate::indent::{self, Answer, Budget, LINE_LOOKBACK, Line, Settings, Style};
 use crate::rope::Rope;
 use crate::selection::{MarkActive, SelectionSet};
 use crate::window::WindowId;
@@ -64,6 +64,8 @@ pub(in crate::editor) struct RigidLayer {
 enum How {
     /// Each by the mode's rules.
     Rules(super::Rules),
+    /// By Org's `org-indent-region`, over the text as it changes (ADR 0228).
+    Org,
     /// Each to this column.
     Column(usize),
     /// Each by this many columns.
@@ -90,6 +92,9 @@ impl Editor {
     ) -> Result<(), IndentError> {
         let how = match column {
             Some(column) => How::Column(column.min(MAX_COLUMN)),
+            None if self.current().1.mode() == Mode::Org && !self.current().1.is_internal() => {
+                How::Org
+            }
             None => How::Rules(reindenting(self.current().1).ok_or(IndentError::NoRules)?),
         };
         self.change_regions(how, limit)
@@ -190,7 +195,7 @@ impl Editor {
             return Err(EditError::ReadOnly(reason).into());
         }
         let rope = buffer.text();
-        let rules = matches!(how, How::Rules(_));
+        let rules = matches!(how, How::Rules(_) | How::Org);
         let runs = region_runs(rope, set, rules);
         let lookback = if rules { LINE_LOOKBACK } else { 0 };
         if read_cost(rope, &runs).saturating_add(lookback) > REGION_LIMIT {
@@ -380,6 +385,33 @@ fn targets(
                     signed(stop) - signed(least)
                 });
                 columns.extend(run.iter().map(|lead| by(lead, shift)));
+            }
+            Ok(columns)
+        }
+        How::Org => {
+            let mut budget = Budget::with_limit(REGION_LIMIT);
+            let mut columns = Vec::with_capacity(leads.len());
+            for bound in bounds {
+                let run = &leads[bound.clone()];
+                let (Some(first), Some(last)) = (run.first(), run.last()) else {
+                    continue;
+                };
+                let end = if last.row + 1 < rope.line_count() {
+                    rope.line_start(last.row + 1)
+                } else {
+                    rope.len()
+                };
+                let changed = indent::org_region(rope, first.start..end, &mut budget)
+                    .ok_or(IndentError::TooLarge)?;
+                let mut changed = changed.into_iter().peekable();
+                for lead in run {
+                    while changed.next_if(|&(row, _)| row < lead.row).is_some() {}
+                    columns.push(
+                        changed
+                            .next_if(|&(row, _)| row == lead.row)
+                            .map(|(_, column)| column),
+                    );
+                }
             }
             Ok(columns)
         }

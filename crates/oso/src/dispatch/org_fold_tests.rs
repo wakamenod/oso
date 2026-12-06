@@ -88,7 +88,8 @@ fn tab_on_a_drawer_toggles_it_and_in_body_text_indents() {
     assert!(folds(&editor).is_empty());
     let (mut d, mut editor) = on(TEXT, at("body"));
     send(&mut d, &mut editor, "TAB");
-    assert_ne!(text(&editor), TEXT, "TAB indents off a heading");
+    // Off a heading `TAB` indents as `org-indent-line`: `body` is already at its column.
+    assert_eq!(text(&editor), TEXT);
     assert!(folds(&editor).is_empty());
 }
 
@@ -151,7 +152,9 @@ fn tab_on_a_list_item_cycles_it_while_it_follows_itself() {
     assert_eq!(echo(&editor), "EMPTY ENTRY");
     let (mut d, mut editor) = on(LIST, LIST.find("body").unwrap());
     send(&mut d, &mut editor, "TAB");
-    assert_ne!(text(&editor), LIST, "TAB indents off an item's line");
+    // Off an item's line `TAB` indents as `org-indent-line`: `body a` is already at the
+    // item's text column.
+    assert_eq!(text(&editor), LIST);
     assert!(folds(&editor).is_empty());
 }
 

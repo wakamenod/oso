@@ -15,6 +15,7 @@ use std::ops::Range;
 
 use crate::rope::Rope;
 
+pub(crate) mod element;
 mod line;
 mod list;
 mod markup;

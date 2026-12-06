@@ -114,6 +114,13 @@ fn reindenting(buffer: &Buffer) -> Option<Rules> {
     buffer.mode().indent_rules().filter(|_| language)
 }
 
+/// Org's rules, for `TAB` in an Org buffer of the person's (ADR 0228): `org-indent-line`'s
+/// column. Not [`reindenting`]'s, as Org neither reindents a typed closer's line nor a saved
+/// buffer, and `indent-region` takes its own pass ([`crate::indent::org_region`]).
+fn org_rules(buffer: &Buffer) -> Option<Rules> {
+    (buffer.mode() == Mode::Org && !buffer.is_internal()).then_some(indent::org as Rules)
+}
+
 /// What tells, in a buffer in `mode`, a line that `RET` reindents as it leaves it: in Ruby, one
 /// that starts with `end` or a middle word such as `else`, in Bash with `fi`, `done`, `esac`,
 /// a middle word such as `then` or `;;` (ADR 0215), as Emacs's `electric-indent-mode`
@@ -147,12 +154,13 @@ impl Editor {
     /// `TAB` (`indent-for-tab-command`): in a mode [`reindenting`] names, reindents the line of
     /// every cursor of the selected window, each once, as one edit; on a line reindented, a
     /// cursor inside the indentation goes to its end, and one in the text keeps its place in
-    /// it. A line already right does not change. In Markdown it cycles each line through the
+    /// it. A line already right does not change. In Org, by `org-indent-line`'s rule (ADR 0228),
+    /// which Org's `TAB` runs where it neither cycles nor moves anything. In Markdown it cycles each line through the
     /// columns its list gives it, and in YAML through the levels the line before allows. In
     /// Fundamental mode and internal buffers it runs [`Editor::tab_to_tab_stop`].
     pub fn indent_for_tab(&mut self) -> Result<(), EditError> {
         let (window, buffer) = self.current();
-        let Some(rules) = reindenting(buffer) else {
+        let Some(rules) = reindenting(buffer).or_else(|| org_rules(buffer)) else {
             if buffer.mode() == Mode::Markdown && !buffer.is_internal() {
                 return self.markdown_tab();
             }

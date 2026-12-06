@@ -349,7 +349,7 @@ fn set_ends(items: &mut [ListItem], ends: &[(usize, usize)], down: usize) {
 
 /// The lines of a section of a rope, copied out once, by the offsets they start at in the
 /// rope: each line costs a search of the starts and no copy.
-struct Lines {
+pub(super) struct Lines {
     /// The section's text.
     text: String,
     /// Where it starts in the rope.
@@ -360,7 +360,7 @@ struct Lines {
 }
 
 impl Lines {
-    fn new(rope: &Rope, section: std::ops::Range<usize>) -> Self {
+    pub(super) fn new(rope: &Rope, section: std::ops::Range<usize>) -> Self {
         let text: String = rope.chunks_in_range(section.clone()).collect();
         let mut starts = vec![0];
         starts.extend(
@@ -376,8 +376,13 @@ impl Lines {
         }
     }
 
+    /// Where the section starts.
+    pub(super) fn base(&self) -> usize {
+        self.base
+    }
+
     /// The end of the section.
-    fn end(&self) -> usize {
+    pub(super) fn end(&self) -> usize {
         self.base + self.text.len()
     }
 
@@ -395,30 +400,30 @@ impl Lines {
             .map_or(self.text.len(), |&next| next - 1)
     }
 
-    fn start_of(&self, offset: usize) -> usize {
+    pub(super) fn start_of(&self, offset: usize) -> usize {
         self.base + self.starts[self.row(offset)]
     }
 
     /// The end of the line at `start`, before its line break, in the rope.
-    fn line_end(&self, start: usize) -> usize {
+    pub(super) fn line_end(&self, start: usize) -> usize {
         self.base + self.row_end(self.row(start))
     }
 
     /// The text of the line at `start`, without its line break.
-    fn text(&self, start: usize) -> &str {
+    pub(super) fn text(&self, start: usize) -> &str {
         let row = self.row(start);
         &self.text[self.starts[row]..self.row_end(row)]
     }
 
     /// The start of the line after the one at `start`, or the end of the section.
-    fn next(&self, start: usize) -> usize {
+    pub(super) fn next(&self, start: usize) -> usize {
         self.starts
             .get(self.row(start) + 1)
             .map_or(self.end(), |&next| self.base + next)
     }
 
     /// The start of the line before the one at `start`, or the first line's.
-    fn previous(&self, start: usize) -> usize {
+    pub(super) fn previous(&self, start: usize) -> usize {
         self.base + self.starts[self.row(start).saturating_sub(1)]
     }
 
@@ -428,7 +433,7 @@ impl Lines {
 
     /// Whether the line at `start` is blank and so is the next, each with its line break:
     /// two blank lines end every list.
-    fn ends_list(&self, start: usize) -> bool {
+    pub(super) fn ends_list(&self, start: usize) -> bool {
         let second = self.next(start);
         let ends_line = |start: usize| self.line_end(start) < self.end();
         is_blank(self.text(start))
@@ -441,7 +446,7 @@ impl Lines {
     /// From `at`, back over white space, then to the start of the line after: where a list
     /// that ends at `at` ends, no further than `limit`. The section's first line is a heading
     /// or the text's start, so the white space never runs out of it.
-    fn end_before_blank(&self, at: usize, limit: usize) -> usize {
+    pub(super) fn end_before_blank(&self, at: usize, limit: usize) -> usize {
         let bytes = self.text.as_bytes();
         let mut end = at.min(self.end()) - self.base;
         while end > 0 && matches!(bytes[end - 1], b' ' | b'\t' | b'\n' | b'\r') {
@@ -499,7 +504,7 @@ impl Lines {
 }
 
 /// The column the text of `line` starts at.
-fn indentation(line: &str) -> usize {
+pub(super) fn indentation(line: &str) -> usize {
     let mut column = 0;
     for byte in line.bytes() {
         match byte {
@@ -512,17 +517,17 @@ fn indentation(line: &str) -> usize {
 }
 
 /// `line` without the spaces and tabs it starts with, and how many there were.
-fn unindented(line: &str) -> (&str, usize) {
+pub(super) fn unindented(line: &str) -> (&str, usize) {
     let rest = line.trim_start_matches([' ', '\t']);
     (rest, line.len() - rest.len())
 }
 
-fn is_blank(line: &str) -> bool {
+pub(super) fn is_blank(line: &str) -> bool {
     line.bytes().all(|byte| byte == b' ' || byte == b'\t')
 }
 
 /// Whether `line` starts with a bullet, as Org's `org-item-re` matches.
-fn is_item(line: &str) -> bool {
+pub(super) fn is_item(line: &str) -> bool {
     let (rest, indent) = unindented(line);
     let bytes = rest.as_bytes();
     let bullet = match bytes.first() {
@@ -544,7 +549,7 @@ fn is_item(line: &str) -> bool {
 }
 
 /// Whether `line` looks like a drawer's first or last line, `:NAME:` alone.
-fn is_drawer(line: &str) -> bool {
+pub(super) fn is_drawer(line: &str) -> bool {
     let (rest, _) = unindented(line);
     let Some(rest) = rest.strip_prefix(':') else {
         return false;
@@ -556,7 +561,7 @@ fn is_drawer(line: &str) -> bool {
 }
 
 /// Whether `line` starts as a drawer's `:END:` line, in any case.
-fn is_drawer_end(line: &str) -> bool {
+pub(super) fn is_drawer_end(line: &str) -> bool {
     let (rest, _) = unindented(line);
     rest.get(..5)
         .is_some_and(|head| head.eq_ignore_ascii_case(":end:"))
