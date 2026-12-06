@@ -14,6 +14,8 @@ data to text, folding, virtual text and generated buffers. If M1 assumes
 
 - **Transform pipeline in `oso-core`:**
   - buffer → FoldMap → InlayMap → TabMap → WrapMap → BlockMap → display rows
+    (amended by [ADR 0244](0244-org-concealment.md): concealment is in the fold layer, above
+    the TabMap; an InlayMap stays for inserted text)
   - O(log n) mapping in both directions using summarized trees, as in Zed
 - **Decorations are position-based layers owned by producers:** syntax,
   search, diagnostics, modes and selections.

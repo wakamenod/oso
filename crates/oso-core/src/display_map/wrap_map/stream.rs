@@ -87,8 +87,11 @@ impl<'a> RowStream<'a> {
         if len > width + 2 {
             return None;
         }
-        // A fold's placeholder stands for bytes it does not count (ADR 0229).
-        if self.display.folds_in(start..end).next().is_some() {
+        // A fold's placeholder stands for bytes it does not count (ADR 0229), and a conceal
+        // shows none of its own (ADR 0244).
+        if self.display.folds_in(start..end).next().is_some()
+            || self.display.conceals_meet(start..end)
+        {
             return None;
         }
         let tab_width = self.display.tab_width().get() as usize;

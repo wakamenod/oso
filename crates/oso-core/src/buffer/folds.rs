@@ -63,6 +63,13 @@ impl Buffer {
         self.display.set_glyphs(&text, on);
     }
 
+    /// Conceals `hidden` on buffer lines `lines` instead of what they concealed (ADR 0244);
+    /// see `DisplayMap::conceal`. The editor brings the windows along
+    /// ([`Editor::conceal`](crate::editor::Editor)).
+    pub(crate) fn conceal(&mut self, lines: Range<usize>, hidden: &[Range<usize>]) -> bool {
+        self.display.conceal(lines, hidden)
+    }
+
     /// Shows the outermost folds that meet `range`; see [`DisplayMap::unfold`].
     ///
     /// [`DisplayMap::unfold`]: crate::display_map::DisplayMap::unfold

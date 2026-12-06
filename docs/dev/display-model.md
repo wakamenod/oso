@@ -17,9 +17,10 @@ record is [ADR 0006](adr/0006-display-model.md).
 
 ```
 Buffer (rope, file content)
-  ↓ InlayMap    insert or replace text for display only (inlay hints, link descriptions)
+  ↓ InlayMap    insert text for display only (inlay hints); not built
   ↓ TabMap      expand tabs to cell columns
-  ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line
+  ↓ FoldMap     hide ranges and show a placeholder (" ▼") on a joined display line, and
+                conceal ranges inside a line, shown as nothing (Org's markup, ADR 0244)
   ↓ WrapMap     soft wrap at the window width (off by default)
   ↓ BlockMap    insert blocks between rows, possibly taller than one row
 Display rows
@@ -121,12 +122,20 @@ M1-4 built only what the viewer needs (`oso_core::display_map`):
   `DisplaySnapshot::fold_revision`, which the renderer's row cache keys on too. The renderer
   draws placeholder clusters in `Face::FoldPlaceholder`, with no highlight or style of the
   buffer's.
-- InlayMap will go below the TabMap; its items then mirror InlayMap chunks, and a display
-  point then differs from a TabMap point. The WrapMap goes above the FoldMap, in the window,
-  since its rows depend on the window's width ([ADR 0100](adr/0100-soft-wrap.md)); whose the
-  BlockMap is will be decided when it comes. Org mode builds the InlayMap in
-  [ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)'s step 12; it may get an ADR
-  of its own.
+- **Conceals** ([ADR 0244](adr/0244-org-concealment.md)): ranges inside one buffer line that
+  show nothing, in the buffer's `DisplayMap` beside its folds, a `SumTree` of gaps and
+  conceals. The fold layer reads them as runs with no placeholder: they join no lines, and a
+  tab after one goes to the next stop of the display column, as after a fold. They are no
+  folds to the rest: `fold`, `unfold`, `folds_in`, `is_folded` and `hidden_run` see none, and
+  copy, search and every reader of the text see it as typed. A mode derives them from the
+  text: `Editor::conceal` sets a span of lines' conceals anew and takes the windows along as a
+  fold does; an edit drops those whose text it changes, text inserted at a conceal's edge
+  showing.
+- An InlayMap, for text that is no buffer's such as inlay hints, will go below the TabMap; its
+  items then mirror InlayMap chunks, and a display point then differs from a TabMap point. The
+  WrapMap goes above the FoldMap, in the window, since its rows depend on the window's width
+  ([ADR 0100](adr/0100-soft-wrap.md)); whose the BlockMap is will be decided when it comes.
+  Concealment needs no InlayMap (ADR 0244).
 
 ## Cell grid
 
@@ -252,8 +261,8 @@ one layer:
   point**. The git status buffer does without one: its mode's keymap sends the
   cursors' lines, and the host's table says what each line is
   ([ADR 0127](adr/0127-source-control-and-github.md)).
-- Replace-style decorations (concealment, link descriptions) feed the
-  InlayMap. In Org, what is concealed shows as typed on every line that holds a cursor, and a
+- Concealment (Org's markup, a link's brackets and target) goes in the fold layer as conceals
+  (ADR 0244). In Org, what is concealed shows as typed on every line that holds a cursor, and a
   link's target shows in the echo area while point is on it
   ([ADR 0228](adr/0228-org-mode-showing-org-files-and-tangling.md)).
 - A same-width replacement draws another character in a cell and changes no layout, as Org's

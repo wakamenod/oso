@@ -1,6 +1,7 @@
-//! Tests that a snapshot with folds gives the points, offsets, widths and clusters of display
-//! lines that a plain model gives: one that walks the text a character at a time, putting
-//! each run of hidden text's placeholder in its place (ADR 0229, 1).
+//! Tests that a snapshot with folds and conceals gives the points, offsets, widths and clusters
+//! of display lines that a plain model gives: one that walks the text a character at a time,
+//! putting each run of hidden text's placeholder in its place (ADR 0229, 1), a conceal's being
+//! empty (ADR 0244).
 //!
 //! Must not depend on: the editor or a window.
 
@@ -33,7 +34,7 @@ struct Model {
 }
 
 /// The runs of hidden text: the outermost folds, those that touch joined, with the first
-/// one's placeholder.
+/// one's placeholder; and what of each conceal no fold hides, with an empty one.
 fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
     let mut runs: Vec<(Range<usize>, String)> = Vec::new();
     for fold in snapshot.folds_in(0..len) {
@@ -42,6 +43,24 @@ fn runs(snapshot: &DisplaySnapshot, len: usize) -> Vec<(Range<usize>, String)> {
             _ => runs.push((fold.range, fold.placeholder.to_owned())),
         }
     }
+    let folds = runs.clone();
+    for conceal in snapshot.conceals.from(0) {
+        let mut at = conceal.start;
+        let start = conceal.start;
+        for (fold, _) in folds
+            .iter()
+            .filter(|(fold, _)| fold.end > start && fold.start < conceal.end)
+        {
+            if fold.start > at {
+                runs.push((at..fold.start, String::new()));
+            }
+            at = fold.end;
+        }
+        if at < conceal.end {
+            runs.push((at..conceal.end, String::new()));
+        }
+    }
+    runs.sort_by_key(|(range, _)| range.start);
     runs
 }
 
@@ -163,8 +182,11 @@ fn drawn(
     for cluster in snapshot.clusters(from) {
         let placeholder = cluster.kind == CellKind::Placeholder;
         let offsets = if placeholder {
-            let on_run = |(range, _): &&(Range<usize>, String)| {
-                range.start <= cluster.offset && cluster.offset <= range.end
+            // A run with an empty placeholder, a conceal's among them, draws nothing.
+            let on_run = |(range, placeholder): &&(Range<usize>, String)| {
+                !placeholder.is_empty()
+                    && range.start <= cluster.offset
+                    && cluster.offset <= range.end
             };
             let range = runs.iter().find(on_run).unwrap().0.clone();
             let first = cells
@@ -320,8 +342,108 @@ fn a_fold_to_the_end_of_the_buffer() {
     check(text, &snapshot).unwrap();
 }
 
+/// A buffer with `conceals`, set line by line.
+fn concealed(text: &str, conceals: &[Range<usize>]) -> DisplaySnapshot {
+    let rope = Rope::from(text);
+    let mut map = DisplayMap::new(&rope, TabWidth::default());
+    map.conceal(0..rope.line_count(), conceals);
+    map.snapshot()
+}
+
+#[test]
+fn conceals_show_nothing_and_a_tab_after_one_goes_to_the_next_stop_of_what_shows() {
+    // `*b*` shows `b`; the tab after it goes from column 3 to 8, not from 5.
+    let text = "a *b*\tc\n*d*";
+    let snapshot = concealed(text, &[2..3, 4..5, 8..9, 10..11]);
+    assert_eq!(snapshot.row_count(), 2);
+    let row = |line| -> String {
+        snapshot
+            .clusters(DisplayPoint::new(line, 0))
+            .map(|cluster| cluster.text)
+            .collect()
+    };
+    assert_eq!(row(0), "a b\tc");
+    assert_eq!(row(1), "d");
+    assert_eq!(snapshot.offset_to_display_point(3), DisplayPoint::new(0, 2));
+    assert_eq!(snapshot.offset_to_display_point(5), DisplayPoint::new(0, 3));
+    assert_eq!(snapshot.offset_to_display_point(6), DisplayPoint::new(0, 8));
+    assert_eq!(snapshot.row_cells(0), 9);
+    assert_eq!(snapshot.row_cells(1), 1);
+    // Copy and every reader of the text still see what is typed.
+    assert_eq!(snapshot.text_in(0..text.len()).collect::<String>(), text);
+    assert!(!snapshot.is_folded(2));
+    assert_eq!(snapshot.hidden_run(2, false), None);
+    check(text, &snapshot).unwrap();
+}
+
+#[test]
+fn a_conceal_beside_a_fold_and_one_a_fold_cuts() {
+    let text = "* *A* [[x]]\nbody\n* B\n";
+    let rope = Rope::from(text);
+    let mut map = DisplayMap::new(&rope, TabWidth::default());
+    map.conceal(0..3, &[2..3, 4..5, 6..8, 9..11]);
+    map.fold(11..16, " ▼");
+    let snapshot = map.snapshot();
+    let row: String = snapshot
+        .clusters(DisplayPoint::new(0, 0))
+        .map(|cluster| cluster.text)
+        .collect();
+    assert_eq!(row, "* A x ▼");
+    check(text, &snapshot).unwrap();
+    // A fold over part of a conceal.
+    let mut map = DisplayMap::new(&rope, TabWidth::default());
+    let over = 1..9;
+    map.conceal(0..1, std::slice::from_ref(&over));
+    map.fold(4..6, "…");
+    check(text, &map.snapshot()).unwrap();
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn answers_as_the_model_with_conceals(
+        text in "[ab\t\n日]{0,30}",
+        ops in prop::collection::vec(
+            (
+                0..3usize,
+                any::<usize>(),
+                any::<usize>(),
+                0..4usize,
+                prop::collection::vec((any::<usize>(), any::<usize>()), 0..4),
+            ),
+            0..8,
+        ),
+    ) {
+        let rope = Rope::from(text.as_str());
+        let mut map = DisplayMap::new(&rope, TabWidth::new(4));
+        let bounds: Vec<usize> = text.char_indices().map(|(at, _)| at).chain([text.len()]).collect();
+        let lines = rope.line_count();
+        for (op, a, b, placeholder, hidden) in ops {
+            let (a, b) = (bounds[a % bounds.len()], bounds[b % bounds.len()]);
+            let range = a.min(b)..a.max(b);
+            match op {
+                0 => {
+                    map.fold(range, ["…", " ▼", "日x", ""][placeholder]);
+                }
+                1 => {
+                    map.unfold(range);
+                }
+                _ => {
+                    let first = a % lines;
+                    let hidden: Vec<Range<usize>> = hidden
+                        .into_iter()
+                        .map(|(x, y)| {
+                            let (x, y) = (bounds[x % bounds.len()], bounds[y % bounds.len()]);
+                            x.min(y)..x.max(y)
+                        })
+                        .collect();
+                    map.conceal(first..first + 1 + placeholder % 2, &hidden);
+                }
+            }
+        }
+        check(&text, &map.snapshot())?;
+    }
 
     #[test]
     fn answers_as_the_model(
