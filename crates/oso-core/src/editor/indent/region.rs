@@ -11,6 +11,7 @@
 //! empty region has none. Overlapping regions' lines count once. What the regions cover is checked
 //! against [`REGION_LIMIT`] before anything is read line by line.
 
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 use super::leads::{Lead, leads_of, read_cost};
@@ -79,7 +80,9 @@ impl Editor {
     /// `indent-region` (`C-M-\`): reindents every line of each cursor's region, shown or not,
     /// by the buffer's mode's rules, or with `column` puts each at that column, at most
     /// [`MAX_COLUMN`](crate::indent::MAX_COLUMN). A line of only spaces and tabs becomes empty. Each
-    /// line changed is one replacement in one edit, which inserts at most `limit` bytes.
+    /// line changed is one replacement in one edit, which inserts at most `limit` bytes. In Org,
+    /// as `org-indent-region`, it also moves the lines outside the region that move with it,
+    /// and indents the code of the src blocks it reaches by their language (ADR 0242).
     ///
     /// # Errors
     ///
@@ -213,7 +216,7 @@ impl Editor {
             leads.append(&mut read);
             bounds.push(first..leads.len());
         }
-        let columns = targets(rope, settings, how, &leads, &bounds)?;
+        let columns = targets(rope, settings, how, &mut leads, &bounds)?;
         let made = Indentations::new(&leads, columns, settings, limit)?;
         // In Org, then the code of each src block the regions reach, by its language (ADR 0242).
         let src = match how {
@@ -408,14 +411,19 @@ pub(super) fn push_indentation(texts: &mut String, settings: Settings, column: u
 /// The column each of `leads`, the regions' lines in order, goes to as `how` says, or none for
 /// a line left as it is; `bounds` are the leads of each run. A blank line's column does not
 /// count: it is emptied, unless the rules keep it, as inside a string. All the runs share one
-/// pass of the rules and one budget, and a pass that runs out of it changes nothing.
+/// pass of the rules and one budget, and a pass that runs out of it changes nothing. Org's
+/// adds to `leads` the lines it moves outside the regions ([`org_targets`]).
 fn targets(
     rope: &Rope,
     settings: Settings,
     how: How,
-    leads: &[Lead],
+    leads: &mut Vec<Lead>,
     bounds: &[Range<usize>],
 ) -> Result<Vec<Option<usize>>, IndentError> {
+    if matches!(how, How::Org) {
+        return org_targets(rope, settings, leads, bounds);
+    }
+    let leads = &*leads;
     let by = |lead: &Lead, shift: isize| {
         let column = lead.column.saturating_add_signed(shift);
         // Never past the deepest column the rules answer, unless the line is there already.
@@ -445,33 +453,8 @@ fn targets(
             }
             Ok(columns)
         }
-        How::Org => {
-            let mut budget = Budget::with_limit(REGION_LIMIT);
-            let mut columns = Vec::with_capacity(leads.len());
-            for bound in bounds {
-                let run = &leads[bound.clone()];
-                let (Some(first), Some(last)) = (run.first(), run.last()) else {
-                    continue;
-                };
-                let end = if last.row + 1 < rope.line_count() {
-                    rope.line_start(last.row + 1)
-                } else {
-                    rope.len()
-                };
-                let changed = indent::org_region(rope, first.start..end, &mut budget)
-                    .ok_or(IndentError::TooLarge)?;
-                let mut changed = changed.into_iter().peekable();
-                for lead in run {
-                    while changed.next_if(|&(row, _)| row < lead.row).is_some() {}
-                    columns.push(
-                        changed
-                            .next_if(|&(row, _)| row == lead.row)
-                            .map(|(_, column)| column),
-                    );
-                }
-            }
-            Ok(columns)
-        }
+        // Taken by `org_targets` above.
+        How::Org => Ok(Vec::new()),
         How::Rules(rules) => {
             // Blank lines are asked too, so that the pass reads on from each line to the next.
             let lines: Vec<Line> = leads.iter().map(|lead| Line::Row(lead.row)).collect();
@@ -489,6 +472,73 @@ fn targets(
                 .collect())
         }
     }
+}
+
+/// Org's columns for `leads`, the regions' lines in order, `bounds` the leads of each run, as
+/// `org-indent-region` leaves them over each run (ADR 0228). Org's pass may move lines outside
+/// the run too, as a plain list or an example block moves as a whole; those are added to
+/// `leads`, which end up in order, with their columns (ADR 0242). A line inside a run takes
+/// that run's column; one outside every run the first run's that moves it.
+fn org_targets(
+    rope: &Rope,
+    settings: Settings,
+    leads: &mut Vec<Lead>,
+    bounds: &[Range<usize>],
+) -> Result<Vec<Option<usize>>, IndentError> {
+    let mut budget = Budget::with_limit(REGION_LIMIT);
+    let mut columns = Vec::with_capacity(leads.len());
+    let mut outside: BTreeMap<usize, usize> = BTreeMap::new();
+    for bound in bounds {
+        let run = &leads[bound.clone()];
+        let (Some(first), Some(last)) = (run.first(), run.last()) else {
+            continue;
+        };
+        let end = if last.row + 1 < rope.line_count() {
+            rope.line_start(last.row + 1)
+        } else {
+            rope.len()
+        };
+        let changed =
+            indent::org_region(rope, first.start..end, &mut budget).ok_or(IndentError::TooLarge)?;
+        let rows = rope.offset_to_point(first.start).row..last.row + 1;
+        let mut changed = changed.into_iter().peekable();
+        for lead in run {
+            while let Some((row, column)) = changed.next_if(|&(row, _)| row < lead.row) {
+                if !rows.contains(&row) {
+                    outside.entry(row).or_insert(column);
+                }
+            }
+            columns.push(
+                changed
+                    .next_if(|&(row, _)| row == lead.row)
+                    .map(|(_, column)| column),
+            );
+        }
+        for (row, column) in changed {
+            outside.entry(row).or_insert(column);
+        }
+    }
+    let inside: Vec<usize> = leads.iter().map(|lead| lead.row).collect();
+    outside.retain(|row, _| inside.binary_search(row).is_err());
+    if outside.len() > MAX_CHANGED_LINES {
+        return Err(IndentError::TooLarge);
+    }
+    let mut added = Vec::with_capacity(outside.len());
+    for (&row, &column) in &outside {
+        let from = added.len();
+        leads_of(rope, row..row + 1, settings.tab_width(), &mut added);
+        // A line whose indentation is longer than the scan reads is left as it is.
+        if added.get(from).is_some_and(|lead| lead.long) {
+            added.truncate(from);
+            continue;
+        }
+        columns.extend(std::iter::repeat_n(Some(column), added.len() - from));
+    }
+    let mut both: Vec<(Lead, Option<usize>)> = leads.drain(..).chain(added).zip(columns).collect();
+    both.sort_by_key(|(lead, _)| lead.row);
+    let (sorted, columns) = both.into_iter().unzip();
+    *leads = sorted;
+    Ok(columns)
 }
 
 /// `columns` as a signed number; a column fits, as no line is that wide.

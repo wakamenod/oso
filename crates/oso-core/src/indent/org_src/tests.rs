@@ -78,9 +78,9 @@ fn put(text: &mut String, at: usize, mut changes: Vec<(std::ops::Range<usize>, S
     }
 }
 
-/// `C-M-\` over rows `rows` of `text`: Org's own columns for every line its pass changes, in
-/// spaces, a blank line emptied, as Emacs (the editor changes only the region's, ADR 0242's
-/// divergence); then the code of each block it reaches, by its language.
+/// `C-M-\` over rows `rows` of `text`, as the editor does it: Org's own columns for every line
+/// its pass changes, in spaces, a blank line emptied; then the code of each block it reaches, by
+/// its language.
 fn region(text: &mut String, rows: std::ops::Range<usize>, content: usize) {
     let rope = Rope::from(text.as_str());
     let end = if rows.end < rope.line_count() {

@@ -137,14 +137,13 @@ limits. Org does not reindent a saved buffer, so Org stays out of `[save] indent
   documents (9 written, 400 from a seed of their own, some after a `TAB`), each with content
   indentation 0 and 2. The test runs oso's Org pass, then the native one: every one of the
   818 texts matches, 1,636 with `TAB`'s and `RET`'s.
-- **Divergence, from ADR 0228:** Org's pass may move lines outside the region: a plain list
-  that starts before it moves as a whole. Emacs changes them; oso's `C-M-\` changes only the
-  region's lines, as it did before this ADR. The test applies every line Org's pass changes; with
-  only the region's, 12 of the 1,636 texts differ, each in such a list's lines before the
-  region. The code's columns do not, as they follow the block's opening line.
+- **Lines outside the region,** from ADR 0228: Org's pass may move them, as a plain list that
+  starts before the region moves as a whole. oso's `C-M-\` used to change only the region's
+  lines; with only those, 12 of the 1,636 texts differed, each in such a list's lines before the
+  region. A follow-up applies every line Org's pass changes, as Emacs does, and the test does
+  the same.
 
 ### Left
 
-- Lines outside the region that Org's pass moves (above).
 - Python's own rules, which need a Python mode.
 - Settings for `org-src-tab-acts-natively` and `org-src-preserve-indentation`.
