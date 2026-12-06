@@ -80,6 +80,9 @@ What the author's Emacs does, probed with `emacs -Q --batch` (32.0.50) on a 200Ã
 person's:
 
 1. **The area hidden or empty:** it shows, with one window for the page.
+   - Erratum (2026-12-06, as built in PR 2, the orchestrator's reading): this holds for an
+     empty area. A hidden area shows its kept windows first, as "A hidden area shows again"
+     says, and the new page is placed below them by the rules here.
 2. **Else a new window at the bottom:** the new page goes below the area's windows, and the
    area's rows are shared evenly among them, as Emacs's side window slots share theirs (Q2).
 3. **No room for another window** (each would have fewer rows than a split leaves): the area's least recently used window shows the page
