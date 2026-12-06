@@ -86,8 +86,8 @@ const TERMINAL: [Face; 16] = [
 ];
 
 /// How a float's panel is drawn, beyond its faces' colours: sizes in points (the cell's height
-/// over 16), and the shadow's and border's colours (ADR 0075, ADR 0076). A light theme wants a
-/// lighter, smaller shadow.
+/// over 16), and the shadow's, the border's and a prompt's fill's colours (ADR 0075, ADR 0076,
+/// ADR 0241). A light theme wants a lighter, smaller shadow.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct PanelStyle {
     pub(crate) radius: f32,
@@ -113,6 +113,9 @@ pub(crate) struct PanelStyle {
     /// hairline: its width, and its colour in linear RGB.
     pub(crate) border_width: f32,
     pub(crate) border: [f32; 4],
+    /// A prompt's panel's fill, which has no border, in linear RGB: lit apart from the text
+    /// (ADR 0241).
+    pub(crate) fill: [f32; 4],
 }
 
 /// The panel's sizes, which every theme shares so far. Its colours come from the palette.
@@ -132,6 +135,7 @@ const SIZES: PanelStyle = PanelStyle {
     selected_radius: 4.0,
     border_width: 5.0,
     border: [0.0; 4],
+    fill: [0.0; 4],
 };
 
 /// How a theme corrects text's coverage (ADR 0089): `strength` 0 blends coverage in linear
@@ -246,6 +250,7 @@ impl Theme {
             panel: PanelStyle {
                 shadow: palette(Name::Shadow),
                 border: palette(Name::Border),
+                fill: palette(Name::BgPrompt),
                 ..SIZES
             },
             text: source.text,
@@ -1241,10 +1246,11 @@ pub(crate) mod tests {
             ),
             (Face::Prompt, [0.52, 0.57, 0.74, 1.0], float),
             (Face::Field, [0.159, 0.2384, 0.5089, 1.0], bg),
+            // A key's chip stands a step darker than a prompt's panel instead (ADR 0241).
             (
                 Face::Key,
                 [0.73, 0.77, 0.88, 1.0],
-                [0.0908, 0.0953, 0.1413, 1.0],
+                [0.0423, 0.0452, 0.0704, 1.0],
             ),
             (Face::CompletionMatch, [1.0, 0.62, 0.20, 1.0], bg),
             (Face::CompletionAnnotation, [0.423, 0.479, 0.730, 1.0], bg),
@@ -1325,8 +1331,9 @@ pub(crate) mod tests {
                 (Face::Card, behind_text),
                 (Face::CardTitle, theme.background(Face::Card)),
                 (Face::Boxed, behind_text),
-                // A key's chip and an input field sit on a float's fill.
-                (Face::Key, float),
+                // A key's chip and an input field sit on a prompt's panel (ADR 0241).
+                (Face::Key, theme.panel().fill),
+                (Face::Field, theme.panel().fill),
                 (Face::Field, float),
                 (Face::CurrentLine, behind_text),
                 (Face::TrailingWhitespace, behind_text),
@@ -1387,6 +1394,30 @@ pub(crate) mod tests {
                     assert!(step >= 0.02, "{}: {face:?} {step:.3}", theme.name());
                 }
             }
+        }
+    }
+
+    /// A prompt's panel is lit apart from the text, its words read on it, and a question's key
+    /// chips stand a step off it with their letters readable (ADR 0241).
+    #[test]
+    fn a_prompts_panel_stands_out_and_its_words_and_keys_read_on_it() {
+        const STEP: f32 = 0.06;
+        const LABEL: f32 = 4.5;
+        let lightness = |color: [f32; 4]| oklab(color)[0];
+        for theme in &themes() {
+            let name = theme.name();
+            let fill = theme.panel().fill;
+            let step = (lightness(fill) - lightness(theme.background(Face::Text))).abs();
+            assert!(step >= STEP, "{name}: the panel on the text {step:.3}");
+            for face in [Face::Float, Face::Prompt, Face::Question] {
+                let ratio = contrast(over(theme.foreground(face), fill), fill);
+                assert!(ratio >= LABEL, "{name}: {face:?} on the panel {ratio:.2}");
+            }
+            let chip = theme.background(Face::Key);
+            let step = (lightness(chip) - lightness(fill)).abs();
+            assert!(step >= STEP, "{name}: a key's chip on the panel {step:.3}");
+            let ratio = contrast(over(theme.foreground(Face::Key), chip), chip);
+            assert!(ratio >= LABEL, "{name}: a key on its chip {ratio:.2}");
         }
     }
 

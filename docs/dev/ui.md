@@ -26,9 +26,10 @@ before each feature is built.
 ```
 
 All floating UI uses the floating windows of
-[ADR 0008](adr/0008-floating-ui.md). A prompt's float is a panel attached to the top
-edge, close to VS Code's Quick Input
-([ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md)).
+[ADR 0008](adr/0008-floating-ui.md). A prompt's float is a panel close to VS Code's Quick
+Input ([ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md)), which opens
+where the completion float does
+([ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)).
 
 `oso_core::frame` divides the frame into whole cells
 ([ADR 0057](adr/0057-frame-layout.md)). The modeline and the echo area take the
@@ -104,32 +105,42 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
 
 ## Minibuffer and completion
 
-- The minibuffer **hangs from the top edge** of the text area, centered, over its first rows
+- The minibuffer **opens where completion does**: centred across the text area, its top on
+  the row where the completion float starts
   ([ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md),
-  [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md)). It is a panel only a
-  little lighter than the text, with its bottom corners rounded, a soft shadow and a hairline.
+  [ADR 0075](adr/0075-a-float-as-a-panel-attached-to-the-top-edge.md),
+  [ADR 0241](adr/0241-the-prompt-float-opens-where-completion-does.md)). It is a panel in a
+  fill of its own, clearly lighter than the text in the dark themes and darker in the light
+  one, with rounded corners, a soft shadow and a hairline.
 - It takes **60% of the frame's columns**, at least 40 and never closer than 2 to an edge,
   with 2 columns of padding at its sides. It does not change while typing.
-- The label has rows of its own. Below it, after a row of padding, the answer is typed in a
-  field with a thin accent outline, and a row of padding ends the panel.
+- A row of padding is above the label, which has rows of its own. Below it, after a row of
+  padding, the answer is typed in a field with a thin accent outline, and a row of padding
+  ends the panel.
 
 ```
-┌────────────┬──────────────────────────────────────┬────────────┐
-│# Meeting no│  Go to line:                         │            │
-│            │                                      │            │
-│Agenda      │ [42█                 [Past the end]] │            │
-│- budget for╰──────────────────────────────────────╯            │
-│▯ hiring: two engineers                                         │
+┌──────────────────────────────────────────────────────────────────┐
+│fn main() {                                                       │
+│    let text ╭──────────────────────────────────────╮zy dog";     │
+│    let count│                                      │             │
+│    let mut w│  Go to line:                         │t();         │
+│    words.sor│                                      │             │
+│    for (word│ [42█                 [Past the end]] │             │
+│        print│                                      │             │
+│    }        ╰──────────────────────────────────────╯             │
+│▯   if let Some(line) = longest_line(text) {                      │
 ```
 
-The panel's top is the window's edge, square and with no hairline; only its bottom corners
-are rounded.
+- A float that does not fit below that row, such as a long question or a growing review
+  draft, moves up as far as it must. In a frame of 20 text rows or fewer it reaches the top
+  row, where it hangs from the window's edge as before: square at the top, with no hairline
+  and no padding row there, its bottom corners rounded.
 
 - The answer is one row and scrolls sideways. A long label breaks after a space onto at most
   three rows. A message from a key typed in the prompt shows at the end of its row, in
   brackets, until the next key.
-- A short frame gives up the padding below, then the row between the label and the answer,
-  then the label's last rows: it keeps its first, the last of them cut with `…`. With one row
+- A short frame moves the float up first, then gives up the padding below, then the row
+  between the label and the answer, then the label's last rows: it keeps its first, the last of them cut with `…`. With one row
   of text, the label and the answer share it.
 - The window beneath keeps its text and modeline, and its cursor is drawn **hollow**. The
   float may cover it, and the view does not move. The wheel scrolls it, and its cursors stay.
@@ -159,20 +170,22 @@ are rounded.
 - `C-g` does one thing at a time: a pending prefix, then the region, then the innermost
   prompt.
 - **Completion** ([ADR 0076](adr/0076-completion-and-m-x.md)) floats at the **center** of the
-  frame, unlike the other prompts: 62% of its width, and always as tall as **18 candidate rows**
-  and the answer's row (configurable once configuration exists), however many match. The label,
-  the answer in its field and a count such as `3/57` share one row. A 5-point border a little
-  darker than the fill frames it, with all four corners rounded.
+  frame: 62% of its width, and always as tall as **18 candidate rows** and the answer's row
+  (configurable once configuration exists), however many match. The other prompts open with
+  their top on its top row (ADR 0241). A count such as `3/57`, the label and the answer share
+  the first row, with no field around the answer, and the candidates follow on the rows right
+  below it, with a column of padding at each side. The float is filled with the text's
+  background and framed by a 5-point border in the theme's border colour, with square corners
+  and no shadow. The selected candidate is a square bar across the float.
 
 ```
-│Agenda         ╭────────────────────────────────────────────────────╮        │
-│- budget for Q3│                                                    │        │
-│- hiring: two e│  M-x ╭ forw█ ───────────────────────────────╮  2/2 │        │
-│- office move  │                                                    │        │
-│               │   forward-char C-f  Move point N characters (…     │        │
-│Decisions      │  ▌forward-word M-f  Move point to the end of t…▐   │        │
-│- keep the Frid│                                                    │        │
-│               ╰────────────────────────────────────────────────────╯        │
+│Agenda   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓        │
+│- budget ┃ 2/2     M-x forw█                                          ┃        │
+│- hiring ┃▌forward-char (C-f)   Move point N characters forward (…   ▐┃        │
+│- office ┃ forward-word (M-f)   Move point to the end of the next…    ┃        │
+│         ┃                                                            ┃        │
+│Decisions┃                                                            ┃        │
+│- keep th┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛        │
 ```
 
 - **Matching is orderless's:** words separated by spaces match in any order, each as
@@ -609,7 +622,7 @@ project and how long ago the baseline was taken. Only a trusted project runs git
   A file's header counts its comments, the agent's and the unread. Outdated comments show above
   the file's first hunk, and a file no longer changed keeps its comments at the end, under
   `no longer changed  <path>`.
-- A comment is typed in a draft in the top float, which grows with its text to 10 rows and
+- A comment is typed in a draft in the prompt float, which grows with its text to 10 rows and
   wraps: `RET` breaks a line, `C-c C-c` keeps it, `C-g` drops it into oso's kill ring, off the
   clipboard. It takes Japanese at once, as a buffer does. A draft that holds secret text, or whose line or comment is gone, is not kept: it
   stays open, and `C-g` keeps its text.
