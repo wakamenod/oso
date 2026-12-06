@@ -1,6 +1,6 @@
 //! `org-modern-mode` through the [`Dispatcher`] (ADR 0240): an Org buffer opens with it as
-//! `[org] modern` set; the command toggles it; a heading's stars and a list's bullets are drawn
-//! as glyphs in their cells, the leading stars blank unless `org-indent-mode` is on, and no text
+//! `[org] modern` set; the command toggles it; a heading's stars, a list's bullets, a table's
+//! bars and a rule are drawn as glyphs in their cells, the leading stars blank unless `org-indent-mode` is on, and no text
 //! changes. Which line takes which glyph is oso-core's, against Emacs (org-modern).
 //!
 //! Must not depend on: `app`, winit, the renderer or the GPU.
@@ -16,15 +16,15 @@ use super::Dispatcher;
 use super::motion_tests::text;
 
 /// Shown all, as `content`, Org's view at open, would hide the bodies.
-const TEXT: &str =
-    "#+STARTUP: showall\n* A\n- item\n** B\n  * star\n#+begin_src sh\n- code\n#+end_src\n";
+const TEXT: &str = "#+STARTUP: showall\n* A\n- item\n** B\n  * star\n| a | b |\n|---+---|\n\
+                    | c | d |\n-----\n#+begin_src sh\n- code\n#+end_src\n";
 
 /// An editor on `text` in Org mode, opened as a file is, with `[org] modern` as `modern` says.
 fn opened(text: &str, modern: bool) -> (Dispatcher, Editor) {
     let mut buffer = Buffer::from_text("notes.org", text);
     assert!(buffer.set_mode(Mode::Org));
     let mut editor = Editor::with_buffer(buffer);
-    editor.set_view_size(ViewSize::new(10, 60));
+    editor.set_view_size(ViewSize::new(16, 60));
     editor.set_org_startup_modern(modern);
     let id = editor.window().buffer();
     editor.org_opened(id);
@@ -59,24 +59,32 @@ fn echo(editor: &Editor) -> String {
 }
 
 /// The rows, the empty last line's too.
-const TYPED: [&str; 9] = [
+const TYPED: [&str; 13] = [
     "#+STARTUP: showall",
     "* A",
     "- item",
     "** B",
     "  * star",
+    "| a | b |",
+    "|---+---|",
+    "| c | d |",
+    "-----",
     "#+begin_src sh",
     "- code",
     "#+end_src",
     "",
 ];
 
-const MODERN: [&str; 9] = [
+const MODERN: [&str; 13] = [
     "#+STARTUP: showall",
     "◉ A",
     "◦ item",
     " ○ B",
     "  • star",
+    "│ a │ b │",
+    "├───┼───┤",
+    "│ c │ d │",
+    "─────",
     "#+begin_src sh",
     "- code",
     "#+end_src",

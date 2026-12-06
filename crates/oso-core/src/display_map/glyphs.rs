@@ -11,7 +11,8 @@
 //!   as typed while the lines have prefixes, as org-modern leaves them under `org-indent-mode`.
 //! - A list bullet, `-` or `+` after any blanks or `*` after one at least, then a blank: `◦`
 //!   for `-` and `+`, `•` for `*`.
-//! - Neither in a block Org fontifies as its own text (src, example, export), which runs from
+//! - A table's bars and separators and a rule's dashes in box drawing ([`tables`]).
+//! - None in a block Org fontifies as its own text (src, example, export), which runs from
 //!   its `#+begin_` to its `#+end_` or to the next heading, nor on the heading that ends one
 //!   there ([`LinePrefixes::in_protecting_block`](super::line_prefixes::LinePrefixes)).
 
@@ -28,8 +29,10 @@ const LEVELS: [&str; 5] = ["◉", "○", "◈", "◇", "✳"];
 /// What a heading's leading stars are drawn as while they are hidden.
 const HIDDEN: &str = " ";
 
-/// The glyphs of a display line's start (ADR 0240).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+mod tables;
+
+/// The glyphs of a display line (ADR 0240).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) enum LineGlyphs {
     /// None.
     #[default]
@@ -43,18 +46,20 @@ pub(crate) enum LineGlyphs {
     },
     /// A list's bullet at `column`, drawn as `glyph`.
     Bullet { column: usize, glyph: &'static str },
+    /// A table row's or a rule's glyphs, by their offsets, in order.
+    Cells(Vec<(usize, &'static str)>),
 }
 
 impl LineGlyphs {
     /// Draws `cluster`, one of its line's, as its glyph if it has one: as text in the same
     /// cells, with no whitespace mark.
-    pub(crate) fn apply(self, cluster: &mut DisplayCluster<'_>) {
+    pub(crate) fn apply(&self, cluster: &mut DisplayCluster<'_>) {
         if cluster.kind != CellKind::Text {
             return;
         }
         let (text, faced_at) = match self {
             Self::None => return,
-            Self::Stars {
+            &Self::Stars {
                 stars,
                 hidden,
                 title,
@@ -67,7 +72,13 @@ impl LineGlyphs {
                     return;
                 }
             }
-            Self::Bullet { column, glyph } if cluster.column == column => (glyph, cluster.offset),
+            &Self::Bullet { column, glyph } if cluster.column == column => (glyph, cluster.offset),
+            Self::Cells(cells) => {
+                match cells.binary_search_by_key(&cluster.offset, |&(at, _)| at) {
+                    Ok(index) => (cells[index].1, cluster.offset),
+                    Err(_) => return,
+                }
+            }
             Self::Stars { .. } | Self::Bullet { .. } => return,
         };
         cluster.text = text;
@@ -95,9 +106,10 @@ impl DisplayMap {
 }
 
 impl DisplaySnapshot {
-    /// The glyphs display line `line` starts with, as org-modern draws them (ADR 0240); none
-    /// while they are off. O(log n) plus its first clusters, and the blocks' lines of its
-    /// section if it starts as a heading or a bullet.
+    /// The glyphs of display line `line`, as org-modern draws them (ADR 0240); none while they
+    /// are off. O(log n) plus its first clusters, the line if it starts with a `|` or a `-`
+    /// past its blanks, at most [`tables::MOST_LINE`] bytes, and the blocks' lines of its
+    /// section if it has glyphs.
     pub(crate) fn line_glyphs(&self, line: usize) -> LineGlyphs {
         if !self.prefixes.glyphs() {
             return LineGlyphs::None;
@@ -107,9 +119,17 @@ impl DisplaySnapshot {
             self.clusters(DisplayPoint::new(line, 0))
                 .take_while(|cluster| cluster.column <= MOST_READ),
         );
+        let found = match found {
+            Shape::None => match self.table_glyphs(start) {
+                LineGlyphs::None => return LineGlyphs::None,
+                cells => Shape::Cells(cells),
+            },
+            found => found,
+        };
         match found {
             Shape::None => LineGlyphs::None,
             _ if self.prefixes.in_protecting_block(start) => LineGlyphs::None,
+            Shape::Cells(cells) => cells,
             Shape::Heading(stars) => LineGlyphs::Stars {
                 stars,
                 hidden: self.prefixes.rule() == PrefixRule::None,
@@ -127,6 +147,8 @@ enum Shape {
     Heading(usize),
     /// A bullet at a column and a blank after it, with its glyph.
     Bullet(usize, &'static str),
+    /// A table row's or a rule's.
+    Cells(LineGlyphs),
 }
 
 /// What the line whose clusters from its start are `clusters` starts with, as org-modern reads

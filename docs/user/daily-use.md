@@ -1534,15 +1534,18 @@ Otherwise it starts off, unless your configuration turns it on for every Org fil
 startup-indented = true
 ```
 
-## Drawing Org stars and bullets as symbols
+## Drawing Org stars, bullets and tables as symbols
 
-`M-x org-modern-mode` draws an Org buffer's heading stars and list bullets as the org-modern
-package does, each in the cell of the character it stands for, so nothing moves:
+`M-x org-modern-mode` draws an Org buffer's heading stars, list bullets, tables and rules as the
+org-modern package does, each in the cell of the character it stands for, so nothing moves:
 
 - a heading's last star is its level's bullet, `◉ ○ ◈ ◇ ✳` for levels 1 to 5, in the heading's
   colour;
 - the stars before it are blank, but stay as typed while `org-indent-mode` is on;
-- a `-` or `+` bullet is drawn as `◦`, and an indented `*` bullet as `•`.
+- a `-` or `+` bullet is drawn as `◦`, and an indented `*` bullet as `•`;
+- a table's bars are drawn as `│`, and a separator row such as `|---+---|` as `├───┼───┤`, or
+  as a plain line `─────────` when it is the table's last line;
+- a rule, a line of five dashes or more, is drawn as a line `─────`.
 
 No text changes: copying, searching and moving see the characters as typed. Src, example and
 export blocks keep their text as typed. It starts off, unless your configuration turns it on for

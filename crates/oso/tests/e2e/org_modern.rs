@@ -1,5 +1,5 @@
 //! Org's same-width glyphs through a running instance (ADR 0240): `org-modern-mode` draws a
-//! heading's stars and a list's bullets as glyphs, the text as it was, the leading stars as
+//! heading's stars, a list's bullets and a table's bars as glyphs, the text as it was, the leading stars as
 //! typed while `org-indent-mode` is on, and turns off again. The dev socket reports each row as
 //! drawn as its `glyphs`. And that `[org]`'s settings reach the file named at launch, which may
 //! open before they are read, and the one a restart carries.
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::harness::{App, Scratch, sockets};
 
-const TEXT: &str = "#+STARTUP: showall\n* A\n- item\n** B\n  * star\n";
+const TEXT: &str = "#+STARTUP: showall\n* A\n- item\n** B\n  * star\n|---|\n| a |\n";
 
 #[test]
 #[ignore = "opens windows; run with `just e2e`"]
@@ -26,6 +26,8 @@ fn org_modern_mode_draws_stars_and_bullets_as_glyphs_and_turns_off() {
         "- item",
         "** B",
         "  * star",
+        "|---|",
+        "| a |",
         ""
     ]);
     app.wait_for("the file's rows", |state| state["text"]["rows"] == lines);
@@ -35,7 +37,16 @@ fn org_modern_mode_draws_stars_and_bullets_as_glyphs_and_turns_off() {
     app.run_command("org-modern-mode", None).unwrap();
     let state = app.state();
     assert_eq!(state["echo"], "Org-Modern mode enabled in current buffer");
-    let drawn = json!([null, "◉ A", "◦ item", " ○ B", "  • star", null]);
+    let drawn = json!([
+        null,
+        "◉ A",
+        "◦ item",
+        " ○ B",
+        "  • star",
+        "├───┤",
+        "│ a │",
+        null
+    ]);
     assert_eq!(state["text"]["glyphs"], drawn);
     // No text changes: the rows are the lines as they are.
     assert_eq!(state["text"]["rows"], lines);
@@ -63,8 +74,17 @@ fn the_file_named_at_launch_and_after_a_restart_takes_the_org_settings() {
     );
     let mut old = App::start_with_config(Some(&file), scratch.path(), &config);
     old.wait_until_ready();
-    let drawn = json!([null, "◉ A", "◦ item", "*○ B", "  • star", null]);
-    let indented = json!([0, 0, 2, 1, 4, 0]);
+    let drawn = json!([
+        null,
+        "◉ A",
+        "◦ item",
+        "*○ B",
+        "  • star",
+        "├───┤",
+        "│ a │",
+        null
+    ]);
+    let indented = json!([0, 0, 2, 1, 4, 4, 4, 0]);
     let looks =
         |state: &Value| state["text"]["glyphs"] == drawn && state["text"]["leads"] == indented;
     old.wait_for("the launch file indented, with glyphs", looks);
