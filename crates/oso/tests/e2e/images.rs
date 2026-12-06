@@ -235,10 +235,13 @@ fn landscape(column: u32, row: u32) -> [u8; 3] {
 
 /// Writes the photo-like picture an app check of image-mode's keys opens to the path
 /// `OSO_CHECK_PICTURE` names, as a BMP. It opens no window: run it with `--ignored --exact`.
+/// Without the variable, as in `just e2e`, it writes nothing.
 #[test]
 #[ignore = "writes the app check's picture where OSO_CHECK_PICTURE says"]
 fn write_the_check_picture() {
-    let path = std::env::var_os("OSO_CHECK_PICTURE").expect("OSO_CHECK_PICTURE names a path");
+    let Some(path) = std::env::var_os("OSO_CHECK_PICTURE") else {
+        return;
+    };
     std::fs::write(path, bmp_of((1600, 1000), landscape)).unwrap();
 }
 
