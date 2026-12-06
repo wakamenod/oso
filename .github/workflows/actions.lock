@@ -5,6 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/cef-builds.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/ci-macos.yml': []
     '.github/workflows/ci.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -31,6 +32,10 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'swatinem/rust-cache@v2.9.3'
     '.github/workflows/e2e.yml':
+        - 'actions/cache@v6.1.0'
+        - 'actions/checkout@v7.0.1'
+        - 'swatinem/rust-cache@v2.9.3'
+    '.github/workflows/just-ci.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
         - 'swatinem/rust-cache@v2.9.3'

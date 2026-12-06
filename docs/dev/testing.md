@@ -602,10 +602,11 @@ Its macOS jobs run on a self-hosted Mac, set up as in [ci-runner.md](ci-runner.m
 
 No push to `main` cancels another's run of `ci.yml`: each commit runs every job and ends with a
 `ci-ok` of its own, which fails if a job of `ci.yml` failed or was cancelled and counts a
-skipped one as passed. On a push to `main`, `ci.yml`'s e2e is Linux's only. The Mac's
-`just e2e (macos)` runs in "E2E on macOS" (`e2e-macos.yml`) for the newest push only, outside
-`ci-ok`, so its failure names the merges since its last passing run; `just ci (macos)` waits in
-line on its runner (ADR 0188, "Mac e2e on the newest push").
+skipped one as passed. On a push to `main`, `ci.yml`'s `just ci` is Linux's and Windows', and
+its e2e Linux's only. The Mac's `just ci (macos)` runs in "CI on macOS" (`ci-macos.yml`) and its
+`just e2e (macos)` in "E2E on macOS" (`e2e-macos.yml`), each for the newest push only, outside
+`ci-ok`, so a failure there names the merges since its last passing run (ADR 0188, "Mac e2e on
+the newest push" and "Mac just ci on the newest push").
 
 On pull requests:
 

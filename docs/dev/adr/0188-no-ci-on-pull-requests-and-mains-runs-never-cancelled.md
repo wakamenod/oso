@@ -1,6 +1,6 @@
 # 0188. No CI on pull requests, and main's runs never cancelled
 
-- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05); "Mac e2e on the newest push, as amended" (2026-12-06)
+- Status: Accepted; "Perf queued, Wayland per push, as amended" (2026-11-29); Perf's queue amended by 0046 (2026-12-05); "Mac e2e on the newest push, as amended" (2026-12-06); "Mac just ci on the newest push, as amended" (2026-12-07)
 - Date: 2026-11-28
 
 ## Context
@@ -260,3 +260,36 @@ What this changes above:
   jobs, 40 minutes, after its push, however many merges came before it.
 - The rejected alternative "A bound on the Mac's e2e job only" stays rejected as it was
   written, on the job inside `ci.yml`.
+
+## Mac just ci on the newest push, as amended
+
+Amended on 2026-12-07, with the author's choice through the orchestrator. After "Mac e2e on the
+newest push", `just ci (macos)` was the one job still waiting in line on its runner. On
+2026-12-06 it was queued in eight runs of `main` at once, the oldest about an hour and a half
+behind, while every other job of those runs had ended: each run showed as queued and its `ci-ok`
+came hours after its result was known. The line cleared by itself, and nothing was cancelled.
+
+- **The `just ci` job is in a workflow of its own, `just-ci.yml`, which callers run with a list
+  of systems**, as `e2e.yml` is. Its steps are unchanged.
+- **On a push to `main`, the Mac's `just ci` runs in `ci-macos.yml` ("CI on macOS")**, which
+  calls `just-ci.yml` for the Mac only. Its group is one for all of `main`, with
+  `cancel-in-progress: false`: one run goes on, the newest push waits, and a newer push
+  replaces the waiting run, as in "E2E on macOS".
+- **`ci.yml` calls `just-ci.yml` for Linux and Windows only on a push to `main`**, so its `ci-ok`
+  covers those two and no longer waits for the Mac. A run of `ci.yml` started by hand on a
+  branch still runs all three.
+- The Mac's public API snapshot and release-safety search, steps of the macOS job, go with it.
+
+What this costs, as for the Mac's e2e: `just ci (macos)` no longer has a result per commit, and
+a failure names the merges since its last passing run, in "CI on macOS" rather than in
+`ci-ok`. The commit hook runs `just ci` on the author's Mac before every commit, so a Mac-only
+failure is rare.
+
+What this changes above:
+
+- The names of `main`'s checks: `just ci (ubuntu-latest)` and `just ci (windows-latest)` are now
+  `ci / just ci (…)` in `ci.yml`, and the Mac's is `ci / just ci (macos)` in "CI on macOS".
+- "The Mac's jobs wait in line on its runners": neither does now; each waits only for the
+  newest push.
+- "How long the queue takes": the last commit's `just ci (macos)` ends at most about two jobs
+  after its push, however many merges came before it.
