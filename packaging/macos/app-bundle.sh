@@ -5,17 +5,24 @@
 #   app-bundle.sh needs
 #       Fails unless the tarballs and the Zig that oso-term's build script needs are there
 #       (ADR 0120), which the build would say only after a long while.
-#   app-bundle.sh assemble APP BIN VERSION WORK
+#   app-bundle.sh assemble APP BIN VERSION WORK VIEW_HELPER
 #       Makes APP, which must not exist yet, from the executable BIN: Contents/MacOS/oso,
 #       Contents/Info.plist from packaging/macos/Info.plist with VERSION, and the icon in
-#       Contents/Resources, drawn in the directory WORK.
+#       Contents/Resources, drawn in the directory WORK. The executable VIEW_HELPER goes beside
+#       oso as Contents/MacOS/oso-view-helper, which decodes pictures in its sandbox (ADR 0231).
 #   app-bundle.sh sign APP IDENTITY none|secure
-#       Signs APP, which holds one Mach-O, as a whole with IDENTITY (`-` for ad hoc), the
+#       Signs APP's view helper, then APP as a whole, with IDENTITY (`-` for ad hoc), the
 #       hardened runtime and no entitlements; with a secure timestamp or none. Prints the kind:
 #       ad-hoc, local or developer-id.
+#   app-bundle.sh sign-view-helper APP IDENTITY none|secure
+#       Signs only APP's view helper, as `sign` does: for browser-bundle.sh, which signs the
+#       rest of APP itself.
 #   app-bundle.sh check APP
-#       Fails unless APP verifies strictly, its one Mach-O is Contents/MacOS/oso, and its
-#       signature has the hardened runtime and no entitlements.
+#       Fails unless APP verifies strictly, its Mach-Os are Contents/MacOS/oso and the view
+#       helper, and both signatures have the hardened runtime and no entitlements.
+#   app-bundle.sh check-view-helper APP
+#       Fails unless APP's view helper is there, verifies, and is signed with the hardened
+#       runtime and no entitlements: for browser-bundle.sh's check.
 #   app-bundle.sh kind APP
 #       Prints the kind of APP's signature: ad-hoc, local or developer-id.
 #
@@ -23,6 +30,8 @@
 set -euo pipefail
 
 id=io.github.wakamenod.oso
+# The view helper (ADR 0231): beside oso, where oso looks for it, with an identifier of its own.
+view_helper=Contents/MacOS/oso-view-helper
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 
@@ -44,15 +53,18 @@ needs() {
 }
 
 assemble() {
-    local app=$1 bin=$2 version=$3 work=$4
+    local app=$1 bin=$2 version=$3 work=$4 helper=$5
     # CFBundleVersion takes only numbers and dots.
     [[ "$version" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] \
         || die "the crate version $version does not fit CFBundleVersion"
     [ ! -e "$app" ] && [ ! -L "$app" ] || die "$app is there already"
     [ -d "$work" ] || die "$work is not a directory"
+    [ -f "$helper" ] || die "no view helper executable at $helper"
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     cp "$bin" "$app/Contents/MacOS/oso"
     chmod 755 "$app/Contents/MacOS/oso"
+    cp "$helper" "$app/$view_helper"
+    chmod 755 "$app/$view_helper"
     sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
     plutil -lint -s "$app/Contents/Info.plist"
     # The icon, scaled down from the 1024 px picture. A size drawn apart for small use (fewer,
@@ -86,47 +98,87 @@ kind() {
     fi
 }
 
-sign() {
-    local app=$1 identity=$2 stamp said
-    case "$3" in
-        none) stamp=--timestamp=none ;;
-        secure) stamp=--timestamp ;;
+# The codesign option for the timestamp `none` or `secure`.
+stamp_of() {
+    case "$1" in
+        none) echo --timestamp=none ;;
+        secure) echo --timestamp ;;
         *) die "the timestamp is none or secure" ;;
     esac
+}
+
+# Signs `path` with the identifier `ident`, IDENTITY, the hardened runtime and no entitlements.
+# What codesign says names the identity when it fails; that name is left out.
+sign_as() {
+    local path=$1 ident=$2 identity=$3 stamp=$4 said
+    said=$(codesign --force --sign "$identity" --identifier "$ident" --options runtime "$stamp" \
+        "$path" 2>&1) || die "codesign could not sign $path: ${said//"$identity"/the identity}"
+}
+
+# Nested code is signed before the bundle that seals it.
+sign_view_helper() {
+    local app=$1 identity=$2 stamp
+    stamp=$(stamp_of "$3")
+    [ -f "$app/$view_helper" ] || die "$app has no view helper"
+    xattr -c "$app/$view_helper"
+    sign_as "$app/$view_helper" "$id.view-helper" "$identity" "$stamp"
+}
+
+sign() {
+    local app=$1 identity=$2 stamp
+    stamp=$(stamp_of "$3")
     # Extended attributes, such as Finder information, make codesign refuse the bundle.
     xattr -cr "$app"
-    # What codesign says names the identity when it fails; that name is left out.
-    said=$(codesign --force --sign "$identity" --identifier "$id" --options runtime "$stamp" \
-        "$app" 2>&1) || die "codesign could not sign $app: ${said//"$identity"/the identity}"
+    sign_view_helper "$app" "$identity" "$3"
+    sign_as "$app" "$id" "$identity" "$stamp"
     kind "$app"
 }
 
+# Fails unless `path` is signed with the hardened runtime and no entitlements.
+check_signature() {
+    local path=$1 details
+    details=$(codesign --display --verbose=1 "$path" 2>&1)
+    grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
+        || die "the signature of $path has no hardened runtime"
+    details=$(codesign --display --entitlements - "$path" 2>/dev/null) \
+        || die "the entitlements of $path could not be read"
+    [ -z "$details" ] || die "the signature of $path has entitlements"
+}
+
+check_view_helper() {
+    local app=$1
+    [ -f "$app/$view_helper" ] || die "$app has no view helper"
+    codesign --verify --strict "$app/$view_helper" 2>/dev/null \
+        || die "$app/$view_helper does not verify"
+    check_signature "$app/$view_helper"
+}
+
 check() {
-    local app=$1 details file magic
+    local app=$1 file magic
     codesign --verify --strict "$app" 2>/dev/null || die "$app does not verify"
-    # The one Mach-O is oso's: anything else would run unsigned by this, or unchecked.
+    # The Mach-Os are oso's and the view helper's: anything else would run unsigned by this, or
+    # unchecked.
     while IFS= read -r -d '' file; do
         magic=$(head -c 4 "$file" | xxd -p)
         case "$magic" in
             cffaedfe | cefaedfe | feedfacf | feedface | cafebabe | bebafeca)
-                [ "$file" = "$app/Contents/MacOS/oso" ] || die "$app holds another Mach-O: $file" ;;
+                [ "$file" = "$app/Contents/MacOS/oso" ] || [ "$file" = "$app/$view_helper" ] \
+                    || die "$app holds another Mach-O: $file" ;;
         esac
     done < <(find "$app" -type f -print0)
-    details=$(codesign --display --verbose=1 "$app" 2>&1)
-    grep -Eq '^CodeDirectory .* flags=0x[0-9a-f]+\([^)]*runtime' <<< "$details" \
-        || die "the signature of $app has no hardened runtime"
-    details=$(codesign --display --entitlements - "$app" 2>/dev/null) \
-        || die "the entitlements of $app could not be read"
-    [ -z "$details" ] || die "the signature of $app has entitlements"
+    check_signature "$app"
+    check_view_helper "$app"
 }
 
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command:$#" in
     needs:0) needs ;;
-    assemble:4) assemble "$@" ;;
+    assemble:5) assemble "$@" ;;
     sign:3) sign "$@" ;;
+    sign-view-helper:3) sign_view_helper "$@" ;;
     check:1) check "$@" ;;
+    check-view-helper:1) check_view_helper "$@" ;;
     kind:1) kind "$@" ;;
     *) die "usage: see the comment at the top of $0" ;;
 esac
