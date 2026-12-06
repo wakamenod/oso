@@ -24,6 +24,7 @@ use super::Editor;
 use crate::buffer::{BufferId, Mode};
 use crate::org::{Cycle, Hidden, Outline, Startup, Visibility, cycle, global_folds};
 use crate::rope::Rope;
+use doc::{Doc, key};
 
 /// The largest Org buffer whose outline a command reads on the UI thread, in bytes.
 pub const ORG_OUTLINE_LIMIT: usize = 1 << 20;
@@ -52,6 +53,10 @@ pub enum OrgCommand {
     ForceArchived,
     /// `org-shifttab`, `S-TAB`.
     ShiftTab,
+    /// What opening the buffer in Org mode shows: its folds start over from what
+    /// `org-cycle-set-startup-visibility` makes, as a visit, `revert-buffer` and setting the
+    /// mode make them ([`Editor::org_opened`]).
+    Startup,
 }
 
 /// A run of one of Org's visibility commands.
@@ -154,14 +159,51 @@ impl Editor {
         Ok(OrgDone::Done)
     }
 
+    /// Folds Org buffer `id` as Org opens it, and starts its cycles over, after its file is
+    /// all in, a revert, or its mode set to Org: `content` unless `#+STARTUP` says otherwise,
+    /// its `:VISIBILITY:` properties, its drawers. Every fold it had goes. A buffer larger than
+    /// [`ORG_OUTLINE_LIMIT`] has its outline read by the host first. Nothing for another mode.
+    ///
+    /// Org's error for a `:VISIBILITY:` before the first heading is said, as Emacs says it.
+    pub fn org_opened(&mut self, id: BufferId) {
+        let Some(buffer) = self.buffer(id).filter(|buffer| buffer.mode() == Mode::Org) else {
+            return;
+        };
+        let text = buffer.text().clone();
+        let call = OrgCall {
+            command: OrgCommand::Startup,
+            prefix: None,
+            repeated: false,
+        };
+        if text.len() <= ORG_OUTLINE_LIMIT {
+            let outline = Outline::new(&text);
+            if let Err(error) = self.org_apply(id, 0, call, &text, &outline) {
+                self.message(error);
+            }
+            return;
+        }
+        let revision = buffer.revision();
+        self.org_visibilities
+            .requests
+            .retain(|request| request.buffer != id || request.call.command != OrgCommand::Startup);
+        self.org_visibilities.requests.push(OrgOutlineRequest {
+            buffer: id,
+            revision,
+            text,
+            call,
+            at: 0,
+            retried: false,
+        });
+    }
+
     /// The outlines asked for since the last call, in order.
     pub fn take_org_outline_requests(&mut self) -> Vec<OrgOutlineRequest> {
         std::mem::take(&mut self.org_visibilities.requests)
     }
 
     /// The host read `outline` for `request`: the command runs if the buffer's text is still
-    /// the one read; else it asks once more, at the cursor of the current window if that shows
-    /// the buffer, and then gives up. Nothing for a buffer that went.
+    /// the one read; else it asks once more, a command at the cursor of the current window if
+    /// that shows the buffer, and then gives up. Nothing for a buffer that went.
     ///
     /// # Errors
     ///
@@ -179,10 +221,15 @@ impl Editor {
             return self.org_apply(request.buffer, request.at, request.call, &text, outline);
         }
         let (window, _) = self.current();
-        if request.retried || window.buffer() != request.buffer {
+        let startup = request.call.command == OrgCommand::Startup;
+        if request.retried || (!startup && window.buffer() != request.buffer) {
             return Err("The buffer changed while its outline was read".into());
         }
-        let at = window.selections.primary().cursor;
+        let at = if startup {
+            0
+        } else {
+            window.selections.primary().cursor
+        };
         self.org_visibilities.requests.push(OrgOutlineRequest {
             revision: buffer.revision(),
             text: buffer.text().clone(),
@@ -224,12 +271,16 @@ impl Editor {
             outline,
         };
         match (call.command, call.prefix) {
+            (OrgCommand::Startup, _) => {
+                self.org_startup(&doc, true)?;
+                Ok(OrgDone::Done)
+            }
             (OrgCommand::ShiftTab, Some(OrgPrefix::Number(n))) => {
                 self.org_levels(&doc, n);
                 Ok(OrgDone::Done)
             }
             (OrgCommand::ShiftTab, Some(OrgPrefix::Universal(4))) => {
-                self.org_startup(&doc);
+                self.org_startup(&doc, false)?;
                 self.message_unlogged("Startup visibility, plus VISIBILITY properties.");
                 Ok(OrgDone::Done)
             }
@@ -243,7 +294,7 @@ impl Editor {
                 Ok(OrgDone::Done)
             }
             (_, Some(OrgPrefix::Universal(n))) if n >= 16 => {
-                self.org_startup(&doc);
+                self.org_startup(&doc, false)?;
                 self.message_unlogged("Startup visibility, plus VISIBILITY properties");
                 Ok(OrgDone::Done)
             }
@@ -377,20 +428,30 @@ impl Editor {
     }
 
     /// The visibility at open, as `org-cycle-set-startup-visibility` sets it, with `content`
-    /// when `#+STARTUP` says none. Org's `last-command` is set aside: the next command starts
-    /// its cycle again.
-    fn org_startup(&mut self, doc: &Doc<'_>) {
+    /// when `#+STARTUP` says none, over no fold if `fresh`, as a buffer that Org mode opens
+    /// has. Org's `last-command` is set aside: the next command starts its cycle again.
+    ///
+    /// # Errors
+    ///
+    /// Org's for a `:VISIBILITY:` property before the first heading, which stops it after
+    /// the global view and the blocks, as in Org.
+    fn org_startup(&mut self, doc: &Doc<'_>, fresh: bool) -> Result<(), String> {
         let startup = Startup::read(doc.text, doc.outline, Visibility::Contents);
         let folds = startup.folds(doc.text, doc.outline);
         // The overview and the contents leave the drawers and blocks as they were before
         // folding them as `#+STARTUP` says; SHOW ALL shows them first.
-        let shows = matches!(
-            startup.visibility,
-            Visibility::ShowAll | Visibility::ShowEverything
-        );
+        let shows = fresh
+            || matches!(
+                startup.visibility,
+                Visibility::ShowAll | Visibility::ShowEverything
+            );
         let hidden = doc.hidden(self);
         self.org_replace(doc, &hidden, &folds, |_| !shows);
         *self.org_state(doc.id) = OrgState::default();
+        match doc.outline.top_visibility {
+            Some(line) => doc.heading_before(line).map(|_| ()),
+            None => Ok(()),
+        }
     }
 
     /// `M-N TAB`: shows all of the subtree `n` levels above the heading at or before `at`, or
@@ -464,107 +525,7 @@ impl Editor {
     }
 }
 
-fn key(range: &Range<usize>) -> (usize, usize) {
-    (range.start, range.end)
-}
-
-/// An Org buffer as a command reads it: its text and outline.
-struct Doc<'a> {
-    id: BufferId,
-    name: &'a str,
-    text: &'a Rope,
-    outline: &'a Outline,
-}
-
-impl Doc<'_> {
-    /// The folds now, told apart by kind.
-    fn hidden(&self, editor: &Editor) -> Hidden {
-        let folds = editor
-            .buffer(self.id)
-            .map(|buffer| buffer.display().every_fold())
-            .unwrap_or_default();
-        Hidden::of(self.outline, folds)
-    }
-
-    /// The blocks' folds, sorted.
-    fn blocks(&self) -> Vec<Range<usize>> {
-        let mut blocks: Vec<_> = self.outline.blocks.iter().map(|b| b.fold()).collect();
-        blocks.sort_by_key(key);
-        blocks
-    }
-
-    /// The fold of the innermost block or drawer whose first or last line holds `at`, as
-    /// Org's element at point is.
-    fn container_at(&self, at: usize) -> Option<Range<usize>> {
-        let row = self.text.offset_to_point(at).row;
-        let line = self.text.line_start(row)..self.text.line_end(row);
-        self.outline
-            .blocks
-            .iter()
-            .chain(&self.outline.drawers)
-            .filter(|container| {
-                let first = container.range.start..container.opening_end;
-                let last_start = self
-                    .text
-                    .line_start(self.text.offset_to_point(container.range.end).row);
-                let last = last_start..container.range.end;
-                contains(&first, &line) || contains(&last, &line)
-            })
-            .max_by_key(|container| container.range.start)
-            .map(|container| container.fold())
-    }
-
-    /// Where the block or drawer whose fold is `fold` starts.
-    fn container_start(&self, fold: &Range<usize>) -> usize {
-        self.outline
-            .blocks
-            .iter()
-            .chain(&self.outline.drawers)
-            .find(|container| container.fold() == *fold)
-            .map_or(fold.start, |container| container.range.start)
-    }
-
-    /// The heading whose line holds `at`.
-    fn heading_at(&self, at: usize) -> Option<usize> {
-        let index = self
-            .outline
-            .headings
-            .partition_point(|heading| heading.line.start <= at)
-            .checked_sub(1)?;
-        (at <= self.outline.headings[index].line.end).then_some(index)
-    }
-
-    /// The start of the heading at or before `at`, as `org-back-to-heading` finds it.
-    fn heading_before(&self, at: usize) -> Result<usize, String> {
-        let index = self
-            .outline
-            .headings
-            .partition_point(|heading| heading.line.start <= at);
-        match index.checked_sub(1) {
-            Some(index) => Ok(self.outline.headings[index].line.start),
-            None => Err(format!(
-                "Before first headline at position {} in buffer {}",
-                self.text.offset_to_char(at) + 1,
-                self.name
-            )),
-        }
-    }
-
-    /// Where heading `index`'s subtree ends: at the next heading of its level or above, or
-    /// the end.
-    fn subtree_end(&self, index: usize) -> usize {
-        let level = self.outline.headings[index].level;
-        self.outline.headings[index + 1..]
-            .iter()
-            .find(|heading| heading.level <= level)
-            .map_or(self.text.len(), |heading| heading.line.start)
-    }
-}
-
-/// Whether `line` lies within `lines`, a whole line or more.
-fn contains(lines: &Range<usize>, line: &Range<usize>) -> bool {
-    lines.start <= line.start && line.end <= lines.end
-}
+mod doc;
 
 #[cfg(test)]
 mod tests;

@@ -181,8 +181,7 @@ fn shown_after(doc: &Doc<'_>, start: usize) -> usize {
 /// CHILDREN for heading `index`: its entry and the lines of its children show, and those of
 /// the headings around it and of their children, as Org's `tree` context shows them.
 fn show_children(doc: &mut Doc<'_>, index: usize) {
-    let mut lines = Vec::new();
-    lines.push(doc.line(index).start.saturating_sub(1)..entry_end(doc, index));
+    let mut lines = vec![entry(doc, index)];
     children_lines(doc, index, &mut lines);
     let mut at = index;
     while let Some(up) = parent(doc, at) {
@@ -215,6 +214,12 @@ fn changed(before: &Spans, doc: &Doc<'_>, at: usize) -> (Range<usize>, Vec<Range
     (range, folds)
 }
 
+/// Heading `index`'s line and its entry, with the line break before it, as `org-fold-show-entry`
+/// shows them.
+pub(super) fn entry(doc: &Doc<'_>, index: usize) -> Range<usize> {
+    doc.line(index).start.saturating_sub(1)..entry_end(doc, index)
+}
+
 /// The line of heading `index` with the line break before it, as `org-fold-heading` shows it.
 fn heading_line(doc: &Doc<'_>, index: usize) -> Range<usize> {
     let line = doc.line(index);
@@ -238,7 +243,7 @@ fn parent(doc: &Doc<'_>, index: usize) -> Option<usize> {
 /// The lines `org-fold-show-children` shows for heading `index`: its own, and those of its
 /// subtree's headings of the level of its first child or of the level under it, whichever is
 /// higher, the bound rising as a child of a higher level comes.
-fn children_lines(doc: &Doc<'_>, index: usize, lines: &mut Vec<Range<usize>>) {
+pub(super) fn children_lines(doc: &Doc<'_>, index: usize, lines: &mut Vec<Range<usize>>) {
     let level = doc.level(index);
     let end = doc.subtree_end(index);
     lines.push(heading_line(doc, index));

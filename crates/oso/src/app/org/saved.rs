@@ -187,10 +187,17 @@ impl App {
         self.write_targets(number, name, targets);
     }
 
+    /// The file `id` visits was read whole: an Org buffer is folded as Org opens a file, and
+    /// checked against the record of tangles (ADR 0228).
+    pub(in crate::app) fn org_opened(&mut self, id: BufferId) {
+        self.editor.org_opened(id);
+        self.tangle_opened(id);
+    }
+
     /// The Org file `id` visits was read whole: if the record keeps it, its stamp as read must
     /// be the one kept, or the buffer holds text from outside oso. Judged once the record is
     /// read.
-    pub(in crate::app) fn tangle_opened(&mut self, id: BufferId) {
+    fn tangle_opened(&mut self, id: BufferId) {
         let Some(buffer) = self.editor.buffer(id) else {
             return;
         };

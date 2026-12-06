@@ -2472,6 +2472,7 @@ pub enum oso_core::editor::OrgCommand
 pub oso_core::editor::OrgCommand::Cycle
 pub oso_core::editor::OrgCommand::ForceArchived
 pub oso_core::editor::OrgCommand::ShiftTab
+pub oso_core::editor::OrgCommand::Startup
 impl core::clone::Clone for oso_core::editor::OrgCommand
 pub fn oso_core::editor::OrgCommand::clone(&self) -> oso_core::editor::OrgCommand
 impl core::cmp::Eq for oso_core::editor::OrgCommand
@@ -4368,6 +4369,7 @@ pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::Xre
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_opened(&mut self, oso_core::buffer::BufferId)
 pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::org_visibility(&mut self, oso_core::editor::OrgCall) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
 pub fn oso_core::editor::Editor::take_org_outline_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::OrgOutlineRequest>
@@ -6888,6 +6890,7 @@ pub struct oso_core::org::Headline
 pub oso_core::org::Headline::archived: bool
 pub oso_core::org::Headline::level: usize
 pub oso_core::org::Headline::line: core::ops::range::Range<usize>
+pub oso_core::org::Headline::visibility: core::option::Option<core::ops::range::Range<usize>>
 impl core::clone::Clone for oso_core::org::Headline
 pub fn oso_core::org::Headline::clone(&self) -> oso_core::org::Headline
 impl core::cmp::Eq for oso_core::org::Headline
@@ -6917,6 +6920,7 @@ pub oso_core::org::Outline::drawers: alloc::vec::Vec<oso_core::org::Container>
 pub oso_core::org::Outline::headings: alloc::vec::Vec<oso_core::org::Headline>
 pub oso_core::org::Outline::src_blocks: alloc::vec::Vec<oso_core::org::SrcBlock>
 pub oso_core::org::Outline::startup: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Outline::top_visibility: core::option::Option<usize>
 impl oso_core::org::Outline
 pub fn oso_core::org::Outline::new(&oso_core::rope::Rope) -> Self
 impl core::clone::Clone for oso_core::org::Outline

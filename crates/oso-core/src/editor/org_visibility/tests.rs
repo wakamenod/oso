@@ -8,6 +8,7 @@ use std::ops::Range;
 
 use super::*;
 use crate::buffer::{Buffer, Mode, Replacement};
+use crate::editor::ReloadOutcome;
 
 /// `* A` with a drawer, a body and `** A1`, then `* B` with a block.
 const TEXT: &str = "* A\n:LOG:\nl\n:END:\nbody\n** A1\nx\n* B\n#+begin_src\nc\n#+end_src\n";
@@ -364,4 +365,138 @@ fn a_buffer_that_goes_takes_its_state_and_requests_with_it() {
     editor.add_buffer(Buffer::new("other"));
     editor.kill_buffer(id);
     assert!(!editor.org_visibilities.states.contains_key(&id));
+}
+
+/// `* A` with a `:VISIBILITY: children` property and a drawer, `** A1` with a body, then `* B`
+/// with a body: `content` shows the headings, `* A`'s property its children's lines.
+const OPENED: &str =
+    "* A\n:PROPERTIES:\n:VISIBILITY: children\n:END:\nbody\n** A1\nx\n:LOG:\nl\n:END:\n* B\nb\n";
+
+fn opened_at(needle: &str) -> usize {
+    OPENED.find(needle).unwrap()
+}
+
+#[test]
+fn opening_folds_as_org_opens_a_file_over_no_fold_it_had() {
+    let mut editor = editor(OPENED);
+    let id = editor.current().0.buffer();
+    // A fold from before, and a cycle under way: both go.
+    go(&mut editor, opened_at("* B"));
+    tab(&mut editor, false);
+    editor.org_opened(id);
+    let properties = opened_at(":PROPERTIES:") + 12..opened_at(":END:") + 5;
+    let a1 = opened_at("** A1") + 5..opened_at("\n* B");
+    // The drawer in `** A1`'s folded body is folded too.
+    let log = opened_at(":LOG:") + 5..opened_at("l\n:END:") + 7;
+    let b = opened_at("* B") + 3..OPENED.len() - 1;
+    assert_eq!(folds(&editor), [properties, a1, log, b]);
+    assert_eq!(said(&editor), "FOLDED", "opening says nothing");
+    assert!(editor.org_visibilities.states[&id].subtree.is_none());
+    // `#+STARTUP: showeverything` folds nothing.
+    let text = format!("#+STARTUP: showeverything\n{OPENED}");
+    let mut editor = self::editor(&text);
+    let id = editor.current().0.buffer();
+    editor.org_opened(id);
+    assert!(folds(&editor).is_empty());
+    // Another mode is left alone.
+    let mut editor = Editor::with_buffer(Buffer::from_text("notes.txt", OPENED));
+    let id = editor.current().0.buffer();
+    editor.org_opened(id);
+    assert!(folds(&editor).is_empty());
+}
+
+#[test]
+fn a_visibility_property_before_the_first_heading_stops_opening_with_orgs_error() {
+    let text = ":PROPERTIES:\n:VISIBILITY: folded\n:END:\n* A\n:LOG:\nl\n:END:\n* B\nb\n";
+    let mut editor = editor(text);
+    let id = editor.current().0.buffer();
+    editor.org_opened(id);
+    assert_eq!(
+        said(&editor),
+        "Before first headline at position 14 in buffer notes.org"
+    );
+    // The contents view is made, the top drawer folded as it folds it; the drawers under
+    // the headings are not, nor is the last line break shown, as Org's last steps do.
+    let at = |needle: &str| text.find(needle).unwrap();
+    assert_eq!(
+        folds(&editor),
+        [
+            at(":PROPERTIES:") + 12..at(":END:") + 5,
+            at("* A") + 3..at("\n* B"),
+            at("* B") + 3..text.len()
+        ]
+    );
+    let err = editor.org_visibility(OrgCall {
+        command: OrgCommand::Cycle,
+        prefix: Some(OrgPrefix::Universal(16)),
+        repeated: false,
+    });
+    assert_eq!(
+        err,
+        Err("Before first headline at position 14 in buffer notes.org".into())
+    );
+}
+
+#[test]
+fn m_x_org_mode_and_a_revert_fold_as_org_opens_and_a_reload_keeps_the_folds() {
+    use crate::display_map::TabWidth;
+    use crate::load::decode_all;
+
+    let path = std::path::PathBuf::from("/nowhere/notes.org");
+    let mut buffer = Buffer::visiting(path.clone());
+    buffer.judge_secret(Some(std::slice::from_ref(&path)));
+    buffer.apply_load(decode_all(OPENED.as_bytes(), TabWidth::default()));
+    let mut editor = Editor::with_buffer(buffer);
+    let id = editor.current().0.buffer();
+    assert!(editor.set_buffer_mode(id, Mode::Org));
+    assert_eq!(folds(&editor).len(), 4);
+    let read_again = |editor: &Editor, new: &str| {
+        let buffer = editor.buffer(id).unwrap();
+        let reloaded = decode_all(new.as_bytes(), TabWidth::default()).compared_with(buffer.text());
+        (reloaded, buffer.content_id())
+    };
+    // A reload, as a file changed on disk, keeps what shows.
+    let everything = Some(OrgPrefix::Universal(64));
+    run(&mut editor, OrgCommand::Cycle, everything, false);
+    let changed = format!("{OPENED}more\n");
+    let (reloaded, from) = read_again(&editor, &changed);
+    assert_eq!(editor.reload(id, reloaded, from).0, ReloadOutcome::Reloaded);
+    assert!(folds(&editor).is_empty());
+    // A revert to the same text folds again.
+    let (reloaded, from) = read_again(&editor, &changed);
+    assert_eq!(editor.revert(id, reloaded, from).0, ReloadOutcome::Same);
+    assert_eq!(folds(&editor).len(), 4);
+}
+
+#[test]
+fn a_large_buffer_opens_once_the_host_has_read_its_outline() {
+    let body = "x".repeat(ORG_OUTLINE_LIMIT);
+    let text = format!("* A\n{body}\n* B\nb\n");
+    let mut editor = editor(&text);
+    let id = editor.current().0.buffer();
+    editor.org_opened(id);
+    editor.org_opened(id);
+    let mut asked = editor.take_org_outline_requests();
+    assert_eq!(asked.len(), 1, "one opening asked for at a time");
+    let request = asked.remove(0);
+    assert_eq!(request.call.command, OrgCommand::Startup);
+    let outline = Outline::new(&request.text);
+    // The text changes while it is read, and another buffer is shown: asked again all the
+    // same, as opening is not at a cursor.
+    let end = text.len();
+    let edit = [Replacement {
+        range: end..end,
+        text: "y",
+    }];
+    editor.apply_edits(id, &edit).unwrap();
+    editor.add_buffer(Buffer::new("other"));
+    assert_eq!(
+        editor.org_outline_read(request, &outline),
+        Ok(OrgDone::Done)
+    );
+    let again = editor.take_org_outline_requests().remove(0);
+    let outline = Outline::new(&again.text);
+    editor.org_outline_read(again, &outline).unwrap();
+    let folds = editor.buffer(id).unwrap().display().every_fold();
+    assert_eq!(folds.len(), 2);
 }

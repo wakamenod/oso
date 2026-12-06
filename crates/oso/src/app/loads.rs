@@ -273,7 +273,7 @@ impl App {
                 self.editor.loaded(id);
                 if done {
                     self.recent_loaded(id);
-                    self.tangle_opened(id); // As the record of tangles knew it (ADR 0228).
+                    self.org_opened(id);
                 }
                 old_end.is_some_and(|end| reaches_offset(&self.editor, id, end))
             }
