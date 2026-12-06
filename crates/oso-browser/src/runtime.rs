@@ -24,6 +24,7 @@ mod agent;
 mod downloads;
 pub(crate) mod edit;
 mod favicons;
+mod files;
 mod navigate;
 mod questions;
 
@@ -179,6 +180,8 @@ impl Framework {
                 .map(|(id, _)| id.clone())
                 .collect(),
             pages: Mutex::new(Pages::default()),
+            files: handlers::files::FilePages::default(),
+            prediction_off: std::sync::atomic::AtomicBool::new(false),
         }));
         let handlers = handlers::make(hooks);
         let cef_settings = paths.settings();
@@ -225,11 +228,12 @@ impl Cef {
         address: &str,
     ) -> Option<PageId> {
         // No extra information and the global request context.
-        self.make_page(parent, (width, height), address, self.client, None)
+        self.make_page(parent, (width, height), address, self.client, None, true)
     }
 
     /// Opens `address` in a new page of `client`'s, in `context` or the global request context,
-    /// a view CEF puts in `parent` at its top left, `width` x `height` points.
+    /// a view CEF puts in `parent` at its top left, `width` x `height` points; with no script
+    /// at all unless `scripts`, for its whole life.
     fn make_page(
         &self,
         parent: NonNull<c_void>,
@@ -237,6 +241,7 @@ impl Cef {
         address: &str,
         client: *mut cef_client_t,
         context: Option<NonNull<cef_request_context_t>>,
+        scripts: bool,
     ) -> Option<PageId> {
         self.gave_work();
         // SAFETY: CEF's structures hold integers, pointers and optional functions, for which
@@ -254,6 +259,9 @@ impl Cef {
         // through `navigator.clipboard` after a gesture stays Chromium's.
         browser_settings.javascript_access_clipboard = STATE_DISABLED;
         browser_settings.javascript_dom_paste = STATE_DISABLED;
+        if !scripts {
+            browser_settings.javascript = STATE_DISABLED;
+        }
         let address = CefText::new(address);
         let context = context.map_or(std::ptr::null_mut(), NonNull::as_ptr);
         // CEF gives back the reference a structure of its own passed to it comes with: one is

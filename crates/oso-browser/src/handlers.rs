@@ -27,6 +27,9 @@
 //!   loads only the agent's sites and refuses every question a page could ask (`agent`, B6a).
 //! - A page's main frame and its new windows never go to a site oso sends to Brave; oso is told
 //!   (`brave`, B4f).
+//! - A file page loads its own address only, fetches nothing else from disk or the network,
+//!   opens no window and downloads nothing, decided before every other rule (`files`, ADR 0206,
+//!   "A listed file in a page: `W`").
 //! - A frame loads only the schemes oso allows, a certificate error is refused, a new tab is
 //!   never opened and no app is started for a scheme (`navigation`, B4d); every permission is
 //!   refused (`permissions`); downloads go where oso says (`downloads`).
@@ -42,12 +45,14 @@ mod display;
 pub(crate) mod downloads;
 pub(crate) mod far;
 pub(crate) mod favicons;
+pub(crate) mod files;
 mod focus;
 mod foreign;
 mod load;
 mod navigation;
 mod permissions;
 pub(crate) mod popups;
+mod prediction;
 mod process;
 mod refusal;
 
@@ -218,6 +223,12 @@ pub(crate) struct Hooks {
     /// The IDs of the extensions loaded, whose own pages a frame may load (step B5).
     pub(crate) extension_ids: Vec<String>,
     pub(crate) pages: Mutex<Pages>,
+    /// The file pages open, with their allowed addresses, read on CEF's IO thread too
+    /// (ADR 0206, "A listed file in a page: `W`").
+    pub(crate) files: files::FilePages,
+    /// Network prediction is off for the person's profile (`prediction`): no file page opens
+    /// until it is.
+    pub(crate) prediction_off: std::sync::atomic::AtomicBool,
 }
 
 // `Hooks` is read from CEF's other threads too, through a shared reference.
@@ -505,6 +516,7 @@ unsafe extern "C" fn on_before_close(
     let Some(page) = page else {
         return;
     };
+    hooks.files.forget(page);
     let questions: Vec<dialogs::Held> = {
         let mut pages = hooks.pages();
         let (theirs, others) = std::mem::take(&mut pages.questions)
@@ -725,6 +737,12 @@ mod reference_tests {
     ) -> *mut cef_request_context_t {
         std::ptr::null_mut()
     }
+    unsafe extern "C" fn global() -> *mut cef_request_context_t {
+        std::ptr::null_mut()
+    }
+    unsafe extern "C" fn value() -> *mut crate::capi::cef_value_t {
+        std::ptr::null_mut()
+    }
 
     /// Hooks over a table of stand-ins, which the tests below never reach.
     pub(super) fn hooks(told: Arc<Mutex<Vec<String>>>) -> &'static Hooks {
@@ -747,6 +765,8 @@ mod reference_tests {
             string_list_size: list_size,
             string_list_value: list_value,
             request_context_create_context: context,
+            request_context_get_global_context: global,
+            value_create: value,
         };
         Box::leak(Box::new(Hooks {
             table,
@@ -757,6 +777,8 @@ mod reference_tests {
             extensions: None,
             extension_ids: Vec::new(),
             pages: Mutex::new(Pages::default()),
+            files: super::files::FilePages::default(),
+            prediction_off: std::sync::atomic::AtomicBool::new(false),
         }))
     }
 

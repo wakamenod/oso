@@ -43,3 +43,8 @@ the one called in a page's own world (`devtools::Request::FillOn`, ADR 0227).
   messaging manifest is 1Password's (`extensions::host`), written only while it is listed and
   its helper is signed by its team. `src/extensions/testdata/make.py` makes the test
   packages.
+- A file page (ADR 0206, "A listed file in a page: `W`") is made only by `Cef::open_file_page`:
+  at `about:blank`, with no script, its allowed address registered by its id before it loads.
+  `handlers::files` decides everything such a page loads or asks, before every other rule;
+  keep it so. Network prediction is off for the whole profile (`handlers::prediction`), and no
+  file page opens unless it is.

@@ -117,6 +117,15 @@ pub(super) unsafe extern "C" fn on_before_popup(
     let Some(opener) = opener else {
         return 1;
     };
+    // A file page opens none (ADR 0206, "A listed file in a page: `W`").
+    if hooks.files.allowed(Some(opener)).is_some() {
+        let refusal = Refusal::FilePage("a new window");
+        (hooks.events)(Event::Refused {
+            page: opener,
+            refusal,
+        });
+        return 1;
+    }
     // A page lent to an agent opens none just after the agent's act on it (B6c).
     if super::agent::guarded(hooks, opener, "a new window") {
         return 1;

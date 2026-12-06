@@ -72,6 +72,7 @@ impl Cef {
             address,
             self.agent.client,
             Some(context),
+            true,
         )
     }
 
