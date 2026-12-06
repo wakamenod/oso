@@ -25,7 +25,8 @@
 //!   reply, kept out of the log (ADR 0191, ADR 0198); [`open_in_brave`] opens a web page in
 //!   Brave, on macOS, kept out of the log too (ADR 0206, B4f).
 //! - A caller can pass one descriptor, which the child finds as its descriptor 3
-//!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133).
+//!   ([`PassedFd`]): `oso-restart`'s end of the pair for the instance it starts (ADR 0133), or
+//!   oso's for its view helper (ADR 0231).
 //! - On Unix a child gets only its standard streams and the descriptor passed, whatever else
 //!   this process holds, and is started with `posix_spawn`, never a fork, but a terminal's
 //!   child on macOS (`unix`, ADR 0137).

@@ -6,7 +6,8 @@
 //! a thread has run, for the syntax worker's limits (ADR 0172). With the `browser` feature, on
 //! macOS, loading a library by its path and checking that code is signed as this app is, for
 //! CEF's framework, and decoding a web page's snapshot (ADR 0206); and reading a generic password
-//! from the person's keychain, for a dist's token (ADR 0212).
+//! from the person's keychain, for a dist's token (ADR 0212). For the view helper (ADR 0231),
+//! memory shared with a child, on Unix, and shutting a process into the system's sandbox.
 //!
 //! Must not depend on: any workspace crate (`oso-core`, `oso-render`, `oso`),
 //! wgpu or winit.
@@ -29,6 +30,9 @@ pub mod notify;
 pub mod privacy;
 pub mod process;
 pub mod random;
+pub mod sandbox;
+#[cfg(unix)]
+pub mod shared_map;
 #[cfg(all(feature = "browser", target_os = "macos"))]
 pub mod signature;
 pub mod text;

@@ -1583,6 +1583,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "oso-view"
+version = "0.1.0"
+dependencies = [
+ "oso-platform",
+ "proptest",
+]
+
+[[package]]
 name = "owned_ttf_parser"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

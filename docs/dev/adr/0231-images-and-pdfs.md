@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06); step 3 as built, in part (2026-12-06)
 - Date: 2026-12-06
 
 ## Context
@@ -408,6 +408,49 @@ release builds. The figures are medians of 20 runs after 3 warmups.
 - **The spinner** is Lucide's `loader-circle`, an arc, turned 36° a frame. Each Braille frame draws as its own
   turn, so the spinner keeps its clock and adds no wakeup.
 - **`[ui] marks`** takes `"images"` (the default) or `"text"`, and applies at the next frame.
+
+## Step 3, as built
+
+Step 3 is three PRs: 3a the platform pieces and the protocol, 3b the helper and its decoders,
+3c oso's side. This section grows with each.
+
+- **No decoding without the sandbox, on any system (oso-2's choice, 2026-12-06).** This
+  replaces "Platforms": the helper decodes nothing where it cannot shut itself in. Until
+  step 9 brings Linux's and Windows' sandboxes, image-mode says "images not yet on Linux" or
+  "on Windows" there, and transcripts show their labels only.
+- **The channel is a control stream's pair (oso-2's choice, 2026-12-06).** `ControlStream`
+  already has the pair `oso-restart` shares with the instance it starts (ADR 0133), the end a
+  child inherits as its descriptor 3, the same-user check, and descriptors passed with
+  `SCM_RIGHTS`. The helper inherits one end at descriptor 3 and nothing else, and takes it
+  with `ControlStream::inherited` before it enters the sandbox. The mapping's descriptor goes
+  with the first message, and each file's with its request. No module moves, and local
+  sockets stay in `oso_platform::control`.
+- **3a:**
+  - **Shared memory whose size cannot change, not a file (oso-2's choice, 2026-12-06).** This
+    replaces the unlinked file of "Pixels go over a shared mapping". The helper holds a
+    writable descriptor to the mapping. With a regular file, a compromised helper could
+    truncate it, and oso's next read of a page past the new end would end oso with `SIGBUS`.
+    No check before a read closes that race. So `oso_platform::shared_map` makes:
+    - on macOS, a POSIX shared memory object under a random name, `0600`, unlinked at once and
+      sized once; macOS refuses every later resize;
+    - on Linux, a `memfd` sealed against growing and shrinking (`F_SEAL_SHRINK`,
+      `F_SEAL_GROW`, `F_SEAL_SEAL`);
+    - elsewhere, nothing: creating one fails.
+
+    A test has the descriptor try to shrink and grow the memory, sees each refused, and then
+    copies all of it out.
+  - **Each side has its own type.** `SharedMap` is oso's: it maps the memory read-only and only
+    copies bytes out, through raw pointers, so no Rust reference is made to memory the helper
+    may change. `SharedMapWriter` is the helper's: it lends the mapping as a `&mut [u8]`, which
+    is sound because only the helper writes.
+  - `oso_platform::sandbox`: `enter` calls `sandbox_init` with the named profile
+    `pure-computation` on macOS, and fails elsewhere. A test enters it in a child of its own and
+    checks that reading a file, making one, connecting to the loopback address and spawning a
+    process all fail, and that a descriptor opened before still works.
+  - The crate `oso-view`: `limits`, `message` (length-prefixed, little-endian, at most 64
+    bytes; a pixels reply that would not fit the mapping does not decode) and `channel` (a
+    request brings exactly one descriptor, a reply none). Its fuzz target is a long proptest
+    run, `#[ignore]`d, with no recipe of its own.
 
 ## Changes to accepted ADRs
 

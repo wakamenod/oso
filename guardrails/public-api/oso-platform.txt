@@ -562,6 +562,29 @@ pub fn oso_platform::process::start_time(u32) -> std::io::error::Result<core::op
 pub fn oso_platform::process::terminate_parent(u32) -> std::io::error::Result<()>
 pub mod oso_platform::random
 pub fn oso_platform::random::fill(&mut [u8]) -> std::io::error::Result<()>
+pub mod oso_platform::sandbox
+pub const oso_platform::sandbox::SUPPORTED: bool
+pub fn oso_platform::sandbox::enter() -> std::io::error::Result<()>
+pub mod oso_platform::shared_map
+pub struct oso_platform::shared_map::SharedMap(_)
+impl oso_platform::shared_map::SharedMap
+pub fn oso_platform::shared_map::SharedMap::copy_out(&self, usize, usize, &mut alloc::vec::Vec<u8>) -> core::option::Option<()>
+pub fn oso_platform::shared_map::SharedMap::create(usize) -> std::io::error::Result<Self>
+pub fn oso_platform::shared_map::SharedMap::is_empty(&self) -> bool
+pub fn oso_platform::shared_map::SharedMap::len(&self) -> usize
+impl core::fmt::Debug for oso_platform::shared_map::SharedMap
+pub fn oso_platform::shared_map::SharedMap::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl std::os::fd::owned::AsFd for oso_platform::shared_map::SharedMap
+pub fn oso_platform::shared_map::SharedMap::as_fd(&self) -> std::os::fd::owned::BorrowedFd<'_>
+pub struct oso_platform::shared_map::SharedMapWriter(_)
+impl oso_platform::shared_map::SharedMapWriter
+pub fn oso_platform::shared_map::SharedMapWriter::bytes_mut(&mut self) -> &mut [u8]
+pub fn oso_platform::shared_map::SharedMapWriter::is_empty(&self) -> bool
+pub fn oso_platform::shared_map::SharedMapWriter::len(&self) -> usize
+pub fn oso_platform::shared_map::SharedMapWriter::open(std::os::fd::owned::OwnedFd, usize) -> std::io::error::Result<Self>
+impl core::fmt::Debug for oso_platform::shared_map::SharedMapWriter
+pub fn oso_platform::shared_map::SharedMapWriter::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+pub const oso_platform::shared_map::MAX_LEN: usize
 pub mod oso_platform::text
 pub enum oso_platform::text::FontStyle
 pub oso_platform::text::FontStyle::Bold

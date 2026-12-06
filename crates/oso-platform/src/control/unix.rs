@@ -444,7 +444,8 @@ impl ControlStream {
 
     /// A connected pair that no socket file names, both ends close-on-exec: what
     /// `oso-restart` shares with the instance it starts, which inherits one end as
-    /// [`INHERITED_FD`] (ADR 0133), and what tests connect. macOS marks the ends close-on-exec
+    /// [`INHERITED_FD`] (ADR 0133), what oso shares with the view helper, which inherits one the
+    /// same way (ADR 0231), and what tests connect. macOS marks the ends close-on-exec
     /// only a moment later, which no child of oso's sees: each gets only the descriptors it is
     /// given (ADR 0137).
     pub fn pair() -> io::Result<(Self, Self)> {
@@ -453,7 +454,8 @@ impl ControlStream {
     }
 
     /// The end of a pair this process inherited as [`INHERITED_FD`] from the instance that
-    /// started it with `oso-restart` (ADR 0133), now close-on-exec. Call it first thing, while
+    /// started it with `oso-restart` (ADR 0133), or from the oso that started it as its view
+    /// helper (ADR 0231), now close-on-exec. Call it first thing, while
     /// this process has one thread, so that no child can inherit the descriptor before it is
     /// marked. Taken once: a second call fails, as the descriptor is close-on-exec by then.
     ///
@@ -506,7 +508,8 @@ impl ControlStream {
     }
 }
 
-/// The descriptor a child started by `oso-restart` holds its end of the pair at (ADR 0133).
+/// The descriptor a child started by `oso-restart` (ADR 0133), or oso's view helper (ADR 0231),
+/// holds its end of the pair at.
 pub const INHERITED_FD: RawFd = crate::privacy::inheritance::INHERITED_FD;
 
 impl AsFd for ControlStream {

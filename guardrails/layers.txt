@@ -18,8 +18,9 @@
 # `oso-browser-helper` is the executable of the browser's helper apps (ADR 0206).
 oso oso-browser-helper
 # `oso-term` holds the terminal model (ADR 0120), `oso-lsp` the language server client
-# (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206).
-oso-render oso-syntax oso-term oso-lsp oso-browser
+# (ADR 0138), and `oso-browser` the browser in a pane through CEF (ADR 0206). `oso-view` holds
+# the view helper's protocol (ADR 0231).
+oso-render oso-syntax oso-term oso-lsp oso-browser oso-view
 oso-core oso-platform
 
 [oso-core]
@@ -46,7 +47,8 @@ migemo sum_tree
 [oso-platform]
 # `notify` asks for the person's attention for agent sessions (ADR 0121).
 clipboard control notify process text window
-privacy
+# `shared_map` is memory shared with the view helper, named with `random` (ADR 0231).
+privacy shared_map
 # `random` reads the system's random bytes, for session ids (ADR 0121, step 1 as built).
 # `host` gives the machine's name, for a terminal's OSC 7 directory (ADR 0141).
 # `thread_time` gives a thread's CPU time, for the syntax worker's limits (ADR 0172).
@@ -54,7 +56,8 @@ file_meta random host thread_time
 # `library` loads a library by its path, and `signature` checks that code is signed as this app
 # is, for CEF's framework, and hashes a CEF download (ADR 0206). `image` decodes a web page's
 # snapshot (ADR 0206, B3c). `keychain` reads a generic password, a dist's token (ADR 0212).
-library signature image keychain
+# `sandbox` shuts the view helper into the system's sandbox (ADR 0231).
+library signature image keychain sandbox
 
 [oso-render]
 capture
@@ -156,4 +159,12 @@ crate
 server
 protocol
 framing json position uri
+limits
+
+[oso-view]
+# The view helper's protocol (ADR 0231): the channel moves the messages, which claim no more
+# than the limits allow.
+crate
+channel
+message
 limits

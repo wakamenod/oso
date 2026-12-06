@@ -1,0 +1,18 @@
+[package]
+name = "oso-view"
+description = "The view helper's protocol (ADR 0231): requests, replies, limits, and the channel over a control stream"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The channel: a control stream's pair, and descriptors passed with a message (ADR 0133).
+oso-platform.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

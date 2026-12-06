@@ -17,7 +17,11 @@ tooling and the agent channel listen. Passing descriptors over a connection (`co
 from a descriptor serve the restart of terminals, `oso dev`'s (ADR 0120, step 11) and
 `oso-restart`'s, whose socket pair `ControlStream::pair` makes and whose new instance takes it
 as descriptor 3 (`ControlStream::inherited`, `process::PassedFd`, ADR 0133; its number is
-`privacy::inheritance`'s). Process spawning lives in `process`, and pseudo-terminals in
+`privacy::inheritance`'s). The view helper takes its end of such a pair the same way
+(ADR 0231). `shared_map` makes memory shared with it whose size cannot change: a POSIX shared
+memory object on macOS, a sealed `memfd` on Linux. oso's side maps it read-only and only copies
+out of it; the helper's alone writes. `sandbox` shuts the calling process into the system's
+sandbox, on macOS only; elsewhere it fails, and nothing that needed it runs (ADR 0231). Process spawning lives in `process`, and pseudo-terminals in
 `process::pty`, in every build (ADR 0120); a child started in a process group of its own can be
 sent `SIGTERM` or `SIGKILL` with what it started (`Child::signal_group`, ADR 0127), and one
 started in a session of its own (`Spawn::own_session`, Unix only) has no controlling terminal
