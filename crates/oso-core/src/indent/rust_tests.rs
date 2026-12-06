@@ -41,6 +41,51 @@ fn a_statement_that_goes_on_is_one_level_in_once() {
 }
 
 #[test]
+fn a_chain_after_a_root_over_lines_sits_at_it_if_the_root_ends_as_a_block() {
+    // A group whose last operand ends with a call, macro, index of a call or inner group
+    // that does, as rustfmt's `is_block_expr` says.
+    fixed(concat!(
+        "fn f(p: &str, w: &str, rows: &[&str]) -> Option<String> {\n",
+        "    (p.len() > w.len()\n        && p.starts_with(w)\n",
+        "        && rows.iter().all(|row| row.starts_with(p)))\n",
+        "    .then(|| p.to_owned())\n    .map(|s| s.to_uppercase())\n",
+        "    .filter(|s| !s.is_empty())\n}\n",
+    ));
+    fixed(concat!(
+        "fn f() {\n    (a\n        && b\n        && c[foo()])\n    .x();\n",
+        "    (a\n        && b\n        && (c + d()))\n    .x();\n",
+        "    (a\n        && b\n        && m!(x))\n    .x();\n",
+        "    (a\n        && b\n        && c.d()?)\n    .x();\n",
+        "    let x = (a\n        + b\n        + c())\n    .x()\n    .y();\n}\n",
+    ));
+    // One that ends with a path, field, cast or inner group that does not is one level in,
+    // and so is a tuple.
+    fixed(concat!(
+        "fn f() {\n    (a\n        + b\n        + c)\n        .x()\n        .y();\n",
+        "    (a\n        && b\n        && c() as u32)\n        .x();\n",
+        "    (a\n        && b\n        && (c + d))\n        .x();\n",
+        "    let v = (a\n        + b\n        + c)\n        .max(1)\n        .min(9);\n",
+        "    (\n        a,\n        b,\n    )\n        .into_x()\n        .done();\n",
+        "    let t = (\n        a,\n        b,\n    )\n        .into_x();\n",
+        "    call(\n        x,\n        (\n            a,\n            b,\n        )\n",
+        "            .into_x(),\n    );\n}\n",
+    ));
+    // A bracket with more after it on its closer's line is no chain's root, as a pattern's
+    // `}` before `=> x`.
+    fixed(concat!(
+        "fn f() {\n    match a {\n        A {\n            b,\n        } => c\n",
+        "            .d(e),\n    }\n}\n",
+    ));
+    // An array, macro, struct or block sits with its closer.
+    fixed(concat!(
+        "fn f() {\n    [\n        a + b,\n        c,\n    ]\n    .iter()\n    .sum();\n",
+        "    vec![\n        a,\n        b,\n    ]\n    .into_iter();\n",
+        "    Foo {\n        a: 1,\n        b: 2,\n    }\n    .compute();\n",
+        "    unsafe {\n        g(a)\n    }\n    .len();\n}\n",
+    ));
+}
+
+#[test]
 fn match_arms_take_their_body_one_level_in() {
     fixed(concat!(
         "fn f() {\n    match x {\n        A => 1,\n        B => {\n            2\n        }\n",

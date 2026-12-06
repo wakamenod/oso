@@ -32,11 +32,6 @@ const NOT_COVERED: &[(&str, usize, &str)] = &[
         1,
         "an operand of `&&` inside an operand of `||` is one level further in",
     ),
-    (
-        "crates/oso-core/src/syntax/highlights/tests.rs",
-        1,
-        "a chain on a tuple is one level past the tuple's closer",
-    ),
 ];
 
 /// The repository's root: two levels above this crate, where the workspace's manifest is.
