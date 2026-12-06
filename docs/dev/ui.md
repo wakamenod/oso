@@ -195,8 +195,10 @@ are rounded.
 - Beside a buffer that may hold secrets, a prompt neither reads nor records history, so its
   order says nothing of earlier answers.
 - **Preview inside the popup.** For commands with a preview, such as ripgrep
-  search and line search, the popup splits: candidates on the left, a preview
-  of the selected candidate on the right. Commands without a preview, such as
+  search, the popup splits: candidates on the left, a preview
+  of the selected candidate on the right. `C-.`, `M-g i` and `M-s l` show the selected place
+  in the window behind instead
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). Commands without a preview, such as
   `M-x`, use a single-column popup. Buffer switching previews in the window
   behind the popup instead, as consult-buffer does
   ([ADR 0232](adr/0232-c-x-b-previews-in-the-window-behind.md)).
@@ -367,9 +369,9 @@ are rounded.
 ```
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ 3/3 Go to line: need█                                      ┃
-┃▌ 40: let needle = 1; ▐│  fn main() {                        ┃
-┃  97: needle()         │      let ▯eedle = 1;                 ┃
-┃   2: // needle        │      println!("{}", needle);        ┃
+┃▌ 40: let needle = 1;                                      ▐┃
+┃  97: needle()                                              ┃
+┃   2: // needle                                             ┃
 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 ```
 
@@ -384,12 +386,18 @@ are rounded.
   the cursor. Each is the line's number, padded to the widest, in the annotation's face, then the
   line around its first match, as `M-s r` shows one. They come while the search runs and never
   move; past 10,000 the count says `+`.
-- The preview shows the buffer around the selected row's match, from memory, as `C-.` does, with
-  a hollow cursor at the match and the other matches in view highlighted.
+- The window behind the float shows the selected row's match as the selection moves, as
+  consult's does, from memory, with nothing of the window moved: from its own view while the
+  match is in it, else with the match's line halfway down; a hollow cursor at the match, its line
+  in hl-line's face across the window, the match in isearch's current face and the other matches
+  in view in its other face. The list takes the float's width
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). While a new
+  search's first rows are on their way, the last match stays.
 - `RET` leaves one cursor at the match, with the place before as the mark and the old mark on the
   ring. `C-g` closes the float; the cursor never moved.
-- A buffer that may hold secrets lists its lines, but its preview says `may hold secrets`, and
-  the history, `consult-line`, keeps nothing of what was typed.
+- A buffer that may hold secrets lists its lines, but the window behind keeps its own place and
+  the selected row says `may hold secrets`, and the history, `consult-line`, keeps nothing of
+  what was typed.
 
 ### Buffers (`C-x b`, `C-x k`, `M-,`, `M-/`, `C-.`)
 
@@ -423,7 +431,9 @@ are rounded.
   then shows the buffer it showed before, or the most recent other one.
 - `M-,` and `M-/` go to the previous and next buffer in the window's order, skipping internal ones,
   and then through the others, the least recently used first for `M-,`.
-- `C-.` lists the mark ring, with the buffer around the selected mark in the preview.
+- `C-.` lists the mark ring, and the window behind the float shows the selected mark as the
+  selection moves, its line in hl-line's face, as `M-s l` shows a match
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)).
 - After the buffers, `C-x b` lists the recent files no buffer visits, each its path from `~/`
   marked `file`; on their rows the window behind keeps the last buffer shown, `C-M-n` and `C-M-p`
   draw the file's first lines there, read with nothing opened, uncoloured and unwrapped, and `RET`
@@ -1345,11 +1355,13 @@ step 3):
   at the top level, and Lua's functions declared or assigned (ADR 0228). The keys go by those, and stop where the lines
   would; until the first whole report, and in every other mode, by the lines.
 - `M-g i` (`imenu`) lists the buffer's defuns in the centred float, in the buffer's order, with
-  the text around the selected one beside it, as `C-.` lists the marks. In the languages above a
+  the selected one shown in the window behind the float, as `C-.` shows the marks
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). In the languages above a
   row is the line, the kind (`fn`, `method`, `type`, `interface`, `module`, `impl`, `macro`,
   `const`) and the name; elsewhere it is the line and the text of the line a defun starts on.
   `RET` goes there with one cursor and sets the mark where the cursor was. A buffer that may
-  hold secrets is never parsed, so it is listed by its lines, and its preview is withheld.
+  hold secrets is never parsed, so it is listed by its lines, and it is never shown behind:
+  the selected row says `may hold secrets`.
   With none it says "No definitions".
 
 ## query-replace

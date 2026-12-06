@@ -1,6 +1,6 @@
 # 0091. Multiple-cursor keys and `M-y`
 
-- Status: Accepted, amended by 0092, 0098, 0101 and 0183
+- Status: Accepted, amended by 0092, 0098, 0101, 0183 and 0233
 - Date: 2026-11-09
 
 ## Context

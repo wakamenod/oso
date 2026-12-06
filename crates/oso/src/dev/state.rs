@@ -282,9 +282,10 @@ fn date_state(prompt: &oso_core::minibuffer::Prompt) -> Option<Value> {
 /// it (ADR 0088), and what kind of thing it shows: `buffer`, `excerpt`, `withheld`, `kill`,
 /// `not-open` (ADR 0148) or `null` (ADR 0114); and `behind`, the buffer `C-x b` shows in the
 /// window behind its float, by id, or `null` while that window shows its own (ADR 0232), and
-/// `behind_kind`: `buffer`, `excerpt` for a recent file's lines (PR B), or `null`.
+/// `behind_kind`: `buffer`, `excerpt` (PR B), `place` at `behind_at` (ADR 0233), or `null`.
 fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
     let behind_kind = match (editor.preview_behind(), editor.window_behind()) {
+        (Some(_), _) if editor.place_behind().is_some() => Some("place"),
         (Some(_), _) => Some("buffer"),
         (None, Some(_)) => Some("excerpt"),
         (None, None) => None,
@@ -319,6 +320,7 @@ fn completion_state(editor: &Editor, candidates: &Candidates) -> Value {
         "preview_kind": preview_kind,
         "behind": editor.preview_behind().map(|(_, id)| id.get()),
         "behind_kind": behind_kind,
+        "behind_at": editor.place_behind().map(|(_, _, at)| at),
         // A prompt that reads a path: the directory it starts from, and whether a listing is
         // on its way (ADR 0087).
         "directory": editor

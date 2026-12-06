@@ -4,7 +4,8 @@
 //! [`Editor::drawn_window`]: the window itself, its places, the order of the buffers, the
 //! recent files and all an agent reads stay as they are until `RET`, so `C-g` has nothing
 //! to put back. A recent file asked for with `C-M-n` or `C-M-p` draws its first lines there,
-//! as the host read them, in place of a buffer (`recent.rs`, PR B).
+//! as the host read them, in place of a buffer (`recent.rs`, PR B). `C-.`, `M-g i` and
+//! `M-s l` show the window's buffer at the selected row's place there (`place.rs`, ADR 0233).
 //!
 //! Must not depend on: the host's window, threads or I/O.
 
@@ -44,6 +45,8 @@ struct StandIn {
     /// It shows a recent file's lines the host read, not a buffer: its window names the
     /// prompt's buffer, which it never draws.
     excerpt: bool,
+    /// The place a list's selected row names, which it shows its buffer at (ADR 0233).
+    at: Option<usize>,
 }
 
 impl Editor {
@@ -134,6 +137,10 @@ impl Editor {
     /// change of a buffer: the selected buffer, or on a row that shows nothing, the last one
     /// still safe, or none for the window's own.
     pub(super) fn fit_behind(&mut self) {
+        // `C-.`, `M-g i` and `M-s l` show a place of the window's buffer (ADR 0233).
+        if self.fit_place() {
+            return;
+        }
         let Some((prompt, wanted)) = self.behind_wanted() else {
             self.behind.stand_in = None;
             self.forget_recent();
@@ -149,6 +156,7 @@ impl Editor {
         }
         let kept = (self.behind.stand_in.as_ref())
             .filter(|stand_in| stand_in.prompt == prompt && !stand_in.excerpt)
+            .filter(|stand_in| stand_in.at.is_none())
             .map(|stand_in| stand_in.window.buffer());
         let own = self.windows[index].buffer();
         let target = wanted
@@ -195,12 +203,7 @@ impl Editor {
         let shown = self.buffer(buffer)?;
         let display = shown.display();
         let revision = shown.revision();
-        let columns = window.size().columns;
-        if shown.wraps() && columns > 0 {
-            let mut wrap = WrapMap::provisional(&display, columns, shown.is_native_session());
-            wrap.refill();
-            window.set_wrap(Some(wrap), &display, revision);
-        }
+        wrap_as(&mut window, shown);
         if let Some(Place {
             mut selections,
             scroll,
@@ -224,6 +227,7 @@ impl Editor {
             regions,
             under,
             excerpt: false,
+            at: None,
         })
     }
 
@@ -250,6 +254,17 @@ impl Editor {
     }
 }
 
+/// Wraps `window`'s rows of `shown` as a window that shows it would, at its width.
+fn wrap_as(window: &mut Window, shown: &Buffer) {
+    let columns = window.size().columns;
+    if shown.wraps() && columns > 0 {
+        let display = shown.display();
+        let mut wrap = WrapMap::provisional(&display, columns, shown.is_native_session());
+        wrap.refill();
+        window.set_wrap(Some(wrap), &display, shown.revision());
+    }
+}
+
 /// `under`'s area, with `gutter` columns of it a gutter at its left.
 fn regions_with(under: WindowRegions, gutter: usize) -> WindowRegions {
     let area = under.area();
@@ -267,6 +282,7 @@ fn regions_with(under: WindowRegions, gutter: usize) -> WindowRegions {
     }
 }
 
+mod place;
 mod recent;
 
 pub(super) use recent::NOT_OPEN;

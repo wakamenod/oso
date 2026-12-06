@@ -92,15 +92,21 @@ impl WindowCells {
     /// Fills in what the window `id` draws now; `bands` are `*Spaces*`' (ADR 0140).
     fn fill(&mut self, editor: &Editor, bands: &SpaceBands, id: WindowId) {
         // `C-x b` previews behind its float in this window (ADR 0232): its stand-in's rows and
-        // gutter alone, with none of the window's own region, matches, bands or diagnostics.
+        // gutter alone, with none of the window's own region, matches, bands or diagnostics; a
+        // list's place adds its line's band and matches (ADR 0233).
         if previews_behind(editor, id) {
             let mut screen = std::mem::take(&mut self.screen);
             let mut gutter = std::mem::take(&mut self.gutter);
             editor.drawn_screen_of(id, &mut screen);
             editor.drawn_gutter_into(id, &screen, &mut gutter);
+            // A list's place: its line's band and `M-s l`'s matches (ADR 0233).
+            let (mut band, mut matches) = (Vec::new(), std::mem::take(&mut self.matches));
+            editor.place_cells(id, &screen, &mut band, &mut matches);
             *self = Self {
                 screen,
                 gutter,
+                band,
+                matches,
                 ..Self::default()
             };
             return;

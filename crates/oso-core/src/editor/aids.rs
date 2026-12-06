@@ -142,19 +142,24 @@ impl Editor {
             return None;
         }
         let line = window.cursor_point(&buffer.display()).row;
-        let text = regions.text;
-        let rows = &screen.rows()[..screen.rows().len().min(text.rows)];
-        let top = rows.iter().position(|row| row.line == line)?;
-        let count = rows[top..]
-            .iter()
-            .take_while(|row| row.line == line)
-            .count();
-        Some(CellRect {
-            row: text.row + top,
-            rows: count,
-            ..text
-        })
+        line_band(line, regions.text, screen)
     }
+}
+
+/// The cells of the band on the display line `line` in the text region `text`, as `screen`
+/// shows it: every view row the line takes, if some of it is in view.
+pub(super) fn line_band(line: usize, text: CellRect, screen: &Screen) -> Option<CellRect> {
+    let rows = &screen.rows()[..screen.rows().len().min(text.rows)];
+    let top = rows.iter().position(|row| row.line == line)?;
+    let count = rows[top..]
+        .iter()
+        .take_while(|row| row.line == line)
+        .count();
+    Some(CellRect {
+        row: text.row + top,
+        rows: count,
+        ..text
+    })
 }
 
 /// How far the primary cursor must move in one go, in view rows, for the cursor to flash.

@@ -1,7 +1,8 @@
 //! `consult-line` in the running app (ADR 0154): `M-s l` lists the buffer's lines from the
-//! cursor's on the line searching thread, what is typed narrows them, the preview shows the
-//! buffer, `RET` goes to the match with the place before on the mark ring, and beside a buffer
-//! that may hold secrets `get-state` shows nothing of the prompt.
+//! cursor's on the line searching thread, what is typed narrows them, the window behind the
+//! float shows the selected match (ADR 0233), `RET` goes to the match with the place before on
+//! the mark ring, and beside a buffer that may hold secrets `get-state` shows nothing of the
+//! prompt.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The search, its
 //! order and its rows have their own tests.
@@ -66,12 +67,22 @@ fn m_s_l_lists_the_lines_from_the_cursors_and_ret_goes_to_the_match() {
         state["prompts"][0]["completion"]["rows"],
         serde_json::json!(["5: let needle = 1;", "1: alpha needle"])
     );
-    app.send_keys("C-n RET");
+    // The window behind the float draws the selected match, and the cursor stays (ADR 0233).
+    let state = app.wait_for("the match behind", |state| {
+        state["prompts"][0]["completion"]["behind_at"] == 29
+    });
+    assert_eq!(state["prompts"][0]["completion"]["behind_kind"], "place");
+    assert_eq!(cursor(&state), (3, 0));
+    app.send_keys("C-n");
+    app.wait_for("the next match behind", |state| {
+        state["prompts"][0]["completion"]["behind_at"] == 6
+    });
+    app.send_keys("RET");
     let state = app.wait_for("the match", |state| cursor(state) == (0, 6));
     assert!(state["prompts"].as_array().is_some_and(Vec::is_empty));
     assert_eq!(state["cursor"]["mark"]["offset"], 19, "the place before");
 
-    // `C-g` leaves the cursor where it was.
+    // `C-g` leaves the cursor where it was, as the window behind never moved it.
     app.send_keys("M-s l");
     searched(&mut app);
     app.send_keys("C-n C-n C-g");

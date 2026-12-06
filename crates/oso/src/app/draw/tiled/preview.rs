@@ -18,9 +18,13 @@ pub(in crate::app::draw) fn previews_behind(editor: &Editor, id: WindowId) -> bo
 }
 
 /// Whether the tiled window `id` is docked in the window `C-x b` previews behind, whose host's
-/// buffer that window no longer draws while it does (ADR 0232).
+/// buffer that window no longer draws while it does (ADR 0232). A list's place is in the host's
+/// own buffer, so what is docked in it stays (ADR 0233).
 pub(super) fn docked_behind(editor: &Editor, id: WindowId) -> bool {
-    let Some(behind) = editor.window_behind() else {
+    let Some(behind) = editor
+        .window_behind()
+        .filter(|_| editor.place_behind().is_none())
+    else {
         return false;
     };
     let host = editor

@@ -1,6 +1,6 @@
 # 0190. Emacs's motion by expressions, defuns, paragraphs and sentences
 
-- Status: Accepted, amended by 0192
+- Status: Accepted, amended by 0192 and 0233
 - Date: 2026-11-29
 
 ## Context

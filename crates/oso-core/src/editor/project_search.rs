@@ -435,8 +435,10 @@ impl Editor {
         }
         if let Some((candidates, _)) = self.prompts.last_mut().and_then(|p| p.completion.as_mut()) {
             let mut empty = Candidates::in_given_order(Arc::from([]));
-            // The float stays split for the preview (ADR 0114).
-            empty.show_preview();
+            // The float stays as it opened: split for the preview (ADR 0114), or not (ADR 0233).
+            if candidates.previews() {
+                empty.show_preview();
+            }
             let rows = std::mem::replace(candidates, empty);
             self.free_candidates(rows);
         }
