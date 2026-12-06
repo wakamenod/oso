@@ -266,12 +266,17 @@ pub struct Shown {
 }
 
 /// A picture a pane shows: `width` x `height` pixels, RGBA, 8 bits each, sRGB, premultiplied,
-/// row by row from the top. The renderer keeps it on the GPU by its `id` while panes show it,
-/// and uploads it again when its `version` changes. No `Debug`: it holds a site's pixels.
+/// row by row from the top. The renderer keeps it on the GPU by its `id` and `version` while
+/// panes show it, and uploads it again when its `version` changes. No `Debug`: it holds a site's
+/// pixels.
 #[derive(Clone)]
 pub struct PaneImage {
     pub id: u64,
     pub version: u64,
+    /// Its texture may stay on the GPU after no pane shows it, within the renderer's budget for
+    /// those, so that showing it again uploads nothing (ADR 0231, step 4d). Off, it goes after
+    /// the first frame that does not show it, as a site's pixels must (ADR 0206).
+    pub keep: bool,
     pub width: u32,
     pub height: u32,
     pub pixels: std::sync::Arc<[u8]>,

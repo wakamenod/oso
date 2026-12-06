@@ -89,6 +89,7 @@ impl App {
             found.icon.image = Some(PaneImage {
                 id: ICON_IDS | found.buffer.get(),
                 version: found.icon.version,
+                keep: false,
                 width: icon.width,
                 height: icon.height,
                 pixels: Arc::from(icon.pixels),

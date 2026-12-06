@@ -563,6 +563,7 @@ impl core::marker::StructuralPartialEq for oso_render::PaneId
 pub struct oso_render::PaneImage
 pub oso_render::PaneImage::height: u32
 pub oso_render::PaneImage::id: u64
+pub oso_render::PaneImage::keep: bool
 pub oso_render::PaneImage::pixels: alloc::sync::Arc<[u8]>
 pub oso_render::PaneImage::version: u64
 pub oso_render::PaneImage::width: u32

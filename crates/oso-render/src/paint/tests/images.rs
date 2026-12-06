@@ -12,6 +12,7 @@ fn red_then_blue() -> PaneImage {
     PaneImage {
         id: 7,
         version: 1,
+        keep: false,
         width: 2,
         height: 1,
         pixels: Arc::from(vec![255, 0, 0, 255, 0, 0, 255, 255]),

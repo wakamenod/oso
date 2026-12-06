@@ -781,6 +781,20 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
     for it.
   - e2e: the GIF flow checks that its three frames are kept after the first play, then plays
     them again with `b RET`.
+- **4d-2, kept textures:**
+  - oso-render keeps a texture by its picture's id and version, not one per id, so the frames of
+    an animation played again in one window are each a texture of their own.
+  - After each frame, every texture drawn stays. Of the others, only those whose picture set
+    `PaneImage::keep` stay, the most recently drawn first, while they come to at most 64 MiB
+    and 256 textures (four times `MAX_IMAGES`). The count bounds the linear search for a
+    picture's texture when many are small. A texture is used again only for the same id and
+    version, which 4d-1's versions make the same pixels.
+  - image-mode's pictures set `keep`. Browser snapshots and icons, and every other picture,
+    leave it off, so ADR 0206's rule holds as written: a site's pixels leave the GPU after the
+    first frame that does not show them.
+  - Tests: a unit test, with no GPU, of which textures stay: drawn ones, then the newest kept
+    ones within the bytes and the count; and one of a picture not to be kept, which goes after
+    the first frame that does not draw it.
 
 ## Changes to accepted ADRs
 
