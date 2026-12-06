@@ -6,7 +6,7 @@
 use oso_core::editor::Editor;
 use serde_json::{Value, json};
 
-/// The completion popup's rows, the selected one, the matches, whether it moved (ADR 0138);
+/// The completion popup's rows, the selected one and the matches (ADR 0138);
 /// only that it is open while a buffer that may hold secrets shows. The agent's has none.
 pub(super) fn popup_state(editor: &Editor) -> Value {
     editor.completion_popup().map_or(Value::Null, |popup| {
@@ -17,7 +17,6 @@ pub(super) fn popup_state(editor: &Editor) -> Value {
             "rows": popup.rows().map(|(_, row)| row.text()).collect::<Vec<_>>(),
             "selected": popup.rows().position(|(selected, _)| selected),
             "count": popup.len(),
-            "moved": popup.moved(),
         })
     })
 }

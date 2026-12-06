@@ -430,20 +430,16 @@ pub fn lsp_keymap(registry: &Registry) -> Keymap {
     Keymap::from_table(registry, lsp::LSP).unwrap_or_default()
 }
 
-/// The completion popup's keymaps while it is open, before and after its selection was moved
-/// (ADR 0138, step 9), and the commands that keep it open: its own and typing. Empty for a
-/// registry without their commands, as in tests that bring their own.
-pub fn popup_keymaps(registry: &Registry) -> ([Keymap; 2], Vec<oso_core::command::CommandId>) {
-    let moved = [popup::POPUP, popup::POPUP_MOVED].concat();
-    let keymaps = [
-        Keymap::from_table(registry, popup::POPUP).unwrap_or_default(),
-        Keymap::from_table(registry, &moved).unwrap_or_default(),
-    ];
-    let commands = (moved.iter().map(|&(_, name)| name))
+/// The completion popup's keymap while it is open (ADR 0138, step 9; ADR 0236), and the
+/// commands that keep it open: its own and typing. Empty for a registry without their
+/// commands, as in tests that bring their own.
+pub fn popup_keymap(registry: &Registry) -> (Keymap, Vec<oso_core::command::CommandId>) {
+    let keymap = Keymap::from_table(registry, popup::POPUP).unwrap_or_default();
+    let commands = (popup::POPUP.iter().map(|&(_, name)| name))
         .chain(popup::TYPING.iter().copied())
         .filter_map(|name| registry.lookup(name))
         .collect();
-    (keymaps, commands)
+    (keymap, commands)
 }
 
 /// The keymap of a terminal's copy (ADR 0203), with a key that types a character leaving it.
