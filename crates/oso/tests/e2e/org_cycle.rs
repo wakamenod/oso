@@ -169,8 +169,9 @@ fn cycles_a_list_item(app: &mut App, scratch: &Scratch) {
 fn moves_an_empty_item(app: &mut App, scratch: &Scratch) {
     let empty = scratch.write("empty.org", b"* H\n- a\n- \n");
     app.open_file(&empty);
+    // The space after the bullet ends the text, and Org shows the white space there.
     app.wait_for("the empty item's content view", |state| {
-        rows(state) == json!(["* H ▼", ""])
+        rows(state) == json!(["* H ▼ ", ""])
     });
     app.send_keys("C-u C-u C-u TAB M-< C-n C-n C-e TAB");
     assert_eq!(rows(&app.state()), json!(["* H", "- a", "  - ", ""]));
