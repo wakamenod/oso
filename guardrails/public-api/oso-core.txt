@@ -2282,6 +2282,9 @@ impl core::marker::StructuralPartialEq for oso_core::editor::ListingOrder
 pub enum oso_core::editor::ListingRequest
 pub oso_core::editor::ListingRequest::AbortNames
 pub oso_core::editor::ListingRequest::AbortNames::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Browse
+pub oso_core::editor::ListingRequest::Browse::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::ListingRequest::Browse::line: usize
 pub oso_core::editor::ListingRequest::Copy
 pub oso_core::editor::ListingRequest::Copy::buffer: oso_core::buffer::BufferId
 pub oso_core::editor::ListingRequest::Copy::lines: alloc::vec::Vec<usize>

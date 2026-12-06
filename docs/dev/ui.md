@@ -649,7 +649,8 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   above with point on the one left, `j` reads a file's path from the listing's directory and
   goes to its row's name, setting the mark where point was (a path not in the directory listed
   moves nothing, as in Emacs), `g` lists it again, `w` copies the names at the cursors (`0 w`
-  their absolute paths), `q` shows the buffer before. `C-x k` kills a listing, and `C-x b` goes
+  their absolute paths), `W` shows an HTML file in oso's browser in the other window, `q` shows
+  the buffer before. `C-x k` kills a listing, and `C-x b` goes
   back to one.
 - A shown listing is listed again within a second of its directory changing, each window's
   point on the name it was on.
@@ -667,6 +668,13 @@ file, in a listing buffer named after the directory, `crates/`, as Emacs's dired
   Emacs. Each file already at a new name is asked about (`File … already exists; rename to it
   anyway?`): `y` writes over it, `n` leaves the row, `C-g` renames nothing. Swaps and cycles
   work. A file with unsaved edits stops it. Then the listing is listed again; there is no undo.
+- `W` (`browse-url-of-dired-file`) shows the file at point in oso's browser, in the other
+  window, as a page with no script that loads nothing else from the disk or the network, opens
+  no window or download, is named `*web*` and is withheld from agents. Only a regular `.html`,
+  `.htm` or `.xhtml` file opens, a link where it leads; a directory, a file that may hold
+  secrets, or anything else says why not. A web link of it opens, as an ordinary page, only with
+  `F` or from its text (`t`). A restart does not carry the page. A build without the browser
+  says `W needs the browser`.
 - `m` marks the row at point and moves down, `u` unmarks and moves down, `DEL` moves up and
   unmarks, each with a count, or over the rows a shown region covers; `U` unmarks every row and
   `t` toggles every mark. A mark is a `*` before the row, in the warning's colour with the row's

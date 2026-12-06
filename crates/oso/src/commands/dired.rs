@@ -62,6 +62,18 @@ pub const COMMANDS: &[Command] = &[
         state: None,
     },
     Command {
+        name: "browse-url-of-dired-file",
+        doc: "In a listing, show the HTML file the row at point names in oso's browser, in the other window.\n\n\
+              Only a regular `.html`, `.htm` or `.xhtml` file, a link followed to where it \
+              leads, and none that may hold secrets. The page runs no script, loads nothing \
+              else from the disk or the network, opens no window or download, and is withheld \
+              from agents.",
+        args: ArgSpec::None,
+        reach: Reach::Person,
+        run: browse_file,
+        state: None,
+    },
+    Command {
         name: "dired-up-directory",
         doc: "In a listing, list the directory above in its place, with point on the one left.",
         args: ArgSpec::None,
@@ -168,6 +180,7 @@ pub const KEYS: &[(&str, &str)] = &[
     ("e", "dired-find-file"),
     ("o", "dired-find-file-other-window"),
     ("C-o", "dired-display-file"),
+    ("W", "browse-url-of-dired-file"),
     ("^", "dired-up-directory"),
     ("j", "dired-goto-file"),
     ("n", "dired-next-line"),
@@ -300,6 +313,16 @@ fn display_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     let line = primary_line(ctx);
     ctx.editor
         .request_listing(ListingRequest::Display { buffer, line });
+    ctx.request_redraw();
+    Ok(())
+}
+
+/// Asks the host to show the row at the primary cursor in oso's browser, as dired's `W`.
+fn browse_file(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
+    let buffer = listing(ctx)?;
+    let line = primary_line(ctx);
+    ctx.editor
+        .request_listing(ListingRequest::Browse { buffer, line });
     ctx.request_redraw();
     Ok(())
 }

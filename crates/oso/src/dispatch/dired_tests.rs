@@ -134,6 +134,19 @@ fn c_n_and_down_go_by_rows_to_the_names() {
 }
 
 #[test]
+fn w_asks_to_show_the_row_in_the_browser() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "W");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::Browse {
+            buffer: id,
+            line: 3
+        }]
+    );
+}
+
+#[test]
 fn c_o_asks_to_show_the_row_in_another_window() {
     let (mut d, mut editor, id) = listed();
     send(&mut d, &mut editor, "C-o");

@@ -80,6 +80,10 @@ pub enum UserEvent {
     Listed,
     /// The file operations' thread told how one goes (ADR 0134).
     FileOps,
+    /// `W`'s look at a listed file ended: the file page's address, or why none opens
+    /// (ADR 0206, "A listed file in a page: `W`").
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    FilePageChecked(super::dired::Checked),
     /// The thread that finds projects answered (ADR 0114).
     Projects,
     /// A thread read the EditorConfig of a file `C-x C-w` named (ADR 0115).

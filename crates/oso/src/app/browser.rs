@@ -42,6 +42,7 @@ mod downloads;
 mod ending;
 mod extensions;
 mod favicons;
+mod file_page;
 mod find;
 mod hints;
 mod history;

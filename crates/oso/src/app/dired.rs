@@ -21,6 +21,8 @@ use oso_core::editor::ListingRequest;
 use super::App;
 use crate::dired::ops::Kind;
 use crate::dired::{self, Answer, Options, Row};
+#[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+pub(super) use browse::Checked;
 use ops::Chosen;
 
 /// The listings the app keeps, by buffer.
@@ -33,6 +35,9 @@ pub(super) struct Listings {
     watched: Vec<(BufferId, PathBuf)>,
     /// The file operations (ADR 0134, step 1b-2).
     ops: ops::Ops,
+    /// `W` looks at a file on its thread (ADR 0206, "A listed file in a page: `W`").
+    #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
+    browsing: bool,
     next_generation: u64,
 }
 
@@ -135,6 +140,7 @@ impl App {
                     other_window,
                 } => self.visit_listed_row(buffer, line, other_window),
                 ListingRequest::Display { buffer, line } => self.display_listed_row(buffer, line),
+                ListingRequest::Browse { buffer, line } => self.browse_listed_row(buffer, line),
                 ListingRequest::Up { buffer } => self.list_dir_above(buffer),
                 ListingRequest::Goto { buffer, path } => self.goto_listed_file(buffer, &path),
                 ListingRequest::Revert { buffer } => self.list_again(buffer),
@@ -446,6 +452,7 @@ pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf
     clean
 }
 
+mod browse;
 mod marks;
 mod names;
 mod ops;

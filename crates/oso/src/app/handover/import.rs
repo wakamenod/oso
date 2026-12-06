@@ -148,7 +148,7 @@ impl App {
             }
             if let Some(page) = entry.page {
                 #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
-                named.push(self.page_handed_over(page, &mut added));
+                named.push(self.page_handed_over(page, &mut added).unwrap_or(scratch));
                 #[cfg(not(all(
                     feature = "browser",
                     target_os = "macos",

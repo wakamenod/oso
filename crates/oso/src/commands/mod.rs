@@ -540,6 +540,7 @@ mod tests {
         "dired-toggle-read-only",
         "wdired-exit",
         "wdired-finish-edit",
+        "browse-url-of-dired-file",
         "wdired-rename-over-confirmed",
         "wdired-rename-over-refused",
         "dired-do-overwrite-confirmed",

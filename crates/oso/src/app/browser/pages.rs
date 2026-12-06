@@ -75,6 +75,9 @@ pub(super) struct Page {
     pub(super) withheld: bool,
     /// Its icon, as the list of pages draws it, once one came (`favicons`).
     pub(super) icon: super::favicons::PageIcon,
+    /// A file page's allowed address (ADR 0206, "A listed file in a page: `W`"): every browser
+    /// of it is made the file page's way, and a restart carries it not.
+    pub(super) file: Option<String>,
 }
 
 impl Page {
@@ -101,6 +104,7 @@ impl Page {
             loan: None,
             withheld: false,
             icon: super::favicons::PageIcon::default(),
+            file: None,
         }
     }
 
@@ -350,12 +354,8 @@ impl App {
         child.set_frame(x, y, width, height);
         let points = |pixels: u32| points(pixels, scale);
         let started = std::time::Instant::now();
-        let opened = cef.open(
-            child.view_ptr(),
-            points(width),
-            points(height),
-            &page.address,
-        );
+        let size = (points(width), points(height));
+        let opened = super::file_page::make_browser(cef, page, child.view_ptr(), size);
         log::info!("CEF made the page in {:?}", started.elapsed());
         let Some(id) = opened else {
             page.ended = Some("The browser made no page".into());
@@ -660,6 +660,7 @@ mod tests {
             loan: None,
             withheld: false,
             icon: super::super::favicons::PageIcon::default(),
+            file: None,
         }
     }
 
