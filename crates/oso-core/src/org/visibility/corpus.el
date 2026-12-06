@@ -10,7 +10,7 @@
 ;; Lines: `doc TEXT' (line breaks written `\n'), then for it
 ;; - `open': opened, with `org-startup-folded' set to `content' and its `#+STARTUP' words;
 ;; - `overview', `contents', `all': `S-TAB' once, twice and three times from all shown;
-;; - `levels2': `C-u 2 S-TAB' from all shown;
+;; - `levels2': `C-u 2 S-TAB' (`org-shifttab' with 2) from all shown;
 ;; - `startup-WORD': opened with `org-startup-folded' set to WORD, its `#+STARTUP' words first;
 ;; - `tab HEADING N': `TAB' N times on the heading at offset HEADING, from all shown but the
 ;;   drawers;
@@ -96,7 +96,7 @@
   (corpus-shown text) (corpus-global-cycle 1) (corpus-print "overview")
   (corpus-global-cycle 2) (corpus-print "contents")
   (corpus-global-cycle 3) (corpus-print "all")
-  (corpus-shown text) (org-global-cycle 2) (corpus-print "levels2")
+  (corpus-shown text) (org-shifttab 2) (corpus-print "levels2")
   (dolist (word '(overview content showall show2levels show3levels showeverything))
     (corpus-shown text)
     (let ((org-startup-folded word))

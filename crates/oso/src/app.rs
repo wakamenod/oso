@@ -151,6 +151,8 @@ pub struct App {
     enghi: enghi::Enghi,
     /// Org's tangle: its thread, its question and the files that tangle unasked (ADR 0228).
     tangle: org::Tangle,
+    /// The Org outline's thread, once a command asked it for a large buffer's outline.
+    org_outlines: Option<std::sync::mpsc::Sender<oso_core::editor::OrgOutlineRequest>>,
     /// isearch's worker (ADR 0082).
     searcher: searches::Searcher,
     /// The thread that reads migemo's dictionary, and what became of it (ADR 0116).
@@ -300,6 +302,7 @@ impl App {
             // Before the waker moves in.
             conversations: sessions::conversations(&waker),
             tangle: org::Tangle::new(&waker),
+            org_outlines: None,
             recent: recent_files::RecentFiles::start(theme_directory.clone()),
             waker,
             loads: Vec::new(),

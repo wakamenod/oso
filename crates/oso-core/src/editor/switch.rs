@@ -441,6 +441,7 @@ impl Editor {
         // A host's docked windows go with it, and one that shows it (ADR 0170).
         self.forget_docks_of(id);
         self.forget_listing(id);
+        self.forget_org_state(id);
         self.forget_git_status(id);
         self.forget_dictation_spans(id);
         let shown = self.windows.iter().any(|window| window.buffer() == id);

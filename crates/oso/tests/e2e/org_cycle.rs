@@ -1,0 +1,82 @@
+//! Org's visibility keys through a running instance (ADR 0228, step 10): `TAB` on a heading
+//! folds its subtree behind ` ▼`, shows its children, then all of it; `TAB` on a drawer's line
+//! folds it, and it stays folded as `S-TAB` cycles the buffer from the overview.
+//!
+//! Must not depend on: the app's internals, or logic a lower layer can test. Which text each
+//! state hides is in oso-core's tests, against Emacs, and each key's state and echo in the
+//! dispatcher's.
+
+use serde_json::{Value, json};
+
+use super::harness::{App, Scratch};
+
+// `* A` with a drawer, a body and `** A1`, then `* B`.
+const TEXT: &str = "* A\n:LOG:\nl\n:END:\nbody\n** A1\nx\n* B\nb\n";
+
+fn rows(state: &Value) -> Value {
+    state["text"]["rows"].clone()
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn tab_and_s_tab_fold_an_org_file_as_org_does() {
+    let scratch = Scratch::new("org-cycle");
+    let file = scratch.write("notes.org", TEXT.as_bytes());
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    assert_eq!(
+        rows(&app.state()),
+        json!([
+            "* A", ":LOG:", "l", ":END:", "body", "** A1", "x", "* B", "b", ""
+        ])
+    );
+
+    app.send_keys("TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "FOLDED");
+    assert_eq!(rows(&state), json!(["* A ▼", "* B", "b", ""]));
+    app.send_keys("TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "CHILDREN");
+    assert_eq!(
+        rows(&state),
+        json!([
+            "* A",
+            ":LOG:",
+            "l",
+            ":END:",
+            "body",
+            "** A1 ▼",
+            "* B",
+            "b",
+            ""
+        ])
+    );
+    app.send_keys("TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "SUBTREE");
+    assert_eq!(
+        rows(&state),
+        json!([
+            "* A", ":LOG:", "l", ":END:", "body", "** A1", "x", "* B", "b", ""
+        ])
+    );
+
+    // The drawer's line toggles it, and it stays folded through the cycles.
+    app.send_keys("C-n TAB");
+    let drawer = json!(["* A", ":LOG: ▼", "body", "** A1", "x", "* B", "b", ""]);
+    assert_eq!(rows(&app.state()), drawer);
+
+    app.send_keys("M-< S-TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "OVERVIEW");
+    assert_eq!(rows(&state), json!(["* A ▼", "* B ▼", ""]));
+    app.send_keys("S-TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "CONTENTS...done");
+    assert_eq!(rows(&state), json!(["* A ▼", "** A1 ▼", "* B ▼", ""]));
+    app.send_keys("S-TAB");
+    let state = app.state();
+    assert_eq!(state["echo"], "SHOW ALL");
+    assert_eq!(rows(&state), drawer);
+}

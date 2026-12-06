@@ -75,6 +75,7 @@ mod marks;
 mod messages;
 mod migemo;
 mod order;
+mod org_visibility;
 mod pairs;
 mod past_prompts;
 mod preedit;
@@ -139,6 +140,9 @@ pub use listings::{
 pub use macros::{MAX_MACRO_EVENTS, MAX_MACRO_TEXT, MacroError, MacroEvent};
 pub use messages::row_text;
 pub use migemo::PageFind;
+pub use org_visibility::{
+    ORG_OUTLINE_LIMIT, OrgCall, OrgCommand, OrgDone, OrgOutlineRequest, OrgPrefix,
+};
 pub use pairs::NoPair;
 pub use tangle::TangleRequest;
 // A project's search and a search of conversations (ADR 0114, ADR 0145).
@@ -384,6 +388,8 @@ pub struct Editor {
     browser_requests: Vec<BrowserRequest>,
     /// What `org-babel-tangle` and `org-tangle-forget` asked of the host (ADR 0228), in order.
     tangle_requests: Vec<TangleRequest>,
+    /// What Org's visibility commands keep for each buffer, and asked of the host (ADR 0228).
+    org_visibilities: org_visibility::OrgVisibilities,
 }
 
 impl Default for Editor {
@@ -501,6 +507,7 @@ impl Editor {
             enghi_requests: Vec::new(),
             browser_requests: Vec::new(),
             tangle_requests: Vec::new(),
+            org_visibilities: org_visibility::OrgVisibilities::default(),
         };
         let id = editor.add_buffer(buffer);
         editor.windows.push(Window::new(FIRST_WINDOW, id));

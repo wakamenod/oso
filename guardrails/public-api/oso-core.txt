@@ -2459,6 +2459,43 @@ impl core::fmt::Display for oso_core::editor::NoPair
 pub fn oso_core::editor::NoPair::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::NoPair
 impl core::marker::StructuralPartialEq for oso_core::editor::NoPair
+pub enum oso_core::editor::OrgCommand
+pub oso_core::editor::OrgCommand::Cycle
+pub oso_core::editor::OrgCommand::ForceArchived
+pub oso_core::editor::OrgCommand::ShiftTab
+impl core::clone::Clone for oso_core::editor::OrgCommand
+pub fn oso_core::editor::OrgCommand::clone(&self) -> oso_core::editor::OrgCommand
+impl core::cmp::Eq for oso_core::editor::OrgCommand
+impl core::cmp::PartialEq for oso_core::editor::OrgCommand
+pub fn oso_core::editor::OrgCommand::eq(&self, &oso_core::editor::OrgCommand) -> bool
+impl core::fmt::Debug for oso_core::editor::OrgCommand
+pub fn oso_core::editor::OrgCommand::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::OrgCommand
+impl core::marker::StructuralPartialEq for oso_core::editor::OrgCommand
+pub enum oso_core::editor::OrgDone
+pub oso_core::editor::OrgDone::Done
+pub oso_core::editor::OrgDone::Indent
+impl core::clone::Clone for oso_core::editor::OrgDone
+pub fn oso_core::editor::OrgDone::clone(&self) -> oso_core::editor::OrgDone
+impl core::cmp::Eq for oso_core::editor::OrgDone
+impl core::cmp::PartialEq for oso_core::editor::OrgDone
+pub fn oso_core::editor::OrgDone::eq(&self, &oso_core::editor::OrgDone) -> bool
+impl core::fmt::Debug for oso_core::editor::OrgDone
+pub fn oso_core::editor::OrgDone::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::OrgDone
+impl core::marker::StructuralPartialEq for oso_core::editor::OrgDone
+pub enum oso_core::editor::OrgPrefix
+pub oso_core::editor::OrgPrefix::Number(isize)
+pub oso_core::editor::OrgPrefix::Universal(isize)
+impl core::clone::Clone for oso_core::editor::OrgPrefix
+pub fn oso_core::editor::OrgPrefix::clone(&self) -> oso_core::editor::OrgPrefix
+impl core::cmp::Eq for oso_core::editor::OrgPrefix
+impl core::cmp::PartialEq for oso_core::editor::OrgPrefix
+pub fn oso_core::editor::OrgPrefix::eq(&self, &oso_core::editor::OrgPrefix) -> bool
+impl core::fmt::Debug for oso_core::editor::OrgPrefix
+pub fn oso_core::editor::OrgPrefix::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::OrgPrefix
+impl core::marker::StructuralPartialEq for oso_core::editor::OrgPrefix
 pub enum oso_core::editor::PageEdit
 pub oso_core::editor::PageEdit::Copy
 pub oso_core::editor::PageEdit::Cut
@@ -4317,6 +4354,10 @@ pub fn oso_core::editor::Editor::open_xref_list(&mut self, oso_core::editor::Xre
 pub fn oso_core::editor::Editor::take_xref_hit(&mut self) -> core::option::Option<oso_core::editor::ListedHit>
 pub fn oso_core::editor::Editor::xref_listed(&mut self, oso_core::editor::XrefRows)
 impl oso_core::editor::Editor
+pub fn oso_core::editor::Editor::org_outline_read(&mut self, oso_core::editor::OrgOutlineRequest, &oso_core::org::Outline) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
+pub fn oso_core::editor::Editor::org_visibility(&mut self, oso_core::editor::OrgCall) -> core::result::Result<oso_core::editor::OrgDone, alloc::string::String>
+pub fn oso_core::editor::Editor::take_org_outline_requests(&mut self) -> alloc::vec::Vec<oso_core::editor::OrgOutlineRequest>
+impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::other_or_split_below(&mut self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool, bool) -> core::result::Result<oso_core::window::WindowId, oso_core::frame::TooSmall>
 pub fn oso_core::editor::Editor::window_beside(&self, impl core::ops::function::Fn(&Self, &oso_core::window::Window) -> bool) -> core::option::Option<oso_core::window::WindowId>
 impl oso_core::editor::Editor
@@ -4638,6 +4679,30 @@ impl core::fmt::Display for oso_core::editor::NotInProject
 pub fn oso_core::editor::NotInProject::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::Copy for oso_core::editor::NotInProject
 impl core::marker::StructuralPartialEq for oso_core::editor::NotInProject
+pub struct oso_core::editor::OrgCall
+pub oso_core::editor::OrgCall::command: oso_core::editor::OrgCommand
+pub oso_core::editor::OrgCall::prefix: core::option::Option<oso_core::editor::OrgPrefix>
+pub oso_core::editor::OrgCall::repeated: bool
+impl core::clone::Clone for oso_core::editor::OrgCall
+pub fn oso_core::editor::OrgCall::clone(&self) -> oso_core::editor::OrgCall
+impl core::cmp::Eq for oso_core::editor::OrgCall
+impl core::cmp::PartialEq for oso_core::editor::OrgCall
+pub fn oso_core::editor::OrgCall::eq(&self, &oso_core::editor::OrgCall) -> bool
+impl core::fmt::Debug for oso_core::editor::OrgCall
+pub fn oso_core::editor::OrgCall::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::editor::OrgCall
+impl core::marker::StructuralPartialEq for oso_core::editor::OrgCall
+pub struct oso_core::editor::OrgOutlineRequest
+pub oso_core::editor::OrgOutlineRequest::at: usize
+pub oso_core::editor::OrgOutlineRequest::buffer: oso_core::buffer::BufferId
+pub oso_core::editor::OrgOutlineRequest::call: oso_core::editor::OrgCall
+pub oso_core::editor::OrgOutlineRequest::retried: bool
+pub oso_core::editor::OrgOutlineRequest::revision: u64
+pub oso_core::editor::OrgOutlineRequest::text: oso_core::rope::Rope
+impl core::clone::Clone for oso_core::editor::OrgOutlineRequest
+pub fn oso_core::editor::OrgOutlineRequest::clone(&self) -> oso_core::editor::OrgOutlineRequest
+impl core::fmt::Debug for oso_core::editor::OrgOutlineRequest
+pub fn oso_core::editor::OrgOutlineRequest::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 pub struct oso_core::editor::Over
 pub oso_core::editor::Over::found: oso_core::buffer::FileStamp
 pub oso_core::editor::Over::location: std::path::PathBuf
@@ -5077,6 +5142,7 @@ pub const oso_core::editor::MAX_MACRO_EVENTS: usize
 pub const oso_core::editor::MAX_MACRO_TEXT: usize
 pub const oso_core::editor::MAX_RECENT_FILES: usize
 pub const oso_core::editor::MAX_RECENT_PATH: usize
+pub const oso_core::editor::ORG_OUTLINE_LIMIT: usize
 pub const oso_core::editor::SCRATCH: &str
 pub fn oso_core::editor::compile_regex(&str) -> core::result::Result<regex::regex::string::Regex, alloc::string::String>
 pub fn oso_core::editor::row_text(&str) -> alloc::string::String
@@ -6777,6 +6843,7 @@ impl core::fmt::Debug for oso_core::org::Container
 pub fn oso_core::org::Container::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::org::Container
 pub struct oso_core::org::Cycled
+pub oso_core::org::Cycled::children_skipped: bool
 pub oso_core::org::Cycled::cycle: core::option::Option<oso_core::org::Cycle>
 pub oso_core::org::Cycled::folds: alloc::vec::Vec<core::ops::range::Range<usize>>
 pub oso_core::org::Cycled::range: core::ops::range::Range<usize>
@@ -6862,7 +6929,7 @@ pub fn oso_core::org::Startup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core
 impl core::marker::Copy for oso_core::org::Startup
 impl core::marker::StructuralPartialEq for oso_core::org::Startup
 pub const oso_core::org::MAX_SRC_BYTES: usize
-pub fn oso_core::org::cycle(&oso_core::rope::Rope, &oso_core::org::Outline, usize, &oso_core::org::Hidden, bool) -> core::option::Option<oso_core::org::Cycled>
+pub fn oso_core::org::cycle(&oso_core::rope::Rope, &oso_core::org::Outline, usize, &oso_core::org::Hidden, bool, bool) -> core::option::Option<oso_core::org::Cycled>
 pub fn oso_core::org::global_folds(&oso_core::rope::Rope, &oso_core::org::Outline, oso_core::org::Visibility) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
 pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_

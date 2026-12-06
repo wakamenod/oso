@@ -25,6 +25,15 @@ struct Open {
 }
 
 impl FoldMap {
+    /// Every fold's range, nested ones too, an outer one before those inside it, as Org's
+    /// commands read them before they fold again. O(f).
+    pub(crate) fn every(&self) -> Vec<Range<usize>> {
+        flatten(self.placed(0))
+            .into_iter()
+            .map(|(range, _)| range)
+            .collect()
+    }
+
     /// Folds `range` again: every fold inside it, at any depth, goes unless `keep` keeps it,
     /// and `folds`, clipped to `range`, come in behind `placeholder`, `tab` the buffer's tab
     /// map. A fold that reaches past `range` stays, with what it holds outside `range`. The

@@ -34,7 +34,7 @@ pub(crate) mod enghi;
 mod files;
 mod format;
 pub(crate) mod help;
-mod indent;
+pub(crate) mod indent;
 mod isearch;
 pub(crate) mod jejeje;
 mod jump;
@@ -151,6 +151,7 @@ const TABLES: &[&[Command]] = &[
     modes::COMMANDS,
     motion::COMMANDS,
     org::COMMANDS,
+    org::fold::COMMANDS,
     point::COMMANDS,
     prefix::COMMANDS,
     projects::COMMANDS,

@@ -10,7 +10,8 @@
 //!   heading under it skips CHILDREN.
 //! - Where the text that shows starts again past the heading is found as Org finds it, line by
 //!   line, a line that starts where hidden text ends taken whole: from the content view, a
-//!   heading whose body is folded goes to CHILDREN at once.
+//!   heading whose children's lines show folds, as they are text that shows, and one with no
+//!   heading under it shows its body.
 //! - CHILDREN shows, as `org-fold-show-set-visibility` with `tree` does, the lines of the
 //!   headings around it and of their children, wherever outline folds hid them.
 
@@ -78,18 +79,23 @@ pub struct Cycled {
     pub range: Range<usize>,
     /// The outline folds inside `range` now, in order.
     pub folds: Vec<Range<usize>>,
+    /// Whether it went to SUBTREE at once, as the subtree has no heading under it: Org's
+    /// `SUBTREE (NO CHILDREN)`.
+    pub children_skipped: bool,
 }
 
 /// `TAB` on heading `heading` of `outline`, a document of `rope`, with `hidden` hiding its
 /// text, as Org's `org-cycle` does it. `after_children` says that the last command was a `TAB`
-/// that showed a subtree's children, which makes this one show all of it. `None` for a heading
-/// `outline` does not have.
+/// that showed a subtree's children, which makes this one show all of it. `open_archived`
+/// opens a subtree tagged `ARCHIVE` too, as `org-cycle-force-archived` does; else it and those
+/// under it stay folded. `None` for a heading `outline` does not have.
 pub fn cycle(
     rope: &Rope,
     outline: &Outline,
     heading: usize,
     hidden: &Hidden,
     after_children: bool,
+    open_archived: bool,
 ) -> Option<Cycled> {
     let line = outline.headings.get(heading)?.line.clone();
     let before = Spans::new(hidden.outline.clone());
@@ -112,6 +118,12 @@ pub fn cycle(
     };
     let next_heading = (heading + 1..outline.headings.len())
         .find(|&next| outline.headings[next].line.start >= to_heading);
+    let archived = |doc: &mut Doc<'_>| {
+        if !open_archived {
+            doc.hide_archived(line.start..doc.subtree_text_end(heading));
+        }
+    };
+    let mut children_skipped = false;
     let state = if eos == eoh {
         // Nothing under it; the next heading's line shows if it hid.
         if let Some(next) = next_heading.filter(|_| doc.hidden(to_heading)) {
@@ -128,12 +140,13 @@ pub fn cycle(
                 let line = heading_line(&doc, next);
                 doc.show(line);
             }
-            doc.hide_archived(line.start..doc.subtree_text_end(heading));
+            archived(&mut doc);
             doc.show_empty_lines(line.start..hook_end);
             Some(Cycle::Children)
         } else if collapsed || after_children {
+            children_skipped = collapsed;
             doc.show(eoh..eos);
-            doc.hide_archived(line.start..doc.subtree_text_end(heading));
+            archived(&mut doc);
             Some(Cycle::Subtree)
         } else {
             doc.hide(eoh..eos);
@@ -147,6 +160,7 @@ pub fn cycle(
         cycle: state,
         range,
         folds,
+        children_skipped,
     })
 }
 

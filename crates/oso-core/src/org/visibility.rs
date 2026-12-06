@@ -125,7 +125,8 @@ impl Startup {
 /// `outline`, as `org-cycle-global` does: its outline's, and the drawers' above the first
 /// heading for the overview, the contents and [`Visibility::Levels`]. The caller keeps the
 /// drawers' folds, and the blocks' but for [`Visibility::ShowAll`], which shows them.
-/// [`Visibility::Levels`] is `C-u N S-TAB`, which runs none of Org's adjustments.
+/// [`Visibility::Levels`] is `C-u N S-TAB`, `org-shifttab`'s, which keeps the archived subtrees
+/// as they were and shows the blank lines before headings, as the overview does.
 pub fn global_folds(rope: &Rope, outline: &Outline, visibility: Visibility) -> Vec<Range<usize>> {
     let mut doc = Doc::new(rope, outline);
     match visibility {
@@ -145,7 +146,11 @@ pub fn global_folds(rope: &Rope, outline: &Outline, visibility: Visibility) -> V
             doc.show_end();
         }
         Visibility::ShowEverything => {}
-        Visibility::Levels(level) => doc.contents(level),
+        Visibility::Levels(level) => {
+            doc.contents(level);
+            doc.show_empty_lines(0..doc.len);
+            doc.show_end();
+        }
     }
     doc.folds()
 }
