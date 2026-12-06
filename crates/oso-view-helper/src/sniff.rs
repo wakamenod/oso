@@ -28,7 +28,9 @@ pub(crate) fn format(bytes: &[u8]) -> Option<Format> {
     }
 }
 
-/// A PDF: `%PDF-` within its first KiB, where readers look for it.
+/// A PDF: `%PDF-` within its first KiB, where readers look for it. Only the PDF role reads
+/// it, which is macOS's alone, as `pdf` is (ADR 0231).
+#[cfg(target_os = "macos")]
 pub(crate) fn is_pdf(bytes: &[u8]) -> bool {
     let head = &bytes[..bytes.len().min(1024)];
     head.windows(5).any(|window| window == b"%PDF-")
@@ -101,6 +103,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(target_os = "macos")]
     fn a_pdf_is_known_by_its_mark_within_its_first_kib() {
         use super::is_pdf;
         assert!(is_pdf(b"%PDF-1.7\n"));
