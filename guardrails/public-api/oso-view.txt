@@ -17,6 +17,7 @@ pub oso_view::client::Answer::Info
 pub oso_view::client::Answer::Info::format: oso_view::message::Format
 pub oso_view::client::Answer::Info::frames: u32
 pub oso_view::client::Answer::Info::height: u32
+pub oso_view::client::Answer::Info::orientation: u8
 pub oso_view::client::Answer::Info::width: u32
 pub oso_view::client::Answer::Pixels
 pub oso_view::client::Answer::Pixels::delay_ms: u32
@@ -167,6 +168,7 @@ pub oso_view::message::Reply::Info::format: oso_view::message::Format
 pub oso_view::message::Reply::Info::frames: u32
 pub oso_view::message::Reply::Info::height: u32
 pub oso_view::message::Reply::Info::id: u64
+pub oso_view::message::Reply::Info::orientation: u8
 pub oso_view::message::Reply::Info::width: u32
 pub oso_view::message::Reply::Pixels
 pub oso_view::message::Reply::Pixels::delay_ms: u32

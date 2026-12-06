@@ -48,13 +48,16 @@ fn refusal() -> impl Strategy<Value = Refusal> {
     ]
 }
 
-fn info((id, format, width, height, frames): (u64, Format, u32, u32, u32)) -> Reply {
+fn info(
+    ((id, format, width, height, frames), orientation): ((u64, Format, u32, u32, u32), u8),
+) -> Reply {
     Reply::Info {
         id,
         format,
         width,
         height,
         frames,
+        orientation,
     }
 }
 
@@ -71,11 +74,14 @@ fn pixels((id, width, height, frame, delay_ms): (u64, u32, u32, u32, u32)) -> Re
 /// Replies that may be sent: pixels that fit in the mapping.
 fn reply() -> impl Strategy<Value = Reply> {
     let infos = (
-        any::<u64>(),
-        format(),
-        any::<u32>(),
-        any::<u32>(),
-        any::<u32>(),
+        (
+            any::<u64>(),
+            format(),
+            any::<u32>(),
+            any::<u32>(),
+            any::<u32>(),
+        ),
+        1u8..=8,
     );
     let fitting = (
         any::<u64>(),
@@ -173,6 +179,21 @@ fn pixels_past_the_mapping_or_of_no_size_are_refused() {
         Err(Error::Bounds)
     );
     assert_eq!(Reply::decode(&pixels(0, 10)[4..]), Err(Error::Bounds));
+}
+
+#[test]
+fn an_orientation_past_exif_s_eight_is_refused() {
+    let with = |orientation| {
+        let mut bytes = info(((1, Format::Jpeg, 2, 1, 1), 1)).encode();
+        *bytes.last_mut().unwrap() = orientation;
+        bytes
+    };
+    for orientation in 1..=8 {
+        assert!(Reply::decode(body(&with(orientation))).is_ok());
+    }
+    for orientation in [0, 9, 255] {
+        assert_eq!(Reply::decode(body(&with(orientation))), Err(Error::Unknown));
+    }
 }
 
 #[test]

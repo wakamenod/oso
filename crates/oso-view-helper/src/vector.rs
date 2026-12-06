@@ -17,6 +17,7 @@ pub(crate) fn header(bytes: &[u8]) -> Result<Header, Problem> {
         width: size.width().ceil() as u32,
         height: size.height().ceil() as u32,
         frames: 1,
+        orientation: 1,
     })
 }
 

@@ -17,7 +17,7 @@ pub const MAX_MESSAGE: usize = 64;
 /// The version of these messages, which [`Request::Hello`] carries. Raise it with any change to
 /// a message's bytes or meaning: an oso and a helper of different builds then fail plainly, as
 /// after an install that replaced the helper beside a running oso.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
 
 /// What oso asks the helper. Each brings one descriptor with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,12 +69,16 @@ pub enum Refusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reply {
     Ready,
+    /// The picture's format, its size as stored, its frames, and the EXIF orientation it says
+    /// it is shown in, 1 to 8: 1 for none, as for every format but JPEG and for one whose
+    /// decoder turns it itself (ADR 0231).
     Info {
         id: u64,
         format: Format,
         width: u32,
         height: u32,
         frames: u32,
+        orientation: u8,
     },
     /// The frame's pixels are at the start of the mapping, `width` × `height` RGBA, straight
     /// alpha, rows top to bottom with no gap. `delay_ms` is how long an animation's frame shows.
@@ -196,10 +200,12 @@ impl Reply {
                 width,
                 height,
                 frames,
+                orientation,
             } => (out.u8(2).u64(id).u8(format.code()))
                 .u32(width)
                 .u32(height)
-                .u32(frames),
+                .u32(frames)
+                .u8(orientation),
             Self::Pixels {
                 id,
                 width,
@@ -236,6 +242,10 @@ impl Reply {
                 width: read.u32()?,
                 height: read.u32()?,
                 frames: read.u32()?,
+                orientation: match read.u8()? {
+                    code @ 1..=8 => code,
+                    _ => return Err(Error::Unknown),
+                },
             },
             3 => {
                 let (id, width, height) = (read.u64()?, read.u32()?, read.u32()?);

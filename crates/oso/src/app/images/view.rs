@@ -30,6 +30,8 @@ pub(super) struct Info {
     pub(super) width: u32,
     pub(super) height: u32,
     pub(super) frames: u32,
+    /// The EXIF orientation it first shows in, 1 for none.
+    pub(super) orientation: u8,
 }
 
 /// One window's view of one image-mode buffer.
@@ -125,12 +127,18 @@ impl View {
                 width,
                 height,
                 frames,
+                orientation,
             } => {
+                // No key changed it yet: a key before the header changes nothing.
+                if self.info.is_none() {
+                    self.transform = Transform::oriented(orientation);
+                }
                 self.info = Some(Info {
                     format,
                     width,
                     height,
                     frames,
+                    orientation,
                 });
             }
             Answer::Pixels {
@@ -252,6 +260,7 @@ mod tests {
             width,
             height,
             frames: 1,
+            orientation: 1,
         }
     }
 
@@ -335,6 +344,43 @@ mod tests {
                 frame: 0,
             })
         );
+    }
+
+    #[test]
+    fn a_picture_first_shows_as_its_orientation_says_and_is_decoded_as_stored() {
+        use oso_core::editor::ImageChange;
+
+        use super::super::transform::Room;
+        let room = Room {
+            area: (400, 300),
+            cell: (10, 20),
+        };
+        let mut view = view();
+        let start = Instant::now();
+        view.next_ask(room.area, start);
+        let turned = |orientation| Answer::Info {
+            format: Format::Jpeg,
+            width: 800,
+            height: 400,
+            frames: 1,
+            orientation,
+        };
+        view.answered(turned(6));
+        assert_eq!((view.transform.turns, view.transform.flipped), (1, false));
+        // Turned, 800 × 400 fits as 150 × 300, decoded as stored: 300 × 150.
+        assert_eq!(
+            view.next_ask(room.area, start + REFIT_AFTER),
+            Some(Ask::Decode {
+                max_width: 300,
+                max_height: 150,
+                frame: 0,
+            })
+        );
+        view.waiting = false;
+        view.change(ImageChange::Turn(1), room).unwrap();
+        // The header again keeps what the keys did.
+        view.answered(turned(6));
+        assert_eq!(view.transform.turns, 2);
     }
 
     #[test]

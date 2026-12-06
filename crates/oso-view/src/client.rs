@@ -99,11 +99,13 @@ pub struct Job {
 /// What came of a [`Job`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Answer {
+    /// As [`Reply::Info`]: `orientation` is the EXIF code it is shown in, 1 for none.
     Info {
         format: Format,
         width: u32,
         height: u32,
         frames: u32,
+        orientation: u8,
     },
     /// The frame as `width` × `height` RGBA, premultiplied as a renderer draws it, rows top to
     /// bottom: multiplied on the viewer's thread, so the UI thread neither converts nor copies
@@ -504,6 +506,7 @@ fn checked(helper: &Helper, request: &Request, reply: Reply) -> Result<Answer, E
                 width,
                 height,
                 frames,
+                orientation,
                 ..
             },
         ) if limits::allowed(width, height) && (1..=limits::MAX_FRAMES).contains(&frames) => {
@@ -512,6 +515,7 @@ fn checked(helper: &Helper, request: &Request, reply: Reply) -> Result<Answer, E
                 width,
                 height,
                 frames,
+                orientation,
             })
         }
         (

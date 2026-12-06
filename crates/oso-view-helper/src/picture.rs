@@ -3,12 +3,14 @@
 //!
 //! Must not depend on: `serve`, `decode` or a decoder; plain data.
 
-/// A picture's size and frames, from its header.
+/// A picture's size as stored and frames, from its header, and the EXIF orientation it is shown
+/// in, 1 to 8: 1 for none.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Header {
     pub(crate) width: u32,
     pub(crate) height: u32,
     pub(crate) frames: u32,
+    pub(crate) orientation: u8,
 }
 
 /// Why a decoder gave no picture.
