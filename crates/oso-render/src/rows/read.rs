@@ -13,6 +13,7 @@ use oso_core::display_map::{
 use super::{CHARS_PER_COLUMN, Rows};
 use crate::grid::Grapheme;
 use crate::pane::{Face, Span};
+use crate::sprite::Sprite;
 
 /// The part of `text` that can show in `columns` columns: a display cluster takes
 /// at least one cell. A span is cut to this before it is read, since nothing past
@@ -70,10 +71,29 @@ impl Rows {
             } else {
                 Face::Text
             };
+            let sprite = if own { None } else { self.sprite_of(&cluster) };
             let cut = self.push_cluster(&cluster, shown, budget, &mut spent);
-            self.break_at(first, cut, &mut face);
+            if let Some(sprite) = sprite {
+                self.sprites_at.push((first, sprite));
+            }
+            // A mark is a piece of its own, so its glyphs are its alone.
+            self.break_at(first, cut || sprite.is_some(), &mut face);
             ControlFlow::Continue(())
         });
+    }
+
+    /// The mark `cluster` draws as, if the view draws it as an image (ADR 0231): a fold's
+    /// placeholder's `▼`, or a mark at a byte the view names. Either is one character.
+    fn sprite_of(&self, cluster: &DisplayCluster<'_>) -> Option<Sprite> {
+        let mut chars = cluster.text.chars();
+        let c = chars.next().filter(|_| chars.next().is_none())?;
+        match cluster.kind {
+            CellKind::Placeholder if self.sprites.placeholders => Sprite::of_placeholder(c),
+            CellKind::Text if self.sprites.marks.binary_search(&cluster.offset).is_ok() => {
+                Sprite::of(c)
+            }
+            _ => None,
+        }
     }
 
     /// Reads the clusters of `spans` that start before column `end`, and no
@@ -139,6 +159,7 @@ impl Rows {
         self.clusters.clear();
         self.looks.clear();
         self.cut_end = None;
+        self.sprites_at.clear();
     }
 
     /// Adds what `cluster` draws to the scratch space, with its text in

@@ -44,13 +44,13 @@ pub(super) use tiled::statuses_into;
 
 /// What a frame draws besides the editor's state, kept from frame to frame so that it is not
 /// allocated again: each tiled window's cells (ADR 0112), the rows of the innermost prompt's
-/// answer and of the buffer it previews (ADR 0088), and the cursor flash, which the app sets
-/// before a frame.
+/// answer and of the buffer it previews (ADR 0088), and the cursor flash and how marks look,
+/// which the app sets before a frame.
 #[derive(Default)]
 pub(super) struct Cells {
     windows: Vec<tiled::WindowCells>,
-    /// The cursor flash's strength in this frame, from the app's clock (ADR 0097).
-    pub(super) flash: Option<f32>,
+    /// The cursor flash and how marks look in this frame (ADR 0097, ADR 0231).
+    pub(super) looks: tiled::Looks,
     answer: Screen,
     preview: Screen,
     /// The floats over the tiled panes and under a prompt's.
@@ -170,7 +170,7 @@ pub(super) fn with_frame<R>(
         placeholders: (&hints, &hint_lines),
         footers: (&feet, &foot_lines),
         natives,
-        flash: cells.flash,
+        looks: cells.looks,
     };
     // A prompt's float goes over the tiled panes.
     let float = float::Parts::of(editor, &cells.answer);
@@ -468,7 +468,10 @@ impl App {
         let rendering = Instant::now();
         let render_state = &mut view.render_state;
         let cells = &mut view.cells;
-        cells.flash = self.flash.strength(Instant::now());
+        cells.looks = tiled::Looks {
+            flash: self.flash.strength(Instant::now()),
+            marks_as_text: !self.configuration.marks_as_images(),
+        };
         let open_menu = self.dispatcher.menu();
         let (bands, natives) = (self.watch.pane_bands(), &self.hosting.natives);
         let shown = (&self.editor, &self.terminals.map, bands, Some(natives));

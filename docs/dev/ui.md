@@ -1943,8 +1943,12 @@ a switch made with its command stands until that setting changes in the file
   it did not resume. Marks take their state's face: needs input and failed red, working
   amber, ready for review and done green, idle and stopped grey; a working mark of a session
   oso hosts turns through ten Braille frames, 8 a second, while it is in view, unless
-  `[sessions] spinner = false`. A session oso hosts that needs input blinks while it is in
-  view, a beat every 625 ms: on every other beat its mark and name are drawn inverse, the
+  `[sessions] spinner = false`. The marks the list places, at a row's start and at its right
+  edge, draw as images in their faces, larger over a plain space after them, never a mark's
+  character in a name; the spinner's
+  frames draw as one arc turned a tenth of a turn a frame. The text keeps its characters, and
+  `[ui] marks = "text"` draws them (ADR 0231). A session oso hosts that needs input blinks
+  while it is in view, a beat every 625 ms: on every other beat its mark and name are drawn inverse, the
   text's background on a red fill, and so is the `⚠` its worktree's row and its space's row
   roll up, folded or not; the session shown in the selected window of a focused oso window,
   which is in front of the person, does not blink, and `[sessions] blink = false` keeps every

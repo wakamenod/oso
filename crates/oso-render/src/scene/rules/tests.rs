@@ -39,6 +39,7 @@ fn view(buffer: &Buffer) -> TextView<'static> {
         highlights: None,
         styled: false,
         marks: TextMarks::NONE,
+        sprites: Default::default(),
     }
 }
 

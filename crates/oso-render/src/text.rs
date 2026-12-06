@@ -633,7 +633,8 @@ mod tests {
             key: GlyphKey {
                 font: FontId(0),
                 glyph: GlyphId(1),
-            },
+            }
+            .into(),
             column,
             cells,
             offset: [0.0, 0.0],

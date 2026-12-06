@@ -1,6 +1,6 @@
 # 0231. Images and PDFs
 
-- Status: Accepted (the author, 2026-12-06)
+- Status: Accepted (the author, 2026-12-06); step 2 as built (2026-12-06)
 - Date: 2026-12-06
 
 ## Context
@@ -362,6 +362,52 @@ release builds. The figures are medians of 20 runs after 3 warmups.
   - A copy of the same pixels within one process takes 0.12–0.55 ms.
 - **The result:** over a shared mapping the helper adds under 1 ms per picture, 3–7% over the
   decode. Over a pipe it would add 10–25%.
+
+## Step 2, as built
+
+- **usvg and tiny-skia, not resvg (oso-2's choice, 2026-12-06).** `resvg` turns on
+  `tiny-skia`'s `png-format`, which would link a PNG decoder into oso, and this ADR keeps every
+  decoder in the helper. So `usvg` 0.50 parses the marks and `tiny-skia` 0.12 fills them, both
+  with their default features off (`tiny-skia` keeps `std` and `simd`). oso draws the paths
+  itself, in `oso-render`'s `sprite` module, a new bottom line of its `layers.txt` section.
+  - On Linux, `winit`'s `sctk-adwaita` still brings `tiny-skia` 0.11 for its window frames, so
+    the tree has two versions there.
+- **Lucide's icons (the author's choice, 2026-12-06, after screenshots of oso's own).** The
+  marks are Lucide's icons as released, vendored in `oso-render` with their licence (ISC, and
+  MIT for those from Feather) and listed in its `third-party.md` with the version and which
+  icon draws which mark. After the first Lucide screenshots the author asked for larger,
+  bolder marks: a mark fills its cell's square past the blank border of Lucide's grid, and a
+  stroke is at least 1.5 device pixels wide, so its ink matches the font's marks at an 8-pixel
+  cell; larger cells draw Lucide's own stroke.
+- **A state mark spills into a plain space after it** (the author's choice, 2026-12-06). Its
+  square is then up to the row's height and 1.6 cells, centred over its cell and the space,
+  so a fifth of a cell stays clear at each side and it never meets the next character. It
+  spills only where that space shows, has the background of the mark's cell, and holds no
+  cursor box; elsewhere, as before a character, at a row's end or in a blink's one-cell box,
+  it keeps its own cell. The state marks, the title's counts and the spinner spill; a fold's
+  chevrons and placeholder keep their cell. The mark still takes its own cell: the text,
+  copying and agents see what they saw.
+  The author chose the icons for the states (2026-12-06): `git-pull-request-arrow` for ready
+  for review, `bell` for done (its turn ended, not yet seen), `coffee` for idle (seen,
+  waiting) and `circle-stop` for stopped (after `power-off` read as a blob at 8 px); `third-party.md` maps the rest.
+- **A subset of SVG.** The marks use paths with plain colour fills and strokes. A tree with a
+  clip path, a mask, a filter, group opacity, a gradient or pattern, an image or text is not
+  drawn, and the mark draws its character. A test holds every embedded SVG to the subset.
+- **Size and place.** A mark is the largest square its cells hold, at most the row's height,
+  centred in its cells and down the row, from the cell size the text system reports, which is
+  in device pixels. The atlas keeps a mark by its kind and its cells, as it keeps a glyph, and
+  clears it with the glyphs when the scale or the font changes.
+- **How a mark is found.** The view says which marks it draws as images (`TextView::sprites`).
+  Every buffer draws a fold placeholder's `▼` as one. `*Spaces*` names the bytes of the marks it
+  placed: in each row's head and at its right edge, the title's counts and the roll-ups, all
+  text the list writes itself (the author's choice, 2026-12-06, after the first screenshots).
+  The same character in a name or a reason stays a character, so a name cannot pass for a
+  mark. The shaping cache reads the mark as a piece of its own, shapes its character as
+  before, then puts the mark in place of its glyphs, in the cluster's face; a change of the
+  view's marks shapes its rows again.
+- **The spinner** is Lucide's `loader-circle`, an arc, turned 36° a frame. Each Braille frame draws as its own
+  turn, so the spinner keeps its clock and adds no wakeup.
+- **`[ui] marks`** takes `"images"` (the default) or `"text"`, and applies at the next frame.
 
 ## Changes to accepted ADRs
 

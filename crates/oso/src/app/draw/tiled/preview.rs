@@ -74,5 +74,6 @@ pub(super) fn excerpt<'a>(
         highlights: None,
         styled: false,
         marks: TextMarks::default(),
+        sprites: Default::default(),
     }))
 }

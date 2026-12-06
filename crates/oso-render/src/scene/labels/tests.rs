@@ -7,11 +7,11 @@ use oso_core::buffer::Buffer;
 use oso_core::display_map::DisplayPoint;
 use oso_core::frame::CellRect;
 use oso_core::window::ViewTop;
-use oso_platform::text::GlyphKey;
 
 use crate::pane::{CursorStyle, Face, PaneContent, Span, TextView};
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
 use crate::scene::{Limits, Scene};
+use crate::sprite::GlyphRef;
 use crate::text::GlyphInstance;
 
 /// A view of `buffer` with `labels` over it, and its cursor at `cursor`.
@@ -36,6 +36,7 @@ fn view<'a>(
         highlights: None,
         marks: crate::pane::TextMarks::NONE,
         styled: false,
+        sprites: Default::default(),
     })
 }
 
@@ -48,7 +49,10 @@ fn label(cells: CellRect, text: &str, face: Face) -> (CellRect, Span<'_>) {
 
 /// The characters whose glyphs were looked up: the fake text system's glyph is the character.
 fn looked_up(atlas: &FakeAtlas) -> String {
-    let char_of = |key: &GlyphKey| char::from_u32(u32::from(key.glyph.0)).unwrap_or('?');
+    let char_of = |key: &GlyphRef| match key {
+        GlyphRef::Font(key) => char::from_u32(u32::from(key.glyph.0)).unwrap_or('?'),
+        GlyphRef::Sprite(..) => '?',
+    };
     atlas.looked_up.iter().map(char_of).collect()
 }
 

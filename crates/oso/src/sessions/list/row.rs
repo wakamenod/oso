@@ -144,7 +144,8 @@ impl<'e> Row<'e> {
             out.bands.lit.push((out.lines.len(), cells));
         }
         let first = out.lines.len();
-        out.push_drawn(&cut(&text, width), line.clone(), &spans);
+        // Its mark, in the head the list wrote; not one in its name.
+        out.push_head_marked(&cut(&text, width), line.clone(), &spans, head.len());
         self.reason(out, width, line);
         if showing {
             out.bands.shown.extend(first..out.lines.len());

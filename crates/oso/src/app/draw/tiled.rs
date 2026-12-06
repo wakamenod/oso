@@ -39,10 +39,14 @@ mod composer;
 pub(super) mod footer;
 mod ids;
 mod labels;
+mod looks;
 mod modeline;
 mod numbers;
 pub(super) mod placeholder;
 mod preview;
+
+pub(in crate::app) use looks::Looks;
+use looks::sprites;
 pub(in crate::app) use modeline::{statuses_into, tiled_status};
 
 use behind::Behind;
@@ -80,6 +84,8 @@ pub(super) struct WindowCells {
     bands: Vec<Option<numbers::Band>>,
     diagnostics: DiagnosticCells,
     signs: Vec<Option<Face>>,
+    /// The bytes of `*Spaces*`' marks drawn as images, in a window that shows it (ADR 0231).
+    marks: Vec<usize>,
 }
 
 impl WindowCells {
@@ -123,6 +129,11 @@ impl WindowCells {
             .fill((editor, bands), (id, screen), &mut self.band);
         self.transcript.fill(editor, (id, screen));
         self.card.fill(editor, (id, screen), &mut self.band);
+        self.marks.clear();
+        let list = (editor.window_by_id(id)).and_then(|window| editor.buffer(window.buffer()));
+        if list.is_some_and(|buffer| buffer.mode() == Mode::Sessions) {
+            self.marks.extend_from_slice(&bands.marks);
+        }
     }
 }
 
@@ -293,8 +304,8 @@ pub(super) struct Drawn<'a> {
     pub(super) footers: (&'a [footer::Row<'a>], &'a [footer::Lines<'a>]),
     /// The native sessions, whose requests' blocks mark white space (ADR 0182).
     pub(super) natives: Option<&'a NativeSessions>,
-    /// The cursor flash's strength in this frame, from the app's clock (ADR 0097).
-    pub(super) flash: Option<f32>,
+    /// What every pane of this frame draws alike.
+    pub(super) looks: Looks,
 }
 
 /// Pushes every tiled window's panes onto `list`: all their texts, the selected one's last
@@ -485,7 +496,7 @@ fn text<'a>(
     let cursor = window.cursor_point(&display);
     let screen = &cells.screen;
     // The flash is the window's own, not the stand-in's (ADR 0232).
-    let flash = (drawn.flash.filter(|_| !previews_behind(editor, id))).and_then(|strength| {
+    let flash = (drawn.looks.flash.filter(|_| !previews_behind(editor, id))).and_then(|strength| {
         let cells = editor.flash_cells(id, screen)?;
         Some(FlashFill { cells, strength })
     });
@@ -527,6 +538,7 @@ fn text<'a>(
             faded: &cells.diagnostics.unnecessary,
             struck: &cells.diagnostics.deprecated,
         },
+        sprites: sprites(drawn.looks.marks_as_text, &cells.marks),
     })
 }
 

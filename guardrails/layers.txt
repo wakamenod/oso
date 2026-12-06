@@ -68,6 +68,8 @@ cells
 rows
 atlas grid shape theme
 pane
+# `sprite` holds the marks drawn as images and the SVGs they are drawn from (ADR 0231).
+sprite
 
 [oso]
 crate

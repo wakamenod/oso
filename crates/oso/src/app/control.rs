@@ -534,6 +534,8 @@ impl App {
         super::draw::statuses_into(&self.editor, &mut statuses);
         let render_state = &mut view.render_state;
         let cells = &mut super::draw::Cells::default();
+        // Marks as the window draws them (ADR 0231); the flash's beat is left out.
+        cells.looks.marks_as_text = !self.configuration.marks_as_images();
         #[cfg(all(feature = "browser", target_os = "macos", target_arch = "aarch64"))]
         {
             cells.pages = pages;

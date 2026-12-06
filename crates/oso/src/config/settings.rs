@@ -28,6 +28,8 @@ pub struct Settings {
     pub theme: ThemeSetting,
     /// `[aids]`.
     pub aids: Aids,
+    /// `[ui]` (ADR 0231).
+    pub ui: super::Ui,
     /// `[agent-channel] start`: whether the channel starts at launch (ADR 0085).
     pub agent_channel_start: Option<bool>,
     /// `[save]`.

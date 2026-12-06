@@ -93,6 +93,11 @@ impl Configuration {
     }
 
     /// `[git]` in force, for the next run of git with hooks (ADR 0127, step 1b).
+    /// `[ui] marks`: whether oso's marks draw as images (ADR 0231).
+    pub(super) fn marks_as_images(&self) -> bool {
+        self.in_force.marks_as_images
+    }
+
     pub(super) fn git(&self) -> &crate::config::GitSettings {
         &self.in_force.git
     }

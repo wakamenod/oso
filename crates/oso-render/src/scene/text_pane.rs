@@ -1,7 +1,7 @@
 //! What a pane shows of a buffer: its screen rows, each from its own line's column, with the
 //! wrap mark on those that continue and the lines under their links, the cursor box's cells and a preedit's underlines on each
-//! row it takes (ADR 0069, ADR 0100, ADR 0104), and its text faded where a server says it is
-//! unnecessary (ADR 0138).
+//! row it takes (ADR 0069, ADR 0100, ADR 0104), its text faded where a server says it is
+//! unnecessary (ADR 0138), and where a mark drawn as an image spills into a space (ADR 0231).
 //!
 //! Must not depend on: `capture`, `paint` or a font backend.
 
@@ -15,8 +15,10 @@ use super::boxes::underline_links;
 use super::marks::draw_marks;
 use super::rules::draw_rules;
 use super::{Covered, Draws, Fade, GlyphSource, RowFaces, line_width};
+use crate::grid::PlacedGlyph;
 use crate::pane::{CursorStyle, Face, Pane, PaneContent, Rules, TextView};
 use crate::rows::Rows;
+use crate::sprite::GlyphRef;
 use crate::text::Layout;
 use oso_core::window::ScreenRow;
 
@@ -136,6 +138,7 @@ pub(super) fn draw_text<G: GlyphSource>(
     let display = &view.display;
     let metrics = system.metrics();
     rows.set_whitespace(view.whitespace);
+    rows.set_sprites(&view.sprites);
     rows.begin(view.buffer, view.revision);
     rows.set_folds(display.fold_revision());
     let screen = view.screen;
@@ -208,5 +211,49 @@ pub(super) fn draw_text<G: GlyphSource>(
     if let (Some(first), Some(last)) = (shown.first(), shown.last()) {
         let near = first.line.saturating_sub(shown.len())..=last.line.saturating_add(shown.len());
         rows.evict(shown.len(), near);
+    }
+}
+
+impl Draws {
+    /// Lets a mark drawn as `glyph`, of a text face, at the frame's `row` and `cells`, spill
+    /// into the plain space after it that its room takes, larger (ADR 0231), or keeps it to its
+    /// own cells. It spills only where the space is in the pane's `columns`, on the background
+    /// of the mark's own cell, so none of it is lost on another such as a blink's box, under no
+    /// label, and not under the cursor box, which stays whole in sight.
+    pub(super) fn spill(
+        &self,
+        glyph: &mut PlacedGlyph,
+        (row, cells): (i64, &Range<i64>),
+        columns: &Range<usize>,
+        (faces, covered): (&mut Option<RowFaces<'_>>, &mut Covered<'_>),
+    ) {
+        let GlyphRef::Sprite(sprite, room) = glyph.key else {
+            return;
+        };
+        if room <= glyph.cells {
+            return;
+        }
+        let spill = cells.end..cells.start + i64::from(room);
+        let shows = glyph.column + room as usize <= columns.end;
+        let at = glyph.column + glyph.cells as usize;
+        let mut space = || {
+            faces
+                .as_mut()
+                .map_or(Face::Text, |faces| faces.face(at, spill.clone()))
+        };
+        let cursor = self.cursor_box.is_some_and(|cursor| {
+            let rows = cursor.row as i64..(cursor.row + cursor.rows.max(1)) as i64;
+            let columns = cursor.column as i64..(cursor.column + cursor.columns.max(1)) as i64;
+            rows.contains(&row) && columns.start < spill.end && spill.start < columns.end
+        });
+        if shows
+            && !cursor
+            && self.theme.background(space()) == self.theme.background(glyph.face)
+            && !covered.any(&spill)
+        {
+            glyph.cells = room;
+        } else {
+            glyph.key = GlyphRef::Sprite(sprite, glyph.cells);
+        }
     }
 }

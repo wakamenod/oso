@@ -19,6 +19,8 @@ use crate::rows::tests::Recorder;
 use crate::scene::Scene;
 use crate::scene::tests::{FakeAtlas, LIMITS, build, id, pane, rect, screen_of, theme};
 
+mod sprites;
+
 /// `text`'s highlights: `runs` as ranges with what each is, the rest plain.
 fn highlights(text: &str, runs: &[(Range<usize>, Highlight)]) -> Highlights {
     let mut highlights = Highlights::new(text.len());
@@ -56,6 +58,7 @@ fn view<'a>(buffer: &Buffer, revision: u64, look: Look<'a>) -> PaneContent<'a> {
         highlights: look.highlights,
         marks: crate::pane::TextMarks::NONE,
         styled: look.styled,
+        sprites: Default::default(),
     })
 }
 
@@ -455,22 +458,18 @@ fn a_box_and_the_wrap_mark_keep_their_faces_inside_a_highlight() {
     editor.screen(&mut screen);
     let buffer = editor.current().1;
     let runs = highlights(text, &[(0..text.len(), Highlight::Comment)]);
-    let content = PaneContent::Text(TextView {
-        display: buffer.display(),
-        buffer: id,
-        revision: buffer.revision(),
-        screen: &screen,
-        cursor: DisplayPoint::new(1000, 0),
-        cursor_style: CursorStyle::Box,
-        others: &[],
-        preedit: None,
-        fills: &[],
-        labels: &[],
-        whitespace: false,
-        flash: None,
+    let look = Look {
         highlights: Some(&runs),
-        marks: crate::pane::TextMarks::NONE,
-        styled: false,
+        ..Look::default()
+    };
+    let PaneContent::Text(unwrapped) = view(buffer, buffer.revision(), look) else {
+        unreachable!("a text view");
+    };
+    // The wrapped rows of the editor's screen, of its buffer.
+    let content = PaneContent::Text(TextView {
+        buffer: id,
+        screen: &screen,
+        ..unwrapped
     });
     let mut scene = Scene::new(LIMITS, theme());
     build(

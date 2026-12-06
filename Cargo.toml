@@ -34,6 +34,11 @@ pollster = "0.3"
 log = "0.4"
 env_logger = "0.11"
 bytemuck = { version = "1", features = ["derive"] }
+# The marks drawn as images (ADR 0231, step 2): usvg reads oso's own SVGs, embedded in
+# oso-render, and tiny-skia fills them. Not resvg: it turns on tiny-skia's `png-format`,
+# which would link a PNG decoder into oso, and ADR 0231 keeps every decoder in the helper.
+usvg = { version = "0.50", default-features = false }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 # Grapheme clusters (UAX #29) and East Asian Width (UAX #11) for the display
 # model's cell grid (ADR 0005, ADR 0035). Same Unicode version in both.
 unicode-segmentation = "1.13.3"

@@ -151,7 +151,12 @@ fn highlights_that_come_late_shape_the_row_again_and_others_do_not() {
     assert_eq!(setup.shaped(Some(&bold)), want);
     assert_eq!(setup.shaped(Some(&coloured)), [], "colours shape nothing");
     assert_eq!(setup.shaped(Some(&more)).len(), 2, "its end moved");
-    let glyphs = |row: &ShapedRow| row.glyphs.iter().map(|g| g.key.font.0).collect::<Vec<_>>();
+    let glyphs = |row: &ShapedRow| {
+        row.glyphs
+            .iter()
+            .map(|g| g.key.font().font.0)
+            .collect::<Vec<_>>()
+    };
     assert!(glyphs(setup.row(Some(&none))).iter().all(|font| *font == 0));
     // With font-lock off, the view has no highlights.
     assert!(glyphs(setup.row(Some(&bold))).contains(&1));
@@ -238,7 +243,11 @@ fn a_row_has_a_bounded_number_of_styled_stretches() {
     let styles = highlights(&text, &runs);
     let mut setup = Setup::new(&text);
     let row = setup.row(Some(&styles));
-    let bold = row.glyphs.iter().filter(|g| g.key.font.0 == 1).count();
+    let bold = row
+        .glyphs
+        .iter()
+        .filter(|g| g.key.font().font.0 == 1)
+        .count();
     assert_eq!(bold, MAX_STRETCHES);
     assert_eq!(row.glyphs.len(), text.len(), "the rest is drawn, regular");
     assert!(row.breaks.len() <= 2 * MAX_STRETCHES + 1);
@@ -253,7 +262,7 @@ fn a_short_piece_is_kept_by_its_style_too() {
     ];
     let mut setup = Setup::new(text);
     let row = setup.row(Some(&highlights(text, &runs)));
-    let fonts: Vec<_> = row.glyphs.iter().map(|g| g.key.font.0).collect();
+    let fonts: Vec<_> = row.glyphs.iter().map(|g| g.key.font().font.0).collect();
     assert_eq!(fonts, [1, 2, 0]);
     assert_eq!(setup.system.shaped, ["a"; 3]);
 }
@@ -272,7 +281,7 @@ fn a_styled_row_is_reused_without_its_text_while_the_revision_and_its_styles_hol
         let (marks, look) = ((None, None), (None, Some(styles)));
         let row = rows.view_row(&buffer.display(), (0, columns), marks, look, &mut system);
         (row.glyphs.iter())
-            .map(|g| char::from_u32(u32::from(g.key.glyph.0)).unwrap())
+            .map(|g| char::from_u32(u32::from(g.key.font().glyph.0)).unwrap())
             .collect()
     };
     // Whole, and a row its line goes on in, which starts inside the style.

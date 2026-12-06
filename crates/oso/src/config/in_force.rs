@@ -170,6 +170,9 @@ pub struct InForce {
     pub pair: [String; 2],
     /// The visual aids' switches.
     pub aids: VisualAids,
+    /// `[ui] marks`: whether oso's marks draw as images (ADR 0231). Read each frame, so that a
+    /// change applies at once.
+    pub marks_as_images: bool,
     /// Whether the agent channel starts at launch.
     pub agent_channel_start: bool,
     /// What a save cleans of whitespace: nothing, the lines edited since, or the whole buffer
@@ -250,6 +253,7 @@ impl InForce {
             theme: first.to_owned(),
             pair: [first.to_owned(), second.to_owned()],
             aids: VisualAids::default(),
+            marks_as_images: true,
             agent_channel_start: false,
             trim_whitespace: TrimOnSave::Off,
             indent_on_save: IndentOnSave::Off,
@@ -300,6 +304,7 @@ impl InForce {
                 flash: or(aids.flash, compiled.aids.flash),
                 line_numbers: or(aids.line_numbers, compiled.aids.line_numbers),
             },
+            marks_as_images: or(settings.ui.marks, compiled.marks_as_images),
             agent_channel_start: settings
                 .agent_channel_start
                 .unwrap_or(compiled.agent_channel_start),
@@ -496,6 +501,7 @@ mod tests {
 
     use oso_core::jump::Keys;
 
+    use crate::config::Ui;
     use crate::config::save::Save;
     use crate::config::settings::{Aids, Jump, Search, ThemeSetting};
 
@@ -510,6 +516,7 @@ mod tests {
                 theme: "dusk".to_owned(),
                 pair: ["dusk".to_owned(), "light".to_owned()],
                 aids: VisualAids::default(),
+                marks_as_images: true,
                 agent_channel_start: false,
                 trim_whitespace: TrimOnSave::Off,
                 indent_on_save: IndentOnSave::Off,
@@ -557,6 +564,7 @@ mod tests {
                 line_numbers: Some(true),
                 ..Aids::default()
             },
+            ui: Ui { marks: Some(false) },
             agent_channel_start: Some(true),
             save: Save {
                 trim_whitespace: Some(TrimOnSave::All),
@@ -583,6 +591,7 @@ mod tests {
                     flash: true,
                     line_numbers: true,
                 },
+                marks_as_images: false,
                 agent_channel_start: true,
                 trim_whitespace: TrimOnSave::All,
                 indent_on_save: IndentOnSave::Edited,

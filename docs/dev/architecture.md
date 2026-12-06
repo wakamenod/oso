@@ -34,7 +34,8 @@ crates/
 │                   app glue
 ├── oso-core/       buffers, selections, display model, command registry,
 │                   keymaps; no GPU, #![forbid(unsafe_code)]
-├── oso-render/     wgpu pipeline, glyph atlas
+├── oso-render/     wgpu pipeline, glyph atlas, marks drawn as images
+│                   (ADR 0231)
 ├── oso-syntax/     tree-sitter, its C grammars and oso's queries; only the
 │                   tip crate uses it
 ├── oso-term/       the terminal: libghostty-vt behind an engine trait, the

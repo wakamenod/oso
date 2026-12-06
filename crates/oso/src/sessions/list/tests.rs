@@ -12,7 +12,7 @@ use super::{Entry, Group, Key, Line, List, age, cells, cut, cut_middle};
 use crate::sessions::state::{Reason, State};
 use oso_core::syntax::Highlight;
 
-const ASK: State = State::NeedsInput(Reason::Permission);
+pub(super) const ASK: State = State::NeedsInput(Reason::Permission);
 
 pub(super) fn entry(key: u64, name: &str, state: State, since: Instant) -> Entry {
     Entry {
