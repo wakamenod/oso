@@ -10,7 +10,7 @@ use std::slice;
 
 use super::highlighting::StagedHighlighting;
 use super::splice::{SpliceText, apply_marking, normalized, offset_edit};
-use super::{Buffer, EditError, Replacement};
+use super::{Buffer, EditError, ReadOnly, Replacement};
 use crate::display_map::wrap_map::Splice as WrapSplice;
 use crate::display_map::{DisplayMap, DisplaySnapshot, EditKind};
 use crate::rope::Rope;
@@ -86,6 +86,10 @@ impl Buffer {
     ) -> Result<Option<StagedEdit>, EditError> {
         if let Some(reason) = self.read_only() {
             return Err(EditError::ReadOnly(reason));
+        }
+        // While it has fields, nothing outside them changes (ADR 0134, "Editing names").
+        if !self.edits_in_fields(edits) {
+            return Err(EditError::ReadOnly(ReadOnly::Field));
         }
         let splices = normalized(&self.text, edits);
         Ok((!splices.is_empty()).then(|| self.stage_splices_as(&splices, kind)))

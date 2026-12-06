@@ -35,6 +35,7 @@ mod crossing;
 mod diagnosed;
 mod edit;
 mod edited;
+mod fields;
 mod folds;
 mod highlighting;
 mod internal;
@@ -66,6 +67,7 @@ pub(crate) use crossing::SeenGroup;
 pub(crate) use crossing::StagedCrossing;
 pub(crate) use edit::{Rewrap, StagedEdit};
 pub(crate) use edited::{EditedLines, Tracking, join_touching};
+pub(crate) use fields::Fields;
 pub use mode::Mode;
 pub(crate) use mode::Reveal;
 pub(crate) use names::{base as file_base, distinct as distinct_names};
@@ -118,6 +120,7 @@ impl fmt::Display for EditError {
     /// The message Emacs shows, which never quotes the text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Self::ReadOnly(ReadOnly::Field) => "Text is read-only",
             Self::ReadOnly(_) => "Buffer is read-only",
             Self::NoSuchBuffer => "No such buffer",
             Self::NoUndo => "No further undo information",
@@ -153,6 +156,9 @@ pub struct Buffer {
     internal: bool,
     /// An internal buffer that takes typing, as a prompt's does (ADR 0072).
     takes_typing: bool,
+    /// The only parts that take typing, if only some do: a listing's names while they are
+    /// edited (ADR 0134).
+    fields: Option<Box<fields::Fields>>,
     /// An internal buffer highlighted as its mode says: a server's description (ADR 0138).
     highlights_as_mode: bool,
     /// Edits keep no undo record, so that no copy of the text stays in one.
@@ -277,6 +283,7 @@ impl Buffer {
             reload_failed: false,
             internal: false,
             takes_typing: false,
+            fields: None,
             highlights_as_mode: false,
             no_history: false,
             mode: Mode::Fundamental,
@@ -565,7 +572,7 @@ impl Buffer {
             Some(ReadOnly::Terminal)
         } else if self.page {
             Some(ReadOnly::Page)
-        } else if self.internal && !self.takes_typing {
+        } else if self.internal && !self.takes_typing && self.fields.is_none() {
             Some(ReadOnly::Internal)
         } else if self.info.binary {
             Some(ReadOnly::Binary)

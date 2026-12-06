@@ -218,6 +218,7 @@ A mock at 80 columns, with details shown:
 | `RET`, `f` | `dired-find-file` | a file opens, a directory replaces the listing |
 | `o` | `dired-find-file-other-window` | |
 | `C-o` | `dired-display-file` | another window, the listing still selected; added after step 1b |
+| `C-x C-q` | `dired-toggle-read-only` | edits the names, as wdired; added after step 1b |
 | `^` | `dired-up-directory` | point on the directory left |
 | `n` / `p` | `dired-next-line` / `dired-previous-line` | to the name's column |
 | `j` | `dired-goto-file` | to a row by its name, read from the listing's directory; added after step 1b |
@@ -653,6 +654,45 @@ The author chose this on 2026-12-06, as dired keeps `dired-actual-switches` per 
   (The listing buffer, above), so removing `-B` from the switches shows no backups; neither
   does removing `-a` hide dotfiles, nor `-h` change how sizes are written.
 - **Collation** stays as it is: by name ignoring ASCII case, then by bytes.
+
+## Editing names, after step 1b
+
+The author chose wdired's names as the next step on 2026-12-06 (the orchestrator's plan, the
+author's answers below). It comes in two pull requests: (1) the names as fields, `C-x C-q`,
+undo and giving them back; (2) `C-c C-c`, the renames and links' targets.
+
+- **Fields.** `C-x C-q` (`dired-toggle-read-only`) asks the host which names may change: each
+  a row shows exactly, valid UTF-8 with no `\n`, `\r` or `\`, which a row writes escaped, and
+  never `.` or `..`. Only once the whole listing is in (`Listing not read yet`). The editor
+  makes each such name a field of its line: the only text that takes typing. Every edit goes
+  through `Buffer::stage_edits_as`, which refuses one outside a field, across two, or putting in
+  a line break, whole, saying `Text is read-only` as Emacs does. So the lines stay the rows the
+  host knows by number, a field is found in O(log n), and several cursors edit several names.
+- **Keys.** While the names are edited, the listing's keymap is wdired's: `C-c C-k` and
+  `C-c ESC` (`wdired-abort-changes`), `C-x C-q` (`wdired-exit`), and `C-n`/`C-p` and
+  `<down>`/`<up>` to the next and previous name; letters type, as the global keys say. Dired's
+  other commands, through `M-x` too, say `Editing names: C-c C-k aborts them`. The faces the
+  host made follow each edit and undo.
+- **Undo and giving back.** The buffer gets an undo history of its own while the names are
+  edited, gone when the editing ends, as Emacs's (Q3: no undo of renames). `C-c C-k` gives each
+  changed name its text back, field by field (`Changes aborted`); `C-x C-q` ends the editing
+  when no name changed (`(No changes need to be saved)`), as Emacs's `wdired-exit`; with one
+  changed, it asks to save (the second pull request; the first says `Names changed: C-c C-k
+  aborts them`).
+- **The listing waits.** While the names are edited, the host lists it again for nothing: the
+  watcher's change, an operation's end or a command only note that it should be, and an answer
+  in flight waits. Once the editing ends, the newest listing is asked for (Q5).
+- **Agents.** `C-x C-q` is `Person`. While a listing's names are edited, every agent command in
+  it is refused, `Look` too, as for a plan being edited (ADR 0165): a region or cursors an agent
+  left would steer what the person types into what `C-c C-c` renames. So every name renamed was
+  typed by the person, and only the person's `C-c C-c` renames.
+- **The author's answers** (2026-12-06, through the orchestrator): Q1 (a) a new name may hold
+  `/` only into subdirectories of the listed directory, missing ones made, `..`, an absolute
+  path and an empty part refused before anything runs; Q2 (a) a yes-or-no per file onto one
+  that exists; Q3 (a) no undo after the renames; Q4 (a) a file whose buffer has unsaved edits is
+  not renamed, and the buffer is named, as `R`; Q5 (a) the listing waits while edited; Q6 as
+  `wdired-exit`; Q7 (b) links' targets are editable as in Emacs, each its own field, `C-c C-c`
+  pointing the link again. The second pull request records how.
 
 ## Consequences
 

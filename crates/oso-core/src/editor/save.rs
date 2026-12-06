@@ -121,7 +121,9 @@ impl fmt::Display for SaveRefused {
             Self::ReadOnly(ReadOnly::Binary) => "Cannot save a binary file",
             Self::ReadOnly(ReadOnly::InvalidUtf8) => "Cannot save a file with invalid UTF-8",
             Self::ReadOnly(ReadOnly::Loading) => "Cannot save a file that is still loading",
-            Self::ReadOnly(ReadOnly::Internal) => "Cannot save an internal buffer",
+            Self::ReadOnly(ReadOnly::Internal | ReadOnly::Field) => {
+                "Cannot save an internal buffer"
+            }
             Self::ReadOnly(ReadOnly::Terminal) => "Cannot save a terminal",
             Self::ReadOnly(ReadOnly::Page) => "Cannot save a web page",
             Self::AlreadySaving => "This buffer is already being saved; save again when it ends",

@@ -70,6 +70,9 @@ struct Listing {
     flagged: Arc<HashSet<OsString>>,
     /// What the next whole listing does to the marks, in order, as `t` and `% m` asked.
     remarks: Vec<dired::Remark>,
+    /// Whether it was to be listed again while its names were edited, as it will be once they
+    /// are no longer (`names`).
+    listed_after_editing: bool,
 }
 
 impl Listing {
@@ -170,6 +173,9 @@ impl App {
                 ListingRequest::SetSwitches { buffer, switches } => {
                     self.set_listing_switches(buffer, &switches);
                 }
+                ListingRequest::EditNames { buffer } => self.edit_listed_names(buffer),
+                ListingRequest::AbortNames { buffer } => self.end_listed_names(buffer, true),
+                ListingRequest::LeaveNames { buffer } => self.end_listed_names(buffer, false),
                 // Served above.
                 ListingRequest::Mark { .. }
                 | ListingRequest::UnmarkAll { .. }
@@ -217,6 +223,7 @@ impl App {
             marked: Arc::default(),
             flagged: Arc::default(),
             remarks: Vec::new(),
+            listed_after_editing: false,
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
@@ -255,6 +262,7 @@ impl App {
             marked: Arc::default(),
             flagged: Arc::default(),
             remarks: Vec::new(),
+            listed_after_editing: false,
         };
         self.dired.by_buffer.insert(id, listing);
         self.list_again(id);
@@ -303,6 +311,13 @@ impl App {
 
     /// Asks the lister for `buffer`'s listing again.
     fn list_again(&mut self, buffer: BufferId) {
+        // A listing whose names are being edited keeps what was typed until the editing ends.
+        if self.editor.listing_names_editing(buffer) {
+            if let Some(listing) = self.dired.by_buffer.get_mut(&buffer) {
+                listing.listed_after_editing = true;
+            }
+            return;
+        }
         self.dired.next_generation += 1;
         let generation = self.dired.next_generation;
         let Some(listing) = self.dired.by_buffer.get_mut(&buffer) else {
@@ -428,6 +443,7 @@ pub(in crate::app) fn lexically_clean(directory: &Path, start: &Path) -> PathBuf
 }
 
 mod marks;
+mod names;
 mod ops;
 mod show;
 #[cfg(test)]

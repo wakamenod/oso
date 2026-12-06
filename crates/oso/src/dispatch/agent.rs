@@ -260,6 +260,10 @@ const BRIEF_REFUSED: &str = concat!(
 /// plan being edited, though not docked: a region or cursors an agent left would steer the
 /// person's typing into what `C-c C-c` approves (part 3d).
 fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
+    // So are a listing's names being edited: `C-c C-c` renames what they say (ADR 0134).
+    if editor.listing_names_editing(editor.current().0.buffer()) {
+        return Some(NAMES_REFUSED);
+    }
     match editor.current().1.mode() {
         Mode::Plan => return Some(PLAN_REFUSED),
         // A question's answer input is the person's to write, and its choices theirs to read.
@@ -274,6 +278,10 @@ fn docked_refusal(editor: &Editor, reach: Reach) -> Option<&'static str> {
 }
 
 const DOCK_REFUSED: &str = "what is docked under a session is the person's; ask the person";
+
+/// What an agent is told while a listing's names are being edited.
+const NAMES_REFUSED: &str =
+    "a listing's names are being edited: they are the person's to write and rename";
 
 /// What an agent is told while a native session's plan is edited.
 const PLAN_REFUSED: &str =
@@ -671,6 +679,42 @@ mod tests {
             let why = refusal(&mut dispatcher, &mut editor, name, given, reach);
             assert!(why.contains("plan is being edited"), "{name}: {why}");
         }
+    }
+
+    #[test]
+    fn no_command_of_an_agents_runs_while_a_listings_names_are_edited() {
+        use oso_core::editor::{Listing, ListingShown, NameField};
+        use std::path::PathBuf;
+        let (mut dispatcher, mut editor) = (Dispatcher::new(), editor(""));
+        let id = editor.add_listing(PathBuf::from("/tmp/d"));
+        editor.show(id);
+        let text = "  /tmp/d:\n  -rw-  a.md\n";
+        let shown = ListingShown {
+            record: Listing {
+                directory: PathBuf::from("/tmp/d"),
+                header_lines: 1,
+                name_column: 8,
+                rows: 1,
+                details: true,
+                ..Listing::default()
+            },
+            highlights: oso_core::syntax::Highlights::new(text.len()),
+            resolved: Some(vec![PathBuf::from("/tmp/d")]),
+            line: 1,
+            lines: Vec::new(),
+        };
+        let loaded = oso_core::load::decode_all(text.as_bytes(), Default::default());
+        editor.set_listing_text(id, loaded, shown);
+        assert!(editor.edit_listing_names(id, &[NameField { line: 1, len: 4 }]));
+        // Not even a look: cursors an agent left would steer what the person types.
+        for (name, given, reach) in [
+            ("forward-char", Given::Nothing, Reach::Look),
+            ("insert", Given::Text("x"), Reach::Change),
+        ] {
+            let why = refusal(&mut dispatcher, &mut editor, name, given, reach);
+            assert!(why.contains("names are being edited"), "{why}");
+        }
+        assert_eq!(editor.buffer(id).unwrap().text().to_string(), text);
     }
 
     #[test]

@@ -28,7 +28,8 @@ impl App {
             self.freer.free(answer);
             return false;
         }
-        if self.editor.reload_waits() {
+        // It waits too while the listing's names are being edited (`names`).
+        if self.editor.reload_waits() || self.editor.listing_names_editing(answer.buffer) {
             let replaced = self.dired.waiting.insert(answer.buffer, answer);
             self.freer.free(replaced);
             return false;

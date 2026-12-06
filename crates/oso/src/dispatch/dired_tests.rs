@@ -145,3 +145,47 @@ fn c_o_asks_to_show_the_row_in_another_window() {
         }]
     );
 }
+
+/// `C-x C-q` asks to edit the names; while they are edited, letters type into a name, a detail
+/// is read-only, `m` is no mark, `C-n` goes to the next name and `C-c C-k` asks to give them
+/// back.
+#[test]
+fn c_x_c_q_edits_names_and_letters_type_into_them_only() {
+    let (mut d, mut editor, id) = listed();
+    send(&mut d, &mut editor, "C-x C-q");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::EditNames { buffer: id }]
+    );
+    // What the host does once asked: `a.md` and `b.md` may change.
+    let fields = [
+        oso_core::editor::NameField { line: 3, len: 4 },
+        oso_core::editor::NameField { line: 4, len: 4 },
+    ];
+    assert!(editor.edit_listing_names(id, &fields));
+    send(&mut d, &mut editor, "m");
+    let text = editor.buffer(id).unwrap().text().to_string();
+    assert!(text.contains("  -rw-  ma.md\n"), "{text}");
+    assert!(editor.take_listing_requests().is_empty(), "no mark");
+    send(&mut d, &mut editor, "C-a x");
+    assert_eq!(
+        editor.buffer(id).unwrap().text().to_string(),
+        text,
+        "a detail"
+    );
+    let said = crate::commands::kept_messages(&editor).pop();
+    assert_eq!(said.as_deref(), Some("Text is read-only"));
+    send(&mut d, &mut editor, "C-n");
+    assert_eq!(cursor(&editor), TEXT.find("b.md").unwrap() + 1);
+    assert_eq!(
+        editor.listing_names_edited(id),
+        vec![(3, "ma.md".to_owned())]
+    );
+    send(&mut d, &mut editor, "C-x C-q");
+    assert!(editor.take_listing_requests().is_empty(), "a name changed");
+    send(&mut d, &mut editor, "C-c C-k");
+    assert_eq!(
+        editor.take_listing_requests(),
+        [ListingRequest::AbortNames { buffer: id }]
+    );
+}
