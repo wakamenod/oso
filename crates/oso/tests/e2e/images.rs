@@ -2,7 +2,8 @@
 //! image-mode, read-only, and on macOS, the one OS with the view helper so far, the window draws
 //! it at one of its pixels to one of the screen's, from the text area's top left; image-mode's
 //! keys turn, flip and zoom it; `n` and `p` visit the directory's other pictures in place of its
-//! buffer, and `C-c C-c` shows its file as text and back.
+//! buffer, and `C-c C-c` shows its file as text and back; and a JPEG first shows as its EXIF
+//! orientation says.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. Which file takes
 //! which mode, how a picture is fitted, and the helper's decoding are in unit tests.
@@ -244,6 +245,146 @@ fn n_and_p_visit_the_directory_s_pictures_and_c_c_c_c_shows_the_text() {
     app.wait_for("the picture again", |state| {
         state["buffer"]["read_only"] == "image"
     });
+}
+
+/// A 32 × 16 JPEG, red on the left and blue on the right, with no metadata: `image`'s encoder's
+/// output at quality 90, which the view helper's tests check it still is. Kept as bytes, as oso
+/// links no encoder; `OSO_HALVES_JPEG=<path>` on that test writes them again.
+const HALVES_JPEG: &[u8] = &[
+    255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 255, 192, 0, 17, 8, 0,
+    16, 0, 32, 3, 1, 17, 0, 2, 17, 1, 3, 17, 1, 255, 219, 0, 67, 0, 3, 2, 2, 3, 2, 2, 3, 3, 3, 3,
+    4, 3, 3, 4, 5, 8, 5, 5, 4, 4, 5, 10, 7, 7, 6, 8, 12, 10, 12, 12, 11, 10, 11, 11, 13, 14, 18,
+    16, 13, 14, 17, 14, 11, 11, 16, 22, 16, 17, 19, 20, 21, 21, 21, 12, 15, 23, 24, 22, 20, 24, 18,
+    20, 21, 20, 255, 219, 0, 67, 1, 3, 4, 4, 5, 4, 5, 9, 5, 5, 9, 20, 13, 11, 13, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+    20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 255,
+    196, 0, 31, 0, 0, 1, 5, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+    10, 11, 255, 196, 0, 181, 16, 0, 2, 1, 3, 3, 2, 4, 3, 5, 5, 4, 4, 0, 0, 1, 125, 1, 2, 3, 0, 4,
+    17, 5, 18, 33, 49, 65, 6, 19, 81, 97, 7, 34, 113, 20, 50, 129, 145, 161, 8, 35, 66, 177, 193,
+    21, 82, 209, 240, 36, 51, 98, 114, 130, 9, 10, 22, 23, 24, 25, 26, 37, 38, 39, 40, 41, 42, 52,
+    53, 54, 55, 56, 57, 58, 67, 68, 69, 70, 71, 72, 73, 74, 83, 84, 85, 86, 87, 88, 89, 90, 99,
+    100, 101, 102, 103, 104, 105, 106, 115, 116, 117, 118, 119, 120, 121, 122, 131, 132, 133, 134,
+    135, 136, 137, 138, 146, 147, 148, 149, 150, 151, 152, 153, 154, 162, 163, 164, 165, 166, 167,
+    168, 169, 170, 178, 179, 180, 181, 182, 183, 184, 185, 186, 194, 195, 196, 197, 198, 199, 200,
+    201, 202, 210, 211, 212, 213, 214, 215, 216, 217, 218, 225, 226, 227, 228, 229, 230, 231, 232,
+    233, 234, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 255, 196, 0, 31, 1, 0, 3, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 255, 196, 0, 181, 17, 0,
+    2, 1, 2, 4, 4, 3, 4, 7, 5, 4, 4, 0, 1, 2, 119, 0, 1, 2, 3, 17, 4, 5, 33, 49, 6, 18, 65, 81, 7,
+    97, 113, 19, 34, 50, 129, 8, 20, 66, 145, 161, 177, 193, 9, 35, 51, 82, 240, 21, 98, 114, 209,
+    10, 22, 36, 52, 225, 37, 241, 23, 24, 25, 26, 38, 39, 40, 41, 42, 53, 54, 55, 56, 57, 58, 67,
+    68, 69, 70, 71, 72, 73, 74, 83, 84, 85, 86, 87, 88, 89, 90, 99, 100, 101, 102, 103, 104, 105,
+    106, 115, 116, 117, 118, 119, 120, 121, 122, 130, 131, 132, 133, 134, 135, 136, 137, 138, 146,
+    147, 148, 149, 150, 151, 152, 153, 154, 162, 163, 164, 165, 166, 167, 168, 169, 170, 178, 179,
+    180, 181, 182, 183, 184, 185, 186, 194, 195, 196, 197, 198, 199, 200, 201, 202, 210, 211, 212,
+    213, 214, 215, 216, 217, 218, 226, 227, 228, 229, 230, 231, 232, 233, 234, 242, 243, 244, 245,
+    246, 247, 248, 249, 250, 255, 218, 0, 12, 3, 1, 0, 2, 17, 3, 17, 0, 63, 0, 249, 210, 191, 12,
+    63, 213, 48, 160, 15, 2, 175, 247, 24, 255, 0, 29, 2, 128, 61, 246, 191, 195, 147, 253, 139,
+    10, 0, 240, 42, 255, 0, 113, 143, 241, 208, 40, 3, 255, 217,
+];
+
+/// `jpeg` with an APP1 Exif segment after its start, little-endian, whose one entry gives
+/// orientation `code`, as a camera writes it.
+fn with_orientation(jpeg: &[u8], code: u8) -> Vec<u8> {
+    let mut exif = b"Exif\0\0II\x2a\0\x08\0\0\0".to_vec();
+    // One entry: tag 274, SHORT, count 1, the value; then no next directory.
+    exif.extend_from_slice(&[
+        1, 0, 0x12, 0x01, 3, 0, 1, 0, 0, 0, code, 0, 0, 0, 0, 0, 0, 0,
+    ]);
+    let len = u16::try_from(2 + exif.len()).unwrap();
+    let mut out = jpeg[..2].to_vec();
+    out.extend_from_slice(&[0xff, 0xe1]);
+    out.extend_from_slice(&len.to_be_bytes());
+    out.extend_from_slice(&exif);
+    out.extend_from_slice(&jpeg[2..]);
+    out
+}
+
+/// The middles of the screenshot's mostly red and mostly blue pixels, and how many of each: a
+/// JPEG's colours are near its picture's, not equal.
+fn jpeg_halves(shot: &Png) -> ((f64, f64, usize), (f64, f64, usize)) {
+    let mut sums = [(0.0, 0.0, 0); 2];
+    for (at, pixel) in shot.rgba.chunks_exact(4).enumerate() {
+        let side = match (pixel[0], pixel[1], pixel[2]) {
+            (200.., ..60, ..60) => 0,
+            (..60, ..60, 200..) => 1,
+            _ => continue,
+        };
+        let at = at as u32;
+        sums[side].0 += f64::from(at % shot.width);
+        sums[side].1 += f64::from(at / shot.width);
+        sums[side].2 += 1;
+    }
+    let middle = |(x, y, n): (f64, f64, usize)| (x / n.max(1) as f64, y / n.max(1) as f64, n);
+    (middle(sums[0]), middle(sums[1]))
+}
+
+/// `state`'s turn in degrees and its shown size, once shown.
+fn turn(state: &Value) -> Option<(u64, u64, u64)> {
+    let shown = shown(state)?;
+    Some((
+        shown["rotation"].as_u64()?,
+        shown["width"].as_u64()?,
+        shown["height"].as_u64()?,
+    ))
+}
+
+#[test]
+#[ignore = "opens windows; run with `just e2e`"]
+fn a_jpeg_turns_as_its_exif_orientation_says() {
+    let scratch = Scratch::new("image-exif");
+    // Orientation 6: shown turned a quarter clockwise, so its left half is on top.
+    let file = scratch.write("turned.jpg", &with_orientation(HALVES_JPEG, 6));
+    let mut app = App::start(Some(&file), scratch.path());
+    app.wait_until_ready();
+    let state = app.wait_for("turned as its orientation says", |state| {
+        turn(state) == Some((90, 16, 32))
+    });
+    let picture = state["buffers"]
+        .as_array()
+        .and_then(|buffers| buffers.iter().find(|buffer| buffer["kind"] == "image"))
+        .map(|buffer| buffer["image"].clone())
+        .unwrap();
+    assert_eq!(picture["orientation"], 6);
+    assert_eq!(
+        (&picture["width"], &picture["height"]),
+        (&32.into(), &16.into())
+    );
+    if cfg!(target_os = "macos") {
+        let started = Instant::now();
+        loop {
+            let (red, blue) = jpeg_halves(&app.screenshot());
+            if red.2 >= 150 && blue.2 >= 150 && red.1 + 4.0 < blue.1 {
+                break;
+            }
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "red above blue: red {red:?}, blue {blue:?}"
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    // A turn on top of it, then `s 0` back to the file's.
+    app.send_keys("i r");
+    app.wait_for("half a turn", |state| turn(state) == Some((180, 32, 16)));
+    app.send_keys("s 0");
+    app.wait_for("as the file says again", |state| {
+        turn(state) == Some((90, 16, 32))
+    });
+
+    // `s r 0` is the file's own turn too, as in Emacs.
+    app.send_keys("i r");
+    app.wait_for("half a turn again", |state| {
+        turn(state) == Some((180, 32, 16))
+    });
+    app.send_keys("s r");
+    app.wait_for("the angle's prompt", |state| {
+        state["prompts"]
+            .as_array()
+            .is_some_and(|prompts| !prompts.is_empty())
+    });
+    app.send_keys("0 RET");
+    app.wait_for("s r 0", |state| turn(state) == Some((90, 16, 32)));
 }
 
 /// A photo-like picture, 1600 × 1000: a sky that lightens to the horizon, a sun, a dark

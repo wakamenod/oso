@@ -19,6 +19,8 @@ pub(crate) fn header(bytes: &[u8]) -> Result<Header, Problem> {
         width,
         height,
         frames: 1,
+        // ImageIO gives it turned already, as its orientation says.
+        orientation: 1,
     })
 }
 

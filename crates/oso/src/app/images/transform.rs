@@ -5,6 +5,8 @@
 //! Must not depend on: the view helper, the frame or the editor; it is arithmetic over sizes.
 //!
 //! - The picture is turned first, then flipped, as Emacs's `image.el` draws it.
+//! - It first shows as its file's EXIF orientation says, and `s 0` and `s r 0` go back to that,
+//!   as in Emacs; unlike Emacs, a mirrored orientation flips it too.
 //! - Its larger side shows at most [`MOST_SHOWN`] pixels: a size past that is refused.
 //! - It is decoded at the size it shows, but never past its own size nor [`MOST_DECODED`]
 //!   pixels a side: the GPU scales that up, so a zoom in decodes nothing.
@@ -36,17 +38,31 @@ pub(super) struct Transform {
     pub(super) flipped: bool,
     /// How far it is scrolled, in device pixels: the point of it at the window's top left.
     pub(super) scroll: (u32, u32),
+    /// Its file's EXIF orientation, 1 to 8, which it first shows in.
+    orientation: u8,
 }
 
 impl Default for Transform {
-    /// As a picture first shows: fitted down only, upright, not flipped or scrolled.
+    /// As a picture with no orientation first shows: fitted down only, upright, not flipped or
+    /// scrolled.
     fn default() -> Self {
-        Self {
-            size: Size::Fit(ImageFit::Both),
-            turns: 0,
-            flipped: false,
-            scroll: (0, 0),
-        }
+        Self::oriented(1)
+    }
+}
+
+/// The quarter turns clockwise and the flip after them that EXIF orientation `code` asks for:
+/// Emacs's turns, with the mirror the spec gives codes 2, 4, 5 and 7, which Emacs leaves out.
+/// Any other code is none.
+pub(super) const fn orientation(code: u8) -> (u8, bool) {
+    match code {
+        2 => (0, true),
+        3 => (2, false),
+        4 => (2, true),
+        5 => (1, true),
+        6 => (1, false),
+        7 => (3, true),
+        8 => (3, false),
+        _ => (0, false),
     }
 }
 
@@ -58,6 +74,18 @@ pub(super) struct Room {
 }
 
 impl Transform {
+    /// As a picture whose file says EXIF orientation `code` first shows.
+    pub(super) const fn oriented(code: u8) -> Self {
+        let (turns, flipped) = orientation(code);
+        Self {
+            size: Size::Fit(ImageFit::Both),
+            turns,
+            flipped,
+            scroll: (0, 0),
+            orientation: code,
+        }
+    }
+
     /// A picture of `size` as turned.
     const fn turned(&self, (width, height): (u32, u32)) -> (u32, u32) {
         if self.turns % 2 == 1 {
@@ -144,8 +172,10 @@ impl Transform {
             }
             ImageChange::Scale(scale) => self.set_scale(scale, size)?,
             ImageChange::Fit(fit) => self.size = Size::Fit(fit),
-            ImageChange::Initial => *self = Self::default(),
+            ImageChange::Initial => *self = Self::oriented(self.orientation),
             ImageChange::Turn(turn) => self.turn(i16::from(turn)),
+            // 0 is the file's own turn, as Emacs takes a rotation of 0 to mean.
+            ImageChange::Turned(0) => self.turns = orientation(self.orientation).0,
             ImageChange::Turned(turns) => self.turns = turns % 4,
             ImageChange::Flip => self.flipped = !self.flipped,
             ImageChange::FlipVertically => {
@@ -203,7 +233,7 @@ impl Transform {
 mod tests {
     use oso_core::editor::{ImageChange, ImageFit, ImageScroll};
 
-    use super::{Room, Size, Transform};
+    use super::{Room, Size, Transform, orientation};
 
     const ROOM: Room = Room {
         area: (400, 300),
@@ -336,5 +366,62 @@ mod tests {
             .change(ImageChange::Fit(ImageFit::Both), size, ROOM)
             .unwrap();
         assert_eq!(transform.scroll, (0, 0));
+    }
+
+    /// The turn in degrees and flip a transform shows.
+    fn turned(transform: &Transform) -> (u32, bool) {
+        (u32::from(transform.turns) * 90, transform.flipped)
+    }
+
+    #[test]
+    fn an_exif_orientation_is_emacs_s_turn_with_the_spec_s_mirror() {
+        // Emacs 32's `exif-orientation`: 1, 2 → 0; 3, 4 → 180; 5, 6 → 90; 7, 8 → 270.
+        let table = [
+            (1, (0, false)),
+            (2, (0, true)),
+            (3, (2, false)),
+            (4, (2, true)),
+            (5, (1, true)),
+            (6, (1, false)),
+            (7, (3, true)),
+            (8, (3, false)),
+        ];
+        for (code, expected) in table {
+            assert_eq!(orientation(code), expected, "{code}");
+        }
+        assert_eq!(orientation(0), (0, false));
+        assert_eq!(orientation(9), (0, false));
+        assert_eq!(Transform::default(), Transform::oriented(1));
+    }
+
+    #[test]
+    fn keys_act_on_top_of_the_orientation_and_s_0_and_s_r_0_go_back_to_it() {
+        let size = (64, 32);
+        let mut transform = Transform::oriented(6);
+        assert_eq!(turned(&transform), (90, false));
+        // Turned, a 64 × 32 picture fits as 32 × 64 would.
+        assert_eq!(transform.shown(size, ROOM.area), Some((32, 64)));
+        let mut change = |change| transform.change(change, size, ROOM).unwrap();
+        change(ImageChange::Turn(1));
+        change(ImageChange::Flip);
+        change(ImageChange::Zoom(2.0));
+        assert_eq!(turned(&transform), (180, true));
+        transform.change(ImageChange::Initial, size, ROOM).unwrap();
+        assert_eq!(transform, Transform::oriented(6), "s 0");
+        transform
+            .change(ImageChange::Turned(2), size, ROOM)
+            .unwrap();
+        assert_eq!(turned(&transform), (180, false));
+        transform
+            .change(ImageChange::Turned(0), size, ROOM)
+            .unwrap();
+        assert_eq!(turned(&transform), (90, false), "s r 0, as Emacs");
+
+        let mut mirrored = Transform::oriented(5);
+        assert_eq!(turned(&mirrored), (90, true));
+        mirrored.change(ImageChange::Flip, size, ROOM).unwrap();
+        assert_eq!(turned(&mirrored), (90, false));
+        mirrored.change(ImageChange::Initial, size, ROOM).unwrap();
+        assert_eq!(turned(&mirrored), (90, true));
     }
 }

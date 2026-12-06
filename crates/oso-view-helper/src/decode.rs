@@ -33,6 +33,7 @@ pub(crate) fn probe(id: u64, fd: OwnedFd) -> Reply {
             width: header.width,
             height: header.height,
             frames: header.frames,
+            orientation: header.orientation,
         },
         Err(problem) => failed(id, problem),
     }
@@ -153,5 +154,7 @@ fn failed(id: u64, problem: Problem) -> Reply {
     }
 }
 
+#[cfg(test)]
+mod orientation_tests;
 #[cfg(test)]
 mod tests;

@@ -124,7 +124,8 @@ mod in_its_sandbox {
                 format: Format::Png,
                 width: 3,
                 height: 2,
-                frames: 1
+                frames: 1,
+                orientation: 1,
             }
         );
         let decode = Request::Decode {
@@ -186,6 +187,7 @@ mod in_its_sandbox {
             width: 3,
             height: 2,
             frames: 1,
+            orientation: 1,
         };
         assert_eq!(next(), (7, info));
         viewer.ask(Job {

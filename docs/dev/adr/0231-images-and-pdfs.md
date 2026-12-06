@@ -672,7 +672,28 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
     the buffers before killed, `n` again says there is none, `p` goes back; `C-c C-c` shows
     b.bmp's text, read-only as binary, and again the picture.
 - **Left to do next:** Emacs 32 turns a picture as its EXIF orientation says when it opens
-  (`exif-orientation`, a rotation only). oso does not read EXIF yet.
+  (`exif-orientation`, a rotation only). oso does not read EXIF yet. (Done in 4b-3, below.)
+- **4b-3, EXIF orientation:**
+  - A JPEG first shows as its EXIF orientation says, as Emacs 32's image-mode shows it: its
+    `image-toggle-display-image` gives a JPEG the rotation `exif-orientation` reads when none is
+    set. `emacs -Q --batch` on made APP1 segments gives 0 for codes 1 and 2, 180 for 3 and 4,
+    90 for 5 and 6, and 270 for 7 and 8.
+  - The view helper reads the tag, in its sandbox, from a JPEG only, as Emacs reads only a
+    JPEG's: the `image` crate's `ImageDecoder::orientation`. None, or one it cannot read, is 1,
+    as Emacs ignores an `exif-error`. HEIC and TIFF come from ImageIO turned already, and say 1.
+  - The protocol is version 2: `Reply::Info` and the client's `Answer::Info` carry
+    `orientation`, the EXIF code 1 to 8; any other byte is refused. The pixels are still
+    decoded as stored, and oso turns them on the GPU as `i r` does.
+  - The view starts from the orientation's quarter turns and flip. Keys act on top of them; `s 0`
+    goes back to them, and `s r 0` to their turn, as Emacs takes a rotation of 0 to mean the
+    file's own. `state`'s `image` gives `orientation`, and `shown.rotation` the whole turn.
+  - A choice that differs from Emacs, the author's: a mirrored orientation, 2, 4, 5 or 7, is
+    also flipped, as the EXIF spec asks; Emacs turns it only, so it shows mirrored. With oso's
+    turn then flip: 1 none, 2 flipped, 3 180, 4 180 flipped, 5 90 flipped, 6 90, 7 270 flipped,
+    8 270.
+  - e2e: a 32 × 16 JPEG, red left and blue right, held as the bytes `image`'s encoder makes of
+    it (the helper's tests check that), with orientation 6 put in by the flow: it shows turned,
+    16 × 32 with red on top; `i r` then `s 0`, and `i r` then `s r 0`, go back to 90.
 
 ## Changes to accepted ADRs
 

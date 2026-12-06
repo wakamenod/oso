@@ -1,5 +1,6 @@
 //! PNG, JPEG, GIF, WebP and BMP through the `image` crate, in Rust (ADR 0231): sizes from the
-//! header first, then a frame decoded within the decoder's memory limit and scaled down.
+//! header first, with a JPEG's EXIF orientation, then a frame decoded as stored, within the
+//! decoder's memory limit and scaled down. oso turns it as the orientation says.
 //!
 //! Must not depend on: `serve`, `decode`, `vector` or `system`.
 
@@ -8,6 +9,7 @@ use std::io::Cursor;
 use image::codecs::gif::GifDecoder;
 use image::codecs::webp::WebPDecoder;
 use image::imageops::{self, FilterType};
+use image::metadata::Orientation;
 use image::{
     AnimationDecoder, Frames, ImageDecoder, ImageError, ImageFormat, ImageReader, Limits, RgbaImage,
 };
@@ -35,7 +37,22 @@ pub(crate) fn header(bytes: &[u8], format: Format) -> Result<Header, Problem> {
         width,
         height,
         frames,
+        orientation: orientation(bytes, format),
     })
+}
+
+/// The EXIF orientation `bytes` say they are shown in, 1 to 8: only a JPEG's, as Emacs reads
+/// only a JPEG's, and 1 for none or one that cannot be read, as Emacs ignores it then.
+fn orientation(bytes: &[u8], format: Format) -> u8 {
+    if format != Format::Jpeg {
+        return 1;
+    }
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
+    reader.limits(header_limits());
+    reader
+        .into_decoder()
+        .and_then(|mut decoder| decoder.orientation())
+        .map_or(1, Orientation::to_exif)
 }
 
 /// Decodes frame `frame` of `bytes`, which hold `format`, at `width` × `height` into `out`,

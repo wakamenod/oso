@@ -244,6 +244,7 @@ impl Images {
                     "width": info.width,
                     "height": info.height,
                     "frames": info.frames,
+                    "orientation": info.orientation,
                     "shown": shown.map(|shown| serde_json::json!({
                         "width": shown.width,
                         "height": shown.height,

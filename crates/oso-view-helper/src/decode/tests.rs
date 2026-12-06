@@ -109,7 +109,8 @@ fn a_png_probes_and_decodes_to_its_pixels() {
             format: Format::Png,
             width: 3,
             height: 2,
-            frames: 1
+            frames: 1,
+            orientation: 1,
         }
     );
     let mut out = map();
