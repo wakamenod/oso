@@ -47,10 +47,13 @@ impl Dispatcher {
                 },
                 buffers::candidates(editor, purpose),
             ),
-            // The recent files: only a listed one, and none previewed, as none need be open.
+            // The recent files: only a listed one, drawn behind the float on `C-M-n` and
+            // `C-M-p` (ADR 0233, PR E).
             None => (
                 CompletionStyle {
                     given_order: true,
+                    behind: true,
+                    behind_on_key: true,
                     ..CompletionStyle::default()
                 },
                 buffers::recent_candidates(editor),

@@ -265,6 +265,11 @@ impl Editor {
     /// the buffer that candidate names, from where the tiled window last was in it, or that
     /// it may hold secrets, which it never shows (ADR 0088).
     pub fn preview(&self) -> Option<Preview> {
+        // A list that draws its row behind the float on `C-M-n` previews nothing of its own
+        // (ADR 0233, PR E).
+        if self.previews_on_key() {
+            return None;
+        }
         // A project's search previews its row's file, never by a buffer's name (ADR 0114).
         if self.searches_project() {
             return self.search_preview();

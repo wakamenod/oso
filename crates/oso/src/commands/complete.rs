@@ -81,7 +81,7 @@ pub const COMMANDS: &[Command] = &[
     },
     Command {
         name: "preview-completion",
-        doc: "Preview the selected candidate where it stands, without moving, as consult's `C-M-n` and `C-M-p`.\n\nThe previews that follow the selection already show it. In `C-x b`, a recent file's first lines are read and drawn in the window behind the float, with nothing opened (ADR 0232).",
+        doc: "Preview the selected candidate where it stands, without moving, as consult's `C-M-n` and `C-M-p`.\n\nThe previews that follow the selection already show it. In `C-x b`, a recent file's first lines are read and drawn in the window behind the float, with nothing opened (ADR 0232). In a project's search, `M-?`'s and `M-.`'s lists and `C-x C-r`, the row's place or file is drawn there: an open buffer from memory, any other file read around its place, until the next press or the prompt's end (ADR 0233).",
         args: ArgSpec::None,
         reach: Reach::Person,
         run: preview_completion,
@@ -144,8 +144,8 @@ fn preview_completion(ctx: &mut Ctx<'_>, _: Args) -> Result<(), CommandError> {
     if candidates.is_empty() {
         return Err(CommandError::new("No match"));
     }
-    // A recent file's row of `C-x b`: its lines are read, then drawn behind the float
-    // (ADR 0232, PR B).
+    // A recent file's row of `C-x b`, or a row of a list that previews only on this key: drawn
+    // behind the float, once read if need be (ADR 0232, PR B; ADR 0233, PR E).
     ctx.editor
         .preview_selected_file()
         .map_err(CommandError::new)?;

@@ -42,7 +42,7 @@ pub(super) fn drawn_regions(
     id: WindowId,
     regions: &WindowRegions,
 ) -> WindowRegions {
-    if let Some((_, _, drawn)) = editor.drawn_excerpt(id) {
+    if let Some((_, _, drawn, _)) = editor.drawn_excerpt(id) {
         return drawn;
     }
     match editor.drawn_window(id) {
@@ -51,17 +51,17 @@ pub(super) fn drawn_regions(
     }
 }
 
-/// The text pane's content of the tiled window `id` while it draws a recent file's lines behind
-/// `C-x b`'s float (ADR 0232, PR B): from their start, with a hollow cursor there, uncoloured,
-/// and named as the prompt's buffer, whose rows are shaped in panes of their own.
+/// The text pane's content of the tiled window `id` while it draws a file's lines behind the
+/// float, read for `C-M-n` (ADR 0232, PR B; ADR 0233, PR E): with a hollow cursor at their place,
+/// uncoloured, and named as the prompt's buffer, whose rows are shaped in panes of their own.
 pub(super) fn excerpt<'a>(
     editor: &'a Editor,
     id: WindowId,
     cells: &'a WindowCells,
 ) -> Option<PaneContent<'a>> {
-    let (display, revision, _) = editor.drawn_excerpt(id)?;
+    let (display, revision, _, cursor) = editor.drawn_excerpt(id)?;
     let buffer = editor.prompt()?.buffer();
-    let cursor = display.offset_to_display_point(0);
+    let cursor = display.offset_to_display_point(cursor);
     Some(PaneContent::Text(TextView {
         display,
         buffer,

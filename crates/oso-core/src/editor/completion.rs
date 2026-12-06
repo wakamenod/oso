@@ -35,6 +35,10 @@ pub struct CompletionStyle {
     /// The window beneath the float shows the selected buffer in place of its own, as
     /// `C-x b` does, and the list takes the float's width (ADR 0232).
     pub behind: bool,
+    /// With `behind`, the window beneath shows the selected row only once `C-M-n` or `C-M-p`
+    /// asks for it, as consult's `preview-key` does, and it stays as the selection moves
+    /// (ADR 0233, PR E).
+    pub behind_on_key: bool,
 }
 
 impl Editor {
@@ -93,6 +97,7 @@ impl Editor {
         // float shows at once (ADR 0232).
         if style.behind {
             self.behind.prompt = Some(id);
+            self.behind.on_key = style.behind_on_key.then_some(id);
         }
         self.fit_behind();
         Ok(id)

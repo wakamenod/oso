@@ -200,6 +200,21 @@ impl Excerpt {
     pub(in crate::editor) fn display(&self) -> DisplaySnapshot {
         self.display.snapshot()
     }
+
+    /// Its text, and where the row's place is in it.
+    pub(in crate::editor) fn text(&self) -> (&Rope, usize) {
+        (&self.text, self.cursor)
+    }
+
+    /// Where the row's place is in its text.
+    pub(in crate::editor) fn cursor(&self) -> usize {
+        self.cursor
+    }
+
+    /// The device and inode of its file, as the host read them.
+    pub(in crate::editor) fn identity(&self) -> Option<(u64, u64)> {
+        self.identity
+    }
 }
 
 /// Pushes the part of `line` around its place at `column` onto `text`, and gives where the
@@ -319,9 +334,9 @@ pub(super) enum Lister {
     Diagnostics,
     /// The list of a server's places, `M-.`'s and `M-?`'s (ADR 0138, step 8b).
     Xrefs,
-    /// `C-x b`'s recent file asked for with `C-M-n` or `C-M-p`, drawn behind its float
-    /// (ADR 0232, PR B).
-    Recent,
+    /// A file asked for with `C-M-n` or `C-M-p`, drawn behind the float: `C-x b`'s recent file
+    /// (ADR 0232, PR B), or a row's of a list that previews only on those keys (ADR 0233, PR E).
+    Keyed,
 }
 
 /// The selected row of a list, as its preview wants it: its key, its list's generation and its
@@ -338,14 +353,16 @@ pub(super) struct Wanted<'a> {
 impl Editor {
     /// The innermost prompt's list, if it previews its rows' files.
     pub(super) fn previewing(&self) -> Option<Lister> {
-        if self.searches_project() {
+        if self.keyed_reads() {
+            Some(Lister::Keyed)
+        } else if self.searches_project() {
             Some(Lister::Search)
         } else if self.lists_diagnostics() {
             Some(Lister::Diagnostics)
         } else if self.lists_xrefs() {
             Some(Lister::Xrefs)
         } else {
-            self.recent_keyed().then_some(Lister::Recent)
+            None
         }
     }
 
@@ -354,7 +371,7 @@ impl Editor {
             Lister::Search => &self.project_search.preview,
             Lister::Diagnostics => &self.servers.list.listed.preview,
             Lister::Xrefs => &self.servers.xrefs.preview,
-            Lister::Recent => &self.behind.file,
+            Lister::Keyed => &self.behind.file,
         }
     }
 
@@ -363,7 +380,7 @@ impl Editor {
             Lister::Search => &mut self.project_search.preview,
             Lister::Diagnostics => &mut self.servers.list.listed.preview,
             Lister::Xrefs => &mut self.servers.xrefs.preview,
-            Lister::Recent => &mut self.behind.file,
+            Lister::Keyed => &mut self.behind.file,
         }
     }
 
@@ -373,7 +390,7 @@ impl Editor {
             Lister::Search => self.search_wanted(),
             Lister::Diagnostics => self.diagnostic_wanted(),
             Lister::Xrefs => self.xref_wanted(),
-            Lister::Recent => self.recent_wanted(),
+            Lister::Keyed => self.keyed_wanted(),
         }
     }
 
@@ -405,16 +422,16 @@ impl Editor {
         {
             return None;
         }
-        // A recent file's lines fill the window behind `C-x b`'s float from its first line, and
-        // the host reads half the rows before the line and the rest from it (ADR 0232, PR B).
+        // A file's lines fill the window behind the float, and the host reads half the rows
+        // before the line and the rest from it (ADR 0232, PR B; ADR 0233, PR E).
         let region = match lister {
-            Lister::Recent => self.regions(self.windows[self.tree_index()].id())?.text,
+            Lister::Keyed => self.regions(self.windows[self.tree_index()].id())?.text,
             _ => self.prompt_layout()?.regions.preview,
         };
         let rows = Some(region)
             .filter(|region| region.rows > 0 && region.columns > 0)?
             .rows
-            * if lister == Lister::Recent { 2 } else { 1 };
+            * if lister == Lister::Keyed { 2 } else { 1 };
         let open = self.find_open_buffer_at(wanted.root, wanted.path).is_some();
         let (at, secret) = (wanted.at, wanted.secret);
         let path: Box<str> = wanted.path.to_str()?.into();
@@ -456,8 +473,8 @@ impl Editor {
         let preview = self.file_preview_mut(lister);
         preview.revision += 1;
         preview.read = Some((read, preview.revision));
-        if lister == Lister::Recent {
-            self.recent_read();
+        if lister == Lister::Keyed {
+            self.keyed_read();
         }
     }
 
@@ -509,7 +526,7 @@ impl Editor {
         // A search's row of a conversation has no file, but has an excerpt (ADR 0145).
         let key = match lister {
             Lister::Search => self.selected_search_row()?,
-            Lister::Diagnostics | Lister::Xrefs | Lister::Recent => self.wanted_row(lister)?.key,
+            Lister::Diagnostics | Lister::Xrefs | Lister::Keyed => self.wanted_row(lister)?.key,
         };
         let preview = self.file_preview(lister);
         if preview.asked != Some(key) {

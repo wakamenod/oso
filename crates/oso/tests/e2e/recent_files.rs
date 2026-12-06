@@ -1,6 +1,6 @@
 //! The recent files in the running app (ADR 0148): kept over a quit at once and a start again,
-//! listed newest first by `C-x C-r` and after the buffers by `C-x b`, and a file gone since
-//! dropped when chosen.
+//! listed newest first by `C-x C-r` and after the buffers by `C-x b`, each drawn behind the
+//! float on `C-M-n` (ADR 0232, ADR 0233), and a file gone since dropped when chosen.
 //!
 //! Must not depend on: the app's internals, or logic a lower layer can test. The list's order,
 //! what it keeps and the file's format have their own tests.
@@ -72,6 +72,21 @@ fn recent_files_are_kept_over_a_quit_and_open_from_c_x_c_r_and_c_x_b() {
         .map(|row| row.rsplit('/').next().unwrap_or(row))
         .collect();
     assert_eq!(names, ["gone.md", "plan.md", "notes.md"], "{listed:?}");
+
+    // `C-x C-r` draws nothing as it moves. `C-M-n` says `not read` of a file gone, and draws
+    // another's first lines behind the float with nothing opened (ADR 0233, PR E).
+    again.send_keys("C-M-n");
+    again.wait_for("not read", |state| {
+        state["prompts"][0]["message"] == "not read"
+    });
+    again.send_keys("C-n");
+    assert!(again.state()["prompts"][0]["completion"]["behind_kind"].is_null());
+    again.send_keys("C-M-n");
+    let state = again.wait_for("plan.md's lines behind", |state| {
+        state["prompts"][0]["completion"]["behind_kind"] == "excerpt"
+    });
+    assert_eq!(state["buffer"]["name"], "*scratch*", "nothing opened");
+    again.send_keys("C-p");
 
     // A file gone since says so, opens nothing and leaves the list.
     again.send_keys("RET");

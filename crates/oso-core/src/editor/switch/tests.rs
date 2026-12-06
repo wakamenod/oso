@@ -300,6 +300,7 @@ fn a_preview_shows_the_selected_buffer_where_the_window_was_and_never_a_secret()
         takes_input: true,
         preview: true,
         behind: false,
+        behind_on_key: false,
     };
     editor
         .open_completion_as("Switch to buffer:", "buffer", names.into(), style)

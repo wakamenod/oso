@@ -1,6 +1,7 @@
 //! Tests of the list of a server's places (ADR 0138, step 8b): the rows as they read, a stale
-//! list dropped, the preview and `RET` of a row of an open buffer, of a file under the server's
-//! root and of one outside it, and a file that may hold secrets.
+//! list dropped, the preview behind the float on `C-M-n` (ADR 0233, PR E) and `RET` of a row of
+//! an open buffer, of a file under the server's root and of one outside it, and a file that may
+//! hold secrets.
 //!
 //! Must not depend on: threads or the file system.
 
@@ -61,6 +62,13 @@ fn row(shown: &str, path: &str, line: usize, at: ListedAt, text: &str) -> XrefRo
 
 fn file(column: VisitColumn) -> ListedAt {
     ListedAt::File { column }
+}
+
+/// Presses `C-M-n` on the selected row, as the command does, and ends the command.
+fn press(editor: &mut Editor) -> Result<(), &'static str> {
+    let pressed = editor.preview_selected_file();
+    editor.follow_cursor();
+    pressed
 }
 
 /// The texts of the rows shown, in order.
@@ -182,16 +190,18 @@ fn a_row_of_an_open_buffer_previews_and_goes_where_its_edits_since_moved_it() {
         row("b.rs", "/w/oso/b.rs", 1, file(VisitColumn::Chars(0)), "y"),
     ];
     editor.xref_listed(XrefRows::new(LIST, rows, false));
-    assert!(matches!(
-        editor.preview(),
-        Some(Preview::Buffer { cursor: 15, .. })
-    ));
+    assert_eq!(editor.preview(), None, "nothing as the selection moves");
+    press(&mut editor).unwrap();
+    let window = editor.tiled().0.id();
+    assert_eq!(editor.place_behind(), Some((window, buffer, 15)));
     assert!(editor.take_preview_request().is_none(), "shown from memory");
     editor.apply_edits(buffer, &[edit(0..0, "//\n")]).unwrap();
-    assert!(matches!(
-        editor.preview(),
-        Some(Preview::Buffer { cursor: 18, .. })
-    ));
+    editor.follow_cursor();
+    assert_eq!(
+        editor.place_behind(),
+        Some((window, buffer, 18)),
+        "the place follows the edit"
+    );
     editor.submit_prompt().unwrap();
     assert_eq!(
         editor.take_xref_hit(),
@@ -223,6 +233,11 @@ fn a_file_under_the_root_is_read_from_it_and_one_outside_from_its_own_directory(
         ),
     ];
     editor.xref_listed(XrefRows::new(LIST, rows, false));
+    assert!(
+        editor.take_preview_request().is_none(),
+        "nothing until C-M-n"
+    );
+    press(&mut editor).unwrap();
     let read = editor.take_preview_request().expect("a read of src/b.rs");
     assert_eq!(
         (read.root.as_path(), &*read.path),
@@ -236,7 +251,10 @@ fn a_file_under_the_root_is_read_from_it_and_one_outside_from_its_own_directory(
         }
     );
     editor.preview_read(read.generation, FilePreviewRead::Unreadable);
+    let said = editor.prompt().and_then(|prompt| prompt.message());
+    assert_eq!(said, Some("not read"));
     editor.move_completion(1).unwrap();
+    press(&mut editor).unwrap();
     let read = editor.take_preview_request().expect("a read of c.rs");
     assert_eq!(
         (read.root.as_path(), &*read.path),
@@ -258,6 +276,7 @@ fn nothing_of_a_file_that_may_hold_secrets_is_asked_for() {
     let mut editor = listing("x\n", XrefKind::References);
     let rows = vec![row("~/.env", "/h/.env", 1, file(VisitColumn::Chars(0)), "")];
     editor.xref_listed(XrefRows::new(LIST, rows, false));
+    assert_eq!(press(&mut editor), Err("may hold secrets"));
     assert!(editor.take_preview_request().is_none());
-    assert!(matches!(editor.preview(), Some(Preview::Withheld)));
+    assert_eq!(editor.window_behind(), None);
 }

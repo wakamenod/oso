@@ -9,7 +9,9 @@
 //!   preview's rows the columns it draws, at most [`LISTED_LINE_BYTES`], so a view costs
 //!   O(the float's rows) however long the list or its lines.
 //! - The preview's rows are those [`Editor::preview_screen`] gives the frame: a line the
-//!   preview wraps is several rows, and one it scrolls left to its place shows from there.
+//!   preview wraps is several rows, and one it scrolls left to its place shows from there. Only
+//!   `M-g d`'s list splits for a preview; a server's places show behind the float on `C-M-n`
+//!   instead, which this gives nothing of (ADR 0233, PR E).
 //! - A row of an open buffer names it, so that a reader can judge it, and every row its whole
 //!   path. No row's place is mapped through the edits since; only the preview does that, for
 //!   the row selected.
@@ -18,7 +20,6 @@ use std::path::{Path, PathBuf};
 
 use crate::buffer::BufferId;
 use crate::display_map::DisplayPoint;
-use crate::editor::file_preview::Lister;
 use crate::editor::{Editor, Preview};
 use crate::sum_tree::Bias;
 use crate::window::Screen;
@@ -100,20 +101,22 @@ impl Editor {
     /// The innermost prompt as a frame shows it, if it lists a server's places or a project's
     /// diagnostics; `None` for any other prompt.
     pub fn listed_view(&self) -> Option<ListedView<'_>> {
-        let (of, pending, cut) = match self.previewing()? {
-            Lister::Xrefs => {
-                let of = match self.xrefs_kind()? {
-                    super::XrefKind::Definitions => ListedOf::Definitions,
-                    super::XrefKind::References => ListedOf::References,
-                };
-                (of, self.xrefs_pending(), self.xrefs_cut())
-            }
-            Lister::Diagnostics => (
+        // Not by what previews: a server's places preview behind the float on `C-M-n`, where a
+        // read for them is the keyed one (ADR 0233, PR E).
+        let (of, pending, cut) = if self.lists_xrefs() {
+            let of = match self.xrefs_kind()? {
+                super::XrefKind::Definitions => ListedOf::Definitions,
+                super::XrefKind::References => ListedOf::References,
+            };
+            (of, self.xrefs_pending(), self.xrefs_cut())
+        } else if self.lists_diagnostics() {
+            (
                 ListedOf::Diagnostics,
                 self.diagnostics_pending(),
                 self.diagnostics_cut(),
-            ),
-            Lister::Search | Lister::Recent => return None,
+            )
+        } else {
+            return None;
         };
         let candidates = self.prompts.last()?.candidates()?;
         let mut rows = Vec::new();
