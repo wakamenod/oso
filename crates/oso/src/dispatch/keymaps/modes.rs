@@ -22,8 +22,9 @@ pub(super) struct Modes {
     copy: [Keymap; 2],
     /// Markdown's own keys, above the global ones in a Markdown buffer.
     markdown: Keymap,
-    /// image-mode's own keys, above the global ones in an image-mode buffer (ADR 0231).
-    image: Keymap,
+    /// image-mode's own keys, above the global ones in an image-mode buffer, and a picture's
+    /// file's shown as text by `C-c C-c`, above its mode's (ADR 0231).
+    image: [Keymap; 2],
     /// Org's own keys, above the global ones in an Org buffer, and `*Tangle*`'s (ADR 0228).
     org: [Keymap; 2],
     /// A `*Brief*` buffer's own keys, and a `*Worktrees*` buffer's, above the global ones
@@ -96,7 +97,7 @@ impl Modes {
         Self {
             copy: [list, copy],
             markdown: bindings::markdown_keymap(registry),
-            image: bindings::image_keymap(registry),
+            image: bindings::image_keymaps(registry),
             org: [
                 bindings::org_keymap(registry),
                 bindings::tangle_keymap(registry),
@@ -143,11 +144,11 @@ impl Modes {
         clippy::too_many_lines,
         reason = "one line for each keymap, so that none is left out"
     )]
-    pub(super) fn all(&self) -> [&Keymap; 42] {
+    pub(super) fn all(&self) -> [&Keymap; 43] {
         let Self {
             copy: [list, copy],
             markdown,
-            image,
+            image: [image, image_text],
             org: [org, tangle],
             worktrees: [brief, worktrees],
             sessions,
@@ -188,6 +189,7 @@ impl Modes {
             copy,
             markdown,
             image,
+            image_text,
             org,
             tangle,
             brief,
@@ -231,6 +233,10 @@ impl Modes {
 
     /// The keys of `buffer`'s major mode, above the global ones, if it has its own.
     pub(super) fn keys<'a>(&'a self, buffer: &Buffer) -> Option<&'a Keymap> {
+        // A picture's file shown as text keeps `C-c C-c`, as Emacs's `image-minor-mode` does.
+        if buffer.picture_as_text().is_some() {
+            return Some(&self.image[1]);
+        }
         match buffer.mode() {
             Mode::Fundamental
             | Mode::Rust
@@ -253,7 +259,7 @@ impl Modes {
             | Mode::Lua
             | Mode::SessionMove
             | Mode::Todo => None,
-            Mode::Image(_) => Some(&self.image),
+            Mode::Image(_) => Some(&self.image[0]),
             Mode::NativeSession => Some(&self.native),
             Mode::Composer => Some(&self.composer),
             Mode::Card => Some(&self.card),

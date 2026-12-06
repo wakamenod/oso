@@ -637,6 +637,40 @@ Step 4 is four PRs, in order: 4a the view, 4b the keys, 4c animation and 4d the 
     `scroll`. The dev socket's `get-state` gives the same.
   - e2e: a 64 × 32 BMP, red left and blue right, made by the flow, is turned by `i r` (red on
     top), flipped by `s 0 i h` (blue on the left) and zoomed by `i +` (77 × 38).
+- **4b-2, `n`, `p` and `C-c C-c`:**
+  - `n` and `p` visit the picture N after or before the buffer's own in its directory, N 1
+    unless given, in place of its buffer, which is killed, as Emacs's `find-alternate-file`
+    does. They are `Person`, as `C-x C-f` is.
+  - The order differs from the Decision's "by name": it is the one Emacs's code follows, an
+    open dired listing's of that directory, as its rows show it, `s` and `C-u s` among them.
+    With none open, the order a new listing would show, dired's default. Of several listings,
+    the one opened first. The directory is read, and the picture chosen, on a short-lived
+    thread, oso-image-files; a listing's rows are shared with it, not copied.
+  - The pictures are the entries whose name gives image-mode, and the buffer's own file. A
+    directory is never one. The walk stops at either end with Emacs's words: "No next file in
+    this directory", "No prev file in this directory".
+  - `C-c C-c` shows the picture's file as text in Fundamental mode, and a buffer so shown has a
+    keymap of `C-c C-c` alone, above its mode's, which shows the picture again, as Emacs's
+    `image-minor-mode-map` without its hex view. A per-buffer mark, `picture_as_text`, holds the
+    picture's format; any mode set since forgets it, as `image-minor-mode` goes on a change of
+    major mode. Emacs's words are said: "Type C-c C-c to view the image as an image", and back,
+    for an SVG only, "… as text".
+  - A PNG's text is read-only as binary; an SVG's may be edited and saved, as in Emacs.
+  - Choices that differ from Emacs:
+    - Emacs opens a dired listing of the directory when none is open, and moves the point of
+      each one open. oso opens none and moves none.
+    - Emacs steps N lines of the listing at a time and stops at the first picture on such a
+      line, so `2 n` may skip pictures or stop early. oso visits the Nth picture, as the
+      docstring says.
+    - `C-c C-c` back refuses while the text is changed: "Save the picture's text first: it is
+      shown from its file". The helper reads the file, not the buffer.
+    - The text view is Fundamental mode: oso has no XML mode for an SVG's text, and its
+      modeline does not add Emacs's ` Image[svg]` minor-mode lighter.
+    - A restart's handoff keeps the buffer's mode but not the mark, so a restored text view has
+      no `C-c C-c`; `g` gives image-mode again from the file's name.
+  - e2e: three 8 × 8 BMPs and a text file made by the flow: `n` twice visits b.bmp then c.bmp,
+    the buffers before killed, `n` again says there is none, `p` goes back; `C-c C-c` shows
+    b.bmp's text, read-only as binary, and again the picture.
 - **Left to do next:** Emacs 32 turns a picture as its EXIF orientation says when it opens
   (`exif-orientation`, a rotation only). oso does not read EXIF yet.
 

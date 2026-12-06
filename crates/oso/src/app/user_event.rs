@@ -141,6 +141,8 @@ pub enum UserEvent {
         expect(dead_code, reason = "the view helper has no client here")
     )]
     NotViewed(u64, images::NotAsked),
+    /// The picture image-mode's `n` or `p` visits was found, or why none (ADR 0231).
+    PictureFound(Box<images::PictureFound>),
     /// A hosted session's start thread found something (ADR 0121).
     SessionStart(crate::sessions::start::Report),
     /// The list `session-adopt` completes over was made (ADR 0121).

@@ -153,6 +153,8 @@ impl Transform {
                 self.flipped = !self.flipped;
             }
             ImageChange::Scroll(scroll) => self.scroll_by(scroll, size, room),
+            // A visit changes no view: the host starts it before views are asked (`files`).
+            ImageChange::Visit(_) => {}
         }
         self.scroll = self.clamped(size, room.area);
         Ok(())

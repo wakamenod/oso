@@ -78,9 +78,10 @@ impl App {
     /// No viewer answers here.
     pub(in crate::app) fn viewed(&mut self) {}
 
-    /// What image-mode's keys asked changes nothing here: no picture shows.
+    /// What image-mode's keys asked of a view changes nothing here, as no picture shows; `n`
+    /// and `p` visit as anywhere.
     pub(in crate::app) fn sync_images(&mut self) {
-        self.editor.take_image_requests();
+        self.take_view_requests();
     }
 
     /// No request is made here.

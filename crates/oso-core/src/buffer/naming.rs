@@ -85,6 +85,18 @@ impl Buffer {
         matches!(self.mode, Mode::Image(_))
     }
 
+    /// The picture whose file it shows as text after `C-c C-c` in image-mode, as Emacs's
+    /// `image-minor-mode` marks it, so that `C-c C-c` shows it as a picture again; any mode set
+    /// since forgets it (ADR 0231, step 4b-2).
+    pub fn picture_as_text(&self) -> Option<ImageFormat> {
+        self.picture_as_text
+    }
+
+    /// Marks it as showing `format`'s picture as text, once its mode is set to show it so.
+    pub(crate) fn mark_picture_as_text(&mut self, format: ImageFormat) {
+        self.picture_as_text = Some(format);
+    }
+
     /// Reads which interpreter its first line names, once its text is all in, where a shebang
     /// may give its mode, and which picture its leading bytes say, for a file judged ordinary;
     /// otherwise forgets them. At most 129 bytes of the text are read.
