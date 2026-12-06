@@ -1,6 +1,6 @@
 //! Tests of Org's native src indentation through the editor (ADR 0242): `TAB` and `RET` on src
-//! code lines of an Org buffer, by each language's rules and setting, with several cursors, and
-//! undone in one step. What Org does around the language is checked against Emacs in
+//! code lines of an Org buffer and `C-M-\` over its blocks, by each language's rules and
+//! setting, with several cursors, and undone in one step. What Org does around the language is checked against Emacs in
 //! `indent/org_src/tests.rs`.
 //!
 //! Must not depend on: `command` or `keymap`; the dispatcher's calls are written out here.
@@ -8,6 +8,7 @@
 use super::super::tests::{LIMIT, command, editor_in, marked};
 use crate::buffer::{BufferId, Mode};
 use crate::editor::Editor;
+use crate::selection::{MarkActive, Selection, SelectionSet};
 
 /// An Org editor showing `text`, with `content` columns of content indentation.
 fn org(text: &str, content: usize) -> (Editor, BufferId) {
@@ -134,4 +135,63 @@ fn an_org_buffer_out_of_src_blocks_keeps_orgs_rule() {
     let (mut editor, id) = editor_in(Mode::Fundamental, "#+begin_src sh\nif a; then\n|echo\n");
     command(&mut editor, Editor::indent_for_tab).unwrap();
     assert!(!marked(&editor, id).contains("  if"));
+}
+
+/// `C-M-\\` over the text from byte `from` to byte `to`, the mark at `from`.
+fn indent_region(editor: &mut Editor, from: usize, to: usize) {
+    let mut selection = Selection::at(to);
+    selection.mark = Some(from);
+    editor.windows[0].selections = SelectionSet::from_parts(vec![selection], 0).unwrap();
+    editor.windows[0]
+        .selections
+        .set_mark_active(MarkActive::Active);
+    command(editor, |editor| editor.indent_region(None, LIMIT)).unwrap();
+}
+
+/// The text of `id`, without cursors.
+fn text(editor: &Editor, id: BufferId) -> String {
+    marked(editor, id).replace('|', "")
+}
+
+#[test]
+fn indent_region_takes_orgs_columns_then_the_whole_code_by_its_language() {
+    let before = "* H\n  #+begin_src sh\nif a; then\necho\nfi\n    #+end_src\n";
+    let (mut editor, id) = org(&format!("|{before}"), 2);
+    indent_region(&mut editor, 0, before.len());
+    assert_eq!(
+        text(&editor, id),
+        "* H\n#+begin_src sh\n  if a; then\n    echo\n  fi\n#+end_src\n"
+    );
+    command(&mut editor, Editor::undo).unwrap();
+    assert_eq!(text(&editor, id), before);
+}
+
+#[test]
+fn indent_region_from_inside_a_block_indents_all_its_code() {
+    // A region over the `echo` line alone: Org indents the whole block's code, and leaves its
+    // opening and closing lines as they are.
+    let before = "#+begin_src sh\nif a; then\necho\nfi\n#+end_src\nx\n";
+    let (mut editor, id) = org(&format!("|{before}"), 0);
+    let from = before.find("echo").unwrap();
+    indent_region(&mut editor, from, from + "echo\n".len());
+    assert_eq!(
+        text(&editor, id),
+        "#+begin_src sh\nif a; then\n  echo\nfi\n#+end_src\nx\n"
+    );
+    // One that ends on the opening line does not reach the code.
+    let before = "* H\n  #+begin_src sh\nif a; then\necho\n#+end_src\n";
+    let (mut editor, id) = org(&format!("|{before}"), 0);
+    indent_region(&mut editor, 0, before.find("sh").unwrap());
+    assert_eq!(
+        text(&editor, id),
+        "* H\n#+begin_src sh\nif a; then\necho\n#+end_src\n"
+    );
+}
+
+#[test]
+fn indent_region_in_another_mode_knows_no_src_blocks() {
+    let before = "#+begin_src sh\nif a; then\necho\n";
+    let (mut editor, id) = editor_in(Mode::Bash, &format!("|{before}"));
+    indent_region(&mut editor, 0, before.len());
+    assert!(!text(&editor, id).contains("\n  if"));
 }

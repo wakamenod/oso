@@ -1,11 +1,11 @@
-//! The tests of Org's native src indentation (ADR 0242): what `TAB` and `RET` did to src blocks
-//! in Emacs, from `corpus.txt`, with the toy language `corpus.el` defines, and the header's
-//! switches.
+//! The tests of Org's native src indentation (ADR 0242): what `TAB`, `RET` and `C-M-\` did to
+//! src blocks in Emacs, from `corpus.txt`, with the toy language `corpus.el` defines, and the
+//! header's switches.
 //!
 //! Must not depend on: `buffer` or `editor`; these run on ropes alone.
 
-use super::{CodeLine, Native, code_line, columns, header, indent_line_to, leading};
-use crate::indent::{Answer, Budget, Line, Settings, Style, fundamental};
+use super::{CodeLine, Native, code_line, columns, header, indent_line_to, leading, region_blocks};
+use crate::indent::{Answer, Budget, Line, Settings, Style, fundamental, org_region};
 use crate::rope::Rope;
 
 /// The records `corpus.el` printed.
@@ -46,23 +46,83 @@ fn probe(rope: &Rope, row: usize) -> Answer {
     Answer::Column(usize::try_from(column).unwrap_or(0))
 }
 
-/// The language's setting and rule for `word`, as the corpus's Emacs has them: the toy
-/// language under its own two names, in spaces or tabs, and Fundamental mode's rule for any
+/// The toy language's rules, as a mode's: [`probe`] for each row asked.
+fn probe_rules(rope: &Rope, _: Settings, lines: &[Line], _: &mut Budget) -> Vec<Answer> {
+    lines
+        .iter()
+        .map(|line| match *line {
+            Line::Row(row) => probe(rope, row),
+            _ => Answer::Keep,
+        })
+        .collect()
+}
+
+type Rules = fn(&Rope, Settings, &[Line], &mut Budget) -> Vec<Answer>;
+
+/// The language's setting and rules for `word`, as the corpus's Emacs has them: the toy
+/// language under its own two names, in spaces or tabs, and Fundamental mode's rules for any
 /// other, as an unknown word opens the edit buffer in it.
-fn language(word: Option<&str>) -> (Settings, fn(&Rope, usize) -> Answer) {
+fn language(word: Option<&str>) -> (Settings, Rules) {
     match word {
-        Some("probe") => (Settings::new(2, Style::Spaces, 8).unwrap(), probe),
-        Some("probe-tabs") => (Settings::new(2, Style::Tabs, 8).unwrap(), probe),
-        _ => (Settings::default(), |rope, row| {
-            let answers = fundamental(
-                rope,
-                Settings::default(),
-                &[Line::Row(row)],
-                &mut Budget::new(),
-            );
-            answers[0]
-        }),
+        Some("probe") => (Settings::new(2, Style::Spaces, 8).unwrap(), probe_rules),
+        Some("probe-tabs") => (Settings::new(2, Style::Tabs, 8).unwrap(), probe_rules),
+        _ => (Settings::default(), fundamental),
     }
+}
+
+/// Puts each of `changes`, blanks by their range in the text from `at`, into `text`.
+fn put(text: &mut String, at: usize, mut changes: Vec<(std::ops::Range<usize>, String)>) {
+    changes.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+    for (range, blanks) in changes {
+        text.replace_range(at + range.start..at + range.end, &blanks);
+    }
+}
+
+/// `C-M-\` over rows `rows` of `text`: Org's own columns for every line its pass changes, in
+/// spaces, a blank line emptied, as Emacs (the editor changes only the region's, ADR 0242's
+/// divergence); then the code of each block it reaches, by its language.
+fn region(text: &mut String, rows: std::ops::Range<usize>, content: usize) {
+    let rope = Rope::from(text.as_str());
+    let end = if rows.end < rope.line_count() {
+        rope.line_start(rows.end)
+    } else {
+        rope.len()
+    };
+    let changed = org_region(&rope, rope.line_start(rows.start)..end, &mut Budget::new()).unwrap();
+    for (row, column) in changed.into_iter().rev() {
+        let start = rope.line_start(row);
+        let line = &text[start..start + rope.line_end(row) - start];
+        let rest = line.trim_start_matches([' ', '\t']);
+        let new = if rest.is_empty() {
+            String::new()
+        } else {
+            format!("{}{rest}", " ".repeat(column))
+        };
+        text.replace_range(start..start + line.len(), &new);
+    }
+    let rope = Rope::from(text.as_str());
+    let blocks = region_blocks(&rope, rows, &mut Budget::new()).unwrap();
+    // Every block's changes are by the text before any of them, as the editor's one edit.
+    let mut all = Vec::new();
+    for block in blocks {
+        let (settings, rules) = language(block.language.as_deref());
+        let native = Native {
+            base: block.base(content),
+            org: Style::Spaces,
+            language: settings,
+        };
+        let code: String = rope.chunks_in_range(block.code.clone()).collect();
+        let changes = native.region(&code, |rope, lines| {
+            rules(rope, settings, lines, &mut Budget::new())
+        });
+        let at = block.code.start;
+        all.extend(
+            changes
+                .into_iter()
+                .map(|(range, blanks)| (at + range.start..at + range.end, blanks)),
+        );
+    }
+    put(text, 0, all);
 }
 
 /// `TAB` on line `row` of `text`, with `content` columns of content indentation: the native
@@ -77,23 +137,20 @@ fn native(text: &mut String, row: usize, content: usize, held: bool) -> bool {
     let Some(line) = code_line(&rope, rope.line_start(row), &mut Budget::new()) else {
         return false;
     };
-    let (settings, rule) = language(line.language.as_deref());
+    let (settings, rules) = language(line.language.as_deref());
+    let rule = |rope: &Rope, row| rules(rope, settings, &[Line::Row(row)], &mut Budget::new())[0];
     let native = Native {
         base: line.base(content),
         org: Style::Spaces,
         language: settings,
     };
     let code: String = rope.chunks_in_range(line.code.clone()).collect();
-    let mut changes = if held && line.in_item {
+    let changes = if held && line.in_item {
         native.tab_before(&code, line.row, rule)
     } else {
         native.tab(&code, line.row, rule)
     };
-    changes.sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
-    for (range, blanks) in changes {
-        let at = line.code.start;
-        text.replace_range(at + range.start..at + range.end, &blanks);
-    }
+    put(text, line.code.start, changes);
     true
 }
 
@@ -141,10 +198,14 @@ fn tab_and_ret_indent_src_code_as_emacs_did() {
         let mut words = run.split(' ');
         let content: usize = words.next().unwrap().parse().unwrap();
         let mut text = doc.clone();
-        let (mut last_row, mut held) = (0, 0);
+        let (mut last_row, mut held, mut regions) = (0, 0, false);
         for op in words {
             let parts: Vec<usize> = op.split(':').skip(1).map(|n| n.parse().unwrap()).collect();
-            let code = if op.starts_with("tab:") {
+            let code = if op.starts_with("region:") {
+                regions = true;
+                region(&mut text, parts[0]..parts[1], content);
+                true
+            } else if op.starts_with("tab:") {
                 (last_row, held) = (parts[0], 0);
                 tab(&mut text, parts[0], content)
             } else {
@@ -163,7 +224,12 @@ fn tab_and_ret_indent_src_code_as_emacs_did() {
         } else {
             leading(line)
         };
-        let at = format!("{last_row} {}", columns(before, 8));
+        // After `C-M-\`, Org's point is where it was; the editor's is its own concern.
+        let at = if regions {
+            point.to_owned()
+        } else {
+            format!("{last_row} {}", columns(before, 8))
+        };
         runs += 1;
         if text != gives || at != point {
             failures.push(format!(
@@ -171,7 +237,7 @@ fn tab_and_ret_indent_src_code_as_emacs_did() {
             ));
         }
     }
-    assert!(runs > 800, "{runs} runs");
+    assert!(runs > 1600, "{runs} runs");
     assert!(
         failures.is_empty(),
         "{} of {runs} differ:\n{}",

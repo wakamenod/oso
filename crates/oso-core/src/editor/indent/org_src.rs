@@ -11,10 +11,15 @@
 //!   step, as one command's edits are.
 //! - `RET`, as Org's, takes the blanks before the break away and then indents the new line;
 //!   in a list item, a new line with text is indented as if empty, the text coming after.
+//! - `C-M-\` takes Org's own columns first, then indents the whole code of every block it
+//!   reaches, as one edit after the other in one step.
 
-use super::Editor;
+use std::ops::Range;
+
+use super::region::{Indentations, REGION_LIMIT};
+use super::{Editor, IndentError, Rules};
 use crate::buffer::{EditError, Mode, Replacement};
-use crate::indent::{self, Answer, Budget, CodeLine, Line, Native, code_line};
+use crate::indent::{self, Answer, Budget, CodeLine, Line, Native, Style, code_line};
 use crate::rope::Rope;
 
 /// Org's `org-src-content-indentation`, unless `[org] src-content-indentation` says.
@@ -141,6 +146,66 @@ impl Editor {
         )
     }
 
+    /// How block `line`'s code is indented in a buffer indented in `org`'s style, and its
+    /// language's rules.
+    fn native_of(&self, line: &CodeLine, org: Style) -> (Native, Rules) {
+        let mode = src_mode(line.language.as_deref());
+        let native = Native {
+            base: line.base((self.org_visibilities.looks.src_content).unwrap_or(ORG_SRC_CONTENT)),
+            org,
+            language: self.mode_indent(mode),
+        };
+        (native, mode.indent_rules().unwrap_or(indent::fundamental))
+    }
+
+    /// For `C-M-\` over `runs` of rows of the selected Org buffer, whose text is `rope`, with
+    /// Org's own indentations `made`: the new blanks of each code line of the src blocks it
+    /// reaches, as Org's `indent-region` leaves them, by their ranges in the text with `made`
+    /// in it. None in another buffer.
+    ///
+    /// # Errors
+    ///
+    /// [`IndentError::TooLarge`] past `indent-region`'s budget.
+    pub(super) fn src_region(
+        &self,
+        rope: &Rope,
+        runs: &[Range<usize>],
+        org: &Indentations,
+    ) -> Result<Vec<(Range<usize>, String)>, IndentError> {
+        if !self.org_src_buffer() {
+            return Ok(Vec::new());
+        }
+        let mut made = rope.clone();
+        for (range, text) in org.changes.iter().rev() {
+            made.replace(range.clone(), &org.texts[text.clone()]);
+        }
+        let style = self.current().1.indent_settings().style();
+        let mut budget = Budget::with_limit(REGION_LIMIT);
+        let mut src = Vec::new();
+        for run in runs {
+            let blocks = indent::region_blocks(&made, run.clone(), &mut budget)
+                .ok_or(IndentError::TooLarge)?;
+            for block in blocks {
+                let (native, rules) = self.native_of(&block, style);
+                let code: String = made.chunks_in_range(block.code.clone()).collect();
+                let settings = native.language;
+                let changed = native.region(&code, |copy, lines| {
+                    rules(copy, settings, lines, &mut budget)
+                });
+                let at = block.code.start;
+                src.extend(
+                    changed
+                        .into_iter()
+                        .map(|(range, blanks)| (at + range.start..at + range.end, blanks)),
+                );
+            }
+        }
+        if budget.is_spent() {
+            return Err(IndentError::TooLarge);
+        }
+        Ok(src)
+    }
+
     /// Indents src code line `row` natively; with `held`, as Org's `RET` in a list item does
     /// a new line with text. Returns whether it was so held: a line in no list item is not.
     fn indent_src_row(
@@ -158,14 +223,8 @@ impl Editor {
         let CodeLine {
             code, row, in_item, ..
         } = &line;
-        let mode = src_mode(line.language.as_deref());
-        let settings = self.mode_indent(mode);
-        let rules = mode.indent_rules().unwrap_or(indent::fundamental);
-        let native = Native {
-            base: line.base((self.org_visibilities.looks.src_content).unwrap_or(ORG_SRC_CONTENT)),
-            org: buffer.indent_settings().style(),
-            language: settings,
-        };
+        let (native, rules) = self.native_of(&line, buffer.indent_settings().style());
+        let settings = native.language;
         let text: String = rope.chunks_in_range(code.clone()).collect();
         let column = |copy: &Rope, at: usize| {
             rules(copy, settings, &[Line::Row(at)], budget)
