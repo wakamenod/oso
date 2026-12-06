@@ -21,6 +21,7 @@ pub const BINDINGS: &[(&str, &str)] = &[
     ("M-<", "beginning-of-buffer"),
     ("M->", "end-of-buffer"),
     ("M-g g", "goto-line"),
-    ("M-g M-g", "goto-line"),
+    // The author's consult (ADR 0233); `M-g g` stays plain.
+    ("M-g M-g", "consult-goto-line"),
     ("M-r", "move-to-window-line-top-bottom"),
 ];

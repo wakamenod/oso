@@ -424,6 +424,7 @@ pub fn commands<'a>(commands: impl Iterator<Item = &'a Command>) -> Value {
                     ArgSpec::None => "none",
                     ArgSpec::Count => "count",
                     ArgSpec::Number { .. } => "number",
+                    ArgSpec::Line { .. } => "line",
                     ArgSpec::Text { .. } => "text",
                     ArgSpec::TextOnPrefix { .. } => "optional text",
                     // One character, given as text (ADR 0190).

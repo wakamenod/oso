@@ -23,12 +23,14 @@ use paths::First;
 
 mod buffer;
 mod char;
+mod line;
 mod mark;
 mod note;
 mod paths;
 mod replace;
 
 use buffer::ReadBuffer;
+use line::stands_for_number;
 use note::ListedAndNote;
 use replace::ReplaceStage;
 
@@ -133,15 +135,6 @@ impl Reading {
 /// one, which may itself end another. Past this, the rest wait for the next key.
 const MOST_FOLLOW_UPS: usize = 8;
 
-/// Whether `prefix` stands for a number a command reads: digits or a minus, and not `C-u`
-/// alone, which says nothing of a number.
-fn stands_for_number(prefix: Option<Prefix>) -> Option<isize> {
-    match prefix {
-        Some(Prefix::Universal(_)) | None => None,
-        Some(prefix) => Some(prefix.value()),
-    }
-}
-
 impl Dispatcher {
     /// Runs the command `id`, or first opens a prompt for what its spec reads, or waits for
     /// the clipboard. Returns what the host should do.
@@ -180,6 +173,9 @@ impl Dispatcher {
                         history: Some(history),
                     },
                 )
+            }
+            Some(ArgSpec::Line { prompt, history }) => {
+                return self.read_line(editor, (id, args), invocation, (prompt, history));
             }
             Some(ArgSpec::Text { prompt, history }) => (
                 prompt,

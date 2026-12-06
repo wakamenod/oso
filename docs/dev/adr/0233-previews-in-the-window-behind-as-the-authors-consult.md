@@ -135,6 +135,26 @@ One pull request each, in this order; each updates `ui.md` as built.
    bounded; the syntax colours after it are moved by its length, not parsed again. If that
    costs more than a move's budget, PR F says so and asks before going further.
 
+## Step 2 (PR D), as built
+
+Built on 2026-12-06.
+
+- `M-g M-g` runs a new command, `consult-goto-line`, whose argument is a new `ArgSpec::Line`: the
+  dispatcher opens its prompt with `Editor::open_line_prompt`, and a numeric prefix argument stands
+  for the line as it does for `goto-line`. The command finds its place with
+  `Editor::typed_line_offset`. Both are new public functions of `oso-core`.
+- The prompt reads text, not a number, so that `12:3` can be typed. Its answers go to a history of
+  their own, `consult-goto-line`, so that `M-g g` never offers a `line:column` it refuses.
+- `Enter a number.` shows after each key while the text names no line. `RET` on such text says it
+  again and leaves the prompt open. A negative prefix argument goes to the first line, as
+  `goto-line`'s does.
+- The window behind takes the gutter that line numbers need while the prompt reads, a column of
+  signs included, as wide as the window's own if that is wider. The window itself keeps its own.
+- In the dev socket the prompt reports `behind_kind` and `behind_at` beside its `kind`, since it
+  has no `completion`.
+- Not done: a line inside a fold previews with the fold closed, where consult opens it for the
+  preview. `RET` opens it, as `goto-line` does.
+
 ## Questions
 
 Put to the author through the coordinator, the recommended option first.

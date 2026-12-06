@@ -967,6 +967,27 @@ mod scenarios {
     }
 
     #[test]
+    fn m_g_m_g_draws_the_line_typed_behind_its_prompt_with_line_numbers() {
+        // consult-goto-line (ADR 0233): line numbers while it reads, the line typed recentred,
+        // other text says so and shows the window's own place, and C-g leaves the window.
+        let text: String = (1..=40).map(|line| format!("line {line}\n")).collect();
+        let mut editor = Editor::with_buffer(Buffer::from_bytes("test", text.as_bytes()));
+        aids_off(&mut editor);
+        editor.set_frame_size(FrameSize {
+            rows: 12,
+            columns: 60,
+        });
+        let mut dispatcher = Dispatcher::new();
+        let mut frames = Vec::new();
+        for keys in ["M-g M-g", "3", "0", ": 4", "x", "C-g"] {
+            let sequence: KeySequence = keys.parse().unwrap();
+            dispatcher.handle_keys(&mut editor, sequence.0);
+            frames.push(format!("keys: {keys}\n{}", flashing_grid(&editor, false)));
+        }
+        assert_frames("consult_goto_line", text.as_bytes(), &frames);
+    }
+
+    #[test]
     fn c_x_c_r_lists_the_recent_files_newest_first() {
         let editor = with_recent_files();
         check_editor(

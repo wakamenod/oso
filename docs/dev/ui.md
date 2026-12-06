@@ -197,7 +197,7 @@ are rounded.
 - **Preview inside the popup.** For commands with a preview, such as ripgrep
   search, the popup splits: candidates on the left, a preview
   of the selected candidate on the right. `C-.`, `M-g i` and `M-s l` show the selected place
-  in the window behind instead
+  in the window behind instead, and `M-g M-g` the line typed
   ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). Commands without a preview, such as
   `M-x`, use a single-column popup. Buffer switching previews in the window
   behind the popup instead, as consult-buffer does
@@ -1025,6 +1025,17 @@ Emacs's keys ([ADR 0190](adr/0190-emacs-motion-by-expressions-defuns-paragraphs-
   the line's end stops there.
 - A numeric prefix argument stands in for either prompt. Both grow a shown region and select with
   Shift.
+- `M-g g` (`goto-line`) reads N in "Go to line: " and goes to the start of line N, a line before
+  the first to the first and one past the last to the last
+  ([ADR 0072](adr/0072-floating-windows-the-minibuffer-and-questions.md)).
+- `M-g M-g` is the author's `consult-goto-line`
+  ([ADR 0233](adr/0233-previews-in-the-window-behind-as-the-authors-consult.md)). As digits are
+  typed, the window behind the float shows that line, with line numbers while it reads, as
+  `consult-goto-line-numbers` does. Its cursor is drawn hollow there and the view recentres when
+  the line is out of it; the window itself moves nothing until `RET`. `N:COLUMN` goes COLUMN
+  characters into the line, at most to its end. Other text says `Enter a number.`, shows the
+  window's own place, and `RET` leaves the prompt open. A numeric prefix argument gives the line
+  with no prompt.
 - `C-x C-n` (`set-goal-column`) makes the cursor's display column the buffer's goal column:
   `C-n` and `C-p` then go to it on every line, even from a line's end. `C-u C-x C-n` clears it.
   A restart does not carry it.

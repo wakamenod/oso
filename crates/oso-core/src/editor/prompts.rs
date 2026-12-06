@@ -247,8 +247,8 @@ impl Editor {
                 .map(|buffer| buffer.text().to_string())
                 .unwrap_or_default()
         });
-        if matches!(prompt.kind, Kind::Number { .. }) && minibuffer::parse_number(&text).is_none() {
-            self.prompt_says("Not a number");
+        if let Some(why) = self.answer_refused(prompt.id, prompt.kind, &text) {
+            self.prompt_says(why);
             return Err(PromptError::Invalid);
         }
         // An empty answer takes the last pair (ADR 0113).
