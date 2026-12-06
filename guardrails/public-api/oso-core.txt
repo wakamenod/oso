@@ -1339,6 +1339,7 @@ impl oso_core::display_map::DisplayMap
 pub fn oso_core::display_map::DisplayMap::fold(&mut self, core::ops::range::Range<usize>, &str) -> bool
 pub fn oso_core::display_map::DisplayMap::invalid_bytes(&self) -> &oso_core::decode::InvalidBytes
 pub fn oso_core::display_map::DisplayMap::new(&oso_core::rope::Rope, oso_core::display_map::cell::TabWidth) -> Self
+pub fn oso_core::display_map::DisplayMap::refold(&mut self, core::ops::range::Range<usize>, &dyn core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
 pub fn oso_core::display_map::DisplayMap::set_tab_width(&mut self, &oso_core::rope::Rope, oso_core::display_map::cell::TabWidth)
 pub fn oso_core::display_map::DisplayMap::snapshot(&self) -> oso_core::display_map::DisplaySnapshot
 pub fn oso_core::display_map::DisplayMap::sync(&mut self, &oso_core::rope::Rope, &oso_core::rope::RopeEdit)
@@ -4050,6 +4051,7 @@ pub fn oso_core::editor::Editor::flashes(&self, &oso_core::editor::ViewSample, &
 pub fn oso_core::editor::Editor::view_sample(&self) -> oso_core::editor::ViewSample
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::fold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, &str) -> bool
+pub fn oso_core::editor::Editor::refold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>, impl core::ops::function::Fn(&core::ops::range::Range<usize>) -> bool, &[core::ops::range::Range<usize>], &str) -> bool
 pub fn oso_core::editor::Editor::unfold(&mut self, oso_core::buffer::BufferId, core::ops::range::Range<usize>) -> bool
 impl oso_core::editor::Editor
 pub fn oso_core::editor::Editor::follow_text(&mut self) -> bool
@@ -6621,6 +6623,19 @@ pub const oso_core::org::tangle::MAX_NOWEB_DEPTH: usize
 pub const oso_core::org::tangle::MAX_OUTPUT: usize
 pub const oso_core::org::tangle::MAX_TARGETS: usize
 pub fn oso_core::org::tangle::plan(&oso_core::rope::Rope, &std::path::Path, &std::path::Path, oso_core::org::tangle::Scope) -> core::result::Result<oso_core::org::tangle::Plan, oso_core::org::tangle::Refusal>
+pub enum oso_core::org::Cycle
+pub oso_core::org::Cycle::Children
+pub oso_core::org::Cycle::Folded
+pub oso_core::org::Cycle::Subtree
+impl core::clone::Clone for oso_core::org::Cycle
+pub fn oso_core::org::Cycle::clone(&self) -> oso_core::org::Cycle
+impl core::cmp::Eq for oso_core::org::Cycle
+impl core::cmp::PartialEq for oso_core::org::Cycle
+pub fn oso_core::org::Cycle::eq(&self, &oso_core::org::Cycle) -> bool
+impl core::fmt::Debug for oso_core::org::Cycle
+pub fn oso_core::org::Cycle::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::Cycle
+impl core::marker::StructuralPartialEq for oso_core::org::Cycle
 pub enum oso_core::org::Element
 pub oso_core::org::Element::BlockBegin
 pub oso_core::org::Element::BlockEnd
@@ -6662,7 +6677,48 @@ pub fn oso_core::org::Inline::eq(&self, &oso_core::org::Inline) -> bool
 impl core::fmt::Debug for oso_core::org::Inline
 pub fn oso_core::org::Inline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::org::Inline
+pub enum oso_core::org::Visibility
+pub oso_core::org::Visibility::Contents
+pub oso_core::org::Visibility::Levels(usize)
+pub oso_core::org::Visibility::Overview
+pub oso_core::org::Visibility::ShowAll
+pub oso_core::org::Visibility::ShowEverything
+impl core::clone::Clone for oso_core::org::Visibility
+pub fn oso_core::org::Visibility::clone(&self) -> oso_core::org::Visibility
+impl core::cmp::Eq for oso_core::org::Visibility
+impl core::cmp::PartialEq for oso_core::org::Visibility
+pub fn oso_core::org::Visibility::eq(&self, &oso_core::org::Visibility) -> bool
+impl core::fmt::Debug for oso_core::org::Visibility
+pub fn oso_core::org::Visibility::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::Visibility
+impl core::marker::StructuralPartialEq for oso_core::org::Visibility
+pub struct oso_core::org::Container
+pub oso_core::org::Container::opening_end: usize
+pub oso_core::org::Container::range: core::ops::range::Range<usize>
+impl oso_core::org::Container
+pub fn oso_core::org::Container::fold(&self) -> core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::org::Container
+pub fn oso_core::org::Container::clone(&self) -> oso_core::org::Container
+impl core::cmp::Eq for oso_core::org::Container
+impl core::cmp::PartialEq for oso_core::org::Container
+pub fn oso_core::org::Container::eq(&self, &oso_core::org::Container) -> bool
+impl core::fmt::Debug for oso_core::org::Container
+pub fn oso_core::org::Container::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Container
+pub struct oso_core::org::Cycled
+pub oso_core::org::Cycled::cycle: core::option::Option<oso_core::org::Cycle>
+pub oso_core::org::Cycled::folds: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Cycled::range: core::ops::range::Range<usize>
+impl core::clone::Clone for oso_core::org::Cycled
+pub fn oso_core::org::Cycled::clone(&self) -> oso_core::org::Cycled
+impl core::cmp::Eq for oso_core::org::Cycled
+impl core::cmp::PartialEq for oso_core::org::Cycled
+pub fn oso_core::org::Cycled::eq(&self, &oso_core::org::Cycled) -> bool
+impl core::fmt::Debug for oso_core::org::Cycled
+pub fn oso_core::org::Cycled::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Cycled
 pub struct oso_core::org::Headline
+pub oso_core::org::Headline::archived: bool
 pub oso_core::org::Headline::level: usize
 pub oso_core::org::Headline::line: core::ops::range::Range<usize>
 impl core::clone::Clone for oso_core::org::Headline
@@ -6673,10 +6729,27 @@ pub fn oso_core::org::Headline::eq(&self, &oso_core::org::Headline) -> bool
 impl core::fmt::Debug for oso_core::org::Headline
 pub fn oso_core::org::Headline::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::org::Headline
+pub struct oso_core::org::Hidden
+pub oso_core::org::Hidden::other: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Hidden::outline: alloc::vec::Vec<core::ops::range::Range<usize>>
+impl oso_core::org::Hidden
+pub fn oso_core::org::Hidden::of(&oso_core::org::Outline, impl core::iter::traits::collect::IntoIterator<Item = core::ops::range::Range<usize>>) -> Self
+impl core::clone::Clone for oso_core::org::Hidden
+pub fn oso_core::org::Hidden::clone(&self) -> oso_core::org::Hidden
+impl core::cmp::Eq for oso_core::org::Hidden
+impl core::cmp::PartialEq for oso_core::org::Hidden
+pub fn oso_core::org::Hidden::eq(&self, &oso_core::org::Hidden) -> bool
+impl core::default::Default for oso_core::org::Hidden
+pub fn oso_core::org::Hidden::default() -> oso_core::org::Hidden
+impl core::fmt::Debug for oso_core::org::Hidden
+pub fn oso_core::org::Hidden::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::StructuralPartialEq for oso_core::org::Hidden
 pub struct oso_core::org::Outline
-pub oso_core::org::Outline::drawers: alloc::vec::Vec<core::ops::range::Range<usize>>
+pub oso_core::org::Outline::blocks: alloc::vec::Vec<oso_core::org::Container>
+pub oso_core::org::Outline::drawers: alloc::vec::Vec<oso_core::org::Container>
 pub oso_core::org::Outline::headings: alloc::vec::Vec<oso_core::org::Headline>
 pub oso_core::org::Outline::src_blocks: alloc::vec::Vec<oso_core::org::SrcBlock>
+pub oso_core::org::Outline::startup: alloc::vec::Vec<core::ops::range::Range<usize>>
 impl oso_core::org::Outline
 pub fn oso_core::org::Outline::new(&oso_core::rope::Rope) -> Self
 impl core::clone::Clone for oso_core::org::Outline
@@ -6701,7 +6774,25 @@ pub fn oso_core::org::SrcBlock::eq(&self, &oso_core::org::SrcBlock) -> bool
 impl core::fmt::Debug for oso_core::org::SrcBlock
 pub fn oso_core::org::SrcBlock::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
 impl core::marker::StructuralPartialEq for oso_core::org::SrcBlock
+pub struct oso_core::org::Startup
+pub oso_core::org::Startup::hide_blocks: bool
+pub oso_core::org::Startup::hide_drawers: bool
+pub oso_core::org::Startup::visibility: oso_core::org::Visibility
+impl oso_core::org::Startup
+pub fn oso_core::org::Startup::folds(&self, &oso_core::rope::Rope, &oso_core::org::Outline) -> alloc::vec::Vec<core::ops::range::Range<usize>>
+pub fn oso_core::org::Startup::read(&oso_core::rope::Rope, &oso_core::org::Outline, oso_core::org::Visibility) -> Self
+impl core::clone::Clone for oso_core::org::Startup
+pub fn oso_core::org::Startup::clone(&self) -> oso_core::org::Startup
+impl core::cmp::Eq for oso_core::org::Startup
+impl core::cmp::PartialEq for oso_core::org::Startup
+pub fn oso_core::org::Startup::eq(&self, &oso_core::org::Startup) -> bool
+impl core::fmt::Debug for oso_core::org::Startup
+pub fn oso_core::org::Startup::fmt(&self, &mut core::fmt::Formatter<'_>) -> core::fmt::Result
+impl core::marker::Copy for oso_core::org::Startup
+impl core::marker::StructuralPartialEq for oso_core::org::Startup
 pub const oso_core::org::MAX_SRC_BYTES: usize
+pub fn oso_core::org::cycle(&oso_core::rope::Rope, &oso_core::org::Outline, usize, &oso_core::org::Hidden, bool) -> core::option::Option<oso_core::org::Cycled>
+pub fn oso_core::org::global_folds(&oso_core::rope::Rope, &oso_core::org::Outline, oso_core::org::Visibility) -> alloc::vec::Vec<core::ops::range::Range<usize>>
 pub fn oso_core::org::inline(&str) -> alloc::vec::Vec<(core::ops::range::Range<usize>, oso_core::org::Inline)>
 pub fn oso_core::org::lines(&oso_core::rope::Rope, core::ops::range::Range<usize>) -> impl core::iter::traits::iterator::Iterator<Item = (core::ops::range::Range<usize>, oso_core::org::Element)> + '_
 pub mod oso_core::project

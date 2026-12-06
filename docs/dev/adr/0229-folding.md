@@ -365,3 +365,13 @@ hidden text is refused and the fold shown. That is Org's, and step 10 takes it.
   0.27 µs against 4.3 µs (in-process, release build).
 - The counts come from the TabMap where a stretch of the tree is put back: one line read at
   each edge of a fold, as the folds' own counts took before.
+
+### A batch refold, for step 10
+
+Org's `S-TAB` changes a fold for each heading, which one at a time would cost a take, a put and
+a rewrap each (9c-2). `DisplayMap::refold(range, keep, folds, placeholder)` changes them all in
+one take and one put: every fold inside `range` at any depth goes unless `keep` keeps it, and
+`folds` come, nested with those that stay, as `fold` would put them in one after another (a
+property test holds it to that). `Editor::refold` brings the windows along in one splice. The
+`keep` is how Org keeps its drawers' and blocks' folds while it changes its outline's (ADR
+0228, step 10a); FoldMap still has no kinds of folds.
